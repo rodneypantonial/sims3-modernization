@@ -4,13 +4,15 @@
   "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224-ea169",
   "rewind": "off",
   "regexCases": {
-    "save-own: out=[1-9]\\d* lot-out=0 running-left=0": {
+    "save-own: on": { "match": ["save-own: on"], "noMatch": ["save-own: off", "save-own: out=1 lot-out=0 running-left=0 kept=0"] },
+    "save-own: out=[1-9]\\d* lot-out=0 running-left=0 kept=0": {
       "match": [
-        "save-own: out=1 lot-out=0 running-left=0"
+        "save-own: out=1 lot-out=0 running-left=0 kept=0"
       ],
       "noMatch": [
         "save-own: out=0 lot-out=1 running-left=0",
-        "save-own: out=1 lot-out=0 running-left=1"
+        "save-own: out=1 lot-out=0 running-left=1 kept=0",
+        "save-own: out=1 lot-out=0 running-left=0 kept=1"
       ]
     },
     "save-own: out=\\d+ lot-out=\\d+ running-left=[1-9]": {
@@ -36,7 +38,7 @@
       "note": "[est 12 min] fix: household waiting work trip, saved at normal speed",
       "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
       "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
-      "fixesPackage": "game-copy/ts3fixes.package.save-own-1228-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.save-own2-1228-ea169",
       "pinReason": "the registered sets of this A/B: fix and its base",
       "save": "menu",
       "gameArgs": [
@@ -49,7 +51,8 @@
       "timeoutMin": 25,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "save-own: out=[1-9]\\d* lot-out=0 running-left=0": 1
+        "save-own: on": 1,
+        "save-own: out=[1-9]\\d* lot-out=0 running-left=0 kept=0": 1
       }
     },
     {
@@ -57,7 +60,7 @@
       "note": "[est 6 min] fix: load SvOwnQ with the mod, the Sim goes to work",
       "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
       "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
-      "fixesPackage": "game-copy/ts3fixes.package.save-own-1228-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.save-own2-1228-ea169",
       "pinReason": "the registered sets of this A/B: fix and its base",
       "save": "SvOwnQ-1228",
       "gameArgs": [
@@ -91,7 +94,7 @@
       "note": "[est 12 min] fix: save while the wait starts (running-left)",
       "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
       "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
-      "fixesPackage": "game-copy/ts3fixes.package.save-own-1228-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.save-own2-1228-ea169",
       "pinReason": "the registered sets of this A/B: fix and its base",
       "save": "menu",
       "gameArgs": [
@@ -104,6 +107,7 @@
       "timeoutMin": 25,
       "scriptErrorsMax": 0,
       "logRequire": {
+        "save-own: on": 1,
         "save-own: out=\\d+ lot-out=\\d+ running-left=[1-9]": 1
       }
     },
@@ -149,7 +153,7 @@
       "note": "[est 12 min] save matrix in release mode with this branch's package (docs/1014 #25)",
       "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
       "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
-      "fixesPackage": "game-copy/ts3fixes.package.save-own-1228-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.save-own2-1228-ea169",
       "pinReason": "the fix package this branch registers",
       "save": "Baseline-BP-Spring",
       "gameArgs": [
@@ -161,6 +165,7 @@
       "saveMatrix": {
         "fixes": "shipped"
       },
+      "logRequire": { "save-own: on": 1 },
       "timeoutMin": 90,
       "scriptErrorsMax": 0
     }

@@ -1,12 +1,15 @@
 # No interaction object of ours in a save (lane save-own-interactions-1228)
 
-`mods/ts3fixes/src/SaveOwn.cs` + `SaveOwnCore.cs`, around the EA write in `CloudedSaveBarrier.cs`. No switch: it acts only when a clouding feature queued one of our interactions. Evidence, sweep of other objects of ours and open items: `docs/handoff/save-own-interactions-1228.md`. Not run in game.
+`mods/ts3fixes/src/SaveOwn.cs` + `SaveOwnCore.cs`, around the EA write in `CloudedSaveBarrier.cs`. Switch `saveown` (`kSaveOwnSwap`), ON; it acts only when a clouding feature queued one of our interactions. Evidence, sweep of other objects of ours and open items: `docs/handoff/save-own-interactions-1228.md`. Not run in game.
 
 ## Design
-- For the write only, a queued `RhHhWaitWork` / `HsHelmHandOff` is swapped for the EA interaction it stands for, or left out when none can be made. Right after, also after a failed write, ours go back where they were; a stand-in that moved or started is left alone (`save-own: not put back=N`).
+- For the write only, a queued `RhHhWaitWork` / `HsHelmHandOff` is swapped for the EA interaction it stands for, with our priority and cancel flag. Right after, also after a failed write, ours go back where they were; a stand-in that moved or started is left alone (`save-own: not put back=N`).
 - The swap wraps the write itself, not `SoOut`..`SoBack` around our `write()`, which waits frames (review of 4e93abecc).
+- A clouded job or school lot that is in the world but not yet bound is bound first (EA's bind step only, no page-in). Lot still out: the trip is left out of the file and counted (`lot-out=N`).
+- EA's version cannot be built although the lot is in (no job, job not bound, no rabbit hole, no helm, or a throw): ours stays in the queue and in the file, as before this fix. Counted (`kept=N`) and logged per Sim (`save-own: kept sim=<name> why=<reason>`). With the mod the trip survives the load; without it, see Known limits.
+- Switch `saveown` off: nothing is swapped, the write logs `save-own: off`.
 - No `OnReset`; other queued actions are not touched. `FsbDrive` has its own flush.
-- Log line: `save-own: out=N lot-out=K running-left=M`.
+- Log lines: `save-own: on` once per session (switch read-back, first save), then `save-own: out=N lot-out=K running-left=M kept=J` when any is nonzero.
 
 ## Known limits
 - A wait already RUNNING (or in transition) at the save stays in it, and EA's class cannot be written for it. [verified, code] `RhHhWaitWork.Run` sits in `RhHhWaitBound` and `HsHelmHandOff.Run` in `HsHandOffRun` (only while a boat trip is under way): the Sim's saved task stack holds our methods' frames and our object, not only the queue entry, and EA's interaction does not exist yet (made after the wait). Removing our class would mean unwinding the live Sim. Once the wait ends, the pushed trip is EA's class and saves normally.

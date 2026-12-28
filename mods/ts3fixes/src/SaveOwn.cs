@@ -4,7 +4,7 @@
 // the helm after a load, with or without the mod: EA's load fixup only re-arms the day alarms). A trip whose lot is still
 // out at the write is left out of the file (lot-out; no lot is paged in for a save). Lot in but no EA interaction can be
 // made: ours stays in the queue and in the file, as before this fix (kept; with the mod the trip survives the load,
-// without it EA removes the null entry). Right after the write, also a failed one, ours go back where they were. Rodney,
+// without it EA removes the null entry [inferred]). Right after the write, also a failed one, ours go back where they were. Rodney,
 // 2026-12-28: applies to household, selected and unknown-scope Sims too, an exception to the household exemption for this
 // fix only (docs/1024 "Own interaction swap"). No OnReset, so no other queued action is touched.
 // FsbDrive has its own flush (FsbSaveFlush). Switch "saveown" (kSaveOwnSwap), on.
@@ -26,6 +26,7 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         static readonly List<SaveOwnCore.Taken> sSoTaken = new List<SaveOwnCore.Taken>();
+        static bool sSoSaidOn;
 
         static int sSoLotOut, sSoKept;
         static string sSoWhy;
@@ -102,6 +103,7 @@ namespace Ts3Fixes
             try
             {
                 if (!ShortcutOn("saveown")) { DiagLine("save-own: off"); return; }
+                if (!sSoSaidOn) { sSoSaidOn = true; DiagLine("save-own: on"); }
                 FieldInfo fl = typeof(InteractionQueue).GetField("mInteractionList", kInstAll);
                 FieldInfo fr = typeof(InteractionQueue).GetField("mRunningInteractions", kInstAll);
                 FieldInfo ft = typeof(InteractionQueue).GetField("mCurrentTransitionInteraction", kInstAll);
