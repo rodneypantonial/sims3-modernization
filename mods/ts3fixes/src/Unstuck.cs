@@ -239,20 +239,39 @@ namespace Ts3Fixes
         }
 
         // After the walk through the objects. True: r has a new plan that succeeded (the caller walks it).
+        // Frozen caller (RouteStuck_v035) passes the case itself.
         static bool UnAfter(Sim sim, Route r, UnCase k, bool walked)
         {
+            return UnAfterKey(sim, r, SaveHold.Put(k), walked);
+        }
+
+        // Read and freed at once: the replan sleeps, this frame keeps the line's text and numbers only.
+        static bool UnRead(long t, out string head, out float len, out float ring)
+        {
+            UnCase k = UnTake(t);
+            head = k != null ? k.Head : null;
+            len = k != null ? k.Len : 0f;
+            ring = k != null ? k.Ring : 0f;
+            return k != null;
+        }
+
+        static bool UnAfterKey(Sim sim, Route r, long h, bool walked)
+        {
+            string head;
+            float len, ring;
+            if (!UnRead(h, out head, out len, out ring)) return false;  // gone (a load): the game's answer
             int[] c = PatchCounters();
             if (sim.HasBeenDestroyed) return false;
             if (!walked)
             {
                 c[kUnStopped]++;
-                UnLine(k.Head + ": the walk out was stopped at " + BuAt(sim.Position));
+                UnLine(head + ": the walk out was stopped at " + BuAt(sim.Position));
                 return false;
             }
             c[kUnClipped]++;
             bool again = !sim.HasExitReason() && r.Plan().Succeeded();
             if (again) c[kUnReplanned]++;
-            UnLine(k.Head + ": walked out through objects, " + k.Len.ToString("0.0") + " m to " + BuAt(sim.Position) + " (ring " + k.Ring.ToString("0.00") + " m)"
+            UnLine(head + ": walked out through objects, " + len.ToString("0.0") + " m to " + BuAt(sim.Position) + " (ring " + ring.ToString("0.00") + " m)"
                 + (again ? ", its route planned again: ok" : ", its route still has no plan"));
             return again;
         }
