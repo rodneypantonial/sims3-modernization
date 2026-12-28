@@ -24,3 +24,16 @@ list named at gen N (which also loaded the older gen silently).
   `ClCopyOrphans`; take theirs, then re-add the `seen` callback and the `ClKeepMarked` check in the page loop.
   `ClOpenImpl` and `clouded-test.h` may conflict textually. Stale restore reads `page.*` only, not `copy.*`.
 - Left from 6e: build ts3fixes 1.67 and EA 1.69.
+
+## Follow-up (compile, tests, keep marks)
+
+- ts3fixes 1.67 and EA 1.69 and ts3native 1.69 compile; no code fix needed. saveguard needed stubs for `LotManager.AllLots` and
+  carry op 30, and now tests `SgStaleTell`.
+- `.keep` release (`ClStaleRelease`, called in `ClManifestWrite` before the prune) [verified by selftest]: the mark goes when the
+  written list names the lot at the kept page, or at a newer one holding at least as many objects. Limit: a lot never clouded
+  again, or since with fewer objects, keeps its pages for good.
+- The newest write before the save now wins over the highest generation.
+- Refused by the header check: another game, world or game build (kept, told) [verified by selftest]. Not told apart: a Save As
+  branch or a quit session of the same game in the same world. Their page can be restored into an empty lot when the list is
+  stale and the write time falls between the list and the loaded save [inferred, not run].
+- `--clouded` cases in `TestClPend`: each of 12 protections removed in turn fails it.
