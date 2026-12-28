@@ -1448,6 +1448,20 @@ Downloads: public pages directly; MTS downloads that need login only through Rod
 
 `merge/clouding-release-1228` joins the reviewed clouding lanes (routes, trip hold, lot repair, save keep-old, sliced re-cloud walks, commit-step timers). Set `clouding-release-1228` (asi 0.36.379-clrel1228; ts3fixes for Steam 1.67 and EA 1.69). Handoff: `docs/handoff/clouding-merge-1228.md`. The sliced walks and timers never ran in game. No release without Rodney.
 
+## Clouding release: review fix lanes (2026-12-29): merged, not built as a set, not run in game
+
+Merged into `merge/clouding-release-1228` after set `clouding-release-1228`, so that set does not hold them (handoff `docs/handoff/clouding-merge-1228.md` Part 25):
+
+- waitinglocals-stale-1228 @8c888bb1b: 31 stale known offenders dropped; a stale entry now fails the waitinglocals suite.
+- resort-staff-dispose-1228 @a0188e345: resort staff hire records survive a late EA Dispose (kept by dropped object id, not by the drop window).
+- save-queue-ceiling-1228 @3b1359b27: queued saves and the save worker get the 10 minute hung-owner ceiling; a note file past 1024 characters is rewritten from the shown part.
+- family-switch-goes-1228 @42a7a1cd6: family switch goes through with a live Sim for EA's ActivateSim step, also while the only member fades; continues after a stuck save or a failed dialog.
+- lot-copy-minors-1228 @c939c5adc: a locked newest lot page no longer lets the older page replace it (that lot held, 30 s ceiling, retry mark follows saves); ids of a lost older page fixed.
+- unproven-lot-copy-1228 @dc350f458: a born or save-load deferred lot that pages in unproven short gets one full copy of the save before the next write and a soft notice; never refused (I-1213-10).
+- save-queue-frames-1228 @3f8424a63: a queued save never sleeps on a saveable stack for EA or NRaas callers (finding 2 of save-queue-ceiling not real); one comment and the handoff.
+
+Next: build registration, repin of `resort-staff-1228-ea.json`, rule review, push, big gate.
+
 ## Lane trip-hold-port-1228 (2026-12-28): trips with clouded lots always go through, built, not run
 
 NRaas Traveler trips page clouded lots in too; warnings only, no refusal (docs/1001 section 11). A town move is never cancelled either: it waits for another save, then goes on unsaved with a notice (11.1). Builds `ts3fixes.package.trip-hold-port-1228[-ea169]`, queue `trip-hold-port-1228` (unpinned asi, ini, agent). 2026-12-28: selftests and both builds pass on the review fixes; newer builds `-1228b[-ea169]`, repin the queue before a run. Next: pin and run; a Traveler trip job is missing.
