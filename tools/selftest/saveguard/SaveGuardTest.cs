@@ -1047,6 +1047,14 @@ namespace Ts3Fixes
             // the lot was half loaded before the repair: the older load's warning outlives that mark
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); sSgPartial[10] = 1;
             SgPageInEnd(K(10, 30), -21); Ok(!sSgPartial.ContainsKey(10) && sSgShort.Count == 1, "repair: a half loaded lot keeps the older load's warning");
+            // the older page loads only in part: the retry loads it again, also inside a save, and no save is refused
+            foreach (int half in new int[] { -20, -99 })
+            {
+                SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; OnLot = 3; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Notices.Clear();
+                CbCheck h = K(10, 30); SgPageInEnd(h, half); CloudedIc.Used = 0; SgRepairSwitch(10); sSaveBarrier = true; SgRepairSwitch(10); sSaveBarrier = false;
+                Ok(CloudedIc.Used == 2 && Told("not everything on it"), "repair: a partly loaded older page is loaded again, rc " + half);
+                Ok(!SgRefuse(false, "save") && !SgRefuse(false, "save") && sSgShort.Count == 1 && sSgShort[0].Older, "repair: a partly loaded older page never refuses a save, rc " + half);
+            }
             // a whole repair no save has met: the first save copies first, then writes
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); SgPageInEnd(K(10, 3), 0);
             Ok(!SgRefuse(false, "save") && sSgKeepShort.Count == 1, "repair: the first save after a whole repair makes a full copy");

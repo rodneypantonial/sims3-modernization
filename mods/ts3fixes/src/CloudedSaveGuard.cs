@@ -563,8 +563,10 @@ namespace Ts3Fixes
         // in CbPageIn right before the load (any page-in drops native's switch), whatever asked for it
         static void SgRepairSwitch(ulong id)
         {
-            // never inside a save: it has no full copy yet; the save goes through and warns, the scan repairs after it
-            if (sSaveBarrier) return;
+            // never inside a save: it has no full copy yet; the save goes through and warns, the scan repairs after it.
+            // A save's retry of a repair under way is switched too: it must not load the damaged page
+            // mutant: ["a save retries a half repaired lot from the damaged page", "if (sSaveBarrier && !sSgFromOlder.ContainsKey(id)) return;", "if (sSaveBarrier) return;"]
+            if (sSaveBarrier && !sSgFromOlder.ContainsKey(id)) return;
             bool tried;
             // mutant: ["the second page-in of a repair loads the damaged page", "!sSgFromOlder.ContainsKey(id) && ", ""]
             if (!sSgFromOlder.ContainsKey(id) && (!sSgRepair.TryGetValue(id, out tried) || tried)) return;
@@ -591,6 +593,18 @@ namespace Ts3Fixes
             if (!sSgFromOlder.ContainsKey(id)) return;
             if (rc != 0 && rc != -21)
             {
+                // half loaded from the older page: retries load that page again, and saves copy and warn, never refuse
+                // mutant: ["a retry of a partly loaded older page loads the damaged one", "if (sSgPartial.ContainsKey(id) || CloudedSaveGuardCore.Partial(", "if (false && CloudedSaveGuardCore.Partial("]
+                if (sSgPartial.ContainsKey(id) || CloudedSaveGuardCore.Partial(rc, CloudedIc.LotCount(Lo(id), Hi(id))))
+                {
+                    k.Older = true;
+                    sSgShort.RemoveAll(o => o.Id == id);
+                    sSgShort.Add(new SgEntry { K = k, Id = id, Older = true, What = "older copy loaded in part" });
+                    SgMarkBad(id, true);
+                    ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " older page in part rc=" + rc + ", pages kept");
+                    if (!sSgPartial.ContainsKey(id)) SgNotice(CloudedSaveGuardCore.RepairedShortNotice(SgOne(id)));
+                    return;
+                }
                 sSgFromOlder.Remove(id);
                 ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " failed rc=" + rc + ", pages kept");
                 if (CloudedSaveGuardCore.RepairRetry(rc))
