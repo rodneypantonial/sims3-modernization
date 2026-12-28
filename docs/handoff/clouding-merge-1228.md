@@ -409,3 +409,11 @@ boat still docked and both unit lots in. Control arm as above.
 - Not run: refs-resolve (`tools/static/refs-resolve-check.ts`, both versions), selftest-all, mutants of the other suites, gate,
   push, builds.json rows, game run. 17601684e's lane: its recloud test had the same depth-1 assert, fix it there too.
 - Next agent: refs-resolve both, builds.json rows `<kind>.clouding-release-1228`, selftest-all --full (merger), gate-check, push.
+
+## Part 23 (2026-12-28): slicing and commit-step timer picks (not pushed)
+- Cherry-picked clean: 96e857212 (9312eec0a, slices every stepped re-cloud walk) and 73211c90f..faaa635c2
+  (f4193dfca, 2519c13ae, 4b10e1bd8, ce171ce12, commit-step timers). Not taken: byte stamp, write probe.
+- No change under native/, version stays 0.36.379-clrel1228.
+- Next: build native + ts3fixes 1.67/EA 1.69, `build/clouding-merge-1228-st.sh` (selftests, refs-resolve both), then
+  builds.json rows `<kind>.clouding-release-1228`, gate papers (PLAN.md, fix-ledger, design doc with pre-mortem and static
+  review), selftest-all (merger), gate-check, push.
