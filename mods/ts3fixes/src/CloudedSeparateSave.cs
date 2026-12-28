@@ -267,7 +267,7 @@ namespace Ts3Fixes
                 bool saved = false, pre = true, failed = false;
                 SaveRun run = null;
                 List<ulong> lots = null;
-                string over = null, fresh = null, typed = null;
+                string over = null, fresh = null, typed = null; bool copied = false;
                 try
                 {
                     // Save As names its file later, and over an existing one SgBeforeDelete guards it
@@ -277,7 +277,7 @@ namespace Ts3Fixes
                         bool ours = SgSameName(over, sSgOursFrom) || SgSameName(over, sSgOurs);
                         int copy;
                         lots = SgCopyFirst(ours ? sSgOurs : over, out copy);
-                        failed = copy < 0;
+                        failed = copy < 0; copied = copy == 1;
                         if (ours && (copy >= 0 || SgNothingLost(lots))) fresh = sSgOurs;
                         // mutant: ["a failed copy still writes the old name", "else if (copy < 0) fresh", "else if (false) fresh"]
                         else if (copy < 0) fresh = CloudedSaveGuardCore.SepName(over, CnThere);
@@ -329,6 +329,10 @@ namespace Ts3Fixes
                 // mutant: ["a failed copy and write say nothing", "{ SgNotice(CloudedSaveGuardCore.kSepFailed); SaveRun.MoveTake(task); }", "SaveRun.MoveTake(task);"]
                 // mutant: ["a failed copy and write stop the town move", "SgNotice(CloudedSaveGuardCore.kSepFailed); SaveRun.MoveTake(task);", "SgNotice(CloudedSaveGuardCore.kSepFailed);"]
                 if (!saved && failed && (run == null || !run.sSgKeepOld)) { SgNotice(CloudedSaveGuardCore.kSepFailed); SaveRun.MoveTake(task); }   // a town move goes ahead unsaved
+                // the write itself failed (disk full, the copy may stand): the move takes the household from memory (docs/handoff/save-separate-1228.md)
+                // mutant: ["a failed write stops the town move", "&& SaveRun.MoveTake(task)) SgNotice", "&& false) SgNotice"]
+                // mutant: ["a refused write under a kept name reads as final", "else if (!saved && (run == null || !run.sSgKeepOld) &&", "else if (!saved &&"]
+                else if (!saved && (run == null || !run.sSgKeepOld) && SaveRun.MoveTake(task)) SgNotice(CloudedSaveGuardCore.MoveFailedNotice(!string.IsNullOrEmpty(over) && CnThere(over), copied || run != null && run.sSgCopied));
                 // the old file has to stay (kept name, no copy, a failed copy): written under a new name, without asking
                 // mutant: ["a kept file refuses the save", "SbLate() || run == null || !run.sSgKeepOld", "SbLate() || run == null || true"]
                 // mutant: ["a late owner writes again", "saved || SbLate() ||", "saved ||"]

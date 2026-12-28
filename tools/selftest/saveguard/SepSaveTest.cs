@@ -32,6 +32,7 @@ namespace Ts3Fixes
         public static bool WriteFails; public static bool Upload, PreThrow, AnyWay;   // AnyWay: every later rule of SbRun would write
         public static Action AfterAsk, AfterWrite, InSync;
         public static bool Full;   // a write under a free name fails too
+        public static bool Disk;   // every write fails on EA's own error; the copy before it was made
         public static bool Locked;   // a file that is there can be neither copied nor renamed
         public static HashSet<string> Folders = new HashSet<string>(); public static bool Unlisted;   // Unlisted: what appears is a folder EA does not list
         public static int Race;   // so many times another program makes the name right before it is written
@@ -139,6 +140,7 @@ namespace Ts3Fixes
                 string key = CloudedSaveGuardCore.Bare(name).ToLower();
                 if (SepWorld.Race > 0 && !SepWorld.There(name)) { SepWorld.Race--; if (SepWorld.Unlisted) SepWorld.Folders.Add(key); else SepWorld.Files[key] = "other"; }
                 if (must && (SepWorld.There(name) || SepWorld.Folders.Contains(key))) { CloudedIc.Taken = true; return 11; }   // native SaveInfoHook
+                if (SepWorld.Disk) return 5;
                 if (SepWorld.Full && !SepWorld.There(name)) return 5;   // EA's own error: no name to retry
                 if (SepWorld.Locked && SepWorld.There(name)) { SgNotWritten(); return 11; }
                 return 0;
@@ -302,10 +304,16 @@ namespace Ts3Fixes
             Ok(!SepWorld.Save(false) && Kept && wrote() == "Old - separate" && sNotice == CloudedSaveGuardCore.kSepFailed && !SaveRun.MoveTake(Simulator.CurrentTask.Value), "town move, no copy and a full disk: goes on unsaved, told, got " + wrote() + " " + sNotice);
             load(CloudedSaveGuardCore.kMove); SepWorld.Full = true;   // the same with the copy skipped: the retry fails
             Ok(!SepWorld.Save(false) && Kept && wrote() == "Old,Old - separate" && sNotice == CloudedSaveGuardCore.kSepFailed && !SaveRun.MoveTake(Simulator.CurrentTask.Value), "town move, locked old save and a full disk: goes on unsaved, told, got " + wrote() + " " + sNotice);
+            load(CloudedSaveGuardCore.kMove); CloudedIc.Fail = SepWorld.Locked = false; SepWorld.Disk = true; sOut.Add(9); CloudedIc.Copies = 0;   // the copy is made, then EA's own write fails
+            Ok(!SepWorld.Save(false) && Kept && CloudedIc.Copies == 1 && wrote() == "Old" && sNotice == CloudedSaveGuardCore.MoveFailedNotice(true, true) && !SaveRun.MoveTake(Simulator.CurrentTask.Value), "town move, old save copied and a full disk: goes on unsaved, told, got " + wrote() + " " + sNotice);
+            load(CloudedSaveGuardCore.kMove); SepWorld.Locked = false; SepWorld.Disk = true;   // no lot out: no copy was needed, none is promised
+            Ok(!SepWorld.Save(false) && Kept && sNotice == CloudedSaveGuardCore.MoveFailedNotice(true, false) && !sNotice.Contains("copy") && !SaveRun.MoveTake(Simulator.CurrentTask.Value), "town move, no copy and a full disk: goes on unsaved, told, got " + sNotice);
+            load("save"); SepWorld.Locked = false; SepWorld.Disk = true;
+            Ok(!SepWorld.Save(false) && Kept && string.IsNullOrEmpty(sNotice), "a normal save on a full disk: EA's own error only, got " + sNotice);
             // no SaveHook around the write (another mod's direct SaveGame): no retry, so told
             load("save"); SaveRun.Cur = new SaveRun(); Simulator.CurrentTask.Value = 77; SgNotWritten();
             Ok(sNotice == kSgNotSaved && !SaveRun.Cur.sSgKeepOld, "direct SaveGame: told it is not saved");
-            Simulator.CurrentTask.Value = task; SepWorld.Locked = SepWorld.Full = false; SepWorld.Race = 0; sKind = "save"; SaveRun.Cur = new SaveRun(); Sims3.Gameplay.GameStates.LoadFileName = null; New("");
+            Simulator.CurrentTask.Value = task; SepWorld.Locked = SepWorld.Full = SepWorld.Disk = false; SepWorld.Race = 0; sKind = "save"; SaveRun.Cur = new SaveRun(); Sims3.Gameplay.GameStates.LoadFileName = null; New("");
         }
 
         static bool Kept { get { return SepWorld.Files.ContainsKey("old") && SepWorld.Files["old"] == "old"; } }

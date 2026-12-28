@@ -318,6 +318,9 @@ namespace Ts3Fixes
                 : "No copy of your earlier save \"" + name + "\" could be made, and its folder could not be moved, before it was replaced.";
         }
         public const string kSepFailed = "The separate save could not be written. Your earlier save was not changed.";
+        // a town move whose write failed goes ahead as EA's own "continue without saving": old = the earlier save is there, copy = a full copy of it too
+        // mutant: ["a copy that was not made is promised", "(copy ? ", "(true ? "]
+        public static string MoveFailedNotice(bool old, bool copy) { return "Not saved: this town could not be written. The move goes ahead." + (!old ? "" : " Your earlier save is still in your Saves folder" + (copy ? ", and so is its safety copy (its name ends in .keep- and the time)." : ".")); }
         public static string OutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again: if they still cannot load, the game is saved after a safety copy of your old save, and their content may be lost."; }
         public static string MoveNotice(string lots) { return "These lots could not be loaded back: " + lots + ". The trip or move goes ahead. A safety copy of your save is made first where possible, and their content may be lost."; }
         public const int kOutCopied = 0, kOutEarlier = 1, kOutNoOld = 2, kOutNone = 3, kOutCopiedLate = 4;   // what OutWritten says about the copy
