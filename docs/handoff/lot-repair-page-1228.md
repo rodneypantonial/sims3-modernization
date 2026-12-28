@@ -60,3 +60,10 @@ repros above the sweep-* block, queues for Steam 1.67 and EA 1.69 (damage step: 
   `probe-out/ea/ts3native-ea169.asi` (EA; `EA app 1.69.47` host string present, absent from the Steam one).
 - Still to do: packages, staging, builds.json rows (`refs-resolve-check.ts` on the packages), queue dry-runs.
 - Doc is docs/1074 (1062 was taken); design, index, PLAN, ledger committed in aa451d29c.
+
+## Update 2026-12-28 09:43 (third agent)
+- Packages compile (2106cd6b3). ASIs, packages and inis staged in `game-copy/` and registered (lineage `lot-repair-page`).
+  refs-resolve-check 0 unresolved: Steam against `game-copy/assemblies`, EA DLL against `game-copy/assemblies-ea169`.
+- Dry-runs of both queues: 8 ok, 0 warn, 0 fail.
+- selftest-all started 09:42:58, stopped 09:43:22 on request (another lane's gate was running): no verdict, no output.
+  It belongs to this lane's own gate row. Still to do: selftest-all, gate-check, mutants (merger), live runs.

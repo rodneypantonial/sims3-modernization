@@ -1,5 +1,5 @@
 {
- "note": "Repair a damaged clouded lot from an older page (docs/1062): damage, save, background repair, save, reload. Creates and overwrites only its own save Repro-Damaged-1. NOT RUN.",
+ "note": "Repair a damaged clouded lot from an older page (docs/1074): damage, save, background repair, save, reload. Creates and overwrites only its own save Repro-Damaged-1. NOT RUN.",
  "edition": "steam",
  "gateBranch": "feature/lot-repair-page-1228",
  "rewind": "off",
