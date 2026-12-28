@@ -270,3 +270,11 @@ bugfix/trip-return-hold-1228 (tip 1ccb825d2) has 26 commits after 8b70368b62 (tr
 - Not done: final ts3fixes/ts3agent build and refs-resolve (context limit); oldframes and hookbodies rerun on the final
   head; sweep self-check; repin of queues `recloud-marker-last-1228-ea` and `trip-hold-port-1228`; selftest-all, gate,
   push. Not merged on purpose: 6a write side, 6a load side, save-keep-old.
+
+## Part 16 (2026-12-28): savedstacks refuses reused checksums (not pushed)
+- Done: 0278b2a05 (`SsSumTable.Refused`, docs/242), 801620e78 (oldframes reads it; LswFind allow lines removed), dry-run
+  speed-up (e96bdadad, d2f4f38dd, f7817eedc), cd0ba672a (lot-repair regexCases, saveown names and coverage).
+- Passed: ssremap; oldframes 0 FAIL, 0 unused on v0.3.5 to v0.3.7 (both at 801620e78).
+- Open: step 5 (ts3native/ts3fixes/ts3agent builds 1.67 and EA 1.69, refs-resolve, hookbodies, waitinglocals, sweep
+  self-check); nothing built since the change. `fix-repro-check` still FAILs 6 rows outside the brief:
+  `family-switch-picker-{loads,yes}-sv` (`{{objs}}` regexCases, 4 rows), `clouded-movein-go{,-out}-sv` (2 rows).
