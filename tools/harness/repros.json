@@ -429999,6 +429999,855 @@
     ]
   },
   {
+    "id": "trip-wait-stuck-1228",
+    "bug": "trip-short-wait-1228: a stuck lot must not hold a trip, and must come back whole",
+    "fix": "test only",
+    "save": "menu",
+    "note": "NOT RUN. Page-ins refused by the harness, lot 0x0908001FDB5CDC40: the trip goes anyway, save away, return, lot whole. docs/1073.",
+    "expect": "travel-hold STUCK within seconds, the trip goes, after the return the lot has the same object count and census=equal",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "objects",
+          "agent": {
+            "cmd": "lot_objects",
+            "args": {
+              "lot": "650770282979318848"
+            }
+          },
+          "path": "objects"
+        },
+        "note": "count of lot 0x0908001FDB5CDC40 before it is ever clouded (game 1, loaded from the .world)"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "nonempty",
+          "log": "(?!)"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "nonempty",
+          "agent": {
+            "cmd": "lot_objects",
+            "args": {
+              "lot": "650770282979318848"
+            }
+          },
+          "path": "objects",
+          "atLeast": 1
+        },
+        "hollow": "the named lot holds no objects"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "main_menu",
+        "note": "quit so the next new game starts born"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2 from the same .world: the lots game 1 marked are never-loaded"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [0-9]+",
+        "note": "no background fill"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveguard-off"
+          ]
+        },
+        "mustMatch": "off=1",
+        "note": "test aid: guard and trip hold off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveguard-fail"
+          ]
+        },
+        "mustMatch": "fail=1",
+        "note": "test aid: from here no save pages a born lot in (home save and travel save)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "TripWait-1228-A-home"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "hollow": "no lot is clouded after the home save",
+        "note": "lots are still out after the home save"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "early",
+          "log": "(?!)"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "early",
+          "log": "cloudedborn: pagein lot=0x(0908001)FDB5CDC40 ",
+          "atMost": 0
+        },
+        "hollow": "the named lot was paged in before departure"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "hollow": "no lot is clouded at departure"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveguard-on"
+          ]
+        },
+        "mustMatch": "off=0 fail=0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveguard-fail"
+          ]
+        },
+        "mustMatch": "fail=1",
+        "note": "guard and trip hold on again, page-ins still refused"
+      },
+      {
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5,
+        "timeoutS": 300,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "stuck",
+          "log": "(?!)"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "stuck",
+          "log": "travel-hold: STUCK travel tries=[0-9]+ ms=([0-9]+)",
+          "atLeast": 1,
+          "untilS": 60
+        },
+        "hollow": "the trip hold did not run or nothing was stuck",
+        "note": "the hold gave up and let the trip go"
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "stuck",
+          "log": "travel-hold: STUCK travel tries=[0-9]+ ms=([0-9]+)",
+          "atMost": 10000
+        },
+        "note": "a stuck lot holds the trip for seconds, not 30 s per try"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveguard-on"
+          ]
+        },
+        "mustMatch": "off=0 fail=0",
+        "note": "test aids off"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "TripWait-1228-A-away"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "travel_home",
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        }
+      },
+      {
+        "cmd": "clock_state",
+        "note": "return clock"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "read",
+          "log": "(?!)"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "read",
+          "log": "clouded: born manifest-read lots=([1-9][0-9]*) of",
+          "atLeast": 1,
+          "untilS": 60
+        },
+        "hollow": "no manifest read at the home load",
+        "note": "the line also names the chosen manifest; 'nearest earlier' when not the exact clock"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "filled",
+          "log": "(?!)"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "filled",
+          "log": "born pagein-native [^\\n]*vanilla=([0-9]+) [^\\n]*left=0\\b",
+          "atLeast": 1,
+          "untilS": 900
+        },
+        "note": "the background fill brings every out lot back (no forced page-in)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0",
+        "note": "every out lot came in"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "objects",
+          "agent": {
+            "cmd": "lot_objects",
+            "args": {
+              "lot": "650770282979318848"
+            }
+          },
+          "path": "objects",
+          "atLeast": 0,
+          "atMost": 0,
+          "untilS": 60
+        },
+        "note": "same script-alive object count as before clouding; short or doubled = FAIL"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "refill",
+          "log": "(?!)"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "refill",
+          "log": "cloudedborn: pagein lot=0x0908001FDB5CDC40 .* rc=0 .* objects=([0-9]+) .*census=equal",
+          "atLeast": 1,
+          "untilS": 60
+        },
+        "hollow": "no refill check line for the named lot",
+        "note": "native count, classes, worth equal and no twins"
+      }
+    ]
+  },
+  {
+    "id": "trip-wait-slow-1228",
+    "bug": "trip-short-wait-1228: lots that come in slowly but steadily must be in the home save",
+    "fix": "test only",
+    "save": "menu",
+    "note": "NOT RUN. Every born lot clouded at departure, page-ins work: the hold waits for all of them past its 1100 ms quiet limit. Named lot 0x0908001FDB5CDC40. No slow-load test aid: the slowness is the game's own. docs/1073.",
+    "expect": "travel-hold go (no STUCK), over 1100 ms, the named lot paged in before the trip and whole after the return",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "objects",
+          "agent": {
+            "cmd": "lot_objects",
+            "args": {
+              "lot": "650770282979318848"
+            }
+          },
+          "path": "objects"
+        },
+        "note": "count of lot 0x0908001FDB5CDC40 before it is ever clouded (game 1, loaded from the .world)"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "nonempty",
+          "log": "(?!)"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "nonempty",
+          "agent": {
+            "cmd": "lot_objects",
+            "args": {
+              "lot": "650770282979318848"
+            }
+          },
+          "path": "objects",
+          "atLeast": 1
+        },
+        "hollow": "the named lot holds no objects"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "main_menu",
+        "note": "quit so the next new game starts born"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2 from the same .world: the lots game 1 marked are never-loaded"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [0-9]+",
+        "note": "no background fill"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "hollow": "no lot is clouded after the home save",
+        "note": "lots are still out after the home save"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "early",
+          "log": "(?!)"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "early",
+          "log": "cloudedborn: pagein lot=0x(0908001)FDB5CDC40 ",
+          "atMost": 0
+        },
+        "hollow": "the named lot was paged in before departure"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "hollow": "no lot is clouded at departure"
+      },
+      {
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5,
+        "timeoutS": 300,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "lotin",
+          "log": "(?!)"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "lotin",
+          "log": "cloudedborn: pagein lot=0x0908001FDB5CDC40 .* rc=(0) ",
+          "atLeast": 0,
+          "untilS": 60
+        },
+        "hollow": "the named lot did not come in for the home save"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "slow",
+          "log": "(?!)"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "slow",
+          "log": "travel-hold: go travel tries=[0-9]+ ms=([0-9]+)",
+          "atLeast": 1100,
+          "untilS": 60
+        },
+        "hollow": "the hold took under 1100 ms: the slow case was not exercised"
+      },
+      {
+        "cmd": "travel_home",
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        }
+      },
+      {
+        "cmd": "clock_state",
+        "note": "return clock"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "objects",
+          "agent": {
+            "cmd": "lot_objects",
+            "args": {
+              "lot": "650770282979318848"
+            }
+          },
+          "path": "objects",
+          "atLeast": 0,
+          "atMost": 0,
+          "untilS": 60
+        },
+        "note": "same script-alive object count as before clouding; short or doubled = FAIL"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
