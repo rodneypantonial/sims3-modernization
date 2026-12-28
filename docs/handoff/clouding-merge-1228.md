@@ -294,3 +294,17 @@ bugfix/trip-return-hold-1228 (tip 1ccb825d2) has 26 commits after 8b70368b62 (tr
   `tools/harness/*sweep*.ts`.
 - Open: the two movein-go and two family-switch repros never ran in game; selftest-all, gate, push; the three save lanes;
   repin of queues `recloud-marker-last-1228-ea` and `trip-hold-port-1228`; release build.
+
+## Part 18 (2026-12-28): lot visitors merged, checks green (not pushed)
+- 9f6cd9a14 merges 65a8bec6a (contains 860a9669f0 and the EA build row and queue). `cloudedvisitorcount` stays at its
+  shipped default. Far events / NPC party lane not merged. Doc 12387 is now only the visitor counter; recloud commit slice
+  stays 12391 (part 15), one stale PLAN link repointed. Ledger 882 placed before 883.
+- Fix commit (both faults were already in 714dbb0b0): `sWwdEat` split so refs-resolve sees the nested type
+  (`EatJellyBeanAutonomously.Singleton`; the member is not missing); three `CloudedIdentity.cs` pins in householdexempt
+  updated for the sliced walk (615edf7ca). Household exemption unchanged: `Recheck(player, hasBody)` keeps player Sims.
+- Agent plugin refs check needs the loader DLL and only the agent source, from a folder holding just Ts3Agent.dll:
+  `refs-resolve-check.ts <dir>/Ts3AgentPlugin.dll --src mods/ts3agent/src --game <assemblies> <folder>`.
+- Pass, 1.67 and 1.69: compile mod and agent; refs-resolve (0 findings, mod and plugin). Pass: householdexempt,
+  recloudtrigger, namedwarphold, visitorcount, waitinglocals, hookbodies, ssremap, oldframes.
+- Not done: push, gate, selftest-all, game run, builds.json rows. No `game-copy/simler90/ref` in this worktree, so
+  refs-resolve ran against the game assemblies only.
