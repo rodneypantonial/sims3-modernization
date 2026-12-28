@@ -41,3 +41,27 @@ Open:
   "list d", "list f". Check each: expected change or product bug.
 - New cases `AsideCases` and the town-move lot list cases: run them, then show they fail with the fix undone.
 - savebarrier, savekept, saveaudit not run (savebarrier/saveaudit compile CloudedSaveGuard.cs or the barrier: `SbKeepOld` moved).
+
+## Selftests after the set-aside step (2026-12-28, stopped at context limit, head 6e07b6644)
+
+- Green: saveguard (all; expectations updated in 6e07b6644), savekept, directsave, clearnpc. Native selftest exit 0 (previous agent).
+- Not finished: householdexempt, settle (run stopped by this agent).
+- Failing, test harness only (compile errors, extractors miss the moved or new members; inferred no product bug):
+  - savebarrier: `saveoverlap.cs` lacks `kSgNotSaved`, `SbKeepOld` (moved to CloudedSaveGuard.cs). Add them to the cut in `savebarrier/run.ts`.
+  - saveaudit: `keep-travel` lacks `SbSafeOld`, `SbKeepOld`, `kSgNotSaved`; add `method(...)` lines beside `SgKeepWrite` in `saveaudit/run.ts`.
+- Not done: the fail-without-fix check for op 19 rename (mutant line "a set aside only copies", savewrite.cpp), SgKeepWrite, lot list write
+  (saveguard `AsideCases` and the town-move lot list cases should fail with each undone; unconfirmed).
+- Product gap, not fixed (breaks the rule, inferred from reading): `SgKeepWrite` with no new name to come (`!allowed`: direct SaveGame,
+  world change, town move) arms op 12 with strict 0. If that armed copy fails at the write, native writes anyway: the old save is written
+  over with no copy. Candidate fix: when `!allowed && !travel`, always make the copy now (`SbSafeOld`), never rely on the armed one.
+
+## Joining with save-keep-old-1228 (@05626b99b, read only, not merged)
+
+- Both lanes define `SwKeepAside` in savewrite.cpp with different signatures and meaning. Keep save-keep-old's: its `SwKeepCopy(nhd, t,
+  travel, move=true)` rename plus per-entry fallback (`SwKeepAside(nhd)`) covers more (open file, half-written target). Drop this lane's
+  `SwKeepAside(src, t)` and make op 19 `lo = 1` call `SwKeepCopy(nhd, t, false, true)`.
+- Names match (`<name>.sims3.keep-<UTC>` with a suffix on collision), so one scheme.
+- One copy per save: the managed `sSgCopied` mark must also be set when native's own info-step keep or set-aside already ran for this
+  save, else a second copy or rename follows. One notice: this lane's `SbKeepOld` "renamed instead" notice and `KeepNotice` ("A full copy
+  of your save is made first") both show after a set aside today; merge them, and make save-keep-old's "kept" notice the only one when
+  its path handled the save. Unverified: the order of the two paths at run time.
