@@ -533,7 +533,7 @@ const wr = ((m) => m.slice(m.indexOf('write = delegate {'), m.indexOf('uint r = 
 behaviour('bu-destroy', (body) => `static class T {
   delegate uint W(); static string log; static int no; static bool live = true;
   static bool CbLive() { return live; } static void RsSaveCheck() {} static void SgWriteJudge(bool t, string k, bool n) { log += "J"; }
-  static uint SgManifestWrite(bool t, string k, W w) { return w(); } static uint SgKeepWrite(bool t, string k, W w) { log += "K"; return w(); } static uint FcL1SaveWrite(W w) { return w(); } static uint CnCopy(W w) { log += "C"; return 11; } static string warn = null; static bool kept = false; static int copied; static int SbCopyOld() { return 1; }
+  static uint SgManifestWrite(bool t, string k, W w) { return w(); } static uint SgKeepWrite(bool t, string k, W w) { log += "K"; return w(); } static uint FcL1SaveWrite(W w) { return w(); } static uint CnCopy(W w) { log += "C"; return 11; } static string warn = null; static bool kept = false; static int copied; static bool blocked; static int SbCopyOld(bool t) { return 1; } static class CloudedSaveGuardCore { public const string kHold = "h"; }
   static string Run(bool travel, bool copy) { log = ""; bool notSettled = false, asked = false; string kind = "x"; W write; W ea = delegate { log += "W"; return 0; };
 ${body}
     return write() + log; }
@@ -542,7 +542,7 @@ ${body}
     if (Run(true, true) != "11JC" || Run(false, true) != "11JC") return 3;
     live = false; if (Run(false, false) != "0KW" || Run(true, true) != "11") return 2;
     return 0;
-  } }`, wr, [['unjudged', swap(wr, 'if (CbLive()) SgWriteJudge(travel, kind, notSettled); if (warn != null || kept) copied = SbCopyOld(); return SgKeepWrite', 'return SgKeepWrite')], ['keep-on-copy', swap(wr, 'return CnCopy(ea);', 'return SgKeepWrite(travel, kind, ea);')]]);
+  } }`, wr, [['unjudged', swap(wr, 'if (CbLive()) SgWriteJudge(travel, kind, notSettled); if ((warn != null || kept) && kind != CloudedSaveGuardCore.kHold) { copied = SbCopyOld(travel); if (blocked = copied == -1 && !travel) return 11; } return SgKeepWrite', 'return SgKeepWrite')], ['keep-on-copy', swap(wr, 'return CnCopy(ea);', 'return SgKeepWrite(travel, kind, ea);')]]);
 wiring('bu-destroy-only', (s: string) => (s.match(/BuDestroyAtWrite\(\);/g) || []).length === 0 && (fix('CloudedSaveGuard.cs').match(/BuDestroyAtWrite\(\);/g) || []).length === 1 && !fix('CloudedTravelHold.cs').includes('BuDestroy') ? [] : ['one call, in SgKeepWrite'], sbs,
   [['second-call', sbs + '\nBuDestroyAtWrite();']]);
 

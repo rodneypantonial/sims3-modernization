@@ -22,7 +22,7 @@ public static class Simulator
 namespace Ts3Fixes
 {
     public static class Instantiator { public static bool kCloudedSavePageInFirst = true, kCloudedCarrySave = true; }
-    public static class CloudedIc { public static int Version() { return CloudedCarryCore.kIcVersion; } public static int sCopy = 1; public static int KeepFrom(string save) { return 1; } public static int Carry(int a, int b, int c) { return a == 19 ? sCopy : 0; } public static uint PageInCost(int a) { return 0; } }
+    public static class CloudedIc { public static int Version() { return CloudedCarryCore.kIcVersion; } public static int sCopy = 1, sAside = -1; public static string sFrom = ""; public static int sMoved; public static int KeepFrom(string save) { sFrom = save; return 1; } public static int Carry(int a, uint b, uint c) { if (a != 19) return 0; if (b != 1) return sCopy; if (sAside == 1) sMoved++; return sAside; } public static uint PageInCost(int a) { return 0; } }
     public class ClearNpcCore
     {
         public delegate uint Run();
@@ -92,7 +92,10 @@ namespace Ts3Fixes
             if (sWantGo.Contains(sRunning)) { sCnGo = true; sCnLostNow = new List<ulong> { Id(sRunning) }; }
             return sCnCopy || sCnGo ? "a Sim" : null;
         }
-        static bool DsRefuse(bool travel, string names) { return false; }
+        static void DsRefuse(string names) { }
+        static string SgTripSave() { return "trip.sims3"; }
+        public static int sTold;
+        static void DsTold() { sTold++; }
         public static bool sGoFails;
         static bool sFollows;   // a new name can still follow (a SaveHook save)
         static bool SgNewNameFollows(string kind) { return sFollows; }
@@ -208,7 +211,7 @@ namespace Ts3Fixes
             sRow = row;
             SaveGate.Reset(); sWritten.Clear(); sNotices.Clear(); sFiles.Clear(); sCopied.Clear(); sRcSaved.Clear(); sSaw.Clear(); sReport.Clear();
             sWantCopy.Clear(); sWantGo.Clear(); sWantCarry.Clear(); sDrain.Clear(); sCarry.Clear(); sDvList.Clear(); sWantDv.Clear(); sWantRefuse.Clear(); SaveRun.Cur = new SaveRun();
-            sWantUnmade.Clear(); sFollows = false; CloudedIc.sCopy = 1; SepKept.Agreed("A"); SepKept.Agreed("B");
+            sWantUnmade.Clear(); sFollows = false; CloudedIc.sCopy = 1; CloudedIc.sAside = -1; CloudedIc.sMoved = 0; SepKept.Agreed("A"); SepKept.Agreed("B");
             sFiles.Add("A"); sFiles.Add("B"); sFiles.Add("C"); sLotOut = false; sThrowAt = sThrowArmed = sArm = sHoldStuck = null; SaveRun.MoveReset();
             // a waiting save cannot sleep here (as outside a task), so its wait is over at once and the 30 s are not spent
             Simulator.OnSleep = delegate { throw new InvalidOperationException(); };
@@ -379,16 +382,39 @@ namespace Ts3Fixes
                         else if (how == "kept name") SepKept.Keep("A", "a0");
                         else if (how == "go without a copy") { sWantGo.Add("A"); sGoFails = true; }
                         else { sWantCopy.Add("A"); }
+                        Fixes.sTold = 0;
                         a = Start("A", false, CloudedSaveGuardCore.kGame); Resume(a);
                         sGoFails = false;
+                        // finding 1: a Sim notice counts as told, a kept name names no Sim
+                        Check("told " + Fixes.sTold, how == "kept name" || !follows && copy == -1 ? Fixes.sTold == 0 : Fixes.sTold > 0);
                         string said = string.Join(" | ", sNotices.ToArray());
                         if (follows) Check("old save untouched, told: " + a.Result + " " + said, a.Result != 0 && !sWritten.Contains("A") && (how == "kept name" || said.Contains("under a new name")) && !said.Contains("was saved"));
+                        else if (copy == -1)
+                        {
+                            // finding 2: no copy and no setting aside: never written over, the player is told
+                            Check("not written over: " + a.Result + " " + said, a.Result == 11 && !sWritten.Contains("A") && said.Contains("was not changed") && !said.Contains("was saved"));
+                        }
                         else
                         {
                             Check("written: " + a.Result, a.Result == 0 && sWritten.Contains("A"));
                             Check("told the truth: " + said, said.Contains("was saved") && said.Contains("A safety copy of your previous save is kept") == (copy == 1) && said.Contains("No safety copy") == (copy == -1));
                         }
                     }
+
+            // finding 2: no copy, but the old save is set aside: written, told
+            World("kept name, set aside"); SepKept.Keep("A", "a0"); CloudedIc.sCopy = -1; CloudedIc.sAside = 1;
+            a = Start("A", false, CloudedSaveGuardCore.kGame); Resume(a);
+            Check("set aside then written: " + a.Result, a.Result == 0 && CloudedIc.sMoved == 1 && string.Join(" ", sNotices.ToArray()).Contains("A safety copy"));
+            // finding 5: a copy this write already holds counts
+            World("copy held"); SepKept.Keep("A", "a0"); CloudedIc.sCopy = -1; SaveRun.SepBegin('A'); SaveRun.SepCopy('A', true, false);
+            a = Start("A", false, CloudedSaveGuardCore.kGame); Resume(a); SaveRun.SepTake('A');
+            Check("held copy: " + a.Result, a.Result == 0 && !string.Join(" ", sNotices.ToArray()).Contains("No safety copy"));
+            // finding 6: the hold writes nothing, so nothing is called saved; a trip copies the save of the trip
+            World("hold"); sWantRefuse.Add("A"); a = Start("A", false, CloudedSaveGuardCore.kHold); Resume(a);
+            Check("hold, nothing called saved: " + string.Join(" ", sNotices.ToArray()), !string.Join(" ", sNotices.ToArray()).Contains("was saved"));
+            World("trip, kept name"); SepKept.Keep("A", "a0"); CloudedIc.sCopy = -1;
+            a = Start("A", true, "travel"); Resume(a);
+            Check("trip copies the trip's save, is written, never moved aside: " + CloudedIc.sFrom, CloudedIc.sFrom == "trip.sims3" && a.Result == 0 && CloudedIc.sMoved == 0 && string.Join(" ", sNotices.ToArray()).Contains("No safety copy"));
 
             // go / copy: B's drain answers must not be A's
             World("copy of B, set during A's drain"); sDrain.Add("A"); sWantCopy.Add("B"); sFollows = true;

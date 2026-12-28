@@ -131,7 +131,7 @@ namespace Ts3Fixes
             }
             foreach (ulong id in unsure) { SimDescription d = SimDescription.Find(id); DsAddName(ref names, d); ShortcutLog("directsave: cannot be read: " + DsName(d)); }
             if (names.Length == 0) return null;
-            if (ignored) { DsRefuse(ignored, names); return null; }
+            if (ignored) { DsRefuse(names); return null; }
             return names;
         }
 

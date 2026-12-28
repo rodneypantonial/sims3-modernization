@@ -551,11 +551,12 @@ namespace Ts3Fixes
             string warn = null;   // written without these Sims
             if (noSim != null)
             {
-                if (!copy && !go && ignored) DsRefuse(ignored, noSim);   // its notices only
+                if (!copy && !go && ignored) DsRefuse(noSim);   // its notices only
                 else if (!SbNameFree(kind)) { warn = noSim; copy = go = false; }
                 else if (!copy && !go) { SbNewName(kind, noSim); if (saves == SaveRun.Saves && !SaveGate.Shared()) DvClear(); SaveThaw(); return 11; }   // the direct-save list is the running saves' together
             }
             int copied = -1;
+            bool blocked = false;   // no copy and no setting aside: not written over
             List<ulong> paged = new List<ulong>();
             // rollback data: an EA write that failed keeps the last good save's re-cloud keep data
             Dictionary<ulong, List<string>> rcSaved = new Dictionary<ulong, List<string>>(sRcSaved), rcPose = new Dictionary<ulong, List<string>>(sRcSavedPose);
@@ -571,7 +572,7 @@ namespace Ts3Fixes
             SaveBarrierCore.Write linked = ea;
             if (go) ea = delegate { int res = 0; try { return sCn.GoRun(sCnLostNow, sCnName, CnCarry(), delegate { return linked(); }, out res); } finally { sCnGoRes = res; } };
             // hh-allow: docs/1024 "Save write gate": writes the whole save, exempts no Sim
-            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive()) SgWriteJudge(travel, kind, notSettled); if (warn != null || kept) copied = SbCopyOld(); return SgKeepWrite(travel, kind, delegate { return SgManifestWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
+            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive()) SgWriteJudge(travel, kind, notSettled); if ((warn != null || kept) && kind != CloudedSaveGuardCore.kHold) { copied = SbCopyOld(travel); if (blocked = copied == -1 && !travel) return 11; } return SgKeepWrite(travel, kind, delegate { return SgManifestWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
             // never SgKeepWrite: it would write the save without the Sim
             if (copy) write = delegate { asked = true; if (!CbLive()) return 11; RsSaveCheck(); SgWriteJudge(travel, kind, notSettled); return CnCopy(ea); };
             uint r = 1;
@@ -636,7 +637,8 @@ namespace Ts3Fixes
             }
             if (r == 0) { sCn.Written(); sSbWrote++; }
             if (over) { carried = 0; go = copy = false; }   // refused as gone over: not written again, and go / copy are the other save's
-            if (r == 0 && warn != null) SgNotice(SbWho(warn) + " could not be put back in the world. The game was saved anyway, but " + SbWho(warn) + " may be missing from this save." + SbCopyText(copied));
+            if (blocked) { carried = 0; SgNotice("Not saved under this name: no safety copy of your previous save could be made and it could not be moved aside, so it was not changed. Your game goes on. Save under a new name."); }
+            if (r == 0 && warn != null && kind != CloudedSaveGuardCore.kHold) { SgNotice(SbWho(warn) + " could not be put back in the world. The game was saved anyway, but " + SbWho(warn) + " may be missing from this save." + SbCopyText(copied)); DsTold(); }
             if (r == 0 && kept) SgNotice("The game was saved under this name." + SbCopyText(copied));
             if (go)
             {
@@ -673,17 +675,27 @@ namespace Ts3Fixes
             SaveRun.Cur.sSgKeepOld = true;   // SaveHook writes under a new name
             string l = "save: kept as it was, new name, no Sim for " + names; ShortcutLog(l); DiagLine(l);
             SgNotice(SbWho(names) + " could not be put back in the world. The game is being saved under a new name, so your previous save is not changed. Nobody was removed.");
+            DsTold();
             return true;
         }
 
         static string SbWho(string names) { return string.IsNullOrEmpty(names) || names.Contains("?") ? "A neighborhood Sim" : names; }
 
         // 1 = a copy stands, 2 = no older save, else none could be made
-        static int SbCopyOld()
+        static int SbCopyOld(bool travel)
         {
-            if (SaveRun.Cur.sSgCopied) return 1;
+            if (SaveRun.Cur.sSgCopied || SaveRun.Cur.sSgCopyHeld && !SaveRun.Cur.sSgNewName) return 1;
+            string file = travel ? SgTripSave() : sSgName.Length == 0 ? "" : sSgName + ".sims3";
+            int c = SbKeepOld(file, 0);
+            // no copy (disk full): the old save itself is set aside, which needs no space. Never on a trip: its write is not that file
+            return c == -1 && !travel ? SbKeepOld(file, 1) : c;
+        }
+
+        // native op 19: a full copy of Saves\<file>, or with aside = 1 the save itself renamed to the copy's name
+        static int SbKeepOld(string file, uint aside)
+        {
             int c = -1;
-            try { if (sSgName.Length > 0 && CloudedIc.KeepFrom(sSgName + ".sims3") == 1) c = CloudedIc.Carry(19, 0, 0); }
+            try { if (file.Length > 0 && CloudedIc.KeepFrom(file) == 1) c = CloudedIc.Carry(19, aside, 0); }
             catch (Exception x) { ShortcutLog("save: copy threw " + x.GetType().Name); }
             if (c == 1) SaveRun.Cur.sSgCopied = true;
             return c;
