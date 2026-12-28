@@ -160,7 +160,7 @@ const mutants: [string, string, string, string][] = [
   ['a kept claim over a Sim with a body', 'DesimSave.cs', 'had == null || DsHasSim(d) ||', 'had == null ||'],
   ['a doomed return counts as made', 'DesimReturn.cs', 'sim == null || DsDoomed(d)', 'sim == null'],
   ['no save name in the line', 'ClearNpc.cs', ' + " save=" + (sCnName ?? "?")', ''],
-  ['failed copy silent', 'CloudedSaveBarrier.cs', 'else if (sCnGoRes == -1)', 'else if (false)'],
+  ['failed copy silent', 'CloudedSaveBarrier.cs', 'else if (sCnGoRes == -1 &&', 'else if (false &&'],
   ['go-on kept over a thrown check', 'CloudedSaveBarrier.cs', 'sCnCopy = sCnGo = false;', 'sCnCopy = false;'],
   ['no put-back', 'DesimSave.cs', 'try { DsWatchTick(false); } catch', 'try { } catch'],
   ['lost link not logged', 'DesimSave.cs', 'sDsWatch.Keys) if (d.CreatedSim == null)', 'sDsWatch.Keys) if (false)'],

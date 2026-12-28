@@ -12,5 +12,5 @@ Branch `bugfix/lot-list-norefuse-1228` from 684939ce1. Managed only, selftests o
 - Retried tries reset `g_clStageN` in native `ClSavePost` (performance only).
 - `SgKeepWrite` with no SaveHook retry: fixed. Direct `SaveGame` and a game/background save during a world change were refused with nobody told by us [verified, offline selftest]; now `allowed = SgNewNameFollows(kind)`: full copy tried, written, warned. Late owner: not reachable there (`SbRun` returns 11 on `SbLate()` before `write()`, no yield after it) [verified by reading].
 - Not changed: `SbRun` still refuses a kept name (`SepKept.Refuses`) for a direct `SaveGame`; a late owner's 11 shows only EA's own handling.
-- Package builds 1.67 and EA 1.69 exit 0 (not registered); saveguard 503/503, sepsave 1004, saveaudit exit 0.
-- New mutants in the file header not run (the merger runs mutants at the fold).
+- At 221cafeb4 plus the clearnpc anchor fix: saveguard 507/507 (includes sepsave), saveaudit, cloudinggates, savekept 29/29, travelhold 17/17, clearnpc, householdexempt exit 0. Package builds 1.67 and EA 1.69 exit 0 (not registered).
+- Manifest mutants and the new save-guard one run by hand: 16 killed; 'a good write does not clear it' (older mutant) survives saveguard, not looked into. Gate and game not run.
