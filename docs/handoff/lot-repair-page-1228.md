@@ -265,3 +265,12 @@ inventory [verified by reading]. NOT confirmed: which catalog product `"name": "
   files under `game-copy/*.lot-repair-page-1228[-ea169]`, builds.json rows (commit, sha256, lineage `lot-repair-page`),
   refs-resolve-check on both, repin and dry-run both queues, PLAN.md / fix-ledger if the gate asks. Then selftest-all,
   gate-check, push, mutants (merger), live runs.
+
+## Update 2026-12-28 (fourth review, 4 minors fixed; stopped at context cap before builds)
+- cccac4591, eff0a76e4, 66b382c71, a5267620b. saveguard 461/461, sepsave 1001, 41 shape checks, `selftest.exe --clouded`
+  PASS (`selftest-only.cmd out-1074`). New mutant lines not run (merger).
+- LEFT: all four builds are stale (registered at 5a3a9c7a, before these fixes). ASIs: `probe-out/build-ea2.cmd` and
+  `build-asi167.cmd` (outputs `probe-out/ea`, `probe-out/s167`). Packages: the ts3fixes build, EA with absolute
+  `TS3_REF_DIR` (game-copy/assemblies-ea169) and `TS3_BUILD_DIR`. Then stage `game-copy/*.lot-repair-page-1228[-ea169]`,
+  replace builds.json rows, refs-resolve-check both, builds self-check, check-docs-code, dry-run both queues. One build
+  at a time (measuring runs active).

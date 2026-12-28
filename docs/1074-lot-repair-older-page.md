@@ -97,11 +97,15 @@ a bad-marked lot is not re-clouded) [inferred].
 
 Third review (2026-12-28, four findings, not by the lane) fixed in 5c197e7d3, 8e3a575f0, f3e6f8132 and 038023c31: -7/-6
 retried, trip history on a first arrival, no older-page switch inside a save, 0-byte page is damaged. The locked
-older page retry (6dcd119d7) was read by the lane only. Known: a locked page is skipped when an even older readable one
-exists (`ClOlderPage`), so the restore then takes that older one.
+older page retry (6dcd119d7) was read by the lane only.
+
+Fourth review (2026-12-28, four minors), fixed in cccac4591, eff0a76e4, 66b382c71 and a5267620b: a newer older page that
+will not open is waited for, the readable older one is taken after the retries (op 26 census 2; pages of another game or
+build never cause a wait); a refusal inside the backoff is no retry; a current page locked at a retry is tried again;
+a -7/-6 that stays is told once and still retried.
 
 ## Tests
-saveguard 453/453, sepsave 1001, shape checks, `selftest.exe --clouded`. Mutants of the id list: see the handoff; others run at the
+saveguard 461/461, sepsave 1001, shape checks, `selftest.exe --clouded`. Mutants of the id list: see the handoff; others run at the
 fold. Game case (queues `lot-repair-page-1228-{steam167,ea169}.json`, repro `clouded-lot-repair-older-sv`, NOT RUN): a guitar
 is bought onto the lot, moved to a Sim inventory after the older page was written, the newest page damaged and repaired; after
 save and reload the lot holds as many objects as before the purchase and the inventory still holds the guitar. The
