@@ -267,3 +267,9 @@ Left before the gate: fresh agent runs `selftest-all.ts` (incremental) and `gate
   PLAN.md / fix-ledger.jsonl entry for this branch, top-level design doc with "pre-mortem" and "static review"
   (the text is in this handoff above; 106x numbers up to 1069 are taken on other branches).
 - Not pushed, no gate. game-copy in the worktree is a junction: remove the link before any worktree removal.
+
+## On master, 2026-12-28: done
+- Compiled (1.67, EA 1.69), registered `swrenew-master-1228[-ea169]` (builds.json `add`, no `register`: no auto-repin), queue `swrenew-boot-1228-master-ea` dry-run exit 0, NOT RUN. `faultHunt`: no user. PLAN, ledger, index, docs/12386 done.
+- `swrenew-boot-1227-rerun1-ea` had already run on 12-27 22:08 UTC: snb-off PASS, snb-on PASS (old branch builds).
+- Found: `build-fixes.ts` runs refs-resolve-check against the Steam assemblies even with `TS3_REF_DIR` set to EA; run it with `--game` for an EA package.
+- Left: review, gate, push, run the queue, fold. No selftest-all, gate or push done.

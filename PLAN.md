@@ -2494,6 +2494,8 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 
 ## Where things stand
 
+**SwRenew boot fix on master (2026-12-28, `bugfix/swrenew-on-master-1228`, needs review, gate, fold):** builds `swrenew-master-1228` and `-ea169`, queue `swrenew-boot-1228-master-ea` dry-run green, NOT RUN. The old branch queue `swrenew-boot-1227-rerun1-ea` passed both jobs in game. docs/12386. History below is the old branch.
+
 **SwRenew boot crash fixed (2026-12-27, `bugfix/swrenew-null-1227`, needs gate and fold):** an asi older than the fixes package made `NativeGateOff` add to a list that did not exist yet. The on-screen notice is kept for a later world load if `Show` throws. Builds `ts3native.asi.swrenew-null-1227-ea169` + `ts3fixes.package.swrenew-null2-1227-ea169`, queue `swrenew-boot-1227-ea` dry-run green, NOT RUN (snb-prefix PASS = reproduced). The crash signature is EA 1.69 only. Details: docs/handoff/swrenew-null-1227.md. **12-28:** `snb-on` FAILED because the parked `-1227-ea169` asi was a Steam build (fix not tested in game, no product fault shown). Real EA build `ts3native.asi.swrenew-null-1228-ea169`, rerun queue `swrenew-boot-1227-rerun1-ea` (dry run green, NOT RUN), needs a new gate. `builds.ts add` and the queue dry run now refuse a wrong-edition asi (docs/1014); 9 parked `-ea169` asis are Steam builds, including `mononull-1227-ea169` (pinned by `mono-null-ip-1227-ea`).
 
 - 2026-12-24 household leftovers (`feature/household-leftovers-1224`, needs fold): only household-owned things hold a lot; `cloudedleftovers` (default ON) returns them and deletes its trash (docs/2016 part 3). Built; targeted selftests only, last `selftest-all` not green, gate not run; **not run in game**; queue `household-leftovers-1224` not armed.
