@@ -61,7 +61,7 @@ namespace Ts3Fixes
             try
             {
                 MethodInfo m = typeof(Sims3.UI.GameEntry.EditTownInfoPanel).GetMethod("SwitchToClick", BindingFlags.Instance | BindingFlags.NonPublic);
-                Sims3.Gameplay.Function click = (Sims3.Gameplay.Function)Delegate.CreateDelegate(typeof(Sims3.Gameplay.Function), panel, m);
+                Sims3.Gameplay.Function click = (Sims3.Gameplay.Function)Bind(typeof(Sims3.Gameplay.Function), panel, m);
                 Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(click));
                 sFsDeferred = true;
                 return true;
