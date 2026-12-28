@@ -241,3 +241,14 @@ inventory [verified by reading]. NOT confirmed: which catalog product `"name": "
 - Both queues: second job `lot-repair-trip-*` (repro `clouded-lot-repair-trip-sv`). Dry-runs 11 + 13 ok, 0 warn, 0 fail.
   Not run in game. saveguard ok (40 shape checks) on the fixed source.
 - Left: selftest-all, gate-check, mutants (merger), push, live runs.
+
+## Update 2026-12-28 (third review fixes; stopped at context limit)
+- All 4 findings confirmed by reading and fixed, one commit each: -7/-6 retried (scan keeps to the page-in backoff
+  only for those); `IsTravelling` alone for the trip-history carry (`savedTravel` unchanged); no older-page switch while
+  `sSaveBarrier`; an existing 0-byte current page reads as BAD.
+- saveguard 449/449, 41 shape checks. Finding 2 is covered by a source shape check only (CloudedBorn.cs has no offline
+  compile). 0-byte: assert added in clouded-test.h; selftest.exe compiles (`probe-out/st-cc.cmd`), NOT run.
+- Still to do: run `probe-out/st-c.cmd`; rebuild EA and Steam (ASI and packages, both changed), stage, builds.json
+  (branch, commit, lineage), repin and dry-run the queues, refs-resolve-check, docs/1074 text for the four changes
+  and the static review, check the repro `clouded-lot-repair-older-sv` expectations against the no-switch-in-save rule.
+- Possible follow-up, not changed: rc -4 on the older page right after the switch (file locked) is still final.
