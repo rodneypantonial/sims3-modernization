@@ -154,12 +154,19 @@ static class T {
   static void WalkHandSave() {} static void CiTreeWatchLog(string s) {} static void CtsTick() {} static void CbEnsureLate(string s, bool b) {} static bool CbLive() { return true; }
   static long CbNowUs() { return 0; } static void CbWbdNote(Dictionary<ObjectGuid, bool> a, Dictionary<ObjectGuid, bool> b) {} static void SbAlive() { alive++; }
   static List<ObjectGuid> CbDropArchTwins(Lot l, ulong id) { return null; } static int CbWorldStartReplay(Lot l, uint f) { replays++; onReplay((ulong)f); return 0; }
+  static int cwt; static void CwtReplay(Lot l) { cwt++; }
   static int CbWbdLateKill(Lot l, CbCheck k) { return 0; } static int CbWbdSweep() { return 0; } static void ShortcutLog(string s) { Console.WriteLine(s); } static void CbDiag(string s) {}
   static CbCheck K(uint id) { CbCheck k = new CbCheck(); k.Id = id; k.Flags = id; sCbChecks.Add(k); return k; }
   ${body}
   static int Main() { ${main} }
 }`;
 behaviour('g11-alive', (body) => g1stubs(body, 'K(1); CbSaveFlush(false, true); return alive == 3 ? 0 : 1;'), flush, [['no-alive', swap(flush, 'SbAlive(); using', 'using')]]);
+
+// born rows flushed by a save get the world-type step too (CbRunChecks does); a pre-start lot had EA's own
+behaviour('flush-cwt', (body) => g1stubs(body, 'K(1); K(2).PreStart = true; CbSaveFlush(false, true); return replays == 2 && cwt == 1 ? 0 : 1;'), flush, [
+  ['no-cwt', swap(flush, 'if (!k.PreStart) CwtReplay(lot);', '')],
+  ['pre-start', swap(flush, 'if (!k.PreStart) CwtReplay(lot);', 'CwtReplay(lot);')],
+]);
 
 // ---- a save task destroyed in a yield goes no further: each broad catch lets ResetException through ----
 behaviour('reset-drain', (body) => g1stubs(body, 'K(1); Simulator.Boom = new Sims3.SimIFace.ResetException(); try { CbSaveFlush(false, true); return 1; } catch (Sims3.SimIFace.ResetException) {} Simulator.Boom = new InvalidOperationException(); CbSaveFlush(false, true); return 0;'), flush,
