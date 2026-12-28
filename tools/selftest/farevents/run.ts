@@ -169,6 +169,14 @@ if (!np.includes('|| r.Tried) return null;') || once < 0 || once > np.indexOf('s
 if (!np.slice(np.indexOf('static NpcParty FevNpcOwed('), np.indexOf('static bool sFev')).includes('if (FevNpcHhGuest(p)) return null;')) fail('npc party brought while a household guest is invited');
 if (!np.includes('child.GetType() != sFnWait || p.SomeGuestsHaveArrived ||') || np.includes('"PartyStartingSoon"')) fail('npc party bring outside WaitForSelectableGuestToArrive, or a second one');
 if (np.includes('ForcePlaceSim", place') || np.includes('PlaceHook') || !np.includes('Simulator.YieldingDisabled = true;') || !np.includes('Simulator.YieldingDisabled = yield;') || !np.includes('"fevnpc: yieldctx="')) fail('npc party bring may sleep, or the ForcePlaceSim hook is back');
+// EA's bring is never invoked in a yielding context, and the smoke fails without a bring
+const ctxStop = np.indexOf('if (ctx) return;');
+if (ctxStop < 0 || ['sFnGuests.SetValue(p, bring);', 'r.Tried = true;', 'sFnBring.Invoke(p, null);', 'r.Built = Math.Max('].some(a => np.indexOf(a) < ctxStop)) fail('npc party bring in a yielding context');
+if (!np.includes('"fevnpc: brought="')) fail('npc party bring is not logged');
+const smoke = JSON.parse(read('tools', 'harness', 'queues', 'far-events-npcparty-smoke-ea169.json'));
+if (!smoke.jobs.some((j: any) => j.logRequire?.['fevnpc: brought=[1-9]'])) fail('the smoke passes with no bring');
+// a held stage already shown gives its hidden bodies back when nobody looks
+if (!fe.includes('if (st.Shown) FevWithdraw(st, "away", 0); else FevLookAway(st); continue; }')) fail('hidden bodies stay on a shown lot');
 for (const a of ['DoDisplayInvitation', '"Pulse"', 'AlarmManager', '.Exit();\n                PatchCounters'])
   if (np.includes(a)) fail('npc party writes EA state: ' + a);
 console.log(`farevents ok (${mutants.length} mutants killed, switches default off)`);

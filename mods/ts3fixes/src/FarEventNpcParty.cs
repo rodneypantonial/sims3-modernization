@@ -167,6 +167,7 @@ namespace Ts3Fixes
         // unknown-scope guest is never in it (no teleport).
         // mutant: ["household guest teleported", "if (IsPlayerDesc(d)) { PatchCounters", "if (false) { PatchCounters"]
         // mutant: ["brought over the cap", "if (pass == 1 && bring.Count >= room)", "if (false)"]
+        // mutant: ["invoked in a yielding context", "if (ctx) return;", ""]
         // mutant: ["guests a sim step late", "sFnBring.Invoke(p, null);", "Simulator.AddObject(new OneShotFunction((Function)Bind(typeof(Function), p, sFnBring)));"]
         static void FevNpcBring(FevRec r)
         {
@@ -186,13 +187,15 @@ namespace Ts3Fixes
                     bring.Add(d);
                 }
                 if (bring.Count == 0) return;    // an empty EA bring could still move the party on, without its guests
-                r.Built = Math.Max(r.Built, bring.Count + (r.Host != 0 ? 1 : 0));    // the host is a body too
                 bool yield = Simulator.YieldingDisabled;
                 try
                 {
                     Simulator.YieldingDisabled = true;
-                    string line = "fevnpc: yieldctx=" + (Simulator.CheckYieldingContext(false) ? 1 : 0);    // 1 = the smoke queue fails
+                    bool ctx = Simulator.CheckYieldingContext(false);
+                    string line = "fevnpc: yieldctx=" + (ctx ? 1 : 0);    // 1 = the smoke queue fails
                     AppliedLog().Add("tuned: " + line); DiagLine(line);
+                    if (ctx) return;    // EA would sleep with our frame on the stack: not invoked, not Tried
+                    r.Built = Math.Max(r.Built, bring.Count + (r.Host != 0 ? 1 : 0));    // the host is a body too
                     sFnGuests.SetValue(p, bring);
                     r.Tried = true;    // a throw or a party left waiting is not retried: EA does not either
                     sFnBring.Invoke(p, null);
@@ -204,6 +207,8 @@ namespace Ts3Fixes
                 }
                 if (p.Child != null && p.Child.GetType() == sFnWait) { PatchCounters()[kFevNpcPartySlot + 5]++; return; }
                 PatchCounters()[kFevNpcPartySlot + 1]++;
+                string done = "fevnpc: brought=" + bring.Count;    // the smoke queue requires one
+                AppliedLog().Add("tuned: " + done); DiagLine(done);
             }
             catch (Exception e) { PatchCounters()[kFevNpcPartySlot + 5]++; FevFail("npc party bring", e); }
         }

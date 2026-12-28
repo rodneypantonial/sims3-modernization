@@ -35,10 +35,18 @@
         "repro": "far-events-npcparty-unseen-sv"
       },
       "regexCases": {
-        "fevnpc: yieldctx=1": { "match": ["ts3fixes: fevnpc: yieldctx=1"], "noMatch": ["ts3fixes: fevnpc: yieldctx=0"] },
+        "fevnpc: yieldctx=1": {
+          "match": [
+            "ts3fixes: fevnpc: yieldctx=1"
+          ],
+          "noMatch": [
+            "ts3fixes: fevnpc: yieldctx=0"
+          ]
+        },
         "farevents: .* MISSING": {
           "match": [
-            "ts3fixes: farevents: save hook missing, off MISSING"
+            "ts3fixes: farevents: save hook missing, off MISSING",
+            "ts3fixes: farevents: stage step threw NullReferenceException MISSING"
           ],
           "noMatch": [
             "ts3fixes: farevents: HOLD-FAILED EA still runs it lot=0x0908001F397A8970 kind=NpcParty"
@@ -74,7 +82,8 @@
         "repro": "far-events-npcparty-ea169-sv"
       },
       "logRequire": {
-        "farevents: order (load-scan|late-load) t=[0-9]+ household=\\w+ records=[1-9]": 1
+        "farevents: order (load-scan|late-load) t=[0-9]+ household=\\w+ records=[1-9]": 1,
+        "fevnpc: brought=[1-9]": 1
       },
       "regexCases": {
         "farevents: order (load-scan|late-load) t=[0-9]+ household=\\w+ records=[1-9]": {
@@ -85,13 +94,29 @@
             "ts3fixes: farevents: order load-scan t=1234 household=True records=0 held=0"
           ]
         },
-        "fevnpc: yieldctx=1": { "match": ["ts3fixes: fevnpc: yieldctx=1"], "noMatch": ["ts3fixes: fevnpc: yieldctx=0"] },
+        "fevnpc: yieldctx=1": {
+          "match": [
+            "ts3fixes: fevnpc: yieldctx=1"
+          ],
+          "noMatch": [
+            "ts3fixes: fevnpc: yieldctx=0"
+          ]
+        },
         "farevents: .* MISSING": {
           "match": [
-            "ts3fixes: farevents: save hook missing, off MISSING"
+            "ts3fixes: farevents: save hook missing, off MISSING",
+            "ts3fixes: farevents: stage step threw NullReferenceException MISSING"
           ],
           "noMatch": [
             "ts3fixes: farevents: HOLD-FAILED EA still runs it lot=0x0908001F397A8970 kind=NpcParty"
+          ]
+        },
+        "fevnpc: brought=[1-9]": {
+          "match": [
+            "ts3fixes: fevnpc: brought=3"
+          ],
+          "noMatch": [
+            "ts3fixes: fevnpc: brought=0"
           ]
         }
       }

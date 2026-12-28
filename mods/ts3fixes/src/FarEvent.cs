@@ -701,7 +701,9 @@ namespace Ts3Fixes
                         {
                             if (SimClock.CurrentTicks >= st.R.End) { FevEndMidBuild(st); continue; }
                             if (FevHh(st.R)) { st.Done = true; continue; }      // a household Sim got involved: EA's event, live
-                            if (!HlCamNear(LotManager.GetLot(p.Key))) { FevLookAway(st); continue; }
+                            // already shown (a household order released it, then cancelled): the hidden bodies are given back now
+                            // mutant: ["hidden bodies stay on a shown lot", "if (st.Shown) FevWithdraw(st, \"away\", 0); else ", ""]
+                            if (!HlCamNear(LotManager.GetLot(p.Key))) { if (st.Shown) FevWithdraw(st, "away", 0); else FevLookAway(st); continue; }
                             if (st.Away) { st.Away = false; st.Next = st.Tries = 0; FevClaimAll(st.R, st.R.End); }
                         }
                         st.SpentUs += step;
