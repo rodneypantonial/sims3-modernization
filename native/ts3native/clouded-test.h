@@ -431,6 +431,9 @@ static void TestClPend() {
     // save, reload: the lot reads whole against the lossy save, the mark and the older page stay
     ClBadSet(L1, true), ClQuitImpl(), g_clLive = true, wcscpy_s(g_clSrc, L"C:\\none\\Pend Test.world");
     ClBadSet(L1, false), lots(0), assert(ClBadAsk(L1) == 1 && ClPruneRun(dir, g_clSet, 0, true, &hash) == 0 && there(p2));
+    // a whole load of an older page proves nothing about the newer, damaged one; one of the row's own page does
+    lots(1), g_clOlderIn = L1, ClDoneImpl(L1, 0, 1), assert(!ClBadProven(L1));
+    lots(1), g_clOlderIn = 0, ClDoneImpl(L1, 0, 1), assert(ClBadProven(L1));
     ClBadProve(L1), ClBadSet(L1, false), assert(!ClBadAsk(L1));  // a load from the older page clears it
     // a result from before the source was read says nothing about it
     for (int rc : {-1, -2, -3, -5, -8, -13}) lots(1), ClDoneImpl(L1, rc, 0), assert(!ClBad(dir, L1));
@@ -620,6 +623,56 @@ static void TestClPend() {
                 g_clStale[0].until = 1;
                 assert(!ClStaleHold(L1) && ClStaleOf(L1) == 3 && ClOlderRow(g_clSet[g_clSetN - 1]) && !ClStaleHold(L1) && there(k) && there(r1));
                 unlock(), idle();
+            }
+            {   // the hold in detail: who asks it, how long it lasts, what ends it
+                static u8 hwm[0x100];
+                static DWORD hwpp;
+                const DWORD hpp0 = CL_WM_PP;
+                hwpp = (DWORD)(uintptr_t)hwm, hwm[0x41] = 1;
+                auto prep = [&] { static ClPrep hp; CL_WM_PP = (DWORD)(uintptr_t)&hwpp; const int r = ClPageInPrep(L1, hp); CL_WM_PP = hpp0; return r; };  // a live world for the page-in only
+                const ClLot hrow = {L1, 5, 9, 0, ClPageRowFlags(false), 0, 0, 2};
+                auto locked = [&] { twin(), age(p1, 11), age(c1, 11), lock(), assert(open(12) == 1), g_clSet[g_clSetN++] = hrow; };
+                locked();
+                assert(prep() == -8 && g_clStale[0].wait);  // the page-in asks the hold (without it: page 2 is not there, -4)
+                const ULONGLONG hend = g_clStale[0].until, hleft = hend - GetTickCount64();
+                assert(hleft > 20000 && hleft <= 30000);
+                Sleep(30), assert(ClStaleHold(L1) && g_clStale[0].until == hend);  // a later ask does not move the end
+                g_clSwap = ClSrcSwap{L1, 2, 5}, assert(prep() != -8);  // a load switched to the older page never waits
+                ULONGLONG hbest = ~0ull;
+                for (int i = 0; i < 3; i++) {
+                    const ULONGLONG ht = GetTickCount64();
+                    ClStaleHold(L1);
+                    if (GetTickCount64() - ht < hbest) hbest = GetTickCount64() - ht;
+                }
+                assert(hbest < 200);  // one try: the scan's 250 ms wait is not used here
+                g_clSet[g_clSetN - 1].gen = 3, assert(!ClStaleHold(L1)), g_clSet[g_clSetN - 1].gen = 2;  // the row names the newest page: not held
+                g_clStale[0].badGen = 7, assert(ClStaleHold(L1) && g_clStale[0].badGen == 7), g_clStale[0].badGen = 0;
+                unlock(), DeleteFileW(p1), DeleteFileW(h1), DeleteFileW(c1), DeleteFileW(ch1);
+                assert(ClStaleHold(L1) && g_clStale[0].gen == 3 && g_clStale[0].until == hend);  // nothing to read: what was known stays
+                // past the ceiling the lot is done: a page that is free later is not taken over a lot that is in
+                locked(), assert(ClStaleHold(L1)), g_clStale[0].until = 1, assert(!ClStaleHold(L1)), unlock();
+                assert(!ClStaleHold(L1) && g_clSet[g_clSetN - 1].gen == 2 && ClStaleOf(L1) == 3), idle();
+                g_clLive = false, assert(ClOpenImpl() == -1 && !g_clStaleN), g_clLive = true;  // another world: none of it
+                // the retry mark: two times, then one clock per save, the last 16
+                ULONGLONG rm[CL_RETRY_N + 2];
+                DeleteFileW(r1), locked(), assert(ClRetryRead(r1, rm) == 2);
+                const ULONGLONG rm0 = rm[0], rm1 = rm[1];
+                const ClU64 rt = g_clTicks;
+                ClStaleCarry(dir, &hrow, 1), ClStaleCarry(dir, &hrow, 1), assert(ClRetryRead(r1, rm) == 3 && rm[2] == rt);  // one save, one clock
+                g_clTicks = 0, ClStaleCarry(dir, &hrow, 1), assert(ClRetryRead(r1, rm) == 3);
+                ClLot hnew = hrow;
+                hnew.gen = 3, g_clTicks = rt + 1, ClStaleCarry(dir, &hnew, 1), assert(ClRetryRead(r1, rm) == 3);  // that save has the page itself
+                for (int i = 1; i <= 20; i++) g_clTicks = rt + i, ClStaleCarry(dir, &hrow, 1);
+                g_clTicks = rt;
+                assert(ClRetryRead(r1, rm) == CL_RETRY_N && rm[0] == rm0 && rm[1] == rm1 && rm[2] == rt + 5 && rm[CL_RETRY_N - 1] == rt + 20);
+                assert(open(12) == 1 && ClRetryRead(r1, rm) == CL_RETRY_N);  // the same save, still locked: the clocks stay
+                unlock(), DeleteFileW(r1), age(p1, 11), age(c1, 11), assert(open(12) == 2 && !there(r1)), idle();  // a page read whole needs no mark
+                locked(), assert(ClManifestWrite() >= 1 && ClRetryRead(r1, rm) == 3 && rm[2] == g_clTicks), CoDrain("test");  // a written save carries it
+                unlock(), idle();
+                rm[0] = rm[1] = 1, rm[CL_RETRY_N] = 2;  // a damaged mark is none
+                for (DWORD len : {(DWORD)8, (DWORD)12, (DWORD)20, (DWORD)(CL_RETRY_N * 8 + 8)}) assert(ClWriteAll(r1, rm, len) && !ClRetryRead(r1, rm));
+                DeleteFileW(r1), DeleteFileW(k);
+                assert(!ClLocked(ERROR_FILE_NOT_FOUND) && !ClLocked(ERROR_PATH_NOT_FOUND) && !ClLocked(0));  // not there is not locked
             }
             {   // a newer page of another game is not damaged: it keeps its place, the older one is not restored
                 wipe(), manifest(txt, L2, 0x77), page(11);
