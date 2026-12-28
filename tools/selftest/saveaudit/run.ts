@@ -622,7 +622,7 @@ static class T {
   static Dictionary<string, int> sSgTold = new Dictionary<string, int>(); static int sSgSave = 1; static string sSgName = "a";
   static bool sSgNoRun; static Dictionary<string, bool> sSgNoCopy = new Dictionary<string, bool>(); static bool SgStrictNative() { return true; } static void SgDisarm() {} static void SgCopyLoaded(string k) {}
   static bool CbLive() { return true; } static string SgTripSave() { return "a.sims3"; } static void SgThrew(int a, string b, Exception x) {} static void SgNotice(string s) {} static string said = ""; static void SgSay(string s) { said += s; } static Dictionary<ulong, bool> sSgCopyTold = new Dictionary<ulong, bool>(); static void ShortcutLog(string s) {} static void DiagLine(string s) {} static int[] PatchCounters() { return new int[10000]; }
-  static string order = ""; static void BuDestroyAtWrite() { order += "D"; }
+  static string order = ""; static void BuDestroyAtWrite() { order += "D"; } static void SgUnsureCopy(bool travel) { }
   ${body}
   static string Write(bool travel, string kind, bool listed) { CloudedIc.Arm = 1; CloudedIc.Res = -1; sSgKeepShort.Clear(); if (listed) sSgKeepShort.Add(new SgEntry()); order = ""; SgKeepWrite(travel, kind, delegate { order += "W"; return 5; }); return order; }
   static bool Marked(bool travel, int arm, int res, uint w) { CloudedIc.Arm = arm; CloudedIc.Res = res; sBuKept.Clear(); sSgKeepUrn.Add(1); SgKeepWrite(travel, "x", delegate { return w; }); return sBuKept.ContainsKey(1); }
