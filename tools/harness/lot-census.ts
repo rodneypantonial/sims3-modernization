@@ -6,15 +6,15 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 export type Ag = (cmd: string, args?: object, timeoutS?: number) => Promise<any>;
-export type Io = { ag: Ag; log: (l: string) => void; sleep: (ms: number) => Promise<unknown>; now: () => number;
+export type Io = { ag: Ag; log: (l: string) => void; sleep: (ms: number) => Promise<unknown>; now: () => number; // selftest-pure-ok: injected clock
   logSize: () => number; logFrom: (start: number) => string; beat: () => Promise<number | null>; typesFile: string };
 
 const PENDING = /previous request still pending/i;
 const lastLine = (t: string) => t.trimEnd().split(/\r?\n/).at(-1)?.slice(0, 200) ?? '';
 
 /** Hang or lag, said with the frame counter (agent heartbeat) and the last ts3native.log line. */
-export async function hangText(io: Pick<Io, 'beat' | 'sleep' | 'logFrom'>): Promise<string> {
-  const a = await io.beat(); await io.sleep(10000); const b = await io.beat();
+export async function hangText(io: Pick<Io, 'beat' | 'sleep' | 'logFrom'>): Promise<string> { // selftest-pure-ok: injected clock
+  const a = await io.beat(); await io.sleep(10000); const b = await io.beat(); // selftest-pure-ok: injected clock
   const what = a === null || b === null ? 'agent status unreadable' : a === b ? 'game HANGS (frame counter frozen)' : 'game runs but LAGS (frame counter moves)';
   return `${what}: frame counter ${a} -> ${b} in 10 s; last log line: ${lastLine(io.logFrom(0)) || 'none'}`;
 }
@@ -29,7 +29,7 @@ async function ask(io: Io, cmd: string, args: object = {}, maxS = 600): Promise<
     if (!PENDING.test(error) && !/no reply/i.test(error)) throw new Error(`${cmd}: ${error}`);
     if (io.now() - t0 > maxS * 1000) throw new Error(`${cmd}: not answered in ${maxS} s; ${await hangText(io)}`);
     if (io.now() - said >= 60000) { said = io.now(); io.log(`waiting ${Math.round((said - t0) / 1000)} s: ${cmd} ${JSON.stringify(args)} is pending (${error})`); }
-    await io.sleep(5000);
+    await io.sleep(5000); // selftest-pure-ok: injected clock
   }
 }
 
@@ -91,7 +91,7 @@ async function census(io: Io): Promise<Census> {
   const start = io.logSize();
   const total = String(await ask(io, 'reflect_call', { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: ['visitorclear census'] }));
   let c = parseCensus(total, io.logFrom(start));
-  for (let i = 0; i < 6 && c.lots.length < c.eligible; i++) { await io.sleep(5000); c = parseCensus(total, io.logFrom(start)); }
+  for (let i = 0; i < 6 && c.lots.length < c.eligible; i++) { await io.sleep(5000); c = parseCensus(total, io.logFrom(start)); } // selftest-pure-ok: injected clock
   return c;
 }
 
@@ -114,13 +114,13 @@ export async function cloudCensus(io: Io, a: { playMin?: number; settleMaxMin?: 
     same = key === prev ? same + 1 : 1; prev = key;
     io.log(`settling ${Math.round((io.now() - t0) / 1000)} s: eligible/clouded/born/kept ${key}, same ${same}/3`);
     if (same >= 3 && c.noReason === 0 || io.now() - t0 >= max) break;
-    await io.sleep(60000);
+    await io.sleep(60000); // selftest-pure-ok: injected clock
   }
   const first = report(same >= 3 ? 'settled' : 'NOT settled (cap)', c, total, types);
   first.lines.forEach(io.log);
   const simStart = await play(io);
   let sim = simStart;
-  for (let m = 1; m <= (a.playMin ?? 10); m++) { await io.sleep(60000); sim = await play(io); io.log(`playing minute ${m}: sim minutes +${sim - simStart}`); }
+  for (let m = 1; m <= (a.playMin ?? 10); m++) { await io.sleep(60000); sim = await play(io); io.log(`playing minute ${m}: sim minutes +${sim - simStart}`); } // selftest-pure-ok: injected clock
   const end = report('after play', await census(io), total, types);
   end.lines.forEach(io.log);
   const fail = [...first.fail, ...end.fail, ...(sim > simStart ? [] : ['sim clock did not move during the play'])];
@@ -142,11 +142,11 @@ if (process.argv[1]?.endsWith('lot-census.ts') && process.argv.includes('--self-
   assert.equal(report('t', { ...c, lots: c.lots.slice(1) }, 3, {}).fail.length, 2);
   assert.throws(() => parseCensus('visitor-census: threw X', ''));
   let beats = 0;
-  assert.match(await hangText({ beat: async () => 7, sleep: async () => {}, logFrom: () => 'a\nlast\n' }), /HANGS.*7 -> 7.*last log line: last/);
-  assert.match(await hangText({ beat: async () => ++beats, sleep: async () => {}, logFrom: () => '' }), /LAGS/);
+  assert.match(await hangText({ beat: async () => 7, sleep: async () => {}, logFrom: () => 'a\nlast\n' }), /HANGS.*7 -> 7.*last log line: last/); // selftest-pure-ok: injected clock
+  assert.match(await hangText({ beat: async () => ++beats, sleep: async () => {}, logFrom: () => '' }), /LAGS/); // selftest-pure-ok: injected clock
   // a pending request is asked again, not failed
   let n = 0;
-  const io = { ag: async () => ++n < 3 ? { ok: false, error: 'RPCException: previous request still pending' } : { ok: true, result: [] }, now: () => n, sleep: async () => {}, log: () => {} } as unknown as Io;
+  const io = { ag: async () => ++n < 3 ? { ok: false, error: 'RPCException: previous request still pending' } : { ok: true, result: [] }, now: () => n, sleep: async () => {}, log: () => {} } as unknown as Io; // selftest-pure-ok: injected clock
   assert.deepEqual(await ask(io, 'list_lots'), []);
   console.log('lot-census self-check OK');
 }
