@@ -165,3 +165,9 @@ Guitar check (static): `buy_object` returns `id` as decimal (Util.cs:30) and `@o
 steps are guarded by a hollow `until`, so a refusal cannot pass; docs/668 shows a guitar made and added to a Sim
 inventory [verified by reading]. NOT confirmed: which catalog product `"name": "guitar"` matches first (substring of
 `CatalogName`, no other repro uses it); a non-instrument match would end as a visible FAIL, not a false PASS.
+
+## Update 2026-12-28 (finding 1 fixed)
+- Page history built (docs/1074 "Which older pages may be used"): `g_clHist`, `born.<ticks>.<crc>.hist`, filter in
+  `ClOlderPage`. `ClNewerBuild` needed no change: it reads the loaded manifest's rows, and a history page is an ancestor.
+- Tests in `TestClSource`; mutant "any lower generation counts as older".
+- Findings 2 to 6 and the builds are still open. Registered builds predate this fix.

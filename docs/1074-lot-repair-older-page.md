@@ -13,6 +13,20 @@ Branch `feature/lot-repair-page-1228`. Selftests only, NOT RUN in game. Switch `
 5. Loaded: counter 9998, notice "restored from an older copy", not judged against the newest census. No older page: notice.
    A load from an older page never clears the bad mark, so the damaged page is never pruned [verified: ClBadProve guard].
 
+## Which older pages may be used (page history)
+A lower generation alone is not older: it can come from a later save or an abandoned, unsaved session, and loading it doubles
+objects. A repair uses only pages named by the loaded save's own history or written since it was loaded; anything else counts
+as not there (today's "no older copy" notice, pages kept, nothing refused). [verified: offline `--clouded` cases and one mutant]
+- Sidecar `born.<ticks>.<manifest crc>.hist` beside each manifest (lot, generation, page CRC; newest 8 per lot), written at
+  each save before the manifest. Older builds ignore it; nothing goes into the save.
+- A load reads it only for its own save's manifest (same clock). Save As and a renamed copy: same clock, same history. EA's
+  `.backup`: the older save's own history.
+- History file missing (save from an older build), damaged, or manifest taken from another clock (trip, clock gap): only the
+  pages that manifest itself loads, plus pages written afterwards in the session. So a lot whose current page is already
+  damaged at load is not restored; the player gets the notice and plays on.
+- shortcut: a trip (and the return home) drops the history of older pages. Keeping it needs a travel-aware hand-over.
+- Page written but game stopped before the save: not in any history.
+
 ## Records skipped in an older-page load
 An older page can hold objects that left the lot after it was written; loading them again would double them.
 - Live skip: a record whose object id is live off the lot is not created; the parent rows of its children are dropped with it

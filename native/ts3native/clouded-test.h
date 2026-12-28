@@ -464,7 +464,7 @@ static void TestClSource() {
         assert(h != INVALID_HANDLE_VALUE && WriteFile(h, d, n, &w, NULL) && w == n);
         CloseHandle(h);
     };
-    auto page = [&](DWORD gen, DWORD count, bool damaged, DWORD stamp) {
+    auto page = [&](DWORD gen, DWORD count, bool damaged, DWORD stamp, bool listed = true) {
         static u8 pkg[64];
         memset(pkg, (int)gen, sizeof pkg);
         ClPageHdr h = {};
@@ -474,6 +474,7 @@ static void TestClSource() {
         wchar_t name[40], f[MAX_PATH];
         ClPageName(name, 40, 0x61, gen), _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name);
         put(f, pkg, sizeof pkg), wcscat_s(f, L".hdr"), put(f, &h, sizeof h);
+        if (listed) ClHistAdd(0x61, gen, h.pkgCrc);
     };
     memset(&g_clSet[0], 0, sizeof g_clSet[0]), g_clSet[0].id = 0x61, g_clSet[0].flags = CL_PAGED, g_clSet[0].gen = 3, g_clSet[0].count = 5, g_clSetN = 1;
     const ClLot row = g_clSet[0];
@@ -528,6 +529,75 @@ static void TestClSource() {
     g_clSrcSize++, assert(ClSourceAsk(0x61, CL_ASK_CURRENT, false) == CL_SRC_UNREADABLE);
     g_clSrc[0] = 0, assert(ClSourceAsk(0x61, CL_ASK_CURRENT, false) == CL_SRC_NONE);
     wcscpy_s(g_clSrc, src0), g_clSrcSize = sz0, g_clSrcTime = tm0;
+    // docs/1074 page history. S1 names gen 1, a later save S2 gen 2, gen 3 is written after loading a save, gen 5 never saved
+    {
+        const ClU64 ticks0 = g_clTicks;
+        auto save = [&](ClU64 ticks, DWORD gen) {  // the two files a save leaves; returns the history's path in hist
+            ClLot r = row;
+            r.gen = gen;
+            char mbuf[600];
+            const int len = ClFormat(mbuf, sizeof mbuf, g_clGuid, ticks, 1, 1, L"C:\\none\\n1.world", &r, 1);
+            assert(len > 0);
+            ClHistWrite(dir, ticks, mbuf, (DWORD)len);
+            wchar_t f[MAX_PATH];
+            _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, ticks), put(f, mbuf, (DWORD)len);
+            static wchar_t hist[MAX_PATH];
+            ClHistPath(hist, dir, ticks, mbuf, (DWORD)len);
+            return hist;
+        };
+        // loads the save of that clock, then the lot's current page is `cur`; the generation a repair would read, 0 = none
+        auto older = [&](ClU64 ticks, DWORD cur, DWORD written) {
+            ClQuitImpl();
+            g_clLive = true, g_clTicks = ticks, g_clOlderOk = true;
+            ClOpenImpl();
+            if (written) ClHistAdd(0x61, written, ClHistPageCrc(dir, 0x61, written));  // what a re-cloud of this session adds
+            g_clSet[0] = row, g_clSet[0].gen = cur, g_clSetN = 1;
+            return ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_OLDER ? g_clSwap.gen : 0u;
+        };
+        ClQuitImpl(), g_clLive = true;
+        for (DWORD g = 1; g <= 5; g++) page(g, 5 + g, g == 3, ClStamp(), false);
+        ClHistAdd(0x61, 1, ClHistPageCrc(dir, 0x61, 1));
+        wchar_t h1[MAX_PATH], h2[MAX_PATH];
+        wcscpy_s(h1, save(0x100, 1));
+        // second save of the session: its own list, the first one stays
+        ClHistAdd(0x61, 2, ClHistPageCrc(dir, 0x61, 2));
+        wcscpy_s(h2, save(0x200, 2));
+        assert(wcscmp(h1, h2) && GetFileAttributesW(h1) != INVALID_FILE_ATTRIBUTES);
+        assert(older(0x100, 3, 3) == 1);  // the blocker: S2's gen 2 is not this save's (any name: saves are keyed by clock)
+        assert(older(0x100, 4, 4) == 1);  // nor an abandoned session's gen 3 or an unsaved (crashed) write
+        assert(older(0x200, 4, 4) == 2);
+        assert(older(0x100, 1, 0) == 0);  // no older page in this history, though lower numbers would not exist anyway
+        assert(older(0x200, 6, 0) == 2);  // never the unsaved gen 5 / 4
+        assert(older(0x250, 4, 0) == 2 && older(0x250, 2, 0) == 0);  // trip, clock gap: the fallback's own page, not its history
+        // history damaged, or missing (a save of an older build): only the pages the manifest itself loads
+        static const u8 junk[20] = {1};
+        put(h2, junk, sizeof junk);
+        assert(older(0x200, 4, 0) == 2 && older(0x200, 2, 0) == 0);
+        DeleteFileW(h2);
+        assert(older(0x200, 2, 0) == 0 && older(0x200, 4, 4) == 2);
+        // a number used again for another page is not the listed one
+        ClQuitImpl(), g_clLive = true, g_clTicks = 0x100, ClOpenImpl();
+        ClHistAdd(0x61, 2, 1);
+        g_clSet[0] = row, g_clSet[0].gen = 3, g_clSetN = 1;
+        assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_OLDER && g_clSwap.gen == 1);
+        // the save itself writes the list, under the manifest's own crc
+        ClQuitImpl(), g_clLive = true, g_clTicks = 0x300;
+        ClHistAdd(0x61, 1, 1), ClLedger(true), g_clSrc[0] = 0;
+        assert(ClManifestPrepare() == 1);
+        wchar_t pat[MAX_PATH];
+        _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\born.0000000000000300.*.hist", dir);
+        assert(GetFileAttributesW(pat) == INVALID_FILE_ATTRIBUTES);  // a wildcard is no path
+        WIN32_FIND_DATAW fd;
+        HANDLE fh = FindFirstFileW(pat, &fd);
+        assert(fh != INVALID_HANDLE_VALUE);
+        FindClose(fh);
+        // per lot the newest eight
+        ClQuitImpl(), g_clLive = true;
+        for (DWORD g = 1; g <= 9; g++) ClHistAdd(0x61, g, g);
+        assert(g_clHistN == CL_HIST_PER_LOT && !ClHistHas(0x61, 1, 1) && ClHistHas(0x61, 9, 9));
+        ClQuitImpl();
+        g_clTicks = ticks0, g_clLive = true;
+    }
     memcpy(g_clSet, set0, sizeof set0), g_clSetN = n0, g_clLive = live0, g_clGuid = guid0, CL_WM_PP = pp0;
     memcpy(g_clWorld, world0, sizeof world0), wcscpy_s(g_clRoot, root0), RemoveTree(tmp);
 }

@@ -769,6 +769,72 @@ static void ClBadWrite(const wchar_t* dir, ClU64 id, bool bad) {
 // no save has listed it yet). A manifest that cannot be read keeps every page (fails safe: nothing a save may need is deleted).
 // docs/395: `live` = the live set at the call (the worker gets a copy); apply false = dry run (nothing deleted, the sim thread's
 // verify side); returns the pages deleted (or that would be), *hash = FNV of their names in directory order
+// docs/1074 page history: the pages this session may repair a lot from, per lot: those the loaded save's history named and those
+// written since it was loaded. A lower generation alone can be a later save's or an abandoned session's page (objects would
+// double). Beside each manifest as born.<ticks>.<manifest crc>.hist (older builds do not look at it): the crc in the name ties a
+// list to the manifest it was written with, so a stale or half-written one is never read and none is overwritten by another.
+static const int CL_HIST_PER_LOT = 8, CL_HIST = CL_MAX * CL_HIST_PER_LOT;
+struct ClHist { ClU64 id; DWORD gen, crc; };
+static ClHist g_clHist[CL_HIST];
+static int g_clHistN;
+static void ClHistAdd(ClU64 id, DWORD gen, DWORD crc) {
+    int of = 0, old = -1;
+    for (int i = 0; i < g_clHistN; i++) {
+        if (g_clHist[i].id != id) continue;
+        if (g_clHist[i].gen == gen && g_clHist[i].crc == crc) return;
+        if (!of++) old = i;
+    }
+    if (of >= CL_HIST_PER_LOT || g_clHistN == CL_HIST) {
+        const int at = of >= CL_HIST_PER_LOT ? old : 0;
+        memmove(g_clHist + at, g_clHist + at + 1, (--g_clHistN - at) * sizeof(ClHist));
+    }
+    g_clHist[g_clHistN++] = {id, gen, crc};
+}
+// crc 0 = the page's header cannot be read: the name alone matches, and the page is then never loadable
+static bool ClHistHas(ClU64 id, DWORD gen, DWORD crc) {
+    for (int i = 0; i < g_clHistN; i++)
+        if (g_clHist[i].id == id && g_clHist[i].gen == gen && (!crc || g_clHist[i].crc == crc)) return true;
+    return false;
+}
+static DWORD ClHistPageCrc(const wchar_t* dir, ClU64 id, DWORD gen) {
+    wchar_t name[40], f[MAX_PATH];
+    ClPageName(name, 40, id, gen), _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s.hdr", dir, name);
+    DWORD n = 0;
+    u8* h = ClReadAll(f, &n);
+    const DWORD crc = h && n == sizeof(ClPageHdr) ? ((const ClPageHdr*)h)->pkgCrc : 0;
+    free(h);
+    return crc;
+}
+static void ClHistPath(wchar_t* out, const wchar_t* dir, ClU64 ticks, const void* man, DWORD len) {
+    _snwprintf_s(out, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.%08lx.hist", dir, ticks, ClCrc32((const u8*)man, len));
+}
+static const DWORD CL_HIST_MAGIC = 0x31484C43;  // "CLH1": magic, count, entries, crc of all before it
+static void ClHistWrite(const wchar_t* dir, ClU64 ticks, const void* man, DWORD len) {
+    if (!g_clHistN) return;
+    static u8 buf[12 + sizeof g_clHist];
+    const DWORD n = 8 + g_clHistN * sizeof(ClHist);
+    memcpy(buf, &CL_HIST_MAGIC, 4), memcpy(buf + 4, &g_clHistN, 4), memcpy(buf + 8, g_clHist, n - 8);
+    const DWORD crc = ClCrc32(buf, n);
+    memcpy(buf + n, &crc, 4);
+    wchar_t f[MAX_PATH];
+    ClHistPath(f, dir, ticks, man, len);
+    if (!ClWriteAll(f, buf, n + 4, true)) Log("clouded: page history %S not written (error %lu): no older-page repair after loading this save", ClRel(f), GetLastError());
+}
+static void ClHistRead(const wchar_t* dir, ClU64 ticks, const void* man, DWORD len) {
+    wchar_t f[MAX_PATH];
+    ClHistPath(f, dir, ticks, man, len);
+    DWORD n = 0, k = 0, magic = 0, crc = 0;
+    u8* p = ClReadAll(f, &n);
+    if (p && n >= 12) memcpy(&magic, p, 4), memcpy(&k, p + 4, 4), memcpy(&crc, p + n - 4, 4);
+    if (magic == CL_HIST_MAGIC && k <= CL_HIST && n == 12 + k * sizeof(ClHist) && crc == ClCrc32(p, n - 4)) {
+        for (DWORD i = 0; i < k; i++) {
+            ClHist e;
+            memcpy(&e, p + 8 + i * sizeof e, sizeof e);
+            ClHistAdd(e.id, e.gen, e.crc);
+        }
+    } else Log("clouded: no usable page history %S: older pages of this save are not used for repair", ClRel(f));
+    free(p);
+}
 static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool apply, DWORD* hash) {
     *hash = 2166136261u;
     ClU64 bad[CL_MAX];
@@ -2743,6 +2809,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     g_clGen++;
     ClLqPub(g_clSet, g_clSetN);
     row.id = id, row.count = (DWORD)count, row.census = census, row.worth = 0, row.ext = 0, row.flags = ClPageRowFlags(keeps), row.defer = sameOk ? CL_SAME : 0, row.gen = g_clOut.gen;
+    ClHistAdd(id, g_clOut.gen, crc);
     if (rckKeeps) Log("clouded: recloud keep row lot=0x%016I64X dropped=%d kept=%d (session only)", id, ClRckCount(id), ClRckKept(id));
     InterlockedIncrement(&g_clPagesW);
     Log("clouded: recloud page-written lot=0x%016I64X gen=%lu objects=%d census=%08lx bytes=%lu crc=%08lx%s page files written %ld read %ld left=%d", id, g_clOut.gen, count, census, len, crc,
@@ -2841,6 +2908,7 @@ static int ClManifestPrepare() {
     static char buf[CL_MAX * 64 + MAX_PATH * 3 + 200];
     const int len = ClFormat(buf, sizeof buf, g_clGuid, g_clTicks, g_clSrcSize, g_clSrcTime, g_clSrc[0] ? g_clSrc : L"-", keep, n);
     ClPendPath(dir, pend, txt);
+    if (len > 0) ClHistWrite(dir, g_clTicks, buf, (DWORD)len);  // before the manifest: a manifest on disk has its history
     if (len <= 0 || !ClWriteAll(pend, buf, (DWORD)len, true)) {
         Log("clouded: ERROR born manifest %S not written (error %lu)", ClRel(pend), GetLastError());
         return -1;
@@ -3057,6 +3125,8 @@ static int ClOpenImpl() {
     ClU64 gid = 0, tk = 0, size = 0, time = 0, cs = 0, ct = 0;
     wchar_t src[MAX_PATH];
     const int k = p ? ClParse((const char*)p, n, &gid, &tk, &size, &time, src, lots, CL_MAX) : -1;
+    // only this save's own list: a fallback manifest (trip, clock gap) brings no history beyond the pages it loads (the seed below)
+    if (k >= 0 && gid == g_clGuid && exact) ClHistRead(dir, use, p, n);
     free(p);
     const char* why = !use ? "no usable manifest at or before this save's clock time" : k < 0 ? "manifest unreadable" : gid != g_clGuid ? "manifest of another game" : NULL;
     if (why) {
@@ -3072,6 +3142,10 @@ static int ClOpenImpl() {
             cs = ct = 0;
         }
         size = cs, time = ct;
+    }
+    for (int i = 0; i < k; i++) {
+        const DWORD crc = (lots[i].flags & CL_PAGED) ? ClHistPageCrc(dir, lots[i].id, lots[i].gen) : 0;
+        if (crc) ClHistAdd(lots[i].id, lots[i].gen, crc);
     }
     if (k > 0) wcscpy_s(g_clSrc, src), g_clSrcSize = size, g_clSrcTime = time;
     int notEmpty = 0, gone = 0, add[3] = {};
@@ -3138,7 +3212,7 @@ static int ClQuitImpl() {
     g_clBadNewN = g_clBadSaidN = 0, g_clBadSaidRead = false;
     const int n = g_clSetN;
     ClCostLog(true);  // docs/389 N1 R2: the session's last index / lot-object / memo summary
-    g_clSwap = ClSrcSwap{}, g_clOlderIn = 0;
+    g_clSwap = ClSrcSwap{}, g_clOlderIn = 0, g_clHistN = 0;
     g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0, g_clMemoLot = 0, g_clGen++;
     ClLqPub(g_clSet, 0), ClLqClear();
     if (g_clLqStat[0] || g_clLqStat[1] || g_clLqStat[3])
@@ -3196,6 +3270,7 @@ static int ClOlderPage(ClU64 id, DWORD below, DWORD* gen, DWORD* count) {
         ClU64 i = 0;
         DWORD g = 0, n = 0;
         if (!ClPageNameParse(d.cFileName, &i, &g) || i != id || g >= below || g <= *gen) continue;
+        if (!ClHistHas(id, g, ClHistPageCrc(dir, id, g))) continue;  // another history's page: as if it were not there
         const int r = ClPageState(id, g, &n);
         if (r == CL_SRC_PAGE) *gen = g, *count = n;
         else if (worst != CL_SRC_UNREADABLE) worst = r;
@@ -3203,6 +3278,7 @@ static int ClOlderPage(ClU64 id, DWORD below, DWORD* gen, DWORD* count) {
     FindClose(h);
     return *gen ? CL_SRC_OLDER : worst;
 }
+// mutant: ["any lower generation counts as older", "if (!ClHistHas(id, g, ClHistPageCrc(dir, id, g))) continue;", ";"]
 // use = switch the next page-in of this lot to the source asked for (older page only); the answer is the same without it
 static int ClSourceAsk(ClU64 id, int ask, bool use) {
     if (use) g_clSwap = ClSrcSwap{};
