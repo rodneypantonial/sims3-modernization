@@ -257,9 +257,12 @@ namespace Ts3Fixes
 
         // A save of this name was written: its marks go. Alone, the file is deleted. Beside other notes it is cancelled by an added
         // line; only a long file is rewritten, so none is lost in normal use
+        // shortcut: the native shows 1024 characters, a line added past them is never read. A longer file is rewritten from the shown
+        // part and the rest is dropped (it was never shown either); a paged native read would keep it
+        // mutant: ["a long file gets its cancel line out of sight", "n >= kSbNoteRead / 2 && ", "n >= kSbNoteRead / 2 && n < kSbNoteRead && "]
         // shortcut: the native has no atomic rewrite, a crash between its delete and appends loses the other notes; a native op would end that
-        // mutant: ["a written save keeps its note", "if (others.Count == 0 && n", "if (others.Count < 0 && n"]
-        // mutant: ["a written save deletes an earlier note", "if (others.Count == 0 && n < kSbNoteRead)", "if (true)"]
+        // mutant: ["a written save keeps its note", "if (others.Count == 0) Cloud", "if (others.Count < 0) Cloud"]
+        // mutant: ["a written save deletes an earlier note", "if (others.Count == 0)", "if (true)"]
         // mutant: ["a long note file is never shortened", "n >= kSbNoteRead / 2 && ", "false && "]
         static void SbNoteUnmark(string name)
         {
@@ -269,10 +272,12 @@ namespace Ts3Fixes
                 if (n <= 0) return;
                 System.Text.StringBuilder all = new System.Text.StringBuilder();
                 for (int i = 0; i < n; i++) all.Append((char)CloudedIc.Carry(kSbNoteOp, 2, (uint)i));
-                List<string> others = SbNoteLive(all.ToString());
+                string read = all.ToString();
+                if (n >= kSbNoteRead) read = read.Substring(0, read.LastIndexOf('\n') + 1);   // no half name
+                List<string> others = SbNoteLive(read);
                 if (others.RemoveAll(delegate(string l) { return SbNoteMarks(l, name); }) == 0) return;
-                if (others.Count == 0 && n < kSbNoteRead) CloudedIc.Carry(kSbNoteOp, 3, 0);
-                else if (n >= kSbNoteRead / 2 && n < kSbNoteRead && CloudedIc.Carry(kSbNoteOp, 3, 0) == 1)   // read whole, so safe to rewrite
+                if (others.Count == 0) CloudedIc.Carry(kSbNoteOp, 3, 0);
+                else if (n >= kSbNoteRead / 2 && CloudedIc.Carry(kSbNoteOp, 3, 0) == 1)
                     foreach (string line in others) SbNoteWrite(line);
                 else SbNoteWrite("/" + name);
             }
