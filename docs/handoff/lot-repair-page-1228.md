@@ -172,3 +172,21 @@ inventory [verified by reading]. NOT confirmed: which catalog product `"name": "
 - Tests in `TestClSource`; mutant "any lower generation counts as older".
 - Findings 2 to 6 and the builds are still open. Registered builds predate this fix.
 - `--clouded` PASS; history mutant KILLED (assert `older(0x100, 3, 3) == 1`), source restored.
+
+## Update 2026-12-28 (findings 2 to 4 fixed; stopped at context cap)
+- 2: `bc14753e8` (op 26 ask 4, `kRepairTwice`); both mutants killed. 3: `3d3857504` (notice words + docs/1074 limit; no
+  ids cheaply at hand [inferred]). 4: the commit after it (`ClElseAdd`); mutant killed. `--clouded` PASS, saveguard 442.
+- 5, not edited. Confirmed by reading: `SgRepairSwitch` needs `why == "repair"`, so "repair (unit N)" / "(after flush)"
+  load the damaged page and the entry stays false, so the scan retries each pass. -7: `CbClearEnsure` calls
+  `CloudedIc.PageIn` again (CloudedBorn.cs:1387) after the switch was taken. Design: drop `why`; in `SgRepairSwitch`
+  (CloudedSaveGuard.cs:499-507) switch only if `sSgFromOlder` has the id or `sSgRepair[id] == false`, gate is Go and
+  `Mark(26, ..., 0, 0, ...) == -3` (healthy houseboat members stay untouched); call it at CloudedBorn.cs:1736 and
+  before :1387. `sSgFromOlder` is removed at the judge (CloudedSaveGuard.cs:818), no leak there.
+- 6, not checked: `grep kCloudedLotRepair tools/harness/queues/*lot-repair*` (or the queue folder) and add the read-back.
+- 7, not edited. Cause [inferred from code]: `ClOpenImpl` (clouded.cpp:3139) reads history only for an exact manifest;
+  the return home uses the fallback one. Design: at a travel commit (`ClSaveInfo` travel=true) keep {home manifest dir,
+  ticks T0, manifest crc} in statics that survive `ClQuitImpl`; at open, ticks < T0 forgets it; same dir, `use == T0`
+  and same crc reads `born.T0.<crc>.hist`; a managed non-travel world load (CloudedBorn.cs:513, `!IsTravelling`)
+  forgets it through a new op 26 ask. Another session: unchanged behaviour. Not certain in game: `IsTravelling` at that
+  event. Vacation-world lots keep losing history (limit).
+- `probe-out/mut.py <file> <old> <new> st|sg` applies a mutant, runs the check and restores.
