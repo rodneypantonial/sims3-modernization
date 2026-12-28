@@ -511,7 +511,10 @@ static void SwUnsure(const wchar_t* dir, const SwHalfMark& m) {
     RemoveTree(part);
     const bool ok = CopyTree(dir, part) && SwRename(part, dst);
     if (!ok) RemoveTree(part);
-    Log("save keep: half written target %s %ls (err %lu)", ok ? "copied aside to" : "could NOT be copied to", Tail(dst), ok ? 0 : GetLastError());
+    // no room, a path too long: the target itself is renamed (needs no space), an empty folder left in its place
+    const bool moved = !ok && SwRename(dir, dst);
+    if (moved) CreateDirectoryW(dir, NULL);
+    Log("save keep: half written target %s %ls (err %lu)", ok ? "copied aside to" : moved ? "renamed to" : "could NOT be copied or renamed to", Tail(dst), ok || moved ? 0 : GetLastError());
 }
 // Review F1 of bugfix/saveload-resave (Rodney: warn, make a full copy of the save, then save). Before a save writes a lot as it is (a
 // short lot refused once, a lot without its saved scripts after its last try), ts3fixes arms this for that one save (ClIcCarry op 12):

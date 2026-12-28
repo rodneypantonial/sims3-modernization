@@ -2565,6 +2565,22 @@ static void TestSaveKeep(int which) {
         RemoveTree(dir);
         assert(CopyTree(keep, dir));
         assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0 && SvKeeps(old) == 1);
+    } else if (which == 14) {  // the .unsure copy of a half target fails (path too long for it): the target is renamed instead
+        g_svCopyFail = g_svCrash = true;
+        SvCrashSave();
+        g_svCopyFail = g_svCrash = false;
+        wchar_t rel[MAX_PATH] = L"Saves\\Foo.sims3\\";  // fits the target, not "<target>.unsure-<time>.part"
+        for (size_t i = wcslen(rel); wcslen(g_sv) + 1 + i < 234; i++) rel[i] = L'x', rel[i + 1] = 0;
+        SvFile(rel, "something the player put there");
+        const u64 half = SvHash(L"Saves\\Foo.sims3");
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0);
+        swprintf_s(p, L"%s\\Saves\\Foo.sims3.unsure-*", g_sv);
+        WIN32_FIND_DATAW f;
+        const HANDLE h = FindFirstFileW(p, &f);
+        assert(h != INVALID_HANDLE_VALUE);
+        FindClose(h);
+        swprintf_s(rel, L"Saves\\%s", f.cFileName);
+        assert(SvHash(rel) == half);
     } else if (which == 11 || which == 12) {  // a cut off copy, then the player puts the good save back: a normal save again
         const u64 old = SvHash(L"Saves\\Foo.sims3");
         g_svCopyFail = g_svCrash = true;
