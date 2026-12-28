@@ -595,6 +595,10 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = fal
 #ifndef TS3A_RETAIL  // only clouded.cpp ClIcCarry calls it, and clouding is not built for retail 1.67 (C4505 there)
 // Op 19: the full copy of Saves\<the name KeepFrom gave> at once, outside a save (root = our folder under the game's user folder).
 // 1 = copied, 2 = no such save, -1 = no name or the copy failed.
+// mutant: ["a trip's name is not checked", "if (!SwKeepNameOk(n)) return false;", ""]
+// mutant: ["a rename's name is not checked", ": SwKeepNameOk(g_swKeepName) && ", ": "]
+// mutant: ["a rename is looked for outside Saves", "L\"%.*s\\\\Saves\\\\%s\\\\now.nhd\"", "L\"%.*s\\\\%s\\\\now.nhd\""]
+// mutant: ["a copy now moves the save", "SwKeepCopy(nhd, t, true) : -1)", "SwKeepCopy(nhd, t, false, true) : -1)"]
 // mutant: ["a rename looks above the user folder", ": SwKeepNameOk(g_swKeepName) && PathFmt(", ": false && PathFmt("]
 // Op 25: the same, but the save is renamed to the copy's name (Save As over an existing name, docs/1071): no second copy on disk.
 // mutant: ["a replaced save is copied, not renamed", "if (move) {", "if (false) {"]
