@@ -65,3 +65,29 @@ Open:
   save, else a second copy or rename follows. One notice: this lane's `SbKeepOld` "renamed instead" notice and `KeepNotice` ("A full copy
   of your save is made first") both show after a set aside today; merge them, and make save-keep-old's "kept" notice the only one when
   its path handled the save. Unverified: the order of the two paths at run time.
+
+## Step 1 and 2 partial (2026-12-28, stopped at context limit, WIP 3aec46135)
+
+Code (3aec46135):
+- Gap confirmed in code: a strict-off armed copy that failed was written anyway (savewrite.cpp info hook). Only a
+  damaged save is armed at all (`SgKeepWrite` returns early otherwise).
+- Native: not a trip, strict 0, copy -1: `SwKeepCopy(g_swNhd, t, false, true)` renames the old save (result 3), else not
+  written (result -2). This lane's `SwKeepAside` is gone; `SwKeepCopy(..., move)` and op 19 now match save-keep-old.
+  A trip is left alone: its write folder differs from the copied save [inferred from `SwTripSource`].
+- Managed: `SgKeepWrite` reads 3 (renamed notice, counts as copied) and -2 (`kSgNotSaved`).
+
+Tests:
+- savebarrier PASS (run before the `SgRenamed` cut was added; not rerun). saveguard: no FAIL, with the new 3 / -2 cases
+  for direct SaveGame and world change.
+- saveaudit exit 1: `build\selftest\saveaudit\keep-travel.cs(244,1): error CS1022`. The added cuts in saveaudit/run.ts
+  (kSgNotSaved, SbKeepOld, SbSafeOld, SgRenamed) likely broke the generated class (extra brace); look at that line.
+- Native NOT built, NOT run (another agent's selftest.exe was running). New asserts in clouded-test.h are unproven,
+  the .part-held "set aside" case most of all.
+
+Not done: step 3 (mutant lines exist for the native fallback and both managed reads; none run), step 4
+(householdexempt), a town-move test on the managed side.
+Unproven: EA's write succeeding after the save folder was renamed between info step and write; which travel flag a
+world change passes; a native-only backstop arm (`rk`) that ends in -2 has no managed notice.
+
+Next command: `node tools/selftest/saveaudit/run.ts`, then `native/ts3native/selftest-only.cmd out-lnr`, then
+`node tools/selftest/savebarrier/run.ts`.
