@@ -504,7 +504,7 @@ namespace Ts3Fixes
                 n = CloudedIc.Open(GameUtils.GetCurrentWorld().ToString(), Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t));
                 // docs/1074 trips: after the open; only a trip or return load may take the page history noted at the travel save
                 bool trip = GameStates.IsTravelling && !GameStates.IsNewGame;
-                CloudedIc.Mark(26, 0, 0, 5, trip ? 1 : 0, 0, 0);
+                CloudedIc.Mark(26, 0, 0, 5, trip ? 1u : 0u, 0, 0);
                 DiagLine("cloudedborn: world load travelling=" + (trip ? "yes" : "no"));
                 CiResWorld(n > 0);   // docs/370 §65.8: native id reserve starts empty, born lots' mark ids go in
                 if (n > 0 && !GameStates.IsNewGame) PatchCounters()[6008]++;
