@@ -81,6 +81,20 @@ static class SaveOwnTest
         Eq("stand-in running: counted", "1", SaveOwnCore.Back(sTaken).ToString());
         Eq("stand-in running: left in place", "E1,S1", S(l));
 
+        // household Sim (the core has no Sim scope): waiting trip, running trip, clouded lot, failed save
+        l = Q("Owork");
+        Eq("household waiting trip: EA's in the file", "Swork", Save(l, Stand, false));
+        Eq("household waiting trip: live queue unchanged", "Owork", S(l));
+        Eq("household failed save: EA's at the write", "Swork", Save(l, Stand, true));
+        Eq("household failed save: live queue unchanged", "Owork", S(l));
+        Eq("household clouded lot: left out of the file", "", Save(l, None, false));
+        Eq("household clouded lot: live queue unchanged", "Owork", S(l));
+        Eq("household clouded lot, failed save", "", Save(l, None, true));
+        Eq("household clouded lot, failed save: live queue unchanged", "Owork", S(l));
+        Eq("household running trip: counted", "1", Out(l, "Owork", Stand).ToString());
+        SaveOwnCore.Back(sTaken);
+        Eq("household running trip: live queue unchanged", "Owork", S(l));
+
         Console.WriteLine(sFail == 0 ? "saveown: all cases pass" : "saveown: " + sFail + " FAILED");
         return sFail == 0 ? 0 : 1;
     }

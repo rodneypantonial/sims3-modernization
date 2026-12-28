@@ -121,3 +121,12 @@ Missing: no agent command reads "Sim not stuck"; judge it from `sim_details` twi
 
 ## Fifth pass (2026-12-28): queue written, not run
 `tools/harness/queues/save-own-1228-ea.json` + repros `save-own-make-q|r|c`, `save-own-load`; registered the `-eacrash` ini. Dry run exit 2 (reach 0 errors, preflight ok, P advisories seen in the tail; cause of exit 2 not confirmed). Open: car menu label "Work" [inferred]; paused save may give `lot-out=1` (job a then FAILs); d may not reproduce; whether the active Sim has a job; reach WARN on step 5 (copied from clouded-rhhh-bp); gate not run.
+
+## Sixth pass (2026-12-28): household decision, queue at normal speed
+Rodney 2026-12-28: applies to household, selected and unknown-scope Sims, this site only (SaveOwn.cs comment, docs/1070,
+docs/1024). The code already had no exemption. saveown (new household cases, source anchors, 3 mutant records), directsave
+and householdexempt pass; mutants of SaveOwn.cs are for the fold. Queue: waiting work trip behind a sleep at normal speed,
+new repro `save-own-load-trip` for b/c, job `save-own-matrix`. Dry run exit 0. Not run.
+[inferred] sleep keeps Work waiting; on_lot bed fits the home; lot binds before the save; queue label "Work".
+Packages not rebuilt (9f2508a44; only comments changed in mods since). Left: gate-check, incremental selftest, the game run,
+running-trip gap, `HsHelmHandOff` job. No runs left alive.

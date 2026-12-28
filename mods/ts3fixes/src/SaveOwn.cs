@@ -3,9 +3,9 @@
 // the mod. For the write only, each is swapped for the EA interaction it stands for (the Sim still goes to work, school or
 // the helm after a load, with or without the mod: EA's load fixup only re-arms the day alarms), or left out when there is
 // none: a waiting trip whose lot is still out at the write is dropped from the file (counted as lot-out; no lot is paged in
-// for a save). Right after the write, also a failed one, ours go back where they were. All Sims, household and selected
-// included: the file then holds a new EA instance or nothing in place of our object, which is not their exact state, but our
-// class in the file is worse than EA's own (docs/1024 "Own interaction swap"). No OnReset, so no other queued action is touched.
+// for a save). Right after the write, also a failed one, ours go back where they were. Rodney, 2026-12-28: applies to
+// household, selected and unknown-scope Sims too, an exception to the household exemption for this fix only (docs/1024
+// "Own interaction swap"). No OnReset, so no other queued action is touched.
 // FsbDrive has its own flush (FsbSaveFlush). Always on: it has no switch, like the other save flushes.
 #if !AUTONLY
 using System;
@@ -35,6 +35,7 @@ namespace Ts3Fixes
             {
                 RhHhCarDef cd = w.InteractionDefinition as RhHhCarDef;
                 Career job = w.Job != null ? w.Job : cd != null ? cd.Job : null;
+                // mutant: ["clouded lot not counted", "sSoLotOut++;", ";"]
                 if (job != null && RhHhParkedOcc(job)) sSoLotOut++;
                 if (job == null || RhHhParkedOcc(job)) return null;   // still not bound: no EA interaction can be made
                 return w.Then != null ? w.Then() : cd != null ? RhHhCarThen(w, cd) : job.CreateWorkInteractionInstance();
@@ -64,6 +65,7 @@ namespace Ts3Fixes
                 foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
                 {
                     InteractionQueue q = s == null ? null : s.InteractionQueue;
+                    // mutant: ["household exempted", "if (q == null) continue;", "if (q == null || IsPlayerSim(s)) continue;"]
                     if (q == null) continue;
                     try
                     {
@@ -77,6 +79,7 @@ namespace Ts3Fixes
                     }
                     catch (Exception e) { ShortcutLog("save-own: queue threw " + e.GetType().Name); }
                 }
+                // mutant: ["left-out trip not logged", "sSoTaken.Count > 0 || left > 0", "left > 0"]
                 if (sSoTaken.Count > 0 || left > 0) DiagLine("save-own: out=" + sSoTaken.Count + " lot-out=" + sSoLotOut + " running-left=" + left);
             }
             catch (Exception e) { ShortcutLog("save-own: threw " + e.GetType().Name); }

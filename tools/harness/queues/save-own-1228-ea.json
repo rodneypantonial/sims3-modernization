@@ -1,5 +1,5 @@
 {
-  "note": "docs/1070 save-own: our queued interactions stay out of saves. NOT RUN. Correctness. After the run, by hand, one per save folder under Documents/Electronic Arts/The Sims 3/Saves (no queue key runs a post-step; 0 none, 1 found, 2 cannot read): a) node tools/save-has-class.ts <Saves>/SvOwnQ-1228.sims3 RhHhWaitWork RhHhCarDef HsHelmHandOff => 0. d) same on SvOwnR-1228.sims3 => 1. control) same on SvOwnC-1228.sims3 => 1. Jobs b, c, e write no save. A FAIL of save-own-d on running-left means not reproduced (the wait ended first), not a fix fault. HsHelmHandOff has no job (docs/1070).",
+  "note": "docs/1070 save-own: our queued interactions stay out of saves. NOT RUN. Correctness. After the run, by hand, one per save folder under Documents/Electronic Arts/The Sims 3/Saves (no queue key runs a post-step; 0 none, 1 found, 2 cannot read): a) node tools/save-has-class.ts <Saves>/SvOwnQ-1228.sims3 RhHhWaitWork RhHhCarDef HsHelmHandOff => 0. d) same on SvOwnR-1228.sims3 => 1. control) same on SvOwnC-1228.sims3 => 1. Jobs b, c, e write no save. b and c: the saved work trip is still queued and the Sim goes to work. A FAIL of save-own-d on running-left means not reproduced (the wait ended first), not a fix fault. HsHelmHandOff has no job (docs/1070).",
   "gateBranch": "bugfix/save-own-interactions-1228",
   "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224-ea169",
   "rewind": "off",
@@ -33,7 +33,7 @@
   "jobs": [
     {
       "id": "save-own-a",
-      "note": "[est 12 min] fix: queued wait, paused save",
+      "note": "[est 12 min] fix: household waiting work trip, saved at normal speed",
       "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
       "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
       "fixesPackage": "game-copy/ts3fixes.package.save-own-1228-ea169",
@@ -54,7 +54,7 @@
     },
     {
       "id": "save-own-b",
-      "note": "[est 6 min] fix: load SvOwnQ with the mod, Sim moves",
+      "note": "[est 6 min] fix: load SvOwnQ with the mod, the Sim goes to work",
       "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
       "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
       "fixesPackage": "game-copy/ts3fixes.package.save-own-1228-ea169",
@@ -65,14 +65,14 @@
       ],
       "noiseCheck": false,
       "run": {
-        "repro": "save-own-load"
+        "repro": "save-own-load-trip"
       },
       "timeoutMin": 25,
       "scriptErrorsMax": 0
     },
     {
       "id": "save-own-c",
-      "note": "[est 6 min] load SvOwnQ without our mods, Sim moves",
+      "note": "[est 6 min] load SvOwnQ without our mods, the Sim goes to work",
       "asi": "none",
       "ourMods": false,
       "save": "SvOwnQ-1228",
@@ -81,7 +81,7 @@
       ],
       "noiseCheck": false,
       "run": {
-        "repro": "save-own-load"
+        "repro": "save-own-load-trip"
       },
       "timeoutMin": 15,
       "scriptErrorsMax": 0
@@ -143,6 +143,26 @@
       "logForbid": {
         "save-own: out=": 0
       }
+    },
+    {
+      "id": "save-own-matrix",
+      "note": "[est 12 min] save matrix in release mode with this branch's package (docs/1014 #25)",
+      "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
+      "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
+      "fixesPackage": "game-copy/ts3fixes.package.save-own-1228-ea169",
+      "pinReason": "the fix package this branch registers",
+      "save": "Baseline-BP-Spring",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "run": {
+        "matrix": []
+      },
+      "saveMatrix": {
+        "fixes": "shipped"
+      },
+      "timeoutMin": 90,
+      "scriptErrorsMax": 0
     }
   ]
 }

@@ -12,6 +12,11 @@ const exe = join(out, 'saveown-test.exe');
 const src = (name: string) => join(ROOT, 'mods', 'ts3fixes', 'src', name);
 if (!/raw = delegate \{ SoOut\(\); try \{ return inner\(\); \} finally \{ SoBack\(\); \} \};/.test(readFileSync(src('CloudedSaveBarrier.cs'), 'utf8')))
   throw new Error('saveown: CloudedSaveBarrier.cs no longer wraps the EA write in SoOut and a finally SoBack');
+// Rodney 2026-12-28: no household, selected or unknown-scope exemption here; a clouded lot's trip is left out and logged.
+const own = readFileSync(src('SaveOwn.cs'), 'utf8').replace(/\/\/.*$/gm, '');
+if (/IsPlayerSim|HouseholdExempt|HhExempt|IsSelectable|SelectedActor/.test(own)) throw new Error('saveown: SaveOwn.cs exempts some Sims');
+for (const need of ['if (job != null && RhHhParkedOcc(job)) sSoLotOut++;', 'if (sSoTaken.Count > 0 || left > 0) DiagLine("save-own: out="', '" lot-out=" + sSoLotOut'])
+  if (!own.includes(need)) throw new Error('saveown: SaveOwn.cs lost ' + need);
 execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
   join(import.meta.dirname, 'SaveOwnTest.cs'), src('SaveOwnCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });

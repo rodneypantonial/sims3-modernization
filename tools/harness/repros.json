@@ -431305,7 +431305,7 @@
     "bug": "docs/1070: a queued interaction of ours is written into the save",
     "fix": "ts3fixes SaveOwn.cs",
     "save": "menu",
-    "note": "NOT RUN. Household car menu \"Work\" on a parked job (RhHhWaitWork), then save_game SvOwnQ-1228 while paused",
+    "note": "NOT RUN. Household car menu \"Work\" on a parked job (RhHhWaitWork), then save_game SvOwnQ-1228 at normal speed, Work waiting behind a sleep",
     "expect": "save ok; save-own line per queue",
     "steps": [
       {
@@ -431527,7 +431527,7 @@
       {
         "cmd": "set_speed",
         "args": {
-          "speed": "pause"
+          "speed": "normal"
         }
       },
       {
@@ -431566,7 +431566,34 @@
       {
         "cmd": "set_speed",
         "args": {
-          "speed": "pause"
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "BedSingle",
+          "name": "bed",
+          "free": true,
+          "on_lot": true
+        },
+        "note": "the bed for the sleep that keeps Work waiting in the queue",
+        "waitS": 3
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "Energy",
+          "value": -50
+        }
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "active",
+          "target": "@type:BedSingle",
+          "interaction": "sleep"
         }
       },
       {
@@ -431583,8 +431610,8 @@
         "args": {
           "sim": "active"
         },
-        "mustMatch": "\"queue\":\\[[\\s\\S]*Work",
-        "note": "Work is queued before the save"
+        "mustMatch": "\"queue\":\\[[\\s\\S]*[Ss]leep[\\s\\S]*Work",
+        "note": "Work waits behind sleep, normal speed"
       },
       {
         "cmd": "save_game",
@@ -431607,6 +431634,14 @@
       {
         "cmd": "save_result",
         "mustMatch": "\"state\":\"ok\""
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "mustMatch": "\"queue\":\\[[\\s\\S]*Work",
+        "note": "the live queue still has the trip after the save"
       }
     ],
     "regexCases": {
@@ -431654,10 +431689,18 @@
       },
       "\"queue\":\\[[\\s\\S]*Work": {
         "match": [
-          "\"queue\":[{\"id\":\"1\",\"name\":\"Go to Work\"}]"
+          "{\"queue\":[\"Go To Work\"]}"
         ],
         "noMatch": [
-          "\"queue\":[]"
+          "{\"queue\":[]}"
+        ]
+      },
+      "\"queue\":\\[[\\s\\S]*[Ss]leep[\\s\\S]*Work": {
+        "match": [
+          "{\"queue\":[\"Sleep\",\"Go To Work\"]}"
+        ],
+        "noMatch": [
+          "{\"queue\":[\"Go To Work\"]}"
         ]
       }
     }
@@ -432013,7 +432056,7 @@
     "bug": "docs/1070: a queued interaction of ours is written into the save",
     "fix": "ts3fixes SaveOwn.cs",
     "save": "menu",
-    "note": "NOT RUN. Household car menu \"Work\" on a parked job (RhHhWaitWork), then save_game SvOwnC-1228 while paused",
+    "note": "NOT RUN. Household car menu \"Work\" on a parked job (RhHhWaitWork), then save_game SvOwnC-1228 at normal speed, Work waiting behind a sleep",
     "expect": "save ok; save-own line per queue",
     "steps": [
       {
@@ -432235,7 +432278,7 @@
       {
         "cmd": "set_speed",
         "args": {
-          "speed": "pause"
+          "speed": "normal"
         }
       },
       {
@@ -432274,7 +432317,34 @@
       {
         "cmd": "set_speed",
         "args": {
-          "speed": "pause"
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "BedSingle",
+          "name": "bed",
+          "free": true,
+          "on_lot": true
+        },
+        "note": "the bed for the sleep that keeps Work waiting in the queue",
+        "waitS": 3
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "Energy",
+          "value": -50
+        }
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "active",
+          "target": "@type:BedSingle",
+          "interaction": "sleep"
         }
       },
       {
@@ -432291,8 +432361,8 @@
         "args": {
           "sim": "active"
         },
-        "mustMatch": "\"queue\":\\[[\\s\\S]*Work",
-        "note": "Work is queued before the save"
+        "mustMatch": "\"queue\":\\[[\\s\\S]*[Ss]leep[\\s\\S]*Work",
+        "note": "Work waits behind sleep, normal speed"
       },
       {
         "cmd": "save_game",
@@ -432315,6 +432385,14 @@
       {
         "cmd": "save_result",
         "mustMatch": "\"state\":\"ok\""
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "mustMatch": "\"queue\":\\[[\\s\\S]*Work",
+        "note": "the live queue still has the trip after the save"
       }
     ],
     "regexCases": {
@@ -432362,10 +432440,18 @@
       },
       "\"queue\":\\[[\\s\\S]*Work": {
         "match": [
-          "\"queue\":[{\"id\":\"1\",\"name\":\"Go to Work\"}]"
+          "{\"queue\":[\"Go To Work\"]}"
         ],
         "noMatch": [
-          "\"queue\":[]"
+          "{\"queue\":[]}"
+        ]
+      },
+      "\"queue\":\\[[\\s\\S]*[Ss]leep[\\s\\S]*Work": {
+        "match": [
+          "{\"queue\":[\"Sleep\",\"Go To Work\"]}"
+        ],
+        "noMatch": [
+          "{\"queue\":[\"Go To Work\"]}"
         ]
       }
     }
@@ -432445,5 +432531,83 @@
         ]
       }
     }
+  },
+  {
+    "id": "save-own-load-trip",
+    "bug": "docs/1070: a saved waiting work trip must still be taken after a load",
+    "fix": "ts3fixes SaveOwn.cs",
+    "save": "SvOwnQ-1228 (the queue job names it)",
+    "note": "NOT RUN. Agent commands only, so it also runs without our mods. Trip kept in the queue, then the Sim leaves the home lot with Work still in the queue, at normal speed",
+    "expect": "Sim goes to work",
+    "regexCases": {
+      "^(?![\\s\\S]*\"lot\":\"{{lot}}\")[\\s\\S]*\"queue\":\\[[\\s\\S]*[Ww]ork": {
+        "match": [
+          "{\"lot\":\"Office\",\"queue\":[\"Work\"]}"
+        ],
+        "noMatch": [
+          "{\"lot\":\"{{lot}}\",\"queue\":[\"Work\"]}"
+        ]
+      },
+      "\"queue\":\\[[\\s\\S]*[Ww]ork": {
+        "match": [
+          "{\"queue\":[\"Sleep\",\"Go To Work\"]}"
+        ],
+        "noMatch": [
+          "{\"queue\":[]}"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "mustMatch": "\"queue\":\\[[\\s\\S]*[Ww]ork",
+        "keep": {
+          "lot": "lot"
+        },
+        "note": "the trip was kept; home lot name"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "Energy",
+          "value": 100
+        },
+        "note": "ends the sleep ahead of it"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 300
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "mustMatch": "^(?![\\s\\S]*\"lot\":\"{{lot}}\")[\\s\\S]*\"queue\":\\[[\\s\\S]*[Ww]ork",
+        "note": "away from home and still working"
+      }
+    ]
   }
 ]
