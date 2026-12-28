@@ -1,0 +1,34 @@
+// docs/12392 package S: types, holds, exits and the switches. Windows (.NET Framework csc).
+//   node tools/selftest/othersims/run.ts [--mutate]   (--mutate: each mutation must FAIL)
+import { execFileSync, CSC } from '../csc-shim.ts';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const ROOT = resolve(import.meta.dirname, '..', '..', '..'), SRC = join(ROOT, 'mods', 'ts3fixes', 'src'), out = join(ROOT, 'build', 'selftest');
+mkdirSync(out, { recursive: true });
+const rd = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n');
+const core = rd('CloudedOtherSimsCore.cs');
+const rules = (text: string, tag: string): boolean => {
+  const c = join(out, `othersims-core${tag}.cs`), exe = join(out, `othersims-test${tag}.exe`), stdio = tag ? 'ignore' : 'inherit';
+  writeFileSync(c, text);
+  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'OtherTest.cs'), c], { stdio });
+  try { execFileSync(exe, [], { stdio, timeout: 60000 }); return true; } catch { return false; } // selftest-pure-ok: a hang limit only
+};
+let bad = 0;
+const check = (name: string, ok: boolean) => { if (!ok) { bad++; console.log('FAIL ' + name); } };
+check('rules', rules(core, ''));
+const g = rd('CloudedOtherSims.cs'), ins = rd('Instantiator.cs');
+for (const k of ['kCloudedOtherSims', 'kCloudedOtherSimsOwnPass', 'kCloudedScopeLog']) check(k + ' ships off', ins.includes(`bool ${k} = false;`));
+check('household first in OsAsk', /OsAskBody\(Sim s[^\n]*\n\s*\{\n\s*string why;\n\s*if \(CqHousehold\(s, out why\)\) return OsHold/.test(g));
+check('household again in OsLeave', /bool OsLeave\([^\n]*\n\s*\{\n\s*string why;\n\s*if \(CqHousehold\(s, out why\)\) \{[^\n]*household-touched[^\n]*return false; \}/.test(g));
+check('slot rule in OsLeave', g.includes('else if (OsInSlot(s, OsCarriers('));
+check('exit noted before it starts', g.indexOf('sOsLeaving[lot.LotId] = OsNow();') < g.indexOf('OsTiedLeave(s, lot) :'));
+check('the pass never clouds', !/RcQueue|RcBegin|RtNow\(/.test(g));
+check('off: the step does nothing', g.includes('if (!Instantiator.kCloudedOtherSims) return;'));
+if (process.argv.includes('--mutate')) {
+  const lines = core.split('\n').map((l, i) => ({ l, i })).filter(x => /^ {12}if \(.*\) return /.test(x.l) && !/IsNullOrEmpty/.test(x.l));
+  for (const { l, i } of lines) check('SURVIVED without: ' + l.trim(), !rules(core.split('\n').filter((_, k) => k !== i).join('\n'), '-m'));
+  console.log(`othersims mutations: ${lines.length} tried`);
+}
+console.log(bad ? `othersims: ${bad} FAIL` : 'othersims ok');
+process.exit(bad ? 1 : 0);
