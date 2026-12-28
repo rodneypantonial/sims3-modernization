@@ -59,7 +59,8 @@ const trailers = () => 'Assisted with AI';   // no tool trailers in commit messa
 export const readLedger = (f = LEDGER): Fix[] => existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(l => l.trim()).map(l => JSON.parse(l)) : [];
 // mutant: ["a release line takes every fix", "branch.startsWith('release/') ? s === branch : ", ""]
 // scope grammar: "all" or comma tokens [A-Za-z0-9._/-]+; text after a ";" is a comment ("all; tools and hooks only" = all, it used to match nothing)
-export const scopeTokens = (scope: string) => scope.split(';')[0].split(',').map(s => s.trim()).filter(Boolean);
+// hand-written triage rows have no scope (many no commit either): no tokens = in no line's scope, so never merged
+export const scopeTokens = (scope = '') => scope.split(';')[0].split(',').map(s => s.trim()).filter(Boolean);
 export const scopeError = (scope: string): string => { const t = scopeTokens(scope); return !t.length ? 'scope is empty' : t.every(x => /^[A-Za-z0-9._\/-]+$/.test(x)) ? '' : `scope "${scope}": tokens must be "all" or [A-Za-z0-9._/-]+ separated by commas (free text goes after a ";")`; };
 export const isSha = (c: string) => /^[0-9a-f]{7,40}$/i.test(c);
 // ledger rows whose commit is not a sha (the old "pending"): they can never propagate; test-audit.ts warns while one is older than `hours`; `dead: true` rows are skipped
@@ -450,14 +451,14 @@ function main(argv: string[]) {
   }
   if (cmd === 'fix-pending') { // rewrite rows with a non-sha commit to the branch tip (local or dev remote); rows whose branch is gone are listed
     const rows = readLedger(), left: string[] = []; let n = 0;
-    const out = rows.map(f => { if (f.dead || isSha(f.commit)) return f; const r = ['', 'dev/'].map(p => tryGit(MAIN_ROOT, 'rev-parse', '--verify', `${p}${f.branch}^{commit}`)).find(x => x.ok);
+    const out = rows.map(f => { if (f.dead || !f.scope || isSha(f.commit)) return f; const r = ['', 'dev/'].map(p => tryGit(MAIN_ROOT, 'rev-parse', '--verify', `${p}${f.branch}^{commit}`)).find(x => x.ok);
       if (!r) { left.push(f.branch); return f; } n++; console.log(`  ${f.branch} -> ${r.out.slice(0, 10)} ${tryGit(MAIN_ROOT, 'log', '-1', '--format=%s', r.out).out}`); return { ...f, commit: r.out }; });
     if (n && !a.includes('--dry-run')) writeFileSync(LEDGER, out.map(f => JSON.stringify(f)).join('\n') + '\n');
     console.log(`fix-pending: ${n} row(s) resolved${a.includes('--dry-run') ? ' (dry run)' : ''}; unresolved (branch gone): ${left.join(', ') || 'none'}`); return; }
   if (cmd === 'unblock') { const s = loadState(PDIR), k = Object.keys(s.lines).find(x => x.endsWith(`${a[0]}.json`) || basename(x.split('|')[1] ?? '', '.json') === a[0]);
     if (!k) { console.error(`no line ${a[0]} in ${PDIR}/state.json`); process.exit(2); }
     const ls = s.lines[k]; for (const c of Object.keys(ls.blocked)) if (c.startsWith(a[1] ?? '')) { delete ls.blocked[c]; delete ls.fails[c]; console.log(`unblocked ${short(c)}`); } saveState(PDIR, s); return; }
-  const fixes = readLedger(), { lines, skipped, running } = listLines(QUEUE_DIR, MAIN_ROOT);
+  const fixes = readLedger().filter(f => f.commit), { lines, skipped, running } = listLines(QUEUE_DIR, MAIN_ROOT);   // a row without a commit has nothing to merge
   if (cmd === 'status') {
     const s = loadState(PDIR), rows = lines.map(l => { const st = s.lines[l.key], br = tryGit(l.cwd, 'rev-parse', '--abbrev-ref', 'HEAD').out;
       return [l.name, ...fixes.map(f => !inScope(f, l, br) ? '-' : st?.blocked[f.commit] ? 'blocked' : applied(l.cwd, f) ? 'merged' : st?.fails[f.commit] ? 'conflict' : 'pending')]; });
@@ -496,6 +497,7 @@ function selfTest() {
   assert.ok(inScope({ scope: 'all; tools and hooks only, no Sim code' } as Fix, { name: 'x' }), 'all; comment = all');
   assert.ok(!inScope({ scope: 'clouded; not walls' } as Fix, { name: 'walls' }), 'comment tokens never match');
   assert.deepEqual(scopeTokens(' a , b ;c'), ['a', 'b']);
+  assert.ok(!inScope({ commit: 'abcdef1' } as Fix, { name: 'x' }, 'release/v035'), 'a row without scope is in no line');
   assert.equal(scopeError('all; x y z'), ''); assert.equal(scopeError('a,b/c.d'), ''); assert.match(scopeError(''), /empty/); assert.match(scopeError('tools and hooks only'), /tokens must be/); assert.match(scopeError('all, ,'), /^$/);
   assert.ok(isSha('abc1234') && isSha('a'.repeat(40)) && !isSha('pending') && !isSha('abc12') && !isSha(''));
   { const now = Date.parse('2026-12-21T12:00:00'), row = (commit: string, at: string) => ({ at, branch: 'b', commit } as Fix);
