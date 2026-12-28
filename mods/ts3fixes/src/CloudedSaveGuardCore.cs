@@ -116,6 +116,7 @@ namespace Ts3Fixes
         // The separate save (docs/1061), found by its task like a town move: 
         // sSgKeepOld = Save As over a save EA was kept from deleting (SaveExistsHook): this write is always refused
         public bool sSgKeepOld;
+        public bool sSgKept;   // SbRun: kept name, written over behind a copy
         // copy-first (CloudedSeparateSave.cs): sSgCopyHeld = no further full copy for this write; sSgNewName = written under a new name, never refused for a lot
         public bool sSgCopyHeld, sSgNewName;
         public bool sSgArmed;   // the full copy is armed on the write now running: op 13 is its result (stale when not armed)

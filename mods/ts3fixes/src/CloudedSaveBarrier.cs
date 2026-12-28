@@ -378,9 +378,13 @@ namespace Ts3Fixes
             // mutant: ["a town move goes on after a kept name refused its save", "if (kind == CloudedSaveGuardCore.kMove) run.MoveBegin(Simulator.CurrentTask.Value);", ""]
             if (SepKept.Refuses(name, CnThere) || run.sSgKeepOld)   // before every rule that writes anyway (docs/1061)
             {
-                if (kind == CloudedSaveGuardCore.kMove) run.MoveBegin(Simulator.CurrentTask.Value);   // else MoveHook finds no refusal and the unsaved town is lost
-                run.sSgKeepOld = true;   // SaveHook writes under a new name
-                return 11;   // kPreSaveCallbackFailure: nothing written, the save of this name stays
+                if (SgNewNameFollows(kind))
+                {
+                    if (kind == CloudedSaveGuardCore.kMove) run.MoveBegin(Simulator.CurrentTask.Value);   // else MoveHook finds no refusal and the unsaved town is lost
+                    run.sSgKeepOld = true;   // SaveHook writes under a new name
+                    return 11;   // kPreSaveCallbackFailure: nothing written, the save of this name stays
+                }
+                run.sSgKept = kind != CloudedSaveGuardCore.kHold;   // the hold writes nothing
             }
             CnApply(name ?? last, gone);   // the town move's dry run reads it
             bool move = kind == CloudedSaveGuardCore.kMove && ThOn();
@@ -543,6 +547,7 @@ namespace Ts3Fixes
             bool there = !CloudedSaveGuardCore.TargetGone, copy = there && noSim != null && sCnCopy, go = there && noSim != null && sCnGo, asked = false;   // kClearLostNpc: refused as well, but the old save is copied first
             int saves = SaveRun.Saves;
             bool ignored = travel || sSgMove || kind == CloudedSaveGuardCore.kHold;   // EA goes on whatever the answer
+            bool kept = SaveRun.Cur.sSgKept;   // a kept name written over: no new name can follow (a direct SaveGame)
             string warn = null;   // written without these Sims
             if (noSim != null)
             {
@@ -566,7 +571,7 @@ namespace Ts3Fixes
             SaveBarrierCore.Write linked = ea;
             if (go) ea = delegate { int res = 0; try { return sCn.GoRun(sCnLostNow, sCnName, CnCarry(), delegate { return linked(); }, out res); } finally { sCnGoRes = res; } };
             // hh-allow: docs/1024 "Save write gate": writes the whole save, exempts no Sim
-            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive()) SgWriteJudge(travel, kind, notSettled); if (warn != null) copied = SbCopyOld(); return SgKeepWrite(travel, kind, delegate { return SgManifestWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
+            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive()) SgWriteJudge(travel, kind, notSettled); if (warn != null || kept) copied = SbCopyOld(); return SgKeepWrite(travel, kind, delegate { return SgManifestWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
             // never SgKeepWrite: it would write the save without the Sim
             if (copy) write = delegate { asked = true; if (!CbLive()) return 11; RsSaveCheck(); SgWriteJudge(travel, kind, notSettled); return CnCopy(ea); };
             uint r = 1;
@@ -632,6 +637,7 @@ namespace Ts3Fixes
             if (r == 0) { sCn.Written(); sSbWrote++; }
             if (over) { carried = 0; go = copy = false; }   // refused as gone over: not written again, and go / copy are the other save's
             if (r == 0 && warn != null) SgNotice(SbWho(warn) + " could not be put back in the world. The game was saved anyway, but " + SbWho(warn) + " may be missing from this save." + SbCopyText(copied));
+            if (r == 0 && kept) SgNotice("The game was saved under this name." + SbCopyText(copied));
             if (go)
             {
                 string gl = "desimsave: save goes on without a Sim for " + noSim + " copy=" + sCnGoRes + " r=" + r; ShortcutLog(gl); DiagLine(gl);
@@ -642,7 +648,7 @@ namespace Ts3Fixes
             {
                 carried = 0;   // the refusal is meant: SbRunRedo must not write it again
                 if (r == 0) SgNotice(ClearNpcCore.WroteText(noSim));   // the native missed its copy-only order: Sims are lost, never silently
-                if (r != 0 && asked) DsRefuse(false, noSim);   // not asked: DvRecheck refused and told the player
+                if (r != 0 && asked) SbNewName(kind, noSim);   // copy made or failed: not written over, SaveHook takes a new name; not asked: DvRecheck did it
             }
             return r;
         }
