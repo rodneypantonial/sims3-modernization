@@ -507,3 +507,14 @@ require the switch. The default 1228c stays on cvl-savematrix-bp (switch OFF) an
 Next: build from HEAD (`TS3_REF_DIR` = main checkout game-copy/assemblies, `--tag clouded-visited-lots-1228c`), copy to
 game-copy, `builds.ts add --commit <head>`, repin the three queues (check what `add` auto-repins), dry-run, push, then
 ts3-rule-reviewer on 6a5b95e738..HEAD. No runs of this agent are alive.
+
+## Handoff, agent 21 (2026-12-29): switches settled, 1228c built and pinned
+
+- `cloudedvisitorclear`: no repro set it (only the save matrix, `--script-on`). Now a `patches` step plus `reflect_call Fixes.VcOn` = `true`
+  in all five visited-lots repros (again after the reload). It takes effect at run time (`ShortcutOn` in `VcOn`), so no variant package.
+- `cloudedvisitorcount`: already set by the `visitor-count-*` repros (`patches`), read every pass. `cloudedothersims`: no job needs it;
+  read from `Instantiator` directly, so `patches` cannot set it.
+- Agent 16's "variant package" plan is dropped. Set `clouded-visited-lots-1228c` (package from 45bcefd4de; asi and ini same files as 1228b)
+  is pinned by the three queues; dry runs exit 0.
+- `gen/visited-lots-1228.mjs` is behind the committed repros and queues (hand edits since); do not rerun it without porting them.
+- Open: selftest-all, gate, chain cvl-a-1228-r2. Dry run prints J (two HOLLOW rows of the last chain, caused by the switch being off).
