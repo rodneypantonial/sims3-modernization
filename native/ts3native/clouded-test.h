@@ -2059,6 +2059,9 @@ static void TestClouded() {
                     };
                     assert(skips() && B::Dead() == nu && g_clElseN == 1);     // moved to a re-clouded lot
                     assert(!ClDoubtTake(me));                                 // every list read: nothing to warn about
+                    g_clElseN = CL_ELSE_ROWS - 1;
+                    assert(ClElseSkip(0, nu, (DWORD)(uintptr_t)obj) && g_clElseN == CL_ELSE_ROWS && ClDoubtTake(g_clInPageIn));  // the cap is told
+                    assert(!ClElseSkip(0, nu, (DWORD)(uintptr_t)obj));
                     put(self, 300), assert(!skips() && !g_clNewerN);          // the other page is older than this one
                     put(self, 100), ph.pkgCrc = 0x9999, assert(ClWriteAll(f, &ph, sizeof ph) && !skips());  // list of another page
                     ph.pkgCrc = 0x1234, assert(ClWriteAll(f, &ph, sizeof ph) && skips());

@@ -3944,6 +3944,13 @@ static int ClBesideLink(const u8* set, ClU64 fresh, ClU64 live) {
 }
 static volatile LONG g_clBesideAll;
 static int ClRemapCount() { return g_clRemapN; }
+// mutant: ["the skip cap is silent", "if (++g_clElseN != CL_ELSE_ROWS) return;", "if (++g_clElseN) return;"]
+static void ClElseAdd(ClU64 id) {
+    g_clElse[g_clElseN] = id;
+    if (++g_clElseN != CL_ELSE_ROWS) return;
+    ClDoubtAdd(g_clInPageIn);
+    Log("clouded: older page lot=0x%016I64X: skip cap of %d records reached, records past it stay and may load twice", g_clInPageIn, (int)CL_ELSE_ROWS);
+}
 static bool ClBesideSkip(DWORD svc, ClU64 id, DWORD obj, int pair) {
     const bool older = g_clOlderIn && g_clOlderIn == g_clInPageIn;  // docs/1074: skipped also with BesideSkip off
     if (!g_clBesideOn && !older) return false;  // KeepObjects / RecordSkip patch the create site too, also where the skip is off (EA 1.69 default)
@@ -3961,7 +3968,7 @@ static bool ClBesideSkip(DWORD svc, ClU64 id, DWORD obj, int pair) {
     g_clRemapN = pair, InterlockedDecrement(&g_clCollisions);  // no pair: binds and the census go on by the saved id
     g_clBesideSvc = svc;
     if (away) {
-        g_clElse[g_clElseN++] = id;
+        ClElseAdd(id);
         ClXctxTakeSet(g_clIo.set);
         Log("clouded: older page lot=0x%016I64X object=0x%016I64X is live off the lot, its record is skipped", g_clInPageIn, id);
     } else if (!g_clBesideOps.parent(live)) ClBesideLink(g_clIo.set, fresh, id);
@@ -3982,7 +3989,7 @@ static bool ClElseSkip(DWORD svc, ClU64 id, DWORD obj) {
         for (int j = 0; dk >= 0 && j < g_clDefCnt[dk] && !there; j++) there = g_clDefIdV[g_clDefOff[dk] + j] == id;
     }
     if (!there) return false;
-    g_clElse[g_clElseN++] = id;
+    ClElseAdd(id);
     ClXctxTakeSet(g_clIo.set);
     g_clBesideOps.destroy(svc, id);
     Log("clouded: older page lot=0x%016I64X object=0x%016I64X belongs to a lot that is out, its record is skipped", g_clInPageIn, id);
