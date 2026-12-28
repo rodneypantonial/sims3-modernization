@@ -35,6 +35,7 @@ export const ALONE: Record<string, string> = {
   'Clouded.RabbitHoleCloud': 'off until clouded-rabbithole-1211-rerun2-1213 passes (docs/1003)',
   'Clouded.CarrySaveArmed': 'off until the carry-save queues pass (docs/1001 §6)',
   'Clouded.BesideSkip': 'native only, its default depends on the edition',
+  'Clouded.PageCopy': 'native only, ships on (docs/1061 §9)',
   'Clouded.PageInRequests': 'for another module, off until Apex Radiance asks (docs/1008)',
   'Clouded.PreloadCap': 'a number, 0 = the cap of Level',
   ...Object.fromEntries(['Offload', 'OffloadFlush', 'OffloadSnap', 'OffloadPrune', 'OffloadCheck', 'OffloadPrefetch', 'OffloadVerify', 'OffloadReadPool', 'OffloadReadPage', 'OffloadReadEa']
