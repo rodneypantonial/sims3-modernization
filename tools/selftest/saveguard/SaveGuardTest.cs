@@ -45,7 +45,7 @@ namespace Ts3Fixes
         public static int OlderIn; public static int Mark(int op, uint lo, uint hi, uint ask, uint use, uint w, uint f) { if (op == 31) return OlderIn; if (op != 26) return -1; if (ask == 0) return Cur; if (ask == 4) return Doubt; if (use != 0) Used++; return use == 2 && Older == -4 ? Any : Older; }
         public static bool CountThrows; public static int Count() { if (CountThrows) throw new InvalidOperationException("count"); return Fixes.Rows.Count; }
         public static int FromOk = 1; public static string From;   // the save named for a travel save's copy
-        public static int KeepFrom(string s) { From = s; return FromOk; }
+        public static bool FromThrows; public static int KeepFrom(string s) { if (FromThrows) throw new InvalidOperationException("from"); From = s; return FromOk; }
         public static int Refusals;   // op 14: -1 = a native without the strict arm
         public static int Armed = 1, KeepRes = 1;   // native's answers to the full copy: op 12 (armed), op 13 (result)
         public static int Disarmed;   // op 13 id 1
@@ -240,6 +240,7 @@ namespace Ts3Fixes
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         static string SaveWhenModalExits() { string k = SgSaveKind(); return k + ""; }
 
+        static void Unsure(ulong id) { Reset(); SgShortReset(); SgUnsure(id); sSgName = "town"; CloudedIc.Copies = 0; CloudedIc.CopyNow = 1; CloudedIc.From = null; Notices.Clear(); Order.Clear(); }
         static CbCheck K(ulong id, long n) { return new CbCheck { Id = id, N = n, C = 1 }; }
 
         // dead Sims the page-out took off live graves: back before EA's write. Lot 10 is out (fully or half loaded), lot 20 is in and its
@@ -524,6 +525,22 @@ namespace Ts3Fixes
             Notices.Clear(); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "write" && CloudedIc.Copies == 2, "unsure: tried again, told once");
             CloudedIc.CopyNow = 1; Notices.Clear(); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "notice,write" && Notices[0].Contains("full copy"), "unsure: copy before the write");
             SgJudge(un, null, null, 0); Notices.Clear(); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "write" && CloudedIc.Copies == 3, "unsure: one copy a lot");
+            // what is copied, when, and how often: the save of this name, else the loaded one; never in a hold; once per lot
+            string fileWas = Sims3.Gameplay.GameStates.LoadFileName; Sims3.Gameplay.GameStates.LoadFileName = "Loaded.sims3";
+            Unsure(10); Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 1 && CloudedIc.From == "town.sims3", "unsure: the save of this name is copied");
+            Unsure(10); sSgName = ""; Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 1 && CloudedIc.From == "Loaded.sims3", "unsure: no name yet, the loaded save is copied");
+            Unsure(10); Ok(SgKeepWrite(true, "travel save", W0) == 0 && CloudedIc.Copies == 1 && CloudedIc.From == "Loaded.sims3", "unsure: a trip copies the save it left from");
+            Unsure(10); CloudedIc.CopyNow = 2; Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 2 && CloudedIc.From == "Loaded.sims3" && Did() == "write", "unsure: no file of the new name, the loaded save is asked; nothing there is no failure");
+            Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 2, "unsure: nothing to copy is asked once");
+            Unsure(10); Ok(SgKeepWrite(false, CloudedSaveGuardCore.kHold, W0) == 0 && CloudedIc.Copies == 0 && Did() == "write", "unsure: a hold copies nothing");
+            LiveCb = false; SgKeepWrite(false, "save", W0); Ok(CloudedIc.Copies == 0, "unsure: clouding not live, no copy"); LiveCb = true;
+            Unsure(10); CloudedIc.FromOk = -1; Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 0 && Did() == "notice,write" && Notices[0].Contains("No copy"), "unsure: a native that does not take the name copies nothing"); CloudedIc.FromOk = 1;
+            Unsure(10); CloudedIc.FromThrows = true; Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "notice,write", "unsure: a throwing copy never stops the save"); CloudedIc.FromThrows = false;
+            Unsure(10); sSgName = ""; Sims3.Gameplay.GameStates.LoadFileName = ""; Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 0, "unsure: no name known, the native is not asked"); Sims3.Gameplay.GameStates.LoadFileName = "Loaded.sims3";
+            Unsure(10); SgUnsure(11); Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 1 && SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 1, "unsure: one copy serves every lot of it");
+            Unsure(10); CloudedIc.CopyNow = -1; SgKeepWrite(false, "save", W0); SgUnsure(11); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "notice,write", "unsure: a lot that came after a told failure is told");
+            Unsure(10); sSgUnsure.Clear(); SgNoScript(10, "t"); Live = src; CbCheck pr = K(10, 3); pr.Rc = -21; SgJudge(pr, src, null, 0); Ok(sSgUnsure.Count == 0 && sSgShort.Count == 0, "unsure: a load proven whole by id is not unsure");
+            Reset(); Sims3.Gameplay.GameStates.LoadFileName = fileWas;
             SgShortReset(); Ok(sSgUnsure.Count == 0, "unsure: forgotten at world quit"); CloudedIc.CopyNow = copyWas; sSgName = nameWas;
             Reset(); SgJudge(K(10, 3), src, null, 0); sSgOff = true; Ok(!SgRefuse(false, "save"), "guard off");
             // a check still waiting at the write is judged there, once
