@@ -18,7 +18,7 @@ function run(src: string, tag: string): boolean {
   try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true; } catch { return false; }
 }
 
-const sa = readFileSync(join(SRC, 'CloudedSaveAll.cs'), 'utf8');
+const sa = readFileSync(join(SRC, 'CloudedSaveAll.cs'), 'utf8').replace(/^ *\/\/ mutant:.*\n/gm, ''); // else a mutant hits the marker line
 const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'latin1');
 const sb = readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8');
 const inst = readFileSync(join(SRC, 'Instantiator.cs'), 'utf8');
