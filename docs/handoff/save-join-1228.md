@@ -88,3 +88,32 @@ Open, in this order:
 - FAULT there [verified by reading, not run]: ClCarryImpl (clouded-carry.inl) passes only id 1 and 2 on to SwKeep. Op 13 id 3 and 4 arrive as 0,
   so the "must be a new folder" check is never armed, and id 4 answers the last copy result: 1 reads as "name taken". Fix in ClCarryImpl:
   let op 13 pass 3 and 4 too, with a test that goes through ClCarryImpl.
+
+## Sixth pass (2026-12-28, stopped at the context cap)
+- caae9f3f1: merge of save-separate 06bc3bd0a. One text conflict, SaveGuardTest `BackstopCases`: both sides kept.
+- 102d44a9b: ClCarryImpl lets op 13 ids 0-4 through (op 12 still 0-2). Id 1 also drops a left-over id 3, and a trip never takes it (its
+  folder is always there): with ids 3 / 4 working, both would have refused a normal save or a trip. `--savekeep 16` calls ClIcCarry for ids 0-4.
+  Managed sends 0, 1, 3, 4 on op 13 and 0 / 1 on op 12 [verified by reading].
+- f7db752ca: a town move that goes on unsaved says so before the move: the household may not arrive if the disk is still full, it is then only
+  in the earlier save, load that save. Used in all three places (copy and write failed, write failed, retry failed).
+- On f7db752ca: native build exit 0, `--savekeep` 1..16 exit 0, `--clouded` exit 0 (first run was cut by its 300 s limit, machine loaded; give it
+  1500 s), saveguard and directsave exit 0. Started, no result when this was written: saveaudit, compile 1.67 and 1.69, savebarrier (2400 s):
+  save-join-1228-mm.log beside the worktree; and savekeep 16 on a scratch copy with the old ClCarryImpl line: save-join-1228-mut.log (must fail).
+- New mutants, not run: "the new-name arm and answer never reach SwKeep", "a dropped new-name arm refuses a later save", "a new-name arm refuses
+  a trip", "a move without its save is told as a plain failure"; the texts of "a failed copy and write say nothing" / "... stop the town move" changed.
+- Of the 11 older native mutants none has its own line changed. Four stand in SaveInfoHook, which gained the "name is taken" exit above them:
+  "the old save is renamed before the package write", "a target without .nhd is written over unkept", "an armed copy is made twice", and
+  through g_swArmed "a save nobody armed answers op 13". Rerun those four on this head.
+- Survivor of save-separate, no case added: the `SgReplacedDone` test before the retry with the plain moving name (a save over an old name in the
+  new town's Edit Town after a move; the "replaced save" notice then shows too early).
+
+Next, one commit each (standing rule 12-27: the player's action goes on; warn, copy first, repair after). First look whether
+C:\ts3wt\lot-list-norefuse-1228 already changes the line; if so take its version at the join and write no second one:
+1. CloudedSaveBarrier.cs `if (move && !ThTry(kind) && !gone) return 11;`: it stops a town move. Read what ThTry protects; full copy of the target,
+   notice, move goes on, repair after. Stop only if the save could not be loaded and no copy is possible; put that condition in the comment.
+   savebarrier case that fails on the old line, one mutant.
+2. "refused, another save is still running" (same file, about 12 lines below): prove by reading and a savebarrier case that the save queued by
+   SbQueue runs afterwards under the name the player chose; fix it if it can be lost.
+3. Trace to the end: the barrier's `return 11` after SbNewName(kind, noSim), the five in the write delegate near SbLate / unmade / own, and
+   savewrite.cpp `ClSaveInfo(...)) return SW_KEEP_REFUSED`. One that ends with no save and no retry under a new name: same fix.
+4. Join of lot-list-norefuse.
