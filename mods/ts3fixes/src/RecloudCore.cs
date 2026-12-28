@@ -681,6 +681,67 @@ namespace Ts3Fixes
             return next;
         }
 
+        // docs/12391: a per-root breadth-first walk that can pause after any node (one MoveNext = one node), so the sliced and the
+        // one-call walk are the same code and visit in the same order. node returns false = stop the walk (refused).
+        public delegate bool WalkNode<T>(T item, Queue<T> more);
+        public static IEnumerator<bool> RootWalk<T>(IList<T> seeds, WalkNode<T> node)
+        {
+            foreach (T seed in seeds)
+            {
+                Queue<T> q = new Queue<T>();
+                q.Enqueue(seed);
+                while (q.Count > 0)
+                {
+                    if (!node(q.Dequeue(), q)) yield break;
+                    yield return true;
+                }
+            }
+        }
+
+        // true = the walk is done; false = the budget is used, resume in a later step (at least one node a call)
+        public static bool WalkStep(IEnumerator<bool> walk, long untilUs, NowUs nowUs)
+        {
+            while (walk.MoveNext()) if (nowUs() >= untilUs) return false;
+            return true;
+        }
+
+        // null = what the sliced walk read still holds; else what changed (the take-out aborts, the lot untouched)
+        public static string WalkStale(long genThen, long genNow, long simsThen, long simsNow)
+        {
+            if (genNow == 0 || genNow != genThen) return "a refusal input";
+            return simsNow != simsThen ? "the Sim descriptions" : null;
+        }
+
+        // docs/12391: whose description is walked again at the commit: household / selected / unknown scope, and every Sim that
+        // is instantiated (its scripts ran between the slices). shortcut: an offline NPC description is not re-read; re-walking
+        // all is the 679 ms frame again, upgrade if a run logs a dangling reference held by one.
+        // a copy with the ids `last` answers true for moved to the end; both parts keep their order (docs/12391 marker)
+        public static List<ulong> MoveLast(List<ulong> ids, Predicate<ulong> last)
+        {
+            List<ulong> r = new List<ulong>(ids.Count), tail = new List<ulong>();
+            foreach (ulong id in ids) (last(id) ? tail : r).Add(id);
+            r.AddRange(tail);
+            return r;
+        }
+        // removes the dropped entries from every List<T> held in a dictionary field of t; null or other fields and values are skipped
+        public static int PurgeLists<T>(object target, Type t, Predicate<T> dropped)
+        {
+            int n = 0;
+            foreach (FieldInfo f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            {
+                System.Collections.IDictionary d = f.GetValue(target) as System.Collections.IDictionary;
+                if (d == null) continue;
+                foreach (object v in d.Values)
+                {
+                    List<T> l = v as List<T>;
+                    if (l != null) n += l.RemoveAll(dropped);
+                }
+            }
+            return n;
+        }
+
+        public static bool Recheck(bool player, bool instantiated) { return player || instantiated; }
+
         // the stage line of RcSliceEnd (what the 173.8 ms tick was spent on); static = "deferred" (scan resumes in slices) or "sync"
         public static string EndLine(ulong lot, double ringMs, double bornMs, double staticMs, bool deferred, double tokMs, double restMs)
         {
@@ -960,6 +1021,16 @@ namespace Ts3Fixes
         // and the lot is clouded; household, selected and unknown-scope Sims (household = true) keep the refusal and retry.
         public static bool RouteCancelsKeeper(bool household, bool on) { return on && !household; }
 
+        // the game started this re-cloud op (auto trigger, second mark, save-all), not a harness step
+        public static bool GameOp(ulong id, bool trigger, ulong feedLot, ulong saveLot) { return id != 0 && (trigger || feedLot == id || saveLot == id); }
+        // a game op without the trigger's wait (second mark, save-all) that a Sim holds: the lot stays in for the auto trigger, so the answer
+        // loses "(retry)" / "in flight" and no queue asks again. A check that only ran out of time is still asked again.
+        public static string GameStay(string why, bool noRetry)
+        {
+            if (why == null || !noRetry || why.Contains("ran out of time")) return why;
+            return why.Replace(" in flight", "").Replace("(retry)", "(stays)");
+        }
+
         // cloudedrecloudnpccancel (docs/handoff/recloud-cancel-npc-1224.md): who the trigger may send EA's cancel to. null = may.
         // tieHeld = pregnant, or a guest / party / phone tie to the household (romance alone is not acting with it).
         public static string NpcCancelBlock(bool unknownOrPlayer, bool seen, bool roleOrService, bool tieHeld, bool withHousehold, bool protectedAct, bool otherSituation)
@@ -1098,6 +1169,40 @@ namespace Ts3Fixes
             return into.Count <= limit;
         }
 
+        // A dictionary bucket is a chain (Dictionary`2+Slot.Next), so the chained entries cost no depth: else a collided entry sits
+        // one deeper than the walk's limit and is missed while the walk says complete. The whole chain is queued at once, so the
+        // queue stays in depth order; it ends at null or an already seen slot (no loop). The caller's node cap counts each slot.
+        public static void Enqueue(object v, int depth, Dictionary<object, bool> seen, Queue<KeyValuePair<object, int>> q)
+        {
+            if (v.GetType().IsValueType) { q.Enqueue(new KeyValuePair<object, int>(v, depth)); return; }
+            while (v != null && !seen.ContainsKey(v))
+            {
+                seen[v] = true;
+                q.Enqueue(new KeyValuePair<object, int>(v, depth));
+                v = BucketNext(v);
+            }
+        }
+        // the same for a walk that queues its own entries (CloudedIdentity CiStep): marks v seen before the chain so a looped one ends
+        public static object ChainNext(object v, Dictionary<object, bool> seen)
+        {
+            object n = BucketNext(v);
+            if (n != null) seen[v] = true;
+            return n;
+        }
+        static readonly Dictionary<Type, FieldInfo> sBucketNext = new Dictionary<Type, FieldInfo>();   // cached: Name allocates per call
+        static object BucketNext(object v)
+        {
+            Type t = v.GetType();
+            FieldInfo next;
+            if (!sBucketNext.TryGetValue(t, out next))
+            {
+                if (t.Name == "Slot" && t.DeclaringType != null && t.DeclaringType.Name == "Dictionary`2")
+                    foreach (FieldInfo f in WalkFields(t)) if (f.Name == "Next") next = f;
+                sBucketNext[t] = next;
+            }
+            return next == null ? null : next.GetValue(v);
+        }
+
         // docs/389 S3 rows 13/14: a field whose declared type only holds leaves (null, a delegate, a Type or other MemberInfo) never
         // adds a child, so its read is skipped. Fields order kept: the same children in the same order (same walk, same node count).
         public static bool LeafOnlyField(Type ft)
@@ -1139,3 +1244,6 @@ namespace Ts3Fixes
 // mutant: ["U1 cap off by one","return t0 + (credit > kHoldCreditUs ? kHoldCreditUs : credit);","return t0 + (credit >= kHoldCreditUs ? kHoldCreditUs - 1 : credit);"]
 // mutant: ["route cancel hits household Sims","return on && !household; }","return on; }"]
 // mutant: ["route cancel off","return on && !household; }","return false; }"]
+// mutant: ["bucket chain costs depth","v = BucketNext(v);","v = null;"]
+// mutant: ["bucket chain not found","if (t.Name == \"Slot\" &&","if (t.Name == \"Entry\" &&"]
+// mutant: ["own-queue walk misses the bucket chain","object n = BucketNext(v);","object n = null;"]

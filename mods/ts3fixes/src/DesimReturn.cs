@@ -37,7 +37,7 @@ namespace Ts3Fixes
         static string sDrLast;
         static int sDrLines;
         static readonly Dictionary<ulong, long> sDrRecover = new Dictionary<ulong, long>();   // NPC -> sim-tick deadline of the recovery refusal
-        static int sDrRecoverHits;
+        static int sDrRecoverHits, sDrRecoverBody;
         static void DrRecover(ulong id, int min) { sDrRecover[id] = SimClock.CurrentTicks + SimClock.ConvertToTicks(min, TimeUnit.Minutes); }
 
         static bool DrOn() { return ShortcutOn("clouddesimreturn") && UdOn(); }
@@ -48,7 +48,7 @@ namespace Ts3Fixes
 
         static void DrReset()
         {
-            sDrTries.Clear(); sDrDue.Clear(); sKoKept.Clear(); sDrMaking = 0; sDrPageAt = 0; sDrLast = null; sDrLines = 0; sDrRecover.Clear(); sDrRecoverHits = 0;
+            sDrTries.Clear(); sDrDue.Clear(); sKoKept.Clear(); sDrMaking = 0; sDrPageAt = 0; sDrLast = null; sDrLines = 0; sDrRecover.Clear(); sDrRecoverHits = sDrRecoverBody = 0;
             Array.Clear(sDrN, 0, sDrN.Length); PatchCounters()[kDr + kDrWaiting] = 0;
         }
 
@@ -218,7 +218,11 @@ namespace Ts3Fixes
         static bool DrUnseen(Lot home) { try { return UfPosUnseen(home.EntryPoint(), kUfSimRadiusM); } catch (Exception) { return false; } }
 
         // the running op was started by the game, not by a harness step
-        static bool KoOurs(ulong id) { return KoOn() && id != 0 && (RtOurs(id) || sCb2FeedLot == id || sScRunning == id); }
+        static bool RtGameOp(ulong id) { return RecloudCore.GameOp(id, RtOurs(id), sCb2FeedLot, sScRunning) || RtFeedOp(id); }
+        // the stone and docked-houseboat feeds: a unit feed covers its port and houseboat lot
+        static bool RtFeedOp(ulong id) { return id != 0 && (sStRcLot == id || sHlFeed != 0 && (id == sHlFeed || id == sRcUnitHb || id == sRcUnitPort)); }
+        static string RtStay(ulong id, string why) { return RecloudCore.GameStay(why, !RtOurs(id) && RtGameOp(id)); }
+        static bool KoOurs(ulong id) { return KoOn() && RtGameOp(id); }
 
         // why a home stays loaded (null = it may cloud). No "(retry)" / "in flight" in the answer: the callers then leave the lot in
         static string KoHold(Lot lot)

@@ -116,12 +116,15 @@ static class UnloadDesimTest
         Eq(false, UnloadDesimCore.RecoverRefused(false, false, false, true, true), "recover: stub off, NRaas decides");
         Eq(false, UnloadDesimCore.RecoverRefused(true, true, false, true, true), "recover: has a Sim, NRaas decides");
         Eq(false, UnloadDesimCore.RecoverRefused(true, false, true, true, true), "recover: household / unknown scope, NRaas decides");
-        Eq(true, UnloadDesimCore.RecoverReturnRefused(true, true, false, 100, 101), "recover-return: waiting NPC refused");
-        Eq(false, UnloadDesimCore.RecoverReturnRefused(true, true, false, 101, 101), "recover-return: deadline passed (returned or waiting), allowed");
-        Eq(false, UnloadDesimCore.RecoverReturnRefused(true, true, false, 100, 0), "recover-return: no entry (never removed, or gave up), allowed");
-        Eq(false, UnloadDesimCore.RecoverReturnRefused(true, true, true, 100, 101), "recover-return: household / unknown scope allowed");
-        Eq(false, UnloadDesimCore.RecoverReturnRefused(true, false, false, 100, 101), "recover-return: desim-return off, old behaviour");
-        Eq(false, UnloadDesimCore.RecoverReturnRefused(false, true, false, 100, 101), "recover-return: stub off, old behaviour");
+        Eq(true, UnloadDesimCore.RecoverReturnRefused(true, true, false, false, false, 100, 101), "recover-return: waiting NPC refused");
+        Eq(false, UnloadDesimCore.RecoverReturnRefused(true, true, false, false, false, 101, 101), "recover-return: deadline passed (returned or waiting), allowed");
+        Eq(false, UnloadDesimCore.RecoverReturnRefused(true, true, false, false, false, 100, 0), "recover-return: no entry (never removed, or gave up), allowed");
+        Eq(false, UnloadDesimCore.RecoverReturnRefused(true, true, true, false, false, 100, 101), "recover-return: household / unknown scope allowed");
+        Eq(false, UnloadDesimCore.RecoverReturnRefused(true, false, false, false, false, 100, 101), "recover-return: desim-return off, old behaviour");
+        Eq(false, UnloadDesimCore.RecoverReturnRefused(false, true, false, false, false, 100, 101), "recover-return: stub off, old behaviour");
+        Eq(false, UnloadDesimCore.RecoverReturnRefused(true, true, false, true, true, 100, 101), "recover-return: Overwatch, Sim has a body, allowed (a refusal destroys it)");
+        Eq(true, UnloadDesimCore.RecoverReturnRefused(true, true, false, true, false, 100, 101), "recover-return: Overwatch, no body, refused");
+        Eq(true, UnloadDesimCore.RecoverReturnRefused(true, true, false, false, true, 100, 101), "recover-return: ErrorTrap, body built since it queued, refused");
         // desimhome forcing: re-cloud a gone NPC's loaded home
         Eq(UnloadDesimCore.kHfYes, UnloadDesimCore.HomeForce(false, false, true, false, false), "homeforce: yes");
         Eq(UnloadDesimCore.kHfHasSim, UnloadDesimCore.HomeForce(true, true, false, true, true), "homeforce: has Sim first");

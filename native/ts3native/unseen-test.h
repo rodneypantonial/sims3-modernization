@@ -17,11 +17,11 @@ static u8* t_unSeenAgent;
 static float t_unSeenPos0;
 static void __fastcall UnFakeAgent(void*, void*, float) {
     t_unSeenCls = t_unCls, t_unCalls++, t_unSeenAgent = t_unAgent, t_unSeenPos0 = t_unPos[0];
-    UnAcq(0x0085FE10);        // steering acquire inside the update
-    UnWait(0x00846D21, 700);  // avoidance wait inside the update
+    UnAcq(TS3A(0x0085FE10));        // steering acquire inside the update
+    UnWait(TS3A(0x00846D21), 700);  // avoidance wait inside the update
 }
 static int t_unUsfCls;
-static void __fastcall UnFakeUsf(void*, void*, void*, DWORD, DWORD, DWORD) { t_unUsfCls = t_unCls; UnWait(0x00833593, 40); }
+static void __fastcall UnFakeUsf(void*, void*, void*, DWORD, DWORD, DWORD) { t_unUsfCls = t_unCls; UnWait(TS3A(0x00833593), 40); }
 static u8 g_unFakeRoute[0x200];
 static const u8* __fastcall UnFakeRouteLookup(const void*, void*, DWORD handle) { return handle == 7 ? g_unFakeRoute : NULL; }
 static UnFakeObj* g_unFakeFound;
@@ -96,7 +96,7 @@ static void TestUnseen() {
     assert(k.unWaitN[0][1] == before.unWaitN[0][1] + 1 && k.unWaitUs[1][1] == before.unWaitUs[1][1] + 700);
     // outside an update: class 2; a non-steering key is "other"
     UnAcq(0x004E1234);
-    UnWait(0x0062EF7A, 50);
+    UnWait(TS3A(0x0062EF7A), 50);
     assert(k.unAcq[2][2] == before.unAcq[2][2] + 1 && k.unWaitN[2][3] == before.unWaitN[2][3] + 1);
     // the car comes into view: one flip
     car.pos[0] = 3;

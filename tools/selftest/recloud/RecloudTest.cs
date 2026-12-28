@@ -7,11 +7,44 @@ using Ts3Fixes;
 // D3 "unchanged" and save page-in rules, the pick order and the D1 token key. The page-set round trip models EA's destroy
 // semantics as read in the script DLLs (container dispose destroys its inventory items, Destroy cascades over containment
 // slots); the in-game queue recloud-rc1-1204 proves it on real lots. run.ts also applies one mutation per rule and expects FAIL.
+class PurgeFake
+{
+    public Dictionary<int, List<ulong>> Unset = null;
+    public Dictionary<int, List<ulong>> Items = new Dictionary<int, List<ulong>>();
+    public Dictionary<int, string> Names = new Dictionary<int, string>();
+    public List<ulong> Loose = new List<ulong>(new ulong[] { 2 });
+    public int Season = 0;
+}
+
 static class RecloudTest
 {
     static int n, fail;
     public static string sScanProbe = "probe";
     public const string kScanConst = "const";
+    // CloudedIdentity CiStep's queueing: at = the depth of each queued entry
+    static void ChainStep(object v, int depth, Dictionary<object, bool> seen, List<int> at)
+    {
+        if (v == null || seen.ContainsKey(v)) return;
+        object next = RecloudCore.ChainNext(v, seen);
+        if (next != null) ChainStep(next, depth, seen, at);
+        seen[v] = true;
+        at.Add(depth + 1);
+    }
+    // the walk's loop over a table (depth 0), as RcReacher.Step queues the children
+    static Dictionary<object, bool> DepthWalk(object[] table, int maxDepth)
+    {
+        Dictionary<object, bool> seen = new Dictionary<object, bool>();
+        Queue<KeyValuePair<object, int>> q = new Queue<KeyValuePair<object, int>>();
+        RecloudCore.Enqueue(table, 0, seen, q);
+        List<object> kids = new List<object>();
+        while (q.Count > 0)
+        {
+            KeyValuePair<object, int> e = q.Dequeue();
+            if (e.Value >= maxDepth || !RecloudCore.Children(e.Key, kids, 100)) continue;
+            foreach (object v in kids) RecloudCore.Enqueue(v, e.Value + 1, seen, q);
+        }
+        return seen;
+    }
     static void Chk(bool c, string what) { n++; if (!c) { fail++; Console.WriteLine("FAIL " + what); } }
     static ulong LimitLotSafe(string op, string answer) { try { return CloudedLimits.LimitLot(op, answer); } catch (Exception) { return 999; } }   // AW33: a short id must not throw
 
@@ -370,6 +403,37 @@ static class RecloudTest
         Chk(RecloudCore.SliceMore(0, RecloudCore.kSliceBudgetUs, 1) && !RecloudCore.SliceMore(RecloudCore.kSliceBudgetUs, RecloudCore.kSliceBudgetUs, 1) && RecloudCore.SliceMore(9999, 10000, 1) && !RecloudCore.SliceMore(10000, 10000, 1), "slice: work until the budget is used");
         Chk(RecloudCore.SliceMore(16000, 10000, 0) && !RecloudCore.SliceMore(16000, 10000, 1), "slice: one object per step even when the absorb used the budget (c1207r2f stall)");
         Chk(RecloudCore.kSliceBudgetUs >= 2000 && RecloudCore.kSliceBudgetUs + 2700 <= 8000, "slice: budget plus one average Destroy within 8 ms");
+        {   // docs/12391: a reference appears on an already walked Sim mid-slice; the walk at the commit finds it (the lot stays in)
+            string[] late = new string[2];
+            RecloudCore.WalkNode<int> see = delegate(int s, System.Collections.Generic.Queue<int> q) { if (late[s] != null) late[s] += "!"; return true; };
+            IEnumerator<bool> walk = RecloudCore.RootWalk<int>(new int[] { 0, 1 }, see);
+            long now = 0;
+            Chk(!RecloudCore.WalkStep(walk, 1, delegate { return ++now; }), "sliced walk: pauses after the first Sim");
+            late[0] = "ref";
+            Chk(RecloudCore.WalkStep(walk, long.MaxValue, delegate { return ++now; }) && late[0] == "ref", "sliced walk alone misses the late reference");
+            RecloudCore.WalkStep(RecloudCore.RootWalk<int>(new int[] { 0, 1 }, see), long.MaxValue, delegate { return ++now; });
+            Chk(late[0] == "ref!", "the walk at the commit sees it");
+            {
+                // docs/12391 marker: markers 2 and 5 go last, both parts keep their order, the input is untouched
+                List<ulong> all = new List<ulong>(new ulong[] { 1, 2, 3, 4, 5, 6 });
+                Func<List<ulong>, string> s = delegate (List<ulong> l) { return string.Join(",", l.ConvertAll(x => x.ToString()).ToArray()); };
+                Chk(s(RecloudCore.MoveLast(all, x => x == 2 || x == 5)) == "1,3,4,6,2,5" && s(all) == "1,2,3,4,5,6", "marker-last: stable, copy");
+                Chk(s(RecloudCore.MoveLast(all, x => false)) == "1,2,3,4,5,6" && s(RecloudCore.MoveLast(all, x => true)) == "1,2,3,4,5,6", "marker-last: none / all");
+                Chk(RecloudCore.MoveLast(new List<ulong>(), x => true).Count == 0, "marker-last: empty");
+            }
+            {
+                PurgeFake f = new PurgeFake();
+                f.Items[1] = new List<ulong>(new ulong[] { 1, 2, 3 });
+                f.Items[2] = null;
+                f.Items[3] = new List<ulong>(new ulong[] { 2, 4, 2 });
+                f.Names[1] = "odd";
+                Chk(RecloudCore.PurgeLists<ulong>(f, typeof(PurgeFake), x => x == 2 || x == 3) == 4, "marker-purge: count");
+                Chk(f.Items[1].Count == 1 && f.Items[1][0] == 1 && f.Items[3].Count == 1 && f.Items[3][0] == 4, "marker-purge: every list, kept ids stay");
+                Chk(f.Loose.Count == 1, "marker-purge: a list outside a dictionary is left");
+            }
+            Chk(RecloudCore.Recheck(true, false) && RecloudCore.Recheck(false, true) && !RecloudCore.Recheck(false, false), "recheck: household / unknown scope and instantiated Sims");
+            Chk(RecloudCore.WalkStale(5, 5, 9, 9) == null && RecloudCore.WalkStale(5, 6, 9, 9) != null && RecloudCore.WalkStale(0, 0, 9, 9) != null && RecloudCore.WalkStale(5, 5, 9, 10) != null, "lot change, unreadable stamp or new Sim set: stale");
+        }
         {   // docs/384 §4.1 r2j absorb index: every dead one taken once, the live ones stay, none tested again once taken
             List<int> live = new List<int>(new int[] { 1, 2, 3, 4, 5, 6 }), taken = new List<int>();
             Predicate<int> dead = delegate (int v) { return v % 2 == 0 || v == 5; };
@@ -534,6 +598,18 @@ static class RecloudTest
         Chk(RecloudCore.WalkFields(typeof(LeafMix)).Length == RecloudCore.Fields(typeof(LeafMix)).Length - 3, "walk: the three leaf-only fields are left out");
         Chk(!RecloudCore.Children(lm, kids, 3) && RecloudCore.Children(lm, kids, 4), "walk: same budget answer at the edge (4 children)");
         Chk(RecloudCore.Children(new Derived(), kids, 10) && kids.Count == 2, "fields up the class chain");
+        // a bucket chain costs no depth: both entries of a collided bucket are expanded, a chain loop ends, other Next fields cost depth
+        FakeBcl.Dictionary<int, Plain>.Slot b1 = new FakeBcl.Dictionary<int, Plain>.Slot(), b2 = new FakeBcl.Dictionary<int, Plain>.Slot();
+        b1.Value = new Holder { O = new object() }; b2.Value = new Holder { O = new object() }; b1.Next = b2; b2.Next = b1;
+        Dictionary<object, bool> got = DepthWalk(new object[] { b1 }, 3);
+        Chk(got.ContainsKey(((Holder)b1.Value).O) && got.ContainsKey(((Holder)b2.Value).O) && got.Count == 7, "walk: both entries of one bucket reached, the chain loop ends (" + got.Count + ")");
+        Dictionary<object, bool> own = new Dictionary<object, bool>();
+        List<int> at = new List<int>();
+        ChainStep(b1, 3, own, at);
+        Chk(own.ContainsKey(b2) && at.Count == 2 && at[0] == 4 && at[1] == 4, "walk: own-queue walk queues both entries of one bucket at one depth, the loop ends (" + at.Count + ")");
+        Node n3 = new Node { Next = new Node { Next = new Node { Next = new Node() } } };
+        got = DepthWalk(new object[] { n3 }, 2);
+        Chk(got.ContainsKey(n3.Next) && !got.ContainsKey(n3.Next.Next), "walk: a Next that is not a bucket chain costs depth");
         // timing self-check: a 60000-node walk (the household walk's cap) must stay well under a frame budget per 1000 nodes
         Node root = new Node(), cur = root;
         for (int i = 0; i < 60000; i++) { cur.Next = new Node(); cur = cur.Next; }
@@ -607,6 +683,17 @@ static class RecloudTest
         Chk(RecloudCore.CancelKept(0) && RecloudCore.CancelKept(450000000L) && !RecloudCore.CancelKept(600000000L) && !RecloudCore.CancelKept(-1), "a kept cancel covers the 60 s queues and the 8 stone tries, ends at 10 minutes");
         Chk(RecloudCore.RouteCancelsKeeper(false, true) && !RecloudCore.RouteCancelsKeeper(true, true) && !RecloudCore.RouteCancelsKeeper(false, false),
             "situation-named route: non-household is cancelled, household / unknown scope keeps the refusal, switch off keeps the hold");
+        // a game-started op (second mark, save-all) that a Sim holds keeps the lot in and is not asked again
+        Chk(RecloudCore.GameOp(7, true, 0, 0) && RecloudCore.GameOp(7, false, 7, 0) && RecloudCore.GameOp(7, false, 0, 7), "trigger, second mark and save-all ops are the game's");
+        Chk(!RecloudCore.GameOp(7, false, 0, 0) && !RecloudCore.GameOp(7, false, 8, 9) && !RecloudCore.GameOp(0, false, 0, 0), "a harness op and no op are not");
+        foreach (string hold in new[] { "a Sim is on the lot or heads there: visitor on the lot (retry)", "a Sim is on the lot or heads there: homeless on the lot (retry)", "a Sim routes to the lot: sim=x route=reach (retry)", "route cancel in flight 1 (retry)" })
+        {
+            string s = RecloudCore.GameStay(hold, true);
+            Chk(!s.Contains("(retry)") && !s.Contains(" in flight") && s.Contains("(stays)"), "held: no queue asks again: " + hold);
+            Chk(RecloudCore.GameStay(hold, false) == hold, "trigger and harness ops keep their answer: " + hold);
+        }
+        Chk(RecloudCore.GameStay(null, true) == null && RecloudCore.GameStay("the Sim check ran out of time (retry)", true).EndsWith("(retry)"), "no hold stays none; a check out of time is asked again");
+
         // cloudedrecloudnpccancel: who may get EA's cancel
         Chk(RecloudCore.NpcCancelBlock(false, false, false, false, false, false, false) == null, "npc cancel: an unseen free NPC may be cancelled");
         for (int i = 0; i < 7; i++)
@@ -703,6 +790,7 @@ class Holder { public int I; public string S; public DayOfWeek E; public Plain P
 class Base { public object B1 = new object(); }
 class Derived : Base { public object D1 = new object(); public Plain P; }
 class Node { public Node Next; public int V; }
+namespace FakeBcl { class Dictionary<K, V> { public class Slot { public object Value; public Slot Next; } } }
 class LeafMix { public Action A; public Type T; public MethodInfo M; public object O1, O2, Box; public List<Action> L; public Action[] Arr; public LeafMix Next; public string S; public int I; }
 
 // §240 stand-ins for the EA class chain (names only)

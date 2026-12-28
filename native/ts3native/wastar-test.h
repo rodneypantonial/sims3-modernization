@@ -415,7 +415,7 @@ static void TestWorldAStarRefs() {
     const LONG fh0 = g_foHits;
     static DWORD foId[2] = {0x63EFEDE0, 0x320800F5};
     alignas(4) static u8 foFrame[0x60], foObj[0x10];
-    *(u8**)(foFrame + 8) = foObj, *(DWORD*)foObj = 0x01042CA8;
+    *(u8**)(foFrame + 8) = foObj, *(DWORD*)foObj = TS3A(0x01042CA8);
     *(LONG*)(foFrame + 0x54) = 2;
     memset(g_waOut, 0, sizeof(g_waOut));
     FoRun((DWORD)(uintptr_t)foObj, foId, foFrame);  // a live object, an ignore list of 2: the game's compare at 0xB11A9C

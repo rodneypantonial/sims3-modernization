@@ -505,6 +505,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFarRebuildUnseen value="True" />
     <kCloudedDesimWake value="True" />
     <kCloudedRecloudRouteWait value="True" />
+    <kCloudedRecloudIdsSlice value="True" />
+    <kCloudedResortStaff value="True" />
+    <kCloudedRecloudMarkerLast value="True" />
     <kCloudedDesimTied value="True" />
     <kDesimRefs value="True" />
     <kDesimSitKeep value="True" />
@@ -566,6 +569,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedSeparateSave value="True" />
     <kCloudedSaveQueue value="True" />
     <kCloudedTravelHold value="True" />
+    <kCloudedTravelHoldTraveler value="True" />
     <kCloudedSavePageInFirst value="True" />
     <kCloudedLotRepair value="True" />
     <kCloudedRabbitHoleLive value="True" />
@@ -596,6 +600,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedRecloudAuto value="True" />
     <kCloudedRecloudDistance value="370" />
     <kCloudedRecloudCamDistance value="390" />
+    <kCloudedVisitorCensus value="False" />
     <kCloudedRecloudHomes value="True" />
     <kCloudedRecloudRouteCross value="True" />
     <kCloudedRecloudNpcCancel value="True" />

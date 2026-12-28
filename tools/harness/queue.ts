@@ -424,7 +424,7 @@ import { loadRun as hitchRun, runIters, toolCosts, toolsOn, withBaseIni } from '
 import { mergeFile as mergeCallsites } from '../callsite-db.ts';
 import { recordMemAtLoad, saveLines, memLine as memAtLoadLine } from './mem-at-load.ts';
 import { agentSlot, pinJobs, restartPinned } from './agent-pin.ts';
-import { agentDbProblem, eaEditionProblem, isGateQueue, asiCheck, asiVersion, fixesCheck, loadDb, logVersionCheck, packageTuning, testedBuild, type Build } from '../builds.ts';
+import { agentDbProblem, eaEditionProblem, noEditionString, isGateQueue, asiCheck, asiVersion, fixesCheck, loadDb, logVersionCheck, packageTuning, testedBuild, type Build } from '../builds.ts';
 import { community, defaultSpec as vanillaSpec, install as vanillaInstall, mfile as vanillaMf, ourModsSpec, problems as vanillaProblems, restore as vanillaRestore, vanilla as vanillaEnv } from './vanilla.ts';
 import { PreGuard, offlineFails, parseNeeds, isPre } from './precheck.ts';
 import { inventory as modInventory, modClash, MOD_SET_RE, scriptAsmLine } from '../mod-set.ts';
@@ -1243,6 +1243,8 @@ export const savedName = (line: string) => line.match(/^\d\d:\d\d:\d\d saved (\S
 // nativeRequire: flatDelta (fixes-require.ts, shared with the native_mark / native_check repro steps)
 // logRequire / logForbid text: the early and end checks read the log the same way (utf8: ts3native writes "§" as C2 A7; a latin1
 // read made it "Â§" and the early check missed every "§44" rule, bp-vbowner-correct-1 m1124b 2026-11-24)
+// docs/12387: the counter's last sample line (its other lines are not samples)
+function lastVisitorCount(text: string): string | undefined { return text.match(/visitor-count: sample=.*/g)?.pop(); }
 export const ruleLogText = (f: string) => readFileSync(f, 'utf8');
 // logRequire: { "<regex>": min lines } over this job's ts3native.log copy; failed rules as text
 export function logFails(text: string, req: Record<string, number>): string[] {
@@ -2565,6 +2567,8 @@ if (values['self-check']) {
     assert.deepEqual(vanillaRefusals(aj({ asi: 'none', apexLogForbid: { x: 0 } })[0]), ['apexLogForbid']);
     assert.deepEqual(vanillaRefusals(aj({ asi: 'none', agentPackage: 'game-copy/ts3agent.package.t' })[0]), ['agentPackage']);
   }
+  assert.equal(lastVisitorCount('x visitor-count: sample=1 clouded=2\nx visitor-count: sample=2 clouded=3\n'), 'visitor-count: sample=2 clouded=3');
+  assert.equal(lastVisitorCount('visitor-count: round threw X\nvisitor-count: a household walk hit its cap, no sample\n'), undefined);
   { // regexCases: the 11-09 miss (#d+ matched the letter d) is refused, a tested pair passes, an untested regex is refused
     const rc = (regexCases: object, logRequire: object = { '^save #\\d+ ok': 1 }) => parseQueue([{ id: 'v', asi: 'x', save: 'S', logRequire, regexCases, run: { soak: { minutes: 1 } } }]);
     assert.equal(rc({ '^save #\\d+ ok': { match: ['save #12 ok'], noMatch: ['save #d ok'] } }).length, 1);
@@ -3845,8 +3849,10 @@ if (values['dry-run']) {
   for (const j of jobs) {
     // a wrong-edition asi loads but skips everything (swrenew snb-on, 12-28); a missing file is left to the job's own refusal
     if (j.asi && j.asi !== 'none' && existsSync(asiPath(j))) {
-      const why = eaEditionProblem(j.asi === 'tested' ? TESTED_REL : j.asi, readFileSync(asiPath(j)), queueJson.edition === 'ea');
+      const asiName = j.asi === 'tested' ? TESTED_REL : j.asi, asi = readFileSync(asiPath(j));
+      const why = eaEditionProblem(asiName, asi, queueJson.edition === 'ea'), unsure = noEditionString(asiName, asi);
       if (why) { console.log(`edition: ERROR ${j.id}: ${why}`); errs++; }
+      else if (unsure) console.log(`edition: ${j.id}: ${unsure}`);
     }
     const ids = [j.run.repro, j.run.profile?.repro, ...(itemsOf(j) ?? []).map(it => it.id)].filter((x): x is string => !!x);
     const sv = saveOf(j);
@@ -5404,6 +5410,8 @@ for (const [n, j] of jobs.entries()) {
     if (ml) { row.memAtLoad = ml; row.verdict.push(`REPORT: ${memAtLoadLine(ml)}`); } else row.verdict.push('REPORT: mem@load: no diag: mem load line in the log ([MemDiag] Light off?)');
     for (const l of saveLines(ruleLogs(row).map(ruleLogText).join('\n'))) row.verdict.push(`REPORT: ${l}`);
   } catch (e) { log(`${j.id}: memAtLoad: ${e}`); }
+  // docs/12387: the last visitor-count sample carries every now/average/peak column
+  if (launched) { const vc = lastVisitorCount(ruleLogs(row).map(ruleLogText).join('\n')); if (vc) row.verdict.push(`REPORT: ${vc}`); }
   // repro event checks (docs/169): the job passes only when the repro fired what it is for (native counter deltas, log lines)
   const forbid = jobLogForbid(j);
   const logGone = (j.logRequire || forbid) && !(row.nativeLog && existsSync(row.nativeLog));

@@ -164,7 +164,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(/static List<ulong> FpoGameDestroyed\(ulong id, List<ulong> census, int seq0, List<ulong> kill\)\s*\{\s*if \(sFpoRing0 < 0\) return null;[\s\S]*?RecloudCore\.RingIntact\(sFpoRing0, head, CloudedIc\.DestroyRec\(3, 0\)\) && FrozenPageOutCore\.GameCensus\(sFpoRing0, seq0, head, sRcRecFlag, sRcRecId, census, FpoForgive, kill, found\)\) return found;\s*kill\.Clear\(\);[\s\S]*?kFpo \+ 29\]\+\+;\s*DiagLine\([^\n]*\n\s*return null;/.test(fp), 'S4: game destroys from the freeze head, an overran ring is counted and not a FAIL');
   // S4 addendum (docs/399 sec. 14.4): Dispose cascade kids
   const dr = s['DeadRefsPerLot.cs'];
-  need(rc.includes('bool fz = FpoFrozen(s.Id), noteOnly = false;') && /if \(fz\) FpoOwnNote\(g\);\s*try \{ g\.Destroy\(\); s\.Destroyed\+\+; \}/.test(rc), 'S4a: a frozen drop notes the owner kids before its Destroy');
+  need(rc.includes('bool fz = FpoFrozen(s.Id), noteOnly = false;') && /if \(fz\) FpoOwnNote\(g\);\n(?:(?![^\n]*(?:Destroy\(\)|\bcontinue\b|\byield\b))[^\n]*\n)*?\s*(?:long d0 [^\n]*\n\s*)?try \{ g\.Destroy\(\); s\.Destroyed\+\+; \}/.test(rc), 'S4a: a frozen drop notes the owner kids before its Destroy');
   need(dr.indexOf('if (sFpoOwn.Count > 0 && id != 0) FpoCascadeSeen(id);') > 0 && dr.indexOf('FpoCascadeSeen(id)') < dr.indexOf('try { DestroyOrig(); } finally'), 'S4a: the Destroy hook sees the cascade before the original runs');
   need(fp.includes('FrozenPageOutCore.CascadeKid(true, FpoDisposeOnStack(owners))) sFpoCasc[id] = true;'), 'S4a: a kid counts only with the owner Dispose on the stack');
   need(fp.includes('dt == typeof(GameObject) || dt.Name == "ScriptObject") continue;') && fp.includes('if (FrozenPageOutCore.AnyOwner(owners, delegate (Type o) { return dt.IsAssignableFrom(o); })) return true;'), 'S4a: the Dispose frame is the owner type own, not the base chain');
@@ -460,7 +460,7 @@ if (MUTATE) {
     ['CloudedRecloud.cs', 'job dropped while F pends', 'if (sRcSlice == null && sFpoIt == null) sRcJob = null;', 'if (sRcSlice == null) sRcJob = null;'],
     ['CloudedRecloud.cs', 'flush lot does not cancel F', 'FpoFCancel(l.LotId, why); if (sRcSlice', 'if (sRcSlice'],
     ['CloudedRecloud.cs', 'flush any does not cancel F', 'if (sFpoIt != null) FpoFCancel(sFpoItId, why); if (sRcSlice', 'if (sRcSlice'],
-    ['CloudedRecloud.cs', 'Global release after AcCapture', 'FpoGlobalRelease(id, true);\n            }', '}'],
+    ['CloudedRecloud.cs', 'Global release after AcCapture', 'if (why == null) FpoGlobalRelease(id, true);', ''],
     ['CloudedRecloud.cs', 'Global hold dropped', 'if (stepped) { FpoGlobalHold(vector); yield return true; }', 'if (stepped) { yield return true; }'],
     ['CloudedRecloud.cs', 'RcOutBody steps', 'RcOutTry(id, sliced, ans, false)', 'RcOutTry(id, sliced, ans, true)'],
     ['CloudedRecloud.cs', 'RcOutTry never steps', 'RcOutIter(id, sliced, ans, stepped)', 'RcOutIter(id, sliced, ans, false)'],

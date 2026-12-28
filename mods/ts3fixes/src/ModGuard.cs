@@ -46,10 +46,22 @@ namespace Ts3Fixes
         static void MgMovedNote(ulong lot) { if (!MgLogOn()) return; int n; sMgMoved.TryGetValue(lot, out n); sMgMoved[lot] = n + 1; }
         static void MgMarkNote(ulong lot, int counter) { if (!sMgMark.ContainsKey(lot)) sMgMark[lot] = counter; }
 
-        // RcOutIter, at the path decision of a frozen lot: why it is dirty
-        static void MgDirtyWhy(ulong id, List<string> before, List<string> born)
+        // RcOutIter, at the path decision of a frozen lot: why it is dirty. Its inputs are copied there; the census diff runs in
+        // a later re-cloud step (RcStepBegin / RcStageDone), out of the commit step
+        static object[] sMgPend;
+        static void MgDirtyLater(ulong id, List<string> before, List<string> born)
         {
+            MgDirtyFlush();
             if (!MgLogOn() || !FpoFrozen(id)) return;
+            int mk, mv; sMgMark.TryGetValue(id, out mk); sMgMoved.TryGetValue(id, out mv);
+            sMgPend = new object[] { id, new List<string>(before), born == null ? null : new List<string>(born), sFpoDirty.ContainsKey(id), mk, mv };
+        }
+        static void MgDirtyFlush()
+        {
+            object[] p = sMgPend;
+            if (p == null) return;
+            sMgPend = null;
+            ulong id = (ulong)p[0]; List<string> before = (List<string>)p[1], born = (List<string>)p[2];
             try
             {
                 ModGuardCore.Diff d = ModGuardCore.CensusDiff(before, born);
@@ -62,8 +74,8 @@ namespace Ts3Fixes
                     else d.AddUnknown++;
                 }
                 d.AddUnknown += d.Add - d.Added.Count;   // lines without an id (never today: CensusLine always has one)
-                bool marked = sFpoDirty.ContainsKey(id);
-                int mk, mv; sMgMark.TryGetValue(id, out mk); sMgMoved.TryGetValue(id, out mv);
+                bool marked = (bool)p[3];
+                int mk = (int)p[4], mv = (int)p[5];
                 int[] c = PatchCounters();
                 c[kMg]++;
                 if (marked) c[kMg + 1]++;

@@ -66,7 +66,7 @@ static void TestMemAccess() {
     assert(g_maOn && k.maOn == 1 && vt[6] == (DWORD)(uintptr_t)&MaFind && g_maFind == (MaFindFn)&MatFind && !g_maRead);
     assert(k.maRcNs > 0 && k.maRcNs < 2000 && k.maRdNs > 0);
     UdtLog(buf, sizeof(buf), h);
-    assert(strstr(buf, "mem access on (docs/190 phase 2): cache finds (slot 6 of 0x") && strstr(buf, "), reads off (0x004A8380); our work "));
+    assert(strstr(buf, "mem access on (docs/190 phase 2): cache finds (slot 6 of 0x") && strstr(buf, "), reads off (0x" TS3A_PICK("004A8380", "004A8310", "004A86A0") "); our work "));
 
     // a fake manager: cache A priority 0 (rc), cache B priority 1000 (anim)
     static u8 cacheA[16], cacheB[16], mgr[0xA8];

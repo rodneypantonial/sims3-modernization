@@ -42,7 +42,7 @@ const kept = perSave.match(/^ *const string kSgNotSaved = .*$/m), keepOld = perS
 if (!kept || !keepOld) { console.log('FAIL overlap test: kSgNotSaved / SbKeepOld not found'); process.exit(1); }
 const saveSleep = perSave.match(/^ *static void SaveSleep\(.*$/m);
 if (!saveSleep) { console.log('FAIL overlap test: SaveSleep not found'); process.exit(1); }
-const real = [...lines, carryOn[0], cnThere[0], saveSleep[0], kept[0], keepOld[0], 'static void SgSay(string t) { }', 'static string SgRenamed(string f) { return f; }'].join('\n');
+const real = [...lines, carryOn[0], cnThere[0], saveSleep[0], kept[0], keepOld[0], 'static void SgSay(string t) { }', '        static ulong sSgMoveRedo;', 'static string SgRenamed(string f) { return f; }'].join('\n');
 function overlap(src: string, tag: string, acc = real, rules = core): boolean {
   const from = src.indexOf('        static int sSbWrote;'), to = src.indexOf('        // one settle pass (docs/412');
   if (from < 0 || to < from) { console.log('FAIL overlap test: SbRun block not found'); process.exit(1); }
@@ -96,7 +96,7 @@ const saveFiles = readdirSync(SRC).filter(f => /^(CloudedSave|ClearNpc|DesimSave
 const saveText = saveFiles.map(rd).join('\n');
 const waits = saveText.split('\n').filter(l => /Simulator\.Sleep\(|MessageDialog\.Show\(|ButtonDialog\.Show\(/.test(l.split('//')[0]));
 // a wait is SaveSleep, or sits in Yield/finally Back (the dialog); no sleeping frame holds a struct of ours (docs/51 I-873-2)
-shape.push(['every wait of a save file hands its SaveRun back', waits.length > 0 && waits.every(l => l.includes('try { Simulator.Sleep(ticks); } finally { SaveRun.Back(y); }') || l.includes('try { SimpleMessageDialog.Show('))]);
+shape.push(['every wait of a save file hands its SaveRun back', waits.length > 0 && waits.every(l => l.includes('try { Simulator.Sleep(ticks); } finally { SaveRun.Back(y); }') || l.includes('try { SimpleMessageDialog.Show(') || l.includes('no save run to yield'))]);
 shape.push(['SaveRun hands frames a number, no struct', !/\bstruct\b/.test(rd('CloudedSaveGuardCore.cs').split('class SaveRun')[1].split('public string sCnName;')[0]) && !/using \(SaveRun\./.test(all)]);
 // sThEdit: EA's EditWorld runs, set and cleared by its own hook.
 // sThOut/Back/Why: the one hold's state, like sThLast and sThOk. Not SaveRun: the trip's hook sets them and the hold reads them in
@@ -104,7 +104,8 @@ shape.push(['SaveRun hands frames a number, no struct', !/\bstruct\b/.test(rd('C
 // sThNow: HomeHook sets it before it reads it, nothing yields in between, ThReset clears it. sThFareNo: only counts up, never reset,
 // so a sleeping or loaded Sim frame's number never meets a later trip's fare.
 // sSbNoteSeen: per world, not per save; SbReset clears it (the note file is read once in each world).
-const PROCESS_WIDE = 'sThEdit sCnAttempt sCnKill sCnKillAsked sCnAsked sSbTravel sSbWhy sSbPassN sSbIdle sSbIdleAt sSbSwept sSbUpload sSbNoteSeen sSbDead sSbWrote sSgOff sSgFailIn sSgHalf sSgAskShort sSgAskNoScript sSgAskUrn sSgAskThrew sSgRefused sSgTripTold sSgNoRun sThLast sSgLastTry sThIn sThBusy sThOk sThTask sThHome sThOut sThBack sThWhy sThNow sThFareNo sRpTest sRpTestId sRpTestSkips sRpNoRepair sRpNoCopy sRpOldTold sLsTravel sLsMoving sLsEpoch sLsTest'.split(' ');
+// sSgMoveRedo: the task whose write is MoveRedo's; sSgRedone: the task whose save had its redo; both read only against the current task.
+const PROCESS_WIDE = 'sThEdit sCnAttempt sCnKill sCnKillAsked sCnAsked sSbTravel sSbWhy sSbPassN sSbIdle sSbIdleAt sSbSwept sSbUpload sSbNoteSeen sSbDead sSbWrote sSgMoveRedo sSgRedone sSgOff sSgFailIn sSgThrow sSgHalf sSgAskShort sSgAskNoScript sSgAskUrn sSgAskThrew sSgRefused sSgTripTold sSgNoRun sThLast sSgLastTry sThIn sThBusy sThOk sThTask sThHome sThOut sThBack sThWhy sThNow sThFareNo sThHomeHolding sThTrGap sThTrDone sThAsked sThBoarded sThBoardAt sThFall sRpTest sRpTestId sRpTestSkips sRpNoRepair sRpNoCopy sRpOldTold sLsTravel sLsMoving sLsEpoch sLsTest'.split(' ');
 const statics = [...(saveText + '\n' + rd('LostSim.cs')).matchAll(/^\s*(?:(?:internal|public|private) )?static (?!readonly|const)[^=(\n{]*?\bs(?:Sg|Cn|Sb|Hhb|Rp|Th|Ls)[A-Z][^(\n{]*;/gm)]
   .flatMap(m => [...m[0].replace(/=[^,;]*/g, '').matchAll(/\b(s(?:Sg|Cn|Sb|Hhb|Rp|Th|Ls)[A-Z]\w*)\s*[,;]/g)].map(x => x[1]));
 const fresh = statics.filter(n => !PROCESS_WIDE.includes(n));
@@ -200,6 +201,10 @@ if (!/sSbOwnLoad = true;\s+try\s+\{[\s\S]{0,300}TransitionToLeaveInWorld\(\);[\s
 const later = readFileSync(join(SRC, 'DisposeSpread.cs'), 'utf8').replace(/\r\n/g, '\n').replace(/^ *\/\/ mutant:.*\n/gm, '').split('// rule 12-27: a save asked outside a task')[1].split('        public class DisposeSaveHook')[0].replace(/^[^\n]*\n/, '');
 // the owed save (CloudedSaveBarrier.cs, the real text): the recheck at the write, and the write once saving is allowed
 const sbText = readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8').replace(/\r\n/g, '\n').replace(/^ *\/\/ mutant:.*\n/gm, '');
+for (const [name, has] of [
+  ['a second try is refused again', '|| SaveRun.Cur.sSgNewName || (sSgMoveRedo != 0 && sSgMoveRedo == Simulator.CurrentTask.Value)'],
+  ['a move with a lost Sim writes over the old save', 'noSim != null && !go && SbMoveLost(noSim, there)'],
+]) if (!sbText.includes(has)) { console.log('FAIL ' + name); process.exit(1); }
 const oweWrap = sbText.match(/write = delegate \{ if \(!SbSaveOff\(\)\)[^\n]*\};/)![0];
 // the shipped wait loop, on a clock the rows turn
 const waitShipped = sbText.match(/(?: {8}const int kSbLentMs[^]*?)? {8}static void SbWait\([^]*?\n {8}\}\n/)![0]
@@ -223,7 +228,7 @@ const sites: [string, string, RegExp][] = [
   ['travel and move wait for the owner', sbAll, /if \(SbBusy\(\) \|\| SbLent\(\)\)\s*\{\s*if \(mustWrite\) SbWait/],
   ['reset gives the name back', sbAll, /static void SbReset\(\) \{ SbRestore\(\); sSbGone\.Clear\(\);/],
   ['a late Save As keeps the file it would delete', sepAll, /SbWait\("save as"[^\n]*\n\s*if \(SbLate\(\)\) \{ SbTellLate\(\); return true; \}/],
-  ['a late owner is refused at the write', sbAll, /if \(SbLate\(\)\) return 11;[^\n]*\n\s*return write\(\);/],
+  ['a late owner is refused at the write', sbAll, /if \(SbLate\(\)\) \{ SbTellLate\(kSbNotMade\); return 11; \}[^\n]*\n\s*return write\(\);/],
   ['options save puts no name back once late', dsAll, /finally\s*\{\s*SbBack\(Sims3\.UI\.Responder\.Instance\.OptionsModel, back\);/],
 ];
 const badSites = sites.filter(([, text, re]) => !re.test(text));
@@ -255,7 +260,7 @@ static class Simulator {
 namespace Sims3 { namespace Gameplay { namespace UI { public class OptionsModel { public string SaveName { get; set; } public OptionsModel() { SaveName = "old.sims3"; } } } } }
 class LoadSaveFileInfo : IDisposable { public string ID; public void Dispose() { } }
 static class LoadSaveManager { public static string ID = "loaded.sims3:World"; public static LoadSaveFileInfo GetCurrentSaveGameInfo() { return ID == null ? null : new LoadSaveFileInfo { ID = ID }; } }
-static class CloudedSaveGuardCore { ${fileRule} public static string ReplaceFailedNotice(string n) { return "kept " + n; } public static bool Full; public static bool Ignored(bool travel, string kind) { return kind == "move"; } public const string kBusyNotice = "busy"; public static bool sTold; public static bool Told(string kind) { return sTold; } public static string ForKind(string kind, string s) { return s; } public public static bool Taken; public static string SepName(string from, System.Func<string, bool> there) { return Full ? null : there("new") ? "new 2" : "new"; } }
+static class CloudedSaveGuardCore { ${fileRule} public static string ReplaceFailedNotice(string n) { return "kept " + n; } public static bool Full; public static bool Ignored(bool travel, string kind) { return kind == "move"; } public const string kBusyNotice = "busy"; public static bool sTold; public static bool Told(string kind) { return sTold; } public static string ForKind(string kind, string s) { return s; } public public static bool Taken; delegate bool SepList(Predicate<string> m); public public static string SepName(string from, System.Func<string, bool> there) { return Full ? null : there("new") ? "new 2" : "new"; } }
 static class SaveGate { public static bool Wait(int now, int since) { return false; } }   // the 30 s ceiling is over
 static class TravelUtil { public static bool PlayerMadeTravelRequest; }
 static class GameStates {
@@ -288,7 +293,7 @@ static partial class Fixes {
   static List<string> said = new List<string>(); static string order = "";
   static void ShortcutLog(string s) { }
   static bool noShow; static bool SgNotice(string s) { said.Add(s); return !noShow; }
-  static bool CnThere(string n) { return CloudedSaveGuardCore.Taken && n == "new"; }
+  static bool CnThere(string n) { return CloudedSaveGuardCore.Taken && n == "new"; } static bool CnAny(Predicate<string> m) { return false; }
   public class DisposeSaveHook : Sims3.Gameplay.UI.OptionsModel, Sims3.UI.IOptionsModel { public bool Throw, Cancel, Other; public int Fails; public string Wrote, As = ""; public List<string> All = new List<string>(); public Sims3.Gameplay.Function During;
     public bool SaveGame(bool a, bool b, bool c) { return SaveHook(a, b, c); }
     public bool SaveHook(bool a, bool b, bool c) { order += "s"; As += c ? "T" : "F"; if (!a) return true; Wrote = SaveName; All.Add(SaveName); if (During != null) { Sims3.Gameplay.Function d = During; During = null; d(); } if (Cancel) { sSbCancelledBy = Other ? 9UL : Simulator.CurrentTask.Value; return false; } if (Fails == 0) return true; Fails--; if (Throw) throw new InvalidOperationException(); return false; } }
@@ -482,6 +487,12 @@ static partial class Fixes {
     Simulator.OnSleep = delegate { busy = true; throw new InvalidOperationException(); };
     sy = true; u = false; back = SbLend(s, "asked.sims3", ref sy, ref u, out mine); need(!mine && back == null && s.SaveName == "temp.sims3", "in a task no name is written under a live owner"); SbGiveBack(s, back, mine);
     Simulator.OnSleep = null; SbRestore(); sKind = "save"; busy = false;
+    // a queued save: an owner that stamps the gate is waited out past 10 minutes, one that stops has its claim dropped 10 minutes later
+    Simulator.CurrentTask = other; bool mineQ = SbClaim(); SbSet(s, "temp.sims3"); Simulator.CurrentTask = me; busy = true; int q = 0; Action turn = null;
+    turn = delegate { Clock += 1000; busy = ++q < 900; if (q > 3000) throw new InvalidOperationException(); Simulator.OnSleep = turn; };
+    Simulator.OnSleep = turn; SbQueue("save", "asked.sims3"); Simulator.OnSleep = null;
+    need(q >= 1498 && q <= 1501 && !sSbHeld && s.SaveName != "temp.sims3", "queued save: ceiling after the last progress, turns=" + q);
+    sSbGone.Clear(); s.SaveName = "mine.sims3"; busy = false;
     // an owner that hangs for ever inside its write: the move save gets the name back after 10 minutes of real time
     Simulator.CurrentTask = other; bool syB = false, uB = false; string hung = SbLend(s, "temp.sims3", ref syB, ref uB, out mineB);
     Simulator.CurrentTask = me; sKind = "move"; int naps = 0; Action nap = null;
@@ -539,7 +550,7 @@ const laterMut: [string, string][] = [['SbSet(m, want);\n', '\n'], ['SbBack(m, b
   ['!Instantiator.kCloudedSaveQueue || ', ''], ['&& unchecked(now - sSbHeldAt) < kSbHeldMs', ''], ['SbPending() && ', ''], ['SgNotice(kSbQuitHeld); ', ''], ['SbNoteWrite(r.Name);', '']];
 for (const [from, to] of [['SbSet(m, name);', ''], ['m.SaveGame(true,', 'm.SaveGame(false,'], ['forceSaveAs ? null : ', ''], ['null, saveAs)', 'null, false)'], ['&& !SbLent() ||', '||'],
   ['sSbList.RemoveAll(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));', ''], ['StringComparison.OrdinalIgnoreCase', 'StringComparison.Ordinal'], ['!x.Owed || !SbSaveOff()', '!SbSaveOff()'], ['!x.Owed || !SbSaveOff() &&', '!x.Owed ||'],
-  ['while (SbBusy() || SbLent()) Simulator.Sleep(0);', ''], ['if (sSbNow != r) return;\n', '\n'], ['if (sSbNow != r) return;   //', '//'], ['if (!sSbList.Contains(r)) continue;', ''], ['&& sSbList.Contains(r) && sSbRelisted', '&& sSbRelisted'], ['r.NewName ? SbRetry(r) : ', ''], ['&& sSbRelisted != Simulator.CurrentTask.Value) ok', ') ok'], ['SbQueueLater(SbAsked(), false, true)', 'false'],
+  ['while ((SbBusy() || SbLent()) && !SbTurn("save", ref last, ref waited, ref by)) Simulator.Sleep(0);', ''], ['if (sSbNow != r) return;\n', '\n'], ['if (sSbNow != r) return;   //', '//'], ['if (!sSbList.Contains(r)) continue;', ''], ['&& sSbList.Contains(r) && sSbRelisted', '&& sSbRelisted'], ['r.NewName ? SbRetry(r) : ', ''], ['&& sSbRelisted != Simulator.CurrentTask.Value) ok', ') ok'], ['SbQueueLater(SbAsked(), false, true)', 'false'],
   ['if (!sSbList.Remove(r) || ok) continue;', 'sSbList.Remove(r); if (ok) continue;'], ['bool mine = SbClaim();   // SbWork', 'bool mine = false;   // SbWork'], ['if (name != null && !SbLate()) m.SaveName = now; SbRelease(mine);', 'if (name != null && !SbLate()) m.SaveName = now;'], ['sSbNow ?? (', '(false ? null : '],
   ['sSbList.Remove(r);\n', '\n'], ['&& !sSbOwnLoad && !SbPending())', '&& !sSbOwnLoad)'], ['SgNotice(kSbLaterLost); SbDropAll();', 'SgNotice(kSbLaterLost);']]) laterMut.push([from, to]);
 laterMut.push(['if (!listed.NewName) tell', 'if (false) tell']);
@@ -551,7 +562,7 @@ for (const [from, to] of laterMut) {
   if (!counted.includes(at)) console.log('FAIL mutant anchor missing: ' + from);
   else if (laterRun(counted.replace(at, to), '-mut')) console.log('FAIL mutant survived: ' + from); else laterKilled++;
 }
-const oweMut: [string, string][] = [[' || SbLate()) return false;', ') return false;'], ['Math.Min(unchecked(now - last), 1000)', 'unchecked(now - last)'], ['SbBusy() || SbLent()', 'SbBusy()'], ['&& !SbLent()', ''], ['if (!SbNoteWrite(want)) sSbLost = true;', ''], ['&& !cut', ''], ['if (cut) read =', 'if (false) read ='], ['if (name == null) { sSbLost = true; return; }', ''], ['(SbLent() ? sSbReal : null) ?? Sims3', 'Sims3'], ['if (!useSaveName)', 'if (false)'],
+const oweMut: [string, string][] = [['return SbHung(kind, waited);', 'return false;'], ['if (SbBusy()) waited = 0;', ''], [' || SbLate()) return false;', ') return false;'], ['Math.Min(unchecked(now - last), 1000)', 'unchecked(now - last)'], ['SbBusy() || SbLent()', 'SbBusy()'], ['&& !SbLent()', ''], ['if (!SbNoteWrite(want)) sSbLost = true;', ''], ['&& !cut', ''], ['if (cut) read =', 'if (false) read ='], ['if (name == null) { sSbLost = true; return; }', ''], ['(SbLent() ? sSbReal : null) ?? Sims3', 'Sims3'], ['if (!useSaveName)', 'if (false)'],
   ['if (!SbSaveOff()) return ea(); SbOwe', 'return ea(); SbOwe'], ['|| SbSaveOff()) return;', ') return;'], ['foreach (SbReq r in sSbList) r.Owed = false;', ''], ['if (SbPending()) return;', ''], ['if (sSbList.RemoveAll(r => r.Name == null) > 0) SgNotice(kSbLaterLost);', ''], ['if (read.EndsWith("\\n"))', 'if (false)'],
   ['forceSaveAs ? null : SbTarget', 'SbTarget'],
   ['SbOwe(kind, want);', ''], ['|| SbLent())', '|| !SbBusy() && SbLent())'], ['if (!SbNoteWrite(r.Name)) sSbLost = true;', ''], ['sSbNoteSeen = true;   // ours', ''], ['CloudedIc.Carry(kSbNoteOp, 3, 0);   // not shown', ';   // not shown'], ['if (shown && !cut)', 'if (!cut)'],

@@ -218,3 +218,68 @@ same first names.
 Unproven: EA's overlay blocks input during the pre-write `Sleep` (so nothing else sets `SaveName` there); format of
 `LoadSaveFileInfo.ID` (with or without `.sims3`); quit teardown destroying waiters with `ResetException`, and its order
 against `SbReset`.
+
+## 9. Second copy of each re-cloud page (2026-12-28, branch `feature/lot-page-copy-1228`, NOT RUN in game)
+
+`[Clouded] PageCopy=1` (default 1), `native/ts3native/clouded-pagecopy.inl`. Fallback behind it: an older page (lane
+`lot-repair-page-1228`, not in this branch).
+
+- After a re-cloud writes a page, and after the first good page check of a (lot, generation) in a session (again after a write
+  that failed on the cap, a lock or the disk), a pool thread writes `copy.<lot>.<gen>.pkg` + `.hdr` and
+  reads it back. A good copy is never overwritten. Pages are immutable per generation, so the copy is exact.
+- The copy counts only with the page's own header, byte for byte; with that header unreadable or gone, only when its CRC is the
+  stamp in the lot's paged manifest row (9th column, `born.<ticks>.txt`, never the save). A copy that cannot be opened or read
+  is asked for again (5 s apart, 12 times), not written off; only files read whole prove damage.
+- The copy keeps the page's last write time and a renewed page takes it back: step 6a (docs/1074) orders pages by it.
+- A page that fails its check is replaced by its checked copy (read and checked again every time) for this page-in; the pool
+  thread then writes the page again from the copy (not while the page can only not be read, e.g. locked), after giving the damaged bytes a second name (`.damaged`, `.damaged2` .. `.damaged9`; no free name or no
+  hard links: the page is left alone).
+- A copy still locked after 12 reads (5 s apart) gives -4 and marks the lot bad. The mark is not final [verified, reading]:
+  the copy is still read on later page-ins, and a later whole load clears it (`ClBadProve`, then the save guard's op 21);
+  across a restart only a load that is not sliced-deferred and not a refill proves it.
+- Cap 1 GB of copies per world and game-guid folder; past it no new copy, one log line per session with copies and pages. Prune deletes a
+  copy with its page, and copies whose page is gone and whose lot no manifest names. Nothing is deleted to make room.
+- Disk use [measured, 5496 test pages]: 1.09 GB of pages, 198 KB average; copies double it.
+
+### 9.1 Pre-mortem
+
+- Page and copy both damaged (failing disk): same outcome as without the copy (refused, lot marked bad, never pruned).
+- Renewal races with a prune: the page can reappear unnamed; the next prune removes it.
+- Two jobs write one file at once: one fails on the shared `.tmp`, logs "not written", the other stands.
+- Cap reached: newer lots have one source only; visible in the log, not to the player.
+- `.damaged` files are never deleted and not counted in the cap (one per damage event).
+- PageCopy=0 also turns off the use of existing copies.
+- A row written without the stamp (older manifest, or rewritten by an older asi): page header lost means the copy is refused.
+- A failed `SetFileTime` leaves the write's own time; only the 6a ordering would see it.
+
+### 9.3 Merge with step 6a (`feature/lot-repair-page-1228` at 41dc918ca, `native/ts3native/clouded.cpp`)
+
+- `ClPageState` (3244) reads only the page: it must try the copy (current and older generations) before it reports a page bad,
+  so a good copy of the current page always comes before an older page.
+- History: `ClHistPageCrc` (799) takes the crc from `page.hdr` only, so an older page whose header is lost is skipped (3273)
+  even with a good copy; fall back to `copy.hdr`. A copy is offered only for a (lot, generation, pkg crc) the history names.
+- Prune: both branches edit the same block (6a adds the `.ids` delete at 892-894, 6b the copy delete); keep both. The `.ids`
+  belongs to the page; a renewal writes the same bytes, so it stays valid.
+
+### 9.2 Static review
+
+[verified, reading the diff] No sim-thread wait: the sim thread only queues jobs; on a damaged page it reads the copy once.
+Deletes: copy with its pruned page, and orphan copies under the same live-row and bad-lot rules as pages. `ClNextGenIn`
+skips a generation a copy holds. Page bytes are only replaced after the copy passed the full page check and the old bytes
+have a second name. No household data or save format is touched. `selftest.exe --clouded` covers over the cap, first
+damaged, both damaged, wrong lot, half-written copy, renewal, orphan prune.
+
+### 9.4 Follow-up (branch `bugfix/lot-page-copy-followup-1228`, selftest only, NOT RUN in game)
+
+- A page of another write of this generation (another save's) is refused and never copied or renewed over; the row's own
+  copy stands in. `ClNextGenIn` skips a generation any manifest names.
+- A locked page, header or copy, or a running copy job, is busy (-8), not damaged or missing. A good page drops the old
+  copy verdict. A cached bad worker verdict is read again.
+- All nine `.damaged` names taken: `.damaged9` is replaced (replaces the 9.1 and 9 "no free name" rule).
+- `OutBegin` answers -8 while a copy job is queued or running, so a late renewal cannot meet the lot's next page.
+- Any other failed open of a page is -8 once per page; the second failure is -6 and marks the lot bad.
+- A page header that cannot be read proves no stamp match: the full page check runs.
+- An unreadable or unparsable manifest is skipped by the generation guard only, logged once per `born.*` listing; the prune
+  then keeps all pages.
+- The generations the manifests name are cached and parsed again only when the `born.*` listing changes.
+- Review findings and their commits: `docs/handoff/lot-page-copy-followup-1228.md`.

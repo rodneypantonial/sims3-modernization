@@ -34,19 +34,20 @@ namespace Ts3Fixes
         static ObjectGuid sDisposeTask = ObjectGuid.InvalidObjectGuid;
         static StopWatch sDisposeWatch;
 
+        static bool sQuitHooksHeld;
+
         static void ApplyDisposeSpread()
         {
             Patch(typeof(GameObject), "DestroyObjectOnFadeOutCallBack", Type.EmptyTypes, typeof(FadeDestroyHook), "CallbackHook", "CallbackOrig");
             Patch(typeof(Sim.DestroyMyself), "Run", Type.EmptyTypes, typeof(DestroyMyselfHook), "RunHook", "RunOrig");
             Patch(typeof(CarNpcWithNoDriver), "DriveOffscreenAndRelease", Type.EmptyTypes, typeof(TrafficReleaseHook), "ReleaseHook", "ReleaseOrig");
             Patch(typeof(OptionsModel), "SaveGame", new Type[] { typeof(bool), typeof(bool), typeof(bool) }, typeof(DisposeSaveHook), "SaveHook", "SaveOrig");
-            bool held = Patch(typeof(GameStates), "TransitionToLeaveInWorld", Type.EmptyTypes, typeof(QuitSaveHook), "LeaveHook", "LeaveOrig")
+            sQuitHooksHeld = Patch(typeof(GameStates), "TransitionToLeaveInWorld", Type.EmptyTypes, typeof(QuitSaveHook), "LeaveHook", "LeaveOrig")
                 & Patch(typeof(GameStates), "TransitionToGameStateQuit", Type.EmptyTypes, typeof(QuitSaveHook), "QuitHook", "QuitOrig")
                 & Patch(typeof(GameStates), "TransitionToGameStateQuitNoCheck", Type.EmptyTypes, typeof(QuitSaveHook), "QuitNowHook", "QuitNowOrig")
                 & Patch(typeof(InWorldState), "ExplorerExitToLauncher", Type.EmptyTypes, typeof(QuitSaveHook), "LauncherHook", "LauncherOrig")
                 & Patch(typeof(GameStates), "TransitionToLoadMovingSave", Type.EmptyTypes, typeof(QuitSaveHook), "MovingHook", "MovingOrig")
                 & Patch(typeof(GameStates), "TransitionToGameStateReloadWorld", new Type[] { typeof(string), typeof(Sims3.UI.GameEntry.SaveGameMetadata), typeof(InWorldState.SubState), typeof(bool) }, typeof(QuitSaveHook), "ReloadHook", "ReloadOrig");
-            ShortcutLog("save-barrier:" + (held ? " quit hooks applied" : " ERROR quit hooks NOT applied: a quit can drop a queued save"));
         }
 
         // 0 run, 1 destroy everything now (save, travel, build/buy or any other non-live state), 2 drop (world going away)
@@ -317,7 +318,8 @@ namespace Ts3Fixes
             {
                 sSbNow = r;
                 // before SaveName changes: the running save and the other waiters still read it
-                while (SbBusy() || SbLent()) Simulator.Sleep(0);
+                int last = System.Environment.TickCount, waited = 0; ulong by = sSbBy.Value;
+                while ((SbBusy() || SbLent()) && !SbTurn("save", ref last, ref waited, ref by)) Simulator.Sleep(0);
                 if (sSbNow != r) return;
                 if (!sSbList.Contains(r)) continue;   // asked again meanwhile
                 sSbToldLate = sSbRelisted = 0;
@@ -361,10 +363,12 @@ namespace Ts3Fixes
 
         const string kSbLaterLost = "Your last save did not happen. Please save again.";
         static ulong sSbToldLate;   // the task a late save already told, so SbWork does not say it twice
+        const string kSbNotMade = "This save was not made. Save again.";
         // mutant: ["a late task is told and not tried again", "SbQueueLater(SbAsked(), false, true)", "false"]
-        static void SbTellLate()
+        static void SbTellLate(string text = null)
         {
             ulong me = Simulator.CurrentTask.Value;
+            if (text != null) { sSbToldLate = me; SgNotice(text); return; }   // a move or trip: told, never queued again
             if (sSbToldLate == me) return;
             sSbToldLate = me;
             if (sSbRelisted == me) return;
@@ -396,7 +400,7 @@ namespace Ts3Fixes
         static bool SbRetry(SbReq r)
         {
             string name = null;
-            try { name = CloudedSaveGuardCore.SepName(r.Name ?? SbTarget(false), CnThere); }
+            try { name = CloudedSaveGuardCore.SepNameIn(r.Name ?? SbTarget(false), CnAny); }
             catch (Exception x) { ShortcutLog("save-barrier: name test threw " + x.GetType().Name); }
             int broken = sSbBroken;
             if (name == null || !SbWrite(name + ".sims3", false)) return false;

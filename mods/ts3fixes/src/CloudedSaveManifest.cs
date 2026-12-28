@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Sims3.Gameplay;
 using Sims3.SimIFace;
+using Sims3.Gameplay.Core;
 
 // The list of a save's clouded lots (native's born manifest) and the save itself belong together: native writes the list before EA's
 // write. A player's save goes through all the same (rule 12-27): the write is tried again once; then a full copy of the old save is
@@ -43,6 +44,22 @@ namespace Ts3Fixes
 
     public static partial class Fixes
     {
+        // after the open: the lots whose page the loaded list did not name (native clouded-stale.inl)
+        static void SgStaleTell()
+        {
+            List<ulong> back = new List<ulong>(), kept = new List<ulong>(), older = new List<ulong>();
+            bool twice = false;   // native has no duplicate filter here
+            foreach (Lot lot in LotManager.AllLots)
+            {
+                if (lot == null) continue;
+                int r = CloudedIc.Carry(30, Lo(lot.LotId), Hi(lot.LotId));
+                if (r == 1) back.Add(lot.LotId); else if (r == 2) kept.Add(lot.LotId); else if (r == 3 || r == 4) { older.Add(lot.LotId); twice |= r == 4; }
+            }
+            if (back.Count > 0) SgNotice("The list of clouded lots was older than this save. These lots were restored from their saved pages: " + SgLotNames(back) + ".");
+            if (older.Count > 0) SgNotice("These clouded lots were restored from an older saved page, because the newest one is damaged. Changes made on them after that page are missing: " + SgLotNames(older) + "." + (twice ? CloudedSaveGuardCore.kRepairTwice : ""));
+            if (kept.Count > 0) SgNotice("These clouded lots may be missing contents in this save. Their saved pages were kept: " + SgLotNames(kept) + ".");
+        }
+
         static int sSgManifest { get { return SaveRun.Cur.sSgManifest; } set { SaveRun.Cur.sSgManifest = value; } }   // Notice's res for this save
 
         // the SaveHook writes under a new name after this write's refusal: its own conditions (CloudedSeparateSave.cs SaveHook)

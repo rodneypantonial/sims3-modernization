@@ -198,3 +198,262 @@ bugfix/trip-return-hold-1228 (tip 1ccb825d2) has 26 commits after 8b70368b62 (tr
   refuses the reformatted base).
 - Not done: selftest-all, gate, mutants, game run, push, builds.json rows, native build (no native change).
 - To merge: 6a change (14ff6b8c9), 6b, trip hold port, route-frames, freeze parts.
+
+## Part 12 (2026-12-28): route plan groups A, B, C merged (not pushed)
+- **Release condition:** the rule review of group C is PASS only if the D3 fix 7f9c0f705 (SwfPlan holds SwfState over a
+  wait, `StandWait.cs`) ships in the same release. D3 is under review and is the next route merge.
+- 47545ad46 merges 57a3e0c25 (groups A, C), c8da9938b the review doc fixes, 5a8be2711 merges 5b295e701 (group B and the
+  restart-once lines; 57a3e0c25 branched before them). 4ecb8de3d and the d*/e branches are not merged.
+- Conflicts: docs and allow lists keep both sides; `known-offenders.txt` keeps ours without `SafeSpot`/`BplSpot` (fixed by
+  group B); `FewerPlans.cs` keeps ours (`RoutableHook_v037` stays); `waitinglocals/run.ts` strict list covers A and B, one
+  EaCheck block.
+- ts3fixes at 5a8be2711: build/steam167 sha256 e6a03afc56ade6b7, build/ea169 c1e4342d75f7a5de.
+- Exit 0: saveaudit, saveguard, hookbodies, waitinglocals, householdexempt, cloudinggates, standwait, standwaitlocked,
+  standwaitnodest, standwaitsocial, dancefloorlistdiag, rabbitholedirect, rabbitholedoor, rhhousehold.
+- **OPEN, oldframes rc 1:** 3 rows (v0.3.5, v0.3.6, v0.3.7): the released lambda inside `FarthestHook` now resumes in the
+  lambda of `FarthestSorted` (group B moved the sorted path there, 76437a375). Only the method name differs (no locals,
+  stack or callee difference); the path runs only with `farthestsorted` ON (default off). No allow line added: needs review.
+- Not done: selftest-all, gate, mutants, game run, push, builds.json rows.
+- To merge: D3 (7f9c0f705), 6a change (14ff6b8c9), 6b, trip hold port, freeze parts.
+
+## Part 13 (2026-12-28): route plan groups D3, D4, D1, E merged (not pushed)
+- Merges: b5b7afa68 (D3 7630b6f42), 3122f0eb1 (D4 94b036363), 2f11cfeab (D1 3e7e32a07), 171e8bd7a (E 4045474b7).
+- Conflicts: PLAN.md and hookbodies allow lines keep both sides; `waitinglocals/run.ts` strict list is the union (nested types
+  with `+`, filter `'Ts3Fixes.Fixes' + n`). `FarthestHook_v036` equals the released body of v0.3.5 to v0.3.7; `FarthestSorted`
+  is gone. `MbRunHook::RunHook` off known-offenders. `FewerPlans.cs` did not conflict.
+- PLAN, docs/51 and ledger rows for D3 added. E's unused `Fixes.LiveMeta@v0.3.5` oldframes line deleted (not rerun after);
+  `AsyncKindStart` was not reported unused.
+- ts3fixes from 171e8bd7a: build/steam167 sha256 6fabfa1f92f3cd8f, build/ea169 f7da09d5a9d57c43. refs-resolve 0 unresolved
+  for both, EA checked against assemblies-ea169 (exit 0 this run).
+- Exit 0: waitinglocals, saveaudit, saveguard, householdexempt, cloudinggates, blockeduse, unstuck, lineswitch, linestale,
+  standwait, standwaitlocked, facilityplan, makebedboth, fireclip, autlive, autqueue, savehold.
+- **OPEN, hookbodies rc 1:** 6 methods differ from v0.3.6 and v0.3.7 with no kept body and no allow line for those tags:
+  `LswExitHook.ExitHook`, `MbRunHook.RunHook`, `PeBreakHook.RunHook` (allow lines are `@v0.3.5` only),
+  `BuRouteHook.UseStart`, `UnStart`, `UnEnd` (no lines). Next: add `@v0.3.6`/`@v0.3.7` lines if the accepted
+  one-restart-at-load covers them (check the three BuRouteHook ones first), or keep the released bodies.
+- **OPEN, oldframes rc 1:** `Fixes.LswFind` on v0.3.5, v0.3.6, v0.3.7: the released frame calls `LswFind` where the new body
+  calls `SituWatchCore.Decide` (D3 changed the LswFind parameters; can sleep: yes). Needs review: keep the released
+  overloads or show the frame cannot be saved.
+- D2 (59b1a50e8) passed review but is NOT merged (context limit). When merging: its bare strict names are methods of Fixes
+  (prefix `::`), `RouteBackoffHook::*` gets `+`, add `'::RdNearPlaces'`; also run reachassist, reachuse, socialreach,
+  viewlenient, travelhold.
+- Not done: selftest-all, gate, mutants, game run, push, builds.json rows, native build (no native change).
+- To merge: D2, 6a change (14ff6b8c9), 6b, trip hold port, freeze parts.
+
+## Part 14 (2026-12-28): the two OPEN failures of part 13 settled (allow lines only, no code change)
+- hookbodies (`LswExitHook.ExitHook`, `MbRunHook.RunHook`, `PeBreakHook.RunHook`, `BuRouteHook.UseStart` / `UnStart` / `UnEnd`):
+  lines for v0.3.6 and v0.3.7. A released frame is either never saved (it holds a non-null class of ours, docs/51 I-881-1) or
+  its checksum matches no method on this build (oldframes compare: "dropped" for every released version), so the task restarts
+  once. The new bodies save normally, so the restart does not repeat [inferred, not run].
+- oldframes (`Fixes.LswFind`, the overload with a `Type kind` and no `otherRoomOnly`): its checksum equals
+  `SituWatchCore.Decide`, so a saved frame WOULD resume in the wrong method. It cannot be saved: its `LswWait` parameter is
+  non-null at every released call site and the writer refuses such a task [verified in code (I-881-1), not run].
+  If I-881-1 is ever disproven, this line must go.
+- The other two `LswFind` overloads are dropped by checksum. No overload with the released signature was kept.
+- The `LiveMeta@v0.3.5` line removed in part 13 is now covered by a rerun: oldframes 0 FAIL, 0 unused on v0.3.5 to v0.3.7.
+- Passed: hookbodies, oldframes, waitinglocals, cloudinggates. No rebuild (part 13 packages stand). D2 still not merged.
+
+## Part 15 (2026-12-28): D2, trip port, marker fix merged (not pushed)
+- Merges: 2efdaa354 (D2 59b1a50e8), 34fec9166 (trip port ecc80b451), then the marker merge (b6375212d).
+- Trip port: `saveaudit` and `savebarrier` run.ts also conflicted; their stubs and the travelhold stub follow the int
+  `SaveRun.Hold`/`Yield`/`Back` form. savebarrier accepts the `no save run to yield` wait.
+- Recloud commit slice doc is 12391 (was 12387).
+- **OPEN, oldframes rc 1 since D2 (9 rows, v0.3.5 to v0.3.7, no allow line added, needs review):**
+  `Fixes.RuNearPlan` (delegate `RuStandAt test` became `long test`); the released `RaNear` lambda (checksum now equals the
+  `FcTick` lambda); the released `SrNearPlan` lambda (equals the `SrTestHold` lambda).
+  What an old saved frame would do if it existed: resume inside that other method. [inferred from source] It cannot exist:
+  both lambdas have a display class of ours as `this`; every released caller of `RuNearPlan` (RaNear, SrNearPlan, RuPlace,
+  VlPlace, the view diag) holds a class of ours or a closure of ours in its frame, so the writer refuses the whole task
+  (docs/51 I-881-1). Not run. If accepted: allow lines in `tools/selftest/oldframes/allow.txt` as in part 14.
+- `fix-repro-check.ts` prints (tail only read; not checked whether older than this merge): `clouded-lot-repair-older-sv`
+  and `clouded-lot-repair-trip-sv` regexCases not a mustMatch; `saveown` missing from PatchHandlers `names`.
+- Not done: final ts3fixes/ts3agent build and refs-resolve (context limit); oldframes and hookbodies rerun on the final
+  head; sweep self-check; repin of queues `recloud-marker-last-1228-ea` and `trip-hold-port-1228`; selftest-all, gate,
+  push. Not merged on purpose: 6a write side, 6a load side, save-keep-old.
+
+## Part 16 (2026-12-28): savedstacks refuses reused checksums (not pushed)
+- Done: 0278b2a05 (`SsSumTable.Refused`, docs/242), 801620e78 (oldframes reads it; LswFind allow lines removed), dry-run
+  speed-up (e96bdadad, d2f4f38dd, f7817eedc), cd0ba672a (lot-repair regexCases, saveown names and coverage).
+- Passed: ssremap; oldframes 0 FAIL, 0 unused on v0.3.5 to v0.3.7 (both at 801620e78).
+- Open: step 5 (ts3native/ts3fixes/ts3agent builds 1.67 and EA 1.69, refs-resolve, hookbodies, waitinglocals, sweep
+  self-check); nothing built since the change. `fix-repro-check` still FAILs 6 rows outside the brief:
+  `family-switch-picker-{loads,yes}-sv` (`{{objs}}` regexCases, 4 rows), `clouded-movein-go{,-out}-sv` (2 rows).
+
+## Part 17 (2026-12-28): fix-repro-check green, compile checks of the merged source (not pushed)
+- 68e94893f, repros.json only, fix-repro-check.ts untouched, no allow line:
+  `clouded-movein-go{,-out}-sv` had a play-pick regexCases key that no step of the row checks (so since 9d0a7fd92; removed,
+  no step changed); `family-switch-picker-{loads,yes}-sv` had `\b` after the unsubstituted `{{objs}}`, which its own cases
+  cannot satisfy (now `(?!\d)`, same result after substitution).
+- Compile checks at 68e94893f, no builds.json rows, nothing published. ts3fixes and ts3agent: rc 0 for Steam 1.67
+  (`build/steam167`, sha256 c40a11dba4a23191 / 22b472eb25dbdbf8) and EA 1.69 (`build/ea169`, a54f36cb44024929 /
+  afadfc21d2a7ab42). ts3native (one binary for both): build.cmd rc 0, selftest ok, 2ea505f8a25770b7 (`build/um1228/native`).
+- refs-resolve on both versions: 0 unresolved, exit 1 for one by-name lookup, `ForceWitchWandsHandlers.cs:151` (`Singleton`
+  read by reflection from `sWwdEat`, reported against JellyBeanBush; test-only agent code, same line in v0.3.7).
+- Passed: refs-resolve self-check, hookbodies (v0.3.7: 0 changed), waitinglocals (120 known, 179 allowed), ssremap,
+  oldframes (v0.3.5 to v0.3.7: 0 FAIL, 0 unused), fix-repro-check (2147 switches, 374 exempt), self-checks of the five
+  `tools/harness/*sweep*.ts`.
+- Open: the two movein-go and two family-switch repros never ran in game; selftest-all, gate, push; the three save lanes;
+  repin of queues `recloud-marker-last-1228-ea` and `trip-hold-port-1228`; release build.
+
+## Part 18 (2026-12-28): lot visitors merged, checks green (not pushed)
+- 9f6cd9a14 merges 65a8bec6a (contains 860a9669f0 and the EA build row and queue). `cloudedvisitorcount` stays at its
+  shipped default. Far events / NPC party lane not merged. Doc 12387 is now only the visitor counter; recloud commit slice
+  stays 12391 (part 15), one stale PLAN link repointed. Ledger 882 placed before 883.
+- Fix commit (both faults were already in 714dbb0b0): `sWwdEat` split so refs-resolve sees the nested type
+  (`EatJellyBeanAutonomously.Singleton`; the member is not missing); three `CloudedIdentity.cs` pins in householdexempt
+  updated for the sliced walk (615edf7ca). Household exemption unchanged: `Recheck(player, hasBody)` keeps player Sims.
+- Agent plugin refs check needs the loader DLL and only the agent source, from a folder holding just Ts3Agent.dll:
+  `refs-resolve-check.ts <dir>/Ts3AgentPlugin.dll --src mods/ts3agent/src --game <assemblies> <folder>`.
+- Pass, 1.67 and 1.69: compile mod and agent; refs-resolve (0 findings, mod and plugin). Pass: householdexempt,
+  recloudtrigger, namedwarphold, visitorcount, waitinglocals, hookbodies, ssremap, oldframes.
+- Not done: push, gate, selftest-all, game run, builds.json rows. No `game-copy/simler90/ref` in this worktree, so
+  refs-resolve ran against the game assemblies only.
+
+## Part 19 (2026-12-28): oldframes release bases merged (not pushed)
+- b93ee18eb merges bugfix/oldframes-bases-1228 @ecbfdeb15 (no conflicts). 9ebfdb2f2: oldframes also reports a refused
+  method with no matched Patch call when its name ends in `Hook` or appears as a string or `nameof` in the fixes source.
+  Plain methods (CallCensusWorldLoad, ApplyEpBatch5b, RuNearPlan, SituWatchCore.Decide) keep their own saved name.
+- Pass on the merged head: oldframes (v0.3.5 to v0.3.7 and the older landings, 0 FAIL, 0 unused lines), ssremap,
+  savedlanding, hookbodies, waitinglocals; ts3fixes builds 1.67 (`build/steam167`, a53dca84349463d5) and EA 1.69
+  (`build/ea169`, b0d3d0bcdaf4f25a). The six `// mutant:` strings in oldframes/run.ts are present in the code.
+- Not run: mutants (the scope guard reads the session cwd's branch, `test/ea-verify-v033-m1203`, and refused); agent and
+  native builds (untouched by this lane); refs-resolve; push, gate, selftest-all, game.
+
+## Part 20 (2026-12-28): four lanes merged, checks OPEN (not pushed)
+- e864c592c merges 2c46926e0 (asi edition guard). 021dfaeb3 merges 5a76cb76a (EA selftest per-build addresses; one
+  conflict, PLAN.md, both sides kept). dded810cd merges e763df52e (far recover body). a26c49a08 merges 9e9013947
+  (resort staff; only this sha, its branch gets more commits later). builds.json and fix-ledger.jsonl parse.
+- Open, not run (quiet window for a freeze measurement), run one after another: selftests unloaddesim and desimrefs
+  (both red on 26a98e8d4, must be green now), resortstaff, householdexempt (limit up to 300 s), refs-resolve-check,
+  fix-repro-check, one compile for 1.67 and 1.69.
+- Known gaps, not to fix here: resort staff has no householdexempt result on its lane (timeout at 80 s), no proof job,
+  no game run (docs/handoff/resort-staff-1228.md).
+- Not run: push, gate, selftest-all, mutants, builds.ts, game run, native selftest.
+
+## Part 21 (2026-12-28): lot repair + lot copy (d46c610b3) and resort staff (f7a9ddb73) merged (not pushed, NOT compiled)
+
+- Fallback head if the joined build goes red: `376c6fdfe` (before both merges).
+- d46c610b3: union in PLAN.md, docs/index.md, docs/51 (I-1074-3/4 rows before the release sections); `SgShortReset` clears both sides' sets;
+  Save As copy of the loaded save and the restored-whole notice both kept; worker page read keeps the full-read rule and the locked-file rule;
+  `ClPruneRun` is the lot repair form (`ClNamedRows`) plus the release's kept-marked log; repros.json = release + 4 new ids.
+- `TS3NATIVE_VERSION` stays `0.36.378-clrel1228` (queue read-backs): the source differs from the 376c6fdfe build under the same string.
+- The save join is merged later: its `CloudedSaveGuard.cs` lines 1183-1218 (`SgNewNameFollows(kind)` over `RefuseAllowed(kind)`, native
+  set-aside after the write) win over the lines here (docs/handoff/lot-repair-followup4-merge-1228.md).
+- After r3: build ts3native + selftest.exe, `selftest.exe --clouded` then full native (p5b-test.h:455 is a timing assert), build ts3fixes,
+  saveaudit + saveguard selftests, `selftest-all --full` with TIMING, mutants (3 orphan sweep ones never run), gate-check.
+- f7a9ddb73 (resort staff proof repros + queue `resort-staff-1228-ea.json`, not compiled, not run): merged; only conflict repros.json (4 new ids added).
+- Read-only check (inferred, context limit): auto re-cloud (`cloudedrecloudauto`) holds a lot for any instantiated Sim on it (`RtNpcHold`,
+  CloudedRecloudTrigger.cs:436-469); born / second-mark / save-all paths go through `UdAction` + `UnloadDesimCore.Classify`
+  (UnloadDesimCore.cs:91-98), where a non-household, not "odd" Sim is faded (unseen) or walked off (seen) and does not keep the lot.
+
+## Game-started ops hold for Sims (2026-12-28, after b430e19bb, NOT compiled or run)
+
+Fault [verified, read]: only the auto trigger asked `RtNpcHold`; second mark and save-all (both default on) faded or walked off
+non-household Sims, and a Sim without a home is not returned (`DrReturnable`). Now `RecloudCore.GameOp` (shell `RtGameOp`, also behind
+`KoOurs`) covers trigger, second mark and save-all. A lot the two queues find held answers `(stays)`: save-all counts it refused and goes
+on, the second mark drops it from its feed, the auto trigger takes it later. A check that ran out of time still says `(retry)`.
+
+Player actions: none found that reaches these two ops to force a lot out. Harness steps (`recloud:`) are told apart by the three ids
+and keep their behaviour.
+
+Not covered, same `ClearArea` path, not in the predicate (decide): `UnloadDesim.cs:470` (home re-cloud for a gone Sim going home),
+`CloudedStoneRecloud.cs:218` (grave lots), `CloudedHouseboatsLive.cs:132` (houseboat unit feed), `CloudedTeleportGate.cs:285`.
+`RtNpcHold`'s `StaysInside` stays trigger-only, so a hidden rabbit-hole Sim holds a second-mark or save-all lot (conservative).
+
+Checks, in this order, after the freeze timing window: build ts3fixes; `tools/selftest/recloud`, `recloudtrigger`, `unloaddesim`,
+`namedwarphold`, `householdexempt`; then `selftest-all` (mutants at the fold).
+
+Game job (to write as a queue, correctness, Apex + bridge, harness save): one NPC home for the second mark and one for save-all. Put on
+each, in turn, (a) a non-household NPC visitor, (b) a homeless Sim (service Sim or stray), (c) a Sim sent routing to the lot.
+Run the second mark (world load, born-clouded) and save-all (save the game).
+- Fixed arm expects: Sim body still there; no `clouded-desim: fade sim=<it>` and no `recloud route-fade` line; `clouded-savecomplete:
+  stays in lot=0x..: ...(stays)` or `born-second-pass recloud lot=0x.. answer ...(stays)`; one such line per lot, no rerun; the save
+  completes; after the Sim is moved away the auto trigger logs `recloud out lot=`.
+- Control arm (build of b430e19bb): for (a), (b), (c) the fade or route-fade line appears. Without it the job is HOLLOW.
+
+Born-scan arm (no code change, proves the line above; default switches): on a born-clouded NPC home put (b) and a visitor who
+lives elsewhere, then load the world. Expect both bodies still there, the lot paged in, and no `clouded-desim: fade sim=` or
+`walkoff sim=` line for them. No control build: this is unchanged behaviour.
+
+### Stone and houseboat feeds added to the Sim hold (2026-12-28, NOT compiled or run)
+
+All `ClearArea` callers [verified, read]:
+- `CloudedRecloud.cs` `RcOut` (the re-cloud op): auto trigger, second mark, save-all held before; now also the stone feed
+  (`StRcTry`, `cloudedrecloud` + keep-stone + pin, on) and the docked-houseboat feed (`HlStep`, `cloudedrecloudunits` +
+  houseboats), through `RtFeedOp` inside `RtGameOp`. A held stone lot gets no retry and, as the auto trigger never picks the
+  stone lot, stays whole for that load [inferred]. A held unit port pages the houseboat lot back in (`UnitKeepsHalf` sees no
+  retry), so nothing is left half done.
+- `UnloadDesim.cs` `UdHomeCheck` (`cloudedborn desimhome`) and `CloudedTeleportGate.cs` `tpgate: unloading`: harness steps only,
+  no change. No player travel or teleport goes through them.
+- `UnloadDesim.cs` `UdLive` (born scan, `CloudedBorn.cs` line 2782, and `HbLive`/`HbMember` for houseboat units): needs no hold
+  [verified, read; replaces the earlier "no hold, NOT fixed" line, which was wrong]. It calls `ClearArea(clouded=true)`, and
+  with `clouddesimreturn` on (default) `if (clouded && touch.Count > 0 && DrOn())` returns false before the hand-off loop. No
+  Sim is faded or walked off, whatever its home; the lot pages in with the Sim. At world load the mark
+  (`HbMember(live=false)`, `DesimClear`) calls no `ClearArea`. Only with `clouddesimreturn` switched off can this path take a
+  body, including one of a Sim without a home that nothing returns.
+- Other fades that do not start a lot clouding, unchanged: `CloudedFrozenPageOut.cs` user fade (inside `RcOut`, after the hold),
+  `CloudedHousehold.cs` `npccar` (NPC of an already clouded home), `CloudedIdentityUrn.cs` urn ghost, `UnloadDesim.cs` walk end.
+
+Checks: as listed above (build, then `recloudtrigger` has 2 new shape rows and 3 new mutants). Add to the game job: a stone lot and
+a docked NPC houseboat, each with (a), (b), (c); expect `stonercl:` / `live feed port=` answers ending `(stays)`, no fade line,
+boat still docked and both unit lots in. Control arm as above.
+
+## Part 22 (2026-12-28): first compile and first tests of the release head (not pushed)
+- Commits: 553ae4618 (ts3native 0.36.379-clrel1228), b715281a5 (cherry-pick 17601684e), 856b203a5 (cherry-pick 3b1bf73db),
+  8b4e7dfab (recloud test compile clash and off-by-one depth check), d6971cf89 (householdexempt pins).
+- PASS: ts3native + selftest.exe (`native/ts3native/out-r379`, full selftest), `--clouded`; ts3fixes 1.67 (`build/steam167`,
+  sha256 0d56852a6165e037) and EA 1.69 (`build/ea169`, bb9377184a5d3023); selftests saveaudit, saveguard, recloudtrigger,
+  unloaddesim, namedwarphold, resortstaff, keepkinds, desimrefs, cloudedindex, cloudedini, rhcloud, resortworkermotive,
+  householdexempt (mutations 136/136).
+- recloud: full run rc 0 (383 checks, mutations none survived, 6 min).
+- Not run: refs-resolve (`tools/static/refs-resolve-check.ts`, both versions), selftest-all, mutants of the other suites, gate,
+  push, builds.json rows, game run. 17601684e's lane: its recloud test had the same depth-1 assert, fix it there too.
+- Next agent: refs-resolve both, builds.json rows `<kind>.clouding-release-1228`, selftest-all --full (merger), gate-check, push.
+
+## Part 23 (2026-12-28): slicing and commit-step timer picks (not pushed)
+- Cherry-picked clean: 96e857212 (9312eec0a, slices every stepped re-cloud walk) and 73211c90f..faaa635c2
+  (f4193dfca, 2519c13ae, 4b10e1bd8, ce171ce12, commit-step timers). Not taken: byte stamp, write probe.
+- No change under native/, version stays 0.36.379-clrel1228.
+- Built: native (rc 0); ts3fixes.package 1.67 sha256 03db5d39480335307ba2, EA 1.69 0f735c7f0482ba33ad0e, asi 05216b3a2683f7c6d249.
+- PASS: native full selftest, --clouded; saveaudit, recloud (236/236 mutants, wiring 50/50), recloudtrigger,
+  householdexempt, unloaddesim, resortstaff, cloudedindex, modguard, frozenpageout, saveguard, hookbodies, oldframes;
+  refs-resolve 1.67 and EA 1.69 all 0. recloudtrigger and modguard failed first on stale source pins (re-pinned, no
+  exemption touched).
+- Next: builds.json rows `<kind>.clouding-release-1228`, gate papers (PLAN.md, fix-ledger, design doc with pre-mortem and
+  static review), selftest-all (merger), gate-check, push.
+
+## Part 24 (2026-12-28/29): papers committed, gate slot NOT started
+- Done, one commit each: builds.json rows `ts3fixes.package.clouding-release-1228` (1.67, 03db5d39...),
+  `...-ea169` (0f735c7f...), `ts3native.asi.clouding-release-1228` (05216b3a...), lineage clouding-release, commit ce171ce12;
+  copies are in game-copy. PLAN.md, fix-ledger row, pre-mortem and static review (docs/242), resort-staff-1228-ea.json
+  repinned (asi + fix package, gateBranch = this branch; agent and ini stay follow-up-fold-1224; the agent source changed
+  since c93455b9e, so check that pin is new enough for the resortstaff repros).
+- The preflight speed-up (aa097cf9a, d40f7f04b, 36188eee2) was already in; audit notes 214e1bde6 picked.
+- Next: start the slot (LOGS slot-run.cjs, custom `steps`, base and gbase c93455b9e). `merge/*` forces a FULL TIMING gate:
+  1) selftest-all.ts --full with TS3_SELFTEST_FULL=1 (set it in a wrapper: detach.ts children do not get the shell env;
+     slot-run passes process.env to steps); 2) gate-check.ts --run-mutants-missing --branch merge/clouding-release-1228
+     --base c93455b9e (about 67 core files, hours); 3) push dev before the gate (check 6 FAILs unpushed); 4) dry-runs;
+  5) ts3-rule-reviewer on the final head (check 7 needs its PASS stamp; 355 files since c93455b9e); 6) gate, notes, pins.
+  Chain resort-staff only after gate exit 0, `--after` the last free chain (at 23:00 log time: chain-farwalk-made0-1228
+  was running), TS3_PROPAGATE=0, dry-run first.
+- Not game-proven: sliced re-cloud walks, commit-step timers, the whole release set (nothing ran in game).
+
+## Part 25 (2026-12-29): review fixes merged, not pushed, nothing run in game
+- Merged, one commit each, no conflict: waitinglocals-stale-1228 @8c888bb1b (9972f866d), resort-staff-dispose-1228
+  @a0188e345 (f287e5dde), save-queue-ceiling-1228 @3b1359b27 (22db31293).
+- ts3fixes compile: 1.67 `build/steam167` sha256 215589f37a78ad37, EA 1.69 `build/ea169` 94b198b176d3d3d7; refs-resolve
+  0 unresolved (1.69 also against assemblies-ea169). NOT registered, game-copy and resort-staff-1228-ea.json still hold
+  the Part 24 set (fixes 03db5d39 / 0f735c7f).
+- Suites on 22db31293, all rc 0: waitinglocals, resortstaff, savebarrier (86/86 mutants), householdexempt, saveaudit,
+  recloud. No new waitinglocals entry needed.
+- OPEN, NOT merged (context limit), in this order, one merge commit each, then native build once:
+  4) family-switch-goes-1228 @411ac06c1: compile both, native build, playpick + switchdialog; write its PLAN.md and fix-ledger rows.
+  5) lot-copy-minors-1228 @c939c5adc (contains 10c93e94f, OK since c939c5adc per the orchestrator): clouded selftest; run or
+     list as open its `// mutant:` lines in native/ts3native/clouded-test.h etc. (never run).
+  6) unproven-lot-copy-1228 @dc350f458 (managed): saveguard, saveaudit, householdexempt; `// mutant:` lines never run.
+  Then one more from family-switch-goes-1228 (commits after 411ac06c1, in work). save-queue-frames-1228 needs no merge.
+- After the last merge, once: compile, builds.json rows (lineage clouding-release) + copies, repin resort-staff-1228-ea.json
+  and check its agent pin, then the Part 24 "Next" steps (gate slot etc.).
+- Open: PLAN.md and fix-ledger rows for these three lanes (the merges brought none).
+- Open from save-queue-ceiling: its finding 2 (our save frames can sleep on a saveable stack while another save writes) is
+  real and not fixed (docs/handoff/save-queue-ceiling-1228.md).

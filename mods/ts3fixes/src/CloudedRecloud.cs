@@ -195,9 +195,12 @@ namespace Ts3Fixes
             try { return RcTaskWalk(id, kinds, omit); }
             finally
             {
+                if (!sRvQuiet)   // the visitor counter's walks are not the job's
+                {
                 int[] c = PatchCounters();
                 int us = (int)Math.Min(CbNowUs() - t0, int.MaxValue);
                 c[kRcTaskWalks]++; c[kRcTaskUs] += us; if (us > c[kRcTaskUsMax]) c[kRcTaskUsMax] = us;
+                }
             }
         }
 
@@ -662,10 +665,7 @@ namespace Ts3Fixes
                     if (!RecloudCore.Children(e.Key, kids, cap - nodes - q.Count)) return 0;
                     foreach (object v in kids)
                     {
-                        if (v.GetType().IsValueType) { q.Enqueue(new KeyValuePair<object, int>(v, e.Value + 1)); continue; }
-                        if (seen.ContainsKey(v)) continue;
-                        seen[v] = true;
-                        q.Enqueue(new KeyValuePair<object, int>(v, e.Value + 1));
+                        RecloudCore.Enqueue(v, e.Value + 1, seen, q);
                     }
                     // every queued node is dequeued and counted: past the cap now = past it at the end (same answer, sooner)
                     if (nodes + q.Count > cap) return 0;
@@ -813,12 +813,14 @@ namespace Ts3Fixes
         }
 
         // docs/416 §5: null = the sliced walk still holds (same stamp, the lot's objects as the census took them); else the refusal answer
-        static string RcStale(ulong id, List<ulong> census, long gen)
+        static string RcStale(ulong id, List<ulong> census, long gen) { long g; return RcStale(id, census, gen, out g); }
+        // g: the generation read here, so the commit does not take it a second time in the same step
+        static string RcStale(ulong id, List<ulong> census, long gen, out long g)
         {
             List<ulong> now = new List<ulong>();
             int nn = CloudedIc.LotCount(Lo(id), Hi(id));
             for (int k = 0; k < nn; k++) now.Add(CloudedIc.LotObject(Lo(id), Hi(id), k));
-            long g = RcGen(id);
+            g = RcGen(id);
             string what = !FrozenPageOutCore.SameIds(census, now) ? "the lot's objects" : g == 0 || g != gen ? "a refusal input (household-scope Sim band, route end, target, Sim on the lot, camera band or objects in use)" : null;
             if (what == null) return null;
             int[] c = PatchCounters();
@@ -966,9 +968,9 @@ namespace Ts3Fixes
                 if (st == RecloudCore.kRtRefuse) return CloudedCore.Name(CloudedCore.kPendingRoutes) + " (household:" + who + ")";
                 if (st == RecloudCore.kRtClear) continue;
                 if (cross && !x.Household && !x.Reach && !RtCrosses(x.S, lot)) continue;   // docs/416 sec. 8: near the lot, its planned route passes it by
-                if (UdTied(x.S)) { if (x.Reach) return "a tied Sim routes to the lot:" + who + " (retry)"; if (!RtOurs(lot.LotId) || RtCrossOn()) continue; }   // clouddesimtied: its interaction and body stay; a tied Sim only near the lot is neither cancelled nor faded, so it never holds the lot (cl-hhaway-rerun1: 13 lots refused for near-only tied Sims)
-                if (!RecloudCore.RouteCancelsKeeper(x.Household, UhOn()) && DhKeeps(x.S)) { if (x.Reach) return "a Sim a running situation names routes to the lot:" + who + " (retry)"; if (!RtOurs(lot.LotId) || RtCrossOn()) continue; }   // desimsitkeep (K2): household keeps it (no cancel, no fade), others fall through to the cancel; a Sim only near the lot has no fade to wait for (RouteStep: near clears), so its walk past never holds the lot (cl-venues-hhaway-1220e: NPC groups walking near refused every lot)
-                if (RtOurs(lot.LotId)) return "a Sim routes to the lot:" + who + " (retry)";   // docs/416 sec. 1: the trigger never cancels an NPC; route cross off: nothing read the near-only route of a tied or kept Sim, so it holds here too
+                if (UdTied(x.S)) { if (x.Reach) return "a tied Sim routes to the lot:" + who + " (retry)"; if (!RtGameOp(lot.LotId) || RtCrossOn()) continue; }   // clouddesimtied: its interaction and body stay; a tied Sim only near the lot is neither cancelled nor faded, so it never holds the lot (cl-hhaway-rerun1: 13 lots refused for near-only tied Sims)
+                if (!RecloudCore.RouteCancelsKeeper(x.Household, UhOn()) && DhKeeps(x.S)) { if (x.Reach) return "a Sim a running situation names routes to the lot:" + who + " (retry)"; if (!RtGameOp(lot.LotId) || RtCrossOn()) continue; }   // desimsitkeep (K2): household keeps it (no cancel, no fade), others fall through to the cancel; a Sim only near the lot has no fade to wait for (RouteStep: near clears), so its walk past never holds the lot (cl-venues-hhaway-1220e: NPC groups walking near refused every lot)
+                if (RtGameOp(lot.LotId)) return "a Sim routes to the lot:" + who + " (retry)";   // docs/416 sec. 1: a game-started op never cancels an NPC; route cross off: nothing read the near-only route of a tied or kept Sim, so it holds here too
                 if (st == RecloudCore.kRtCancel && RcCancelKept(x.S)) continue;   // only near the lot (a reaching one refused above): it had its cancel, and near never holds the lot
                 if (st == RecloudCore.kRtFade && UdNoReturn(x.S)) { RcKeepCancel(x.S, t); return RcNoReturnRoute(x); }   // cancelled, still routing: never faded, the lot stays
                 wait++;
@@ -1391,16 +1393,28 @@ namespace Ts3Fixes
         // read at every re-cloud: tuning objects are set lazily (IncenseHolderChina sets its tuning in its own init).
         static readonly RecloudCore.FieldScan sRcScan = new RecloudCore.FieldScan();
         static readonly Dictionary<Type, List<FieldInfo>> sRcParamMemo = new Dictionary<Type, List<FieldInfo>>();
-        static string RcBuildStatics()
+        static long sRcScanUs, sRcStaticsUs;   // since the last recloud-seed line
+        // docs/12391: the field list alone (no value is read), so the stepped take-out can fill the cache in a step of its own.
+        // FieldScan rescans when the assembly count changes (one loaded later).
+        static List<FieldInfo> RcStaticFields()
         {
-            sRcStatics = new Dictionary<object, RcToken>(new RcByRef());
             Dictionary<Type, List<FieldInfo>> memo = sRcParamMemo;
-            int paths = 0;
+            long t0 = CbNowUs();
             List<Assembly> asms = new List<Assembly>();
             bool all = GnOn();   // docs/376 M4: every loaded assembly names its statics on the page
             foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies()) if (all ? GnScannable(a) : Array.IndexOf(kRcGameplay, a.GetName().Name) >= 0) asms.Add(a);
             // only fields that can hold a shared object are read (no stray type init)
             List<FieldInfo> fields = sRcScan.Get(asms.ToArray(), delegate(FieldInfo f) { return RcStaticType(f.FieldType) || RcParamFields(f.FieldType, memo).Count > 0; });
+            sRcScanUs += CbNowUs() - t0;
+            return fields;
+        }
+        static string RcBuildStatics()
+        {
+            long t0 = CbNowUs();
+            sRcStatics = new Dictionary<object, RcToken>(new RcByRef());
+            Dictionary<Type, List<FieldInfo>> memo = sRcParamMemo;
+            int paths = 0;
+            List<FieldInfo> fields = RcStaticFields();
             foreach (FieldInfo f in fields)
             {
                 Type t = f.DeclaringType;
@@ -1436,6 +1450,7 @@ namespace Ts3Fixes
                     RcToken k = new RcToken(); k.Kind = RecloudCore.kTokStaticKey; k.Type = pd.FullName; k.Field = "mDictionary"; k.Key = (string)e.Key;
                     sRcStatics.Add(e.Value, k);
                 }
+            sRcStaticsUs += CbNowUs() - t0;
             return sRcStatics.Count + " statics (" + paths + " broadcaster params in static objects) from " + types + " types";
         }
 
@@ -1741,14 +1756,14 @@ namespace Ts3Fixes
                     // (unseen) or walk off (seen); any household, selected or unknown-scope Sim keeps the lot. A Sim instance still
                     // on the lot refuses this pass ("desim in flight"), so the page-out runs on the next pass, once the Sims are gone.
                     string refs;
-                    if (RtOurs(id)) why = RtNpcHold(lot);   // docs/416 sec. 1: before ClearArea, which then finds nobody to clear
+                    if (RtGameOp(id)) why = RtStay(id, RtNpcHold(lot));   // docs/416 sec. 1, every game-started op: before ClearArea, which then finds nobody to clear
                     if (why == null && KoOurs(id)) why = KoHold(lot);   // clouddesimkeep: an occupied home stays in; a harness op is not asked
                     if (why == null && rf.DesimClear == CloudedCore.kYes) why = RcBeforeTakes(id);
                     if (why == null && rf.DesimClear == CloudedCore.kYes && UhOn()) RcRouteCancelEarly(lot);   // far-claims-tied-1221: cancel non-household situation routes, then cloud
                     if (why != null) { }
                     else if (rf.DesimClear == CloudedCore.kYes && !ClearArea(lot, "recloud", false, out refs)) why = CloudedCore.Name(CloudedCore.kOccupied) + " (desim kept: " + refs + ")";
                     else if (rf.DesimClear == CloudedCore.kYes && Array.Exists(Sims3.Gameplay.Queries.GetObjects<Sim>(), s => s != null && !s.HasBeenDestroyed && s.LotCurrent == lot && !RkStays(id, s))) why = "desim in flight (retry)";
-                    else why = RcRouteClear(lot) ?? RcObjectsRefusal(lot, rkDrop);   // §217.6: kept objects stay live, never a reason to refuse
+                    else why = RtStay(id, RcRouteClear(lot)) ?? RcObjectsRefusal(lot, rkDrop);   // §217.6: kept objects stay live, never a reason to refuse
                 }
             }
             catch (Exception x) { why = "check threw " + x.GetType().Name + " (unknown scope)"; }
@@ -1800,9 +1815,28 @@ namespace Ts3Fixes
                     else { sFpoUs = CbNowUs(); yield return false; }   // the freeze cap does not run while the test holds
                 }
             }
+            // docs/12391: the first take of a session scans every static field for the seed: that in a step of its own
+            if (stepped && why == null)
+            {
+                int builds = sRcScan.Builds;
+                RcStage("statics-scan");
+                try { RcStaticFields(); } catch (Exception x) { DiagLine("recloud: statics scan warm-up threw " + x.GetType().Name); }
+                if (sRcScan.Builds != builds) yield return false;
+            }
+            // docs/12391: the catalogue walk of the frozen lot in slices, before the one-step commit (off: whole, inside CiOutGate)
+            CiWalk ci = null;
+            if (stepped && why == null && CiOn() && ShortcutOn("cloudedrecloudidsslice"))
+            {
+                RcStage("ids-walk");
+                long ciGen = RcGen(id), ciSims = CiSimStamp();
+                ci = new CiWalk(lot); ci.Gen = ciGen; ci.Sims = ciSims;
+                while (!ci.Step(CbNowUs() + RecloudCore.kSliceBudgetUs)) yield return false;   // a household arrival or a save ends the freeze here
+            }
             if (stepped && why == null)
             {
                 yield return true;   // F step 5 ends here; the rest (gates, native begin, seed, write, detach) is one step: the native write is S7
+                RcLapBegin();
+                long genNow = 0;   // 0 = not read in this step
                 List<ulong> now = new List<ulong>();
                 int nn = CloudedIc.LotCount(Lo(id), Hi(id));
                 for (int k = 0; k < nn; k++) now.Add(CloudedIc.LotObject(Lo(id), Hi(id), k));
@@ -1815,18 +1849,39 @@ namespace Ts3Fixes
                 }
                 if (sw != null)   // docs/416 §5: the commit never runs on a stale walk
                 {
-                    string st = RcStale(id, vector, swGen);
+                    RcLap("census");
+                    string st = RcStale(id, vector, swGen, out genNow);
                     if (st != null) { ans[0] = st; yield break; }
-                    why = RtNpcHold(lot);   // an NPC that set off during the sliced job: no cancel, the lot is given up for this round
+                    RcLap("stale");
+                    why = RtStay(id, RtNpcHold(lot));   // an NPC that set off during the sliced job: no cancel, the lot is given up for this round
+                    RcLap("npchold");
                 }
+                if (ci != null)   // the census is the same (above): then the rest the sliced catalogue walk rests on
+                {
+                    string cs = RecloudCore.WalkStale(ci.Gen, genNow != 0 ? genNow : RcGen(id), ci.Sims, CiSimStamp());
+                    if (cs != null)
+                    {
+                        c[kRcRefused]++;
+                        string cl = "recloud refused lot=0x" + id.ToString("X16") + ": ids walk stale, " + cs + " changed since it began (retry)";
+                        DiagLine(cl);
+                        ans[0] = "recloud: " + cl; yield break;
+                    }
+                }
+                RcLap("walkstale");
                 if (why == null) FpoGlobalRelease(id, true);
+                RcLap("globalrelease");
             }
+            else RcLapBegin();
             if (stepped && why == null) why = FlRefusal(lot);   // docs/1002 G6: sim time passed over the frozen steps; a festival window, kick or notice that opened meanwhile keeps the lot
+            RcLap("festival");
             ohSeen.Write = true;   // cloudedleftovers acts only here, the last owner test
             if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen);   // docs/2016: no yield from here to the write; asks only what came since the first answer
+            RcLap("owner");
             if (why == null && (why = RcTaskRefusal(id, kinds, sHsKeepPort.ContainsKey(id) ? rkKept : null)) != null) c[kRcTask]++;   // same step as OutBegin / OutWrite
+            RcLap("task");
             if (why == null) why = RhRecloudGate(lot);   // docs/370 sec. 159 (G5): refusal + job detach before any rabbit hole is destroyed (a refused later step: the parked jobs rebind in RhTick)
-            if (why == null) { RcStage("ids-release"); why = CiOutGate(lot); }   // docs/370 §65.1: catalogue release last, all-or-nothing
+            RcLap("rhgate");
+            if (why == null) { RcStage("ids-release"); why = CiOutGate(lot, ci); }   // docs/370 §65.1: catalogue release last, all-or-nothing
             if (why != null)
             {
                 c[kRcRefused]++;
@@ -1835,20 +1890,26 @@ namespace Ts3Fixes
                 DiagLine(rl);
                 { ans[0] = "recloud: " + rl; yield break; }
             }
+            RcLap("idsrelease");
             string acRun = AcRunning(lot, vector);   // nothing is written or taken yet: the lot stays as it is
             if (acRun != null) { if (rkKept != null) CloudedIc.RcKeep(1, Lo(id), Hi(id), 0, 0); c[kRcRefused]++; string al = "recloud refused lot=0x" + id.ToString("X16") + ": " + acRun; DiagLine(al); ans[0] = "recloud: " + al; yield break; }
+            RcLap("acrunning");
             List<string> keptLayout = RcLayout(kept);
+            RcLap("layout");
             List<ulong> nativeOnly = RcNativeOnly(id, vector);
             int rcEnsure = CbEnsureCount(nativeOnly);   // docs/handoff/ensure-unbound-1214: the ensure gate's base at this lot's page-in (kept ones too)
+            RcLap("nativeonly");
             List<ulong> orphanFx = RcOrphanFx(id, nativeOnly, before);   // §98: out of `before` before its hash goes in the row
             Dictionary<ulong, RecloudCore.FxSlot> fxSlots = RcFxSlots(nativeOnly);   // §217.7: slotted native-only effects, re-slotted at the page-in
             List<string> born;
             sRcBorn.TryGetValue(id, out born);
-            MgDirtyWhy(id, before, born);   // docs/402 M: why this frozen lot is dirty (log only)
+            RcLap("fx");
+            MgDirtyLater(id, before, born);   // docs/402 M: why this frozen lot is dirty (log only, printed in a later step)
             bool same = FpoSame(id, RecloudCore.Unchanged(before, born, kept.Count));   // docs/399 S5: a frozen lot with a household touch takes the exact path
             if (CiUrnsHeld(id)) same = false;   // held descriptions are in no save: the lot goes to a page, which a save pages in first
             uint census = RecloudCore.Hash(before);
             uint lo = Lo(id), hi = Hi(id);
+            RcLap("same");
             Dictionary<string, string> rsState = RsStateOut(vector);   // docs/376 §11.11 GC-7 (off: null)
             FpLot fpOut = FpRcTake(lot, id);   // docs/370 §145.7 (kCloudedBornIdentity; null when off): the page-out side of the identity diff
             if (rkKept != null)
@@ -1858,12 +1919,14 @@ namespace Ts3Fixes
                 if (kw != null) { CloudedIc.RcKeep(1, lo, hi, 0, 0); c[kRcRefused]++; string kl = "recloud refused lot=0x" + id.ToString("X16") + ": " + kw; DiagLine(kl); ans[0] = "recloud: " + kl; yield break; }
             }
             SmmPageOut(id, kinds);   // docs/1005 stage 0b, report only
+            RcLap("fingerprint");
             RcStage("begin");
             CloudedIc.Imposter(lo, hi, 0);
             int rc = CloudedIc.OutBegin(lo, hi);
             if (rc != 0 && rkKept != null) CloudedIc.RcKeep(1, lo, hi, 0, 0);
             if (rc == -99) { sRcDamaged = sRcNativeFault = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL native fault in begin"); { ans[0] = "recloud: FAIL begin fault"; yield break; } }
             if (rc != 0) { CiReattach(id); c[kRcRefused]++; string bl = "recloud " + (rc > -9 ? "refused" : "fail") + " lot=0x" + id.ToString("X16") + ": native begin " + rc + " (lot untouched)"; DiagLine(bl); { ans[0] = "recloud: " + bl; yield break; } }
+            RcLap("begin");
             RcStage("seed");
             string seeded;
             long[] seedTm = new long[3];
@@ -1889,14 +1952,17 @@ namespace Ts3Fixes
                 DiagLine("recloud: out lot=0x" + id.ToString("X16") + " refused " + rkArm + " (aborted " + rc + ", lot untouched)");
                 { ans[0] = "recloud: refused " + rkArm; yield break; }
             }
+            RcLap("seed");
             RcStage("write");
             long tw0 = CbNowUs();
             rc = CloudedIc.OutWrite(before.Count, census, CloudedCore.RecloudOutSame(same, rkKept != null));
             if (rc != 0 && rkKept != null) CloudedIc.RcKeep(1, lo, hi, 0, 0);
+            RcLap("nativewrite");
             // docs/399 §18.3: one light line per seed (always on, no per-object logging): sliceable = cycle-free share, open = AddObject replay
             double tk = 0.001;   // CbNowUs = microseconds
             DiagLine("recloud-seed: lot=0x" + id.ToString("X16") + " ms=" + (seedTm[0] * tk).ToString("F1") + " sliceable=" + ((seedTm[0] - seedTm[1]) * tk).ToString("F1")
-                + " open=" + (seedTm[1] * tk).ToString("F1") + " write=" + ((CbNowUs() - tw0) * tk).ToString("F1") + " objs=" + seedTm[2]);
+                + " open=" + (seedTm[1] * tk).ToString("F1") + " write=" + ((CbNowUs() - tw0) * tk).ToString("F1") + " objs=" + seedTm[2] + " statics=" + (sRcStaticsUs * tk).ToString("F1") + " scan=" + (sRcScanUs * tk).ToString("F1"));
+            sRcStaticsUs = sRcScanUs = 0;
             if (rc == -20 || rc == -99) { sRcDamaged = sRcNativeFault = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL write " + rc + " tokens " + seeded); { ans[0] = "recloud: FAIL write " + rc; yield break; } }
             if (rc != 0) { CiReattach(id); DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail write " + rc + " (lot stays loaded, script tasks may have ended)"); { ans[0] = "recloud: FAIL write " + rc + " (lot stays loaded, script tasks may have ended)"; yield break; } }
             // native ignores same=1 when the set has no .world source (the lot stays a page row): the row says what was written
@@ -1911,7 +1977,7 @@ namespace Ts3Fixes
                 CbDiag(CloudedCore.KeepKindLine(id, rkKinds, rkKept.Count, rkDrop.Count) + " recloud");   // docs/370 §217.5 (a): once per keep re-cloud
             }
             sl.RkKept = rkKept;
-            sl.Id = id; sl.Lot = lot; sl.RhKept = RkOn(id); sl.Vector = rkDrop; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
+            sl.Id = id; sl.Lot = lot; sl.RhKept = RkOn(id); sl.Vector = ShortcutOn("cloudedrecloudmarkerlast") ? RecloudCore.MoveLast(rkDrop, RcIsMarker) : rkDrop; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
             sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.State = rsState;
             sl.FxSlots = fxSlots;   // docs/370 §217.7
             sCbEnsureBase[id] = rcEnsure;   // the row is written from here on: its page-in brings these back without script, as they left
@@ -1922,8 +1988,10 @@ namespace Ts3Fixes
                 if (hullWhy != null) throw new InvalidOperationException(hullWhy);
                 CdForget(id);   // the clouded-create detector's next look at this lot is a baseline
                 FpRcHold(id, fpOut);   // §145.7: the lot goes out, its page-out fingerprints wait for the page-in check
+                sRsf.Out(id, vector);   // CloudedResortStaff.cs: the staff records of these ids stay
                 CiResAdd(id, vector);   // docs/370 §65.8: the paged ids into the native reserve (a script create never draws them while out)
                 // drop: detach the kept objects, then EA's Destroy per vector object (EA's own teardown)
+                RcLap("record");
                 RcStage("detach");
                 List<Inventory> empty = new List<Inventory>();
                 sl.Detached = RcDetach(kept, empty);
@@ -1945,6 +2013,8 @@ namespace Ts3Fixes
                 DiagLine("recloud: out lot=0x" + id.ToString("X16") + " " + dropFail);
                 RcDropThrew(sl, x);
             }
+            RcLap("detach");
+            DiagLine("recloud-commit: lot=0x" + id.ToString("X16") + " ms" + sRcLaps);
             if (dropFail != null) { ans[0] = "recloud: " + dropFail; yield break; }
             RcStage("destroy");
             // docs/370 §114: the drop runs in slices of RecloudCore.kSliceBudgetUs per sim step (RcStep) when the op allows it. The row is
@@ -1970,6 +2040,21 @@ namespace Ts3Fixes
             public int OwnNext, OwnObjs, OwnKids, OwnSlices; public long OwnUs, OwnMaxUs;
             public Dictionary<ulong, bool> RkKept;   // docs/370 §217.6: a keep re-cloud's kept ids (live, never dropped); null = a plain re-cloud   // docs/399 sec. 10.3: the frozen cascade pre-pass cursor and cost
         }
+        // docs/12391 marker: a season or event marker's Destroy puts every hidden object back into the world first (Clear), one frame
+        // of up to 1.3 s. It goes last, and the ids this drop takes leave its lists before it: Dispose (which removes them) only runs
+        // at the next ScriptTick, so a flush or the marker's own slice would still find them
+        static readonly Predicate<ulong> RcIsMarker = delegate (ulong o) { GameObject g = RcObj(o); return g is Sims3.Gameplay.Objects.SeasonalLotMarker || g is Sims3.Gameplay.Objects.EventLotMarker; };
+
+        // the page is written before the drop, so the lists are not saved data any more; kept ids stay, EA's Clear brings those back
+        static int RcMarkerPurge(GameObject m, RcSlice s)
+        {
+            Dictionary<ulong, bool> drop = new Dictionary<ulong, bool>();
+            foreach (ulong o in s.Vector) drop[o] = true;
+            foreach (ulong o in s.NativeOnly) drop[o] = true;
+            Type t = m is Sims3.Gameplay.Objects.SeasonalLotMarker ? typeof(Sims3.Gameplay.Objects.SeasonalLotMarker) : typeof(Sims3.Gameplay.Objects.EventLotMarker);
+            return RecloudCore.PurgeLists<ObjectGuid>(m, t, delegate (ObjectGuid x) { return drop.ContainsKey(x.Value); });
+        }
+
         static RcSlice sRcSlice;   // the drop in progress (one op at a time: sRcJob stays set until it ends)
 
         static bool RcSlicing(ulong id) { return sRcSlice != null && sRcSlice.Id == id; }
@@ -2094,7 +2179,14 @@ namespace Ts3Fixes
                     GameObject g = RcObj(o);
                     if (g == null) { s.Gone++; continue; } // went with its parent
                     if (fz) FpoOwnNote(g);
+                    bool marker = g is Sims3.Gameplay.Objects.SeasonalLotMarker || g is Sims3.Gameplay.Objects.EventLotMarker; int purged = -1;
+                    if (marker && ShortcutOn("cloudedrecloudmarkerlast"))
+                        try { purged = RcMarkerPurge(g, s); } catch (Exception x) { DiagLine("recloud: marker purge " + o.ToString("X16") + " threw " + x.GetType().Name); }
+                    long d0 = CbNowUs(); int gc0 = GC.CollectionCount(0);
                     try { g.Destroy(); s.Destroyed++; } catch (Exception x) { DiagLine("recloud: drop " + o.ToString("X16") + " Destroy threw " + x.GetType().Name); }
+                    long du = CbNowUs() - d0;   // docs/12391: one Destroy took 1.27 s once; name it and say whether a GC ran inside
+                    if (marker) DiagLine("recloud: marker destroy lot=0x" + s.Id.ToString("X16") + " i=" + i + " of=" + s.Vector.Count + " ms=" + du / 1000 + " purged=" + purged);
+                    if (du > 50000) DiagLine("recloud: slow destroy " + o.ToString("X16") + " " + g.GetType().FullName + " i=" + i + " ms=" + du / 1000 + " gc=" + (GC.CollectionCount(0) - gc0));
                     continue;
                 }
                 // docs/376 §11.10: native-only objects by id, EA's ScriptObject.Destroy native pair (one a parent took is gone: no-op);
@@ -2165,6 +2257,7 @@ namespace Ts3Fixes
         // its page-in read it), and what the drop left standing is the page's own content: half loaded, the page-in brings the rest.
         static void RcDropThrew(RcSlice s, Exception x)
         {
+            sRsf.StillLive(s.Id, s.Vector.FindAll(o => RcObj(o) != null));   // CloudedResortStaff.cs: a later sale of these deletes
             RcLot r;
             if (!sRcLots.TryGetValue(s.Id, out r) || r.Census != s.Before)
             {
@@ -2777,10 +2870,7 @@ namespace Ts3Fixes
                 foreach (object v in kids)
                 {
                     if (!v.GetType().IsValueType && !via.ContainsKey(v)) via[v] = o;
-                    if (v.GetType().IsValueType) { q.Enqueue(new KeyValuePair<object, int>(v, e.Value + 1)); continue; }
-                    if (seen.ContainsKey(v)) continue;
-                    seen[v] = true;
-                    q.Enqueue(new KeyValuePair<object, int>(v, e.Value + 1));
+                    RecloudCore.Enqueue(v, e.Value + 1, seen, q);
                 }
             }
             return bad;
@@ -3026,7 +3116,14 @@ namespace Ts3Fixes
 
         static bool RcPaused() { return Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause; }
 
+        // ms per part of the commit step, one "recloud-commit:" line. Each name is the part that ENDED there.
+        static string sRcLaps = "";
+        static long sRcLapT;
+        static void RcLapBegin() { sRcLaps = ""; sRcLapT = CbNowUs(); }
+        static void RcLap(string part) { long t = CbNowUs(); sRcLaps += " " + part + "=" + ((t - sRcLapT) / 1000.0).ToString("F1"); sRcLapT = t; }
+
         // a stage line in ts3native.log before each stage of the op (the file, not only the ring: a stall shows its stage)
+        // It is printed when the stage STARTS: stage=write to stage=detach is EA's native write, stage=seed to stage=write the seed.
         static void RcStage(string name) { sRcStageCur = name; DiagLine("recloud stage=" + name + " ms=" + ((CbNowUs() - sRcT0) / 1000.0).ToString("F1")); }
 
         // docs/1056 §3 step 1 (PG-T5 / TK-T7, lane T3): the longest single step of the running re-cloud op, with the stage it began in and the
@@ -3036,7 +3133,7 @@ namespace Ts3Fixes
         static long sRcStepT0, sRcStepMaxUs, sRcStepMaxAll;
         static string sRcStepFrom = "", sRcStepMaxAt = "-";
         static int sRcSteps;
-        static void RcStepBegin() { sRcStepT0 = CbNowUs(); sRcStepFrom = sRcStageCur; }
+        static void RcStepBegin() { MgDirtyFlush(); sRcStepT0 = CbNowUs(); sRcStepFrom = sRcStageCur; }
         static void RcStepEnd()
         {
             if (sRcStepT0 == 0) return;
@@ -3048,6 +3145,7 @@ namespace Ts3Fixes
         // the op's end line: the stage line with the step fields appended (existing "recloud stage=done ms=" regexes keep matching)
         static void RcStageDone()
         {
+            MgDirtyFlush();
             RcStepEnd();
             DiagLine("recloud stage=done ms=" + ((CbNowUs() - sRcT0) / 1000.0).ToString("F1") + CostLinesCore.StepTail(sRcStepMaxUs, sRcStepMaxAt, sRcSteps));
             RcStepReset();

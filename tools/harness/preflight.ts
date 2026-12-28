@@ -95,6 +95,9 @@ function candidates(srcs: Src[], manifest: Manifest | null): Cand[] {
   return srcs.flatMap(s => s.strings.map(t => s.kind === 'native' ? { text: t, lineRe: WILD + '*' + printfToRegex(t), managed: false }
     : { text: t, lineRe: isCsFormat(t) ? csFormatToRegex(t) : escapeRe(t), managed: true }));
 }
+// one NFA per build string: every rule whose words it holds asks again (a settings read-back queue has hundreds of rules)
+const lineNfas = new WeakMap<Cand, ReturnType<typeof lineNfa>>();
+const nfaOf = (c: Cand) => lineNfas.get(c) ?? lineNfas.set(c, lineNfa(c.lineRe)).get(c)!;
 const hasWord = (t: string, words: string[]) => !words.length || words.some(w => t.includes(w));
 // value between concatenated managed fragments: a short token (number, name, id); WILD-marked so strict search never lets it
 // stand for a word the fragments spell out
@@ -109,7 +112,19 @@ const texts = new WeakMap<Cand[], string>(), textOf = (c: Cand[]) => { let t = t
 // mutant: ["over-budget joined search is a no-match","if (r.v !== 'none' && pieceCover","if ((r.v === 'strict' || r.v === 'loose') && pieceCover"]
 // mutant: ["a word in no build string passes","if (gone.some(w => /^[a-z]+$/.test(w))) return { v: 'none'","if (false) return { v: 'none'"]
 // mutant: ["a match through values only is strict","return best <= COVER * total ? { v: 'strict' }","return best <= total ? { v: 'strict' }"]
-export function matchRule(re: string, cands: Cand[], relaxed = false, budget?: number): { v: Verdict; why?: string } {
+// Prefilter for the joined search (a settings read-back rule pulls thousands of pieces in through "on"): the few strings that
+// hold most of the rule's words, per word, plus the letterless glue. Fewer pieces can only raise the cover, so a strict result
+// on them is strict on the whole pool; anything else runs the full search, so no verdict depends on the choice made here.
+const SEEDS = 4;
+export function seedFrags(words: string[], pool: Cand[], cands: Cand[]): Cand[] {
+  const held = new Map(pool.filter(c => c.managed).map(c => [c, words.filter(w => c.text.includes(w)).length]));
+  const rank = [...held.keys()].sort((a, b) => held.get(b)! - held.get(a)! || a.text.length - b.text.length);
+  const out = new Set(cands.filter(c => c.managed && c.text.length <= 3 && !/[A-Za-z]/.test(c.text)));
+  for (const w of words) { let n = 0; for (const c of rank) if (c.text.includes(w)) { out.add(c); if (++n === SEEDS) break; } }
+  return [...out];
+}
+const joined = (frags: Cand[]) => lineNfa(`(?:${[...new Set(frags.map(c => `(?:${c.lineRe})`)), VALUE].join('|')})*`);
+export function matchRule(re: string, cands: Cand[], relaxed = false, budget?: number, prefilter = true): { v: Verdict; why?: string } {
   let r; try { r = ruleNfa(re); } catch (e) { return { v: 'unsupported', why: (e as Error).message }; }
   const words = ruleWords(re), pool = cands.filter(c => hasWord(c.text, words));
   // a lower-case rule word that no string of the build holds was removed or reworded ("Rd registry census"); CamelCase and
@@ -121,18 +136,27 @@ export function matchRule(re: string, cands: Cand[], relaxed = false, budget?: n
   // ("atlas:rebase ", written by the module's logger, not the format) is not counted.
   const tagLetters = (/^\^?(\w+:[\w-]+) /.exec(re)?.[1].match(/[A-Za-z]/g) ?? []).length;
   const total = Math.max(1, ruleLetters(re) - tagLetters);
+  // managed concatenation: fragments in any order can spell nearly anything, so the rule's longest run of literal words must
+  // sit inside one managed string.
+  const anchor = ruleAnchor(re), mayJoin = relaxed || !anchor || cands.some(c => c.managed && c.text.includes(anchor));
+  if (prefilter && mayJoin) {
+    const seed = seedFrags(words, pool, cands);
+    // mutant: ["a loose seed result ends the search","if (k - tagLetters <= COVER * total) return { v: 'strict' };","if (k < Infinity) return { v: 'strict' };"]
+    if (seed.length) try {
+      const k = minWildLetters(r, joined(seed), null, budget);
+      if (k - tagLetters <= COVER * total) return { v: 'strict' };
+    } catch (e) { if (!(e instanceof Unsupported)) throw e; }   // the full search decides
+  }
   let best = Infinity;
   try {
     for (const c of pool.filter(c => !c.managed || isCsFormat(c.text))) {
-      const k = minWildLetters(r, lineNfa(c.lineRe), null, budget); if (k < Infinity) best = Math.min(best, Math.max(0, k - tagLetters));
+      const k = minWildLetters(r, nfaOf(c), null, budget); if (k < Infinity) best = Math.min(best, Math.max(0, k - tagLetters));
       if (best === 0) break;
     }
-    // managed concatenation: (fragment | value)*, fragments = pool strings plus short glue (", ", ")", " "). Fragments in any
-    // order can spell nearly anything, so the rule's longest run of literal words must sit inside one managed string.
-    const anchor = ruleAnchor(re), mtext = cands.filter(c => c.managed);
-    const frags = [...new Set([...pool, ...cands.filter(c => c.managed && c.text.length <= 3)].filter(c => c.managed).map(c => c.lineRe))];
-    if (best > 0 && frags.length && (relaxed || !anchor || mtext.some(c => c.text.includes(anchor)))) {
-      const k = minWildLetters(r, lineNfa(`(?:${[...frags.map(f => `(?:${f})`), VALUE].join('|')})*`), null, budget); if (k < Infinity) best = Math.min(best, Math.max(0, k - tagLetters));   // the module tag comes from the logger here too
+    // managed concatenation: (fragment | value)*, fragments = pool strings plus short glue (", ", ")", " ").
+    const frags = [...pool, ...cands.filter(c => c.managed && c.text.length <= 3)].filter(c => c.managed);
+    if (best > 0 && frags.length && mayJoin) {
+      const k = minWildLetters(r, joined(frags), null, budget); if (k < Infinity) best = Math.min(best, Math.max(0, k - tagLetters));   // the module tag comes from the logger here too
     }
   } catch (e) { if (e instanceof Unsupported) return { v: 'unsupported', why: e.message }; throw e; }
   if (process.env.PREFLIGHT_DEBUG) console.error(`cover ${best}/${total} /${re}/`);
@@ -439,6 +463,15 @@ function selfCheck() {
     assert.equal(matchRule('Sims in the dropped column \\d+ \\(household scope 0\\), refused \\d+', cands).v, 'none', 'stale managed');
     assert.equal(matchRule('rings script ready \\(rings-7\\)', cands).v, 'strict');
     assert.equal(matchRule('rings script ready \\(rings-6\\)', cands).v, 'none');
+    // seed prefilter (2026-12-28): every verdict equals the unfiltered search, also with no usable literal or a piece no seed picks
+    { const decoys = ['on A', 'on B', 'on C', 'on D'];   // shorter than the needed piece, so they take all of the word's seeds
+      const pc = candidates([{ file: 'p', kind: 'managed', strings: [...decoys, 'ts3fixes: settings on: ', 'kFishFeeder', 'kOther', ', ', 'very long piece turned on here', 'ab: split run ', 'word done'] }], null);
+      const rules = [String.raw`^ts3fixes: settings on: (.*, )?kFishFeeder(, |$)`, String.raw`^ts3fixes: settings on: (.*, )?kGone(, |$)`, 'settings (on|off): kOther',
+        'kFishFeeder(, kOther)?$', 'split run word done', 'turned on here', '(?:kFishFeeder|kOther), ', String.raw`^\d+$`];
+      for (const re of rules) for (const relaxed of [false, true]) assert.deepEqual(matchRule(re, pc, relaxed), matchRule(re, pc, relaxed, undefined, false), re);
+      assert.equal(matchRule(rules[0], pc).v, 'strict'); assert.equal(matchRule('Zqv Xjw Qzz Kvb', pc).v, 'none', 'dead line stays dead'); assert.equal(matchRule('split run word done', pc, true).v, 'strict', 'literal spans two strings');
+      assert.ok(!seedFrags(['on'], pc, pc).some(c => c.text.startsWith('very long')), 'the piece is outside the seeds');
+      assert.equal(matchRule('turned on here', pc).v, 'strict', 'found by the full search'); }
     // manifest entry with prefix and regex (boundless-atlas log-formats.json): the regex alone is the line
     const whole = candidates([], { formats: [{ kind: 'native', prefix: 'atlas:mw native ', format: 'atlas:mw native %d (Track=%d), %d internal calls registered', regex: '^atlas:mw native -?\\d+ \\(Track=-?\\d+\\), -?\\d+ internal calls registered$' }] });
     assert.equal(matchRule('^atlas:mw native 6 \\(Track=1\\), 9 internal calls registered$', whole).v, 'strict', 'manifest regex is the whole line');

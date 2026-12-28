@@ -88,6 +88,7 @@ namespace Ts3Fixes
 
         static bool HmRecorded(ulong id)
         {
+            if (sRvQuiet && !sHmLoaded) return true;   // docs/12387: the counter loads no record; unknown = household
             HmLoad();
             ulong by;
             if (!CoOn() && sHmMade.ContainsKey(id)) return true;

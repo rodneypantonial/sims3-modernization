@@ -364,3 +364,11 @@ see the chain-start wiring refuse and pass on the real machine. Nothing else.
 - **Parallel game runs on one machine, or rewind snapshots kept on disk between game starts.** The first breaks timing and the
   chain lock; the second is not possible (a snapshot lives in the running process, `snapshot-worlds.ts` header).
 - **Natural-play world selection by hitch history (rule 42)** until natural A/Bs are run again.
+
+## Preflight: joined search on seed strings first (2026-12-28, `bugfix/preflight-joined-search-slow-1228`)
+
+`preflight.ts` `matchRule` first runs the joined search on the few build strings holding most of a rule's words (`seedFrags`); only a strict result ends there, everything else runs the full search. `regex-intersect.ts` walks a cost layer depth first and line NFAs are built once per string. Author's measurement (commit message): v037-ea-smoke-1228 preflight over 700 s before, about 140 s after; no verdict difference on its rules and three v036 queues.
+
+Pre-mortem: a seed result that is wrongly strict would let a dead log rule pass preflight (fewer pieces can only raise the cover, so this should not happen); a different walk order can reach the search budget on another input, giving `unsupported` where a verdict came before; the run time depends on which strings the seeds pick.
+
+Static review (diff read by the gate starter, 2026-12-28): the prefilter returns only `strict`, under the same cover limit as the full search and behind the same anchor test (`mayJoin`); `Unsupported` from the seed search falls through to the full search, other errors are thrown. The self-check compares verdicts with and without the prefilter. No game, save or build file is touched.

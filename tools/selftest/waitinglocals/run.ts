@@ -7,8 +7,8 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { loadStandalone } from '../../managed-callgraph.ts';
-import { check, discoverSet, stableType } from '../../waiting-hook-locals.ts';
+import { loadStandalone, methodLocals } from '../../managed-callgraph.ts';
+import { callSites, check, discoverSet, stableType } from '../../waiting-hook-locals.ts';
 import { analyze } from '../../waiting-hook-sleep.ts';
 import type { Index } from '../../managed-callgraph.ts';
 
@@ -46,6 +46,13 @@ if (!r.violations.some((v) => /BadStack.*stack/.test(v))) fail('BadStack must be
 if (!r.violations.some((v) => /BadArg.*arg/.test(v))) fail('BadArg must be found as an argument');
 if (!check(pa, 'allow Ts3Fixes.Planted::AllowedLocal Ts3Fixes.OwnC\n').violations.some((v) => /proof is required/.test(v))) fail('an allow line without a proof must fail');
 if (!check(pa, ALLOW + 'allow Ts3Fixes.Nope::X T # a stale entry that matches nothing\n').violations.some((v) => /matches nothing/.test(v))) fail('a stale allow line must fail');
+
+// A baseline entry without a finding fails; one with a finding passes.
+{
+  const stale = (ids: Iterable<string>) => check(pa, ALLOW, new Set(ids)).violations.filter((v) => v.includes('(stale'));
+  if (stale(r.bad).length) fail('a known offender with a finding reported stale');
+  if (!stale([...r.bad, 'Ts3Fixes.Planted::AllowedLocal()']).some((v) => v.includes('AllowedLocal'))) fail('a stale known offender must fail');
+}
 
 // Closure allow lines match by method + closure class, not by the compiler's number (it shifts with unrelated code).
 {
@@ -116,8 +123,10 @@ if (!check(pa, ALLOW + 'allow Ts3Fixes.Nope::X T # a stale entry that matches no
 
 const dir = join(out, 'real');
 mkdirSync(dir, { recursive: true });
-execFileSync('node', [join(ROOT, 'tools', 'setup', 'build-fixes.ts')], { cwd: ROOT, env: { ...process.env, TS3_BUILD_DIR: dir }, stdio: 'pipe', maxBuffer: 1 << 28 });
-const a = loadStandalone(join(dir, 'Ts3Fixes.dll'), 'Ts3Fixes');
+// TS3_FIXES_DLL: check an already built DLL (of this source) instead of compiling one
+const dll = process.env.TS3_FIXES_DLL ?? join(dir, 'Ts3Fixes.dll');
+if (!process.env.TS3_FIXES_DLL) execFileSync('node', [join(ROOT, 'tools', 'setup', 'build-fixes.ts')], { cwd: ROOT, env: { ...process.env, TS3_BUILD_DIR: dir }, stdio: 'pipe', maxBuffer: 1 << 28 });
+const a = loadStandalone(dll, 'Ts3Fixes');
 const base = new Set(readFileSync(join(import.meta.dirname, 'known-offenders.txt'), 'utf8').split(/\r?\n/).filter((l) => l && !l.startsWith('#')));
 const real = check(a, readFileSync(join(import.meta.dirname, 'waiting-hooks.txt'), 'utf8'), base);
 // Fixed families (docs/handoff/sleepers-triage-1225.md): checked before the ratchet, so another red method does not hide them.
@@ -136,8 +145,64 @@ if (back.length) fail('a fixed sleeping frame holds an unsaveable value again:\n
   if (!/sRoutableForeign = check != null && !L3Ok\(check\) && !OwnSwap\(check\);/.test(src('FewerPlans.cs')) || !/static bool EaCheck\([^)]*\)\s*\{\s*if \(sRoutableForeign\) return [^;]*RoutableOrig\(lot, pos\);/.test(src('SpotEdgeMemo.cs'))) fail("EaCheck: another mod's hook on the routable check must be detected and called");
   if (!/static bool EaGoodStart\([^)]*\)\s*\{\s*if \(lot == null \|\| lot\.Corners == null\) return false;/.test(src('SpotEdgeMemo.cs'))) fail('EaCheck: a null lot or null corners must answer false, as EA does');
 }
-if (real.violations.length) fail('new save-unsafe hook frame(s) (fix, or allow-list with a proof in waiting-hooks.txt):\n' + real.violations.join('\n'));
+// Route plan frames (docs/handoff/route-frames-1228.md groups A and B): no type of ours at all, plain structs and enums included,
+// as local (compiler temporaries too), argument, `this` or evaluation-stack value. A save with such a name needs our mod.
+{
+  const STRICT = ['RouteBackoffHook::PlanHook', 'RouteBackoffHook::ReplanHook', 'RouteBackoffHook::PlanFromPointHook', 'RouteBackoffHook::ReplanFromPointHook',
+    'RouteBackoffHook::UfPlan', 'RouteBackoffHook::UfPlanBody', 'RouteBackoffHook::PlanBackoffBody', 'RouteBackoffHook::PlanFailRepeat',
+    'RouteBackoffHook::AsyncWait', 'RouteBackoffHook::StepAside'].map((n) => '+' + n)
+    .concat('::SafeSpot', '::BplSpot', '::SemRoutable', '+FarthestLotHook::FarthestHook', '+RoutableCacheHook::RoutableCheck',
+    // group D4 (docs/handoff/route-frames-d4-1228.md); a leading :: is a method of Fixes itself
+    '::WhsBegin', '::WhsNear', '::SjcBegin2', '+BkRouteHook::RouteHook', '::BkRouteT', '::SnfTryJoin', '::SnrAfterPlan', '+PeBreakHook::RunHook',
+    '::FrPlan', '::FrNear', '::FrSteps', '::FcpPickTile',
+    // group D (docs/handoff/route-frames-d-1228.md)
+    '::BuBegin', '::BuBeginKey', '::BuApproachRest', '::BuOutPre', '::SrGraceEnd', '::UnProbe', '::UnBegin', '::UnBeginKey', '::UnAfterKey', '+BuRouteHook::UnEnd',
+    '+BuRouteHook::RouteHook', '+BuRouteHook::RouteEnded', '+BuRouteHook::RouteBlocked', '+BuRouteHook::RouteStuck', '::LiveMeta',
+    // group D part 2: reach assist, reach door, reach use, social reach, view lenient
+    '::RaResolveRest', '::RaNear', '::RaNearRing', '::RaPlacesPlan', '::RuNearPlan', '::RuPlace', '::RuFirePlan', '::RuBegin', '::SrNearPlan', '::SrBegin', '::VlPlace', '::VlBegin', '::RdNearPlaces');
+  const bad: string[] = [], canSleep = discoverSet(a);
+  for (const n of STRICT) {
+    const ms = a.methods.filter((m) => m.id.includes('Ts3Fixes.Fixes' + n + '('));
+    if (!ms.length) fail('strict route frame method not found: ' + n);
+    for (const m of ms) {
+      const at = (what: string, t: string) => { if (/Ts3Fixes\./.test(t)) bad.push(`${m.id}: ${what} ${t}`); };
+      methodLocals(m).forEach((t, i) => at('local ' + i, t));
+      // a hook-class parameter is the game's object passed on as `this` (SemRoutable, LiveMeta): the value is EA's type, and the
+      // class name is already in the saved stack as the caller's method class
+      at('signature', m.id.slice(m.id.indexOf('(')).replace(/Ts3Fixes\.Fixes\+(RoutableCacheHook|AutMetaHook),/, ''));
+      // `this` is not listed: a hook runs on the game's Route object, the declared class is only in the method reference
+      // one call site each: a second one plans twice and leaves the first token held
+      const names = callSites(a, m).map((c) => c.calleeName);
+      for (const one of ['BuBeginKey', 'UnBeginKey', 'UnAfterKey', 'UnProbe', 'PlanToPointRadialRange'])
+        if (names.filter((x) => x === one).length > 1) bad.push(`${m.id}: calls ${one} more than once`);
+      // stack values count only below a call that can sleep (as waiting-hook-locals inspect)
+      for (const c of callSites(a, m)) if (/Orig$/.test(c.calleeName) || /Simulator::Sleep\(/.test(c.callee) || canSleep.some((x) => c.callee.startsWith(x.id))) c.stack.slice(0, Math.max(0, c.stack.length - c.consumed)).forEach((t) => at('stack', t));
+    }
+  }
+  if (bad.length) fail('a type of ours in a route plan frame that can sleep, or a doubled call:\n' + [...new Set(bad)].join('\n'));
+}
+if (real.violations.length) fail('new save-unsafe hook frame(s) (fix, or allow-list with a proof in waiting-hooks.txt) or stale list line(s):\n' + real.violations.join('\n'));
 
+// Group C (same rule): the rabbit hole entry, the dance floor steps, the stand-and-wait cycle, the prank run, and their callers.
+{
+  const STRICT = ['Fixes::PdAfterFail', 'Fixes+MbRunHook::RunHook', 'Fixes::FrPlan', 'Fixes::FrNear', 'Fixes::FrSteps', 'Fixes::FcpPickTile', 'Fixes::LswFind', 'Fixes+LswExitHook::ExitHook', 'Fixes::LswCheck', 'Fixes::BtwGiveUp', 'Fixes::FpWait', 'Fixes+RheEnterHook::EnterHook', 'Fixes::DfGuard', 'Fixes::DfFind', 'Fixes::SwfCycle', 'Fixes+SwfObstacleHook::CycleHook', 'Fixes+BPdHook::RunHook'];
+  const bad: string[] = [];
+  for (const n of STRICT) {
+    const ms = a.methods.filter((m) => m.id.includes('Ts3Fixes.' + n + '('));
+    if (!ms.length) fail('strict group C method not found: ' + n);
+    for (const m of ms) {
+      const at = (what: string, t: string) => { if (/Ts3Fixes\./.test(t)) bad.push(`${m.id}: ${what} ${t}`); };
+      methodLocals(m).forEach((t, i) => at('local ' + i, t));
+      at('signature', m.id.slice(m.id.indexOf('(')));
+      for (const c of callSites(a, m)) {
+        c.stack.slice(0, Math.max(0, c.stack.length - c.consumed)).forEach((t) => at('stack', t));
+        // the invoked delegate is consumed by the call but stays live as the callee's `this`; DfNearFn only returns a list
+        if (/::Invoke\(/.test(c.callee) && !/DfNearFn/.test(c.callee)) at('delegate', c.callee);
+      }
+    }
+  }
+  if (bad.length) fail('a type of ours in a group C frame that can sleep:\n' + [...new Set(bad)].join('\n'));
+}
 // Allow lines "# no-sleep <hash>" are proofs from the sleep triage: recompute from the real DLL and the callgraph index; stale = fail.
 const GC = process.env.TS3_GAME_COPY ?? join(ROOT, 'game-copy');   // a worktree has none: point at the main checkout's
 const IDX = join(GC, 'analysis', 'callgraph', 'index.json');
@@ -150,7 +215,7 @@ else if (nsl.length) {
 }
 // Callee report (tools/waiting-hook-callees.ts): needs the callgraph index; closure callees are not in the checked set, no Orig stubs, only methods with findings, class yes carries a witness callee.
 if (existsSync(IDX)) {
-  const co = execFileSync('node', [join(ROOT, 'tools', 'waiting-hook-callees.ts'), join(dir, 'Ts3Fixes.dll')], { cwd: join(GC, '..'), encoding: 'utf8', maxBuffer: 1 << 28 }).split(/\r?\n/);
+  const co = execFileSync('node', [join(ROOT, 'tools', 'waiting-hook-callees.ts'), dll], { cwd: join(GC, '..'), encoding: 'utf8', maxBuffer: 1 << 28 }).split(/\r?\n/);
   const m0 = /^set (\d+) closure-callees (\d+)$/.exec(co[0] ?? '');
   if (!m0 || +m0[1] < 100 || +m0[2] < 100) fail('waiting-hook-callees header: ' + co[0]);
   const rows = co.slice(2).filter((l) => l).map((l) => l.split('\t'));

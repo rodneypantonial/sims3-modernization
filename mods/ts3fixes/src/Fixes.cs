@@ -678,6 +678,7 @@ namespace Ts3Fixes
             if (sTunedDone) return;
             sTunedDone = true;
             AppliedLog().Add("tuned: tuning-gated patches at " + when + (Instantiator.TuningSet ? "" : " (tuning not set: kInstantiator False)"));
+            ShortcutLog("save-barrier: kCloudedSaveQueue=" + (Instantiator.kCloudedSaveQueue ? 1 : 0) + (sQuitHooksHeld ? " quit hooks applied" : " ERROR quit hooks NOT applied: a quit can drop a queued save"));   // DisposeSpread.cs: here, the tuning is loaded
             ApplyWeddingStateCleanup();     // WeddingStateCleanup.cs (docs/2544): weddingstatecleanup, ON; swaps WeddingCeremony.RouteToWeddingArch/GatherRound.CleanUp only when on at load
             ApplyVenueScore();
             ApplySeashellFade();  // SeashellFade.cs (docs/2154): seashellfade, ON (EA intent); swaps Seashell.CollectSeaShellCommon only when on at load
@@ -3002,6 +3003,9 @@ namespace Ts3Fixes
                 case "farrebuildunseen": return Instantiator.kFarRebuildUnseen;  // FarSimRebuild.cs
                 case "clouddesimwake": return Instantiator.kCloudedDesimWake;  // FarSimRebuild.cs
                 case "cloudedrecloudroutewait": return Instantiator.kCloudedRecloudRouteWait;  // CloudedRecloud.cs
+                case "cloudedrecloudidsslice": return Instantiator.kCloudedRecloudIdsSlice;  // CloudedRecloud.cs
+                case "cloudedresortstaff": return Instantiator.kCloudedResortStaff;  // CloudedResortStaff.cs
+                case "cloudedrecloudmarkerlast": return Instantiator.kCloudedRecloudMarkerLast;  // CloudedRecloud.cs
                 case "clouddesimtied": return Instantiator.kCloudedDesimTied;  // FarSimRebuild.cs
                 case "desimrefs": return Instantiator.kDesimRefs;  // DesimRefs.cs: removed NPC bodies leave EA's exited situations and ownerless wish timers
                 case "desimsitkeep": return Instantiator.kDesimSitKeep;  // DesimRefs.cs: an NPC in a running party or welcome wagon keeps its body
@@ -3032,6 +3036,7 @@ namespace Ts3Fixes
                 case "cloudedborn": return Instantiator.kCloudedBorn;  // CloudedBorn.cs: born-paged mark and fill (docs/370 P2)
                 case "cloudedcatchup": return Instantiator.kCloudedCatchUp;  // CloudedCatchUp.cs: page-in catch-up of per-object sim time (docs/370 sec. 54)
                 case "cloudedrecloudauto": return Instantiator.kCloudedRecloudAuto;  // docs/416 in-play trigger
+                case "cloudedvisitorcount": return Instantiator.kCloudedVisitorCensus;  // CloudedVisitorCount.cs (docs/12387): counts only, test only
                 case "cloudedrecloudhomes": return Instantiator.kCloudedRecloudHomes;  // docs/416 sec. 6: the trigger may take NPC homes too
                 case "cloudedrecloudroutecross": return Instantiator.kCloudedRecloudRouteCross;  // docs/416 sec. 8
                 case "cloudedrecloudnpccancel": return Instantiator.kCloudedRecloudNpcCancel;
@@ -5204,12 +5209,26 @@ namespace Ts3Fixes
             string who, bool asyncOk)
         {
             ulong task = Simulator.CurrentTask.Value;
+            string oldWho;
+            bool oldAsync;
+            bool had = SpotCtxPush(task, who, lot, asyncOk, out oldWho, out oldAsync);
+            try { return SafeSpotBody(sim, lot, near, out pos, out fwd); }
+            finally { SpotCtxPop(task, had, oldWho, oldAsync); }
+        }
+        // No SpotCtx (ours) in SafeSpot's frame: the check below can sleep, and a save then would store the type name.
+        static bool SpotCtxPush(ulong task, string who, Lot lot, bool asyncOk, out string oldWho, out bool oldAsync)
+        {
             SpotCtx was;
             bool had = sSpotCtx.TryGetValue(task, out was);
+            oldWho = was.Who; oldAsync = was.AsyncOk;
             if (sSpotCtx.Count >= 64) sSpotCtx.Clear();  // bounded: a task killed mid-check never removes itself
             sSpotCtx[task] = new SpotCtx { Who = who + "@" + lot.Name, AsyncOk = asyncOk };
-            try { return SafeSpotBody(sim, lot, near, out pos, out fwd); }
-            finally { if (had) sSpotCtx[task] = was; else sSpotCtx.Remove(task); }
+            return had;
+        }
+        static void SpotCtxPop(ulong task, bool had, string oldWho, bool oldAsync)
+        {
+            if (had) sSpotCtx[task] = new SpotCtx { Who = oldWho, AsyncOk = oldAsync };
+            else sSpotCtx.Remove(task);
         }
         // safespotnospot: the footprint FindGoodLocation(sim, ...) places, species and age flags (0 = unknown)
         static uint NoSpotKind(Sims3.Gameplay.Actors.Sim sim)

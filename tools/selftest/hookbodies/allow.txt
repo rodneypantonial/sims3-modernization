@@ -494,3 +494,77 @@ FoLotHook.DoorHook#locals@v0.3.7  restart once accepted, Rodney 2026-12-26
 IpCowHook.CowHook#locals@v0.3.7  as IpCowHook.CowHook: the released body cannot sleep, so its locals are never saved (2026-12-25)
 WildflowerTaskHook.GrowHook#locals@v0.3.7  restart once accepted, Rodney 2026-12-26
 UdDescHook.PosHook#locals@v0.3.7  as UdDescHook.PosHook: a released frame resumes in PosHook_v036 (released local [Sim]); the live body has another checksum (167cef97, released 6f25fd2a), so no released frame reads its locals (2026-12-25)
+# route-frames-c-1228 (group C): our types out of sleeping frames
+BPdHook.RunHook  one transient restart at load, accepted by Rodney for all older releases
+RheEnterHook.EnterHook  one transient restart at load, accepted by Rodney for all older releases
+BPdHook.RunHook#locals  one transient restart at load, accepted by Rodney for all older releases
+RheEnterHook.EnterHook#locals  one transient restart at load, accepted by Rodney for all older releases
+# route-frames-1228 groups A and B: restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
+RouteBackoffHook.PlanHook  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
+RouteBackoffHook.ReplanHook  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
+RouteBackoffHook.PlanFromPointHook  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
+RouteBackoffHook.ReplanFromPointHook  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
+RouteBackoffHook.PlanFailRepeat  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
+RouteBackoffHook.PlanBackoffBody  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
+RouteBackoffHook.AsyncWait  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
+RouteBackoffHook.StepAside  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
+RouteBackoffHook.StepAsideNote  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
+RouteBackoffHook.UfPlan  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
+RouteBackoffHook.AsyncWait#locals  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
+RouteBackoffHook.PlanBackoffBody#locals  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
+RouteBackoffHook.PlanFailRepeat#locals  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
+RouteBackoffHook.PlanFromPointHook#locals  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
+RouteBackoffHook.PlanHook#locals  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
+RouteBackoffHook.ReplanFromPointHook#locals  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
+RouteBackoffHook.ReplanHook#locals  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
+RouteBackoffHook.StepAside#locals  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
+RouteBackoffHook.UfPlan#locals  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
+LswExitHook.ExitHook@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+MbRunHook.RunHook@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+LswExitHook.ExitHook#locals@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+MbRunHook.RunHook#locals@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+PeBreakHook.RunHook@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+PeBreakHook.RunHook#locals@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+RouteBackoffHook.PlanHook@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+RouteBackoffHook.ReplanHook@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+RouteBackoffHook.PlanFromPointHook@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+RouteBackoffHook.ReplanFromPointHook@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+RouteBackoffHook.PlanFailRepeat@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+RouteBackoffHook.PlanBackoffBody@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+RouteBackoffHook.AsyncWait@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+RouteBackoffHook.StepAside@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+RouteBackoffHook.StepAsideNote@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+RouteBackoffHook.UfPlan@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+RouteBackoffHook.PlanHook#locals@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+RouteBackoffHook.ReplanHook#locals@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+RouteBackoffHook.PlanFromPointHook#locals@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+RouteBackoffHook.ReplanFromPointHook#locals@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+RouteBackoffHook.PlanFailRepeat#locals@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+RouteBackoffHook.PlanBackoffBody#locals@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+RouteBackoffHook.AsyncWait#locals@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+RouteBackoffHook.StepAside#locals@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+RouteBackoffHook.UfPlan#locals@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+LswExitHook.ExitHook@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+MbRunHook.RunHook@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+PeBreakHook.RunHook@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UseStart@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UnStart@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UnEnd@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+LswExitHook.ExitHook#locals@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+MbRunHook.RunHook#locals@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+PeBreakHook.RunHook#locals@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UseStart#locals@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UnStart#locals@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UnEnd#locals@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+LswExitHook.ExitHook@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+MbRunHook.RunHook@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+PeBreakHook.RunHook@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UseStart@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UnStart@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UnEnd@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+LswExitHook.ExitHook#locals@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+MbRunHook.RunHook#locals@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+PeBreakHook.RunHook#locals@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UseStart#locals@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UnStart#locals@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UnEnd#locals@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases

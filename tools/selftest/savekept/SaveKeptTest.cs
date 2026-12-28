@@ -43,6 +43,12 @@ namespace Ts3Fixes
         static int Frames, Threw;
         static bool TaskFinishes;   // the task's own CbRunChecks ends the check in a yield (a normal save)
 
+        static int sCdOwn;
+        static void SaveSleep(uint ticks) { Simulator.Sleep(ticks); }
+        // the world-start steps the save finish runs itself for a lot no frame replayed yet
+        static List<ObjectGuid> CbDropArchTwins(Lot lot, ulong id) { return new List<ObjectGuid>(); }
+        static int CbWorldStartReplay(Lot lot, uint flags) { return 0; }
+        static void CwtReplay(Lot lot) { }
         static bool RcNative() { return true; }
         static ulong sRcSavedGuid;
         static uint Lo(ulong id) { return (uint)id; }

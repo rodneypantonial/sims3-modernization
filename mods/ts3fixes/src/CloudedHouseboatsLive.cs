@@ -20,12 +20,13 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, bool> sHlTried = new Dictionary<ulong, bool>();      // port lots whose op ran this load
         static readonly Dictionary<ulong, double> sHlDue = new Dictionary<ulong, double>();    // clouded port lot -> sim minute its boat's alarm was due
         static ulong sHlOp;        // the port lot whose feed op runs (RcUnitRun requires its visual)
+        static ulong sHlFeed;      // as sHlOp, set before the op so the Sim hold sees a game feed
         static readonly Dictionary<ulong, double> sHlRearm = new Dictionary<ulong, double>();   // paged in early: original sail time to put back
         static int sHlRearmTries;
         static long sHlDueAt;
         static double sHlNextScan;
 
-        static void HlReset() { sHlTried.Clear(); sHlDue.Clear(); sHlRearm.Clear(); sHlRearmTries = 0; sHlOp = 0; sHlDueAt = 0; sHlNextScan = 0; }
+        static void HlReset() { sHlTried.Clear(); sHlDue.Clear(); sHlRearm.Clear(); sHlRearmTries = 0; sHlOp = sHlFeed = 0; sHlDueAt = 0; sHlNextScan = 0; }
 
         static double HlNow() { return SimClock.ElapsedTime(TimeUnit.Minutes); }
 
@@ -101,7 +102,7 @@ namespace Ts3Fixes
                 string op = "recloud-unit:0x" + sHlOp.ToString("X16");
                 if (sRcJob == op) return;
                 HbLog("cloudedhouseboats: live feed port=0x" + sHlOp.ToString("X16") + " answer " + (RcAnswerOf(op) ?? "recloud: out"));
-                sHlOp = 0;
+                sHlOp = sHlFeed = 0;
             }
             bool due;
             try
@@ -129,8 +130,9 @@ namespace Ts3Fixes
                     if (KoOn() && KoHold(hb) != null) continue;   // clouddesimkeep, before the op: a unit is never split; asked again at the next scan
                 }
                 catch (Exception) { continue; }
+                sHlFeed = dock.LotId;   // set before the op: its first drive (inside RcHarness) asks RtGameOp
                 string r = RcHarness("recloud-unit:0x" + dock.LotId.ToString("X16"));
-                if (r == null || !r.StartsWith("recloud: begun")) return;   // busy or not live: asked again
+                if (r == null || !r.StartsWith("recloud: begun")) { sHlFeed = 0; return; }   // busy or not live: asked again
                 sHlTried[dock.LotId] = true;
                 sHlOp = dock.LotId;
                 return;

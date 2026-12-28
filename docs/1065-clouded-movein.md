@@ -26,7 +26,7 @@ Diff against the design above (`CloudedMoveIn.cs`, the `MovingShowHook` change, 
 ## 2026-12-28: a move always goes on (bugfix/movein-switch-go-1228)
 The refusal above is gone. A lot coming in is waited for (20 s); a lot that stays out gets a full copy of the loaded save, one notice and
 EA's Apply, and is accepted so the next save is written. A family switch keeps "Switch anyway?" as the only dialog and waits out a running
-save. Detail, merger steps and open points: `docs/handoff/movein-switch-go-1228.md`. Queue `clouded-movein-1227-ea169` (rewritten; not run).
+save. Detail, merger steps and open points: `docs/handoff/movein-switch-go-1228.md`. Queue `clouded-movein-1227-ea169` (rewritten; not run; parked in `tools/harness/queues/archive/` until the merged build exists: move back and pin then).
 
 ### Static review
 - `CmiLetGo` changes no save data; it copies and marks the lot accepted until the next world load (`SgShortReset`).

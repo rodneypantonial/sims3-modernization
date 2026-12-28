@@ -160,8 +160,8 @@ static void TestRouteToObjRO() {
                       sizeof(Ts3nCounters) == 6981 * 4,
                   "counters v93 layout after v95 (docs/registry.md)");
     assert(k.version == 912);
-    assert(kRtoSites[0].site == 0x008316FF && kRtoSites[0].target == 0x004E17B0 && kRtoSites[1].site == 0x00831633 &&
-           kRtoSites[1].target == 0x00830340 && kRtoSites[2].site == 0x00831568 && kRtoSites[2].target == 0x004E16F0);
+    assert(kRtoSites[0].site == TS3A(0x008316FF) && kRtoSites[0].target == TS3A(0x004E17B0) && kRtoSites[1].site == TS3A(0x00831633) &&
+           kRtoSites[1].target == TS3A(0x00830340) && kRtoSites[2].site == TS3A(0x00831568) && kRtoSites[2].target == TS3A(0x004E16F0));
     memset(&k.rtoReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, rtoReady));
     if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
     u8* const savedW = g_p5bW;
@@ -489,7 +489,7 @@ static void TestRouteToObjRO() {
 
     k.rtoMode = k.rtoShadow = 0;
     g_rtoAcq = (LockAcquireFn)(uintptr_t)RTO_LOCK_ACQ, g_rtoRel = (LockReleaseFn)(uintptr_t)RTO_LOCK_REL;
-    g_rtoRoute = (RtoRouteFn)(uintptr_t)RTO_ROUTE, g_rtoDeadline = (const DWORD*)(uintptr_t)0x01021CF0;
+    g_rtoRoute = (RtoRouteFn)(uintptr_t)RTO_ROUTE, g_rtoDeadline = (const DWORD*)(uintptr_t)TS3A(0x01021CF0);
     g_rtoQuery = RtoQueryGame, g_rtoGather = RtoGatherGame;
     g_srWorldGet = savedWorld, g_srLotLookup = savedLook, g_srLotFind = savedFind, g_srActiveLot = savedAct;
     g_srQuery = savedQuery, g_srVecRel = savedRel, g_srFree = savedFree, g_srOne = savedOne;

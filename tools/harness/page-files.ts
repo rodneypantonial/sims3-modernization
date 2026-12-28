@@ -10,11 +10,14 @@
 //                                         (never an older page, header, manifest or .keep)
 //   page_files {op: "intact", lot, save}    that damaged page is still there with the same bytes and its header, and Saves holds a <save>.sims3.keep-*
 //                                         copy of this run with a .nhd
-//   page_files {op: "absent", save}         fails when Saves already holds anything named <save>.sims3*
+//   page_files {op: "healed"}                after a second copy was used: the damaged page is written again with its old bytes, the damaged
+//                                         bytes are in <page>.damaged and copy.<lot>.<gen>.pkg holds the old bytes too ([Clouded] PageCopy)
 //   page_files {op: "bad", lot}             the lot is still on the world's damaged list (bad.txt)
+//   page_files {op: "absent", save}         fails when Saves already holds anything named <save>.sims3*
 //   page_files {op: "log-mark", lot}        counts the lot's page-refused lines before the reload
 //   page_files {op: "lot-back", lot, before, now}  FAIL when the lot holds fewer objects than before and no newer page-refused line reports it
 // mutant: ["a lot off the damaged list passes", "|| !readFileSync(f, 'latin1').split('\\n').includes(id)", ""]
+// mutant: ["a page still damaged passes", "sha(f) !== m.page.orig", "false"]
 // mutant: ["a silently empty lot passes", "now < before && again < 1", "false"]
 // repro.ts also runs pageFilesBack at its start (a run that was killed) and from its exit handler (a FAIL exit, a game crash).
 //   node tools/harness/page-files.ts --self-test
@@ -94,11 +97,11 @@ export function deferGuid(user: string, world: string, since: number): string {
   return `pagefiles defer-guid ${world} guid ${h[1].slice(0, 8)}->${to.slice(0, 8)} rows=${rows} nhd=${h[3].slice(0, 8)}`;
 }
 
-export type PageMark = { world?: string; guid?: string; refused?: number; page?: { name: string; sha: string } };
+export type PageMark = { world?: string; guid?: string; refused?: number; page?: { name: string; sha: string; orig: string; hdr?: string } };
 const SAVE = /^Repro-[A-Za-z0-9-]+$/, LOT_HEX = /^(0x)?[0-9a-fA-F]{16}$/;
 const sha = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex');
 
-function damage(dir: string, lot: string, m: PageMark, since: number): string {
+function damage(dir: string, lot: string, m: PageMark, since: number, part?: string): string {
   if (!LOT_HEX.test(lot)) throw new Error(`page_files damage: bad lot ${JSON.stringify(lot)}`);
   const pre = `page.${lot.replace(/^0x/i, '').toLowerCase()}.`;
   // names are page.<lot>.<gen as 8 hex>.pkg, so the last by name is the newest generation
@@ -107,9 +110,17 @@ function damage(dir: string, lot: string, m: PageMark, since: number): string {
   if (!name || !p || !p.isFile() || !(p.mtimeMs >= since)) throw new Error('page_files damage: no page of this lot written since this repro began');
   const f = join(dir, name), b = readFileSync(f);
   if (!b.length) throw new Error('page_files damage: the page is empty already');
+  const orig = sha(f);
+  if (part === 'hdr') { // the header cut short, the page bytes untouched
+    const h = `${f}.hdr`, hb = readFileSync(h);
+    if (hb.length <= 10) throw new Error('page_files damage: the header is short already');
+    m.page = { name, sha: orig, orig, hdr: sha(h) };
+    writeFileSync(h, hb.subarray(0, 10));
+    return `pagefiles damage ${name} header bytes=10 of ${hb.length}`;
+  }
   b[b.length >> 1] ^= 0xff;
   writeFileSync(f, b);
-  m.page = { name, sha: sha(f) };
+  m.page = { name, sha: sha(f), orig };
   return `pagefiles damage ${name} bytes=${b.length} at=${b.length >> 1}`;
 }
 
@@ -123,6 +134,15 @@ function intact(user: string, dir: string, save: string, m: PageMark, since: num
     readdirSync(join(saves, n)).some(x => x.endsWith('.nhd') && statSync(join(saves, n, x)).size > 0));
   if (!copy) throw new Error(`page_files intact: no ${save}.sims3.keep-* copy of this run`);
   return `pagefiles intact page=${m.page.name} copy=${copy}`;
+}
+function healed(dir: string, m: PageMark): string {
+  if (!m.page) throw new Error('page_files healed: no damage before');
+  const f = join(dir, m.page.name), copy = join(dir, m.page.name.replace(/^page/, 'copy'));
+  if (!existsSync(f) || sha(f) !== m.page.orig) throw new Error(`page_files healed: ${m.page.name} is not written again`);
+  if (!existsSync(`${f}.damaged`) || sha(`${f}.damaged`) !== m.page.sha) throw new Error(`page_files healed: the damaged bytes of ${m.page.name} are not kept`);
+  if (!existsSync(copy) || sha(copy) !== m.page.orig) throw new Error(`page_files healed: no good copy of ${m.page.name}`);
+  if (m.page.hdr && (!existsSync(`${f}.hdr`) || sha(`${f}.hdr`) !== m.page.hdr)) throw new Error(`page_files healed: the header of ${m.page.name} is not written again`);
+  return `pagefiles healed ${m.page.name}`;
 }
 function bad(dir: string, lot: string): string {
   if (!LOT_HEX.test(lot)) throw new Error(`page_files bad: bad lot ${JSON.stringify(lot)}`);
@@ -171,7 +191,8 @@ export function pageFilesStep(user: string, args: { op?: string; world?: string;
       retry(() => renameSync(dir, `${dir}.away`));
       return { ok: true, result: `pagefiles away ${m.world} files=${n}` };
     }
-    if (a.op === 'damage') return { ok: true, result: damage(dir, String(a.lot ?? ''), m, since) };
+    if (a.op === 'damage') return { ok: true, result: damage(dir, String(a.lot ?? ''), m, since, (a as { part?: string }).part) };
+    if (a.op === 'healed') return { ok: true, result: healed(dir, m) };
     if (a.op === 'bad') return { ok: true, result: bad(dir, String(a.lot ?? '')) };
     if (a.op === 'intact') return { ok: true, result: intact(user, dir, String(a.save ?? ''), m, since) };
     if (a.op === 'back') return { ok: true, result: `pagefiles back ${m.world} files=${existsSync(`${dir}.away`) ? mergeBack(dir) : 0}` };
@@ -218,6 +239,7 @@ if (process.argv[1]?.endsWith('page-files.ts') && process.argv[2] === '--self-te
     put(d, 'bad.txt', '6c11001cbf267060\n');
     assert.match(step({ op: 'bad', lot: '0x6C11001D27D24720' }).error!, /not on the damaged list/);
     assert.equal(step({ op: 'bad', lot: '0x6C11001CBF267060' }).result, 'pagefiles bad 0x6C11001CBF267060 listed');
+    rmSync(join(d, 'bad.txt'));
     for (const bad of [{ world: '..', guid: g }, { world: 'SunsetValley', guid: '..' }, { world: 'SunsetValley', guid: `${g}x` }]) assert.match(pageFilesStep(u, { op: 'away' }, bad, since).error!, /refused path/);
     // away, the load makes the folder again, back: the original wins, a new file stays
     assert.equal(step({ op: 'away' }).result, 'pagefiles away SunsetValley files=2');
@@ -282,6 +304,21 @@ if (process.argv[1]?.endsWith('page-files.ts') && process.argv[2] === '--self-te
     assert.equal(run({ op: 'intact', save: 'Repro-X' }).ok, true);
     writeFileSync(join(d2, p2), 'abcd');
     assert.match(run({ op: 'intact', save: 'Repro-X' }).error!, /gone or changed/);
+    assert.match(run({ op: 'healed' }).error!, /damaged bytes .* not kept/);
+    const g3 = '00000000000000ee', d3 = join(w, g3), m3: PageMark = { world: 'SunsetValley', guid: g3 }, run3 = (a: object) => pageFilesStep(u, a, m3, since);
+    put(d3, p2, 'abcd'); put(d3, `${p2}.hdr`, '0123456789abcdef');
+    assert.equal(run3({ op: 'damage', lot: lot2, part: 'hdr' }).result, `pagefiles damage ${p2} header bytes=10 of 16`);
+    put(d3, `${p2}.damaged`, 'abcd'); put(d3, p2.replace(/^page/, 'copy'), 'abcd');
+    assert.match(run3({ op: 'healed' }).error!, /header of .* not written again/);
+    put(d3, `${p2}.hdr`, '0123456789abcdef');
+    assert.equal(run3({ op: 'healed' }).ok, true);
+    put(d2, `${p2}.damaged`, Buffer.from([0x61, 0x62, 0x63 ^ 0xff, 0x64]).toString('latin1'));
+    writeFileSync(join(d2, `${p2}.damaged`), Buffer.from([0x61, 0x62, 0x63 ^ 0xff, 0x64]));
+    assert.match(run({ op: 'healed' }).error!, /no good copy/);
+    put(d2, p2.replace('page', 'copy'), 'abcd');
+    assert.equal(run({ op: 'healed' }).ok, true);
+    writeFileSync(join(d2, p2), 'abXd');
+    assert.match(run({ op: 'healed' }).error!, /not written again/);
   } finally { rmSync(u, { recursive: true, force: true }); }
   console.log('page-files self-test ok');
 }

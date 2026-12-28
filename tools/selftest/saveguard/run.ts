@@ -22,6 +22,7 @@ execFileSync(exe, [], { stdio: 'inherit', timeout: 60000 });
 const src = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n').replace(/^ *\/\/ mutant:.*\n/gm, '');
 const cut = (s: string, from: string | RegExp, to: string) => { const n = s.replace(from, to); if (n === s) throw new Error('SepSaveTest anchor gone: ' + from); return n; };
 let sep = src('CloudedSeparateSave.cs');
+if (!sep.includes('run.sSgMoveFailed ? CloudedSaveGuardCore.MoveNewNameNotice(name) :')) throw new Error("the move's second try claims a failed copy");
 sep = cut(sep, '(OptionsModel)(object)this', 'Responder.Instance.OptionsModel');
 sep = cut(sep, '{ return false; } // OptionsModel.SaveGameSynchronous', '{ return SepWorld.Sync(forceUseSaveName, forceSaveAs); } //');
 sep = cut(sep, /\(string (\w+)\) \{ return false; \} \/\/ \w+\.SaveFileNameExists/g, '(string $1) { return SepWorld.Exists($1); } //');
@@ -42,7 +43,7 @@ const head = src('CloudedSaveBarrier.cs').match(/static uint SbRun\([^]*?(SaveRu
 if (!head) throw new Error('SepSaveTest: head of SbRun not found');
 const sweep = src('CloudedSaveBarrier.cs').match(/^ *static bool sSbIdle;[^]*?static void SbSweep\(int now\)[^]*?^ {8}\}$/m);
 if (!sweep) throw new Error('SepSaveTest: SbSweep not found');
-const claim = src('DisposeSpread.cs').match(/^ *static bool sSbHeld;[^]*?(?=^ *static void SbAdd\()|^ *static string SbLend\([^]*?static void SbGiveBack\([^\n]*$|^ *const string kSbLaterLost[^]*?static void SbTellLate\(\)[^]*?^ {8}\}$/gm);
+const claim = src('DisposeSpread.cs').match(/^ *static bool sSbHeld;[^]*?(?=^ *static void SbAdd\()|^ *static string SbLend\([^]*?static void SbGiveBack\([^\n]*$|^ *const string kSbLaterLost[^]*?static void SbTellLate\([^]*?^ {8}\}$/gm);
 if (claim?.length !== 3) throw new Error('SepSaveTest: claim region not found');
 sep += `\nnamespace Ts3Fixes { public static partial class Fixes {\n${claim.join('').replaceAll('Sims3.UI.IOptionsModel', 'Sims3.Gameplay.UI.OptionsModel')}\n} }\n`;
 const sepCs = join(out, 'sepsave-src.cs'), headCs = join(out, 'sepsave-head.cs'), sepExe = join(out, 'sepsave-test.exe');

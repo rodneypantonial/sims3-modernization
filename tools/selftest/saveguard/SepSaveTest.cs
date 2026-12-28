@@ -7,7 +7,7 @@ using Sims3.Gameplay.UI;
 using Sims3.SimIFace;
 using Ts3Fixes;
 
-namespace Sims3.SimIFace { public class ResetException : Exception { } public struct ObjectGuid { public ulong Value; } public static class GameUtils { } public static class Simulator { public static ObjectGuid CurrentTask; public static object GetTask(ObjectGuid g) { return g.Value != 0 ? new object() : null; } } }
+namespace Sims3.SimIFace { public class ResetException : Exception { } public struct ObjectGuid { public ulong Value; } public static class GameUtils { } public static class Simulator {  public static ObjectGuid CurrentTask; public static object GetTask(ObjectGuid g) { return g.Value != 0 ? new object() : null; } } }
 namespace Sims3.UI
 {
     public static class TwoButtonDialog { public static bool Yes; public static bool Show(string a, string b, string c) { return Yes; } }
@@ -124,6 +124,7 @@ namespace Ts3Fixes
         static List<ulong> SgOutChecked() { return sOut; }
         static bool SgKeepsOld() { return sOut.Count > 0; }
         static string SgLotNames(List<ulong> l) { return l.Count > 0 ? "Lot" + l[0] : ""; }
+        static ulong sSgRedone, sSgMoveRedo;
         static void SgNotice(string t) { sNotice += t; }
         static void ShortcutLog(string s) { }
         static void ScAfterSave(List<ulong> l, bool t, uint rc, int n) { sReclouded += l.Count; }
@@ -166,7 +167,9 @@ namespace Ts3Fixes
             SgReplaced(0, false, "old.sims3"); Ok(CloudedIc.Note == "", "failed then written plain save: no note");
             CloudedIc.Note = "*Other\n"; for (int i = 0; i < 100; i++) { CloudedIc.Note += "*Old\n"; SbNoteUnmark("Old"); Ok(CloudedIc.Note.Length < 600, "note file stays small"); }
             Ok(string.Join(",", SbNoteLive(CloudedIc.Note).ToArray()) == "*Other", "only the other name is told");
-            CloudedIc.Note = "*Old\n" + new string('x', 1019) + "\n"; SbNoteUnmark("Old"); Ok(CloudedIc.Note.EndsWith("/Old\n") && CloudedIc.Note.Length > 1024, "a full read may hide notes: no delete");
+            CloudedIc.Note = "*Old\n" + new string('x', 1019) + "\n"; SbNoteUnmark("Old"); Ok(!CloudedIc.Note.Contains("Old") && CloudedIc.Note.Length <= 1024, "a longer note file: the mark is gone from what the native shows");
+            CloudedIc.Note = "*Old\n" + new string('x', 1019) + "\n"; SbNoteUnmark("Old"); Ok(CloudedIc.Note == new string('x', 1019) + "\n", "a long note file: rewritten, no cancel line added past what the native shows");
+            CloudedIc.Note = "*Other\n*Old\n"; SbNoteUnmark("Old"); Ok(CloudedIc.Note == "*Other\n*Old\n/Old\n", "a written save keeps an earlier note");
             New(""); SepWorld.WriteFails = true; Ok(!saveAs() && SepWorld.Files["old.keep"] == "old" && sNotice.Contains("Old.sims3.keep-"), "replace, write fails: the notice says where the old save is");
             New(""); CloudedIc.RenameFail = true; CloudedIc.Fail = false; CloudedIc.Copies = 0; Ok(saveAs() && CloudedIc.Copies == 1 && CloudedIc.Bytes == "old" && sNotice == null, "replace, rename fails: a full copy");
             New(""); CloudedIc.RenameFail = true; Ok(saveAs() && SepWorld.Files["old"] == "old" && SepWorld.Files["old - separate"] == "new" && sNotice.Contains("Old - separate"), "replace, no copy either: no delete, written under a new name");

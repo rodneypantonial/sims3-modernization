@@ -911,6 +911,7 @@ static int SwKeepNow(const wchar_t* root, bool move = false) {
     SYSTEMTIME t;
     GetSystemTime(&t);
     if (!end) return -1;
+    SlimWait();  // [SaveSlim]: the worker may still rewrite the save being copied; a save itself runs on this thread, never beside us
     // a rename is of <user>\Saves\<name> only, 2 when it is not there; a copy finds its source as a travel save does
     const int u = (int)(end - root);
     // op 19 of a name with no save: 2 (nothing to keep), not a failed copy, else ts3fixes keeps the name from being written

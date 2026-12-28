@@ -119,7 +119,7 @@ namespace Ts3Fixes
 
         // in the write step, after the settle: the NPCs that would be lost, else null
         // (ignored = EA ignores the result: written as it is, DsRefuse only tells)
-        static string DvRecheck(bool ignored)
+        static string DvRecheck(bool ignored, bool move, bool there)
         {
             if (sDv.Ids.Count == 0) return null;
             List<ulong> unsure = new List<ulong>();
@@ -131,6 +131,7 @@ namespace Ts3Fixes
             }
             foreach (ulong id in unsure) { SimDescription d = SimDescription.Find(id); DsAddName(ref names, d); ShortcutLog("directsave: cannot be read: " + DsName(d)); }
             if (names.Length == 0) return null;
+            if (move) return SbMoveLost(names, there) ? names : null;
             if (ignored) { DsRefuse(names); return null; }
             return names;
         }

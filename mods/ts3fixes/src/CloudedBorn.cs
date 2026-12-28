@@ -388,6 +388,7 @@ namespace Ts3Fixes
             ApplyCloudedTimeStatue();   // docs/370 §72 (CloudedTimeStatue.cs), inert while kCloudedTimeStatue is off
             ApplyCloudedWorldTypes();   // lever 3 (CloudedWorldTypes.cs): CauseEffectService arrival-pass read hook, inert while kCloudedWorldTypes is off
             ApplyCloudedVenueType();   // docs/370 §60 B3
+            ApplyCloudedResortStaff();
             ApplyCloudedResort();   // docs/415 §2 resorts: DoUpdate skipped while out, caught up at page-in
             // docs/370 §60 B4: EA's required-venue placement writes a venue onto a target lot; a born target would get the venue while
             // its own layer is still to page in, so the targets page in first (new game: PlayFlowState; old save: the wizard)
@@ -511,6 +512,7 @@ namespace Ts3Fixes
                 bool trip = GameStates.IsTravelling;
                 CloudedIc.Mark(26, 0, 0, 5, trip ? 1u : 0u, 0, 0);
                 DiagLine("cloudedborn: world load travelling=" + (trip ? "yes" : "no"));
+                SgStaleTell();
                 CiResWorld(n > 0);   // docs/370 §65.8: native id reserve starts empty, born lots' mark ids go in
                 if (n > 0 && !GameStates.IsNewGame) PatchCounters()[6008]++;
                 if (n > 0 && GameStates.IsNewGame) sCbBornT0 = t;
@@ -1788,6 +1790,7 @@ namespace Ts3Fixes
                 k.Pc = PcBegin(id, k.Ms);   // docs/384 §7 M0 (null unless kCloudedPageInCost)
                 long sg0 = CbNowUs();
                 SgPagedIn(id);   // docs/370 §106: spawns the gate blocked while clouded
+                SgOlderSaid(id, rc);
                 if (k.Pc != null) k.Pc.Sg = (CbNowUs() - sg0) / 1000.0;
                 }
                 catch (Exception x) { SgThrew(id, "page-in end", x); }
@@ -2818,6 +2821,7 @@ namespace Ts3Fixes
             SpiModeGate();   // docs/384 §6: travel, CAS, Buy / Build: a loading lot finishes now
             if (GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
             try { SbSweep(System.Environment.TickCount); } catch (Exception) { }   // audit F2
+            try { ThFallback(); } catch (Exception) { }   // CloudedTravelHoldTraveler.cs
             try { SbHeldStep(System.Environment.TickCount); SbOweStep(); } catch (Exception x) { ShortcutLog("save-barrier: owed save threw " + x.GetType().Name); }
             if (GameStates.IsTravelling)
             {   // first visit without a base camp: Edit Town opens before the arrival ends. Page-ins only, their checks run after the arrival
@@ -2832,6 +2836,7 @@ namespace Ts3Fixes
             RcStep();   // a queued harness re-cloud (docs/370 §29), before the fill: it needs no born lot left
             if (rt0 != 0) RtJobCost(CbNowUs() - rt0); ScCost(sc0);
             RtStep();   // docs/416: the in-play re-cloud trigger reads its ended job, else may queue the next one
+            RvStep();   // docs/12387: visitor counter, read-only (off: one bool)
             if (sCiScan != null && RecloudCore.StepRuns(true, RcPaused(), sSaveBarrier || SaveInProgress())) CiStaticStep();   // triage 1209: the deferred static scan, 10 ms a step
             PcFrame(tickMs);   // docs/384 §7: frame times for the f0 window and the 10 frames after a finished page-in
             SpiRevealAtUnpause();   // docs/384 §13.2: lots loaded in a pause come back in the first unpaused frame
@@ -3044,7 +3049,9 @@ namespace Ts3Fixes
             }
             if (op == "resort") return RzCheck();   // docs/415 §2
             if (op == "resort-daily") return RzDaily();
+            if (op == "resort-staff") return RsfCheck();   // CloudedResortStaff.cs
             if (op == "resort-own") return RzOwn();
+            if (op.StartsWith("resort-hire:") || op.StartsWith("resort-pass:") || op.StartsWith("resort-sell:") || op == "resort-out" || op == "resort-in") return RsfHarness(op);
             if (op.StartsWith("catchup")) return CxCheck(op);   // docs/370 §54 harness
             if (op == "venuenpc" || op == "venuehh") return VnVisitCheck(op == "venuehh");   // docs/370 §43 lever 1
             if (op.StartsWith("venuegate")) return VgHarness(op);   // R12 (CloudedVenueGate.cs): refusal at the test stage, then a save
@@ -3060,6 +3067,7 @@ namespace Ts3Fixes
             if (op == "desimstate") return UdState();   // docs/370 §42: fades by kind, inventory stashed / restored, beds released
             if (op == "farstate") return UhState();   // docs/385 far hand-off: offered / pending / held / refused / confirms / must0
             if (op == "farnpc") return UhPlaceNpc();   // docs/385 repro: an eligible NPC on the lot recloud-npc picks
+            if (op == "farnpc-teen") return UhPlaceNpc(true);
             if (op == "farnpc-visit") return UhPlaceNpcVisit();
             if (op == "farview") return UhWakeView();
             if (op == "npchome-fartake" || op == "npchome-fartake-poll") return UhNpcHomeFar(op == "npchome-fartake-poll");   // save-mbx-npchome-sv: far-take every resident of one NPC home (test only)

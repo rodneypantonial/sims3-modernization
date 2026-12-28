@@ -440,6 +440,10 @@ static int ClCarryImpl(int op, ClU64 id) {
     // answer under the [Clouded] master switch alone, whatever CarrySave says
     if (op == 20 || op == 21) return ClBadSet(id, op == 20), 1;
     if (op == 22) return ClBadAsk(id);
+    // the last load: 1 lot restored from a page its list did not name, 2 page kept, lot may miss contents, 3 restored from an older
+    // page, 4 the same with no duplicate filter here
+    if (op == 30) return ClStaleOf(id) == 3 && !g_clOlderOk ? 4 : ClStaleOf(id);
+    if (op == 31) return id == g_clOlderIn;  // the last started page-in of this lot reads an older page
     if (op == 24) return SwLost(ClRoot() ? g_clRoot : L"", (int)(DWORD)id, (int)(id >> 32));  // the lost-save note
     // mutant: ["op 25 copies", "SwKeepNow(ClRoot() ? g_clRoot : L\"\", true)", "SwKeepNow(ClRoot() ? g_clRoot : L\"\")"]
     if (op == 25) return SwKeepNow(ClRoot() ? g_clRoot : L"", true);  // the replaced save kept under a .keep name, docs/1071
