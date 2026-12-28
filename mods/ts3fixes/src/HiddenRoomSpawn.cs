@@ -1,4 +1,6 @@
 using System;
+using System.Reflection;
+using Sims3.Gameplay;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
@@ -69,6 +71,38 @@ namespace Ts3Fixes
             return alt;
         }
 
+        // Exact types only: travel departure and Edit Another Town derive from LeaveInWorldState and reset Sims BEFORE they save.
+        static int QsrState(out bool discarding)
+        {
+            discarding = false;
+            if (sQsrGame == null) sQsrGame = typeof(GameStates).GetField("sSingleton", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+            object g = sQsrGame == null ? null : sQsrGame.GetValue(null);
+            if (g == null) return -1;
+            if (sQsrMachine == null) sQsrMachine = typeof(GameStates).GetField("mStateMachine", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            StateMachine m = sQsrMachine == null ? null : sQsrMachine.GetValue(g) as StateMachine;
+            StateMachineState cur = m == null ? null : m.CurState;
+            if (cur == null) return -1;
+            Type t = cur.GetType();
+            discarding = t == typeof(ReloadWorldState) || t == typeof(InWorldToQuitState) || t == typeof(LeaveInWorldState);
+            return m.CurStateId;
+        }
+        static FieldInfo sQsrGame, sQsrMachine;
+        static int sQsrState = -2, sQsrSims, sQsrSkipped, sQsrMs, sQsrAt;
+
+        // Totals per run of one state; a line at its first call, then at most one a second, and at each power of two.
+        static void QsrLog(int state, bool skipped, int ms)
+        {
+            int now = Environment.TickCount;
+            bool first = state != sQsrState || now - sQsrAt > 30000;
+            if (first) { sQsrState = state; sQsrSims = sQsrSkipped = sQsrMs = 0; }
+            sQsrSims++;
+            if (skipped) sQsrSkipped++;
+            sQsrMs += ms;
+            if (!first && now - sQsrAt < 1000 && (sQsrSims & (sQsrSims - 1)) != 0) return;
+            sQsrAt = now;
+            DiagLine("quitsimreset: state=" + state + " sims=" + sQsrSims + " skipped=" + sQsrSkipped + " ms=" + sQsrMs + (first ? " first" : ""));
+        }
+
         public class HrResetHook
         {
             // EA: if AttemptToFindSafeLocation finds a spot, place there (SetPosition, SetForward, out of and back into the
@@ -76,6 +110,25 @@ namespace Ts3Fixes
             public bool PutHook(bool sendHome)
             {
                 Sim s = (Sim)(object)this;
+                // quitsimreset (every Sim): the world is discarded and no save follows, so the placement search is wasted
+                bool skip = false;
+                int state = -1;
+                try
+                {
+                    state = QsrState(out skip);
+                    skip = skip && ShortcutOn("quitsimreset");
+                }
+                catch (Exception) { skip = false; }
+                int t0 = Environment.TickCount;
+                try { return skip || Place(s, sendHome); }
+                finally
+                {
+                    try { QsrLog(state, skip, Environment.TickCount - t0); }
+                    catch (Exception) { }
+                }
+            }
+            bool Place(Sim s, bool sendHome)
+            {
                 bool hr = ShortcutOn("hiddenroomspawn");  // every Sim, household too (docs/289, Rodney 2026-11-18): acts only when the spot is bad (HrSpotBad)
                 // safelocunhide (Batch582iLogic.cs, docs/582 B9 §5): any Sim; the copy below is EA's with the fallback unhide
                 if (!hr && !ShortcutOn("safelocunhide")) return PutOrig(sendHome);

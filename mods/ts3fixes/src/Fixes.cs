@@ -4276,6 +4276,7 @@ namespace Ts3Fixes
                 case "comboprotestlot": return Instantiator.kComboProtestLot;
                 case "comboopp": return Instantiator.kComboOpp;
                 case "hiddenroomnpc": return Instantiator.kHiddenRoomNpc;
+                case "quitsimreset": return Instantiator.kQuitSimReset;
                 case "hiddenroomspawn": return Instantiator.kHiddenRoomSpawn;
                 case "aptleave": return Instantiator.kAptLeave;
                 case "partyoutcome": return Instantiator.kPartyOutcome;
