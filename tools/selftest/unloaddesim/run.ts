@@ -210,7 +210,7 @@ const shape: [string, boolean][] = [
   ['gate: names line up with the indexes', /\{ "open", "unloaddesimfar", "unloaddesim", "cloudedborn", "farsimt3", "farsimshadow off",\s*"farsimt4", "farhold", "farsimoneinst", "farsimnraas", "\[Far\] Surface", "far driver", "stood down", "save hook" \}/.test(ft)],
   ['gate: read-back on change, capped, reset per world', /if \(g != sUhGateLast\)/.test(ft) && /sUhGateLines\+\+ < 20/.test(ft) && /sUhGateLast = -1; sUhGateLines = 0;/.test(ft) && / CbLogBoth\("clouded-desim: far gate "/.test(ft)],   // ShortcutLog alone never reaches ts3native.log
   ['harness: trip picks a venue that is open now', /if \(l\.IsCommunityLot && VisitCommunityLot\.SharedVisitVenueTests\(sTgSim, l, ref why\)\) return l;/.test(readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedTeleportGate.cs'), 'utf8'))],
-  ['farnpc: career holders first in all three picks, answers unchanged', (() => { const b = ft.match(/static string UhPlaceNpc\(\)\r?\n([\s\S]*?)\r?\n        \}\r?\n/)?.[1] ?? ''; return b.includes('for (int pass = 0; pass < UD.kPlacePasses; pass++)') && b.split('UhPlaceTakes(pass, ').length === 4 && b.indexOf('for (int pass') < b.indexOf('placed=on-lot') && ft.includes('static bool UhPlaceTakes(int pass, SimDescription d) { return UD.PlaceTakes(pass, d.Occupation is Sims3.Gameplay.Careers.Career); }') && ['placed=on-lot";', 'placed=instantiated";', 'placed=moved on " + (s.LotCurrent == lot);'].every(x => b.includes(x)); })()],
+  ['farnpc: career holders first in all three picks, answers unchanged', (() => { const b = ft.match(/static string UhPlaceNpc\(bool teen = false\)\r?\n([\s\S]*?)\r?\n        \}\r?\n/)?.[1] ?? ''; return b.includes('for (int pass = 0; pass < UD.kPlacePasses; pass++)') && b.split('UhPlaceTakes(pass, ').length === 4 && b.indexOf('for (int pass') < b.indexOf('UhPlaced(s, at, "on-lot")') && ft.includes('static bool UhPlaceTakes(int pass, SimDescription d) { return UD.PlaceTakes(pass, d.Occupation is Sims3.Gameplay.Careers.Career); }') && ft.includes('return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=" + how;') && ['UhPlaced(s, at, "on-lot");', 'UhPlaced(s, at, "instantiated");', 'UhPlaced(s, at, "moved on " + (s.LotCurrent == lot));'].every(x => b.includes(x)); })()],
   ['farnpc: its home is the pick of recloud-npc while it is a loaded NPC home', rcl.includes('return UnloadDesimCore.NpcPick(pre, still, still ? 0 : RcRankNpc());')
     && rcl.includes('still = l != null && !l.IsWorldLot && l.Household != null && l.Household != Household.ActiveHousehold && CbIndex(pre) < 0;') && rcl.includes('if (!still) sRcNpcPrepared = 0;')
     && rcl.split('RcRankNpc()').length === 3 && ft.includes('sRcNpcPrepared = id;') && /sRcNpcPrepared = 0;\r?\n\s*return "clouded-desim: farnpc " \+ at \+ " none eligible";/.test(ft)],
@@ -265,9 +265,9 @@ const shape: [string, boolean][] = [
   ['recover-return: the return restarts it, short', dr.includes('DrRecover(d.SimDescriptionId, UD.kRecoverBackMin); }')],
   ['recover-return: a failed make that gives up drops it', dr.includes('if (end) { DrAdd(kDrGaveUp); sDrRecover.Remove(id); }')],
   ['recover-return: a dropped entry with no Sim drops it', dr.includes('if (s == UD.kRetDrop && d.CreatedSim == null) sDrRecover.Remove(d.SimDescriptionId);')],
-  ['recover-return: world reset clears it', dr.includes('sDrRecover.Clear(); sDrRecoverHits = 0;')],
+  ['recover-return: world reset clears it', dr.includes('sDrRecover.Clear(); sDrRecoverHits = sDrRecoverBody = 0;')],
   ['recover-return: the line has its own cap, not UdLog\'s', ud.includes('if (sDrRecoverHits++ < 32)') && ud.includes('ShortcutLog(l); CbDiag(l);') && !ud.includes('UdLog("clouded-desim: recover-refused-return')],
-  ['recover-return: asked with desim-return on, NPC test, sim time', ud.includes('DrOn(), IsPlayerDesc(d), SimClock.CurrentTicks, until);')],
+  ['recover-return: asked with desim-return on, NPC test, sim time', ud.includes('DrOn(), IsPlayerDesc(d), ow, has, SimClock.CurrentTicks, until);') && ud.includes('ow = mod == "NRaasOverwatch", has = d.CreatedSim != null;')],
 ];
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }
@@ -412,11 +412,11 @@ if (process.argv.includes('--mutate')) {
     ['home: pick refusal kept', 'if (!pickOk) return pickWhy', 'if (false) return pickWhy', 'core'],
     ['home: keepers refused', 'if (keepers) return "a household', 'if (false) return "a household', 'core'],
     ['home: a released (held) home is picked (far-claims-tied rerun14)', '    if (held != null) return held;', '    ', 'core'],
-    ['recover-return: stub switch dropped', 'return stubOn && returnOn && !player && now < until;', 'return returnOn && !player && now < until;', 'core'],
-    ['recover-return: desim-return switch dropped', 'return stubOn && returnOn && !player && now < until;', 'return stubOn && !player && now < until;', 'core'],
-    ['recover-return: household refused too', 'return stubOn && returnOn && !player && now < until;', 'return stubOn && returnOn && now < until;', 'core'],
-    ['recover-return: deadline still refused', 'return stubOn && returnOn && !player && now < until;', 'return stubOn && returnOn && !player && now <= until;', 'core'],
-    ['recover-return: never ends', 'return stubOn && returnOn && !player && now < until;', 'return stubOn && returnOn && !player;', 'core'],
+    ['recover-return: stub switch dropped', 'return stubOn && returnOn && !player && !(overwatch && hasSim) && now < until;', 'return returnOn && !player && !(overwatch && hasSim) && now < until;', 'core'],
+    ['recover-return: desim-return switch dropped', 'return stubOn && returnOn && !player && !(overwatch && hasSim) && now < until;', 'return stubOn && !player && !(overwatch && hasSim) && now < until;', 'core'],
+    ['recover-return: household refused too', 'return stubOn && returnOn && !player && !(overwatch && hasSim) && now < until;', 'return stubOn && returnOn && !(overwatch && hasSim) && now < until;', 'core'],
+    ['recover-return: deadline still refused', 'return stubOn && returnOn && !player && !(overwatch && hasSim) && now < until;', 'return stubOn && returnOn && !player && !(overwatch && hasSim) && now <= until;', 'core'],
+    ['recover-return: never ends', 'return stubOn && returnOn && !player && !(overwatch && hasSim) && now < until;', 'return stubOn && returnOn && !player;', 'core'],
     ['lift gated by DesimClear', 'if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;   // docs', 'if (UnloadDesimCore.Lifts(rule[i])) continue;   // docs', 'cloud'],
   ];
   let survived = 0;

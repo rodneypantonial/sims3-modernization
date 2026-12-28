@@ -42,6 +42,22 @@ namespace Ts3Fixes
         const float kFnrBuffMin = 2880f;   // two sim days: the forced park runs at ultra speed for 90 real seconds
         static readonly List<FnrMember> sFnrSnap = new List<FnrMember>();
 
+        // the Sim "farnpc-teen" placed is still a body of ours to tie, on the lot it was put on (FRC.PlacedState); off the lot by
+        // itself: put back, the step asks again until its limit
+        static string FnrPlacedNpc()
+        {
+            Sim s = sUhPlaced;
+            Lot lot = sRcNpcPrepared == 0 ? null : LotManager.GetLot(sRcNpcPrepared);
+            if (s == null || lot == null) return "WRONG: no Sim placed (hollow; run farnpc-teen first)";
+            bool body = !s.HasBeenDestroyed, taken = UhTaken(s) || sFt4.Has(sUhPlacedId) || sDs.ContainsKey(sUhPlacedId);
+            int st = FRC.PlacedState(body, taken, body && s.LotCurrent == lot);
+            string who = sUhPlacedName + " lot=0x" + sRcNpcPrepared.ToString("X16");
+            if (st == 2) return "WRONG: the placed Sim " + who + " was removed: body " + body + ", taken by our code " + taken;
+            try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
+            if (st == 1) { s.SetPosition(lot.EntryPoint()); return "armed: putting back " + who; }
+            return "armed: npc on " + who + " age=" + s.SimDescription.Age;
+        }
+
         public static string FarReproCheck(string what)
         {
             string r;
@@ -235,14 +251,20 @@ namespace Ts3Fixes
             }
 
             // ---- clouddesimtied (9305): a romance of a household Sim keeps its body; the lot under it stays loaded
+            if (mode == "tied-npc") return FnrPlacedNpc();
             if (mode == "tied-arm")
             {
+                if (sUhPlaced != null)
+                {
+                    string on = FnrPlacedNpc();
+                    if (!on.StartsWith("armed: npc on")) return "WRONG: " + on;
+                }
                 ulong lotId = RcPickNpc();
                 Lot lot = lotId == 0 ? null : LotManager.GetLot(lotId);
                 if (lot == null || Sim.ActiveActor == null) return "WRONG: no NPC home to re-cloud, or no active Sim (hollow)";
                 Sim x = null;
                 foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
-                    if (s != null && !s.HasBeenDestroyed && s.LotCurrent == lot && !UdPlayer(s) && !IsPlayerSim(s) && s.SimDescription != null && s.SimDescription.TeenOrAbove) { x = s; break; }
+                    if (s != null && !s.HasBeenDestroyed && s.LotCurrent == lot && !UdPlayer(s) && !IsPlayerSim(s) && s.SimDescription != null && s.SimDescription.TeenOrAbove) { x = s; if (s == sUhPlaced || sUhPlaced == null) break; }
                 if (x == null) return "WRONG: no NPC on lot 0x" + lotId.ToString("X16") + " (hollow; run farnpc first)";
                 sFnrSim = x; sFnrId = x.SimDescription.SimDescriptionId; sFnrLot = lotId; sFnrBase = k[kFrb + 5];
                 FnrRelSet(x.SimDescription, LongTermRelationshipTypes.RomanticInterest);

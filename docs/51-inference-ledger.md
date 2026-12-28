@@ -10906,3 +10906,6 @@ Nothing of the cancel has run in the game. Verified offline only: the cause in c
 - [inferred] A running wait loaded with the mod resumes its frames; `sRhHhDemand` and the `CbNowUs` base are not saved, so it can end early at the ceiling or wait up to 5 min. Test: save with `running-left=1`, load with the mod, read the rhhh lines.
 - [inferred] A save without the mod loses only that Sim's running wait and queue. Test: queue jobs d and e.
 - [inferred] Route frames D3: after a load or a table clear during a plan the line wait record is gone (no switch, no push) and the fire reach step reports kStepGone. Test: save during the plan, load, read the lines.
+
+- [inferred] far-recover-body-1226 (docs/386 §13): the far Sim's loss was our `recover-refused-return` making NRaas Overwatch destroy its new body (log order refused then bodies 0). Test: queue `far-recover-body-1226-ea`.
+- [inferred] far-recover-body-1226: allowing Overwatch for a Sim that has a body cannot make its RecoverMissingSims rebuild it. Test: same queue (bodies 1).
