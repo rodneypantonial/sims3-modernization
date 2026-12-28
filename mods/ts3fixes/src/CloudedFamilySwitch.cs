@@ -12,7 +12,7 @@ namespace Ts3Fixes
     // docs/handoff/family-switch-1227.md. Switching to a family whose home is clouded: wait (CmiLotIn, 20 s), then ask.
     // Edit Town "switch to" only; the picker's Play is CloudedPlayPick.cs. SwitchToClick names the household, ExitEditTown (the
     // first thing that changes) is where the switch is held; returning false is EA's own "did not leave". Behind cloudedborn.
-    // No Sim or save data is touched here, so no exemption question.
+    // No save data is touched. A picked household with no body gets one (FsPlaceOne); no exemption (docs/1024).
     public static partial class Fixes
     {
         static ulong sFsHousehold;   // the household being switched to, only while EA's SwitchToClick runs
