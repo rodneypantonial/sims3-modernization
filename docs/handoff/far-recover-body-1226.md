@@ -22,3 +22,12 @@ Branch `bugfix/far-recover-join-1228`: dev tip 194897ac4 merged onto `merge/clou
 Conflicts only in docs/51 and docs/ai-usage.md (both sides kept). Two test pins followed the changed code: householdexempt sites.json, unloaddesim `farnpc: career holders first`.
 ts3fixes compiles for 1.67 and 1.69. The selftest `unloaddesim` still fails one shape, `save: the disposal is waited for before the make`: it pins DesimSave.cs, which is the same as on the release head.
 Left: mutants (the guard allows them only on fold/merge/master/release branches): UnloadDesimCore.cs, FarReproCore.cs, recloud-free.ts; gate; game run of `far-recover-body-rerun2-1228-ea`, whose package was built on the older lineage, not from this join.
+
+## Join with the release line: two red source pins (2026-12-28)
+
+- `unloaddesim` "disposal is waited for before the make" and `desimrefs` "save S1" were red on the release head 26a98e8d4
+  too: 932a38b54 replaced `using (SaveRun.Yield()) Simulator.Sleep(0)` with `SaveSleep(0)` and did not update these two
+  pins. [verified] The drain still runs in `DsBeforeSave` before `UD.SaveMake`, and `SaveSleep` still sleeps. Pins updated,
+  no shipped code changed; `unloaddesim` now also checks three mutants of its pin.
+- Green: unloaddesim, desimrefs, deadrefs, refs-resolve-check, fix-repro-check, `builds.ts --self-check`.
+- Open: mutants of `UnloadDesimCore.cs`, `FarReproCore.cs`, `recloud-free.ts` not run (guard refuses run-mutants on a bugfix branch).

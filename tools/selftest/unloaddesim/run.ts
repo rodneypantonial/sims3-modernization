@@ -30,6 +30,11 @@ const t4 = rdn(join(SRC, 'FarSimT4.cs'), 'utf8');
 const ft = rdn(join(SRC, 'FarTake.cs'), 'utf8'), fp = rdn(join(SRC, 'FarSimPark.cs'), 'utf8'), inst = rdn(join(SRC, 'Instantiator.cs'), 'latin1');
 const ds = rdn(join(SRC, 'DesimSave.cs'), 'utf8');
 const dsv = rdn(join(SRC, 'DirectSave.cs'), 'utf8');
+const sbar = rdn(join(SRC, 'CloudedSaveBarrier.cs'), 'latin1');
+// SaveSleep is yield, Simulator.Sleep, back (932a38b54): the drain before the make must call it, and it must sleep
+const drain = 'try { if (!CanYield()) break; SaveSleep(0); }';
+const drainWaits = (d: string, b: string) => { const a = d.indexOf('static string DsBeforeSave'), w = d.indexOf(drain, a);
+  return a >= 0 && w > a && w < d.indexOf('UD.SaveMake(', a) && /static void SaveSleep\(uint ticks\) \{[^\n]*try \{ Simulator\.Sleep\(ticks\); \}/.test(b); };
 const rcl13 = rdn(join(SRC, 'CloudedRecloud.cs'), 'utf8'), fpo13 = rdn(join(SRC, 'CloudedFrozenPageOut.cs'), 'utf8'), trg13 = rdn(join(SRC, 'CloudedRecloudTrigger.cs'), 'utf8');
 const frb = rdn(join(SRC, 'FarSimRebuild.cs'), 'utf8').replace(/^\s*\/\/ mutant:.*$/gm, ''), fhs = rdn(join(SRC, 'FarHoldSims.cs'), 'utf8'), fpo = rdn(join(SRC, 'CloudedFrozenPageOut.cs'), 'latin1');
 const dr = rdn(join(SRC, 'DesimReturn.cs'), 'utf8'), rcl = rdn(join(SRC, 'CloudedRecloud.cs'), 'latin1');
@@ -136,7 +141,10 @@ const shape: [string, boolean][] = [
   ['save: a destroyed Sim not yet disposed is no Sim (rule and both tries)', (ds.match(/DsHasSim\(d\)/g) ?? []).length === 15 && !ds.includes('return d.CreatedSim != null;')],
   ['travel save: later build rounds after the make, never for a refusable game save', ds.includes('if (travel || sSgMove || kind == CloudedSaveGuardCore.kHold)\n') && ds.indexOf('UD.SaveRounds(') > ds.indexOf('UD.SaveMake(')],
   ['barrier: parked Sims flushed before the desim make, also on the travel save', (b => b.indexOf('try { FpSaveFlush(); }') > b.indexOf('try { ScnTravelShow(); }') && b.indexOf('try { FpSaveFlush(); }') < b.indexOf('noSim = DsBeforeSave('))(rdn(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8'))],
-  ['save: the disposal is waited for before the make', ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) < ds.indexOf('UD.SaveMake(') && ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) > 0],
+  ['save: the disposal is waited for before the make', drainWaits(ds, sbar)],
+  // mutants of that pin: no drain sleep, drain after the make, a SaveSleep that does not sleep
+  ['save: drain pin kills its mutants', [[ds.replace(drain, 'break; }'), sbar], [ds.replace(drain, 'break; }').replace('UD.SaveMake(', 'UD.SaveMake( ' + drain), sbar],
+    [ds, sbar.replace('Simulator.Sleep(ticks);', '')]].every(([d, b]) => (d !== ds || b !== sbar) && !drainWaits(d, b))],
   ['save: a fading Sim keeps its claim', ds.includes('d.CreatedSim == r.Old) return;')],
   // docs/handoff/far-household-1212.md F5
   ['car: off the Sim before the reset and fade of the stub, after the scope refusal', (() => { const b = ud.slice(ud.indexOf('static void UdFade(Sim s)'), ud.indexOf('static readonly Dictionary<ulong, Sims3.Gameplay.Objects.Vehicles.Vehicle> sUdCar')); const p = b.indexOf('if (UdPlayer(s))'), c = b.indexOf('UdCarOff(s);'), f = b.indexOf('s.SetObjectToReset();'); return p > 0 && c > p && f > c; })()],
