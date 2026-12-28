@@ -500,6 +500,8 @@ namespace Ts3Fixes
         // in CbPageIn right before the load (any page-in drops native's switch), whatever asked for it
         static void SgRepairSwitch(ulong id)
         {
+            // never inside a save: it has no full copy yet; the save goes through and warns, the scan repairs after it
+            if (sSaveBarrier) return;
             bool tried;
             // mutant: ["the second page-in of a repair loads the damaged page", "!sSgFromOlder.ContainsKey(id) && ", ""]
             if (!sSgFromOlder.ContainsKey(id) && (!sSgRepair.TryGetValue(id, out tried) || tried)) return;
