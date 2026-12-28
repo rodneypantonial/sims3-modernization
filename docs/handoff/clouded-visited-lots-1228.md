@@ -277,3 +277,15 @@ gate, docs index line, PLAN.md.
   description survives a save.
 - Not started: OsAsk / OsLeave wiring from VcAsk, the RvTied review (where the relationship record survives the fade is not checked),
   sites.json (householdexempt still FAILS), selftests and mutants. Then agent 9's list. No runs of this agent are alive.
+
+## Handoff, agent 11 (2026-12-28): household-less Sims keep the hold
+
+- A Sim with no household still holds the lot, every kind (log: `why=no-household`). The rule "only household Sims keep a lot" is not
+  met for them. Reason [verified in decompile, no game run]: `SimDescription.OnWorldLoadFinished` disposes a loaded description with
+  `Household == null` and `DeathStyle == None` (travelling ids excepted), and `Service.RemoveInvalidSimDescriptionsFromPoolOnWorldLoad`
+  drops it from a service pool. So no holder can be shown to keep it over a save and reload, service Sims included. EA does this with or
+  without our fade. No UdFade / DhScrub / DsNote overload was added.
+- Open for Rodney: since EA deletes such a Sim at the next load anyway, let it leave by the fade? That would lose only what the session
+  could still rebuild.
+- Tested: package compiles; householdexempt (sites.json fixed, 136/136 mutants) and visitorclear (61/61) OK. The trigger change of
+  agent 10 is compiled by this build, not run. No runs of this agent are alive.

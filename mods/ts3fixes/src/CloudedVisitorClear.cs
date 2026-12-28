@@ -279,7 +279,8 @@ namespace Ts3Fixes
             {
                 if (VcPlayer(s) || s.SimRoutingComponent == null || s.InteractionQueue == null) return null;
                 if (OsLeavingHolds(lot) != null) { why = Core.kLeaving; return null; }
-                // no household and not tied to ours: not household, but UdFade and the far take still refuse it (IsPlayerSim): not ready
+                // no household and not tied to ours: not household, but the lot stays: no kind of it can be shown to survive a reload (EA's
+                // OnWorldLoadFinished disposes a living one, RemoveInvalidSimDescriptionsFromPoolOnWorldLoad drops it from a service pool)
                 why = UdPlayer(s) ? Core.kNoHh : VcOwn(s, lot, carriers);
                 if (why == Core.kMay) return sVcFar;
                 if (why == Core.kFade) { why = Core.kMay; return sVcFade; }
