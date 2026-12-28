@@ -30,5 +30,5 @@ The same change would fix item 3 (objects placed after "Yes" block page-in). Loo
   `SaveGameInProgress`); no-Sim case tells the player but does not pick another place.
 - Item 3 (not fixed, described above).
 - Whether the cloudedmovein step still exits 1 at 5b4528e17: not checked (passes here at this head).
-- New mutant lines in cloudedmovein/run.ts ("limit 0.2 s", "limit 25 s") not run as mutants separately.
+- Mutants for the new limit lines: cloudedmovein 27/27 killed; playpick 2 s line has no own mutant run.
 - Compile 1.67 and EA 1.69, design doc pre-mortem and static review, PLAN.md, fix-ledger.
