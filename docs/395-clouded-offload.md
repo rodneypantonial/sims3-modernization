@@ -253,3 +253,21 @@ equivalent); `c.max` `>` vs `>=` (equivalent); the drain-timeout `||` (timeout n
 the exact cap boundaries (`hs + ps <= CO_POOL_JOB`, the in-flight `<= CO_POOL_BYTES`, `CoPostFlush`'s `>= CL_MAX` drain: a test
 must stop exactly at N == CL_MAX and assert no write past the list) and `CoVerHas` starting at index 1 (a test with the cached
 verdict in slot 0).
+
+## 9. A failed read is no verdict (2026-12-28, branch `bugfix/offload-read-error-1228`)
+
+Bug [verified, read in code, not reproduced]: `CoRunCheck` dropped `ClReadAll`'s error. A locked file or short read gave "header
+missing" or "length or crc differ", the stat still worked, so the verdict was cached and the page-in refused (-4) until the files
+changed or the world was quit. Fix: on a read error `r[5]=0`, so `CoApply` caches nothing (counted in `checkStale`) and the page-in
+reads on the sim thread. Files over `ClReadAll`'s 16 MB keep their verdict (never read, same answer on every try). `OffloadReadPool`
+runs the same `CoRunCheck`; its over-cap warm-up path already gives no verdict.
+
+Static review: `r[5]` has one reader (`CoApply`); `CoCheckTake` and `CoVerHas` see only the cache. A sim-thread read that fails
+too refuses that one page-in and caches nothing. `j->why` of a check reaches nothing else (checks set no `apply`).
+
+Pre-mortem: (1) a file locked for long: the preload scan posts the check again, at most once per scan (1 s) and lot, on the worker,
+one in flight per lot; not per frame. (2) malloc failure reports `ERROR_READ_FAULT`: also no verdict, wanted. (3) a damaged page is
+read whole, so it is still refused and cached (tested).
+
+Tests (`selftest.exe --clouded`): header locked and page locked give no verdict, the next check accepts; wrong checksum refused and
+kept. Without the fix the locked-header assert fails. NOT RUN in game.
