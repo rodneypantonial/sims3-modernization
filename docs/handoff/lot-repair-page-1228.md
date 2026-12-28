@@ -274,3 +274,7 @@ inventory [verified by reading]. NOT confirmed: which catalog product `"name": "
   `TS3_REF_DIR` (game-copy/assemblies-ea169) and `TS3_BUILD_DIR`. Then stage `game-copy/*.lot-repair-page-1228[-ea169]`,
   replace builds.json rows, refs-resolve-check both, builds self-check, check-docs-code, dry-run both queues. One build
   at a time (measuring runs active).
+
+## Update 2026-12-28 (builds from 53a4a456)
+- EA 1.69 + Steam 1.67 ASI and package rebuilt, staged, builds.json rows replaced (commit 53a4a456, version unchanged).
+  refs-resolve-check 0 unresolved on both; dry-runs 11 + 13 ok per queue. Left: gate row, mutants (merger), live runs.
