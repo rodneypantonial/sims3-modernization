@@ -19,6 +19,8 @@ namespace Ts3Fixes
             sRoutableForeign = check != null && !L3Ok(check) && !OwnSwap(check);
             if (sRoutableForeign) AppliedLog().Add("Sim.IsPointInLotSafelyRoutable: another mod's hook is there, its check is kept (a save during it can fail)");
             Patch(typeof(Sim), "IsPointInLotSafelyRoutable", typeof(RoutableCacheHook), "RoutableHook", "RoutableOrig");
+            World.OnWorldQuitEventHandler -= RoutableWorldQuit;
+            World.OnWorldQuitEventHandler += RoutableWorldQuit;
             SemHookWorld();  // docs/636 spotedgememo: drop the per-lot memo on world load / quit and lot add / remove
             Type helper = typeof(LotManager).GetNestedType("RunStuckCheckHelper", BindingFlags.NonPublic);
             if (helper == null) { AppliedLog().Add("LotManager.RunStuckCheckHelper: not found, skipped"); return; }
@@ -36,12 +38,23 @@ namespace Ts3Fixes
         // Sim has no use for a subclass here, so the hook is a plain class (as BroadcasterPulseHook).
         // Switch "routablecache" (default off). Counters: [65] cache hits, [66] plans run and recorded.
         // Every EA call below goes through SemRoutable (docs/636 spotedgememo, SpotEdgeMemo.cs; EA's own call when off).
+        static void RoutableWorldQuit(object sender, EventArgs e) { sRoutableDepth.Clear(); sDiagSync.Clear(); }
+
+        // The diagnostic commands hold lists and closures on their frames, so their checks plan sync (RouteBackoff's START gate).
+        static readonly UrTaskDepth sDiagSync = new UrTaskDepth();
+        static bool DiagRoutable(Sim s, Lot lot, Vector3 pos)
+        {
+            ulong task = Simulator.CurrentTask.Value;
+            sDiagSync.Enter(task);
+            try { return s.IsPointInLotSafelyRoutable(lot, pos); }
+            finally { sDiagSync.Exit(task); }
+        }
         public class RoutableCacheHook
         {
             public bool RoutableHook(Lot lot, Vector3 pos)
             {
-                bool was = sInRoutableCheck;  // docs/202: unseenfbplan never marks these plans (a cut "false" sends the game to its safe-location logic)
-                sInRoutableCheck = true;
+                ulong task = Simulator.CurrentTask.Value;
+                sRoutableDepth.Enter(task);  // docs/202: unseenfbplan never marks these plans (a cut "false" sends the game to its safe-location logic)
                 Vector3 rfpPrev;
                 bool rfpHad = RfpEnter(pos, out rfpPrev);  // routefailprobe (docs/627 §2): the spot this check plans from
                 try
@@ -50,7 +63,7 @@ namespace Ts3Fixes
                     if (RsOwnPlan(sim)) return RsAdjust(sim, EaCheck(sim, lot, pos), lot, pos);  // residentspawnslot (docs/582 B5 §8)
                     return RsAdjust(sim, RoutableCheck(lot, pos), lot, pos);  // residentspawnwalk too (docs/582 B8 §8)
                 }
-                finally { sInRoutableCheck = was; RfpLeave(rfpHad, rfpPrev); }
+                finally { sRoutableDepth.Exit(task); RfpLeave(rfpHad, rfpPrev); }
             }
             bool RoutableCheck(Lot lot, Vector3 pos)
             {

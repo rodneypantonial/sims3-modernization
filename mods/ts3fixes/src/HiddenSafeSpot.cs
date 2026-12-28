@@ -168,7 +168,7 @@ namespace Ts3Fixes
                     Vector3 spot = HssRoomSpot(m, probe);
                     if (spot == Vector3.Invalid) continue;
                     spots++;
-                    bool ok = probe.IsPointInLotSafelyRoutable(lot, spot);
+                    bool ok = DiagRoutable(probe, lot, spot);
                     if (ok) acc++;
                     if (rooms != null) rooms.Add(new KeyValuePair<Lot, HiddenRoomMarker>(lot, m));
                     if (ok || bars > 0)
@@ -208,7 +208,7 @@ namespace Ts3Fixes
             Lot lot = pick.Key; HiddenRoomMarker m = pick.Value;
             Vector3 spot = HssRoomSpot(m, sim);
             if (spot == Vector3.Invalid) spot = m.Position;
-            bool eaOk = sim.IsPointInLotSafelyRoutable(lot, spot);
+            bool eaOk = DiagRoutable(sim, lot, spot);
             sim.InteractionQueue.CancelAllInteractions();
             if (sim.Posture != sim.Standing) sim.Posture = sim.Standing;
             sim.SetPosition(spot);

@@ -622,6 +622,7 @@ namespace Ts3Fixes
                 // EA's Sim.IsPointInLotSafelyRoutable (RoutableCacheHook, sInRoutableCheck; our SpotVerdict's calls go through it
                 // too) for an unseen Sim (UfWhyCut 0, household Sims too since docs/1024); every other PlanFromPoint stays
                 // sync, as with Kinds=0. [2736] STARTs let through, [2737] refused here, [2738] let through but not started.
+                if (sDiagSync.Tasks > 0 && sDiagSync.Depth(Simulator.CurrentTask.Value) > 0) return false;  // DiagRoutable: never sleeps
                 bool rtGate = kind == 2 && !wd && ShortcutOn("routableasync");
                 if (rtGate)
                 {

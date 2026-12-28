@@ -58,3 +58,16 @@ sleeping checks leave it stuck true, then any unseen NPC's PlanFromPoint may go 
 
 Open: steps 2 (above), 3, 4, 5, 6. Packages not rebuilt after step 1. Stray untracked nothing in repo (temp script moved to /tmp).
 Build/test: TS3_REF_DIR / TS3_BUILD_DIR with tools/setup/build-fixes.ts.
+
+## Handoff 5 (2026-12-28, code part)
+- run.ts green with TS3_GAME_COPY pointed at a missing folder: the 69 no-sleep proofs and the callee report were NOT re-verified
+  (they need game-copy/assemblies under the worktree; run run.ts from a checkout that has it).
+- `SpotVerdict` overload removed: `UfVerdict` passed mayCheck=false (never slept); it now calls `SpvPre` itself.
+- Vwf: interrupt action is the static `VwfInterrupt`; the sleeping frame holds `Lot` and the trip's start tick only.
+- UrEditWatch closure: allow line (LoopTask on a plain Task, never written).
+- Hr/Hss diagnostics: checks go through `DiagRoutable` (RouteBackoff refuses the async START); the tool excludes that name.
+  Not wrapped: `AttemptToPutInSafeLocation` in HssRun and the NRaas ResetTask call in HssOwReset (they reach the check
+  inside EA / mod code while those frames hold our objects). Open.
+- Point 3: the flag was already per task (handoff 4 was wrong); now a `UrTaskDepth` counter, cleared at world quit.
+  A dead task's entry stays until quit ([inferred] task ids are not reused). Offline cases in unseenfb.
+- Open: step 4 (Callback args, frames above EA's 25 call sites: unproven), mutants, the two calls above.

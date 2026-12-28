@@ -99,7 +99,9 @@ export function discoverSet(a: Asm): Method[] {
   }
   // A route plan can sleep too, without any *Orig in the frame (SemPlan, docs/1016 §19).
   const planners = a.methods.filter((m) => { const d = body(a, m); return !!d && decodeAll(d.b, d.start, d.len).ins.some((x) => isCallOp(x.op) && /Sims3\.SimIFace\.Route::PlanFromPoint\(|Gameplay\.Actors\.Sim::IsPointInLotSafelyRoutable\(/.test(tokenText(a, x.tok))); });
-  const set = new Set([...callersOfOrig(a), ...planners].filter((m) => !isOrigName(m.name)));
+  // DiagRoutable plans sync (RouteBackoff refuses its START), so neither it nor its callers sleep in it.
+  const syncOnly = (m: Method) => m.name === 'DiagRoutable';
+  const set = new Set([...callersOfOrig(a), ...planners].filter((m) => !isOrigName(m.name) && !syncOnly(m)));
   for (let grew = true; grew;) {
     grew = false;
     for (const [m, s] of callees) if (!set.has(m) && !isOrigName(m.name) && [...s].some((c) => set.has(c))) { set.add(m); grew = true; }

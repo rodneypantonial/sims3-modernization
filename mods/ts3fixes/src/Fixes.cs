@@ -5003,7 +5003,7 @@ namespace Ts3Fixes
 
         // SpotVerdict = SpvPre (cache, per-tick budget: no sleep) + SpvRun (the check, which can sleep on its job). SpvRun keeps no SpotVerdicts or
         // RouteProfile in its frame (SaveHold number h; gone after a load = the verdict is not cached); SafeSpotLoop calls SpotVerdictH with its number.
-        // The (v, p) overload below still holds both in its own frame across SpvRun, as before: its callers (watchdog, UfPlaced) are not in this group.
+        // UfVerdict reads the cache through SpvPre with mayCheck=false: no plan, no sleep.
         const int kSpvFalse = 0, kSpvTrue = 1, kSpvNone = 2, kSpvRun = 3;
         static bool? SpvOf(int r) { return r == kSpvTrue ? (bool?)true : r == kSpvFalse ? (bool?)false : null; }
         static int SpvPre(SpotVerdicts v, RouteProfile p, Sims3.SimIFace.Vector3 pos, bool mayCheck, bool recheckBad)
@@ -5051,15 +5051,6 @@ namespace Ts3Fixes
             bool ok;
             cached = p.Ok && v.Cells.TryGetValue(KeyOf(p, sim.Position), out ok) && ok;
             return SaveHold.Put(new SpotHold(v, p));
-        }
-        // review 2026-12-20: this overload holds v and p across SpvRun; safe only while callers pass mayCheck=false, mayCheck=true must use SpotVerdictH
-        static bool? SpotVerdict(Sims3.Gameplay.Actors.Sim sim, Lot lot, SpotVerdicts v, RouteProfile p, Sims3.SimIFace.Vector3 pos, bool mayCheck, bool recheckBad, bool addGood)
-        {
-            int r = SpvPre(v, p, pos, mayCheck, recheckBad);
-            if (r != kSpvRun) return SpvOf(r);
-            long h = SaveHold.Put(new SpotHold(v, p));
-            try { return SpvRun(sim, lot, h, pos, addGood); }
-            finally { SaveHold.Drop(h); }
         }
         static bool? SpvRun(Sims3.Gameplay.Actors.Sim sim, Lot lot, long h, Sims3.SimIFace.Vector3 pos, bool addGood)
         {

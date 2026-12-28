@@ -193,8 +193,7 @@ namespace Ts3Fixes
                     if (no >= 0) { c[LotGameplayCore.kVwfBase + (no == UnseenVisitTripCore.FLot ? VwfLotWhy(s, t.Lot) : UnseenVisitTripCore.Code(no))]++; continue; }
                     t.Asked = true;  // one interrupt per Run
                     c[2725]++;
-                    VwfTrip trip = t;
-                    s.SimRoutingComponent.RequestRouteInterruptAction(delegate(Sim sim, Route path) { return VwfInterrupt(sim, trip); }, StopMode.kStop_Soft);
+                    s.SimRoutingComponent.RequestRouteInterruptAction(VwfInterrupt, StopMode.kStop_Soft);  // static: no closure on the sleeping stack
                 }
                 if (gone != null) { c[LotGameplayCore.kVwfBase + LotGameplayCore.kVwfDropped] += gone.Count; foreach (ulong id in gone) sVwfTrips.Remove(id); }
             }
@@ -202,23 +201,38 @@ namespace Ts3Fixes
         }
 
         // In the Sim's task (EA's route interrupt action): true = the walk goes on, false = the route ends (placed at the goal)
-        static bool VwfInterrupt(Sim sim, VwfTrip t)
+        // SafeSpot sleeps: this frame keeps only the lot and the trip's start tick, never the VwfTrip (docs/1016 §19)
+        static Lot VwfDue(Sim sim, out long start)
+        {
+            start = 0;
+            VwfTrip t;
+            if (sim == null || sim.HasBeenDestroyed || !ShortcutOn("visitwalkfinish") || !sVwfTrips.TryGetValue(sim.ObjectId.Value, out t) || !t.Asked
+                || !VwfLotOk(sim, t.Lot) || !TownieUnseen(sim, null) || !FarFromViewers(t.Lot.Position)) return null;
+            start = t.Start;
+            return t.Lot;
+        }
+        static void VwfFinished(ulong id, long start)
+        {
+            VwfTrip t;
+            if (sVwfTrips.TryGetValue(id, out t) && t.Start == start) t.Finished = true;
+        }
+        static bool VwfInterrupt(Sim sim, Route path)
         {
             int[] c = PatchCounters();
             try
             {
-                VwfTrip cur;
-                if (sim == null || sim.HasBeenDestroyed || !ShortcutOn("visitwalkfinish") || !sVwfTrips.TryGetValue(sim.ObjectId.Value, out cur) || !ReferenceEquals(cur, t)
-                    || !VwfLotOk(sim, t.Lot) || !TownieUnseen(sim, null) || !FarFromViewers(t.Lot.Position)) { c[2727]++; return true; }
+                long start;
+                Lot lot = VwfDue(sim, out start);
+                if (lot == null) { c[2727]++; return true; }
                 Vector3 pos, fwd;
-                if (!SafeSpot(sim, t.Lot, t.Lot.EntryPoint(), out pos, out fwd, "visitwalkfinish", true)) { c[2727]++; return true; }
+                if (!SafeSpot(sim, lot, lot.EntryPoint(), out pos, out fwd, "visitwalkfinish", true)) { c[2727]++; return true; }
                 string from = sim.LotCurrent != null ? sim.LotCurrent.Name : "street";
-                if (TgRefuse(sim, pos, "visitwalkfinish", t.Lot.Name)) { c[2727]++; return true; }   // docs/370 136
-            PlaceSim(sim, pos, fwd, "visitwalkfinish " + t.Lot.Name);
-                t.Finished = true;
+                if (TgRefuse(sim, pos, "visitwalkfinish", lot.Name)) { c[2727]++; return true; }   // docs/370 136
+            PlaceSim(sim, pos, fwd, "visitwalkfinish " + lot.Name);
+                VwfFinished(sim.ObjectId.Value, start);
                 c[2726]++;
-                ShortcutLog(sim.FullName + " => " + t.Lot.Name + " (visitwalkfinish from " + from + " after "
-                    + Math.Round(SimClock.ConvertFromTicks(SimClock.CurrentTicks - t.Start, TimeUnit.Minutes)) + " sim-min)");
+                ShortcutLog(sim.FullName + " => " + lot.Name + " (visitwalkfinish from " + from + " after "
+                    + Math.Round(SimClock.ConvertFromTicks(SimClock.CurrentTicks - start, TimeUnit.Minutes)) + " sim-min)");
                 return false;
             }
             catch (Exception) { c[2728]++; return true; }
