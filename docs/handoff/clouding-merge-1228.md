@@ -371,6 +371,10 @@ Run the second mark (world load, born-clouded) and save-all (save the game).
   completes; after the Sim is moved away the auto trigger logs `recloud out lot=`.
 - Control arm (build of b430e19bb): for (a), (b), (c) the fade or route-fade line appears. Without it the job is HOLLOW.
 
+Born-scan arm (no code change, proves the line above; default switches): on a born-clouded NPC home put (b) and a visitor who
+lives elsewhere, then load the world. Expect both bodies still there, the lot paged in, and no `clouded-desim: fade sim=` or
+`walkoff sim=` line for them. No control build: this is unchanged behaviour.
+
 ### Stone and houseboat feeds added to the Sim hold (2026-12-28, NOT compiled or run)
 
 All `ClearArea` callers [verified, read]:
@@ -381,9 +385,12 @@ All `ClearArea` callers [verified, read]:
   retry), so nothing is left half done.
 - `UnloadDesim.cs` `UdHomeCheck` (`cloudedborn desimhome`) and `CloudedTeleportGate.cs` `tpgate: unloading`: harness steps only,
   no change. No player travel or teleport goes through them.
-- `UnloadDesim.cs` `UdLive` (born scan in `CloudedBorn.cs`, and `HbMember` for houseboat units): game-started, on, **no hold,
-  NOT fixed, decide**. It fades or walks off non-household Sims. A hold here would keep every occupied NPC home from being
-  born-clouded (the D10 design, docs/370 §42), and `RtNpcHold` scans all Sims, once per lot per 1 s scan.
+- `UnloadDesim.cs` `UdLive` (born scan, `CloudedBorn.cs` line 2782, and `HbLive`/`HbMember` for houseboat units): needs no hold
+  [verified, read; replaces the earlier "no hold, NOT fixed" line, which was wrong]. It calls `ClearArea(clouded=true)`, and
+  with `clouddesimreturn` on (default) `if (clouded && touch.Count > 0 && DrOn())` returns false before the hand-off loop. No
+  Sim is faded or walked off, whatever its home; the lot pages in with the Sim. At world load the mark
+  (`HbMember(live=false)`, `DesimClear`) calls no `ClearArea`. Only with `clouddesimreturn` switched off can this path take a
+  body, including one of a Sim without a home that nothing returns.
 - Other fades that do not start a lot clouding, unchanged: `CloudedFrozenPageOut.cs` user fade (inside `RcOut`, after the hold),
   `CloudedHousehold.cs` `npccar` (NPC of an already clouded home), `CloudedIdentityUrn.cs` urn ghost, `UnloadDesim.cs` walk end.
 
