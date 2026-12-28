@@ -499671,11 +499671,12 @@
           "page_files: unknown op log-mark"
         ]
       },
-      "^pagefiles lot-back ": {
+      "^pagefiles lot-back .* refused=0$": {
         "match": [
-          "pagefiles lot-back objects=0/100 refused=1"
+          "pagefiles lot-back objects=100/100 refused=0"
         ],
         "noMatch": [
+          "pagefiles lot-back objects=0/100 refused=1",
           "page_files lot-back: present and not reported"
         ]
       },
