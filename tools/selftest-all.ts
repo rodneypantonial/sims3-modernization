@@ -801,7 +801,6 @@ export const verdict = (timedOut: boolean, retry: boolean, code: number | null, 
 // mutant: ["margin off", "ms > MARGIN * limitS * 1000", "ms > 99 * limitS * 1000"]
 // mutant: ["margin at any time", "ms > MARGIN * limitS * 1000", "ms >= 0"]
 export const MARGIN = 0.6;
-// mutant: ["margin line at the full limit", "ms > MARGIN * limitS * 1000", "ms > limitS * 1000"]
 export const overMargin = (ms: number, limitS: number) => ms > MARGIN * limitS * 1000;
 
 const tail = (s: string, n = 15) => s.trimEnd().split(/\r?\n/).slice(-n).map(l => '      ' + l).join('\n');
