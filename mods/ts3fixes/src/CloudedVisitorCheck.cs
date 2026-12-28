@@ -2,6 +2,7 @@
 // the two moodlets "mark" adds to the NPC that "put" moved. Marks are memory only: never in a save or a file.
 using System;
 using System.Collections.Generic;
+using Sims3.Gameplay;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.ActorSystems;
 using Sims3.Gameplay.CAS;
@@ -64,6 +65,8 @@ namespace Ts3Fixes
         static ulong VcHhId(SimDescription d) { return d.Household == null ? 0 : d.Household.HouseholdId; }
         static string VcPutSkip(Sim s, Lot target)
         {
+            int why = VcWhyNow(s, target);   // first: the lines below give the Sim a bed and a relationship
+            if (why != Core.kMay && why != Core.kSeen) return "never-taken:" + Core.Name(why);
             Lot home = s.LotHome;
             bool gone = home != null && VcLotOutNow(home.LotId);
             if (!gone && home != null && home != target && s.SimDescription.IsHuman && VcBedsOf(s).Count == 0) VcClaimBed(s, home);
@@ -124,7 +127,7 @@ namespace Ts3Fixes
         // ---- "visitorclear hold": the marked put Sim stays idle on its lot until visitor clear takes it. "visitorclear held": taken | LOST | on-lot.
         // It only empties the Sim's queue and puts the Sim back on the lot. No product rule reads any of this: the take is the product's own.
         static ulong sVcHoldLot;
-        static int sVcHoldMoves;
+        static int sVcHoldMoves, sVcHoldLoads;
         static string sVcHoldEnd;   // set once: taken or LOST
 
         static string VcHoldStart()
@@ -132,16 +135,22 @@ namespace Ts3Fixes
             VcMark m;
             if (!sVcMarks.TryGetValue(sVcPutSim, out m) || VcPlayer(m.Body)) return VcSay("visitorclear hold: REFUSED no marked put Sim, or household scope");
             if (m.Body.HasBeenDestroyed || m.Body.LotCurrent == null || !sVcPut.ContainsKey(m.Body.LotCurrent.LotId)) return VcSay("visitorclear hold: REFUSED the put Sim is not on its lot");
-            sVcHoldLot = m.Body.LotCurrent.LotId; sVcHoldMoves = 0; sVcHoldEnd = null;
+            if (sVcCleared.ContainsKey(m.Id)) return VcSay("visitorclear hold: REFUSED visitor clear took this Sim before");   // an old entry would read as this take
+            int why = VcWhyNow(m.Body, m.Body.LotCurrent);
+            if (why == Core.kFarRule) return VcSay("visitorclear hold: REFUSED visitor clear can never take the marked Sim why=" + Core.Name(why));   // a moodlet of "mark"
+            sVcHoldLot = m.Body.LotCurrent.LotId; sVcHoldMoves = 0; sVcHoldEnd = null; sVcHoldLoads = sVcLoads;
             Simulator.AddObject(new VcHoldTask());
-            return VcSay("visitorclear hold: sim=" + RcSimName(m.Body) + " lot=0x" + sVcHoldLot.ToString("X16"));
+            return VcSay("visitorclear hold: sim=" + RcSimName(m.Body) + " lot=0x" + sVcHoldLot.ToString("X16") + " why=" + Core.Name(why));
         }
+
+        // visitor clear's own answer for this Sim on this lot, now (put, hold, held)
+        static int VcWhyNow(Sim s, Lot lot) { int why; VcAsk(s, lot, VcCarriers(Sims3.Gameplay.Queries.GetObjects<Sim>()), out why); return why; }
 
         sealed class VcHoldTask : Task
         {
             public override void Simulate()
             {
-                int loads = sVcLoads;
+                int loads = sVcHoldLoads;
                 while (sVcHoldEnd == null && loads == sVcLoads && !GameStates.IsWorldShuttingDown)
                 {
                     try { VcHoldStep(); }
@@ -171,8 +180,8 @@ namespace Ts3Fixes
         {
             if (sVcHoldEnd != null) return "visitorclear held: " + sVcHoldEnd;
             if (sVcHoldLot == 0) return "visitorclear held: LOST no hold";
-            int why; VcAsk(sVcMarks[sVcPutSim].Body, LotManager.GetLot(sVcHoldLot), VcCarriers(Sims3.Gameplay.Queries.GetObjects<Sim>()), out why);
-            return "visitorclear held: on-lot why=" + Core.Name(why) + " moves=" + sVcHoldMoves;
+            if (sVcHoldLoads != sVcLoads) return "visitorclear held: LOST the world was loaded again";
+            return "visitorclear held: on-lot why=" + Core.Name(VcWhyNow(sVcMarks[sVcPutSim].Body, LotManager.GetLot(sVcHoldLot))) + " moves=" + sVcHoldMoves;
         }
 
         static int VcItem(string what, string verdict, string detail)

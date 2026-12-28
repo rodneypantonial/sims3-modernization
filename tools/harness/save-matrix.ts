@@ -89,21 +89,30 @@ export async function visitorFirst(io: FreeIO, maxS = 1500): Promise<string> {
   const bad = (why: string) => `FAIL: hollow repro: visitor-first: ${why}`;
   const call = async (path: string, args: string[] = []) => String((await io.ag('reflect_call', { path, args })).result ?? '');
   const check = (op: string) => call('Ts3Fixes.Fixes.CloudedBornCheck', [op]);
+  await io.ag('autonomy', { sim: 'household', enabled: false }); // no new route of the played household over the lot
   await io.ag('set_speed', { speed: 'pause' }); // the visitor has autonomy until it is switched off below
   const put = await check('visitorclear put townie');
   const lot = /^visitorclear put: townie sim=.+ lot=(0x[0-9A-F]{16})/.exec(put)?.[1];
   if (!lot) return bad(put || 'put: no answer');
   await io.ag('autonomy', { sim: await call('Ts3Fixes.Fixes.sVcPutSim.ToString'), enabled: false });
+  const mark = await check('visitorclear mark');
+  if (!mark.startsWith('visitorclear mark: sim=')) return bad(mark || 'mark: no answer');
+  const hold = await check('visitorclear hold'); // idle on the lot until visitor clear takes it
+  if (!hold.startsWith('visitorclear hold: sim=')) return bad(hold || 'hold: no answer');
   await check('recloud-auto:now');
   await io.ag('set_speed', { speed: 'normal' });
   const out = new RegExp(`visitor-clear: leave lot=${lot} [^]*visitor-clear: lot-out lot=${lot} `);
   const end = io.now() + maxS * 1000;
+  let held = '';
   do {
     // mutant: ["a lot that never went out passes", "if (out.test(io.log()))", "if (true)"]
-    if (out.test(io.log())) return `visitor-first: PASS lot=${lot}`;
+    if (out.test(io.log())) { await io.ag('autonomy', { sim: 'household', enabled: true }); return `visitor-first: PASS lot=${lot}`; }
+    held = await check('visitorclear held');
+    // mutant: ["a lost visitor waits to the end", "if (held.startsWith('visitorclear held: LOST')) return bad(held);", ""]
+    if (held.startsWith('visitorclear held: LOST')) return bad(held);
     await io.sleep(10000);
   } while (io.now() < end);
-  return bad(`lot=${lot} never went out`);
+  return bad(`lot=${lot} never went out (${held})`);
 }
 // --reload-check applies --script-on on the ON load only: the OFF load is the comparison
 // mutant: ["the ON reload runs with the switch off", "off ? [] : names", "[]"]
@@ -426,11 +435,12 @@ if (values['self-check']) {
     assert.match(await recloudFirst(io(`recloud: recloud refused ${L}: household`)), /^FAIL: hollow repro: /);
     const tied = `recloud: recloud refused ${L}: a tied Sim routes to the lot: sim=Ann Bo route=near (retry)`;
     for (const m of [[{ name: 'Ann Bo' }], []]) assert.match(await recloudFirst(io(tied, m)), /^FAIL: hollow repro: .*not cancelled/, 'household or unknown scope: hollow, untouched'); }
-  { const io = (put: string, log: string): FreeIO => { let t = 0;
-      return { now: () => t, sleep: async ms => { t += ms; }, out: () => {}, log: () => log, ag: async (_c, a: any) => ({ ok: true, result: a?.args?.[0] === 'visitorclear put townie' ? put : '1' }) }; };
+  { const io = (put: string, log: string, held = 'on-lot why=seen moves=0'): FreeIO => { let t = 0;
+      return { now: () => t, sleep: async ms => { t += ms; }, out: () => {}, log: () => log, ag: async (_c, a: any) => ({ ok: true, result: a?.args?.[0] === 'visitorclear put townie' ? put : /^visitorclear (mark|hold)$/.test(a?.args?.[0]) ? `${a.args[0]}: sim=A B` : a?.args?.[0] === 'visitorclear held' ? `visitorclear held: ${held}` : '1' }) }; };
     const L = 'lot=0x6C11001BA64BDAF0', put = `visitorclear put: townie sim=A B ${L}`;
     assert.match(await visitorFirst(io(put, `visitor-clear: leave ${L} sim=A B via=far\nvisitor-clear: lot-out ${L} sims=1`), 20), /^visitor-first: PASS /);
     assert.match(await visitorFirst(io(put, `visitor-clear: leave ${L} sim=A B via=far`), 20), /^FAIL: hollow repro: visitor-first: .*never went out/);
+    assert.match(await visitorFirst(io(put, '', 'LOST the Sim keeps leaving'), 20), /^FAIL: hollow repro: visitor-first: visitorclear held: LOST the Sim/);
     assert.match(await visitorFirst(io('visitorclear put: REFUSED no loaded far lot', ''), 20), /^FAIL: hollow repro: visitor-first: visitorclear put: REFUSED/); }
   assert.deepEqual(reloadSwitches(false, ['a']), ['a']); assert.deepEqual(reloadSwitches(true, ['a']), []);
   assert.deepEqual(scriptNotOn(['a', 'b', 'c'], { a: true, b: false }), ['b', 'c']); assert.deepEqual(scriptNotOn(['a'], undefined), ['a']); assert.deepEqual(scriptNotOn(['a'], { a: true }), []);

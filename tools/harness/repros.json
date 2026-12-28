@@ -428690,6 +428690,15 @@
     "note": "the put Sim keeps autonomy until it is switched off after mark"
    },
    {
+    "cmd": "autonomy",
+    "args": {
+     "sim": "household",
+     "enabled": false
+    },
+    "mustMatch": "\"autonomy_on\":\\{(\"[^\"]*\":false,?)+\\}",
+    "note": "the played household starts no new route: r3 refused the lot for a route of one of them"
+   },
+   {
     "cmd": "reflect_call",
     "timeoutS": 120,
     "args": {
@@ -428758,6 +428767,18 @@
     "note": "the visitor must not walk off before the trigger takes the lot"
    },
    {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear hold"
+     ]
+    },
+    "mustMatch": "^visitorclear hold: sim=",
+    "note": "paused; keeps the marked NPC idle on its lot until visitor clear takes it"
+   },
+   {
     "cmd": "set_speed",
     "args": {
      "speed": "normal"
@@ -428775,6 +428796,54 @@
     },
     "mustMatch": "^recloud-auto: now asked$",
     "note": "one scan now, later scans run on their own"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear held"
+     ]
+    },
+    "until": {
+     "cmd": "reflect_call",
+     "timeoutS": 120,
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "visitorclear held"
+      ]
+     },
+     "all": [
+      {
+       "path": "",
+       "matches": "^visitorclear held: (taken|LOST)"
+      }
+     ],
+     "everyS": 10,
+     "maxS": 900,
+     "progress": {
+      "cmd": "native_log",
+      "args": {
+       "match": "^ts3fixes: recloud"
+      },
+      "maxS": 600
+     }
+    },
+    "note": "on-lot why= is visitor clear's own answer"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear held"
+     ]
+    },
+    "mustMatch": "^visitorclear held: taken$",
+    "note": "visitor clear itself took the Sim; LOST names the other path"
    },
    {
     "cmd": "reflect_call",
@@ -428900,6 +428969,14 @@
     "note": "the home is loaded"
    },
    {
+    "cmd": "camera",
+    "args": {
+     "lot": "home"
+    },
+    "waitS": 5,
+    "note": "away again: a faded Sim is made at its home only while the entry point is unseen (DesimReturn.DrOne)"
+   },
+   {
     "cmd": "reflect_call",
     "timeoutS": 120,
     "args": {
@@ -428935,7 +429012,14 @@
    }
   ],
   "regexCases": {
-   "\"cloudedvisitorclear\":true": {"match":["{\"unlisted\":{\"cloudedvisitorclear\":true}}"],"noMatch":["{\"unlisted\":{\"cloudedvisitorclear\":false}}"]},
+   "\"cloudedvisitorclear\":true": {
+    "match": [
+     "{\"unlisted\":{\"cloudedvisitorclear\":true}}"
+    ],
+    "noMatch": [
+     "{\"unlisted\":{\"cloudedvisitorclear\":false}}"
+    ]
+   },
    "^true$": {
     "match": [
      "true"
@@ -429018,6 +429102,41 @@
     ],
     "noMatch": [
      "visitorclear check: FAIL marks=1 loads-since-mark=0 identities=1 beds=1 relationships=4 moodlets=2 bad=1"
+    ]
+   },
+   "\"autonomy_on\":\\{(\"[^\"]*\":false,?)+\\}": {
+    "match": [
+     "{\"enabled\":false,\"changed\":[\"A B\"],\"tracked\":[\"A B\"],\"autonomy_on\":{\"A B\":false,\"C B\":false}}"
+    ],
+    "noMatch": [
+     "{\"autonomy_on\":{\"A B\":false,\"C B\":true}}",
+     "{\"autonomy_on\":{}}"
+    ]
+   },
+   "^visitorclear hold: sim=": {
+    "match": [
+     "visitorclear hold: sim=A B lot=0x0908001F397A8970 why=may"
+    ],
+    "noMatch": [
+     "visitorclear hold: REFUSED visitor clear can never take the marked Sim why=far-rule"
+    ]
+   },
+   "^visitorclear held: (taken|LOST)": {
+    "match": [
+     "visitorclear held: taken",
+     "visitorclear held: LOST another path removed the body"
+    ],
+    "noMatch": [
+     "visitorclear held: on-lot why=seen moves=0"
+    ]
+   },
+   "^visitorclear held: taken$": {
+    "match": [
+     "visitorclear held: taken"
+    ],
+    "noMatch": [
+     "visitorclear held: LOST another path removed the body",
+     "visitorclear held: on-lot why=may moves=0"
     ]
    }
   }
@@ -429154,6 +429273,15 @@
     "note": "the put Sim keeps autonomy until it is switched off after mark"
    },
    {
+    "cmd": "autonomy",
+    "args": {
+     "sim": "household",
+     "enabled": false
+    },
+    "mustMatch": "\"autonomy_on\":\\{(\"[^\"]*\":false,?)+\\}",
+    "note": "the played household starts no new route: r3 refused the lot for a route of one of them"
+   },
+   {
     "cmd": "reflect_call",
     "timeoutS": 120,
     "args": {
@@ -429222,6 +429350,18 @@
     "note": "the visitor must not walk off before the trigger takes the lot"
    },
    {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear hold"
+     ]
+    },
+    "mustMatch": "^visitorclear hold: sim=",
+    "note": "paused; keeps the marked NPC idle on its lot until visitor clear takes it"
+   },
+   {
     "cmd": "set_speed",
     "args": {
      "speed": "normal"
@@ -429239,6 +429379,54 @@
     },
     "mustMatch": "^recloud-auto: now asked$",
     "note": "one scan now, later scans run on their own"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear held"
+     ]
+    },
+    "until": {
+     "cmd": "reflect_call",
+     "timeoutS": 120,
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "visitorclear held"
+      ]
+     },
+     "all": [
+      {
+       "path": "",
+       "matches": "^visitorclear held: (taken|LOST)"
+      }
+     ],
+     "everyS": 10,
+     "maxS": 900,
+     "progress": {
+      "cmd": "native_log",
+      "args": {
+       "match": "^ts3fixes: recloud"
+      },
+      "maxS": 600
+     }
+    },
+    "note": "on-lot why= is visitor clear's own answer"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear held"
+     ]
+    },
+    "mustMatch": "^visitorclear held: taken$",
+    "note": "visitor clear itself took the Sim; LOST names the other path"
    },
    {
     "cmd": "reflect_call",
@@ -429364,6 +429552,14 @@
     "note": "the home is loaded"
    },
    {
+    "cmd": "camera",
+    "args": {
+     "lot": "home"
+    },
+    "waitS": 5,
+    "note": "away again: a faded Sim is made at its home only while the entry point is unseen (DesimReturn.DrOne)"
+   },
+   {
     "cmd": "reflect_call",
     "timeoutS": 120,
     "args": {
@@ -429399,7 +429595,14 @@
    }
   ],
   "regexCases": {
-   "\"cloudedvisitorclear\":true": {"match":["{\"unlisted\":{\"cloudedvisitorclear\":true}}"],"noMatch":["{\"unlisted\":{\"cloudedvisitorclear\":false}}"]},
+   "\"cloudedvisitorclear\":true": {
+    "match": [
+     "{\"unlisted\":{\"cloudedvisitorclear\":true}}"
+    ],
+    "noMatch": [
+     "{\"unlisted\":{\"cloudedvisitorclear\":false}}"
+    ]
+   },
    "^true$": {
     "match": [
      "true"
@@ -429483,6 +429686,41 @@
     ],
     "noMatch": [
      "visitorclear check: FAIL marks=1 loads-since-mark=0 identities=1 beds=1 relationships=4 moodlets=2 bad=1"
+    ]
+   },
+   "\"autonomy_on\":\\{(\"[^\"]*\":false,?)+\\}": {
+    "match": [
+     "{\"enabled\":false,\"changed\":[\"A B\"],\"tracked\":[\"A B\"],\"autonomy_on\":{\"A B\":false,\"C B\":false}}"
+    ],
+    "noMatch": [
+     "{\"autonomy_on\":{\"A B\":false,\"C B\":true}}",
+     "{\"autonomy_on\":{}}"
+    ]
+   },
+   "^visitorclear hold: sim=": {
+    "match": [
+     "visitorclear hold: sim=A B lot=0x0908001F397A8970 why=may"
+    ],
+    "noMatch": [
+     "visitorclear hold: REFUSED visitor clear can never take the marked Sim why=far-rule"
+    ]
+   },
+   "^visitorclear held: (taken|LOST)": {
+    "match": [
+     "visitorclear held: taken",
+     "visitorclear held: LOST another path removed the body"
+    ],
+    "noMatch": [
+     "visitorclear held: on-lot why=seen moves=0"
+    ]
+   },
+   "^visitorclear held: taken$": {
+    "match": [
+     "visitorclear held: taken"
+    ],
+    "noMatch": [
+     "visitorclear held: LOST another path removed the body",
+     "visitorclear held: on-lot why=may moves=0"
     ]
    }
   }
@@ -429898,7 +430136,8 @@
      "enabled": false
     },
     "waitS": 1,
-    "note": "the visitor stays where it is sent"
+    "note": "the household starts nothing on its own: its route must not cross the lot; the selected Sim stays where it is sent",
+    "mustMatch": "\"autonomy_on\":\\{(\"[^\"]*\":false,?)+\\}"
    },
    {
     "cmd": "sim_visit_lot",
@@ -430017,6 +430256,18 @@
     "note": "the visitor must not walk off before the trigger takes the lot"
    },
    {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear hold"
+     ]
+    },
+    "mustMatch": "^visitorclear hold: sim=",
+    "note": "paused; keeps the marked NPC idle on its lot until visitor clear takes it"
+   },
+   {
     "cmd": "set_speed",
     "args": {
      "speed": "normal"
@@ -430034,6 +430285,54 @@
     },
     "mustMatch": "^recloud-auto: now asked$",
     "note": "one scan now, later scans run on their own"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear held"
+     ]
+    },
+    "until": {
+     "cmd": "reflect_call",
+     "timeoutS": 120,
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "visitorclear held"
+      ]
+     },
+     "all": [
+      {
+       "path": "",
+       "matches": "^visitorclear held: (taken|LOST)"
+      }
+     ],
+     "everyS": 10,
+     "maxS": 900,
+     "progress": {
+      "cmd": "native_log",
+      "args": {
+       "match": "^ts3fixes: recloud"
+      },
+      "maxS": 600
+     }
+    },
+    "note": "on-lot why= is visitor clear's own answer"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear held"
+     ]
+    },
+    "mustMatch": "^visitorclear held: taken$",
+    "note": "visitor clear itself took the Sim; LOST names the other path"
    },
    {
     "cmd": "reflect_call",
@@ -430182,7 +430481,14 @@
    }
   ],
   "regexCases": {
-   "\"cloudedvisitorclear\":true": {"match":["{\"unlisted\":{\"cloudedvisitorclear\":true}}"],"noMatch":["{\"unlisted\":{\"cloudedvisitorclear\":false}}"]},
+   "\"cloudedvisitorclear\":true": {
+    "match": [
+     "{\"unlisted\":{\"cloudedvisitorclear\":true}}"
+    ],
+    "noMatch": [
+     "{\"unlisted\":{\"cloudedvisitorclear\":false}}"
+    ]
+   },
    "^true$": {
     "match": [
      "true"
@@ -430300,6 +430606,41 @@
     "noMatch": [
      "1",
      "10"
+    ]
+   },
+   "\"autonomy_on\":\\{(\"[^\"]*\":false,?)+\\}": {
+    "match": [
+     "{\"enabled\":false,\"changed\":[\"A B\"],\"tracked\":[\"A B\"],\"autonomy_on\":{\"A B\":false,\"C B\":false}}"
+    ],
+    "noMatch": [
+     "{\"autonomy_on\":{\"A B\":false,\"C B\":true}}",
+     "{\"autonomy_on\":{}}"
+    ]
+   },
+   "^visitorclear hold: sim=": {
+    "match": [
+     "visitorclear hold: sim=A B lot=0x0908001F397A8970 why=may"
+    ],
+    "noMatch": [
+     "visitorclear hold: REFUSED visitor clear can never take the marked Sim why=far-rule"
+    ]
+   },
+   "^visitorclear held: (taken|LOST)": {
+    "match": [
+     "visitorclear held: taken",
+     "visitorclear held: LOST another path removed the body"
+    ],
+    "noMatch": [
+     "visitorclear held: on-lot why=seen moves=0"
+    ]
+   },
+   "^visitorclear held: taken$": {
+    "match": [
+     "visitorclear held: taken"
+    ],
+    "noMatch": [
+     "visitorclear held: LOST another path removed the body",
+     "visitorclear held: on-lot why=may moves=0"
     ]
    }
   }
@@ -430445,6 +430786,15 @@
     "note": "the put Sim keeps autonomy until it is switched off after mark"
    },
    {
+    "cmd": "autonomy",
+    "args": {
+     "sim": "household",
+     "enabled": false
+    },
+    "mustMatch": "\"autonomy_on\":\\{(\"[^\"]*\":false,?)+\\}",
+    "note": "the played household starts no new route: r3 refused the lot for a route of one of them"
+   },
+   {
     "cmd": "reflect_call",
     "timeoutS": 120,
     "args": {
@@ -430513,6 +430863,18 @@
     "note": "the visitor must not walk off before the trigger takes the lot"
    },
    {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear hold"
+     ]
+    },
+    "mustMatch": "^visitorclear hold: sim=",
+    "note": "paused; keeps the marked NPC idle on its lot until visitor clear takes it"
+   },
+   {
     "cmd": "set_speed",
     "args": {
      "speed": "normal"
@@ -430530,6 +430892,54 @@
     },
     "mustMatch": "^recloud-auto: now asked$",
     "note": "one scan now, later scans run on their own"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear held"
+     ]
+    },
+    "until": {
+     "cmd": "reflect_call",
+     "timeoutS": 120,
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "visitorclear held"
+      ]
+     },
+     "all": [
+      {
+       "path": "",
+       "matches": "^visitorclear held: (taken|LOST)"
+      }
+     ],
+     "everyS": 10,
+     "maxS": 900,
+     "progress": {
+      "cmd": "native_log",
+      "args": {
+       "match": "^ts3fixes: recloud"
+      },
+      "maxS": 600
+     }
+    },
+    "note": "on-lot why= is visitor clear's own answer"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear held"
+     ]
+    },
+    "mustMatch": "^visitorclear held: taken$",
+    "note": "visitor clear itself took the Sim; LOST names the other path"
    },
    {
     "cmd": "reflect_call",
@@ -430724,6 +431134,46 @@
    },
    {
     "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RcIsOut",
+     "args": [
+      "{{home}}"
+     ]
+    },
+    "until": {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{home}}"
+      ]
+     },
+     "all": [
+      {
+       "path": "",
+       "equals": false
+      }
+     ],
+     "everyS": 10,
+     "maxS": 300,
+     "progress": {
+      "cmd": "time",
+      "path": "minutes_total",
+      "maxS": 120
+     }
+    },
+    "note": "the home is loaded"
+   },
+   {
+    "cmd": "camera",
+    "args": {
+     "lot": "home"
+    },
+    "waitS": 5,
+    "note": "away again: a faded Sim is made at its home only while the entry point is unseen (DesimReturn.DrOne)"
+   },
+   {
+    "cmd": "reflect_call",
     "timeoutS": 120,
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -430758,7 +431208,14 @@
    }
   ],
   "regexCases": {
-   "\"cloudedvisitorclear\":true": {"match":["{\"unlisted\":{\"cloudedvisitorclear\":true}}"],"noMatch":["{\"unlisted\":{\"cloudedvisitorclear\":false}}"]},
+   "\"cloudedvisitorclear\":true": {
+    "match": [
+     "{\"unlisted\":{\"cloudedvisitorclear\":true}}"
+    ],
+    "noMatch": [
+     "{\"unlisted\":{\"cloudedvisitorclear\":false}}"
+    ]
+   },
    "^true$": {
     "match": [
      "true"
@@ -430869,6 +431326,41 @@
      "visitorclear check: FAIL no marks (memory only: none made, or lost with the process)",
      "visitorclear check: OK marks=1 loads-since-mark=0 identities=1 beds=1 relationships=4 moodlets=2 bad=0",
      "visitorclear check: FAIL marks=1 loads-since-mark=1 identities=1 beds=1 relationships=4 moodlets=2 bad=0"
+    ]
+   },
+   "\"autonomy_on\":\\{(\"[^\"]*\":false,?)+\\}": {
+    "match": [
+     "{\"enabled\":false,\"changed\":[\"A B\"],\"tracked\":[\"A B\"],\"autonomy_on\":{\"A B\":false,\"C B\":false}}"
+    ],
+    "noMatch": [
+     "{\"autonomy_on\":{\"A B\":false,\"C B\":true}}",
+     "{\"autonomy_on\":{}}"
+    ]
+   },
+   "^visitorclear hold: sim=": {
+    "match": [
+     "visitorclear hold: sim=A B lot=0x0908001F397A8970 why=may"
+    ],
+    "noMatch": [
+     "visitorclear hold: REFUSED visitor clear can never take the marked Sim why=far-rule"
+    ]
+   },
+   "^visitorclear held: (taken|LOST)": {
+    "match": [
+     "visitorclear held: taken",
+     "visitorclear held: LOST another path removed the body"
+    ],
+    "noMatch": [
+     "visitorclear held: on-lot why=seen moves=0"
+    ]
+   },
+   "^visitorclear held: taken$": {
+    "match": [
+     "visitorclear held: taken"
+    ],
+    "noMatch": [
+     "visitorclear held: LOST another path removed the body",
+     "visitorclear held: on-lot why=may moves=0"
     ]
    }
   }
