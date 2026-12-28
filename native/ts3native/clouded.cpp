@@ -2316,6 +2316,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     if (g_clCostOn) memset(g_clCost, 0, sizeof g_clCost);
     if (paged) {
         const char* bad = ClPageFile(id, g_clSet[k].gen, g_clSet[k].seal, page);
+        if (bad == CL_COPY_BUSY) return -8;  // locked copy: the row stays, ts3fixes asks again
         if (bad) {
             Log("clouded: recloud page-refused lot=0x%016I64X gen=%lu: %s", id, g_clSet[k].gen, bad);
             return -4;

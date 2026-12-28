@@ -24,13 +24,15 @@ static void ClCopyName(const wchar_t* page, wchar_t* out) {  // ...\page.X -> ..
     memcpy(s ? s + 1 : out, L"copy", 4 * sizeof(wchar_t));
 }
 // NULL = file and file.hdr are this job's page; *h / *p are the bytes read (the caller frees both)
-static const char* ClPairRead(const wchar_t* file, const ClCopyJob& j, u8** h, u8** p, DWORD* pn) {
+static const char* ClPairRead(const wchar_t* file, const ClCopyJob& j, u8** h, u8** p, DWORD* pn, DWORD* err = NULL) {  // err: a file is there but could not be read
     wchar_t hdr[MAX_PATH];
     DWORD hn = 0;
     *pn = 0;
     _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", file);
-    *h = ClReadAll(hdr, &hn);
-    *p = *h ? ClReadAll(file, pn) : NULL;
+    DWORD he = 0, pe = 0;
+    *h = ClReadAll(hdr, &hn, &he);
+    *p = *h ? ClReadAll(file, pn, &pe) : NULL;
+    if (err) *err = he ? he : pe;
     return ClPageCheck(*h, hn, *p, *pn, j.id, j.gen, j.guid, j.world, j.stamp);
 }
 static const char* ClPairCheck(const wchar_t* file, const ClCopyJob& j) {
@@ -72,11 +74,11 @@ static bool ClHdrOk(const u8* h) {  // a sealed page header, whole
     const ClPageHdr* p = (const ClPageHdr*)h;
     return h && p->magic == CL_HDR_MAGIC && p->version == 1 && p->size == sizeof *p && p->headerCrc == ClCrc32(h, 60);
 }
-static u8* ClPageHdrRead(const wchar_t* page) {  // NULL = no readable header (the caller frees)
+static u8* ClPageHdrRead(const wchar_t* page, DWORD* err = NULL) {  // NULL = no readable header (the caller frees)
     wchar_t hdr[MAX_PATH];
     DWORD n = 0;
     _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", page);
-    u8* h = ClReadAll(hdr, &n);
+    u8* h = ClReadAll(hdr, &n, err);
     if (h && n == sizeof(ClPageHdr) && ClHdrOk(h)) return h;
     return free(h), (u8*)NULL;
 }
@@ -142,8 +144,13 @@ static int ClOpenFail(bool paged) { return paged && g_clCopyPending ? -8 : -6; }
 struct ClCopyDone {
     ClU64 id, guid;
     DWORD gen, world, stamp, seal;
-    int copy;  // 0 not read, 1 usable, -1 not
+    int copy;  // 0 not read (or to be read again), 1 usable, -1 proven damaged
+    int busy;  // reads in a row that could not open a file
+    ULONGLONG retryAt;  // no new read before this tick
 };
+static const ULONGLONG CL_COPY_RETRY_MS = 5000;
+static const int CL_COPY_BUSY_MAX = 12;  // then the page's own verdict stands; reads go on
+static const char CL_COPY_BUSY[] = "the page copy cannot be read yet";
 static ClCopyDone g_clCopyDone[64];
 static int g_clCopyDoneAt;
 static ClCopyDone* ClCopySeen(const ClCopyJob& j, bool* fresh) {
@@ -157,11 +164,12 @@ static ClCopyDone* ClCopySeen(const ClCopyJob& j, bool* fresh) {
 }
 static void ClCopyNewPage(const ClCopyJob& j) {  // a page just written: whatever was known of this generation is gone
     bool fresh;
-    ClCopySeen(j, &fresh)->copy = 0;
+    ClCopyDone* d = ClCopySeen(j, &fresh);
+    d->copy = d->busy = 0, d->retryAt = 0;
     ClCopyPost(j);
 }
 // the page check's verdict `why` -> the file to load: a good page gets its copy queued (pages written earlier too); a bad one is
-// read from the copy when that passes and carries the page's header, `page` then names the copy
+// read from the copy when that passes and carries the page's header, `page` then names the copy. CL_COPY_BUSY = ask again
 static const char* ClPageOrCopy(const char* why, const ClCopyJob& j, wchar_t* page) {
     if (!g_clCopyOn) return why;
     bool fresh;
@@ -172,14 +180,21 @@ static const char* ClPageOrCopy(const char* why, const ClCopyJob& j, wchar_t* pa
     }
     wchar_t copy[MAX_PATH];
     ClCopyName(j.page, copy);
-    if (!d->copy) {
-        u8* own = ClPageHdrRead(j.page);
+    if (!d->copy && GetTickCount64() >= d->retryAt) {
+        DWORD oe = 0, ce = 0;
+        u8* own = ClPageHdrRead(j.page, &oe);
         u8 *h, *p;
         DWORD pn;
-        const char* bad = ClPairRead(copy, j, &h, &p, &pn);
+        const char* bad = ClPairRead(copy, j, &h, &p, &pn, &ce);
+        const bool whole = h && p;
         if (!bad) bad = ClCopyProof(own, h, j.seal);
+        // only files read whole (or empty) prove damage; a missing or locked one is read again later
+        const bool locked = bad && (ce || (!own && oe));
+        const bool missing = bad && !locked && !whole && GetFileAttributesW(copy) == INVALID_FILE_ATTRIBUTES;
         free(own), free(h), free(p);
-        d->copy = bad ? -1 : 1;
+        d->busy = locked ? d->busy + 1 : 0;
+        d->retryAt = locked || missing ? GetTickCount64() + CL_COPY_RETRY_MS : 0;
+        d->copy = !bad ? 1 : locked || missing ? 0 : -1;
         if (bad) {
             Log("clouded: recloud page-copy unusable lot=0x%016I64X gen=%lu: %s (page: %s)", j.id, j.gen, bad, why);
         } else {
@@ -188,7 +203,7 @@ static const char* ClPageOrCopy(const char* why, const ClCopyJob& j, wchar_t* pa
             Log("clouded: recloud page-copy used lot=0x%016I64X gen=%lu: page %s; damaged file kept", j.id, j.gen, why);
         }
     }
-    if (d->copy < 0) return why;
+    if (d->copy != 1) return !d->copy && d->busy && d->busy < CL_COPY_BUSY_MAX ? CL_COPY_BUSY : why;
     wcscpy_s(page, MAX_PATH, copy);
     return NULL;
 }

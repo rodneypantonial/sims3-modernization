@@ -467,6 +467,15 @@ static void TestClPageCopy() {
     assert(ClCopyMake(j) == 1 && !ClPairCheck(copy, j) && ClCopyMake(j) == 0);
     put(page, pkg, 10);  // first copy damaged: the second one is loaded, the damaged file is kept, the good copy stays
     g_clCopyOn = 0, assert(use("bad") && !wcscmp(out, page) && !there(keep)), g_clCopyOn = 1;
+    // a copy that cannot be opened is asked for again, not written off
+    HANDLE held = CreateFileW(copy, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+    assert(held != INVALID_HANDLE_VALUE);
+    forget(), assert(use("bad") == CL_COPY_BUSY && !wcscmp(out, page));
+    CloseHandle(held);
+    assert(use("bad") == CL_COPY_BUSY);  // no new read inside the retry window
+    for (ClCopyDone& d : g_clCopyDone) d.retryAt = 0;
+    assert(!use("bad") && !wcscmp(out, copy));
+    idle(), put(page, pkg, sizeof pkg), put(hdr, &h, sizeof h);
     forget(), assert(!use("bad") && !wcscmp(out, copy));
     idle();  // the posted renewal
     assert(!ClPairCheck(page, j) && !ClPairCheck(copy, j) && there(keep));
