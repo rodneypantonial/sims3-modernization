@@ -248,6 +248,28 @@ namespace Ts3Fixes
             return Mix(k, routeEnd);
         }
 
+        // the stale-walk log: one Sim's stamp inputs as text, and the parts that differ between two stamps (at most 6)
+        public static string SimText(bool near, int routeEnd, bool onLot, bool targetsLot, bool postureOnLot)
+        {
+            return "near=" + (near ? 1 : 0) + " on-lot=" + (onLot ? 1 : 0) + " target=" + (targetsLot ? 1 : 0) + " posture=" + (postureOnLot ? 1 : 0)
+                + " route-end=" + (routeEnd == kEndNone ? "none" : routeEnd == kEndFar ? "far" : routeEnd == kEndNear ? "near" : "unknown");
+        }
+        public static string Changed(IDictionary<string, string> then, IDictionary<string, string> now)
+        {
+            List<string> keys = new List<string>(then.Keys), r = new List<string>();
+            foreach (string k in now.Keys) if (!then.ContainsKey(k)) keys.Add(k);
+            keys.Sort(StringComparer.Ordinal);
+            foreach (string k in keys)
+            {
+                string a, b;
+                if (!then.TryGetValue(k, out a)) a = "absent";
+                if (!now.TryGetValue(k, out b)) b = "absent";
+                if (a != b) r.Add(k + " [" + a + "] -> [" + b + "]");
+            }
+            if (r.Count == 0) return "nothing listed";
+            return r.Count <= 6 ? string.Join("; ", r.ToArray()) : string.Join("; ", r.GetRange(0, 6).ToArray()) + "; +" + (r.Count - 6) + " more";
+        }
+
         // a start that only the memory-tight idle made ready (counter 6282): how often the [inferred] 30 s rule acts
         public static bool TightEarly(bool tight, bool force, double idleS) { return tight && !force && idleS < kIdleS; }
     }

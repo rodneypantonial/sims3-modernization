@@ -132,6 +132,16 @@ static class TriggerTest
         Eq(false, w == RecloudTriggerCore.SimWord(7, false, RecloudTriggerCore.kEndFar, false, false, true), "sim word: posture container on the lot");
         Eq(false, RecloudTriggerCore.SimWord(7, true, 0, false, false, false) == RecloudTriggerCore.SimWord(7, false, 0, true, false, false), "sim word: flags distinct");
         Eq(false, RecloudTriggerCore.SimWord(7, false, 0, false, true, false) == RecloudTriggerCore.SimWord(7, false, 0, false, false, true), "sim word: target vs posture distinct");
+        Eq("near=0 on-lot=0 target=0 posture=0 route-end=none", RecloudTriggerCore.SimText(false, 0, false, false, false), "sim text: all clear");
+        Eq("near=1 on-lot=1 target=1 posture=1 route-end=far", RecloudTriggerCore.SimText(true, RecloudTriggerCore.kEndFar, true, true, true), "sim text: all set");
+        Eq("near=0 on-lot=1 target=0 posture=0 route-end=near", RecloudTriggerCore.SimText(false, RecloudTriggerCore.kEndNear, true, false, false), "sim text: near end");
+        Eq("near=0 on-lot=0 target=0 posture=1 route-end=unknown", RecloudTriggerCore.SimText(false, RecloudTriggerCore.kEndUnknown, false, false, true), "sim text: unreadable end");
+        Dictionary<string, string> t0 = new Dictionary<string, string>(), t1 = new Dictionary<string, string>();
+        t0["a"] = "1"; t1["a"] = "1"; t0["b"] = "x"; t1["b"] = "y"; t0["gone"] = "g"; t1["new"] = "n";
+        Eq("b [x] -> [y]; gone [g] -> [absent]; new [absent] -> [n]", RecloudTriggerCore.Changed(t0, t1), "stale parts: changed, gone, new; equal left out");
+        Eq("nothing listed", RecloudTriggerCore.Changed(t0, t0), "stale parts: equal");
+        for (int i = 0; i < 8; i++) { t0["p" + i] = "0"; t1["p" + i] = "1"; }
+        Eq(true, RecloudTriggerCore.Changed(t0, t1).EndsWith("; +5 more"), "stale parts: capped at 6");
         // docs/416 sec. 8: box (100,100)-(140,140); a path is segments ax, az, bx, bz
         float[] bx = { 100f, 100f, 140f, 140f };
         Eq(false, RecloudTriggerCore.PathHolds(new float[] { 0, 0, 200, 0 }, 0, 0, 200, bx, false) != null, "path passes 100 m away: free");

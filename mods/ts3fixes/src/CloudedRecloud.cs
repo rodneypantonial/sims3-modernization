@@ -760,6 +760,17 @@ namespace Ts3Fixes
         // household and selected Sim; per household-scope Sim (UdPlayer: household, selected, unknown) its distance band, route-end band,
         // on the lot, a queued interaction targeting the lot, posture container on the lot; any other Sim on the lot; the camera band;
         // the lot's objects in use. The lot's object ids are checked against the census in RcStale. 0 = unreadable (stale).
+        // the parts of the last stamps, by stamp: a stale cancel names what changed (RcStaleLog)
+        static readonly Dictionary<long, Dictionary<string, string>> sRcGenParts = new Dictionary<long, Dictionary<string, string>>();
+
+        static void RcStaleLog(ulong id, long then, long now)
+        {
+            Dictionary<string, string> a, b;
+            string what = now == 0 ? "stamp unreadable"
+                : sRcGenParts.TryGetValue(then, out a) && sRcGenParts.TryGetValue(now, out b) ? RecloudTriggerCore.Changed(a, b) : "stamp parts not kept";
+            DiagLine("recloud: stale lot=0x" + id.ToString("X16") + " changed: " + what);
+        }
+
         static long RcGen(ulong id)
         {
             try
@@ -770,11 +781,17 @@ namespace Ts3Fixes
                 long h = RecloudTriggerCore.Mix(0, hh == null ? 0 : (long)hh.HouseholdId);
                 h = RecloudTriggerCore.Mix(h, sel == null ? 0 : (long)sel.ObjectId.Value);
                 h = RecloudTriggerCore.Mix(h, RecloudTriggerCore.CamNear(CldDist(CameraController.GetTarget(), lot), CldDist(CameraController.GetPosition(), lot), RtCamM()) ? 1 : 0);
+                Dictionary<string, string> parts = new Dictionary<string, string>();
+                parts["household"] = hh == null ? "none" : hh.HouseholdId.ToString("X");
+                parts["selected"] = sel == null ? "none" : sel.ObjectId.Value.ToString("X");
+                parts["camera-near"] = RecloudTriggerCore.CamNear(CldDist(CameraController.GetTarget(), lot), CldDist(CameraController.GetPosition(), lot), RtCamM()) ? "1" : "0";
                 long set = 0;
                 foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
                 {
                     if (s == null || s.HasBeenDestroyed) continue;
-                    long k = UdPlayer(s) ? RcGenSim(s, lot) : s.LotCurrent == lot ? RecloudTriggerCore.Mix(2, (long)s.ObjectId.Value) : 0;
+                    long k = 0;
+                    if (UdPlayer(s)) k = RcGenSim(s, lot, parts);
+                    else if (s.LotCurrent == lot) { k = RecloudTriggerCore.Mix(2, (long)s.ObjectId.Value); parts["npc 0x" + s.ObjectId.Value.ToString("X")] = "on-lot"; }
                     unchecked { set += k; }   // order-free
                 }
                 h = RecloudTriggerCore.Mix(h, set);
@@ -787,12 +804,16 @@ namespace Ts3Fixes
                     if (g != null && (g.InUse || (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0))) unchecked { used += RecloudTriggerCore.Mix(3, (long)oid); }
                 }
                 h = RecloudTriggerCore.Mix(h, used);
-                return h == 0 ? 1 : h;
+                h = h == 0 ? 1 : h;
+                parts["objects-in-use"] = used.ToString("X");
+                if (sRcGenParts.Count >= 32) sRcGenParts.Clear();
+                sRcGenParts[h] = parts;
+                return h;
             }
             catch (Exception) { return 0; }
         }
 
-        static long RcGenSim(Sim s, Lot lot)
+        static long RcGenSim(Sim s, Lot lot, Dictionary<string, string> parts)
         {
             bool near = RecloudTriggerCore.Near(CldDist(s.Position, lot), RtOutM());
             SimRoutingComponent rc = s.SimRoutingComponent;
@@ -809,7 +830,9 @@ namespace Ts3Fixes
             InteractionQueue q = s.InteractionQueue;
             if (q != null) foreach (InteractionInstance i in q.InteractionList) { GameObject t = i == null ? null : i.Target as GameObject; if (t != null && t.LotCurrent == lot) targets = true; }
             GameObject pc = s.Posture == null ? null : s.Posture.Container as GameObject;
-            return RecloudTriggerCore.SimWord((long)s.ObjectId.Value, near, end, s.LotCurrent == lot, targets, pc != null && pc.LotCurrent == lot);
+            bool on = s.LotCurrent == lot, posture = pc != null && pc.LotCurrent == lot;
+            parts["sim 0x" + s.ObjectId.Value.ToString("X")] = RecloudTriggerCore.SimText(near, end, on, targets, posture);
+            return RecloudTriggerCore.SimWord((long)s.ObjectId.Value, near, end, on, targets, posture);
         }
 
         // docs/416 §5: null = the sliced walk still holds (same stamp, the lot's objects as the census took them); else the refusal answer
@@ -821,6 +844,7 @@ namespace Ts3Fixes
             int nn = CloudedIc.LotCount(Lo(id), Hi(id));
             for (int k = 0; k < nn; k++) now.Add(CloudedIc.LotObject(Lo(id), Hi(id), k));
             g = RcGen(id);
+            if (g == 0 || g != gen) RcStaleLog(id, gen, g);
             string what = !FrozenPageOutCore.SameIds(census, now) ? "the lot's objects" : g == 0 || g != gen ? "a refusal input (household-scope Sim band, route end, target, Sim on the lot, camera band or objects in use)" : null;
             if (what == null) return null;
             int[] c = PatchCounters();
@@ -1858,7 +1882,9 @@ namespace Ts3Fixes
                 }
                 if (ci != null)   // the census is the same (above): then the rest the sliced catalogue walk rests on
                 {
-                    string cs = RecloudCore.WalkStale(ci.Gen, genNow != 0 ? genNow : RcGen(id), ci.Sims, CiSimStamp());
+                    long ciNow = genNow != 0 ? genNow : RcGen(id);
+                    if (ciNow == 0 || ciNow != ci.Gen) RcStaleLog(id, ci.Gen, ciNow);
+                    string cs = RecloudCore.WalkStale(ci.Gen, ciNow, ci.Sims, CiSimStamp());
                     if (cs != null)
                     {
                         c[kRcRefused]++;
