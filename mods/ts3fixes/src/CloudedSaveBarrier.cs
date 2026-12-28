@@ -688,7 +688,10 @@ namespace Ts3Fixes
             {
                 string gl = "desimsave: save goes on without a Sim for " + noSim + " copy=" + sCnGoRes + " r=" + r; ShortcutLog(gl); DiagLine(gl);
                 if (r == 0) SgNotice(ClearNpcCore.GoText(noSim, sCnGoRes == 1));
-                else if (sCnGoRes == -1) { carried = 0; DsRefuse(kind == CloudedSaveGuardCore.kMove, noSim); }   // no copy: nothing written, and not written again
+                // no copy: nothing written, and not written again. A move gets a new name next, and that outcome is told then; DsRefuse's move
+                // texts say "written anyway", which is false here
+                // mutant: ["a move with a failed copy is told it was written", "if (kind != CloudedSaveGuardCore.kMove) DsRefuse(false, noSim);", "DsRefuse(kind == CloudedSaveGuardCore.kMove, noSim);"]
+                else if (sCnGoRes == -1) { carried = 0; if (kind != CloudedSaveGuardCore.kMove) DsRefuse(false, noSim); }
             }
             if (copy)
             {

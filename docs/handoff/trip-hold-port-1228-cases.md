@@ -71,3 +71,12 @@ check itself threw (names "?"). Case 4: the cancel notice came with case 3.
 Left: see the next commit note for the selftest rerun; then the plan's "Then" section (builds, builds.json, queue pin, PLAN.md, docs/1001).
 householdexempt FAILs on CloudedTravelHold*.cs scope lines this step did not touch (sites.json not updated by the port).
 Not run: the new `// mutant:` lines alone.
+
+## Progress (2026-12-28, fourth agent, stopped at the context cap)
+Done: (1) sites.json: four ThReselect lines listed, the stale warn line removed (the failure is older: 30e259d09 has the same code).
+No code change: the trip is the player's own and ThReselect only selects its household again. (2) a move not saved gets the
+new-name try also after our own refusal (no separate-save hook); kMoveBusy / kMoveNoName / new kMoveNotSaved give the reason.
+(3) a move whose old-save copy failed no longer calls DsRefuse (its move texts claim "written anyway").
+(4) "travel-hold: go travel tries=" is logged by ThHold; "travel home given up" is gone from the code; saveguard-off raises no
+notice itself. "board refused by the hold" needs ThReset (world teardown) under a sleeping waiter; kept.
+Left: results of the five selftests (only travelhold seen passing after the edits), the hand check of the new mutant lines (5).

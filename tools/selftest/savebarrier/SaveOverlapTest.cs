@@ -26,7 +26,8 @@ namespace Ts3Fixes
     public class ClearNpcCore
     {
         public delegate uint Run();
-        public uint GoRun(System.Collections.Generic.List<ulong> lost, string name, object carry, Run ea, out int res) { res = 1; Fixes.GoLost(lost); return ea(); }
+        public uint GoRun(System.Collections.Generic.List<ulong> lost, string name, object carry, Run ea, out int res) { res = 1; Fixes.GoLost(lost); if (NoCopy) { res = -1; return 2; } return ea(); }
+        public static bool NoCopy;
         public void Written() { }
         public static string GoText(string n, bool copied) { return n; }
         public static string WroteText(string n) { return n; }
@@ -92,7 +93,8 @@ namespace Ts3Fixes
             if (sWantGo.Contains(sRunning)) { sCnGo = true; sCnLostNow = new List<ulong> { Id(sRunning) }; }
             return sCnCopy || sCnGo ? "a Sim" : null;
         }
-        static bool DsRefuse(bool travel, string names) { return true; }
+        static int sRefusedTexts;
+        static bool DsRefuse(bool travel, string names) { sRefusedTexts++; return true; }
         static readonly List<string> sDvList = new List<string>(), sWantDv = new List<string>(), sWantRefuse = new List<string>();   // the shared direct-save list
         static void DvClear() { sDvList.Clear(); }
         // not under test here: urn destroy at the write, the scene/bus/parked flushes, and the cleanup after a throwing DsBeforeSave
@@ -254,6 +256,15 @@ namespace Ts3Fixes
                 SaveRun.SepBegin('A'); a = Start("A", false, row == "save fails" ? g : m); Resume(a);
                 SaveRun run = SaveRun.SepTake('A'); SaveRun.MoveTake('A');
                 Is("redo armed", (run.sSgKeepOld && run.sSgMoveFailed).ToString(), (row == "move fails").ToString());
+            }
+
+            // the old-save copy fails on a go-on save: a move gets no refusal text (it goes on under a new name), a game save does
+            foreach (string row in new[] { "move", "save" })
+            {
+                World("go-on copy fails, " + row); sWantGo.Add("A"); ClearNpcCore.NoCopy = true; sRefusedTexts = 0;
+                a = Start("A", false, row == "move" ? m : g); Resume(a); SaveRun.MoveTake('A');
+                Is("refusal texts", sRefusedTexts.ToString(), row == "move" ? "0" : "1");
+                sWantGo.Remove("A"); ClearNpcCore.NoCopy = false;
             }
 
             // the options menu's second save: waits for the first; still running after the wait it is refused and told
