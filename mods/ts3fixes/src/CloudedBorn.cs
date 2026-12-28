@@ -1733,6 +1733,7 @@ namespace Ts3Fixes
                 try
                 {
                     List<GameObject> hint = spi || sSgPartial.ContainsKey(id) ? null : CbSpawnHint(id);   // half loaded: what is there is no spawn (SgSpawns)
+                    if (!spi) SgRepairSwitch(id, why);
                     int pre = !spi && k.Defer ? CloudedIc.LotCount(Lo(id), Hi(id)) : -1;   // what stands on a deferred lot before its load (SgRowExtra)
                     if (!spi) rc = CloudedIc.PageIn(Lo(id), Hi(id));
                     if (!spi && k.Defer && rc == -21) k.RowExtra = SgRowExtra(id, pre);   // right after native's own count, before the post-loads
@@ -2728,6 +2729,7 @@ namespace Ts3Fixes
         static void CbScanBody()
         {
             CbDrainRequests();
+            SgRepairScan();
             CbCountPendingSituations();
             Household hh = Household.ActiveHousehold;
             Lot active = LotManager.ActiveLot;

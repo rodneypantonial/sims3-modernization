@@ -18,6 +18,10 @@ using Sims3.SimIFace;
 // mutant: ["a throwing short line makes the lot loaded", "catch (Exception x) { SgThrew(k.Id, \"short page-in line\", x); }", "catch (Exception) { return rc; }"]
 // mutant: ["unreadable ids count as loaded", "catch (Exception y) { SgThrew(k.Id, \"page-in ids\", y); }", "catch (Exception) { return rc; }"]
 // mutant: ["a throwing repaired line stops the page-in end", "catch (Exception x) { SgThrew(k.Id, \"repaired line\", x); }", "finally { }"]
+// mutant: ["an older page is judged by the newest census", "if (sSgFromOlder.Remove(k.Id))", "if (false)"]
+// mutant: ["no older page is not said", "SgNotice(CloudedSaveGuardCore.NoOlderNotice(SgOne(id)));", ""]
+// mutant: ["the scan repairs a kept lot", "if (gate == CloudedSaveGuardCore.kRepairGo) { CbPageIn", "if (gate != 0) { CbPageIn"]
+// mutant: ["a readable page is passed over", "0, 0, 0, 0) != -3)", "0, 0, 0, 0) == 99)"]
 // mutant: ["a check that threw is never judged", "SgThrew(k.Id, \"check\", x); SgJudge(k, null, null, 0);", "SgThrew(k.Id, \"check\", x);"]
 // mutant: ["a check that threw leaves graves empty", "SgJudge(k, null, null, 0); CiLotIn(k.Id, k.Rc); }", "SgJudge(k, null, null, 0); }"]
 // mutant: ["partial load not kept out", "sSgPartial[k.Id] = 1;", ""]
@@ -257,7 +261,7 @@ namespace Ts3Fixes
             foreach (SgEntry e in sSgShort) if (e.Id == id) e.Kept += name;
         }
         public delegate uint SgWriteFn();
-        static void SgShortReset() { CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
+        static void SgShortReset() { sSgRepair.Clear(); sSgFromOlder.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
 
         // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
         // file that has them whole. Also when their row has ended. Nothing brings their scripts back before the world is loaded again, so
@@ -459,8 +463,67 @@ namespace Ts3Fixes
         }
 
         // CbPageIn, right after native's result
+        // docs/1062: lots whose page was refused (rc -4): one repair try per lot and session, from an older page, run by the scan
+        static readonly Dictionary<ulong, bool> sSgRepair = new Dictionary<ulong, bool>();      // true = tried
+        static readonly Dictionary<ulong, bool> sSgFromOlder = new Dictionary<ulong, bool>();   // loading an older page: the newest census does not judge it
+        static string SgOne(ulong id) { List<ulong> l = new List<ulong>(); l.Add(id); return SgLotNames(l); }
+
+        static int SgRepairGate(ulong id)
+        {
+            try
+            {
+                Lot lot = LotManager.GetLot(id);
+                return CloudedSaveGuardCore.RepairGate(Instantiator.kCloudedLotRepair, lot != null, lot == null || RkHouseholdLot(lot, Household.ActiveHousehold), lot == null || RkExemptSimOn(lot), CiUrnsHeld(id));
+            }
+            catch (Exception x) { SgThrew(id, "repair gate", x); return CloudedSaveGuardCore.kRepairKeep; }
+        }
+
+        static void SgRepairScan()
+        {
+            if (sSgRepair.Count == 0 || sSaveBarrier || SaveInProgress()) return;
+            ulong id = 0;
+            foreach (KeyValuePair<ulong, bool> p in sSgRepair) if (!p.Value) { id = p.Key; break; }
+            if (id == 0) return;
+            int gate = SgRepairGate(id);
+            if (gate == CloudedSaveGuardCore.kRepairOff) return;
+            if (CbIndex(id) < 0) { sSgRepair[id] = true; return; }   // in already
+            if (gate == CloudedSaveGuardCore.kRepairGo) { CbPageIn(id, "repair"); return; }
+            sSgRepair[id] = true;
+            ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " not automatic (household / unknown scope / held urns), pages kept");
+            SgNotice(CloudedSaveGuardCore.RepairKeptNotice(SgOne(id)));
+        }
+
+        // in CbPageIn right before the load (any page-in drops native's switch). Only a page native reads as damaged is passed over
+        static void SgRepairSwitch(ulong id, string why)
+        {
+            if (why != "repair" || SgRepairGate(id) != CloudedSaveGuardCore.kRepairGo) return;
+            sSgRepair[id] = true;
+            if (CloudedIc.Mark(26, Lo(id), Hi(id), 0, 0, 0, 0) != -3) { ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " its page is not read as damaged"); return; }
+            if (CloudedIc.Mark(26, Lo(id), Hi(id), 1, 1, 0, 0) == 4) { sSgFromOlder[id] = true; return; }
+            ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " no usable older page, pages kept");
+            SgNotice(CloudedSaveGuardCore.NoOlderNotice(SgOne(id)));
+        }
+
+        static void SgRepairEnd(ulong id, int rc)
+        {
+            if (rc == -4 && !sSgRepair.ContainsKey(id)) sSgRepair[id] = false;
+            if (!sSgFromOlder.ContainsKey(id)) return;
+            if (rc != 0 && rc != -21)
+            {
+                sSgFromOlder.Remove(id);
+                if (CloudedSaveGuardCore.RepairRetry(rc)) sSgRepair[id] = false;
+                ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " failed rc=" + rc + ", pages kept");
+                return;
+            }
+            PatchCounters()[9998]++;
+            string l = "save-guard: repaired lot=0x" + id.ToString("X16") + " from an older page rc=" + rc;
+            ShortcutLog(l); DiagLine(l);
+            SgNotice(CloudedSaveGuardCore.RepairedNotice(SgOne(id)));
+        }
+
         static void SgPageInEnd(CbCheck k, int rc)
         {
+            SgRepairEnd(k.Id, rc);
             if (rc == 0 || rc == -21)
             {   SgOutForget(k.Id);   // in: a later failure is asked anew
                 // the rest of a half loaded lot is in: this page-in gets its own verdict
@@ -561,6 +624,7 @@ namespace Ts3Fixes
         static int SgLoaded(CbCheck k, int rc, bool sliced)
         {
             RcLot r;
+            if (sSgFromOlder.ContainsKey(k.Id)) return rc;   // an older page holds less than the newest census: SgJudge names it
             if (k.Defer && (rc == 0 || rc == -21)) k.RowLost = SgRowLost(k.Id);
             if (!(rc == 0 || rc == -21) || !sRcLots.TryGetValue(k.Id, out r)) return rc;
             SgHalve(k.Id, r.Census);
@@ -743,6 +807,12 @@ namespace Ts3Fixes
             {   // the old count is stale: named, never judged
                 try { SgNotJudged(k, st != null ? st.Count : CloudedIc.LotCount(Lo(k.Id), Hi(k.Id)), "refill"); }
                 catch (Exception x) { ShortcutLog("save-guard: refill lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }
+                return;
+            }
+            if (sSgFromOlder.Remove(k.Id))
+            {   // docs/1062: never judged, and never SgMarkBad(false): the damaged page stays
+                try { SgNotJudged(k, st != null ? st.Count : CloudedIc.LotCount(Lo(k.Id), Hi(k.Id)), "older"); }
+                catch (Exception x) { ShortcutLog("save-guard: older lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }
                 return;
             }
             SgEntry e = new SgEntry();

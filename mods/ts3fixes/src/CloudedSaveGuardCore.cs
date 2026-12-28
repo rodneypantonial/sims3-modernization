@@ -366,6 +366,21 @@ namespace Ts3Fixes
         // Review F1 (Rodney: warn, make a full copy of the save, then save). What the player reads, in plain words. lots = how many.
         static string Lots(int n) { return n == 1 ? "1 lot" : n + " lots"; }
         const string kCheckUnknown = "One of the mod's save checks failed, so it is not known whether this town saves completely.";
+        // docs/1062: may a lot with a damaged page load an older page of it on its own. Keep = only a notice (household, selected Sim,
+        // unknown scope, held urns that may be missing from the older page)
+        // mutant: ["a household lot is repaired unasked", "|| household ||", "||"]
+        public const int kRepairOff = 0, kRepairKeep = 1, kRepairGo = 2;
+        public static int RepairGate(bool on, bool lotKnown, bool household, bool exemptSim, bool urnsHeld)
+        {
+            if (!on) return kRepairOff;
+            return !lotKnown || household || exemptSim || urnsHeld ? kRepairKeep : kRepairGo;
+        }
+        // native's refusals that read nothing (busy, not ready, no world, lot not found): the one try is not used up
+        public static bool RepairRetry(int rc) { return rc == -2 || rc == -3 || rc == -5 || rc == -8 || rc == -13; }
+        public static string RepairedNotice(string lots) { return "A damaged lot was restored from an older copy: " + lots + ". Recent changes on it may be missing. The damaged copy is kept."; }
+        public static string NoOlderNotice(string lots) { return "This damaged lot has no older copy to restore it from: " + lots + ". Nothing was deleted; the damaged copy is kept."; }
+        public static string RepairKeptNotice(string lots) { return "This damaged lot is not restored automatically (it may concern your household): " + lots + ". Nothing was changed; its copies are kept."; }
+
         public const string kCheckThrewAgain = "One of the mod's save checks failed again: this save was not checked. Keep the earlier copy of your save if one was made (its name ends in .keep- and the time).";
         public const string kTripCheckThrew = "One of the mod's save checks failed. The trip or move goes ahead; the save is copied first where possible, unless that was done before.";
         static string Damage(int shortLots, int noScriptLots, int urns, int checks)
