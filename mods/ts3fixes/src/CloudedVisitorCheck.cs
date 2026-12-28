@@ -65,7 +65,17 @@ namespace Ts3Fixes
         {
             Lot home = s.LotHome;
             bool gone = home != null && VcLotOutNow(home.LotId);
+            if (!gone && home != null && home != target && s.SimDescription.IsHuman && VcBedsOf(s).Count == 0) VcClaimBed(s, home);
             return VK.PutSkip(home == target, gone, gone ? 0 : VcBedsOf(s).Count, VcRelsOf(s.SimDescription).Count, !s.SimDescription.IsHuman);
+        }
+
+        // setup, test only: a freshly loaded NPC owns no bed until it first sleeps; give it a free part so there is a bed to compare.
+        // Plain Owner write as in DesimSave (EA ClaimOwnership releases the partner's beds too). NPC only: VcPut drops player Sims first.
+        static void VcClaimBed(Sim s, Lot home)
+        {
+            foreach (Bed b in home.GetObjects<Bed>())
+                foreach (BedData p in b.PartComp.PartDataList.Values)
+                    if (p.Owner == null) { p.Owner = s; DiagLine("visitorclear put: claimed a bed sim=" + RcSimName(s)); return; }
         }
 
         static string VcSay(string s) { DiagLine(s); return s; }
