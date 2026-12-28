@@ -145,10 +145,10 @@ namespace Ts3Fixes
         // after a page-in's check (when = pagein) or in the round trip: ids against the mark, then the released holders back
         static void CiPageIn(Lot lot, ulong id, List<ulong> ids, List<string> classes, string when)
         {
-            if (!CiOn()) { RsfPageIn(id); return; }
+            if (!CiOn()) { RsfPageIn(id, true); return; }
             if (ids != null && CiCompare(id, ids, classes, when)) sCiChecks++;
             CiResPageIn(id);   // §58.8: our ids leave the native set, collision pairs remap the released refs first
-            RsfPageIn(id);
+            RsfPageIn(id, true);
             CiReattach(id);
         }
 
@@ -156,7 +156,7 @@ namespace Ts3Fixes
         // attached ref leaves its list. rc = the page-in's answer; after a failed one only what is live gets its reference back
         static void CiLotIn(ulong id, int rc)
         {
-            if (CloudedIdentityCore.LotIn(rc)) { CiResPageIn(id); RsfPageIn(id); }   // collision pairs remap the released refs first, as CiPageIn
+            if (CloudedIdentityCore.LotIn(rc)) { CiResPageIn(id); RsfPageIn(id, false); }   // collision pairs remap the released refs first, as CiPageIn
             try { CiReattach(id); }
             catch (Exception x) { DiagLine("clouded-ids: FAIL reattach lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
         }
