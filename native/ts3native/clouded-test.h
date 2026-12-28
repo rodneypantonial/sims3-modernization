@@ -525,6 +525,15 @@ static void TestClPend() {
                 for (int i = 0; i < 20; i++) g_clTicks = 0x100 + i, ClOlderCarry(dir, &g_clSet[1], 1);
                 g_clTicks = 0x77, assert(ClOlderRow(g_clSet[1]));
                 g_clStaleTicks = 0x113, assert(ClOlderRow(g_clSet[1])), g_clStaleTicks = 0x77;
+                {   // a damaged .older file, every slot one clock: the drop stays inside the array
+                    wchar_t m[MAX_PATH];
+                    ClOlderName(dir, g_clSet[1].id, g_clSet[1].gen, m);
+                    ClU64 dmg[CL_OLDER_N] = {g_clSet[1].seal};
+                    for (int i = 1; i < CL_OLDER_N; i++) dmg[i] = 0x77;
+                    assert(ClWriteAll(m, dmg, sizeof dmg));
+                    g_clTicks = 0x200, ClOlderCarry(dir, &g_clSet[1], 1), g_clTicks = 0x77;
+                    g_clStaleTicks = 0x200, assert(ClOlderRow(g_clSet[1])), g_clStaleTicks = 0x77;
+                }
                 // the duplicate filter's absence is said (4), and op 31 names the lot whose page-in reads the older page
                 const bool ok = g_clOlderOk;
                 g_clOlderOk = false, assert(ClIcCarry(30, (DWORD)L1, (DWORD)(L1 >> 32)) == 4);

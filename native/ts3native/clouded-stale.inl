@@ -37,7 +37,7 @@ static bool ClOlderAt(const wchar_t* dir, const ClLot& r, ClU64 ticks, ClU64 add
     if (!k) k = 1;
     if (k == CL_OLDER_N) {
         int drop = 1;
-        while (v[drop] == ticks) drop++;
+        while (drop < k - 1 && v[drop] == ticks) drop++;
         memmove(v + drop, v + drop + 1, (--k - drop) * sizeof *v);
     }
     v[k++] = add;
