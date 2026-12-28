@@ -55,3 +55,10 @@ SwRenew later.
   checkout's ledger is fine). Take those rows from the main checkout where they are the same rows, or make propagate.ts report
   a row without scope instead of crashing (with a self-check case).
 - Merge `bugfix/night-plan-bash-limit-1228` @7a6ca4078 (local, not pushed; raises night-plan.ts's 30 s limits) before the gate.
+
+## Checks after step 4 (06542e47d)
+- exit 0: saveguard, savebarrier, saveaudit, savecomplete, directsave, travelhold (rerun after the shape fix), rhcloud, recloud,
+  cloudedmovein, playpick, movefix, switchdialog. Fixes build 1.67 and EA 1.69 (refs-resolve 0 unresolved for ea169),
+  native asi + selftest.exe built (C:\ts3wt\cm-nout), `selftest.exe --clouded` PASS.
+- OPEN, gate will fail: householdexempt has 5 unlisted scope sites in `CloudedFamilySwitch.cs` (B's file, untouched by C).
+  Review them and list them in `tools/selftest/householdexempt/sites.json`.
