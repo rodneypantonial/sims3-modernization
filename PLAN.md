@@ -1411,7 +1411,7 @@ Downloads: public pages directly; MTS downloads that need login only through Rod
 
 ## Lane quit-sim-reset-1228 (2026-12-28): world-quit freeze fix, not run
 
-Known issue: a world quit or reload can freeze for up to 73.7 s (Sim placement searches in a discarded world, random). Switch `quitsimreset` (default off), docs/12389, queue `quit-sim-reset-1228` (not run). Next: build, gate, game proof; default ON only after it. State: `docs/handoff/quit-sim-reset-1228.md`.
+Known issue: a world quit or reload can freeze for up to 73.7 s (Sim placement searches in a discarded world, random). Switch `quitsimreset` (default off), docs/12389, queue `quit-sim-reset-1228` (not run). Build `quit-sim-reset-1228b-steam167` (also no skip while a one-shot task is pending). Next: gate, mutants at the fold, game proof; default ON only after it. State: `docs/handoff/quit-sim-reset-1228.md`.
 
 ## Lane syncroute-caller-1227 (2026-12-28): sync burst caller log built, not run
 

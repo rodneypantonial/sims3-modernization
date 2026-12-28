@@ -250,7 +250,7 @@
    "note": "[est 12 min] quit-sim-reset-smoke: quitsimreset on",
    "asi": "game-copy/ts3native.asi.fvcroad-stall-1228b-steam167",
    "iniBase": "game-copy/ts3native.ini.fvcroad-stall-1228b-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228b-steam167",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "gameArgs": [
@@ -302,7 +302,7 @@
    "note": "[est 12 min] quit-sim-reset-off-1",
    "asi": "game-copy/ts3native.asi.fvcroad-stall-1228b-steam167",
    "iniBase": "game-copy/ts3native.ini.fvcroad-stall-1228b-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228b-steam167",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "gameArgs": [
@@ -354,7 +354,7 @@
    "note": "[est 12 min] quit-sim-reset-on-1: quitsimreset on",
    "asi": "game-copy/ts3native.asi.fvcroad-stall-1228b-steam167",
    "iniBase": "game-copy/ts3native.ini.fvcroad-stall-1228b-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228b-steam167",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "gameArgs": [
@@ -405,7 +405,7 @@
    "note": "[est 12 min] quit-sim-reset-off-2",
    "asi": "game-copy/ts3native.asi.fvcroad-stall-1228b-steam167",
    "iniBase": "game-copy/ts3native.ini.fvcroad-stall-1228b-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228b-steam167",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "gameArgs": [
@@ -457,7 +457,7 @@
    "note": "[est 12 min] quit-sim-reset-on-2: quitsimreset on",
    "asi": "game-copy/ts3native.asi.fvcroad-stall-1228b-steam167",
    "iniBase": "game-copy/ts3native.ini.fvcroad-stall-1228b-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228b-steam167",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "gameArgs": [
@@ -508,7 +508,7 @@
    "note": "[est 12 min] quit-sim-reset-off-3",
    "asi": "game-copy/ts3native.asi.fvcroad-stall-1228b-steam167",
    "iniBase": "game-copy/ts3native.ini.fvcroad-stall-1228b-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228b-steam167",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "gameArgs": [
@@ -560,7 +560,7 @@
    "note": "[est 12 min] quit-sim-reset-on-3: quitsimreset on",
    "asi": "game-copy/ts3native.asi.fvcroad-stall-1228b-steam167",
    "iniBase": "game-copy/ts3native.ini.fvcroad-stall-1228b-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228b-steam167",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "gameArgs": [
@@ -611,7 +611,7 @@
    "note": "[est 12 min] quit-sim-reset-menu-off: save, main menu (state 5), load",
    "asi": "game-copy/ts3native.asi.fvcroad-stall-1228b-steam167",
    "iniBase": "game-copy/ts3native.ini.fvcroad-stall-1228b-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228b-steam167",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "gameArgs": [
@@ -663,7 +663,7 @@
    "note": "[est 12 min] quit-sim-reset-menu-on: save, main menu (state 5), load",
    "asi": "game-copy/ts3native.asi.fvcroad-stall-1228b-steam167",
    "iniBase": "game-copy/ts3native.ini.fvcroad-stall-1228b-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228b-steam167",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "gameArgs": [
@@ -714,7 +714,7 @@
    "note": "[est 12 min] quit-sim-reset-savequit-off: save and quit to desktop (state 6)",
    "asi": "game-copy/ts3native.asi.fvcroad-stall-1228b-steam167",
    "iniBase": "game-copy/ts3native.ini.fvcroad-stall-1228b-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228b-steam167",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "gameArgs": [
@@ -777,7 +777,7 @@
    "note": "[est 12 min] quit-sim-reset-savequit-on: save and quit to desktop (state 6)",
    "asi": "game-copy/ts3native.asi.fvcroad-stall-1228b-steam167",
    "iniBase": "game-copy/ts3native.ini.fvcroad-stall-1228b-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228b-steam167",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "gameArgs": [
@@ -839,7 +839,7 @@
    "note": "[est 12 min] quit-sim-reset-travel: quitsimreset on",
    "asi": "game-copy/ts3native.asi.fvcroad-stall-1228b-steam167",
    "iniBase": "game-copy/ts3native.ini.fvcroad-stall-1228b-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228b-steam167",
    "releaseDefaults": true,
    "save": "Baseline-BP",
    "gameArgs": [
