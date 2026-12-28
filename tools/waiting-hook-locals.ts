@@ -286,6 +286,8 @@ export function check(a: Asm, allowTxt: string, baseline?: Set<string>): Result 
     if (k >= 0) { used.add(k); allowed.push(line); } else { bad.add(m.id); if (baseline?.has(m.id)) known.push(line); else violations.push(line); }
   }
   allow.forEach((x, k) => { if (!used.has(k) && !ambiguous.has(k)) violations.push(`allow ${x.id} ${x.type}: matches nothing (stale, remove it)`); });
+  // a fixed method left in the baseline would let a type of ours back in unseen
+  for (const id of baseline ?? []) if (!bad.has(id)) violations.push(`known offender ${id}: no finding (stale, remove it)`);
   return { checked: set, violations, allowed, known, bad };
 }
 
