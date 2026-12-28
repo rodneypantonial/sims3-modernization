@@ -35,3 +35,15 @@ Open:
 - savebarrier: not rerun to a result after the stub fix.
 - Native build FAILS: savewrite.cpp(562) C2086 redefinition of g_swAsidePending and g_swAsideOwn (two declarations from the join; drop one, rebuild).
 - selftest.exe --clouded, --savekeep 1..14, full native selftest and managed compile not run.
+
+## Third pass (2026-12-28, native, stopped at context cap)
+- Native build compiles (e99e35d4b: duplicate g_swAside* and two unused locals dropped; comment op 28). Op 25 (rename) / 28
+  (backstop result) match between ClCarryImpl and ts3fixes; 26 / 27 match CloudedSeparateSave [verified by reading].
+- --savekeep 1..14: all exit 0 (test 7 now expects the info step refused when kept = 3, docs/12392).
+- --clouded FAILS at clouded-test.h:1516 `copies() == 0 && SwKeep(false) == 0` (not looked at). The two asserts before it failed
+  because the test's Save As / first-save targets were not in .sims3 folders; fixed in the test. Suspect the same or the folders
+  now made under tmp [inferred].
+- Full selftest.exe: never finished. Each run stopped at a timing assert, a different one each time (rwait-test.h:74,
+  selftest.cpp:687, selftest.cpp:448), machine loaded. Rerun quiet.
+- To look at: SwKeepAside returns 3 (refused) for a target folder not named *.sims3 and without .nhd (SwKeepCopy -1, nothing to move).
+  Game save folders are *.sims3, so not reached in game [inferred].

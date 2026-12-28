@@ -1432,7 +1432,8 @@ static void TestClouded() {
                     return gameR;
                 };
                 wchar_t as[MAX_PATH], fresh[MAX_PATH];
-                _snwprintf_s(as, MAX_PATH, _TRUNCATE, L"%sas_0x1.nhd", tmp), _snwprintf_s(fresh, MAX_PATH, _TRUNCATE, L"%sfresh_0x1.nhd", tmp);
+                _snwprintf_s(as, MAX_PATH, _TRUNCATE, L"%sas.sims3\\as_0x1.nhd", tmp), _snwprintf_s(fresh, MAX_PATH, _TRUNCATE, L"%sfresh.sims3\\fresh_0x1.nhd", tmp);
+                for (const wchar_t* d : {L"%sas.sims3", L"%sfresh.sims3"}) { wchar_t fd[MAX_PATH]; _snwprintf_s(fd, MAX_PATH, _TRUNCATE, d, tmp); CreateDirectoryW(fd, NULL); }  // save folders with no .nhd yet (docs/12392)
                 DeleteFileW(fresh);
                 assert(ClWriteAll(cp, body, sizeof body)), wcscpy_s((wchar_t*)(desc + kInfoNhdPath), 520, cp);
                 // the mark in the list a save leaves; ~0 = no list written

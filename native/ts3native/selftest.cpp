@@ -2507,7 +2507,7 @@ static void TestSaveKeep(int which) {
         swprintf_s(to, L"%s\\Saves\\Foo.sims3", g_sv);
         assert(MoveFileW(from, to) && SvHash(L"Saves\\Foo.sims3") == old);
         const HANDLE lk = SvLock(L"Saves\\Foo.sims3\\Meta.data");
-        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0 && g_swKept == 3);  // not half a save in two places
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 2 && g_swKept == 3);  // not half a save in two places; FakeGame 2 = info refused, not written over (docs/12392)
         CloseHandle(lk);
         assert(SvExists(L"Saves\\Foo.sims3\\Sub\\x.package") && SvExists(L"Saves\\Foo.sims3\\Meta.data"));
         swprintf_s(from, L"%s\\Saves\\%s", g_sv, g_swKeptName);  // the long name back to a length that can be removed
