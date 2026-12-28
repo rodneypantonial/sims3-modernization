@@ -622,7 +622,7 @@ namespace Ts3Fixes
             SaveBarrierCore.Write linked = ea;
             if (go) ea = delegate { int res = 0; try { return sCn.GoRun(sCnLostNow, sCnName, CnCarry(), delegate { return linked(); }, out res); } finally { sCnGoRes = res; } };
             // hh-allow: docs/1024 "Save write gate": writes the whole save, exempts no Sim
-            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive()) SgWriteJudge(travel, kind, notSettled); if ((warn != null || kept) && kind != CloudedSaveGuardCore.kHold) { copied = SbCopyOld(travel); if (blocked = copied == -1 && !travel) return 11; } return SgKeepWrite(travel, kind, delegate { return SgManifestWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
+            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive()) SgWriteJudge(travel, kind, notSettled); if ((warn != null || kept) && kind != CloudedSaveGuardCore.kHold) { copied = SbCopyOld(travel); if (blocked = copied == -1 && !travel) { SgNotWritten(); return 11; } } return SgKeepWrite(travel, kind, delegate { return SgManifestWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
             // never SgKeepWrite: it would write the save without the Sim
             if (copy) write = delegate { asked = true; if (!CbLive()) return 11; RsSaveCheck(); SgWriteJudge(travel, kind, notSettled); return CnCopy(ea); };
             uint r = 1;
@@ -687,7 +687,7 @@ namespace Ts3Fixes
             }
             if (r == 0) { sCn.Written(); sSbWrote++; }
             if (over) { carried = 0; go = copy = false; }   // refused as gone over: not written again, and go / copy are the other save's
-            if (blocked) { carried = 0; SgNotice(kSgNotSaved); }
+            if (blocked) carried = 0;   // told in the write, or SaveHook writes a new name
             if (r == 0 && warn != null && kind != CloudedSaveGuardCore.kHold) { SgNotice(SbWho(warn) + " could not be put back in the world. The game was saved anyway, but " + SbWho(warn) + " may be missing from this save." + SbCopyText(copied)); DsTold(); }
             if (r == 0 && kept) SgNotice("The game was saved under this name." + SbCopyText(copied));
             if (go)

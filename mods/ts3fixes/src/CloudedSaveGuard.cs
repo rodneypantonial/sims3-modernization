@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
@@ -466,7 +467,15 @@ namespace Ts3Fixes
             PatchCounters()[9581]++;
             string l = "save-guard: not written over, no copy and no setting aside (backstop) kind=" + kind;
             ShortcutLog(l); DiagLine(l);
-            SgSay(kSgNotSaved);
+            SgNotWritten();
+        }
+
+        // the old save stays and nothing was written over it: SaveHook writes a free name instead, a town move too (docs/12392 §1).
+        // With no SaveHook to follow (direct SaveGame, world change) the player is told it is not saved.
+        static void SgNotWritten()
+        {
+            SaveRun.Cur.sSgKeepOld = true;
+            if (!SaveRun.SepHas(Simulator.CurrentTask.Value) || SbLate() || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) SgSay(kSgNotSaved);
         }
 
         // before a write over Saves\<sSgName>: the copy that stands, else a copy now, else (aside) the old save set aside. -1 = none of these
@@ -1248,7 +1257,7 @@ namespace Ts3Fixes
                     PatchCounters()[9581]++;
                     string bl = "save-guard: not written over, no copy and no setting aside kind=" + kind;
                     ShortcutLog(bl); DiagLine(bl);
-                    SgSay(kSgNotSaved);
+                    SgNotWritten();
                     return 11;
                 }
                 damaged = false;   // a trip or the hold goes on; KeepNotice, OutWritten and kKeepFailed below warn
@@ -1283,7 +1292,12 @@ namespace Ts3Fixes
             // mutant: ["the list write does not see the armed copy", "SaveRun.Cur.sSgArmed = armed == 1 && !now;", ""]
             SaveRun.Cur.sSgArmed = armed == 1 && !now;
             uint w;
+            // a new name: native refuses at the write itself if its folder is there, listed or not
+            bool fresh = SaveRun.Cur.sSgFresh;
+            if (fresh) try { CloudedIc.Carry(13, 3, 0); } catch (Exception x) { SgThrew(0, "new name arm", x); }
             try { w = ea(); } finally { SaveRun.Cur.sSgArmed = false; }
+            // mutant: ["a taken name is not tried again", "SaveRun.Cur.sSgTaken = SaveRun.Cur.sSgKeepOld = true;", ""]
+            if (fresh && w != 0) try { if (CloudedIc.Carry(13, 4, 0) == 1) { SaveRun.Cur.sSgTaken = SaveRun.Cur.sSgKeepOld = true; return w; } } catch (Exception x) { SgThrew(0, "new name result", x); }
             SgBackstopTell(kind);
             // mutant: ["a copy made here is read as the hook's", "armed == 1 && !now) try", "armed == 1) try"]
             if (armed == 1 && !now) try { res = CloudedIc.Carry(13, 0, 0); } catch (Exception x) { SgThrew(0, "keep result", x); }
@@ -1296,7 +1310,7 @@ namespace Ts3Fixes
                 PatchCounters()[9581]++;
                 string nw = "save-guard: not written over, no copy and no setting aside (native) kind=" + kind;
                 ShortcutLog(nw); DiagLine(nw);
-                SgSay(kSgNotSaved);
+                SgNotWritten();
                 return w;
             }
             if (armed == 1 && res == 0 && w == 0) sSgNoRun = true;   // armed, written, never reached: the save hook is not ours now

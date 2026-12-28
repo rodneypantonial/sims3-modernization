@@ -282,6 +282,7 @@ namespace Ts3Fixes
                         // mutant: ["a failed copy still writes the old name", "else if (copy < 0) fresh", "else if (false) fresh"]
                         else if (copy < 0) fresh = CloudedSaveGuardCore.SepName(over, CnThere);
                         SaveRun.SepCopy(task, copy == 1 || fresh != null, fresh != null);
+                        if (fresh != null && fresh != sSgOurs) SaveRun.SepFresh(task);
                         // mutant: ["a late owner renames under the newer save", "if (SbLate()) return false;", ""]
                         if (SbLate()) SbTellLate();
                         if (SbLate()) return false;   // hung past SbWait's ceiling: writes nothing now
@@ -335,20 +336,38 @@ namespace Ts3Fixes
                 string from = forceSaveAs && !string.IsNullOrEmpty(typed) ? typed :
                     forceUseSaveName || forceSaveAs || string.IsNullOrEmpty(GameStates.LoadFileName) ? old : GameStates.LoadFileName;
                 List<ulong> missing = null;
-                try { missing = SgMissing();   // ours again if nothing is lost by it, else a free name (not EA's test: hooked)
-                    name = (SgSameName(from, sSgOursFrom) || SgSameName(from, sSgOurs)) && SgNothingLost(missing) ? sSgOurs : CloudedSaveGuardCore.SepName(from, CnThere); }
-                catch (Exception x) { ShortcutLog("separatesave: ERROR name test threw " + x.GetType().Name); }
-                if (name == null) { SgReplacedDone(false, ""); SgNotice(CloudedSaveGuardCore.kSepFailed); return false; }
-                // mutant: ["a failed late retry restores its old name", "!saved && !SbLate()) m", "!saved) m"]
-                try
+                // a town move is never stopped for its save: saved under a new name, else it goes ahead unsaved with the notice
+                bool move = SgSaveKind() == CloudedSaveGuardCore.kMove;
+                // never the name that was just refused, nor one found taken at its write
+                List<string> tried = new List<string>();
+                if (run.sSgTaken && fresh != null) tried.Add(fresh);
+                bool reuse = !SgSameName(fresh, sSgOurs) && !SgSameName(from, sSgOurs);
+                // shortcut: 3 taken names in a row give up; SepName itself has 99
+                for (int i = 0; i < 3; i++)
                 {
-                    SaveRun.SepBegin(task);
-                    SaveRun.SepCopy(task, true, true);
-                    SaveRun.SepSaid(task, run.sSgSaid);
-                    SbSet(m, name + ".sims3");   // as EA's own Save As sets it
-                    saved = SaveOrig(true, false);
+                    name = null;
+                    try { missing = SgMissing();   // ours again if nothing is lost by it, else a free name (not EA's test: hooked)
+                        name = reuse && (SgSameName(from, sSgOursFrom) || SgSameName(from, sSgOurs)) && SgNothingLost(missing) ? sSgOurs : CloudedSaveGuardCore.SepName(from, n => CnThere(n) || tried.Contains(n)); }
+                    catch (Exception x) { ShortcutLog("separatesave: ERROR name test threw " + x.GetType().Name); }
+                    if (name == null) break;
+                    SaveRun second = null;
+                    // mutant: ["a failed late retry restores its old name", "!saved && !SbLate()) m", "!saved) m"]
+                    try
+                    {
+                        SaveRun.SepBegin(task);
+                        SaveRun.SepCopy(task, true, true);
+                        if (!SgSameName(name, sSgOurs)) SaveRun.SepFresh(task);
+                        SaveRun.SepSaid(task, run.sSgSaid);
+                        SbSet(m, name + ".sims3");   // as EA's own Save As sets it
+                        saved = SaveOrig(true, false);
+                    }
+                    finally { second = SaveRun.SepTake(task); if (!saved && !SbLate()) m.SaveName = SepKept.Restore(old); }
+                    if (saved || SbLate() || second == null || !second.sSgTaken) break;
+                    tried.Add(name);
                 }
-                finally { SaveRun.SepTake(task); SgReplacedDone(saved, ""); if (!saved && !SbLate()) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
+                // mutant: ["a move stays cancelled after its save under a new name", "if (move) SaveRun.MoveTake(task);", ""]
+                if (move) SaveRun.MoveTake(task);
+                SgReplacedDone(saved, ""); SgPreEnd(saved);
                 ShortcutLog("separatesave: " + (saved ? "written under a new name" : "ERROR not written"));
                 if (saved) { sSgOursFrom = CloudedSaveGuardCore.Bare(from); sSgOurs = name; sSgOursLots = missing.FindAll(SgMissing().Contains); }
                 SgNotice(saved ? CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(SgOutChecked()), name) : CloudedSaveGuardCore.kSepFailed);

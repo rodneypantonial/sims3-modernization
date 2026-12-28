@@ -120,6 +120,7 @@ namespace Ts3Fixes
         public bool sSgKept;   // SbRun: kept name, written over behind a copy
         // copy-first (CloudedSeparateSave.cs): sSgCopyHeld = no further full copy for this write; sSgNewName = written under a new name, never refused for a lot
         public bool sSgCopyHeld, sSgNewName;
+        public bool sSgFresh, sSgTaken;   // the new name must not exist; native found at the write that it did
         public bool sSgArmed;   // the full copy is armed on the write now running: op 13 is its result (stale when not armed)
         public bool sSgCopied;   // a full copy of the old save was made for this save: no further one
         public List<string> sSgSaid = new List<string>();   // what this save told the player; one list for its hook, its write and its retry
@@ -127,10 +128,11 @@ namespace Ts3Fixes
         public bool sSgWrite;
         static readonly Dictionary<ulong, SaveRun> sSeps = new Dictionary<ulong, SaveRun>();
         public static void SepBegin(ulong task) { sSeps[task] = new SaveRun(); }
-        public void SepJoin(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { sSgKeepOld = r.sSgKeepOld; sSgCopyHeld = r.sSgCopyHeld; sSgNewName = r.sSgNewName; sSgSaid = r.sSgSaid; sSeps[task] = this; } }
+        public void SepJoin(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { sSgKeepOld = r.sSgKeepOld; sSgCopyHeld = r.sSgCopyHeld; sSgNewName = r.sSgNewName; sSgFresh = r.sSgFresh; sSgSaid = r.sSgSaid; sSeps[task] = this; } }
         public static bool SepIn(ulong task) { return sSeps.ContainsKey(task); }
         public static bool SepHas(ulong task) { return sSeps.ContainsKey(task); }
         public static bool SepKeepOld(ulong task) { SaveRun r; return sSeps.TryGetValue(task, out r) && (r.sSgKeepOld = true); }
+        public static void SepFresh(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) r.sSgFresh = true; }
         public static void SepCopy(ulong task, bool held, bool newName) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { r.sSgCopyHeld = held; r.sSgNewName = newName; } }
         public static void SepSaid(ulong task, List<string> said) { SaveRun r; if (sSeps.TryGetValue(task, out r)) r.sSgSaid = said; }
         public static SaveRun SepTake(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) sSeps.Remove(task); return r; }
