@@ -72,4 +72,35 @@ SwRenew later.
   9 of them carry a commit and are never propagated; add a scope by hand if one should be. `status` rc 0, self-test ok
   (takes over 3 min here, `status` longer).
 - playpick, switchdialog, cloudedhousehold, saveguard, movefix, skip-fixed self-test: exit 0.
-- Left: step 5 (master), then gate. Not pushed.
+- Left at the end of part 4: step 5 (master, done in part 5 below), then gate.
+
+## Part 5 done (2026-12-28): master 332866d2c8 merged
+- 6f5d03253 merge. PLAN.md, docs/index.md, docs/370, waiting-hooks.txt: both sides. docs/51: both, identical ## 883 not doubled.
+  fvcroad handoff: master's copy; FarWalk and the other FvcRoad files equal master. repros.json: master's bytes plus this
+  line's 12 jobs. CheckLiveMap: this line's cloudedborn row plus cleanupwasher. Version 0.36.378-clrel1228. Ini: one comment
+  on [Clouded], key values unchanged.
+- Op 20: no renumber. separate-save-load-1227 (ClSourceAsk) is not in this line or master, and its op 20 is in the Mark
+  dispatch (ClMarkImpl); the lost-save ops 20 and 21 here are in the Carry dispatch (ClCarryImpl). Different spaces.
+- 44c915d96 CloudedFamilySwitch.cs header corrected.
+- Checks: fixes build 1.67 and EA 1.69 rc 0, refs-resolve 0 unresolved for both (build-fixes.ts always checks against the
+  1.67 assemblies; EA was rechecked with `refs-resolve-check.ts --game game-copy/assemblies-ea169 game-copy/simler90/ref`).
+  Native asi and selftest.exe (C:\ts3wt\cm-nb.cmd, /W4 /WX), `--clouded` PASS. Exit 0: saveguard, savebarrier,
+  saveaudit, savecomplete, directsave, travelhold, rhcloud, recloud, cloudedmovein, playpick, movefix, switchdialog,
+  householdexempt, cloudedhousehold, skip-fixed --self-test, propagate status.
+- `registry.ts check`: 37 problems (old range overlaps, triple 9688-9696, unreserved 9232/12200/14530/27290); none names a
+  reservation added only by this line. fix-ledger.jsonl: 11 duplicate lines (same count before the merge).
+
+## Still to merge
+Order: SwRenew @d5f89c8d6, read error @23c259dcf, own interactions @df16db9f1, steps 6a and 6b, freeze parts, each after its
+gate or review.
+
+For the Alienware's Steam queues (ancestry checked at 44c915d96):
+| Commits | State | Where / conflicts |
+|---|---|---|
+| ed89169b53 (saveguard-keepout) | in | |
+| fd47ffc544, fa52682e3c, 4583ce7a01 (move into a clouded home) | in | |
+| trip hold c1e236c1a4..8b70368b62 (22 commits, none here under another sha by `git cherry`) | NOT in | bugfix/clouding-traveler-hold-1227, dev/bugfix/trip-return-hold-1228. Conflicts: PLAN.md, CloudedBorn.cs, CloudedSaveGuard.cs, CloudedSaveGuardCore.cs, CloudedTravelHold.cs, selftest saveaudit, savebarrier, saveguard (SaveGuardTest.cs), travelhold |
+| a9636bed9 (queue.ts fail-fast on harness close) | NOT in | bugfix/fp-save-flush-1227; no conflict alone. Comes with the next master (Alienware lands it) |
+| quitsimreset | NOT in | after its gate; no branch or commit of that name in this clone |
+
+bugfix/trip-return-hold-1228 (tip 1ccb825d2) has 26 commits after 8b70368b62 (trip return hold); not asked for, not checked.
