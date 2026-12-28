@@ -36,6 +36,7 @@ namespace Ts3Fixes
                 sQsrHooked = true;
                 World.OnWorldQuitEventHandler += QsrWorldEvent;
                 World.OnWorldLoadFinishedEventHandler += QsrWorldEvent;
+                World.OnEnterNotInWorldEventHandler += QsrWorldEvent;  // after the teardown: totals on a quit with no next load
             }
             Patch(typeof(Service), "GetPositionNearLotCorners", typeof(HrCornersHook), "CornersHook", "CornersOrig");
             Patch(typeof(Service), "CreateSim", typeof(HrCreateHook), "CreateHook", "CreateOrig");
@@ -78,8 +79,25 @@ namespace Ts3Fixes
         }
 
         // quitsimreset (docs/1152): the decision is HhAuditCore.QsrSkip (exact state ids; anything thrown keeps EA's search)
-        static bool QsrDecide(out int state) { return HhAuditCore.QsrSkip(QsrState, QsrOn, out state); }
+        static bool QsrDecide(out int state) { return HhAuditCore.QsrSkip(QsrState, QsrOn, QsrSaving, out state); }
         static bool QsrOn() { return ShortcutOn("quitsimreset"); }
+        // SaveGameInProgress covers a running and a queued SaveGame. LiveModeState/Passport.SaveWhenModalExits requeue while a
+        // dialog is open with the flag still false: their forced file name stays set until the save ran.
+        static bool QsrSaving()
+        {
+            if (Sims3.Gameplay.UI.Responder.Instance.OptionsModel.SaveGameInProgress) return true;
+            if (!string.IsNullOrEmpty(Sims3.Gameplay.Passport.Passport.mForcedSaveFilename)) return true;
+            FieldInfo f = typeof(GameStates).GetField("sSingleton", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+            object o = f.GetValue(null);
+            o = QsrField(o, "mInWorldState");
+            Array subs = o == null ? null : QsrField(o, "mSubStates") as Array;
+            LiveModeState live = subs == null ? null : subs.GetValue(0) as LiveModeState;
+            return live != null && !string.IsNullOrEmpty(live.mForcedSaveFilename);
+        }
+        static object QsrField(object o, string name)
+        {
+            return o == null ? null : o.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).GetValue(o);
+        }
         static int QsrState()
         {
             if (sQsrGame == null) sQsrGame = typeof(GameStates).GetField("sSingleton", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
@@ -91,7 +109,7 @@ namespace Ts3Fixes
         }
         static FieldInfo sQsrGame, sQsrMachine;
         static bool sQsrHooked;
-        static int sQsrState = -2, sQsrSims, sQsrSkipped, sQsrMs, sQsrAt, sQsrPrinted;
+        static int sQsrState = -2, sQsrSims, sQsrSkipped, sQsrMs, sQsrAt;
 
         // Totals per run of one state; a line at its first call, then at most one a second, and at each power of two.
         static void QsrLog(int state, bool skipped, int ms)
@@ -107,16 +125,15 @@ namespace Ts3Fixes
             QsrLine(first ? " first" : "");
         }
 
-        // The exact totals of a run whose last calls printed no line: at a state change, the world quit and the next load.
+        // The exact totals of a run: at a state change, the world quit, after the teardown and at the next load.
         static void QsrFlush()
         {
-            if (sQsrSims != sQsrPrinted) QsrLine(" final");
+            if (sQsrSims > 0) QsrLine(" final");
             sQsrState = -2;
-            sQsrSims = sQsrPrinted = 0;
+            sQsrSims = 0;
         }
         static void QsrLine(string tail)
         {
-            sQsrPrinted = sQsrSims;
             DiagLine("quitsimreset: state=" + sQsrState + " sims=" + sQsrSims + " skipped=" + sQsrSkipped + " ms=" + sQsrMs + tail);
         }
         static void QsrWorldEvent(object sender, EventArgs e)
@@ -132,14 +149,14 @@ namespace Ts3Fixes
             public bool PutHook(bool sendHome)
             {
                 Sim s = (Sim)(object)this;
-                // quitsimreset (every Sim): the world is discarded and no save follows, so the placement search is wasted
+                // quitsimreset (every Sim): the world is discarded and no save runs or waits, so the placement search is wasted
                 int state;
                 bool skip = QsrDecide(out state);
                 int t0 = Environment.TickCount;
                 try { return skip || Place(s, sendHome); }
                 finally
                 {
-                    try { QsrLog(state, skip, Environment.TickCount - t0); }
+                    try { if (HhAuditCore.QsrLogs(state)) QsrLog(state, skip, Environment.TickCount - t0); }
                     catch (Exception) { }
                 }
             }

@@ -4,6 +4,8 @@
 //   node tools/selftest/hhaudit/run.ts
 // mutant: ["quitsimreset takes travel states","state >= 5 && state <= 7","state >= 5 && state <= 11"]
 // mutant: ["quitsimreset drops LeaveInWorld","state >= 5 && state <= 7","state >= 6 && state <= 7"]
+// mutant: ["quitsimreset skips during a save","on() && !saving();","on();"]
+// mutant: ["quitsimreset logs live play","return state >= 5 && state <= 13;","return state >= 4 && state <= 13;"]
 // mutant: ["quitsimreset skips on a throw","catch (Exception) { return false; }","catch (Exception) { return true; }"]
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync } from 'node:fs';

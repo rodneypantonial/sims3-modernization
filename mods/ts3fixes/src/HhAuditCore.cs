@@ -45,19 +45,23 @@ namespace Ts3Fixes
 
         // quitsimreset (HiddenRoomSpawn.cs, docs/1152): skip the placement search? Only while the world is discarded with no
         // save left to run: LeaveInWorld 5, InWorldToQuit 6, ReloadWorld 7. Travel, moving and Edit Another Town are 9 to 13
-        // and save after resetting Sims. No scope input. An unreadable state (-1) or anything thrown keeps EA's search.
+        // and save after resetting Sims. Never while a save runs or is requeued behind a dialog (`saving`): it would store the
+        // unplaced Sims. No scope input. An unreadable state (-1) or anything thrown keeps EA's search.
         public delegate int QsrRead();
         public delegate bool QsrSwitch();
-        public static bool QsrSkip(QsrRead read, QsrSwitch on, out int state)
+        public static bool QsrSkip(QsrRead read, QsrSwitch on, QsrSwitch saving, out int state)
         {
             state = -1;
             try
             {
                 state = read();
-                return state >= 5 && state <= 7 && on();
+                return state >= 5 && state <= 7 && on() && !saving();
             }
             catch (Exception) { return false; }
         }
+
+        // Log only around a world quit or move (5 to 13): live play (4) must not print a line a second.
+        public static bool QsrLogs(int state) { return state >= 5 && state <= 13; }
 
         // residentspawnslot (ResidentSpawnSlot.cs, docs/289): test the resident's own door slot against its VirtualLotHome? No scope input.
         public static bool RsUseHome(bool on, bool hasHome, bool sameLot) { return on && hasHome && !sameLot; }

@@ -58,11 +58,14 @@ static class HhAuditTest
         for (int id = -1; id <= 20; id++)
         {
             int i = id;
-            Check(HhAuditCore.QsrSkip(delegate { return i; }, delegate { return true; }, out st) == (i == 5 || i == 6 || i == 7) && st == i, "quitsimreset: state " + i);
+            Check(HhAuditCore.QsrSkip(delegate { return i; }, delegate { return true; }, delegate { return false; }, out st) == (i == 5 || i == 6 || i == 7) && st == i, "quitsimreset: state " + i);
         }
-        Check(!HhAuditCore.QsrSkip(delegate { return 5; }, delegate { return false; }, out st) && st == 5, "quitsimreset: off = EA, state still read");
-        Check(!HhAuditCore.QsrSkip(delegate { throw new NullReferenceException(); }, delegate { return true; }, out st) && st == -1, "quitsimreset: state read throws = EA");
-        Check(!HhAuditCore.QsrSkip(delegate { return 6; }, delegate { throw new NullReferenceException(); }, out st), "quitsimreset: switch read throws = EA");
+        Check(!HhAuditCore.QsrSkip(delegate { return 5; }, delegate { return false; }, delegate { return false; }, out st) && st == 5, "quitsimreset: off = EA, state still read");
+        Check(!HhAuditCore.QsrSkip(delegate { throw new NullReferenceException(); }, delegate { return true; }, delegate { return false; }, out st) && st == -1, "quitsimreset: state read throws = EA");
+        Check(!HhAuditCore.QsrSkip(delegate { return 6; }, delegate { throw new NullReferenceException(); }, delegate { return false; }, out st), "quitsimreset: switch read throws = EA");
+        Check(!HhAuditCore.QsrSkip(delegate { return 6; }, delegate { return true; }, delegate { return true; }, out st), "quitsimreset: save running or waiting = EA");
+        Check(!HhAuditCore.QsrSkip(delegate { return 6; }, delegate { return true; }, delegate { throw new NullReferenceException(); }, out st), "quitsimreset: save read throws = EA");
+        for (int i = -1; i <= 20; i++) Check(HhAuditCore.QsrLogs(i) == (i >= 5 && i <= 13), "quitsimreset: log state " + i);
 
         Console.WriteLine(sFail == 0 ? "hhaudit: PASS" : "hhaudit: " + sFail + " FAIL");
         return sFail == 0 ? 0 : 1;

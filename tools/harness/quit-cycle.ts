@@ -4,7 +4,7 @@
 // or a [QuitDiag] "quitdiag crash" line, or an Apex / EA crash report written since the quit = "FAIL: game died at quit"; still running after --exit-s = "FAIL: quit hang".
 // Before the quit it writes /memory and /native to $TS3_AFTERRUN_FILE (queue.ts quitsGame jobs read their "after" numbers there).
 // Run by queue.ts as run.script (job quitsGame: true; the game is gone at the end by design).
-//   node tools/harness/quit-cycle.ts [--minutes 2] [--save-name QuitCrash-x] [--exit-s 120] [--port 47891]
+//   node tools/harness/quit-cycle.ts [--minutes 2] [--save-name QuitCrash-x] [--exit-s 120] [--port 47891] [--patches '{"quitsimreset":true}']
 //   node tools/harness/quit-cycle.ts --self-check
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -69,7 +69,7 @@ function selfCheck() {
 
 if (import.meta.main ?? process.argv[1]?.endsWith('quit-cycle.ts')) {
   const { values } = parseArgs({ options: { minutes: { type: 'string', default: '2' }, 'save-name': { type: 'string', default: `QuitCrash-${new Date().toISOString().slice(11, 16).replace(':', '')}` },
-    'exit-s': { type: 'string', default: '120' }, port: { type: 'string', default: '47891' }, 'self-check': { type: 'boolean', default: false } } });
+    'exit-s': { type: 'string', default: '120' }, port: { type: 'string', default: '47891' }, patches: { type: 'string' }, 'self-check': { type: 'boolean', default: false } } });
   if (values['self-check']) { selfCheck(); process.exit(0); }
   const base = `http://127.0.0.1:${values.port}`;
   const get = async (p: string, ms = 20000) => { try { return await (await fetch(`${base}/${p}`, { signal: AbortSignal.timeout(ms) })).json(); } catch { return null; } };
@@ -81,6 +81,10 @@ if (import.meta.main ?? process.argv[1]?.endsWith('quit-cycle.ts')) {
 
   // 1. play: autopilot at normal speed clears dialogs; two missed answers in a row = the game died during play (fail fast)
   await ag('autopilot', { enabled: true, speed: 'normal', dialogs: true });
+  if (values.patches) {
+    const p = await ag('patches', JSON.parse(values.patches));
+    if (!p?.ok) { console.log(`FAIL: patches ${values.patches}: ${p?.error ?? 'no answer'}`); process.exit(1); }
+  }
   let miss = 0;
   for (const end = Date.now() + minutes * 60000; Date.now() < end;) {
     await sleep(30000);

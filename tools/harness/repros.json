@@ -491309,5 +491309,197 @@
     }
   ],
   "expect": "state 9 logged with skipped=0, travel both ways, the save reloads, 0 script errors"
-}
+},
+  {
+    "id": "quit-sim-reset-menu-off",
+    "bug": "docs/12389-quit-sim-reset.md: a world quit froze up to 73.7 s placing Sims in a discarded world",
+    "fix": "none: quitsimreset off (logs the state only)",
+    "save": "Baseline-BP-Spring",
+    "note": "save, quit to main menu, load",
+    "expect": "state 5 final line with skipped=0, save loads again, 0 script errors",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "quitsimreset": false
+        },
+        "waitS": 1,
+        "note": "arm"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 120,
+        "note": "fast play"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "V035Final3-smoke"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "scratch name, never a Baseline save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "state 5: world unload to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "V035Final3-smoke.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "V035Final3-smoke.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "the save loads again"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "fast play after the load"
+      }
+    ]
+  },
+  {
+    "id": "quit-sim-reset-menu-on",
+    "bug": "docs/12389-quit-sim-reset.md: a world quit froze up to 73.7 s placing Sims in a discarded world",
+    "fix": "quitsimreset on",
+    "save": "Baseline-BP-Spring",
+    "note": "save, quit to main menu, load",
+    "expect": "state 5 final line with skipped > 0, save loads again, 0 script errors",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "quitsimreset": true
+        },
+        "waitS": 1,
+        "note": "arm"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 120,
+        "note": "fast play"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "V035Final3-smoke"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "scratch name, never a Baseline save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "state 5: world unload to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "V035Final3-smoke.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "V035Final3-smoke.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "the save loads again"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "fast play after the load"
+      }
+    ]
+  }
 ]

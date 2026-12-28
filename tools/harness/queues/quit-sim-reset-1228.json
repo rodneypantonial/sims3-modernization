@@ -1,5 +1,5 @@
 {
- "note": "quit-sim-reset-1228 (docs/12389), Steam, correctness, NOT RUN: smoke, 3 off/on pairs, 1 travel job. An on arm passes only with state 5/6/7, skipped > 0, a normal reload and (by hand) no sync burst frame between save end and the load line; a quit under 60 s alone is no pass.",
+ "note": "quit-sim-reset-1228 (docs/12389), Steam, correctness, NOT RUN: smoke, 3 off/on reload pairs (state 7), main-menu pair (5), save-and-quit pair (6), travel. An on arm passes only with a final totals line with skipped > 0 and (by hand) no sync burst frame between save end and the load line; a quit under 60 s alone is no pass.",
  "independentJobs": true,
  "gateBranch": "bugfix/quit-sim-reset-1228",
  "agentPackage": "game-copy/ts3agent.package.fvcroad-stall-1228b-steam167",
@@ -154,40 +154,12 @@
     "ts3fixes: settings off: kAaa, kGhosthomeback, kZzz"
    ]
   },
-  "^ts3fixes: quitsimreset: state=[567] sims=\\d+ skipped=[1-9]": {
-   "match": [
-    "ts3fixes: quitsimreset: state=5 sims=12 skipped=12 ms=4 final",
-    "ts3fixes: quitsimreset: state=7 sims=12 skipped=3 ms=4 final"
-   ],
-   "noMatch": [
-    "ts3fixes: quitsimreset: state=9 sims=12 skipped=3 ms=4 final",
-    "ts3fixes: quitsimreset: state=6 sims=12 skipped=0 ms=4 final"
-   ]
-  },
-  "^ts3fixes: quitsimreset: state=[567] sims=\\d+ skipped=0 ": {
-   "match": [
-    "ts3fixes: quitsimreset: state=6 sims=12 skipped=0 ms=4 final"
-   ],
-   "noMatch": [
-    "ts3fixes: quitsimreset: state=6 sims=12 skipped=2 ms=4 final",
-    "ts3fixes: quitsimreset: state=4 sims=12 skipped=0 ms=4 final"
-   ]
-  },
   "^ts3fixes: quitsimreset: state=\\d+ sims=\\d+ skipped=[1-9]": {
    "match": [
     "ts3fixes: quitsimreset: state=5 sims=12 skipped=1 ms=4 final",
-    "ts3fixes: quitsimreset: state=9 sims=12 skipped=12 ms=4 final"
+    "ts3fixes: quitsimreset: state=9 sims=12 skipped=12 ms=4 first"
    ],
    "noMatch": [
-    "ts3fixes: quitsimreset: state=5 sims=12 skipped=0 ms=4 final"
-   ]
-  },
-  "^ts3fixes: quitsimreset: state=9 sims=\\d+ skipped=0 ": {
-   "match": [
-    "ts3fixes: quitsimreset: state=9 sims=12 skipped=0 ms=4 final"
-   ],
-   "noMatch": [
-    "ts3fixes: quitsimreset: state=9 sims=12 skipped=1 ms=4 final",
     "ts3fixes: quitsimreset: state=5 sims=12 skipped=0 ms=4 final"
    ]
   },
@@ -199,6 +171,76 @@
    "noMatch": [
     "ts3fixes: quitsimreset: state=9 sims=12 skipped=0 ms=4 final",
     "ts3fixes: quitsimreset: state=5 sims=12 skipped=3 ms=4 final"
+   ]
+  },
+  "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=[1-9]\\d* ms=\\d+ final$": {
+   "match": [
+    "ts3fixes: quitsimreset: state=7 sims=12 skipped=3 ms=4 final"
+   ],
+   "noMatch": [
+    "ts3fixes: quitsimreset: state=4 sims=12 skipped=3 ms=4 final",
+    "ts3fixes: quitsimreset: state=7 sims=12 skipped=0 ms=4 final",
+    "ts3fixes: quitsimreset: state=7 sims=12 skipped=3 ms=4 first"
+   ]
+  },
+  "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=0 ms=\\d+ final$": {
+   "match": [
+    "ts3fixes: quitsimreset: state=7 sims=12 skipped=0 ms=4 final"
+   ],
+   "noMatch": [
+    "ts3fixes: quitsimreset: state=4 sims=12 skipped=0 ms=4 final",
+    "ts3fixes: quitsimreset: state=7 sims=12 skipped=3 ms=4 final",
+    "ts3fixes: quitsimreset: state=7 sims=12 skipped=0 ms=4 first"
+   ]
+  },
+  "^ts3fixes: quitsimreset: state=9 sims=\\d+ skipped=0 ms=\\d+ final$": {
+   "match": [
+    "ts3fixes: quitsimreset: state=9 sims=12 skipped=0 ms=4 final"
+   ],
+   "noMatch": [
+    "ts3fixes: quitsimreset: state=4 sims=12 skipped=0 ms=4 final",
+    "ts3fixes: quitsimreset: state=9 sims=12 skipped=3 ms=4 final",
+    "ts3fixes: quitsimreset: state=9 sims=12 skipped=0 ms=4 first"
+   ]
+  },
+  "^ts3fixes: quitsimreset: state=5 sims=\\d+ skipped=0 ms=\\d+ final$": {
+   "match": [
+    "ts3fixes: quitsimreset: state=5 sims=12 skipped=0 ms=4 final"
+   ],
+   "noMatch": [
+    "ts3fixes: quitsimreset: state=4 sims=12 skipped=0 ms=4 final",
+    "ts3fixes: quitsimreset: state=5 sims=12 skipped=3 ms=4 final",
+    "ts3fixes: quitsimreset: state=5 sims=12 skipped=0 ms=4 first"
+   ]
+  },
+  "^ts3fixes: quitsimreset: state=5 sims=\\d+ skipped=[1-9]\\d* ms=\\d+ final$": {
+   "match": [
+    "ts3fixes: quitsimreset: state=5 sims=12 skipped=3 ms=4 final"
+   ],
+   "noMatch": [
+    "ts3fixes: quitsimreset: state=4 sims=12 skipped=3 ms=4 final",
+    "ts3fixes: quitsimreset: state=5 sims=12 skipped=0 ms=4 final",
+    "ts3fixes: quitsimreset: state=5 sims=12 skipped=3 ms=4 first"
+   ]
+  },
+  "^ts3fixes: quitsimreset: state=6 sims=\\d+ skipped=0 ms=\\d+ final$": {
+   "match": [
+    "ts3fixes: quitsimreset: state=6 sims=12 skipped=0 ms=4 final"
+   ],
+   "noMatch": [
+    "ts3fixes: quitsimreset: state=4 sims=12 skipped=0 ms=4 final",
+    "ts3fixes: quitsimreset: state=6 sims=12 skipped=3 ms=4 final",
+    "ts3fixes: quitsimreset: state=6 sims=12 skipped=0 ms=4 first"
+   ]
+  },
+  "^ts3fixes: quitsimreset: state=6 sims=\\d+ skipped=[1-9]\\d* ms=\\d+ final$": {
+   "match": [
+    "ts3fixes: quitsimreset: state=6 sims=12 skipped=3 ms=4 final"
+   ],
+   "noMatch": [
+    "ts3fixes: quitsimreset: state=4 sims=12 skipped=3 ms=4 final",
+    "ts3fixes: quitsimreset: state=6 sims=12 skipped=0 ms=4 final",
+    "ts3fixes: quitsimreset: state=6 sims=12 skipped=3 ms=4 first"
    ]
   }
  },
@@ -223,7 +265,7 @@
    "logRequire": {
     "^ts3native 0[.]36[.]377-v037into ": 1,
     "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
-    "^ts3fixes: quitsimreset: state=[567] sims=\\d+ skipped=[1-9]": 1
+    "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=[1-9]\\d* ms=\\d+ final$": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -275,7 +317,7 @@
    "logRequire": {
     "^ts3native 0[.]36[.]377-v037into ": 1,
     "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
-    "^ts3fixes: quitsimreset: state=[567] sims=\\d+ skipped=0 ": 1
+    "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=0 ms=\\d+ final$": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -328,7 +370,7 @@
    "logRequire": {
     "^ts3native 0[.]36[.]377-v037into ": 1,
     "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
-    "^ts3fixes: quitsimreset: state=[567] sims=\\d+ skipped=[1-9]": 1
+    "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=[1-9]\\d* ms=\\d+ final$": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -380,7 +422,7 @@
    "logRequire": {
     "^ts3native 0[.]36[.]377-v037into ": 1,
     "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
-    "^ts3fixes: quitsimreset: state=[567] sims=\\d+ skipped=0 ": 1
+    "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=0 ms=\\d+ final$": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -433,7 +475,7 @@
    "logRequire": {
     "^ts3native 0[.]36[.]377-v037into ": 1,
     "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
-    "^ts3fixes: quitsimreset: state=[567] sims=\\d+ skipped=[1-9]": 1
+    "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=[1-9]\\d* ms=\\d+ final$": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -485,7 +527,7 @@
    "logRequire": {
     "^ts3native 0[.]36[.]377-v037into ": 1,
     "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
-    "^ts3fixes: quitsimreset: state=[567] sims=\\d+ skipped=0 ": 1
+    "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=0 ms=\\d+ final$": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -538,7 +580,7 @@
    "logRequire": {
     "^ts3native 0[.]36[.]377-v037into ": 1,
     "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
-    "^ts3fixes: quitsimreset: state=[567] sims=\\d+ skipped=[1-9]": 1
+    "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=[1-9]\\d* ms=\\d+ final$": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -571,6 +613,238 @@
    "stallStackOverS": 6
   },
   {
+   "id": "quit-sim-reset-menu-off",
+   "note": "[est 12 min] quit-sim-reset-menu-off: save, main menu (state 5), load",
+   "asi": "game-copy/ts3native.asi.fvcroad-stall-1228b-steam167",
+   "iniBase": "game-copy/ts3native.ini.fvcroad-stall-1228b-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228-steam167",
+   "releaseDefaults": true,
+   "save": "Baseline-BP-Spring",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "run": {
+    "repro": "quit-sim-reset-menu-off"
+   },
+   "timeoutMin": 15,
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "^ts3native 0[.]36[.]377-v037into ": 1,
+    "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
+    "^ts3fixes: quitsimreset: state=5 sims=\\d+ skipped=0 ms=\\d+ final$": 1
+   },
+   "logForbid": {
+    "^FAIL\\b": 0,
+    "^ts3fixes: settings on: .*kMoveFinishHh(, |$)": 0,
+    "^ts3fixes: settings on: .*kSaveStackMap": 0,
+    "^ts3fixes: settings on: .*kMoveFlagKeep(, |$)": 0,
+    "savefail_ours [1-9]": 0,
+    ": already compiled": 0,
+    "^ts3fixes: settings on: .*kGhostSpawnCapTest(, |$)": 0,
+    "^ts3fixes: settings on: .*kAgingScan(, |$)": 0,
+    "^ts3fixes: settings on: .*kFamAppreciate(, |$)": 0,
+    "^ts3fixes: settings on: .*kOrphanroommate(, |$)": 0,
+    "^ts3fixes: settings on: (.*, )?kHouseboatNoDest(, |$)": 0,
+    "^ts3fixes: settings on: (.*, )?kOverwatchIgnoreSpawnProbes(, |$)": 0,
+    "^ts3fixes: settings on: (.*, )?kGhosthomeback(, |$)": 0,
+    "^ts3fixes: quitsimreset: state=\\d+ sims=\\d+ skipped=[1-9]": 0
+   },
+   "ini": {
+    "RouteAsync.LogFallbackCaller": 8,
+    "StallWatch.Enabled": 1,
+    "StallWatch.StallS": 4,
+    "StallWatch.EveryS": 10,
+    "StallWatch.Lines": 30,
+    "StallWatch.MainThread": 1,
+    "StallWatch.Managed": 16,
+    "StallWatch.Names": 1,
+    "HitchAttr.HitchMs": 4000,
+    "StallWatch.KeepNoSim": 1,
+    "StallWatch.StackKB": 1024
+   },
+   "stallStackOverS": 6
+  },
+  {
+   "id": "quit-sim-reset-menu-on",
+   "note": "[est 12 min] quit-sim-reset-menu-on: save, main menu (state 5), load",
+   "asi": "game-copy/ts3native.asi.fvcroad-stall-1228b-steam167",
+   "iniBase": "game-copy/ts3native.ini.fvcroad-stall-1228b-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228-steam167",
+   "releaseDefaults": true,
+   "save": "Baseline-BP-Spring",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "run": {
+    "repro": "quit-sim-reset-menu-on"
+   },
+   "timeoutMin": 15,
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "^ts3native 0[.]36[.]377-v037into ": 1,
+    "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
+    "^ts3fixes: quitsimreset: state=5 sims=\\d+ skipped=[1-9]\\d* ms=\\d+ final$": 1
+   },
+   "logForbid": {
+    "^FAIL\\b": 0,
+    "^ts3fixes: settings on: .*kMoveFinishHh(, |$)": 0,
+    "^ts3fixes: settings on: .*kSaveStackMap": 0,
+    "^ts3fixes: settings on: .*kMoveFlagKeep(, |$)": 0,
+    "savefail_ours [1-9]": 0,
+    ": already compiled": 0,
+    "^ts3fixes: settings on: .*kGhostSpawnCapTest(, |$)": 0,
+    "^ts3fixes: settings on: .*kAgingScan(, |$)": 0,
+    "^ts3fixes: settings on: .*kFamAppreciate(, |$)": 0,
+    "^ts3fixes: settings on: .*kOrphanroommate(, |$)": 0,
+    "^ts3fixes: settings on: (.*, )?kHouseboatNoDest(, |$)": 0,
+    "^ts3fixes: settings on: (.*, )?kOverwatchIgnoreSpawnProbes(, |$)": 0,
+    "^ts3fixes: settings on: (.*, )?kGhosthomeback(, |$)": 0
+   },
+   "ini": {
+    "RouteAsync.LogFallbackCaller": 8,
+    "StallWatch.Enabled": 1,
+    "StallWatch.StallS": 4,
+    "StallWatch.EveryS": 10,
+    "StallWatch.Lines": 30,
+    "StallWatch.MainThread": 1,
+    "StallWatch.Managed": 16,
+    "StallWatch.Names": 1,
+    "HitchAttr.HitchMs": 4000,
+    "StallWatch.KeepNoSim": 1,
+    "StallWatch.StackKB": 1024
+   },
+   "stallStackOverS": 6
+  },
+  {
+   "id": "quit-sim-reset-savequit-off",
+   "note": "[est 12 min] quit-sim-reset-savequit-off: save and quit to desktop (state 6)",
+   "asi": "game-copy/ts3native.asi.fvcroad-stall-1228b-steam167",
+   "iniBase": "game-copy/ts3native.ini.fvcroad-stall-1228b-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228-steam167",
+   "releaseDefaults": true,
+   "save": "Baseline-BP-Spring",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "run": {
+    "script": [
+     "quit-cycle.ts",
+     "--minutes",
+     "2",
+     "--save-name",
+     "V035Final3-smoke",
+     "--exit-s",
+     "300",
+     "--patches",
+     "{\"quitsimreset\":false}"
+    ]
+   },
+   "timeoutMin": 15,
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "^ts3native 0[.]36[.]377-v037into ": 1,
+    "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
+    "^ts3fixes: quitsimreset: state=6 sims=\\d+ skipped=0 ms=\\d+ final$": 1
+   },
+   "logForbid": {
+    "^FAIL\\b": 0,
+    "^ts3fixes: settings on: .*kMoveFinishHh(, |$)": 0,
+    "^ts3fixes: settings on: .*kSaveStackMap": 0,
+    "^ts3fixes: settings on: .*kMoveFlagKeep(, |$)": 0,
+    "savefail_ours [1-9]": 0,
+    ": already compiled": 0,
+    "^ts3fixes: settings on: .*kGhostSpawnCapTest(, |$)": 0,
+    "^ts3fixes: settings on: .*kAgingScan(, |$)": 0,
+    "^ts3fixes: settings on: .*kFamAppreciate(, |$)": 0,
+    "^ts3fixes: settings on: .*kOrphanroommate(, |$)": 0,
+    "^ts3fixes: settings on: (.*, )?kHouseboatNoDest(, |$)": 0,
+    "^ts3fixes: settings on: (.*, )?kOverwatchIgnoreSpawnProbes(, |$)": 0,
+    "^ts3fixes: settings on: (.*, )?kGhosthomeback(, |$)": 0,
+    "^ts3fixes: quitsimreset: state=\\d+ sims=\\d+ skipped=[1-9]": 0
+   },
+   "ini": {
+    "RouteAsync.LogFallbackCaller": 8,
+    "StallWatch.Enabled": 1,
+    "StallWatch.StallS": 4,
+    "StallWatch.EveryS": 10,
+    "StallWatch.Lines": 30,
+    "StallWatch.MainThread": 1,
+    "StallWatch.Managed": 16,
+    "StallWatch.Names": 1,
+    "HitchAttr.HitchMs": 4000,
+    "StallWatch.KeepNoSim": 1,
+    "StallWatch.StackKB": 1024
+   },
+   "stallStackOverS": 6,
+   "quitsGame": true
+  },
+  {
+   "id": "quit-sim-reset-savequit-on",
+   "note": "[est 12 min] quit-sim-reset-savequit-on: save and quit to desktop (state 6)",
+   "asi": "game-copy/ts3native.asi.fvcroad-stall-1228b-steam167",
+   "iniBase": "game-copy/ts3native.ini.fvcroad-stall-1228b-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228-steam167",
+   "releaseDefaults": true,
+   "save": "Baseline-BP-Spring",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "run": {
+    "script": [
+     "quit-cycle.ts",
+     "--minutes",
+     "2",
+     "--save-name",
+     "V035Final3-smoke",
+     "--exit-s",
+     "300",
+     "--patches",
+     "{\"quitsimreset\":true}"
+    ]
+   },
+   "timeoutMin": 15,
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "^ts3native 0[.]36[.]377-v037into ": 1,
+    "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
+    "^ts3fixes: quitsimreset: state=6 sims=\\d+ skipped=[1-9]\\d* ms=\\d+ final$": 1
+   },
+   "logForbid": {
+    "^FAIL\\b": 0,
+    "^ts3fixes: settings on: .*kMoveFinishHh(, |$)": 0,
+    "^ts3fixes: settings on: .*kSaveStackMap": 0,
+    "^ts3fixes: settings on: .*kMoveFlagKeep(, |$)": 0,
+    "savefail_ours [1-9]": 0,
+    ": already compiled": 0,
+    "^ts3fixes: settings on: .*kGhostSpawnCapTest(, |$)": 0,
+    "^ts3fixes: settings on: .*kAgingScan(, |$)": 0,
+    "^ts3fixes: settings on: .*kFamAppreciate(, |$)": 0,
+    "^ts3fixes: settings on: .*kOrphanroommate(, |$)": 0,
+    "^ts3fixes: settings on: (.*, )?kHouseboatNoDest(, |$)": 0,
+    "^ts3fixes: settings on: (.*, )?kOverwatchIgnoreSpawnProbes(, |$)": 0,
+    "^ts3fixes: settings on: (.*, )?kGhosthomeback(, |$)": 0
+   },
+   "ini": {
+    "RouteAsync.LogFallbackCaller": 8,
+    "StallWatch.Enabled": 1,
+    "StallWatch.StallS": 4,
+    "StallWatch.EveryS": 10,
+    "StallWatch.Lines": 30,
+    "StallWatch.MainThread": 1,
+    "StallWatch.Managed": 16,
+    "StallWatch.Names": 1,
+    "HitchAttr.HitchMs": 4000,
+    "StallWatch.KeepNoSim": 1,
+    "StallWatch.StackKB": 1024
+   },
+   "stallStackOverS": 6,
+   "quitsGame": true
+  },
+  {
    "id": "quit-sim-reset-travel",
    "note": "[est 12 min] quit-sim-reset-travel: quitsimreset on",
    "asi": "game-copy/ts3native.asi.fvcroad-stall-1228b-steam167",
@@ -590,7 +864,7 @@
    "logRequire": {
     "^ts3native 0[.]36[.]377-v037into ": 1,
     "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
-    "^ts3fixes: quitsimreset: state=9 sims=\\d+ skipped=0 ": 1
+    "^ts3fixes: quitsimreset: state=9 sims=\\d+ skipped=0 ms=\\d+ final$": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
