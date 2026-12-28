@@ -304,3 +304,14 @@ gate, docs index line, PLAN.md.
   householdexempt 6 sites: both are the changed lines (`UdFade` / `DhScrub` overloads), check and update the strings / sites.json.
 - To do: package compile; those two tests; new visitorclear cases for `AskNoHh` with mutants (leaves; selected and linked stay via
   `VcPlayer`; situation; type not ready) and the `SHAPES` rows; othersims, othersims-mover. No runs of this agent are alive.
+
+## Handoff, agent 13 (2026-12-28): WIP compiles, the listed selftests pass
+
+- Fixed: the fade scrub treated the household-less Sim it was removing as household, so interaction entries naming it stayed
+  (`sDhSelf` in DesimRefs.cs). The save's fade end now skips a selected Sim on the household-less path (DesimSave.cs); it does
+  not ask CqHousehold again, unlike what agent 12 wrote.
+- Passed: package compile; visitorclear (77 mutants), desimrefs (34/34), householdexempt (136/136), othersims (15),
+  othersims-mover (42), unloaddesim (--mutate), clearnpc (70/70), farsimbuffs (9/9).
+- Open: a household-less Sim of a not-ready type leaves by the fade (the household-less branch comes before the type-not-ready
+  hold, since OsType gets the no-household flag); only household Sims of such a type keep the lot. Confirm this is wanted.
+- Not done: played.cpp, 1.69 compile, moodlets, queues, selftest-all, gate, any game run. No runs of this agent are alive.
