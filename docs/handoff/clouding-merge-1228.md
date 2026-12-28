@@ -34,3 +34,9 @@ SwRenew later.
 
 - Selftests must run with the worktree as cwd. Native build + native `--clouded` selftest: see Checks below.
 - registry-reservations.json: the main checkout has uncommitted lines (docs/1072 and others): take only these lanes' lines.
+
+## Checks after step 3 (d2b63143a)
+- saveguard, savebarrier, saveaudit, savecomplete, directsave, travelhold, rhcloud, recloud, cloudedmovein, playpick, movefix, switchdialog: exit 0.
+- `tools/setup/build-fixes.ts`: 1.67 and EA 1.69 (`TS3_REF_DIR` as an absolute path) exit 0.
+- Native `build.cmd` (converted to CRLF, then restored; run as `.\build.cmd`): output in `C:\ts3wt\cm-native.log`. Result and the
+  `--clouded` selftest: see the merger's report; rerun after step 4 either way.
