@@ -275,7 +275,7 @@ export type StepDone = { r: any; secs: number; why: 'fixed' | 'signal' | 'cap' |
 export type Runner = 'repro' | 'prof' | 'loop' | 'reload';
 const WAIT_KEYS = 'waitUntil minS maxS sameMaxS between', BASE_KEYS = 'cmd args note setup waitS timeoutS mustMatch hollow until';
 const PROF_KEYS = `${BASE_KEYS} ${WAIT_KEYS} optional max show pausesClock tally expectLog`;
-const STEP_KEYS: Record<Runner, string> = { repro: `${BASE_KEYS} ${WAIT_KEYS} optional max show keysFromPrev expectError probe soft snapshot keep preNeed expectRefused tiers`,
+const STEP_KEYS: Record<Runner, string> = { repro: `${BASE_KEYS} ${WAIT_KEYS} optional max show keysFromPrev expectError probe soft snapshot keep preNeed expectRefused tiers retryS`,
   prof: `${PROF_KEYS} keep`, loop: `${PROF_KEYS} count`, reload: `${BASE_KEYS} soft` };
 const UNTIL_KEYS: Record<Runner, string> = { repro: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS retryOn moves modalMaxS progress naOn', prof: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS',
   loop: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS', reload: 'cmd args all everyS maxS timeoutS hollow' };
@@ -855,6 +855,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
       const st = { n: 0, rest: '' }, re = new RegExp(p.args.match); // lines copied from ts3native.log
       assert.equal(countLines(st, 'ts3fixes: recloud begun recloud:0x6C11001BA64BDAF0\r\nts3fixes: recl', re), 1);
       assert.equal(countLines(st, 'oud begun recloud:0x6C11001BA64BDAF0\nts3fixes: pagein-cost lot=0x7D6F001A00D62480 objects=1\n', re), 2, 'split line once, other lines not');
+      assert.equal(countLines({ n: 0, rest: '' }, 'ab\ncd', /cd/), 0, 'an unfinished line waits');
     }
     // notEquals (npcloopexit-venue arrival: the lot is not the one the Sim started on); a missing or null value (in transit) is not "another lot"
     assert.equal(condMet({ path: 'lot', notEquals: 'Home' }, 'Hogan\'s'), true);

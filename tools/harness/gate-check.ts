@@ -180,10 +180,10 @@ export async function runPool<T>(items: T[], jobs: number, one: (x: T) => Promis
 }
 
 // slot: a machine-wide heavy slot (selftest-lock.ts acquireHeavy) held around each worker; a worker's whole tree dies on timeout, exit and signals
-export function dryRunner(wt: string, memo: string, timeoutMs = DRY_TIMEOUT_MS, script = 'tools/harness/queue.ts', slot?: () => Promise<() => void>) {
+export function dryRunner(wt: string, memo: string, timeoutMs = DRY_TIMEOUT_MS, script = 'tools/harness/queue.ts', slot?: () => Promise<() => void>, base?: string) {
   guardExit(releaseAll);
   const one = (q: string) => new Promise<{ ok: boolean; out: string }>(res => {
-    const p = track(spawn(process.execPath, ['--import', pathToFileURL(join(import.meta.dirname, 'dryrun-memo.ts')).href, script, q, '--dry-run'], { cwd: wt, windowsHide: true, env: { ...process.env, TS3_DRYRUN_MEMO: memo } }));
+    const p = track(spawn(process.execPath, ['--import', pathToFileURL(join(import.meta.dirname, 'dryrun-memo.ts')).href, script, q, '--dry-run'], { cwd: wt, windowsHide: true, env: { ...process.env, TS3_DRYRUN_MEMO: memo, ...(base && { TS3_AUDIT_BASE: base }) } }));
     try { if (p.pid) setPriority(p.pid, constants.priority.PRIORITY_LOW); } catch { /* best effort */ }
     let out = '', late = false; p.stdout.on('data', d => out += d); p.stderr.on('data', d => out += d);
     const t = setTimeout(() => { late = true; killTree(p.pid!); }, timeoutMs);
@@ -304,14 +304,77 @@ export const runChecks = (c: Ctx): Row[] => [checkSelftest(c), checkMutation(c),
 const WAIVER_BRANCH = 'merge/third-fold-1223';
 // Only runs owed on these gate tools are waived: a survivor, or a finding on any other file, keeps the whole row FAIL.
 const WAIVER_FILES = ['tools/harness/gate-check.ts', 'tools/pr-preflight.ts', 'tools/selftest-all.ts'];
+// v0.3.7 merge only (Rodney 2026-12-27): files whose record is missing because of v0.3.7's own changes. Not listed, so still owed:
+// files changed only by conflict resolution or gate-row fixes (BurntTileFloorCore, FarSceneCore, apply-tuning-gate, clock-hour-core).
+const V037_BRANCH = 'merge/v037-into-master-1227';
+const V037_FILES = [
+  'mods/ts3fixes/src/AgeUpAbortCore.cs',
+  'mods/ts3fixes/src/BartenderCountCore.cs',
+  'mods/ts3fixes/src/BoobyTrapSnitchCore.cs',
+  'mods/ts3fixes/src/CareerEventCore.cs',
+  'mods/ts3fixes/src/CelFix1214Core.cs',
+  'mods/ts3fixes/src/DaycareFix1215Core.cs',
+  'mods/ts3fixes/src/DesignerCookMetricCore.cs',
+  'mods/ts3fixes/src/DiscSkillThrowCore.cs',
+  'mods/ts3fixes/src/EaCachesCore.cs',
+  'mods/ts3fixes/src/FairyFix1215Core.cs',
+  'mods/ts3fixes/src/FirewalkSkillCore.cs',
+  'mods/ts3fixes/src/GhostHunterFix1215Core.cs',
+  'mods/ts3fixes/src/GhostLifeCore.cs',
+  'mods/ts3fixes/src/HouseboatNoDestCore.cs',
+  'mods/ts3fixes/src/IdentitySerialCore.cs',
+  'mods/ts3fixes/src/ImaginaryFriendFix1215Core.cs',
+  'mods/ts3fixes/src/InUseSweepCore.cs',
+  'mods/ts3fixes/src/JazzParamRemapCore.cs',
+  'mods/ts3fixes/src/NullSimGuardCore.cs',
+  'mods/ts3fixes/src/ObjFailMemoCore.cs',
+  'mods/ts3fixes/src/OppFix1215Core.cs',
+  'mods/ts3fixes/src/OutfitIdxSyncCore.cs',
+  'mods/ts3fixes/src/OverwatchProbeCore.cs',
+  'mods/ts3fixes/src/PanicDrownTimerCore.cs',
+  'mods/ts3fixes/src/PerformerFix1216Core.cs',
+  'mods/ts3fixes/src/PetSaveChessCore.cs',
+  'mods/ts3fixes/src/RegRoleNullCore.cs',
+  'mods/ts3fixes/src/ResortWorkerMotiveCore.cs',
+  'mods/ts3fixes/src/SaveStaleFlag1216Core.cs',
+  'mods/ts3fixes/src/SeasonsFix1215Core.cs',
+  'mods/ts3fixes/src/ShowFix1215Core.cs',
+  'mods/ts3fixes/src/SpellChanceCore.cs',
+  'mods/ts3fixes/src/TraitWeightsCore.cs',
+  'tools/check-docs-code.ts',
+  'tools/ea-ini.ts',
+  'tools/harness/build-agent.ts',
+  'tools/harness/fix-repro-check.ts',
+  'tools/harness/fixes-require.ts',
+  'tools/harness/gate-check.ts',
+  'tools/harness/queue.ts',
+  'tools/harness/repro-loop.ts',
+  'tools/harness/repro.ts',
+  'tools/harness/rewind-smoke.ts',
+  'tools/harness/save-matrix.ts',
+  'tools/harness/setup-retry.ts',
+  'tools/harness/walk-target.ts',
+  'tools/selftest-all.ts',
+  'tools/selftest-trace.ts',
+  'tools/setup/build-fixes.ts',
+  'tools/static/check-live-map.ts',
+  'tools/swap-stack-audit.ts',
+  'tools/waiting-hook-locals.ts',
+  // Changed after the list above was made; approved by Rodney 2026-12-27 for this merge only: "Great merge it. Skip mutant"
+  'tools/builds.ts',
+  'tools/harness/audit/pins.ts',
+  'tools/harness/test-audit.ts',
+];
 export function applyWaiver(rows: Row[], w: any, branch: string, head: string): Row[] {
-  const good = branch === WAIVER_BRANCH && w?.check === 'mutation' && w.branch === branch && w.sha === head && w.who && w.date && w.reason;
+  const files = branch === WAIVER_BRANCH ? WAIVER_FILES : branch === V037_BRANCH ? V037_FILES : [];
+  const good = files.length > 0 && w?.check === 'mutation' && w.branch === branch && w.sha === head && w.who && w.date && w.reason;
   const file = (d: string) => d.split(': ')[0];
-  const owed = (d: string) => WAIVER_FILES.includes(file(d)) && /: (no mutation record|the mutation record is stale)/.test(d);
+  const owed = (d: string) => files.includes(file(d)) && /: (no mutation record|the mutation record is stale)/.test(d);
   // mutant: ["waiver covers any file", "r.detail.every(owed)", "true"]
   return rows.map(r => good && r.check === 'mutation' && r.status === 'FAIL' && r.detail.every(owed) ? { check: r.check, status: 'WAIVED', detail: [`waived by ${w.who} on ${w.date}: ${w.reason}`, ...r.detail.map(d => `not run: ${file(d)}`)] } : r);
 }
 const waiverNote = (root: string, sha: string): any => { try { return JSON.parse(git(root, 'notes', '--ref=waivers', 'show', sha)); } catch { return undefined; } };
+
 
 // ---------------------------------------------------------------- real repo wiring
 const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 28 });
@@ -388,7 +451,7 @@ function build(root: string, branch: string, base: string, allQueues = false, jo
     prefetch: async qs => {
       const wt = worktreeOf(root, branch);
       if (!wt) { for (const q of qs) dry.set(q, { ok: false, out: `no worktree has ${branch} checked out: cannot dry-run ${q}` }); return; }
-      const run = dryRunner(wt, join(main, 'probe-out', 'gate-memo'), DRY_TIMEOUT_MS, 'tools/harness/queue.ts', () => acquireHeavy(main, `gate-check ${slugOf(branch)}`));
+      const run = dryRunner(wt, join(main, 'probe-out', 'gate-memo'), DRY_TIMEOUT_MS, 'tools/harness/queue.ts', () => acquireHeavy(main, `gate-check ${slugOf(branch)}`), base);
       await runPool(qs, jobs, async q => { const t0 = Date.now(), r = await run(q); dry.set(q, r); if (Date.now() - t0 > 60_000) console.error(`slow dry-run ${Math.round((Date.now() - t0) / 1000)} s: ${q}`); });
     },
     audit: () => { const wt = worktreeOf(root, branch); return wt ? gateAudit(wt, base, allQ.filter(q => qtext().get(q)?.includes('"saveMatrix"')).map(q => join(wt, q))) : { status: null, out: `no worktree has ${branch} checked out: cannot run test-audit --at gate` }; },
@@ -589,6 +652,10 @@ async function selfCheck() {
     const row = checkBuild(mk({ queuesToRun: () => names, dryRun: q => got.get(q)! }));
     ok(row.status === 'FAIL' && row.detail.length === 2 && row.detail[0].startsWith('bad1:') && row.detail[1].startsWith('bad2:'), 'the two failing dry-runs, and only they, fail the row');
     const hung = await dryRunner(d, join(d, 'memo'), 1500, 'q.ts')('hang'); ok(!hung.ok && hung.out.includes('killed after'), 'a hung dry-run fails');
+    // the dry-run audit judges against the gate's --base (env: an older lane's queue.ts ignores it); none given = unset
+    writeFileSync(join(d, 'base.ts'), "console.log(`base=${process.env.TS3_AUDIT_BASE ?? 'unset'}`);");
+    const seen = async (b?: string) => (await dryRunner(d, join(d, 'memo'), 60_000, 'base.ts', undefined, b)('q')).out.trim();
+    ok(await seen('abc123') === 'base=abc123' && await seen() === 'base=unset', 'the gate base reaches the dry-run');
     // machine-wide cap: a slot of a dead pid is reclaimed, at most n workers at once whatever runs them, none left holding a slot
     mkdirSync(join(d, 'heavy'), { recursive: true }); writeFileSync(join(d, 'heavy', 'slot-0'), JSON.stringify({ pid: spawnSync(process.execPath, ['-e', '0'], { windowsHide: true }).pid, worktree: 'dead', start: new Date().toISOString() }));
     let n2 = 0, peak2 = 0; const capped = dryRunner(d, join(d, 'memo'), 60_000, 'q.ts', async () => { const rel = await acquireHeavy(d, 'sc', 20_000, { file: join(d, 'heavy'), n: 2, pollMs: 50 }); peak2 = Math.max(peak2, ++n2); return () => { n2--; rel(); }; });
@@ -641,6 +708,11 @@ async function selfCheck() {
     ok(st(w, b, 'c'.repeat(40)) === 'FAIL,FAIL', 'other sha refused');
     ok(st(w, 'merge/other') === 'FAIL,FAIL' && st({ ...w, branch: 'merge/other' }, 'merge/other') === 'FAIL,FAIL', 'other branch refused');
     ok(st(undefined) === 'FAIL,FAIL' && st({ ...w, who: '' }) === 'FAIL,FAIL' && st({ ...w, check: 'review' }) === 'FAIL,FAIL', 'no note, unsigned note, other row: refused'); }
+  { const h = 'a'.repeat(40), f = 'tools/harness/queue.ts';
+    const st = (branch: string, path: string) => applyWaiver([{ check: 'mutation', status: 'FAIL', detail: [`${path}: no mutation record`] }], { check: 'mutation', branch, sha: h, who: 'x', date: 'd', reason: 'r' }, branch, h)[0].status;
+    ok(st(V037_BRANCH, f) === 'WAIVED', 'v0.3.7 merge: a listed file is waived');
+    ok(st(V037_BRANCH, 'mods/ts3fixes/src/FarSceneCore.cs') === 'FAIL', 'v0.3.7 merge: an unlisted file blocks');
+    ok(st('merge/other', f) === 'FAIL', 'v0.3.7 merge: another branch with a listed file blocks'); }
   // mutant-left (docs/1015 12-12)
   ok(checkMutantLeft([{ path: 'a.ts', texts: ['x = 2\r\n', undefined] }], new Set([textHash('x = 2\n')]), []).status === 'FAIL', 'a file equal to a recorded mutant FAILs (CRLF-blind)');
   ok(checkMutantLeft([{ path: 'a.ts', texts: ['x = 1\n'] }], new Set([textHash('x = 2\n')]), []).status === 'PASS', 'other content passes');

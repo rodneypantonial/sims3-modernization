@@ -485,6 +485,7 @@ namespace Ts3Fixes
 
         static void CbWorldLoaded(object sender, EventArgs e)
         {
+            SsfWorldLoaded();   // docs/2074 (SaveStaleFlag1216.cs)
             sCbChecked = false; sCbMarkedWorld = null; sCbWorldStarted = false; SpTravelHook(); SmWorldLoaded();   // docs/370 §161 season log
             RcWorldLoaded();   // re-cloud (CloudedRecloud.cs): this world's state starts empty
             try { HmLoad(); } catch (Exception) { }   // docs/2016: household Sims' visits are followed from here on

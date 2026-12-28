@@ -9,9 +9,11 @@ mkdirSync(out, { recursive: true });
 execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'ClearNpcTest.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'ClearNpcCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'StashBook.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit', timeout: 20000 });
 // the wiring
+// LF whatever the checkout: two mutants span lines
+const lf = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8').replace(/\r\n/g, '\n');
 // the checks over the sources, `over` = a mutated file
 const shapes = (over: Record<string, string> = {}): [string, boolean][] => {
-const src = (f: string) => over[f] ?? readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
+const src = (f: string) => over[f] ?? lf(f);
 const sb = src('CloudedSaveBarrier.cs'), ps = src('PetStock.cs'), ds = src('DesimSave.cs'), cn = src('ClearNpc.cs'), hr = src('HeldRefs.cs'), ph = src('PlayedHouseholds.cs');
 const repair = ds.slice(ds.indexOf('static bool DsRepair('), ds.indexOf('static void DsCareer('));
 // every text is there exactly once, each after the one before
@@ -198,7 +200,7 @@ for (const [n] of bad) console.log('FAIL source shape: ' + n);
 console.log(`clearnpc source shape: ${shape.length - bad.length}/${shape.length}`);
 let killed = 0;
 for (const [n, f, a, b] of mutants) {
-  const t = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
+  const t = lf(f);
   if (t.includes(a) && shapes({ [f]: t.replaceAll(a, b) }).some(([, ok]) => !ok)) killed++; else console.log('FAIL mutant lives: ' + n);
 }
 console.log(`clearnpc wiring mutations killed ${killed}/${mutants.length}`);

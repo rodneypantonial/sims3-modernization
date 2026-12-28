@@ -135,3 +135,82 @@ moves, so "nearest lot first" holds only for the first ask (not zeroed: that wou
    g. Nice: farwalk-street-sv wait maxS 90 to 180.
 3. Dry-run, commit, selftest-all last (fail, timeout, unlisted, pureViolations all 0), then gate (not this agent).
 The selftest-all started on 374f4a1d85 was stopped; no runs alive.
+
+## State 7 (2026-12-28, bounding one call: analysis done, no code changed; stopped on context)
+**Why one call is slow** [verified, disassembly of game-copy/bin/TS3W.exe]. icall table at 0x11624ec is (func, name):
+`World_FindPlaceOnRoadOffScreen` = 0x78b680 -> 0xc7cb70 -> 0xc7bf70. 0xc7bf70 lists candidate road points from nearby
+streets, then in two passes (call sites 0xc7c6e3 and 0xc7c9d5) plans one whole route (0x82c6e0) PER candidate until one
+succeeds. No cap on plans or time; only the candidate list bounds it (`distance` filters it). A start no route reaches
+fails every plan (about 400-800 ms each on Bridgeport: 29 = 12.1 s). So FarWalk, FarSchoolBus, EventCrowd and VhomeFadeWalk
+can all hit it [verified path; which options/radii hit it in game is inferred].
+
+**Option A (preferred, managed, not built).** Replace only the body of `FarRoadAsk` (FarWalk.cs) with
+`World.FindPlacesOnRoad(null, null, p, option, count, separation, out pos, out rot)` (IC 0x78b4a0 -> 0xc7b5c0) and keep
+only points within `m` of p. Direct-call walk from 0x78b4a0 (677 functions) never reaches the planner [verified, direct
+calls only; virtual calls not followed]; EA places Sims from it unchecked (BinCommon.cs:770). The five callers stay as they
+are (empty = their existing "no spot"); EA and Steam both work, no asi. Put the distance filter in FarWalkCore.cs with a
+test and `// mutant:` lines; farwalk/run.ts pins `FindPlaceOnRoadOffScreen(` in FarRoadAsk (lines 44-45), change it.
+Costs: (1) no routability check: a point on a disconnected road can be returned; check what a failed route does in
+FarWalk.FwkBring, the school-bus drive and VfwWalkHere (which fades anyway). (2) Its own cost is unmeasured (keep the hold,
+log us). (3) What it returns far from any road, and for count/separation, is not read (0xc7b5c0, 653 instructions).
+
+**Option B (native, exact routability).** Patch the two call sites 0xc7c6e3 / 0xc7c9d5 only: after ~300 ms inside one IC
+call, skip the plan and leave the route empty (check that 0xc7c6e8..0xc7c70b then rejects the candidate), so it ends "no
+spot"; no other plan is touched. Worst case about 300 ms + one plan (785 ms seen) = about 1.1 s. Costs: new asi, a flag set
+by native_set around our ask (else EA's own callers change too), EA 1.69 addresses needed (0 = off there).
+The older PlanDeadline exits are not usable as is: a plan with a null proxy has unknown scope and is not cut (29 over cap).
+
+## State 8 (2026-12-28, option A built)
+f29f7f5d00: `FarRoadAsk` asks `World.FindPlacesOnRoad` (64 points, 4 m [inferred]) and keeps points within `m` that
+`UfPosUnseen` calls unseen; nothing kept = "no spot". `NextCursor` removed: a road cursor never steps back to a point.
+Set `fvcroad-stall-1228b-steam167` (new ts3fixes; asi, ini, ts3agent = bytes of the -1228- set). farview, farwalk,
+eventcrowd, farschoolbus pass; new mutant line `road point: radius ignored` not run. No EA ts3fixes (Lenovo).
+Unreachable point: FwkBring lease 3 min; EventCrowd Sim 2 sim h; bus kHardUs 8 real min; VfwWalkHere plans first, then
+EA's fade; SfwWalkOff alarm then fade; FarSimSearch places the Sim there, no own timeout (I-883-4, open). The per-ask cost
+is `farroad: ask m=.. kept=.. us=..` (I-883-3). "kept=0" also means all points on screen.
+Left: review of the new head, selftest-all, then gate. Mutants at the fold.
+Queue repinned to -1228b- (auto-repin 1 OK), dry run exit 0, not started. No runs of this agent are alive.
+
+## State 9 (2026-12-28, queue forbids tightened; no mods/ or native/ change, no build)
+Queue: both `sync burst` forbids now fail at 1 s (`plans \d{4,} ms`; were 2 s against a note saying 1 s; no normal load frame
+of 1 s or more is on record). New forbid in all 6 jobs: `farroad: ask m=.. kept=.. us=\d{6,}` (one ask of 100 ms or more).
+Matching lines, syncroute-caller-1227 logs: failing run first 8, frame 1; bornoff run 0, 0. Dry run exit 0, not started.
+Limit: the `farroad: ask` line has a cap of 100 per process (`kFwkLogCap`, FarWalk.cs:304, never reset), so later asks of
+100-499 ms are not seen. Asks of 500 ms or more still log the uncapped `road searches took` line, forbidden from 2000 ms.
+
+Open minors from the rule review:
+- UnseenTraffic.cs:238 and :244 still use EA's unbounded road search (follow-up).
+- EcSpot users FarGroup.cs:104, FarScene.cs:210, FarSceneYard.cs:180 get unchecked points.
+- FarSchoolBus.cs:946 test aim can false-fail `^aimed:`.
+- Mutant `road point: radius ignored` still to run at the fold.
+
+Left: selftest-all on the head, push, gate.
+
+## State 10 (2026-12-28, first live run and narrowed check; no mods/ or native/ change, no build)
+Run of 98610b671d: sv-farviewcars-road PASS, v037-plain-fireblastbake-steam PASS, smoke-sv-steam and smoke-bp-steam FAIL on the
+`sync burst frame` forbid only (all steps done, agent answered throughout). sv-farwalk-street and sv-farschoolbus-road: no row.
+Why the chain ended (chain log, UTC): at 20:44:16, during the sv-farwalk-street world load, the child repro exited with code 143
+(killed; sender not logged) and the chain pid was gone. Auto-resume at 20:45:03 failed preflight (`agentPackage ... not
+registered in builds.json`, after a propagate ENOENT with the worktree path doubled) and ended exit=4. No 33.2% CPU line was
+found in the chain or queue logs; recorded load: bp job 11.1% other CPU (node 7.9, grep 4.1, logioptionsplus_agent 0.2), NOT comparable.
+
+Why the check was narrowed: the two bursts (sv 1475 ms / 557 plans, bp 4802 ms / 670 plans) fell in the save/reload, their
+printed callers are IsPointSafelyRoutable.Test or Sim.IsInSafeLocation > RoutableCheck > SemRoutable > SemPlan >
+Route_PlanFromPoint, none names FindPlaceOnRoad, and the `farroad: ask` lines read are under 1 ms. Both `sync burst` forbids (first, frame) are now two
+each: lines naming FindPlaceOnRoad from 1 s, and any caller from 10 s. Rerun queue: fvcroad-stall-1228-rerun1 (4 jobs).
+Limits: the frame line prints the top 3 callers, and plans are named only once the frame passes 1 s (or one plan is over cap or
+>= 300 ms), so up to about 1 s per frame has no caller (sv: 998 ms of 1475, bp: 984 ms of 4802). A road share there, or below
+third place, is not seen by the name check.
+
+Open follow-up (NOT fixed by this lane): the 1.5 s (sv) and 4.8 s (bp) sync route bursts in save/reload are real stalls with
+another cause. No baseline. First test: `spotedgememo` off/on comparison (SpotEdgeMemo.cs:203).
+On the rerun, report every 1-10 s burst by other callers from the logs, also when the job passes.
+
+## State 11 (2026-12-28, rerun NOT started; agent stopped on context)
+Gate of 9a520d2941: exit 2, one FAIL: `selftest`, no stamp for tree 7f501b5586. selftest-all had reported 270 PASS, 0 FAIL, but
+the worktree held the chain's uncommitted records (change ledger, ai-usage), likely why the stamp did not match [inferred].
+All other rows PASS or WARN (build+queues: 278 dry runs ok). preflight.ts on the rerun1 queue: no failure.
+The gate takes about 24 min: give it `timeout 3600` or more, in the background.
+Left: on a clean tree `node tools/selftest-all.ts`, gate-check (check pureViolations), on PASS
+`cd C:/ts3wt/fvcroad-stall-1228 && TS3_PROPAGATE=0 node tools/harness/chain.ts start fvcroad-stall-1228-rerun1 C:/ts3wt/fvcroad-stall-1228/tools/harness/queues/fvcroad-stall-1228-rerun1.json`,
+confirm the first job's build check and world load. About 30 min of game time for the 4 jobs [inferred].

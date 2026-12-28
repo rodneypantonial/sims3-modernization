@@ -34,10 +34,10 @@ namespace Ts3Fixes
     // DrHeld (pause, save, travel, CAS, build). Household, selected and unknown scope: never picked (EcMay / LgT4 use
     // IsPlayerDesc), re-checked with IsPlayerSim after the make, before any push (K player must be 0). HouseholdToo is not read.
     // Nothing goes into a save: the lease table and the view state live in memory, dropped when the far model is replaced
-    // and when both switches are off. Counters 9860-9883 (kFwkSlots, docs/registry.md `fixes-9860`, PR #3 question 1): FarWalkCore.K slot i.
+    // and when both switches are off. Counters 119153-119176 (kFwkSlots, docs/registry.md `fixes-119153`, PR #3 question 1): FarWalkCore.K slot i.
     public static partial class Fixes
     {
-        const int kFwkSlots = 9860, kFwkLogCap = 100;
+        const int kFwkSlots = 119153, kFwkLogCap = 100;
         static readonly FarWalkCore sFwk = new FarWalkCore();
         static readonly FarWalkCore.ViewTracker sFvr = new FarWalkCore.ViewTracker();
         static readonly Dictionary<ulong, FwkLease> sFwkLeases = new Dictionary<ulong, FwkLease>();

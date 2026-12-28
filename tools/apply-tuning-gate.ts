@@ -23,6 +23,8 @@ const SWITCH_READERS = ['ShortcutOn', 'ShortcutOnSlow', 'SwDefault'];
 const LOG_ONLY = 'a log line only: the hook goes in unconditionally and reads its switch per call; the line names the switches for tools/static/check-live-map.ts';
 const ALLOW: Record<string, string> = {
   'Fixes.ApplyCleanDefer switch': LOG_ONLY,
+  'Fixes.ApplyBcastOrder switch': 'the hook goes in unconditionally; the first and every 64th call re-read the switch',
+  'Fixes.Fy15Repair switch': 'no-op in Apply, on or off: the pristine arrays are cloned from the live ones just before',
   'Fixes.ApplySeatClash switch': LOG_ONLY,
   'Fixes.ApplyMopClaim switch': LOG_ONLY,
   'Fixes.ApplyFamilyBath switch': LOG_ONLY,
@@ -107,6 +109,8 @@ export function tunables(text: string): Set<string> {
   return new Set([...text.matchAll(/\[Tunable[^\]]*\][^;=]*?\b(k\w+)\s*[=;]/g)].map((m) => m[1]));
 }
 
+// mutant: ["deferred bodies counted", "const body = dropDeferred(m.body);", "const body = m.body;"]
+// mutant: ["tunable reads ignored", "if (tun.has(r[0]))", "if (false)"]
 // static methods reached from the roots by direct calls, and the tunables each of them reads
 export function scan(ms: Method[], tun: Set<string>, roots: string[], sw = new Map<string, string>()): { reached: string[]; findings: Finding[] } {
   const byName = new Map<string, Method[]>();

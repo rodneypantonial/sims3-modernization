@@ -172,7 +172,7 @@ namespace Ts3Fixes
         // One sample: true once a settled view with a road has had no car on screen for kEmptyUs; the clock then starts again,
         // so one trigger per 30 s at most.
         // mutant: ["cars: a car does not reset", "carsOnScreen > 0", "false"]
-        // mutant: ["cars: retrigger at once", "            mEmptySinceUs = nowUs;\n            return true;", "            return true;"]
+        // mutant: ["cars: retrigger at once", "            mEmptySinceUs = nowUs;", ""]
         public bool CarTick(bool settled, int carsOnScreen, long nowUs)
         {
             if (!settled || !mRoad || carsOnScreen > 0) { mEmptySinceUs = -1; return false; }
