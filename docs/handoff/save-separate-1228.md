@@ -18,4 +18,5 @@ uncommitted selftest edits in save-join-1228; merge its commits before building 
 5. `SaveSwKeep` arm can be consumed by another save's info step if one slips between arm and write (not seen possible on the sim thread).
 6. Move: brief said "goes ahead unsaved with the notice", design says new name. Built: new name first, unsaved only if that fails.
    A retry whose write fails for another reason (full disk) also clears the move mark, so the move goes on.
-7. Mutation markers added have not been run. 1.69 compile: see the report.
+7. Mutation markers added have not been run. Compile 1.67 and 1.69, savebarrier, saveguard, directsave: PASS.
+8. saveguard now expects "new name, else told" in NotOver and three cases; SgNotWritten also needs CloudedSaveGuardCore.Separate.
