@@ -2940,6 +2940,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     const u8 had75 = CL_RB(lot + 0x75);
     DWORD r = 0;
     u8 ctxOk = 0;
+    LONGLONG tq[6] = { ClQpc() };  // recloud-write line: lot save, table save, teardown, read-back + CRC, rename + header, rest
     bool cycleOpen = true, wrote = false;
     __try {
         CL_RB(lot + 0x75) = 0;  // no group record in a page (docs/016 §6.4): EA writes it only when lot+0x75 is set
@@ -2948,11 +2949,13 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
         if (slot != CL_LOT_SAVE) Log("clouded: recloud lot vtable +0x28 is 0x%08X, not 0x%08X (another module's hook; called as it is)", slot, CL_LOT_SAVE);
         g_clOmitted = 0, g_clOmitLot = listed ? id : 0;
         r = CL_T3(slot, lot, g_clOut.ctx, g_clOut.table_, g_clOut.set);
+        tq[1] = ClQpc();
         g_clOmitLot = 0;
         CL_RB(lot + 0x75) = had75;
         cycleOpen = CL_RB(g_clOut.script + 0x41) != 0;
         g_clStep = "recloud resource table save", CL_T5(CL_TAB_SAVE, g_clOut.table_, g_clOut.ctx, CL_TABLE_GROUP, (DWORD)id, (DWORD)(id >> 32), 0);
         ctxOk = g_clOut.ctx[0x14];
+        tq[2] = ClQpc();
         wrote = true;
     } __finally {  // also when a fault unwinds through here
         g_clOmitLot = 0;
@@ -2960,6 +2963,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
         ClOutTear(wrote);
         if (!wrote) DeleteFileW(g_clOut.temp);
     }
+    tq[3] = ClQpc();
     if (cycleOpen) {
         Log("clouded: recloud out-fail lot=0x%016I64X EA's script save cycle did not end (ended by teardown)", id);
         DeleteFileW(g_clOut.temp);
@@ -2977,6 +2981,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     if (p) ClDbpf(p, len, CL_T_SCRIPT, 1, &script);
     const DWORD crc = p ? ClCrc32(p, len) : 0;
     free(p);
+    tq[4] = ClQpc();
     const char* bad = entries < 0 || !objs || !script ? "not a complete package" : g_clSetN >= CL_MAX ? "set full" : NULL;  // Atlas OutWrite's check
     if (bad) {
         Log("clouded: recloud out-fail lot=0x%016I64X %s (save 0x%X ctx %d, %d resources, object list %lu bytes, script stream %lu bytes)", id, bad, r & 0xFF, ctxOk, entries, objs, script);
@@ -2998,6 +3003,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
         DeleteFileW(g_clOut.page);
         return -23;
     }
+    tq[5] = ClQpc();
     // before the row: a page whose row is valid has its list, or none (unknown). Read off the lot, which is still loaded.
     const int onLot = ClLotObjectsInto(lot, (ClU64*)(g_clIdsBuf + sizeof(ClIdsHdr)), CL_IDS_MAX);
     if (!ClIdsWrite(g_clOut.page, id, g_clOut.gen, crc, onLot))
@@ -3018,6 +3024,8 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     InterlockedIncrement(&g_clPagesW);
     Log("clouded: recloud page-written lot=0x%016I64X gen=%lu objects=%d census=%08lx bytes=%lu crc=%08lx%s page files written %ld read %ld left=%d", id, g_clOut.gen, count, census, len, crc,
         sameOk ? " same" : "", (long)g_clPagesW, (long)g_clPagesR, g_clSetN);
+    Log("clouded: recloud-write lot=0x%016I64X us lotsave=%lu tablesave=%lu teardown=%lu readcrc=%lu publish=%lu rest=%lu", id, ClUs(tq[1] - tq[0]), ClUs(tq[2] - tq[1]),
+        ClUs(tq[3] - tq[2]), ClUs(tq[4] - tq[3]), ClUs(tq[5] - tq[4]), ClUs(ClQpc() - tq[5]));
     if (keeps) Log("clouded: recloud keep-row lot=0x%016I64X kept=%d (docs/1003: kept objects stay live, page-in twins their records)", id, ClKeptCount(id));
     return 0;
 }
