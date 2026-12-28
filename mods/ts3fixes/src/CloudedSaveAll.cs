@@ -20,6 +20,9 @@ namespace Ts3Fixes
     {
         public const long kRetryUs = 60000000L;   // a lot refused "desim in flight (retry)" is tried again for up to 60 s
 
+        // docs/370 §247: clouding implies save-complete while kCloudedNoEmptyLot is on, else EA writes the out lots empty
+        public static bool On(bool born, bool complete, bool noEmptyLot) { return born && (complete || noEmptyLot); }
+
         // what to do with one lot after its re-cloud op answered: 0 re-clouded, 1 stays in (refused or failed), 2 try again later
         public static int After(string answer, long firstUs, long nowUs)
         {
@@ -68,7 +71,7 @@ namespace Ts3Fixes
 #if !SAVEALL_TEST
     public static partial class Fixes
     {
-        static bool ScOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedSaveComplete; }
+        static bool ScOn() { return SaveAllCore.On(ShortcutOn("cloudedborn"), Instantiator.kCloudedSaveComplete, Instantiator.kCloudedNoEmptyLot); }
 
         static readonly List<ulong> sScQueue = new List<ulong>();
         static readonly Dictionary<ulong, long> sScFirst = new Dictionary<ulong, long>(), sScDue = new Dictionary<ulong, long>();

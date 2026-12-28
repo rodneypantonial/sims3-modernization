@@ -653,7 +653,8 @@ namespace Ts3Fixes
         static void SgLoadLine()
         {
             if (!ShortcutOn("cloudedborn")) return;
-            string s = "save-guard: kCloudedSaveRefuseShort=" + (Instantiator.kCloudedSaveRefuseShort ? "1 (short lot: every save refused)" : "0 (short lot: refused once, then written)");
+            string s = "save-guard: kCloudedSaveRefuseShort=" + (Instantiator.kCloudedSaveRefuseShort ? "1 (short lot: every save refused)" : "0 (short lot: refused once, then written)")
+                + " kCloudedNoEmptyLot=" + (Instantiator.kCloudedNoEmptyLot ? 1 : 0) + " complete=" + (ScOn() ? 1 : 0);
             ShortcutLog(s); DiagLine(s);
             if (ScOn()) return;
             string l = "save-guard: ERROR kCloudedSaveComplete is OFF: lots that are clouded at a save are not paged in, the save is not complete without this mod. Set it to True.";

@@ -9,6 +9,11 @@ static class SaveCompleteTest
     static void Main()
     {
         const long t = 1000000000L;
+        // docs/370 §247: On(clouding, kCloudedSaveComplete, kCloudedNoEmptyLot)
+        Check(SaveAllCore.On(true, false, true), "clouding on, save-complete off: a save pages in");
+        Check(SaveAllCore.On(true, true, true) && SaveAllCore.On(true, true, false), "save-complete on: pages in as before");
+        Check(!SaveAllCore.On(true, false, false), "both switches off: as before the fix");
+        Check(!SaveAllCore.On(false, true, true) && !SaveAllCore.On(false, false, true), "clouding off: nothing pages in");
         Check(SaveAllCore.After("recloud: recloud out lot=0x0908001D21C2C960 objects=40 census=0x1 same=1", t, t) == 0, "re-clouded answer");
         Check(SaveAllCore.After("recloud: FAIL drop recloud out lot=0x0908001D21C2C960 objects=40", t, t) == 1, "a failed drop is not re-clouded");
         Check(SaveAllCore.After("recloud: recloud refused lot=0x09 : near the selected Sim", t, t) == 1, "refused stays in");

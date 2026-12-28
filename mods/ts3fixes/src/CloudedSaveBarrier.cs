@@ -82,7 +82,7 @@ namespace Ts3Fixes
         }
 
         // 3.3 policy: which out lot pages in during settle. F (deferred save-load lot) always; a changed re-clouded page always
-        // (re-cloud D3); born and re-clouded lots in save-complete mode only (kCloudedSaveComplete), else they stay out as rows
+        // (re-cloud D3); born and re-clouded lots in save-complete mode only (ScOn: clouding on and kCloudedSaveComplete or kCloudedNoEmptyLot), else they stay out as rows
         public static bool PageIn(bool complete, bool deferred, bool born, bool reclouded, bool changed)
         {
             return deferred || (reclouded && changed) || (complete && (born || reclouded));
