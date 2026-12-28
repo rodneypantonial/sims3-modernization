@@ -144,3 +144,19 @@ The "double notice / second copy" item is in the save-keep-old join section, not
 
 Next: finding 4; dead code (finding 5, stays unless its asserts go); 1.67 / EA 1.69 compile; native selftest,
 savebarrier, householdexempt, saveaudit; then selftest-all, builds.json, queue, PLAN.md, gate-check.
+
+## Finding 4 and dead code done (2026-12-28)
+
+- Finding 4 (3fad433eb): when the new-name retry fails too, `SgKeepFirst` copies the old save, or renames it when it cannot be
+  copied, then the save is written over the old name and told (`OverNotice`). Nothing is moved when EA itself refuses to save
+  or when neither copy nor rename works. Tests: `NewNameFails` in SepSaveTest.cs.
+- Dead code: `DsRefuseText` and `UnloadDesimCore.SaveRefuses` removed, with the source checks and mutant rows that only read them
+  (clearnpc, lostsim, unloaddesim). The text helpers it called (`OnceText`, `ShortText`, `RefuseText`, ...) now have tests only.
+- Native op 25, result 3: assert added beside the -2 one (clouded-test.h).
+- g0w assert, selftest.cpp:537: depends on time. The 50 ms job must still run when `CallThunk` starts; a pause of more than
+  50 ms between the poll and the call breaks it [inferred from the test code].
+- Open: a plain save (not a kept name) whose copy failed and whose new-name write then fails is still not written, only told
+  (`kSepFailed`). A player's cancel of EA's disaster question reads the same there, so a rename would be wrong without a way
+  to tell them apart.
+- Join: `git merge-tree` against f52d3f56a conflicts in CloudedSaveGuardCore.cs, CloudedSeparateSave.cs, SaveGuardTest.cs
+  and SepSaveTest.cs.
