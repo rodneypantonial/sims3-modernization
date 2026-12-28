@@ -11,8 +11,10 @@
 //   page_files {op: "intact", lot, save}    that damaged page is still there with the same bytes and its header, and Saves holds a <save>.sims3.keep-*
 //                                         copy of this run with a .nhd
 //   page_files {op: "absent", save}         fails when Saves already holds anything named <save>.sims3*
+//   page_files {op: "bad", lot}             the lot is still on the world's damaged list (bad.txt)
 //   page_files {op: "log-mark", lot}        counts the lot's page-refused lines before the reload
 //   page_files {op: "lot-back", lot, before, now}  FAIL when the lot holds fewer objects than before and no newer page-refused line reports it
+// mutant: ["a lot off the damaged list passes", "|| !readFileSync(f, 'latin1').split('\\n').includes(id)", ""]
 // mutant: ["a silently empty lot passes", "now < before && again < 1", "false"]
 // repro.ts also runs pageFilesBack at its start (a run that was killed) and from its exit handler (a FAIL exit, a game crash).
 //   node tools/harness/page-files.ts --self-test
@@ -122,6 +124,12 @@ function intact(user: string, dir: string, save: string, m: PageMark, since: num
   if (!copy) throw new Error(`page_files intact: no ${save}.sims3.keep-* copy of this run`);
   return `pagefiles intact page=${m.page.name} copy=${copy}`;
 }
+function bad(dir: string, lot: string): string {
+  if (!LOT_HEX.test(lot)) throw new Error(`page_files bad: bad lot ${JSON.stringify(lot)}`);
+  const f = join(dir, 'bad.txt'), id = lot.replace(/^0x/i, '').toLowerCase();
+  if (!existsSync(f) || !readFileSync(f, 'latin1').split('\n').includes(id)) throw new Error(`page_files bad: lot ${lot} is not on the damaged list`);
+  return `pagefiles bad ${lot} listed`;
+}
 // the damaged lot after the reload: its content is back, or the load / recloud-in refused its page again (a line newer than the mark)
 const refusals = (log: string, lot: string) => log.split(`clouded: recloud page-refused lot=0x${lot.toUpperCase()} `).length - 1;
 function lotBack(lot: string, before: number, now: number, m: PageMark, log: string): string {
@@ -164,6 +172,7 @@ export function pageFilesStep(user: string, args: { op?: string; world?: string;
       return { ok: true, result: `pagefiles away ${m.world} files=${n}` };
     }
     if (a.op === 'damage') return { ok: true, result: damage(dir, String(a.lot ?? ''), m, since) };
+    if (a.op === 'bad') return { ok: true, result: bad(dir, String(a.lot ?? '')) };
     if (a.op === 'intact') return { ok: true, result: intact(user, dir, String(a.save ?? ''), m, since) };
     if (a.op === 'back') return { ok: true, result: `pagefiles back ${m.world} files=${existsSync(`${dir}.away`) ? mergeBack(dir) : 0}` };
     throw new Error(`page_files: unknown op ${a.op}`);
@@ -205,6 +214,10 @@ if (process.argv[1]?.endsWith('page-files.ts') && process.argv[2] === '--self-te
     assert.match(step({ op: 'mark', world: 'Riverview' }).error!, /0 game folders .* any lot/, 'no lot, no new page: hollow');
     assert.equal(step({ op: 'mark', world: 'SunsetValley', lot: '0x6C11001CBF267060' }).result, 'pagefiles mark SunsetValley files=2');
     assert.equal(m.guid, g);
+    assert.match(step({ op: 'bad', lot }).error!, /not on the damaged list/);
+    put(d, 'bad.txt', '6c11001cbf267060\n');
+    assert.match(step({ op: 'bad', lot: '0x6C11001D27D24720' }).error!, /not on the damaged list/);
+    assert.equal(step({ op: 'bad', lot: '0x6C11001CBF267060' }).result, 'pagefiles bad 0x6C11001CBF267060 listed');
     for (const bad of [{ world: '..', guid: g }, { world: 'SunsetValley', guid: '..' }, { world: 'SunsetValley', guid: `${g}x` }]) assert.match(pageFilesStep(u, { op: 'away' }, bad, since).error!, /refused path/);
     // away, the load makes the folder again, back: the original wins, a new file stays
     assert.equal(step({ op: 'away' }).result, 'pagefiles away SunsetValley files=2');
