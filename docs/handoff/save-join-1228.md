@@ -307,3 +307,20 @@ Open, in order:
   the Sim is told on that path; if not, product fault.
 - saveaudit: duplicate stubs removed. Still red: "f2-travel: shipped code", "keep-travel: shipped code", savewrite mutant
   "a new-name arm refuses a trip" survives. Causes not read. Log build/save-join-1228/saveaudit.log.
+
+## Nineteenth pass (2026-12-29): town-move mark, Sim notice, stopped at the context cap
+
+- d3effd35f: a town move goes ahead when the write over fails (mark taken again, keyed by the task). Both town-move rows green.
+- Sim notice: a write that fails after a Sim could not be put back now keeps the name for SaveHook (CloudedSaveBarrier.cs
+  after the "saved anyway" warning; second/last run merged into run in CloudedSeparateSave.cs). Shape row in saveguard/run.ts
+  only; no behaviour test, no mutant line. "written over with a Sim" green.
+- Still red, SepSaveTest unedited:
+  - "nowhere to go with a Sim": old row [verified by reading]. Head refuses the first write, NewFails stops the retries before
+    any write: no write ever checks the Sim, so there is nothing to tell.
+  - "the write over fails: owed": broken setup [measured]. CloudedIc.Fail=false is overwritten by InSync, the replace goes
+    through (copy + ReplaceFailedNotice) and the write over is never reached (listed=0). run(false,false) without it reaches
+    the refused-name path but still not listed=1: not solved.
+- Preview 8cb94ce3c does not have the town-move fault: its MoveHook always calls MoveOrig. This branch LACKS preview's
+  MoveRedo / "move always goes" (136fd2723, 30e259d09, 27fd7cc8f): conflict expected at merge, MoveHook here still cancels
+  a refused move.
+- [inferred] in a real town move MovingWorldName is set, so SgNewNameFollows is false and the write over is not reached.

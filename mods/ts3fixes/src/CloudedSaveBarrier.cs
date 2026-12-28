@@ -750,6 +750,8 @@ namespace Ts3Fixes
             if (over) { carried = 0; go = copy = false; }   // refused as gone over: not written again, and go / copy are the other save's
             if (blocked) carried = 0;   // told in the write, or SaveHook writes a new name
             if (r == 0 && warn != null && kind != CloudedSaveGuardCore.kHold) { SgNotice(SbWho(warn) + " could not be put back in the world. The game was saved anyway, but " + SbWho(warn) + " may be missing from this save." + SbCopyText(copied)); DsTold(); SaveRun.Cur.sSgWarned = true; }
+            // not written: SaveHook tells the Sim with its own failure notice
+            if (r != 0 && warn != null) SaveRun.Cur.sSgSimOut = SbWho(warn);
             if (r == 0 && kept) SgNotice("The game was saved under this name." + SbCopyText(copied));
             if (go)
             {

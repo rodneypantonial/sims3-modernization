@@ -61,6 +61,7 @@ const count = (re: RegExp) => (all.match(re) ?? []).length;
 // the kept unused v0.3.4/v0.3.5 hook bodies (docs/1021) call EA's save without the barrier by design: not live forwarders
 const frozenBodies = (born.match(/public static uint SaveGameHook_v03[45]\((?:(?!public static uint SaveGameOrig)[^])*|public static uint SaveTravelHook_v03[45]\(\)[^\n]*/g) ?? []).join('\n');
 const shape: [string, boolean][] = [
+  ['a failed write keeps the Sim not put back for SaveHook to tell', sb.includes('if (r != 0 && warn != null) SaveRun.Cur.sSgSimOut = SbWho(warn);')],
   ['a first vacation arrival keeps the trip history (docs/1074)', born.includes('bool trip = GameStates.IsTravelling;') && born.includes('bool savedTravel = trip && !GameStates.IsNewGame;')],
   ['re-cloud asks the bad-lot mark in RcOut, before anything touches the lot', /is clouded already[^\n]*\n[^\n]*\n\s*if \(CloudedIc\.Carry\(22, Lo\(id\), Hi\(id\)\) == 1\) \{ ans\[0\][^\n]*yield break; \}/.test(rc)],
   ['born / deferred page-in judged in CbFinish after the set-piece pairing', /int paired = CbPageInMovieSetPaired\(id, st\);[^\n]*\n\s*SgJudge\(k, null, st, paired\);/.test(born)],

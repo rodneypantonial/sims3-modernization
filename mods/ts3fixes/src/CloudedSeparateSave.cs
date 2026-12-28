@@ -429,6 +429,8 @@ namespace Ts3Fixes
                 // no copy and no setting aside: writing over would leave no good save of this name. Every free name just failed too, so it is
                 // listed and tried under a new name once more (SbListLost; never from the worker's own write, so never endlessly)
                 // mutant: ["a save with nowhere to go is not tried again", "move || !SbListLost()", "true"]
+                // a Sim a retry could not put back before its write failed: on that write's own state
+                if (kept == -1 && run.sSgSimOut == null && second != null) run.sSgSimOut = second.sSgSimOut;
                 if (kept == -1 && run.sSgSimOut != null) SgNotice(CloudedSaveGuardCore.SimStays(run.sSgSimOut));
                 if (kept == -1) { if (move || !SbListLost()) SgNotice(move ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(from), copied || run.sSgCopied) : CloudedSaveGuardCore.kSepFailed); return false; }
                 if (SbLate()) { SbTellLate(); return false; }
@@ -452,6 +454,7 @@ namespace Ts3Fixes
                 if (saved) SgWrittenOver(from);
                 // mutant: ["the write over drops the Sim", "if (run.sSgSimOut != null && (last", "if (false && (last"]
                 // mutant: ["the write over warns of the Sim twice", "|| !last.sSgWarned", "|| true"]
+                if (run.sSgSimOut == null && last != null) run.sSgSimOut = last.sSgSimOut;
                 if (run.sSgSimOut != null && (last == null || !last.sSgWarned)) SgNotice(CloudedSaveGuardCore.SimStays(run.sSgSimOut));
                 // mutant: ["the write over is not told", "!SbListLost(told + \" It is saved under a new name as soon as that is possible.\")) SgNotice(told);", "!SbListLost(told)) { }"]
                 // mutant: ["the write over does not name the copy", "saved, kept == 1)", "saved, false)"]
