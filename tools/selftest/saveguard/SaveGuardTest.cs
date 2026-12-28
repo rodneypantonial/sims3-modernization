@@ -1019,6 +1019,9 @@ namespace Ts3Fixes
             for (int i = 0; i < 60; i++) { SgRepairSwitch(10); SgPageInEnd(K(10, 3), -7); } Ok(!Told("could not be restored"), "repair: lag frames are no wait");
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Older = -4; CloudedIc.Any = 4; SgPageInEnd(K(10, 3), -4); Notices.Clear();
             for (int i = 0; i < 60; i++) { SgRepairSwitch(10); SgPageInEnd(K(10, 3), -7); } Ok(!sSgFromOlder.ContainsKey(10) && !Told("could not be restored"), "repair: lag frames do not use up the locked page's tries"); CloudedIc.Any = -4; CloudedIc.Older = 4;
+            // a repair waiting at -6 with no try yet, then its current page locked: kept
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Refused(-6); CloudedIc.Cur = -4; sCbBackoff.Clear(); SgRepairScan();
+            Ok(!sSgRepair[10] && CbBackedOff(10), "repair: a waiting repair survives a locked current page");
             CloudedIc.Cur = -3; sSaveBarrier = was; SgShortReset(); Reset();
         }
 

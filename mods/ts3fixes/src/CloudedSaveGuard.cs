@@ -524,10 +524,10 @@ namespace Ts3Fixes
             // rc -4 is also a missing or locked file and a changed world source: only a page read as damaged is repaired or named
             int cur = CloudedIc.Mark(26, Lo(id), Hi(id), 0, 0, 0, 0);
             // locked at the moment of a retry: a try like the others, with its own wait since nothing is loaded here
-            // mutant: ["a current page locked at a retry drops the repair", "cur == -4 && sSgRepairTries.ContainsKey(id)", "false"]
-            if (cur == -4 && sSgRepairTries.ContainsKey(id))
+            // mutant: ["a current page locked at a retry drops the repair", "sSgRepairWait.ContainsKey(id))", "sSgRepairTries.ContainsKey(id))"]
+            if (cur == -4 && sSgRepairWait.ContainsKey(id))
             {
-                if (SgRepairAgain(id, cur)) { SgRepairCount(id); sCbBackoff[id] = CbNowUs() + (5000000L << (sSgRepairTries[id] - 1)); return; }
+                if (SgRepairAgain(id, cur)) { SgRepairCount(id); int t; sSgRepairTries.TryGetValue(id, out t); sCbBackoff[id] = CbNowUs() + (5000000L << (t - 1)); return; }
                 sSgRepair[id] = true;
                 ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " its page stays locked, pages kept");
                 SgNotice(CloudedSaveGuardCore.RepairFailedNotice(SgOne(id)));
