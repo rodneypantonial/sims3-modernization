@@ -678,6 +678,7 @@ namespace Ts3Fixes
             if (sTunedDone) return;
             sTunedDone = true;
             AppliedLog().Add("tuned: tuning-gated patches at " + when + (Instantiator.TuningSet ? "" : " (tuning not set: kInstantiator False)"));
+            ShortcutLog("save-barrier: kCloudedSaveQueue=" + (Instantiator.kCloudedSaveQueue ? 1 : 0) + (sQuitHooksHeld ? " quit hooks applied" : " ERROR quit hooks NOT applied: a quit can drop a queued save"));   // DisposeSpread.cs: here, the tuning is loaded
             ApplyWeddingStateCleanup();     // WeddingStateCleanup.cs (docs/2544): weddingstatecleanup, ON; swaps WeddingCeremony.RouteToWeddingArch/GatherRound.CleanUp only when on at load
             ApplyVenueScore();
             ApplySeashellFade();  // SeashellFade.cs (docs/2154): seashellfade, ON (EA intent); swaps Seashell.CollectSeaShellCommon only when on at load

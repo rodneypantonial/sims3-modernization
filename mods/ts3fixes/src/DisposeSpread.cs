@@ -34,19 +34,20 @@ namespace Ts3Fixes
         static ObjectGuid sDisposeTask = ObjectGuid.InvalidObjectGuid;
         static StopWatch sDisposeWatch;
 
+        static bool sQuitHooksHeld;
+
         static void ApplyDisposeSpread()
         {
             Patch(typeof(GameObject), "DestroyObjectOnFadeOutCallBack", Type.EmptyTypes, typeof(FadeDestroyHook), "CallbackHook", "CallbackOrig");
             Patch(typeof(Sim.DestroyMyself), "Run", Type.EmptyTypes, typeof(DestroyMyselfHook), "RunHook", "RunOrig");
             Patch(typeof(CarNpcWithNoDriver), "DriveOffscreenAndRelease", Type.EmptyTypes, typeof(TrafficReleaseHook), "ReleaseHook", "ReleaseOrig");
             Patch(typeof(OptionsModel), "SaveGame", new Type[] { typeof(bool), typeof(bool), typeof(bool) }, typeof(DisposeSaveHook), "SaveHook", "SaveOrig");
-            bool held = Patch(typeof(GameStates), "TransitionToLeaveInWorld", Type.EmptyTypes, typeof(QuitSaveHook), "LeaveHook", "LeaveOrig")
+            sQuitHooksHeld = Patch(typeof(GameStates), "TransitionToLeaveInWorld", Type.EmptyTypes, typeof(QuitSaveHook), "LeaveHook", "LeaveOrig")
                 & Patch(typeof(GameStates), "TransitionToGameStateQuit", Type.EmptyTypes, typeof(QuitSaveHook), "QuitHook", "QuitOrig")
                 & Patch(typeof(GameStates), "TransitionToGameStateQuitNoCheck", Type.EmptyTypes, typeof(QuitSaveHook), "QuitNowHook", "QuitNowOrig")
                 & Patch(typeof(InWorldState), "ExplorerExitToLauncher", Type.EmptyTypes, typeof(QuitSaveHook), "LauncherHook", "LauncherOrig")
                 & Patch(typeof(GameStates), "TransitionToLoadMovingSave", Type.EmptyTypes, typeof(QuitSaveHook), "MovingHook", "MovingOrig")
                 & Patch(typeof(GameStates), "TransitionToGameStateReloadWorld", new Type[] { typeof(string), typeof(Sims3.UI.GameEntry.SaveGameMetadata), typeof(InWorldState.SubState), typeof(bool) }, typeof(QuitSaveHook), "ReloadHook", "ReloadOrig");
-            ShortcutLog("save-barrier: kCloudedSaveQueue=" + (Instantiator.kCloudedSaveQueue ? 1 : 0) + (held ? " quit hooks applied" : " ERROR quit hooks NOT applied: a quit can drop a queued save"));
         }
 
         // 0 run, 1 destroy everything now (save, travel, build/buy or any other non-live state), 2 drop (world going away)
