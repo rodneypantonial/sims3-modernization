@@ -2,13 +2,19 @@
 
 Branch bugfix/resort-staff-dispose-1228, fast-forwarded to 6e5dbf01f, plus redemptor/release-precheck-tests-1228 and the lost-Sim list fix (acd7b6f2e).
 
-Test pins updated, product unchanged: cloudedidentity, cloudedmovein, cloudedtwinslot, modguard, farsimshells, tpgate, savestackglue, cloudedcensus, savestacka.
-Passing already: cloudinggates, tokenprune, playpick, hookbodies, waitinglocals.
+Test pins and stubs updated, product unchanged: cloudedidentity, cloudedmovein, cloudedtwinslot, modguard, farsimshells, tpgate, savestackglue, cloudedcensus, savestacka, savekept.
 
-Open:
-- savekept: stale stubs. `tools/selftest/savekept/SaveKeptTest.cs` needs `SaveSleep`, `CbCheck.PreStart`, `CbCheck.Replaying`, `sCdOwn`; then rerun.
-- cloudedcensus: rerun after the pin edit (two `sRvQuiet` strings; the mutant at `if (c == null)` needs the same new text).
-- native `build.cmd`: stopped by a 570 s timeout during the native selftest (exit 124, no FAIL seen). Rerun it in the background without that limit; DLL compile not confirmed.
-- full selftest-all: merger only.
+Results (2026-12-29):
+- savekept: 29/29, mutants 20/20.
+- cloudedcensus: green, 9 min 7 s.
+- native `build.cmd`: selftest ok, rc 0, 848 s (allow more than 570 s).
+- Passing already: cloudinggates, tokenprune, playpick, hookbodies, waitinglocals.
+
+Release head check (merge/clouding-release-1228 at 6e5dbf01f):
+- Fade fixes a0b098567 and 9a136a475: in.
+- Lost-Sim list fix acd7b6f2e: NOT in; take it from this branch.
+- farsimshadow: off (no default case, no tunable, not in verified-switches).
+
+Not run: full selftest-all (merger only), gate-check, game runs.
 
 Assisted with AI
