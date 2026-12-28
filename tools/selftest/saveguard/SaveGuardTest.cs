@@ -866,6 +866,7 @@ namespace Ts3Fixes
             ShortLot(); CloudedIc.Armed = 0; Ok(!Short(move) && SgKeepWrite(false, move, W0) == 0 && Did() == "carry12,notice,write" && Told(noCopy), "no copy, short lot: the move goes, warned");
             CloudedSaveGuardCore.Separate = true; Notices.Clear(); Short("save"); Ok(!Short("save") && KeptOld(SgKeepWrite(false, "save", W0)) && !Did().Contains("write") && !Told("Not saved:"), "no copy, short lot: the save after the move keeps the file"); CloudedSaveGuardCore.Separate = false;
             Order.Clear(); Notices.Clear(); Ok(!Short("save") && Went(SgKeepWrite(false, "save", W0)) && Warned(), "no copy, short lot: written and warned at every try");
+            RuleReset(); CloudedSaveGuardCore.MoveCancels = CloudedSaveGuardCore.Separate = true; ShortLot(); CloudedSaveGuardCore.MoveCancels = CloudedSaveGuardCore.Separate = true; CloudedIc.Armed = 0; Order.Clear(); Notices.Clear(); SaveRun.Cur.sSgWrite = true; bool sh = Short(move); SaveRun.Cur.sSgWrite = false; uint mr = SgKeepWrite(false, move, W0); string md = Did(); Ok(!sh && mr == 0 && md.Contains("write") && Told(noCopy), "a town move EA can stop, hook armed, no copy: goes, warned"); CloudedSaveGuardCore.MoveCancels = CloudedSaveGuardCore.Separate = false;
             RuleReset(); CloudedIc.Armed = 0; SgNoScript(12, "t"); Ok(Write("save") && !Told("without a copy"), "no copy, no scripts: the first refusal promises nothing");
             Order.Clear(); Notices.Clear(); Ok(!Write("save") && Went(SgKeepWrite(false, "save", W0)) && Warned(), "no copy, no scripts: written, warned"); Order.Clear(); Notices.Clear(); Ok(!Write("save") && Went(SgKeepWrite(false, "save", W0)) && Warned(), "no copy, no scripts: and at every try");
             SgTarget("new", false); Ok(!Write("save") && SgKeepWrite(false, "save", W0) == 0, "no copy, no scripts: a new name is written");
@@ -979,12 +980,14 @@ namespace Ts3Fixes
 
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Older = -2; Notices.Clear();
             SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Ok(Told("no older copy") && !sSgFromOlder.ContainsKey(10), "repair: no older page is said");
+            sSgRepair[10] = false; Notices.Clear(); SgRepairSwitch(10); Ok(!Told("no older copy"), "repair: no older page is said once per lot");
             CloudedIc.Older = 4; SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); HhLot = true; CloudedIc.Cur = -4; CloudedIc.Used = 0; Notices.Clear(); How.Clear();
             SgPageInEnd(K(10, 3), -4); SgRepairScan(); Ok(How.Count == 0 && CloudedIc.Used == 0 && !Told("damaged lot"), "repair: an unreadable page is not passed over nor called damaged");
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); HhLot = false; CloudedIc.Used = 0; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Ok(CloudedIc.Used == 0, "repair: a page not read as damaged is not passed over at page-in");
             HhLot = false; CloudedIc.Cur = -3;
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); sSaveBarrier = false; How.Clear(); SgPageInEnd(K(10, 3), -25); SgRepairScan(); Ok(How.Count == 1, "repair: -25 is tried too");
             Notices.Clear(); SgRepairSwitch(10); SgPageInEnd(K(10, 3), -21); Ok(Told("not everything on it") && Told("sold, destroyed or taken"), "repair: a short older load is said");
+            sSgRepair[10] = false; CloudedIc.Older = -2; Notices.Clear(); SgRepairSwitch(10); Ok(!Told("no older copy"), "repair: no 'no older copy' after a part load"); CloudedIc.Older = 4;
             CloudedIc.Doubt = 1; SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); Notices.Clear(); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); SgPageInEnd(K(10, 3), 0); Ok(Told("may appear twice"), "repair: an unknown object list is said"); CloudedIc.Doubt = 0;
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Notices.Clear(); SgPageInEnd(K(10, 3), -20); Ok(Told("could not be restored"), "repair: a failed older load is said");
             foreach (int wait in new int[] { -7, -6 })

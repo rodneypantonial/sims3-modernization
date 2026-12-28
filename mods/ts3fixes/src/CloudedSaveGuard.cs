@@ -22,7 +22,7 @@ using Sims3.SimIFace;
 // mutant: ["a short older load is accepted as whole", "if (rc == -21) SgMarkBad(id, true);", ""]
 // mutant: ["a short older load refuses the save", "bool r = !e.Older && ", "bool r = "]
 // mutant: ["an older page is judged by the newest census", "if (k.Older)", "if (false)"]
-// mutant: ["no older page is not said", "SgNotice(CloudedSaveGuardCore.NoOlderNotice(SgOne(id)));", ""]
+// mutant: ["no older page is not said", "sSgNoOlderTold[id] = true; SgNotice(CloudedSaveGuardCore.NoOlderNotice(SgOne(id)));", ""]
 // mutant: ["the scan repairs a kept lot", "if (gate == CloudedSaveGuardCore.kRepairGo) { CbPageIn", "if (gate != 0) { CbPageIn"]
 // mutant: ["a readable page is passed over", "0, 0, 0, 0) != -3)", "0, 0, 0, 0) == 99)"]
 // mutant: ["a check that threw is never judged", "SgThrew(k.Id, \"check\", x); SgJudge(k, null, null, 0);", "SgThrew(k.Id, \"check\", x);"]
@@ -1332,3 +1332,6 @@ namespace Ts3Fixes
 // mutant: ["a short or scriptless lot is promised a write without a copy", "if (s + n > 0 && (armed != 1", "if (false && (armed != 1"]
 // mutant: ["the first refusal ignores a native that cannot refuse", "s + n > 0 && (armed != 1 || sSgNoRun || !SgStrictNative())", "s + n > 0 && armed != 1"]
 // mutant: ["only out lots are promised a write without a copy", "(ouNew.Count > 0 || sh.Count", "(sh.Count"]
+
+// mutant: ["no older page is said again for the lot", "!sSgNoOlderTold.ContainsKey(id) && ", ""]
+// mutant: ["no older copy is said after a part load", "&& !sSgShort.Exists(o => o.Id == id && o.Older)", ""]
