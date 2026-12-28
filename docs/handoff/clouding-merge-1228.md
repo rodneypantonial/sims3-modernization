@@ -308,3 +308,13 @@ bugfix/trip-return-hold-1228 (tip 1ccb825d2) has 26 commits after 8b70368b62 (tr
   recloudtrigger, namedwarphold, visitorcount, waitinglocals, hookbodies, ssremap, oldframes.
 - Not done: push, gate, selftest-all, game run, builds.json rows. No `game-copy/simler90/ref` in this worktree, so
   refs-resolve ran against the game assemblies only.
+
+## Part 19 (2026-12-28): oldframes release bases merged (not pushed)
+- b93ee18eb merges bugfix/oldframes-bases-1228 @ecbfdeb15 (no conflicts). 9ebfdb2f2: oldframes also reports a refused
+  method with no matched Patch call when its name ends in `Hook` or appears as a string or `nameof` in the fixes source.
+  Plain methods (CallCensusWorldLoad, ApplyEpBatch5b, RuNearPlan, SituWatchCore.Decide) keep their own saved name.
+- Pass on the merged head: oldframes (v0.3.5 to v0.3.7 and the older landings, 0 FAIL, 0 unused lines), ssremap,
+  savedlanding, hookbodies, waitinglocals; ts3fixes builds 1.67 (`build/steam167`, a53dca84349463d5) and EA 1.69
+  (`build/ea169`, b0d3d0bcdaf4f25a). The six `// mutant:` strings in oldframes/run.ts are present in the code.
+- Not run: mutants (the scope guard reads the session cwd's branch, `test/ea-verify-v033-m1203`, and refused); agent and
+  native builds (untouched by this lane); refs-resolve; push, gate, selftest-all, game.
