@@ -514,6 +514,10 @@ static void TestClPend() {
                     assert(ClOpenImpl() == 2 && g_clStaleTicks == g_clTicks);
                     lots(0), wcscpy_s(g_clOpenNhd, nhd), assert(ClOpenImpl() == 2);
                 }
+                // past 16 saves the loaded save's clock stays, and the newest is still marked
+                for (int i = 0; i < 20; i++) g_clTicks = 0x100 + i, ClOlderCarry(dir, &g_clSet[1], 1);
+                g_clTicks = 0x77, assert(ClOlderRow(g_clSet[1]));
+                g_clStaleTicks = 0x113, assert(ClOlderRow(g_clSet[1])), g_clStaleTicks = 0x77;
                 // the duplicate filter's absence is said (4), and op 31 names the lot whose page-in reads the older page
                 const bool ok = g_clOlderOk;
                 g_clOlderOk = false, assert(ClIcCarry(30, (DWORD)L1, (DWORD)(L1 >> 32)) == 4);

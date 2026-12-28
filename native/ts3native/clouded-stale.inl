@@ -14,7 +14,7 @@ static void ClOlderName(const wchar_t* dir, ClU64 id, DWORD gen, wchar_t* f) {
     ClPageName(name, 40, id, gen);
     _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s.older", dir, name);
 }
-#define CL_OLDER_N 17  // the stamp + 16 clocks. shortcut: the oldest save's clock drops out after 16
+#define CL_OLDER_N 17  // the stamp + 16 clocks. shortcut: past 16 the oldest save's clock drops out, never the loaded one's
 static int ClOlderRead(const wchar_t* f, DWORD seal, ClU64* v) {  // values read; 0: none, or another write's
     DWORD n = 0, err = 0;
     u8* b = ClReadAll(f, &n, &err);
@@ -35,7 +35,11 @@ static bool ClOlderAt(const wchar_t* dir, const ClLot& r, ClU64 ticks, ClU64 add
     for (i = 1; i < k; i++)
         if (v[i] == add) return held;
     if (!k) k = 1;
-    if (k == CL_OLDER_N) memmove(v + 1, v + 2, (--k - 1) * sizeof *v);
+    if (k == CL_OLDER_N) {
+        int drop = 1;
+        while (v[drop] == ticks) drop++;
+        memmove(v + drop, v + drop + 1, (--k - drop) * sizeof *v);
+    }
     v[k++] = add;
     if (!ClWriteAll(f, v, k * sizeof *v)) Log("clouded: ERROR older mark not written lot=0x%016I64X (error %lu): moved objects may load twice", r.id, GetLastError());
     return held;
