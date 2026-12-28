@@ -126,7 +126,7 @@ static class HhTest
         Eq(true, CloudedCore.TransitionSave(true, true, false), "save: world change is a travel save");
         Eq(true, CloudedCore.TransitionSave(true, false, true), "save: world move is a travel save");
         Eq(false, CloudedCore.TransitionSave(false, true, false), "save: EA says no travel data: game save");
-        // docs/370 §10.2 save barrier (CloudedBorn SaveGameHook): a normal save with a deferred lot still out is refused, travel never
+        // docs/370 ï¿½10.2 save barrier (CloudedBorn SaveGameHook): a normal save with a deferred lot still out is refused, travel never
         Eq(false, CloudedCore.SaveRefuse(0, false), "save barrier: all in: saved");
         Eq(true, CloudedCore.SaveRefuse(1, false), "save barrier: one out: normal save refused (no empty home written)");
         Eq(true, CloudedCore.SaveRefuse(-1, false), "save barrier: unknown count: refused");
@@ -180,7 +180,7 @@ static class HhTest
         Eq(true, CloudedCore.RecloudSlicedWalk(true, false, true, false), "recloud walk: the second-pass feed op slices its walk (rerun7 lot-limit)");
         Eq(true, CloudedCore.RecloudSlicedWalk(true, true, false, false), "recloud walk: the in-play trigger op slices its walk");
         Eq(false, CloudedCore.RecloudSlicedWalk(false, true, true, false), "recloud walk: a one-call op walks in one call");
-        Eq(false, CloudedCore.RecloudSlicedWalk(true, false, false, false), "recloud walk: a repro harness op keeps its own walk");
+        Eq(true, CloudedCore.RecloudSlicedWalk(true, false, false, false), "recloud walk: any other stepped op (harness, pick, list, unit, save-all) slices its walk too");
         Eq(true, CloudedCore.RecloudSlicedWalk(true, false, false, true), "recloud walk: the save-complete op slices its walk (docs/1056 H1)");
         Eq(false, CloudedCore.RecloudSlicedWalk(false, false, false, true), "recloud walk: a one-call save-complete op walks in one call");
 

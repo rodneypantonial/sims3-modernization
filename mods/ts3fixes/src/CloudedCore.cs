@@ -479,11 +479,11 @@ namespace Ts3Fixes
             return recloudOn && candidates && !jobBusy && householdKnown && live && !saving;
         }
 
-        // §187 feed / docs/416 §5: a stepped re-cloud op of the in-play trigger or of the second-pass feed or of save-complete reads its Sims, refs and
-        // household / route walks once, in slices, shared by the pre-decide and the facts (refusal rules unchanged; stale = refuse)
+        // §187 feed / docs/416 §5: every stepped re-cloud op reads its Sims, refs and
+        // household / route walks once, in slices, shared by the pre-decide and the facts; RcStale refuses the lot when the walk is old
         public static bool RecloudSlicedWalk(bool stepped, bool trigger, bool feed, bool saveComplete)
         {
-            return stepped && (trigger || feed || saveComplete);
+            return stepped;   // unsliced walks ran 350-1238 ms in one step on a 40k-node venue lot (r3)
         }
 
         // §187 read-back (queues read it)
