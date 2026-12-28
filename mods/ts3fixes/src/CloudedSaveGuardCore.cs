@@ -233,6 +233,10 @@ namespace Ts3Fixes
 
         // EA ignores the result of kForced too (Passport, first save in a new town), but the player started it and is told
         public static bool Told(string kind) { return kind == kGame || kind == kForced; }
+        // Rodney 2026-12-27: a save, trip or move always goes through. Refused only where the separate-save hook then writes it under a new name
+        // mutant: ["without the separate-save hook a save is refused", "return Separate && (kind", "return (kind"]
+        // mutant: ["a trip is refused", "(kind == kGame || Quiet(kind));", "true;"]
+        public static bool RefuseAllowed(string kind) { return Separate && (kind == kGame || Quiet(kind)); }
         public static bool Quiet(string kind) { return kind == kBackground || kind == kForced; }   // never counts as asked
 
         // Saves that are written whatever is missing. The town move saves before GameStates knows the new town, so it looks like a normal
