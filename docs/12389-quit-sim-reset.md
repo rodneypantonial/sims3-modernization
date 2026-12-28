@@ -18,9 +18,14 @@ State requests are deferred (`SetNextState`).
 - Cost: any other pending blocking one-shot task (Gameplay timed ones count too) also keeps EA's reset. Whether the count is 0 during the teardown is only shown by the game proof (`skipped=` in the log line) [inferred].
 
 ## Test
-`tools/selftest/hhaudit` (exact states, throw = EA, 3 mutant markers). Queue `quit-sim-reset-1228.json` (12 jobs: smoke, 3 off/on reload pairs = state 7, main-menu pair = 5, save-and-quit pair = 6, travel), not run. A pass needs the `final` totals line. The freeze is random (2.0 to 73.7 s at equal settings): judge by skipped count and the missing route burst, not by quit time.
+`tools/selftest/hhaudit` (exact states, throw = EA, 3 mutant markers). Queue `quit-sim-reset-1228.json` (12 jobs: smoke, 3 off/on reload pairs = state 7, main-menu pair = 5, save-and-quit pair = 6, travel). Run 2026-12-28: 6 of the first 8 jobs PASS (smoke, one off/on pair, main-menu pair, save-and-quit off), save-and-quit on was hollow (no line), travel failed on `savefail_ours` (not from `quitsimreset`). Rerun `quit-sim-reset-1228-rerun1-1228.json` (save-and-quit pair, `quit_game reset_sim`) not run. The reload and menu checks need the `final` totals line; the rerun's state-6 checks take any line of that state, since only a later world event writes `final`. The freeze is random (2.0 to 73.7 s at equal settings): judge by skipped count and the missing route burst, not by quit time.
 
 ## Static review and pre-mortem
 - A Sim left unplaced is in a world that is thrown away. Risk: a mod saves from a world-quit handler: it would save unplaced Sims (switch off by default).
 - `AttemptToPutInSafeLocation` returning true only skips EA's second `sendHome` try (`Sim` reset, `Urnstone`).
 - The state may still be 4 when the resets run: the log shows it, and the fix then does nothing.
+
+## Open follow-ups
+- A failed or unreadable state read keeps EA's reset but is never logged: `state` stays -1 and `QsrLogs` drops the line (`HrResetHook.PutHook` in `HiddenRoomSpawn.cs`).
+- `UIManager.TaskCount > 0` also counts EA's own quit tasks, so the skip may never happen on the quit path (`QsrSaving`). Not measured for state 6.
+- Known risk kept: a save first requested after a skip (by a mod or a late request) would save unplaced Sims (`PutHook`).
