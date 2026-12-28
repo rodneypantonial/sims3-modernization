@@ -45,6 +45,16 @@ const SHAPES: [string, string][] = [
   ['CloudedVisitorClear.cs', '!FarSimOwnCore.SituationFact(AutonomyRestrictions.IsTotallyOffForAllSims'],
   ['CloudedVisitorClear.cs', '!d.AgingState.IsAgingInProgress()) && !d.IsDead && !d.IsGhost && Ft4CareerOk(d);'],
   ['CloudedVisitorClear.cs', '&& !FarBuffCore.Refuse(FbClass(s), true)'],
+  // bed records in the per-save file; the test op
+  ['CloudedBorn.cs', 'try { PlayedSyncKey(); DsBedSave(); }'],
+  ['CloudedVisitorClear.cs', 'DsBedsRead();   // a save before the first tick'],
+  ['CloudedVisitorClear.cs', 'if (!Core.BedKeep(DsPlayer(r.D))) continue;'],
+  ['CloudedVisitorClear.cs', '!Core.BedKeep(DsPlayer(d)) || d.Household == null'],
+  ['CloudedVisitorClear.cs', 'if (!DiagLine("played: bedsame") || !DiagSend(6, 0)) return;'],
+  ['CloudedVisitorClear.cs', 'if (!sDsBeds.ContainsKey(e.Key)) sDsBeds[e.Key] = e.Value;'],
+  ['CloudedVisitorClear.cs', 'if (VcPlayer(s) || !Core.BedKeep(DsPlayer(s.SimDescription))) continue;'],
+  ['DesimSave.cs', 'DsBedsRead();\n            if'],
+  ['DesimSave.cs', 'sDsBedsRead = false;'],
   // log lines
   ['CloudedVisitorClear.cs', 'DiagLine("visitor-clear: switch=" + on);'],
   ['CloudedVisitorClear.cs', 'if (now == null || now == g.Value.Value) continue;'],
@@ -63,6 +73,7 @@ const MUTANTS: [string, string][] = [
   ['return !fadeOk ? kFarRule : holds ? kItems : known ? kKnown :', 'return !fadeOk ? kFarRule : holds ? kItems :'], ['known ? kKnown : again ? kAgain : kFade;\n        }', 'known ? kKnown : kFade;\n        }'],
   ['"Firefighter" }', '"Firefighter", "Butler" }'], ['cleared && sinceS < kAgainS', 'cleared'],
   ['n > kMaxSims', 'false'], ['if (whys[i] != kMay) return false;', ';'], ['removedThere && isOut', 'removedThere'],
+  ['return !player;', 'return true;'],
 ];
 let survived = 0;
 MUTANTS.forEach(([a, b], n) => {

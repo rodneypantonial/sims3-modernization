@@ -30,6 +30,8 @@ namespace Ts3Fixes
 
         // off-duty service Sims that may leave, by ServiceType name
         static readonly string[] sServices = { "Maid", "PizzaDelivery", "Babysitter", "Repairman", "Burglar", "Police", "Repoman", "Firefighter" };
+        // bed records in the per-save file, and the test op: never a household, selected or unknown-scope Sim (player = one of those)
+        public static bool BedKeep(bool player) { return !player; }
         public static bool Allowed(string service) { return Array.IndexOf(sServices, service) >= 0; }
 
         public static bool Again(bool cleared, double sinceS) { return cleared && sinceS < kAgainS; }

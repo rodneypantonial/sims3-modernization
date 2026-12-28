@@ -95,7 +95,7 @@ namespace Ts3Fixes
             sDsHeld.Remove(key);
             DsKeep(d, had.Value);
         }
-        static void DsReset() { sDsHeld.Clear(); sDsNoActive = 0; sDs.Clear(); sDsResume.Clear(); sDsBuilds.Late = false; sDsWatch.Clear(); sDsShort.Clear(); sDsBeds.Clear(); sDsDeselected = null; sDsReselect = null; sDsWishes.Clear(); DsPetReset(); sDsHhUs = 0; sDsMaking = 0; sDsHhLines = 0; sCn.Reset(GameStates.IsTravelling); DvReset(); HeldReset(); }
+        static void DsReset() { sDsHeld.Clear(); sDsNoActive = 0; sDs.Clear(); sDsResume.Clear(); sDsBuilds.Late = false; sDsWatch.Clear(); sDsShort.Clear(); sDsBeds.Clear(); sDsBedsRead = false; sDsDeselected = null; sDsReselect = null; sDsWishes.Clear(); DsPetReset(); sDsHhUs = 0; sDsMaking = 0; sDsHhLines = 0; sCn.Reset(GameStates.IsTravelling); DvReset(); HeldReset(); }
 
         // every Sim build of a save goes through DsBuild (UD.SaveBuilds): the late Dispose of a failed body must not unlink the good one
         static readonly UD.SaveBuilds sDsBuilds = new UD.SaveBuilds();
@@ -566,8 +566,8 @@ namespace Ts3Fixes
         static string sDsShortLeft { get { return SaveRun.Cur.sDsShortLeft; } set { SaveRun.Cur.sDsShortLeft = value; } }   // what could not be set aside, for the refusal
         // the beds a removed body owned (short body, fade, far take): given to its next body. Memory only: a save builds every body
         // first (DsBeforeSave). Bed by guid and part by area, so a record outlives a page-out of the home lot.
-        // shortcut: a home lot that is out at save time leaves the owner out of the file; closing that needs a sidecar record
-        sealed class DsBedRec { public SimDescription D; public ulong Lot; public bool Back; public List<KeyValuePair<ObjectGuid, string>> Parts = new List<KeyValuePair<ObjectGuid, string>>(); }
+        // A home lot that is out at save time leaves the owner out of the file: DsBedSave puts those records in the per-save file.
+        sealed class DsBedRec { public SimDescription D; public ulong Lot; public bool Back; public List<KeyValuePair<ObjectGuid, int>> Parts = new List<KeyValuePair<ObjectGuid, int>>(); }
         static readonly Dictionary<ulong, DsBedRec> sDsBeds = new Dictionary<ulong, DsBedRec>();
         static void DsBedsOff(Sim s)
         {
@@ -580,7 +580,7 @@ namespace Ts3Fixes
                 r = new DsBedRec(); r.D = s.SimDescription; r.Lot = s.LotHome.LotId;
                 foreach (Bed b in s.LotHome.GetObjects<Bed>())
                 {
-                    foreach (BedData p in b.PartComp.PartDataList.Values) if (p.Owner == s) r.Parts.Add(new KeyValuePair<ObjectGuid, string>(b.ObjectId, p.Area.ToString()));
+                    foreach (BedData p in b.PartComp.PartDataList.Values) if (p.Owner == s) r.Parts.Add(new KeyValuePair<ObjectGuid, int>(b.ObjectId, (int)p.Area));
                     if (s.Bed == b) sUdBeds++;
                     b.RelinquishOwnership(s, s.Household);
                 }
@@ -601,6 +601,7 @@ namespace Ts3Fixes
         // records that waited for the home lot
         static void DsBedsTick()
         {
+            DsBedsRead();
             if (sDsBeds.Count == 0) return;
             foreach (KeyValuePair<ulong, DsBedRec> e in new List<KeyValuePair<ulong, DsBedRec>>(sDsBeds)) if (e.Value.Back) DsBedsGive(e.Key, e.Value);
         }
@@ -615,13 +616,13 @@ namespace Ts3Fixes
                 sDsBeds.Remove(id);
                 if (plan == UD.kBedDrop) return;
                 int n = 0;
-                foreach (KeyValuePair<ObjectGuid, string> e in r.Parts)
+                foreach (KeyValuePair<ObjectGuid, int> e in r.Parts)
                 {
                     Bed b = GameObject.GetObject<Bed>(e.Key);
                     if (b == null || b.HasBeenDestroyed || b.LotCurrent != h.LotHome) continue;
                     foreach (BedData p in b.PartComp.PartDataList.Values)
                     {
-                        if (p.Area.ToString() != e.Value || !UD.BedFree(p.Owner == null, s.Bed == null || s.Bed == b)) continue;
+                        if ((int)p.Area != e.Value || !UD.BedFree(p.Owner == null, s.Bed == null || s.Bed == b)) continue;
                         p.Owner = s;   // not ClaimOwnership: EA's releases the partner's beds too
                         h.HouseholdSimsChanged += b.HouseholdSimsChanged;
                         s.Bed = b;

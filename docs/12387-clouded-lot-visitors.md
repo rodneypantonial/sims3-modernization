@@ -233,3 +233,18 @@ Run the census (0.6) first. If it shows held lots: build A, then B. Never C. Als
 4. Service and role Sims keep paging their lot in. Recommended: yes.
 5. Design B changes when far visitors appear (before the lot shows instead of after). Recommended: yes, after the
    far-events core merges.
+
+## 8. Built: bed owner record with the home lot out, and the test op (2026-12-28, switch `cloudedvisitorclear`, not run in game)
+
+- Save: after a save that worked and is not a travel save, `DsBedSave` (before `HmSave`, whose `ownend` uses the save mark up)
+  sends every waiting `sDsBeds` record of an NPC: `played: bedput <sim> <bed> <area+1>`, then `bedend`. played.cpp keeps them as
+  `# bed <sim> <bed> <area>` + `# bednhd <mark>` in the per-save file; another save, a cut or full (512) list = ignored.
+- Load: once, when the active household is known (`DsBedsRead`, from the beds tick or the first save): `bedsame`, then
+  `bedbit <row> <word> <bit>`. Records go back to `sDsBeds`; the existing `DsBedsGive` rules apply (bed gone or taken, Sim moved
+  = nothing). Household, selected and unknown scope are never written or restored.
+- Differs from the handoff design: ALL stored records are read, not only NPCs without a Sim, because a save normally builds the
+  body and the record only waits for the lot; rows are read by number, not asked per Sim.
+- [I] Bed object ids are the same after a reload. Not run.
+- Test op `CloudedBornCheck("visitorclear put <townie|child|horse|stray|role>")`: moves one NPC of that kind to the loaded lot
+  furthest from the camera and prints the lot id. No `hh` kind: the harness never moves a household Sim, so the household part
+  of control job 2 needs another setup. [I] `SetPosition(EntryPoint())` puts the Sim on the lot (the op refuses if not).

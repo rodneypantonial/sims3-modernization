@@ -146,6 +146,121 @@ namespace Ts3Fixes
                 && (d.AgingState == null || !d.AgingState.IsAgingInProgress()) && !d.IsDead && !d.IsGhost && Ft4CareerOk(d);
         }
 
+        // ---- beds of Sims without their body whose home lot is out at save time: kept in the per-save file (played.cpp) ----
+        static bool sDsBedsRead;
+
+        // after a successful save, before HmSave ("ownend" uses the save mark up)
+        static void DsBedSave()
+        {
+            try
+            {
+                if (!ShortcutOn("cloudedvisitorclear")) return;
+                HmLoad();
+                DsBedsRead();   // a save before the first tick must not drop the stored list
+                int n = 0;
+                foreach (DsBedRec r in sDsBeds.Values)
+                {
+                    if (!Core.BedKeep(DsPlayer(r.D))) continue;
+                    foreach (KeyValuePair<ObjectGuid, int> e in r.Parts) { DiagLine("played: bedput " + r.D.SimDescriptionId + " " + e.Key.Value + " " + (e.Value + 1)); n++; }
+                }
+                DiagLine("played: bedend");
+                if (n > 0) VcLog("beds saved=" + n);
+            }
+            catch (Exception x) { ShortcutLog("desimsave: beds save threw " + x.GetType().Name); }
+        }
+
+        static ulong DsBedWord(int row, int word)
+        {
+            ulong v = 0;
+            for (int bit = 0; bit < 64; bit++) if (DiagLine("played: bedbit " + row + " " + word + " " + bit) && DiagSend(6, 0)) v |= 1UL << bit;
+            return v;
+        }
+
+        // once per load, when the household is known: the records go back to sDsBeds; DsBedsGive's rules decide the rest
+        static void DsBedsRead()
+        {
+            if (sDsBedsRead || Household.ActiveHousehold == null || !ShortcutOn("cloudedvisitorclear")) return;
+            sDsBedsRead = true;
+            try
+            {
+                HmLoad();
+                if (!DiagLine("played: bedsame") || !DiagSend(6, 0)) return;
+                if (DiagLine("played: bedbit 4096") && DiagSend(6, 0)) return;   // an older ts3native leaves the last answer
+                Dictionary<ulong, DsBedRec> read = new Dictionary<ulong, DsBedRec>();
+                for (int row = 0; row < 512 && DiagLine("played: bedbit " + row) && DiagSend(6, 0); row++)
+                {
+                    ulong id = DsBedWord(row, 0);
+                    DsBedRec r;
+                    if (!read.TryGetValue(id, out r))
+                    {
+                        SimDescription d = SimDescription.Find(id);
+                        if (d == null || !Core.BedKeep(DsPlayer(d)) || d.Household == null || d.Household.LotHome == null) continue;
+                        r = new DsBedRec(); r.D = d; r.Lot = d.Household.LotHome.LotId; r.Back = d.CreatedSim != null;
+                        read[id] = r;
+                    }
+                    r.Parts.Add(new KeyValuePair<ObjectGuid, int>(new ObjectGuid(DsBedWord(row, 1)), (int)DsBedWord(row, 2) - 1));
+                }
+                foreach (KeyValuePair<ulong, DsBedRec> e in read) if (!sDsBeds.ContainsKey(e.Key)) sDsBeds[e.Key] = e.Value;
+                if (read.Count > 0) VcLog("beds read sims=" + read.Count);
+            }
+            catch (Exception x) { ShortcutLog("desimsave: beds read threw " + x.GetType().Name); }
+        }
+
+        // ---- test op "visitorclear put <townie|child|horse|stray|role>": one NPC of that kind onto a loaded far lot (queues only) ----
+        // No "hh": the harness never moves a household, selectable or unknown-scope Sim.
+        static readonly Dictionary<ulong, bool> sVcPut = new Dictionary<ulong, bool>();   // lots used; another world has other lot ids
+
+        static bool VcKindIs(Sim s, string kind)
+        {
+            SimDescription d = s.SimDescription;
+            bool horse = Sims3.Gameplay.PetSystems.WildHorses.IsWildHorse(d), plain = s.Service == null && !d.HasActiveRole;
+            switch (kind)
+            {
+                case "townie": return plain && d.IsHuman && d.TeenOrAbove;
+                case "child": return plain && d.Child;
+                case "horse": return horse;
+                case "stray": return d.IsStray && !horse;
+                case "role": return d.HasActiveRole;
+                default: return false;
+            }
+        }
+
+        static string VcPut(string kind)
+        {
+            try
+            {
+                Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>();
+                Dictionary<Sim, bool> carriers = VcCarriers(all);
+                Dictionary<ulong, bool> used = new Dictionary<ulong, bool>();
+                foreach (Sim s in all) if (s != null && s.LotCurrent != null && VcPlayer(s)) used[s.LotCurrent.LotId] = true;
+                Vector3 cam = CameraController.GetTarget();
+                Lot far = null; float best = 0f;
+                foreach (Lot l in LotManager.AllLots)
+                {
+                    if (l == null || l.IsWorldLot || l == LotManager.ActiveLot || HpClouded(l.LotId) || used.ContainsKey(l.LotId) || sVcPut.ContainsKey(l.LotId)) continue;
+                    if (l.Household != null && l.Household == Household.ActiveHousehold) continue;
+                    float dist = (l.EntryPoint() - cam).LengthSqr();
+                    if (dist > best) { best = dist; far = l; }
+                }
+                if (far == null) return "visitorclear put: REFUSED no loaded far lot";
+                foreach (Sim s in all)
+                {
+                    if (s == null || s.HasBeenDestroyed || s.SimDescription == null || s.LotCurrent == far) continue;
+                    if (VcPlayer(s) || !Core.BedKeep(DsPlayer(s.SimDescription))) continue;
+                    if (!VcKindIs(s, kind) || (kind != "role" && UdOdd(s, carriers))) continue;
+                    if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions();
+                    s.SetPosition(far.EntryPoint());
+                    if (s.LotCurrent != far) return "visitorclear put: REFUSED the Sim did not arrive lot=0x" + far.LotId.ToString("X16");
+                    sVcPut[far.LotId] = true;
+                    string line = "visitorclear put: " + kind + " sim=" + RcSimName(s) + " lot=0x" + far.LotId.ToString("X16");
+                    DiagLine(line);
+                    return line;
+                }
+                return "visitorclear put: REFUSED no NPC of kind " + kind;
+            }
+            catch (Exception x) { return "visitorclear put: REFUSED threw " + x.GetType().Name; }
+        }
+
         // The ONLY household test of this feature: swap it here when the narrower clouding predicate lands. IsPlayerSim today.
         static bool VcPlayer(Sim s) { return UdPlayer(s) || Household.ActiveHousehold == null; }
 

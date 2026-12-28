@@ -32,6 +32,7 @@ class ClearTest
         int[] two = { C.kMay, C.kMay }, mixed = { C.kMay, C.kTied, C.kMay };
         Is("all", C.All(two, 2) && !C.All(mixed, 3) && !C.All(two, 0));
         Is("cap", C.All(new int[20], 20) && !C.All(new int[21], 21));
+        Is("bed-keep", C.BedKeep(false) && !C.BedKeep(true));
         Is("lot-out", C.LotOut(true, true) && !C.LotOut(true, false) && !C.LotOut(false, true));
         Console.WriteLine(fails == 0 ? "visitorclear: OK" : "visitorclear: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;

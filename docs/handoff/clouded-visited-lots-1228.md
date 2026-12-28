@@ -242,3 +242,12 @@ Remaining:
     PosHook / DsBedsGive rules apply (bed gone, taken or Sim moved = nothing). DsBedRec keys parts by area name today.
   - Never refuse or delay a save on it. Needs a native build and test cases for missing, old and damaged lines.
 No runs of this agent are alive.
+
+## Handoff, agent 8 (2026-12-28): bed owner record and `visitorclear put` built (docs/12387 section 8)
+
+Tested: ts3fixes package compiles; ts3native.asi builds, native selftest ok (played-test.h has the new cases); selftests
+visitorclear (57 mutants killed), householdexempt, unloaddesim, clearnpc, farsimbuffs, hookbodies OK. Native mutants NOT run or
+annotated for the new played.cpp lines. No game run, no selftest-all, packages not registered.
+Both records are gated by `cloudedvisitorclear`; far takes and EA-fade records from other switches are not saved with it off.
+Left: swap VcPlayer for Lenovo's CqHousehold, OsLeavingHolds / OsTiedAsk, Steam and EA queues, package register, selftest-all,
+gate, docs index line, PLAN.md.

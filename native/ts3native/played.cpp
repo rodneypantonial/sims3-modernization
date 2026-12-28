@@ -113,14 +113,48 @@ static int PlOwnOf(const char* txt, size_t len, u64* ids, int max, u64* nhd) {
     return n;
 }
 
+// docs/12387: beds of Sims without their body whose home lot was out at save time (the save file then holds no owner). New = the
+// list being sent; it replaces the stored one at "bedend". row = sim, bed object, part area + 1.
+static const int kPlBedMax = 512;
+static u64 g_plBed[kPlBedMax][3], g_plBedNew[kPlBedMax][3];
+static int g_plBedN, g_plBedNewN;
+static u64 g_plBedNhd;  // 0 = not a whole list
+static bool g_plBedOver;
+
+// "<a> <b> <c>"; false when a number is missing, 0 or bad.
+static bool PlBedRow(const char* s, const char* end, u64* row) {
+    for (int i = 0; i < 3; i++) {
+        const char* sp = i < 2 ? (const char*)memchr(s, ' ', (size_t)(end - s)) : end;
+        if (!sp || !PlParseId(s, sp, &row[i])) return false;
+        s = sp + 1;
+    }
+    return true;
+}
+
+// The "# bed <row>" and "# bednhd <mark>" lines of a file text. Returns the rows stored; *nhd = 0 when the list has no end line.
+static int PlBedOf(const char* txt, size_t len, u64 (*rows)[3], int max, u64* nhd) {
+    int n = 0;
+    u64 id;
+    *nhd = 0;
+    const char* end = txt + len;
+    for (const char* s = txt; s < end;) {
+        const char* e = (const char*)memchr(s, '\n', (size_t)(end - s));
+        if (!e) e = end;
+        if (e - s > 6 && !memcmp(s, "# bed ", 6)) { if (n < max && PlBedRow(s + 6, e, rows[n])) n++; }
+        else if (e - s > 9 && !memcmp(s, "# bednhd ", 9) && PlParseId(s + 9, e, &id)) *nhd = id;
+        s = e < end ? e + 1 : end;
+    }
+    return n;
+}
+
 // The mark of the loaded save. Reading it uses up the noted path, and "ownsame" and "sealis" both need it, in either order: the first
 // one to ask keeps it for the other. Each gets it once per load, else 0.
-// mutant: ["the first question uses the mark up for the other", "g_plLoadMark[0] = g_plLoadMark[1] = g_plLoadMark[2] = m;", "g_plLoadMark[who] = m;"]
+// mutant: ["the first question uses the mark up for the other", "g_plLoadMark[0] = g_plLoadMark[1] = g_plLoadMark[2] = g_plLoadMark[3] = m;", "g_plLoadMark[who] = m;"]
 // mutant: ["a question gets the mark twice", "g_plLoadMark[who] = 0;", ""]
-enum { kPlForOwn, kPlForSeal, kPlForLost };
-static u64 g_plLoadMark[3];
+enum { kPlForOwn, kPlForSeal, kPlForLost, kPlForBed };
+static u64 g_plLoadMark[4];
 static u64 PlLoadedMark(int who) {
-    if (const u64 m = ClLoadedMark()) g_plLoadMark[0] = g_plLoadMark[1] = g_plLoadMark[2] = m;
+    if (const u64 m = ClLoadedMark()) g_plLoadMark[0] = g_plLoadMark[1] = g_plLoadMark[2] = g_plLoadMark[3] = m;
     const u64 mark = g_plLoadMark[who];
     g_plLoadMark[who] = 0;
     return mark;
@@ -167,6 +201,8 @@ static void PlLoad(const char* key) {
     g_plSeal = g_plSealNhd = 0;
     g_plOwnN = 0;
     g_plOwnNhd = 0;
+    g_plBedN = 0;
+    g_plBedNhd = 0;
     wchar_t path[MAX_PATH];
     if (!PlPath(key, path)) { Log("played: %s: no path, empty set", key); return; }
     HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
@@ -185,6 +221,8 @@ static void PlLoad(const char* key) {
     if (bad) PlDrop(kPlSinceNew);
     g_plOwnN = PlOwnOf(buf, got, g_plOwn, kPlOwnMax, &g_plOwnNhd);
     Log("played: %s: %d household things on foreign lots, save mark %016llX", key, g_plOwnN, g_plOwnNhd);
+    g_plBedN = PlBedOf(buf, got, g_plBed, kPlBedMax, &g_plBedNhd);
+    if (g_plBedN) Log("played: %s: %d beds of Sims without a body", key, g_plBedN);
     if (g_plStone) Log("played: %s: stone lot 0x%016llX", key, g_plStone);
     Log("played: %s: %d households read%s", key, g_plN, bad ? " (bad lines skipped)" : "");
     if (bad) Log("played: %s: %d lines were not household ids", key, bad);
@@ -215,6 +253,14 @@ static void PlSave() {
     }
     if (ok && g_plOwnNhd) {
         n = SFmt(line, "# ownnhd %llu\r\n", g_plOwnNhd);
+        ok = n > 0 && WriteFile(h, line, (DWORD)n, &w, NULL);
+    }
+    for (int i = 0; ok && i < g_plBedN; i++) {
+        n = SFmt(line, "# bed %llu %llu %llu\r\n", g_plBed[i][0], g_plBed[i][1], g_plBed[i][2]);
+        ok = n > 0 && WriteFile(h, line, (DWORD)n, &w, NULL);
+    }
+    if (ok && g_plBedNhd) {
+        n = SFmt(line, "# bednhd %llu\r\n", g_plBedNhd);
         ok = n > 0 && WriteFile(h, line, (DWORD)n, &w, NULL);
     }
     for (int i = 0; ok && i < g_plN; i++) {
@@ -291,8 +337,8 @@ static void PlLine(const char* s) {
         char old[104];
         SCpy(old, g_plKey);
         if (!PlKeyWorld(s + 5)) { g_plOpen = false; g_plAnswer = 0; Log("played: bad key in '%s'", s); return; }
-        if (PlUnsaved(g_plKey) || strcmp(old, g_plKey)) g_plLoadMark[0] = g_plLoadMark[1] = g_plLoadMark[2] = 0;  // left from another load
-        if (PlUnsaved(g_plKey)) { g_plN = 0; g_plStone = 0; g_plSeal = g_plSealNhd = 0; g_plOwnN = 0; g_plOwnNhd = 0; Log("played: %s: game not saved yet, set kept in memory until the first save", g_plKey); }
+        if (PlUnsaved(g_plKey) || strcmp(old, g_plKey)) g_plLoadMark[0] = g_plLoadMark[1] = g_plLoadMark[2] = g_plLoadMark[3] = 0;  // left from another load
+        if (PlUnsaved(g_plKey)) { g_plN = 0; g_plStone = 0; g_plSeal = g_plSealNhd = 0; g_plOwnN = 0; g_plOwnNhd = 0; g_plBedN = 0; g_plBedNhd = 0; Log("played: %s: game not saved yet, set kept in memory until the first save", g_plKey); }
         else PlLoad(g_plKey);
         g_plOpen = true;
         g_plAnswer = 1;
@@ -350,6 +396,31 @@ static void PlLine(const char* s) {
     } else if (!strcmp(s, "ownsame")) {
         const u64 mark = PlLoadedMark(kPlForOwn);  // asked in every case: it uses up the noted path
         g_plAnswer = g_plOpen && mark != 0 && g_plOwnNhd == mark ? 1 : 0;
+    } else if (!strncmp(s, "bedput ", 7)) {
+        if (g_plBedNewN >= kPlBedMax) g_plBedOver = true;
+        else if (PlBedRow(s + 7, s + strlen(s), g_plBedNew[g_plBedNewN])) g_plBedNewN++;
+    } else if (!strcmp(s, "bedend")) {
+        const u64 mark = ClSavedMarkPeek();  // "ownend" comes after this and uses the mark up
+        if (mark) {
+            memcpy(g_plBed, g_plBedNew, sizeof(g_plBed[0]) * g_plBedNewN);
+            g_plBedN = g_plBedNewN;
+            g_plBedNhd = g_plBedOver ? 0 : mark;
+            if (g_plBedOver) Log("played: over %d beds of Sims without a body, the list does not count as whole", kPlBedMax);
+            if (g_plOpen && !PlUnsaved(g_plKey)) PlSave();
+        }
+        g_plBedNewN = 0;
+        g_plBedOver = false;
+    } else if (!strcmp(s, "bedsame")) {
+        const u64 mark = PlLoadedMark(kPlForBed);
+        g_plAnswer = g_plOpen && mark != 0 && g_plBedNhd == mark ? 1 : 0;
+    } else if (!strncmp(s, "bedbit ", 7)) {
+        // one bit of a row: "bedbit <row> <word 0..2> <bit>"; "bedbit <row>" = the row is there
+        char* e = NULL;
+        const unsigned long r = strtoul(s + 7, &e, 10);
+        if (!g_plOpen || e == s + 7 || r >= (unsigned long)g_plBedN) return;
+        if (!*e) { g_plAnswer = 1; return; }
+        const unsigned long word = strtoul(e, &e, 10), bit = strtoul(e, &e, 10);
+        if (word < 3 && bit < 64) g_plAnswer = (u8)((g_plBed[r][word] >> bit) & 1);
     } else if (!strncmp(s, "ask ", 4) && PlParseId(s + 4, s + strlen(s), &id)) {
         g_plAnswer = g_plOpen && PlHas(g_plIds, g_plN, id) ? 1 : 0;
     } else
