@@ -3066,3 +3066,11 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-28 | 04:27 | 5h -, 7d 68% | G | v037-plain-fireblastbake-steam | |
 | 2026-12-28 | 04:31 | 5h -, 7d 68% | G | v037-plain-smoke-sv-steam | |
 | 2026-12-28 | 04:40 | 5h -, 7d 68% | G | v037-plain-smoke-bp-steam | |
+| 2026-12-28 | 17:45 | 5h -, 7d 71% | G | quit-sim-reset-smoke | |
+| 2026-12-28 | 17:53 | 5h -, 7d 71% | G | quit-sim-reset-off-1 | |
+| 2026-12-28 | 17:59 | 5h -, 7d 71% | G | quit-sim-reset-on-1 | |
+| 2026-12-28 | 18:06 | 5h -, 7d 71% | G | quit-sim-reset-menu-off | |
+| 2026-12-28 | 18:13 | 5h -, 7d 71% | G | quit-sim-reset-menu-on | |
+| 2026-12-28 | 18:17 | 5h -, 7d 71% | G | quit-sim-reset-savequit-off | |
+| 2026-12-28 | 18:17 | 5h -, 7d 71% | G | quit-sim-reset-savequit-on | |
+| 2026-12-28 | 18:17 | 5h -, 7d 71% | G | quit-sim-reset-travel | |
