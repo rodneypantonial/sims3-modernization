@@ -6122,4 +6122,4 @@ bugfix/saveas-keep-old-1228 (docs/1071): a written save cancels every note of it
 
 ## Lane save-keep-old-1228 (2026-12-28): old save kept in two loss cases, built, not run
 
-docs/handoff/save-keep-old-1228.md. Open: managed build, saveaudit/saveguard selftests, gate, game run.
+docs/handoff/save-keep-old-1228.md. Open: managed build, gate, game run.
