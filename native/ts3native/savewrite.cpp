@@ -443,7 +443,7 @@ static void SwNoteNhd(const u8* info) {
 // mutant: ["a copy over an earlier one", "if (GetFileAttributesW(dst) == INVALID_FILE_ATTRIBUTES) break;", "break;"]
 // mutant: ["an earlier copy counts unread", "if (SwSame(src, dst)) return 1;", "return 1;"]
 // mutant: ["a travel save copies the working folder", "if (travel) {", "if (travel && !nhd) {"]
-// mutant: ["a travel name may leave Saves", "|| wcspbrk(n, L\"\\\\/:*?\\\"<>|\"))", ")"]
+// mutant: ["a travel name may leave Saves", "&& !wcspbrk(n, L\"\\\\/:*?\\\"<>|\")", ""]
 // mutant: ["the trip's name stays for the next save", "g_swKeepName[0] = 0;  // and its name", "// and its name"]
 // mutant: ["a half copy stays", "if (!ok && dir) RemoveTree(part);", "if (false) RemoveTree(part);"]
 // mutant: ["a copy cut off by a crash has the final name", "if (!PathFmt(part, L\"%s.part\", dst)) return -1;", "WCpy(part, dst);"]

@@ -11,8 +11,8 @@ namespace Ts3Fixes
 {
     // mutant: ["a throw lets EA delete", "bool keep = true;", "bool keep = false;"]
     // mutant: ["a running save lets EA delete", "if (!SbBusy())\n            {", "keep = false; if (!SbBusy())\n            {"]
-    // mutant: ["a lot still out lets EA delete", "keep = SgKeepsOld();", "keep = false;"]
-    // mutant: ["the kept file has no lot names", "if (keep) lots = SgLotNames(SgOutChecked());", ""]
+    // mutant: ["a lot still out lets EA delete", "keep = copy < 0;", "keep = false;"]
+    // mutant: ["the kept file has no lot names", "SepKeptNotice(name, SgLotNames(SgOutChecked()))", "SepKeptNotice(name, null)"]
     // mutant: ["a kept file leaves the freeze", "if (keep) SgPreEnd(false);", ""]
     // mutant: ["Save As over a kept file is written", "SaveRun.SepKeepOld(Simulator.CurrentTask.Value);", ""]
     // mutant: ["the new-town name is not kept", "return !SgKeepName(fileName);", "return !SgBeforeDelete(fileName);"]
@@ -24,7 +24,7 @@ namespace Ts3Fixes
     // mutant: ["a running Passport upload loses the freeze", "if (!SgUploading()) SgPassportEnd();", "SgPassportEnd();"]
     // mutant: ["a failed Passport upload still counts as running", "sSgUploadFailed = true; ", ""]
     // mutant: ["a new Passport upload after a failed one is not seen", "sSgUploadFailed = false; ", ""]
-    // mutant: ["a failed Passport upload leaves the freeze", "finally { SgPassportEnd(); }", "finally { }"]
+    // mutant: ["a failed Passport upload leaves the freeze", "sSgUploadFailed = true; SgPassportEnd();", "sSgUploadFailed = true;"]
     // mutant: ["a second separate save writes over the first", "SepName(from, CnThere);", "SepName(from, n => SaveExistsHook.ExistsHook(n));"]
     // mutant: ["a kept name stays refused after the player agreed", "SepKept.Agreed(name);", ""]
     // mutant: ["an agreed replace still goes to our new name", "if (SgSameName(name, sSgOursFrom)) sSgOursFrom = null;", ""]
@@ -32,7 +32,7 @@ namespace Ts3Fixes
     // mutant: ["the new-town save misses a typed extension", "if (!ExistsOrig(CloudedSaveGuardCore.Bare(fileName))) return false;", "if (!ExistsOrig(fileName)) return false;"]
     // mutant: ["the Passport save misses a typed extension", "return ExistsOrig(CloudedSaveGuardCore.Bare(fileName)) &&", "return ExistsOrig(fileName) &&"]
     // mutant: ["a world quit keeps the lots of the old town", "sSgPrePaged.Clear(); sSgPassport = false;", "sSgPassport = false;"]
-    // mutant: ["a world quit keeps the kept names", "SepKept.Reset(); }", "}"]
+    // mutant: ["a world quit keeps the kept names", "SepKept.Reset(); ", ""]
     // docs/1061: a save with a lot that cannot be loaded back is written after a full copy of the old save and the player is warned.
     public static partial class Fixes
     {
@@ -317,7 +317,7 @@ namespace Ts3Fixes
                 // mutant: ["a failed copy and write say nothing", "if (!saved && failed && (run == null || !run.sSgKeepOld)) SgNotice(CloudedSaveGuardCore.kSepFailed);", ""]
                 if (!saved && failed && (run == null || !run.sSgKeepOld)) SgNotice(CloudedSaveGuardCore.kSepFailed);
                 // the old file has to stay (kept name, no copy, a failed copy): written under a new name, without asking
-                // mutant: ["a kept file refuses the save", "!run.sSgKeepOld", "true"]
+                // mutant: ["a kept file refuses the save", "SbLate() || run == null || !run.sSgKeepOld", "SbLate() || run == null || true"]
                 // mutant: ["a late owner writes again", "saved || SbLate() ||", "saved ||"]
                 if (saved || SbLate() || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) return saved;
                 // EA writes the loaded save's name unless told to use SaveName

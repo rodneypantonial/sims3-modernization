@@ -22,7 +22,7 @@ using Sims3.SimIFace;
 // mutant: ["travel waits without a ceiling", "return Busy(now) && unchecked(now - since) < kTravelWaitMs;", "return Busy(now);"]
 // mutant: ["travel waits for nobody", "return Busy(now) && unchecked(now - since) < kTravelWaitMs;", "return unchecked(now - since) < kTravelWaitMs;"]
 // mutant: ["inner normal save written", "if (SbBusy() && !mustWrite)", "if (false)"]
-// mutant: ["gate left only without a throw", "SaveGate.Leave(token);", "if (done) SaveGate.Leave(token);"]
+// mutant: ["gate left only without a throw", "SaveGate.Leave(token);\n                // audit F2", "if (done) SaveGate.Leave(token);\n                // audit F2"]
 // mutant: ["settle pass does not refresh", "sSbPassN++; SbAlive();", "sSbPassN++;"]
 // mutant: ["page-in does not refresh", "SbAlive(); if (!sSbPagedIn", "if (!sSbPagedIn"]
 // mutant: ["world quit keeps the gate", "sSbWhy = null; SaveGate.Reset(); ThReset(); }", "sSbWhy = null; }"]
