@@ -53,6 +53,21 @@ namespace Ts3Fixes
                 catch (Exception) { }
                 DisposeOrig();
             }
+            // Released v0.3.7 body, kept for saved frames (docs/1021). Do not change.
+            public void DisposeHook_v037()
+            {
+                try
+                {
+                    Household h = (Household)(object)this;
+                    if (DvLeaves(h.LotHome != null, h.VirtualLotHome != null))
+                    {
+                        if (ShortcutOn("disposevirtualslot")) { h.VirtualLotHome.VirtualMoveOut(h); PatchCounters()[2974]++; }
+                        else PatchCounters()[2975]++;
+                    }
+                }
+                catch (Exception) { }
+                DisposeOrig();
+            }
 
             public void DisposeOrig() { }
         }

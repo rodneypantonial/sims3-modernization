@@ -3445,12 +3445,24 @@ namespace Ts3Fixes
                 if (!bOnLoad) RsMoveIn((Lot)(object)this);
                 MoveInOrig(household, bOnLoad);
             }
+            // Released v0.3.7 body, kept for saved frames (docs/1021). Do not change.
+            public void MoveInHook_v037(Household household, bool bOnLoad)
+            {
+                if (!bOnLoad) CbFirst((Lot)(object)this, "move-in");   // before EA reads the lot (beds, bills, worth)
+                MoveInOrig(household, bOnLoad);
+            }
             public void MoveInOrig(Household household, bool bOnLoad) { } // receives Lot.MoveIn(Household,bool)'s original body
             // EA's MoveOut reads the mailbox, house parties and shared inventories on the lot: a born NPC home (desim stub,
             // descendant pick, story progression) pages in first. Household homes are never born (rules 3-5).
             public Household MoveOutHook(Household household)
             {
                 MgLot(ModGuardCore.kE10, (Lot)(object)this);   // docs/402 G1
+                CbFirst((Lot)(object)this, "move-out");
+                return MoveOutOrig(household);
+            }
+            // Released v0.3.7 body, kept for saved frames (docs/1021). Do not change.
+            public Household MoveOutHook_v037(Household household)
+            {
                 CbFirst((Lot)(object)this, "move-out");
                 return MoveOutOrig(household);
             }

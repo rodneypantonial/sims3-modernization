@@ -328,6 +328,14 @@ namespace Ts3Fixes
                 AddOrig(d);
                 if (sDoorGenOn && (!sNpDedupWork || NpAddBump(was))) DoorGenBump(DoorShareCore.kSrcHousehold, 0);
             }
+            // Released v0.3.7 body, kept for saved frames (docs/1021). Do not change.
+            public void AddHook_v037(SimDescription d)
+            {
+                bool was = false;
+                if (sDoorGenOn && sNpDedupWork) { try { was = d != null && ((Household)(object)this).Contains(d); } catch (Exception) { was = false; } }
+                AddOrig(d);
+                if (sDoorGenOn && (!sNpDedupWork || NpAddBump(was))) DoorGenBump(DoorShareCore.kSrcHousehold, 0);
+            }
             public void AddOrig(SimDescription d) { }
             public void RemoveHook(SimDescription d) { RemoveOrig(d); DoorGenBump(DoorShareCore.kSrcHousehold, 0); }
             public void RemoveOrig(SimDescription d) { }
