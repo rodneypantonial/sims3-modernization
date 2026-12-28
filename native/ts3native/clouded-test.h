@@ -441,7 +441,95 @@ static void TestClPend() {
     g_clPendRes = 0, to[0] = 0;
     printf("clouded born manifest before the save ok\n");
 }
+// docs/1062: the source check and the one-load switch. Pages on disk, a fake world without the lot: a page-in that gets
+// past its page check answers -5, one that does not answers -4
+static void TestClSource() {
+    static ClLot set0[CL_MAX];
+    static u8 wm[0x100], lt[0x40];
+    const int n0 = g_clSetN;
+    const bool live0 = g_clLive;
+    const ClU64 guid0 = g_clGuid;
+    const DWORD pp0 = CL_WM_PP;
+    char world0[sizeof g_clWorld];
+    wchar_t root0[MAX_PATH], tmp[MAX_PATH], dir[MAX_PATH];
+    memcpy(set0, g_clSet, sizeof set0), memcpy(world0, g_clWorld, sizeof world0), wcscpy_s(root0, g_clRoot);
+    GetTempPathW(MAX_PATH, tmp), wcscat_s(tmp, L"ts3n-clsrc-test\\"), RemoveTree(tmp), CreateDirectoryW(tmp, NULL), wcscpy_s(g_clRoot, tmp);
+    strcpy_s(g_clWorld, "n1"), g_clGuid = 7, g_clLive = true;
+    static DWORD wpp;
+    wpp = (DWORD)(uintptr_t)wm, CL_WM_PP = (DWORD)(uintptr_t)&wpp, wm[0x41] = 1;
+    assert(ClDir(dir));
+    auto put = [](const wchar_t* f, const void* d, DWORD n) {
+        HANDLE h = CreateFileW(f, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+        DWORD w = 0;
+        assert(h != INVALID_HANDLE_VALUE && WriteFile(h, d, n, &w, NULL) && w == n);
+        CloseHandle(h);
+    };
+    auto page = [&](DWORD gen, DWORD count, bool damaged, DWORD stamp) {
+        static u8 pkg[64];
+        memset(pkg, (int)gen, sizeof pkg);
+        ClPageHdr h = {};
+        h.lotId = 0x61, h.generation = gen, h.worldHash = ClWorldHash(), h.gameGuid = g_clGuid, h.linkStamp = stamp, h.pkgLength = sizeof pkg;
+        h.pkgCrc = ClCrc32(pkg, sizeof pkg), h.objectCount = count, ClHdrSeal(&h);
+        if (damaged) pkg[0] ^= 1;
+        wchar_t name[40], f[MAX_PATH];
+        ClPageName(name, 40, 0x61, gen), _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name);
+        put(f, pkg, sizeof pkg), wcscat_s(f, L".hdr"), put(f, &h, sizeof h);
+    };
+    memset(&g_clSet[0], 0, sizeof g_clSet[0]), g_clSet[0].id = 0x61, g_clSet[0].flags = CL_PAGED, g_clSet[0].gen = 3, g_clSet[0].count = 5, g_clSetN = 1;
+    const ClLot row = g_clSet[0];
+    ClPrep p = {};
+    // no page at all: the current one is unreadable (proves no damage), no older one
+    assert(ClSourceAsk(0x61, CL_ASK_CURRENT, false) == CL_SRC_UNREADABLE && ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_NONE && !g_clSwap.id);
+    page(3, 5, true, ClStamp());
+    page(1, 12, false, ClStamp());
+    page(2, 9, true, ClStamp());
+    assert(ClSourceAsk(0x61, CL_ASK_CURRENT, false) == CL_SRC_BAD && ClSourceAsk(0x62, CL_ASK_CURRENT, false) == CL_SRC_NOROW);
+    assert(ClSourceAsk(0x61, CL_ASK_ORIGINAL, true) == CL_SRC_NONE && ClSourceAsk(0x61, CL_ASK_LIBRARY, true) == CL_SRC_NONE && !g_clSwap.id);
+    assert(ClSourceAsk(0x61, CL_ASK_OLDER, false) == CL_SRC_OLDER && !g_clSwap.id);  // the check changes nothing
+    assert(!memcmp(&row, &g_clSet[0], sizeof row));
+    // one load: the switched one passes its page check, the next is back on the row's own page
+    assert(ClPageInPrep(0x61, p) == -4);
+    assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_OLDER && g_clSwap.gen == 1 && g_clSwap.count == 12);
+    assert(ClPageInPrep(0x61, p) == -5 && !g_clSwap.id);
+    assert(ClPageInPrep(0x61, p) == -4 && !memcmp(&row, &g_clSet[0], sizeof row));
+    // an early refusal, another lot's page-in and a world quit all drop it
+    ClSourceAsk(0x61, CL_ASK_OLDER, true), g_clLive = false;
+    assert(ClPageInPrep(0x61, p) == -1 && !g_clSwap.id), g_clLive = true;
+    ClSourceAsk(0x61, CL_ASK_OLDER, true);
+    assert(ClPageInPrep(0x62, p) == -1 && !g_clSwap.id);
+    ClSourceAsk(0x61, CL_ASK_OLDER, true), ClQuitImpl();
+    assert(!g_clSwap.id);
+    // the loaded count is checked against the older page's header, not the row
+    g_clSet[0] = row, g_clSetN = 1, g_clLive = true;
+    p = ClPrep{}, p.lot = (DWORD)(uintptr_t)lt, p.paged = true;
+    assert(ClPageInEnd(0x61, p, 1, 1, 0) == -21);
+    p.swapGen = 1, p.swapCount = 0;
+    assert(ClPageInEnd(0x61, p, 1, 1, 0) == 0);
+    // older pages that cannot be used: damaged = bad data, another game build = only unreadable
+    page(1, 12, true, ClStamp());
+    assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_BAD && !g_clSwap.id);
+    page(1, 12, false, ClStamp() + 1);
+    assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_UNREADABLE && !g_clSwap.id);
+    // a keep row and a deferred row have no older page
+    g_clSet[0].flags |= CL_KEEPS;
+    assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_NONE);
+    g_clSet[0].flags = CL_PAGED, g_clSet[0].defer = CL_SLDEF;
+    assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_NONE);
+    // a born row reads the world file: readable only with the size and time the set recorded
+    wchar_t src0[MAX_PATH];
+    wcscpy_s(src0, g_clSrc);
+    const ClU64 sz0 = g_clSrcSize, tm0 = g_clSrcTime;
+    _snwprintf_s(g_clSrc, MAX_PATH, _TRUNCATE, L"%sw.world", tmp), put(g_clSrc, "abc", 3), ClStat(g_clSrc, &g_clSrcSize, &g_clSrcTime);
+    g_clSet[0].flags = 0, g_clSet[0].defer = 0;
+    assert(ClSourceAsk(0x61, CL_ASK_CURRENT, false) == CL_SRC_WORLD);
+    g_clSrcSize++, assert(ClSourceAsk(0x61, CL_ASK_CURRENT, false) == CL_SRC_UNREADABLE);
+    g_clSrc[0] = 0, assert(ClSourceAsk(0x61, CL_ASK_CURRENT, false) == CL_SRC_NONE);
+    wcscpy_s(g_clSrc, src0), g_clSrcSize = sz0, g_clSrcTime = tm0;
+    memcpy(g_clSet, set0, sizeof set0), g_clSetN = n0, g_clLive = live0, g_clGuid = guid0, CL_WM_PP = pp0;
+    memcpy(g_clWorld, world0, sizeof world0), wcscpy_s(g_clRoot, root0), RemoveTree(tmp);
+}
 static void TestClouded() {
+    TestClSource();
     TestClSliced();  // docs/384 §13, docs/370 §113
     TestClOffload();  // docs/395 [Clouded] Offload
     TestClCarry();  // docs/1001 [Clouded] CarrySave pure part

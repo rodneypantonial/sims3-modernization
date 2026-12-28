@@ -2222,7 +2222,12 @@ static void ClImpQuit();
 struct ClPrep {
     DWORD lot, pkg, openUs;
     bool refill, paged, keeps, def;  // def: a save-load deferred row (docs/370 §10.1)
+    DWORD swapGen, swapCount;        // the older page this load reads instead (docs/1062), 0 = the row's own source
 };
+// docs/1062: the source switch, one lot and one load. The row is never changed (no save, prune or undo sees it): the next
+// page-in of any lot takes the switch first thing, so every way out of that load finds it gone. World quit drops it too.
+struct ClSrcSwap { ClU64 id; DWORD gen, count; };
+static ClSrcSwap g_clSwap;
 // The first of a lot's saved ids that still has a script handle and no object (destroyed, handle not yet drained); 0 = none.
 // Loaded now, bind would refuse it and the loader destroys the fresh object. A live object with the id never waits.
 static ClU64 ClHandleLeft(const ClU64* ids, int n, const ClBindOps* o) {
@@ -2237,6 +2242,9 @@ static DWORD g_clHandleT0;  // 0 = told
 static int ClPageInPrep(ClU64 id, ClPrep& p) {
     const DWORD pre = g_clPreId == id ? g_clPreN : 0;  // one page-in only
     g_clPreId = 0, g_clPreN = 0;
+    // mutant: ["the switch outlives its load", "g_clSwap = ClSrcSwap{};  // taken", ""]
+    const ClSrcSwap sw = g_clSwap.id == id ? g_clSwap : ClSrcSwap{};
+    g_clSwap = ClSrcSwap{};  // taken
     const int k = ClFind(g_clSet, g_clSetN, id);
     if (!g_clLive || k < 0) return -1;
     if (ClPageInBusy()) return -2;
@@ -2257,9 +2265,9 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     const LONGLONG tOpen = ClQpc();  // docs/384 §7: page check (read, CRC) + package open
     if (g_clCostOn) memset(g_clCost, 0, sizeof g_clCost);
     if (paged) {
-        const char* bad = ClPageFile(id, g_clSet[k].gen, page);
+        const char* bad = ClPageFile(id, sw.id ? sw.gen : g_clSet[k].gen, page);
         if (bad) {
-            Log("clouded: recloud page-refused lot=0x%016I64X gen=%lu: %s", id, g_clSet[k].gen, bad);
+            Log("clouded: recloud page-refused lot=0x%016I64X gen=%lu: %s", id, sw.id ? sw.gen : g_clSet[k].gen, bad);
             return -4;
         }
     } else {
@@ -2303,6 +2311,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     ClImpPageIn(lot, id);  // the veto is lifted before any object loads
     p.openUs = ClUs(ClQpc() - tOpen);
     p.lot = lot, p.pkg = pkg, p.refill = refill, p.paged = paged, p.keeps = keeps, p.def = def;
+    p.swapGen = sw.id ? sw.gen : 0, p.swapCount = sw.count;
     ClQtBegin(id);
     g_clReq = id;
     g_clBsN = 0, g_clBsRow = def ? -4 : paged ? -3 : refill ? -2 : 0;  // §64.5: only a plain born row has the world load's stream indexes; -4: save indexes, bound here
@@ -2328,7 +2337,7 @@ static int ClDeferWhole(ClU64 id, int after) {
 }
 static int ClPageInEnd(ClU64 id, const ClPrep& p, DWORD r, u8 ctxOk, int err) {
     const int k = ClFind(g_clSet, g_clSetN, id);
-    const DWORD vanilla = k < 0 ? 0 : g_clSet[k].count, gen = k < 0 ? 0 : g_clSet[k].gen;
+    const DWORD vanilla = p.swapGen ? p.swapCount : k < 0 ? 0 : g_clSet[k].count, gen = p.swapGen ? p.swapGen : k < 0 ? 0 : g_clSet[k].gen;
     const bool refill = p.refill, paged = p.paged;
     const int after = ClLotObjects(p.lot);
     if (g_clCostOn) {
@@ -2410,7 +2419,8 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
     if (rc != 0 && rc != -1 && rc != -2 && rc != -3 && rc != -5 && rc != -8 && rc != -13 && !(rc == -21 && now > 0)) ClBadSet(id, true);
     const bool refill = (g_clSet[k].flags & CL_REFILL) != 0;
     // in from its own page, not from a save's content: a whole verdict on this load is proof, so it may clear an earlier mark
-    if ((rc == 0 || (rc == -21 && now > 0)) && !(defer & CL_SLDEF) && !refill) ClBadProve(id);
+    // mutant: ["an older page clears the damaged mark", "!refill && !p.swapGen) ClBadProve(id);", "!refill) ClBadProve(id);"]
+    if ((rc == 0 || (rc == -21 && now > 0)) && !(defer & CL_SLDEF) && !refill && !p.swapGen) ClBadProve(id);
     const bool ends = ClRowEnds(rc, now);
     if (ends && (g_clSet[k].defer & CL_SLDEF)) g_clDefN--, ClDeferUnreserve(id);
     if (ends) g_clSet[k] = g_clSet[--g_clSetN], g_clGen++, ClRckClear(id);  // §217.6: the keep ids go with the row
@@ -3040,6 +3050,7 @@ static int ClQuitImpl() {
     g_clBadNewN = g_clBadSaidN = 0, g_clBadSaidRead = false;
     const int n = g_clSetN;
     ClCostLog(true);  // docs/389 N1 R2: the session's last index / lot-object / memo summary
+    g_clSwap = ClSrcSwap{};
     g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0, g_clMemoLot = 0, g_clGen++;
     ClLqPub(g_clSet, 0), ClLqClear();
     if (g_clLqStat[0] || g_clLqStat[1] || g_clLqStat[3])
@@ -3062,6 +3073,77 @@ static int g_clMarkN;
 static wchar_t g_clMarkFor[MAX_PATH];
 static ClAdvKey g_clMarkKeys[CL_KEYS_MAX];  // §70.5
 static int g_clMarkKeyN;
+// docs/1062: is this lot's source readable, and what kind is it. Reads only. ask = which source (CL_ASK_*).
+// > 0 = readable, the kind (CL_SRC_*); CL_SRC_NOROW / NONE (not there, or not built) / BAD (read whole and damaged) /
+// UNREADABLE (missing, locked, another game or build: proves no damage).
+static const int CL_ASK_CURRENT = 0, CL_ASK_OLDER = 1, CL_ASK_ORIGINAL = 2, CL_ASK_LIBRARY = 3;
+static const int CL_SRC_PAGE = 1, CL_SRC_WORLD = 2, CL_SRC_SAVE = 3, CL_SRC_OLDER = 4;
+static const int CL_SRC_NOROW = -1, CL_SRC_NONE = -2, CL_SRC_BAD = -3, CL_SRC_UNREADABLE = -4;
+static int ClPageState(ClU64 id, DWORD gen, DWORD* count) {
+    wchar_t dir[MAX_PATH], name[40], page[MAX_PATH], hdr[MAX_PATH];
+    if (!ClDir(dir)) return CL_SRC_UNREADABLE;
+    ClPageName(name, 40, id, gen);
+    _snwprintf_s(page, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name), _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", page);
+    DWORD hn = 0, pn = 0;
+    u8* h = ClReadAll(hdr, &hn);
+    u8* p = h ? ClReadAll(page, &pn) : NULL;
+    const char* why = ClPageCheck(h, hn, p, pn, id, gen, g_clGuid, ClWorldHash(), ClStamp());
+    int r = CL_SRC_PAGE;
+    if (why) r = p && (hn != sizeof(ClPageHdr) || !strcmp(why, "header magic or version") || !strcmp(why, "header crc") || !strncmp(why, "page missing", 12)) ? CL_SRC_BAD : CL_SRC_UNREADABLE;
+    else if (count) *count = ((const ClPageHdr*)h)->objectCount;
+    free(h), free(p);
+    return r;
+}
+// the newest good page below the row's own; BAD only when every older one is damaged
+static int ClOlderPage(ClU64 id, DWORD below, DWORD* gen, DWORD* count) {
+    wchar_t dir[MAX_PATH], pat[MAX_PATH];
+    if (!ClDir(dir)) return CL_SRC_UNREADABLE;
+    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\page.%016I64x.*.pkg", dir, id);
+    int worst = CL_SRC_NONE;
+    *gen = 0;
+    WIN32_FIND_DATAW d;
+    HANDLE h = FindFirstFileW(pat, &d);
+    if (h == INVALID_HANDLE_VALUE) return worst;
+    do {
+        ClU64 i = 0;
+        DWORD g = 0, n = 0;
+        if (!ClPageNameParse(d.cFileName, &i, &g) || i != id || g >= below || g <= *gen) continue;
+        const int r = ClPageState(id, g, &n);
+        if (r == CL_SRC_PAGE) *gen = g, *count = n;
+        else if (worst != CL_SRC_UNREADABLE) worst = r;
+    } while (FindNextFileW(h, &d));
+    FindClose(h);
+    return *gen ? CL_SRC_OLDER : worst;
+}
+// use = switch the next page-in of this lot to the source asked for (older page only); the answer is the same without it
+static int ClSourceAsk(ClU64 id, int ask, bool use) {
+    if (use) g_clSwap = ClSrcSwap{};
+    const int k = ClFind(g_clSet, g_clSetN, id);
+    if (!g_clLive || k < 0) return CL_SRC_NOROW;
+    const ClLot& row = g_clSet[k];
+    const bool def = (row.defer & CL_SLDEF) != 0, paged = !def && (row.flags & CL_PAGED) != 0;
+    if (ask == CL_ASK_CURRENT) {
+        if (paged) return CoPageHeld(id) ? CL_SRC_UNREADABLE : ClPageState(id, row.gen, NULL);
+        const wchar_t* from = ClPageFrom(def);
+        if (!from[0]) return CL_SRC_NONE;
+        ClU64 size = 0, time = 0;
+        if (!ClStat(from, &size, &time)) return CL_SRC_UNREADABLE;
+        const bool refill = !def && (row.flags & CL_REFILL) != 0;
+        if (!refill && (def ? size != g_clDefSize || time != g_clDefTime : size != g_clSrcSize || time != g_clSrcTime)) return CL_SRC_UNREADABLE;
+        HANDLE f = CreateFileW(from, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+        if (f == INVALID_HANDLE_VALUE) return CL_SRC_UNREADABLE;
+        CloseHandle(f);
+        return def ? CL_SRC_SAVE : CL_SRC_WORLD;
+    }
+    // original lot: the .world path is not known in every loaded game (docs/handoff/separate-save-load-1227.md); library: not built
+    // shortcut: keep rows have no older page (their kept count belongs to the current page), lift when a header records it
+    if (ask != CL_ASK_OLDER || !paged || (row.flags & CL_KEEPS)) return CL_SRC_NONE;
+    if (CoPageHeld(id)) return CL_SRC_UNREADABLE;
+    DWORD gen = 0, count = 0;
+    const int r = ClOlderPage(id, row.gen, &gen, &count);
+    if (use && r == CL_SRC_OLDER) g_clSwap = ClSrcSwap{id, gen, count};
+    return r;
+}
 static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, DWORD flags) {
     if (op == 0) {
         g_clMarkN = 0, g_clMarkFor[0] = 0, g_clMarkCloudN = 0, g_clMarkRhN = 0, g_clMarkKeyN = 0, g_clMarkHbvN = 0;
@@ -3094,6 +3176,7 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
         g_clPreId = id, g_clPreN = count;
         return 0;
     }
+    if (op == 26) return ClSourceAsk(id, (int)count, census != 0);  // docs/1062: count = CL_ASK_*, census 1 = use it for the next page-in
     if (op == 12) return ClKept(id, count | (ClU64)census << 32) ? 1 : 0;  // §56.5: object (count = lo, census = hi) is a kept object of lot id
     if (op == 13) return ClKeptOn(ClFindLot(id), id);  // §56.5: kept objects of lot id live on it now
     if (op == 15) return g_clRhCloud ? 1 : 0;  // docs/1003: [Clouded] RabbitHoleCloud read back (1 only with the keep gate patched)
