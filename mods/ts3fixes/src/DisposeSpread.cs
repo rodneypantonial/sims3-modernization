@@ -46,7 +46,7 @@ namespace Ts3Fixes
                 & Patch(typeof(InWorldState), "ExplorerExitToLauncher", Type.EmptyTypes, typeof(QuitSaveHook), "LauncherHook", "LauncherOrig")
                 & Patch(typeof(GameStates), "TransitionToLoadMovingSave", Type.EmptyTypes, typeof(QuitSaveHook), "MovingHook", "MovingOrig")
                 & Patch(typeof(GameStates), "TransitionToGameStateReloadWorld", new Type[] { typeof(string), typeof(Sims3.UI.GameEntry.SaveGameMetadata), typeof(InWorldState.SubState), typeof(bool) }, typeof(QuitSaveHook), "ReloadHook", "ReloadOrig");
-            ShortcutLog("save-barrier: kCloudedSaveQueue=" + (Instantiator.kCloudedSaveQueue ? 1 : 0) + (held ? " quit hooks applied" : " ERROR quit hooks NOT applied: a quit can drop a queued save"));
+            ShortcutLog("save-barrier:" + (held ? " quit hooks applied" : " ERROR quit hooks NOT applied: a quit can drop a queued save"));
         }
 
         // 0 run, 1 destroy everything now (save, travel, build/buy or any other non-live state), 2 drop (world going away)

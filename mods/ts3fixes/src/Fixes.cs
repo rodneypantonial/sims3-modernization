@@ -958,6 +958,7 @@ namespace Ts3Fixes
             ApplyPregReveal();  // PregReveal.cs (docs/5003): pregreveal, ON; swaps Pregnancy.HourlyCallback and ShowPregnancy.Definition.Test only when on at load
             ApplyTreehouseTrait();  // TreehouseTrait.cs (docs/5004): treehousetrait, ON; swaps Treehouse.TryForBaby.OnWooHooFinished only when on at load
             ApplyGroupieClear();  // GroupieClear.cs (docs/5006): groupieclear, ON; swaps GroupingSituation.OnParticipantRemoved only when on at load
+            AppliedLog().Add("tuned: save-barrier: kCloudedSaveQueue=" + (Instantiator.kCloudedSaveQueue ? 1 : 0));  // read here: Apply only sees the C# default
             try { Alloc87Sync(); } catch (Exception) { }  // docs/625: before any save loads, when the tuning turns them on
         }
 
