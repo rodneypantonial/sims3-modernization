@@ -4,7 +4,7 @@
 // the one the lot's manifest row holds (seal). No seal (older manifest, or one an older asi wrote): refused.
 // A damaged page is kept aside and written again from the copy. Included by clouded.cpp before ClPruneRun.
 static int g_clCopyOn = 1;
-static ClU64 g_clCopyCap = 1024ull << 20;  // per world folder; over it no new copy is written (nothing is ever deleted for room)
+static ClU64 g_clCopyCap = 1024ull << 20;  // per world and game-guid folder; over it no new copy is written (nothing is ever deleted for room)
 static volatile LONG g_clCopyFull;         // "over the cap" logged
 static volatile LONG g_clCopyPending;      // jobs queued or running: they hold files open
 struct ClCopyJob {
@@ -105,7 +105,8 @@ static int ClCopyMake(const ClCopyJob& j) {
     ClCopyName(j.page, copy);
     u8 *h, *p, *ch, *cp;
     DWORD pn, cn;
-    const char* bad = ClPairRead(j.page, j, &h, &p, &pn);
+    DWORD pe = 0;  // the page is there but could not be read: not proven damaged, never renamed
+    const char* bad = ClPairRead(j.page, j, &h, &p, &pn, &pe);
     const bool copyGood = !ClPairRead(copy, j, &ch, &cp, &cn);
     u8* own = ClPageHdrRead(j.page);
     const bool same = copyGood && !ClCopyProof(own, ch, j.seal);
@@ -116,7 +117,7 @@ static int ClCopyMake(const ClCopyJob& j) {
         if (ClCopyBytes(j.page, L"copy.*.pkg", &n) + pn > g_clCopyCap) rc = -2;
         else rc = ClWriteAll(copy, p, pn, true) && ClWriteAll(hdr, h, sizeof(ClPageHdr), true) && !ClPairCheck(copy, j) ? 1 : -3;
         if (rc == 1) ClSameTime(j.page, copy);
-    } else if (bad && same && j.renew) {
+    } else if (bad && same && j.renew && !pe) {
         _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", j.page);
         rc = ClKeepDamaged(j.page) && ClKeepDamaged(hdr) && ClWriteAll(j.page, cp, cn, true) && ClWriteAll(hdr, ch, sizeof(ClPageHdr), true) &&
                      !ClPairCheck(j.page, j)
@@ -127,9 +128,11 @@ static int ClCopyMake(const ClCopyJob& j) {
     free(own), free(h), free(p), free(ch), free(cp);
     return rc;
 }
+static void ClCopyAgain(const ClCopyJob& j);
 static DWORD WINAPI ClCopyRun(void* arg) {
     ClCopyJob* j = (ClCopyJob*)arg;
     const int rc = ClCopyMake(*j);
+    if (rc == -2 || rc == -3) ClCopyAgain(*j);
     if (rc == -1 || rc == -3) Log("clouded: recloud page-copy not written lot=0x%016I64X gen=%lu: %s", j->id, j->gen, rc == -1 ? "the page fails its check" : "write or read-back failed");
     if (rc == 1 && j->renew) Log("clouded: recloud page-copy renewed lot=0x%016I64X gen=%lu: page written again from the copy", j->id, j->gen);
     if (rc == -2 && !InterlockedExchange(&g_clCopyFull, 1)) {
@@ -151,13 +154,15 @@ static void ClCopyPost(const ClCopyJob& j) {  // never a wait: the sim thread on
 }
 // an open that failed while a copy job held files is a retry, not a lost page
 static int ClOpenFail(bool paged) { return paged && g_clCopyPending ? -8 : -6; }
-// what was already done for a (lot, generation), so page-in retries read and post nothing again. Sim thread only.
+// per (lot, generation): a good page posts its copy once (again after a failed write), a busy or damaged copy is not re-read
+// on every retry. Sim thread only, but for `again`.
 struct ClCopyDone {
     ClU64 id, guid;
     DWORD gen, world, stamp, seal;
-    int copy;  // 0 not read (or to be read again), 1 usable, -1 proven damaged
+    int copy;  // 0 read it, -1 proven damaged (a usable copy is checked again every time)
     int busy;  // reads in a row that could not open a file
     ULONGLONG retryAt;  // no new read before this tick
+    volatile LONG again;  // the copy was not written: post it again
 };
 static const ULONGLONG CL_COPY_RETRY_MS = 5000;
 static const int CL_COPY_BUSY_MAX = 12;  // then the page's own verdict stands; reads go on
@@ -173,6 +178,10 @@ static ClCopyDone* ClCopySeen(const ClCopyJob& j, bool* fresh) {
     *d = n, *fresh = true;
     return d;
 }
+static void ClCopyAgain(const ClCopyJob& j) {  // pool thread; a slot reused meanwhile only costs one extra post
+    for (ClCopyDone& d : g_clCopyDone)
+        if (d.id == j.id && d.guid == j.guid && d.gen == j.gen && d.world == j.world) InterlockedExchange(&d.again, 1);
+}
 static void ClCopyNewPage(const ClCopyJob& j) {  // a page just written: whatever was known of this generation is gone
     bool fresh;
     ClCopyDone* d = ClCopySeen(j, &fresh);
@@ -186,12 +195,12 @@ static const char* ClPageOrCopy(const char* why, const ClCopyJob& j, wchar_t* pa
     bool fresh;
     ClCopyDone* d = ClCopySeen(j, &fresh);
     if (!why) {
-        if (fresh) ClCopyPost(j);
+        if (InterlockedExchange(&d->again, 0) || fresh) ClCopyPost(j);
         return why;
     }
     wchar_t copy[MAX_PATH];
     ClCopyName(j.page, copy);
-    if (!d->copy && GetTickCount64() >= d->retryAt) {
+    if (!d->copy && GetTickCount64() >= d->retryAt) {  // a good verdict is not kept: the copy can rot or vanish
         DWORD oe = 0, ce = 0;
         u8* own = ClPageHdrRead(j.page, &oe);
         u8 *h, *p;
@@ -205,16 +214,16 @@ static const char* ClPageOrCopy(const char* why, const ClCopyJob& j, wchar_t* pa
         free(own), free(h), free(p);
         d->busy = locked ? d->busy + 1 : 0;
         d->retryAt = locked || missing ? GetTickCount64() + CL_COPY_RETRY_MS : 0;
-        d->copy = !bad ? 1 : locked || missing ? 0 : -1;
+        d->copy = !bad || locked || missing ? 0 : -1;
         if (bad) {
             Log("clouded: recloud page-copy unusable lot=0x%016I64X gen=%lu: %s (page: %s)", j.id, j.gen, bad, why);
         } else {
             ClCopyJob r = j;
             r.renew = true, ClCopyPost(r);
             Log("clouded: recloud page-copy used lot=0x%016I64X gen=%lu: page %s; damaged file kept", j.id, j.gen, why);
+            wcscpy_s(page, MAX_PATH, copy);
+            return NULL;
         }
     }
-    if (d->copy != 1) return !d->copy && d->busy && d->busy < CL_COPY_BUSY_MAX ? CL_COPY_BUSY : why;
-    wcscpy_s(page, MAX_PATH, copy);
-    return NULL;
+    return !d->copy && d->busy && d->busy < CL_COPY_BUSY_MAX ? CL_COPY_BUSY : why;
 }

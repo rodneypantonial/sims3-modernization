@@ -473,6 +473,14 @@ static void TestClPageCopy() {
         return GetFileAttributesExW(f, GetFileExInfoStandard, &a) && !CompareFileTime(&a.ftLastWriteTime, &made);
     };
     assert(ClCopyMake(j) == 1 && !ClPairCheck(copy, j) && ClCopyMake(j) == 0 && madeThen(copy));
+    // a page that is only locked is not damaged: a renewal leaves it and keeps nothing aside
+    HANDLE pl = CreateFileW(page, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+    OVERLAPPED pov = {};
+    assert(pl != INVALID_HANDLE_VALUE && LockFileEx(pl, LOCKFILE_EXCLUSIVE_LOCK, 0, MAXDWORD, 0, &pov));
+    ClCopyJob lr = j;
+    lr.renew = true;
+    assert(ClCopyMake(lr) == 0 && !there(keep));
+    CloseHandle(pl);
     put(page, pkg, 10);  // first copy damaged: the second one is loaded, the damaged file is kept, the good copy stays
     g_clCopyOn = 0, assert(use("bad") && !wcscmp(out, page) && !there(keep)), g_clCopyOn = 1;
     // opened but not read (a byte-range lock): asked again too
@@ -564,9 +572,13 @@ static void TestClPageCopy() {
     idle(), assert(there(copy));
     DeleteFileW(copy), assert(!use(NULL));
     idle(), assert(!there(copy));
-    assert(ClCopyMake(j) == 1);
+    // a write that failed (cap, lock, full disk) is tried again at the next good check
+    g_clCopyCap = 10, forget(), assert(!use(NULL));
+    idle(), assert(!there(copy));
+    g_clCopyCap = 1024ull << 20, assert(!use(NULL));
+    idle(), assert(there(copy));
     put(page, pkg, 10), g_clCopyOn = 1, forget(), assert(!use("bad") && !wcscmp(out, copy));
-    idle(), DeleteFileW(chdr), wcscpy_s(out, page), assert(!ClPageOrCopy("bad", j, out) && !wcscmp(out, copy));  // the verdict is kept
+    idle(), DeleteFileW(chdr), wcscpy_s(out, page), assert(ClPageOrCopy("bad", j, out) && !wcscmp(out, page));  // the copy is checked again every time
     put(chdr, &h, sizeof h), put(page, pkg, sizeof pkg);
     // a failed open while a copy job holds files is a retry
     assert(ClOpenFail(true) == -6);
