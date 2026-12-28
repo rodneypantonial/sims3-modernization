@@ -1233,14 +1233,11 @@ namespace Ts3Fixes
             {
                 h = 0;
                 walk = null;
-                UnCase k = null;
-                try { k = UnBegin(OwnerSim, r); }
+                try { h = UnBeginKey(OwnerSim, r); }
                 catch (ResetException) { throw; }
                 catch (Exception e) { UnError(0, e); }
-                if (k == null) return kStEa;
-                walk = k.Out;
-                h = SaveHold.Put(k);
-                return kStWalk;
+                walk = UnWay(h);
+                return walk == null ? kStEa : kStWalk;
             }
             int UnEnd(Route r, long h, bool walked)
             {
