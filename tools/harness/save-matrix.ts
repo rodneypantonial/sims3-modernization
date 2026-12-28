@@ -15,6 +15,7 @@
 //   node tools/harness/save-matrix.ts --reload-check --off   same for its OFF save in a second load; the later check compares both
 //   --script-on savestackmap[,name]   turns ts3fixes switches on before the first case and reads them back there and at the end: a
 //     default-off save fix gets its matrix before it ships on. Exit 1 when one does not answer true.
+//   --visitor-first                    one townie onto a far lot, and that lot out, before the first case (needs --script-on cloudedvisitorclear)
 //   node tools/harness/save-matrix.ts --self-check      log parsing and diff filtering, no game
 //   --recloud-first: before the first case, one re-cloud through recloud-free.ts (NPC visits and tied queues that refuse it are
 //     cleared first, non-household Sims only; household and unknown scope never touched) until a lot is out (objects>=1), so the
@@ -48,7 +49,7 @@ import { recloudFree, type FreeIO } from './recloud-free.ts';
 
 const { values } = parseArgs({ options: {
   cases: { type: 'string' }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, travel: { type: 'boolean' },
-  to: { type: 'string', default: 'france' }, direct: { type: 'boolean' }, stay: { type: 'boolean' }, 'reload-check': { type: 'boolean' }, off: { type: 'boolean' }, 'case-timeout': { type: 'string', default: '900' },
+  to: { type: 'string', default: 'france' }, direct: { type: 'boolean' }, stay: { type: 'boolean' }, 'reload-check': { type: 'boolean' }, 'visitor-first': { type: 'boolean' }, off: { type: 'boolean' }, 'case-timeout': { type: 'string', default: '900' },
   trips: { type: 'string', default: '1' }, 'mem-marks': { type: 'boolean' }, port: { type: 'string', default: '47891' }, 'clear-recovery': { type: 'boolean' }, fixes: { type: 'string', default: 'all' }, 'script-on': { type: 'string', default: '' },
   'recloud-first': { type: 'boolean' },
 } });
@@ -83,6 +84,30 @@ export async function recloudFirst(io: FreeIO): Promise<string> {
   // mutant: ["a refused re-cloud passes", "r.ok ?", "true ?"]
   return r.ok ? `recloud-first: PASS ${r.result}` : `FAIL: hollow repro: recloud-first: ${String(r.error).replace(/^hollow: /, '')}`;
 }
+// --visitor-first (docs/12387): one townie onto a far lot and that lot out before the first case, so every save is made with a visitor away
+export async function visitorFirst(io: FreeIO, maxS = 1500): Promise<string> {
+  const bad = (why: string) => `FAIL: hollow repro: visitor-first: ${why}`;
+  const call = async (path: string, args: string[] = []) => String((await io.ag('reflect_call', { path, args })).result ?? '');
+  const check = (op: string) => call('Ts3Fixes.Fixes.CloudedBornCheck', [op]);
+  await io.ag('set_speed', { speed: 'pause' }); // the visitor has autonomy until it is switched off below
+  const put = await check('visitorclear put townie');
+  const lot = /^visitorclear put: townie sim=.+ lot=(0x[0-9A-F]{16})/.exec(put)?.[1];
+  if (!lot) return bad(put || 'put: no answer');
+  await io.ag('autonomy', { sim: await call('Ts3Fixes.Fixes.sVcPutSim.ToString'), enabled: false });
+  await check('recloud-auto:now');
+  await io.ag('set_speed', { speed: 'normal' });
+  const out = new RegExp(`visitor-clear: leave lot=${lot} [^]*visitor-clear: lot-out lot=${lot} `);
+  const end = io.now() + maxS * 1000;
+  do {
+    // mutant: ["a lot that never went out passes", "if (out.test(io.log()))", "if (true)"]
+    if (out.test(io.log())) return `visitor-first: PASS lot=${lot}`;
+    await io.sleep(10000);
+  } while (io.now() < end);
+  return bad(`lot=${lot} never went out`);
+}
+// --reload-check applies --script-on on the ON load only: the OFF load is the comparison
+// mutant: ["the ON reload runs with the switch off", "off ? [] : names", "[]"]
+export const reloadSwitches = (off: boolean, names: string[]) => off ? [] : names;
 // mutant: ["a switch that stayed off passes","names.filter(n => p?.[n] !== true && p?.unlisted?.[n] !== true)","names.filter(n => false)"]
 // mutant: ["an unlisted switch read as off"," && p?.unlisted?.[n] !== true",""]
 export function fixSet(shipped: boolean): readonly Fix[] { return shipped ? ROUTE_FIXES : SAVE_FIXES; }
@@ -401,6 +426,13 @@ if (values['self-check']) {
     assert.match(await recloudFirst(io(`recloud: recloud refused ${L}: household`)), /^FAIL: hollow repro: /);
     const tied = `recloud: recloud refused ${L}: a tied Sim routes to the lot: sim=Ann Bo route=near (retry)`;
     for (const m of [[{ name: 'Ann Bo' }], []]) assert.match(await recloudFirst(io(tied, m)), /^FAIL: hollow repro: .*not cancelled/, 'household or unknown scope: hollow, untouched'); }
+  { const io = (put: string, log: string): FreeIO => { let t = 0;
+      return { now: () => t, sleep: async ms => { t += ms; }, out: () => {}, log: () => log, ag: async (_c, a: any) => ({ ok: true, result: a?.args?.[0] === 'visitorclear put townie' ? put : '1' }) }; };
+    const L = 'lot=0x6C11001BA64BDAF0', put = `visitorclear put: townie sim=A B ${L}`;
+    assert.match(await visitorFirst(io(put, `visitor-clear: leave ${L} sim=A B via=far\nvisitor-clear: lot-out ${L} sims=1`), 20), /^visitor-first: PASS /);
+    assert.match(await visitorFirst(io(put, `visitor-clear: leave ${L} sim=A B via=far`), 20), /^FAIL: hollow repro: visitor-first: .*never went out/);
+    assert.match(await visitorFirst(io('visitorclear put: REFUSED no loaded far lot', ''), 20), /^FAIL: hollow repro: visitor-first: visitorclear put: REFUSED/); }
+  assert.deepEqual(reloadSwitches(false, ['a']), ['a']); assert.deepEqual(reloadSwitches(true, ['a']), []);
   assert.deepEqual(scriptNotOn(['a', 'b', 'c'], { a: true, b: false }), ['b', 'c']); assert.deepEqual(scriptNotOn(['a'], undefined), ['a']); assert.deepEqual(scriptNotOn(['a'], { a: true }), []);
   assert.deepEqual(scriptNotOn(['a', 'b'], { unlisted: { a: true, b: false } }), ['b'], 'a switch under unlisted');
   { // keepSaves copies the folder where save-diff.ts looks under TS3_USER; a missing save is skipped
@@ -420,10 +452,10 @@ let deadline = Infinity; // per case; every wait checks it
 async function get(path: string, timeoutMs = 30000): Promise<any> {
   return (await fetch(`${base}/${path}`, { signal: AbortSignal.timeout(timeoutMs) })).json();
 }
-async function ag(cmd: string, args?: object): Promise<any> {
-  const q = new URLSearchParams({ cmd, timeout: '8000' });
+async function ag(cmd: string, args?: object, timeoutS = 8): Promise<any> {
+  const q = new URLSearchParams({ cmd, timeout: String(timeoutS * 1000) });
   if (args) q.set('args', JSON.stringify(args));
-  try { return await get(`agent?${q}`, 20000); } catch (e) { return { ok: false, error: String(e) }; }
+  try { return await get(`agent?${q}`, Math.max(20000, timeoutS * 1000 + 5000)); } catch (e) { return { ok: false, error: String(e) }; }
 }
 // guard: fail-fast check (game-alive.ts stallGuard or a wait's own), run outside check() so its verdict is not swallowed.
 // Default: progress checked every 30 s, two misses fail, instead of only the case timeout (docs/236 #18).
@@ -1134,6 +1166,14 @@ if (!st.ok || !st.result?.in_world) { console.error(`not in a world: ${JSON.stri
 world = String((await ag('travel_state')).result?.world ?? 'World').replace(/[^A-Za-z0-9]/g, '');
 if (!vanilla() && !existsSync(LOG)) { console.error(`no ts3native.log at ${LOG} (set TS3_BIN)`); process.exit(2); }
 
+const SCRIPT_ON = values['script-on']!.split(',').filter(Boolean);
+const scriptOn = async (when: string, set: boolean, names = SCRIPT_ON) => {
+  if (!names.length) return;
+  const off = scriptNotOn(names, (await ag('patches', set ? Object.fromEntries(names.map(n => [n, true])) : undefined)).result);
+  log(`script switches ${when}: ${off.length ? `NOT ON: ${off.join(', ')}` : `${names.join(', ')} on`}`);
+  if (off.length) process.exit(1);
+};
+
 if (values['reload-check']) {
   const p = existsSync(PENDING) ? JSON.parse(readFileSync(PENDING, 'utf8')) : null;
   if (!p) { console.error(`no ${PENDING}: run case reload first`); process.exit(2); }
@@ -1152,12 +1192,15 @@ if (values['reload-check']) {
   checks.push({ name: 'sims in world', status: 'info', why: `${p.expected.sims_in_world} before save, ${now.sims_in_world} after load (NPCs come and go)` });
   { const c = (await ag('save_census')).result; // right after the load, before the 60 s play
     if (p.census) checks.push(...censusChecks(p.census, await takeCensus(ag, p.census.lot), c)); else checks.push({ name: 'reload census', status: 'fail', why: 'pending file has no census (saved by an older tool): run case reload again' }); }
+  const reloadOn = reloadSwitches(side === 'off', SCRIPT_ON);
+  await scriptOn('at start', true, reloadOn);
   const before = await counters();
   log('running 60 s at speed 3');
   await ag('autopilot', { enabled: true, speed: 'ultra', dialogs: true });
   await sleep(60000);
   const t = (await ag('time')).result;
   await ag('autopilot', { enabled: false }); await pause();
+  await scriptOn('at the end', false, reloadOn);
   checks.push({ name: 'sim clock runs', status: t?.minutes_total ? 'pass' : 'fail', why: t ? `day ${t.day_number} ${t.clock}` : 'time: no answer' });
   // files since the save, minus those the other load already counted (both loads come after the save)
   const errs = await settledList(() => readdirSync(USER_DIR).filter(f => /^ScriptError_.*\.xml$/i.test(f) && statSync(join(USER_DIR, f)).mtimeMs > p.t && !(p[other]?.files ?? []).includes(f)).sort());
@@ -1181,13 +1224,6 @@ if (want.some(id => id === 'identical' || id === 'per-fix') && !want.includes('c
 want = CASES.map(c => c.id).filter(id => want.includes(id)); // fixed order: control first, travel last
 
 await probeReady();
-const SCRIPT_ON = values['script-on']!.split(',').filter(Boolean);
-const scriptOn = async (when: string, set: boolean) => {
-  if (!SCRIPT_ON.length) return;
-  const off = scriptNotOn(SCRIPT_ON, (await ag('patches', set ? Object.fromEntries(SCRIPT_ON.map(n => [n, true])) : undefined)).result);
-  log(`script switches ${when}: ${off.length ? `NOT ON: ${off.join(', ')}` : `${SCRIPT_ON.join(', ')} on`}`);
-  if (off.length) process.exit(1);
-};
 await scriptOn('at start', true);
 const ap0 = (await ag('autopilot')).result, speed0 = (await ag('time')).result?.speed, fix0 = await counters();
 if (SHIPPED) log(`release mode (--fixes shipped): save fixes as shipped, not switched: fastreftable ${fix0.fastreftable}, cachedreflection ${fix0.cachedreflection}, footprint mode ${fix0.footprintMode}, compress mode ${fix0.native?.compressMode ?? '-'}, flush mode ${fix0.native?.flushMode ?? '-'}; switched: ${FIXES.join(', ')}; routegate: no runtime switch (on in both sides)`);
@@ -1205,6 +1241,12 @@ if (values['recloud-first']) {
   log(v);
   // no case runs: the job is hollow, a FAIL row (writeMd exit 1), never a PASS; the restore block below still runs (--script-on off, autopilot, speed)
   if (!v.startsWith('recloud-first: PASS')) { record({ id: 'recloud-first', desc: 'a lot out before the first case' }, null, v, null, null); want = []; }
+}
+if (values['visitor-first'] && want.length) {
+  // a put or mark can take longer than the default 8 s reply
+  const v = await visitorFirst({ ag: (c, a) => ag(c, a, 120), sleep, now: Date.now, out: l => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) });
+  log(v);
+  if (!v.startsWith('visitor-first: PASS')) { record({ id: 'visitor-first', desc: 'a visitor lot out before the first case' }, null, v, null, null); want = []; }
 }
 const alive = watchGame(() => { record({ id: 'run', desc: 'game alive' }, null, 'game died', null, null); writeMd(`${new Date().toISOString().slice(0, 16)} ${world}, build ${build} (game died)`); });
 const started = new Date().toISOString().slice(0, 16);

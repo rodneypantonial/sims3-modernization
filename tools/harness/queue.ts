@@ -563,6 +563,18 @@ export const mdCell = (x: string, max = 400) => {
 };
 // docs/416: the in-play re-cloud trigger re-clouds lots on its own; a job that does not test it runs with it off (job key
 // recloudAuto: true or a "recloud-auto:" harness step anywhere in the job's run turns it on). null = no ts3fixes in the job
+// save-matrix.ts --script-on names of a job
+export const scriptOnOf = (matrix: unknown): string[] => { const m = Array.isArray(matrix) ? matrix.map(String) : [], i = m.indexOf('--script-on'); return i < 0 ? [] : (m[i + 1] ?? '').split(',').filter(Boolean); };
+// the ON-side reload check restarts the game, so it needs the job's --script-on again
+// mutant: ["the ON reload check loses --script-on", "side === 'on' && on.length", "false"]
+export const reloadCheckArgs = (side: 'on' | 'off', matrix: unknown): string[] => { const on = scriptOnOf(matrix); return ['--reload-check', ...(side === 'off' ? ['--off'] : []), ...(side === 'on' && on.length ? ['--script-on', on.join(',')] : [])]; };
+// a --script-on switch that needs a switch the queue turns off unless the job asks: the job would test nothing
+const SCRIPT_NEEDS: Record<string, { key: string; on: (j: { recloudAuto?: true; run?: unknown }) => boolean }> = {
+  cloudedvisitorclear: { key: 'recloudAuto: true', on: j => recloudAutoFor(j, false) === true }, // the re-cloud trigger takes the visitors
+};
+// mutant: ["a switch with its trigger off passes", "!SCRIPT_NEEDS[n].on(j)", "false"]
+export const scriptNeedsOff = (j: { recloudAuto?: true; run?: any }): string =>
+  scriptOnOf(j.run?.matrix).filter(n => SCRIPT_NEEDS[n] && !SCRIPT_NEEDS[n].on(j)).map(n => `--script-on ${n} needs job key ${SCRIPT_NEEDS[n].key}`).join('; ');
 export function recloudAutoFor(j: { recloudAuto?: true; run?: unknown }, noOurs: boolean): boolean | null {
   if (noOurs) return null;
   return j.recloudAuto === true || JSON.stringify(j.run ?? {}).includes('recloud-auto:');
@@ -761,6 +773,7 @@ export function parseQueue(json: unknown): Job[] {
     }
     if (j.run.repro !== undefined && typeof j.run.repro !== 'string') throw new Error(`${at}: run.repro must be a repro id`);
     if (j.run.matrix !== undefined && !Array.isArray(j.run.matrix)) throw new Error(`${at}: run.matrix must be a list of save-matrix.ts args`);
+    if (scriptNeedsOff(j)) throw new Error(`${at}: ${scriptNeedsOff(j)}`);
     // saveMatrix.fixes -> save-matrix.ts --fixes: "shipped" = release mode (save fixes as the shipped ini set them, routing features compared)
     if (j.saveMatrix !== undefined && (!j.run.matrix || !['all', 'shipped'].includes(String(j.saveMatrix?.fixes)))) throw new Error(`${at}: saveMatrix needs run.matrix and fixes "all" or "shipped"`);
     if (j.run.soak && !(j.run.soak.minutes > 0)) throw new Error(`${at}: run.soak.minutes must be > 0`);
@@ -3452,6 +3465,12 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     // docs/416: trigger off by default, on for recloudAuto or a recloud-auto: step, nothing without our mods
     assert.equal(recloudAutoFor({ run: { repro: { steps: [{ op: 'recloud:0x1' }] } } }, false), false, 'a plain re-cloud job: trigger off');
     assert.equal(recloudAutoFor({}, false), false, 'no run: off');
+    { const m = ['--script-on', 'cloudedvisitorclear'];
+      assert.deepEqual(reloadCheckArgs('on', m), ['--reload-check', '--script-on', 'cloudedvisitorclear']);
+      assert.deepEqual(reloadCheckArgs('off', m), ['--reload-check', '--off']);
+      assert.throws(() => pj({ run: { matrix: m } }), /needs job key recloudAuto/);
+      assert.equal(scriptNeedsOff({ recloudAuto: true, run: { matrix: m } }), '');
+      assert.equal(scriptNeedsOff({ run: { matrix: ['--script-on', 'savestackmap'] } }), ''); }
     assert.equal(recloudAutoFor({ recloudAuto: true }, false), true, 'queue key: on');
     assert.equal(recloudAutoFor({ run: { repro: { steps: [{ op: 'recloud-auto:now' }] } } }, false), true, 'a recloud-auto: step: on');
     assert.equal(recloudAutoFor({ recloudAuto: true, run: { x: 'recloud-auto:status' } }, true), null, 'vanilla / ourMods false: untouched');
@@ -5188,7 +5207,7 @@ for (const [n, j] of jobs.entries()) {
           const ls = await node([H('cycle.ts'), '--save', saveFile(name)], logFile, deadline);
           if (ls.code !== 0) throw new Error(`reload ${side}: cycle.ts --save exit ${ls.code}${ls.timedOut ? ' (timeout)' : ''}`);
           logVersionGate();
-          const rc = await node([H('save-matrix.ts'), '--reload-check', ...(side === 'off' ? ['--off'] : [])], logFile, deadline);
+          const rc = await node([H('save-matrix.ts'), ...reloadCheckArgs(side, j.run.matrix)], logFile, deadline);
           rcs.push({ side, code: rc.code, timedOut: rc.timedOut, out: rc.out });
           if (rc.code !== 0 || rc.timedOut) { row.timedOut ||= rc.timedOut; break; }
         }

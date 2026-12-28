@@ -518,3 +518,13 @@ ts3-rule-reviewer on 6a5b95e738..HEAD. No runs of this agent are alive.
   is pinned by the three queues; dry runs exit 0.
 - `gen/visited-lots-1228.mjs` is behind the committed repros and queues (hand edits since); do not rerun it without porting them.
 - Open: selftest-all, gate, chain cvl-a-1228-r2. Dry run prints J (two HOLLOW rows of the last chain, caused by the switch being off).
+
+## 12-29: audit fixes (queues 1228a/1228b)
+Done, committed: timeoutS 120 on put/mark/check/census; put skips lots with Sims (test op only, VcPut is reached only from CloudedBornCheck "visitorclear put"); pause before put, normal after autonomy off; queue B ON job has recloudAuto, `--visitor-first` (save-matrix.ts) and requires leave + lot-out; ON reload check gets --script-on; queue.ts refuses `--script-on cloudedvisitorclear` without recloudAuto; leave/lot-out have their own log cap. save-matrix and queue --self-check OK.
+Open, in order:
+1. Build ts3fixes from committed source as clouded-visited-lots-1228d, register, repin clouded-visited-lots-1228a/1228b.json and clouded-lot-visitors-1227.json (all still on 1228c, which lacks the put skip and the log cap).
+2. Dry-run the three queues.
+3. Affected selftests with mutants (queue.ts, save-matrix.ts new mutant lines; VisitorClear); not run.
+4. One ts3-rule-reviewer on e2b8783609..HEAD.
+5. Then selftest-all, gate, chain cvl-a-1228-r2 (townie, child, census; household, reload, OFF matrix, ON matrix).
+No runs of this session are alive.

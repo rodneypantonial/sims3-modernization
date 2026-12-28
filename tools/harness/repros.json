@@ -428682,7 +428682,16 @@
     "note": "switch read back: visitor clear"
    },
    {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "pause"
+    },
+    "waitS": 1,
+    "note": "the put Sim keeps autonomy until it is switched off after mark"
+   },
+   {
     "cmd": "reflect_call",
+    "timeoutS": 120,
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
@@ -428695,6 +428704,7 @@
    },
    {
     "cmd": "reflect_call",
+    "timeoutS": 120,
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
@@ -428746,6 +428756,14 @@
     },
     "waitS": 1,
     "note": "the visitor must not walk off before the trigger takes the lot"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "normal"
+    },
+    "waitS": 1,
+    "note": "the trigger and the waits need the clock"
    },
    {
     "cmd": "reflect_call",
@@ -428883,6 +428901,7 @@
    },
    {
     "cmd": "reflect_call",
+    "timeoutS": 120,
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
@@ -428891,6 +428910,7 @@
     },
     "until": {
      "cmd": "reflect_call",
+     "timeoutS": 120,
      "args": {
       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
       "args": [
@@ -429116,7 +429136,16 @@
     "note": "switch read back: visitor clear"
    },
    {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "pause"
+    },
+    "waitS": 1,
+    "note": "the put Sim keeps autonomy until it is switched off after mark"
+   },
+   {
     "cmd": "reflect_call",
+    "timeoutS": 120,
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
@@ -429129,6 +429158,7 @@
    },
    {
     "cmd": "reflect_call",
+    "timeoutS": 120,
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
@@ -429180,6 +429210,14 @@
     },
     "waitS": 1,
     "note": "the visitor must not walk off before the trigger takes the lot"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "normal"
+    },
+    "waitS": 1,
+    "note": "the trigger and the waits need the clock"
    },
    {
     "cmd": "reflect_call",
@@ -429317,6 +429355,7 @@
    },
    {
     "cmd": "reflect_call",
+    "timeoutS": 120,
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
@@ -429325,6 +429364,7 @@
     },
     "until": {
      "cmd": "reflect_call",
+     "timeoutS": 120,
      "args": {
       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
       "args": [
@@ -429876,7 +429916,16 @@
     "note": "the camera must not be what holds the park"
    },
    {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "pause"
+    },
+    "waitS": 1,
+    "note": "the put Sim keeps autonomy until it is switched off after mark"
+   },
+   {
     "cmd": "reflect_call",
+    "timeoutS": 120,
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
@@ -429889,6 +429938,7 @@
    },
    {
     "cmd": "reflect_call",
+    "timeoutS": 120,
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
@@ -429940,6 +429990,14 @@
     },
     "waitS": 1,
     "note": "the visitor must not walk off before the trigger takes the lot"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "normal"
+    },
+    "waitS": 1,
+    "note": "the trigger and the waits need the clock"
    },
    {
     "cmd": "reflect_call",
@@ -430037,6 +430095,7 @@
    },
    {
     "cmd": "reflect_call",
+    "timeoutS": 120,
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
@@ -430343,7 +430402,16 @@
     "note": "switch read back: visitor clear"
    },
    {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "pause"
+    },
+    "waitS": 1,
+    "note": "the put Sim keeps autonomy until it is switched off after mark"
+   },
+   {
     "cmd": "reflect_call",
+    "timeoutS": 120,
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
@@ -430356,6 +430424,7 @@
    },
    {
     "cmd": "reflect_call",
+    "timeoutS": 120,
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
@@ -430407,6 +430476,14 @@
     },
     "waitS": 1,
     "note": "the visitor must not walk off before the trigger takes the lot"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "normal"
+    },
+    "waitS": 1,
+    "note": "the trigger and the waits need the clock"
    },
    {
     "cmd": "reflect_call",
@@ -430574,6 +430651,7 @@
    },
    {
     "cmd": "reflect_call",
+    "timeoutS": 120,
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
@@ -430611,6 +430689,7 @@
    },
    {
     "cmd": "reflect_call",
+    "timeoutS": 120,
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
@@ -430619,6 +430698,7 @@
     },
     "until": {
      "cmd": "reflect_call",
+     "timeoutS": 120,
      "args": {
       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
       "args": [

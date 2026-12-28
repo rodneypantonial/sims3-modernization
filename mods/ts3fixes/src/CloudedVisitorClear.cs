@@ -91,11 +91,13 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, int> sVcLot = new Dictionary<ulong, int>();        // lot -> Sims we removed there; dropped at lot-out
         static readonly Dictionary<ulong, int> sVcBlocked = new Dictionary<ulong, int>();    // lot -> last reason, so a line is printed once
         static readonly int[] sVcKept = new int[Core.kN];
-        static int sVcLines, sVcTaken, sVcLotsCleared, sVcLotsOut, sVcCapHits, sVcRefused;
+        static int sVcLines, sVcKeyLines, sVcTaken, sVcLotsCleared, sVcLotsOut, sVcCapHits, sVcRefused;
         // Sims we removed, until they have a body again (the log's proof of the way back); dropped with sVcCleared
         static readonly Dictionary<ulong, KeyValuePair<SimDescription, Sim>> sVcGone = new Dictionary<ulong, KeyValuePair<SimDescription, Sim>>();
-        static void VcReset() { sVcLoads++; sVcWhy.Clear(); sVcGone.Clear(); sVcSwitch = -1; sVcCleared.Clear(); sVcLot.Clear(); sVcBlocked.Clear(); Array.Clear(sVcKept, 0, sVcKept.Length); sVcLines = sVcTaken = sVcLotsCleared = sVcLotsOut = sVcCapHits = sVcRefused = 0; }
+        static void VcReset() { sVcLoads++; sVcWhy.Clear(); sVcGone.Clear(); sVcSwitch = -1; sVcCleared.Clear(); sVcLot.Clear(); sVcBlocked.Clear(); Array.Clear(sVcKept, 0, sVcKept.Length); sVcLines = sVcKeyLines = sVcTaken = sVcLotsCleared = sVcLotsOut = sVcCapHits = sVcRefused = 0; }
         static void VcLog(string s) { if (sVcLines++ < 200) DiagLine("visitor-clear: " + s); }
+        // leave and lot-out: the queues require them, so blocked / back lines must not use up their room
+        static void VcKey(string s) { if (sVcKeyLines++ < 400) DiagLine("visitor-clear: " + s); }
         // animals never pick a clouded lot (BEp4WhHook.FindHook, ScGateHook.StrayHook). No redraw. A throw keeps EA's pick.
         static bool VcRefusePick(Lot lot, string who)
         {
@@ -296,6 +298,7 @@ namespace Ts3Fixes
                 {
                     if (l == null || l.IsWorldLot || l == LotManager.ActiveLot || HpClouded(l.LotId) || used.ContainsKey(l.LotId) || sVcPut.ContainsKey(l.LotId)) continue;
                     if (l.Household != null && l.Household == Household.ActiveHousehold) continue;
+                    if (l.GetSimsCount() > 0) continue;   // a Sim already there may not be able to leave: the lot would never go out
                     float dist = (l.EntryPoint() - cam).LengthSqr();
                     if (dist > best) { best = dist; far = l; }
                 }
@@ -427,7 +430,7 @@ namespace Ts3Fixes
                 SimDescription d = s.SimDescription;
                 if (!ways[i].Remove(s, lot)) { VcKept(lot, s, Core.kExt); break; }
                 sVcCleared[sim] = CbNowUs(); sVcGone[sim] = new KeyValuePair<SimDescription, Sim>(d, s); n++; sVcTaken++;
-                VcLog("leave lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(s) + " via=" + (ways[i] == sVcFar ? "far" : ways[i] == sVcFade ? "fade" : ways[i] == sVcNoHh ? "nohh-fade" : ways[i] == sVcOs ? "exit" : "other"));
+                VcKey("leave lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(s) + " via=" + (ways[i] == sVcFar ? "far" : ways[i] == sVcFade ? "fade" : ways[i] == sVcNoHh ? "nohh-fade" : ways[i] == sVcOs ? "exit" : "other"));
             }
             if (n > 0) { p.Cancelled = true; sVcLot[lot.LotId] = n; sVcLotsCleared++; }   // one lot per round
             return "visitors leaving n=" + n + " (retry)";
@@ -458,7 +461,7 @@ namespace Ts3Fixes
             int n;
             if (!Core.LotOut(sVcLot.TryGetValue(id, out n), RcIsOut(id))) return;
             sVcLot.Remove(id); sVcLotsOut++;
-            VcLog("lot-out lot=0x" + id.ToString("X16") + " sims=" + n + VcCounts());
+            VcKey("lot-out lot=0x" + id.ToString("X16") + " sims=" + n + VcCounts());
         }
     }
 }
