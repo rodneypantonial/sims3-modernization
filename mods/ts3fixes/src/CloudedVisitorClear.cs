@@ -1,10 +1,15 @@
 // docs/12387: when visitors are the only thing holding a far, unseen lot, the far take removes them first; the lot clouds in a
-// LATER round, empty. Switch cloudedvisitorclear (off). No EA cancel-and-fade here (strays, wild horses, off-duty service: not built).
+// LATER round, empty. Switch cloudedvisitorclear (off). Townies leave by the far take; strays, wild horses and off-duty service
+// Sims by EA's cancel and fade (UdStart).
 using System;
 using System.Collections.Generic;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Interfaces;
+using Sims3.Gameplay.Services;
+using Sims3.Gameplay.Utilities;
+using Sims3.SimIFace;
 using Core = Ts3Fixes.CloudedVisitorClearCore;
 
 namespace Ts3Fixes
@@ -32,6 +37,18 @@ namespace Ts3Fixes
             }
         }
         static readonly VcFarTake sVcFar = new VcFarTake();
+
+        sealed class VcFadeTake : VcMethod
+        {
+            public override bool May(Sim s, Lot lot, Dictionary<Sim, bool> carriers) { return VcOwn(s, carriers) == Core.kFade; }
+            public override bool Remove(Sim s, Lot lot)
+            {
+                if (!sCbSaveHooked) return false;
+                UdStart(s, lot);
+                return s.HasBeenDestroyed || sUdFading.ContainsKey(s);   // the lot waits until the body is gone
+            }
+        }
+        static readonly VcFadeTake sVcFade = new VcFadeTake();
 
         static bool VcOn() { return RtOn() && UhOn() && DrOn() && ShortcutOn("cloudedvisitorclear"); }
 
@@ -71,9 +88,36 @@ namespace Ts3Fixes
             RtNcSituations(s, players, ref situation, ref with, ref other);
             if (RtNcShares(s, players)) with = true;
             long at; bool cleared = sVcCleared.TryGetValue(d.SimDescriptionId, out at);
-            return Core.Ask(UdOdd(s, carriers) || other || d.CreatedByService != null, tied || with || act, !TownieUnseen(s, null),
-                d.IsDeer || d.IsRaccoon || d.IsUnicorn, d.IsStray || d.IsServicePerson || Sims3.Gameplay.PetSystems.WildHorses.IsWildHorse(d),
-                DrReturnable(d), TgFarRule(s) == UnloadDesimCore.kTakeOk, Core.Again(cleared, (CbNowUs() - at) / 1e6));
+            bool service = d.IsServicePerson || d.CreatedByService != null, horse = Sims3.Gameplay.PetSystems.WildHorses.IsWildHorse(d);
+            bool pool = service || horse || d.IsStray, poolOk = false, holds = false, known = false;
+            if (pool)
+            {
+                poolOk = service ? VcService(d) : d.IsStray || !GameUtils.IsOnVacation();
+                if (poolOk) { holds = VcHolds(s); known = RvTied(d); }
+            }
+            return Core.Ask(UdOdd(s, carriers) || other, tied || with || act, !TownieUnseen(s, null), d.IsDeer || d.IsRaccoon || d.IsUnicorn,
+                pool, poolOk, holds, known, !pool && DrReturnable(d), !pool && TgFarRule(s) == UnloadDesimCore.kTakeOk,
+                Core.Again(cleared, (CbNowUs() - at) / 1e6));
+        }
+
+        // off duty, no home, in an allowed pool and no other, assigned in no service
+        static bool VcService(SimDescription d)
+        {
+            if (DsHome(d) != null) return false;
+            bool found = false;
+            foreach (Service v in Sims3.Gameplay.Services.Services.AllServices)
+            {
+                if (v.IsServiceAssigned(d)) return false;
+                if (!v.IsSimDescriptionInPool(d)) continue;
+                if (!Core.Allowed(v.ServiceType.ToString())) return false;
+                found = true;
+            }
+            return found;
+        }
+
+        static bool VcHolds(Sim s)
+        {
+            return s.Inventory.FindAll<IGameObject>(false).Count > 0 || s.GetObjectInRightHand() != null || s.CarryStateMachine != null;
         }
 
         // The ONLY household test of this feature: swap it here when the narrower clouding predicate lands. IsPlayerSim today.
@@ -88,6 +132,7 @@ namespace Ts3Fixes
                 if (VcPlayer(s) || s.SimRoutingComponent == null || s.InteractionQueue == null) return null;
                 why = VcOwn(s, carriers);
                 if (why == Core.kMay) return sVcFar;
+                if (why == Core.kFade) { why = Core.kMay; return sVcFade; }
                 foreach (VcMethod m in sVcMethods) if (m.May(s, lot, carriers)) { why = Core.kMay; return m; }
                 return null;
             }
@@ -154,7 +199,7 @@ namespace Ts3Fixes
                 Sim s = m.Vc[i]; ulong sim = s.SimDescription.SimDescriptionId;
                 if (!ways[i].Remove(s, lot)) { VcKept(lot, s, Core.kExt); break; }
                 sVcCleared[sim] = CbNowUs(); n++; sVcTaken++;
-                VcLog("leave lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(s) + " via=" + (ways[i] == sVcFar ? "far" : "other"));
+                VcLog("leave lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(s) + " via=" + (ways[i] == sVcFar ? "far" : ways[i] == sVcFade ? "fade" : "other"));
             }
             if (n > 0) { p.Cancelled = true; sVcLot[lot.LotId] = n; sVcLotsCleared++; }   // one lot per round
             return "visitors leaving n=" + n + " (retry)";
