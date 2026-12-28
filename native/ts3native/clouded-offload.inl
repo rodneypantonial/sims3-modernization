@@ -121,14 +121,15 @@ static bool CoCrcFile(const wchar_t* path, DWORD* crc, ClU64* bytes) {  // strea
 static void CoRunCheck(CoJob* j) {
     ClU64 hs0 = 0, ht0 = 0, ps0 = 0, pt0 = 0, hs1 = 0, ht1 = 0, ps1 = 0, pt1 = 0;
     const bool st0 = ClStat(j->b, &hs0, &ht0) && ClStat(j->a, &ps0, &pt0);
-    DWORD hn = 0, pn = 0;
-    u8* h = ClReadAll(j->b, &hn);
-    u8* p = h ? ClReadAll(j->a, &pn) : NULL;
+    DWORD hn = 0, pn = 0, he = 0, pe = 0;
+    u8* h = ClReadAll(j->b, &hn, &he);
+    u8* p = h ? ClReadAll(j->a, &pn, &pe) : NULL;
     j->why = ClPageCheck(h, hn, p, pn, j->id, j->gen, j->guid, j->world, j->stamp);
     free(h), free(p);
     const bool st1 = ClStat(j->b, &hs1, &ht1) && ClStat(j->a, &ps1, &pt1);
     j->r[0] = hs0, j->r[1] = ht0, j->r[2] = ps0, j->r[3] = pt0, j->r[4] = (ClU64)hn + pn;
     j->r[5] = st0 && st1 && hs0 == hs1 && ht0 == ht1 && ps0 == ps1 && pt0 == pt1;  // nothing rewrote them while the worker read
+    if (ClLocked(he) || ClLocked(pe)) j->r[5] = 0;  // a locked file proves nothing: the verdict is not cached
     j->ok = 1;
 }
 static void CoRunFlush(CoJob* j) {
@@ -557,6 +558,8 @@ static bool CoStart() {
 }
 // [Clouded] Offload=1 (default 0) turns the worker on; each part has its own key (default 1 under Offload=1); OffloadVerify default 0
 static void CoApplyIni(const wchar_t* ini) {
+    g_clCopyOn = GetPrivateProfileIntW(L"Clouded", L"PageCopy", 1, ini) == 1;  // clouded-pagecopy.inl, own pool thread
+    Log("OK   clouded: page copy PageCopy=%d cap=%I64uMB", g_clCopyOn, g_clCopyCap >> 20);
     if (GetPrivateProfileIntW(L"Clouded", L"Offload", 0, ini) != 1) return;
     g_coOn = 1;
     g_coFlush = GetPrivateProfileIntW(L"Clouded", L"OffloadFlush", 1, ini) == 1;

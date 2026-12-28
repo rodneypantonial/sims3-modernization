@@ -78,3 +78,17 @@ list named at gen N (which also loaded the older gen silently).
   exists). `ClCopyOrphans` returns on `g_clKeepAll || g_clStaleAll` (move `g_clStaleAll` next to `g_clKeepAll`) and skips
   `ClKeepMarked(page)`.
 - Scratch (untracked, ignored): `probe-out/lot-repair-followup3-cl.cmd <out> [full]` and `...-mut.py <file> <mutant names>`.
+
+## Agent f (2026-12-28), stopped at the context cap
+
+- Merge of 1e51d0501 committed. `selftest --clouded` 1.67 PASS; `page-files.ts --self-test` ok; repros.json 1928 ids, none lost
+  or doubled. Version string `0.36.376-lotrepaircopy1228` (not registered in builds.json).
+- Seal risk: a switched load changes no row (the row is removed on success, else kept at its own generation and stamp). The real
+  trap was passing the row's stamp to the older page: fixed with seal 0 for a switched load, tested in `TestClSource` (row.seal
+  0x1234). The stale restore now sets `row.seal` to the page header's CRC (no test of its own yet).
+- Done from the merge notes: `ClPruneRun` in 6b's form with `seen`; `.keep` checked before a page, and before its copy in
+  `ClCopyOrphans`; no orphan-copy cleanup while `g_clKeepAll` or `g_clStaleAll` (all three tested in `TestClPageCopy`).
+- Seen in the test: after a switched load a damaged current page answers busy (-8) while the older page's copy job runs.
+- NOT done: stale-scan design for copies ("Stale + copy design" above: `ClStaleSeen` with `ClPageOrCopy` and copy write time,
+  `copy.*` walk for missing pages, tests for both); test for the restored `row.seal`; full native selftest; ts3native EA 1.69;
+  ts3fixes 1.67 and EA 1.69; selftests saveguard, saveaudit, cloudinggates.

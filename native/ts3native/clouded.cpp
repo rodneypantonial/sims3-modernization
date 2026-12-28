@@ -146,7 +146,7 @@ static const DWORD CL_NATIVE_ONLY = CL_FOREIGN | CL_REFILL;  // set by native on
 // a paged row has a 7th column, its page generation. CL_SAME lives in `defer` (in memory only, never written): a paged lot
 // unchanged since the world file (saved as a born row).
 static const DWORD CL_SAME = 0x200;
-struct ClLot { ClU64 id; DWORD count, census, worth, flags, defer, ext, gen; ClU64 t0; };  // ext: §55 second row word (6th column); defer: CL_DEF_* bits + CL_SAME, this session only (never in a file); gen: 7th column, CL_PAGED rows only
+struct ClLot { ClU64 id; DWORD count, census, worth, flags, defer, ext, gen; ClU64 t0; DWORD seal; };  // ext: §55 second row word (6th column); defer: CL_DEF_* bits + CL_SAME, this session only (never in a file); gen: 7th column, CL_PAGED rows only; seal: 9th, the page header's CRC (0 = none), proves PageCopy's copy when the header is lost
 // CL_SLDEF lives in `defer` (session only, never written): deferred on a save load ([Clouded] SaveLoad, docs/370 §10.1: source the
 // save's .nhd working copy, binds by save index at page-in)
 static const DWORD CL_SLDEF = 0x400;
@@ -306,10 +306,10 @@ static int ClParseList(const char* p, size_t n, ClLot* out, int cap) {
         i++;
         line[j] = 0;
         ClU64 id = 0;
-        unsigned long c = 0, h = 0, w = 0, f = 0, x = 0, g = 0;
+        unsigned long c = 0, h = 0, w = 0, f = 0, x = 0, g = 0, s = 0;
         ClU64 t0 = 0;  // docs/1001: 8th column, a carried defer row's T0 (0 = none)
-        if (line[0] == '#' || sscanf_s(line, "%I64x %lu %lx %lu %lu %lu %lx %I64x", &id, &c, &h, &w, &f, &x, &g, &t0) < 1 || !id) continue;
-        out[k].id = id, out[k].count = c, out[k].census = h, out[k].worth = w, out[k].flags = f, out[k].defer = 0, out[k].ext = x, out[k].gen = (f & CL_PAGED) ? g : 0, out[k].t0 = t0;
+        if (line[0] == '#' || sscanf_s(line, "%I64x %lu %lx %lu %lu %lu %lx %I64x %lx", &id, &c, &h, &w, &f, &x, &g, &t0, &s) < 1 || !id) continue;
+        out[k].id = id, out[k].count = c, out[k].census = h, out[k].worth = w, out[k].flags = f, out[k].defer = 0, out[k].ext = x, out[k].gen = (f & CL_PAGED) ? g : 0, out[k].t0 = t0, out[k].seal = (f & CL_PAGED) ? s : 0;
         k++;
     }
     return k;
@@ -335,8 +335,9 @@ static int ClFormat(char* out, size_t cap, ClU64 guid, ClU64 ticks, ClU64 size, 
     int k = _snprintf_s(out, cap, _TRUNCATE, "clouded-born 1 guid=%016I64x ticks=%016I64x size=%I64u time=%016I64x src=%s\n", guid, ticks, size, time, path);
     for (int i = 0; i < n && k > 0 && (size_t)k < cap; i++) {
         const ClLot& r = lots[i];  // the generation column only on paged rows: a born row stays 6 columns (§55)
-        const int m = (r.flags & CL_PAGED) ? _snprintf_s(out + k, cap - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu %lu %08lx\n", r.id, r.count, r.census, r.worth, r.flags, r.ext, r.gen)
-                                           : _snprintf_s(out + k, cap - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu %lu\n", r.id, r.count, r.census, r.worth, r.flags, r.ext);
+        char tail[32] = "";  // 7th gen; 8th t0 (0) and 9th seal only when the row has one
+        if (r.flags & CL_PAGED) _snprintf_s(tail, sizeof tail, _TRUNCATE, r.seal ? " %08lx 0 %08lx" : " %08lx", r.gen, r.seal);
+        const int m = _snprintf_s(out + k, cap - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu %lu%s\n", r.id, r.count, r.census, r.worth, r.flags, r.ext, tail);
         k = m < 0 ? -1 : k + m;
     }
     return k > 0 && (size_t)k < cap ? k : -1;
@@ -547,15 +548,19 @@ static u8* ClReadAll(const wchar_t* path, DWORD* len, DWORD* err = NULL) {
     const DWORD n = GetFileSize(f, NULL);
     DWORD got = 0;
     u8* p = n && n < 0x1000000 ? (u8*)malloc(n) : NULL;
-    if (p && (!ReadFile(f, p, n, &got, NULL) || got != n)) free(p), p = NULL;
+    DWORD bad = ERROR_READ_FAULT;  // a byte-range lock keeps its own code (ClLocked)
+    if (p && !ReadFile(f, p, n, &got, NULL)) bad = GetLastError(), free(p), p = NULL;
+    if (p && got != n) free(p), p = NULL;
     CloseHandle(f);
     if (p) *len = n;
-    else if (err && n) *err = ERROR_READ_FAULT;
+    else if (err && n) *err = bad;
     return p;
 }
+// another process holds the file for now: it says nothing about what is in it
+static bool ClLocked(DWORD err) { return err == ERROR_SHARING_VIOLATION || err == ERROR_LOCK_VIOLATION; }
 // temp, flush, rename over. docs/395 [Clouded] Offload flush: the flush and the write-through move to the worker (CoPostFlush);
 // the bytes, the rename and the result are the sim thread's as before. sync: on disk when this returns, whatever the offload switch
-static bool ClWriteAll(const wchar_t* path, const void* data, DWORD n, bool sync = false) {
+static bool ClWriteAll(const wchar_t* path, const void* data, DWORD n, bool sync = false) {  // a failed write leaves no .tmp
     wchar_t tmp[MAX_PATH];
     if (_snwprintf_s(tmp, MAX_PATH, _TRUNCATE, L"%s.tmp", path) < 0) return false;
     HANDLE f = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
@@ -565,7 +570,7 @@ static bool ClWriteAll(const wchar_t* path, const void* data, DWORD n, bool sync
     if (co) CoBeforeRewrite(path);  // docs/395: a flush of this path still holding it
     const bool ok = WriteFile(f, data, n, &put, NULL) && put == n && (co || FlushFileBuffers(f));
     CloseHandle(f);
-    if (!ok || !MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING | (co ? 0 : MOVEFILE_WRITE_THROUGH))) return false;
+    if (!ok || !MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING | (co ? 0 : MOVEFILE_WRITE_THROUGH))) return DeleteFileW(tmp), false;
     if (co) CoPostFlush(path, data, n);
     return true;
 }
@@ -768,6 +773,7 @@ static void ClBadWrite(const wchar_t* dir, ClU64 id, bool bad) {
     Log("clouded: bad-lot %s lot=0x%016I64X%s", bad ? "mark" : "cleared", id, ok ? "" : " FAILED");
 }
 
+#include "clouded-pagecopy.inl"  // [Clouded] PageCopy
 // re-cloud page files no kept manifest and no live row names are deleted (manifests are never pruned, docs/370 §53 S2; a page of the live set stays even when
 // no save has listed it yet). A manifest that cannot be read keeps every page (fails safe: nothing a save may need is deleted).
 // docs/395: `live` = the live set at the call (the worker gets a copy); apply false = dry run (nothing deleted, the sim thread's
@@ -841,6 +847,7 @@ static int ClHistRead(const wchar_t* dir, ClU64 ticks, const void* man, DWORD le
 }
 // a page "<page>.keep" sidecar: no list named it when a load found its list stale (clouded-stale.inl), so it is never pruned
 static bool g_clKeepAll;  // that sidecar could not be written: nothing is pruned until the game quits
+static bool g_clStaleAll;  // the list this session loaded may not be its save's (clouded-stale.inl)
 static bool ClKeepMarked(const wchar_t* page) {
     wchar_t k[MAX_PATH];
     _snwprintf_s(k, MAX_PATH, _TRUNCATE, L"%s.keep", page);
@@ -849,19 +856,52 @@ static bool ClKeepMarked(const wchar_t* page) {
 static int ClStaleOf(ClU64 id);
 static void ClStaleRelease(const wchar_t* dir, const ClLot* rows, int n);
 typedef void (*ClUnnamed)(const wchar_t* page, ClU64 id, DWORD gen);
-static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool apply, DWORD* hash, ClUnnamed seen = NULL) {  // seen: every page no list names
-    *hash = 2166136261u;
-    ClU64 bad[CL_MAX];
-    const int badN = g_clBadLost ? -1 : ClBadRead(dir, bad);
-    // a scan (`seen`) that cannot read everything marks nothing: keep all, or the next prune takes the page it should have marked
-    auto bail = [&] {
-        if (seen) g_clKeepAll = true, Log("clouded: ERROR page scan failed: no page is pruned until the game quits");
-        return 0;
-    };
-    if (badN < 0) return bail();
-    int cap = CL_MAX * (CL_KEEP + 1), n = 0, del = 0;  // grows: paged manifests are never pruned (R5), so there can be more than CL_KEEP
-    ClLot* rows = (ClLot*)malloc(cap * sizeof(ClLot));
-    if (!rows) return bail();
+// PageCopy: a copy whose page is gone and whose lot row no longer names it is nobody's source: freed, so the cap counts live ones
+static void ClStaleTmp(const wchar_t* dir) {  // .tmp files a killed game or a full disk left: older than this process
+    wchar_t pat[MAX_PATH], f[MAX_PATH];
+    WIN32_FIND_DATAW d;
+    FILETIME born, x, y, z;
+    if (!GetProcessTimes(GetCurrentProcess(), &born, &x, &y, &z)) return;
+    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\*.tmp", dir);
+    HANDLE h = FindFirstFileW(pat, &d);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        if (CompareFileTime(&d.ftLastWriteTime, &born) >= 0) continue;
+        _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
+        DeleteFileW(f);
+    } while (FindNextFileW(h, &d));
+    FindClose(h);
+}
+static void ClCopyOrphans(const wchar_t* dir, const ClLot* rows, int n, const ClU64* bad, int badN) {
+    wchar_t pat[MAX_PATH], f[MAX_PATH], page[MAX_PATH];
+    WIN32_FIND_DATAW d;
+    ClStaleTmp(dir);
+    if (g_clKeepAll || g_clStaleAll) return;  // a copy may then be a lot's last good source
+    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\copy.*.pkg", dir);
+    HANDLE h = FindFirstFileW(pat, &d);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        ClU64 id = 0;
+        DWORD gen = 0;
+        wcscpy_s(page, d.cFileName), memcpy(page, L"page", 4 * sizeof(wchar_t));
+        if (!ClPageNameParse(page, &id, &gen) || ClPageKept(id, gen, rows, n) || ClBad(dir, id)) continue;
+        int b = 0;
+        while (b < badN && bad[b] != id) b++;
+        if (b < badN) continue;
+        _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, page);
+        if (GetFileAttributesW(f) != INVALID_FILE_ATTRIBUTES || ClKeepMarked(f)) continue;
+        _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
+        if (DeleteFileW(f)) Log("clouded: recloud page-copy orphan pruned %S", ClRel(f));
+        wcscat_s(f, L".hdr"), DeleteFileW(f);
+    } while (FindNextFileW(h, &d));
+    FindClose(h);
+}
+// the live rows and every born.* manifest's (.pending too: its save may be the one a load finds); -1 = one cannot be read,
+// unless `unread` is given: that one is left out, and counted there when its read failed. The caller frees *out in both cases.
+static int ClNamedRows(const wchar_t* dir, const ClLot* live, int liveN, ClLot** out, int* unread = NULL, int* unparsed = NULL) {
+    int cap = CL_MAX * (CL_KEEP + 1), n = 0;  // grows: paged manifests are never pruned (R5), so there can be more than CL_KEEP
+    ClLot* rows = *out = (ClLot*)malloc(cap * sizeof(ClLot));
+    if (!rows) return -1;
     for (int i = 0; i < liveN && i < CL_MAX; i++) rows[n++] = live[i];
     wchar_t pat[MAX_PATH], f[MAX_PATH];
     WIN32_FIND_DATAW d;
@@ -878,22 +918,43 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
             if (n + CL_MAX > cap) {
                 ClLot* q = (ClLot*)realloc(rows, (cap *= 2) * sizeof(ClLot));
                 if (!q) free(p), p = NULL;
-                else rows = q;
+                else rows = *out = q;
             }
             const int k = p ? ClParse((const char*)p, len, &gid, &tk, &sz, &tm, src, rows + n, CL_MAX) : -1;
+            if (!p && unread) ++*unread;
+            if (p && k < 0 && unparsed) ++*unparsed;
             free(p);
-            if (k < 0) {
+            if (k < 0 && !unread) {
                 FindClose(h);
-                free(rows);
-                return bail();
+                return -1;
             }
-            n += k;
+            if (k > 0) n += k;
         } while (FindNextFileW(h, &d));
         FindClose(h);
     }
+    return n;
+}
+static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool apply, DWORD* hash, ClUnnamed seen = NULL) {  // seen: every page no list names
+    *hash = 2166136261u;
+    ClU64 bad[CL_MAX];
+    const int badN = g_clBadLost ? -1 : ClBadRead(dir, bad);
+    // a scan (`seen`) that cannot read everything marks nothing: keep all, or the next prune takes the page it should have marked
+    auto bail = [&] {
+        if (seen) g_clKeepAll = true, Log("clouded: ERROR page scan failed: no page is pruned until the game quits");
+        return 0;
+    };
+    if (badN < 0) return bail();
+    ClLot* rows = NULL;
+    const int n = ClNamedRows(dir, live, liveN, &rows);
+    if (n < 0) return free(rows), bail();
+    int del = 0;
+    wchar_t pat[MAX_PATH], f[MAX_PATH];
+    WIN32_FIND_DATAW d;
+    HANDLE h;
     _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\page.*.pkg", dir);
     h = FindFirstFileW(pat, &d);
     if (h == INVALID_HANDLE_VALUE) {
+        if (apply) ClCopyOrphans(dir, rows, n, bad, badN);
         free(rows);
         return 0;
     }
@@ -910,11 +971,16 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
         del++, *hash = CoNameHash(*hash, d.cFileName);
         if (!apply) continue;
         if (ClBad(dir, id)) continue;  // on the worker: the mark may be newer than `bad`
-        if (DeleteFileW(f)) Log("clouded: recloud page pruned %S", ClRel(f));
+        if (!DeleteFileW(f)) continue;
+        Log("clouded: recloud page pruned %S", ClRel(f));
+        wchar_t copy[MAX_PATH];  // the copy goes only with its page
+        ClCopyName(f, copy);
         wcscat_s(f, L".hdr"), DeleteFileW(f);
         wcscpy_s(f + wcslen(f) - 4, 5, L".ids"), DeleteFileW(f);
+        DeleteFileW(copy), wcscat_s(copy, L".hdr"), DeleteFileW(copy);
     } while (FindNextFileW(h, &d));
     FindClose(h);
+    if (apply) ClCopyOrphans(dir, rows, n, bad, badN);
     free(rows);
     return del;
 }
@@ -1447,6 +1513,16 @@ static void ClRhArmBegin() { g_clOutKeep = 0; }  // OutBegin: an arm belongs to 
 // OutWrite: the arm is consumed; the row carries kept objects only when it was armed for the lot being written
 static bool ClRhArmTake(ClU64 outId) { const bool k = g_clOutKeep != 0 && g_clOutKeep == outId; g_clOutKeep = 0; return k; }
 static DWORD ClPageRowFlags(bool keeps) { return CL_PAGED | (keeps ? CL_KEEPS : 0); }  // pure: selftest
+// Seals and writes the page's header, then fills its row with that stamp. false = header not written, the row stays as it was.
+static bool ClPagedRowPut(const wchar_t* page, ClPageHdr* h, bool keeps, ClLot* row) {
+    ClHdrSeal(h);
+    wchar_t hdr[MAX_PATH];
+    _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", page);
+    if (!ClWriteAll(hdr, h, sizeof *h)) return false;
+    row->id = h->lotId, row->count = h->objectCount, row->census = h->censusHash, row->worth = 0, row->ext = 0, row->defer = 0;
+    row->flags = ClPageRowFlags(keeps), row->gen = h->generation, row->seal = h->headerCrc;
+    return true;
+}
 // kept ids among the lot's live object ids (ClLotObjectsInto); pure over the id array: selftest
 static int ClKeptLive(ClU64 lot, const ClU64* ids, int n) {
     int k = 0;
@@ -2271,23 +2347,35 @@ static DWORD ClWorldHash() {
 #include "clouded-offload.inl"  // docs/395 [Clouded] Offload: the file worker (flush, snapshot, prune, page check, prefetch)
 #include "clouded-carry.inl"  // docs/1001 [Clouded] CarrySave: the record patch (pure) and the save-time carry
 // the page file of a paged row, checked against its header (CRC, length, lot, generation, game, world, build); NULL = good
-static const char* ClPageFile(ClU64 id, DWORD gen, wchar_t* page) {
+static const char* ClPageFile(ClU64 id, DWORD gen, DWORD seal, wchar_t* page) {
     wchar_t dir[MAX_PATH], name[40], hdr[MAX_PATH];
     if (!ClDir(dir)) return "no game folder (guid or world unknown)";
     ClPageName(name, 40, id, gen);
     _snwprintf_s(page, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name), _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", page);
     const char* cached = NULL;  // docs/395: the worker's verdict for these inputs, both files unchanged since its read
     const int hit = CoCheckTake(id, gen, page, hdr, g_clGuid, ClWorldHash(), ClStamp(), &cached);
-    if (hit && !g_coVerify) return cached;
-    DWORD hn = 0, pn = 0;
+    const ClCopyJob cj = ClCopyOf(page, id, gen, g_clGuid, ClWorldHash(), ClStamp(), seal);
+    // a good page must also be the one the row names; h = the checked header
+    auto sealed = [&](const char* why, const u8* h) { return !why && ClOtherWrite(h, seal) ? CL_OTHER_WRITE : why; };
+    // only a good verdict is trusted: a renewal can leave a damaged page's sizes and times on the new one
+    if (hit && !cached && !g_coVerify) {
+        u8* own = seal ? ClPageHdrRead(page) : NULL;
+        const bool named = !seal || own;  // a header that cannot be read proves no match: the full check below
+        const char* why = sealed(cached, own);
+        free(own);
+        if (named) return ClPageOrCopy(why, cj, page);
+    }
+    DWORD hn = 0, pn = 0, he = 0, pe = 0;
     const LONGLONG q0 = ClQpc();
-    u8* h = ClReadAll(hdr, &hn);
-    u8* p = h ? ClReadAll(page, &pn) : NULL;
+    u8* h = ClReadAll(hdr, &hn, &he);
+    u8* p = h ? ClReadAll(page, &pn, &pe) : NULL;
     const char* why = ClPageCheck(h, hn, p, pn, id, gen, g_clGuid, ClWorldHash(), ClStamp());
+    const char* named = sealed(why, h);  // on the bytes just checked: no second read to fail
     free(h), free(p);
-    if (hit) g_coSt.simUs[CO_CHECK] += ClUs(ClQpc() - q0), g_coSt.simN[CO_CHECK]++;  // verify: the sim thread's own cost of the check the worker did
-    if (hit) CoVerLine("check", cached == why || (cached && why && !strcmp(cached, why)) ? 1 : 2, "lot=0x%016I64X gen=%lu worker=%s sim=%s", id, gen, cached ? cached : "good", why ? why : "good");
-    return why;
+    if (hit && g_coVerify) g_coSt.simUs[CO_CHECK] += ClUs(ClQpc() - q0), g_coSt.simN[CO_CHECK]++;  // verify: the sim thread's own cost of the check the worker did
+    if (hit && g_coVerify) CoVerLine("check", cached == why || (cached && why && !strcmp(cached, why)) ? 1 : 2, "lot=0x%016I64X gen=%lu worker=%s sim=%s", id, gen, cached ? cached : "good", why ? why : "good");
+    const char* bad = ClPageOrCopy(named, cj, page);
+    return bad && (ClLocked(he) || ClLocked(pe)) ? CL_COPY_BUSY : bad;  // locked and no copy used: not damaged, not missing
 }
 // 0 = the lot holds the source's objects; -1..-8 refused (nothing loaded); -20 / -21 the load ran and did not give them.
 // The source: the world file of the set, or for a CL_PAGED row its page file (docs/370 §75), checked by its header instead of
@@ -2446,7 +2534,8 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     const LONGLONG tOpen = ClQpc();  // docs/384 §7: page check (read, CRC) + package open
     if (g_clCostOn) memset(g_clCost, 0, sizeof g_clCost);
     if (paged) {
-        const char* bad = ClPageFile(id, sw.id ? sw.gen : g_clSet[k].gen, page);
+        const char* bad = ClPageFile(id, sw.id ? sw.gen : g_clSet[k].gen, sw.id ? 0 : g_clSet[k].seal, page);  // an older page is not the row's write: no stamp to match
+        if (bad == CL_COPY_BUSY) return -8;  // locked page or copy: the row stays, ts3fixes asks again
         if (bad) {
             Log("clouded: recloud page-refused lot=0x%016I64X gen=%lu: %s", id, sw.id ? sw.gen : g_clSet[k].gen, bad);
             return -4;
@@ -2487,8 +2576,8 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
         return -7;
     }
     const DWORD pkg = ClOpen(paged ? page : from);
-    if (pkg && paged) InterlockedIncrement(&g_clPagesR);
-    if (!pkg) return -6;
+    if (pkg && paged) InterlockedIncrement(&g_clPagesR), ClOpenOk(page);
+    if (!pkg) return ClOpenFail(paged ? page : NULL);
     ClImpPageIn(lot, id);  // the veto is lifted before any object loads
     p.openUs = ClUs(ClQpc() - tOpen);
     p.lot = lot, p.pkg = pkg, p.refill = refill, p.paged = paged, p.keeps = keeps, p.def = def;
@@ -2643,6 +2732,59 @@ static struct {
     DWORD pad[4];  // size 0x800: no tail padding (C4324 is an error under /WX)
 } g_clOut;
 static bool ClOutOpen() { return g_clOut.pkg != 0; }
+// the paged generations the manifests name, parsed again only when the born.* listing changes: a parse per OutBegin cost
+// 5 ms (20 manifests) to 250 ms (500) on the sim thread. Sim thread only
+struct ClNamed {
+    ClU64 id;
+    DWORD gen;
+};
+static ClNamed* g_clNamed;
+static int g_clNamedN;
+static DWORD g_clNamedSig;  // 0 = parse again
+static DWORD g_clNamedLogged;  // the listing whose skipped manifests were logged
+static DWORD ClBornSig(const wchar_t* dir) {
+    wchar_t pat[MAX_PATH], line[MAX_PATH];
+    WIN32_FIND_DATAW d;
+    DWORD sig = CoNameHash(2166136261u, dir);
+    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\born.*", dir);
+    HANDLE h = FindFirstFileW(pat, &d);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            ClU64 t = 0;
+            if (!ClNameTicks(d.cFileName, &t, true)) continue;
+            _snwprintf_s(line, MAX_PATH, _TRUNCATE, L"%s %lu %lu %lu", d.cFileName, d.nFileSizeLow, d.ftLastWriteTime.dwHighDateTime, d.ftLastWriteTime.dwLowDateTime);
+            sig = CoNameHash(sig, line);
+        } while (FindNextFileW(h, &d));
+        FindClose(h);
+    }
+    return sig ? sig : 1;
+}
+static DWORD ClNamedNext(const wchar_t* dir, ClU64 id, DWORD gen) {  // gen raised past every one a manifest names for the lot
+    const DWORD sig = ClBornSig(dir);
+    if (sig != g_clNamedSig) {
+        ClLot* rows = NULL;
+        int unread = 0, unparsed = 0;
+        const int rn = ClNamedRows(dir, NULL, 0, &rows, &unread, &unparsed);  // an unreadable manifest hides only its own rows
+        if ((unread || unparsed) && sig != g_clNamedLogged) {
+            g_clNamedLogged = sig;
+            Log("clouded: recloud manifests skipped by the generation guard: %d unreadable, %d unparsable", unread, unparsed);
+        }
+        free(g_clNamed), g_clNamedN = 0;
+        g_clNamed = rn > 0 ? (ClNamed*)malloc(rn * sizeof(ClNamed)) : NULL;
+        for (int i = 0; i < rn && g_clNamed; i++) {
+            if (!(rows[i].flags & CL_PAGED)) continue;
+            int k = 0;
+            while (k < g_clNamedN && g_clNamed[k].id != rows[i].id) k++;
+            if (k == g_clNamedN) g_clNamed[g_clNamedN].id = rows[i].id, g_clNamed[g_clNamedN++].gen = rows[i].gen;
+            else if (rows[i].gen > g_clNamed[k].gen) g_clNamed[k].gen = rows[i].gen;
+        }
+        free(rows);
+        g_clNamedSig = rn < 0 || (rn > 0 && !g_clNamed) || unread ? 0 : sig;  // a partial answer is not kept
+    }
+    for (int k = 0; k < g_clNamedN && gen; k++)
+        if (g_clNamed[k].id == id && g_clNamed[k].gen >= gen) gen = g_clNamed[k].gen + 1;
+    return gen;
+}
 static DWORD ClNextGenIn(const wchar_t* dir, ClU64 id) {
     static wchar_t names[512][40];
     static const wchar_t* ptrs[512];
@@ -2658,7 +2800,15 @@ static DWORD ClNextGenIn(const wchar_t* dir, ClU64 id) {
         } while (FindNextFileW(h, &d));
         FindClose(h);
     }
-    return ClNextGen(id, ptrs, n);
+    DWORD gen = ClNamedNext(dir, id, ClNextGen(id, ptrs, n));  // a manifest can name a page that is gone: that generation stays its own
+    for (; gen; gen++) {  // PageCopy: a copy can outlive its page, and that generation is taken
+        wchar_t name[40], copy[MAX_PATH];
+        ClPageName(name, 40, id, gen);
+        _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name);
+        ClCopyName(pat, copy);
+        if (GetFileAttributesW(copy) == INVALID_FILE_ATTRIBUTES) break;
+    }
+    return gen;
 }
 // ends the cycle if still open, destroys the writer set, closes the package (committed when `commit`); stage back to 0
 static void ClOutTear(bool commit) {
@@ -2685,6 +2835,7 @@ static int ClOutAbortImpl() {
 static int ClOutBeginImpl(ClU64 id) {
     ClRhArmBegin();  // docs/1003: an arm belongs to one cycle
     if (!g_clLive || g_clOut.pkg) return -1;
+    if (g_clCopyPending) return -8;  // PageCopy: a late renewal must not meet a new page of its lot; ts3fixes asks again
     const DWORD wm = ClWorld();
     if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || !CL_RB(wm + 0x41) || CL_RB(wm + 0x45)) return -2;  // no world, or a save is being written
     const DWORD lot = ClFindLot(id);
@@ -2819,10 +2970,8 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     memset(&h, 0, sizeof h);
     h.lotId = id, h.generation = g_clOut.gen, h.worldHash = ClWorldHash(), h.gameGuid = g_clGuid, h.simTicks = g_clTicks, h.linkStamp = ClStamp();
     h.pkgLength = len, h.pkgCrc = crc, h.objectCount = (DWORD)count, h.censusHash = census;
-    ClHdrSeal(&h);
-    wchar_t hdr[MAX_PATH];
-    _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", g_clOut.page);
-    if (!ClWriteAll(hdr, &h, sizeof h)) {
+    ClLot& row = g_clSet[g_clSetN];  // not published before g_clSetN++
+    if (!ClPagedRowPut(g_clOut.page, &h, keeps, &row)) {
         Log("clouded: recloud out-fail lot=0x%016I64X header not written (%lu)", id, GetLastError());
         DeleteFileW(g_clOut.page);
         return -23;
@@ -2833,15 +2982,15 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
         Log("clouded: recloud lot=0x%016I64X object list not written (%d objects, %lu)", id, onLot, GetLastError());
     if (CoFlushOn()) g_coPageFor = g_clOut.page, g_coPageId = id, CoPostFlush(g_clOut.page, NULL, 0), g_coPageFor = NULL;  // docs/395: the page's flush
     CoPostCheck(id, g_clOut.gen, false);  // docs/395: its check before its page-in (FIFO: after the flush)
+    ClCopyNewPage(ClCopyOf(g_clOut.page, id, g_clOut.gen, g_clGuid, ClWorldHash(), ClStamp(), h.headerCrc));  // [Clouded] PageCopy
     // docs/370 §75.10 (RC1c, exactness): every re-clouded lot is a page row; same=1 is never honoured, even from an older managed
     // build, because the id:class census behind it cannot see a moved or state-changed object (the world file would refill it).
     // shortcut: CL_SAME plumbing stays (rows, ClSaveRow, selftest), unused; delete it if no exact page == world-file compare comes.
     const bool sameOk = false;
     if (same) Log("clouded: recloud same ignored lot=0x%016I64X: every re-clouded lot is a page row (exact rule)", id);
-    ClLot& row = g_clSet[g_clSetN++];
-    g_clGen++;
+    row.defer = sameOk ? CL_SAME : 0;
+    g_clSetN++, g_clGen++;
     ClLqPub(g_clSet, g_clSetN);
-    row.id = id, row.count = (DWORD)count, row.census = census, row.worth = 0, row.ext = 0, row.flags = ClPageRowFlags(keeps), row.defer = sameOk ? CL_SAME : 0, row.gen = g_clOut.gen;
     ClHistAdd(id, g_clOut.gen, crc);
     if (rckKeeps) Log("clouded: recloud keep row lot=0x%016I64X dropped=%d kept=%d (session only)", id, ClRckCount(id), ClRckKept(id));
     InterlockedIncrement(&g_clPagesW);
@@ -2955,7 +3104,7 @@ static int ClManifestPrepare() {
     // to an older manifest naming lots filled since
     if (!n && (!ClDir(dir) || !ClLedger(false))) return g_clPend = 0;
     if (n && !ClDir(dir)) return -1;
-    static char buf[CL_MAX * 64 + MAX_PATH * 3 + 200];
+    static char buf[CL_MAX * 112 + MAX_PATH * 3 + 200];
     const int len = ClFormat(buf, sizeof buf, g_clGuid, g_clTicks, g_clSrcSize, g_clSrcTime, g_clSrc[0] ? g_clSrc : L"-", keep, n);
     ClPendPath(dir, pend, txt);
     g_clPendCrc = len > 0 ? ClCrc32((const u8*)buf, (DWORD)len) : 0;
@@ -4305,7 +4454,7 @@ static int ClCarryStage(ClU64 id, ClU64 t0) {
     const int k = ClFind(g_clDefList, g_clDefListN, id), s = ClFind(g_clSet, g_clSetN, id);
     if (k < 0 || s < 0 || !(g_clSet[s].defer & CL_SLDEF)) return -4;
     g_clStage[g_clStageN] = g_clDefList[k];
-    g_clStage[g_clStageN].defer = 0, g_clStage[g_clStageN].ext = 0, g_clStage[g_clStageN].gen = 0, g_clStage[g_clStageN].t0 = ClCarryRowT0(true, t0);
+    g_clStage[g_clStageN].defer = 0, g_clStage[g_clStageN].ext = 0, g_clStage[g_clStageN].gen = 0, g_clStage[g_clStageN].seal = 0, g_clStage[g_clStageN].t0 = ClCarryRowT0(true, t0);
     return ++g_clStageN;
 }
 // save-load defer ICs: op 0 begin staging (source of lot id), 1 add row, 4 add a vacant-home row, 2 drop the staging, 3 arm (lo 1) / disarm the deferral,

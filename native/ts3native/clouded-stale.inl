@@ -5,7 +5,7 @@ struct ClStaleLot { ClU64 id; int found; DWORD gen; ClPageHdr h; bool proven; UL
 static ClStaleLot g_clStale[CL_MAX];
 static int g_clStaleN;
 static ULONGLONG g_clStaleList, g_clStaleSave;
-static bool g_clStaleAll;
+// g_clStaleAll: clouded.cpp, beside g_clKeepAll
 static int ClStaleObjsReal(ClU64 id) {
     const DWORD lot = ClFindLot(id);
     return lot ? ClLotObjects(lot) : -1;
@@ -52,7 +52,8 @@ static void ClStaleScan(const wchar_t* dir, ULONGLONG listT, ULONGLONG saveT, bo
         s.found = 0;
         // shortcut: a lot that kept some objects (keep row) is not empty and is only told about, its page stays for a by-hand repair
         if (c == 0 && s.proven && older && !deferred && !ClBad(dir, s.id) && (at >= 0 || g_clSetN < CL_MAX)) {  // a bad page is kept, told, never loaded
-            const ClLot row = {s.id, s.h.objectCount, s.h.censusHash, 0, ClPageRowFlags(false), 0, 0, s.gen};
+            ClLot row = {s.id, s.h.objectCount, s.h.censusHash, 0, ClPageRowFlags(false), 0, 0, s.gen};
+            row.seal = s.h.headerCrc;  // the row now names this write
             if (at >= 0) g_clSet[at] = row, g_clGen++;
             else ClSetAdd(row);
             ClHistAdd(s.id, s.gen, s.h.pkgCrc);
