@@ -47,12 +47,41 @@ At page-in `RegisterObject` adds an empty record only if the key is missing. `En
 - Compile script, both versions: `_selftest-logs/resort-staff-1228-build.sh` in the worktree root folder. Result: 1.67 and 1.69 both without compiler errors after the last code change.
 
 ## Static review and pre-mortem
-- Not checked: whether EA's pool clean-up (`CheckIfSimsShouldBeRemovedFromPool`, called by `ValidateWorkersInternal`) drops a hired Sim while the lot is out; then EA itself picks another Sim although the record is kept.
+- EA's pool clean-up does not drop a hired Sim because the lot is out [verified in 1.69 IL]: `CheckIfSimsShouldBeRemovedFromPool` -> `Service.ShouldSimBeRemovedFromService` (no override in `ResortWorker`) reads only days before aging, age fit for the service, service NPC household and death style. No lot, object or CreatedSim read. It drops the Sim for the same reasons on a loaded lot; then `ValidateWorkersInternal` writes another `DesiredSimDescriptionID` and leaves the uniform fields. A Sim not in the pool is replaced too.
 - A save made while a slice is half done: the save flushes the slice first (existing rule), not re-read here.
 - A `CbFinish` that ends in "judge-late" reaches `CiPageIn` or `CiLotIn` later; until then the lot counts as out and records stay.
 - The delete of a lot's record depends on `GameObject.GetObject` right after the page-in; an object that comes in later than the check would lose its record.
 
+## Harness ops for the proof job (built, NOT compiled or selftested yet)
+All are `reflect_call` of `Ts3Fixes.Fixes.CloudedBornCheck` with one string argument, as `resort-own`. `post` = `bar`, `desk`, `stand` (lowest object id of that type among loaded records) or `0x<object id>`. Test world only.
+
+| Op | Does |
+|----|------|
+| `resort-hire:<post>:<sim>:<uniform>` | EA's `ResortWorker.SetWorker` + `SetAssignedWorkerUniformForObject`. `<sim>` = `#<n>` (index in EA's `GetHireableSimDescriptions`, a random subset, so use n >= 1 for a Sim that is not first) or `0x<sim description id>` (must be in the service pool). Refuses household, selectable, household-less Sims. |
+| `resort-pass:<post or 0x lot id>` | EA's `ResortWorker.FindAssignment` once (global, staffs at most one object per call [inferred from IL]); report for that lot, also while out. A post name means the lot of that hire. |
+| `resort-sell:<post>` | `GameObject.Destroy()` on the loaded object (that a real build-mode sale takes the same `Dispose` route is [inferred]). |
+| `resort-staff` | as before, lists every record; the answer now also ends with the hire segments. |
+
+Result lines (ids are 16 hex digits; also written to the log):
+
+    resortstaff: hire post=desk id=0x… lot=0x… sim=0x… was=0x… uniform=1 ok=True
+    resortstaff: pass lot=0x… records=3 removed=0 staffed=False threw=0 | post=bar record=True same=True found=False working=False | post=desk record=True same=True found=False working=False | post=stand record=True same=True found=False working=False
+    resortstaff: sell post=desk id=0x… lot=0x… record=False found=False
+    resortstaff: on=True records 3 lots-out 1 kept 3 moved 0 gone 0 | post=bar record=True same=True found=False working=False | …
+    resortstaff: hire REFUSED object not found post=desk
+    resortstaff: hire REFUSED sim not found #9
+    resortstaff: pass REFUSED lot not found desk
+
+Per record the pass also logs `resortstaff: pass-record id= lot= record= hired= working= was= found=` (lot 0 = not loaded and not hired by the op).
+
+- `record` = the record exists; `same` = hired Sim and uniform are what the op set; `working` = that Sim is on shift.
+- The hires are kept in the mod's memory: over a world load in the same game run, not over a game restart.
+- Switch off (control arm): expect `record=False` after the drop or pass; `removed` > 0 and `threw` > 0 are possible.
+- If `FindAssignment` sleeps (creating a Sim on a loaded lot), `reflect_call` may answer `threw …`; then use `reflect_call_async` [untested].
+- No rows in `docs/data/gameplay-preconditions.csv`: that file lists agent commands, and these are arguments of `reflect_call`.
+
 ## Left
+- FIRST: compile (`_selftest-logs/resort-staff-1228-build.sh`, one folder above the worktree) and selftests `resortstaff` (also `--mutate`) and `householdexempt` (one new site added to `sites.json`). Held back: quiet window for a freeze measurement, 2026-12-28.
 - Step 4: agent step, repro and queue. Proof job: Island Paradise. Buy a resort, hire a named Sim who is not first in the list on desk, bar and food stand, set a uniform, make another family active, page out, assert the records (op `resort-staff`), run `FindAssignment` while out, page in, assert; then page out, save, load, `FindAssignment`, page in, assert. Control: `cloudedresortstaff` off must FAIL. Negative: sell a staffed object on a loaded lot, its record must go.
-  New for it: an op that hires a given Sim and sets a uniform, one that runs `FindAssignment`, one that sells the object. `fix-repro-check.ts` has a placeholder line for the switch: replace it.
+  Ops: see above. `fix-repro-check.ts` has a placeholder line for the switch: replace it.
 - PLAN.md, fix ledger, docs/51, docs/index.md and registry: not updated. No selftest-all, gate, build registration or push (lane rules).

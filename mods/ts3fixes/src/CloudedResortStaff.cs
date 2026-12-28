@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Services;
 using Sims3.SimIFace;
 
@@ -74,6 +76,7 @@ namespace Ts3Fixes
         static void RsfMove(ulong from, ulong to)
         {
             if (!RsfOn()) return;
+            foreach (RsfHire h in sRsfHires.Values) if (h.Id == from) h.Id = to;
             foreach (ResortWorker w in RsfServices())
             {
                 Dictionary<ObjectGuid, ResortWorker.WorkerInfo> all = RsfRecords(w);
@@ -130,7 +133,179 @@ namespace Ts3Fixes
             }
             string v = "resortstaff: on=" + RsfOn() + " records " + n + " lots-out " + sRsf.Count + " kept " + sRsfKept + " moved " + sRsfMoved + " gone " + sRsfGone;
             DiagLine(v);
+            return v + RsfPosts(0);
+        }
+
+        // Harness ops resort-hire / resort-pass / resort-sell (test world only). post = bar | desk | stand | 0x<object id>.
+        // The hires stay over a world load of the same game run, so a later step can compare against them.
+        sealed class RsfHire { public ulong Id, Sim, Lot; public int Uniform; }
+        static readonly Dictionary<string, RsfHire> sRsfHires = new Dictionary<string, RsfHire>();
+        delegate bool RsfPassFn(ref ServiceSituation situation, ref Lot lot, ref Sim sim);
+
+        static string RsfHarness(string op)
+        {
+            string v;
+            try
+            {
+                string[] a = op.Split(':');
+                if (a[0] == "resort-hire" && a.Length == 4) v = RsfHireOp(a[1], a[2], int.Parse(a[3]));
+                else if (a[0] == "resort-pass" && a.Length == 2) v = RsfPassOp(a[1]);
+                else if (a[0] == "resort-sell" && a.Length == 2) v = RsfSellOp(a[1]);
+                else v = "resortstaff: REFUSED bad op " + op;
+            }
+            catch (Exception x) { v = "resortstaff: " + op + " threw " + x.GetType().Name; }
+            DiagLine(v);
             return v;
+        }
+
+        static string RsfHex(ulong v) { return "0x" + v.ToString("X16"); }
+        static ulong RsfParse(string s) { return ulong.Parse(s.Substring(2), System.Globalization.NumberStyles.HexNumber); }
+
+        static string RsfKind(GameObject g)
+        {
+            for (Type t = g.GetType(); t != null; t = t.BaseType)
+            {
+                if (t.Name == "ResortFrontDesk") return "desk";
+                if (t.Name == "BarAdvanced") return "bar";
+                if (t.Name == "ResortFoodStand") return "stand";
+            }
+            return "other";
+        }
+
+        // the lowest object id among the records whose loaded object matches the post; null = none
+        static ResortWorker RsfFind(string post, out GameObject found, out ResortWorker.WorkerInfo info)
+        {
+            found = null; info = null;
+            ResortWorker r = null;
+            ulong want = post.StartsWith("0x") ? RsfParse(post) : 0;
+            foreach (ResortWorker w in RsfServices())
+            {
+                Dictionary<ObjectGuid, ResortWorker.WorkerInfo> all = RsfRecords(w);
+                if (all == null) continue;
+                foreach (KeyValuePair<ObjectGuid, ResortWorker.WorkerInfo> e in all)
+                {
+                    GameObject g = GameObject.GetObject(e.Key);
+                    if (g == null || g.ResortStaffedObjectComponent == null || g.LotCurrent == null) continue;
+                    if (want != 0 ? e.Key.Value != want : RsfKind(g) != post) continue;
+                    if (found != null && found.ObjectId.Value < e.Key.Value) continue;
+                    found = g; info = e.Value; r = w;
+                }
+            }
+            return r;
+        }
+
+        // EA's own hire (ResortWorker.SetWorker) and uniform choice
+        static string RsfHireOp(string post, string who, int uniform)
+        {
+            GameObject g; ResortWorker.WorkerInfo info;
+            ResortWorker w = RsfFind(post, out g, out info);
+            if (w == null) return "resortstaff: hire REFUSED object not found post=" + post;
+            if (uniform < 0) return "resortstaff: hire REFUSED uniform " + uniform;
+            SimDescription d = null;
+            if (who.StartsWith("#"))
+            {
+                int i = int.Parse(who.Substring(1));
+                List<SimDescription> list = w.GetHireableSimDescriptions(Math.Max(3, i + 1));
+                if (i >= 0 && i < list.Count) d = list[i];
+            }
+            else
+            {
+                d = SimDescription.Find(RsfParse(who));
+                FieldInfo f = typeof(Service).GetField("mPool", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                List<SimDescription> pool = f == null ? null : f.GetValue(w) as List<SimDescription>;
+                // EA's ValidateWorkersInternal replaces a hired Sim that is not in the pool
+                if (d != null && (pool == null || !pool.Contains(d))) return "resortstaff: hire REFUSED sim not in the service pool " + who;
+            }
+            if (d == null) return "resortstaff: hire REFUSED sim not found " + who;
+            if (d.Household == null || IsPlayerDesc(d)) return "resortstaff: hire REFUSED household, selectable or unknown-scope sim " + RsfHex(d.SimDescriptionId);
+            ulong was = info.DesiredSimDescriptionID, lot = g.LotCurrent.LotId;
+            w.SetWorker(g, d);
+            w.SetAssignedWorkerUniformForObject(g.ObjectId, uniform, true);
+            RsfHire h = new RsfHire();
+            h.Id = g.ObjectId.Value; h.Sim = d.SimDescriptionId; h.Lot = lot; h.Uniform = uniform;
+            sRsfHires[post] = h;
+            bool ok = info.DesiredSimDescriptionID == h.Sim && info.AssignedUniformIndex == uniform && !info.IsUsingCustomUniform;
+            return "resortstaff: hire post=" + post + " id=" + RsfHex(h.Id) + " lot=" + RsfHex(lot) + " sim=" + RsfHex(h.Sim) + " was=" + RsfHex(was) + " uniform=" + uniform + " ok=" + ok;
+        }
+
+        // what became of each hire (lot 0 = all), in post order
+        static string RsfPosts(ulong lot)
+        {
+            List<string> posts = new List<string>(sRsfHires.Keys);
+            posts.Sort();
+            string v = "";
+            foreach (string post in posts)
+            {
+                RsfHire h = sRsfHires[post];
+                if (lot != 0 && h.Lot != lot) continue;
+                ObjectGuid id = new ObjectGuid(h.Id);
+                ResortWorker.WorkerInfo info = null;
+                foreach (ResortWorker w in RsfServices())
+                {
+                    Dictionary<ObjectGuid, ResortWorker.WorkerInfo> all = RsfRecords(w);
+                    if (all != null && all.TryGetValue(id, out info)) break;
+                }
+                v += " | post=" + post + " record=" + (info != null)
+                    + " same=" + (info != null && info.DesiredSimDescriptionID == h.Sim && info.AssignedUniformIndex == h.Uniform && !info.IsUsingCustomUniform)
+                    + " found=" + (GameObject.GetObject(id) != null) + " working=" + (info != null && info.CurrentSimDescriptionID == h.Sim);
+            }
+            return v;
+        }
+
+        // EA's staffing pass (ResortWorker.FindAssignment, one pass over every record); the report is for one lot, out or in
+        static string RsfPassOp(string where)
+        {
+            RsfHire hire;
+            ulong lot = sRsfHires.TryGetValue(where, out hire) ? hire.Lot : where.StartsWith("0x") ? RsfParse(where) : 0;
+            if (lot == 0 || LotManager.GetLot(lot) == null) return "resortstaff: pass REFUSED lot not found " + where;
+            MethodInfo m = typeof(ResortWorker).GetMethod("FindAssignment", BindingFlags.Instance | BindingFlags.NonPublic);
+            List<ResortWorker> services = RsfServices();
+            if (m == null || services.Count == 0) return "resortstaff: pass REFUSED no resort worker service";
+            int records = 0, removed = 0, threw = 0;
+            bool staffed = false;
+            foreach (ResortWorker w in services)
+            {
+                Dictionary<ObjectGuid, ResortWorker.WorkerInfo> all = RsfRecords(w);
+                if (all == null) continue;
+                Dictionary<ObjectGuid, ulong> was = new Dictionary<ObjectGuid, ulong>();
+                foreach (KeyValuePair<ObjectGuid, ResortWorker.WorkerInfo> e in all) was[e.Key] = e.Value.CurrentSimDescriptionID;
+                // a removal under EA's enumeration breaks the pass off (switch off), so it is run again
+                for (int k = 0; k <= was.Count; k++)
+                {
+                    try
+                    {
+                        ServiceSituation s = null; Lot l = null; Sim sim = null;
+                        staffed |= ((RsfPassFn)Bind(typeof(RsfPassFn), w, m))(ref s, ref l, ref sim);
+                        break;
+                    }
+                    catch (InvalidOperationException) { threw++; }
+                }
+                foreach (KeyValuePair<ObjectGuid, ulong> e in was)
+                {
+                    GameObject g = GameObject.GetObject(e.Key);
+                    ulong at = g != null && g.LotCurrent != null ? g.LotCurrent.LotId : 0;
+                    foreach (RsfHire h in sRsfHires.Values) if (at == 0 && h.Id == e.Key.Value) at = h.Lot;
+                    if (at != lot && at != 0) continue;   // lot 0: not loaded and not hired here, lot unknown
+                    ResortWorker.WorkerInfo info;
+                    bool kept = all.TryGetValue(e.Key, out info);
+                    records++; if (!kept) removed++;
+                    DiagLine("resortstaff: pass-record id=" + RsfHex(e.Key.Value) + " lot=" + RsfHex(at) + " record=" + kept + " hired=" + RsfHex(kept ? info.DesiredSimDescriptionID : 0)
+                        + " working=" + RsfHex(kept ? info.CurrentSimDescriptionID : 0) + " was=" + RsfHex(e.Value) + " found=" + (g != null));
+                }
+            }
+            return "resortstaff: pass lot=" + RsfHex(lot) + " records=" + records + " removed=" + removed + " staffed=" + staffed + " threw=" + threw + RsfPosts(lot);
+        }
+
+        // Destroy, as a sale does: the component's Dispose runs outside our own drop
+        static string RsfSellOp(string post)
+        {
+            GameObject g; ResortWorker.WorkerInfo info;
+            ResortWorker w = RsfFind(post, out g, out info);
+            if (w == null) return "resortstaff: sell REFUSED object not found post=" + post;
+            ObjectGuid id = g.ObjectId;
+            ulong lot = g.LotCurrent.LotId;
+            g.Destroy();
+            return "resortstaff: sell post=" + post + " id=" + RsfHex(id.Value) + " lot=" + RsfHex(lot) + " record=" + RsfRecords(w).ContainsKey(id) + " found=" + (GameObject.GetObject(id) != null);
         }
 
         public class RsfIdHook
