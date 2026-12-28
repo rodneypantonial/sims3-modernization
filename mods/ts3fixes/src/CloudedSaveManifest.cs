@@ -41,14 +41,15 @@ namespace Ts3Fixes
         static void SgStaleTell()
         {
             List<ulong> back = new List<ulong>(), kept = new List<ulong>(), older = new List<ulong>();
+            bool twice = false;   // native has no duplicate filter here
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (lot == null) continue;
                 int r = CloudedIc.Carry(30, Lo(lot.LotId), Hi(lot.LotId));
-                if (r == 1) back.Add(lot.LotId); else if (r == 2) kept.Add(lot.LotId); else if (r == 3) older.Add(lot.LotId);
+                if (r == 1) back.Add(lot.LotId); else if (r == 2) kept.Add(lot.LotId); else if (r == 3 || r == 4) { older.Add(lot.LotId); twice |= r == 4; }
             }
             if (back.Count > 0) SgNotice("The list of clouded lots was older than this save. These lots were restored from their saved pages: " + SgLotNames(back) + ".");
-            if (older.Count > 0) SgNotice("These clouded lots were restored from an older saved page, because the newest one is damaged. Changes made on them after that page are missing: " + SgLotNames(older) + ".");
+            if (older.Count > 0) SgNotice("These clouded lots were restored from an older saved page, because the newest one is damaged. Changes made on them after that page are missing: " + SgLotNames(older) + "." + (twice ? CloudedSaveGuardCore.kRepairTwice : ""));
             if (kept.Count > 0) SgNotice("These clouded lots may be missing contents in this save. Their saved pages were kept: " + SgLotNames(kept) + ".");
         }
 

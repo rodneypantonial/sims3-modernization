@@ -855,6 +855,7 @@ static bool ClKeepMarked(const wchar_t* page) {
 }
 static int ClStaleOf(ClU64 id);
 static bool ClOlderRow(const ClLot& r);
+static void ClOlderCarry(const wchar_t* dir, const ClLot* rows, int n);
 static void ClStaleRelease(const wchar_t* dir, const ClLot* rows, int n);
 typedef void (*ClUnnamed)(const wchar_t* page, ClU64 id, DWORD gen);
 // PageCopy: a copy whose page is gone and whose lot row no longer names it is nobody's source: freed, so the cap counts live ones
@@ -973,6 +974,8 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
         ClCopyName(f, copy);
         wcscat_s(f, L".hdr"), DeleteFileW(f);
         wcscpy_s(f + wcslen(f) - 4, 5, L".ids"), DeleteFileW(f);
+        wcscpy_s(f + wcslen(f) - 4, MAX_PATH - wcslen(f) + 4, L".older"), DeleteFileW(f);
+        wcscpy_s(f + wcslen(f) - 6, MAX_PATH - wcslen(f) + 6, L".retry"), DeleteFileW(f);
         DeleteFileW(copy), wcscat_s(copy, L".hdr"), DeleteFileW(copy);
     } while (FindNextFileW(h, &d));
     if (h != INVALID_HANDLE_VALUE) FindClose(h);
@@ -3148,6 +3151,7 @@ static int ClManifestWrite() {
     for (int i = 0; i < g_clSetN; i++)
         if (!(g_clSet[i].defer & CL_SLDEF)) ClSaveRow(&g_clSet[i]);  // the live row too: a CL_SAME lot is born from here on, so ClPrunePages drops its page
     ClStaleRelease(dir, g_clPendRows, g_clPendN);
+    ClOlderCarry(dir, g_clPendRows, g_clPendN);
     ClLedger(true), ClPrunePages(dir);  // manifests never pruned (docs/370 §53 S2): an older save (Save As, backup slot) needs its own; orphan pages go
     InterlockedIncrement(&ts3native_clouded.manifestsWritten);
     return g_clPendN;

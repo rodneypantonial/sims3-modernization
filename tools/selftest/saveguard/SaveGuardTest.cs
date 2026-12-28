@@ -51,7 +51,7 @@ namespace Ts3Fixes
         public static int Disarmed;   // op 13 id 1
         public static uint Strict;   // lo of the last arm (1 = a failed copy refuses)
         public static List<string> Marks = new List<string>(); public static int Copies, CopyNow = -1;   // ops 19-21
-        public static int Carry(int op, uint lo, uint hi) { if (op == 30) return lo == Sims3.Gameplay.Core.LotManager.Restored ? 1 : lo == Sims3.Gameplay.Core.LotManager.Kept ? 2 : 0; if (op == 20 || op == 21) { Marks.Add((op == 20 ? "+" : "-") + lo); return 1; } if (op == 19) { Copies++; return CopyNow; } if (op != 14) Fixes.Order.Add("carry" + op); if (op == 12) Strict = lo; if (op == 13 && lo == 1) { Disarmed++; return 0; } return op == 12 ? Armed : op == 13 ? KeepRes : op == 14 ? Refusals : op == 15 ? ListArm(lo) : op == 16 ? ListRes : -1; }
+        public static int Behind, NoFilter; public static int Carry(int op, uint lo, uint hi) { if (op == 31) return Behind; if (op == 30 && NoFilter == 1 && lo == Sims3.Gameplay.Core.LotManager.Restored) return 4; if (op == 30) return lo == Sims3.Gameplay.Core.LotManager.Restored ? 1 : lo == Sims3.Gameplay.Core.LotManager.Kept ? 2 : 0; if (op == 20 || op == 21) { Marks.Add((op == 20 ? "+" : "-") + lo); return 1; } if (op == 19) { Copies++; return CopyNow; } if (op != 14) Fixes.Order.Add("carry" + op); if (op == 12) Strict = lo; if (op == 13 && lo == 1) { Disarmed++; return 0; } return op == 12 ? Armed : op == 13 ? KeepRes : op == 14 ? Refusals : op == 15 ? ListArm(lo) : op == 16 ? ListRes : -1; }
         public static int ListArmed = 1, ListRes = 1; public static uint ListStrict;   // the list of clouded lots: op 15 (armed), op 16 (result)
         static int ListArm(uint lo) { ListStrict = lo; return ListArmed; }
         public static bool Skip; public static int Reserve(int op, uint lo, uint hi) { return op == 15 && Skip ? 1 : 0; }
@@ -741,6 +741,8 @@ namespace Ts3Fixes
             SgStaleTell(); Ok(Notices.Count == 0, "a load whose list named every page says nothing");
             Sims3.Gameplay.Core.LotManager.Restored = 1; Sims3.Gameplay.Core.LotManager.Kept = 2;
             SgStaleTell(); Ok(Notices.Count == 2 && Notices[0].Contains("restored") && Notices[1].Contains("kept"), "a stale load names the restored and the kept lots");
+            Notices.Clear(); CloudedIc.NoFilter = 1; SgStaleTell(); Ok(Told("appear twice"), "an older page with no duplicate filter says objects may appear twice"); CloudedIc.NoFilter = 0;
+            { CbCheck bh = K(10, 3); CloudedIc.Behind = 1; SgPageInEnd(bh, 0); Ok(bh.Older, "a behind page load that is whole is not judged by the newest census"); CbCheck sh = K(10, 3); SgPageInEnd(sh, -21); Ok(!sh.Older, "a short behind load is still judged"); CloudedIc.Behind = 0; }
             Sims3.Gameplay.Core.LotManager.AllLots.Clear(); Notices.Clear();
             List<string> src = Ls(L(1, "A"), L(2, "A"), L(3, "B"));
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = new List<string>(); CloudedIc.Armed = -1; SgTarget("Town.sims3", false); SgJudge(K(10, 3), src, null, 0); Notices.Clear();

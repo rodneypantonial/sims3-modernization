@@ -491,6 +491,31 @@ static void TestClPend() {
             g_clCopyPending = 1, lots(0), wcscpy_s(g_clOpenNhd, nhd);
             assert(ClOpenImpl() == 2 && g_clSet[1].gen == 2 && ClStaleOf(L1) == 3);
             g_clCopyPending = 0;
+            {
+                // a re-cloud past the damaged generation releases nothing: its page stays for a repair by hand
+                wchar_t k2[MAX_PATH];
+                _snwprintf_s(k2, MAX_PATH, _TRUNCATE, L"%s.keep", p2);
+                ClLot later = g_clSet[1];
+                later.gen = 4;
+                assert(there(k2)), ClStaleRelease(dir, &later, 1), assert(there(k2));
+                // the older mark is this save's and every later save's of this session, not a sibling's
+                g_clStaleTicks = 0x55, assert(!ClOlderRow(g_clSet[1])), g_clStaleTicks = 0x77;
+                g_clTicks = 0x99, ClOlderCarry(dir, &g_clSet[1], 1), g_clTicks = 0x77;
+                g_clStaleTicks = 0x99, assert(ClOlderRow(g_clSet[1])), g_clStaleTicks = 0x77;
+                // the duplicate filter's absence is said (4), and op 31 names the lot whose page-in reads the older page
+                const bool ok = g_clOlderOk;
+                g_clOlderOk = false, assert(ClIcCarry(30, (DWORD)L1, (DWORD)(L1 >> 32)) == 4);
+                g_clOlderOk = true, assert(ClIcCarry(30, (DWORD)L1, (DWORD)(L1 >> 32)) == 3), g_clOlderOk = ok;
+                g_clOlderIn = L1, assert(ClIcCarry(31, (DWORD)L1, (DWORD)(L1 >> 32)) == 1), g_clOlderIn = 0;
+                assert(!ClIcCarry(31, (DWORD)L1, (DWORD)(L1 >> 32)));
+                // a prune takes the marks with their page
+                wchar_t p9[MAX_PATH], m9[MAX_PATH], t9[MAX_PATH];
+                _snwprintf_s(p9, MAX_PATH, _TRUNCATE, L"%s\\page.%016I64x.00000009.pkg", dir, L2);
+                _snwprintf_s(m9, MAX_PATH, _TRUNCATE, L"%s.older", p9), _snwprintf_s(t9, MAX_PATH, _TRUNCATE, L"%s.retry", p9);
+                assert(ClWriteAll(p9, "p", 1) && ClWriteAll(m9, "m", 1) && ClWriteAll(t9, "t", 1));
+                DWORD h9 = 0;
+                ClPruneRun(dir, g_clSet, g_clSetN, true, &h9), assert(!there(p9) && !there(m9) && !there(t9));
+            }
             wchar_t o2[MAX_PATH], r1[MAX_PATH];
             _snwprintf_s(o2, MAX_PATH, _TRUNCATE, L"%s.older", p2), _snwprintf_s(r1, MAX_PATH, _TRUNCATE, L"%s.retry", p1);
             DeleteFileW(o2), DeleteFileW(p2), DeleteFileW(h2);
@@ -510,9 +535,12 @@ static void TestClPend() {
             twin(), age(p1, 11), age(c1, 11), lock();
             assert(open(12) == 1 && ClStaleOf(L1) == 2 && there(k) && there(r1));
             unlock();
+            // a sibling save, written after the page and with an exact list: the mark is not its own
             age(txt, 20), age(nhd, 22), lots(0), wcscpy_s(g_clOpenNhd, nhd);
+            assert(ClOpenImpl() == 1 && !ClStaleOf(L1) && there(r1));
+            age(txt, 20), age(nhd, 12), lots(0), wcscpy_s(g_clOpenNhd, nhd);
             assert(ClOpenImpl() == 2 && g_clSet[1].gen == 3 && ClStaleOf(L1) == 1 && !there(r1)), idle();
-            g_clCopyOn = copyOn, DeleteFileW(c1), DeleteFileW(ch1), DeleteFileW(p2), DeleteFileW(h2);
+            {
         }
         // exact list, a page of an unsaved session (newer than the save): not taken, not marked, pruned as before
         page(13), assert(open(12) == 1 && !there(k) && !ClStaleOf(L1) && ClPruneRun(dir, g_clSet, g_clSetN, true, &hash) == 1 && !there(p1));

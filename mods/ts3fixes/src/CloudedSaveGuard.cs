@@ -593,7 +593,11 @@ namespace Ts3Fixes
         {
             ulong id = k.Id;
             if ((rc == -4 || rc == -25) && !sSgRepair.ContainsKey(id)) sSgRepair[id] = false;   // -25: read whole and damaged, no copy loadable
-            if (!sSgFromOlder.ContainsKey(id)) return;
+            if (!sSgFromOlder.ContainsKey(id))
+            {   // docs/1074: a stale restore's page behind a damaged newer one. Whole by native's own count: the newest census does not judge it
+                // mutant: ["a behind load is judged by the newest census", "k.Older = true; return;", "return;"]
+                if (rc == 0 && CloudedIc.Carry(31, Lo(id), Hi(id)) == 1) k.Older = true; return;
+            }
             if (rc != 0 && rc != -21)
             {
                 // half loaded from the older page: retries load that page again, and saves copy and warn, never refuse
