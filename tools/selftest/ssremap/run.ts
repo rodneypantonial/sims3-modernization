@@ -76,6 +76,10 @@ assert.deepEqual(run([...table(now, [saved]), `find ${hex(saved)}`]), [900], 'a 
 assert.deepEqual(run([...table(tok), `find ${hex(saved)}`]), [0], 'a token-only twin in another class: refused');
 assert.deepEqual(run(['stub 5 1', 'stub 5 1', 'seal', 'own 5 1', 'find 1']), [5], 'one method listed twice is no twin');
 assert.deepEqual(run(['own 1 7', 'own 2 7', 'find 7', 'find 8']), [0, 0], 'own twins refused, unknown sum none');
+for (const s of ['08d81b80', '3cd0d8bd', '4add9a7c', '799c82e1']) {
+  assert.deepEqual(run(['seal', `own 1 ${s}`, `find ${s}`]), [0], `released sum ${s} of another method: dropped`);
+  assert.deepEqual(run([`stub 2 ${s}`, 'seal', `own 1 ${s}`, `find ${s}`]), [2], 'a stub (the game\'s IL) is not refused');
+}
 console.log(`ssremap: source ok (${MUT.length} mutants caught), kept body PlanHook_v1 has the released checksum 0x${hex(saved)} and the core lands the frame there`);
 
 // 4. built mods (Windows, or any machine with both DLLs): every kept <M>_v<tag> matches the old <M> and is unique in the new DLL
