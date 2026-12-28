@@ -39,4 +39,19 @@ has(take, 't.Buffs = FbTake(s);', 'the unload take carries them');
 has(take, 'FbBack(t.D, t.Buffs);', 'EA built the Sim during the fade: put back there');
 has(take, 'if (t.Buffs != null) sFbHeld[t.Id] = t.Buffs;', 'else they wait in the hold');
 has(take, 'sFbHeld.Clear();', 'nothing crosses a world load');
-console.log('farsimbuffs: core, hold table and hook lines ok');
+// EA's visitor fade (UdFade) carries the plain ones too, until a new body exists (also the one a save builds)
+const FADE: [string, string][] = [
+  ['FarBuff.cs', 'List<FbRec> l = FbRead(s, true);'],
+  ['FarBuff.cs', '(plainOnly && FbOne(b) != FB.kCarry)'],
+  ['FarBuff.cs', 'if (l != null) sFbFade[s.SimDescription.SimDescriptionId] = l;'],
+  ['FarBuff.cs', 'sFbFade.Remove(d.SimDescriptionId); FbBack(d, l);'],
+  ['UnloadDesim.cs', 'FbFadeTake(s); int st = UdKeepState(s);'],
+  ['UnloadDesim.cs', 'if (d != null) sFbFade.Remove(d.SimDescriptionId);'],
+  ['UnloadDesim.cs', '!sDsStrict.Holds(this)) FbFadeBack((SimDescription)(object)this);'],
+  ['UnloadDesim.cs', 'UhReset(); sFbFade.Clear();'],
+  ['DesimSave.cs', 'DsBedsBack(d); FbFadeBack(d);'],
+];
+const lost = (over: Record<string, string> = {}) => FADE.filter(([f, s]) => !(over[f] ?? src(f)).includes(s));
+assert.deepEqual(lost(), [], 'the fade carries the plain timed moodlets');
+for (const [f, s] of FADE) assert.ok(lost({ [f]: src(f).split(s).join('') }).length > 0, 'mutant lives: ' + s);
+console.log(`farsimbuffs: core, hold table and hook lines ok, fade mutants killed ${FADE.length}/${FADE.length}`);

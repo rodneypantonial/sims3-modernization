@@ -156,6 +156,7 @@ namespace Ts3Fixes
             if (sUdStash.Count > 0) UdRestore(d.CreatedSim);
             if (sUdCar.Count > 0) UdCarBack(d, d.CreatedSim);
             DsBedsBack(d);
+            FbFadeBack(d);
             HeldBackTick();
         }
         // facts d: only for a body just built. Older bodies keep DsHasSim

@@ -140,6 +140,7 @@ namespace Ts3Fixes
         static bool VcFadeable(Sim s, SimDescription d)
         {
             return FxDescScope(d) == FarScope.Other && s.Service == null && !d.HasActiveRole
+                && !FarBuffCore.Refuse(FbClass(s), true)   // a moodlet that cannot be put back keeps the lot
                 && s.Autonomy != null && s.Autonomy.SituationComponent != null
                 && !FarSimOwnCore.SituationFact(AutonomyRestrictions.IsTotallyOffForAllSims, s.Autonomy.SituationComponent.Situations.Count)
                 && (d.AgingState == null || !d.AgingState.IsAgingInProgress()) && !d.IsDead && !d.IsGhost && Ft4CareerOk(d);

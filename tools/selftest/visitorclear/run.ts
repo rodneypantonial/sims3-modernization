@@ -44,6 +44,7 @@ const SHAPES: [string, string][] = [
   ['CloudedVisitorClear.cs', 'FxDescScope(d) == FarScope.Other && s.Service == null && !d.HasActiveRole'],
   ['CloudedVisitorClear.cs', '!FarSimOwnCore.SituationFact(AutonomyRestrictions.IsTotallyOffForAllSims'],
   ['CloudedVisitorClear.cs', '!d.AgingState.IsAgingInProgress()) && !d.IsDead && !d.IsGhost && Ft4CareerOk(d);'],
+  ['CloudedVisitorClear.cs', '&& !FarBuffCore.Refuse(FbClass(s), true)'],
   // log lines
   ['CloudedVisitorClear.cs', 'DiagLine("visitor-clear: switch=" + on);'],
   ['CloudedVisitorClear.cs', 'if (now == null || now == g.Value.Value) continue;'],

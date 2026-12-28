@@ -207,6 +207,7 @@ namespace Ts3Fixes
                 if (!sUdFading.ContainsKey(s)) sUdFading[s] = SimClock.ElapsedTime(TimeUnit.Minutes);   // a second call never moves the ceiling
                 DsNote(s);
                 DhScrub(s);   // desimrefs: stored situations and ownerless wish timers let go of the Sim before it is destroyed
+                FbFadeTake(s);
                 int st = UdKeepState(s);
                 UdCarOff(s);
                 sUdFades++; string kind = d == null ? "?" : d.Species + "/" + d.Age; int kn; sUdKinds.TryGetValue(kind, out kn); sUdKinds[kind] = kn + 1;
@@ -251,6 +252,7 @@ namespace Ts3Fixes
                 return;
             }
             sUdFading.Remove(s);
+            if (d != null) sFbFade.Remove(d.SimDescriptionId);   // the same body stays and still has them
             sUdRestored += items;
             UdLog("clouded-desim: fade-undo sim=" + RcSimName(s) + " alarms=" + alarms + " items=" + items + " why=" + why);
         }
@@ -344,7 +346,7 @@ namespace Ts3Fixes
         {
             string k = "";
             foreach (KeyValuePair<string, int> e in sUdKinds) k += (k.Length > 0 ? "," : "") + e.Key + ":" + e.Value;
-            string r = "clouded-desim: state fades=" + sUdFades + " stashed=" + sUdStashed + " restored=" + sUdRestored + " beds=" + sUdBeds + " walks=" + sUdWalks.Count + " kinds=" + (k.Length > 0 ? k : "-") + " tied-lots=" + UdTieState() + " cars-off=" + sUdCarsOff + " cars-back=" + sUdCarsBack;   // appended: older regexes still match
+            string r = "clouded-desim: state fades=" + sUdFades + " stashed=" + sUdStashed + " restored=" + sUdRestored + " beds=" + sUdBeds + " buffs-held=" + sFbFade.Count + " walks=" + sUdWalks.Count + " kinds=" + (k.Length > 0 ? k : "-") + " tied-lots=" + UdTieState() + " cars-off=" + sUdCarsOff + " cars-back=" + sUdCarsBack;   // appended: older regexes still match
             CbDiag(r);
             return r;
         }
@@ -682,7 +684,7 @@ namespace Ts3Fixes
             return clear ? CloudedCore.kCloudable : r;
         }
 
-        static void UdReset() { UhReset(); DsReset(); DhReset(); DrReset(); FrbReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdFading.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sUdCar.Clear(); sUdCarsOff = sUdCarsBack = 0; sDvGranted.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
+        static void UdReset() { UhReset(); sFbFade.Clear(); DsReset(); DhReset(); DrReset(); FrbReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdFading.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sUdCar.Clear(); sUdCarsOff = sUdCarsBack = 0; sDvGranted.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
         static string sUdNatHome;   // last natural go-home to an out home (harness check only)
 
         // destination rule: a lot that is out pages in before a Sim is made for it or sent home to it; true = it was out
@@ -748,6 +750,7 @@ namespace Ts3Fixes
                 if (s != null && !had && sUdStash.Count > 0 && !sDsStrict.Holds(this)) UdRestore(s);   // a Sim that was there may be fading: its copies are not fresh
                 if (s != null && !had && sUdCar.Count > 0 && !sDsStrict.Holds(this)) UdCarBack((SimDescription)(object)this, s);   // F5: never back to the Sim that fades
                 if (s != null && !had && !sDsStrict.Holds(this)) DsBedsBack((SimDescription)(object)this);
+                if (s != null && !had && !sDsStrict.Holds(this)) FbFadeBack((SimDescription)(object)this);
                 if (s != null && sFc.Count > 0) FcGoLive((SimDescription)(object)this);   // docs/406 §8.8: far career reattach next frame
                 if (s != null) HeldBackTick();   // HeldRefs.cs: the new body takes over the references kept for it
                 return s;

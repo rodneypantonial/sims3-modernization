@@ -131,7 +131,7 @@ const mutants: [string, string, string, string][] = [
   ['a short body is forgotten after one save', 'DesimSave.cs', 'if (r == ClearNpcCore.kShWait) DsNoCopy(d);', 'if (r == ClearNpcCore.kShWait) { sDsShort.Remove(d); DsNoCopy(d); }'],
   ['car not checked before the drop', 'DesimSave.cs', 'if (ClearNpcCore.Holds(delegate { return s.GetReservedVehicle() != null; }, "car", threw)) left.Add("their car");', ''],
   ['beds released before the body is certain to go', 'DesimSave.cs', 'UdKeepState(s, false);', 'UdKeepState(s);'],
-  ['beds not given back', 'DesimSave.cs', 'DsBedsBack(d);\n            HeldBackTick();', 'HeldBackTick();'],
+  ['beds not given back', 'DesimSave.cs', 'DsBedsBack(d);\n            FbFadeBack(d);', 'FbFadeBack(d);'],
   ['the selected Sim is not selected again', 'DesimSave.cs', 'if (sDsReselect == d) DsReselect(d);', ''],
   ['a switched-to member is reset after its build', 'DesimSave.cs', 'string l = "desimsave: switched-to', 'd.CreatedSim.SetObjectToReset(); string l = "desimsave: switched-to'],
   ['hand-back on a body not judged', 'FarCareer.cs', 'if (sDsStrict.Holds(d)) return;', ''],
