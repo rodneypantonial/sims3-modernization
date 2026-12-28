@@ -19,7 +19,7 @@
 // mutant: ["the flag stays after a refused trip home", "finally { if (!go) ThHomeOff(); }", "finally { }"]
 // mutant: ["the flag stays after a throw", "{ ThHomeOff(); ThLog(", "{ ThLog("]
 // mutant: ["a stuck hold keeps the long save wait", "if (step == CloudedTravelHoldCore.kGo) CloudedCore.TripWait = false;", "CloudedCore.TripWait = false;"]
-// mutant: ["the hold waits the long save wait", "CloudedCore.TripStart();   // short page-in wait", ""]
+// mutant: ["the hold waits the long save wait", "CloudedCore.TripSign = ThTripSign; CloudedCore.TripStart();   // short page-in wait", ""]
 // mutant: ["a lot without scripts does not hold the trip", "SgOutCount() != 0 || sSgNoScript.Count > 0 || ", "SgOutCount() != 0 || "]
 // mutant: ["a lot without scripts is not counted as left", " + sSgNoScript.Count + ", " + "]
 // mutant: ["a trip refused by EA is silent", "\"refused \" + BoardRefusal(sims, world)", "\"refused\""]
@@ -72,6 +72,18 @@ namespace Ts3Fixes
         static void ThLog(string s) { s = "travel-hold: " + s; ShortcutLog(s); DiagLine(s); }
         static void ThReset() { sThBusy = sThOk = sThLast = sThOut = sThBack = false; sThFares.Clear(); CloudedCore.TripWait = false; sThNow = null; sThDays.Clear(); sThHeld.Clear(); SaveRun.MoveReset(); sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
 
+        // what CloudedCore.TripMore watches: any sign that a page-in is under way
+        static void ThTripSign(out int objects, out long stamp)
+        {
+            objects = 0; long flight = sSpiFlightRec == null ? 0 : sSpiFlightRec.Ticks;
+            stamp = unchecked((long)(sSpiFlight * 31 ^ sCbNow * 17 ^ sCbLagId) + flight * 1009 + sSpiDone.Count * 7);
+            foreach (ulong id in SgOut())
+            {
+                objects += Math.Max(0, CloudedIc.LotCount(Lo(id), Hi(id)));
+                if (RecloudCore.SinceFlushUs(id, sRcFlushedAt, CbNowUs()) < RecloudCore.kFlushSettleUs) stamp = CbNowUs();   // settling ends by itself
+            }
+        }
+
         // nothing out, short, unchecked or half done: the trip starts as in vanilla
         static bool ThWork()
         {
@@ -95,7 +107,7 @@ namespace Ts3Fixes
         {
             if (!ThOn() || !ThWork()) { ThLog("hold " + why + " not needed any more (on=" + (ThOn() ? 1 : 0) + ")"); return true; }   // rc1219: a silent pass hid the trips that never left
             SgTripCheck();
-            CloudedCore.TripStart();   // short page-in wait
+            CloudedCore.TripSign = ThTripSign; CloudedCore.TripStart();   // short page-in wait
             int t0 = System.Environment.TickCount, n = 0, step;
             CloudedTravelHoldCore core = new CloudedTravelHoldCore();
             int first = ThLeft();
@@ -147,7 +159,7 @@ namespace Ts3Fixes
             {
                 sSgSave = ++SaveRun.Saves;
                 SgTripCheck();
-                CloudedCore.TripStart();
+                CloudedCore.TripSign = ThTripSign; CloudedCore.TripStart();
                 ok = !SbBusy() && ThAttempt();
                 CloudedCore.TripWait = !ok;
             }
