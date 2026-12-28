@@ -253,7 +253,7 @@ static class Simulator {
 namespace Sims3 { namespace Gameplay { namespace UI { public class OptionsModel { public string SaveName { get; set; } public OptionsModel() { SaveName = "old.sims3"; } } } } }
 class LoadSaveFileInfo : IDisposable { public string ID; public void Dispose() { } }
 static class LoadSaveManager { public static string ID = "loaded.sims3:World"; public static LoadSaveFileInfo GetCurrentSaveGameInfo() { return ID == null ? null : new LoadSaveFileInfo { ID = ID }; } }
-static class CloudedSaveGuardCore { ${fileRule} public static string ReplaceFailedNotice(string n) { return "kept " + n; } public static bool Full; public static bool Ignored(bool travel, string kind) { return kind == "move"; } public const string kBusyNotice = "busy"; public static bool sTold; public static bool Told(string kind) { return sTold; } public static string ForKind(string kind, string s) { return s; } public static string SepName(string from, System.Func<string, bool> there) { return Full ? null : "new"; } }
+static class CloudedSaveGuardCore { ${fileRule} public static string ReplaceFailedNotice(string n) { return "kept " + n; } public static bool Full; public static bool Ignored(bool travel, string kind) { return kind == "move"; } public const string kBusyNotice = "busy"; public static bool sTold; public static bool Told(string kind) { return sTold; } public static string ForKind(string kind, string s) { return s; } public public static bool Taken; public static string SepName(string from, System.Func<string, bool> there) { return Full ? null : there("new") ? "new 2" : "new"; } }
 static class SaveGate { public static bool Wait(int now, int since) { return false; } }   // the 30 s ceiling is over
 static class TravelUtil { public static bool PlayerMadeTravelRequest; }
 static class GameStates {
@@ -286,7 +286,7 @@ static partial class Fixes {
   static List<string> said = new List<string>(); static string order = "";
   static void ShortcutLog(string s) { }
   static bool noShow; static bool SgNotice(string s) { said.Add(s); return !noShow; }
-  static bool CnThere(string n) { return false; }
+  static bool CnThere(string n) { return CloudedSaveGuardCore.Taken && n == "new"; }
   public class DisposeSaveHook : Sims3.Gameplay.UI.OptionsModel, Sims3.UI.IOptionsModel { public bool Throw, Cancel, Other; public int Fails; public string Wrote, As = ""; public List<string> All = new List<string>(); public Sims3.Gameplay.Function During;
     public bool SaveGame(bool a, bool b, bool c) { return SaveHook(a, b, c); }
     public bool SaveHook(bool a, bool b, bool c) { order += "s"; As += c ? "T" : "F"; if (!a) return true; Wrote = SaveName; All.Add(SaveName); if (During != null) { Sims3.Gameplay.Function d = During; During = null; d(); } if (Cancel) { sSbCancelledBy = Other ? 9UL : Simulator.CurrentTask.Value; return false; } if (Fails == 0) return true; Fails--; if (Throw) throw new InvalidOperationException(); return false; } }
@@ -353,6 +353,7 @@ static partial class Fixes {
     // a direct save not written: listed once as owed with a new name, one notice, a late retry adds none; the worker's own write is not listed
     Simulator.CurrentTask.Value = 7; sSbRelisted = 0; ok &= SbListLost() && SbListLost() && said.Count == 1 && sSbList.Count == 1 && sSbList[0].Owed && sSbList[0].NewName; SbTellLate(); ok &= said.Count == 1 && sSbList.Count == 1; sSbList.Clear(); said.Clear();
     Instantiator.kCloudedSaveQueue = false; sSbRelisted = 0; ok &= !SbListLost() && sSbRelisted == 7; SbTellLate(); ok &= said.Count == 0 && sSbList.Count == 0; Instantiator.kCloudedSaveQueue = true; sSbToldLate = sSbRelisted = 0;
+    CloudedSaveGuardCore.Taken = true; said.Clear(); SbReq re = new SbReq(); re.Name = "mine.sims3"; ok &= SbRetry(re) && said.Count == 1 && said[0].Contains("\\"new 2\\""); CloudedSaveGuardCore.Taken = false; said.Clear(); sSbToldLate = sSbRelisted = 0;
     ulong worker = sSbTask.Value; sSbTask.Value = 7; sSbRelisted = 0; ok &= SbListLost() && said.Count == 0 && sSbList.Count == 0; sSbTask.Value = worker; sSbToldLate = sSbRelisted = 0; Simulator.CurrentTask.Value = 0; Simulator.Q.Clear();
     if (!ok) Console.WriteLine("FAIL a list row");  busy = true;
     Sims3.Gameplay.Function[] quits = { GameStates.TransitionToLeaveInWorld, GameStates.TransitionToGameStateQuit, GameStates.TransitionToGameStateQuitNoCheck, InWorldState.ExplorerExitToLauncher, GameStates.TransitionToLoadMovingSave,

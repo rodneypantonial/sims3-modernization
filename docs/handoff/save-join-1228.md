@@ -236,3 +236,17 @@ Open, in order:
 - Write-over itself fails (OverNotice saved=false): no further attempt either.
 - With kCloudedSaveQueue off a late unwritten save can still give two notices.
 - Then compile and run in the Eleventh pass order (savebarrier and saveguard got new rows).
+
+## Thirteenth pass (2026-12-28; NOTHING compiled or run)
+- 4 fixed (94789c076): SbNewName's notice stands alone; SaveHook adds only lots still out. The new save's name is then not stated.
+- Write over the old save fails: fixed (f977784a0), owed once under a new name, one notice.
+- SgNotWritten during a town move: no safe way found. The old town's state ends with the world; an owed entry
+  would write the new town's game (possibly not settled [inferred]), and the rule "an owed save never reaches
+  another town" forbids it. Old save untouched, player told (kSgNotSaved).
+- Queue off: fixed (c2d69eafe), one notice.
+- 5 not a fault by reading: the write over passes newName=true, so SbRun's kept branch writes (sSgKept) instead of
+  returning 11. Left: that path can add "saved under this name" beside OverNotice (two notices, both true).
+- 6 not a fault in practice [inferred]: SbRetry picks the name right before SbWrite under the claim; row added for a taken name.
+- 7 (town-move rows against write-over after new names fail): NOT looked at.
+- Run order: as in the Eleventh pass; savebarrier and saveguard got new rows and three new mutants in CloudedSeparateSave.cs
+  (two for the Sim notice, one for the failed write over) and one in CloudedSaveBarrier.cs (queue off).
