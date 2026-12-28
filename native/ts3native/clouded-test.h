@@ -708,6 +708,19 @@ static void TestClPageFile() {
         idle();
         g_coThread = th0, g_coCheck = check0, g_coVerN = verN0;
     }
+    {  // all nine .damaged names taken: the ninth is replaced, the page can still be written again
+        wchar_t keep[MAX_PATH];
+        for (int i = 1; i <= 9; i++) {
+            _snwprintf_s(keep, MAX_PATH, _TRUNCATE, i == 1 ? L"%s.damaged" : L"%s.damaged%d", page, i);
+            put(keep, pb, sizeof pb);
+        }
+        put(page, pa, sizeof pa);
+        assert(ClKeepDamaged(page));
+        DWORD kn = 0, ke = 0;
+        u8* kp = ClReadAll(keep, &kn, &ke);
+        assert(kp && kn == sizeof pa && !memcmp(kp, pa, kn));
+        free(kp);
+    }
     wcscpy_s(g_clRoot, root0), strcpy_s(g_clWorld, world0), g_clGuid = guid0;
     forget(), RemoveTree(root);
 }

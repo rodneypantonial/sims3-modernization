@@ -58,7 +58,7 @@ static ClU64 ClCopyBytes(const wchar_t* page, const wchar_t* what, int* count) {
     FindClose(f);
     return n;
 }
-// the page is damaged and its copy is used: its bytes get a second name (.damaged, then .damaged2..9) so the page can be written again
+// the page is damaged and its copy is used: its bytes get a second name (.damaged, then .damaged2..9; all taken: .damaged9 is replaced) so the page can be written again
 static bool ClKeepDamaged(const wchar_t* file) {
     wchar_t keep[MAX_PATH];
     for (int i = 1; i <= 9; i++) {
@@ -68,7 +68,7 @@ static bool ClKeepDamaged(const wchar_t* file) {
         if (e == ERROR_FILE_NOT_FOUND) return true;  // no page at all: nothing to keep
         if (e != ERROR_ALREADY_EXISTS) return false;
     }
-    return false;
+    return DeleteFileW(keep) && CreateHardLinkW(keep, file, NULL);
 }
 static bool ClHdrOk(const u8* h) {  // a sealed page header, whole
     const ClPageHdr* p = (const ClPageHdr*)h;
