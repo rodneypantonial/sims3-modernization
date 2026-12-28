@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
 using Sims3.SimIFace;
 

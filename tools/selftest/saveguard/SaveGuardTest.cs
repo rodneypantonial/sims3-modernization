@@ -27,6 +27,7 @@ namespace Sims3.Gameplay
     public static class GameStates { public static string LoadFileName = "Town.sims3"; public static TripData sTravelDataSet { set { sTravelData = value; } } static TripData sTravelData; }
 }
 
+namespace Sims3.Gameplay.CAS { }
 namespace Sims3.Gameplay.Core
 {
     public class Lot { public ulong LotId; }
