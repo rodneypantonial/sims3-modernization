@@ -278,3 +278,19 @@ bugfix/trip-return-hold-1228 (tip 1ccb825d2) has 26 commits after 8b70368b62 (tr
 - Open: step 5 (ts3native/ts3fixes/ts3agent builds 1.67 and EA 1.69, refs-resolve, hookbodies, waitinglocals, sweep
   self-check); nothing built since the change. `fix-repro-check` still FAILs 6 rows outside the brief:
   `family-switch-picker-{loads,yes}-sv` (`{{objs}}` regexCases, 4 rows), `clouded-movein-go{,-out}-sv` (2 rows).
+
+## Part 17 (2026-12-28): fix-repro-check green, compile checks of the merged source (not pushed)
+- 68e94893f, repros.json only, fix-repro-check.ts untouched, no allow line:
+  `clouded-movein-go{,-out}-sv` had a play-pick regexCases key that no step of the row checks (so since 9d0a7fd92; removed,
+  no step changed); `family-switch-picker-{loads,yes}-sv` had `\b` after the unsubstituted `{{objs}}`, which its own cases
+  cannot satisfy (now `(?!\d)`, same result after substitution).
+- Compile checks at 68e94893f, no builds.json rows, nothing published. ts3fixes and ts3agent: rc 0 for Steam 1.67
+  (`build/steam167`, sha256 c40a11dba4a23191 / 22b472eb25dbdbf8) and EA 1.69 (`build/ea169`, a54f36cb44024929 /
+  afadfc21d2a7ab42). ts3native (one binary for both): build.cmd rc 0, selftest ok, 2ea505f8a25770b7 (`build/um1228/native`).
+- refs-resolve on both versions: 0 unresolved, exit 1 for one by-name lookup, `ForceWitchWandsHandlers.cs:151` (`Singleton`
+  read by reflection from `sWwdEat`, reported against JellyBeanBush; test-only agent code, same line in v0.3.7).
+- Passed: refs-resolve self-check, hookbodies (v0.3.7: 0 changed), waitinglocals (120 known, 179 allowed), ssremap,
+  oldframes (v0.3.5 to v0.3.7: 0 FAIL, 0 unused), fix-repro-check (2147 switches, 374 exempt), self-checks of the five
+  `tools/harness/*sweep*.ts`.
+- Open: the two movein-go and two family-switch repros never ran in game; selftest-all, gate, push; the three save lanes;
+  repin of queues `recloud-marker-last-1228-ea` and `trip-hold-port-1228`; release build.
