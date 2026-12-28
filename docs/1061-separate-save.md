@@ -218,3 +218,34 @@ same first names.
 Unproven: EA's overlay blocks input during the pre-write `Sleep` (so nothing else sets `SaveName` there); format of
 `LoadSaveFileInfo.ID` (with or without `.sims3`); quit teardown destroying waiters with `ResetException`, and its order
 against `SbReset`.
+
+## 9. Second copy of each re-cloud page (2026-12-28, branch `feature/lot-page-copy-1228`, NOT RUN in game)
+
+`[Clouded] PageCopy=1` (default 1), `native/ts3native/clouded-pagecopy.inl`. Fallback behind it: an older page (lane
+`lot-repair-page-1228`, not in this branch).
+
+- After a re-cloud writes a page, and after every good page check, a pool thread writes `copy.<lot>.<gen>.pkg` + `.hdr` and
+  reads it back. A good copy is never overwritten. Pages are immutable per generation, so the copy is exact.
+- A page that fails its check is replaced by its checked copy for this page-in; the pool thread then writes the page again
+  from the copy, after giving the damaged bytes a second name (`.damaged`, `.damaged2` .. `.damaged9`; no free name or no
+  hard links: the page is left alone).
+- Cap 1 GB of copies per world folder; past it no new copy, one log line per session with copies and pages. Prune deletes a
+  copy with its page, and copies whose page is gone and whose lot no manifest names. Nothing is deleted to make room.
+- Disk use [measured, 5496 test pages]: 1.09 GB of pages, 198 KB average; copies double it.
+
+### 9.1 Pre-mortem
+
+- Page and copy both damaged (failing disk): same outcome as without the copy (refused, lot marked bad, never pruned).
+- Renewal races with a prune: the page can reappear unnamed; the next prune removes it.
+- Two jobs write one file at once: one fails on the shared `.tmp`, logs "not written", the other stands.
+- Cap reached: newer lots have one source only; visible in the log, not to the player.
+- `.damaged` files are never deleted and not counted in the cap (one per damage event).
+- PageCopy=0 also turns off the use of existing copies.
+
+### 9.2 Static review
+
+[verified, reading the diff] No sim-thread wait: the sim thread only queues jobs; on a damaged page it reads the copy once.
+Deletes: copy with its pruned page, and orphan copies under the same live-row and bad-lot rules as pages. `ClNextGenIn`
+skips a generation a copy holds. Page bytes are only replaced after the copy passed the full page check and the old bytes
+have a second name. No household data or save format is touched. `selftest.exe --clouded` covers over the cap, first
+damaged, both damaged, wrong lot, half-written copy, renewal, orphan prune.
