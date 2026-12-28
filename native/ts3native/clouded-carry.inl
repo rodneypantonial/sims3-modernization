@@ -420,6 +420,7 @@ static int ClCarryImpl(int op, ClU64 id) {
     // A copy-only request stays. An older native answers its last result and drops nothing.
     if (op == 13 && id == 1) {
         if (g_swKeepStrict != 2) g_swKeepArm = g_swKeepStrict = 0, g_swKeepName[0] = 0;
+        g_swRkRes = 0;
         return 0;
     }
     if (op == 12 || op == 13) return SwKeep(op == 12, id == 1 || id == 2 ? (int)id : 0);
@@ -436,6 +437,7 @@ static int ClCarryImpl(int op, ClU64 id) {
     if (op == 20 || op == 21) return ClBadSet(id, op == 20), 1;
     if (op == 22) return ClBadAsk(id);
     if (op == 24) return SwLost(ClRoot() ? g_clRoot : L"", (int)(DWORD)id, (int)(id >> 32));  // the lost-save note
+    if (op == 25) { const int r = g_swRkRes; g_swRkRes = 0; return r; }  // what the backstop did by itself (3 renamed, -2 not written), once
     if (op == 19) return SwKeepNow(ClRoot() ? g_clRoot : L"", id == 1);  // the named save's full copy now; id 1: the save set aside instead
     if (!g_clCarryOn || !g_clSaveLoad) return -1;
     switch (op) {

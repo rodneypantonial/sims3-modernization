@@ -450,6 +450,20 @@ namespace Ts3Fixes
 
         static string SgRenamed(string file) { return "Your previous save could not be copied, so it was renamed instead. It is in your Saves folder as " + file + ".keep- and the date. To load it, give it a name ending in .sims3."; }
 
+        // the native backstop set the old save aside or wrote nothing on its own arm: the player is told here (native opens no dialog)
+        // mutant: ["the backstop is not told", "r = CloudedIc.Carry(25, 0, 0);", ";"]
+        static void SgBackstopTell(string kind)
+        {
+            int r = 0;
+            try { r = CloudedIc.Carry(25, 0, 0); } catch (Exception x) { SgThrew(0, "backstop result", x); }
+            if (r == 3) { SgSay(SgRenamed(sSgName + ".sims3")); SaveRun.Cur.sSgCopied = true; }
+            if (r != -2) return;
+            PatchCounters()[9581]++;
+            string l = "save-guard: not written over, no copy and no setting aside (backstop) kind=" + kind;
+            ShortcutLog(l); DiagLine(l);
+            SgSay(kSgNotSaved);
+        }
+
         // before a write over Saves\<sSgName>: the copy that stands, else a copy now, else (aside) the old save set aside. -1 = none of these
         static int SbSafeOld(bool aside)
         {
@@ -1190,6 +1204,7 @@ namespace Ts3Fixes
             if (sh.Count + ns.Count + us.Count + ouNew.Count == 0 || kind == CloudedSaveGuardCore.kHold || !CbLive())   // not live: SgRefuse did not run, the lists are a refused write's
             {
                 uint r = ea();
+                SgBackstopTell(kind);
                 if (r == 0 && kind != CloudedSaveGuardCore.kHold && CbLive()) SgOutWarn(ou, earlier);
                 bool here;   // a whole save over the name in the same world: its file misses nothing again
                 if (r == 0 && !travel && kind != CloudedSaveGuardCore.kHold && CbLive() && whole && sSgNoCopy.TryGetValue(name, out here) && here) sSgNoCopy.Remove(name);
@@ -1260,6 +1275,7 @@ namespace Ts3Fixes
             SaveRun.Cur.sSgArmed = armed == 1 && !now;
             uint w;
             try { w = ea(); } finally { SaveRun.Cur.sSgArmed = false; }
+            SgBackstopTell(kind);
             // mutant: ["a copy made here is read as the hook's", "armed == 1 && !now) try", "armed == 1) try"]
             if (armed == 1 && !now) try { res = CloudedIc.Carry(13, 0, 0); } catch (Exception x) { SgThrew(0, "keep result", x); }
             // native with strict off and no copy: the old save set aside and then written (3), or neither worked and nothing written (-2)

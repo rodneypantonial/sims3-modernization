@@ -469,6 +469,7 @@ static void SwNoteNhd(const u8* info) {
 // mutant: ["a disarm keeps the trip's name", "if (strict == 1) g_swKeepName[0] = 0;", ""]
 // mutant: ["an unreadable old save counts as none", "if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;", ""]
 static int g_swKeepArm, g_swKeepRes, g_swKeepStrict, g_swKeepRefused;
+static int g_swRkRes;  // 3 / -2 of the arm only the backstop made: no op 12 caller reads op 13 for it, ts3fixes asks op 25
 static wchar_t g_swKeepDst[MAX_PATH], g_swKeepOnly[MAX_PATH];  // the last copy's path; the last copy-only one (ClIcCarry op 17)
 // mutant: ["a deleted copy still counts", "return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2;", "return 1;"]
 // mutant: ["a plain copy counts as the copy-only one", "if (g_swKeepStrict == 2 && g_swKeepRes == 1) WCpy(g_swKeepOnly, g_swKeepDst);", "WCpy(g_swKeepOnly, g_swKeepDst);"]
@@ -730,7 +731,9 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
     g_st.infoEnd = UsSince(g_st.t0);
     if (r == 0) SwNoteNhd(info);
     const int rk = r == 0 && g_swKeepStrict != 2 ? RkSaveBackstop((travelSave & 0xFF) != 0) : 0;  // copy only writes nothing anyway
-    if (rk && !g_swKeepArm) g_swKeepArm = 1, g_swKeepStrict = 0;  // an arm of ts3fixes stays as it is
+    const bool own = rk && !g_swKeepArm;
+    if (g_swRkRes == -2) g_swRkRes = 0;  // a later write of this save run got here: that one counts
+    if (own) g_swKeepArm = 1, g_swKeepStrict = 0;  // an arm of ts3fixes stays as it is
     if (g_swKeepArm) {  // before the package write and before the game's own backup touches the old save
         g_swKeepArm = 0;
         UdPhase("keep (full copy of the old save)");
@@ -753,9 +756,11 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
             else {
                 g_swKeepRes = -2;
                 Log("save keep: NOT written, no full copy and no setting aside: the old save stays");
+                if (own) g_swRkRes = -2;
                 return SW_KEEP_REFUSED;
             }
         }
+        if (own && g_swKeepRes == 3) g_swRkRes = 3;
         if (r == 0 && g_swKeepStrict == 2) {
             Log("save keep: copy only (result %d): nothing is written, the old save stays", g_swKeepRes);
             g_swKeepStrict = 0;

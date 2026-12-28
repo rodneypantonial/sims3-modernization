@@ -104,3 +104,31 @@ file is now "not written".
 
 Open: the native-only backstop (`rk`) ending in -2 only logs, the player is not told. The items under "Step 1 and 2
 partial" marked unproven, and the two-notices / second-copy item, are unchanged. No selftest-all, gate or game run.
+
+## Backstop notice step (2026-12-28, WIP, stopped at context limit; nothing built, nothing run)
+
+Written, unproven:
+- Point 1: native `g_swRkRes` (3 = renamed, -2 = not written, on the backstop's own arm only), read once by new op 25;
+  managed `SgBackstopTell` after both `ea()` calls in `SgKeepWrite`; assert in clouded-test.h.
+- Check that op 25 is not taken by another lane (20-22 and 24 are used here).
+
+Next, in order:
+1. saveguard stub `CloudedIc.Carry`: handle op 25 (before the `Order.Add`), add cases for 3 and -2 that fail without
+   `SgBackstopTell`. saveaudit/run.ts: add a `method(...)` cut for `SgBackstopTell` beside `SgKeepWrite` (keep-travel).
+2. Blocker from the second review of f6e2941ac, confirmed by reading, NOT fixed: CloudedSaveBarrier.cs:575 and :685.
+   `SbCopyOld` gives -1 with no live native (`KeepFrom` fails) and with an empty `sSgName`, so `blocked` returns 11 on
+   every try (`DsTold` needs r == 0). Proposed: `blocked = copied == -1 && !travel && CbLive() && sSgName.Length > 0`;
+   also never block a new-name save (`SaveRun.Cur.sSgNewName`): it overwrites nothing. savebarrier cases: no native,
+   new name, empty name, each failing without the fix. The line 575 literal is also an anchor in
+   householdexempt/run.ts and saveaudit/run.ts.
+   Not part of this: savewrite.cpp:570/752, CloudedSaveGuard.cs:1223 and the "not written" result (designed separately).
+3. Finding 3: `&& !SaveRun.Cur.sSgNewName` in `SgNewNameFollows` (CloudedSaveManifest.cs:49); test in saveguard after
+   `hooked()` (needs `SepBegin`). Keep `SbNameFree`: savebarrier stubs `SgNewNameFollows`.
+4. Finding 4: CloudedSeparateSave.cs, after the retry's finally: if `!saved && !SbLate()`, `SbKeepOld(File(from), 0)`,
+   on -1 `(.., 1)`, on -1 again stop; else `SepBegin`, `SepSaid`, `SepCopy(task, true, true)`, `SbSet(m, File(from))`,
+   `SaveOrig(true, false)`, notice says written over the previous save. SepSaveTest needs `SbKeepOld` cut in run.ts.
+5. Dead code: `git grep` shows `DsRefuseText` asserted by clearnpc/run.ts:42 and `UnloadDesimCore.SaveRefuses` used by
+   unloaddesim/UnloadDesimTest.cs:219,271,311. By the step's rule both stay unless those asserts go with them.
+6. Compile (1.67, EA 1.69, native), then saveaudit, savebarrier, householdexempt, saveguard, native selftest.
+
+The "double notice / second copy" item is in the save-keep-old join section, not among findings 3 and 4.
