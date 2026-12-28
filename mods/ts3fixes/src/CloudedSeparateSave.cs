@@ -508,7 +508,7 @@ namespace Ts3Fixes
         // EA deletes a save only after the player's yes: from here on that name may be written, also when the file is still there
         public static class DeleteHook
         {
-            public static bool Hook(string name) { SepKept.Agreed(name); SgWrittenOver(name); return Orig(name); }   // agreed: no redirect
+            public static bool Hook(string name) { SepKept.Agreed(name); SgWrittenOver(name); return SgReplaceDelete(name) || Orig(name); }   // agreed: no redirect
             public static bool Orig(string name) { return false; } // GameUtils.DeleteSaveFile(string)
         }
 
