@@ -13,6 +13,7 @@
 // mutant: ["the flag back after Traveler's save starts the fallback again", "if (rose && sThBoarded) { sThBoarded = false; return; }", ""]
 // mutant: ["a household switch during the hold sends the new household", "if (h != null && !ThReselect(h)) ThWarnChanged();", ""]
 // mutant: ["a throw in the Traveler hold drops the trip", "catch (Exception x) { ThLog(\"STUCK travel threw \"", "catch (Exception x) { throw; ThLog(\"STUCK travel threw \""]
+// mutant: ["two holds run at once when the board hook is missing", "sThBusy = true; sThOk = false; sThTask = sThFall;", ""]
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -178,14 +179,20 @@ namespace Ts3Fixes
 
         static void ThFallStart()
         {
-            if (Simulator.GetTask(sThFall) != null || sSaveBarrier && !ThWork()) return;   // still running, or its work still stands
+            if (Simulator.GetTask(sThFall) != null || sThBusy && Simulator.GetTask(sThTask) != null || sSaveBarrier && !ThWork()) return;   // a hold runs, or its work still stands
             sThFall = Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(ThFallbackTask));
+            sThBusy = true; sThOk = false; sThTask = sThFall;   // one hold at a time: GoHook's ThWait joins this one
         }
 
         static void ThFallbackTask()
         {
-            if (ThTry("travel, a hook is missing")) SaveFreeze("travel, a hook is missing");   // also when the request is over by now: the car clears it before the trip
-            else if (!SbBusy()) SaveThaw();
+            try
+            {
+                sThOk = ThTry("travel, a hook is missing");
+                if (sThOk) SaveFreeze("travel, a hook is missing");   // also when the request is over by now: the car clears it before the trip
+                else if (!SbBusy()) SaveThaw();
+            }
+            finally { sThBusy = false; }
         }
     }
 }
