@@ -635,6 +635,9 @@ namespace Ts3Fixes
             if (step == CloudedIdentityCore.kStepRefuse) { refuse = "household or unknown Sim holds " + key; return; }
             if (step == CloudedIdentityCore.kStepHit) { if (!hits.Contains(key)) hits.Add(key); return; }
             if (g != null || v is Lot || v is SimDescription || v is Household || seen.ContainsKey(v)) return;   // other roots walk themselves
+            // a dictionary bucket chain costs no depth (as RecloudCore.Enqueue). shortcut: one stack frame per chained slot, loop it if a chain ever runs to thousands
+            object next = RecloudCore.ChainNext(v, seen);
+            if (next != null) CiStep(lot, next, depth, key, player, hits, seen, q, ref refuse);
             if (!v.GetType().IsValueType) seen[v] = true;
             q.Enqueue(new object[] { v, depth + 1, key, player });
         }

@@ -21,6 +21,15 @@ static class RecloudTest
     static int n, fail;
     public static string sScanProbe = "probe";
     public const string kScanConst = "const";
+    // CloudedIdentity CiStep's queueing: at = the depth of each queued entry
+    static void ChainStep(object v, int depth, Dictionary<object, bool> seen, List<int> at)
+    {
+        if (v == null || seen.ContainsKey(v)) return;
+        object next = RecloudCore.ChainNext(v, seen);
+        if (next != null) ChainStep(next, depth, seen, at);
+        seen[v] = true;
+        at.Add(depth + 1);
+    }
     // the walk's loop over a table (depth 0), as RcReacher.Step queues the children
     static Dictionary<object, bool> DepthWalk(object[] table, int maxDepth)
     {
@@ -594,6 +603,10 @@ static class RecloudTest
         s1.Value = new Holder { O = new object() }; s2.Value = new Holder { O = new object() }; s1.Next = s2; s2.Next = s1;
         Dictionary<object, bool> got = DepthWalk(new object[] { s1 }, 3);
         Chk(got.ContainsKey(((Holder)s1.Value).O) && got.ContainsKey(((Holder)s2.Value).O) && got.Count == 7, "walk: both entries of one bucket reached, the chain loop ends (" + got.Count + ")");
+        Dictionary<object, bool> own = new Dictionary<object, bool>();
+        List<int> at = new List<int>();
+        ChainStep(s1, 3, own, at);
+        Chk(own.ContainsKey(s2) && at.Count == 2 && at[0] == 4 && at[1] == 4, "walk: own-queue walk queues both entries of one bucket at one depth, the loop ends (" + at.Count + ")");
         Node n3 = new Node { Next = new Node { Next = new Node { Next = new Node() } } };
         got = DepthWalk(new object[] { n3 }, 1);
         Chk(got.ContainsKey(n3.Next) && !got.ContainsKey(n3.Next.Next.Next), "walk: a Next that is not a bucket chain costs depth");

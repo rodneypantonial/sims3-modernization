@@ -1182,6 +1182,13 @@ namespace Ts3Fixes
                 v = BucketNext(v);
             }
         }
+        // the same for a walk that queues its own entries (CloudedIdentity CiStep): marks v seen before the chain so a looped one ends
+        public static object ChainNext(object v, Dictionary<object, bool> seen)
+        {
+            object n = BucketNext(v);
+            if (n != null) seen[v] = true;
+            return n;
+        }
         static readonly Dictionary<Type, FieldInfo> sBucketNext = new Dictionary<Type, FieldInfo>();   // cached: Name allocates per call
         static object BucketNext(object v)
         {
@@ -1239,3 +1246,4 @@ namespace Ts3Fixes
 // mutant: ["route cancel off","return on && !household; }","return false; }"]
 // mutant: ["bucket chain costs depth","v = BucketNext(v);","v = null;"]
 // mutant: ["bucket chain not found","if (t.Name == \"Slot\" &&","if (t.Name == \"Entry\" &&"]
+// mutant: ["own-queue walk misses the bucket chain","object n = BucketNext(v);","object n = null;"]

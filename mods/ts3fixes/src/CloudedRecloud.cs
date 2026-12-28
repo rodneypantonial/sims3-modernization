@@ -2843,10 +2843,7 @@ namespace Ts3Fixes
                 foreach (object v in kids)
                 {
                     if (!v.GetType().IsValueType && !via.ContainsKey(v)) via[v] = o;
-                    if (v.GetType().IsValueType) { q.Enqueue(new KeyValuePair<object, int>(v, e.Value + 1)); continue; }
-                    if (seen.ContainsKey(v)) continue;
-                    seen[v] = true;
-                    q.Enqueue(new KeyValuePair<object, int>(v, e.Value + 1));
+                    RecloudCore.Enqueue(v, e.Value + 1, seen, q);
                 }
             }
             return bad;
