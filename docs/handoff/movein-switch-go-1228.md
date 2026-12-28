@@ -34,8 +34,26 @@ Base ebdecdca7, branch `bugfix/movein-switch-go-1228`. No game run, no push, no 
    is intact, and no path may drop its live row before a manifest names its current page.
 3. Register the build.
 
+## Queue (written 2026-12-28; not armed, not run, not pinned)
+`tools/harness/queues/clouded-movein-1227-ea169.json` (rewritten; the refused-move jobs are gone):
+- `sv-movein-go` / `clouded-movein-go-sv`: clouded before the move (else HOLLOW), lot in, object census, save, reload, census.
+- `sv-movein-go-out` / `clouded-movein-go-out-sv`: kept out, move applied, one move line, byte-identical copy (`save_check keep`), next save
+  written, reload, copy still there. HOLLOW if not clouded at the move or if the lot came in.
+- `sv-famswitch-yes-save`: the family-switch repro, unchanged.
+At pinning: build `*.movein-go-1228-ea169` (asi, ini, fixes, agent packages), regexCases/dry-run. The notice is not readable by the agent
+(one `move goes on` line plus a screenshot). That `LoadFileName` follows Save As is [inferred]; the `game_state` step fails if it does not.
+
+## For the merger
+- `CloudedSaveGuard.cs`, when `separate-save-load-1227` comes in: its `sep` predicate in `SgOutRefuse` bypasses `SgOutLetGo`, so an accepted
+  lot would still be refused. Use `sep ? !sFsAccepted.Contains(o) && !(...own == sSgName) : !SgOutLetGo(o, asked)`, keep the half-in
+  exclusions (`sSpiFlight`, `sCbNow`, `sRcSlice`) and keep accepted lots out of `SgSepRule`.
+- Keep `sFsAccepted.Remove` in `SgOutForget` and `sFsAccepted.Clear()` in `SgShortReset`.
+- `lot-source-keep-1227`: call `SgMarkBad(id, true)` in `CmiLetGo` and on a switch "Yes" (`FsNote`) so the source pages survive a reload;
+  check that nothing clears the mark while the lot is out.
+- Native op 20 is used by both branches [verified, git grep]: `separate-save-load-1227` `clouded.cpp:3078` (`ClSourceAsk`, older page) and
+  `lot-source-keep-1227` `clouded-carry.inl:436` (`ClBadSet`, ops 20 and 21). One needs a new number (24 and 25 are taken by step 4 and Save As).
+
 ## Not done
-- The two EA queues (move-in to a clouded lot, normal and forced to stay out; forced out = agent op `saveguard-keepout:<lot>`) and their repro ids.
-- PLAN.md, docs/index.md, fix-ledger rows.
 - Objects placed after "Yes" blocking page-in until a reload: not fixed. The fix is `CbClearEnsure` marking what stands there
   (`CloudedIc.Mark(5, ...)`) and loading beside it; not small (second mailbox, walls around Sims, half-load census). Needs a game run.
+- Edit Town merge/split has no agent step.

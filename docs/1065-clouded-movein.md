@@ -22,3 +22,21 @@ Diff against the design above (`CloudedMoveIn.cs`, the `MovingShowHook` change, 
 - The control could fail for another reason and count as expected: the `expectFailSeen` line shows only that the move reached the page-in.
   Read the control's failing step (`home_is_target`) after the first run.
 - After the first run, confirm that the control's failing step is `home_is_target`.
+
+## 2026-12-28: a move always goes on (bugfix/movein-switch-go-1228)
+The refusal above is gone. A lot coming in is waited for (20 s); a lot that stays out gets a full copy of the loaded save, one notice and
+EA's Apply, and is accepted so the next save is written. A family switch keeps "Switch anyway?" as the only dialog and waits out a running
+save. Detail, merger steps and open points: `docs/handoff/movein-switch-go-1228.md`. Queue `clouded-movein-1227-ea169` (rewritten; not run).
+
+### Static review
+- `CmiLetGo` changes no save data; it copies and marks the lot accepted until the next world load (`SgShortReset`).
+- `ClPrunePages` keeps pages a `born.*` manifest or live row names; `.keep-` copies are never written over. [verified, clouded.cpp, savewrite.cpp]
+- `CmiLotIn` and `FsMayLeave` sleep with no delegate in their own frame.
+
+### Pre-mortem
+- The house stays out while the family lives there (`CbClearEnsure` -7). Told once, not on later loads.
+- Objects placed there block page-in until a reload: not fixed.
+- A lot re-clouded after the last save: the copy holds the older house; the newer page is protected only while the live row names it.
+- The loading notice may not show under the Processing dialog. [inferred]
+- Whether an accepted lot reaches the guard's "no copy, no save" path was not traced. [inferred]
+- Whether a sleeping switch task resumes cleanly after an in-game save is not run. [inferred]

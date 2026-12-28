@@ -1407,6 +1407,10 @@ Downloads: public pages directly; MTS downloads that need login only through Rod
 
 Switch `lostsimkeep` (ON): a Sim the save still has no body for is noted (sidecar file, nothing in the save) and rebuilt on a later load. Builds `*.bodiless-sim-keep-1224-steam167`, queue `lostsim-census-smoke-1224` (reload, travel, save matrix) not armed. Open: rebuild has no clouded-lot test, no game run. Details: `docs/1057-lost-sim-list.md`.
 
+## Lane movein-switch-go-1228 (2026-12-28): move-in and family switch always go through, not run
+
+For the 12-31 clouding release. Replaces the 12-27 move refusal. EA 1.69 queue `clouded-movein-1227-ea169` written, not pinned, not run. Merger steps (native op 20 clash, `SgOutRefuse`, `SgMarkBad`), open points: `docs/handoff/movein-switch-go-1228.md`.
+
 ## Lane clouded-home-movein-1227 (2026-12-27): refusal built, not run in a game
 
 A move onto a clouded lot that does not load is refused before EA changes anything. Status, other entry paths and what is left: `docs/handoff/clouded-home-movein-1227.md`. EA 1.69 fix and control packages are registered; queue `clouded-movein-1227-ea169` (dry run green, not armed). Gap: Edit Town merge and split has no agent step.
