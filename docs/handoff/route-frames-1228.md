@@ -108,3 +108,8 @@ The method references of our hooks on a sleeping stack: class `RouteBackoffHook`
 - Group B verdicts.
 - Which build wrote the `v037c` saves.
 - No docs/51 entry was added.
+
+## Group A implementation (builder, 2026-12-28)
+
+Changed: RouteSources.cs (scalar RouteSrcBegin/End overloads), RouteBackoff.cs (four hooks, BackoffAsk/BackoffNote, FailRepeatAsk/FailRepeatNote, UfSplitWaited, flat StepAside), StepAsideCore.cs (static Capped/FinalOp), UnseenFallback.cs (UfPlan + UfPlanEnd, UfSplitPush/Pop, UfPlanBody publishes through statics via UfOut, no by-ref primitives).
+Not yet done at this commit: build result, waitinglocals rerun (run `brl0xlkf6` in flight, log build/rf/waitinglocals-after.log), EA 1.69 build, oldframes, hookbodies, saveaudit, householdexempt, stepaside, unseenfb, IL cost numbers, hookbodies allow.txt lines.

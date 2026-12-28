@@ -1196,17 +1196,16 @@ namespace Ts3Fixes
             RoutePlanResult UfPlan(int kind, Vector3 p)
             {
                 int t0 = System.Environment.TickCount;
-                UfLast last = new UfLast();
-                last.Why = -1;
+                int why = -1;
+                bool marked = false, cut = false, viewerOnly = false;
+                Sim lsim = null;
+                string src = null;
                 ulong task = Simulator.CurrentTask.Value;
-                UfSplit outerSplit;
-                bool hadOuter = sUfSplits.TryGetValue(task, out outerSplit);  // a plan inside another plan's callback: restored below
                 bool split = ShortcutOn("ufplansplit");
                 bool attr = kind == 2 && (sInRoutableCheck || sInWdCheck) && ShortcutOn("spotwaitattr");  // docs/641
-                if (split || attr) sUfSplits[task] = new UfSplit { On = true, SyncMs = -1 };
-                else if (hadOuter) sUfSplits.Remove(task);
                 RoutePlanResult r;
-                sUfPlanDepth.Enter(task);  // §3.9.6: > 1 in this task = a plan inside another plan's callback (PostPlan / AboutToPlan)
+                int depth = sUfPlanDepth.Enter(task);  // §3.9.6: > 1 in this task = a plan inside another plan's callback (PostPlan / AboutToPlan)
+                bool hadOuter = UfSplitPush(task, depth, split || attr);  // a plan inside another plan's callback: restored in UfPlanEnd
                 bool btm = ShortcutOn("boattaximemo"), btmAnswered = false;  // docs/851 (BoatTaxiMemo.cs)
                 ulong hlmLeg = 0;  // houseboatlegmemo (HouseboatLegMemo.cs): a houseboat boat leg to record after its plan
                 bool hlm = kind == 2 && ShortcutOn("houseboatlegmemo"), hgr = kind == 2 && ShortcutOn("houseboatgangwayrescue");  // HouseboatGangwayRescue.cs
@@ -1214,20 +1213,36 @@ namespace Ts3Fixes
                 {
                     if (btm && BtmPre(out r, out btmAnswered)) { }  // a stranded NPC boat's proven no-path plan, answered
                     else if ((hlm || hgr) && HlmPre(p, out r, out hlmLeg, hlm, hgr)) { }  // a stranded NPC's proven no-path houseboat leg, answered
-                    else if (!UfPlanBody(kind, p, ref last, out r))
-                        switch (kind)  // UfInner, inlined
-                        {
-                            case 0: r = PlanBackoff(); break;
-                            case 1: r = ReplanAsync(); break;
-                            case 2: r = PlanFromPointAsync(p); break;
-                            default: r = ReplanFromPointAsync(p); break;
-                        }
+                    else
+                    {
+                        bool planned = UfPlanBody(kind, p, out r);
+                        // read at once: no yield between UfPlanBody's write and here (no by-ref into a frame that sleeps)
+                        why = sUfOutWhy; marked = sUfOutMarked; cut = sUfOutCut; viewerOnly = sUfOutViewerOnly; lsim = sUfOutSim; src = sUfOutSrc;
+                        sUfOutSim = null; sUfOutSrc = null;
+                        if (!planned)
+                            switch (kind)  // UfInner, inlined
+                            {
+                                case 0: r = PlanBackoff(); break;
+                                case 1: r = ReplanAsync(); break;
+                                case 2: r = PlanFromPointAsync(p); break;
+                                default: r = ReplanFromPointAsync(p); break;
+                            }
+                    }
                     if (btm && !btmAnswered) BtmPost(r, unchecked(System.Environment.TickCount - t0));
-                    if (hlmLeg != 0) HlmPost(hlmLeg, p, r, unchecked(System.Environment.TickCount - t0), last.Cut, hlm, hgr);
+                    if (hlmLeg != 0) HlmPost(hlmLeg, p, r, unchecked(System.Environment.TickCount - t0), cut, hlm, hgr);
                     else if (hlm && !btmAnswered) HlmMiss(r, unchecked(System.Environment.TickCount - t0));
                     FrbPost(r, unchecked(System.Environment.TickCount - t0));  // docs/851 §8 failreplanboat (FailReplanBoat.cs): every failed plan, answered ones too; counts with the switch off
                 }
                 finally { sUfPlanDepth.Exit(task); DiagSend(12, Handle); }  // docs/197 §7: this plan's scope ends here
+                UfPlanEnd(kind, p, r, t0, task, depth, split, attr, hadOuter, why, marked, cut, viewerOnly, lsim, src);
+                return r;
+            }
+
+            // Everything after the plan. Never sleeps or yields, so its structs are never on a saved stack.
+            void UfPlanEnd(int kind, Vector3 p, RoutePlanResult r, int t0, ulong task, int depth, bool split, bool attr, bool hadOuter,
+                int why, bool marked, bool cut, bool viewerOnly, Sim lsim, string src)
+            {
+                UfLast last = new UfLast { Why = why, Marked = marked, Cut = cut, ViewerOnly = viewerOnly, Sim = lsim, Src = src };
                 UrLearn ln;
                 if (sUrLearn.Count > 0 && sUrLearn.TryGetValue(this, out ln))  // §3.9.7 (C): this plan's result is the lesson
                 {
@@ -1243,20 +1258,55 @@ namespace Ts3Fixes
                 if (split) PlanWaitNote(ufMs, last.Why, mine);
                 if (split && ufMs >= kUfSlowPlanMs) UfSplitLog(this, kind, ufMs, t0, last, r, mine, p);
                 if (attr) SpotWaitNote(ufMs, mine, last.Src);
-                if (hadOuter) sUfSplits[task] = outerSplit; else sUfSplits.Remove(task);
+                UfSplitPop(task, depth, hadOuter);
                 UfLoopNote(Follower, r);  // docs/202 §5.7 E (unseenfbloopdet)
                 if (sUfFill.Route != null && ReferenceEquals(sUfFill.Route, this))
                 {
                     if (r.mType == RoutePlanResultType.Succeeded) UfFillNote();
                     sUfFill = default(UfFill);
                 }
-                return r;
+            }
+
+            // ufplansplit: a plan inside another plan's callback parks the outer entry here, per task and plan depth.
+            // Empty after a load: then there is no outer entry (log data only). The key mix can collide only across tasks (log only).
+            static readonly System.Collections.Generic.Dictionary<ulong, UfSplit> sUfOuterSplits = new System.Collections.Generic.Dictionary<ulong, UfSplit>();
+            static bool UfSplitPush(ulong task, int depth, bool on)
+            {
+                UfSplit outer;
+                bool had = sUfSplits.TryGetValue(task, out outer);
+                if (had) sUfOuterSplits[task ^ ((ulong)depth << 48)] = outer;
+                if (on) sUfSplits[task] = new UfSplit { On = true, SyncMs = -1 };
+                else if (had) sUfSplits.Remove(task);
+                return had;
+            }
+            static void UfSplitPop(ulong task, int depth, bool had)
+            {
+                UfSplit outer;
+                ulong key = task ^ ((ulong)depth << 48);
+                if (had && sUfOuterSplits.TryGetValue(key, out outer)) { sUfSplits[task] = outer; sUfOuterSplits.Remove(key); }
+                else sUfSplits.Remove(task);
+            }
+
+            // UfPlanBody's answer besides r: written as it returns, read by UfPlan at once
+            static int sUfOutWhy;
+            static bool sUfOutMarked, sUfOutCut, sUfOutViewerOnly;
+            static Sim sUfOutSim;
+            static string sUfOutSrc;
+            static void UfOut(int why, bool marked, bool cut, bool viewerOnly, Sim sim, string src)
+            {
+                sUfOutWhy = why; sUfOutMarked = marked; sUfOutCut = cut; sUfOutViewerOnly = viewerOnly; sUfOutSim = sim; sUfOutSrc = src;
             }
 
             // false = not ours: the caller (UfPlan) runs the plan; true = r is the plan's result
-            bool UfPlanBody(int kind, Vector3 p, ref UfLast last, out RoutePlanResult r)
+            bool UfPlanBody(int kind, Vector3 p, out RoutePlanResult r)
             {
                 r = default(RoutePlanResult);
+                int outWhy = -1;  // what UfPlan logs; why below is set before the plan is known to be a Sim's
+                bool outMarked = false, outCut = false, outViewer = false;
+                Sim outSim = null;
+                string outSrc = null;
+                try
+                {
                 bool pre = kind == 0 && (ShortcutOn("unseenfbpre") || ShortcutOn("unseenfbarrive") || ShortcutOn("unseenroute"));
                 bool leave = kind == 0 && ShortcutOn("unseenfbleave");
                 IScriptProxy proxy = Follower;
@@ -1279,7 +1329,7 @@ namespace Ts3Fixes
                     // docs/1024 §4: goalhhexempt keeps only the teleports; a cut route home stays a cut (birth stays exempt)
                     if (cutWhy == 0 && g == UnseenFallbackCore.kBirth) cutWhy = g;
                 }
-                if (sim != null && !ownCheck && sim.SimDescription != null && !sim.SimDescription.IsPet) last.ViewerOnly = sUfWhyViewerOnly;  // scope-gap counters: viewer-only 80 m
+                if (sim != null && !ownCheck && sim.SimDescription != null && !sim.SimDescription.IsPet) outViewer = sUfWhyViewerOnly;  // scope-gap counters: viewer-only 80 m
                 int kdWhy = cutWhy;  // native's scope only: why itself stays kHeld, so no unseen feature moves or fakes a rider
                 if (cutWhy == UnseenFallbackCore.kHeld && who != null && !ownCheck && UfVehicleNpcOnly(who))
                     kdWhy = 0;  // docs/1024 §4: no goalhhexempt on deadlines
@@ -1292,11 +1342,11 @@ namespace Ts3Fixes
                 // never: stuck-check probes (phase B), our own route checks, IsPointInLotSafelyRoutable, non-Sims, pets, D-leave's own leg
                 if (sim == null || ownCheck || sim.SimDescription == null || sim.SimDescription.IsPet)
                 {
-                    last.Src = UfSrc(proxy, sim, who);
+                    outSrc = UfSrc(proxy, sim, who);
                     return false;
                 }
                 int[] c = PatchCounters();
-                last.Why = why; last.Sim = sim;
+                outWhy = why; outSim = sim;
                 if (why != 0 && why != UnseenFallbackCore.kGoalHousehold && why != UnseenFallbackCore.kBirth && sUrPlaced.Count > 0 && sUrPlaced.ContainsKey(sim.ObjectId.Value) && UrRepairSim(sim)) sUrPlaced.Remove(sim.ObjectId.Value);  // §3.9.7 (D)
                 if (why != 0)
                 {
@@ -1320,7 +1370,7 @@ namespace Ts3Fixes
                 if (!ShortcutOn("unseenfbplan")) return false;
                 if (!UfSend(1)) { c[311]++; return false; }
                 c[305]++;
-                last.Marked = true;
+                outMarked = true;
                 bool cut = false;
                 // docs/202 §3.7: Overwatch's Stuck Check V2 (OnPostPlan, inside the original plan) must not count a cut plan as the
                 // Sim's route failure: the same (Sim, task) hide owprobeplans uses for EA's stuck-check probes (OverwatchProbe.cs)
@@ -1338,7 +1388,7 @@ namespace Ts3Fixes
                 // the plan ran on like a seen NPC's and only its NPC ceiling cut it: no unseen-only recovery (teleport, no-retry window,
                 // not-a-failure), as for a seen NPC. Older ts3native and modes 0/1 answer false.
                 if (UfSend(4)) { UfGuardNote(id, "cut in view (kind " + kind + "), no unseen recovery"); return true; }
-                last.Cut = true;
+                outCut = true;
                 UfGuardNote(id, "cut (kind " + kind + ")");
                 UfNotAFailure(id, dest);
                 if (kind != 0) sUfNotFail = false;  // only Route.Plan (PlanHook) reads it
@@ -1354,6 +1404,8 @@ namespace Ts3Fixes
                 }
                 sUf.Cut(id, x, y, z, System.Environment.TickCount, r);
                 return true;
+                }
+                finally { UfOut(outWhy, outMarked, outCut, outViewer, outSim, outSrc); }
             }
 
             // docs/197 §7 goalhhexempt: an unseen NPC whose route works for the household (the household lot as goal, a household
