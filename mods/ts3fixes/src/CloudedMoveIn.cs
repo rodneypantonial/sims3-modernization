@@ -31,7 +31,7 @@ namespace Ts3Fixes
             {
                 while (!GameStates.IsWorldShuttingDown && HlBorn(id) && CmiFails(id) - f0 < 2 && unchecked(System.Environment.TickCount - t0) < kCmiCeilingMs)
                 {
-                    using (SaveRun.Yield()) Simulator.Sleep(0);
+                    SaveSleep(0);
                     if (!told && unchecked(System.Environment.TickCount - t0) >= kCmiNoticeMs) { told = true; CmiSayLoading(lot); }
                     if (unchecked(System.Environment.TickCount - last) < kCmiStepMs) continue;
                     last = System.Environment.TickCount;

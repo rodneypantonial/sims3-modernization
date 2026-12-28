@@ -116,13 +116,14 @@ namespace Ts3Fixes
             CloudedTravelHoldCore core = new CloudedTravelHoldCore();
             int first = ThLeft();
             ThLog("hold " + why + " left=" + first);
-            using (SaveRun.Hold())
+            int held = SaveRun.Hold();
+            try
             {
             sSgSave = ++SaveRun.Saves;
             do
             {
-                while (SbBusy()) using (SaveRun.Yield()) Simulator.Sleep(0);   // another save; SaveGate frees a dead one after 60 s
-                if (n > 0) { long w0 = CbNowUs(); while (CbNowUs() - w0 < CloudedTravelHoldCore.kRetryGapUs) using (SaveRun.Yield()) Simulator.Sleep(0); }   // a short lot's attempt is instant
+                while (SbBusy()) SaveSleep(0);   // another save; SaveGate frees a dead one after 60 s
+                if (n > 0) { long w0 = CbNowUs(); while (CbNowUs() - w0 < CloudedTravelHoldCore.kRetryGapUs) SaveSleep(0); }   // a short lot's attempt is instant
                 bool ok = ThAttempt();
                 n++;
                 int left = ThLeft();
@@ -130,6 +131,7 @@ namespace Ts3Fixes
                 ThLog(why + " try=" + n + " ok=" + (ok ? 1 : 0) + " left=" + left + " ms=" + unchecked(System.Environment.TickCount - t0));
             } while (step == CloudedTravelHoldCore.kAgain);
             }
+            finally { SaveRun.Back(held); }
             if (step == CloudedTravelHoldCore.kGo) CloudedCore.TripWait = false;   // stuck: the trip's own save does not wait again
             ThLog((step == CloudedTravelHoldCore.kGo ? "go " : "STUCK ") + why + " tries=" + n + " ms=" + unchecked(System.Environment.TickCount - t0));
             if (step != CloudedTravelHoldCore.kGo) { BuUnmark(); ThLotNotice(); }   // no urn goes; names the lots
@@ -159,7 +161,8 @@ namespace Ts3Fixes
         static bool ThOnce(string why)
         {
             bool ok;
-            using (SaveRun.Hold())
+            int held = SaveRun.Hold();
+            try
             {
                 sSgSave = ++SaveRun.Saves;
                 SgTripCheck();
@@ -167,6 +170,7 @@ namespace Ts3Fixes
                 ok = !SbBusy() && ThAttempt();
                 CloudedCore.TripWait = !ok;
             }
+            finally { SaveRun.Back(held); }
             ThLog(why + ": caller cannot wait, one try ok=" + (ok ? 1 : 0));
             return true;
         }
@@ -188,7 +192,7 @@ namespace Ts3Fixes
                 ThBeat(fare);   // by number: no object of ours in the sleeping frame
                 // another trip's finally clears EA's flag mid-hold, a save then doubles the refund: EA's finally still clears it after us
                 if (why == "travel" && !GameStates.IsWorldShuttingDown && !GameStates.IsGameShuttingDown) TravelUtil.PlayerMadeTravelRequest = true;
-                using (SaveRun.Yield()) Simulator.Sleep(0);
+                SaveSleep(0);
             }
             if (sThBusy) { sThBusy = false; ThLog("STUCK " + why + ": the hold task ended without a result, goes anyway"); return true; }
             return sThOk;
@@ -287,7 +291,7 @@ namespace Ts3Fixes
             {
                 while (!Fare.Over && !GameStates.IsWorldShuttingDown && !GameStates.IsGameShuttingDown)
                 {
-                    using (SaveRun.Yield()) Simulator.Sleep(0);
+                    SaveSleep(0);
                     if (!sThFares.ContainsKey(No)) return;   // ended, or a frame from a loaded save: that load's refund is EA's
                     ThPay(Home, Fare.Watch());
                     if (Fare.Gone) ThFlagDrop();   // the waiter is gone, EA's finally may not have run

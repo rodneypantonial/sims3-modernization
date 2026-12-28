@@ -1890,7 +1890,7 @@ namespace Ts3Fixes
             long t0 = CbNowUs(), waited = 0;
             try
             {
-                while (CloudedCore.SaveDrainMore(travel, first ? sCbChecks.Count : sCbChecks.FindAll(c => !c.Replayed).Count, frames)) { SbAlive(); using (SaveRun.Yield()) Simulator.Sleep(0); frames++; }
+                while (CloudedCore.SaveDrainMore(travel, first ? sCbChecks.Count : sCbChecks.FindAll(c => !c.Replayed).Count, frames)) { SbAlive(); SaveSleep(0); frames++; }
                 waited = CbNowUs() - t0;
                 if (sCbChecks.Count > 0)
                 {
@@ -2951,7 +2951,7 @@ namespace Ts3Fixes
                         last = now;
                         try { CbStep(tickMs); }
                         catch (Exception x) { ShortcutLog("cloudedborn: step threw " + x.GetType().Name + ": " + x.Message); }
-                        using (SaveRun.Yield()) Simulator.Sleep(0);
+                        SaveSleep(0);
                     }
                 }
                 finally { if (sCbTaskEp == ep) sCbTaskEp = -1; }

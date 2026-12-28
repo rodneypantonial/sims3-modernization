@@ -55,7 +55,7 @@ namespace Ts3Fixes
 {
     // docs/handoff/save-empty-lot-1212.md: no lot is written while only our page (or the world file / the old save) holds its content.
     // Everything one running save or travel hold keeps over a yield. Saves can overlap (travel, town move, target gone) and resume in
-    // any order: each makes its own object at its start and every yield of a save sits in using (SaveRun.Yield()), which makes it current
+    // any order: each makes its own object at its start and every yield of a save sits between SaveRun.Yield() and Back (SaveSleep), which makes it current
     // again. A new per-save value goes HERE, never in a static (savebarrier/run.ts checks).
     public sealed class SaveRun
     {
@@ -65,12 +65,12 @@ namespace Ts3Fixes
         // save) = nothing to hand back.
         static readonly Dictionary<int, SaveRun> sParked = new Dictionary<int, SaveRun>();
         static int sPark = System.Environment.TickCount;
-        public struct Resume : IDisposable { public int Slot; public void Dispose() { SaveRun r; if (sParked.TryGetValue(Slot, out r)) { sParked.Remove(Slot); Cur = r; } } }
-        public static Resume Yield() { Resume y; y.Slot = ++sPark; sParked[y.Slot] = Cur; return y; }
+        public static int Yield() { int slot = ++sPark; sParked[slot] = Cur; return slot; }
+        public static void Back(int slot) { SaveRun r; if (sParked.TryGetValue(slot, out r)) { sParked.Remove(slot); Cur = r; } }
         // a travel hold judges the same file as whoever started it, and nothing else of it
         public SaveRun ForHold() { SaveRun r = new SaveRun(); r.sCnName = sCnName; r.sSgName = sSgName; r.TargetGone = TargetGone; return r; }
-        // the hold run as current until disposed; the caller keeps a number only
-        public static Resume Hold() { Resume y = Yield(); Cur = Cur.ForHold(); return y; }
+        // the hold run as current until Back; the caller keeps a number only
+        public static int Hold() { int slot = Yield(); Cur = Cur.ForHold(); return slot; }
 
         public string sCnName;
         public bool sCnCopy;

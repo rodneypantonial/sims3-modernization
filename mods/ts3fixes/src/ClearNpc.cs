@@ -229,7 +229,7 @@ namespace Ts3Fixes
             Urnstone u = Urnstone.FindGhostsGrave(d);
             if (u == null) { d.Dispose(true, false, true); return; }
             u.Destroy();   // its Dispose, which ends the description, may only run in the next tick
-            for (int k = 0; k < 3 && d.IsValidDescription; k++) using (SaveRun.Yield()) Simulator.Sleep(0);
+            for (int k = 0; k < 3 && d.IsValidDescription; k++) SaveSleep(0);
         }
 
         static bool CnGone(ulong id, SimDescription d)

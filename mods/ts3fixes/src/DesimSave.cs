@@ -103,7 +103,7 @@ namespace Ts3Fixes
         static readonly Dictionary<SimDescription, DsWatched> sDsWatch = new Dictionary<SimDescription, DsWatched>();   // good bodies a late Dispose can still unlink
         const int kDsWatch = 60;   // DsWatchTick calls outside a save (one a frame); the Dispose comes with the game's next tick
         // lets EA's queued Disposes run. In a nested native-to-managed call a sleep aborts the game, so there it does nothing (docs/18)
-        static void DsWait() { try { if (CanYield()) using (SaveRun.Yield()) Simulator.Sleep(0); } catch (Exception x) { ShortcutLog("desimsave: wait threw " + x.GetType().Name); } }
+        static void DsWait() { try { if (CanYield()) SaveSleep(0); } catch (Exception x) { ShortcutLog("desimsave: wait threw " + x.GetType().Name); } }
         static bool DsRelink(SimDescription d, Sim s)
         {
             if (d.CreatedSim != null || s == null || s.HasBeenDestroyed || s.SimDescription != d || !Sims3.SimIFace.Objects.IsValid(s.ObjectId)) return false;
@@ -131,7 +131,7 @@ namespace Ts3Fixes
                 {
                     sNoYield++;
                     sDsAt = "build";
-                    try { using (SaveRun.Yield()) back = build(); }
+                    try { int y = SaveRun.Yield(); try { back = build(); } finally { SaveRun.Back(y); } }
                     catch (Exception x) { threw = true; late = x; ShortcutLog("desimsave: make threw " + x.GetType().Name + " sim=" + DsName(d) + " " + what + " at=" + sDsAt + " " + x.Message + " " + x.StackTrace); }
                     finally { sNoYield--; }
                     string others, miss = fresh ? DsMissing(d, back, threw, out others) : (others = null);
@@ -1103,7 +1103,7 @@ namespace Ts3Fixes
             // sFt4Desc: a far take made just before this save (ScnSaveFlush) must not use up try 1 of a travel save, which cannot be refused
             // Instantiate returns a CreatedSim that is not disposed yet, so the remake needs the drain. Still doomed after this = refused, never silent
             for (int k = 0; k < 3 && (new List<DsRec>(sDs.Values).Exists(r => DsDoomed(r.D)) || new List<SimDescription>(sFt4Desc.Values).Exists(DsDoomed)); k++)
-                try { if (!CanYield()) break; using (SaveRun.Yield()) Simulator.Sleep(0); } catch (Exception) { break; }
+                try { if (!CanYield()) break; SaveSleep(0); } catch (Exception) { break; }
             try { DhTick(true); } catch (Exception x) { ShortcutLog("desimrefs: save pass threw " + x.GetType().Name); }   // S1: the bodies just ended let go of their dead references before the write (budget: DH.SaveStep); before SaveMake, and it reads the old Sim object only
             try { UhTick(); }   // a far take whose Sim just went becomes a far record (its car with it)
             catch (Exception x) { if (!DsStepGoesOn("UhTick", x)) throw; }
@@ -1145,7 +1145,7 @@ namespace Ts3Fixes
                 again.RemoveAll(delegate (ulong id) { return !desc.ContainsKey(id); });
                 List<ulong> built = UD.SaveRounds(again, delegate
                 {
-                    try { if (!CanYield()) return false; using (SaveRun.Yield()) Simulator.Sleep(0); return true; }
+                    try { if (!CanYield()) return false; SaveSleep(0); return true; }
                     catch (Exception) { return false; }
                 }, make);
                 if (built.Count > 0)
@@ -1281,7 +1281,9 @@ namespace Ts3Fixes
             {
                 if (ModalDialog.EnableModalDialogs)   // EA's Show does nothing without it
                 {
-                    using (SaveRun.Yield()) SimpleMessageDialog.Show("Save not written", DsRefuseText(names, ask), ModalDialog.PauseMode.PauseSimulator);   // waits: another save can run
+                    int y = SaveRun.Yield();   // waits: another save can run
+                    try { SimpleMessageDialog.Show("Save not written", DsRefuseText(names, ask), ModalDialog.PauseMode.PauseSimulator); }
+                    finally { SaveRun.Back(y); }
                     shown = true;
                 }
             }

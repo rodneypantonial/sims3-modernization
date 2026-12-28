@@ -164,11 +164,13 @@ namespace Ts3Fixes
         [ThreadStatic] static Task sTask;
         static void Park()
         {
-            using (SaveRun.Yield())
+            int y = SaveRun.Yield();
+            try
             {
                 sTask.Parked.Set();
                 if (!sTask.GoOn.WaitOne(10000)) throw new InvalidOperationException("never resumed");
             }
+            finally { SaveRun.Back(y); }
         }
         // runs the save until its yield (or its end, when it is refused before one)
         static Task Start(string name, bool travel, string kind)
