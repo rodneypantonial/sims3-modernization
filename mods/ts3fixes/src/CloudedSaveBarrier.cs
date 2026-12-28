@@ -626,7 +626,8 @@ namespace Ts3Fixes
             {
                 string gl = "desimsave: save goes on without a Sim for " + noSim + " copy=" + sCnGoRes + " r=" + r; ShortcutLog(gl); DiagLine(gl);
                 if (r == 0) SgNotice(ClearNpcCore.GoText(noSim, sCnGoRes == 1));
-                else if (sCnGoRes == -1) { carried = 0; DsRefuse(false, noSim); }   // no copy: nothing written, and not written again
+                // not when the lot list kept the old save: SaveHook writes a new name next, so "not saved" would be wrong
+                else if (sCnGoRes == -1 && !(SaveRun.Cur.sSgKeepOld && SgNewNameFollows(kind))) { carried = 0; DsRefuse(false, noSim); }   // no copy: nothing written, and not written again
             }
             if (copy)
             {

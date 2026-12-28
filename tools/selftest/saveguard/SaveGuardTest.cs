@@ -9,7 +9,7 @@ namespace Sims3.SimIFace
 {
     public class ResetException : System.Exception {}
     public struct ObjectGuid { public ulong Value; public ObjectGuid(ulong v) { Value = v; } }
-    public static class Simulator { public static void Sleep(uint n) { } public static void DestroyObject(ObjectGuid g) { Ts3Fixes.Fixes.Gone(g.Value); } }
+    public static class Simulator { public static ObjectGuid CurrentTask = new ObjectGuid(5); public static void Sleep(uint n) { } public static void DestroyObject(ObjectGuid g) { Ts3Fixes.Fixes.Gone(g.Value); } }
     public static class Objects { public static bool IsValid(ObjectGuid g) { if (Ts3Fixes.Fixes.IdsThrow) throw new InvalidOperationException(); return Ts3Fixes.Fixes.Alive.ContainsKey(g.Value); } }
 }
 namespace Sims3.Gameplay.Abstracts
@@ -24,7 +24,7 @@ namespace Sims3.Gameplay.Objects.Decorations.Mimics { public class MovieSetPiece
 namespace Sims3.Gameplay
 {
     public class TripData { public string mSaveName; }
-    public static class GameStates { public static string LoadFileName = "Town.sims3"; public static TripData sTravelDataSet { set { sTravelData = value; } } static TripData sTravelData; }
+    public static class GameStates { public static string LoadFileName = "Town.sims3"; public static TripData sTravelDataSet { set { sTravelData = value; } } static TripData sTravelData; public static bool IsTravelling; public static string MovingWorldName; }
 }
 
 namespace Sims3.Gameplay.CAS { }
@@ -87,7 +87,7 @@ namespace Ts3Fixes
         static bool sSaveBarrier, sCarryRedo;
         // model stand-ins for the lot in flight (CloudedSliced.cs / CloudedRecloud.cs are not compiled here)
         class RcSlice { public ulong Id; }
-        static ulong sSpiFlight, sCbNow; static RcSlice sRcSlice; static string SgLotNames(List<ulong> ids) { return "L" + ids.Count; }
+        static ulong sSpiFlight, sCbNow; static RcSlice sRcSlice; static string SgLotNames(List<ulong> ids) { return "L" + ids.Count; } public static bool Late; static bool SbLate() { return Late; }
         static int AliveN; static void SbAlive() { AliveN++; }
         static Dictionary<ulong, bool> sCarry = new Dictionary<ulong, bool>();
         static List<CbCheck> sCbChecks = new List<CbCheck>();
@@ -759,18 +759,39 @@ namespace Ts3Fixes
             locked = 1; CloudedIc.Copies = 0;
             Ok(SgManifestWrite(false, "save", disk) == 0 && Did() == "carry15,refused,carry16,carry15,write,carry16" && CloudedIc.Copies == 0, "list a: tried once more, a short lock costs nothing");
             SgManifestTell(); Ok(Notices.Count == 0, "list a: nobody told");
-            locked = 9; CloudedIc.CopyNow = 1;
+            locked = 9; CloudedIc.CopyNow = 1; SaveRun.Cur = new SaveRun(); sSgName = "town";
             Ok(SgManifestWrite(false, "save", disk) == 0 && Did() == "carry15,refused,carry16,carry15,refused,carry16,carry15,write,carry16" && CloudedIc.Copies == 1 && CloudedIc.From == "town.sims3" && !SaveRun.Cur.sSgKeepOld, "list b: full copy, then written without the list");
-            SgManifestTell(); SgManifestTell(); Ok(Notices.Count == 1 && Notices[0].Contains("may come up empty when this save is loaded: L2. A full copy"), "list b: told once, the lots named");
-            Notices.Clear(); Order.Clear(); CloudedIc.CopyNow = -1;
+            SgManifestTell(); SgManifestTell(); Ok(Notices.Count == 1 && Notices[0].Contains("Some of these lots may come up empty when this save is loaded: L2. A full copy"), "list b: told once, the lots named");
+            // the barrier's head: the SaveHook's run is joined by the write's own
+            Action hooked = delegate { SaveRun.MoveReset(); SaveRun.SepBegin(5); SaveRun.Cur = new SaveRun(); SaveRun.Cur.SepJoin(5); sSgName = "town"; Notices.Clear(); Order.Clear(); locked = 9; };
+            hooked(); CloudedIc.CopyNow = -1;
             Ok(SgManifestWrite(false, "save", disk) == 11 && !Order.Contains("write") && SaveRun.Cur.sSgKeepOld, "list c: no copy, the old save is not written over; SaveHook takes a new name");
-            SgManifestTell(); Ok(Notices.Count == 0, "list c: the new-name path speaks, not a refusal notice");
+            SgManifestTell(); Ok(Notices.Count == 0, "list c: the new-name path speaks, not a list notice");
             SaveRun.Cur.sSgKeepOld = false; SaveRun.Cur.sSgNewName = true; Order.Clear();
             Ok(SgManifestWrite(false, "save", disk) == 0 && Did() == "carry15,write,carry16", "list c: under the new name it is written");
             SgManifestTell(); Ok(Notices.Count == 1 && Notices[0].Contains("loaded: L2. Free some"), "list c: warned, lots named");
-            SaveRun.Cur.sSgNewName = false; Notices.Clear(); CloudedSaveGuardCore.Separate = false;
-            Ok(SgManifestWrite(false, "save", disk) == 11, "list d: no SaveHook and no copy, refused"); SgManifestTell();
-            Ok(Notices.Count == 1 && Notices[0].StartsWith("Your game was not saved"), "list d: told");
+            SaveRun.Cur.sSgNewName = true; Notices.Clear(); SgManifestWrite(false, "save", delegate { CloudedIc.ListRes = -2; return 13u; }); SgManifestTell();
+            Ok(Notices.Count == 0, "list: a failed write is not told as saved");
+            // no retry to come: written without the list, never refused (rule 12-27)
+            Action<string> written = delegate(string what)
+            {
+                Ok(SgManifestWrite(false, "save", disk) == 0 && Order.Contains("write") && !SaveRun.Cur.sSgKeepOld, what + ": written"); SgManifestTell();
+                Ok(Notices.Count == 1 && Notices[0].StartsWith("Your game was saved, but") && Notices[0].Contains("No full copy of your earlier save could be made"), what + ": warned");
+            };
+            hooked(); CloudedSaveGuardCore.Separate = false; written("list d: no SaveHook and no copy"); CloudedSaveGuardCore.Separate = true;
+            hooked(); SaveRun.MoveReset(); SaveRun.Cur = new SaveRun(); written("list e: direct SaveGame, no hook in the stack");
+            hooked(); Late = true; written("list f: late owner"); Late = false;
+            hooked(); Sims3.Gameplay.GameStates.MovingWorldName = "x"; written("list g: world change"); Sims3.Gameplay.GameStates.MovingWorldName = null;
+            // one full copy per save: a later try reuses it, a later failed copy changes nothing
+            hooked(); CloudedIc.Copies = 0; CloudedIc.CopyNow = 1;
+            Ok(SgManifestWrite(false, "save", disk) == 0, "list h: first try copied and written");
+            CloudedIc.CopyNow = -1; locked = 9; Order.Clear();
+            Ok(SgManifestWrite(false, "save", disk) == 0 && CloudedIc.Copies == 1 && !SaveRun.Cur.sSgKeepOld, "list h: second try reuses the copy, not refused");
+            hooked(); CloudedIc.Copies = 0; SaveRun.Cur.sSgCopyHeld = true;
+            Ok(SgManifestWrite(false, "save", disk) == 0 && CloudedIc.Copies == 0, "list i: the copy made before this write is reused");
+            hooked(); CloudedSaveGuardCore.Separate = false; Rows.Clear(); SgManifestWrite(false, "save", disk); SgManifestTell();
+            Ok(Notices.Count == 1 && !Notices[0].Contains("lots may") && !Notices[0].Contains(": ."), "list j: no clouded lot, no lot sentence");
+            Rows.Add(10); Rows.Add(11); SaveRun.MoveReset(); SaveRun.Cur = new SaveRun(); CloudedIc.CopyNow = -1; locked = 99;
             SaveRun.Cur.sSgKeepOld = false; Notices.Clear(); Order.Clear();
             Ok(SgManifestWrite(true, "travel save", disk) == 0 && Did() == "carry15,write,carry16" && CloudedIc.ListStrict == 0, "list failed, travel save: never refused"); SgManifestTell();
             Ok(Notices.Count == 1 && Notices[0].StartsWith("Your game was saved, but"), "list failed, travel save: warned");

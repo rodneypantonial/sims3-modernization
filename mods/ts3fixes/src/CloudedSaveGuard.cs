@@ -1190,6 +1190,7 @@ namespace Ts3Fixes
                 int c = -1;
                 // mutant: ["a failed copy counts as made", "if (c == 1 || c == 2)", "if (c != 0)"]
                 try { if (sSgName.Length > 0 && CloudedIc.KeepFrom(sSgName + ".sims3") == 1) c = CloudedIc.Carry(19, 0, 0); } catch (Exception x) { SgThrew(0, "copy now", x); }
+                if (c == 1) SaveRun.Cur.sSgCopied = true;
                 if (c == 1 || c == 2) { SgDisarm(); now = true; armed = 1; res = c; }
                 damaged = false;   // written either way; KeepNotice, OutWritten and kKeepFailed below warn
             }

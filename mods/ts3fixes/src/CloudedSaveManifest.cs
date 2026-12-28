@@ -1,18 +1,25 @@
 using System;
 using System.Collections.Generic;
+using Sims3.Gameplay;
+using Sims3.SimIFace;
 
 // The list of a save's clouded lots (native's born manifest) and the save itself belong together: native writes the list before EA's
 // write. A player's save goes through all the same (rule 12-27): the write is tried again once; then a full copy of the old save is
-// made and the save written without the list; no copy: the old save is left alone and the game goes to a new name (SaveHook). Only
-// without a SaveHook is it refused. A trip cannot be stopped: native tries the list twice, then it is written and the player warned.
+// made (one per save) and the save written without the list. No copy: where the SaveHook writes a new name next, the old save is left
+// alone; else it is written and the player told that no copy could be made. Never refused. A trip is written at the first try.
 // The next save writes the list again (nothing here is kept). Gap: a load of a save written without it takes an earlier list, so lots
 // clouded since then come up empty without a word, and a later save prunes their pages. docs/handoff/lot-repair-followup3-1228-c.md.
 // node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/CloudedSaveManifest.cs --check "node tools/selftest/saveguard/run.ts"
 // mutant: ["the refusal is never armed", "try { armed = CloudedIc.Carry(15, strict ? 1u : 0u, 0); }", "try { }"]
 // mutant: ["a trip is armed to be refused", "bool strict = !travel && ", "bool strict = "]
 // mutant: ["not tried again", "if (strict && res == -1) res = SgManifestTry(true, ea, out w);", ""]
-// mutant: ["written without a copy", "if (c == 1 || c == 2 || kind == CloudedSaveGuardCore.kMove)", "if (true)"]
-// mutant: ["a failed copy refuses a town move", " || kind == CloudedSaveGuardCore.kMove)", ")"]
+// mutant: ["written without a copy", "if (c == 1 || c == 2 || !SgNewNameFollows(kind))", "if (true)"]
+// mutant: ["refused with no new name to come", " || !SgNewNameFollows(kind))", ")"]
+// mutant: ["no hook in the stack is not seen", " && SaveRun.SepHas(Simulator.CurrentTask.Value)", ""]
+// mutant: ["a late owner is left unwritten", " && !SbLate()", ""]
+// mutant: ["a world change is left unwritten", "&& !CloudedSaveGuardCore.WorldChange(", "&& null != (object)("]
+// mutant: ["a second copy per save", "SaveRun.Cur.sSgCopied || ", ""]
+// mutant: ["a failed write told as saved", "res == -2 && w == 0", "res == -2"]
 // mutant: ["the old save is not kept", "SaveRun.Cur.sSgKeepOld = true;", ""]
 // mutant: ["the travel hold arms it", "kind == CloudedSaveGuardCore.kHold || !CbLive()", "!CbLive()"]
 // mutant: ["not live, armed all the same", "kind == CloudedSaveGuardCore.kHold || !CbLive()", "kind == CloudedSaveGuardCore.kHold"]
@@ -23,20 +30,27 @@ namespace Ts3Fixes
 {
     static class CloudedSaveManifestCore
     {
-        public const string kRefused = "Your game was not saved, because the list of clouded lots could not be written and no copy of your earlier save could be made. Your earlier save is untouched. Free some disk space and save again.";
-        // res: -1 refused, -2 written without the list, -3 the same after a full copy
+        // res: -2 written without the list, -3 the same after a full copy, -4 the same with no copy possible
         public static string Notice(int res, string lots)
         {
-            if (res == -1) return kRefused;
-            if (res != -2 && res != -3) return null;
-            return "Your game was saved, but the list of clouded lots could not be written. These lots may come up empty when this save is loaded: " + lots + ". "
-                + (res == -3 ? "A full copy of your earlier save was made first. " : "") + "Free some disk space and save again before you quit.";
+            if (res != -2 && res != -3 && res != -4) return null;
+            return "Your game was saved, but the list of clouded lots could not be written. "
+                + (lots.Length > 0 ? "Some of these lots may come up empty when this save is loaded: " + lots + ". " : "")
+                + (res == -3 ? "A full copy of your earlier save was made first. " : res == -4 ? "No full copy of your earlier save could be made. " : "")
+                + "Free some disk space and save again before you quit.";
         }
     }
 
     public static partial class Fixes
     {
         static int sSgManifest { get { return SaveRun.Cur.sSgManifest; } set { SaveRun.Cur.sSgManifest = value; } }   // Notice's res for this save
+
+        // the SaveHook writes under a new name after this write's refusal: its own conditions (CloudedSeparateSave.cs SaveHook)
+        static bool SgNewNameFollows(string kind)
+        {
+            return CloudedSaveGuardCore.RefuseAllowed(kind) && SaveRun.SepHas(Simulator.CurrentTask.Value) && !SbLate()
+                && !CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName);
+        }
 
         // One of the save's writes. Only notes the answer: a failed save may be written again at once (SbRunRedo), SgManifestTell speaks at the end.
         // Inside SgKeepWrite: a second try here does not use up its lot lists.
@@ -51,26 +65,29 @@ namespace Ts3Fixes
             if (strict && res == -1)
             {
                 int c = -1;
-                try { if (sSgName.Length > 0 && CloudedIc.KeepFrom(sSgName + ".sims3") == 1) c = CloudedIc.Carry(19, 0, 0); } catch (Exception x) { SgThrew(0, "lot list copy", x); }
-                // a town move cannot take a new name and a refused one loses the town: written whatever the copy
-                if (c == 1 || c == 2 || kind == CloudedSaveGuardCore.kMove)
+                if (SaveRun.Cur.sSgCopied || SaveRun.Cur.sSgCopyHeld && !SaveRun.Cur.sSgNewName) c = 1;   // one full copy per save
+                else try { if (sSgName.Length > 0 && CloudedIc.KeepFrom(sSgName + ".sims3") == 1) c = CloudedIc.Carry(19, 0, 0); } catch (Exception x) { SgThrew(0, "lot list copy", x); }
+                if (c == 1) SaveRun.Cur.sSgCopied = true;
+                // no copy and no new name to come (town move, no SaveHook, direct SaveGame): written whatever the copy
+                if (c == 1 || c == 2 || !SgNewNameFollows(kind))
                 {
-                    if (c == 1) said = -3;
+                    said = c == 1 ? -3 : c == 2 ? -2 : -4;
                     res = SgManifestTry(false, ea, out w);
                 }
                 else
                 {
                     SaveRun.Cur.sSgKeepOld = true;   // SaveHook writes under a new name, and says so
-                    sSgManifest = CloudedSaveGuardCore.Separate ? 0 : -1;
+                    sSgManifest = 0;
                     SgManifestLog(kind, travel, "no copy, the old file stays", w);
                     return w;
                 }
             }
-            if (res == -1 || res == -2)
+            if (res == -2 && w == 0)
             {
-                sSgManifest = res == -1 ? -1 : said;
-                SgManifestLog(kind, travel, res == -1 ? "nothing written" : said == -3 ? "full copy, then written without it" : "written without it", w);
+                sSgManifest = said;
+                SgManifestLog(kind, travel, said == -3 ? "full copy, then written without it" : said == -4 ? "no copy possible, written without it" : "written without it", w);
             }
+            else if (res == -2) SgManifestLog(kind, travel, "the write failed too", w);
             else if (w == 0) sSgManifest = 0;   // a later write went well
             return w;
         }
@@ -97,14 +114,13 @@ namespace Ts3Fixes
             sSgManifest = 0;   // told
             if (res == 0) return;
             string lots = "";
-            if (res != -1)
-                try
-                {
-                    List<ulong> ids = new List<ulong>();
-                    for (int i = 0; i < CloudedIc.Count(); i++) ids.Add(CloudedIc.Id(i));
-                    lots = SgLotNames(ids);
-                }
-                catch (Exception x) { SgThrew(0, "lot list names", x); }
+            try
+            {
+                List<ulong> ids = new List<ulong>();
+                for (int i = 0; i < CloudedIc.Count(); i++) ids.Add(CloudedIc.Id(i));
+                if (ids.Count > 0) lots = SgLotNames(ids);
+            }
+            catch (Exception x) { SgThrew(0, "lot list names", x); }
             SgNotice(CloudedSaveManifestCore.Notice(res, lots));
         }
     }
