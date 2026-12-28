@@ -109,12 +109,12 @@ namespace Ts3Fixes
             m = New("in after some steps", true, 5); Moved(MovingShowHook(m));
             Check(pages.Count == 5 && ProgressDialog.Shows == 1, "5 tries behind Processing");
             for (int i = 2; i < pages.Count; i++) Check(unchecked(pages[i] - pages[i - 1]) == 250, "250 ms between tries");
-            m = New("in late", true, 75); Moved(MovingShowHook(m)); Check(Elapsed() > 17000, "still waiting near the limit");
+            m = New("in late", true, 7); Moved(MovingShowHook(m)); Check(Elapsed() > 1400, "still waiting near the limit");
 
             m = New("never in", true, 0); Refused(MovingShowHook(m));
             Check(m.mTempHousehold == null, "temp household dropped");
-            Check(Elapsed() >= 20000 && Elapsed() <= 20100, "gives up at 20 s, got " + Elapsed());
-            Check(pages.Count >= 80 && pages.Count <= 82, "one try per 250 ms, got " + pages.Count);
+            Check(Elapsed() >= 2000 && Elapsed() <= 2100, "gives up at 2 s, got " + Elapsed());
+            Check(pages.Count >= 8 && pages.Count <= 10, "one try per 250 ms, got " + pages.Count);
             Check(StyledNotification.Shown.Count == 1 && StyledNotification.Shown[0].StartsWith("Goth Manor could not be loaded"), "notice names the lot, after the dialog");
             Check(log.Count == 1 && log[0] == "cloudedborn: move refused lot=0x00000000000000AB (still clouded, nothing moved)", "log line");
 

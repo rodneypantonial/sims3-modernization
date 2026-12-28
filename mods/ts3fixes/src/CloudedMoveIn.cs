@@ -13,7 +13,7 @@ namespace Ts3Fixes
     // No switch: without clouded lots both hooks only call EA. No Sim or save data is touched, so no exemption question.
     public static partial class Fixes
     {
-        internal const int kCmiCeilingMs = 20000, kCmiStepMs = 250;   // ceiling: how long "Processing" may stay; step: between page-in attempts
+        internal const int kCmiCeilingMs = 2000, kCmiStepMs = 250;   // ceiling: how long "Processing" may stay; step: between page-in attempts
         static object sCmiRefused;   // the model whose Apply was refused, until its MovingDialog.Show returns
 
         // True when the lot is in. Sleeps in the dialog's own task, where EA's Apply sleeps too.

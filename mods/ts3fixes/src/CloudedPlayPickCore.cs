@@ -25,9 +25,9 @@ namespace Ts3Fixes
         // Sims we owed (eligible, no Sim) and still have none for. Away / dead / odd residents are not owed.
         public static bool Owed(bool hasSim, bool eligible) { return !hasSim && eligible; }
 
-        // The page-in may defer (flush settle, nested load): the pick waits and retries until the lot is in, ceiling 20 s,
+        // The page-in may defer (flush settle, nested load): the pick waits and retries until the lot is in, ceiling 2 s,
         // then the player is asked (family switch, Rodney 2026-12-27). Yes with the lot still out is left>0 in the queue line.
-        public const long kCeilingMs = 20000, kStepMs = 20;
+        public const long kCeilingMs = 2000, kStepMs = 20;
         public static bool WaitMore(bool born, long elapsedMs) { return born && elapsedMs < kCeilingMs; }
 
         // Switch click: a caller that cannot sleep on a clouded home is moved into its own task, once; a second one while that waits is dropped

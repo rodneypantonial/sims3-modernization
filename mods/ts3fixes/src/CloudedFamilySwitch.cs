@@ -9,7 +9,7 @@ using Sims3.UI;
 
 namespace Ts3Fixes
 {
-    // docs/handoff/family-switch-1227.md. Switching to a family whose home is clouded: wait (CmiLotIn, 20 s), then ask.
+    // docs/handoff/family-switch-1227.md. Switching to a family whose home is clouded: wait (CmiLotIn, 2 s), then ask.
     // Edit Town "switch to" only; the picker's Play is CloudedPlayPick.cs. SwitchToClick names the household, ExitEditTown (the
     // first thing that changes) is where the switch is held; returning false is EA's own "did not leave". Behind cloudedborn.
     // No Sim or save data is touched here, so no exemption question.
