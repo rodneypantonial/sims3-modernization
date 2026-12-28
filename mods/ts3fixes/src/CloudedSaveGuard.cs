@@ -1110,7 +1110,7 @@ namespace Ts3Fixes
                 if (!r) sSgKeepShort.Add(e);   // written as it is, the first time: a full copy first (SgKeepWrite; not for a travel save)
                 PatchCounters()[9333]++;
                 string l = "save-guard: lot=0x" + e.Id.ToString("X16") + " " + e.What + " kind=" + kind
-                    + (ignored ? " (travel or town move: not refused)" : r ? " (save refused: EA keeps the old file)" : " (refused before: written as it is)") + (hh ? " household or unknown scope" : "");
+                    + (ignored ? " (travel or town move: not refused)" : r ? " (save refused: EA keeps the old file)" : " (not refused: written as it is)") + (hh ? " household or unknown scope" : "");
                 ShortcutLog(l); DiagLine(l);
             }
             return refuse;

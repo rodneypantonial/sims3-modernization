@@ -41,7 +41,8 @@
    "logForbid": {
     "clouded: native fault": 0,
     "clouded: fault in": 0,
-    "save-guard: lot=0x6C11001CBF267060 .*kind=": 0
+    "save-guard: lot=0x6C11001CBF267060 restored from an older copy kind=": 1,
+    "save-guard: lot=0x6C11001CBF267060 (?!restored from an older copy kind=).*kind=": 0
    }
   }
  ],
@@ -137,12 +138,20 @@
     "cloudedborn: save-flush game pending=1 frames=180 left=1 forced=1"
    ]
   },
-  "save-guard: lot=0x6C11001CBF267060 .*kind=": {
+  "save-guard: lot=0x6C11001CBF267060 restored from an older copy kind=": {
+   "match": [
+    "save-guard: lot=0x6C11001CBF267060 restored from an older copy kind=save (not refused: written as it is)"
+   ],
+   "noMatch": [
+    "save-guard: lot=0x6C11001CBF267060 older copy loaded in part kind=play"
+   ]
+  },
+  "save-guard: lot=0x6C11001CBF267060 (?!restored from an older copy kind=).*kind=": {
    "match": [
     "save-guard: lot=0x6C11001CBF267060 older copy loaded in part kind=play"
    ],
    "noMatch": [
-    "save-guard: repaired lot=0x6C11001CBF267060 from an older page rc=0"
+    "save-guard: lot=0x6C11001CBF267060 restored from an older copy kind=save (not refused: written as it is)"
    ]
   }
  }
