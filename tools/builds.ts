@@ -121,6 +121,8 @@ export const testedBuild = (db: Build[]) =>
   db.filter((b): b is AsiBuild => b.kind === 'asi' && MASTER_ASI_RE.test(b.name)).sort((a, b) => a.created.localeCompare(b.created)).pop();
 
 // ---- checks used by queue.ts: '' = ok, else why
+// '' = the asi names its edition; else a warning (no edition string: eaEditionProblem cannot tell a wrong build)
+export const noEditionString = (name: string, buf: Buffer) => buf.includes('EA app 1.69.47') || buf.includes('supports the Steam TS3W.exe only') ? '' : `WARNING: ${basename(name)} has no edition string (Steam or EA app 1.69.47), its edition is not checked`;
 // "-ea169" in an asi's name = the EA 1.69 build (/DTS3A_TABLE carries its host name) and only that; saysEa = the queue's edition
 export function eaEditionProblem(name: string, buf: Buffer, saysEa = false): string {
   const n = basename(name), ea = buf.includes('EA app 1.69.47'), tag = /-ea169(?![a-z0-9])/.test(n);
@@ -259,6 +261,8 @@ if (process.argv[1]?.endsWith('builds.ts')) {
     const eaBin = Buffer.from('host is not EA app 1.69.47'), steamBin = Buffer.from('host is not TS3W.exe at 0x400000');
     assert.match(eaEditionProblem('ts3native.asi.x-1228-ea169', steamBin), /says EA/);
     assert.match(eaEditionProblem('ts3native.asi.x-1228', eaBin), /name has no -ea169/);
+    assert.match(noEditionString('ts3native.asi.x-1228', Buffer.from('MZ')), /no edition string/);
+    assert.equal(noEditionString('a', Buffer.from('ts3native supports the Steam TS3W.exe only')) + noEditionString('a', Buffer.from('EA app 1.69.47')), '');
     assert.match(eaEditionProblem('ts3native.asi.x-1228-p1', steamBin, true), /queue edition ea/);
     for (const [n, b, q] of [['ts3native.asi.x-1228-ea169', eaBin], ['ts3native.asi.x-1228-ea169-p1', eaBin], ['ts3native.asi.x-1228', steamBin], ['ts3native.asi.x-p1', eaBin, true]] as const) assert.equal(eaEditionProblem(n, b, q), '');
     assert.equal(asiCheck(fdb, other, 'z', other).version, '0.36.40'); // not in the DB: the binary's string
@@ -367,6 +371,8 @@ if (process.argv[1]?.endsWith('builds.ts')) {
         if (!version) { console.error(`add: ${file}: no ts3native version string (not a ts3native.asi?)`); process.exit(2); }
         const wrong = eaEditionProblem(name, buf);
         if (wrong) { console.error(`add: ${wrong}`); process.exit(2); }
+        const unsure = noEditionString(name, buf);
+        if (unsure) console.log(unsure);
         entry = { name, kind: 'asi', sha256: sha256(buf), version, ...(commit && { commit }), created, ...(note && { note }) };
       }
     }
