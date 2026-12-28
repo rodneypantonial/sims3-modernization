@@ -242,7 +242,7 @@ namespace Ts3Fixes
         static BuCase BuBegin(Sim sim, Route r)
         {
             long t = BuBeginKey(sim, r);
-            return BuTake(BuBeginKey(sim, r));
+            return BuTake(t);
         }
 
         static BuCase BuTake(long t)
