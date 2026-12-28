@@ -250,3 +250,12 @@ Open, in order:
 - 7 (town-move rows against write-over after new names fail): NOT looked at.
 - Run order: as in the Eleventh pass; savebarrier and saveguard got new rows and three new mutants in CloudedSeparateSave.cs
   (two for the Sim notice, one for the failed write over) and one in CloudedSaveBarrier.cs (queue off).
+
+## Fourteenth pass (2026-12-28; NOTHING compiled or run)
+- A Sim not put back and the new name: one notice from SaveHook (`SaveRun.sSgSimOut`), lots out included. SbNewName itself is silent.
+  With no name to go to (no copy, no set-aside) the Sim is told by itself beside the failure notice.
+- CopyNewNameNotice no longer says the old save "could not be copied": a kept name, a taken name or a write not written lead there too.
+- Town move: rows for new name, no name, copy failure and write-over existed; added direct SaveGame during a move (one mutant).
+- Open: SbLate after SbNewName tells only SbTellLate, not the Sim; SgCopyTell may name the new save in a second notice when lots are
+  copied during the retry [inferred].
+- Run order: as in the Eleventh pass; saveguard rows changed, new mutants in CloudedSeparateSave.cs (two) and CloudedSaveGuard.cs (one).
