@@ -17,7 +17,7 @@ stale log names the part since 457324e4f).
 - No full selftest, gate or game run (release selftest running).
 
 ## Open
-- Build both editions (TS3_REF_DIR assemblies / assemblies-ea169, TS3_BUILD_DIR build/<ed>; off arm
+- Built at 63764bf79, rc 0, in build/ea169 and build/steam167 (ts3fixes.package, off.package, ts3agent.package). Rebuild recipe: (TS3_REF_DIR assemblies / assemblies-ea169, TS3_BUILD_DIR build/<ed>; off arm
   `--on kCloudedRecloudFarRoute=False --name off`). The copies in game-copy predate the `RtRouteTo` change: replace them.
 - `builds.ts add` for ts3fixes on/off and ts3agent `recloud-walk-stale-1229[-ea169]` (none registered: queue pin FAIL).
 - Queue `recloud-walk-stale-1229-ea` (2 jobs, timeoutMin 60 each): pins moved to asi clouding-final-1229 (0.36.379);
