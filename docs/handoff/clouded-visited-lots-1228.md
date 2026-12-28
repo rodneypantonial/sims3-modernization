@@ -414,8 +414,11 @@ The names and numbers above are examples, not measurements.
   survive a save and reload in the same process [inferred, not run]. `loads-since-mark=1` or more in the `check` line is the proof; a lost mark gives
   `FAIL no marks`. A process restart always loses them. After a reload the body line says `body=reloaded`, which does not prove that the Sim left:
   require `leave lot=` and `lot-out lot=` before the save.
-- `put horse` and `put stray` are now normally REFUSED, because these Sims own no bed; `put role` and `put child` need one that does. Decide this before
-  queueing the other kinds: they would need their own rule for which items must be compared.
+- Pets (not human: `put horse`, `put stray`) need no bed and no home lot loaded. A pet with a relationship is preferred; if no candidate has
+  one, `put` takes one and ends its line with `identity-only`. `put role` and `put child` still need a bed and a relationship.
+- `check` judges each mark: a human fails without a compared bed, relationship and moodlet; a pet passes on identity and body plus whatever it has.
+  Per mark: `visitorclear check: compared id=<n> identity=1 beds=n/a (pet) relationships=n/a (pet has none) moodlets=2`. The last line prints
+  `beds=n/a (pet)` when only pets were marked.
 - A clouded home hides its beds, so in a town that was born clouded many candidates are `home-lot-out`. If all are, page a home in before `put`.
 - `census` reasons: the last scan's `household`, `home-off`, `held`, `near`, `view`, `occupied:<blocker>`, `home-gate`, `unreadable`, `wait` (idle time, cooldown,
   live time or hourly cap, not told apart) or `ready`. For `wait` and `ready` the last refusal of that lot is shown instead: `refused:<reason>`. That refusal
@@ -425,3 +428,13 @@ The names and numbers above are examples, not measurements.
 
 Next: repros and queue from the job table of agent 16, build and register the package and asi, `householdexempt` selftest (two rows were added to
 `sites.json`, that test was not run), selftest-all, gate. No runs of this agent are alive.
+
+## Handoff, agent 18 (2026-12-28): pet rule, builds registered
+
+- Selftests: visitorclear OK (134 mutants killed), householdexempt OK (136/136). One stale `sites.json` row (the old recloud skip tally call, class read) was removed.
+- Registered from a0304a4b43, lineage `clouded-lot-visitors`, files in the main checkout's `game-copy`: `ts3fixes.package.clouded-visited-lots-1228b`
+  (sha256 e948f10cf4ab...), `ts3native.asi.clouded-visited-lots-1228b` (d63406b13890...), `ts3native.ini.clouded-visited-lots-1228b` (e9359450c16e...).
+  They replace `ts3fixes.package.clouded-visited-lots-1228`. The asi's version string is still `0.36.376-followfold1224b`: tell it apart by sha256.
+  Agent package: still `follow-up-fold-1224`.
+- `refs-resolve-check`: `build-fixes.ts` skips it when the worktree has no `game-copy`. Run by hand with `--game <main>/game-copy/assemblies`: 0 findings.
+- Left: repros and queue (agent 16's job table), dry run, selftest-all, gate. No game run. No runs of this agent are alive.
