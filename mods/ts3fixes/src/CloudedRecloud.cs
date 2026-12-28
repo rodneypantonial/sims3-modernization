@@ -2889,9 +2889,18 @@ namespace Ts3Fixes
             if (k != null && !k.Replayed && !k.PreStart && lot != null && sCbChecks.Contains(k))
             {
                 k.Replayed = k.Replaying = true; sCdOwn++;   // as CbRunChecks: once, not re-entered on a yield, its objects ours
-                try { k.Dropped = CbDropArchTwins(lot, k.Id); k.ReplayFail = CbWorldStartReplay(lot, k.Flags); CwtReplay(lot); }
-                catch (Sims3.SimIFace.ResetException) { throw; }
-                catch (Exception x) { k.ReplayFail++; DiagLine("recloud save replay threw " + x.GetType().Name + " lot=0x" + id.ToString("X16")); }   // the check still runs
+                try
+                {   // one catch per step: a throw must not skip the others, the check still runs
+                    try { k.Dropped = CbDropArchTwins(lot, k.Id); }
+                    catch (Sims3.SimIFace.ResetException) { throw; }
+                    catch (Exception x) { k.ReplayFail++; DiagLine("recloud save replay twins threw " + x.GetType().Name + " lot=0x" + id.ToString("X16")); }
+                    try { k.ReplayFail += CbWorldStartReplay(lot, k.Flags); }
+                    catch (Sims3.SimIFace.ResetException) { throw; }
+                    catch (Exception x) { k.ReplayFail++; DiagLine("recloud save replay world-start threw " + x.GetType().Name + " lot=0x" + id.ToString("X16")); }
+                    try { CwtReplay(lot); }
+                    catch (Sims3.SimIFace.ResetException) { throw; }
+                    catch (Exception x) { k.ReplayFail++; DiagLine("recloud save replay world-types threw " + x.GetType().Name + " lot=0x" + id.ToString("X16")); }
+                }
                 finally { k.Replaying = false; sCdOwn--; }
             }
             if (k != null && sCbChecks.Remove(k)) { try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } if (s.Ends) MpQueue(k.Id, lot); SmLateRun(k.Id, "finish"); }   // the task may have finished this check in the yield

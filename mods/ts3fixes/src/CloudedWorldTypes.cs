@@ -318,6 +318,7 @@ namespace Ts3Fixes
                     step = "fires";
                     MethodInfo fires = typeof(Lot).GetMethod("RemoveAllFires", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
                     CbInvoke0(lot, fires);   // §165 C
+                    sCwtDone[lot.LotId] = true;   // deletes done: a later throw must not delete newer meteors or fires
                 }
                 step = "CleanUpForMoving";
                 lot.CleanUpForMoving();

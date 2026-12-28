@@ -18,6 +18,8 @@
 - [verified, IL] EA arrival pass: DisposeMeteorShowerRocks filters match ours and it calls CleanUpForMoving (queues ghost interaction). EA does it once per dirty future arrival, not every load. Kept before the write; deferring would save the leftovers for good. CwtReplay now runs once per lot (cwt-once).
 - ae6e360ee: not needed and not to be merged: the replay already runs EA AddInteractionsToDisplayedObject before CbFinish. Same pair is not added twice (Equals = definition + target). A stale pair for the old pedestal instance would double [inferred]; the H3 step drops it (view-once).
 
+- Review fixes: CwtReplay marks the lot done right after its deletes; each replay step in RcSaveFinish has its own catch (ReplayFail). The ResetException rethrow there stays swallowed by RcSavePageInAll on purpose: letting it through would reach the barrier's destroyed-task path (rollback, nothing written).
+
 ## Open
 - v0.3.7 has the same gap (RcSavePageInOne); kCloudedBorn and kCloudedRecloud are false there.
 - No in-game check. builds.json not registered. No gate, selftest-all or queue.

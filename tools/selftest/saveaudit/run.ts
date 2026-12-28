@@ -170,8 +170,8 @@ behaviour('flush-cwt', (body) => g1stubs(body, 'K(1); K(2).PreStart = true; CbSa
 
 // the world-type step runs once per lot and pass: a second page-in (re-cloud) must not destroy newer meteors or fires
 const cwt = fix('CloudedWorldTypes.cs');
-wiring('cwt-once', (s: string) => { const m = method(s, 'static void CwtReplay(Lot lot)'); return m.includes('|| sCwtDone.ContainsKey(lot.LotId)) return;') && m.includes('sCwtDone[lot.LotId] = true;') ? [] : ['CwtReplay must run once per lot']; }, cwt,
-  [['no-guard', swap(cwt, ' || sCwtDone.ContainsKey(lot.LotId)', '')], ['not-marked', swap(cwt, ' sCwtDone[lot.LotId] = true;', '')]]);
+wiring('cwt-once', (s: string) => { const m = method(s, 'static void CwtReplay(Lot lot)'); return m.includes('|| sCwtDone.ContainsKey(lot.LotId)) return;') && m.includes('sCwtReplayed++; sCwtDone[lot.LotId] = true;') && /CbInvoke0\(lot, fires\);[^\n]*\n\s*sCwtDone\[lot\.LotId\] = true;/.test(m) ? [] : ['CwtReplay must run once per lot']; }, cwt,
+  [['no-guard', swap(cwt, ' || sCwtDone.ContainsKey(lot.LotId)', '')], ['not-marked', swap(cwt, 'sCwtReplayed++; sCwtDone[lot.LotId] = true;', 'sCwtReplayed++;')], ['late-mark', swap(cwt, 'sCwtDone[lot.LotId] = true;   // deletes done', '// deletes done')]]);
 
 // a pedestal's stale View pair goes before EA adds the new one (else two "View" entries)
 const rpl = fix('CloudedReplay.cs');
@@ -209,10 +209,10 @@ static class CloudedIc { public static int LotCount(uint a, uint b) { return 0; 
 static class RecloudCore { public static bool SavePageIn(uint s) { return false; } public static List<string> PagedSaveCensus(List<string> a, List<string> b, List<ulong> l) { return a; } }
 static class T {
   static readonly List<CbCheck> sCbChecks = new List<CbCheck>(); static Dictionary<ulong, List<string>> sRcSaved = new Dictionary<ulong, List<string>>(); static Dictionary<ulong, object> sRcSavedPose = new Dictionary<ulong, object>(); static int sCdOwn;
-  static string log = ""; static bool boom;
+  static string log = ""; static bool boom, boomT, boomW;
   static uint Lo(ulong i) { return 0; } static uint Hi(ulong i) { return 0; } static List<string> RcCensus(ulong i, object o) { return new List<string>(); } static object RcPose(ulong i) { return null; }
-  static object CbDropArchTwins(Lot l, ulong i) { return null; }
-  static int CbWorldStartReplay(Lot l, uint f) { log += "R"; if (boom) throw new Exception(); return 0; } static void CwtReplay(Lot l) { log += "W"; }
+  static object CbDropArchTwins(Lot l, ulong i) { if (boomT) throw new Exception(); return null; }
+  static int CbWorldStartReplay(Lot l, uint f) { log += "R"; if (boom) throw new Exception(); return 0; } static void CwtReplay(Lot l) { log += "W"; if (boomW) throw new Exception(); }
   static void CbFinish(CbCheck k, Lot l) { log += k.Replaying ? "!" : "F" + k.ReplayFail; }
   static void SgFinishThrew(CbCheck k, Exception x) {} static void MpQueue(ulong i, Lot l) {} static void SmLateRun(ulong i, string s) {} static void DiagLine(string s) {}
   static long CbNowUs() { return 0; }
@@ -221,10 +221,14 @@ static class T {
     RcSaveIn s = new RcSaveIn(); s.K = k; s.Lot = new Lot(); s.R = new RcLot(); RcSaveFinish(s); return log + (sCbChecks.Count + sCdOwn); }
   static int Main() {
     if (Run(false, false) != "RWF00" || Run(true, false) != "F00" || Run(false, true) != "F00") return 1;
-    boom = true; return Run(false, false) == "RF10" ? 0 : 2;
+    boom = true; if (Run(false, false) != "RWF10") return 2;
+    boom = false; boomT = true; if (Run(false, false) != "RWF10") return 3;
+    boomT = false; boomW = true; return Run(false, false) == "RWF10" ? 0 : 4;
   }
 }`, finish, [
-  ['no-replay', swap(finish, 'k.ReplayFail = CbWorldStartReplay(lot, k.Flags); CwtReplay(lot);', '')],
+  ['no-replay', swap(finish, 'try { k.ReplayFail += CbWorldStartReplay(lot, k.Flags); }', 'try { }')],
+  ['twins-skips-rest', swap(finish, 'k.ReplayFail++; DiagLine("recloud save replay twins', 'throw; DiagLine("recloud save replay twins')],
+  ['cwt-escapes', swap(finish, 'k.ReplayFail++; DiagLine("recloud save replay world-types', 'throw; DiagLine("recloud save replay world-types')],
   ['twice', swap(finish, '!k.Replayed && !k.PreStart', '!k.PreStart')],
 ]);
 
