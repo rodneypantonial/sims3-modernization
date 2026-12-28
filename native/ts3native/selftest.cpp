@@ -2552,6 +2552,19 @@ static void TestSaveKeep(int which) {
         const HANDLE h = FindFirstFileW(p, &f);
         assert(h != INVALID_HANDLE_VALUE && SvKeeps(old) == 0);
         FindClose(h);
+    } else if (which == 13) {  // cut off copy, then the player puts an OLDER .keep back: .backup, the newest good save, stays
+        const u64 old = SvHash(L"Saves\\Foo.sims3");
+        wchar_t dir[MAX_PATH], keep[MAX_PATH];
+        swprintf_s(dir, L"%s\\Saves\\Foo.sims3", g_sv);
+        swprintf_s(keep, L"%s\\Saves\\Foo.sims3.keep-20200101-000000", g_sv);
+        swprintf_s(p, L"%s\\Saves\\Foo.sims3.backup", g_sv);
+        assert(CopyTree(p, keep));
+        g_svCopyFail = g_svCrash = true;
+        SvCrashSave();
+        g_svCopyFail = g_svCrash = false;
+        RemoveTree(dir);
+        assert(CopyTree(keep, dir));
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0 && SvKeeps(old) == 1);
     } else if (which == 11 || which == 12) {  // a cut off copy, then the player puts the good save back: a normal save again
         const u64 old = SvHash(L"Saves\\Foo.sims3");
         g_svCopyFail = g_svCrash = true;

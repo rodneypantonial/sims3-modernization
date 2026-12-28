@@ -1040,7 +1040,7 @@ static DWORD __fastcall SaveBackupHook(void* lsm, void*, const wchar_t* name) {
     QueryPerformanceCounter(&t0);
     DWORD r;
     const bool hadJob = g_sjActive;
-    const bool bakFree = SwBackupFree(g_swNhd);
+    bool bakFree = SwBackupFree(g_swNhd);
     wchar_t dir[MAX_PATH];
     WCpy(dir, g_swNhd);
     CutLast(dir);
@@ -1050,6 +1050,14 @@ static DWORD __fastcall SaveBackupHook(void* lsm, void*, const wchar_t* name) {
         SwKeptGood(dir, half);
         g_st.backup = UsSince(t0);
         return 1;
+    }
+    // after a cut off copy the player put an older .keep back: .backup is then the newest good save, renamed before the game writes over it
+    SwHalfMark cut;
+    wchar_t bak[MAX_PATH];
+    if (bakFree && g_swNhd[0] && SwHalfRead(dir, &cut) && !cut.hash && PathFmt(bak, L"%s.backup", dir) &&
+        GetFileAttributesW(bak) != INVALID_FILE_ATTRIBUTES && !SwSame(dir, bak) && SwEqualsKept(dir)) {
+        SwAfterFailedCopy(g_swNhd);  // renamed, or marked so this and later saves leave it alone
+        bakFree = SwBackupFree(g_swNhd);
     }
     if (!bakFree) {  // the only good copy stays: the old target is copied aside and the game is told the backup worked
         SwKeepAside(g_swNhd);
