@@ -2513,6 +2513,8 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 
 ## Where things stand
 
+- 2026-12-28 route frames D4 (`bugfix/route-frames-d4-1228`, docs/handoff/route-frames-d4-1228.md, selftest only, NOT RUN, needs fold): no class of ours in these frames during a route plan or a sleeping call (stew, street-job case, sink join, stair plan, private-eye break-in, fire tile pick); one transient restart at load for changed bodies.
+
 - 2026-12-28 trip short wait (`bugfix/trip-short-wait-1228`, docs/1073, selftest only, NOT RUN, needs fold): a stuck lot no longer holds a trip. Queue `trip-short-wait-1228` not pinned. Open for the merger: one in-use placeholder may be doubled by the trip-home hold, not proven harmless.
 
 - 2026-12-24 household leftovers (`feature/household-leftovers-1224`, needs fold): only household-owned things hold a lot; `cloudedleftovers` (default ON) returns them and deletes its trash (docs/2016 part 3). Built; targeted selftests only, last `selftest-all` not green, gate not run; **not run in game**; queue `household-leftovers-1224` not armed.
