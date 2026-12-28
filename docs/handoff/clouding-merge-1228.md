@@ -166,3 +166,19 @@ bugfix/trip-return-hold-1228 (tip 1ccb825d2) has 26 commits after 8b70368b62 (tr
   houseboatgangwayrescue, clearnpc, directsave.
 - Not done: selftest-all, gate, mutants, game run, push, builds.json rows for this head.
 - To merge: 6a change (14ff6b8c9), 6b, trip hold port, kept bodies, freeze parts.
+
+## Part 10 (2026-12-28): kept v0.3.7 bodies merged (not pushed)
+- 90c8cf43d keep-v037-bodies-1228 4f97e8191 (PLAN.md, docs/index.md: both sides).
+- 7d65f3255: hookbodies found two more changed bodies, both kept as released instead of accepted: RoutableHook_v037 (v0.3.7),
+  WriteHook_v037 (v0.3.6 and v0.3.7). No new hookbodies acceptance line. oldframes: CbTask.Simulate lines for all three
+  releases (SaveRun Sleep to SaveSleep; plain Task, never written); unused AsyncKindStart@v0.3.5 line removed.
+- Commit after this text: WriteHook_v037 listed in waitinglocals known-offenders.txt beside WriteHook (same frame);
+  householdexempt sites.json has a second MoveOutOrig site (kept MoveOutHook_v037).
+- Review of BEp4DsHook.RouteHook_v036: body equal to v0.3.6 and v0.3.7 (their class is identical), so it covers both. Allow line
+  matches the code (rd is assigned only after the loop; the live hook builds it in DsPoolRoute). Its "refused at save" part
+  rests on docs/51 I-881-1 (read in code, not run).
+- hookbodies and oldframes PASS for v0.3.5, v0.3.6, v0.3.7. saveaudit, waitinglocals, lifestagefix, householdexempt exit 0.
+  ts3fixes built: build/steam167, build/ea169 rc 0. build-fixes checks refs against 1.67 also for the EA build; run by hand
+  with --game game-copy/assemblies-ea169: 0 unresolved, exit 1 for the known ForceWitchWandsHandlers.cs:151 lookup.
+- Not done: selftest-all, gate, mutants, game run, push, builds.json rows, native build (no native change).
+- To merge: 6a change (14ff6b8c9), 6b, trip hold port, replay fix, route-frames, freeze parts.
