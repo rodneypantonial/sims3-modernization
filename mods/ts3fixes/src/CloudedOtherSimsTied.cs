@@ -41,7 +41,7 @@ namespace Ts3Fixes
         {
             Situation job = ServiceSituation.FindServiceSituationInvolving(s);
             foreach (Situation x in s.Autonomy.SituationComponent.Situations)
-                if (x != null && OtherSimsMoverCore.SituationHolds(job != null && (x == job || x.Root == job), x is GroupInteractionSituation)) return true;
+                if (x != null && OtherSimsMoverCore.SituationHolds(x == job, x is GroupInteractionSituation)) return true;
             return job == null && DhKeeps(s);   // a situation that names the Sim without listing it
         }
 

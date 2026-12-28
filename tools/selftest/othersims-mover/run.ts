@@ -32,7 +32,7 @@ const inTied: Row[] = [
   ['no household holds', 'if (d == null || hh == null) return OtherSimsMoverCore.Tie(true,'], ['a tie holds', 'if (tie != null) return OsHold('],
   ['linked', 'HhLinkedNpc(s, s.CurrentInteraction), OsInSituation(s), TieGuest(s, d, hh), TiePhone(hh)'],
   ['queued, opportunity, pregnant', 'OsQueuedOnHousehold(s), FqOppTie(hh, s), d.IsPregnant)'],
-  ['naming situation', 'return job == null && DhKeeps(s);'], ['queue target', 't != s && IsPlayerSim(t)) return true;'],
+  ['own service job', 'SituationHolds(x == job, x is GroupInteractionSituation)) return true;'], ['naming situation', 'return job == null && DhKeeps(s);'], ['queue target', 't != s && IsPlayerSim(t)) return true;'],
 ];
 const source = (m: string, t: string): string[] => [
   ...inMover.filter(r => !code(m).includes(r[1])).map(r => r[0]), ...inTied.filter(r => !code(t).includes(r[1])).map(r => r[0]),
