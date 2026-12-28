@@ -92,3 +92,10 @@ auto-merge takes it in CloudedTravelHold.cs, but test stubs conflict (saveaudit,
 sides' members, use the target's Hold/Yield form. Compile the merged tree before calling it done.
 CloudedTravelHold.cs, two hunks: (1) ThOnce: keep `finally { SaveRun.Back(held); }` closing the try, then `SgTripLoss();`;
 (2) ThWait loop: keep our `sThAsked = true` line, then the target's `SaveSleep(0);`. All other product files auto-merge.
+
+## Progress (2026-12-28, sixth agent, stopped at the context cap)
+The three "did not start" notices are gone: a town move is never cancelled (docs/1001 11.1). Trip with a failed safety copy: already
+right. travelhold, savebarrier (8/8, 36/36, 84/84), saveguard, saveaudit, householdexempt (136/136) pass singly. ts3fixes builds
+for 1.67 and EA 1.69 (not registered). Left, hand mutants only: the hold-off trip home one (CloudedTravelHold.cs ThHomeAsk), the
+separate save "move's second try claims a failed copy" one, and the three new ones in MoveHook / MoveRedo.
+Not looked at: ThSay "The trip home did not start ..." (CloudedTravelHold.cs ~235, ~242), judge against warn-don't-interrupt.
