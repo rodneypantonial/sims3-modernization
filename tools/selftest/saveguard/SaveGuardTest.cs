@@ -115,7 +115,7 @@ namespace Ts3Fixes
         static List<ulong> CiUrnLots() { return new List<ulong>(Graves); }
         static bool HhLot, Saving;   // docs/1074 repair stubs
         static bool RkHouseholdLot(Lot lot, Household hh) { return HhLot; }
-        static bool RkExemptSimOn(Lot lot) { return false; }
+        static bool SimOn; static bool RkExemptSimOn(Lot lot) { return SimOn; }
         static bool SaveInProgress() { return Saving; }
         static bool CiUrnsHeld(ulong id) { return Graves.Contains(id); }
         static void CiUrnsBack(ulong id, bool isIn) { if (GraveThrows) { GraveThrows = false; throw new InvalidOperationException(); } Back.Add(isIn ? id : id + 1000); if (!Stuck.Contains(id)) Graves.Remove(id); }
@@ -963,7 +963,7 @@ namespace Ts3Fixes
         // docs/1074: repair from an older page
         static void RepairCases()
         {
-            RuleReset(); SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); HhLot = false; bool was = sSaveBarrier; sSaveBarrier = false;
+            Household.ActiveHousehold = new Household(); RuleReset(); SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); HhLot = false; bool was = sSaveBarrier; sSaveBarrier = false;
             SgPageInEnd(K(10, 3), -4); How.Clear(); SgRepairScan(); Ok(How.Count == 1, "repair: a refused page is tried by the scan");
             SgRepairSwitch(10); Ok(CloudedIc.Used == 1, "repair: switched to the older page");
             SgRepairSwitch(10); Ok(CloudedIc.Used == 2, "repair: the second page-in of the same load is switched too");
@@ -1031,6 +1031,15 @@ namespace Ts3Fixes
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; CloudedIc.Older = -4; SgPageInEnd(K(10, 3), -4); Notices.Clear();
             for (int i = 0; i < 6; i++) { SgRepairSwitch(10); SgBackoff(10); } CloudedIc.Cur = -4; sCbBackoff.Clear(); SgRepairScan();
             Ok(!sSgRepair[10] && CbBackedOff(10) && !Told("could not be restored"), "repair: separate counts for the two locked pages"); CloudedIc.Older = 4;
+            // no active household, or a household Sim passing by: the only try is kept and the lot is repaired once that is over
+            foreach (bool noHh in new[] { true, false })
+            {
+                SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); Notices.Clear(); How.Clear(); sCbBackoff.Clear();
+                if (noHh) { Household.ActiveHousehold = null; HhLot = true; } else SimOn = true;
+                SgRepairScan(); bool waited = How.Count == 0 && !sSgRepair[10] && !Told("not restored automatically");
+                Household.ActiveHousehold = new Household(); HhLot = false; SimOn = false; sSgRepairHeld.Clear(); SgRepairScan();
+                Ok(waited && How.Count == 1, "repair: a passing state does not use up the try, " + (noHh ? "no household" : "Sim on the lot"));
+            }
             // the older page lists more than loaded (native -21, the row ends): the next save warns and copies, never refuses
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10);
             CbCheck part = K(10, 30); Count = 3; CloudedIc.Marks.Clear(); SgPageInEnd(part, -21); sCbChecks.Add(part); SgJudge(part, null, null, 0);

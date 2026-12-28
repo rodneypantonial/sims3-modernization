@@ -264,7 +264,7 @@ namespace Ts3Fixes
             foreach (SgEntry e in sSgShort) if (e.Id == id) e.Kept += name;
         }
         public delegate uint SgWriteFn();
-        static void SgShortReset() { sSgRepair.Clear(); sSgRepairWait.Clear(); sSgRepairTries.Clear(); sSgRepairWaits.Clear(); sSgRepairDue.Clear(); sSgRepairDueWait.Clear(); sSgRepairTold.Clear(); sSgRepairLocked.Clear(); sSgFromOlder.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
+        static void SgShortReset() { sSgRepair.Clear(); sSgRepairHeld.Clear(); sSgRepairWait.Clear(); sSgRepairTries.Clear(); sSgRepairWaits.Clear(); sSgRepairDue.Clear(); sSgRepairDueWait.Clear(); sSgRepairTold.Clear(); sSgRepairLocked.Clear(); sSgFromOlder.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
 
         // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
         // file that has them whole. Also when their row has ended. Nothing brings their scripts back before the world is loaded again, so
@@ -514,12 +514,14 @@ namespace Ts3Fixes
         }
         static string SgOne(ulong id) { List<ulong> l = new List<ulong>(); l.Add(id); return SgLotNames(l); }
 
+        static readonly Dictionary<ulong, long> sSgRepairHeld = new Dictionary<ulong, long>();   // gate says wait: asked again after 5 s, others go first
+
         static int SgRepairGate(ulong id)
         {
             try
             {
                 Lot lot = LotManager.GetLot(id);
-                return CloudedSaveGuardCore.RepairGate(Instantiator.kCloudedLotRepair, lot != null, lot == null || RkHouseholdLot(lot, Household.ActiveHousehold), lot == null || RkExemptSimOn(lot), CiUrnsHeld(id));
+                return CloudedSaveGuardCore.RepairGate(Instantiator.kCloudedLotRepair, lot != null && Household.ActiveHousehold != null, lot == null || RkHouseholdLot(lot, Household.ActiveHousehold), lot == null || RkExemptSimOn(lot), CiUrnsHeld(id));
             }
             catch (Exception x) { SgThrew(id, "repair gate", x); return CloudedSaveGuardCore.kRepairKeep; }
         }
@@ -527,12 +529,14 @@ namespace Ts3Fixes
         static void SgRepairScan()
         {
             if (sSgRepair.Count == 0 || sSaveBarrier || SaveInProgress()) return;
-            ulong id = 0;
-            foreach (KeyValuePair<ulong, bool> p in sSgRepair) if (!p.Value && !(sSgRepairWait.ContainsKey(p.Key) && CbBackedOff(p.Key))) { id = p.Key; break; }
+            ulong id = 0; long until;
+            foreach (KeyValuePair<ulong, bool> p in sSgRepair) if (!p.Value && !(sSgRepairWait.ContainsKey(p.Key) && CbBackedOff(p.Key)) && !(sSgRepairHeld.TryGetValue(p.Key, out until) && CbNowUs() < until)) { id = p.Key; break; }
             if (id == 0) return;
             int gate = SgRepairGate(id);
             if (gate == CloudedSaveGuardCore.kRepairOff) return;
             if (CbIndex(id) < 0) { sSgRepair[id] = true; return; }   // in already
+            // mutant: ["a passing state uses up the only try", "if (gate == CloudedSaveGuardCore.kRepairWait)", "if (false)"]
+            if (gate == CloudedSaveGuardCore.kRepairWait) { sSgRepairHeld[id] = CbNowUs() + 5000000L; return; }
             // rc -4 is also a missing or locked file and a changed world source: only a page read as damaged is repaired or named
             int cur = CloudedIc.Mark(26, Lo(id), Hi(id), 0, 0, 0, 0);
             // locked at the moment of a retry: a try like the others, with its own wait since nothing is loaded here

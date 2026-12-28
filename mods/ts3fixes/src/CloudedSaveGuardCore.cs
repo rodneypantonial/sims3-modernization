@@ -369,11 +369,14 @@ namespace Ts3Fixes
         // docs/1074: may a lot with a damaged page load an older page of it on its own. Keep = only a notice (household, selected Sim,
         // unknown scope, held urns that may be missing from the older page)
         // mutant: ["a household lot is repaired unasked", "|| household ||", "||"]
-        public const int kRepairOff = 0, kRepairKeep = 1, kRepairGo = 2;
+        public const int kRepairOff = 0, kRepairKeep = 1, kRepairGo = 2, kRepairWait = 3;
         public static int RepairGate(bool on, bool lotKnown, bool household, bool exemptSim, bool urnsHeld)
         {
             if (!on) return kRepairOff;
-            return !lotKnown || household || exemptSim || urnsHeld ? kRepairKeep : kRepairGo;
+            // wait = the try is not used up. lotKnown: the lot and the active household are both there; an exempt Sim may only be passing
+            // shortcut: an exempt Sim who lives on a lot that is not the household's waits silently, say it if that is ever seen
+            if (!lotKnown) return kRepairWait;
+            return household || urnsHeld ? kRepairKeep : exemptSim ? kRepairWait : kRepairGo;
         }
         // temporary refusals (busy, not ready, no world, lot not found, a -7 wait, package not opened): the one try is not used up
         public static bool RepairRetry(int rc) { return rc == -2 || rc == -3 || (rc <= -5 && rc >= -8) || rc == -13; }
