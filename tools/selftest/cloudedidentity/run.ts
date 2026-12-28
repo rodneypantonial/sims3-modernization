@@ -133,13 +133,16 @@ need.push([src('CloudedIdentityUrn.cs'), 'UdOn(), CiRelPlayer(d));', '§135 re-c
 // docs/389 S3 (r1f): per-type caches and sets, same answers
 const cen = src('CloudedCensus.cs');
 need.push(
+  [glue, 'CiWalk late = new CiWalk(lot, true); late.Step(long.MaxValue);', 'sliced walk: the Sims that could gain a reference are walked again at the commit'],
+  [glue, 'foreach (string k in late.Hits) if (!w.Hits.Contains(k)) w.Hits.Add(k);', 'sliced walk: a late reference reaches CiRelease'],
+  [glue, 'w.Refuse = late.Refuse;', 'sliced walk: a late household reference refuses'],
   [glue, 'sCiMarkSet[lot] = set;', 'S3 mark ids also kept as a set'],
   [glue, '!sCiMarkSet.TryGetValue(lot.LotId, out ids) || !ids.ContainsKey(id)) return;', 'S3 destroy test by set'],
   [glue, 'static void CiMarkClear() { sCiMark.Clear(); sCiMarkSet.Clear();', 'S3 mark set cleared with the mark'],
   [glue, 'foreach (FieldInfo f in RecloudCore.Fields(t)) if (!CloudedIdentityCore.LeafOnlyField(f.FieldType)) fs.Add(f);', 'S3 walk fields: Fields order, leaf-only fields out'],
-  [glue, 'CiStep(lot, v, depth, wt.Bcl ? via : wt.Keys[k], player, hits, seen, q, ref refuse);', 'S3 walk keys from the type cache'],
+  [glue, 'CiStep(lot, v, depth, wt.Bcl ? via : wt.Keys[k], player, Hits, seen, q, ref Refuse);', 'S3 walk keys from the type cache'],
   [glue, 'w.Bcl = t.IsArray || t.Namespace != null && t.Namespace.StartsWith("System");', 'S3 BCL verdict as before, per type'],
-  [glue, 'finally { CiCost("ciwalk", lot, nodes, reads, CbNowUs() - t0); }', 'S3 R2 walk cost line'],
+  [glue, 'if (done) { CiCost("ciwalk", lot, nodes, reads, us);', 'S3 R2 walk cost line'],
   [glue, 'if (sCiCostLines >= 200) return;', 'S3 R2 cost lines capped at 200'],
   [cen, 'if (!CldKnownAsm(g.GetType())) { key =', 'S3 CldPinOf assembly verdict per type'],
   [cen, 'sCldKnownAsm[t] = k = Array.IndexOf(kCldGameplay, t.Assembly.GetName().Name) >= 0;', 'S3 same assembly rule'],

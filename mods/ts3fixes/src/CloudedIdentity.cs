@@ -376,6 +376,14 @@ namespace Ts3Fixes
         {
             if (!CiOn()) return null;
             if (w == null) { w = new CiWalk(lot); w.Step(long.MaxValue); }   // no sliced walk: the whole walk in this step
+            else if (w.Refuse == null)
+            {
+                // docs/12387: the sim ran between the slices; a reference gained after its visit is in no change stamp, so walk
+                // those Sims again in this step. A new hit joins the old ones: CiRelease refuses it unless it is catalogued.
+                CiWalk late = new CiWalk(lot, true); late.Step(long.MaxValue);
+                w.Refuse = late.Refuse;
+                foreach (string k in late.Hits) if (!w.Hits.Contains(k)) w.Hits.Add(k);
+            }
             string refuse = w.Refuse;
             List<string> hits = w.Hits;
             if (refuse != null) { sCiRefused++; CbDiag("clouded-ids: refused lot=0x" + lot.LotId.ToString("X16") + " " + refuse); return refuse; }
@@ -518,12 +526,15 @@ namespace Ts3Fixes
             readonly Dictionary<ulong, bool> keep;   // RkKeptRef reads a static: another op between two slices must not change it
             int nodes, steps; long reads, us, maxUs;
 
-            public CiWalk(Lot l)
+            public CiWalk(Lot l) : this(l, false) { }
+
+            // recheck: only the descriptions that can have gained a reference while the sliced walk ran (RecloudCore.Recheck)
+            public CiWalk(Lot l, bool recheck)
             {
                 lot = l; keep = sRkKeep;
                 List<object[]> seeds = new List<object[]>();
                 foreach (SimDescription d in SimDescription.GetSimDescriptionsInWorld())
-                    if (d != null) seeds.Add(new object[] { d, 0, "SimDescription", CiPlayer(d) });
+                    if (d != null && (!recheck || RecloudCore.Recheck(CiPlayer(d), d.CreatedSim != null))) seeds.Add(new object[] { d, 0, "SimDescription", CiPlayer(d) });
                 it = RecloudCore.RootWalk<object[]>(seeds, Node);
             }
 

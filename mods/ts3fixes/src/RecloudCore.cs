@@ -712,6 +712,11 @@ namespace Ts3Fixes
             return simsNow != simsThen ? "the Sim descriptions" : null;
         }
 
+        // docs/12387: whose description is walked again at the commit: household / selected / unknown scope, and every Sim that
+        // is instantiated (its scripts ran between the slices). shortcut: an offline NPC description is not re-read; re-walking
+        // all is the 679 ms frame again, upgrade if a run logs a dangling reference held by one.
+        public static bool Recheck(bool player, bool instantiated) { return player || instantiated; }
+
         // the stage line of RcSliceEnd (what the 173.8 ms tick was spent on); static = "deferred" (scan resumes in slices) or "sync"
         public static string EndLine(ulong lot, double ringMs, double bornMs, double staticMs, bool deferred, double tokMs, double restMs)
         {

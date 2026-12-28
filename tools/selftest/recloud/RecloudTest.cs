@@ -370,6 +370,19 @@ static class RecloudTest
         Chk(RecloudCore.SliceMore(0, RecloudCore.kSliceBudgetUs, 1) && !RecloudCore.SliceMore(RecloudCore.kSliceBudgetUs, RecloudCore.kSliceBudgetUs, 1) && RecloudCore.SliceMore(9999, 10000, 1) && !RecloudCore.SliceMore(10000, 10000, 1), "slice: work until the budget is used");
         Chk(RecloudCore.SliceMore(16000, 10000, 0) && !RecloudCore.SliceMore(16000, 10000, 1), "slice: one object per step even when the absorb used the budget (c1207r2f stall)");
         Chk(RecloudCore.kSliceBudgetUs >= 2000 && RecloudCore.kSliceBudgetUs + 2700 <= 8000, "slice: budget plus one average Destroy within 8 ms");
+        {   // docs/12387: a reference appears on an already walked Sim mid-slice; the walk at the commit finds it (the lot stays in)
+            string[] late = new string[2];
+            RecloudCore.WalkNode<int> see = delegate(int s, System.Collections.Generic.Queue<int> q) { if (late[s] != null) late[s] += "!"; return true; };
+            IEnumerator<bool> walk = RecloudCore.RootWalk<int>(new int[] { 0, 1 }, see);
+            long now = 0;
+            Chk(!RecloudCore.WalkStep(walk, 1, delegate { return ++now; }), "sliced walk: pauses after the first Sim");
+            late[0] = "ref";
+            Chk(RecloudCore.WalkStep(walk, long.MaxValue, delegate { return ++now; }) && late[0] == "ref", "sliced walk alone misses the late reference");
+            RecloudCore.WalkStep(RecloudCore.RootWalk<int>(new int[] { 0, 1 }, see), long.MaxValue, delegate { return ++now; });
+            Chk(late[0] == "ref!", "the walk at the commit sees it");
+            Chk(RecloudCore.Recheck(true, false) && RecloudCore.Recheck(false, true) && !RecloudCore.Recheck(false, false), "recheck: household / unknown scope and instantiated Sims");
+            Chk(RecloudCore.WalkStale(5, 5, 9, 9) == null && RecloudCore.WalkStale(5, 6, 9, 9) != null && RecloudCore.WalkStale(0, 0, 9, 9) != null && RecloudCore.WalkStale(5, 5, 9, 10) != null, "lot change, unreadable stamp or new Sim set: stale");
+        }
         {   // docs/384 §4.1 r2j absorb index: every dead one taken once, the live ones stay, none tested again once taken
             List<int> live = new List<int>(new int[] { 1, 2, 3, 4, 5, 6 }), taken = new List<int>();
             Predicate<int> dead = delegate (int v) { return v % 2 == 0 || v == 5; };
