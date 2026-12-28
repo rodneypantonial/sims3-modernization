@@ -15,15 +15,21 @@ uncommitted selftest edits in save-join-1228; merge its commits before building 
    Merge that head, add to `TestSaveKeep` (selftest.cpp): id 3 with the target folder there = refused, id 4 = 1, folder unchanged;
    id 3 with no folder = written, id 4 = 0; the arm holds for one write only. Then build and run `--savekeep`.
 3. SaveOverlapTest.cs has a stub `SgNotWritten` (says kSgNotSaved); its cases do not exercise the real one.
-4. Direct `SaveGame` (other mod) has no retry (design table row 4), not built, the player is told "not saved" (tested). Missing:
-   - `SaveGameHook` (CloudedBorn.cs) holds `info`; it would need a second `SaveGameOrig` with
-     `LoadSaveManager.CreateLoadSaveFileInfo(<free name>.sims3)` (exists in ScriptCore, 1.69 IL), disposed after use.
-   - That second write must be its own `SbRun` (new `SaveRun`, the new-name check armed, up to 3 names): the running one is bound to the old name.
-   - Which fields of the caller's `info` EA expects on the new one, and whether `SaveName` / `LoadFileName` must follow, are not read yet.
-   - `SaveGameHook`'s body is a frame saves can hold a sleeping Sim in (SsRemap, IL checksum, docs/1021 §5): if it changes, check
-     whether the released body has to be kept as a `_v0xx` copy.
+4. Closed, nothing built: no player path in EA's game reaches a direct `SaveGame` (a call outside SaveHook).
+   - `LoadSaveManager.SaveGame` has one caller, `OptionsModel.SaveGameSynchronous` (the method SaveHook replaces), in 1.67 and 1.69
+     [V: IL of ScriptCore, GameplaySystems and GameplayObjects; SimIFace method bodies scanned, it only forwards; UI and StoreObjects do
+     not name both the class and the method].
+   - `SaveGameSynchronous` is called only by `OptionsModel.SaveGame` and `SaveGameTask` [V, both editions]. The player's ways in all go
+     through `OptionsModel.SaveGame` [V, 1.69]: InWorldState PromptedSave / PromptedQuit / ExitToMainMenu(NoCancelLogout),
+     QuitToWindowsAndSave, AutoSave, LiveModeState, Passport and PassportModel SaveWhenModalExits, MovingWorldUtil.SaveGameForWorldMove.
+   - NRaas Saver and Traveler use `OptionsModel.SaveGame` too [V, source]. Only another mod calling `LoadSaveManager.SaveGame` itself is
+     left: told "not saved", the old save untouched (tested).
+   - Different case, still open: SaveHook runs but a world change is on (`WorldChange`), so no retry, told only. Whether a player can
+     save then with a locked file was not checked.
 5. `SaveSwKeep` arm can be consumed by another save's info step if one slips between arm and write (not seen possible on the sim thread).
 6. Move: brief said "goes ahead unsaved with the notice", design says new name. Built: new name first, unsaved only if that fails.
    A retry whose write fails for another reason (full disk) also clears the move mark, so the move goes on.
+   Fixed 2026-12-28 (3529d08b1): the copy fails and then the first write under the new name fails (full disk): the mark is cleared there too.
+   Not changed: a town move whose old save was copied fine and whose normal write fails (full disk) is still stopped, by reading only.
 7. Mutation markers added have not been run. Compile 1.67 and 1.69, savebarrier, saveguard, directsave: PASS.
 8. saveguard now expects "new name, else told" in NotOver and three cases; SgNotWritten also needs CloudedSaveGuardCore.Separate.

@@ -126,6 +126,6 @@ town and a load of both files; the same with the snapshot forced to fail and a d
   unsaved with the notice.
 - A retry name is never the refused one. "Exists" is checked by `SepName` and again in native's info step (op 13 id 3 / 4,
   `SwTargetThere`); a taken name is tried up to 3 times.
-- Not built: the retry for a direct `SaveGame` from another mod (second `SaveGameOrig` in the forwarder hook); decisions 2 and 3.
+- Not built: the retry for a direct `SaveGame`: only another mod can make that call (evidence: handoff save-separate-1228, point 4); decisions 2 and 3.
 - Tests: tools/selftest/saveguard (`LockedOld`, `BackstopCases`), each new branch has a mutant that fails them. The native half
   (op 13 id 3 / 4) is only modelled there, no native selftest yet (handoff save-separate-1228). Nothing run in game.
