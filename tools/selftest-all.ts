@@ -652,7 +652,8 @@ const TIMEOUT_S: Record<string, number> = {
   'tools/selftest/cloudinggates/run.ts': 240, // ~25 s alone: one csc compile + run per mutant (53 with S4), slower under load
   'tools/selftest/farsimshells/run.ts': 600, // csc per core mutant: 204 mutants over 8 areas, ~4 min alone (docs/393 gap 9), slower under load
   'tools/selftest/alarmcarryshell/run.ts': 180, // csc per batch of mutants: 241 mutants, each in its own process, 42 s under the core cap
-  'tools/selftest-all.ts': 240, // its self-check runs 8 child runs of itself end to end (~70 s alone)
+  'tools/selftest-all.ts': 900, // its self-check runs 8 child runs of itself end to end: 270 s (master) and 419 s measured beside other agents (2026-12-28)
+  'tools/harness/test-audit.ts': 300, // self-check: 123-126 s measured beside other agents (2026-12-28), past the 60 s default
   'tools/harness/queue-wiring-selftest.ts': 420, // two queue.ts --dry-run passes: ~140 s alone on master 12-12 (TIMEOUT at 180 s under load), 3x headroom
   'tools/harness/machine-load.ts': 180, // 33 s of samples, then up to 90 s more for the first row on a loaded machine
   'tools/harness/rewind-smoke.ts': 300, // two cl builds + ~25 toy processes (its own build.cmd spawn stops at 280 s)
