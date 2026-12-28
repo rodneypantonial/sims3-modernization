@@ -3,12 +3,11 @@
 // mutant: ["a trip leaves with a lot out", "if (!held)", "if (false)"]
 // mutant: ["a refusal for another reason counts as ok", "== kThDry;", "!= 11;"]
 // mutant: ["a throwing attempt ends the hold", "ThLog(\"attempt threw \" + x.GetType().Name + \": \" + x.Message); return false;", "throw;"]
-// mutant: ["a hold that threw stops the trip", "return true; }", "return false; }"]
+// mutant: ["a hold that threw stops the trip", "x.Message); return true; }", "x.Message); return false; }"]
 // mutant: ["a throw lets the trip home go", "ThLog(\"STUCK travel home threw \"", "HomeOrig(); ThLog(\"STUCK travel home threw \""]
 // mutant: ["edit town leaves with a lot out", "{ ThEditStays(); return; }", "{ ThEditStays(); }"]
 // mutant: ["edit town stays without its exit button", "m.Invoke(puck, new object[] { false });", ""]
 // mutant: ["edit town stays without its height map", "if (h != null) h.SetValue(null, true);", ""]
-// mutant: ["a stuck trip home leaves re-clouding frozen", "if (!SbBusy()) SaveThaw();   // the town plays on", ""]
 // mutant: ["a cancelled trip leaves re-clouding frozen", "if (!go && !SbBusy()) SaveThaw();", ""]
 // mutant: ["a refused town move goes on", "if (!cancel || saved)", "if (true)"]
 // mutant: ["the town move stays requested", "GameStates.WorldMoveRequested = false;", ""]
@@ -18,7 +17,11 @@
 // mutant: ["a refused trip home can never be asked for again", "TravelUtil.PlayerMadeTravelRequest = false;", ""]
 // mutant: ["the flag stays after a refused trip home", "finally { if (!go) ThHomeOff(); }", "finally { }"]
 // mutant: ["the flag stays after a throw", "{ ThHomeOff(); ThLog(", "{ ThLog("]
-// mutant: ["giving up is silent", "round == 1 || wait < 0", "round == 1"]
+// mutant: ["a stuck hold keeps the long save wait", "if (step == CloudedTravelHoldCore.kGo) CloudedCore.TripWait = false;", "CloudedCore.TripWait = false;"]
+// mutant: ["a pending drop is not progress", "if (RcDropPending(id) && !RcDropStuck(id)) stamp = CbNowUs();", ""]
+// mutant: ["a swept trip keeps the short wait", "CloudedCore.TripWait = false;   // the trip that froze", "// the trip that froze"]
+// mutant: ["a thrown edit town keeps the short wait", "{ CloudedCore.TripWait = false; if (!SbBusy()) SaveThaw(); }", "{ if (!SbBusy()) SaveThaw(); }"]
+// mutant: ["the hold waits the long save wait", "CloudedCore.TripSign = ThTripSign; CloudedCore.TripStart();   // short page-in wait", ""]
 // mutant: ["a lot without scripts does not hold the trip", "SgOutCount() != 0 || sSgNoScript.Count > 0 || ", "SgOutCount() != 0 || "]
 // mutant: ["a lot without scripts is not counted as left", " + sSgNoScript.Count + ", " + "]
 // mutant: ["a trip refused by EA is silent", "\"refused \" + BoardRefusal(sims, world)", "\"refused\""]
@@ -41,9 +44,9 @@ namespace Ts3Fixes
     // - a stuck lot or a failed check: a notice and the trip goes (Rodney 2026-12-27); only the urn check still holds one
     // - trip out (vacation, university, future): TravelUtil.FinalBoardingCall; held = false = EA's own cancel (message, refund)
     // - town move: its save becomes refusable (SbRun), MovingWorldUtil.TriggerTravelToOtherWorld then cancels the move
-    // - trip home: GameStates.ReturnFromVacationWorld, before EA changes anything; a stuck lot = the household stays, a notice, two more
-    //   rounds a minute apart (a death or the end of a term asks only once), then nothing until the next request. EA's callers count the
-    //   visa days before they ask: taken off again until the trip goes. Parked urns are checked too, the last round gives way
+    // - trip home: GameStates.ReturnFromVacationWorld, before EA changes anything; one hold, loading beside what stands on a lot, a stuck
+    //   lot = a notice and the trip goes. EA's callers count the visa days before they ask: taken off again until the trip goes. Parked
+    //   urns are checked too and never hold it
     // - edit another town and back: GameStates.EditWorld, before its state is set; a stuck lot = Edit Town stays open
     public static partial class Fixes
     {
@@ -69,7 +72,21 @@ namespace Ts3Fixes
         }
 
         static void ThLog(string s) { s = "travel-hold: " + s; ShortcutLog(s); DiagLine(s); }
-        static void ThReset() { sThBusy = sThOk = sThLast = sThOut = sThBack = false; sThFares.Clear(); sThNow = null; sThDays.Clear(); sThHeld.Clear(); SaveRun.MoveReset(); sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
+        static bool sThEdit;   // inside EA's EditWorld: a save there is the trip's own
+        static void ThReset() { sThEdit = sThBusy = sThOk = sThLast = sThOut = sThBack = false; sThFares.Clear(); CloudedCore.TripWait = false; sThNow = null; sThDays.Clear(); sThHeld.Clear(); SaveRun.MoveReset(); sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
+
+        // what CloudedCore.TripMore watches: any sign that a page-in is under way
+        static void ThTripSign(out int objects, out long stamp)
+        {
+            objects = 0; long flight = sSpiFlightRec == null ? 0 : sSpiFlightRec.Ticks;
+            stamp = unchecked((long)(sSpiFlight * 31 ^ sCbNow * 17 ^ sCbLagId) + flight * 1009 + sSpiDone.Count * 7);
+            foreach (ulong id in SgOut())
+            {
+                objects += Math.Max(0, CloudedIc.LotCount(Lo(id), Hi(id)));
+                if (RecloudCore.SinceFlushUs(id, sRcFlushedAt, CbNowUs()) < RecloudCore.kFlushSettleUs) stamp = CbNowUs();   // settling ends by itself
+                if (RcDropPending(id) && !RcDropStuck(id)) stamp = CbNowUs();   // the game still lets go of the dropped objects (stuck from kDropStuckUs)
+            }
+        }
 
         // nothing out, short, unchecked or half done: the trip starts as in vanilla
         static bool ThWork()
@@ -94,6 +111,7 @@ namespace Ts3Fixes
         {
             if (!ThOn() || !ThWork()) { ThLog("hold " + why + " not needed any more (on=" + (ThOn() ? 1 : 0) + ")"); return true; }   // rc1219: a silent pass hid the trips that never left
             SgTripCheck();
+            CloudedCore.TripSign = ThTripSign; CloudedCore.TripStart();   // short page-in wait
             int t0 = System.Environment.TickCount, n = 0, step;
             CloudedTravelHoldCore core = new CloudedTravelHoldCore();
             int first = ThLeft();
@@ -104,7 +122,7 @@ namespace Ts3Fixes
             do
             {
                 while (SbBusy()) using (SaveRun.Yield()) Simulator.Sleep(0);   // another save; SaveGate frees a dead one after 60 s
-                if (n > 0) { long w0 = CbNowUs(); while (CbNowUs() - w0 < 1000000) using (SaveRun.Yield()) Simulator.Sleep(0); }   // a short lot's attempt is instant
+                if (n > 0) { long w0 = CbNowUs(); while (CbNowUs() - w0 < CloudedTravelHoldCore.kRetryGapUs) using (SaveRun.Yield()) Simulator.Sleep(0); }   // a short lot's attempt is instant
                 bool ok = ThAttempt();
                 n++;
                 int left = ThLeft();
@@ -112,6 +130,7 @@ namespace Ts3Fixes
                 ThLog(why + " try=" + n + " ok=" + (ok ? 1 : 0) + " left=" + left + " ms=" + unchecked(System.Environment.TickCount - t0));
             } while (step == CloudedTravelHoldCore.kAgain);
             }
+            if (step == CloudedTravelHoldCore.kGo) CloudedCore.TripWait = false;   // stuck: the trip's own save does not wait again
             ThLog((step == CloudedTravelHoldCore.kGo ? "go " : "STUCK ") + why + " tries=" + n + " ms=" + unchecked(System.Environment.TickCount - t0));
             if (step != CloudedTravelHoldCore.kGo) { BuUnmark(); ThLotNotice(); }   // no urn goes; names the lots
             return true;   // neither lots nor urns hold the player (Rodney 2026-12-27)
@@ -144,7 +163,9 @@ namespace Ts3Fixes
             {
                 sSgSave = ++SaveRun.Saves;
                 SgTripCheck();
+                CloudedCore.TripSign = ThTripSign; CloudedCore.TripStart();
                 ok = !SbBusy() && ThAttempt();
+                CloudedCore.TripWait = !ok;
             }
             ThLog(why + ": caller cannot wait, one try ok=" + (ok ? 1 : 0));
             return true;
@@ -179,30 +200,13 @@ namespace Ts3Fixes
             catch (Exception x) { ThLog("STUCK " + why + " threw " + x.GetType().Name + ": " + x.Message); return true; }
         }
 
-        // the town plays on between the rounds
+        // one hold, the last chance: ThTry never says no (a stuck lot warns and the trip goes), so there are no further rounds
         static bool ThHomeHold()
         {
             sThCounted.Clear();
-            for (int round = 1; ; round++)
-            {
-                bool ok;
-                sThLast = !CloudedTravelHoldCore.HomeAgain(round);
-                sThOut = sThBack = true;
-                try { ok = ThTry("travel home"); } finally { sThLast = sThOut = sThBack = false; }
-                if (GameStates.IsGameShuttingDown) return false;
-                if (ok) return true;
-                if (!SbBusy()) SaveThaw();   // the town plays on (audit F4: not out of another save)
-                int wait = CloudedTravelHoldCore.HomeWaitMs(round, Household.ActiveHousehold != null);
-                if (round == 1 || wait < 0) ThNotice();
-                if (wait < 0) { ThLog("travel home given up after " + round + " rounds, the household stays until it is asked again"); return false; }
-                if (round == CloudedTravelHoldCore.kHomeRounds) ThLog("travel home: no household left, tried again every 10 minutes");
-                for (int t = System.Environment.TickCount; unchecked(System.Environment.TickCount - t) < wait; )
-                {
-                    using (SaveRun.Yield()) Simulator.Sleep(0);
-                    if (GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return false;
-                    if (wait == CloudedTravelHoldCore.kNoHouseholdMs && Household.ActiveHousehold != null) { ThLog("travel home: a household is active again, it can ask"); return false; }
-                }
-            }
+            sThLast = sThOut = sThBack = true;
+            try { ThTry("travel home"); } finally { sThLast = sThOut = sThBack = false; }
+            return !GameStates.IsGameShuttingDown;
         }
 
         static void ThHomeTask()
@@ -215,7 +219,7 @@ namespace Ts3Fixes
             bool ok = false;
             ThDaysApply(sThHeld, 1);
             try { ThHooks.HomeOrig(); ok = true; }
-            finally { if (!ok) { ThDaysApply(sThHeld, -1); ThHomeOff(); if (!SbBusy()) SaveThaw(); } }   // audit F3: a trip that threw leaves no freeze and no request
+            finally { if (!ok) { CloudedCore.TripWait = false; ThDaysApply(sThHeld, -1); ThHomeOff(); if (!SbBusy()) SaveThaw(); } }   // audit F3: a trip that threw leaves no freeze and no request
         }
 
         static void ThDaysApply(List<ThDay> days, int sign)
@@ -398,7 +402,7 @@ namespace Ts3Fixes
                 finally
                 {
                     if (!was) sThOut = false;
-                    if (!go) BuUnmark();   // the trip is cancelled: no urn goes
+                    if (!go) { BuUnmark(); CloudedCore.TripWait = false; }   // the trip is cancelled: no urn goes
                     if (paid) ThFareEnd(fare, household, returned);
                     // never asked: our hold set it. A held trip that is off drops it too, `asked` may be another waiter's set
                     if (!asked || paid && !go) ThFlagDrop();
@@ -493,8 +497,13 @@ namespace Ts3Fixes
                     SaveFreeze("edit other town");
                 }
                 bool ok = false;
+                sThEdit = froze;
                 try { EditOrig(world, back); ok = true; }
-                finally { if (froze && !ok && !SbBusy()) SaveThaw(); }   // audit F3
+                finally
+                {
+                    sThEdit = false;
+                    if (froze && !ok) { CloudedCore.TripWait = false; if (!SbBusy()) SaveThaw(); }   // audit F3
+                }
             }
             public static void EditOrig(WorldName world, bool back) { }   // GameStates.EditWorld
         }

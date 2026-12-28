@@ -2499,6 +2499,8 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 
 ## Where things stand
 
+- 2026-12-28 trip short wait (`bugfix/trip-short-wait-1228`, docs/1073, selftest only, NOT RUN, needs fold): a stuck lot no longer holds a trip. Queue `trip-short-wait-1228` not pinned. Open for the merger: one in-use placeholder may be doubled by the trip-home hold, not proven harmless.
+
 - 2026-12-24 household leftovers (`feature/household-leftovers-1224`, needs fold): only household-owned things hold a lot; `cloudedleftovers` (default ON) returns them and deletes its trash (docs/2016 part 3). Built; targeted selftests only, last `selftest-all` not green, gate not run; **not run in game**; queue `household-leftovers-1224` not armed.
 **NPC homes re-cloud by default 2026-12-24 (feature/recloud-homes-1224, compiled, not run, needs fold):** `kCloudedRecloudHomes` ON; build `ts3fixes.package.recloud-homes-1224b`, queue `recloud-homes-1224` (2 correctness jobs, not armed; household-leftovers-1224 object count to be added first). Open: two homes out at one save, urn placement for a resident who dies elsewhere.
 - 2026-12-24 re-cloud NPC houseboats and docks (feature/recloud-boats-1224, docs/handoff/recloud-boats-1224.md): built, switch `cloudedrecloudunits` (ON), build `ts3fixes.package.recloud-boats-1224b`, queue `recloud-boats-1224` (3 jobs, one with default ini and the in-play trigger) dry-run, not armed, NOT RUN

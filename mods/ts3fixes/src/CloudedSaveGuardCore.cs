@@ -96,6 +96,7 @@ namespace Ts3Fixes
         public Dictionary<ulong, int> sSgRc = new Dictionary<ulong, int>();
         public Dictionary<ulong, List<string>> sSgBeside = new Dictionary<ulong, List<string>>();
         public bool sSgMove;
+        public bool sSgTrip;
         public string sSgName = "";
         public int sSgManifest;
         public bool sCarryRedo;
