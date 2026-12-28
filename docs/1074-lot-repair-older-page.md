@@ -17,6 +17,8 @@ Branch `feature/lot-repair-page-1228`. Selftests only, NOT RUN in game. Switch `
 4. Op 26 then switches that one page-in to the newest good page below the row's generation. The row is never changed; any
    page-in or a world quit drops the switch.
 5. Loaded: counter 9998, notice "restored from an older copy", not judged against the newest census. No older page: notice.
+   The only judge of an older page (repair or stale restore) is native's count against that page's own count (-21);
+   a short one warns and copies, never refuses. Not judged by id: a same-count swap would pass [inferred].
    A load from an older page never clears the bad mark, so the damaged page is never pruned [verified: ClBadProve guard].
 
 ## Which older pages may be used (page history)

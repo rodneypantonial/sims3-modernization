@@ -2359,6 +2359,8 @@ static DWORD ClWorldHash() {
     return ClFnv(wk);
 }
 #include "clouded-offload.inl"  // docs/395 [Clouded] Offload: the file worker (flush, snapshot, prune, page check, prefetch)
+static ClU64 g_clOlderIn;  // the lot whose last started load read an older page; its Done must not clear the mark
+static bool g_clOlderOk;   // the create site is ours: a record of an object live elsewhere can be skipped, so an older page may load
 #include "clouded-carry.inl"  // docs/1001 [Clouded] CarrySave: the record patch (pure) and the save-time carry
 // the page file of a paged row, checked against its header (CRC, length, lot, generation, game, world, build); NULL = good
 static const char* ClPageFile(ClU64 id, DWORD gen, DWORD seal, wchar_t* page) {
@@ -2419,8 +2421,6 @@ struct ClPrep {
 // page-in of any lot takes the switch first thing, so every way out of that load finds it gone. World quit drops it too.
 struct ClSrcSwap { ClU64 id; DWORD gen, count; };
 static ClSrcSwap g_clSwap;
-static ClU64 g_clOlderIn;  // the lot whose last started load read an older page; its Done must not clear the mark
-static bool g_clOlderOk;   // the create site is ours: a record of an object live elsewhere can be skipped, so an older page may load
 enum { CL_ELSE_ROWS = 1024 };  // shortcut: a record past this stays as a copy, raise it if the log ever shows the cap
 static ClU64 g_clElse[CL_ELSE_ROWS];  // saved ids this older-page load skipped: the object is live off the lot
 static int g_clElseN;

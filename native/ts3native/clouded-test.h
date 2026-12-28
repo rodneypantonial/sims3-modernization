@@ -493,11 +493,9 @@ static void TestClPend() {
             g_clCopyPending = 0;
             {
                 // a re-cloud past the damaged generation releases nothing: its page stays for a repair by hand
-                wchar_t k2[MAX_PATH];
-                _snwprintf_s(k2, MAX_PATH, _TRUNCATE, L"%s.keep", p2);
                 ClLot later = g_clSet[1];
                 later.gen = 4;
-                assert(there(k2)), ClStaleRelease(dir, &later, 1), assert(there(k2));
+                assert(there(k)), ClStaleRelease(dir, &later, 1), assert(there(k));  // k: the damaged page, generation 3
                 // the older mark is this save's and every later save's of this session, not a sibling's
                 g_clStaleTicks = 0x55, assert(!ClOlderRow(g_clSet[1])), g_clStaleTicks = 0x77;
                 g_clTicks = 0x99, ClOlderCarry(dir, &g_clSet[1], 1), g_clTicks = 0x77;
@@ -540,7 +538,7 @@ static void TestClPend() {
             assert(ClOpenImpl() == 1 && !ClStaleOf(L1) && there(r1));
             age(txt, 20), age(nhd, 12), lots(0), wcscpy_s(g_clOpenNhd, nhd);
             assert(ClOpenImpl() == 2 && g_clSet[1].gen == 3 && ClStaleOf(L1) == 1 && !there(r1)), idle();
-            {
+            g_clCopyOn = copyOn, DeleteFileW(c1), DeleteFileW(ch1), DeleteFileW(p2), DeleteFileW(h2);
         }
         // exact list, a page of an unsaved session (newer than the save): not taken, not marked, pruned as before
         page(13), assert(open(12) == 1 && !there(k) && !ClStaleOf(L1) && ClPruneRun(dir, g_clSet, g_clSetN, true, &hash) == 1 && !there(p1));

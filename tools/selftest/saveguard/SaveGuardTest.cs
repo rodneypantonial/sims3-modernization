@@ -742,7 +742,7 @@ namespace Ts3Fixes
             Sims3.Gameplay.Core.LotManager.Restored = 1; Sims3.Gameplay.Core.LotManager.Kept = 2;
             SgStaleTell(); Ok(Notices.Count == 2 && Notices[0].Contains("restored") && Notices[1].Contains("kept"), "a stale load names the restored and the kept lots");
             Notices.Clear(); CloudedIc.NoFilter = 1; SgStaleTell(); Ok(Told("appear twice"), "an older page with no duplicate filter says objects may appear twice"); CloudedIc.NoFilter = 0;
-            { CbCheck bh = K(10, 3); CloudedIc.Behind = 1; SgPageInEnd(bh, 0); Ok(bh.Older, "a behind page load that is whole is not judged by the newest census"); CbCheck sh = K(10, 3); SgPageInEnd(sh, -21); Ok(!sh.Older, "a short behind load is still judged"); CloudedIc.Behind = 0; }
+            { CbCheck bh = K(10, 3); CloudedIc.Behind = 1; SgPageInEnd(bh, 0); Ok(bh.Older, "a behind page load that is whole is not judged by the newest census"); CbCheck sh = K(10, 3); SgPageInEnd(sh, -21); Ok(sh.Older, "a short behind load warns like an older page, it is not held against the newest census"); CloudedIc.Behind = 0; }
             Sims3.Gameplay.Core.LotManager.AllLots.Clear(); Notices.Clear();
             List<string> src = Ls(L(1, "A"), L(2, "A"), L(3, "B"));
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = new List<string>(); CloudedIc.Armed = -1; SgTarget("Town.sims3", false); SgJudge(K(10, 3), src, null, 0); Notices.Clear();
