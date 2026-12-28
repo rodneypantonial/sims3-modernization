@@ -288,3 +288,22 @@ Open, in order:
   - "a Sim, a lot out and the new name": got the lots text first, row wants the Sim text first. Cause not read (start at the CopyNewNameNotice block near CloudedSeparateSave.cs:418).
   - NewNameFails KeyNotFoundException: Files["old.keep-1"] missing, or an earlier key; check how the CloudedIc stub op 19 maps to SbKeepOld(file, 1). Cause not read.
 - Not done: saveaudit duplicate stubs; ts3fixes compile of both editions (only the saveguard harness compiled the changed file).
+
+## Eighteenth pass (2026-12-29): SepSaveTest rows, stopped at the context cap
+
+- Compile of ts3fixes: 1.67 and EA 1.69 ok at d0e5d8052 sources.
+- PRODUCT FAULT, not changed [verified by reading and by two red rows]: a town move whose write over the old save fails is
+  cancelled although the notice says "The move goes ahead". SbRun marks the move again during that write
+  (CloudedSaveBarrier.cs:489 MoveBegin, :528 MoveCancel = r != 0); CloudedSeparateSave.cs:408 takes the mark only before it,
+  so CloudedTravelHold.cs:457 MoveHook sees it. Likely fix: `if (move) SaveRun.MoveTake(task);` after the write over's SaveOrig.
+  Rows: "town move, no new name either", "town move, locked old save and a full disk" (they stay red until then).
+- Write over behind a copy [verified by reading]: SgKeepFirst copies, else renames to .keep (op 25); neither (-1) writes
+  nothing; 2 means no file. A full disk still renames. The player is told (OverNotice / MoveFailedNotice / SgRenamed).
+- "every name taken", "Sim, lot out and new name", NewNameFails KeyNotFound: old test (stale row, leaked CloudedIc.Fail,
+  stub op 19 a=1 that the product no longer sends). Fixed in 9e204e168.
+- Still red in SepSaveTest, not read: "nowhere to go with a Sim not put back", "written over with a Sim not put back",
+  "the write over fails: owed under a new name". First guess [inferred]: these rows never ran, and Save As over "Old" with a
+  lot out now goes through the restored SgReplaceDelete (its "was not replaced" text comes first, no Sim text). Check whether
+  the Sim is told on that path; if not, product fault.
+- saveaudit: duplicate stubs removed. Still red: "f2-travel: shipped code", "keep-travel: shipped code", savewrite mutant
+  "a new-name arm refuses a trip" survives. Causes not read. Log build/save-join-1228/saveaudit.log.
