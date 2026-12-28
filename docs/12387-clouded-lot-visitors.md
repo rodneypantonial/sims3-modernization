@@ -248,3 +248,11 @@ Run the census (0.6) first. If it shows held lots: build A, then B. Never C. Als
 - Test op `CloudedBornCheck("visitorclear put <townie|child|horse|stray|role>")`: moves one NPC of that kind to the loaded lot
   furthest from the camera and prints the lot id. No `hh` kind: the harness never moves a household Sim, so the household part
   of control job 2 needs another setup. [I] `SetPosition(EntryPoint())` puts the Sim on the lot (the op refuses if not).
+
+## Update 2026-12-28 (agent 14)
+
+- Bed owner records are saved and loaded under every switch whose path removes a body (`DsBedsOn`: unload de-sim with its far take,
+  farsimt4, far scene and group, visitor clear), not only `cloudedvisitorclear`; a save also writes any record held in memory.
+- The save's fade end asks household again for a household-less Sim (`DsNoHhOurs`: scope rules, and kin when not live).
+- Untimed moodlets are NOT carried over a fade [verified: `FbTake` skips `TimeoutCount <= 0`, FarBuff.cs:97; that `Sim.Dispose`
+  drops them is the FarBuff.cs header's claim, not re-read]. "Moodlets done" means the plain timed ones only.

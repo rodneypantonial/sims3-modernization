@@ -315,3 +315,14 @@ gate, docs index line, PLAN.md.
 - Open: a household-less Sim of a not-ready type leaves by the fade (the household-less branch comes before the type-not-ready
   hold, since OsType gets the no-household flag); only household Sims of such a type keep the lot. Confirm this is wanted.
 - Not done: played.cpp, 1.69 compile, moodlets, queues, selftest-all, gate, any game run. No runs of this agent are alive.
+
+## Handoff, agent 14 (2026-12-28): bed gate and save fade end done; untimed moodlets open (context cap)
+
+- Done: `DsBedsOn` gate (7903d4df54); `DsNoHhOurs` at the save's fade end (b3e8b2569a); native mutant lines in played.cpp.
+- Not run: the played.cpp mutants (run-mutants is denied outside the merger). Not compiled: 1.69 (no
+  `game-copy/assemblies-ea169` on this PC). ts3native.asi built, native selftest ok (not registered, sha256 55998adb...).
+- Open (step 3): untimed moodlets are lost in a fade (FarBuff.cs:97 skips `TimeoutCount <= 0`; `FarBuffCore.One` answers kNone).
+  Settled by reading only, nothing changed. Next: list which untimed buffs a neighbour can hold that EA does not re-add by
+  itself (traits, motives and weather re-add their own [inferred]), then either carry them like `FbRec` with no end time or
+  refuse the fade for them in `VcFadeable`. The player would see such a moodlet missing when the neighbour is next shown.
+- No runs of this agent are alive.
