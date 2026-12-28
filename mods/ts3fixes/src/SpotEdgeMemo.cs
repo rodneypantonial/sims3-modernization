@@ -106,14 +106,21 @@ namespace Ts3Fixes
         {
             centers = null; radius = 1f;
             if (sim == null || sim.SimRoutingComponent == null || lot == null || lot.IsWorldLot || !EaGoodStart(lot, pos)) return false;
-            if (lot.IsHouseboatLot()) radius = 2f;
-            centers = new Vector3[8];
+            centers = SemCenters(lot, out radius);
+            return true;
+        }
+
+        // The 8 goals of EA's route: each corner, then the middle of the edge after it; wider on a houseboat
+        static Vector3[] SemCenters(Lot lot, out float radius)
+        {
+            radius = lot.IsHouseboatLot() ? 2f : 1f;
+            Vector3[] centers = new Vector3[8];
             for (int i = 0; i < 4; i++)
             {
                 centers[2 * i] = lot.Corners[i];
                 centers[2 * i + 1] = (lot.Corners[i] + lot.Corners[(i + 1) % 4]) * 0.5f;
             }
-            return true;
+            return centers;
         }
 
         // EA's early "false" answers of Sim.IsPointInLotSafelyRoutable (EA 1.69 = Steam 1.67)
@@ -127,15 +134,18 @@ namespace Ts3Fixes
             return t != TerrainType.WorldSea && t != TerrainType.WorldPond && t != TerrainType.LotPool && t != TerrainType.LotPond;
         }
 
-        // EA's whole check, rebuilt (docs/1016 §19): its own body holds a RadialRangeDestination (not persistable) across the plan,
-        // and a plan that sleeps on a route job is then saved with that frame. Here no frame holds a destination.
+        // Our own version of EA's whole check (docs/1016 §19): EA's body holds a RadialRangeDestination (not persistable) across
+        // the plan, and a plan that sleeps on a route job is then saved with that frame. Here no frame holds a destination.
+        // Another mod's hook under ours (sRoutableForeign) must keep running: then its code answers, as before.
+        static bool sRoutableForeign;
         static bool EaCheck(Sim sim, Lot lot, Vector3 pos)
         {
+            if (sRoutableForeign) return ((RoutableCacheHook)(object)sim).RoutableOrig(lot, pos);
             if (!EaGoodStart(lot, pos)) return false;
             if (lot.IsWorldLot) return true;
-            Vector3[] centers;
             float radius;
-            return SemEligible(sim, lot, pos, out centers, out radius) && SemPlan(sim, centers, radius, 0xFF, pos).mType == RoutePlanResultType.Succeeded;
+            Vector3[] centers = SemCenters(lot, out radius);
+            return SemPlan(sim, centers, radius, 0xFF, pos).mType == RoutePlanResultType.Succeeded;  // no routing component: throws, as EA does
         }
 
         // The goal a successful plan reached: the nearest center within the radius (+0.25 m), else -1
@@ -228,7 +238,7 @@ namespace Ts3Fixes
             Sim sim = (Sim)(object)h;
             Vector3[] centers;
             float radius;
-            if (sSemBypass || !ShortcutOn("spotedgememo") || !SemEligible(sim, lot, pos, out centers, out radius)) return EaCheck(sim, lot, pos);
+            if (sSemBypass || sRoutableForeign || !ShortcutOn("spotedgememo") || !SemEligible(sim, lot, pos, out centers, out radius)) return EaCheck(sim, lot, pos);
             RouteProfile p = ProfileOf(sim);
             if (!p.Ok) return EaCheck(sim, lot, pos);
             int[] c = PatchCounters();

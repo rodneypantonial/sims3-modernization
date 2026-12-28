@@ -14,6 +14,10 @@ namespace Ts3Fixes
     {
         static void ApplyFewerPlans()
         {
+            // EaCheck replaces EA's body, so a mod that swapped it before us would be skipped: then we call its code instead
+            MethodInfo check = typeof(Sim).GetMethod("IsPointInLotSafelyRoutable");
+            sRoutableForeign = check != null && !L3Ok(check) && !OwnSwap(check);
+            if (sRoutableForeign) AppliedLog().Add("Sim.IsPointInLotSafelyRoutable: another mod's hook is there, its check is kept (a save during it can fail)");
             Patch(typeof(Sim), "IsPointInLotSafelyRoutable", typeof(RoutableCacheHook), "RoutableHook", "RoutableOrig");
             SemHookWorld();  // docs/636 spotedgememo: drop the per-lot memo on world load / quit and lot add / remove
             Type helper = typeof(LotManager).GetNestedType("RunStuckCheckHelper", BindingFlags.NonPublic);
