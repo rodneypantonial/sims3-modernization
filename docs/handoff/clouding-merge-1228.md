@@ -49,3 +49,9 @@ SwRenew later.
 - `tools/setup/build-fixes.ts`: 1.67 and EA 1.69 (`TS3_REF_DIR` as an absolute path) exit 0.
 - Native `build.cmd` (converted to CRLF, then restored; run as `.\build.cmd`): output in `C:\ts3wt\cm-native.log`. Result and the
   `--clouded` selftest: see the merger's report; rerun after step 4 either way.
+
+## Before master / before the gate (coordinator note, not done)
+- `propagate.ts status` crashes on this branch's `docs/data/fix-ledger.jsonl`: about 120 older rows have no `scope` (main
+  checkout's ledger is fine). Take those rows from the main checkout where they are the same rows, or make propagate.ts report
+  a row without scope instead of crashing (with a self-check case).
+- Merge `bugfix/night-plan-bash-limit-1228` @7a6ca4078 (local, not pushed; raises night-plan.ts's 30 s limits) before the gate.
