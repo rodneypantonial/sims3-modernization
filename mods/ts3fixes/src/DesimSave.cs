@@ -444,6 +444,19 @@ namespace Ts3Fixes
             catch (Exception) { return true; }   // unreadable = unknown scope = household
         }
         static bool DsScope(SimDescription d) { return UD.SaveScope(DsActive() == null, d == null, d != null && d.Household == null, PlayerDescRead(d)); }   // throws when unreadable
+        // a household-less Sim asked again at the save's fade end: kin or an ownership record may be newer than its fade. Not live and
+        // no active household say nothing about the Sim (a save can run in Build mode), so kin is read by itself there
+        static bool DsNoHhOurs(Sim s)
+        {
+            try
+            {
+                string why;
+                if (CqHousehold(s, out why) && why != CloudScopeCore.Name(CloudScopeCore.kNotLive) && why != CloudScopeCore.Name(CloudScopeCore.kNoActive)) return true;
+                Household act = DsActive();
+                return act == null || CqKin(s.SimDescription, act);
+            }
+            catch (Exception) { return true; }
+        }
         // our fade still runs: its destroy alarm would go into the file and take the Sim after the load
         static bool DsFades(SimDescription d) { DsRec r; return d != null && sDs.TryGetValue(d.SimDescriptionId, out r) && r.Old != null && d.CreatedSim == r.Old && !DsDoomed(d); }
 
@@ -1134,7 +1147,7 @@ namespace Ts3Fixes
                 try
                 {
                     Sim s = e.Value.Old;
-                    if (s == null || e.Value.D.CreatedSim != s || (DsPlayer(e.Value.D) && !(e.Value.NoHh && e.Value.D.Household == null && s != PlumbBob.SelectedActor && !s.IsSelectable))) continue;   // G2: s is this description's Sim, so DsPlayer covers UdPlayer(s)
+                    if (s == null || e.Value.D.CreatedSim != s || (DsPlayer(e.Value.D) && !(e.Value.NoHh && e.Value.D.Household == null && s != PlumbBob.SelectedActor && !s.IsSelectable && !DsNoHhOurs(s)))) continue;   // G2: s is this description's Sim, so DsPlayer covers UdPlayer(s)
                     sDvFading.Add(e.Key);
                     if (!DsDoomed(e.Value.D)) s.Destroy();
                     AlarmManager.Global.OnDispose(s);   // EA's own cleanup, run again by its Dispose: the fade alarm is never in the file

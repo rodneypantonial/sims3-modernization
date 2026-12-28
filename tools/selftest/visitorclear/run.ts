@@ -53,7 +53,9 @@ const SHAPES: [string, string][] = [
   ['CloudedVisitorClear.cs', 'return Core.AskNoHh(VcOdd(s, carriers) || other, tied || with || act, !TownieUnseen(s, null), VcHolds(s), VcNeeded(s, d),'],
   ['CloudedVisitorClear.cs', 'if (v.IsServiceAssigned(d) || v.IsSimDescriptionInPool(d)) return true;'],
   ['CloudedVisitorClear.cs', 'p.SimDescriptionIds.Contains(d.SimDescriptionId)) return true;'],
-  ['DesimSave.cs', 's != PlumbBob.SelectedActor && !s.IsSelectable))) continue;'],
+  ['DesimSave.cs', 's != PlumbBob.SelectedActor && !s.IsSelectable && !DsNoHhOurs(s)))) continue;'],
+  ['DesimSave.cs', 'why != CloudScopeCore.Name(CloudScopeCore.kNotLive) && why != CloudScopeCore.Name(CloudScopeCore.kNoActive)) return true;'],
+  ['DesimSave.cs', 'return act == null || CqKin(s.SimDescription, act);'],
   // townie the far rule refuses
   ['CloudedVisitorClear.cs', 'fade = !pool && !far && VcFadeable(s, d);'],
   ['CloudedVisitorClear.cs', 'if (fade) holds = VcCarries(s) || VcItemsLost(s);\n'],
