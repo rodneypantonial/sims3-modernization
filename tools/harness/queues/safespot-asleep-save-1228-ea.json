@@ -12,7 +12,7 @@
       "asi": "game-copy/ts3native.asi.copyfirst1227-ea169",
       "iniBase": "game-copy/ts3native.ini.copyfirst1227-ea169-eacrash",
       "fixesPackage": "game-copy/ts3fixes.package.safespot-asleep-1228-ea169",
-      "pinReason": "ts3fixes built on this branch (2e3bebef2); asi, ini from copy-first-save-1227 (native not changed here); agent follow-up-fold-1224-ea169",
+      "pinReason": "ts3fixes built on this branch (839e68cf7); asi, ini from copy-first-save-1227 (native not changed here); agent follow-up-fold-1224-ea169",
       "releaseDefaults": true,
       "save": "Baseline-BP-Spring",
       "gameArgs": [

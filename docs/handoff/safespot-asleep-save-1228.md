@@ -96,3 +96,11 @@ Open:
 - NOT done: rebuild EA and Steam packages at head (never compiled for Steam since these edits), refs-resolve-check, builds.json, repin, queue dry run (queue JSON edited since the last one). The queue still pins the old package.
 - Confirmed in code for the queue: `released` is logged once the save sets `sCheckHold` false; a resumed loaded stack logging it again is [inferred], the queue now tests it.
 - Gate row (suggested): `| bugfix/safespot-asleep-save-1228 | SafeSpot check asleep during a save | review fixes in, rebuild + dry run open |`
+
+## Handoff 9 (2026-12-28, mechanical finish)
+- waitinglocals green on assemblies-ea169 and assemblies (Steam 1.67) at 839e68cf7: 2640 methods, 160 known, 178 allowed.
+- Packages rebuilt at 839e68cf7, refs-resolve-check 0 unresolved on both, builds.json rows replaced (lineages unchanged): Steam `c101eb5a7114...`, EA `286e2e7bbc54...`.
+- Queue `safespot-asleep-save-1228-ea`: pins the new EA package, dry run green (regexCases parse), test-audit `--at write` exit 0.
+- check-docs-code, skip-fixed and propagate `--self-test`, fix-ledger JSON parse, builds `--self-check`: ok.
+- Lane mutants 4/4 killed, run on a throwaway copy of mods+tools. The SemPlan mutant must use a local of a class of ours; a `StringBuilder` local survives (framework type, not targeted by the audit).
+- Open: hitch arm (not designed), selftest-all, gate-check, push, game run; needs fold.
