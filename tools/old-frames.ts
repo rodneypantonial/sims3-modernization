@@ -4,7 +4,7 @@
 // and evaluation-stack types may differ.
 //   node tools/old-frames.ts <base ref>      (needs TS3_REF_DIR or game-copy/assemblies)
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { methodSums } from './il-checksum.ts';
 import { loadStandalone, methodLocals, type Index } from './managed-callgraph.ts';
@@ -59,7 +59,12 @@ export function compareFrames(base: M[], head: M[], refused: number[] = refusedS
   for (const b of base) {
     if (b.sleep === 'no') continue;  // no call under it can sleep: never on a saved stack
     const h = landing(b, head);
-    if (!h) { out.dropped.push(b); continue; }
+    if (!h) {
+      out.dropped.push(b);
+      // a refused sum two of our methods share (a hook body and its copy under the game's name) still has a frame to keep out
+      if (refused.includes(b.sum >>> 0) && head.some(x => x.sum === b.sum)) out.refused.push(b.sum >>> 0);
+      continue;
+    }
     const why: string[] = [];
     // a released body kept as <Method>_v<release> in the same class is where the frame is meant to go
     const plain = (n: string) => n.replace(/_v\d+(?=>|$)/, '').replace(/b__[0-9a-f]+$/, 'b__');  // a lambda's number moves with unrelated code
@@ -100,6 +105,8 @@ export function buildRef(ref: string | null): string {
   const top = join(ROOT, 'build', 'oldframes', ref ? git('rev-parse', ref + '^{commit}').trim() : 'head');
   const dll = join(top, 'out', 'Ts3Fixes.dll');
   if (ref && existsSync(dll)) return dll;
+  const old = join(top, 'src', 'build', 'Ts3Fixes.dll');  // releases before TS3_BUILD_DIR
+  if (ref && existsSync(old)) return old;
   let src = ROOT;
   if (ref) {
     src = join(top, 'src');
@@ -107,8 +114,10 @@ export function buildRef(ref: string | null): string {
     git('archive', '-o', join(top, 'src.tar'), ref, 'tools', 'mods');
     execFileSync('tar', ['-xf', join('..', 'src.tar')], { cwd: src, windowsHide: true });
   }
+  // releases before TS3_REF_DIR read the game DLLs from their own tree: a copy (never a junction) under build/
+  if (ref && !readFileSync(join(src, 'tools', 'setup', 'build-fixes.ts'), 'utf8').includes('TS3_REF_DIR')) cpSync(REF_DIR, join(src, 'game-copy', 'assemblies'), { recursive: true });
   execFileSync('node', [join(src, 'tools', 'setup', 'build-fixes.ts')], { cwd: src, windowsHide: true, stdio: 'pipe', maxBuffer: 1 << 28, env: { ...process.env, TS3_BUILD_DIR: join(top, 'out'), TS3_REF_DIR: REF_DIR } });
-  return dll;
+  return ref && !existsSync(dll) ? old : dll;
 }
 
 if (process.argv[1]?.endsWith('old-frames.ts')) {

@@ -339,6 +339,9 @@ namespace Ts3Fixes
             public void AddOrig(SimDescription d) { }
             public void RemoveHook(SimDescription d) { RemoveOrig(d); DoorGenBump(DoorShareCore.kSrcHousehold, 0); }
             public void RemoveOrig(SimDescription d) { }
+            // RemoveHook's body under the game's name: a save keeps a sleeping hook as (hook class, game method), and SsRemap
+            // refuses this sum. Never installed; keep equal to RemoveHook (tools/selftest/oldframes).
+            public void Remove(SimDescription d) { RemoveOrig(d); DoorGenBump(DoorShareCore.kSrcHousehold, 0); }
         }
 
         public class DoorGenFireHook

@@ -30,3 +30,16 @@ ScGateHook.StrayHook@v0.3.6	callees StrayOrig:Sims3.Gameplay.CAS.SimDescription>
 CbTask.Simulate@v0.3.5	callees Sleep:void>SaveSleep:void x1	SaveRun frames (932a38b54): Sleep(0) became SaveSleep(0). CbTask is our plain Task, never written to a save (SaveObjectStack needs a ScriptProxy; waitinglocals SAVE ROOTS), so no old save holds this frame; CbEnsureTask adds a new task at load
 CbTask.Simulate@v0.3.6	callees Sleep:void>SaveSleep:void x1	SaveRun frames (932a38b54): Sleep(0) became SaveSleep(0). CbTask is our plain Task, never written to a save (SaveObjectStack needs a ScriptProxy; waitinglocals SAVE ROOTS), so no old save holds this frame; CbEnsureTask adds a new task at load
 CbTask.Simulate@v0.3.7	callees Sleep:void>SaveSleep:void x1	SaveRun frames (932a38b54): Sleep(0) became SaveSleep(0). CbTask is our plain Task, never written to a save (SaveObjectStack needs a ScriptProxy; waitinglocals SAVE ROOTS), so no old save holds this frame; CbEnsureTask adds a new task at load
+# releases before v0.3.5 (OLD in run.ts): only landings in another method, deliberate renames
+Fixes.PetTask@old	resumes Ts3Fixes.Fixes::PetTask(Ts3Fixes.SpreadUnit,string)	same method, parameter type Job renamed to SpreadUnit
+Fixes.OwInventoryUnits@old	resumes Ts3Fixes.Fixes::OwInventoryUnits(Sims3.Gameplay.Inventory,int[])	same method, Job renamed to SpreadUnit
+EaSpreadCore.AddItemUnits@old	resumes Ts3Fixes.EaSpreadCore::AddItemUnits`1(System.Collections.Generic.List`1<Ts3Fixes.SpreadUnit>,Ts3Fixes.ListCount,Ts3Fixes.ListItem`1<!!0>,Ts3Fixes.ItemCheck,Ts3Fixes.Gate)	same method, Job renamed to SpreadUnit
+DailyPairPass`2.Begin@old	resumes Ts3Fixes.DailyPairPass`2::Begin(System.Collections.Generic.IEnumerable`1<!0>,Ts3Fixes.PartnersOf`2<!0,!1>,Ts3Fixes.PairStep`2<!0,!1>,Ts3Fixes.SpreadUnit)	same method, Job renamed to SpreadUnit
+DailyPass`1.Begin@old	resumes Ts3Fixes.DailyPass`1::Begin(System.Collections.Generic.IEnumerable`1<!0>,System.Action`1<!0>,Ts3Fixes.SpreadUnit)	same method, Job renamed to SpreadUnit
+<>c__DisplayClass*`1.<RunUnits>b__@old	resumes Ts3Fixes.Fixes+<>c__DisplayClass*`1::<RunUnits>b__(!0,Ts3Fixes.SpreadUnit)	the same lambda, Job renamed to SpreadUnit
+AutLocalHook.B7Hook@old	resumes Ts3Fixes.Fixes+AutLocalHook::B7Probe(Sims3.Gameplay.Autonomy.CommodityKind,bool)	deliberate: the old body is now B7Probe
+<>c__DisplayClass*.<BhStopEnd>b__@old	resumes Ts3Fixes.Fixes+<>c__DisplayClass*::<BhStopStart>b__()	deliberate: BhStopEnd renamed to BhStopStart, the same diagnostic lambda
+Fixes.SwFinish@old	resumes Ts3Fixes.Fixes+SyncWaitHook::SwFinish(Sims3.Gameplay.Actors.Sim,Sims3.Gameplay.Actors.Sim,Sims3.Gameplay.Actors.Sim+SyncLevel,float,bool,Ts3Fixes.Fixes+SwStat)	deliberate: moved into SyncWaitHook
+ReceiveHook.RecvHook@old	resumes Ts3Fixes.Fixes+ReceiveHook::RecvFixes()	deliberate: the old body is now RecvFixes
+ParkingSpotHook.SpotHook@old	resumes Ts3Fixes.Fixes+ParkingSpotHook::SpotInner(Sims3.Gameplay.Objects.Vehicles.Car,Sims3.SimIFace.Matrix44&)	deliberate: the old body is now SpotInner
+VnInst.RunHook@old	resumes Ts3Fixes.Fixes+VnInst::RunInteractionWithoutCleanup()	deliberate: the same body under the EA name, RunHook calls it
