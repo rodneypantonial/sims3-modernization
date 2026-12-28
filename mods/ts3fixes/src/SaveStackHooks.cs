@@ -187,6 +187,28 @@ namespace Ts3Fixes
                     if (s != null) SmLog();
                 }
             }
+
+            // WriteHook as released in v0.3.6 and v0.3.7, kept unused: a task saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released (tools/selftest/hookbodies checks it; comments and spacing may change).
+            public void WriteHook_v037(FastStreamWriter writer, IPersistWriter pw)
+            {
+                SmSave outer = sSmSave, s = null;
+                bool nested = sSmWriting;
+                if (nested) SaveStackMap.Nested++;  // a save inside a save: written as today, the outer one goes on after it
+                else s = SmBegin();
+                SfWatch watch = new SfWatch();
+                try { SaveFailure += watch.OnFail; } catch (Exception) { }  // savefail detector (docs/1041): read-only, no switch
+                sSmSave = s;
+                sSmWriting = true;
+                try { WriteOrig(writer, s == null ? pw : new SmWriter(pw, s)); }
+                finally
+                {
+                    sSmSave = outer;
+                    sSmWriting = nested;
+                    try { SaveFailure -= watch.OnFail; } catch (Exception) { }
+                    watch.Log();
+                    if (s != null) SmLog();
+                }
+            }
         }
 
         // savefail detector (docs/1041, no switch, read-only): the game raises SaveFailure per task its writer gave up on. Each one
