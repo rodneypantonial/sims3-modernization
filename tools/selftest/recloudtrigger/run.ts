@@ -97,7 +97,7 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, nc
   ['job answer read with SaveAllCore.After', /SaveAllCore\.After\(own, sRtFirst, now\)/.test(rt)],
   ['harness ops mark the quiet time (not recloud-auto)', /if \(!op\.StartsWith\("recloud-auto:"\)\) sRtHarnessAt = CbNowUs\(\);/.test(rcl)],
   ['harness dispatch', /if \(op\.StartsWith\("recloud-auto:"\)\) return RtHarness\(op\.Substring\(13\)\);/.test(rcl)],
-  ['world load resets the clocks', /sRcNative = -1;\s*\n\s*CbWarpWorldReset\(\);[^\n]*\n(\s*OsReset\(\);[^\n]*\n)?\s*RtReset\(\);/.test(rcl)],
+  ['world load resets the clocks', /sRcNative = -1;\s*\n\s*CbWarpWorldReset\(\);[^\n]*\n\s*OsReset\(\);[^\n]*\n\s*RtReset\(\);/.test(rcl)],
   // docs/416 §5 stutter: sliced round, sliced job walk, stale abort, 1 ms budget for our jobs
   ['round: one slice per step, the scan reads the clock every 4 lots, after a home gate every lot', /long until = now \+ RecloudTriggerCore\.kSliceUs;/.test(rt) && /if \(\(gated \|\| \(p\.At & 3\) == 0\) && p\.At > 0 && CbNowUs\(\) >= until\) return;/.test(rt) && /\n\s*gated = true;   \/\/ the gate walks/.test(rt)],
   ['round: a household walk past its cap = no lot this round', /if \(!p\.Complete\) \{ c\[kRt2 \+ 2\]\+\+; RtEnd\(/.test(rt) && /if \(st == 0\) p\.Complete = false;/.test(rt)],
