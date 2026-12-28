@@ -15,3 +15,7 @@ No background runs of mine are alive.
 ## Merger pass (2026-12-28, stopped at the context limit)
 Pushed to dev. B1-B3 sent to the main session. ts3-rule-reviewer: PASS (one docs/index build name, fixed). Queue dry run: 12 jobs, 0 fail (6 "not checkable" WARNs on runtime-joined log lines; regexCases cover them).
 Left: selftest-all on this head (log `C:/ts3wt/qsr-st.log`, started detached), then `node <main checkout>/tools/harness/gate-check.ts --branch bugfix/quit-sim-reset-1228`, push branch and `refs/notes/gates`, then check that the gate stamp covers the queue's pins (`queueGate` in `tools/harness/gate-stamp.ts`; asi, ini and agent pins come from `fvcroad-stall-1228b`, so their build commits must be in this head).
+
+## EA 1.69 (branch bugfix/quit-sim-reset-ea-1228, 2026-12-28)
+Head used: 783ef6ade6 (5bffd0042a..783ef6ade6 changes docs and repros.json order only). Checked in IL, il-steam167 against il-ea169: `Sim.AttemptToPutInSafeLocation`/`AttemptToFindSafeLocation`, `GameStates` ctor, state ids 5/6/7, `Passport.Notify` and the reflected fields are the same [verified]. Build `ts3fixes.package.quit-sim-reset-1228c-ea169` (refs-resolve-check vs assemblies-ea169: 0 unresolved). Queue `quit-sim-reset-ea-1228` (off, on), dry run ok, NOT RUN. asi/ini/agent: released v0.3.7 set v037-ea-smoke-1228-ea169 (rows copied into builds.json from bugfix/dryrun-memo-sig-1228; the merger will see the same rows twice).
+No game proof. Gate not run. No background runs of this lane are alive.

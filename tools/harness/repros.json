@@ -487862,6 +487862,168 @@
   ]
 },
 {
+  "id": "quit-sim-reset-ea-on",
+  "bug": "docs/12389-quit-sim-reset.md: a world quit froze up to 73.7 s placing Sims in a discarded world",
+  "fix": "quitsimreset on",
+  "save": "Baseline-BP-Spring",
+  "note": "EA 1.69: save then reload in one process",
+  "expect": "state 5, 6 or 7 logged with skipped > 0, save and reload finish, 0 script errors; by hand: no sync burst frame between save end and the load line",
+  "steps": [
+    {
+      "cmd": "patches",
+      "args": {
+        "quitsimreset": true
+      },
+      "waitS": 1,
+      "note": "arm"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 120,
+      "note": "fast play"
+    },
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "QsrEa1228"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      },
+      "note": "scratch name, never a Baseline save"
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "QsrEa1228.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "QsrEa1228.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      },
+      "note": "the save loads again"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 60,
+      "note": "fast play after the load"
+    }
+  ]
+},
+{
+  "id": "quit-sim-reset-ea-off",
+  "bug": "docs/12389-quit-sim-reset.md: a world quit froze up to 73.7 s placing Sims in a discarded world",
+  "fix": "none: quitsimreset off (logs the state only)",
+  "save": "Baseline-BP-Spring",
+  "note": "EA 1.69: save then reload in one process",
+  "expect": "state logged, skipped=0, save and reload finish, 0 script errors",
+  "steps": [
+    {
+      "cmd": "patches",
+      "args": {
+        "quitsimreset": false
+      },
+      "waitS": 1,
+      "note": "arm"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 120,
+      "note": "fast play"
+    },
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "QsrEa1228"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      },
+      "note": "scratch name, never a Baseline save"
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "QsrEa1228.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "QsrEa1228.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      },
+      "note": "the save loads again"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 60,
+      "note": "fast play after the load"
+    }
+  ]
+},
+{
   "id": "quit-sim-reset-on",
   "bug": "docs/12389-quit-sim-reset.md: a world quit froze up to 73.7 s placing Sims in a discarded world",
   "fix": "quitsimreset on",
