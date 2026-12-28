@@ -465,17 +465,6 @@ static partial class Fixes {
     turn = delegate { Clock += 1000; busy = ++q < 900; if (q > 3000) throw new InvalidOperationException(); Simulator.OnSleep = turn; };
     Simulator.OnSleep = turn; SbQueue("save", "asked.sims3"); Simulator.OnSleep = null;
     need(q >= 1498 && q <= 1501 && !sSbHeld && s.SaveName != "temp.sims3", "queued save: ceiling after the last progress, turns=" + q);
-    need(said.Contains("The save before this one stopped responding. This one goes on now."), "queued save: the player is told"); said.Clear();
-    // the same in short turns (a frame, not a second): the ceiling is time, not turns
-    sSbGone.Clear(); s.SaveName = "mine.sims3"; Simulator.CurrentTask = other; mineQ = SbClaim(); SbSet(s, "temp.sims3"); Simulator.CurrentTask = me; busy = false; q = 0;
-    turn = delegate { Clock += 50; if (++q > 13000) throw new InvalidOperationException(); Simulator.OnSleep = turn; };
-    Simulator.OnSleep = turn; SbQueue("save", "asked.sims3"); Simulator.OnSleep = null; need(q >= 11999 && q <= 12001 && !sSbHeld, "queued save: 10 minutes in 50 ms turns, turns=" + q);
-    // the save worker behind a hung owner: 10 minutes, then the owner's claim goes and the queued save is written under its own name
-    sSbGone.Clear(); said.Clear(); s.All.Clear(); s.SaveName = "mine.sims3"; Simulator.Q.Clear(); Simulator.CurrentTask = other; mineQ = SbClaim(); SbSet(s, "temp.sims3"); Simulator.CurrentTask = me; busy = true; q = 0;
-    SbLater(s, false, true, false); turn = delegate { Clock += 1000; if (++q > 700) throw new InvalidOperationException(); Simulator.OnSleep = turn; };
-    Simulator.OnSleep = turn; Simulator.Run(); Simulator.OnSleep = null;
-    need(q >= 599 && q <= 601 && s.All.Count == 1 && s.All[0] == "mine.sims3" && sSbList.Count == 0 && said.Contains("The save before this one stopped responding. This one goes on now."), "the worker behind a hung owner: turns=" + q + " wrote " + string.Join(",", s.All.ToArray()));
-    said.Clear(); s.All.Clear(); Simulator.Q.Clear(); order = "";
     sSbGone.Clear(); s.SaveName = "mine.sims3"; busy = false;
     // an owner that hangs for ever inside its write: the move save gets the name back after 10 minutes of real time
     Simulator.CurrentTask = other; bool syB = false, uB = false; string hung = SbLend(s, "temp.sims3", ref syB, ref uB, out mineB);

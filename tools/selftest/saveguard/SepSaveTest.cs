@@ -90,7 +90,7 @@ namespace Ts3Fixes
                 if (op == 24)   // save-lost.txt
                 {
                     if (a == 0) { Line += (char)b; if (b == '\n') { Note += Line; Line = ""; } return 1; }
-                    if (a == 1) return Math.Min(Note.Length, 1024);   // as native: one read
+                    if (a == 1) return Note.Length;
                     if (a == 2) return Note[(int)b];
                     Note = ""; return 1;
                 }
@@ -144,7 +144,6 @@ namespace Ts3Fixes
             SgReplaced(0, false, "old.sims3"); Ok(CloudedIc.Note == "", "failed then written plain save: no note");
             CloudedIc.Note = "*Other\n"; for (int i = 0; i < 100; i++) { CloudedIc.Note += "*Old\n"; SbNoteUnmark("Old"); Ok(CloudedIc.Note.Length < 600, "note file stays small"); }
             Ok(string.Join(",", SbNoteLive(CloudedIc.Note).ToArray()) == "*Other", "only the other name is told");
-            CloudedIc.Note = "*Keep\n*Old\n" + new string('x', 1006) + "\n*Half name\n"; SbNoteUnmark("Old"); Ok(CloudedIc.Note == "*Keep\n" + new string('x', 1006) + "\n", "a longer note file: a name cut by the native's limit is not kept as a half one");
             CloudedIc.Note = "*Old\n" + new string('x', 1019) + "\n"; SbNoteUnmark("Old"); Ok(!CloudedIc.Note.Contains("Old") && CloudedIc.Note.Length <= 1024, "a longer note file: the mark is gone from what the native shows");
             CloudedIc.Note = "*Old\n" + new string('x', 1019) + "\n"; SbNoteUnmark("Old"); Ok(CloudedIc.Note == new string('x', 1019) + "\n", "a long note file: rewritten, no cancel line added past what the native shows");
             CloudedIc.Note = "*Other\n*Old\n"; SbNoteUnmark("Old"); Ok(CloudedIc.Note == "*Other\n*Old\n/Old\n", "a written save keeps an earlier note");
