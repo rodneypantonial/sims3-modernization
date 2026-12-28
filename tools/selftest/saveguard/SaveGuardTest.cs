@@ -496,6 +496,14 @@ namespace Ts3Fixes
             Count = 4; SgJudge(cn, null, null, 0); Ok(Unjudged() == nj + "4 stored=3 row=born" && !SgRefuse(false, "save"), "an extra object can hide a lost one");
             Count = 3; Classes = 2; cn.Defer = true; SgJudge(cn, null, null, 0); Ok(Unjudged() == nj + "3 stored=3 row=deferred" && !SgRefuse(false, "save"), "another class can hide a lost object");
             Count = 2; SgJudge(cn, null, null, 0); Ok(Unjudged() == "" && sSgShort.Count == 1, "fewer is short, not unjudged");
+            // I-1213-10: native's count differed too: bad mark, one full copy before the next write, soft notice, never refused
+            int copyWas = CloudedIc.CopyNow; string nameWas = sSgName; Reset(); SgShortReset(); CbCheck un = K(10, 3); Count = 4; SgJudge(un, null, null, 0); Ok(sSgUnsure.Count == 0, "unsure: a native count that is in asks nothing");
+            un.Rc = -21; CloudedIc.Marks.Clear(); SgJudge(un, null, null, 0); Ok(CloudedIc.Marks.Contains("+10") && sSgShort.Count == 0 && !SgRefuse(false, "save"), "unsure: marked bad, not short, not refused");
+            sSgName = "town"; CloudedIc.Copies = 0; CloudedIc.CopyNow = -1; Notices.Clear(); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "notice,write" && Notices[0].Contains("No copy"), "unsure: a failed copy still writes and warns");
+            Notices.Clear(); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "write" && CloudedIc.Copies == 2, "unsure: tried again, told once");
+            CloudedIc.CopyNow = 1; Notices.Clear(); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "notice,write" && Notices[0].Contains("full copy"), "unsure: copy before the write");
+            SgJudge(un, null, null, 0); Notices.Clear(); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "write" && CloudedIc.Copies == 3, "unsure: one copy a lot");
+            SgShortReset(); Ok(sSgUnsure.Count == 0, "unsure: forgotten at world quit"); CloudedIc.CopyNow = copyWas; sSgName = nameWas;
             Reset(); SgJudge(K(10, 3), src, null, 0); sSgOff = true; Ok(!SgRefuse(false, "save"), "guard off");
             // a check still waiting at the write is judged there, once
             Reset(); sRcLots[10] = new RcLot { Census = src }; sCbChecks.Add(K(10, 3));

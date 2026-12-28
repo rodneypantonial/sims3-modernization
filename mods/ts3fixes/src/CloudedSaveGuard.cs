@@ -9,6 +9,9 @@ using Sims3.SimIFace;
 // mutant: ["a proven loss is not warned before a trip", "if (lost.Count > 0) SgNotice(", "if (false) SgNotice("]
 // mutant: ["no scripts: not warned before a trip", "if (bare.Count > 0) SgNotice(", "if (false) SgNotice("]
 // mutant: ["an unproven lot is warned as lost", "!e.Unproven && e.Kept == null", "e.Kept == null"]
+// mutant: ["an unproven short page-in asks nothing", "else if (e.Unproven && k.Rc == -21) SgUnsure(k.Id);", ""]
+// mutant: ["an unproven lot keeps no bad mark", "SgMarkBad(id, true);   // unproven", ""]
+// mutant: ["no copy for an unproven lot", "&& CbLive()) SgUnsureCopy(travel);", "&& CbLive()) { }"]
 // mutant: ["stuck graves of a lot that is in are not short", "if (left && isIn && !sSgShort", "if (false && !sSgShort"]
 // mutant: ["guard off lists plain rows", "if (sSgOff ? def : ", "if ("]
 // mutant: ["carried lot listed as out", "sCarry.ContainsKey(id), def", "false, def"]
@@ -263,6 +266,7 @@ namespace Ts3Fixes
         static void SgTarget(string name, bool there) { sSgName = (name ?? "").ToLowerInvariant(); CloudedSaveGuardCore.TargetGone = !there; }
 
         static readonly Dictionary<ulong, bool> sSgCopyTold = new Dictionary<ulong, bool>();   // one notice per lot and session
+        static readonly Dictionary<ulong, int> sSgUnsure = new Dictionary<ulong, int>();   // unproven first load: 0 copy due, 1 copy failed and told, 2 copied
         static void SgMarkCopied(ulong id, string name)
         {
             string m;
@@ -271,7 +275,7 @@ namespace Ts3Fixes
             foreach (SgEntry e in sSgShort) if (e.Id == id) e.Kept += name;
         }
         public delegate uint SgWriteFn();
-        static void SgShortReset() { sSgRepair.Clear(); sSgNoOlderTold.Clear(); sSgRepairHeld.Clear(); sSgRepairWait.Clear(); sSgRepairTries.Clear(); sSgRepairWaits.Clear(); sSgRepairDue.Clear(); sSgRepairDueWait.Clear(); sSgRepairTold.Clear(); sSgRepairLocked.Clear(); sSgFromOlder.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sFsAccepted.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
+        static void SgShortReset() { sSgUnsure.Clear(); sSgRepair.Clear(); sSgNoOlderTold.Clear(); sSgRepairHeld.Clear(); sSgRepairWait.Clear(); sSgRepairTries.Clear(); sSgRepairWaits.Clear(); sSgRepairDue.Clear(); sSgRepairDueWait.Clear(); sSgRepairTold.Clear(); sSgRepairLocked.Clear(); sSgFromOlder.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sFsAccepted.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
 
         // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
         // file that has them whole. Also when their row has ended. Nothing brings their scripts back before the world is loaded again, so
@@ -974,7 +978,7 @@ namespace Ts3Fixes
             {
                 e.Source = recloud ?? SgSource(k);
                 if (sSaveBarrier && sSgBeside.TryGetValue(k.Id, out e.Beside)) SgDoubled(e);
-                if (!SgIsShort(e, st, paired)) { if (!e.Unproven && !sSgNoScript.ContainsKey(k.Id)) SgMarkBad(k.Id, false); SgHealthy(k.Id); return; }
+                if (!SgIsShort(e, st, paired)) { if (!e.Unproven && !sSgNoScript.ContainsKey(k.Id)) SgMarkBad(k.Id, false); else if (e.Unproven && k.Rc == -21) SgUnsure(k.Id); SgHealthy(k.Id); return; }
                 sSgShort.RemoveAll(o => o.Id == k.Id);   // the newest verdict; an unreadable lot is none, its entry comes beside the old one
             }
             catch (Exception x) { ShortcutLog("save-guard: judge lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }
@@ -990,6 +994,36 @@ namespace Ts3Fixes
         // queue.ts counts it (REPORT) and never fails on it; the prefix is not "save-guard: lot=", which healthy jobs forbid
         static void SgNotJudged(CbCheck k, int found, string row)
         { DiagLine("save-guard: not judged by id lot=0x" + k.Id.ToString("X16") + " found=" + found + " stored=" + k.N + " row=" + row); }
+
+        // I-1213-10: native's count differs too (-21), there are no ids and the count is not lower: an extra object may hide a lost one. Native
+        // cleared the bad mark at this page-in, so it is set here: pages kept, no re-cloud. Not judged again: the player's own changes would read as loss
+        static void SgUnsure(ulong id)
+        {
+            SgMarkBad(id, true);   // unproven
+            if (!sSgUnsure.ContainsKey(id)) sSgUnsure[id] = 0;
+        }
+
+        // Before the next write: one full copy of the save on disk, then a soft notice. Never refuses. A failed copy is tried at every save, told once
+        static void SgUnsureCopy(bool travel)
+        {
+            List<ulong> due = new List<ulong>();
+            foreach (KeyValuePair<ulong, int> u in sSgUnsure) if (u.Value < 2) due.Add(u.Key);
+            if (due.Count == 0) return;
+            int res = -1;
+            try
+            {
+                res = travel || sSgName.Length == 0 ? 2 : SgCopyFile(sSgName + ".sims3");
+                if (res == 2) res = SgCopyFile(SgTripSave());   // no file of that name yet: the loaded save
+            }
+            catch (Exception x) { SgThrew(0, "copy for an unproven lot", x); }
+            bool ok = res == 1 || res == 2;
+            bool told = !due.Exists(id => sSgUnsure[id] == 0);
+            foreach (ulong id in due) sSgUnsure[id] = ok ? 2 : 1;
+            string l = "save-guard: unproven lots=" + due.Count + " copy result=" + res;
+            ShortcutLog(l); DiagLine(l);
+            if (res == 1 || !ok && !told) SgNotice(CloudedSaveGuardCore.UnsureNotice(SgLotNames(due), ok));
+        }
+        static int SgCopyFile(string file) { return file.Length > 0 && CloudedIc.KeepFrom(file) == 1 ? CloudedIc.Carry(19, 0, 0) : -1; }
 
         // a lot that is whole against its newest source. That source may already have the loss in it (lost in play, then re-clouded)
         static void SgHealthy(ulong id)
@@ -1163,6 +1197,7 @@ namespace Ts3Fixes
         {
             // copied = a copy of the save of this name was made for it; a copy of another name saves nothing of this one
             string name = "|" + (travel ? SgTripSave().ToLowerInvariant() : sSgName) + "|", m = null;
+            if (kind != CloudedSaveGuardCore.kHold && CbLive()) SgUnsureCopy(travel);
             // the deferred lots' early copy, so they are not "new" below; of a file written without its copy it is a late one, said as such
             bool held = SaveRun.Cur.sSgCopyHeld;   // copy-first made the copy, or the write goes to a new name: one copy per save
             bool lateEarly = !held && kind != CloudedSaveGuardCore.kHold && CbLive() && SgCopyDeferred(travel) == 1 && sSgNoCopy.ContainsKey(name);
