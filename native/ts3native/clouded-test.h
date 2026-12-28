@@ -442,8 +442,11 @@ static void TestClPend() {
             assert(ClWriteAll(p1, "p", 1) && ClWriteAll(h1, &h, sizeof h));
             age(p1, sec), DeleteFileW(k);
         };
+        wchar_t e70[MAX_PATH];  // the list of an earlier clock, by name too
+        _snwprintf_s(e70, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, (ClU64)0x70);
+        const wchar_t* lst = txt;
         auto open = [&](int saveSec) {
-            age(txt, 10), age(nhd, saveSec);
+            age(lst, 10), age(nhd, saveSec);
             lots(0), wcscpy_s(g_clOpenNhd, nhd);
             return ClOpenImpl();
         };
@@ -453,12 +456,13 @@ static void TestClPend() {
         // exact list, a page of an unsaved session (newer than the save): not taken, not marked, pruned as before
         page(13), assert(open(12) == 1 && !there(k) && !ClStaleOf(L1) && ClPruneRun(dir, g_clSet, g_clSetN, true, &hash) == 1 && !there(p1));
         // an earlier list (the save's own is missing): restored, and the page is never pruned
-        wipe(), manifest(txt, L2, 0x70), page(11);
+        wipe(), lst = e70, manifest(e70, L2, 0x70), page(11);
         assert(open(12) == 2 && ClStaleOf(L1) == 1 && there(k));
         lots(0), assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 0 && there(p1));
         // a stale load also keeps a page it cannot date to this save (written after it)
-        wipe(), manifest(txt, L2, 0x70), page(13);
+        wipe(), manifest(e70, L2, 0x70), page(13);
         assert(open(12) == 1 && !ClStaleOf(L1) && there(k));
+        DeleteFileW(e70), lst = txt;
         // not proven (the loaded save file is not known): kept, told, not loaded
         wipe(), manifest(txt, L2, 0x70), page(11), age(txt, 10), lots(0);
         assert(ClOpenImpl() == 1 && ClStaleOf(L1) == 2 && there(k));
