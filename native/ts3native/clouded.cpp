@@ -770,6 +770,29 @@ static void ClBadWrite(const wchar_t* dir, ClU64 id, bool bad) {
 // no save has listed it yet). A manifest that cannot be read keeps every page (fails safe: nothing a save may need is deleted).
 // docs/395: `live` = the live set at the call (the worker gets a copy); apply false = dry run (nothing deleted, the sim thread's
 // verify side); returns the pages deleted (or that would be), *hash = FNV of their names in directory order
+// PageCopy: a copy whose page is gone and whose lot row no longer names it is nobody's source: freed, so the cap counts live ones
+static void ClCopyOrphans(const wchar_t* dir, const ClLot* rows, int n, const ClU64* bad, int badN) {
+    wchar_t pat[MAX_PATH], f[MAX_PATH], page[MAX_PATH];
+    WIN32_FIND_DATAW d;
+    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\copy.*.pkg", dir);
+    HANDLE h = FindFirstFileW(pat, &d);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        ClU64 id = 0;
+        DWORD gen = 0;
+        wcscpy_s(page, d.cFileName), memcpy(page, L"page", 4 * sizeof(wchar_t));
+        if (!ClPageNameParse(page, &id, &gen) || ClPageKept(id, gen, rows, n) || ClBad(dir, id)) continue;
+        int b = 0;
+        while (b < badN && bad[b] != id) b++;
+        if (b < badN) continue;
+        _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, page);
+        if (GetFileAttributesW(f) != INVALID_FILE_ATTRIBUTES) continue;
+        _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
+        if (DeleteFileW(f)) Log("clouded: recloud page-copy orphan pruned %S", ClRel(f));
+        wcscat_s(f, L".hdr"), DeleteFileW(f);
+    } while (FindNextFileW(h, &d));
+    FindClose(h);
+}
 static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool apply, DWORD* hash) {
     *hash = 2166136261u;
     ClU64 bad[CL_MAX];
@@ -810,6 +833,7 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
     _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\page.*.pkg", dir);
     h = FindFirstFileW(pat, &d);
     if (h == INVALID_HANDLE_VALUE) {
+        if (apply) ClCopyOrphans(dir, rows, n, bad, badN);
         free(rows);
         return 0;
     }
@@ -832,6 +856,7 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
         DeleteFileW(copy), wcscat_s(copy, L".hdr"), DeleteFileW(copy);
     } while (FindNextFileW(h, &d));
     FindClose(h);
+    if (apply) ClCopyOrphans(dir, rows, n, bad, badN);
     free(rows);
     return del;
 }

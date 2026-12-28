@@ -462,15 +462,35 @@ static void TestClPageCopy() {
     g_clCopyCap = 10, assert(ClCopyMake(j) == -2 && !there(copy)), g_clCopyCap = 1024ull << 20;
     assert(ClCopyMake(j) == 1 && !ClPairCheck(copy, j) && ClCopyMake(j) == 0);
     put(page, pkg, 10);  // first copy damaged: the second one is loaded, the damaged file is kept, the good copy stays
-    assert(!use("bad") && !wcscmp(out, copy) && there(keep) && ClCopyMake(j) == 0);
-    g_clCopyOn = 0, assert(use("bad") && !wcscmp(out, page)), g_clCopyOn = 1;
+    g_clCopyOn = 0, assert(use("bad") && !wcscmp(out, page) && !there(keep)), g_clCopyOn = 1;
+    assert(!use("bad") && !wcscmp(out, copy));
+    for (int i = 0; i < 500 && ClPairCheck(page, j); i++) Sleep(10);  // the posted renewal
+    Sleep(50);  // its log line
+    assert(!ClPairCheck(page, j) && !ClPairCheck(copy, j) && there(keep));
+    ClCopyJob r = j;
+    r.renew = true;
+    put(page, pkg, 20);  // damaged again: the first damaged file stays, the second gets its own name
+    assert(ClCopyMake(j) == 0 && ClPairCheck(page, j));  // without renew nothing touches the page
+    assert(ClCopyMake(r) == 1 && !ClPairCheck(page, j) && ClCopyMake(r) == 0);
+    WIN32_FILE_ATTRIBUTE_DATA a1, a2;
+    wchar_t keep2[MAX_PATH];
+    _snwprintf_s(keep2, MAX_PATH, _TRUNCATE, L"%s2", keep);
+    assert(GetFileAttributesExW(keep, GetFileExInfoStandard, &a1) && GetFileAttributesExW(keep2, GetFileExInfoStandard, &a2));
+    assert(a1.nFileSizeLow == 10 && a2.nFileSizeLow == 20);
+    put(page, pkg, 10);
     wcscpy_s(out, page), assert(ClPageOrCopy("bad", other, out) && !wcscmp(out, page));  // wrong lot
     put(copy, pkg, 10);  // both damaged
     assert(use("bad") && !wcscmp(out, page) && ClCopyMake(j) == -1);
     put(page, pkg, sizeof pkg);  // copy half written, page good: rewritten from the page
     assert(ClCopyMake(j) == 1 && !ClPairCheck(copy, j));
     DeleteFileW(page), assert(ClCopyMake(j) == 0 && there(copy));  // page gone: the copy stays
-    put(page, pkg, sizeof pkg);
+    DWORD gone = 0;
+    ClLot row = {};
+    row.id = 0xA, row.gen = 1, row.flags = CL_PAGED;
+    g_clBadLost = false, assert(ClPruneRun(dir, &row, 1, true, &gone) == 0 && there(copy));  // its lot still names it
+    assert(ClPruneRun(dir, NULL, 0, true, &gone) == 0 && !there(copy));  // nobody does: freed
+    assert(ClCopyMake(j) == -1);
+    put(page, pkg, sizeof pkg), assert(ClCopyMake(j) == 1);
     DWORD hash = 0;
     g_clBadLost = false, assert(ClPruneRun(dir, NULL, 0, true, &hash) == 1 && !there(page) && !there(copy));
     RemoveTree(dir);

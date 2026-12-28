@@ -7,10 +7,11 @@ static volatile LONG g_clCopyFull;         // "over the cap" logged
 struct ClCopyJob {
     ClU64 id, guid;
     DWORD gen, world, stamp;
+    bool renew;
     wchar_t page[MAX_PATH];
 };
 static ClCopyJob ClCopyOf(const wchar_t* page, ClU64 id, DWORD gen, ClU64 guid, DWORD world, DWORD stamp) {
-    ClCopyJob j = {id, guid, gen, world, stamp};
+    ClCopyJob j = {id, guid, gen, world, stamp, false};
     wcscpy_s(j.page, page);
     return j;
 }
@@ -36,33 +37,60 @@ static const char* ClPairCheck(const wchar_t* file, const ClCopyJob& j) {
     free(h), free(p);
     return why;
 }
-static ClU64 ClCopyBytes(const wchar_t* page) {  // bytes of all page copies in the page's folder
+static ClU64 ClCopyBytes(const wchar_t* page, const wchar_t* what, int* count) {  // bytes and number of `what` in the page's folder
+    *count = 0;
     wchar_t pat[MAX_PATH];
     wcscpy_s(pat, page);
     wchar_t* s = wcsrchr(pat, L'\\');
     if (!s) return 0;
-    wcscpy_s(s + 1, MAX_PATH - (s + 1 - pat), L"copy.*.pkg");
+    wcscpy_s(s + 1, MAX_PATH - (s + 1 - pat), what);
     ClU64 n = 0;
     WIN32_FIND_DATAW d;
     HANDLE f = FindFirstFileW(pat, &d);
     if (f == INVALID_HANDLE_VALUE) return 0;
-    do n += ((ClU64)d.nFileSizeHigh << 32) | d.nFileSizeLow;
+    do n += ((ClU64)d.nFileSizeHigh << 32) | d.nFileSizeLow, ++*count;
     while (FindNextFileW(f, &d));
     FindClose(f);
     return n;
 }
+// the page is damaged and its copy is used: its bytes get a second name (.damaged, then .damaged2..9) so the page can be written again
+static bool ClKeepDamaged(const wchar_t* file) {
+    wchar_t keep[MAX_PATH];
+    for (int i = 1; i <= 9; i++) {
+        _snwprintf_s(keep, MAX_PATH, _TRUNCATE, i == 1 ? L"%s.damaged" : L"%s.damaged%d", file, i);
+        if (CreateHardLinkW(keep, file, NULL)) return true;
+        const DWORD e = GetLastError();
+        if (e == ERROR_FILE_NOT_FOUND) return true;  // no page at all: nothing to keep
+        if (e != ERROR_ALREADY_EXISTS) return false;
+    }
+    return false;
+}
 // 1 written and read back, 0 the copy is already good, -1 the page itself is not, -2 over the cap, -3 write or read-back failed.
-// A good copy is never overwritten. shortcut: a prune between the read and the write leaves an orphan copy (bytes only)
+// A good copy is never overwritten. With `renew` (the copy was used) a good copy writes the page again, so there are two sources.
+// shortcut: a prune between the read and the write leaves an orphan copy (bytes only)
 static int ClCopyMake(const ClCopyJob& j) {
     wchar_t copy[MAX_PATH], hdr[MAX_PATH];
     ClCopyName(j.page, copy);
-    if (!ClPairCheck(copy, j)) return 0;
     u8 *h, *p;
     DWORD pn;
     int rc = -1;
+    if (!ClPairRead(copy, j, &h, &p, &pn)) {
+        rc = 0;
+        if (j.renew && ClPairCheck(j.page, j)) {
+            _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", j.page);
+            rc = ClKeepDamaged(j.page) && ClKeepDamaged(hdr) && ClWriteAll(j.page, p, pn, true) && ClWriteAll(hdr, h, sizeof(ClPageHdr), true) &&
+                         !ClPairCheck(j.page, j)
+                     ? 1
+                     : -3;
+        }
+        free(h), free(p);
+        return rc;
+    }
+    free(h), free(p);
     if (!ClPairRead(j.page, j, &h, &p, &pn)) {
         _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", copy);
-        if (ClCopyBytes(j.page) + pn > g_clCopyCap) rc = -2;
+        int n;
+        if (ClCopyBytes(j.page, L"copy.*.pkg", &n) + pn > g_clCopyCap) rc = -2;
         else rc = ClWriteAll(copy, p, pn, true) && ClWriteAll(hdr, h, sizeof(ClPageHdr), true) && !ClPairCheck(copy, j) ? 1 : -3;
     }
     free(h), free(p);
@@ -72,7 +100,12 @@ static DWORD WINAPI ClCopyRun(void* arg) {
     ClCopyJob* j = (ClCopyJob*)arg;
     const int rc = ClCopyMake(*j);
     if (rc == -1 || rc == -3) Log("clouded: recloud page-copy not written lot=0x%016I64X gen=%lu: %s", j->id, j->gen, rc == -1 ? "the page fails its check" : "write or read-back failed");
-    if (rc == -2 && !InterlockedExchange(&g_clCopyFull, 1)) Log("clouded: recloud page-copy cap %I64u MB reached: no new copies", g_clCopyCap >> 20);
+    if (rc == 1 && j->renew) Log("clouded: recloud page-copy renewed lot=0x%016I64X gen=%lu: page written again from the copy", j->id, j->gen);
+    if (rc == -2 && !InterlockedExchange(&g_clCopyFull, 1)) {
+        int copies, pages;
+        ClCopyBytes(j->page, L"copy.*.pkg", &copies), ClCopyBytes(j->page, L"page.*.pkg", &pages);
+        Log("clouded: recloud page-copy cap %I64u MB reached: %d copies for %d pages, no new copies", g_clCopyCap >> 20, copies, pages);
+    }
     free(j);
     return 0;
 }
@@ -84,19 +117,19 @@ static void ClCopyPost(const ClCopyJob& j) {  // never a wait: the sim thread on
     if (!QueueUserWorkItem(ClCopyRun, c, WT_EXECUTEDEFAULT)) free(c);
 }
 // the page check's verdict `why` -> the file to load: a good page gets its copy queued (pages written earlier too); a bad one is
-// read from the copy when that passes, `page` then names the copy. The damaged page is hard-linked aside so a prune keeps its bytes
+// read from the copy when that passes, `page` then names the copy. The damaged page is kept aside and written again
 static const char* ClPageOrCopy(const char* why, const ClCopyJob& j, wchar_t* page) {
     if (!g_clCopyOn) return why;
     if (!why) return ClCopyPost(j), why;
-    wchar_t copy[MAX_PATH], keep[MAX_PATH];
+    wchar_t copy[MAX_PATH];
     ClCopyName(j.page, copy);
     const char* bad = ClPairCheck(copy, j);
     if (bad) {
         Log("clouded: recloud page-copy unusable lot=0x%016I64X gen=%lu: %s (page: %s)", j.id, j.gen, bad, why);
         return why;
     }
-    _snwprintf_s(keep, MAX_PATH, _TRUNCATE, L"%s.damaged", j.page);
-    CreateHardLinkW(keep, j.page, NULL);
+    ClCopyJob r = j;
+    r.renew = true, ClCopyPost(r);
     Log("clouded: recloud page-copy used lot=0x%016I64X gen=%lu: page %s; damaged file kept", j.id, j.gen, why);
     wcscpy_s(page, MAX_PATH, copy);
     return NULL;
