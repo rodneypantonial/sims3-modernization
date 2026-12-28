@@ -371,6 +371,28 @@ namespace Ts3Fixes
             else SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));
         }
 
+        // a save not written with no SaveHook to follow: listed once, written under a new name as soon as saving is allowed. Its notice
+        // is the only one: a late task's retry sees it listed. No yield here. false = it cannot be listed
+        // mutant: ["the worker's own write is listed again", "if (me != 0 && me == sSbTask.Value) return true;", ""]
+        // mutant: ["a listed save is told twice", "if (me != 0 && me == sSbRelisted) return true;", ""]
+        static bool SbListLost()
+        {
+            ulong me = Simulator.CurrentTask.Value;
+            if (me != 0 && me == sSbTask.Value) return true;   // the worker's own write: SbWork tries again and tells
+            if (me != 0 && me == sSbRelisted) return true;
+            string name = SbAsked();
+            if (!Instantiator.kCloudedSaveQueue || name == null) return false;
+            // the player's own request for this file saves the game: never replaced
+            if (!sSbList.Exists(x => x != sSbNow && string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                SbAdd(name, false, true);   // owed: SbOweStep starts the worker, after a trip too
+                sSbList[sSbList.Count - 1].NewName = true;
+            }
+            sSbRelisted = me;
+            SgNotice("Not saved yet. It is saved under a new name as soon as that is possible.");
+            return true;
+        }
+
         // a hung save whose claim was dropped writes no file any more: the worker writes the game under a new name.
         // Not when this task listed it already, nor when the trip recheck owes it
         static void SbLateRetry(bool travel, string kind, string asked, bool off0)

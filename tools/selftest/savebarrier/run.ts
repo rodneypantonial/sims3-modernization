@@ -204,6 +204,7 @@ const waitShipped = sbText.match(/(?: {8}const int kSbLentMs[^]*?)? {8}static vo
   .replace('void SbWait(', 'void SbWaitShipped(').replace(/SaveSleep\(/g, 'Simulator.Sleep(').replace('Sims3.SimIFace.ResetException', 'ResetException').replace(/System\.Environment\.TickCount/g, 'Clock');
 const owed = sbText.slice(sbText.indexOf('        const string kSbOwedNotice'), sbText.indexOf('        // audit F2:'))
   + sbText.match(/ {8}static ulong sSbRelisted;[^\n]*\n/)![0] + sbText.match(/ {8}static void SbBusyTell\([^]*?\n {8}\}\n/)![0]
+  + sbText.match(/ {8}static bool SbListLost\([^]*?\n {8}\}\n/)![0]
   + sbText.match(/ {8}static void SbQueue\([^\n]*\n/)![0] + sbText.match(/ {8}static bool SbOptionsRefused\([^]*?\n {8}\}\n/)![0]
   + `static bool live; static int Clock; static bool sSbDead; ${waitShipped} static void SbWait(string kind, int t0, bool queued, string asked) { if (live) { SbWaitShipped(kind, Clock, queued, asked); return; } if (during != null) { Action d = during; during = null; d(); } SbDestroyed(kind, asked); throw new ResetException(); } static Action during; static string sKind = "save"; static string SgSaveKind() { return sKind; }
   static W Wrap(W ea, string kind) { string asked = SbAsked(); W write; ${oweWrap} return write; }`;
@@ -349,6 +350,9 @@ static partial class Fixes {
     s.SaveName = "mine.sims3"; busy = true; s.Fails = 1; SbQueueLater("a.sims3", false, false); Simulator.Run(); ok &= string.Join(",", s.All.ToArray()) == "a.sims3,new.sims3" && !said.Contains(kSbLaterLost) && !Owed(); s.All.Clear(); Simulator.Q.Clear(); said.Clear();
     s.SaveName = "mine.sims3"; busy = true; s.Fails = 1; CloudedSaveGuardCore.sTold = true; s.During = delegate { SbBusyTell("save", "a.sims3", false, true); }; SbQueueLater("a.sims3", false, false); Simulator.Run(); CloudedSaveGuardCore.sTold = false; ok &= string.Join(",", s.All.ToArray()) == "a.sims3,new.sims3"; s.All.Clear(); Simulator.Q.Clear(); said.Clear();
     s.SaveName = "mine.sims3"; busy = true; sSbToldLate = sSbRelisted = 0; SbTellLate(); SbTellLate(); ok &= said.Count == 1 && sSbList.Count == 1 && sSbList[0].NewName; sSbList.Clear(); Simulator.Q.Clear(); said.Clear(); sSbToldLate = sSbRelisted = 0; busy = false; s.SaveName = "mine.sims3";
+    // a direct save not written: listed once as owed with a new name, one notice, a late retry adds none; the worker's own write is not listed
+    Simulator.CurrentTask.Value = 7; sSbRelisted = 0; ok &= SbListLost() && SbListLost() && said.Count == 1 && sSbList.Count == 1 && sSbList[0].Owed && sSbList[0].NewName; SbTellLate(); ok &= said.Count == 1 && sSbList.Count == 1; sSbList.Clear(); said.Clear();
+    ulong worker = sSbTask.Value; sSbTask.Value = 7; sSbRelisted = 0; ok &= SbListLost() && said.Count == 0 && sSbList.Count == 0; sSbTask.Value = worker; sSbToldLate = sSbRelisted = 0; Simulator.CurrentTask.Value = 0; Simulator.Q.Clear();
     if (!ok) Console.WriteLine("FAIL a list row");  busy = true;
     Sims3.Gameplay.Function[] quits = { GameStates.TransitionToLeaveInWorld, GameStates.TransitionToGameStateQuit, GameStates.TransitionToGameStateQuitNoCheck, InWorldState.ExplorerExitToLauncher, GameStates.TransitionToLoadMovingSave,
       delegate { GameStates.TransitionToGameStateReloadWorld("a", null, InWorldState.SubState.LiveMode, true); } };
