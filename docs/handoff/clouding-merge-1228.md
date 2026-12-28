@@ -405,7 +405,7 @@ boat still docked and both unit lots in. Control arm as above.
   sha256 0d56852a6165e037) and EA 1.69 (`build/ea169`, bb9377184a5d3023); selftests saveaudit, saveguard, recloudtrigger,
   unloaddesim, namedwarphold, resortstaff, keepkinds, desimrefs, cloudedindex, cloudedini, rhcloud, resortworkermotive,
   householdexempt (mutations 136/136).
-- recloud: 383 checks PASS; full run with mutations in `_selftest-logs/clouding-merge-1228-recloud.log` (check its exit code).
+- recloud: full run rc 0 (383 checks, mutations none survived, 6 min).
 - Not run: refs-resolve (`tools/static/refs-resolve-check.ts`, both versions), selftest-all, mutants of the other suites, gate,
   push, builds.json rows, game run. 17601684e's lane: its recloud test had the same depth-1 assert, fix it there too.
 - Next agent: refs-resolve both, builds.json rows `<kind>.clouding-release-1228`, selftest-all --full (merger), gate-check, push.
