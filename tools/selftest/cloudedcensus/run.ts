@@ -1061,8 +1061,8 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   const dir = join(ROOT, 'mods', 'ts3fixes', 'src');
   const rz = readFileSync(join(dir, 'CloudedResort.cs'), 'utf8'), dr = readFileSync(join(dir, 'CloudedDayReplay.cs'), 'utf8'), cb = readFileSync(join(dir, 'CloudedBorn.cs'), 'utf8'), cc = readFileSync(join(dir, 'CloudedCensus.cs'), 'utf8');
   const skipLine = 'return RzOn() && lot != null && hh != null && hh.RealEstateManager != null && hh.RealEstateManager.FindVenueProperty(lot) == null && CbOut(lot);';
-  const factGuard = 'if (hh == null || hh.RealEstateManager == null || hh.RealEstateManager.FindVenueProperty(lot) != null) { sRzMarkKept++; return CloudedCore.kYes; }';
-  const ok = (s: string) => s.includes(skipLine) && s.includes(factGuard) && s.includes('bool born = checkins == 0;') && s.includes('if (c == null) { sRzMarkKept++; return CloudedCore.kYes; }')
+  const factGuard = 'if (hh == null || hh.RealEstateManager == null || hh.RealEstateManager.FindVenueProperty(lot) != null) { if (!sRvQuiet) sRzMarkKept++; return CloudedCore.kYes; }';
+  const ok = (s: string) => s.includes(skipLine) && s.includes(factGuard) && s.includes('bool born = checkins == 0;') && s.includes('if (c == null) { if (!sRvQuiet) sRzMarkKept++; return CloudedCore.kYes; }')
     && s.includes('try { lot = sRzOwner.GetValue(rm) as Lot; skip = RzSkip(lot); }') && s.includes('catch (Exception) { skip = false; }') && s.includes('if (!skip) { DoUpdateOrig(); return; }')
     && s.includes('if (lot.CommercialLotSubType != CommercialLotSubType.kEP10_Resort) return CloudedCore.kNo;') && s.includes('if (!RzOn()) return CloudedCore.kYes;')
     && s.indexOf('sRzMissed.Remove(id);') > 0 && s.indexOf('sRzMissed.Remove(id);') < s.indexOf('Bind(typeof(RzVoidFn), rm, sRzDoUpdate)');
@@ -1070,7 +1070,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   const muts = [
     rz.replace(' && hh != null', ''), rz.replace(' && hh.RealEstateManager.FindVenueProperty(lot) == null', ''), rz.replace(' && CbOut(lot);', ';'), rz.replace('return RzOn() && ', 'return '),
     rz.replace('hh == null || ', ''), rz.replace(' || hh.RealEstateManager.FindVenueProperty(lot) != null', ''), rz.replace('bool born = checkins == 0;', 'bool born = true;'),
-    rz.replace('if (c == null) { sRzMarkKept++; return CloudedCore.kYes; }', ''), rz.replace('catch (Exception) { skip = false; }', 'catch (Exception) { skip = true; }'),
+    rz.replace('if (c == null) { if (!sRvQuiet) sRzMarkKept++; return CloudedCore.kYes; }', ''), rz.replace('catch (Exception) { skip = false; }', 'catch (Exception) { skip = true; }'),
     rz.replace('if (!RzOn()) return CloudedCore.kYes;', ''), rz.replace('sRzMissed.Remove(id);', ''),
   ];
   const surv = muts.findIndex(ok);

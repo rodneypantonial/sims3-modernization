@@ -18,7 +18,7 @@ const fx = (f: string) => rd('mods', 'ts3fixes', 'src', f);
 // each shape with a text change that must break it
 const shape: [string, string, RegExp, string, string][] = [
   ['baseline before a one-call or sliced page-in', fx('CloudedRecloud.cs'), /static void RcBeforePageIn\(ulong id\)\n\s*\{\n\s*HsBeforePageIn\(id\);\n\s*TsBefore\(id\);/, 'TsBefore(id);', ''],
-  ['baseline again before the second try loads', fx('CloudedBorn.cs'), /TsBefore\(id\);[^\n]*\n\s*int rc = CloudedIc\.PageIn\(/, 'TsBefore(id);', ''],
+  ['baseline again before the second try loads', fx('CloudedBorn.cs'), /TsBefore\(id\);[^\n]*\n(?:\s*SgRepairSwitch\(id\);\n)?\s*int rc = CloudedIc\.PageIn\(/, 'TsBefore(id);', ''],
   ['check on a re-clouded lot', fx('CloudedBorn.cs'), /if \(RcIsOut\(id\)\) \{[^\n]*TsAfter\(id\); RcFinish\(/, 'TsAfter(id); RcFinish(', 'RcFinish('],
   ['check on a born lot after the set pieces', fx('CloudedBorn.cs'), /int paired = CbPageInMovieSetPaired\(id, st\);[^\n]*\n[^\n]*\n\s*TsAfter\(id\);/, '            TsAfter(id);   //', '            //'],
   ['baselines go at world load', fx('CloudedBorn.cs'), /sCbMsPar\.Clear\(\); sTsHeld\.Clear\(\);/, 'sCbMsPar.Clear(); sTsHeld.Clear();', 'sCbMsPar.Clear();'],
