@@ -256,3 +256,14 @@ Left before the gate: fresh agent runs `selftest-all.ts` (incremental) and `gate
   old queue.
 - Check: docs/1014 "Wrong-edition asi check" (static review and pre-mortem there).
 - Left: gate (base 33bf6bf41), then run the rerun queue, then fold. The fix is still unproven in game.
+
+## On master, 2026-12-28 (`bugfix/swrenew-on-master-1228`, from dev/master 332866d2c8) - WIP
+- Cherry-picked only the swrenew commits (71dc330e9 .. 30dbfdb18). Left out: the mono null ip detector lane
+  (93824743e..9b02ccdb8) and the selftest/GC mark flake fixes (39b6b97f7..1da05d9db), plus e359257cd.
+- Conflicts: Instantiator.cs (master's world hooks kept inside the fix's per-step try blocks); queue.ts (expectCrash
+  kept, faultHunt dropped); PLAN, index, ai-usage, change ledger (swrenew lines only). mononull builds.json rows removed.
+- NOT done: managed and native compile (1.67, EA 1.69), queue.ts self-check, nativegate and builds selftests, new
+  builds + builds.json rows naming this branch, repin of `swrenew-boot-1227-rerun1-ea` (or a new queue) and dry-run,
+  PLAN.md / fix-ledger.jsonl entry for this branch, top-level design doc with "pre-mortem" and "static review"
+  (the text is in this handoff above; 106x numbers up to 1069 are taken on other branches).
+- Not pushed, no gate. game-copy in the worktree is a junction: remove the link before any worktree removal.
