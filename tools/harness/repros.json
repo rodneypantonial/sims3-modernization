@@ -230024,9 +230024,9 @@
   {
     "id": "npcspawn-resident-upper",
     "bug": "An upper-floor apartment resident (Role.StartRole, firefighter, zombie via SimDescription.Instantiate; FakeMetaAutonomy service via Service.CreateSim) is not placed at its own NPC door: EA tests the door slot with PlumbBob.SelectedActor.IsPointInLotSafelyRoutable, and the selected Sim, not on that lot, may not ride its elevators (ElevatorDoors.IsAllowedThrough -> DoorRestriction -> FailedBecauseDestinationPortalLocked). User log 12-09: 28 such probe failures with residentspawnslot on (docs/783 §1)",
-    "fix": "ts3fixes ResidentSpawnSlot.cs: residentspawnwalk (default off, docs/582 B8 §8); probe and outcome lines (docs/783 §1, logging only)",
+    "fix": "ts3fixes ResidentSpawnSlot.cs: residentspawnwalk (docs/582 B8 §8); probe and outcome lines (docs/783 §1, logging only)",
     "save": "Baseline-BP",
-    "note": "NOT RUN (built 2026-12-09, post/npcspawnprobe-1209). Case check [decompiled SimDescription.Instantiate(Lot,ResourceKey), Service.CreateSim, SimRoutingComponent / Sim.OnPortalPathPlan]: EA tries every lane slot of GetAssociatedNPCDoor (selected-Sim plan each), then for Instantiate the routing spot of each elevator on another level (FindGoodLocation + the same selected-Sim plan), then Service.GetPositionNearLotCorners (Sim.ActiveActor); Service.CreateSim falls back to a free level-0 elevator, then GetNPCStartPosition. An elevator refused to the selected Sim is a DoorRestriction that does not fill LockedDoorsDuringPlan, so residentspawnslot (ON) keeps the failure and only residentspawnwalk's room walk accepts the door slot. The selected Sim must stand on another lot (pick checks it). Off arm gate: probe plans tagged and the walk's would-count up, placed not at the door. On arm: placed at the door.",
+    "note": "Run 2026-12-28 (docs/2102). Case check [decompiled SimDescription.Instantiate(Lot,ResourceKey), Service.CreateSim, SimRoutingComponent / Sim.OnPortalPathPlan]: EA tries every lane slot of GetAssociatedNPCDoor (selected-Sim plan each), then for Instantiate the routing spot of each elevator on another level (FindGoodLocation + the same selected-Sim plan), then Service.GetPositionNearLotCorners (Sim.ActiveActor); Service.CreateSim falls back to a free level-0 elevator, then GetNPCStartPosition. An elevator refused to the selected Sim is a DoorRestriction that does not fill LockedDoorsDuringPlan, so residentspawnslot (ON) keeps the failure and only residentspawnwalk's room walk accepts the door slot. The selected Sim must stand on another lot (pick checks it). Off arm gate: probe plans tagged and the walk's would-count up, placed not at the door. On arm: placed at the door.",
     "expect": "off: 'placed elevator' or 'placed other', probe plans tagged +N, walk would +N; residentspawn lines '... -> would accept (residentspawnwalk off)'. on: 'placed door', walk accepted +N. Same for the service arms.",
     "steps": [
       {
@@ -330009,6 +330009,687 @@
       }
     ],
     "cleanup": []
+  },
+  {
+    "id": "vacation-force",
+    "bug": "EA's free vacation (docs/210): the adults are deleted without EA's travel export, so they come back without their wishes and opportunities; EA's import takes an opportunity without a time limit for an expired one; a trip that is cut off never brings them back",
+    "fix": "ts3fixes EaVacation.cs: vacexport, vacimportfix, vacexitreturn (vacstoreguard is on in the on arms)",
+    "save": "Baseline-BP",
+    "note": "Needs no core package that repairs the same methods.",
+    "expect": "on: 'verdict: FIXED' (wishes and opportunities kept; both adults in the world). off: 'verdict: BROKEN'.",
+    "switches": [
+      "vacexport",
+      "vacimportfix",
+      "vacexitreturn"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "setup": true
+      },
+      {
+        "cmd": "vacation_force",
+        "args": {
+          "op": "teen"
+        },
+        "waitS": 8,
+        "max": 1500,
+        "note": "EA starts no trip without a teen",
+        "setup": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "vacexport": true,
+          "vacstoreguard": true,
+          "vacreturnskip": false,
+          "vacteendelete": false,
+          "vacexitreturn": true,
+          "vaclistenernull": false,
+          "vacimportfix": true,
+          "vaclistenerpad": false
+        },
+        "waitS": 1,
+        "note": "arm on: vacexport"
+      },
+      {
+        "cmd": "vacation_force",
+        "args": {
+          "op": "give"
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "each adult has an opportunity and two wishes"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 1,
+        "max": 900,
+        "note": "the taxi comes"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 50
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "waitS": 1,
+        "max": 900,
+        "note": "the adults are away: no Sim of theirs is left",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.VacationCheck",
+            "args": [
+              "info"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "ParentsAreAway.*pickup False"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 200
+        }
+      },
+      {
+        "cmd": "vacation_force",
+        "args": {
+          "op": "clean"
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "as NRaas Overwatch after a load: the travel export of whoever is away is thrown away"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "back"
+          ]
+        },
+        "waitS": 1,
+        "max": 900,
+        "note": "EA ends the vacation"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "waitS": 1,
+        "max": 900,
+        "note": "the adults are home",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.VacationCheck",
+            "args": [
+              "info"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "no trip"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "vacation_force",
+        "args": {
+          "op": "check",
+          "what": "vacexport"
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "on arm: back from the vacation",
+        "soft": true,
+        "mustMatch": "\\(switch on\\).*verdict: FIXED"
+      },
+      {
+        "cmd": "vacation_force",
+        "args": {
+          "op": "check",
+          "what": "vacimportfix"
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "on arm: back from the vacation",
+        "soft": true,
+        "mustMatch": "\\(switch on\\).*verdict: FIXED"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "vacexport": true,
+          "vacstoreguard": false,
+          "vacreturnskip": false,
+          "vacteendelete": false,
+          "vacexitreturn": false,
+          "vaclistenernull": false,
+          "vacimportfix": false,
+          "vaclistenerpad": false
+        },
+        "waitS": 1,
+        "note": "arm off: vacimportfix"
+      },
+      {
+        "cmd": "vacation_force",
+        "args": {
+          "op": "give"
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "each adult has an opportunity and two wishes"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 1,
+        "max": 900,
+        "note": "the taxi comes"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 50
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "waitS": 1,
+        "max": 900,
+        "note": "the adults are away: no Sim of theirs is left",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.VacationCheck",
+            "args": [
+              "info"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "ParentsAreAway.*pickup False"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 200
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "back"
+          ]
+        },
+        "waitS": 1,
+        "max": 900,
+        "note": "EA ends the vacation"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "waitS": 1,
+        "max": 900,
+        "note": "the adults are home",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.VacationCheck",
+            "args": [
+              "info"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "no trip"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "vacation_force",
+        "args": {
+          "op": "check",
+          "what": "vacimportfix"
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "off arm: back from the vacation",
+        "soft": true,
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "vacexport": false,
+          "vacstoreguard": false,
+          "vacreturnskip": false,
+          "vacteendelete": false,
+          "vacexitreturn": false,
+          "vaclistenernull": false,
+          "vacimportfix": false,
+          "vaclistenerpad": false
+        },
+        "waitS": 1,
+        "note": "arm off: vacexport"
+      },
+      {
+        "cmd": "vacation_force",
+        "args": {
+          "op": "give"
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "each adult has an opportunity and two wishes"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 1,
+        "max": 900,
+        "note": "the taxi comes"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 50
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "waitS": 1,
+        "max": 900,
+        "note": "the adults are away: no Sim of theirs is left",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.VacationCheck",
+            "args": [
+              "info"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "ParentsAreAway.*pickup False"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 200
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "back"
+          ]
+        },
+        "waitS": 1,
+        "max": 900,
+        "note": "EA ends the vacation"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "waitS": 1,
+        "max": 900,
+        "note": "the adults are home",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.VacationCheck",
+            "args": [
+              "info"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "no trip"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "vacation_force",
+        "args": {
+          "op": "check",
+          "what": "vacexport"
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "off arm: back from the vacation",
+        "soft": true,
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "vacexport": true,
+          "vacstoreguard": true,
+          "vacreturnskip": false,
+          "vacteendelete": false,
+          "vacexitreturn": true,
+          "vaclistenernull": false,
+          "vacimportfix": true,
+          "vaclistenerpad": false
+        },
+        "waitS": 1,
+        "note": "arm on: vacexitreturn"
+      },
+      {
+        "cmd": "vacation_force",
+        "args": {
+          "op": "give"
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "each adult has an opportunity and two wishes"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 1,
+        "max": 900,
+        "note": "the taxi comes"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 50
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "waitS": 1,
+        "max": 900,
+        "note": "the adults are away: no Sim of theirs is left",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.VacationCheck",
+            "args": [
+              "info"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "ParentsAreAway.*pickup False"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 200
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "exit"
+          ]
+        },
+        "waitS": 1,
+        "max": 900,
+        "note": "the trip is cut off"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "vacation_force",
+        "args": {
+          "op": "check",
+          "what": "vacexitreturn"
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "on arm: after the trip was cut off",
+        "soft": true,
+        "mustMatch": "\\(switch on\\).*verdict: FIXED"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "vacexport": false,
+          "vacstoreguard": false,
+          "vacreturnskip": false,
+          "vacteendelete": false,
+          "vacexitreturn": false,
+          "vaclistenernull": false,
+          "vacimportfix": false,
+          "vaclistenerpad": false
+        },
+        "waitS": 1,
+        "note": "arm off: vacexitreturn"
+      },
+      {
+        "cmd": "vacation_force",
+        "args": {
+          "op": "give"
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "each adult has an opportunity and two wishes"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 1,
+        "max": 900,
+        "note": "the taxi comes"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 50
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "waitS": 1,
+        "max": 900,
+        "note": "the adults are away: no Sim of theirs is left",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.VacationCheck",
+            "args": [
+              "info"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "ParentsAreAway.*pickup False"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 200
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "exit"
+          ]
+        },
+        "waitS": 1,
+        "max": 900,
+        "note": "the trip is cut off"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "vacation_force",
+        "args": {
+          "op": "check",
+          "what": "vacexitreturn"
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "off arm: after the trip was cut off",
+        "soft": true,
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "vacexport": false,
+          "vacstoreguard": false,
+          "vacreturnskip": false,
+          "vacteendelete": false,
+          "vacexitreturn": false,
+          "vaclistenernull": false,
+          "vacimportfix": false,
+          "vaclistenerpad": false
+        },
+        "note": "switches back to their default"
+      }
+    ]
   },
   {
     "id": "sweep-ep1",

@@ -9,7 +9,8 @@ repro. The fixes are written from our own reading of the game code. No code came
 changes) or from NRaas.
 
 Tags: **verified** = read in the decompiled code (the path and the unchecked read are both there); **inferred** = follows
-from the code but not seen by us in a run; **community** = the reporter's run evidence. None of this was run by us yet.
+from the code but not seen by us in a run; **community** = the reporter's run evidence. **In game 2026-12-28** (docs/2102, repro `vacation-force`):
+rows 1, 5 and 7b and the load repair of row 2 were seen and their fixes work; they are on by default.
 
 ## 1. How the trip works (verified)
 
@@ -37,11 +38,11 @@ from the code but not seen by us in a run; **community** = the reporter's run ev
 | 7a | `OriginalTarget` keeps the object id from acceptance; `TryResumeOpportunity` moves `TargetObject` to a re-created Sim but not `OriginalTarget`, so the import drops the opportunity | **verified** | `Opportunity.TryResumeOpportunity` sets `TargetObject` only. `AddOpportunityFromTravel` prefers `OriginalTarget.ObjectId` in the same world (`ConvertGuidToObject`), and a null result with a valid id and the same world goes to `mOppsRemovedDuringTravelBecauseOfNullSourceOrTarget` (dropped). Any townie whose Sim object was re-created since acceptance hits this, with or without `TryResume` |
 | 7b | `ExpirationTime` is exported from `TimeoutTime`, set only for time-based timeouts, so every other opportunity imports as expired | **verified** | `mTimeoutTime` is set only through `SetTime(.., bTimeout: true)` from the time-based branch of `CreateTimeoutListener`. Otherwise it stays `default` (tick 0). `AcceptOpportunityFromTravel` ends with `if (exportInfo.ExpirationTime < SimClock.CurrentTime()) FailOpportunity`. This also affects EA's own vacation return |
 
-## 3. Fixes (all default off, one switch per row)
+## 3. Fixes (one switch per row; `vacexport`, `vacimportfix`, `vacexitreturn` and `vacstoreguard` are on, docs/2102)
 
 | Switch | Hook | What it does |
 |---|---|---|
-| `vacexport` | `FreeVacationPickupSituation.Dispose`, `Sim.SetupSelectableSimManagers` | Before EA's body: for each adult it will destroy, run EA's travel export (`DnPExportData`, `StoreOpportunitiesForTravel`, `StoreBuffsForTravel`), each step in its own try. At re-creation: an adult who is a key of `sAdultsInventories`, has an export and has no dream manager gets `SetUpDnPManagerFromExport()` before EA's body, so EA keeps it. If that throws, the manager is nulled and EA makes a fresh one |
+| `vacexport` | `FreeVacationPickupSituation.Dispose`, `Sim.SetupSelectableSimManagers` | Before EA's body: for each adult it will destroy, run EA's travel export (`DnPExportData`, `StoreOpportunitiesForTravel`, `StoreBuffsForTravel`), each step in its own try. At re-creation: an adult who is a key of `sAdultsInventories`, has an export and has no dream manager gets `SetUpDnPManagerFromExport()` before EA's body, so EA keeps it. If that throws, the manager is nulled and EA makes a fresh one. A copy of the export stays in memory (made with it, or at the world load) and is put back when another mod has thrown the export away (NRaas Overwatch after a load, docs/2102) |
 | `vacstoreguard` | `OpportunityHistory.StoreOpportunityForTravel` + world load | A missing slot is re-added the way `OpportunityManager.Fixup` does it (`AddCurrentOpportunity` with the target Sim). If EA's store still throws, only that slot is removed and logged (a half-written entry would import wrong). The rest store normally. **Load repair** for each trip with the parents away (`EaVacationCore.Repair`): first, household teens with a Sim rejoin. A pickup that died (flag still true, no adult in a pickup) with every adult still in the world ends the trip. A dead pickup with adults gone, no teen, or no `ParentsAreAway` alarm clears the flag and calls `BringParentsBack()` 60 sim-minutes later from a yielding, non-persisted alarm (the repair runs again at every load) |
 | `vacreturnskip` | `ParentsAreBack.BringAdultsBackToWorld` | Before EA's body, a stored adult who is dead or no longer in the trip's household (and has no Sim) is dropped from the trip dictionaries. If EA's body throws, the trip `Exit()`s and the exception is rethrown (ErrorTrap still reports it). If nobody was going to be re-created, the trip exits after EA's body (EA would sit in `ParentsAreBack` forever) |
 | `vacteendelete` | `ParentsLeavingTownSituation.OnParticipantDeleted` | A trip teen deleted while the parents are away only leaves the trip (`RemoveRole`, removed from `Teens`). 10 sim-minutes later (yielding alarm), household teens with a live Sim rejoin. With none left, `BringParentsBack()` runs. Other cases use EA's body |
