@@ -1391,16 +1391,28 @@ namespace Ts3Fixes
         // read at every re-cloud: tuning objects are set lazily (IncenseHolderChina sets its tuning in its own init).
         static readonly RecloudCore.FieldScan sRcScan = new RecloudCore.FieldScan();
         static readonly Dictionary<Type, List<FieldInfo>> sRcParamMemo = new Dictionary<Type, List<FieldInfo>>();
-        static string RcBuildStatics()
+        static long sRcScanUs, sRcStaticsUs;   // since the last recloud-seed line
+        // docs/12387: the field list alone (no value is read), so the stepped take-out can fill the cache in a step of its own.
+        // FieldScan rescans when the assembly count changes (one loaded later).
+        static List<FieldInfo> RcStaticFields()
         {
-            sRcStatics = new Dictionary<object, RcToken>(new RcByRef());
             Dictionary<Type, List<FieldInfo>> memo = sRcParamMemo;
-            int paths = 0;
+            long t0 = CbNowUs();
             List<Assembly> asms = new List<Assembly>();
             bool all = GnOn();   // docs/376 M4: every loaded assembly names its statics on the page
             foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies()) if (all ? GnScannable(a) : Array.IndexOf(kRcGameplay, a.GetName().Name) >= 0) asms.Add(a);
             // only fields that can hold a shared object are read (no stray type init)
             List<FieldInfo> fields = sRcScan.Get(asms.ToArray(), delegate(FieldInfo f) { return RcStaticType(f.FieldType) || RcParamFields(f.FieldType, memo).Count > 0; });
+            sRcScanUs += CbNowUs() - t0;
+            return fields;
+        }
+        static string RcBuildStatics()
+        {
+            long t0 = CbNowUs();
+            sRcStatics = new Dictionary<object, RcToken>(new RcByRef());
+            Dictionary<Type, List<FieldInfo>> memo = sRcParamMemo;
+            int paths = 0;
+            List<FieldInfo> fields = RcStaticFields();
             foreach (FieldInfo f in fields)
             {
                 Type t = f.DeclaringType;
@@ -1436,6 +1448,7 @@ namespace Ts3Fixes
                     RcToken k = new RcToken(); k.Kind = RecloudCore.kTokStaticKey; k.Type = pd.FullName; k.Field = "mDictionary"; k.Key = (string)e.Key;
                     sRcStatics.Add(e.Value, k);
                 }
+            sRcStaticsUs += CbNowUs() - t0;
             return sRcStatics.Count + " statics (" + paths + " broadcaster params in static objects) from " + types + " types";
         }
 
@@ -1800,6 +1813,14 @@ namespace Ts3Fixes
                     else { sFpoUs = CbNowUs(); yield return false; }   // the freeze cap does not run while the test holds
                 }
             }
+            // docs/12387: the first take of a session scans every static field for the seed: that in a step of its own
+            if (stepped && why == null)
+            {
+                int builds = sRcScan.Builds;
+                RcStage("statics-scan");
+                try { RcStaticFields(); } catch (Exception x) { DiagLine("recloud: statics scan warm-up threw " + x.GetType().Name); }
+                if (sRcScan.Builds != builds) yield return false;
+            }
             // docs/12387: the catalogue walk of the frozen lot in slices, before the one-step commit (off: whole, inside CiOutGate)
             CiWalk ci = null;
             if (stepped && why == null && CiOn() && ShortcutOn("cloudedrecloudidsslice"))
@@ -1916,7 +1937,8 @@ namespace Ts3Fixes
             // docs/399 §18.3: one light line per seed (always on, no per-object logging): sliceable = cycle-free share, open = AddObject replay
             double tk = 0.001;   // CbNowUs = microseconds
             DiagLine("recloud-seed: lot=0x" + id.ToString("X16") + " ms=" + (seedTm[0] * tk).ToString("F1") + " sliceable=" + ((seedTm[0] - seedTm[1]) * tk).ToString("F1")
-                + " open=" + (seedTm[1] * tk).ToString("F1") + " write=" + ((CbNowUs() - tw0) * tk).ToString("F1") + " objs=" + seedTm[2]);
+                + " open=" + (seedTm[1] * tk).ToString("F1") + " write=" + ((CbNowUs() - tw0) * tk).ToString("F1") + " objs=" + seedTm[2] + " statics=" + (sRcStaticsUs * tk).ToString("F1") + " scan=" + (sRcScanUs * tk).ToString("F1"));
+            sRcStaticsUs = sRcScanUs = 0;
             if (rc == -20 || rc == -99) { sRcDamaged = sRcNativeFault = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL write " + rc + " tokens " + seeded); { ans[0] = "recloud: FAIL write " + rc; yield break; } }
             if (rc != 0) { CiReattach(id); DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail write " + rc + " (lot stays loaded, script tasks may have ended)"); { ans[0] = "recloud: FAIL write " + rc + " (lot stays loaded, script tasks may have ended)"; yield break; } }
             // native ignores same=1 when the set has no .world source (the lot stays a page row): the row says what was written
