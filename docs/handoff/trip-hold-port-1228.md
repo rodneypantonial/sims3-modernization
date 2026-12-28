@@ -1,0 +1,57 @@
+# trip-hold-port-1228 handoff (2026-12-28)
+
+Worktree C:\ts3wt\trip-hold-port-1228, branch feature/trip-hold-port-1228 off 9d072bd64. Source bd60cac91.
+State: analysis only. No code ported, no tests, no builds, nothing run or pushed. Free disk 72.8 GB, gate ok.
+All notes below are from static reading (git show / grep), not run.
+Paths: mods/ts3fixes/src unless said.
+
+## Line today
+ThHold / ThWaitTry / ThWait never refuse (always true); a stuck hold runs BuUnmark + ThLotNotice (MoveNotice) and goes.
+Hooks are all or nothing (`sThIn = ok`). No ThHookState, ThFallback, HomeAsk in CloudedTravelHold.cs.
+
+## Port plan, one commit each
+1. Traveler. Add CloudedTravelHoldTraveler.cs from bd60cac91, without refusals:
+   - ThTrHold never returns false for "household changed" / "traveller left" (log only).
+   - Drop ThTrOff, ThTrTrip, ThPay-on-refusal, ThMapBack: they only undo a refusal. GoHook = ThWaitTry("travel", 0-fare watcher),
+     SaveFreeze, GoOrig; on throw also CloudedCore.TripWait = false (this line has the short page-in wait).
+   - Keep BoardHook, HomeHook, ThFallback/ThFallStart (only for a missing Traveler hook; EA hooks can stay all or nothing).
+   - Needs: sThTrDone/sThBoarded/sThFall/sThAsked, ThHookState + ThPut (for "Traveler ..." names), `if (why == "travel") sThAsked = true;`
+     in ThWait, HomeHook split into ThHomeAsk(bool traveler) + ThHomeGo, ThReset resets sThFall/sThBoarded.
+   - CompatResolve.cs: `ThTraveler(names, asms)` at the end of ApplyCompatPrecedence, switch read-back line in CompatPrecedenceLog.
+   - CloudedBorn.cs: `ThFallback();` per frame (see the call site in bd60cac91).
+   - Instantiator.cs: `[Tunable] kCloudedTravelHoldTraveler = true`; tools/setup/build-fixes.ts tuning XML next to kCloudedTravelHold (line ~568).
+   - DescWriterScan / CompatResolveCore already know NRaasTraveler.
+2. Quit flag clear: field sThHomeHolding (set around ThHomeHold in ThHomeTask, try/finally);
+   ThReset starts with `if (sThBusy || sThHomeHolding) TravelUtil.PlayerMadeTravelRequest = false;`.
+3. c9c838037 (port, no hold): two task methods ThHomeTask / ThHomeTrTask -> ThHomeRun(bool); a saved task keeps its method, a static
+   is lost over a load. Only meaningful with part 1.
+4. 98a22ce50 (mostly leave out): it makes SgOutRefuse count every out lot for a hold / stoppable move and SgTripOk refuse on each
+   throw: both are refusals. On this line SgTripCheck already warns once (kTripCheckThrew, warn text). Re-read its CloudedSaveGuard.cs
+   diff for a warning-only part before closing.
+5. Loss texts (8b70368b6). This line's kTripCheckThrew and MoveNotice are already warnings. Missing: a warning before the trip for
+   proven-short lots (in but objects gone: ThAttempt succeeds, so no notice today) and for lots without scripts (sSgNoScript).
+   Add SgShortProven (SgEntry here has `Unproven`, no `Written`; use SgProven && Kept == null) and warning versions of
+   LostTripNotice / NoScriptTripNotice, shown from ThHold after the loop. The Written mark only served the hold; needed here only
+   to not repeat the warning.
+   Full copy: the trip's own travel save already arms a whole copy (SgKeepWrite, Carry 12 after KeepFrom(SgTripSave())) before
+   writing. Verify that this covers proven-short lots; else SgCopyLoaded("trip") in the warn path.
+
+## Leave out (hold / refusal / wait)
+ThGaveUp and its texts "The trip or move is held"; ThHomeHold rounds (HomeAgain/HomeWaitMs waits); per-hook refusals; board/go
+refusals on stuck lot, check threw, lot without scripts, household/traveller changed; ThTrOff fare refund and map view restore;
+"a hold that died counts as stuck".
+
+## Household rule
+The travel hold only pages lots in and warns: no teleport, fake or save-changing path, so no new exemption expected. Run the
+householdexempt selftest (new file may add scope sites).
+
+## Tests to adapt
+tools/selftest/travelhold/run.ts (shape checks; source has more for Traveler, including model-type install tests) and TravelHoldTest.cs.
+Related: saveaudit, savebarrier, saveguard, householdexempt. Run with cwd = worktree.
+
+## Missing after the port
+Fixes build 1.67 + EA 1.69 with refs-resolve on both, registered builds, EA queue with a trip (and a Traveler trip), design doc
+(docs/1001 section 11), PLAN.md, fix ledger, index.
+
+## Risk
+Without refusals a Traveler trip started while the active household changes during the hold goes to whoever is active then.
