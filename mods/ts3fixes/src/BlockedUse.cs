@@ -427,22 +427,52 @@ namespace Ts3Fixes
         static int BuApproachRest(Sim sim, Route r, long kt, out Vector3 snapPos, out Vector3 snapFwd, out bool snapSetFwd, out bool snapFade, out uint snapName, out uint snapTag)
         {
             snapPos = snapFwd = default(Vector3); snapSetFwd = snapFade = false; snapName = snapTag = 0;
-            BuCase k = SaveHold.Get<BuCase>(kt);
-            if (k == null) return BlockedUseCore.kKeep;
-            int[] c = PatchCounters();
-            GameObject obj = k.Obj;
-            bool here = sim.LotCurrent == obj.LotCurrent && sim.Level == obj.Level;
-            bool clipOk = false, simAtGoal = false;
-            float len = 0f;
-            RoutePlanResult pr = k.Saved;
-            if (sim.HasBeenDestroyed || sim.HasExitReason()) return BlockedUseCore.kKeep;  // cancelled or gone during a grace: the game's failure, no clip
-            bool noClip = k.Assist != null && !k.Assist.ClipWalk;  // reachplay's slots (crib, a jig): the goal repair only, a normal walk
+            bool here, noClip, optObjects, optOverride, optChecks;
+            if (!BuRestPre(sim, kt, out here, out noClip, out optObjects, out optOverride, out optChecks)) return BlockedUseCore.kKeep;
+            RoutePlanResult pr = default(RoutePlanResult);
             if (here)
             {
                 if (!noClip) r.SetOption(Route.RouteOption.PassThroughObjects, true);
                 r.SetOption(Route.RouteOption.UserOverrideSlotObstruction, true);
                 r.SetOption(Route.RouteOption.DoSlotObstructionChecksUserOverride, false);
-                pr = r.Plan();
+                pr = r.Plan();  // sleeps: no case of ours in this frame
+                if (SaveHold.Get<BuCase>(kt) == null)
+                {
+                    r.SetOption(Route.RouteOption.PassThroughObjects, optObjects);
+                    r.SetOption(Route.RouteOption.UserOverrideSlotObstruction, optOverride);
+                    r.SetOption(Route.RouteOption.DoSlotObstructionChecksUserOverride, optChecks);
+                    return BlockedUseCore.kKeep;
+                }
+            }
+            return BuRestPick(sim, r, kt, here, noClip, pr, out snapPos, out snapFwd, out snapSetFwd, out snapFade, out snapName, out snapTag);
+        }
+
+        // False: keep at once. Never sleeps.
+        static bool BuRestPre(Sim sim, long kt, out bool here, out bool noClip, out bool optObjects, out bool optOverride, out bool optChecks)
+        {
+            here = noClip = optObjects = optOverride = optChecks = false;
+            BuCase k = SaveHold.Get<BuCase>(kt);
+            if (k == null) return false;
+            GameObject obj = k.Obj;
+            here = sim.LotCurrent == obj.LotCurrent && sim.Level == obj.Level;
+            if (sim.HasBeenDestroyed || sim.HasExitReason()) return false;  // cancelled or gone during a grace: the game's failure, no clip
+            noClip = k.Assist != null && !k.Assist.ClipWalk;  // reachplay's slots (crib, a jig): the goal repair only, a normal walk
+            optObjects = k.OptObjects; optOverride = k.OptOverride; optChecks = k.OptChecks;
+            return true;
+        }
+
+        // After the plan, never sleeps.
+        static int BuRestPick(Sim sim, Route r, long kt, bool here, bool noClip, RoutePlanResult pr, out Vector3 snapPos, out Vector3 snapFwd, out bool snapSetFwd, out bool snapFade, out uint snapName, out uint snapTag)
+        {
+            snapPos = snapFwd = default(Vector3); snapSetFwd = snapFade = false; snapName = snapTag = 0;
+            BuCase k = SaveHold.Get<BuCase>(kt);
+            int[] c = PatchCounters();
+            GameObject obj = k.Obj;
+            bool clipOk = false, simAtGoal = false;
+            float len = 0f;
+            if (!here) pr = k.Saved;
+            else
+            {
                 clipOk = pr.Succeeded();
                 if (clipOk)
                 {
