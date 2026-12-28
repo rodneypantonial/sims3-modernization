@@ -836,7 +836,16 @@ static int ClHistRead(const wchar_t* dir, ClU64 ticks, const void* man, DWORD le
     free(p);
     return (int)k;
 }
-static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool apply, DWORD* hash) {
+// a page "<page>.keep" sidecar: no list named it when a load found its list stale (clouded-stale.inl), so it is never pruned
+static bool g_clKeepAll;  // that sidecar could not be written: nothing is pruned until the game quits
+static bool ClKeepMarked(const wchar_t* page) {
+    wchar_t k[MAX_PATH];
+    _snwprintf_s(k, MAX_PATH, _TRUNCATE, L"%s.keep", page);
+    return GetFileAttributesW(k) != INVALID_FILE_ATTRIBUTES;
+}
+static int ClStaleOf(ClU64 id);
+typedef void (*ClUnnamed)(const wchar_t* page, ClU64 id, DWORD gen);
+static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool apply, DWORD* hash, ClUnnamed seen = NULL) {  // seen: every page no list names
     *hash = 2166136261u;
     ClU64 bad[CL_MAX];
     const int badN = g_clBadLost ? -1 : ClBadRead(dir, bad);
@@ -886,9 +895,11 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
         int b = 0;
         while (b < badN && bad[b] != id) b++;
         if (b < badN) continue;
+        _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
+        if (seen) seen(f, id, gen);
+        if (g_clKeepAll || ClKeepMarked(f)) continue;
         del++, *hash = CoNameHash(*hash, d.cFileName);
         if (!apply) continue;
-        _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
         if (ClBad(dir, id)) continue;  // on the worker: the mark may be newer than `bad`
         if (DeleteFileW(f)) Log("clouded: recloud page pruned %S", ClRel(f));
         wcscat_s(f, L".hdr"), DeleteFileW(f);
@@ -3111,8 +3122,9 @@ static bool ClPendTake(const wchar_t* dir, wchar_t* pend) {
     ClLedger(true);  // the commit that did not run would have added it
     return !ok;
 }
+#include "clouded-stale.inl"  // a list older than its save: recover or keep the pages it does not name
 static int ClOpenImpl() {
-    g_clUse = 0;
+    g_clUse = 0, g_clStaleN = 0;
     if (!g_clLive) return -1;
     CoDrain("world open");  // docs/395: every file job of the last world is done
     g_clDrWorld = true;
@@ -3129,6 +3141,7 @@ static int ClOpenImpl() {
     _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\born.*.txt", dir);
     ClU64 best = 0, newest = 0, t = 0;
     wchar_t pend[MAX_PATH];
+    const ULONGLONG saveT = g_clOpenNhd[0] ? ClPageTime(g_clOpenNhd) : 0;  // before ClPendTake uses the name up
     const bool readPend = ClPendTake(dir, pend);
     bool any = readPend, exact = readPend;
     WIN32_FIND_DATAW d;
@@ -3143,6 +3156,7 @@ static int ClOpenImpl() {
         FindClose(h);
     }
     if (!any) {
+        ClStaleScan(dir, 0, saveT, true);
         DWORD err = 0;
         if (!ClLedger(false, &err)) return 0;  // never had born lots
         if (err) Log("clouded: born pages-missing: ledger not readable (error %lu) and the manifest folder is empty: lots of this save may be missing", err);
@@ -3165,6 +3179,7 @@ static int ClOpenImpl() {
     const char* why = !use ? "no usable manifest at or before this save's clock time" : k < 0 ? "manifest unreadable" : gid != g_clGuid ? "manifest of another game" : NULL;
     if (why) {
         Log("clouded: born pages-missing %S: %s", ClRel(f), why);
+        ClStaleScan(dir, 0, saveT, true);
         return -2;
     }
     bool born = false;  // paged rows read their page files: the world file's plan matters only when a born row is listed
@@ -3197,6 +3212,7 @@ static int ClOpenImpl() {
     if (add[1]) Log("clouded: manifest rows already in the set=%d (the row in the set stays)", add[1]);
     // not -2: the rows that did fit are live and need the id reserve, which ts3fixes sets only for a positive answer
     if (add[2]) Log("clouded: ERROR set full (%d): %d manifest rows not taken, their lots stay empty in this session", CL_MAX, add[2]);
+    ClStaleScan(dir, ClPageTime(f), saveT, !exact);
     ClLqPub(g_clSet, g_clSetN);
     InterlockedIncrement(&ts3native_clouded.manifestsRead);
     int keeps = 0;  // §218.1: a keep row's page-in counts its kept objects from the world file's cloud lines (the save load never read the list)

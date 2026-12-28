@@ -428,6 +428,47 @@ static void TestClPend() {
     g_clGuid = 0, ClBadSet(L1, true), g_clGuid = guid, assert(g_clBadLost && ClBad(dir, L2));
     g_clBadLost = false;
     lots(0), assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 1 && there(p1) && !there(p2));
+    // a save that went without its list: the load reads an older one; a page written after it and before the save is that save's
+    {
+        static int objs;
+        objs = 0, g_clStaleObjs = [](ClU64) { return objs; };
+        wchar_t k[MAX_PATH], h1[MAX_PATH];
+        _snwprintf_s(k, MAX_PATH, _TRUNCATE, L"%s.keep", p1), _snwprintf_s(h1, MAX_PATH, _TRUNCATE, L"%s.hdr", p1);
+        auto page = [&](int sec) {
+            ClPageHdr h = {};
+            h.lotId = L1, h.generation = 3, h.worldHash = ClWorldHash(), h.gameGuid = g_clGuid, h.simTicks = g_clTicks, h.linkStamp = ClStamp();
+            h.pkgLength = 1, h.pkgCrc = ClCrc32((const u8*)"p", 1), h.objectCount = 5, h.censusHash = 9;
+            ClHdrSeal(&h);
+            assert(ClWriteAll(p1, "p", 1) && ClWriteAll(h1, &h, sizeof h));
+            age(p1, sec), DeleteFileW(k);
+        };
+        auto open = [&](int saveSec) {
+            age(txt, 10), age(nhd, saveSec);
+            lots(0), wcscpy_s(g_clOpenNhd, nhd);
+            return ClOpenImpl();
+        };
+        // exact list, written before the page, the save after it (two saves at one clock): restored
+        wipe(), manifest(txt, L2, 0x77), page(11);
+        assert(open(12) == 2 && g_clSet[1].id == L1 && g_clSet[1].gen == 3 && g_clSet[1].count == 5 && ClIcCarry(30, (DWORD)L1, (DWORD)(L1 >> 32)) == 1);
+        // exact list, a page of an unsaved session (newer than the save): not taken, not marked, pruned as before
+        page(13), assert(open(12) == 1 && !there(k) && !ClStaleOf(L1) && ClPruneRun(dir, g_clSet, g_clSetN, true, &hash) == 1 && !there(p1));
+        // an earlier list (the save's own is missing): restored, and the page is never pruned
+        wipe(), manifest(txt, L2, 0x70), page(11);
+        assert(open(12) == 2 && ClStaleOf(L1) == 1 && there(k));
+        lots(0), assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 0 && there(p1));
+        // not proven (the loaded save file is not known): kept, told, not loaded
+        wipe(), manifest(txt, L2, 0x70), page(11), age(txt, 10), lots(0);
+        assert(ClOpenImpl() == 1 && ClStaleOf(L1) == 2 && there(k));
+        // a lot that holds objects is never loaded over
+        objs = 7, page(11), assert(open(12) == 1 && !ClStaleOf(L1) && there(k));
+        objs = 2, page(11), assert(open(12) == 1 && ClStaleOf(L1) == 2);
+        // no list at all (the first cloud's list failed): page kept
+        objs = 0, wipe(), page(11), age(nhd, 12), lots(0), wcscpy_s(g_clOpenNhd, nhd);
+        ClOpenImpl();
+        assert(ClStaleOf(L1) == 2 && there(k) && ClPruneRun(dir, g_clSet, 0, true, &hash) == 0 && there(p1));
+        DeleteFileW(k), DeleteFileW(h1), g_clStaleObjs = ClStaleObjsReal, g_clStaleN = 0;
+        wipe(), manifest(pend, L1, 0x77);
+    }
     DeleteFileW(pend), assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 1 && !there(p1));
     // a page that equals the world file: the file says born from the start, the live row only after a good save
     lots(1), g_clSet[0].flags = CL_PAGED, g_clSet[0].gen = 3, g_clSet[0].defer = CL_SAME, assert(ClWriteAll(p1, "p", 1));
