@@ -437,3 +437,23 @@ boat still docked and both unit lots in. Control arm as above.
   Chain resort-staff only after gate exit 0, `--after` the last free chain (at 23:00 log time: chain-farwalk-made0-1228
   was running), TS3_PROPAGATE=0, dry-run first.
 - Not game-proven: sliced re-cloud walks, commit-step timers, the whole release set (nothing ran in game).
+
+## Part 25 (2026-12-29): review fixes merged, not pushed, nothing run in game
+- Merged, one commit each, no conflict: waitinglocals-stale-1228 @8c888bb1b (9972f866d), resort-staff-dispose-1228
+  @a0188e345 (f287e5dde), save-queue-ceiling-1228 @3b1359b27 (22db31293).
+- ts3fixes compile: 1.67 `build/steam167` sha256 215589f37a78ad37, EA 1.69 `build/ea169` 94b198b176d3d3d7; refs-resolve
+  0 unresolved (1.69 also against assemblies-ea169). NOT registered, game-copy and resort-staff-1228-ea.json still hold
+  the Part 24 set (fixes 03db5d39 / 0f735c7f).
+- Suites on 22db31293, all rc 0: waitinglocals, resortstaff, savebarrier (86/86 mutants), householdexempt, saveaudit,
+  recloud. No new waitinglocals entry needed.
+- OPEN, NOT merged (context limit), in this order, one merge commit each, then native build once:
+  4) family-switch-goes-1228 @411ac06c1: compile both, native build, playpick + switchdialog; write its PLAN.md and fix-ledger rows.
+  5) lot-copy-minors-1228 @c939c5adc (contains 10c93e94f, OK since c939c5adc per the orchestrator): clouded selftest; run or
+     list as open its `// mutant:` lines in native/ts3native/clouded-test.h etc. (never run).
+  6) unproven-lot-copy-1228 @dc350f458 (managed): saveguard, saveaudit, householdexempt; `// mutant:` lines never run.
+  Then one more from family-switch-goes-1228 (commits after 411ac06c1, in work). save-queue-frames-1228 needs no merge.
+- After the last merge, once: compile, builds.json rows (lineage clouding-release) + copies, repin resort-staff-1228-ea.json
+  and check its agent pin, then the Part 24 "Next" steps (gate slot etc.).
+- Open: PLAN.md and fix-ledger rows for these three lanes (the merges brought none).
+- Open from save-queue-ceiling: its finding 2 (our save frames can sleep on a saveable stack while another save writes) is
+  real and not fixed (docs/handoff/save-queue-ceiling-1228.md).
