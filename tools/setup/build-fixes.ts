@@ -642,7 +642,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDeadRefExact value="False" />
     <kDeadRefDelta value="False" />
     <kDeadRefSlimUse value="False" />
-    <kDeadRefPerLot value="False" />
+    <kDeadRefPerLot value="True" />
     <kDeadRefDescRev value="False" />
     <kViewerPushDelta value="True" />
     <kViewerRideHooks value="False" />
@@ -1154,6 +1154,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSpRoommateJob value="True" />
     <kSpOccultPick value="True" />
     <kTownMatch value="True" />
+    <kDeadrefreuse value="True" />
     <kTownJobs value="True" />
     <kSpJobAtWork value="True" />
     <kSpRecheck value="True" />
