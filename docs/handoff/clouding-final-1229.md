@@ -40,3 +40,15 @@ no tracked ini or tuning turns it on.
 ## Next
 Rule review, then (fresh agent) selftest-all --full, gate, mutants, push. Also open from the Part 25 handoff: PLAN.md and
 fix-ledger rows, save-queue-ceiling finding 2.
+
+## Pre-full-run fixes (2026-12-29)
+Five checks red before the full run, all fixed, all rerun alone rc 0: check-log-paths, apply-tuning-gate, pageincollections,
+swap-stack-audit (7 swaps added to the table, all with stubs), interaction-sweep-report (repros reordered only).
+Source edits: queue-switch log moved to ApplyTuned, `log-path: ok` in clouded.cpp, Fixes.Bind in the deferred family
+switch, `bind-ok` in the test agent (method not virtual). New set `clouding-final-1229b` (+ `-ea169`): ts3fixes
+7cee2cc10d24 / fc0c0f535db5, ts3agent 32393adfd7eb / a6bd0436bf36 and ts3native.asi 91805a08ea37 unchanged bytes.
+refs-resolve 0 unresolved on both; resort-staff queue repinned.
+
+Open (fresh agent, started with this worktree as its session folder so the scope guard sees the merge branch): the full
+selftest with TIMING, then push this branch to dev. The suites that read DisposeSpread.cs and CloudedFamilySwitch.cs have
+not been run alone (the full run covers them).
