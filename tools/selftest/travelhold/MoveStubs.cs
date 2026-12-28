@@ -69,6 +69,12 @@ namespace Ts3Fixes
             if (Fixes.Waits != 1) { Console.WriteLine("FAIL move: not through SbWait waits=" + Fixes.Waits); sBad++; }
             Fixes.Lent = true;
             Run("SaveName is lent: waits, then saves", false, false, true, false, true, 1, "Town - separate 2.sims3");
+            // a quit or load destroys the task inside the second save: nothing goes on into the move
+            Sims3.UI.Options o = Sims3.UI.Responder.Instance.OptionsModel = new Sims3.UI.Options { Reset = true };
+            Fixes.Lent = false; Fixes.sMoved = false; GameStates.WorldMoveRequested = true;
+            bool threw = false;
+            try { Fixes.ThHooks.MoveHook(null, null, false); } catch (Sims3.SimIFace.ResetException) { threw = true; }
+            if (!threw || Fixes.sMoved || o.SaveName != "Town.sims3" || !GameStates.WorldMoveRequested || Fixes.sSgMoveRedo != 0) { Console.WriteLine("FAIL move: destroyed task threw=" + threw + " moved=" + Fixes.sMoved); sBad++; }
             if (sBad == 0) Console.WriteLine("travelhold town move ok");
             return sBad == 0 ? 0 : 1;
         }

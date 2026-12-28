@@ -153,6 +153,7 @@ namespace Ts3Fixes
         static bool ThTry(string why)
         {
             try { return ThHold(why); }
+            catch (Sims3.SimIFace.ResetException) { throw; }
             catch (Exception x) { ThLog("STUCK " + why + " threw " + x.GetType().Name + ": " + x.Message); return true; }
         }
 
@@ -206,6 +207,7 @@ namespace Ts3Fixes
         static bool ThWaitTry(string why, int fare)
         {
             try { return ThWait(why, fare); }
+            catch (Sims3.SimIFace.ResetException) { throw; }
             catch (Exception x) { ThLog("STUCK " + why + " threw " + x.GetType().Name + ": " + x.Message); return true; }
         }
 
@@ -535,6 +537,8 @@ namespace Ts3Fixes
                     finally { sSgMoveRedo = 0; GameStates.WorldMoveRequested = moving; if (!saved) m.SaveName = old; }
                     if (saved) SgNotice(CloudedSaveGuardCore.MoveNewNameNotice(name));
                 }
+                // mutant: ["a destroyed second save goes on into the move", "catch (Sims3.SimIFace.ResetException) { throw; }   // a quit or load: no move\n", "\n"]
+                catch (Sims3.SimIFace.ResetException) { throw; }   // a quit or load: no move
                 catch (Exception x) { ThLog("town move second save threw " + x.GetType().Name); }
                 return saved;
             }
