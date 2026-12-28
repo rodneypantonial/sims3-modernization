@@ -596,15 +596,18 @@ namespace Ts3Fixes
             if (rc != 0 && rc != -21)
             {
                 // half loaded from the older page: retries load that page again, and saves copy and warn, never refuse
-                // mutant: ["a retry of a partly loaded older page loads the damaged one", "if (sSgPartial.ContainsKey(id) || CloudedSaveGuardCore.Partial(", "if (false && CloudedSaveGuardCore.Partial("]
-                if (sSgPartial.ContainsKey(id) || CloudedSaveGuardCore.Partial(rc, CloudedIc.LotCount(Lo(id), Hi(id))))
+                // the Older entry says the older page itself loaded objects; sSgPartial alone may be the newest page's half
+                bool had = sSgShort.Exists(o => o.Id == id && o.Older);
+                // mutant: ["a retry of a partly loaded older page loads the damaged one", "if (had || CloudedSaveGuardCore.Partial(", "if (CloudedSaveGuardCore.Partial("]
+                // mutant: ["the newest page's half counts as the older page's", "if (had ||", "if (sSgPartial.ContainsKey(id) || had ||"]
+                if (had || CloudedSaveGuardCore.Partial(rc, CloudedIc.LotCount(Lo(id), Hi(id))))
                 {
                     k.Older = true;
                     sSgShort.RemoveAll(o => o.Id == id);
                     sSgShort.Add(new SgEntry { K = k, Id = id, Older = true, What = "older copy loaded in part" });
                     SgMarkBad(id, true);
                     ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " older page in part rc=" + rc + ", pages kept");
-                    if (!sSgPartial.ContainsKey(id)) SgNotice(CloudedSaveGuardCore.RepairedShortNotice(SgOne(id)));
+                    if (!had) SgNotice(CloudedSaveGuardCore.RepairedShortNotice(SgOne(id)));
                     return;
                 }
                 sSgFromOlder.Remove(id);

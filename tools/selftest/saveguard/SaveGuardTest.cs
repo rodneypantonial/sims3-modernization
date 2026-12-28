@@ -1058,6 +1058,14 @@ namespace Ts3Fixes
                 Ok(CloudedIc.Used == 2 && Told("not everything on it"), "repair: a partly loaded older page is loaded again, rc " + half);
                 Ok(!SgRefuse(false, "save") && !SgRefuse(false, "save") && sSgShort.Count == 1 && sSgShort[0].Older, "repair: a partly loaded older page never refuses a save, rc " + half);
             }
+            // the newest page in part, then found damaged; the older load is refused with nothing loaded: the real short entry stays
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; OnLot = 3; SgPageInEnd(K(10, 3), -20); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Notices.Clear(); SgPageInEnd(K(10, 3), -6);
+            Ok(sSgShort.Count == 1 && !sSgShort[0].Older && !Told("not everything on it") && !sSgFromOlder.ContainsKey(10), "repair: a refused older load keeps the newest page's short entry");
+            // the older page then loads in part: said once, and a refused retry of it keeps its entry
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; OnLot = 3; SgPageInEnd(K(10, 3), -20); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Notices.Clear(); SgPageInEnd(K(10, 30), -20);
+            Ok(Told("not everything on it"), "repair: an older half after a newest half is said");
+            SgRepairSwitch(10); Notices.Clear(); SgPageInEnd(K(10, 3), -6);
+            Ok(sSgShort.Count == 1 && sSgShort[0].Older && !Told("not everything on it") && sSgFromOlder.ContainsKey(10), "repair: a refused retry keeps the older half");
             // a whole repair no save has met: the first save copies first, then writes
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); SgPageInEnd(K(10, 3), 0);
             Ok(!SgRefuse(false, "save") && sSgKeepShort.Count == 1, "repair: the first save after a whole repair makes a full copy");
