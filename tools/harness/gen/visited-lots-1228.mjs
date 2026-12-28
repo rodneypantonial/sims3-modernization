@@ -77,11 +77,30 @@ const household = [...start, ...live,
   isOnH('the household Sim is still on the park after the census'),
   { ...call('RcIsOut', ['{{lot}}']), mustMatch: '^true$', note: 'at the same time the lot of the townie is out' },
   { ...call('RtHhOut'), mustMatch: '^0$', note: 'no household lot is out' }];
+const SAVE = 'Repro-VLots', MARKS = '^visitorclear check: (OK|FAIL) marks=1 loads-since-mark=1 ', AFTER = '^visitorclear check: OK marks=1 loads-since-mark=1 ';
+const chk = (r, n) => `visitorclear check: ${r} marks=1 loads-since-mark=${n} identities=1 beds=1 relationships=4 moodlets=2 bad=0`, LOST = 'visitorclear check: FAIL no marks (memory only: none made, or lost with the process)';
+cases[MARKS] = [[chk('OK', 1), chk('FAIL', 1)], [LOST, chk('OK', 0)]];
+cases[AFTER] = [[chk('OK', 1)], [LOST, chk('OK', 0), chk('FAIL', 1)]];
+cases['cloudedsaveload: npc-digest marked homes [1-9][0-9]*$'] = [['cloudedsaveload: npc-digest marked homes 12'], ['cloudedsaveload: npc-digest marked homes 0']];
+cases['cloudedsaveload: npc-digest homes ([1-9][0-9]*) equal \\1 differs 0$'] = [['cloudedsaveload: npc-digest homes 12 equal 12 differs 0'], ['cloudedsaveload: npc-digest homes 12 equal 11 differs 1']];
+const old = all.find(r => r.id === 'recloud-auto-homes-sv').steps, menu = old.find(s => s.cmd === 'main_menu'), load = old.find(s => s.cmd === 'load_save');
+const saved = { cmd: 'save_result' }, pause = { cmd: 'set_speed', args: { speed: 'pause' }, waitS: 2 };
+const reload = [{ cmd: 'delete_scratch', args: { saves: [SAVE] }, note: 'an old file must not be what loads' }, ...start, ...live, ...untilOut, pause,
+  { ...call('RcIsOut', ['{{lot}}']), mustMatch: '^true$', note: 'the lot is out before the save' },
+  { ...op('npc-digest-mark'), mustMatch: 'cloudedsaveload: npc-digest marked homes [1-9][0-9]*$', note: 'household data of every NPC home, paused' },
+  { cmd: 'save_game', args: { name: SAVE }, waitS: 5, until: { ...saved, all: [{ path: 'state', equals: 'ok' }], everyS: 3, maxS: 600 }, note: 'a refused save also fails the job by its log line' },
+  { ...start[1], note: 'the first 1800 s can be over by now' }, menu, { ...load, args: { file: `${SAVE}.sims3` } }, pause,
+  { ...op('visitorclear check'), mustMatch: MARKS, note: 'only: the mark outlived one reload. "FAIL no marks" fails here; the items are judged below' },
+  { ...op('npc-digest-check'), mustMatch: 'cloudedsaveload: npc-digest homes ([1-9][0-9]*) equal \\1 differs 0$', note: 'paused since the mark' },
+  { cmd: 'set_speed', args: { speed: 'normal' }, waitS: 5 },
+  { cmd: 'camera', args: { lot: 'lot:{{home}}' }, waitS: 5, note: 'the bed is read in the loaded home; until then the check says that the home is out' },
+  { ...op('visitorclear check'), until: { ...op('visitorclear check'), all: [{ path: '', matches: AFTER }], everyS: 15, maxS: 600, ...clock }, note: 'same Sim, one body, bed, relationships and moodlets equal after the reload' }];
 const made = [
   repro('visited-lots-townie-sv', 'Sunset Valley, first game.', 'the visited lot clouds, both lots return, check OK', smoke('townie', '[a-z-]+')),
   repro('visited-lots-child-sv', 'Sunset Valley, first game. A child must leave by the fade [inferred: the far take refuses the age].', 'via=fade, the visited lot clouds, both lots return, check OK', smoke('child', 'fade')),
   repro('visited-lots-census-bp', 'Bridgeport, second game (born clouded), 32 min idle.', 'every kept lot has a reason; the numbers are the result, no limit on them', census),
-  repro('visited-lots-household-sv', 'Sunset Valley, first game. The selected Sim visits the suburban park, a townie is put on another far lot.', 'the lot of the townie clouds, the park stays loaded with reason=household', household)];
+  repro('visited-lots-household-sv', 'Sunset Valley, first game. The selected Sim visits the suburban park, a townie is put on another far lot.', 'the lot of the townie clouds, the park stays loaded with reason=household', household),
+  repro('visited-lots-reload-sv', 'Sunset Valley, first game. A townie with a home; the lost-Sim list is not read.', 'the visited lot is out, the save is written, after the reload check OK with loads-since-mark=1', reload)];
 const NL = text.includes('\r\n') ? '\r\n' : '\n';
 let out = text.replace(/\r\n/g, '\n').trimEnd();
 const at = out.indexOf('\n' + ' '.repeat(1) + JSON.stringify(made[0], null, 1).split('\n').slice(0, 2).join('\n '));
@@ -107,8 +126,10 @@ q.jobs = [job('cvl-townie-1228', 'visited-lots-townie-sv', 60, 'CORRECTNESS: tow
 writeFileSync('tools/harness/queues/clouded-visited-lots-1228a.json', JSON.stringify(q, null, 1) + '\n');
 
 const b = structuredClone(q), KEPTQ = KEPT.replace('\\n', '');
-b.note = 'docs/12387 queue B, NOT RUN, after queue A: a lot with a household Sim on it stays loaded while a visited lot of the same world clouds. A job without a visitor leave and a lot-out line fails.';
+b.note = 'docs/12387 queue B, NOT RUN, after queue A: a lot with a household Sim on it stays loaded while a visited lot of the same world clouds; then a visited lot is out over a save and reload. A job without a visitor leave and a lot-out line fails.';
 b.regexCases[KEPTQ] = { match: cases[KEPT][0], noMatch: cases[KEPT][1] };
 const hh = job('cvl-household-1228', 'visited-lots-household-sv', 60, 'CORRECTNESS: a townie lot clouds, the lot the selected Sim visits stays loaded, reason=household');
-b.jobs = [{ ...hh, logRequire: { ...hh.logRequire, [KEPTQ]: 1 } }];
+const REFUSED = '[Ss]ave (refused|REFUSED)', sv = job('cvl-reload-1228', 'visited-lots-reload-sv', 75, 'CORRECTNESS: the lot is out before the save, the save is written, the townie is whole after the reload');
+b.regexCases[REFUSED] = { match: ['clouded: save REFUSED, its born manifest cannot be written', 'ts3fixes: x: save refused, the old file stays'], noMatch: ['ts3fixes: cloudedsaveload: saved'] };
+b.jobs = [{ ...hh, logRequire: { ...hh.logRequire, [KEPTQ]: 1 } }, { ...sv, logForbid: { ...sv.logForbid, [REFUSED]: 0 } }];
 writeFileSync('tools/harness/queues/clouded-visited-lots-1228b.json', JSON.stringify(b, null, 1) + '\n');

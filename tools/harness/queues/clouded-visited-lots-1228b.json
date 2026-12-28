@@ -1,5 +1,5 @@
 {
- "note": "docs/12387 queue B, NOT RUN, after queue A: a lot with a household Sim on it stays loaded while a visited lot of the same world clouds. A job without a visitor leave and a lot-out line fails.",
+ "note": "docs/12387 queue B, NOT RUN, after queue A: a lot with a household Sim on it stays loaded while a visited lot of the same world clouds; then a visited lot is out over a save and reload. A job without a visitor leave and a lot-out line fails.",
  "gateBranch": "feature/clouded-visited-lots-1228",
  "rewind": "off",
  "rewindReason": "each job starts a new game",
@@ -81,6 +81,15 @@
     "ts3fixes: visitor-census: lot=0x090800218A79BDF0 name=\"Park\" state=clouded",
     "ts3fixes: visitor-census: lot=0x0908001F397A8970 name=\"Park\" state=kept reason=household"
    ]
+  },
+  "[Ss]ave (refused|REFUSED)": {
+   "match": [
+    "clouded: save REFUSED, its born manifest cannot be written",
+    "ts3fixes: x: save refused, the old file stays"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedsaveload: saved"
+   ]
   }
  },
  "jobs": [
@@ -125,6 +134,49 @@
     "cloudedborn: .* threw": 0,
     "recloud-auto: round threw": 0,
     "clouded-desim: household-touched": 0
+   }
+  },
+  {
+   "id": "cvl-reload-1228",
+   "note": "CORRECTNESS: the lot is out before the save, the save is written, the townie is whole after the reload",
+   "asi": "game-copy/ts3native.asi.clouded-visited-lots-1228b",
+   "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1228b",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1228b",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "rewind": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 75,
+   "recloudAuto": true,
+   "ini": {
+    "Clouded.Born": 1,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000,
+    "Far.Surface": 1
+   },
+   "run": {
+    "repro": "visited-lots-reload-sv"
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "logRequire": {
+    "^ts3fixes: visitor-clear: switch=True": 1,
+    "^ts3fixes: visitor-clear: leave lot=0x[0-9A-F]{16} ": 1,
+    "^ts3fixes: visitor-clear: lot-out lot=0x[0-9A-F]{16} ": 1,
+    "^ts3native 0[.]36[.]376-followfold1224b ": 1
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "cloudedborn: .* threw": 0,
+    "recloud-auto: round threw": 0,
+    "clouded-desim: household-touched": 0,
+    "[Ss]ave (refused|REFUSED)": 0
    }
   }
  ]

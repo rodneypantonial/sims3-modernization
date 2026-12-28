@@ -460,3 +460,17 @@ Queue B, to add to the same generator:
 2. Save and reload: smoke townie up to the lot-out line, `npc-digest-mark`, `save_game`, `main_menu`, `load_save`, camera to the home, wait until it is
    loaded, `npc-digest-check`, `check` with `loads-since-mark=1`. Not looked up: the exact text of the save refusal line for `logForbid`.
 Selftest-all and the gate were not run (a game chain was running). No runs of this agent are alive.
+
+## Handoff, agent 20 (2026-12-28): queue B written, queue A handed to a chain
+
+- Queue A: in the census job `visitorclear census` now runs before `recloud-auto:status`, so a missed `outs=` no longer loses the per-lot table. Nothing else changed.
+- Queue B: `tools/harness/queues/clouded-visited-lots-1228b.json`, same generator, not run in game and not queued. Dry run, test-audit and regex cases OK.
+  1. `cvl-household-1228` (60 min): the selected Sim visits the suburban park 0x090800218A79BDF0, a townie is put on another far lot. That lot must go
+     out; the park must be loaded with `kept reason=household`; the Sim's lot is read before and after the census.
+  2. `cvl-reload-1228` (75 min): lot out, pause, save as `Repro-VLots` (old file deleted first), reload, marks read (`FAIL no marks` fails), npc digest,
+     then `check` OK with `loads-since-mark=1`. A `save refused` line fails the job. It does not read the lost-Sim list.
+- Unproven: the selected Sim stays on the park up to 25 min; marks outlive a reload; exactly one load is counted per reload [inferred: one reset call,
+  in RcWorldLoaded]; the npc digest is equal with a visited lot out.
+- Chain `cvl-a-1228` (queue A) is to be started after this commit, behind `trip-save-hold-1228`. While it waits or runs, change nothing in this worktree:
+  its jobs read repros.json from disk.
+- Left: queue B run, selftest-all, gate.
