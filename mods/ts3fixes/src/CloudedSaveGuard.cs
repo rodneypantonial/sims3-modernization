@@ -262,7 +262,7 @@ namespace Ts3Fixes
             foreach (SgEntry e in sSgShort) if (e.Id == id) e.Kept += name;
         }
         public delegate uint SgWriteFn();
-        static void SgShortReset() { sSgRepair.Clear(); sSgRepairWait.Clear(); sSgRepairTries.Clear(); sSgRepairWaits.Clear(); sSgFromOlder.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
+        static void SgShortReset() { sSgRepair.Clear(); sSgRepairWait.Clear(); sSgRepairTries.Clear(); sSgRepairWaits.Clear(); sSgRepairDue.Clear(); sSgRepairDueWait.Clear(); sSgFromOlder.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
 
         // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
         // file that has them whole. Also when their row has ended. Nothing brings their scripts back before the world is loaded again, so
@@ -470,6 +470,8 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, bool> sSgFromOlder = new Dictionary<ulong, bool>();   // loading an older page: the newest census does not judge it
         static readonly Dictionary<ulong, int> sSgRepairTries = new Dictionary<ulong, int>();
         static readonly Dictionary<ulong, int> sSgRepairWaits = new Dictionary<ulong, int>();   // rc -6 / -7 at the load
+        // a try or wait seen at a page-in, counted only if that page-in ends in a backoff: a settle lag retries next frame
+        static readonly Dictionary<ulong, bool> sSgRepairDue = new Dictionary<ulong, bool>(), sSgRepairDueWait = new Dictionary<ulong, bool>();
         const int kRepairTries = 6;   // waits of the page-in backoff (5 s doubling), about 5 min
         // older = native's answer about the older page: 4 = one is readable, -4 = locked or unreadable for now
         static bool SgRepairAgain(ulong id, int older)
@@ -482,10 +484,21 @@ namespace Ts3Fixes
             {
                 // mutant: ["a locked older page is retried for ever", "if (n >= kRepairTries) return false;", ""]
                 if (n >= kRepairTries) return false;
-                sSgRepairTries[id] = n + 1;
+                sSgRepairDue[id] = true;
             }
             sSgRepair[id] = false; sSgRepairWait[id] = true;
             return true;
+        }
+        static void SgRepairCount(ulong id)
+        {
+            int n;
+            if (sSgRepairDue.Remove(id)) { sSgRepairTries.TryGetValue(id, out n); sSgRepairTries[id] = n + 1; }
+            if (sSgRepairDueWait.Remove(id))
+            {
+                sSgRepairWaits.TryGetValue(id, out n); sSgRepairWaits[id] = ++n;
+                // mutant: ["a wait that never ends is never said", "if (n == kRepairTries)", "if (false)"]
+                if (n == kRepairTries) SgNotice(CloudedSaveGuardCore.RepairFailedNotice(SgOne(id)));
+            }
         }
         static string SgOne(ulong id) { List<ulong> l = new List<ulong>(); l.Add(id); return SgLotNames(l); }
 
@@ -514,7 +527,7 @@ namespace Ts3Fixes
             // mutant: ["a current page locked at a retry drops the repair", "cur == -4 && sSgRepairTries.ContainsKey(id)", "false"]
             if (cur == -4 && sSgRepairTries.ContainsKey(id))
             {
-                if (SgRepairAgain(id, cur)) { sCbBackoff[id] = CbNowUs() + (5000000L << (sSgRepairTries[id] - 1)); return; }
+                if (SgRepairAgain(id, cur)) { SgRepairCount(id); sCbBackoff[id] = CbNowUs() + (5000000L << (sSgRepairTries[id] - 1)); return; }
                 sSgRepair[id] = true;
                 ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " its page stays locked, pages kept");
                 SgNotice(CloudedSaveGuardCore.RepairFailedNotice(SgOne(id)));
@@ -563,12 +576,7 @@ namespace Ts3Fixes
                 {
                     sSgRepair[id] = false; sSgRepairWait[id] = true;
                     // -6 / -7 can be for good: said once, still retried; a later success sends the restored notice
-                    // mutant: ["a wait that never ends is never said", "if (w == kRepairTries)", "if (false)"]
-                    if ((rc == -6 || rc == -7) && !CbBackedOff(id))
-                    {
-                        int w; sSgRepairWaits.TryGetValue(id, out w); sSgRepairWaits[id] = ++w;
-                        if (w == kRepairTries) SgNotice(CloudedSaveGuardCore.RepairFailedNotice(SgOne(id)));
-                    }
+                    if ((rc == -6 || rc == -7) && !CbBackedOff(id)) sSgRepairDueWait[id] = true;
                 }
                 // rc -4: a locked file or a bad one. Native passes a bad page over, so "one is there" covers the next older page too
                 // mutant: ["a locked older page is final at the load", "rc == -4 && SgRepairAgain", "false && SgRepairAgain"]
@@ -625,6 +633,8 @@ namespace Ts3Fixes
         // CbPageIn's backoff for a failed page-in (us from now); a lot given up on is asked by a save only
         static void SgBackoff(ulong id)
         {
+            // mutant: ["a counted backoff counts no repair try", "SgRepairCount(id); // counted", ""]
+            SgRepairCount(id); // counted
             int n; sSgPartial.TryGetValue(id, out n);
             if (n == CloudedSaveGuardCore.kShortLoads) sCbBackoff[id] = long.MaxValue;
         }

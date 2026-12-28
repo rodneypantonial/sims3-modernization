@@ -992,9 +992,9 @@ namespace Ts3Fixes
                 SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); sSaveBarrier = false; Notices.Clear(); How.Clear(); SgPageInEnd(K(10, 3), wait);
                 sCbBackoff[10] = long.MaxValue; SgRepairScan(); bool held = How.Count == 0; sCbBackoff.Clear(); SgRepairScan();
                 Ok(!Told("could not be restored") && held && How.Count == 1, "repair: rc " + wait + " is a wait, tried again after the backoff");
-                for (int i = 0; i < 4; i++) { SgRepairSwitch(10); SgPageInEnd(K(10, 3), wait); }
-                bool quiet = !Told("could not be restored"); SgRepairSwitch(10); SgPageInEnd(K(10, 3), wait); bool said = Told("could not be restored"); Notices.Clear();
-                SgRepairSwitch(10); SgPageInEnd(K(10, 3), wait); Ok(quiet && said && !Told("could not be restored") && !sSgRepair[10], "repair: rc " + wait + " that stays is said once, still retried");
+                SgBackoff(10); for (int i = 0; i < 4; i++) { SgRepairSwitch(10); Refused(wait); }
+                bool quiet = !Told("could not be restored"); SgRepairSwitch(10); Refused(wait); bool said = Told("could not be restored"); Notices.Clear();
+                SgRepairSwitch(10); Refused(wait); Ok(quiet && said && !Told("could not be restored") && !sSgRepair[10], "repair: rc " + wait + " that stays is said once, still retried");
                 SgRepairSwitch(10); SgPageInEnd(K(10, 3), 0); Ok(Told("restored from an older copy"), "repair: a later success after rc " + wait + " corrects the notice");
             }
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Used = 0; Notices.Clear(); How.Clear();
@@ -1002,20 +1002,28 @@ namespace Ts3Fixes
             Ok(CloudedIc.Used == 0 && How.Count == 0 && !Told("damaged lot") && !Told("older cop"), "repair: not inside a save");
             sSaveBarrier = false; SgRepairScan(); SgRepairSwitch(10); Ok(How.Count == 1 && CloudedIc.Used == 1, "repair: after the save the scan tries it");
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Used = 0; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Notices.Clear();
-            SgPageInEnd(K(10, 3), -4); How.Clear(); SgRepairScan(); Ok(How.Count == 1 && !Told("could not be restored"), "repair: an older page locked at the load is retried");
-            for (int i = 0; i < 10; i++) { SgRepairSwitch(10); SgPageInEnd(K(10, 3), -4); } Ok(Told("could not be restored") && CloudedIc.Used == 7, "repair: the locked retry has a limit");
+            Refused(-4); How.Clear(); sCbBackoff.Clear(); SgRepairScan(); Ok(How.Count == 1 && !Told("could not be restored"), "repair: an older page locked at the load is retried");
+            for (int i = 0; i < 10; i++) { SgRepairSwitch(10); Refused(-4); } Ok(Told("could not be restored") && CloudedIc.Used == 7, "repair: the locked retry has a limit");
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Used = 0; CloudedIc.Older = -4; SgPageInEnd(K(10, 3), -4); Notices.Clear();
             SgRepairSwitch(10); How.Clear(); SgRepairScan(); Ok(How.Count == 1 && !Told("damaged lot"), "repair: an older page locked at the switch is retried");
-            for (int i = 0; i < 10; i++) SgRepairSwitch(10); Ok(Told("could not be restored") && !Told("no older copy"), "repair: a page that stays locked is not called missing");
+            for (int i = 0; i < 10; i++) { SgRepairSwitch(10); SgBackoff(10); } Ok(Told("could not be restored") && !Told("no older copy"), "repair: a page that stays locked is not called missing");
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Any = 4; SgPageInEnd(K(10, 3), -4); Notices.Clear();
-            for (int i = 0; i < 7; i++) SgRepairSwitch(10); Ok(sSgFromOlder.ContainsKey(10) && !Told("could not be restored"), "repair: the readable older page is used after the limit"); CloudedIc.Any = -4;
+            for (int i = 0; i < 7; i++) { SgRepairSwitch(10); SgBackoff(10); } Ok(sSgFromOlder.ContainsKey(10) && !Told("could not be restored"), "repair: the readable older page is used after the limit"); CloudedIc.Any = -4;
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); SgPageInEnd(K(10, 3), -4); Notices.Clear(); sCbBackoff[10] = long.MaxValue;
-            for (int i = 0; i < 10; i++) SgRepairSwitch(10); Ok(!Told("could not be restored") && !sSgRepairTries.ContainsKey(10), "repair: a refusal inside the backoff is no try"); sCbBackoff.Clear(); CloudedIc.Older = 4;
-            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Older = -4; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Notices.Clear(); How.Clear(); CloudedIc.Cur = -4;
+            for (int i = 0; i < 10; i++) { SgRepairSwitch(10); SgBackoff(10); } Ok(!Told("could not be restored") && !sSgRepairTries.ContainsKey(10), "repair: a refusal inside the backoff is no try"); sCbBackoff.Clear(); CloudedIc.Older = 4;
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Older = -4; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); SgBackoff(10); Notices.Clear(); How.Clear(); CloudedIc.Cur = -4;
             SgRepairScan(); bool again = !sSgRepair[10] && CbBackedOff(10); CloudedIc.Cur = -3; sCbBackoff.Clear(); SgRepairScan(); Ok(again && How.Count == 1, "repair: a current page locked at a retry is tried again");
             CloudedIc.Cur = -4; Rows.Add(10); sSgRepair[10] = false; for (int i = 0; i < 10; i++) { sCbBackoff.Clear(); SgRepairScan(); } Ok(Told("could not be restored") && sSgRepair[10], "repair: a current page that stays locked is said"); sCbBackoff.Clear(); CloudedIc.Cur = -3; CloudedIc.Older = 4;
+            // settle lag: rc -7 every frame with no backoff (CbPageIn's SettleWait) is no try and no wait
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; CloudedIc.Older = 4; SgPageInEnd(K(10, 3), -4); Notices.Clear(); sCbBackoff.Clear();
+            for (int i = 0; i < 60; i++) { SgRepairSwitch(10); SgPageInEnd(K(10, 3), -7); } Ok(!Told("could not be restored"), "repair: lag frames are no wait");
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Older = -4; CloudedIc.Any = 4; SgPageInEnd(K(10, 3), -4); Notices.Clear();
+            for (int i = 0; i < 60; i++) { SgRepairSwitch(10); SgPageInEnd(K(10, 3), -7); } Ok(!sSgFromOlder.ContainsKey(10) && !Told("could not be restored"), "repair: lag frames do not use up the locked page's tries"); CloudedIc.Any = -4; CloudedIc.Older = 4;
             CloudedIc.Cur = -3; sSaveBarrier = was; SgShortReset(); Reset();
         }
+
+        // a page-in CbPageIn counts as failed: its end, then the backoff
+        static void Refused(int rc) { SgPageInEnd(K(10, 3), rc); SgBackoff(10); }
 
         public static int Main()
         {
