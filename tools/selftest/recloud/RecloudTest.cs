@@ -21,6 +21,21 @@ static class RecloudTest
     static int n, fail;
     public static string sScanProbe = "probe";
     public const string kScanConst = "const";
+    // the walk's loop over a table (depth 0), as RcReacher.Step queues the children
+    static Dictionary<object, bool> DepthWalk(object[] table, int maxDepth)
+    {
+        Dictionary<object, bool> seen = new Dictionary<object, bool>();
+        Queue<KeyValuePair<object, int>> q = new Queue<KeyValuePair<object, int>>();
+        RecloudCore.Enqueue(table, 0, seen, q);
+        List<object> kids = new List<object>();
+        while (q.Count > 0)
+        {
+            KeyValuePair<object, int> e = q.Dequeue();
+            if (e.Value >= maxDepth || !RecloudCore.Children(e.Key, kids, 100)) continue;
+            foreach (object v in kids) RecloudCore.Enqueue(v, e.Value + 1, seen, q);
+        }
+        return seen;
+    }
     static void Chk(bool c, string what) { n++; if (!c) { fail++; Console.WriteLine("FAIL " + what); } }
     static ulong LimitLotSafe(string op, string answer) { try { return CloudedLimits.LimitLot(op, answer); } catch (Exception) { return 999; } }   // AW33: a short id must not throw
 
@@ -574,6 +589,14 @@ static class RecloudTest
         Chk(RecloudCore.WalkFields(typeof(LeafMix)).Length == RecloudCore.Fields(typeof(LeafMix)).Length - 3, "walk: the three leaf-only fields are left out");
         Chk(!RecloudCore.Children(lm, kids, 3) && RecloudCore.Children(lm, kids, 4), "walk: same budget answer at the edge (4 children)");
         Chk(RecloudCore.Children(new Derived(), kids, 10) && kids.Count == 2, "fields up the class chain");
+        // a bucket chain costs no depth: both entries of a collided bucket are expanded, a chain loop ends, other Next fields cost depth
+        FakeBcl.Dictionary<int, Plain>.Slot s1 = new FakeBcl.Dictionary<int, Plain>.Slot(), s2 = new FakeBcl.Dictionary<int, Plain>.Slot();
+        s1.Value = new Holder { O = new object() }; s2.Value = new Holder { O = new object() }; s1.Next = s2; s2.Next = s1;
+        Dictionary<object, bool> got = DepthWalk(new object[] { s1 }, 3);
+        Chk(got.ContainsKey(((Holder)s1.Value).O) && got.ContainsKey(((Holder)s2.Value).O) && got.Count == 7, "walk: both entries of one bucket reached, the chain loop ends (" + got.Count + ")");
+        Node n3 = new Node { Next = new Node { Next = new Node { Next = new Node() } } };
+        got = DepthWalk(new object[] { n3 }, 1);
+        Chk(got.ContainsKey(n3.Next) && !got.ContainsKey(n3.Next.Next.Next), "walk: a Next that is not a bucket chain costs depth");
         // timing self-check: a 60000-node walk (the household walk's cap) must stay well under a frame budget per 1000 nodes
         Node root = new Node(), cur = root;
         for (int i = 0; i < 60000; i++) { cur.Next = new Node(); cur = cur.Next; }
@@ -754,6 +777,7 @@ class Holder { public int I; public string S; public DayOfWeek E; public Plain P
 class Base { public object B1 = new object(); }
 class Derived : Base { public object D1 = new object(); public Plain P; }
 class Node { public Node Next; public int V; }
+namespace FakeBcl { class Dictionary<K, V> { public class Slot { public object Value; public Slot Next; } } }
 class LeafMix { public Action A; public Type T; public MethodInfo M; public object O1, O2, Box; public List<Action> L; public Action[] Arr; public LeafMix Next; public string S; public int I; }
 
 // §240 stand-ins for the EA class chain (names only)

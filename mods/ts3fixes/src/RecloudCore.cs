@@ -1169,6 +1169,33 @@ namespace Ts3Fixes
             return into.Count <= limit;
         }
 
+        // A dictionary bucket is a chain (Dictionary`2+Slot.Next), so the chained entries cost no depth: else a collided entry sits
+        // one deeper than the walk's limit and is missed while the walk says complete. The whole chain is queued at once, so the
+        // queue stays in depth order; it ends at null or an already seen slot (no loop). The caller's node cap counts each slot.
+        public static void Enqueue(object v, int depth, Dictionary<object, bool> seen, Queue<KeyValuePair<object, int>> q)
+        {
+            if (v.GetType().IsValueType) { q.Enqueue(new KeyValuePair<object, int>(v, depth)); return; }
+            while (v != null && !seen.ContainsKey(v))
+            {
+                seen[v] = true;
+                q.Enqueue(new KeyValuePair<object, int>(v, depth));
+                v = BucketNext(v);
+            }
+        }
+        static readonly Dictionary<Type, FieldInfo> sBucketNext = new Dictionary<Type, FieldInfo>();   // cached: Name allocates per call
+        static object BucketNext(object v)
+        {
+            Type t = v.GetType();
+            FieldInfo next;
+            if (!sBucketNext.TryGetValue(t, out next))
+            {
+                if (t.Name == "Slot" && t.DeclaringType != null && t.DeclaringType.Name == "Dictionary`2")
+                    foreach (FieldInfo f in WalkFields(t)) if (f.Name == "Next") next = f;
+                sBucketNext[t] = next;
+            }
+            return next == null ? null : next.GetValue(v);
+        }
+
         // docs/389 S3 rows 13/14: a field whose declared type only holds leaves (null, a delegate, a Type or other MemberInfo) never
         // adds a child, so its read is skipped. Fields order kept: the same children in the same order (same walk, same node count).
         public static bool LeafOnlyField(Type ft)
@@ -1210,3 +1237,5 @@ namespace Ts3Fixes
 // mutant: ["U1 cap off by one","return t0 + (credit > kHoldCreditUs ? kHoldCreditUs : credit);","return t0 + (credit >= kHoldCreditUs ? kHoldCreditUs - 1 : credit);"]
 // mutant: ["route cancel hits household Sims","return on && !household; }","return on; }"]
 // mutant: ["route cancel off","return on && !household; }","return false; }"]
+// mutant: ["bucket chain costs depth","v = BucketNext(v);","v = null;"]
+// mutant: ["bucket chain not found","if (t.Name == \"Slot\" &&","if (t.Name == \"Entry\" &&"]

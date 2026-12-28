@@ -665,10 +665,7 @@ namespace Ts3Fixes
                     if (!RecloudCore.Children(e.Key, kids, cap - nodes - q.Count)) return 0;
                     foreach (object v in kids)
                     {
-                        if (v.GetType().IsValueType) { q.Enqueue(new KeyValuePair<object, int>(v, e.Value + 1)); continue; }
-                        if (seen.ContainsKey(v)) continue;
-                        seen[v] = true;
-                        q.Enqueue(new KeyValuePair<object, int>(v, e.Value + 1));
+                        RecloudCore.Enqueue(v, e.Value + 1, seen, q);
                     }
                     // every queued node is dequeued and counted: past the cap now = past it at the end (same answer, sooner)
                     if (nodes + q.Count > cap) return 0;
