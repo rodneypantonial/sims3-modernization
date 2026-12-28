@@ -555,7 +555,7 @@ static u8* ClReadAll(const wchar_t* path, DWORD* len, DWORD* err = NULL) {
 }
 // temp, flush, rename over. docs/395 [Clouded] Offload flush: the flush and the write-through move to the worker (CoPostFlush);
 // the bytes, the rename and the result are the sim thread's as before. sync: on disk when this returns, whatever the offload switch
-static bool ClWriteAll(const wchar_t* path, const void* data, DWORD n, bool sync = false) {
+static bool ClWriteAll(const wchar_t* path, const void* data, DWORD n, bool sync = false) {  // a failed write leaves no .tmp
     wchar_t tmp[MAX_PATH];
     if (_snwprintf_s(tmp, MAX_PATH, _TRUNCATE, L"%s.tmp", path) < 0) return false;
     HANDLE f = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
@@ -565,7 +565,7 @@ static bool ClWriteAll(const wchar_t* path, const void* data, DWORD n, bool sync
     if (co) CoBeforeRewrite(path);  // docs/395: a flush of this path still holding it
     const bool ok = WriteFile(f, data, n, &put, NULL) && put == n && (co || FlushFileBuffers(f));
     CloseHandle(f);
-    if (!ok || !MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING | (co ? 0 : MOVEFILE_WRITE_THROUGH))) return false;
+    if (!ok || !MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING | (co ? 0 : MOVEFILE_WRITE_THROUGH))) return DeleteFileW(tmp), false;
     if (co) CoPostFlush(path, data, n);
     return true;
 }
@@ -771,9 +771,25 @@ static void ClBadWrite(const wchar_t* dir, ClU64 id, bool bad) {
 // docs/395: `live` = the live set at the call (the worker gets a copy); apply false = dry run (nothing deleted, the sim thread's
 // verify side); returns the pages deleted (or that would be), *hash = FNV of their names in directory order
 // PageCopy: a copy whose page is gone and whose lot row no longer names it is nobody's source: freed, so the cap counts live ones
+static void ClStaleTmp(const wchar_t* dir) {  // .tmp files a killed game or a full disk left: older than this process
+    wchar_t pat[MAX_PATH], f[MAX_PATH];
+    WIN32_FIND_DATAW d;
+    FILETIME born, x, y, z;
+    if (!GetProcessTimes(GetCurrentProcess(), &born, &x, &y, &z)) return;
+    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\*.tmp", dir);
+    HANDLE h = FindFirstFileW(pat, &d);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        if (CompareFileTime(&d.ftLastWriteTime, &born) >= 0) continue;
+        _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
+        DeleteFileW(f);
+    } while (FindNextFileW(h, &d));
+    FindClose(h);
+}
 static void ClCopyOrphans(const wchar_t* dir, const ClLot* rows, int n, const ClU64* bad, int badN) {
     wchar_t pat[MAX_PATH], f[MAX_PATH], page[MAX_PATH];
     WIN32_FIND_DATAW d;
+    ClStaleTmp(dir);
     _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\copy.*.pkg", dir);
     HANDLE h = FindFirstFileW(pat, &d);
     if (h == INVALID_HANDLE_VALUE) return;
@@ -2330,7 +2346,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     }
     const DWORD pkg = ClOpen(paged ? page : from);
     if (pkg && paged) InterlockedIncrement(&g_clPagesR);
-    if (!pkg) return -6;
+    if (!pkg) return ClOpenFail(paged);
     ClImpPageIn(lot, id);  // the veto is lifted before any object loads
     p.openUs = ClUs(ClQpc() - tOpen);
     p.lot = lot, p.pkg = pkg, p.refill = refill, p.paged = paged, p.keeps = keeps, p.def = def;
@@ -2675,7 +2691,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     }
     if (CoFlushOn()) g_coPageFor = g_clOut.page, g_coPageId = id, CoPostFlush(g_clOut.page, NULL, 0), g_coPageFor = NULL;  // docs/395: the page's flush
     CoPostCheck(id, g_clOut.gen, false);  // docs/395: its check before its page-in (FIFO: after the flush)
-    ClCopyPost(ClCopyOf(g_clOut.page, id, g_clOut.gen, g_clGuid, ClWorldHash(), ClStamp()));  // [Clouded] PageCopy
+    ClCopyNewPage(ClCopyOf(g_clOut.page, id, g_clOut.gen, g_clGuid, ClWorldHash(), ClStamp()));  // [Clouded] PageCopy
     // docs/370 §75.10 (RC1c, exactness): every re-clouded lot is a page row; same=1 is never honoured, even from an older managed
     // build, because the id:class census behind it cannot see a moved or state-changed object (the world file would refill it).
     // shortcut: CL_SAME plumbing stays (rows, ClSaveRow, selftest), unused; delete it if no exact page == world-file compare comes.

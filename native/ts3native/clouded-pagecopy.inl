@@ -1,9 +1,11 @@
 // lot-page-copy-1228 [Clouded] PageCopy=1 (default 1): a second, verified copy of each re-cloud page (copy.<id>.<gen>.pkg + .hdr),
-// written on a pool thread. A page is immutable per generation, so the copy is exact: when the page fails its check the page-in
-// loads the copy (no lost progress, no stale ids) and the damaged page stays. Included by clouded.cpp before ClPruneRun.
+// written on a pool thread. A generation number can come again (an asi without PageCopy prunes the page and keeps the copy), so the
+// copy is used only when its header is the page's own, byte for byte: a page whose header cannot be read has no proof and is refused.
+// A damaged page is kept aside and written again from the copy. Included by clouded.cpp before ClPruneRun.
 static int g_clCopyOn = 1;
 static ClU64 g_clCopyCap = 1024ull << 20;  // per world folder; over it no new copy is written (nothing is ever deleted for room)
 static volatile LONG g_clCopyFull;         // "over the cap" logged
+static volatile LONG g_clCopyPending;      // jobs queued or running: they hold files open
 struct ClCopyJob {
     ClU64 id, guid;
     DWORD gen, world, stamp;
@@ -65,35 +67,44 @@ static bool ClKeepDamaged(const wchar_t* file) {
     }
     return false;
 }
-// 1 written and read back, 0 the copy is already good, -1 the page itself is not, -2 over the cap, -3 write or read-back failed.
-// A good copy is never overwritten. With `renew` (the copy was used) a good copy writes the page again, so there are two sources.
-// shortcut: a prune between the read and the write leaves an orphan copy (bytes only)
+static bool ClHdrOk(const u8* h) {  // a sealed page header, whole
+    const ClPageHdr* p = (const ClPageHdr*)h;
+    return h && p->magic == CL_HDR_MAGIC && p->version == 1 && p->size == sizeof *p && p->headerCrc == ClCrc32(h, 60);
+}
+static u8* ClPageHdrRead(const wchar_t* page) {  // NULL = no readable header (the caller frees)
+    wchar_t hdr[MAX_PATH];
+    DWORD n = 0;
+    _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", page);
+    u8* h = ClReadAll(hdr, &n);
+    if (h && n == sizeof(ClPageHdr) && ClHdrOk(h)) return h;
+    return free(h), (u8*)NULL;
+}
+// 1 written and read back, 0 nothing to do, -1 the page is not good (and no renewal can help), -2 over the cap, -3 write or
+// read-back failed. A good page decides what the copy holds; with `renew` (the copy was used) the copy writes the page again.
+// shortcut: a prune between the read and the write leaves an orphan or stale copy (the header compare refuses it)
 static int ClCopyMake(const ClCopyJob& j) {
     wchar_t copy[MAX_PATH], hdr[MAX_PATH];
     ClCopyName(j.page, copy);
-    u8 *h, *p;
-    DWORD pn;
-    int rc = -1;
-    if (!ClPairRead(copy, j, &h, &p, &pn)) {
-        rc = 0;
-        if (j.renew && ClPairCheck(j.page, j)) {
-            _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", j.page);
-            rc = ClKeepDamaged(j.page) && ClKeepDamaged(hdr) && ClWriteAll(j.page, p, pn, true) && ClWriteAll(hdr, h, sizeof(ClPageHdr), true) &&
-                         !ClPairCheck(j.page, j)
-                     ? 1
-                     : -3;
-        }
-        free(h), free(p);
-        return rc;
-    }
-    free(h), free(p);
-    if (!ClPairRead(j.page, j, &h, &p, &pn)) {
+    u8 *h, *p, *ch, *cp;
+    DWORD pn, cn;
+    const char* bad = ClPairRead(j.page, j, &h, &p, &pn);
+    const bool copyGood = !ClPairRead(copy, j, &ch, &cp, &cn);
+    u8* own = ClPageHdrRead(j.page);
+    const bool same = copyGood && own && !memcmp(own, ch, sizeof(ClPageHdr));
+    int rc = same ? 0 : -1;
+    if (!bad && !same) {
         _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", copy);
         int n;
         if (ClCopyBytes(j.page, L"copy.*.pkg", &n) + pn > g_clCopyCap) rc = -2;
         else rc = ClWriteAll(copy, p, pn, true) && ClWriteAll(hdr, h, sizeof(ClPageHdr), true) && !ClPairCheck(copy, j) ? 1 : -3;
+    } else if (bad && same && j.renew) {
+        _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", j.page);
+        rc = ClKeepDamaged(j.page) && ClKeepDamaged(hdr) && ClWriteAll(j.page, cp, cn, true) && ClWriteAll(hdr, ch, sizeof(ClPageHdr), true) &&
+                     !ClPairCheck(j.page, j)
+                 ? 1
+                 : -3;
     }
-    free(h), free(p);
+    free(own), free(h), free(p), free(ch), free(cp);
     return rc;
 }
 static DWORD WINAPI ClCopyRun(void* arg) {
@@ -107,6 +118,7 @@ static DWORD WINAPI ClCopyRun(void* arg) {
         Log("clouded: recloud page-copy cap %I64u MB reached: %d copies for %d pages, no new copies", g_clCopyCap >> 20, copies, pages);
     }
     free(j);
+    InterlockedDecrement(&g_clCopyPending);
     return 0;
 }
 static void ClCopyPost(const ClCopyJob& j) {  // never a wait: the sim thread only queues it
@@ -114,23 +126,63 @@ static void ClCopyPost(const ClCopyJob& j) {  // never a wait: the sim thread on
     ClCopyJob* c = (ClCopyJob*)malloc(sizeof j);
     if (!c) return;
     *c = j;
-    if (!QueueUserWorkItem(ClCopyRun, c, WT_EXECUTEDEFAULT)) free(c);
+    InterlockedIncrement(&g_clCopyPending);
+    if (!QueueUserWorkItem(ClCopyRun, c, WT_EXECUTEDEFAULT)) free(c), InterlockedDecrement(&g_clCopyPending);
+}
+// an open that failed while a copy job held files is a retry, not a lost page
+static int ClOpenFail(bool paged) { return paged && g_clCopyPending ? -8 : -6; }
+// what was already done for a (lot, generation), so page-in retries read and post nothing again. Sim thread only.
+struct ClCopyDone {
+    ClU64 id, guid;
+    DWORD gen, world, stamp;
+    int copy;  // 0 not read, 1 usable, -1 not
+};
+static ClCopyDone g_clCopyDone[64];
+static int g_clCopyDoneAt;
+static ClCopyDone* ClCopySeen(const ClCopyJob& j, bool* fresh) {
+    *fresh = false;
+    for (ClCopyDone& d : g_clCopyDone)
+        if (d.id == j.id && d.guid == j.guid && d.gen == j.gen && d.world == j.world && d.stamp == j.stamp) return &d;
+    ClCopyDone* d = &g_clCopyDone[g_clCopyDoneAt++ % 64];
+    const ClCopyDone n = {j.id, j.guid, j.gen, j.world, j.stamp, 0};
+    *d = n, *fresh = true;
+    return d;
+}
+static void ClCopyNewPage(const ClCopyJob& j) {  // a page just written: whatever was known of this generation is gone
+    bool fresh;
+    ClCopySeen(j, &fresh)->copy = 0;
+    ClCopyPost(j);
 }
 // the page check's verdict `why` -> the file to load: a good page gets its copy queued (pages written earlier too); a bad one is
-// read from the copy when that passes, `page` then names the copy. The damaged page is kept aside and written again
+// read from the copy when that passes and carries the page's header, `page` then names the copy
 static const char* ClPageOrCopy(const char* why, const ClCopyJob& j, wchar_t* page) {
     if (!g_clCopyOn) return why;
-    if (!why) return ClCopyPost(j), why;
-    wchar_t copy[MAX_PATH];
-    ClCopyName(j.page, copy);
-    const char* bad = ClPairCheck(copy, j);
-    if (bad) {
-        Log("clouded: recloud page-copy unusable lot=0x%016I64X gen=%lu: %s (page: %s)", j.id, j.gen, bad, why);
+    bool fresh;
+    ClCopyDone* d = ClCopySeen(j, &fresh);
+    if (!why) {
+        if (fresh) ClCopyPost(j);
         return why;
     }
-    ClCopyJob r = j;
-    r.renew = true, ClCopyPost(r);
-    Log("clouded: recloud page-copy used lot=0x%016I64X gen=%lu: page %s; damaged file kept", j.id, j.gen, why);
+    wchar_t copy[MAX_PATH];
+    ClCopyName(j.page, copy);
+    if (!d->copy) {
+        u8* own = ClPageHdrRead(j.page);
+        u8 *h, *p;
+        DWORD pn;
+        const char* bad = ClPairRead(copy, j, &h, &p, &pn);
+        if (!bad && !own) bad = "the page header is unreadable, nothing proves the copy is this page";
+        if (!bad && memcmp(own, h, sizeof(ClPageHdr))) bad = "the copy is of another write of this generation";
+        free(own), free(h), free(p);
+        d->copy = bad ? -1 : 1;
+        if (bad) {
+            Log("clouded: recloud page-copy unusable lot=0x%016I64X gen=%lu: %s (page: %s)", j.id, j.gen, bad, why);
+        } else {
+            ClCopyJob r = j;
+            r.renew = true, ClCopyPost(r);
+            Log("clouded: recloud page-copy used lot=0x%016I64X gen=%lu: page %s; damaged file kept", j.id, j.gen, why);
+        }
+    }
+    if (d->copy < 0) return why;
     wcscpy_s(page, MAX_PATH, copy);
     return NULL;
 }

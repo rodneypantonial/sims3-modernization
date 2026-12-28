@@ -28,6 +28,7 @@
    "scriptErrorsMax": 0,
    "logRequire": {
     "clouded: recloud page-copy used lot=0x6C11001CBF267060 ": 1,
+    "clouded: page copy PageCopy=1 ": 1,
     "clouded: recloud page-copy renewed lot=0x6C11001CBF267060 ": 1
    },
    "logForbid": {
@@ -40,6 +41,14 @@
   }
  ],
  "regexCases": {
+  "clouded: page copy PageCopy=1 ": {
+   "match": [
+    "ts3native: OK   clouded: page copy PageCopy=1 cap=1024MB"
+   ],
+   "noMatch": [
+    "clouded: page copy PageCopy=0 cap=1024MB"
+   ]
+  },
   "clouded: recloud page-copy used lot=0x6C11001CBF267060 ": {
    "match": [
     "ts3native: clouded: recloud page-copy used lot=0x6C11001CBF267060 gen=1: page crc; damaged file kept"

@@ -459,13 +459,16 @@ static void TestClPageCopy() {
     auto put = [&](const wchar_t* f, const void* d, DWORD n) { assert(ClWriteAll(f, d, n, true)); };
     auto use = [&](const char* why) { wcscpy_s(out, page); return ClPageOrCopy(why, j, out); };
     put(page, pkg, sizeof pkg), put(hdr, &h, sizeof h);
+    auto forget = [] { memset(g_clCopyDone, 0, sizeof g_clCopyDone); };
+    auto idle = [] { for (int i = 0; i < 500 && g_clCopyPending; i++) Sleep(10); assert(!g_clCopyPending); };
+    wchar_t chdr[MAX_PATH], tmpf[MAX_PATH];
+    _snwprintf_s(chdr, MAX_PATH, _TRUNCATE, L"%s.hdr", copy);
     g_clCopyCap = 10, assert(ClCopyMake(j) == -2 && !there(copy)), g_clCopyCap = 1024ull << 20;
     assert(ClCopyMake(j) == 1 && !ClPairCheck(copy, j) && ClCopyMake(j) == 0);
     put(page, pkg, 10);  // first copy damaged: the second one is loaded, the damaged file is kept, the good copy stays
     g_clCopyOn = 0, assert(use("bad") && !wcscmp(out, page) && !there(keep)), g_clCopyOn = 1;
-    assert(!use("bad") && !wcscmp(out, copy));
-    for (int i = 0; i < 500 && ClPairCheck(page, j); i++) Sleep(10);  // the posted renewal
-    Sleep(50);  // its log line
+    forget(), assert(!use("bad") && !wcscmp(out, copy));
+    idle();  // the posted renewal
     assert(!ClPairCheck(page, j) && !ClPairCheck(copy, j) && there(keep));
     ClCopyJob r = j;
     r.renew = true;
@@ -478,11 +481,48 @@ static void TestClPageCopy() {
     assert(GetFileAttributesExW(keep, GetFileExInfoStandard, &a1) && GetFileAttributesExW(keep2, GetFileExInfoStandard, &a2));
     assert(a1.nFileSizeLow == 10 && a2.nFileSizeLow == 20);
     put(page, pkg, 10);
-    wcscpy_s(out, page), assert(ClPageOrCopy("bad", other, out) && !wcscmp(out, page));  // wrong lot
+    forget(), wcscpy_s(out, page), assert(ClPageOrCopy("bad", other, out) && !wcscmp(out, page));  // wrong lot
     put(copy, pkg, 10);  // both damaged
-    assert(use("bad") && !wcscmp(out, page) && ClCopyMake(j) == -1);
+    forget(), assert(use("bad") && !wcscmp(out, page) && ClCopyMake(j) == -1);
     put(page, pkg, sizeof pkg);  // copy half written, page good: rewritten from the page
     assert(ClCopyMake(j) == 1 && !ClPairCheck(copy, j));
+    // a stale copy of the same generation (another write of it): never loaded, rewritten from a good page
+    ClPageHdr old = h;
+    old.simTicks = 9;
+    ClHdrSeal(&old);
+    put(chdr, &old, sizeof old), assert(!ClPairCheck(copy, j));
+    put(page, pkg, 10), forget(), assert(use("bad") && !wcscmp(out, page) && ClCopyMake(r) == -1 && ClPairCheck(page, j));
+    put(page, pkg, sizeof pkg), assert(ClCopyMake(j) == 1 && ClCopyMake(j) == 0);
+    // page header unreadable: nothing proves the copy, not loaded
+    put(hdr, &h, 10), forget(), assert(use("bad") && !wcscmp(out, page) && ClCopyMake(r) == -1);
+    DeleteFileW(hdr), forget(), assert(use("bad") && !wcscmp(out, page));
+    put(hdr, &h, sizeof h);
+    // retries of one (lot, generation) post and read once
+    DeleteFileW(copy), forget(), assert(!use(NULL));
+    idle(), assert(there(copy));
+    DeleteFileW(copy), assert(!use(NULL));
+    idle(), assert(!there(copy));
+    assert(ClCopyMake(j) == 1);
+    put(page, pkg, 10), g_clCopyOn = 1, forget(), assert(!use("bad") && !wcscmp(out, copy));
+    idle(), DeleteFileW(chdr), wcscpy_s(out, page), assert(!ClPageOrCopy("bad", j, out) && !wcscmp(out, copy));  // the verdict is kept
+    put(chdr, &h, sizeof h), put(page, pkg, sizeof pkg);
+    // a failed open while a copy job holds files is a retry
+    assert(ClOpenFail(true) == -6);
+    g_clCopyPending = 1, assert(ClOpenFail(true) == -8 && ClOpenFail(false) == -6), g_clCopyPending = 0;
+    // a failed write leaves no .tmp; an old .tmp is swept by the prune, a fresh one stays
+    _snwprintf_s(tmpf, MAX_PATH, _TRUNCATE, L"%s\\d.tmp", dir);
+    wchar_t blocked[MAX_PATH];
+    _snwprintf_s(blocked, MAX_PATH, _TRUNCATE, L"%s\\d", dir), CreateDirectoryW(blocked, NULL);
+    assert(!ClWriteAll(blocked, pkg, 4, true) && !there(tmpf));
+    RemoveDirectoryW(blocked), put(tmpf, pkg, 4), DeleteFileW(tmpf);
+    HANDLE tf = CreateFileW(tmpf, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    FILETIME ago = {0, 0x01C00000};
+    assert(tf != INVALID_HANDLE_VALUE && SetFileTime(tf, NULL, NULL, &ago)), CloseHandle(tf);
+    wchar_t tmpn[MAX_PATH];
+    _snwprintf_s(tmpn, MAX_PATH, _TRUNCATE, L"%s\\new.tmp", dir);
+    HANDLE nf = CreateFileW(tmpn, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    CloseHandle(nf);
+    ClStaleTmp(dir), assert(!there(tmpf) && there(tmpn));
     DeleteFileW(page), assert(ClCopyMake(j) == 0 && there(copy));  // page gone: the copy stays
     DWORD gone = 0;
     ClLot row = {};
