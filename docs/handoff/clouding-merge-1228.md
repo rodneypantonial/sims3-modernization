@@ -341,3 +341,4 @@ bugfix/trip-return-hold-1228 (tip 1ccb825d2) has 26 commits after 8b70368b62 (tr
   set-aside after the write) win over the lines here (docs/handoff/lot-repair-followup4-merge-1228.md).
 - After r3: build ts3native + selftest.exe, `selftest.exe --clouded` then full native (p5b-test.h:455 is a timing assert), build ts3fixes,
   saveaudit + saveguard selftests, `selftest-all --full` with TIMING, mutants (3 orphan sweep ones never run), gate-check.
+- f7a9ddb73 (resort staff proof repros + queue `resort-staff-1228-ea.json`, not compiled, not run): merged; only conflict repros.json (4 new ids added).

@@ -3050,6 +3050,7 @@ namespace Ts3Fixes
             if (op == "resort-daily") return RzDaily();
             if (op == "resort-staff") return RsfCheck();   // CloudedResortStaff.cs
             if (op == "resort-own") return RzOwn();
+            if (op.StartsWith("resort-hire:") || op.StartsWith("resort-pass:") || op.StartsWith("resort-sell:") || op == "resort-out" || op == "resort-in") return RsfHarness(op);
             if (op.StartsWith("catchup")) return CxCheck(op);   // docs/370 §54 harness
             if (op == "venuenpc" || op == "venuehh") return VnVisitCheck(op == "venuehh");   // docs/370 §43 lever 1
             if (op.StartsWith("venuegate")) return VgHarness(op);   // R12 (CloudedVenueGate.cs): refusal at the test stage, then a save

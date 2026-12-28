@@ -1,0 +1,107 @@
+{
+  "note": "docs/handoff/resort-staff-1228.md: hired resort staff stay while the lot is out. NOT RUN, NOT dry-run; package not built (compile, register fixes.resort-staff-1228, check the fixesPackage name). Correctness. Minutes are estimates.",
+  "gateBranch": "bugfix/resort-staff-1228",
+  "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224-ea169",
+  "rewind": "off",
+  "regexCases": {
+    "resortstaff: kept id=0x[0-9A-F]{16} hired=0x[0-9A-F]{16} pass": {
+      "match": [
+        "resortstaff: kept id=0x0000000000000001 hired=0x0000000000000002 pass"
+      ],
+      "noMatch": [
+        "resortstaff: kept id=0x0000000000000001 hired=0x0000000000000002 drop"
+      ]
+    },
+    "post=desk record=False same=False found=False": {
+      "match": [
+        "| post=desk record=False same=False found=False working=False"
+      ],
+      "noMatch": [
+        "| post=desk record=True same=True found=False working=False"
+      ]
+    }
+  },
+  "jobs": [
+    {
+      "id": "resortstaff-smoke",
+      "note": "[est 8 min] smoke: hire on three posts, read back",
+      "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
+      "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
+      "fixesPackage": "game-copy/ts3fixes.package.resort-staff-1228-ea169",
+      "pinReason": "the fix package this branch registers (not built yet)",
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "run": {
+        "repro": "resortstaff-smoke-ip"
+      },
+      "timeoutMin": 23,
+      "scriptErrorsMax": 0,
+      "stopQueueOnFail": true
+    },
+    {
+      "id": "resortstaff-keep",
+      "note": "[est 14 min] fix: out, pass, in, then out, save, load, pass, in",
+      "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
+      "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
+      "fixesPackage": "game-copy/ts3fixes.package.resort-staff-1228-ea169",
+      "pinReason": "the fix package this branch registers (not built yet)",
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "run": {
+        "repro": "resortstaff-keep-ip"
+      },
+      "timeoutMin": 29,
+      "scriptErrorsMax": 0,
+      "logRequire": {
+        "resortstaff: kept id=0x[0-9A-F]{16} hired=0x[0-9A-F]{16} pass": 1
+      }
+    },
+    {
+      "id": "resortstaff-off",
+      "note": "[est 9 min] control: switch off, must fail on the lost record",
+      "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
+      "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
+      "fixesPackage": "game-copy/ts3fixes.package.resort-staff-1228-ea169",
+      "pinReason": "the fix package this branch registers (not built yet)",
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "run": {
+        "repro": "resortstaff-off-ip"
+      },
+      "timeoutMin": 24,
+      "scriptErrorsMax": 0,
+      "expectFail": true,
+      "expectFailSeen": "post=desk record=False same=False found=False",
+      "logRequire": {
+        "post=desk record=False same=False found=False": 1
+      }
+    },
+    {
+      "id": "resortstaff-sell",
+      "note": "[est 8 min] negative: a sold staffed object loses its record",
+      "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
+      "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
+      "fixesPackage": "game-copy/ts3fixes.package.resort-staff-1228-ea169",
+      "pinReason": "the fix package this branch registers (not built yet)",
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "run": {
+        "repro": "resortstaff-sell-ip"
+      },
+      "timeoutMin": 23,
+      "scriptErrorsMax": 0
+    }
+  ]
+}
