@@ -43,6 +43,23 @@ static class ResortStaffTest
         c.In(lotC, false, none);
         Eq("unknown ids: forgotten even when short", c.Count, 0);
         Eq("the native list alone protects", c.KeepOnPass(false, true), true);
+        // several lots, a drop that broke off, ids not known, the caller's own list
+        c.Clear(); List<ulong> mine = new List<ulong> { 12 };
+        c.Out(lotA, new List<ulong> { 10, 11 }); c.Out(lotB, new List<ulong> { 30, 31 });
+        Eq("a later lot's id is found too", c.KeepOnDispose(31), true);
+        c.StillLive(lotB, new List<ulong> { 30 });
+        Eq("broken drop: what is gone stays noted", c.KeepOnDispose(31), true);
+        c.StillLive(lotC, new List<ulong> { 40 });
+        Eq("broken drop of a lot not noted notes nothing", c.Count == 2 && !c.KeepOnDispose(40), true);
+        c.Out(lotC, null); c.StillLive(lotC, new List<ulong> { 40 });
+        Eq("broken drop, unknown ids: nothing kept", c.KeepOnDispose(40), false);
+        c.Out(lotC, new List<ulong> { 41 });
+        Eq("ids known after unknown ones", c.KeepOnDispose(41), true);
+        c.In(lotA, false, v => v == 10); c.Out(lotA, mine);
+        Eq("re-cloud leaves the caller's list alone", mine.Count, 1);
+        c.Out(lotC, null);
+        c.Clear(); c.Out(lotC, null);
+        Eq("unknown ids, whole page-in: an empty list", c.In(lotC, true, none).Count, 0);
         c.Out(lotB, new List<ulong> { 1 }); c.Clear();
         Eq("quit clears", c.Count, 0);
 
