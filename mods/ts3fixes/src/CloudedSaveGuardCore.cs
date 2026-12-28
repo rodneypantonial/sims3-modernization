@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 
 // node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/CloudedSaveGuardCore.cs --check "node tools/selftest/saveguard/run.ts"
-// mutant: ["no scripts: a travel hold waits for them", "(kind == kGame || Quiet(kind)); }", "(kind != kMove); }"]
+// mutant: ["no scripts: a travel hold waits for them", "!asked && (kind == kGame || Quiet(kind)); }", "!asked && (kind != kMove); }"]
 // mutant: ["no scripts: asked again at every save", "return !ignored && !asked && (kind == kGame", "return !ignored && (kind == kGame"]
-// mutant: ["no scripts: a background save writes before the question", "(kind == kGame || Quiet(kind)); }", "kind == kGame; }"]
+// mutant: ["no scripts: a background save writes before the question", "!asked && (kind == kGame || Quiet(kind)); }", "!asked && kind == kGame; }"]
 // mutant: ["no scripts: a travel save is refused", "return !ignored && !asked && (kind == kGame", "return !asked && (kind == kGame"]
 // mutant: ["carried lot counts as out", "return !carried && (", "return ("]
 // mutant: ["deferred lot is not out", "(deferred || (rowFlags", "((rowFlags"]
@@ -239,6 +239,8 @@ namespace Ts3Fixes
         // Rodney 2026-12-27: a save, trip or move always goes through. Refused only where the separate-save hook then writes it under a new name
         // mutant: ["without the separate-save hook a save is refused", "return Separate && (kind", "return (kind"]
         // mutant: ["a trip is refused", "(kind == kGame || Quiet(kind));", "true;"]
+        // mutant: ["the travel hold is refused", "return Separate && (kind == kGame || Quiet(kind)); }", "return Separate && (kind != kMove); }"]
+        // mutant: ["a background save is never refused", "return Separate && (kind == kGame || Quiet(kind)); }", "return Separate && kind == kGame; }"]
         public static bool RefuseAllowed(string kind) { return Separate && (kind == kGame || Quiet(kind)); }
         public static bool Quiet(string kind) { return kind == kBackground || kind == kForced; }   // never counts as asked
 
