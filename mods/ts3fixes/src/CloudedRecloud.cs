@@ -826,6 +826,9 @@ namespace Ts3Fixes
                 Vector3 e;
                 end = n > 0 && r.GetSegmentEndPoint(n - 1, out e) ? (RecloudTriggerCore.Near(CldDist(e, lot), RtOutM()) ? RecloudTriggerCore.kEndNear : RecloudTriggerCore.kEndFar) : RecloudTriggerCore.kEndUnknown;
             }
+            // the commit's RtNpcHold reads every household-scope Sim again (on lot, exit slot, posture, queued target, route end,
+            // route across the lot's box), so a far route starting or ending decides nothing here
+            end = RecloudTriggerCore.StampEnd(end, ShortcutOn("cloudedrecloudfarroute"));
             bool targets = false;
             InteractionQueue q = s.InteractionQueue;
             if (q != null) foreach (InteractionInstance i in q.InteractionList) { GameObject t = i == null ? null : i.Target as GameObject; if (t != null && t.LotCurrent == lot) targets = true; }

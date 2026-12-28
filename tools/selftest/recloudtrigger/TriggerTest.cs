@@ -125,7 +125,11 @@ static class TriggerTest
         Eq(false, w == RecloudTriggerCore.SimWord(8, false, RecloudTriggerCore.kEndFar, false, false, false), "sim word: Sim id");
         Eq(false, w == RecloudTriggerCore.SimWord(7, true, RecloudTriggerCore.kEndFar, false, false, false), "sim word: distance band");
         Eq(false, w == RecloudTriggerCore.SimWord(7, false, RecloudTriggerCore.kEndNear, false, false, false), "sim word: route end band");
-        Eq(false, w == RecloudTriggerCore.SimWord(7, false, RecloudTriggerCore.kEndNone, false, false, false), "sim word: route ended");
+        Eq(false, w == RecloudTriggerCore.SimWord(7, false, RecloudTriggerCore.kEndNone, false, false, false), "sim word: route ended, switch off");
+        Eq(RecloudTriggerCore.kEndNone, RecloudTriggerCore.StampEnd(RecloudTriggerCore.kEndFar, true), "stamp end: far route = no route");
+        Eq(RecloudTriggerCore.kEndFar, RecloudTriggerCore.StampEnd(RecloudTriggerCore.kEndFar, false), "stamp end: switch off, far stays");
+        Eq(RecloudTriggerCore.kEndNear, RecloudTriggerCore.StampEnd(RecloudTriggerCore.kEndNear, true), "stamp end: near route still counts");
+        Eq(RecloudTriggerCore.kEndUnknown, RecloudTriggerCore.StampEnd(RecloudTriggerCore.kEndUnknown, true), "stamp end: unreadable end still counts");
         Eq(false, w == RecloudTriggerCore.SimWord(7, false, RecloudTriggerCore.kEndUnknown, false, false, false), "sim word: route end unreadable");
         Eq(false, w == RecloudTriggerCore.SimWord(7, false, RecloudTriggerCore.kEndFar, true, false, false), "sim word: on the lot");
         Eq(false, w == RecloudTriggerCore.SimWord(7, false, RecloudTriggerCore.kEndFar, false, true, false), "sim word: queued target on the lot");
