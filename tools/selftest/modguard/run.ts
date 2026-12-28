@@ -93,7 +93,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(fp.includes('sFpoDestroyCls.Clear(); MgBegin();'), 'tombstones cleared at each freeze');
   need(fp.includes('MgReset(); }   // world reset'), 'world reset clears the guard state');
   need(/static bool FpoForgive\(ulong id\)\s*\{\s*if \(MgForgive\(id\)\) return true;/.test(fp), 'end check forgives tombstones');
-  need(rc.includes('sMgOwn++;   // docs/402') && rc.includes('finally { sMgOwn--;'), 'drop writes are own (never guarded)');
+  need(rc.includes('sMgOwn++;   // docs/402') && rc.includes('finally { sRsfDropping = rsWas; sMgOwn--;'), 'drop writes are own (never guarded)');
   need(mg.includes('(sFpoRunning && !sMgTestOuter) || sMgOwn > 0, player)'), 'F steps and drop are own');
   need(mg.includes('bool player = actor != null && IsPlayerSim(actor);'), 'household / selected / unknown scope read through IsPlayerSim');
   need(mg.includes('if (act == ModGuardCore.kCancel) { c[kMg + 6]++; FpoFCancel(lotId, why); }'), 'F cancel through FpoFCancel');
