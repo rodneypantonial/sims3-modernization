@@ -657,7 +657,7 @@ namespace Ts3Fixes
                 + " kCloudedNoEmptyLot=" + (Instantiator.kCloudedNoEmptyLot ? 1 : 0) + " complete=" + (ScOn() ? 1 : 0);
             ShortcutLog(s); DiagLine(s);
             if (ScOn()) return;
-            string l = "save-guard: ERROR kCloudedSaveComplete is OFF: lots that are clouded at a save are not paged in, the save is not complete without this mod. Set it to True.";
+            string l = "save-guard: ERROR kCloudedSaveComplete is OFF: lots that are clouded at a save are not paged in, the save is not complete without this mod. Set it (or kCloudedNoEmptyLot) to True.";
             ShortcutLog(l); DiagLine(l);
         }
 

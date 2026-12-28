@@ -16,7 +16,7 @@ import { parseArgs } from 'node:util';
 // mutant: ["allow-list ignored on the ini","master.ini[k] !== v && !allow.has(k)","master.ini[k] !== v"]
 // mutant: ["switched-off tuning passes","if (x !== 'True') bad.push","if (false) bad.push"]
 // mutant: ["pinned tuning missing in the package passes","filter(([k, v]) => tuning[k] !== v)","filter(([k, v]) => tuning[k] !== undefined && tuning[k] !== v)"]
-// mutant: ["pinned tuning never checked","{ kCloudedSaveComplete: 'True', kCloudedSaveRefuseShort: 'False' }","{}"]
+// mutant: ["pinned tuning never checked","{ kCloudedSaveComplete: 'True', kCloudedNoEmptyLot: 'True', kCloudedSaveRefuseShort: 'False' }","{}"]
 // mutant: ["pinned ini key passes","ini[k] !== undefined && ini[k] !== v","false"]
 // mutant: ["test-only key passes","TEST_ONLY.filter(k => iniOn(ini[k] ?? '0'))","TEST_ONLY.filter(() => false)"]
 const ROOT = resolve(import.meta.dirname, '..');
@@ -77,7 +77,8 @@ export const testOnlyOn = (ini: Record<string, string>, where: string) => TEST_O
 export const PINNED: Record<string, string> = { 'UnseenThrottle.NeedViewers': '1' };
 export const pinnedOff = (ini: Record<string, string>, where: string) => Object.entries(PINNED)
   .filter(([k, v]) => ini[k] !== undefined && ini[k] !== v).map(([k, v]) => `ini ${k}=${ini[k]} in ${where}: pinned to ${v}`);
-// The BUILT package and the release ini: with clouding on, kCloudedSaveComplete must be True, else born lots go empty into a save;
+// The BUILT package and the release ini: with clouding on, kCloudedSaveComplete and kCloudedNoEmptyLot (either one pages lots in)
+// must be True, else born lots can go empty into a save;
 // kCloudedSaveRefuseShort on (test builds) leaves the player unable to save while a lot misses objects. Missing in the package = fail.
 // With clouding off the switches are never read (CloudedSaveAll.ScOn asks cloudedborn first) and no lot is out, so any value is fine.
 // Clouding counts as on unless the package says kCloudedBorn=False and the ini has no [Clouded] Born other than 0 (missing key = on).
@@ -87,7 +88,7 @@ export const pinnedOff = (ini: Record<string, string>, where: string) => Object.
 // mutant: ["clouding in the ini not seen", "(ini['Clouded.Born'] ?? '0') !== '0'", "false"]
 // mutant: ["package switch not asked with clouding in the ini", "...(native ? { kCloudedBorn: 'True' } : {})", "...{}"]
 // mutant: ["save switch demanded with clouding off", "if (!native && tuning.kCloudedBorn === 'False') return [];", ""]
-export const PINNED_TUNING: Record<string, string> = { kCloudedSaveComplete: 'True', kCloudedSaveRefuseShort: 'False' };
+export const PINNED_TUNING: Record<string, string> = { kCloudedSaveComplete: 'True', kCloudedNoEmptyLot: 'True', kCloudedSaveRefuseShort: 'False' };
 export function pinnedTuningOff(tuning: Record<string, string>, ini: Record<string, string>, where: string): string[] {
   const native = (ini['Clouded.Born'] ?? '0') !== '0';
   if (!native && tuning.kCloudedBorn === 'False') return [];
@@ -132,7 +133,7 @@ function selfCheck() {
   assert.deepEqual(pinnedOff(parseIni('[UnseenThrottle]\nNeedViewers=0 ; x\n'), 'x'), ['ini UnseenThrottle.NeedViewers=0 in x: pinned to 1']);
   assert.deepEqual(pinnedOff(parseIni('[UnseenThrottle]\nEvery=4\n'), 'x'), [], 'missing = code default 1');
   assert.deepEqual(pinnedOff(parseIni(readFileSync(join(ROOT, 'native/ts3native/ts3native.ini'), 'latin1')), 'master'), [], 'master default ini keeps every pinned key');
-  const R = '<kCloudedSaveRefuseShort value="False" />';
+  const R = '<kCloudedNoEmptyLot value="True" /><kCloudedSaveRefuseShort value="False" />';
   const pin = (born: string, complete: string, native = '0') => pinnedTuningOff(parseTuning(`x\0<kCloudedBorn value="${born}" /><kCloudedSaveComplete value="${complete}" />${R}`), parseIni(`[Clouded]\nBorn=${native}\n`), 'p');
   assert.deepEqual(pin('False', 'False'), [], 'clouding off: the save switch may be off');
   assert.deepEqual(pin('False', 'True'), [], 'clouding off, save switch on');
@@ -142,9 +143,10 @@ function selfCheck() {
   assert.equal(pin('True', 'False', '1').length, 1, 'clouding on in package and ini, save switch off');
   assert.equal(pin('False', 'True', '1').length, 1, 'ini alone on: the package must follow');
   assert.equal(pin('False', 'False', '1').length, 2, 'ini alone on, both missing');
-  assert.equal(pinnedTuningOff({}, {}, 'p').length, 2, 'keys missing in the built package fail');
+  assert.deepEqual(pinnedTuningOff(parseTuning('<kCloudedSaveComplete value="True" /><kCloudedNoEmptyLot value="False" /><kCloudedSaveRefuseShort value="False" />'), {}, 'p'), ['tuning kCloudedNoEmptyLot=False in p: must be True while clouding is on']);
+  assert.equal(pinnedTuningOff({}, {}, 'p').length, 3, 'keys missing in the built package fail');
   assert.equal(pinnedTuningOff({ kCloudedBorn: 'False' }, {}, 'p').length, 0, 'clouding off, save switch not in the package: nothing reads it');
-  assert.deepEqual(pinnedTuningOff(parseTuning('<kCloudedSaveComplete value="False" />\n<kCloudedSaveRefuseShort value="True" />'), {}, 'p'), ['tuning kCloudedSaveComplete=False in p: must be True while clouding is on', 'tuning kCloudedSaveRefuseShort=True in p: pinned to False']);
+  assert.deepEqual(pinnedTuningOff(parseTuning('<kCloudedSaveComplete value="False" />\n<kCloudedNoEmptyLot value="True" />\n<kCloudedSaveRefuseShort value="True" />'), {}, 'p'), ['tuning kCloudedSaveComplete=False in p: must be True while clouding is on', 'tuning kCloudedSaveRefuseShort=True in p: pinned to False']);
   assert.deepEqual(codeDrift({ kA: 'True', kB: 'False', kC: '7' }, { kA: 'True', kB: 'True', kD: 'False' }), ['kB: Instantiator.cs True, build-fixes.ts tuning False']);
   // the repo itself: every Instantiator.cs bool default equals the shipped tuning value
   const rd = (f: string) => readFileSync(join(ROOT, f), 'utf8');
