@@ -444,6 +444,9 @@ namespace Ts3Fixes
                     saved = SaveOrig(true, false);
                 }
                 finally { last = SaveRun.SepTake(task); if (!saved && !SbLate()) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
+                // the write over runs SbRun again, which sets the move mark again: the move goes ahead whatever it wrote
+                // mutant: ["a move stays cancelled after the write over failed", "if (move) SaveRun.MoveTake(task);   // the write over", ""]
+                if (move) SaveRun.MoveTake(task);   // the write over
                 ShortcutLog("separatesave: " + (saved ? "written over the old save, kept=" : "ERROR not written over either, kept=") + kept);
                 // mutant: ["a save written over keeps its redirect", "if (saved) SgWrittenOver(from);", ""]
                 if (saved) SgWrittenOver(from);
