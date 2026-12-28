@@ -83,3 +83,9 @@ Open:
 - Step 4: rebuild both packages at head (tools/setup/build-fixes.ts, TS3_BUILD_DIR/TS3_REF_DIR), tools/static/refs-resolve-check.ts <dll> --game <ref dir> on both, builds.json rows.
 - Step 5: queue on the pattern of queues/v036-steam-v036final3-1221.json (save/load jobs, regexCases) with asi/iniBase copyfirst1227-ea169(-eacrash), own repro in repros.json: arm, set_speed ultra ~60 s, wait for `safespothold: holding`, save_game <new name>, game_state until not saving, load_save it. logRequire `safespothold: holding` 1 and `savefail: savefail_ours 0 .*routable_waiting [1-9]` (else hollow); logForbid `savefail_ours [1-9]` 0. The hold sits after the plan in SemPlan, so it proves the check's frames, not the AsyncWait job-in-flight state (already covered by the stack audit). Hitch of the check against today's build: needs a second arm; not designed. If no unseen NPC check happens the job is hollow by design.
 - Step 6: docs/1016 section, pre-mortem, static review (unproven: Callback args, frames above EA's 25 callers, HssRun/HssOwReset diagnostics), ledger row with scope, PLAN.md, index line.
+
+## Handoff 7 (2026-12-28)
+- Step 4 done: packages `safespot-asleep-1228` (Steam 1.67) and `-ea169`, built from 2e3bebef2, refs-resolve-check 0 problems, builds.json rows.
+- Step 5 done: queue `safespot-asleep-save-1228-ea` + repro `safespot-asleep-save`, dry run OK. No new agent command (`reflect_call` has its preconditions row).
+  The repro has no log wait: it runs ultra 90 s under the hold's 120 s cap; the logRequire lines decide HOLLOW. "Not reset" is judged by savefail_ours 0 and 0 script errors only.
+- Open: hitch comparison arm (today's build vs this one) is not designed and not in the queue.
