@@ -5,15 +5,15 @@ namespace Ts3Fixes
 {
     public static class CloudedVisitorClearCore
     {
-        public const int kMay = 0, kHh = 1, kOdd = 2, kTied = 3, kSeen = 4, kKind = 5, kFade = 6, kNoHome = 7, kFarRule = 8, kAgain = 9, kExt = 10, kPool = 11, kItems = 12, kKnown = 13, kN = 14;
-        static readonly string[] sNames = { "may", "household", "odd", "tied", "seen", "kind", "fade", "no-home", "far-rule", "again", "other-method", "pool-rule", "items", "known" };
+        public const int kMay = 0, kHh = 1, kOdd = 2, kTied = 3, kSeen = 4, kKind = 5, kFade = 6, kNoHome = 7, kFarRule = 8, kAgain = 9, kExt = 10, kPool = 11, kItems = 12, kKnown = 13, kNoHh = 14, kLeaving = 15, kN = 16;
+        static readonly string[] sNames = { "may", "household", "odd", "tied", "seen", "kind", "fade", "no-home", "far-rule", "again", "other-method", "pool-rule", "items", "known", "no-household", "leaving" };
         public static string Name(int why) { return why >= 0 && why < sNames.Length ? sNames[why] : "?"; }
         public const int kMaxSims = 20;
         public const double kAgainS = 3600;
 
         // Phase 1: our own answer (the far take). hh is not here: the caller asks it first, before any other method is asked.
         // odd: carried, rider, role, genie, imaginary, opportunity, situation; tied: pregnant, guest, romance, phone, acts with a household Sim;
-        // a townie the far rule refuses leaves by the fade when fadeOk (VcFadeable); holds and known block it too
+        // a townie the far rule refuses leaves by the fade when fadeOk (VcFadeable); holds blocks it too; a relationship does not
         // kind: deer, raccoon, unicorn; pool: stray, wild horse, service Sim: they leave by EA's fade (kFade) when their pool rule
         // holds, they hold nothing and have no relationship with a household Sim (known)
         public static int Ask(bool odd, bool tied, bool seen, bool kind, bool pool, bool poolOk, bool holds, bool known, bool hasHome, bool farRuleOk, bool fadeOk, bool again)
@@ -25,7 +25,7 @@ namespace Ts3Fixes
             if (pool) return !poolOk ? kPool : holds ? kItems : known ? kKnown : again ? kAgain : kFade;
             if (!hasHome) return kNoHome;
             if (farRuleOk) return again ? kAgain : kMay;
-            return !fadeOk ? kFarRule : holds ? kItems : known ? kKnown : again ? kAgain : kFade;
+            return !fadeOk ? kFarRule : holds ? kItems : again ? kAgain : kFade;
         }
 
         // off-duty service Sims that may leave, by ServiceType name

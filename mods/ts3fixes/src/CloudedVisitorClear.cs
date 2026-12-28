@@ -28,7 +28,7 @@ namespace Ts3Fixes
 
         sealed class VcFarTake : VcMethod
         {
-            public override bool May(Sim s, Lot lot, Dictionary<Sim, bool> carriers) { return VcOwn(s, carriers) == Core.kMay; }
+            public override bool May(Sim s, Lot lot, Dictionary<Sim, bool> carriers) { return VcOwn(s, lot, carriers) == Core.kMay; }
             public override bool Remove(Sim s, Lot lot)
             {
                 // not UdHandOff: it falls back to EA cancel and fade when far refuses
@@ -41,7 +41,7 @@ namespace Ts3Fixes
 
         sealed class VcFadeTake : VcMethod
         {
-            public override bool May(Sim s, Lot lot, Dictionary<Sim, bool> carriers) { return VcOwn(s, carriers) == Core.kFade; }
+            public override bool May(Sim s, Lot lot, Dictionary<Sim, bool> carriers) { return VcOwn(s, lot, carriers) == Core.kFade; }
             public override bool Remove(Sim s, Lot lot)
             {
                 if (!sCbSaveHooked) return false;
@@ -86,12 +86,12 @@ namespace Ts3Fixes
             return s;
         }
 
-        static int VcOwn(Sim s, Dictionary<Sim, bool> carriers)
+        static int VcOwn(Sim s, Lot lot, Dictionary<Sim, bool> carriers)
         {
             SimDescription d = s.SimDescription;
             Household hh = Household.ActiveHousehold;
             bool tied = false, situation = false, with = false, act = false, other = false;
-            tied = d.IsPregnant || TieGuest(s, d, hh) || TiePhone(hh) || TieRomance(d);
+            tied = OsTiedAsk(s, lot).Act != OtherSimsCore.kPass;   // docs/12392 section 6: a relationship alone does not hold
             List<Sim> players = new List<Sim>(hh.AllActors);
             VcActs(s, players, ref with, ref act);
             RtNcSituations(s, players, ref situation, ref with, ref other);
@@ -105,10 +105,17 @@ namespace Ts3Fixes
                 if (poolOk) { holds = VcHolds(s); known = RvTied(d); }
             }
             bool far = !pool && TgFarRule(s) == UnloadDesimCore.kTakeOk, fade = !pool && !far && VcFadeable(s, d);
-            if (fade) { holds = VcCarries(s) || VcItemsLost(s); known = RvTied(d); }
-            return Core.Ask(UdOdd(s, carriers) || other, tied || with || act, !TownieUnseen(s, null), d.IsDeer || d.IsRaccoon || d.IsUnicorn,
+            if (fade) holds = VcCarries(s) || VcItemsLost(s);
+            return Core.Ask(VcOdd(s, carriers) || other, tied || with || act, !TownieUnseen(s, null), d.IsDeer || d.IsRaccoon || d.IsUnicorn,
                 pool, poolOk, holds, known, !pool && DrReturnable(d), far, fade,
                 Core.Again(cleared, (CbNowUs() - at) / 1e6));
+        }
+
+        // UdOdd without its ties (OsTiedAsk has those)
+        static bool VcOdd(Sim s, Dictionary<Sim, bool> carriers)
+        {
+            return s.Parent != null || carriers.ContainsKey(s) || UdNoReturn(s)
+                || Sim.SculptingTemporarySimDescriptionIDs.Contains(s.SimDescription.SimDescriptionId) || DhKeeps(s);
         }
 
         // off duty, no home, in an allowed pool and no other, assigned in no service
@@ -261,8 +268,8 @@ namespace Ts3Fixes
             catch (Exception x) { return "visitorclear put: REFUSED threw " + x.GetType().Name; }
         }
 
-        // The ONLY household test of this feature: swap it here when the narrower clouding predicate lands. IsPlayerSim today.
-        static bool VcPlayer(Sim s) { return UdPlayer(s) || Household.ActiveHousehold == null; }
+        // The household test of this feature: CqHousehold (CloudedScope.cs, docs/12392 1.2).
+        static bool VcPlayer(Sim s) { string why; return CqHousehold(s, out why); }
 
         // null = the lot stays; why says why. Household, selected and unknown scope never reach a method.
         static VcMethod VcAsk(Sim s, Lot lot, Dictionary<Sim, bool> carriers, out int why)
@@ -271,7 +278,9 @@ namespace Ts3Fixes
             try
             {
                 if (VcPlayer(s) || s.SimRoutingComponent == null || s.InteractionQueue == null) return null;
-                why = VcOwn(s, carriers);
+                if (OsLeavingHolds(lot) != null) { why = Core.kLeaving; return null; }
+                // no household and not tied to ours: not household, but UdFade and the far take still refuse it (IsPlayerSim): not ready
+                why = UdPlayer(s) ? Core.kNoHh : VcOwn(s, lot, carriers);
                 if (why == Core.kMay) return sVcFar;
                 if (why == Core.kFade) { why = Core.kMay; return sVcFade; }
                 foreach (VcMethod m in sVcMethods) if (m.May(s, lot, carriers)) { why = Core.kMay; return m; }

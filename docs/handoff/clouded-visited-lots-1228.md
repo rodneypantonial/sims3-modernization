@@ -251,3 +251,17 @@ annotated for the new played.cpp lines. No game run, no selftest-all, packages n
 Both records are gated by `cloudedvisitorclear`; far takes and EA-fade records from other switches are not saved with it off.
 Left: swap VcPlayer for Lenovo's CqHousehold, OsLeavingHolds / OsTiedAsk, Steam and EA queues, package register, selftest-all,
 gate, docs index line, PLAN.md.
+
+## Handoff, agent 9 (2026-12-28): Lenovo S + M merged, VcAsk rewired (context cap)
+
+- Merged dev feature/clouded-other-sims-1228 and -m-1228. Conflicts: Instantiator.cs and build-fixes.ts TUNING_XML, both sides' tunables kept.
+- VcPlayer = CqHousehold. VcAsk: OsLeavingHolds first; ties = OsTiedAsk (romance gone); VcOdd = UdOdd without ties (DhKeeps kept);
+  townie fade no longer asks RvTied (pool fade still does). No-household Sims: "no-household", lot stays (UdFade / far take refuse IsPlayerSim),
+  so strays / wild horses without a household stay until those paths take CqHousehold.
+- Selftests: visitorclear (61 mutants), othersims, othersims-mover OK. householdexempt FAILS: sites.json needs the two new
+  CloudedVisitorClear.cs lines (VcPlayer, no-household) in place of the old VcPlayer one, plus CloudedOtherSimsTied.cs:
+  list `OsQueuedOnHousehold`'s IsPlayerSim line and drop S's stub pin (M replaced it).
+- Left: that sites.json fix; bed records saved only with cloudedvisitorclear on (DsBedSave and DsBedsRead in CloudedVisitorClear.cs gate on
+  it; records come from UdKeepState / DsBedsOff callers: unload de-sim, far take, FarGroup, FarScene, farsimt4) + native mutants for
+  played.cpp; stray / wild horse hook vs EA's role-start lot pick; 1.69 compile; native build.
+  Not wired: OsAsk / OsLeave from VcAsk (Lenovo's request), OsLeavingHolds in the trigger commit check. No runs of this agent are alive.

@@ -20,7 +20,12 @@ function rules(core: string, name: string, quiet: boolean): boolean {
 
 const SHAPES: [string, string][] = [
   ['Instantiator.cs', 'kCloudedVisitorClear = false;'],
-  ['CloudedVisitorClear.cs', 'if (VcPlayer(s) ||'], ['CloudedVisitorClear.cs', 'return UdPlayer(s) || Household.ActiveHousehold == null;'],
+  ['CloudedVisitorClear.cs', 'if (VcPlayer(s) ||'], ['CloudedVisitorClear.cs', 'return CqHousehold(s, out why); }'],
+  ['CloudedVisitorClear.cs', 'if (OsLeavingHolds(lot) != null) { why = Core.kLeaving; return null; }'],
+  ['CloudedVisitorClear.cs', 'why = UdPlayer(s) ? Core.kNoHh : VcOwn(s, lot, carriers);'],
+  ['CloudedVisitorClear.cs', 'tied = OsTiedAsk(s, lot).Act != OtherSimsCore.kPass;'],
+  ['CloudedVisitorClear.cs', 'Core.Ask(VcOdd(s, carriers) || other,'],
+  ['CloudedVisitorClear.cs', 'return s.Parent != null || carriers.ContainsKey(s) || UdNoReturn(s)'],
   ['CloudedRecloudTrigger.cs', 'if (warp == null && p.Movers.Vc.Count > 0) return VcClearNow(lot, p);'],
   // animals never pick a clouded lot
   ['CloudedVisitorClear.cs', 'if (lot == null || !ShortcutOn("cloudedvisitorclear") || !HpClouded(lot.LotId)) return false;'],
@@ -40,7 +45,7 @@ const SHAPES: [string, string][] = [
   ['CloudedVisitorClear.cs', 's.Household.SharedFamilyInventory.Inventory == null);'],
   // townie the far rule refuses
   ['CloudedVisitorClear.cs', 'fade = !pool && !far && VcFadeable(s, d);'],
-  ['CloudedVisitorClear.cs', 'if (fade) { holds = VcCarries(s) || VcItemsLost(s); known = RvTied(d); }'],
+  ['CloudedVisitorClear.cs', 'if (fade) holds = VcCarries(s) || VcItemsLost(s);\n'],
   ['CloudedVisitorClear.cs', 'FxDescScope(d) == FarScope.Other && s.Service == null && !d.HasActiveRole'],
   ['CloudedVisitorClear.cs', '!FarSimOwnCore.SituationFact(AutonomyRestrictions.IsTotallyOffForAllSims'],
   ['CloudedVisitorClear.cs', '!d.AgingState.IsAgingInProgress()) && !d.IsDead && !d.IsGhost && Ft4CareerOk(d);'],
@@ -70,7 +75,7 @@ const MUTANTS: [string, string][] = [
   ['!poolOk ? kPool :', ''], ['holds ? kItems :', ''], ['known ? kKnown :', ''], ['again ? kAgain : kFade', 'kFade'],
   ['if (!hasHome) return kNoHome;', ''], ['if (farRuleOk) return again ? kAgain : kMay;', ''], ['return again ? kAgain : kMay;', 'return kMay;'],
   ['!fadeOk ? kFarRule :', ''], ['return !fadeOk ? kFarRule : holds ? kItems :', 'return !fadeOk ? kFarRule :'],
-  ['return !fadeOk ? kFarRule : holds ? kItems : known ? kKnown :', 'return !fadeOk ? kFarRule : holds ? kItems :'], ['known ? kKnown : again ? kAgain : kFade;\n        }', 'known ? kKnown : kFade;\n        }'],
+  ['return !fadeOk ? kFarRule : holds ? kItems : again ? kAgain : kFade;', 'return !fadeOk ? kFarRule : holds ? kItems : kFade;'],
   ['"Firefighter" }', '"Firefighter", "Butler" }'], ['cleared && sinceS < kAgainS', 'cleared'],
   ['n > kMaxSims', 'false'], ['if (whys[i] != kMay) return false;', ';'], ['removedThere && isOut', 'removedThere'],
   ['return !player;', 'return true;'],

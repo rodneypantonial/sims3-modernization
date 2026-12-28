@@ -23,7 +23,7 @@ class ClearTest
         // a townie the far rule refuses
         Is("townie fade", C.Ask(false, false, false, false, false, false, false, false, true, false, true, false) == C.kFade);
         Is("townie fade items", C.Ask(false, false, false, false, false, false, true, false, true, false, true, false) == C.kItems);
-        Is("townie fade known", C.Ask(false, false, false, false, false, false, false, true, true, false, true, false) == C.kKnown);
+        Is("townie fade known", C.Ask(false, false, false, false, false, false, false, true, true, false, true, false) == C.kFade);
         Is("townie fade again", C.Ask(false, false, false, false, false, false, false, false, true, false, true, true) == C.kAgain);
         Is("townie fade no home", C.Ask(false, false, false, false, false, false, false, false, false, false, true, false) == C.kNoHome);
         Is("townie far first", C.Ask(false, false, false, false, false, false, false, false, true, true, true, false) == C.kMay);
