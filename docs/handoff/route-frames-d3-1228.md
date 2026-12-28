@@ -13,4 +13,4 @@ Open:
 - `LswRaceOne` is started from a closure (debug race command only, not a Sim action); the closure class stays.
 - hookbodies still FAILs on 12 bodies this branch does not touch (BPdHook, RheEnterHook, RouteBackoffHook.*): groups A to C, not allow-listed here.
 - `ExitHook` also calls LstCheck and FrsCheck; whether those plan with a class of ours held was not checked.
-- Not run: selftest-all, gate, any game run. Strict list was not run against the old bodies. PLAN.md, docs/51, fix ledger not updated (merger).
+- Not run: selftest-all, gate, any game run. On the old src waitinglocals FAILs (ratchet, ExitHook) and stops there, so the new strict names were not shown to fail one by one. PLAN.md, docs/51, fix ledger not updated (merger).
