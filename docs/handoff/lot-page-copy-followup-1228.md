@@ -32,3 +32,10 @@ Review of 73a0caaef..d3fb4f696: PASS, no blockers. Lines at d3fb4f696, native/ts
 4. :2551: every OutBegin parses all born.* manifests on the sim thread (cost not measured). Fix: cache highest named
    generation per lot per world load, update at save.
 5. clouded-pagecopy.inl:116 and ClCopyRun log: another write's page logs "the page fails its check"; own message.
+
+## Review findings, status
+- 1 fixed b8be1fef8, 2 fixed 2cd8a8865, 3 fixed 16b51308d. Each new test fails with its fix removed.
+- 4 fixed 61133ec28. Parse cost per OutBegin, offline, warm cache: about 5 ms (20 manifests of 20 rows), 30 ms (100 of 40),
+  250 ms (500 of 100). With an unchanged born.* listing: 0.5 to 3.4 ms.
+- 5 open: `ClCopyRun` logs "the page fails its check" for another write's page too (`other`, clouded-pagecopy.inl). Own text,
+  then grep tools and clouded-test.h for the old one.
