@@ -5,6 +5,7 @@ using Sims3.Gameplay;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
 using Sims3.UI;
 
@@ -17,6 +18,8 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         static ulong sFsHousehold;   // the household being switched to, only while EA's SwitchToClick runs
+        static ulong sFsGoing;   // a switch we let through: its ActivateSim gets the body check once more
+        const int kFsDisposeTicks = 10;
 
         static void FsApply()
         {
@@ -25,6 +28,7 @@ namespace Ts3Fixes
                 Type model = typeof(GameStates).Assembly.GetType("Sims3.Gameplay.EditTownModel");
                 Patch(typeof(Sims3.UI.GameEntry.EditTownInfoPanel), "SwitchToClick", Type.EmptyTypes, typeof(FsHook), "ClickHook", "ClickOrig");
                 Patch(model, "ExitEditTown", new Type[] { typeof(bool) }, typeof(FsHook), "ExitHook", "ExitOrig");
+                Patch(typeof(GameStates).Assembly.GetType("Sims3.Gameplay.BinCommon"), "ActivateSim", new Type[] { typeof(Household), typeof(Lot) }, typeof(FsHook), "ActHook", "ActOrig");
             }
             catch (Exception x) { ShortcutLog("cloudedborn: family switch hooks failed " + x.GetType().Name + ": " + x.Message); }
         }
@@ -142,13 +146,46 @@ namespace Ts3Fixes
         {
             if (lot.Household == null) return true;   // not a household of ours: EA's
             foreach (SimDescription d in lot.Household.CurrentMembers.SimDescriptionList)
-                if (CloudedPlayPickCore.EaCanBe(d.CreatedSim != null, d.IsNeverSelectable) && (baby || !d.Baby)) return true;
+                if (CloudedPlayPickCore.EaCanBe(DsHasSim(d) && !DsFades(d), d.IsNeverSelectable) && (baby || !d.Baby)) return true;
+            return false;
+        }
+
+        // A fading or destroyed Sim keeps CreatedSim until EA's Dispose a tick later: its fade is ended as DsHouseholdTick ends one (the
+        // claim and stash stay, the remake brings them back), then Dispose is waited for. No new body before that (it clears CreatedSim).
+        // False = a body still goes and this frame cannot sleep: ActHook, which can, does the check again.
+        static bool FsSettle(Lot lot)
+        {
+            if (lot.Household == null) return true;
+            foreach (SimDescription d in new List<SimDescription>(lot.Household.CurrentMembers.SimDescriptionList))
+                try
+                {
+                    if (!DsFades(d)) continue;
+                    Sim s = d.CreatedSim;
+                    s.Destroy();
+                    AlarmManager.Global.OnDispose(s);   // the fade alarm goes with it
+                    DiagLine("cloudedborn: family switch fade ended sim=" + d.FullName);
+                }
+                catch (Sims3.SimIFace.ResetException) { throw; }
+                catch (Exception x) { ShortcutLog("cloudedborn: family switch fade threw " + x.GetType().Name); }
+            for (int k = 0; k < kFsDisposeTicks && FsDying(lot); k++)
+            {
+                if (!Simulator.CheckYieldingContext(false)) return false;
+                SaveSleep(0);
+            }
+            return true;
+        }
+
+        static bool FsDying(Lot lot)
+        {
+            foreach (SimDescription d in lot.Household.CurrentMembers.SimDescriptionList)
+                if (DsDoomed(d)) return true;
             return false;
         }
 
         // EA needs one active Sim. With nobody in the world, one member is put somewhere loaded: first who is free, then anyone alive.
         static bool FsBodyThere(Lot lot)
         {
+            if (!FsSettle(lot)) return true;
             if (FsHasBody(lot, false) || FsPlaceOne(lot, false) || FsHasBody(lot, true) || FsPlaceOne(lot, true)) return true;
             FsNoBody(lot);
             return false;
@@ -181,7 +218,7 @@ namespace Ts3Fixes
                         if (FsRank(d) != rank || !CloudedPlayPickCore.MayPlace(lastResort, d.CreatedSim != null, d.IsNeverSelectable,
                             !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost), PpEligible(d, lot, true), rank)) break;
                         Sim s = d.Instantiate(at);
-                        if (s == null) continue;
+                        if (s == null || !DsHasSim(d) || DsFades(d)) continue;
                         s.AttemptToPutInSafeLocation(false);
                         if (lastResort) FsNotice(CloudedPlayPickCore.LastResortPlaced(FsName(lot)));
                         else if (at != spots[0]) FsNotice(CloudedPlayPickCore.EdgePlaced(FsName(lot)));
@@ -243,6 +280,26 @@ namespace Ts3Fixes
             SgMarkBad(lot, true);   // its pages stay the last good source over a reload
         }
 
+        // whatever happens here, EA's code runs after it
+        static void FsBeforeActivate(Household household)
+        {
+            try
+            {
+                Lot home = household.LotHome;   // where the members are, not the lot EA activates
+                if (home != null) FsBodyThere(home);
+            }
+            catch (Sims3.SimIFace.ResetException) { throw; }
+            catch (Exception x) { ShortcutLog("cloudedborn: family switch body before activate threw " + x.GetType().Name); }
+        }
+
+        static void FsGoing(Lot lot) { if (lot != null && lot.Household != null) sFsGoing = lot.Household.HouseholdId; }
+
+        static void FsNotSwitching()
+        {
+            try { Sims3.UI.Responder.Instance.EditTownModel.IsSwitchingHouseholds = false; }
+            catch (Exception x) { ShortcutLog("cloudedborn: family switch flag reset threw " + x.GetType().Name); }
+        }
+
         public class FsHook
         {
             public void ClickHook()
@@ -253,16 +310,38 @@ namespace Ts3Fixes
                 int how = CloudedPlayPickCore.Click(!canSleep && FsClouded(household), canSleep, sFsDeferred);
                 if (how == CloudedPlayPickCore.kClickDrop || (how == CloudedPlayPickCore.kClickDefer && FsDefer((object)this))) return;
                 sFsHousehold = household;
-                try { ClickOrig(); }
-                finally { sFsHousehold = 0; }
+                bool done = false;
+                try { ClickOrig(); done = true; }
+                finally
+                {
+                    sFsHousehold = 0;
+                    sFsGoing = 0;
+                    if (!done) FsNotSwitching();   // EA's own reset is skipped by a throw
+                }
             }
             public void ClickOrig() { }
+
+            // EA's PrepareToBecomeActiveHousehold sleeps before this: a member's body may have gone since the check
+            public static Sim ActHook(Household household, Lot lot)
+            {
+                if (household != null && lot != null && sFsGoing != 0 && household.HouseholdId == sFsGoing)
+                {
+                    sFsGoing = 0;
+                    FsBeforeActivate(household);
+                }
+                return ActOrig(household, lot);
+            }
+            public static Sim ActOrig(Household household, Lot lot) { return null; }
 
             public bool ExitHook(bool cancelled)
             {
                 ulong household = sFsHousehold;
                 sFsHousehold = 0;
-                if (household != 0 && !cancelled && !FsMayLeave(household)) return false;
+                if (household != 0 && !cancelled)
+                {
+                    if (!FsMayLeave(household)) return false;
+                    sFsGoing = household;
+                }
                 return ExitOrig(cancelled);
             }
             public bool ExitOrig(bool cancelled) { return false; }

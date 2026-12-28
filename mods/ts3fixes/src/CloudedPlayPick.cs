@@ -58,7 +58,7 @@ namespace Ts3Fixes
                     FsRestoreNav();
                 }
             }
-            finally { if (!queued) play(); }
+            finally { if (!queued) { FsGoing(lot); play(); } }
         }
 
         static void PpWaitThenPlay(ulong lotId, Lot lot, bool born, int gen, Sims3.Gameplay.Function play)
@@ -100,7 +100,7 @@ namespace Ts3Fixes
                     && gen == sPpGen && FsAfterThrow(lot, true) ? CloudedPlayPickCore.kGo : CloudedPlayPickCore.kStay;
             }
             if (gen != sPpGen || GameStates.IsWorldShuttingDown) return;
-            if (CloudedPlayPickCore.MayPlay(asked, after)) play();
+            if (CloudedPlayPickCore.MayPlay(asked, after)) { FsGoing(lot); play(); }
             else if (CloudedPlayPickCore.RestoreNav(true, after)) FsRestoreNav();
         }
 

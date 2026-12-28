@@ -21,5 +21,26 @@ assert.ok(!/SimpleMessageDialog|Switch not made/.test(read('mods/ts3fixes/src/Cl
 const fsw = read('mods/ts3fixes/src/CloudedFamilySwitch.cs');
 assert.ok(fsw.includes('if (canSleep) sFsDeferred = false;') && fsw.includes('GetMethod("SwitchToClick"') && fsw.includes('new Sims3.Gameplay.OneShotFunctionTask(click)'));
 const hook = fsw.indexOf('FsDefer((object)this))) return;');
-assert.ok(hook > 0 && hook < fsw.indexOf('try { ClickOrig(); }'), 'deferred click must return before EA\'s switch');
+assert.ok(hook > 0 && hook < fsw.indexOf('try { ClickOrig();'), 'deferred click must return before EA\'s switch');
+// EA can yield between our check and ActivateSim: a destroyed or fading Sim is no body, and ActivateSim checks again (our switches only)
+const body = (t: string): string[] => [
+  t.includes('EaCanBe(DsHasSim(d) && !DsFades(d), d.IsNeverSelectable)') ? '' : 'a fading Sim counts as a body',
+  t.includes('if (s == null || !DsHasSim(d) || DsFades(d)) continue;') ? '' : 'a placed body that is gone counts',
+  /static bool FsBodyThere\(Lot lot\)\s*\{\s*if \(!FsSettle\(lot\)\) return true;/.test(t) ? '' : 'fades not ended before the body check',
+  /k < kFsDisposeTicks && FsDying\(lot\)[\s\S]{0,120}CheckYieldingContext\(false\)\) return false;\s*SaveSleep\(0\);/.test(t) ? '' : 'Dispose wait has no ceiling',
+  t.includes('sFsGoing != 0 && household.HouseholdId == sFsGoing') && t.includes('return ActOrig(household, lot);') ? '' : 'other ActivateSim callers are not EA\'s, or EA\'s code is skipped',
+  t.includes('"ActivateSim", new Type[] { typeof(Household), typeof(Lot) }') && t.includes('sFsGoing = household;') ? '' : 'ActivateSim not hooked for the Edit Town switch',
+  t.includes('if (!done) FsNotSwitching();') && t.includes('IsSwitchingHouseholds = false') ? '' : 'IsSwitchingHouseholds stays set after a throw',
+].filter(Boolean);
+assert.deepEqual(body(fsw), []);
+for (const [from, to] of [
+  ['DsHasSim(d) && !DsFades(d), d.Is', 'd.CreatedSim != null, d.Is'],                 // mutant: EA's test, as before
+  ['if (s == null || !DsHasSim(d) || DsFades(d)) continue;', 'if (s == null) continue;'], // mutant: any returned Sim
+  ['if (!FsSettle(lot)) return true;', ''],                                              // mutant: no fade end
+  ['k < kFsDisposeTicks && ', ''],                                                       // mutant: unbounded wait
+  ['sFsGoing != 0 && household.HouseholdId == sFsGoing', 'true'],                       // mutant: every caller
+  ['sFsGoing = household;', ''],                                                        // mutant: hook never armed
+  ['if (!done) FsNotSwitching();', ''],                                                  // mutant: flag left set
+]) { assert.ok(fsw.includes(from), 'mutant anchor ' + from); assert.ok(body(fsw.replace(from, to)).length > 0, 'mutant survived: ' + from); }
+assert.equal(read('mods/ts3fixes/src/CloudedPlayPick.cs').split('FsGoing(lot); play();').length - 1, 2, 'picker arms the ActivateSim check');
 console.log('switchdialog: OK');
