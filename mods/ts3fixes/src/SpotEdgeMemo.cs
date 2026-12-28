@@ -92,7 +92,7 @@ namespace Ts3Fixes
         }
         // task -> the last PlanFromPoint result inside an armed full call (RouteBackoffHook.PlanFromPointHook)
         static readonly Dictionary<ulong, RoutePlanResult> sSemCap = new Dictionary<ulong, RoutePlanResult>();
-        static bool sSemBypass;  // SpotEdgeMemoCheck: EA's own call, no memo
+        static bool sRoutableSwapped;  // RoutableOrig holds EA's body (or the other mod's)
 
         static void SemCapture(RoutePlanResult r)
         {
@@ -254,7 +254,7 @@ namespace Ts3Fixes
             Sim sim = (Sim)(object)h;
             Vector3[] centers;
             float radius;
-            if (sSemBypass || sRoutableForeign || !ShortcutOn("spotedgememo") || !SemEligible(sim, lot, pos, out centers, out radius)) return EaCheck(sim, lot, pos);
+            if (sRoutableForeign || !ShortcutOn("spotedgememo") || !SemEligible(sim, lot, pos, out centers, out radius)) return EaCheck(sim, lot, pos);
             // no object or struct of ours as a local: a plan below can sleep, and a save writes this frame (docs/1016 §20)
             long held = SemHold(sim, lot);
             if (held == 0) return EaCheck(sim, lot, pos);
@@ -434,14 +434,17 @@ namespace Ts3Fixes
             {
                 ulong task = Simulator.CurrentTask.Value;
                 bool eaOk; int eaMs; RoutePlanResult r;
-                sSemBypass = true; sInOwnCheck = true;
+                sInOwnCheck = true;
+                // EA's body holds an unsaveable destination while it plans: it must plan sync, never sleep (docs/1016 §20)
+                sDiagSync.Enter(task);
                 sSemCap[task] = default(RoutePlanResult);
                 int t0 = System.Environment.TickCount;
-                try { eaOk = sim.IsPointInLotSafelyRoutable(lot, pos); }
+                try { eaOk = sRoutableSwapped ? ((RoutableCacheHook)(object)sim).RoutableOrig(lot, pos) : sim.IsPointInLotSafelyRoutable(lot, pos); }  // unswapped: the call is EA's
                 finally
                 {
                     eaMs = unchecked(System.Environment.TickCount - t0);
-                    sSemBypass = false; sInOwnCheck = false;
+                    sInOwnCheck = false;
+                    sDiagSync.Exit(task);
                     if (!sSemCap.TryGetValue(task, out r)) r = default(RoutePlanResult);
                     sSemCap.Remove(task);
                 }
