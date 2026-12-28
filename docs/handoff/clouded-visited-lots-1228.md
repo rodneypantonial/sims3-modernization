@@ -222,3 +222,23 @@ Remaining:
   master 1168df4853 has fade and far take with kCloudedDesimStub and kUnloadDesimFar default on.
 - clearnpc: two multi-line mutants ('a repair without a copy goes on', 'beds not given back') survive in this CRLF worktree
   (source read without CRLF normalising); 68/70. The first is untouched by this work.
+
+## Handoff, agent 7 (2026-12-28): selftest fix and moodlets done, bed sidecar not built (context limit)
+
+- clearnpc: the two surviving mutants never applied (CRLF checkout, `\n` in the mutant text). The test now reads sources with LF; 70/70.
+- Moodlets (b6503bc8bb): UdFade reads the plain timed ones (`FbOne == kCarry`) into `sFbFade`, not gated by `farsimbuffs`; put back in
+  PosHook and DsAccept (so before a save writes a rebuilt body). Visitor fade refused (`VcFadeable`) for: class with OnTimeout or
+  OnRemoval override; OnAddition or OnPostAddition override; instance OnTimeOutUpdated or Dispose override; auto-solve; endless
+  (over 100000 min); unreadable. Other UdFade callers still lose those, as before. Untimed: lost, as before.
+  Not carried over a reload: a fade with no home (stray, wild horse, service): no Sim in the save. Not checked: FarGroup take.
+  Selftests farsimbuffs (9 fade mutants), visitorclear (47), clearnpc (70), unloaddesim, householdexempt OK; compiled; no game run.
+- Bed owner with the home lot out at save time: NOT built. Design, on the existing per-save file of native/ts3native/played.cpp (no
+  Lenovo file is needed):
+  - played.cpp: comment lines `# bed <simdesc> <bed object id> <part area number>` plus `# bednhd <mark>`, as `# own` / `# ownnhd`
+    (stale or edited save = list ignored). Lines `played: bedput ...`, `bedis <simdesc>`; op 6 answers one bit, so bed id and area are
+    read back bit by bit (as FarSidecar.cs reads its seed). Older ts3native answers 0 = harmless.
+  - Save: beside HmSave (CloudedBorn.cs, after a save that returned true) send every `sDsBeds` record whose home lot is out.
+  - Load: after DsReset and `played: open`, ask per NPC description without a Sim; fill `sDsBeds` with Back = false, so the existing
+    PosHook / DsBedsGive rules apply (bed gone, taken or Sim moved = nothing). DsBedRec keys parts by area name today.
+  - Never refuse or delay a save on it. Needs a native build and test cases for missing, old and damaged lines.
+No runs of this agent are alive.
