@@ -502,8 +502,9 @@ namespace Ts3Fixes
             {
                 ulong g = LoadSaveManager.GetCurrentGameGuid(); long t = SimClock.CurrentTicks;
                 n = CloudedIc.Open(GameUtils.GetCurrentWorld().ToString(), Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t));
-                // docs/1074 trips: after the open; only a trip or return load may take the page history noted at the travel save
-                bool trip = GameStates.IsTravelling && !GameStates.IsNewGame;
+                // docs/1074 trips: after the open; only a trip or return load may take the page history noted at the travel save.
+                // A first arrival in a vacation world has IsNewGame set too (docs/370, ObjectSpawner): the carry asks IsTravelling alone
+                bool trip = GameStates.IsTravelling;
                 CloudedIc.Mark(26, 0, 0, 5, trip ? 1u : 0u, 0, 0);
                 DiagLine("cloudedborn: world load travelling=" + (trip ? "yes" : "no"));
                 CiResWorld(n > 0);   // docs/370 §65.8: native id reserve starts empty, born lots' mark ids go in
@@ -514,7 +515,7 @@ namespace Ts3Fixes
                 // state change from it), so HasData is not known yet; the mark runs at the end of WorldBuilderData.StartupComplete
                 // a travel load of a world this save already holds (home after the future, new-game False) comes from the travel
                 // save, never a .world file: native refuses that mark by design (mark-refused, c1207 fxjig), so none is asked for
-                bool savedTravel = trip;
+                bool savedTravel = trip && !GameStates.IsNewGame;
                 // lever1c 1209: a save load with no manifest (save-complete paged every born lot in, §53) is no .world load either:
                 // native refused that mark (mark-refused, a forbid hit on every reload); none is asked for, as for a saved travel
                 bool savedLoad = !GameStates.IsNewGame;
