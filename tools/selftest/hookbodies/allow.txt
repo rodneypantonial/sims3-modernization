@@ -361,3 +361,8 @@ RouteBackoffHook.UfGhostCut@v0.3.5  restart once accepted, Rodney 2026-12-26
 RouteBackoffHook.UfPre#locals@v0.3.5  restart once accepted, Rodney 2026-12-26 (IL checksum differs from a v0.3.5 build)
 RouteBackoffHook.UfArrive#locals@v0.3.5  restart once accepted, Rodney 2026-12-26 (IL checksum differs from a v0.3.5 build)
 RouteBackoffHook.UfGhostCut#locals@v0.3.5  restart once accepted, Rodney 2026-12-26 (IL checksum differs from a v0.3.5 build)
+# v0.3.7 local types (checked 2026-12-28): bodies unchanged since v0.3.7, only the name of the local's struct matches a newer one.
+GjlHook.OnLoadFixupHook#locals@v0.3.7  false match: List<Job> is EA's Sims3.Gameplay.Careers.Job, not FarCareerCore.Job; frames land as before
+Sw15TimeoutHook.TimeoutHook#locals@v0.3.7  false match: local gig is EA's Sims3.Gameplay.Careers.Job, not FarCareerCore.Job; frames land as before
+SteadyGigHook.MissedHook#locals@v0.3.7  false match: local j is EA's Sims3.Gameplay.Careers.Job, not FarCareerCore.Job; frames land as before
+RouteBackoffHook.UbwPreSim#locals@v0.3.7  false match: its Member is UnseenBoatWideCore.Member (unchanged since v0.3.7), not ClearNpcCore.Member; frames land as before
