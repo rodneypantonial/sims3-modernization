@@ -95,11 +95,11 @@ export function deferGuid(user: string, world: string, since: number): string {
   return `pagefiles defer-guid ${world} guid ${h[1].slice(0, 8)}->${to.slice(0, 8)} rows=${rows} nhd=${h[3].slice(0, 8)}`;
 }
 
-export type PageMark = { world?: string; guid?: string; refused?: number; page?: { name: string; sha: string; orig: string } };
+export type PageMark = { world?: string; guid?: string; refused?: number; page?: { name: string; sha: string; orig: string; hdr?: string } };
 const SAVE = /^Repro-[A-Za-z0-9-]+$/, LOT_HEX = /^(0x)?[0-9a-fA-F]{16}$/;
 const sha = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex');
 
-function damage(dir: string, lot: string, m: PageMark, since: number): string {
+function damage(dir: string, lot: string, m: PageMark, since: number, part?: string): string {
   if (!LOT_HEX.test(lot)) throw new Error(`page_files damage: bad lot ${JSON.stringify(lot)}`);
   const pre = `page.${lot.replace(/^0x/i, '').toLowerCase()}.`;
   // names are page.<lot>.<gen as 8 hex>.pkg, so the last by name is the newest generation
@@ -109,6 +109,13 @@ function damage(dir: string, lot: string, m: PageMark, since: number): string {
   const f = join(dir, name), b = readFileSync(f);
   if (!b.length) throw new Error('page_files damage: the page is empty already');
   const orig = sha(f);
+  if (part === 'hdr') { // the header cut short, the page bytes untouched
+    const h = `${f}.hdr`, hb = readFileSync(h);
+    if (hb.length <= 10) throw new Error('page_files damage: the header is short already');
+    m.page = { name, sha: orig, orig, hdr: sha(h) };
+    writeFileSync(h, hb.subarray(0, 10));
+    return `pagefiles damage ${name} header bytes=10 of ${hb.length}`;
+  }
   b[b.length >> 1] ^= 0xff;
   writeFileSync(f, b);
   m.page = { name, sha: sha(f), orig };
@@ -132,6 +139,7 @@ function healed(dir: string, m: PageMark): string {
   if (!existsSync(f) || sha(f) !== m.page.orig) throw new Error(`page_files healed: ${m.page.name} is not written again`);
   if (!existsSync(`${f}.damaged`) || sha(`${f}.damaged`) !== m.page.sha) throw new Error(`page_files healed: the damaged bytes of ${m.page.name} are not kept`);
   if (!existsSync(copy) || sha(copy) !== m.page.orig) throw new Error(`page_files healed: no good copy of ${m.page.name}`);
+  if (m.page.hdr && (!existsSync(`${f}.hdr`) || sha(`${f}.hdr`) !== m.page.hdr)) throw new Error(`page_files healed: the header of ${m.page.name} is not written again`);
   return `pagefiles healed ${m.page.name}`;
 }
 // the damaged lot after the reload: its content is back, or the load / recloud-in refused its page again (a line newer than the mark)
@@ -175,7 +183,7 @@ export function pageFilesStep(user: string, args: { op?: string; world?: string;
       retry(() => renameSync(dir, `${dir}.away`));
       return { ok: true, result: `pagefiles away ${m.world} files=${n}` };
     }
-    if (a.op === 'damage') return { ok: true, result: damage(dir, String(a.lot ?? ''), m, since) };
+    if (a.op === 'damage') return { ok: true, result: damage(dir, String(a.lot ?? ''), m, since, (a as { part?: string }).part) };
     if (a.op === 'healed') return { ok: true, result: healed(dir, m) };
     if (a.op === 'intact') return { ok: true, result: intact(user, dir, String(a.save ?? ''), m, since) };
     if (a.op === 'back') return { ok: true, result: `pagefiles back ${m.world} files=${existsSync(`${dir}.away`) ? mergeBack(dir) : 0}` };
@@ -283,6 +291,13 @@ if (process.argv[1]?.endsWith('page-files.ts') && process.argv[2] === '--self-te
     writeFileSync(join(d2, p2), 'abcd');
     assert.match(run({ op: 'intact', save: 'Repro-X' }).error!, /gone or changed/);
     assert.match(run({ op: 'healed' }).error!, /damaged bytes .* not kept/);
+    const g3 = '00000000000000ee', d3 = join(w, g3), m3: PageMark = { world: 'SunsetValley', guid: g3 }, run3 = (a: object) => pageFilesStep(u, a, m3, since);
+    put(d3, p2, 'abcd'); put(d3, `${p2}.hdr`, '0123456789abcdef');
+    assert.equal(run3({ op: 'damage', lot: lot2, part: 'hdr' }).result, `pagefiles damage ${p2} header bytes=10 of 16`);
+    put(d3, `${p2}.damaged`, 'abcd'); put(d3, p2.replace(/^page/, 'copy'), 'abcd');
+    assert.match(run3({ op: 'healed' }).error!, /header of .* not written again/);
+    put(d3, `${p2}.hdr`, '0123456789abcdef');
+    assert.equal(run3({ op: 'healed' }).ok, true);
     put(d2, `${p2}.damaged`, Buffer.from([0x61, 0x62, 0x63 ^ 0xff, 0x64]).toString('latin1'));
     writeFileSync(join(d2, `${p2}.damaged`), Buffer.from([0x61, 0x62, 0x63 ^ 0xff, 0x64]));
     assert.match(run({ op: 'healed' }).error!, /no good copy/);
