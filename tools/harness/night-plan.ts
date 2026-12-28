@@ -456,6 +456,12 @@ async function watchCmd(n: string) {
   }
 }
 
+// bash -n on a script text: false = no bash here. 180 s: bash took over 30 s to start with the CPU at 100% (2026-12-28).
+function bashNOk(input: string, timeout = 180_000): boolean {
+  try { execFileSync('bash', ['-n'], { windowsHide: true, input, stdio: ['pipe', 'ignore', 'pipe'], timeout }); return true; }
+  catch (e: any) { if (e.code === 'ENOENT') return false; assert.fail(`bash -n: ${e.code === 'ETIMEDOUT' ? `timed out after ${timeout / 1000} s` : e.stderr}`); }
+}
+
 function selfCheck() {
   // repro lint: the vbowner 11-24 miss (place_objects, no timeoutS) and a travel step
   assert.deepEqual(slowStepsWithoutTimeout({ steps: [{ cmd: 'place_objects', args: {} }, { cmd: 'place_objects', timeoutS: 120 }, { cmd: 'time' }], loop: { steps: [{ cmd: 'travel_home' }] } }), ['place_objects', 'travel_home']);
@@ -497,10 +503,10 @@ function selfCheck() {
     assert.ok(h.includes('> $O/$N.held') && h.includes("grep -oE 'queue: \\S+: (FAIL|N/A|VOID|CRASH|KILLED) in'"), '.held file with the failed ids');
     assert.match(chainScript({ night: 'night-test', cutoff: '07:45', runs: [] }, runs, now, ''), /RUNS=".*\|off\|0\|0"/, 'no hold: 0');
     assert.deepEqual(scriptProblems(h), []);
-    try { execFileSync('bash', ['-n'], { windowsHide: true, input: h, stdio: ['pipe', 'ignore', 'pipe'], timeout: 30000 }); } catch (e: any) { if (e.code !== 'ENOENT') assert.fail(`bash -n: ${e.stderr}`); }
+    bashNOk(h);
     // the .held id list from real queue.ts rows: FAIL ids only (an N/A row has no " in "), never PASS
     const rows = '11:01:04 queue: atlas-sealocal-load-a-8192: FAIL in 6.6 min | FAIL: step failed\n11:08:04 queue: atlas-sealocal-frames-a-8192: N/A: save AtlasSea-8192-1127 missing in Saves/\n11:09:00 queue: ok-sv: PASS in 1 min\n';
-    try { const o = execFileSync('bash', ['-c', "grep -oE 'queue: \\S+: (FAIL|N/A|VOID|CRASH|KILLED) in' | cut -d' ' -f2 | tr -d ':' | tr '\\n' ' '"], { windowsHide: true, input: rows, encoding: 'utf8', timeout: 30000 });
+    try { const o = execFileSync('bash', ['-c', "grep -oE 'queue: \\S+: (FAIL|N/A|VOID|CRASH|KILLED) in' | cut -d' ' -f2 | tr -d ':' | tr '\\n' ' '"], { windowsHide: true, input: rows, encoding: 'utf8', timeout: 180_000 });
       assert.equal(o.trim(), 'atlas-sealocal-load-a-8192', 'FAIL id only'); } catch (e: any) { if (e.code !== 'ENOENT') throw e; }
   }
   // Bin state per queue: declared, unknown, staged, undeclared; the chain asks night-plan and puts apex back after a queue
@@ -555,7 +561,11 @@ function selfCheck() {
     assert.deepEqual(tryLock(lf, 'night-d', 101, al), { ok: true }, 'unreadable lock: taken over');
     assert.ok(pidAlive(process.pid));
   } finally { rmSync(td, { recursive: true, force: true }); }
-  try { execFileSync('bash', ['-n'], { windowsHide: true, input: sh, stdio: ['pipe', 'ignore', 'pipe'], timeout: 30000 }); } catch (e: any) { if (e.code !== 'ENOENT') assert.fail(`bash -n: ${e.stderr}`); }
+  bashNOk(sh);
+  if (bashNOk('true\n')) { // a broken script and a cut-off bash both fail, each with its own message
+    assert.throws(() => bashNOk('if [ x; then\n'), /bash -n: .*syntax error/);
+    assert.throws(() => bashNOk('true\n', 1), /bash -n: timed out after 0\.001 s/);
+  }
   // triage: the night-all-1124 lines
   { const o = '08:45:11 queue: atlas-main-smoke-on-sv: FAIL in 2.3 min | FAIL: reflect_call failed: {"result":"p1: RESULT FAIL native inspect -99, inspect lots 93 pageable 0"}\n08:12:39 queue: atlas-main20c-smoke-lotseam-sv: FAIL in 2.8 min | FAIL: atlas.log log rules: x\n08:13:00 queue: ok-job: PASS in 1 min\n';
     assert.deepEqual(noRerunJobs(o), ['atlas-main-smoke-on-sv'], 'the P1 inspect fault row is not rerun');
