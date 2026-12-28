@@ -1610,9 +1610,9 @@ static void TestClouded() {
                                 ULARGE_INTEGER u = { { ft.dwLowDateTime, ft.dwHighDateTime } };
                                 u.QuadPart += (ULONGLONG)i * 10000000;
                                 const FILETIME f2 = { u.LowPart, u.HighPart };
-                                SYSTEMTIME s2;
-                                FileTimeToSystemTime(&f2, &s2);
-                                _snwprintf_s(part[i], MAX_PATH, _TRUNCATE, L"%s.keep-%04u%02u%02u-%02u%02u%02u.part", sv, s2.wYear, s2.wMonth, s2.wDay, s2.wHour, s2.wMinute, s2.wSecond);
+                                SYSTEMTIME st2;
+                                FileTimeToSystemTime(&f2, &st2);
+                                _snwprintf_s(part[i], MAX_PATH, _TRUNCATE, L"%s.keep-%04u%02u%02u-%02u%02u%02u.part", sv, st2.wYear, st2.wMonth, st2.wDay, st2.wHour, st2.wMinute, st2.wSecond);
                                 held[i] = CreateFileW(part[i], GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
                                 assert(held[i] != INVALID_HANDLE_VALUE);
                             }
@@ -1676,8 +1676,7 @@ static void TestClouded() {
                         save(0, 0), assert(oldIs("new save") && copies() == 1);  // no managed check: written behind the copy, never refused (a town move looks like this)
                         HANDLE lk = CreateFileW(xd, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
                         assert(lk != INVALID_HANDLE_VALUE && ClWriteAll(kn, "old save", 8)), g_rkOutN = 1;
-                        save(0, 0), assert(oldIs("new save")), CloseHandle(lk);  // the copy fails: written too
-                        assert(ClWriteAll(kn, "old save", 8));
+                        save(0, 0), assert(oldIs("old save") && g_swKeepRes == -2), CloseHandle(lk);  // no copy and no setting aside (a file held): not written
                         save(1, 0), assert(oldIs("new save"));  // a trip is never refused
                         wcscpy_s(g_rkFor, kn), g_rkUnsafe = true, g_swKeepName[0] = 0;
                         assert(RkSaveBackstop(true) == 1 && wcsstr(g_swKeepName, L".sims3") && !wcschr(g_swKeepName, L'\\'));  // a trip names its own copy source
