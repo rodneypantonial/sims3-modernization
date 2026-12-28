@@ -542,7 +542,7 @@ ${body}
     if (Run(true, true) != "11JC" || Run(false, true) != "11JC") return 3;
     live = false; if (Run(false, false) != "0KW" || Run(true, true) != "11") return 2;
     return 0;
-  } }`, wr, [['unjudged', swap(wr, 'if (CbLive()) SgWriteJudge(travel, kind, notSettled); return SgManifestWrite', 'return SgManifestWrite')], ['keep-on-copy', swap(wr, 'return CnCopy(ea);', 'return SgKeepWrite(travel, kind, ea);')]]);
+  } }`, wr, [['unjudged', swap(wr, 'if (CbLive()) SgWriteJudge(travel, kind, notSettled); return SgKeepWrite', 'return SgKeepWrite')], ['keep-on-copy', swap(wr, 'return CnCopy(ea);', 'return SgKeepWrite(travel, kind, ea);')]]);
 wiring('bu-destroy-only', (s: string) => (s.match(/BuDestroyAtWrite\(\);/g) || []).length === 0 && (fix('CloudedSaveGuard.cs').match(/BuDestroyAtWrite\(\);/g) || []).length === 1 && !fix('CloudedTravelHold.cs').includes('BuDestroy') ? [] : ['one call, in SgKeepWrite'], sbs,
   [['second-call', sbs + '\nBuDestroyAtWrite();']]);
 
@@ -552,7 +552,7 @@ behaviour('keep-travel', (body) => `using System; using System.Collections.Gener
 delegate uint SgWriteFn();
 class SgEntry { public string Kept; public ulong Id; public bool Whole; }
 class SaveRun { public static SaveRun Cur = new SaveRun(); public bool sSgCopyHeld, sSgNewName, sSgKeepOld, sSgWrite; public System.Collections.Generic.List<string> sSgSaid = new System.Collections.Generic.List<string>(); }
-static class CloudedSaveGuardCore { public static string UrnGoneNotice(int n) { return "gone " + n; } public const string kHold = "hold"; public static bool Written(bool t, string k) { return t; } public const string kCheckThrewAgain = ""; public static bool Separate = true; public static string NoCopyNotice(bool o, int a, int b, int u, int t) { return ""; } public static string KeepNotice(int a, int b, bool c, int d, int e, int f = 0) { return c ? "" : "U"; } public static string KeepResult(int a, int r) { return ""; }
+static class CloudedSaveGuardCore { public static string UrnGoneNotice(int n) { return "gone " + n; } public const string kHold = "hold"; public static bool Written(bool t, string k) { return t; } public const string kCheckThrewAgain = ""; public static bool Separate = true; public static bool RefuseAllowed(string k) { return Separate && (k == "game" || k == "background" || k == "forced"); } public static string NoCopyNotice(bool o, int a, int b, int u, int t) { return ""; } public static string KeepNotice(int a, int b, bool c, int d, int e, int f = 0) { return c ? "" : "U"; } public static string KeepResult(int a, int r) { return ""; }
   ${method(fix('CloudedSaveGuardCore.cs'), 'public static bool KeepWarned(')} public static bool KeepRefused(bool s, int a, int r, uint w) { return s && a == 1 && r == -1 && w != 0; } public const int kOutCopied = 0, kOutEarlier = 1, kOutNoOld = 2, kOutNone = 3, kOutCopiedLate = 4; public const string kEarlierNoCopy = "", kKeepRefused = "", kKeepFailed = "F", kKeepFailedTrip = "T", kOutNoCopy = "", kBackground = "background save", kMove = "move save"; public static bool Quiet(string kind) { return kind == kBackground; } public static string UnarmedNotice(int a, int b, int c, int d) { return ""; }
   ${method(fix('CloudedSaveGuardCore.cs'), 'public static bool UnarmedRefuses(')} }
 static class CloudedIc { public static int Arm, Res, Arms; public static int KeepFrom(string s) { return 1; } public static int Carry(int op, uint a, int b) { if (op == 12) Arms++; return op == 12 ? Arm : Res; } }
