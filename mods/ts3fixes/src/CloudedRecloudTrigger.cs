@@ -66,6 +66,7 @@ namespace Ts3Fixes
             public int Next;
             public RtMovers Movers;
             public bool Cancelled;   // this round sent an NPC cancel: no second lot gets one
+            public List<Sim> Census; public bool NoScript;   // docs/12387 visitor counter: these holders left out, no cancel, no NPC pass
         }
         static RtRound sRtRound;
 
@@ -84,6 +85,7 @@ namespace Ts3Fixes
         static float RtDistM(int i, float set, float def, float ring)
         {
             float m = RecloudTriggerCore.DistM(set, def, ring);
+            if (sRvQuiet) return m;   // docs/12387: the visitor counter notes and logs no distance
             if (m != set && m != sRtDist[i]) DiagLine("recloud-auto: distance " + (i == 0 ? "household" : "camera") + " set=" + set + " used=" + (int)m + " page-in ring=" + (int)ring);
             sRtDist[i] = m;
             return m;
@@ -91,7 +93,7 @@ namespace Ts3Fixes
         static string RtDistText() { return " out-m=" + (int)RtOutM() + " cam-m=" + (int)RtCamM(); }
 
         // RcWorldLoaded: a new world forgets every clock (a re-entered lot starts idle from its first scan)
-        static void RtReset() { sRtSum.Clear(); sRtSkip.Clear(); sRtSumAt = 0; sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtLots.Clear(); sRtDist[0] = sRtDist[1] = 0; sRtPending = 0; sRtFresh = null; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; }
+        static void RtReset() { sRtSum.Clear(); sRtSkip.Clear(); sRtSumAt = 0; sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtLots.Clear(); sRtDist[0] = sRtDist[1] = 0; sRtPending = 0; sRtFresh = null; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; RvReset(); }
 
         static void RtMax(int slot, long us)
         {
@@ -275,6 +277,11 @@ namespace Ts3Fixes
             p.Order = RecloudTriggerCore.Rank(p.Vs, p.Ds);
             Household hh = Household.ActiveHousehold;
             if (p.Order.Count == 0 || hh == null) { sRtRound = null; return; }
+            RtWalks(p, hh);
+        }
+
+        static void RtWalks(RtRound p, Household hh)
+        {
             // the page-out's own walks (RcHouseLots, RcRouteLots), household side only: NPC routes never refuse (the job cancels them)
             p.House = new Dictionary<object, bool>(new RcByRef()); p.Route = new Dictionary<object, bool>(new RcByRef());
             p.Walks = new List<RcReacher>();
@@ -354,12 +361,14 @@ namespace Ts3Fixes
             RkScanBegin();   // docs/1003: as CbScan
             try { CldFacts(f, lot, hh, LotManager.ActiveLot, CameraController.GetTarget(), p.Sims, p.Refs, p.RefsKnown, GameUtils.IsFutureWorld()); }
             finally { sRkScan = null; }
+            if (p.Census != null) f.SimsOn = CloudedCore.kNo;   // docs/12387: every Sim on the lot is a holder the counter leaves out
             if (f.WorldLot != CloudedCore.kNo) return "world lot";
             if (sRcUnitHb == id) f.Houseboat = CloudedCore.kNo;   // as the unit op (docs/370 §78.2)
+            if (p.NoScript) f.ScriptRefers = CloudedCore.kNo;
             CldScriptFact(f, lot, p.ScriptRefs, p.ScriptKnown);
             f.SelectedNear = CldB(CldNear(selected.Position, lot));
             p.Movers.Cancel = RtNcOn() && !p.Cancelled;
-            string hold = RtNpcHold(lot, p.Movers, CbNowUs() + (long)(CloudedSlicedCore.kMinMs * 1000), kRtMore); if (hold != null) return hold;
+            if (p.Census == null) { string hold = RtNpcHold(lot, p.Movers, CbNowUs() + (long)(CloudedSlicedCore.kMinMs * 1000), kRtMore); if (hold != null) return hold; }
             bool hhRoute = false;
             foreach (Sim s in p.Sims)
             {
@@ -371,9 +380,9 @@ namespace Ts3Fixes
             f.OpenInteractions = CloudedCore.kNo;   // RtNpcHold read them
             f.PendingRoutes = CldB(hhRoute || p.Route.ContainsKey(lot));
             bool house = p.House.ContainsKey(lot);
-            if (p.Movers.Nc.Count > 0)
+            if (p.Movers.Nc.Count > 0 || p.Census != null)
             {   // the queued targets of the Sims about to be cancelled must not count as SimRefers, or a community lot is never asked
-                List<Sim> cancel = new List<Sim>(); foreach (RtNc c in p.Movers.Nc) cancel.Add(c.S);
+                List<Sim> cancel = p.Census ?? new List<Sim>(); foreach (RtNc c in p.Movers.Nc) cancel.Add(c.S);
                 bool known;
                 RkScanBegin();
                 try { f.SimRefers = CloudedCensusCore.SimRefers(p.RefsKnown, CldSimRefs(p.Sims, out known, cancel).ContainsKey(lot.LotId)); if (!known) f.SimRefers = CloudedCore.kUnknown; }
@@ -651,7 +660,7 @@ namespace Ts3Fixes
                 stage = Math.Max(stage, st);
                 if (why != null) { why += " segs=" + r.Seg.Length / 4 + " len=" + (int)r.Len; break; }
             }
-            PatchCounters()[CloudedLimits.kCtrRtDist + stage]++;
+            if (!sRvQuiet) PatchCounters()[CloudedLimits.kCtrRtDist + stage]++;
             return why != null && RtHeld(why);
         }
 

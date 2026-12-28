@@ -30,7 +30,7 @@ namespace Ts3Fixes
                     if (CloudedIc.RhRec(i, 2) == lo && CloudedIc.RhRec(i, 3) == hi) record = CloudedIc.RhRec(i, 0) | (ulong)CloudedIc.RhRec(i, 1) << 32;
             }
             ulong at = CloudedCore.DeedLot(p.LotId, other, live, record, out known);
-            if (!known && sHhDeedLost != p.ObjectId.Value)
+            if (!known && !sRvQuiet && sHhDeedLost != p.ObjectId.Value)
             {
                 sHhDeedLost = p.ObjectId.Value;
                 DiagLine("household deed: object 0x" + sHhDeedLost.ToString("X16") + " not found, every lot counts as the household's");
