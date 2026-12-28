@@ -10896,3 +10896,4 @@ Nothing of the cancel has run in the game. Verified offline only: the cause in c
 - [inferred] A queued `RhHhWaitWork` / a queued `HsHelmHandOff` are reachable from a save through `InteractionQueue.mInteractionList`. Test: queue control arm, class names in the save.
 - [inferred] A running wait loaded with the mod resumes its frames; `sRhHhDemand` and the `CbNowUs` base are not saved, so it can end early at the ceiling or wait up to 5 min. Test: save with `running-left=1`, load with the mod, read the rhhh lines.
 - [inferred] A save without the mod loses only that Sim's running wait and queue. Test: queue jobs d and e.
+- [inferred] save-keep-old-1228: the game's copy-into-place step (`SaveCopyHook`) writes a whole save into an empty target folder left after a half written target was renamed to `.unsure-`. Test: cut a copy off, lock out the `.unsure-` copy, save, load the save.

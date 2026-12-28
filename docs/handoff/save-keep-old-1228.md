@@ -55,3 +55,12 @@ Diff 40cdd1f92..956a06bf0 against this doc: no new switch; no teleport or fake; 
 - Each fails without its fix [verified, run]: 7, 8, 9, 10 with `savewrite.cpp` from 05626b99b; 11 without the before-copy comparison; 12 without the kept-copy byte comparison.
 - Native selftest, saveguard 473, saveaudit, savekept 29/29 pass [verified, run]. Build `native.save-keep-old-1228` (asi 6cd9c5ce07fd, one binary for Steam 1.67 and EA 1.69). Managed `ts3fixes.package`: Steam 1.67 4fa964e3ad40, EA 1.69 8b025563eb2b, 0 unresolved references on both.
 - Not done: game run, mutant lines, gate-check, push.
+
+## Fourth pass (2026-12-28, three review findings, all confirmed in the code)
+
+- Older `.keep-` put back after a cut off copy: `.backup` (the newest good save) is now renamed to `.keep-` before the game's backup step. `--savekeep 13`.
+- `.unsure-` copy fails: the half written target is renamed to `.unsure-<time>` and an empty folder left, so the save goes through. The game's backup step is already skipped for a half target; that the game's copy step fills an empty or missing folder is [inferred]. `--savekeep 14`.
+- Comparisons check entry counts and file sizes before reading and run once per copy. The result is not cached inside a save.
+- No player doc describes `.keep-*` (only the in-game notices and dev docs), so no `.unsure-` line was added.
+- 13 and 14 fail without their fixes; `--savekeep 1..14`, native build and selftest, saveguard, savekept 29/29, saveaudit pass [verified, run]. Build `native.save-keep-old-1228` asi 7e4aced6b290; managed code unchanged, packages as above.
+- Not done: game run, mutant lines, gate-check, push.
