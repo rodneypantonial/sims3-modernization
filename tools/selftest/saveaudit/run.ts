@@ -693,8 +693,18 @@ wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite(
     ...inOrder('SaveInfoHook', method(s, 'static DWORD __fastcall SaveInfoHook('), ['const DWORD r = g_saveInfoOrig(lsm, NULL, info, keepId, travelSave);',
       'if (r == 0) SwNoteNhd(info);', 'if (g_swKeepArm) {', 'g_swKeepArm = 0;', 'g_swKeepRes = r == 0 ? SwKeepCopy(g_swNhd, t, (travelSave & 0xFF) != 0) : 0;',
       'if (g_swKeepStrict == 2 && g_swKeepRes == 1) WCpy(g_swKeepOnly, g_swKeepDst);', 'if (g_swKeepStrict && g_swKeepRes == -1) {', 'g_swKeepRefused++;',
-      'g_swKeepStrict = 0;', 'return SW_KEEP_REFUSED;', 'if (!g_swKeepStrict && g_swKeepRes == -1 && !(travelSave & 0xFF)) {', 'g_swAsidePending = true, g_swAsideOwn = own;', 'else if (!SwAsideNow(own)) return SW_KEEP_REFUSED;', 'if (r == 0 && g_swKeepStrict == 2) {', 'g_swKeepStrict = 0;', 'return SW_KEEP_REFUSED;',
-      'if (r == 0 && ClSaveInfo(g_swNhd, (travelSave & 0xFF) != 0)) return SW_KEEP_REFUSED;']),
+      'g_swKeepStrict = 0;', 'return SW_KEEP_REFUSED;', 'if (!g_swKeepStrict && g_swKeepRes == -1 && !(travelSave & 0xFF)) {', 'if (GetFileAttributesW(g_swNhd) != INVALID_FILE_ATTRIBUTES) g_swAsidePending = true, g_swAsideOwn = own;', 'else if (!SwAsideNow(own)) return SW_KEEP_REFUSED;', 'if (r == 0 && g_swKeepStrict == 2) {', 'g_swKeepStrict = 0;', 'return SW_KEEP_REFUSED;',
+      'if (r == 0 && ClSaveInfo(g_swNhd, (travelSave & 0xFF) != 0)) return SW_KEEP_REFUSED;',
+      // a target folder without .nhd (EA makes no .backup of it) is kept first, once, or not written over
+      'if (r == 0 && !(travelSave & 0xFF) && !(g_swArmed && g_swKeepRes == 1) && g_swNhd[0] && GetFileAttributesW(g_swNhd) == INVALID_FILE_ATTRIBUTES) {',
+      'if (!SwAsideNow(true)) return SW_KEEP_REFUSED;']),
+    // the rename that waited for the package write: done here, and a refusal ends EA's save
+    ...inOrder('SaveBackupHook', method(s, 'static DWORD __fastcall SaveBackupHook('), ['if (g_swAsidePending) {', 'g_swAsidePending = false;',
+      'const bool kept = SwAsideNow(g_swAsideOwn);', 'return kept ? 1 : 0;', 'if (!bakFree) {', 'if (!SwAsideNow(false)) {', 'return 0;', 'r = g_saveBackupOrig(lsm, NULL, name);']),
+    ...inOrder('SwKeepAside', method(s, 'static int SwKeepAside('), ['if (GetFileAttributesW(dir) == INVALID_FILE_ATTRIBUTES && (GetLastError() == ERROR_FILE_NOT_FOUND || GetLastError() == ERROR_PATH_NOT_FOUND)) return 0;']),
+    // op 13 only for an armed save; renamed or copied is asked of the folder
+    ...inOrder('SwAsideNow', method(s, 'static bool SwAsideNow('), ['if (k >= 3) {', 'return false;',
+      'const int res = GetFileAttributesW(dir) == INVALID_FILE_ATTRIBUTES ? 3 : 1;', 'if (g_swArmed) g_swKeepRes = res;', 'if (own && res == 3) g_swRkRes = 3;', 'return true;']),
     // op 12 / 13: no arm without the save hooks; strict as asked; copy only answers 2; a result read ends an unused copy-only request
     ...inOrder('SwKeep', method(s, 'static int SwKeep('), ['if (!arm) {', 'if (strict == 1) g_swKeepName[0] = 0;', 'if (strict == 1 || g_swKeepStrict == 2) g_swKeepArm = g_swKeepStrict = 0;', 'return g_swKeepRes;',
       'if (!ts3native_counters.saveReady) return 0;', 'if (!SwInfoHookLive()) return 0;', 'g_swKeepArm = 1, g_swKeepRes = 0;', 'g_swKeepStrict = strict;', 'return strict == 2 ? 2 : 1;']),
@@ -702,7 +712,7 @@ wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite(
     // op 19: the copy outside a save: our folder gives the user folder, none = failed; the name is used once
     ...inOrder('SwKeepNow', method(s, 'static int SwKeepNow('), [String.raw`const wchar_t* const end = wcsstr(root, L"\\ts3native\\");`, 'if (!end) return -1;',
       // a copy never moves the source; a rename takes one checked name, only under the user's Saves folder
-      String.raw`const int r = !move ? (PathFmt(nhd, L"%.*s\\now.nhd", u, root) ? SwKeepCopy(nhd, t, true) : -1)`,
+      String.raw`const int r = gone ? 2 : !move ? (PathFmt(nhd, L"%.*s\\now.nhd", u, root) ? SwKeepCopy(nhd, t, true) : -1)`,
       String.raw`: SwKeepNameOk(g_swKeepName) && PathFmt(nhd, L"%.*s\\Saves\\%s\\now.nhd", u, root, g_swKeepName) ? SwKeepCopy(nhd, t, false, true) : -1;`,
       'g_swKeepName[0] = 0;', 'return r;']),
     ...inOrder('SwKeepThere', method(s, 'static int SwKeepThere('), ['return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2;']),
@@ -718,9 +728,9 @@ wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite(
     ...inOrder('SwKeepCopy', method(s, 'static int SwKeepCopy('), ['if (!nhd || !nhd[0] || wcsnlen(nhd, MAX_PATH) >= MAX_PATH || !EndsWithI(nhd, L".nhd")) return -1;',
       'if (travel) {', 'if (!SwTripSource(nhd, src)) return -1;', '} else {', 'WCpy(src, nhd);', 'CutLast(src);', 'if (!EndsWithI(src, L".sims3")) return -1;',
       'const DWORD a = GetFileAttributesW(src);', 'if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;',
-      'if (a == INVALID_FILE_ATTRIBUTES) return 2;', 'for (int i = 1;; i++) {', 'return -1;', 'WCpy(g_swKeepDst, dst);',
+      'if (a == INVALID_FILE_ATTRIBUTES) return 2;', 'if ((a & FILE_ATTRIBUTE_DIRECTORY) && SwEntries(src) == 0) return 2;', 'for (int i = 1;; i++) {', 'return -1;', 'WCpy(g_swKeepDst, dst);',
       'if (GetFileAttributesW(dst) == INVALID_FILE_ATTRIBUTES) break;', 'if (!move) if (SwSame(src, dst)) return ClSrcMoved(src, dst), 1;',
-      'if (move) {', 'const bool moved = SwRename(src, dst);', 'return moved ? 1 : -1;',
+      'if (move) {', 'const bool moved = SwRename(src, dst);', 'if (moved) ClSrcMoved(src, dst);', 'return moved ? 1 : -1;',
       'if (!PathFmt(part, L"%s.part", dst)) return -1;', 'if (dir) RemoveTree(part); else DeleteFileW(part);',
       'bool ok = dir ? CopyTree(src, part) : CopyFileW(src, part, TRUE) && FlushPath(part);', 'const bool sizeBad = ok && !dir && !SameSize(src, part);',
       'ok = ok && !sizeBad && SwRename(part, dst);', 'const DWORD err = ok || sizeBad ? 0 : GetLastError();',
