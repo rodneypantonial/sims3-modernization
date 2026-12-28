@@ -19,6 +19,8 @@ using Sims3.SimIFace;
 // mutant: ["a throwing short line makes the lot loaded", "catch (Exception x) { SgThrew(k.Id, \"short page-in line\", x); }", "catch (Exception) { return rc; }"]
 // mutant: ["unreadable ids count as loaded", "catch (Exception y) { SgThrew(k.Id, \"page-in ids\", y); }", "catch (Exception) { return rc; }"]
 // mutant: ["a throwing repaired line stops the page-in end", "catch (Exception x) { SgThrew(k.Id, \"repaired line\", x); }", "finally { }"]
+// mutant: ["a short older load is accepted as whole", "if (rc == -21)\n            {   // short", "if (false)\n            {   // short"]
+// mutant: ["a short older load refuses the save", "bool r = !e.Older && ", "bool r = "]
 // mutant: ["an older page is judged by the newest census", "if (k.Older)", "if (false)"]
 // mutant: ["no older page is not said", "SgNotice(CloudedSaveGuardCore.NoOlderNotice(SgOne(id)));", ""]
 // mutant: ["the scan repairs a kept lot", "if (gate == CloudedSaveGuardCore.kRepairGo) { CbPageIn", "if (gate != 0) { CbPageIn"]
@@ -228,7 +230,7 @@ namespace Ts3Fixes
         static int sSgT0 { get { return SaveRun.Cur.sSgT0; } set { SaveRun.Cur.sSgT0 = value; } }
         // Source = census lines of the page-in's source, null = only the object count N is known; Lost = what was lost at the first look
         // Beside = what stood on the lot before its page loaded beside it (a page-in of this save), BesideLost as Lost
-        sealed class SgEntry { public CbCheck K; public ulong Id; public List<string> Source, Lost, Beside, BesideLost; public string What, Kept; public bool Unproven; }   // Kept: "|name|" per save a full copy was made of before it was written as it is
+        sealed class SgEntry { public CbCheck K; public ulong Id; public List<string> Source, Lost, Beside, BesideLost; public string What, Kept; public bool Unproven, Older; }   // Kept: "|name|" per save a full copy was made of before it was written as it is
         static readonly List<SgEntry> sSgShort = new List<SgEntry>();   // stays over saves, until the lot is whole again or the world quits
         static Dictionary<ulong, List<string>> sSgSaved { get { return SaveRun.Cur.sSgSaved; } set { SaveRun.Cur.sSgSaved = value; } }   // sRcSaved as it was before this save
 
@@ -599,6 +601,12 @@ namespace Ts3Fixes
             }
             // on the check, not the id: a save judges a waiting check, then the check's own finish judges it again
             sSgFromOlder.Remove(id); k.Older = true;
+            if (rc == -21)
+            {   // short or doubled against the older page's own count (native), and the row is over: the next save warns and copies first
+                sSgShort.RemoveAll(o => o.Id == id);
+                sSgShort.Add(new SgEntry { K = k, Id = id, Older = true, What = "older copy loaded in part" });
+                SgMarkBad(id, true);
+            }
             PatchCounters()[9998]++;
             string l = "save-guard: repaired lot=0x" + id.ToString("X16") + " from an older page rc=" + rc;
             ShortcutLog(l); DiagLine(l);
@@ -965,6 +973,7 @@ namespace Ts3Fixes
         {
             if (CbIndex(e.Id) < 0 && CiUrnsHeld(e.Id)) { e.What = "a dead Sim's urn did not come back"; return true; }
             if (e.K == null) return false;   // an urn-only entry, the urn is back
+            if (e.Older) return true;
             bool bad = SgPageShort(e, st, paired);
             if (e.Beside == null) return bad;
             List<ulong> ids = new List<ulong>();
@@ -1074,7 +1083,7 @@ namespace Ts3Fixes
                 bool hh = CarryExempt(LotManager.GetLot(e.Id));
                 int asked;
                 bool before = sSgAsked.TryGetValue(e.Id, out asked) && asked < sSgSave;
-                bool r = !SaveRun.Cur.sSgWrite && CloudedSaveGuardCore.Refuses(bad, ignored, hh, before, Instantiator.kCloudedSaveRefuseShort);
+                bool r = !e.Older && !SaveRun.Cur.sSgWrite && CloudedSaveGuardCore.Refuses(bad, ignored, hh, before, Instantiator.kCloudedSaveRefuseShort);
                 // EA ignores a background save's result: refused, but the player was not asked yet
                 if (r && !CloudedSaveGuardCore.Quiet(kind) && !sSgAsked.ContainsKey(e.Id)) sSgAsked[e.Id] = sSgSave;
                 refuse |= r; sSgRefused |= r;
