@@ -71,7 +71,7 @@ namespace Ts3Fixes
         static void SaveFreeze(string why) { sSaveBarrier = true; }
         static string SgSaveKind() { return CloudedSaveGuardCore.kGame; }
         static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }
-        static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); } static bool SbLate() { return false; } static void SbDrop() { } static void SbRestore() { } static int sSbBroken; struct SbOwner { public ulong Value; } static SbOwner sSbBy;
+        static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); } static bool sIsLate; static bool SbLate() { return sIsLate; } static void SbDrop() { } static void SbRestore() { } static int sSbBroken; struct SbOwner { public ulong Value; } static SbOwner sSbBy;
         static void SgManifestTell() { }
         static bool sOff; static bool SbSaveOff() { return sOff; }
         static string sLate; static string sSaveName, sSbOwedName;   // OptionsModel.SaveName: the save asked for last
@@ -219,7 +219,7 @@ namespace Ts3Fixes
             SaveGate.Reset(); sWritten.Clear(); sNotices.Clear(); sFiles.Clear(); sCopied.Clear(); sRcSaved.Clear(); sSaw.Clear(); sReport.Clear();
             sLater.Clear(); sWantCopy.Clear(); sWantGo.Clear(); sWantCarry.Clear(); sDrain.Clear(); sCarry.Clear(); sDvList.Clear(); sWantDv.Clear(); sWantRefuse.Clear(); SaveRun.Cur = new SaveRun();
             sWantUnmade.Clear(); sFollows = false; CloudedIc.sCopy = 1; CloudedIc.sAside = -1; CloudedIc.sMoved = 0; SepKept.Agreed("A"); SepKept.Agreed("B");
-            sFiles.Add("A"); sFiles.Add("B"); sFiles.Add("C"); sLotOut = false; sThrowAt = sThrowArmed = sArm = sHoldStuck = null; SaveRun.MoveReset();
+            sIsLate = false; sFiles.Add("A"); sFiles.Add("B"); sFiles.Add("C"); sLotOut = false; sThrowAt = sThrowArmed = sArm = sHoldStuck = null; SaveRun.MoveReset();
             // a waiting save cannot sleep here (as outside a task), so its wait is over at once and the 30 s are not spent
             Simulator.OnSleep = delegate { throw new InvalidOperationException(); };
             sSaveBarrier = sSbTravel = false;
@@ -324,15 +324,22 @@ namespace Ts3Fixes
             World("background save gone over, the newer one still running"); sFiles.Remove("B"); sLotOut = true;
             a = Start("A", false, CloudedSaveGuardCore.kBackground); b = Start("B", false, g); Resume(a); Resume(b);
             Check("background A not written: told too", a.Result == 11 && !sWritten.Contains("A") && sNotices.Contains(CloudedSaveGuardCore.kBusyNotice));
+            Check("a background save is not listed", sLater.Count == 0);
             World("gone over, B first, C still running"); sFiles.Remove("B"); sLotOut = true;
             a = Start("A", false, g); b = Start("B", false, g); sFiles.Remove("C"); Task c2 = Start("C", false, g); Resume(b); Resume(a);
             Check("A not written over C, told", a.Result == 11 && !sWritten.Contains("A") && sNotices.Count > 0);
             Check("A keeps the keep data of B's good save", sRcSaved.ContainsKey(1) && sRcSaved[1][0] == "B");
+            Is("A is tried again under a new name", string.Join(",", sLater.ToArray()), CloudedSaveGuardCore.SepName("A.sims3", n => sFiles.Contains(n)) + ".sims3");
             Resume(c2);
             World("gone over twice"); sFiles.Remove("B"); sLotOut = true;
             a = Start("A", false, g); b = Start("B", false, g); Resume(b); a.GoOn.Set(); a.Parked.WaitOne(10000);
             sFiles.Remove("C"); c2 = Start("C", false, g); Resume(c2); a.GoOn.Set(); a.Parked.WaitOne(10000); Resume(a);
             Check("A gone over twice: still written after C, no failure told", a.Result == 0 && sWritten.Contains("A") && !sNotices.Contains(CloudedSaveGuardCore.kBusyNotice));
+            World("a hung save whose claim was dropped");
+            a = Start("A", false, g); sIsLate = true; Resume(a); sIsLate = false;
+            Check("late: nothing written by it", a.Result == 11 && sWritten.Count == 0);
+            Is("late: tried again under a new name", string.Join(",", sLater.ToArray()), CloudedSaveGuardCore.SepName("A.sims3", n => sFiles.Contains(n)) + ".sims3");
+
             World("gone over by a save of the same file");
             a = Start("A", false, g); sFiles.Remove("A"); b = Start("A", false, g); Resume(b); Resume(a);   // B: target gone, so it goes over A
             Check("covered: done, written once, nothing told", a.Result == 0 && b.Result == 0 && sWritten.Count == 1 && sNotices.Count == 0);

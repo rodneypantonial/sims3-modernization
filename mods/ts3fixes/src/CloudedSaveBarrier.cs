@@ -362,6 +362,13 @@ namespace Ts3Fixes
             else SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));
         }
 
+        // the free name a save that lost its own is listed under, null = none to build it from
+        static string SbNewFile(string asked)
+        {
+            string n = asked == null ? null : CloudedSaveGuardCore.SepName(asked, CnThere);
+            return n == null ? null : n + ".sims3";
+        }
+
         static int sSbWrote;   // saves EA wrote: a save gone over does not roll back a newer good one's keep data
         delegate bool SbOwnFn();
 
@@ -484,6 +491,10 @@ namespace Ts3Fixes
                 uint r = SbRunRedo(travel, kind, write, own); if (move) run.MoveCancel = r != 0;
                 done = true;
                 if (over && r == 11) r = SbOver(travel, kind, write, own, ref over, ref token, name ?? last, asked);
+                // a hung save whose claim was dropped writes no file any more: the worker writes the game under a new name
+                // mutant: ["a late save is not tried again", "SbBusyTell(kind, SbNewFile(asked), false);   // late", ";"]
+                if (r != 0 && !over && SbLate() && !CloudedSaveGuardCore.Ignored(travel, kind))
+                    SbBusyTell(kind, SbNewFile(asked), false);   // late
                 if (r == 0 && !travel) SaveGate.Saved(token, name ?? last);
                 if (travel && sSaveBarrier) sSbTravel = true;   // a save under this one that failed meanwhile cleared it
                 return r;
@@ -523,7 +534,9 @@ namespace Ts3Fixes
             if (r != 11 || !over) return r;
             string l = "save-barrier: refused, another save went over this one kind=" + kind;
             ShortcutLog(l); DiagLine(l);
-            SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));
+            // mutant: ["a save refused for good gets no second try", "SbBusyTell(kind, SbNewFile(asked), false);   // gone over", ";"]
+            if (CloudedSaveGuardCore.Told(kind)) SbBusyTell(kind, SbNewFile(asked), false);   // gone over
+            else SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));
             return r;
         }
 
