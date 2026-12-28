@@ -162,7 +162,7 @@ queues, docs/12387 move, index line, six clouding fixes merge, selftest-all, gat
 still blocks (the earlier note's fade fallback for it was not in the brief); the scan filter `!x.Hh` (CloudedRecloudTrigger.cs)
 runs before VcPlayer, so the Lenovo's shared predicate goes in at both places; `back` is only looked at when a lot goes out.
 
-## Handoff, agent 3 (2026-12-28): task 1 done, task 2 partly, 3-6 not started (context cap)
+## Handoff, agent 3 (2026-12-28): task 1 done, 3-6 not started (context cap)
 
 Task 1 (b5482956cf): a townie the far rule refuses now fades (VcFadeable) when it has a home, no relationship with the household
 and is not carrying. Covered: age / occult, pet, timed buff, near a viewer. visitorclear OK, 46 mutants killed.
@@ -172,12 +172,8 @@ dead / ghost, medical / law career the far record refuses (pager alarm dies with
 (all unsafe). Open: the fade releases the townie's home bed ownership (UdKeepState, same as today's de-sim), timed moodlets may be lost
 (inferred, not run).
 
-Task 2: 0386f60a08 cherry-picked (clean; its own text says WIP: mutants not completed, not run; unloaddesim selftest NOT rerun here).
-None of the six was an ancestor, none is on master. NOT merged, for the orchestrator to decide:
-- 2fbf00ea3: needs the 13-commit save-own chain (HEAD..2fbf00ea3), all save-own, no Lenovo file, one conflict docs/51. Looks safe.
-- fcc0bc3a8 (183 commits), 8c5eb00ed (189), a01228e61 (184), 7e84f4c08 (60): each is a branch tip that drags the whole chain since
-  955fc05bdd, changes Lenovo files (CloudedRecloud, CloudedSaveGuard(Core), clouded.cpp, savewrite.cpp, CloudedFamilySwitch) and
-  conflicts in repros.json / docs/51 / householdexempt sites.json (7e84f4c08: repros.json). Stopped as the brief says.
+The six clouding fixes are NOT carried by this lane: they come in through the Lenovo's release build. The WIP cherry-pick of
+0386f60a08 was removed (local backup ref backup/visited-lots-18085bce4f).
 
 FindHook sleep claim (allow.txt:364): our code in it (WhLists, VcRefusePick: ShortcutOn, HpClouded, DiagLine) shows no Sleep or yield in
 the lines read; EA callees (FindOrig = EA FindGoodLot, gnome test, GetSims, HasTrait, RandomUtil) not read in decompiled code. Still [inferred].
@@ -185,3 +181,29 @@ the lines read; EA callees (FindOrig = EA FindGoodLot, gnome test, GetSims, HasT
 Not done: test op `visitorclear put`, queues (Steam + EA), test-audit, dry run, docs/12387 move, index line, PLAN.md, package rebuild /
 register / repin (registered package is older than b5482956cf), recloudtrigger / straycap / hookbodies / unloaddesim selftests.
 No runs of this agent are alive.
+
+## Handoff, agent 4 (2026-12-28): copy removed; bed and moodlet fixes designed, no code changed (context cap)
+
+Done: cherry-pick dropped (head was 18085bce4f). No source edit, nothing built or tested by this agent.
+
+Beds. [V] UdKeepState (UnloadDesim.cs:373) calls Bed.RelinquishOwnership and remembers nothing; UdFade, FarTake, FarGroup,
+FarScene and FarSimT4 all pass through it. [V] DesimSave.cs DsBedsOff / DsBedsBack already record and give back (used only for
+short bodies). Plan:
+- UdKeepState: replace line 373 by `if (beds) DsBedsOff(s);` (log through UdLog, not "short beds"). Update
+  householdexempt/sites.json line 321 and the clearnpc check run.ts:36 that reads the old line.
+- sDsBeds: store (bed ObjectGuid, BedData.Area), resolve with GameObject.GetObject<Bed>. Not resolvable (home out): keep it.
+- Give back only if the part's Owner is null, sim.Bed is null or that bed, and Household.LotHome == bed.LotCurrent. Set
+  Owner, Sim.Bed and HouseholdSimsChanged directly: [V] BedMultiPart.ClaimOwnership also releases the partner's beds.
+- Call DsBedsBack also in PosHook next to UdRestore (`!had && !sDsStrict.Holds(this)`; today only DsAccept calls it), and in
+  UdUndo and ScnUndo.
+- Save: DsBeforeSave builds the body before the write, so the owner is saved ([V] code comment, not run). Left open: home lot
+  out at save time = owner not in the file; do not add save data.
+
+Timed moodlets. [V] FarBuff.cs header: Sim.Dispose drops every moodlet (EA body not re-read here). Only the far take carries
+them (FbTake, gated by farsimbuffs; FbForget). UdFade calls neither, so the fade LOSES them ([I] from code, not run). Plan:
+- Split FbTake: ungated reader for UdFade into a new dictionary sVcBuffs (not sFbHeld, which belongs to far records); FbBack
+  it in PosHook and DsAccept when a new body exists; drop it in UdUndo; clear it in UdReset. DsBeforeSave then saves them.
+- VcFadeable: refuse when FbClass(s) is kOther or kEnd (cannot be carried, FarBuffCore.cs). Untimed moodlets stay lost.
+- Selftests: visitorclear cases and mutants, plus farsimbuffs, clearnpc, householdexempt, unloaddesim.
+
+Task 4 (reservations, key or invite, date or party, outfit, needs): not looked at. No runs of this agent are alive.
