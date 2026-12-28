@@ -1,6 +1,6 @@
 # Family switch always goes (2026-12-28, branch bugfix/family-switch-goes-1228, base a98043815)
 
-Not run in game, no gate, no push. Behaviour table: docs/handoff/family-switch-1227.md. Exemption row: docs/1024 (FsPlaceOne).
+Not run in game, no gate (selftest-all not run on this head). Pushed to dev. Behaviour table: docs/handoff/family-switch-1227.md. Exemption row: docs/1024 (FsPlaceOne).
 
 ## No null reaches ActivateSim (on our paths)
 - EA 1.69 IL: `BinCommon.ActivateSim` returns a current member with a Sim that is not never-selectable, else null (tutorial path not
@@ -20,3 +20,9 @@ Not run in game, no gate, no push. Behaviour table: docs/handoff/family-switch-1
 
 ## SaveOwnCore.Out, running entry
 No code change: docs/1070 "Known limits" accepts it.
+
+## State 2026-12-29 (context cap)
+- Fixed: CS0246 in CloudedFamilySwitch.cs (missing `using Sims3.Gameplay.Actors`), householdexempt site list.
+- Passed: ts3fixes compile against 1.67 and 1.69 refs, playpick (40/40 mutants), switchdialog, householdexempt (135/135),
+  saveown, saveaudit, native selftest and build (C:/ts3wt/family-switch-goes-1228-build).
+- Left: selftest-all, build registration in builds.json, queues + dry-run, PLAN.md / fix ledger, gate-check.
