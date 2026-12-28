@@ -138,9 +138,11 @@ namespace Ts3Fixes
             return p;
         }
 
-        // The probe. kFree / kClip (k.Out, k.Len, k.Ring filled) / kWalled. Plans only.
-        static int UnProbe(Sim sim, UnCase k, bool safeFromNonSimTask)
+        // The probe. kFree / kClip (way, len, ring filled) / kWalled. Plans only, so no record of ours in this frame.
+        static int UnProbe(Sim sim, bool safeFromNonSimTask, out Route way, out float length, out float wide)
         {
+            way = null;
+            length = wide = 0f;
             Vector3 at = sim.Position;
             if (UnRing(sim, true, at, at, UnstuckCore.kAwayMin, UnstuckCore.kAwayMax, false, false).PlanResult.Succeeded()) return UnstuckCore.kFree;
             foreach (float ring in UnstuckCore.kRings)
@@ -153,7 +155,7 @@ namespace Ts3Fixes
                 bool routable = q.IsPointRoutable(end);
                 bool open = routable && UnRing(sim, false, end, end, UnstuckCore.kAwayMin, UnstuckCore.kAwayMax, false, false).PlanResult.Succeeded();
                 if (UnstuckCore.Verdict(false, true, len, routable, open) != UnstuckCore.kClip) continue;
-                k.Out = q; k.Len = len; k.Ring = ring;
+                way = q; length = len; wide = ring;
                 return UnstuckCore.kClip;
             }
             return UnstuckCore.kWalled;
@@ -189,11 +191,13 @@ namespace Ts3Fixes
             int d = BlockedUseCore.Decide(true, false, ShortcutOn("unstuck"), false);  // docs/1024: a real walk, every Sim (unstuckhh unused)
             if (d == BlockedUseCore.kWould) { c[kUnWould]++; return null; }
             if (d == BlockedUseCore.kExempt) { c[kUnExempt]++; return null; }
-            UnCase k = new UnCase();
-            k.From = at; k.Head = head;
-            int v = UnProbe(sim, k, r.ExecutionFromNonSimTaskIsSafe);
+            Route way;
+            float len, ring;
+            int v = UnProbe(sim, r.ExecutionFromNonSimTaskIsSafe, out way, out len, out ring);
             if (v == UnstuckCore.kFree) { c[kUnFree]++; UnLine(head + ": kept, it can walk " + UnstuckCore.kAwayMin.ToString("0") + " m away"); return null; }
             if (v == UnstuckCore.kWalled) { c[kUnWalled]++; UnLine(head + ": kept, no way out through objects either (walled in)"); return null; }
+            UnCase k = new UnCase();
+            k.From = at; k.Head = head; k.Out = way; k.Len = len; k.Ring = ring;
             return k;
         }
 
@@ -284,12 +288,13 @@ namespace Ts3Fixes
                 if (seen >= 13) break;
                 seen++;
                 if (!UnSimOk(s)) { still++; continue; }
-                UnCase k = new UnCase();
-                int v = UnProbe(s, k, false);
+                Route way;
+                float len, ring;
+                int v = UnProbe(s, false, out way, out len, out ring);
                 if (v == UnstuckCore.kFree) { free++; continue; }
                 if (v == UnstuckCore.kClip) boxed++; else walled++;
-                if (b.Length < 700) b.Append(" " + s.FullName + " at " + BuAt(s.Position) + ": " + (v == UnstuckCore.kClip ? "boxed in, a way out through objects of " + k.Len.ToString("0.0") + " m to "
-                    + BuAt(k.Out.PlanResult.mDestination) : "no way out, through objects neither") + ";");
+                if (b.Length < 700) b.Append(" " + s.FullName + " at " + BuAt(s.Position) + ": " + (v == UnstuckCore.kClip ? "boxed in, a way out through objects of " + len.ToString("0.0") + " m to "
+                    + BuAt(way.PlanResult.mDestination) : "no way out, through objects neither") + ";");
             }
             return b.Append(" Sims and pets on the lot " + sims.Count + ", looked at " + seen + ": free " + free + ", boxed in with a way out " + boxed + ", walled in " + walled
                 + ", sitting, lying, swimming, riding or carried " + still).ToString();
