@@ -438,3 +438,25 @@ Next: repros and queue from the job table of agent 16, build and register the pa
   Agent package: still `follow-up-fold-1224`.
 - `refs-resolve-check`: `build-fixes.ts` skips it when the worktree has no `game-copy`. Run by hand with `--game <main>/game-copy/assemblies`: 0 findings.
 - Left: repros and queue (agent 16's job table), dry run, selftest-all, gate. No game run. No runs of this agent are alive.
+
+## Handoff, agent 19 (2026-12-28): queue A written, queue B not started (context cap)
+
+- Queue A: `tools/harness/queues/clouded-visited-lots-1228a.json`, repros `visited-lots-townie-sv`, `visited-lots-child-sv`, `visited-lots-census-bp`, all
+  written by `tools/harness/gen/visited-lots-1228.mjs` (edit that file, then rerun it). Dry run exit 0. No game run.
+- The smoke is two jobs because one `check` covers all marks and two Sims can have homes far apart. The child job requires `via=fade`; that a
+  child cannot be far-taken is [inferred]. The townie job accepts any `via=`.
+- Both smoke jobs use the first game of Sunset Valley, where every lot is loaded, so no page-in is needed before `put`. Before `check` the camera goes
+  to the Sim's home and the job waits until that home is loaded.
+- Lot and Sim ids as text (a JSON number loses digits), then `keep`: `reflect_call` on `Ts3Fixes.Fixes.sVcPut[0].Key.ToString` (visited lot),
+  `sVcMarks[0].Key.ToString` (Sim), `sVcMarks[0].Value.Home.ToString` (home) [read in the agent source, not run].
+- The census fails when the trigger took no lot out (`outs=`, born lots do not count), when no visitor left a lot, or when a lot has no reason.
+- This worktree's repro.ts has no `keepOpen`, `keepLoad` or `keepStore`: that import fault cannot hit a run started from here.
+
+Queue B, to add to the same generator:
+1. Household control: `sim_visit_lot {sim: active, lot: far, autonomous: false}` (`"queued":true`), wait for the arrival, keep that lot's id as text
+   (`@sim.LotCurrent.LotId.ToString`), camera home, then `put townie` and the smoke steps up to the lot-out line. Then `RcIsOut` of the household lot is
+   false, and `visitorclear census` followed by a `log_match` on the household lot with `state=kept reason=household`. The census prints the lot
+   id in hex and the kept id is decimal: put the lot id in both forms in the repro (fixed Sunset Valley lot, as `gen/recloud-auto-visits-1212.mjs` does).
+2. Save and reload: smoke townie up to the lot-out line, `npc-digest-mark`, `save_game`, `main_menu`, `load_save`, camera to the home, wait until it is
+   loaded, `npc-digest-check`, `check` with `loads-since-mark=1`. Not looked up: the exact text of the save refusal line for `logForbid`.
+Selftest-all and the gate were not run (a game chain was running). No runs of this agent are alive.
