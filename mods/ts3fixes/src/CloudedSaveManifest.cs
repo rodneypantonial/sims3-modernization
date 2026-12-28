@@ -68,12 +68,10 @@ namespace Ts3Fixes
             if (strict && res == -1) res = SgManifestTry(true, ea, out w);   // a lock is often short
             if (strict && res == -1)
             {
-                int c = -1;
-                if (SaveRun.Cur.sSgCopied || SaveRun.Cur.sSgCopyHeld && !SaveRun.Cur.sSgNewName) c = 1;   // one full copy per save
-                else try { if (sSgName.Length > 0 && CloudedIc.KeepFrom(sSgName + ".sims3") == 1) c = CloudedIc.Carry(19, 0, 0); } catch (Exception x) { SgThrew(0, "lot list copy", x); }
-                if (c == 1) SaveRun.Cur.sSgCopied = true;
-                // no copy and no new name to come (town move, no SaveHook, direct SaveGame): written whatever the copy
-                if (c == 1 || c == 2 || !SgNewNameFollows(kind))
+                // no new name to come (town move, no SaveHook, direct SaveGame): a failed copy sets the old save aside
+                int c = SbSafeOld(!SgNewNameFollows(kind));
+                // mutant: ["a lot list failure writes over with no copy", "if (c == 1 || c == 2 || sSgName.Length == 0", "if (c != 7 || sSgName.Length == 0"]
+                if (c == 1 || c == 2 || sSgName.Length == 0 && !SgNewNameFollows(kind))   // no name: nothing to copy or set aside
                 {
                     said = c == 1 ? -3 : c == 2 ? -2 : -4;
                     res = SgManifestTry(false, ea, out w);
@@ -81,6 +79,7 @@ namespace Ts3Fixes
                 else
                 {
                     SaveRun.Cur.sSgKeepOld = true;   // SaveHook writes under a new name, and says so
+                    if (!SgNewNameFollows(kind)) SgSay(kSgNotSaved);
                     sSgManifest = 0;
                     SgManifestLog(kind, travel, "no copy, the old file stays", w);
                     return w;

@@ -22,3 +22,22 @@ Open:
 - Dead now: `DsRefuseText` (still asserted by tools/selftest/clearnpc/run.ts), `UnloadDesimCore.SaveRefuses`.
 - Seen, not in the findings: `SgKeepWrite` with no new name writes over the save when `copy now` fails
   (CloudedSaveGuard.cs), and CloudedSaveManifest.cs does the same (`|| !SgNewNameFollows`).
+
+## Set-aside step (2026-12-28, WIP, stopped at context limit)
+
+Code written:
+- Native op 19 `lo = 1`: `SwKeepAside` renames the save to `.keep-<stamp>` (no replace, same folder); no save of the name = 2.
+  Asserts in clouded-test.h. The native selftest run was NOT confirmed finished or passing
+  (`native/ts3native/selftest-only.cmd out-lnr`); the fail-without-fix check was not done (mutant line in savewrite.cpp).
+- Managed: `SbKeepOld` moved to CloudedSaveGuard.cs, new `SbSafeOld(aside)` used by `SgKeepWrite` and the lot list write;
+  neither copy nor rename: not written (11, `kSgNotSaved`). Trips and the hold never set aside (a trip's info step holds the
+  working folder, not Saves: comment in clouded-test.h; where the trip's write ends up is unproven). A write with no save
+  name is written as before.
+
+Open:
+- `node tools/selftest/saveguard/run.ts` has FAILs. Old cases expect "no copy, written and warned"; with a named save the
+  result is now set aside or not written. A `NoName` helper covers 11 lines; left: "out: copied, warned, written",
+  "older native ... copy armed", "after a copy-less write", "throwing short check", "no separate save, no copy possible",
+  "list d", "list f". Check each: expected change or product bug.
+- New cases `AsideCases` and the town-move lot list cases: run them, then show they fail with the fix undone.
+- savebarrier, savekept, saveaudit not run (savebarrier/saveaudit compile CloudedSaveGuard.cs or the barrier: `SbKeepOld` moved).

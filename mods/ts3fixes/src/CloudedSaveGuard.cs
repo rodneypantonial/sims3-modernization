@@ -434,6 +434,29 @@ namespace Ts3Fixes
 
         // one save, one notice of a kind: the write under a new name (sSgNewName) repeats nothing the refused write of this save said
         // mutant: ["the retry shows the notice twice", "SaveRun.Cur.sSgNewName && SaveRun.Cur.sSgSaid.Contains(t)", "false"]
+        const string kSgNotSaved = "Not saved under this name: no safety copy of your previous save could be made and it could not be moved aside, so it was not changed. Your game goes on. Save under a new name.";
+
+        // native op 19: a full copy of Saves\<file>, or with aside = 1 the save itself renamed to the copy's name
+        static int SbKeepOld(string file, uint aside)
+        {
+            int c = -1;
+            try { if (file.Length > 0 && CloudedIc.KeepFrom(file) == 1) c = CloudedIc.Carry(19, aside, 0); }
+            catch (Exception x) { ShortcutLog("save: copy threw " + x.GetType().Name); }
+            if (c == 1) SaveRun.Cur.sSgCopied = true;
+            // the write may still fail: the player must know where the old save is
+            if (c == 1 && aside == 1) SgSay("Your previous save could not be copied, so it was renamed instead. It is in your Saves folder as " + file + ".keep- and the date. To load it, give it a name ending in .sims3.");
+            return c;
+        }
+
+        // before a write over Saves\<sSgName>: the copy that stands, else a copy now, else (aside) the old save set aside. -1 = none of these
+        static int SbSafeOld(bool aside)
+        {
+            if (SaveRun.Cur.sSgCopied || SaveRun.Cur.sSgCopyHeld && !SaveRun.Cur.sSgNewName) return 1;
+            string file = sSgName.Length == 0 ? "" : sSgName + ".sims3";
+            int c = SbKeepOld(file, 0);
+            return c == -1 && aside ? SbKeepOld(file, 1) : c;
+        }
+
         static void SgSay(string t)
         {
             if (SaveRun.Cur.sSgNewName && SaveRun.Cur.sSgSaid.Contains(t)) return;
@@ -1183,17 +1206,28 @@ namespace Ts3Fixes
             // has no such call and would copy the working folder, so it is not armed.
             try { if (!travel || CloudedIc.KeepFrom(SgTripSave()) == 1) armed = CloudedIc.Carry(12, strict ? 1u : 0u, 0); } catch (Exception x) { SgThrew(0, "keep arm", x); }
             bool damaged = (ouNew.Count > 0 || sh.Count > 0 || ns.Count > t) && refusable && (armed != 1 || sSgNoRun || !SgStrictNative());
-            // no refusal possible: a full copy made here and now where the armed one cannot be relied on; without one the save is still written
+            // no refusal possible: a full copy made here and now where the armed one cannot be relied on, else the old save set aside
+            // (not on a trip: its write is not that file; not for the hold, which writes nothing). Neither: not written over
             bool now = false;
             // mutant: ["no separate save: a possible copy is not tried", "if (!allowed && (damaged", "if (false && (damaged"]
             if (!allowed && (damaged || CloudedSaveGuardCore.UnarmedRefuses(refusable, armed, kind)))
             {
-                int c = -1;
+                // shortcut: with no name nothing can be copied or set aside and it is written as before; refuse if such a write is ever seen
+                bool over = !travel && kind != CloudedSaveGuardCore.kHold && sSgName.Length > 0;
+                int c = SbSafeOld(over);
                 // mutant: ["a failed copy counts as made", "if (c == 1 || c == 2)", "if (c != 0)"]
-                try { if (sSgName.Length > 0 && CloudedIc.KeepFrom(sSgName + ".sims3") == 1) c = CloudedIc.Carry(19, 0, 0); } catch (Exception x) { SgThrew(0, "copy now", x); }
-                if (c == 1) SaveRun.Cur.sSgCopied = true;
                 if (c == 1 || c == 2) { SgDisarm(); now = true; armed = 1; res = c; }
-                damaged = false;   // written either way; KeepNotice, OutWritten and kKeepFailed below warn
+                // mutant: ["a save with no copy is written over", "else if (over)", "else if (false)"]
+                else if (over)
+                {
+                    SgDisarm();
+                    PatchCounters()[9581]++;
+                    string bl = "save-guard: not written over, no copy and no setting aside kind=" + kind;
+                    ShortcutLog(bl); DiagLine(bl);
+                    SgSay(kSgNotSaved);
+                    return 11;
+                }
+                damaged = false;   // a trip or the hold goes on; KeepNotice, OutWritten and kKeepFailed below warn
             }
             // lots out, short or without scripts: no copy, no save, at every try (Rodney 2026-12-24); what EA cannot stop is written and warned.
             // Urns and checks that threw (us, t) are refused once only, below

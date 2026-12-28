@@ -637,7 +637,7 @@ namespace Ts3Fixes
             }
             if (r == 0) { sCn.Written(); sSbWrote++; }
             if (over) { carried = 0; go = copy = false; }   // refused as gone over: not written again, and go / copy are the other save's
-            if (blocked) { carried = 0; SgNotice("Not saved under this name: no safety copy of your previous save could be made and it could not be moved aside, so it was not changed. Your game goes on. Save under a new name."); }
+            if (blocked) { carried = 0; SgNotice(kSgNotSaved); }
             if (r == 0 && warn != null && kind != CloudedSaveGuardCore.kHold) { SgNotice(SbWho(warn) + " could not be put back in the world. The game was saved anyway, but " + SbWho(warn) + " may be missing from this save." + SbCopyText(copied)); DsTold(); }
             if (r == 0 && kept) SgNotice("The game was saved under this name." + SbCopyText(copied));
             if (go)
@@ -689,16 +689,6 @@ namespace Ts3Fixes
             int c = SbKeepOld(file, 0);
             // no copy (disk full): the old save itself is set aside, which needs no space. Never on a trip: its write is not that file
             return c == -1 && !travel ? SbKeepOld(file, 1) : c;
-        }
-
-        // native op 19: a full copy of Saves\<file>, or with aside = 1 the save itself renamed to the copy's name
-        static int SbKeepOld(string file, uint aside)
-        {
-            int c = -1;
-            try { if (file.Length > 0 && CloudedIc.KeepFrom(file) == 1) c = CloudedIc.Carry(19, aside, 0); }
-            catch (Exception x) { ShortcutLog("save: copy threw " + x.GetType().Name); }
-            if (c == 1) SaveRun.Cur.sSgCopied = true;
-            return c;
         }
 
         static string SbCopyText(int c)
