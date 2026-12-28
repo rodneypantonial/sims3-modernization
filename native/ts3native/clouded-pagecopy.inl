@@ -170,7 +170,7 @@ struct ClCopyDone {
 };
 static const ULONGLONG CL_COPY_RETRY_MS = 5000;
 static const int CL_COPY_BUSY_MAX = 12;  // then the page's own verdict stands; reads go on
-static const char CL_COPY_BUSY[] = "the page copy cannot be read yet";
+static const char CL_COPY_BUSY[] = "the page or its copy cannot be read yet";
 static ClCopyDone g_clCopyDone[64];
 static int g_clCopyDoneAt;
 static ClCopyDone* ClCopySeen(const ClCopyJob& j, bool* fresh) {

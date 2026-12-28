@@ -1,20 +1,13 @@
 # lot-page-copy-followup-1228 handoff (base 73a0caaef, docs/1061 section 9)
 
-State: point 1 is WIP. Points 2-6 not started.
+State: points 1 and 2 done, `selftest.exe --clouded` (1.67) passes (base 14 s, head 15 s; a 360 s base run and the earlier
+killed run were slow, not hung). Points 3-6 not started.
 
-## Point 1 (in this commit)
-- `ClOtherWrite` / `CL_OTHER_WRITE`; `sealed()` in `ClPageFile` (cached and sync verdicts); `ClCopyProof` uses the row seal when the
-  page header is another write's; `ClCopyMake` neither copies nor renews over such a page.
-- Gen reuse closed: `ClNamedRows` (factored out of `ClPruneRun`), used by `ClNextGenIn`.
-- Test `TestClPageFile` in clouded-test.h.
-- Verified: the 1.67 selftest.exe compiles (it started). NOT verified: `--clouded` never finished; stopped after 173 s CPU.
-  Unknown whether it hangs or is only slow; compare with the base first. Not checked that the new test fails without the fix.
-  EA 1.69 not compiled.
+## Point 2
+- `ClLocked` (sharing / lock violation only). `ClReadAll` keeps the `ReadFile` error. `ClPageFile` answers `CL_COPY_BUSY`
+  when the page or header is locked and no copy is used; `CoRunCheck` does not cache such a verdict. Test in `TestClPageFile`.
 
 ## Remaining (read from the code at base)
-2. `ClPageFile` sync read drops `ClReadAll`'s err: answer `CL_COPY_BUSY` when the page or header is locked and no copy is used.
-   `ClReadAll` turns a failed `ReadFile` into ERROR_READ_FAULT, losing ERROR_LOCK_VIOLATION: keep GetLastError() there.
-   Treat only sharing/lock violations as locked. `CoRunCheck` (clouded-offload.inl ~121): set `r[5]=0` on a lock so it is not cached.
 3. `ClPageOrCopy`: sample `g_clCopyPending` before reading; while set, do not store `copy = -1`, return busy. `!why` clears `d->copy`.
 4. Simplest: in `ClPageFile` trust a cached verdict only when it is good (`hit && !cached && !g_coVerify`); re-read bad ones.
 5. `ClKeepDamaged`: when all nine names are taken, replace `.damaged9`.

@@ -548,12 +548,16 @@ static u8* ClReadAll(const wchar_t* path, DWORD* len, DWORD* err = NULL) {
     const DWORD n = GetFileSize(f, NULL);
     DWORD got = 0;
     u8* p = n && n < 0x1000000 ? (u8*)malloc(n) : NULL;
-    if (p && (!ReadFile(f, p, n, &got, NULL) || got != n)) free(p), p = NULL;
+    DWORD bad = ERROR_READ_FAULT;  // a byte-range lock keeps its own code (ClLocked)
+    if (p && !ReadFile(f, p, n, &got, NULL)) bad = GetLastError(), free(p), p = NULL;
+    if (p && got != n) free(p), p = NULL;
     CloseHandle(f);
     if (p) *len = n;
-    else if (err && n) *err = ERROR_READ_FAULT;
+    else if (err && n) *err = bad;
     return p;
 }
+// another process holds the file for now: it says nothing about what is in it
+static bool ClLocked(DWORD err) { return err == ERROR_SHARING_VIOLATION || err == ERROR_LOCK_VIOLATION; }
 // temp, flush, rename over. docs/395 [Clouded] Offload flush: the flush and the write-through move to the worker (CoPostFlush);
 // the bytes, the rename and the result are the sim thread's as before. sync: on disk when this returns, whatever the offload switch
 static bool ClWriteAll(const wchar_t* path, const void* data, DWORD n, bool sync = false) {  // a failed write leaves no .tmp
@@ -2265,15 +2269,16 @@ static const char* ClPageFile(ClU64 id, DWORD gen, DWORD seal, wchar_t* page) {
         return why;
     };
     if (hit && !g_coVerify) return ClPageOrCopy(sealed(cached), cj, page);
-    DWORD hn = 0, pn = 0;
+    DWORD hn = 0, pn = 0, he = 0, pe = 0;
     const LONGLONG q0 = ClQpc();
-    u8* h = ClReadAll(hdr, &hn);
-    u8* p = h ? ClReadAll(page, &pn) : NULL;
+    u8* h = ClReadAll(hdr, &hn, &he);
+    u8* p = h ? ClReadAll(page, &pn, &pe) : NULL;
     const char* why = ClPageCheck(h, hn, p, pn, id, gen, g_clGuid, ClWorldHash(), ClStamp());
     free(h), free(p);
     if (hit) g_coSt.simUs[CO_CHECK] += ClUs(ClQpc() - q0), g_coSt.simN[CO_CHECK]++;  // verify: the sim thread's own cost of the check the worker did
     if (hit) CoVerLine("check", cached == why || (cached && why && !strcmp(cached, why)) ? 1 : 2, "lot=0x%016I64X gen=%lu worker=%s sim=%s", id, gen, cached ? cached : "good", why ? why : "good");
-    return ClPageOrCopy(sealed(why), cj, page);
+    const char* bad = ClPageOrCopy(sealed(why), cj, page);
+    return bad && (ClLocked(he) || ClLocked(pe)) ? CL_COPY_BUSY : bad;  // locked and no copy used: not damaged, not missing
 }
 // 0 = the lot holds the source's objects; -1..-8 refused (nothing loaded); -20 / -21 the load ran and did not give them.
 // The source: the world file of the set, or for a CL_PAGED row its page file (docs/370 §75), checked by its header instead of
@@ -2333,7 +2338,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     if (g_clCostOn) memset(g_clCost, 0, sizeof g_clCost);
     if (paged) {
         const char* bad = ClPageFile(id, g_clSet[k].gen, g_clSet[k].seal, page);
-        if (bad == CL_COPY_BUSY) return -8;  // locked copy: the row stays, ts3fixes asks again
+        if (bad == CL_COPY_BUSY) return -8;  // locked page or copy: the row stays, ts3fixes asks again
         if (bad) {
             Log("clouded: recloud page-refused lot=0x%016I64X gen=%lu: %s", id, g_clSet[k].gen, bad);
             return -4;

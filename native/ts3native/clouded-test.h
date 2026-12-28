@@ -651,13 +651,32 @@ static void TestClPageFile() {
     DeleteFileW(page), DeleteFileW(hdr), DeleteFileW(copy), DeleteFileW(chdr);
     assert(ClNextGenIn(dir, 0xA) == 1);
     wchar_t man[MAX_PATH];
-    _snwprintf_s(man, MAX_PATH, _TRUNCATE, L"%s\\born.0000000000000077", dir);
+    _snwprintf_s(man, MAX_PATH, _TRUNCATE, L"%s\\born.0000000000000077.txt", dir);
     ClLot row = {};
     row.id = 0xA, row.gen = 5, row.flags = CL_PAGED, row.seal = a.headerCrc;
     static char text[4096];
     const int len = ClFormat(text, sizeof text, g_clGuid, 0x77, 0, 0, L"C:\\none\\Page Test.world", &row, 1);
     put(man, text, (DWORD)len);
     assert(ClNextGenIn(dir, 0xA) == 6 && ClNextGenIn(dir, 0xB) == 1);
+    // a locked page or header is busy, not damaged or missing; the worker keeps no verdict of it
+    DeleteFileW(man), put(page, pa, sizeof pa), put(hdr, &a, sizeof a);
+    auto busy = [&](const wchar_t* f, bool ranged) {
+        DeleteFileW(copy), DeleteFileW(chdr), forget();
+        HANDLE l = CreateFileW(f, GENERIC_READ, ranged ? FILE_SHARE_READ | FILE_SHARE_WRITE : 0, NULL, OPEN_EXISTING, 0, NULL);
+        OVERLAPPED ov = {};
+        assert(l != INVALID_HANDLE_VALUE && (!ranged || LockFileEx(l, LOCKFILE_EXCLUSIVE_LOCK, 0, MAXDWORD, 0, &ov)));
+        assert(ClPageFile(0xA, 1, a.headerCrc, out) == CL_COPY_BUSY);
+        static CoJob job;
+        job = CoJob();
+        wcscpy_s(job.a, page), wcscpy_s(job.b, hdr);
+        job.id = 0xA, job.gen = 1, job.guid = g_clGuid, job.world = ClWorldHash(), job.stamp = ClStamp();
+        CoRunCheck(&job);
+        assert(job.why && !job.r[5]);
+        CloseHandle(l), forget();
+        assert(!ClPageFile(0xA, 1, a.headerCrc, out) && !wcscmp(out, page));
+        idle();
+    };
+    busy(page, false), busy(page, true), busy(hdr, false), busy(hdr, true);
     wcscpy_s(g_clRoot, root0), strcpy_s(g_clWorld, world0), g_clGuid = guid0;
     forget(), RemoveTree(root);
 }
