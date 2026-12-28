@@ -12,6 +12,7 @@
 // mutant: ["a boarding without the trip hook has no page-in", "else ThFallStart();", ";"]
 // mutant: ["the flag back after Traveler's save starts the fallback again", "if (rose && sThBoarded) { sThBoarded = false; return; }", ""]
 // mutant: ["a household switch during the hold sends the new household", "if (h != null && !ThReselect(h)) ThWarnChanged();", ""]
+// mutant: ["a throw in the Traveler hold drops the trip", "catch (Exception x) { ThLog(\"STUCK travel threw \"", "catch (Exception x) { throw; ThLog(\"STUCK travel threw \""]
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -94,6 +95,8 @@ namespace Ts3Fixes
                 else foreach (ulong id in mine)
                         if (!ThHasSim(h, id)) { ThLog("travel: a traveller left the household during the hold, goes anyway"); break; }
             }
+            catch (Sims3.SimIFace.ResetException) { throw; }
+            catch (Exception x) { ThLog("STUCK travel threw " + x.GetType().Name + ": " + x.Message + ", goes anyway"); }   // GoOrig still runs
             finally
             {
                 if (!was) sThOut = false;
