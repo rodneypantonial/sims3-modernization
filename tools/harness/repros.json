@@ -491663,5 +491663,298 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
-  }
+  },
+{
+  "id": "quit-freeze-measure-ea",
+  "bug": "docs/12389-quit-sim-reset.md: a world quit froze up to 73.7 s placing Sims in a discarded world",
+  "fix": "none: measurement, quitsimreset off",
+  "save": "Baseline-BP-Spring",
+  "note": "EA 1.69: 5 save+reload cycles in one process",
+  "expect": "5 cycles finish, one final quitsimreset line per quit, 0 script errors; sync burst frame lines are recorded, not judged",
+  "steps": [
+    {
+      "cmd": "patches",
+      "args": {
+        "quitsimreset": false
+      },
+      "waitS": 1,
+      "note": "arm"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 120,
+      "note": "fast play"
+    },
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "Qfm1228a"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      },
+      "note": "cycle 1: scratch save, new name"
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "Qfm1228a.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "Qfm1228a.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      },
+      "note": "cycle 1: quit and reload"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 120,
+      "note": "fast play"
+    },
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "Qfm1228b"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      },
+      "note": "cycle 2: scratch save, new name"
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "Qfm1228b.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "Qfm1228b.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      },
+      "note": "cycle 2: quit and reload"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 120,
+      "note": "fast play"
+    },
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "Qfm1228c"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      },
+      "note": "cycle 3: scratch save, new name"
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "Qfm1228c.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "Qfm1228c.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      },
+      "note": "cycle 3: quit and reload"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 120,
+      "note": "fast play"
+    },
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "Qfm1228d"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      },
+      "note": "cycle 4: scratch save, new name"
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "Qfm1228d.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "Qfm1228d.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      },
+      "note": "cycle 4: quit and reload"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 120,
+      "note": "fast play"
+    },
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "Qfm1228e"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      },
+      "note": "cycle 5: scratch save, new name"
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "Qfm1228e.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "Qfm1228e.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      },
+      "note": "cycle 5: quit and reload"
+    }
+  ]
+}
 ]
