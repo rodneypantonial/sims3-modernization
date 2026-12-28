@@ -2290,7 +2290,19 @@ static DWORD __fastcall FakeWrite(void*, void*, void*, int) {
     }
     return 0;
 }
-static DWORD __fastcall FakeBackup(void*, void*, const wchar_t*) { g_svOrigBackups++; return 1; }
+static bool g_svRealBackup, g_svBakFail, g_svCopyFail;  // the backup step copies like EA's / fails half way / copy-new fails
+static int g_svHoldShare = -1;                          // >= 0: copy-new holds a file of .backup open with this share mode
+static HANDLE g_svHeld = INVALID_HANDLE_VALUE;
+static DWORD __fastcall FakeBackup(void*, void*, const wchar_t*) {
+    g_svOrigBackups++;
+    if (!g_svRealBackup) return 1;
+    wchar_t src[MAX_PATH], bak[MAX_PATH];
+    swprintf_s(src, L"%s\\Saves\\Foo.sims3", g_sv);
+    swprintf_s(bak, L"%s\\Saves\\Foo.sims3.backup", g_sv);
+    RemoveTree(bak);  // as 0xAAFC50: the old .backup goes first, a failed copy leaves a partial one
+    if (g_svBakFail) return CreateDirectoryW(bak, NULL), 0;
+    return CopyTree(src, bak) ? 1 : 0;
+}
 static int g_svFlushes, g_svLoadCopies;  // the game's flush FUN_00AAF4B0 ran / the load copy ran
 static void __cdecl FakeFlush(const wchar_t*) { g_svFlushes++; }
 static void SvFlush() {  // steps 9 and 11 flush the new save folder
@@ -2298,7 +2310,21 @@ static void SvFlush() {  // steps 9 and 11 flush the new save folder
     swprintf_s(p, L"%s\\Saves\\Foo.sims3", g_sv);
     SaveFlushHook(p);
 }
-static DWORD __fastcall FakeCopy(void*, void*, const wchar_t*, int) { SvFlush(); return 1; }
+static void SvFile(const wchar_t* rel, const char* text);
+static DWORD __fastcall FakeCopy(void*, void*, const wchar_t*, int) {
+    if (g_svCopyFail) {  // the target is left half written
+        SvFile(L"Saves\\Foo.sims3\\Meta.data", "half");
+        if (g_svHoldShare >= 0) {
+            wchar_t p[MAX_PATH];
+            swprintf_s(p, L"%s\\Saves\\Foo.sims3.backup\\Meta.data", g_sv);
+            g_svHeld = CreateFileW(p, GENERIC_READ, (DWORD)g_svHoldShare, NULL, OPEN_EXISTING, 0, NULL);
+            assert(g_svHeld != INVALID_HANDLE_VALUE);
+        }
+        return 0;
+    }
+    SvFlush();
+    return 1;
+}
 static DWORD __fastcall FakeFinal(void*, void*) { SvFlush(); return 1; }
 static DWORD __fastcall FakeLoadCopy(void*, void*, const wchar_t*, int) { g_svLoadCopies++; return 1; }
 // As in the game: the caller's struct (g_svDesc) and the save info, a local of FUN_00AB1030 (g_svInfo), are two structs. Own
@@ -2320,7 +2346,7 @@ static DWORD __fastcall FakeGame(void*, void*, void* desc, int travel, int) {  /
         if (g_svWritePath == 1) SaveGateEnter(GetCurrentThreadId());
         g_saveWriteOrig(NULL, NULL, NULL, 1);
     }
-    if (!travel && g_svReachBackup && SaveBackupHook(NULL, NULL, g_svName)) SaveCopyHook(NULL, NULL, g_svName, 0);
+    if (!travel && g_svReachBackup && !(SaveBackupHook(NULL, NULL, g_svName) && SaveCopyHook(NULL, NULL, g_svName, 0))) return 0x10;
     SaveFinalHook(g_svInfo, NULL);
     return 0;
 }
@@ -2356,6 +2382,70 @@ static void SvReset() {  // old save with a world package, metadata and a sub fo
     SvFile(L"Saves\\Foo.sims3\\Meta.data", "meta");
     SvFile(L"Saves\\Foo.sims3\\Sub\\x.package", "sub");
     SvFile(L"Saves\\Foo.sims3.backup\\Old.nhd", "older save");
+}
+
+// bugfix/save-keep-old-1228: folders <Saves>\Foo.sims3.keep-* holding exactly `hash`
+static int SvKeeps(u64 hash) {
+    wchar_t p[MAX_PATH], rel[MAX_PATH];
+    swprintf_s(p, L"%s\\Saves\\Foo.sims3.keep-*", g_sv);
+    WIN32_FIND_DATAW f;
+    HANDLE h = FindFirstFileW(p, &f);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    int n = 0;
+    do {
+        swprintf_s(rel, L"Saves\\%s", f.cFileName);
+        n += SvHash(rel) == hash;
+    } while (FindNextFileW(h, &f));
+    FindClose(h);
+    return n;
+}
+static void TestSaveKeep(int which) {
+    g_saveGameOrig = FakeGame; g_saveInfoOrig = FakeInfo; g_saveWriteOrig = FakeWrite;
+    g_saveBackupOrig = FakeBackup; g_saveCopyOrig = FakeCopy; g_saveFinalOrig = FakeFinal; g_saveFlushOrig = FakeFlush;
+    QueryPerformanceFrequency(&g_qpf);
+    wchar_t tmp[MAX_PATH], p[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    swprintf_s(g_sv, L"%sts3n-selftest-keep-%lu", tmp, GetCurrentProcessId());
+    SvInfo();
+    SvReset();
+    ts3native_counters.saveMode = 0; g_svName = L"Foo"; g_svTouch = false; g_svReachBackup = true; g_svRealBackup = true;
+    if (which == 1) {  // the folder is there, the world's .nhd is not: EA deletes and replaces it
+        swprintf_s(p, L"%s\\Saves\\Foo.sims3\\World_0x1.nhd", g_sv);
+        assert(DeleteFileW(p));
+        const u64 old = SvHash(L"Saves\\Foo.sims3");
+        g_svReachBackup = false;
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0 && SvKeeps(old) == 1);
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 1, 0) == 0 && SvKeeps(old) == 1);  // a travel save replaces nothing
+    } else if (which == 2) {  // copy-new fails after a good backup, then a second save
+        const u64 old = SvHash(L"Saves\\Foo.sims3");
+        g_svCopyFail = true;
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0x10 && SvKeeps(old) == 1);
+        g_svCopyFail = false;
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0 && SvKeeps(old) == 1);
+    } else if (which == 3) {  // the backup step itself fails: .backup is partial, nothing is renamed
+        g_svBakFail = true;
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0x10);
+        swprintf_s(p, L"%s\\Saves\\Foo.sims3.backup", g_sv);
+        assert(GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES);
+        swprintf_s(p, L"%s\\Saves\\Foo.sims3.keep-*", g_sv);
+        WIN32_FIND_DATAW f;
+        assert(FindFirstFileW(p, &f) == INVALID_HANDLE_VALUE);
+    } else {  // the rename fails (a file of .backup is locked): the next save goes through and leaves it, a later one keeps it
+        const u64 old = SvHash(L"Saves\\Foo.sims3");
+        g_svCopyFail = true;
+        g_svHoldShare = 0;
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0x10);
+        g_svCopyFail = false;
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0);
+        CloseHandle(g_svHeld);
+        g_svHoldShare = -1;
+        assert(SvHash(L"Saves\\Foo.sims3.backup") == old);
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0 && SvKeeps(old) == 1);
+    }
+    RemoveTree(g_sv);
+    g_svRealBackup = g_svBakFail = g_svCopyFail = false;
+    g_svHoldShare = -1;
+    printf("savekeep %d ok\n", which);
 }
 
 static void TestSaveWrite() {
@@ -15088,6 +15178,7 @@ static void TestCombasePattern() {
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IONBF, 0);  // a crash keeps what was printed
     if (argc > 1 && !strcmp(argv[1], "--jitnorm")) return JnCli(argc, argv);
+    if (argc > 2 && !strcmp(argv[1], "--savekeep")) return TestSaveKeep(atoi(argv[2])), 0;
     if (argc > 1 && !strcmp(argv[1], "--monojit")) return TestMonoJit(), 0;  // docs/396: the [MonoJit] checks alone (tools/selftest/cloudwarm/covmut.ts)
     if (argc > 1 && !strcmp(argv[1], "--clouded")) return TestClouded(), 0;  // docs/370 P2: the clouded checks alone (no timing asserts)  // docs/537 §34: the CoreModMatch rows (tools/jit-hot.ts)
     SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* e) -> LONG {
@@ -15137,6 +15228,7 @@ int main(int argc, char** argv) {
     TestRouteBudget();
     TestRouteAsync();
     TestSaveWrite();
+    for (int i = 1; i <= 4; i++) TestSaveKeep(i);
     TestSaveFlush();
     TestDecompress();
     TestAlloc();

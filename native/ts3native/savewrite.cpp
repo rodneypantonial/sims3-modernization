@@ -603,6 +603,62 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = fal
     }
     return ok ? 1 : -1;
 }
+// --- the old save across a save EA cannot finish (docs/handoff/save-keep-old-1228.md) ---
+// EA replaces <name>.sims3 without a .backup when the current world's .nhd is not in it (0xAB1338 / 0xAAFE78), and when the copy of
+// the new save fails (0xAB1363 / 0xAAFEA3) the .backup is the only good copy, which the next save writes over.
+#define SW_COPY_FAILED 0x10
+static int g_swKept;    // ClIcCarry op 26, read once: 1 = the old save is in a .keep folder, 2 = still .backup, 3 = no copy could be made
+static bool g_swBakOk;  // this save's backup step worked
+static bool SwProtectMark(const wchar_t* dir, wchar_t (&mark)[MAX_PATH]) {  // beside Saves, never inside a save
+    wchar_t user[MAX_PATH];
+    WCpy(user, dir);
+    CutLast(user);
+    CutLast(user);
+    const wchar_t* name = wcsrchr(dir, L'\\');
+    return name && PathFmt(mark, L"%s\\ts3native-protect-%s", user, name + 1);
+}
+// <name>.sims3.backup -> <name>.sims3.keep-<UTC>: nothing is deleted or written over (a rename onto a folder fails)
+static bool SwKeepBackup(const wchar_t* dir) {
+    wchar_t bak[MAX_PATH], dst[MAX_PATH];
+    SYSTEMTIME t;
+    GetSystemTime(&t);
+    if (!PathFmt(bak, L"%s.backup", dir)) return false;
+    for (int i = 1; i <= 9; i++) {
+        wchar_t n[4] = L"";
+        if (i > 1) _snwprintf_s(n, 4, _TRUNCATE, L"-%d", i);
+        if (!PathFmt(dst, L"%s.keep-%04u%02u%02u-%02u%02u%02u%s", dir, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, n)) return false;
+        if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) continue;
+        const bool ok = SwRename(bak, dst);
+        Log("save keep: the good backup %s %ls -> %ls (err %lu)", ok ? "kept" : "NOT renamed", Tail(bak), Tail(dst), ok ? 0 : GetLastError());
+        return ok;
+    }
+    return false;
+}
+// At the backup step: a .backup an earlier save could not rename is renamed now. false = it still cannot be, leave it alone
+static bool SwBackupFree(const wchar_t* nhd) {
+    wchar_t dir[MAX_PATH], mark[MAX_PATH], bak[MAX_PATH];
+    if (!nhd[0]) return true;
+    WCpy(dir, nhd);
+    CutLast(dir);
+    if (!SwProtectMark(dir, mark) || GetFileAttributesW(mark) == INVALID_FILE_ATTRIBUTES) return true;
+    if (PathFmt(bak, L"%s.backup", dir) && GetFileAttributesW(bak) != INVALID_FILE_ATTRIBUTES && !SwKeepBackup(dir)) return false;
+    DeleteFileW(mark);
+    return true;
+}
+static void SwAfterFailedCopy(const wchar_t* nhd) {
+    wchar_t dir[MAX_PATH], mark[MAX_PATH];
+    WCpy(dir, nhd);
+    CutLast(dir);
+    if (SwKeepBackup(dir)) {
+        g_swKept = 1;
+        return;
+    }
+    g_swKept = 2;
+    const HANDLE h = SwProtectMark(dir, mark) ? CreateFileW(mark, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL) : INVALID_HANDLE_VALUE;
+    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    else Log("save keep: WARNING, the backup of %ls could not be marked: copy it before the next save", Tail(dir));
+}
+
 #ifndef TS3A_RETAIL  // only clouded.cpp ClIcCarry calls it, and clouding is not built for retail 1.67 (C4505 there)
 // Op 19: the full copy of Saves\<the name KeepFrom gave> at once, outside a save (root = our folder under the game's user folder).
 // 1 = copied, 2 = no such save, -1 = no name or the copy failed.
@@ -690,6 +746,7 @@ static DWORD __fastcall SaveGameHook(void* lsm, void*, void* desc, int travelSav
     SlimWait();   // [SaveSlim]: the previous save's rewrite, likewise
     SaveTimesReset();
     g_swNhd[0] = 0;  // no path yet
+    g_swBakOk = false;
     g_swDone[0] = 0;  // none yet
     g_fj.n = 0;
     g_fj.tid = GetCurrentThreadId();
@@ -702,6 +759,7 @@ static DWORD __fastcall SaveGameHook(void* lsm, void*, void* desc, int travelSav
     const DWORD r = g_saveGameOrig(lsm, NULL, desc, travelSave, traveling);
     const wchar_t* const done = SwMarkFile(g_swTravel, g_swNhd);
     ClSavePost(r, done);  // the file is complete after step 9 (0xAB1363)
+    if (r == SW_COPY_FAILED && g_swBakOk && g_swNhd[0]) SwAfterFailedCopy(g_swNhd);
     if (r == 0 && done) WCpy(g_swDone, done);
     g_swKeepArm = 0, g_swKeepStrict = 0;  // this save only
     g_swKeepName[0] = 0;  // and its name
@@ -769,6 +827,15 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
         }
     }
     if (r == 0 && ClSaveInfo(g_swNhd, (travelSave & 0xFF) != 0)) return SW_KEEP_REFUSED;
+    // no .nhd in an existing folder: EA deletes it and writes the new one with no .backup. The save goes on whatever the copy says
+    if (r == 0 && !(travelSave & 0xFF) && g_swNhd[0] && GetFileAttributesW(g_swNhd) == INVALID_FILE_ATTRIBUTES) {
+        UdPhase("keep (full copy of the old save)");
+        SYSTEMTIME t;
+        GetSystemTime(&t);
+        const int kept = SwKeepCopy(g_swNhd, t);
+        if (kept != 2) g_swKept = kept == 1 ? 1 : 3;
+        if (kept == -1) Log("save keep: WARNING, the save folder has no world file and could not be copied; the save goes on");
+    }
     UdInfoDir(info);
     if (r == 0 && !(travelSave & 0xFF)) SlimNote(info);
     UdPhase("write (package)");
@@ -792,6 +859,13 @@ static DWORD __fastcall SaveBackupHook(void* lsm, void*, const wchar_t* name) {
     QueryPerformanceCounter(&t0);
     DWORD r;
     const bool hadJob = g_sjActive;
+    if (!SwBackupFree(g_swNhd)) {  // the only good copy stays: the old target is copied aside and the game is told the backup worked
+        SYSTEMTIME t;
+        GetSystemTime(&t);
+        g_swKept = SwKeepCopy(g_swNhd, t) == 1 ? 2 : 3;
+        g_st.backup = UsSince(t0);
+        return 1;
+    }
     if (hadJob && SaveJobPromote(name)) {
         r = 1;  // what the game's step returns when its copy worked
         g_st.job = 1;
@@ -800,6 +874,7 @@ static DWORD __fastcall SaveBackupHook(void* lsm, void*, const wchar_t* name) {
         if (hadJob) { g_st.job = -1; InterlockedIncrement(&ts3native_counters.saveFallbacks); }
         r = g_saveBackupOrig(lsm, NULL, name);
     }
+    g_swBakOk = (r & 0xFF) != 0;
     g_st.backup = UsSince(t0);
     return r;
 }

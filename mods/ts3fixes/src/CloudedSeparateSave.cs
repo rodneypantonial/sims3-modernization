@@ -142,6 +142,9 @@ namespace Ts3Fixes
         // mutant: ["a refused inner write is told before the retry", "if (!SaveRun.SepIn(Simulator.CurrentTask.Value) || sSgReplacedTask == 0) ", ""]
         static uint SgReplaced(uint r, bool travel, string wrote)
         {
+            int kept = 0;
+            try { kept = CloudedIc.Carry(26, 0, 0); } catch (Exception) { }   // older asi
+            if (kept >= 1 && kept <= 3) SgNotice(CloudedSaveGuardCore.OldSaveNotice(CloudedSaveGuardCore.Bare(wrote), kept));
             if (r == 0 && !travel) SbNoteUnmark(CloudedSaveGuardCore.Bare(wrote));   // any route: an earlier failed save of this name is over
             if (!SaveRun.SepIn(Simulator.CurrentTask.Value) || sSgReplacedTask == 0) SgReplacedDone(r == 0, travel ? "" : wrote);
             return r;
