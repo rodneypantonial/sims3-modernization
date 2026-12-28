@@ -27,7 +27,7 @@ Open:
 
 Code written:
 - Native op 19 `lo = 1`: `SwKeepAside` renames the save to `.keep-<stamp>` (no replace, same folder); no save of the name = 2.
-  Asserts in clouded-test.h. The native selftest run was NOT confirmed finished or passing
+  Asserts in clouded-test.h. Native selftest PASSED (exit 0, 2026-12-28)
   (`native/ts3native/selftest-only.cmd out-lnr`); the fail-without-fix check was not done (mutant line in savewrite.cpp).
 - Managed: `SbKeepOld` moved to CloudedSaveGuard.cs, new `SbSafeOld(aside)` used by `SgKeepWrite` and the lot list write;
   neither copy nor rename: not written (11, `kSgNotSaved`). Trips and the hold never set aside (a trip's info step holds the
