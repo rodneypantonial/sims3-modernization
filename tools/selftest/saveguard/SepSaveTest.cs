@@ -31,6 +31,10 @@ namespace Ts3Fixes
         public static string Typed, Forced;
         public static bool WriteFails; public static bool Upload, PreThrow, AnyWay;   // AnyWay: every later rule of SbRun would write
         public static Action AfterAsk, AfterWrite, InSync;
+        public static bool Locked;   // a file that is there can be neither copied nor renamed
+        public static HashSet<string> Folders = new HashSet<string>(); public static bool Unlisted;   // Unlisted: what appears is a folder EA does not list
+        public static int Race;   // so many times another program makes the name right before it is written
+        public static List<string> Writes = new List<string>();   // every name EA was asked to write
         static string Bare(string n) { n = n.ToLower(); return n.EndsWith(".sims3") ? n.Substring(0, n.Length - 6) : n; }
         public static bool There(string n) { return Files.ContainsKey(Bare(n)); }
         // EA's SaveFileNameExists: the listed names lose their extension, the asked name does not
@@ -69,7 +73,7 @@ namespace Ts3Fixes
         static List<ulong> sOut = new List<ulong>();
         static bool sLive = true;
         static bool CbLive() { return sLive; }
-        static bool SbBusy() { return sBusy; } static string SgSaveKind() { return "save"; }
+        static bool SbBusy() { return sBusy; } static string sKind = "save"; static string SgSaveKind() { return sKind; }
         // the claim region itself is DisposeSpread.cs's (run.ts): owned at every SaveOrig as the worker sees it, given back on every exit
         public static void AtSaveOrig() { ObjectGuid me = Simulator.CurrentTask; Simulator.CurrentTask = new ObjectGuid { Value = 999 }; Ok(SbLent(), "SaveName is owned while EA saves"); Simulator.CurrentTask = me; }
         public static void AtReturn() { Ok(!sSbHeld && sSbReal == null, "the separate save gives SaveName back"); }
@@ -82,11 +86,12 @@ namespace Ts3Fixes
         static List<ulong> SgOut() { return new List<ulong>(sOut); }
         static class CloudedIc   // the native copy: Saves\<name> to <name>.keep-*
         {
-            public static int Copies; public static bool Fail, RenameFail, Missing; public static string From, Bytes, Note = "", Line = ""; public static Action OnCarry;
+            public static int Copies; public static bool Fail, RenameFail, Missing; public static string From, Bytes, Note = "", Line = ""; public static Action OnCarry; public static bool MustBeNew, Taken;
             public static int KeepFrom(string n) { From = n; return 1; }
             public static int Carry(int op, uint a, uint b)
             {
                 if (Missing) throw new MissingMethodException();
+                if (op == 13) { if (a == 3) { MustBeNew = true; Taken = false; return 1; } return a == 4 && Taken ? 1 : 0; }   // the new name's arm and answer
                 if (op == 24)   // save-lost.txt
                 {
                     if (a == 0) { Line += (char)b; if (b == '\n') { Note += Line; Line = ""; } return 1; }
@@ -125,7 +130,17 @@ namespace Ts3Fixes
         {
             uint r = SbHead(name);
             if (r != 0) return r;
-            if (SepWorld.AnyWay) return 0;
+            if (sKind == CloudedSaveGuardCore.kMove) SaveRun.Cur.MoveBegin(Simulator.CurrentTask.Value);   // as SbRun; the hook has to clear it
+            if (SepWorld.AnyWay) return NewNameWrite(delegate
+            {
+                SepWorld.Writes.Add(CloudedSaveGuardCore.Bare(name));
+                bool must = CloudedIc.MustBeNew; CloudedIc.MustBeNew = false;
+                string key = CloudedSaveGuardCore.Bare(name).ToLower();
+                if (SepWorld.Race > 0 && !SepWorld.There(name)) { SepWorld.Race--; if (SepWorld.Unlisted) SepWorld.Folders.Add(key); else SepWorld.Files[key] = "other"; }
+                if (must && (SepWorld.There(name) || SepWorld.Folders.Contains(key))) { CloudedIc.Taken = true; return 11; }   // native SaveInfoHook
+                if (SepWorld.Locked && SepWorld.There(name)) { SgNotWritten(); return 11; }
+                return 0;
+            });
             return sBusy || sOut.Count > 0 && CnThere(name) ? 11u : 0u;
         }
         static void Ok(bool ok, string n) { sN++; if (!ok) { sFails++; Console.WriteLine("FAIL sepsave: " + n); } }
@@ -252,6 +267,41 @@ namespace Ts3Fixes
             Sims3.Gameplay.GameStates.LoadFileName = null; sOut.Clear();
         }
 
+        // docs/12393: the old save can be neither copied nor renamed
+        static void LockedOld()
+        {
+            ulong task = Simulator.CurrentTask.Value;
+            Action<string> load = delegate(string kind) { New(""); CloudedSaveGuardCore.Separate = true; SepWorld.AfterAsk = null; SepWorld.Locked = true; SepWorld.Race = 0; SepWorld.Unlisted = false; SepWorld.Folders.Clear(); SepWorld.Writes.Clear(); sKind = kind; Sims3.Gameplay.GameStates.LoadFileName = "Old.sims3"; M.SaveName = "Old.sims3"; };   // Separate as ApplySeparateSave sets it
+            Func<string> wrote = delegate { return string.Join(",", SepWorld.Writes.ToArray()); };
+            Func<string, bool> other = delegate(string n) { return SepWorld.Files.ContainsKey(n) && SepWorld.Files[n] == "other"; };
+            load("save");
+            Ok(SepWorld.Save(false) && Kept && wrote() == "Old,Old - separate" && SepWorld.Files["old - separate"] == "new" && M.SaveName == "Old - separate.sims3", "locked old save: written under a new name, got " + wrote());
+            Ok(sNotice != null && sNotice.Contains("\"Old - separate\"") && !sNotice.Contains(kSgNotSaved), "locked old save: the notice names the new save, got " + sNotice);
+            SepWorld.Writes.Clear(); sNotice = null; SepWorld.Files["old - separate"] = "ours";
+            Ok(SepWorld.Save(false) && wrote() == "Old - separate,Old - separate 2" && SepWorld.Files["old - separate"] == "ours" && sNotice.Contains("\"Old - separate 2\""), "our own new save locked too: the next name, got " + wrote());
+            // the name is free at the check and there at the write
+            load("save"); SepWorld.Race = 1;
+            Ok(SepWorld.Save(false) && Kept && other("old - separate") && SepWorld.Files["old - separate 2"] == "new" && sNotice.Contains("\"Old - separate 2\""), "name taken before the write: the next one, got " + wrote());
+            load("save"); CloudedIc.Fail = true; sOut.Add(9); SepWorld.Race = 1;   // the first write is under a new name already
+            Ok(SepWorld.Save(false) && Kept && other("old - separate") && wrote() == "Old - separate,Old - separate 2" && SepWorld.Files["old - separate 2"] == "new", "copy first fails, its new name taken before the write: the next one, got " + wrote());
+            foreach (bool first in new bool[] { false, true })
+            {
+                load("save"); SepWorld.Race = 2; SepWorld.Unlisted = true; if (first) { CloudedIc.Fail = true; sOut.Add(9); }
+                Ok(SepWorld.Save(false) && Kept && wrote() == (first ? "" : "Old,") + "Old - separate,Old - separate 2,Old - separate 3" && SepWorld.Files["old - separate 3"] == "new", "taken by folders EA does not list: each name asked once, got " + wrote());
+            }
+            load("save"); SepWorld.Race = 9;
+            Ok(!SepWorld.Save(false) && Kept && SepWorld.Writes.Count == 4 && other("old - separate") && other("old - separate 3") && sNotice == CloudedSaveGuardCore.kSepFailed && M.SaveName == "Old.sims3", "every name taken: nothing written over, told, got " + wrote() + " " + sNotice);
+            // a town move: new name first, unsaved with the notice only if that fails
+            load(CloudedSaveGuardCore.kMove);
+            Ok(SepWorld.Save(false) && Kept && wrote() == "Old,Old - separate" && sNotice.Contains("\"Old - separate\"") && !SaveRun.MoveTake(Simulator.CurrentTask.Value), "town move, locked old save: saved under a new name and it goes on, got " + wrote());
+            load(CloudedSaveGuardCore.kMove); SepWorld.Race = 9;
+            Ok(!SepWorld.Save(false) && Kept && SepWorld.Writes.Count == 4 && sNotice == CloudedSaveGuardCore.kSepFailed && !SaveRun.MoveTake(Simulator.CurrentTask.Value), "town move, no new name either: goes on unsaved, told, the old save untouched");
+            // no SaveHook around the write (another mod's direct SaveGame): no retry, so told
+            load("save"); SaveRun.Cur = new SaveRun(); Simulator.CurrentTask.Value = 77; SgNotWritten();
+            Ok(sNotice == kSgNotSaved && !SaveRun.Cur.sSgKeepOld, "direct SaveGame: told it is not saved");
+            Simulator.CurrentTask.Value = task; SepWorld.Locked = false; SepWorld.Race = 0; sKind = "save"; SaveRun.Cur = new SaveRun(); Sims3.Gameplay.GameStates.LoadFileName = null; New("");
+        }
+
         static bool Kept { get { return SepWorld.Files.ContainsKey("old") && SepWorld.Files["old"] == "old"; } }
 
         static int Main()
@@ -348,6 +398,7 @@ namespace Ts3Fixes
             New("lot"); late("kept file", true, delegate { SepWorld.InSync = delegate { mover(); SepWorld.WriteFails = true; }; });
             New("lot"); late("hung in the second write", true, delegate { SepWorld.InSync = delegate { SepWorld.InSync = delegate { mover(); SepWorld.WriteFails = true; }; }; });
             CopyFirst();
+            LockedOld();
             Instantiator.kCloudedSeparateSave = false; CloudedSaveGuardCore.Separate = false; ApplySeparateSave();
             Ok(CloudedSaveGuardCore.Separate, "switch off, save guard armed: a new name is still possible");
             sCbSaveHooked = false; CloudedSaveGuardCore.Separate = false; ApplySeparateSave(); Ok(!CloudedSaveGuardCore.Separate, "switch off, no save guard: not installed");

@@ -295,6 +295,20 @@ namespace Ts3Fixes
         {
             Reset(); Notices.Clear(); CloudedIc.Backstop = -2; SaveRun.Cur.sSgKeepOld = false; SgKeepWrite(false, "save", W0); Ok(NewNameOrTold(), "backstop: an unwritten save gets a new name, else is told");
             Reset(); Notices.Clear(); CloudedIc.Backstop = 3; SgKeepWrite(false, "save", W0); Ok(SaveRun.Cur.sSgCopied && Notices.Contains(SgRenamed(sSgName + ".sims3")), "backstop: a set aside is told"); CloudedIc.Backstop = 0;
+            // docs/12393: with SaveHook over the save each "not written" asks for its retry under a new name and says nothing; without it the player is told
+            foreach (bool hook in new bool[] { true, false }) foreach (string way in new string[] { "backstop", "no copy", "native", "move" })
+            {
+                Reset(); RuleReset(); SgShortReset(); SaveRun.MoveReset(); SaveRun.Cur = new SaveRun(); sSgName = "town"; CloudedSaveGuardCore.Separate = true; Notices.Clear();
+                if (hook) SaveRun.SepBegin(5);
+                SaveRun.Cur.SepJoin(5);
+                string kind = way == "move" ? CloudedSaveGuardCore.kMove : "save";
+                if (way == "backstop") CloudedIc.Backstop = -2;
+                else { Rows.Add(10); sSgKeepOut.Add(10); if (way == "no copy") { CloudedIc.Armed = 0; CloudedIc.CopyNow = CloudedIc.AsideNow = -1; } else CloudedIc.KeepRes = -2; }
+                SgKeepWrite(false, kind, delegate { return 11u; });
+                Ok(SaveRun.Cur.sSgKeepOld == hook && Told("Not saved under this name") == !hook, "not written, " + way + ", SaveHook " + hook + ": " + (hook ? "new name" : "told"));
+                CloudedIc.Backstop = 0; CloudedIc.Armed = CloudedIc.KeepRes = 1; CloudedIc.CopyNow = 1; CloudedIc.AsideNow = 1;
+            }
+            SaveRun.MoveReset(); SaveRun.Cur = new SaveRun(); Reset(); RuleReset(); SgShortReset(); CloudedSaveGuardCore.Separate = false;
         }
 
         static void ReleaseSettings()

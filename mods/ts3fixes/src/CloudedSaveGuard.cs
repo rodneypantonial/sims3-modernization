@@ -474,6 +474,7 @@ namespace Ts3Fixes
         // With no SaveHook to follow (direct SaveGame, world change) the player is told it is not saved.
         static void SgNotWritten()
         {
+            // mutant: ["a save not written asks for no new name", "MovingWorldName)) SaveRun.Cur.sSgKeepOld = true;", "MovingWorldName)) { }"]
             if (CloudedSaveGuardCore.Separate && SaveRun.SepHas(Simulator.CurrentTask.Value) && !SbLate() && !CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) SaveRun.Cur.sSgKeepOld = true;
             else SgSay(kSgNotSaved);
         }
@@ -1294,6 +1295,7 @@ namespace Ts3Fixes
             uint w;
             // a new name: native refuses at the write itself if its folder is there, listed or not
             bool fresh = SaveRun.Cur.sSgFresh;
+            // mutant: ["a new name is written with no check at the write", "if (fresh) try { CloudedIc.Carry(13, 3, 0); }", "if (false) try { CloudedIc.Carry(13, 3, 0); }"]
             if (fresh) try { CloudedIc.Carry(13, 3, 0); } catch (Exception x) { SgThrew(0, "new name arm", x); }
             try { w = ea(); } finally { SaveRun.Cur.sSgArmed = false; }
             // mutant: ["a taken name is not tried again", "SaveRun.Cur.sSgTaken = SaveRun.Cur.sSgKeepOld = true;", ""]

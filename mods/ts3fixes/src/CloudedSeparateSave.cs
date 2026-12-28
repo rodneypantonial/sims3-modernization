@@ -282,6 +282,7 @@ namespace Ts3Fixes
                         // mutant: ["a failed copy still writes the old name", "else if (copy < 0) fresh", "else if (false) fresh"]
                         else if (copy < 0) fresh = CloudedSaveGuardCore.SepName(over, CnThere);
                         SaveRun.SepCopy(task, copy == 1 || fresh != null, fresh != null);
+                        // mutant: ["the first new name is not checked at the write", "if (fresh != null && fresh != sSgOurs) SaveRun.SepFresh(task);", ""]
                         if (fresh != null && fresh != sSgOurs) SaveRun.SepFresh(task);
                         // mutant: ["a late owner renames under the newer save", "if (SbLate()) return false;", ""]
                         if (SbLate()) SbTellLate();
@@ -340,9 +341,12 @@ namespace Ts3Fixes
                 bool move = SgSaveKind() == CloudedSaveGuardCore.kMove;
                 // never the name that was just refused, nor one found taken at its write
                 List<string> tried = new List<string>();
+                // mutant: ["the first taken name is tried again", "if (run.sSgTaken && fresh != null) tried.Add(fresh);", ""]
                 if (run.sSgTaken && fresh != null) tried.Add(fresh);
+                // mutant: ["our own refused save is written again", "bool reuse = !SgSameName(fresh, sSgOurs) && !SgSameName(from, sSgOurs);", "bool reuse = true;"]
                 bool reuse = !SgSameName(fresh, sSgOurs) && !SgSameName(from, sSgOurs);
                 // shortcut: 3 taken names in a row give up; SepName itself has 99
+                // mutant: ["one taken name ends the retry", "i < 3; i++)", "i < 1; i++)"]
                 for (int i = 0; i < 3; i++)
                 {
                     name = null;
@@ -356,6 +360,7 @@ namespace Ts3Fixes
                     {
                         SaveRun.SepBegin(task);
                         SaveRun.SepCopy(task, true, true);
+                        // mutant: ["the retry's new name is not checked at the write", "if (!SgSameName(name, sSgOurs)) SaveRun.SepFresh(task);", ""]
                         if (!SgSameName(name, sSgOurs)) SaveRun.SepFresh(task);
                         SaveRun.SepSaid(task, run.sSgSaid);
                         SbSet(m, name + ".sims3");   // as EA's own Save As sets it
@@ -363,6 +368,7 @@ namespace Ts3Fixes
                     }
                     finally { second = SaveRun.SepTake(task); if (!saved && !SbLate()) m.SaveName = SepKept.Restore(old); }
                     if (saved || SbLate() || second == null || !second.sSgTaken) break;
+                    // mutant: ["a name just found taken is tried again", "tried.Add(name);", ";"]
                     tried.Add(name);
                 }
                 // mutant: ["a move stays cancelled after its save under a new name", "if (move) SaveRun.MoveTake(task);", ""]

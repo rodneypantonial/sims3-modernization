@@ -31,7 +31,11 @@ const copied = src('CloudedSaveGuard.cs').match(/^ *static readonly Dictionary<u
 if (!copied) throw new Error('SepSaveTest: SgMarkCopied not found');
 const say = src('CloudedSaveGuard.cs').match(/^ *static void SgSay\([^]*?^ {8}\}$/m);
 if (!say) throw new Error('SepSaveTest: SgSay not found');
-sep += `\nnamespace Ts3Fixes { public static partial class Fixes {\n${copied[0]}\n${say[0]}\n} }\n`;
+const notWritten = src('CloudedSaveGuard.cs').match(/^ *static void SgNotWritten\([^]*?^ {8}\}$/m), notSaved = src('CloudedSaveGuard.cs').match(/^ *const string kSgNotSaved = [^\n]*$/m);
+// SgKeepWrite's write under a new name: arm, write, "was it taken?"
+const newName = src('CloudedSaveGuard.cs').match(/^ *bool fresh = SaveRun\.Cur\.sSgFresh;\n[^]*?"new name result", x\); \}$/m);
+if (!notWritten || !notSaved || !newName) throw new Error('SepSaveTest: SgNotWritten or the new name write not found');
+sep += `\nnamespace Ts3Fixes { public static partial class Fixes {\n${copied[0]}\n${say[0]}\n${notSaved[0]}\n${notWritten[0]}\nstatic void SgThrew(ulong id, string what, Exception x) { }\nstatic uint NewNameWrite(Func<uint> ea) { uint w;\n${newName[0]}\nreturn w; }\n} }\n`;
 const head = src('CloudedSaveBarrier.cs').match(/static uint SbRun\([^]*?(SaveRun run = SaveRun\.Cur = new SaveRun\(\);[^]*?)CnApply\(name \?\? last, gone\);/);
 if (!head) throw new Error('SepSaveTest: head of SbRun not found');
 const sweep = src('CloudedSaveBarrier.cs').match(/^ *static bool sSbIdle;[^]*?static void SbSweep\(int now\)[^]*?^ {8}\}$/m);

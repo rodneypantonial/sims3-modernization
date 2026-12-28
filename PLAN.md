@@ -1,5 +1,6 @@
 - 2026-12-28 (branch `bugfix/save-separate-1228`, NOT RUN in game, not merged): a locked old save is now written under a new
-  free name, town move too (docs/12393, handoff `docs/handoff/save-separate-1228.md`). New-path tests and direct SaveGame retry open.
+  free name, town move too (docs/12393, handoff `docs/handoff/save-separate-1228.md`). Managed tests for the
+  new paths added (10 of 10 mutants killed); native selftest of op 13 id 3 / 4 and the direct SaveGame retry open.
 - 2026-12-28 (branch `bugfix/saverun-frames-1228`, NOT RUN in game, not merged): no type of ours in the frames of SaveRun sleeps, `UfLeave`, `UfPre`, `UfArrive` and HgrAfterGoHome that can be saved asleep (the type name went into the save). Route planning methods not touched (Rodney has not decided). docs/handoff/saverun-frames-1228.md.
 - 2026-12-28 (branch `bugfix/clouding-noempty-on-step4-1228` on copy-first-save-1227, NOT RUN in game, not merged): **no empty lot in a save, on step 4** (docs/1072): `kCloudedNoEmptyLot` (ON), bare re-cloud pick skips a marked lot, kept-page log. The fault needs clouding on and `kCloudedSaveComplete=False`; step 4 ships True, v0.3.6 and v0.3.7 ship clouding off.
 - 2026-12-28 (branch `bugfix/lot-repair-followup-1228`, NOT RUN in game): lot repair retry counting fixed (docs/1074 "Retry counting"); merged into merge/clouding-release-1228 after `feature/lot-repair-page-1228`.
