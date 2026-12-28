@@ -66,7 +66,7 @@ namespace Ts3Fixes
         static List<ResortWorker> RsfServices()
         {
             List<ResortWorker> r = new List<ResortWorker>();
-            if (Service.AllServices != null) foreach (Service s in Service.AllServices) { ResortWorker w = s as ResortWorker; if (w != null) r.Add(w); }
+            if (Services.AllServices != null) foreach (Service s in Services.AllServices) { ResortWorker w = s as ResortWorker; if (w != null) r.Add(w); }
             return r;
         }
 

@@ -44,7 +44,7 @@ At page-in `RegisterObject` adds an empty record only if the key is missing. `En
 - EA detail: `FindAssignment` enumerates the records while the id overload removes one, so a removal there breaks off that pass (static reading). `RsfPageIn` removes outside the pass.
 - Switch `cloudedresortstaff` (`kCloudedResortStaff`), default on: it is a Clouding fix; off = EA's delete, the control arm. Session harness op `resort-staff` (next to `resort-own`) lists every record.
 - Selftest `node tools/selftest/resortstaff/run.ts --mutate`: 19 of 19 mutants killed.
-- Compile script, both versions: `_selftest-logs/resort-staff-1228-build.sh` in the worktree root folder. Result: COMPILE_RESULT
+- Compile script, both versions: `_selftest-logs/resort-staff-1228-build.sh` in the worktree root folder. Result: 1.67 and 1.69 both without compiler errors after the last code change.
 
 ## Static review and pre-mortem
 - Not checked: whether EA's pool clean-up (`CheckIfSimsShouldBeRemovedFromPool`, called by `ValidateWorkersInternal`) drops a hired Sim while the lot is out; then EA itself picks another Sim although the record is kept.
