@@ -122,9 +122,9 @@ namespace Ts3Fixes
 
         // harness op catchupplace:<item> (docs/403 §4.8 generic families): no shipped world holds these objects on a non-household lot, so the
         // repro buys one from the catalog onto the picked lot (refused on a household lot) and arms EA's own callback by hand as an
-        // AlwaysPersisted alarm (the alarm carry keeps it over the re-cloud). Test-only: only a harness step reaches it.
+        // AlwaysPersisted alarm (the alarm carry keeps it over the re-cloud); sunflower and junkpile keep the one EA arms itself. Test-only: only a harness step reaches it.
         static readonly string[][] kCpHints = {
-            new string[] { "junkpile", "junk" }, new string[] { "sunflower", "sunflower" }, new string[] { "tiberium", "tiberium" },
+            new string[] { "junkpile", "junkpile" }, new string[] { "sunflower", "sunflower" }, new string[] { "tiberium", "tiberium" },
             new string[] { "terrariumdirt", "terrarium" }, new string[] { "chocolatespoil", "chocolate" }, new string[] { "icecreamspoil", "icecream", "ice cream" },
             new string[] { "dishwasher", "dishwasher" }, new string[] { "clothesline", "clothesline", "clothes line" },
         };
@@ -134,6 +134,15 @@ namespace Ts3Fixes
             foreach (object[] row in CloudedCore.kEndStateItems) if ((string)row[0] == item) return (string)row[2];
             foreach (object[] row in CloudedCore.kProducerItems) if ((string)row[0] == item) return (string)row[2];
             return null;
+        }
+
+        // harness op catchupalarms:<item>, read-only: the item's alarms on the picked lot's own manager
+        static string CpAlarms(string item)
+        {
+            Lot l = sCxPick != 0 ? LotManager.GetLot(sCxPick) : null;
+            string r = "clouded-catchup: alarms item=" + item + " lot=" + (l == null ? "none" : "0x" + sCxPick.ToString("X16") + " alarms=" + CxItemAlarms(l, item));
+            DiagLine(r);
+            return r;
         }
 
         static string CpPlace(string item)
@@ -154,7 +163,8 @@ namespace Ts3Fixes
                 string made = "none";
                 try
                 {
-                    foreach (object po in UserToolUtils.GetObjectProductListFiltered(3221225471u, 4026531839u, ulong.MaxValue, ulong.MaxValue, ulong.MaxValue, 0, uint.MaxValue, 0, 0))
+                    // all buy categories: junk piles are debug-only (bit 30)
+                    foreach (object po in UserToolUtils.GetObjectProductListFiltered(uint.MaxValue, 4026531839u, ulong.MaxValue, ulong.MaxValue, ulong.MaxValue, 0, uint.MaxValue, 0, 0))
                     {
                         BuildBuyProduct p = po as BuildBuyProduct;
                         string n = p == null ? null : ((p.ObjectInstanceName ?? "") + " " + (p.CatalogName ?? "")).ToLowerInvariant();
@@ -181,16 +191,19 @@ namespace Ts3Fixes
                         bool placed = GlobalFunctions.FindGoodLocationNearby(o, ref pos, ref fwd) && LotManager.GetLotAtPoint(pos) == l;
                         MethodInfo m = null;
                         for (Type t = o.GetType(); t != null && m == null; t = t.BaseType) m = t.GetMethod(mn, kCeAll | BindingFlags.DeclaredOnly, null, Type.EmptyTypes, null);
-                        bool armed = false;
+                        // docs/handoff/clouding-b2-producers-1219.md: EA arms these two itself in OnCreation and moves the alarm to the lot; a second one would fake the count
+                        bool eaArmed = item == "sunflower" || item == "junkpile";
+                        string armed = "False";
                         if (placed)
                         {
                             o.SetPosition(pos); o.SetForward(fwd); o.AddToWorld();
-                            if (m != null)
+                            if (eaArmed) armed = "ea";   // read later with catchupalarms:<item>, once the lot change is handled
+                            else if (m != null)
                             {
                                 AlarmTimerCallback cb = (AlarmTimerCallback)Fixes.Bind(typeof(AlarmTimerCallback), o, m);
                                 if (item == "terrariumdirt") o.AddAlarmRepeating(1f, TimeUnit.Hours, cb, 1f, TimeUnit.Hours, "ts3fixes catchupplace", AlarmType.AlwaysPersisted);
                                 else o.AddAlarm(1f, TimeUnit.Hours, cb, "ts3fixes catchupplace", AlarmType.AlwaysPersisted);
-                                armed = true;
+                                armed = "True";
                             }
                         }
                         else o.Destroy();
