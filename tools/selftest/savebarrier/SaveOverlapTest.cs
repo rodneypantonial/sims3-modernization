@@ -63,7 +63,7 @@ namespace Ts3Fixes
         static bool ShortcutOn(string s) { return s == "cloudedcarrysave"; }
         static bool CslNative() { return true; }
         static bool ThOn() { return true; }
-        static bool ThTry(string kind) { return sHoldStuck != sRunning; }
+        static bool ThTry(string kind) { return sHoldStuck != sRunning; }   // the real one never fails: a false here proves no move is stopped on it
         static void ShortcutLog(string s) { }
         static void DiagLine(string s) { if (s.StartsWith("save-report:")) sReport[sRunning] = s; }
         static void SgNotice(string s) { sNotices.Add(s); }
@@ -247,9 +247,10 @@ namespace Ts3Fixes
             {
                 World("two town moves, A " + (aFails ? "throws" : "is written")); if (aFails) sThrowAt = "A";
                 a = Start("A", false, m); sHoldStuck = "B"; b = Start("B", false, m);
-                Resume(a);   // ends while B's caller still shows EA's error
-                Check("B refused", b.Result == 11);
-                Check("B's move is stopped", SaveRun.MoveTake('B'));
+                Resume(a);
+                Resume(b);
+                Check("B written", b.Result == 0 && sWritten.Contains("B"));
+                Check("B's move goes on", !SaveRun.MoveTake('B'));
                 Is("A's move is stopped", SaveRun.MoveTake('A').ToString(), aFails.ToString());
                 Check("read once", !SaveRun.MoveTake('B'));
             }
