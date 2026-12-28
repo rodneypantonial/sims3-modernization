@@ -9,8 +9,9 @@ Branch `feature/lot-repair-page-1228`. Selftests only, NOT RUN in game. Switch `
    counts as damaged. On a first vacation arrival the trip's page history is carried (`IsTravelling` alone).
    An older page that is locked or unreadable at the switch or at the load is retried on the page-in backoff, at most 6
    times; a bad one is passed over for the next older page.
-2. Household lot, selected Sim on it, unknown lot, held urns: notice only, pages kept (`RepairGate`; judged in the scan and again
-   before the switch).
+2. Household lot, a lot an exempt Sim (household, selected, unknown scope) lives on, held urns: notice only, pages kept
+   (`RepairGate`; judged in the scan and again before the switch). An exempt Sim only passing, or the lot or active household
+   not there: wait, the try is not used up.
 3. Otherwise native op 26 is asked about the current page. Only "read whole and damaged" (-3) is passed over; unreadable or
    missing is not.
 4. Op 26 then switches that one page-in to the newest good page below the row's generation. The row is never changed; any
