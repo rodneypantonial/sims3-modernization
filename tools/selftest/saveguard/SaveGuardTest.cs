@@ -47,12 +47,13 @@ namespace Ts3Fixes
         public static int FromOk = 1; public static string From;   // the save named for a travel save's copy
         public static int KeepFrom(string s) { From = s; return FromOk; }
         public static int Refusals;   // op 14: -1 = a native without the strict arm
+        public static int Back;   // op 25: what the native backstop did at this write (3 renamed, -2 not written)
         public static int Armed = 1, KeepRes = 1;   // native's answers to the full copy: op 12 (armed), op 13 (result)
         public static int Disarmed;   // op 13 id 1
         public static uint Strict;   // lo of the last arm (1 = a failed copy refuses)
         public static List<string> Marks = new List<string>(); public static int Copies, CopyNow = -1, Asides, AsideNow = -1;   // ops 19-21, 25
         public static int Kept; public static int Backstop;   // op 28: what native's backstop did (3 = set aside, -2 = not written)
-        public static int Carry(int op, uint lo, uint hi) { if (op == 20 || op == 21) { Marks.Add((op == 20 ? "+" : "-") + lo); return 1; } if (op == 25) { Asides++; return AsideNow; } if (op == 19) { Copies++; return CopyNow; } if (op == 28) return Backstop; if (op == 26) { int k = Kept; if (lo == 0 || k == lo) Kept = 0; return lo == 0 ? k : 0; } if (op != 14) Fixes.Order.Add("carry" + op); if (op == 12) Strict = lo; if (op == 13 && lo == 1) { Disarmed++; return 0; } return op == 12 ? Armed : op == 13 ? KeepRes : op == 14 ? Refusals : op == 15 ? ListArm(lo) : op == 16 ? ListRes : -1; }
+        public static int Carry(int op, uint lo, uint hi) { if (op == 20 || op == 21) { Marks.Add((op == 20 ? "+" : "-") + lo); return 1; } if (op == 25) { Asides++; return AsideNow; } if (op == 19) { Copies++; return CopyNow; } if (op == 28) return Backstop; if (op == 26) { int k = Kept; if (lo == 0 || k == lo) Kept = 0; return lo == 0 ? k : 0; } if (op == 25) { int b = Back; Back = 0; return b; } if (op != 14) Fixes.Order.Add("carry" + op); if (op == 12) Strict = lo; if (op == 13 && lo == 1) { Disarmed++; return 0; } return op == 12 ? Armed : op == 13 ? KeepRes : op == 14 ? Refusals : op == 15 ? ListArm(lo) : op == 16 ? ListRes : -1; }
         public static int ListArmed = 1, ListRes = 1; public static uint ListStrict;   // the list of clouded lots: op 15 (armed), op 16 (result)
         static int ListArm(uint lo) { ListStrict = lo; return ListArmed; }
         public static bool Skip; public static int Reserve(int op, uint lo, uint hi) { return op == 15 && Skip ? 1 : 0; }
@@ -757,6 +758,12 @@ namespace Ts3Fixes
             Reset(); SgShortReset(); SgJudge(K(10, 3), src, null, 0); SgBegin(); SgRefuse(false, CloudedSaveGuardCore.kMove); CloudedIc.KeepRes = -2; Notices.Clear();
             Ok(SgKeepWrite(false, CloudedSaveGuardCore.kMove, delegate { return 11u; }) == 11 && CloudedIc.Strict == 0 && NewNameOrTold(), "town move, nor set aside: not written, new name else told");
             CloudedIc.KeepRes = 1;
+            // the backstop's own arm (nothing managed to warn of): its answer is read and told, on both write paths
+            Reset(); SgShortReset(); SgBegin(); Notices.Clear(); CloudedIc.Back = -2; int b0 = sC[9581];
+            Ok(SgKeepWrite(false, "save", delegate { return 11u; }) == 11 && Told("was not changed") && sC[9581] == b0 + 1 && CloudedIc.Back == 0, "backstop, not written: told and counted");
+            Reset(); SgShortReset(); SgBegin(); Notices.Clear(); CloudedIc.Back = 3; Ok(SgKeepWrite(false, "save", ea) == 0 && Told("renamed instead") && SaveRun.Cur.sSgCopied, "backstop, set aside: told");
+            Reset(); SgShortReset(); SgJudge(K(10, 3), src, null, 0); SgBegin(); SgRefuse(false, CloudedSaveGuardCore.kMove); Notices.Clear(); CloudedIc.Back = -2; b0 = sC[9581]; SgKeepWrite(false, CloudedSaveGuardCore.kMove, delegate { return 11u; });
+            Ok(sC[9581] == b0 + 1 && Told("was not changed"), "backstop after a listed write: told");
             // a throw between the arm and EA's save: the next run disarms
             Reset(); SgShortReset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save"); Order.Clear();
             bool threw = false; try { SgKeepWrite(false, "save", delegate { throw new InvalidOperationException(); }); } catch (InvalidOperationException) { threw = true; }
@@ -847,6 +854,7 @@ namespace Ts3Fixes
             SgManifestTell(); SgManifestTell(); Ok(Notices.Count == 1 && Notices[0].Contains("Some of these lots may come up empty when this save is loaded: L2. A full copy"), "list b: told once, the lots named");
             // the barrier's head: the SaveHook's run is joined by the write's own
             Action hooked = delegate { SaveRun.MoveReset(); SaveRun.SepBegin(5); SaveRun.Cur = new SaveRun(); SaveRun.Cur.SepJoin(5); sSgName = "town"; Notices.Clear(); Order.Clear(); locked = 9; };
+            hooked(); bool follows = SgNewNameFollows("save"); SaveRun.Cur.sSgNewName = true; Ok(follows && !SgNewNameFollows("save"), "the write under the new name has no further new name to come");
             hooked(); CloudedIc.CopyNow = -1;
             Ok(SgManifestWrite(false, "save", disk) == 11 && !Order.Contains("write") && SaveRun.Cur.sSgKeepOld, "list c: no copy, the old save is not written over; SaveHook takes a new name");
             SgManifestTell(); Ok(Notices.Count == 0, "list c: the new-name path speaks, not a list notice");

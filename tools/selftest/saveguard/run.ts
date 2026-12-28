@@ -35,7 +35,9 @@ const notWritten = src('CloudedSaveGuard.cs').match(/^ *static void SgNotWritten
 // SgKeepWrite's write under a new name: arm, write, "was it taken?"
 const newName = src('CloudedSaveGuard.cs').match(/^ *bool fresh = SaveRun\.Cur\.sSgFresh;\n[^]*?"new name result", x\); \}$/m);
 if (!notWritten || !notSaved || !newName) throw new Error('SepSaveTest: SgNotWritten or the new name write not found');
-sep += `\nnamespace Ts3Fixes { public static partial class Fixes {\n${copied[0]}\n${say[0]}\n${notSaved[0]}\n${notWritten[0]}\nstatic void SgThrew(ulong id, string what, Exception x) { }\nstatic uint NewNameWrite(Func<uint> ea) { uint w;\n${newName[0]}\nreturn w; }\n} }\n`;
+const keep = src('CloudedSaveGuard.cs').match(/^ *static int SbKeepOld\([^]*?^ {8}\}\n\n *static string SgRenamed\([^\n]*$/m);
+if (!keep) throw new Error('SepSaveTest: SbKeepOld not found');
+sep += `\nnamespace Ts3Fixes { public static partial class Fixes {\n${copied[0]}\n${say[0]}\n${keep[0]}\n${notSaved[0]}\n${notWritten[0]}\nstatic void SgThrew(ulong id, string what, Exception x) { }\nstatic uint NewNameWrite(Func<uint> ea) { uint w;\n${newName[0]}\nreturn w; }\n} }\n`;
 const head = src('CloudedSaveBarrier.cs').match(/static uint SbRun\([^]*?(SaveRun run = SaveRun\.Cur = new SaveRun\(\);[^]*?)CnApply\(name \?\? last, gone\);/);
 if (!head) throw new Error('SepSaveTest: head of SbRun not found');
 const sweep = src('CloudedSaveBarrier.cs').match(/^ *static bool sSbIdle;[^]*?static void SbSweep\(int now\)[^]*?^ {8}\}$/m);
@@ -64,7 +66,7 @@ const shape: [string, boolean][] = [
   ['born / deferred page-in judged in CbFinish after the set-piece pairing', /int paired = CbPageInMovieSetPaired\(id, st\);[^\n]*\n\s*SgJudge\(k, null, st, paired\);/.test(born)],
   ['re-cloud judged in RcFinish after the boat filter, before the late kills', /static void RcFinish\((?:(?!\n        static )[^])*?HsSkip\(k\.Id\)(?:(?!\n        static )[^])*?SgJudge\(k, r\.Census, null, 0\);(?:(?!\n        static )[^])*?FpoKillAfterPageIn\(/.test(rc)],
   ['retry runs in the settle pass, the judging in the write', /work \+= SgRetry\(travel, paged\);/.test(sb) && /if \(CbLive\(\)\) SgWriteJudge\(travel, kind, notSettled\);/.test(sb)],
-  ['the list of clouded lots: around every write, told once after the second one', /SgWriteJudge\(travel, kind, notSettled\); if \(\(warn != null \|\| kept\) && kind != CloudedSaveGuardCore\.kHold\) \{ copied = SbCopyOld\(travel\); if \(blocked = copied == -1 && !travel\) \{ SgNotWritten\(\); return 11; \} \} return SgKeepWrite\(travel, kind, delegate \{ return SgManifestWrite\(travel, kind, /.test(sb) && /static uint SbRunRedo\([^\n]*\n\s*\{\s*try \{ return SbRunTwice\(travel, kind, write, own\); \}\s*finally \{ SgManifestTell\(\); \}/.test(sb) && count(/\bSgManifestTell\(\)/g) === 2],
+  ['the list of clouded lots: around every write, told once after the second one', /SgWriteJudge\(travel, kind, notSettled\); if \(\(warn != null \|\| kept\) && kind != CloudedSaveGuardCore\.kHold\) \{ copied = SbCopyOld\(travel\); if \(blocked = copied == -1 && !travel && CbLive\(\) && sSgName\.Length > 0 && !CloudedSaveGuardCore\.TargetGone\) \{ SgNotWritten\(\); return 11; \} \} return SgKeepWrite\(travel, kind, delegate \{ return SgManifestWrite\(travel, kind, /.test(sb) && /static uint SbRunRedo\([^\n]*\n\s*\{\s*try \{ return SbRunTwice\(travel, kind, write, own\); \}\s*finally \{ SgManifestTell\(\); \}/.test(sb) && count(/\bSgManifestTell\(\)/g) === 2],
   ['a deferred row is known after its row ended', /k\.Flags = CloudedIc\.Expect\(Lo\(id\), Hi\(id\), 3\); k\.Defer = CslDeferred\(id\);/.test(born)],
   ['every save run starts disarmed', /out int broke\)\n\s*\{\s*carried = 0; broke = -1;\s*SgDisarm\(\);/.test(sb)],
   ['the saved census is kept before RcSaveBegin clears it', sb.indexOf('sSgSaved = rcSaved;') > 0 && sb.indexOf('sSgSaved = rcSaved;') < sb.indexOf('RcSaveBegin();')],

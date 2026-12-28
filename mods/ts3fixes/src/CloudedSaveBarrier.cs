@@ -654,7 +654,7 @@ namespace Ts3Fixes
             SaveBarrierCore.Write linked = ea;
             if (go) ea = delegate { int res = 0; try { return sCn.GoRun(sCnLostNow, sCnName, CnCarry(), delegate { return linked(); }, out res); } finally { sCnGoRes = res; } };
             // hh-allow: docs/1024 "Save write gate": writes the whole save, exempts no Sim
-            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive()) SgWriteJudge(travel, kind, notSettled); if ((warn != null || kept) && kind != CloudedSaveGuardCore.kHold) { copied = SbCopyOld(travel); if (blocked = copied == -1 && !travel) { SgNotWritten(); return 11; } } return SgKeepWrite(travel, kind, delegate { return SgManifestWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
+            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive()) SgWriteJudge(travel, kind, notSettled); if ((warn != null || kept) && kind != CloudedSaveGuardCore.kHold) { copied = SbCopyOld(travel); if (blocked = copied == -1 && !travel && CbLive() && sSgName.Length > 0 && !CloudedSaveGuardCore.TargetGone) { SgNotWritten(); return 11; } } return SgKeepWrite(travel, kind, delegate { return SgManifestWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
             // never SgKeepWrite: it would write the save without the Sim
             if (copy) write = delegate { asked = true; if (!CbLive()) return 11; RsSaveCheck(); SgWriteJudge(travel, kind, notSettled); return CnCopy(ea); };
             uint r = 1;

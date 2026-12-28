@@ -2283,9 +2283,14 @@ static DWORD __fastcall FakeWrite(void*, void*, void*, int) {
     if (g_svTouch) {  // the old save changes while the worker copies it
         wchar_t p[MAX_PATH];
         swprintf_s(p, L"%s\\Saves\\Foo.sims3\\Meta.data", g_sv);
-        HANDLE h = CreateFileW(p, FILE_APPEND_DATA, 0, NULL, OPEN_EXISTING, 0, NULL);
-        DWORD n;
-        WriteFile(h, "x", 1, &n, NULL);
+        // The worker may have this file open (error 32): retry, a touch that silently fails leaves the save unchanged.
+        HANDLE h = INVALID_HANDLE_VALUE;
+        for (int i = 0; i < 5000 && h == INVALID_HANDLE_VALUE; i++) {
+            h = CreateFileW(p, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+            if (h == INVALID_HANDLE_VALUE) Sleep(1);
+        }
+        DWORD n = 0;
+        assert(h != INVALID_HANDLE_VALUE && WriteFile(h, "x", 1, &n, NULL) && n == 1);
         CloseHandle(h);
     }
     return 0;

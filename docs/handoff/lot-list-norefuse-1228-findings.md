@@ -132,3 +132,56 @@ Next, in order:
 6. Compile (1.67, EA 1.69, native), then saveaudit, savebarrier, householdexempt, saveguard, native selftest.
 
 The "double notice / second copy" item is in the save-keep-old join section, not among findings 3 and 4.
+
+## Backstop notice tested, finding 3 done (2026-12-28, stopped at context limit)
+
+- Done: `SgBackstopTell` covered in saveaudit (keep-travel, mutant killed) and saveguard (op 25 stub, 3 and -2). Barrier
+  anchors updated in saveaudit and saveguard. Finding 3: `SgNewNameFollows` is false under `sSgNewName`, with a test.
+- PASS: saveaudit (run before the finding 3 change, not rerun), saveguard 523/523, sepsave 1004, shape 41.
+  Native ASI built (`build/native/ts3native.asi`); its selftest stopped on `selftest.cpp` line 537 (g0w assert, likely
+  the load flake): rerun before trusting it, op 25 assert not proven.
+- householdexempt was running at handoff (`build/lot-list-norefuse-1228-he.log`). savebarrier not rerun.
+
+Next: finding 4; dead code (finding 5, stays unless its asserts go); 1.67 / EA 1.69 compile; native selftest,
+savebarrier, householdexempt, saveaudit; then selftest-all, builds.json, queue, PLAN.md, gate-check.
+
+## Finding 4 and dead code done (2026-12-28)
+
+- Finding 4 (3fad433eb): when the new-name retry fails too, `SgKeepFirst` copies the old save, or renames it when it cannot be
+  copied, then the save is written over the old name and told (`OverNotice`). Nothing is moved when EA itself refuses to save
+  or when neither copy nor rename works. Tests: `NewNameFails` in SepSaveTest.cs.
+- Dead code: `DsRefuseText` and `UnloadDesimCore.SaveRefuses` removed, with the source checks and mutant rows that only read them
+  (clearnpc, lostsim, unloaddesim). The text helpers it called (`OnceText`, `ShortText`, `RefuseText`, ...) now have tests only.
+- Native op 25, result 3 is NOT tested (-2 is). Tried: x.dat held open with FILE_SHARE_DELETE only, then `save(0, 0)` on the backstop arm; the
+  assert `g_swKeepRes == 3 && op 25 == 3, then 0` failed (setup or code, not known). Taken out again; native selftest not rerun after that.
+- Results: saveguard, saveaudit, lostsim, clearnpc, unloaddesim, householdexempt PASS; 1.67 and 1.69 compile. savebarrier exit 1: mutant "a new name
+  blocks the save" survives, its case never reaches the `TargetGone` test (needs the lost-Sim warning path with no file of that name).
+- g0w assert, selftest.cpp:537: depends on time. The 50 ms job must still run when `CallThunk` starts; a pause of more than
+  50 ms between the poll and the call breaks it [inferred from the test code].
+- Open: a plain save (not a kept name) whose copy failed and whose new-name write then fails is still not written, only told
+  (`kSepFailed`). A player's cancel of EA's disaster question reads the same there, so a rename would be wrong without a way
+  to tell them apart.
+- Join: `git merge-tree` against f52d3f56a conflicts in CloudedSaveGuardCore.cs, CloudedSeparateSave.cs, SaveGuardTest.cs
+  and SepSaveTest.cs.
+
+## Last three points (2026-12-28, stopped at context limit)
+
+- Op 25 result 3: the test setup was wrong. Windows refuses to rename a folder while a file in it is open, whatever the share mode (measured),
+  and the fake game save had no folder to write into. New setup: a name too long for `.part`. NOT proven: the native selftest stops earlier, at
+  selftest.cpp:2398 (`TestSaveWrite`, old save changed during the write), twice in a row; cause open, this lane did not touch that test.
+  A copy without `TestSaveWrite` stopped with C0000005 before any result (`build/lot-list-norefuse-1228-native3.log`).
+- savebarrier: the full run with the first version of the new case exits 1 (TargetGone mutant survived). With the final case the overlap base
+  passes and that mutant and both "first save with a lost Sim is refused" mutants are caught; the full run was not repeated.
+- Finding 4: 6 more mutant lines (CloudedSeparateSave.cs, CloudedSaveGuardCore.cs), not run.
+- Next: find why 2398 fails, native selftest to exit 0, full savebarrier, saveguard with its mutants.
+
+## selftest.cpp:2398 (2026-12-28, stopped for a quiet window)
+
+- Cause [verified, reproduced on run 20 of `--savew` in a scratch build]: the test's touch opened `Meta.data` with share mode 0
+  while the backup worker held it, got error 32 and ignored it. The old save never changed, so promoting the copy was right.
+  Test setup bug, no save harm. `savewrite.cpp` and `selftest.cpp` are the same at e50009445^ and 490e8d6cf.
+- Fix (setup only, assert unchanged): retry the open, require the write. Scratch loop: 166 passes, 0 fails.
+- C0000005 at 00AB1030 [verified by address and code]: without `TestSaveWrite`, `g_saveGameOrig` keeps the game address
+  `FUN_00AB1030` and `TestSaveFlush` calls it. Skipped setup, not a second fault.
+- One instrumented full selftest (without the fix, extra DBG print) ended `selftest ok`, exit 0.
+- Not done: `build.cmd` + full selftest on this commit (stopped part way), full savebarrier, selftest-all.

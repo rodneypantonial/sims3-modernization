@@ -216,7 +216,6 @@ static class UnloadDesimTest
             delegate (ulong id) { return id == 1 ? UnloadDesimCore.kRsUnsure : id == 2 ? UnloadDesimCore.kRsScope : reads++ == 0 ? UnloadDesimCore.kRsUnsure : UnloadDesimCore.kRsHasSim; },
             delegate (ulong id, int t) { madeIt = true; return true; });
         Eq(false, madeIt, "save unsure: not made"); Eq(1, su.Left, "save unsure: left over"); Eq(1ul, su.Lost[0], "save unsure: named"); Eq(2, su.Skip[UnloadDesimCore.kRsUnsure], "save unsure: counted");
-        Eq(true, UnloadDesimCore.SaveRefuses(false, su.Left > 0), "save unsure: game save refused");
         }
         {
         // A1: 1 made, 2 make gives no Sim, 3 make throws, 4 still doomed, 5 still fades, 6 NPC, 7 away, 8 the claim throws, 9 has its Sim
@@ -268,7 +267,6 @@ static class UnloadDesimTest
                     Eq(noHome && !hb ? 0 : 1, read, "household skip: switch off and no home reads nothing else" + w);
                 }
         // a trip or town move is written anyway, with the warning
-        Eq(false, UnloadDesimCore.SaveRefuses(true, true), "hhbodiless: a trip keeps saving");
         Eq(true, UnloadDesimCore.HbWarnText("Ann").Contains("Ann") && UnloadDesimCore.HbWarnText("Ann").Contains("saving anyway"), "hhbodiless: the warning names the Sim");
         Eq(true, UnloadDesimCore.HbRefuseText("Ann", true).Contains("previous save is intact"), "hhbodiless: intact is said");
         Eq(false, UnloadDesimCore.HbRefuseText("Ann", false).Contains("intact"), "hhbodiless: intact is not said without the file");
@@ -308,7 +306,6 @@ static class UnloadDesimTest
         Eq(UnloadDesimCore.kRsOdd, UnloadDesimCore.SaveDecide(false, false, false, false, true), "save: pool / role is EA's");
         Eq(true, UnloadDesimCore.SaveStepGoesOn(0, 0, 0, 0), "save step threw, nothing of ours: goes on");
         for (int i = 0; i < 4; i++) Eq(false, UnloadDesimCore.SaveStepGoesOn(i == 0 ? 1 : 0, i == 1 ? 1 : 0, i == 2 ? 1 : 0, i == 3 ? 1 : 0), "save step threw with claim kind " + i + ": refused");
-        Eq(true, UnloadDesimCore.SaveRefuses(false, true), "save: game save refused"); Eq(false, UnloadDesimCore.SaveRefuses(false, false), "save: fine"); Eq(false, UnloadDesimCore.SaveRefuses(true, true), "save: travel never refused");
         Eq(true, UnloadDesimCore.SaveResume(true, false, false, true, false), "resume: far"); Eq(true, UnloadDesimCore.SaveResume(true, false, false, false, true), "resume: home out");
         Eq(false, UnloadDesimCore.SaveResume(true, false, false, false, false), "resume: home in"); Eq(false, UnloadDesimCore.SaveResume(true, true, false, true, true), "resume: household");
         Eq(false, UnloadDesimCore.SaveResume(true, false, true, true, true), "resume: seen"); Eq(false, UnloadDesimCore.SaveResume(false, false, false, true, true), "resume: not our Sim");

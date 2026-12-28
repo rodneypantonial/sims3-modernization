@@ -390,7 +390,7 @@ namespace Ts3Fixes
         static string sRpNames { get { return SaveRun.Cur.sRpNames; } set { SaveRun.Cur.sRpNames = value; } }
         static bool sRpOldTold;   // once a process
 
-        // hhbodiless: repair, then reset after the old save is copied, else lost (DsRefuse refuses, or warns where EA ignores a refusal)
+        // hhbodiless: repair, then reset after the old save is copied, else lost (DsRefuse only tells)
         static List<ulong> HhbSave(Household act, Dictionary<ulong, DsRec> recs, ref string names)
         {
             List<ulong> lost = new List<ulong>();
@@ -1245,20 +1245,6 @@ namespace Ts3Fixes
         static int sCnGoRes { get { return SaveRun.Cur.sCnGoRes; } set { SaveRun.Cur.sCnGoRes = value; } }   // GoRun's answer; 0 = it did not run
         static List<ulong> sCnWarn { get { return SaveRun.Cur.sCnWarn; } set { SaveRun.Cur.sCnWarn = value; } }   // refused once now: warned after the player was told
         static List<ulong> sCnLostNow { get { return SaveRun.Cur.sCnLostNow; } set { SaveRun.Cur.sCnLostNow = value; } }   // who the go-on save is written without
-
-        // ask: the text may say that the next save removes the NPCs
-        static string DsRefuseText(string names, bool ask)
-        {
-            if (sLsFault.Fault) return LostSimCore.kCheckFailed;
-            if (sLsRefused != null) return sLsWarn != null ? LostSimCore.WarnText(sLsRefused) : LostSimCore.RefuseText(sLsRefused);
-            if (sCn.Broken != null) return ClearNpcCore.BrokenText();
-            if (sCnWarn != null || sCnGo) return ClearNpcCore.OnceText(names, sCnAsk, sCn.HasCopy, CnFileThere());
-            if (sRpWait.Count == 0 && sDsShortRefused.Count > 0) return sDsShortBusy ? ClearNpcCore.BusyText(names, CnFileThere()) : ClearNpcCore.ShortText(names, sDsShortLeft, CnFileThere());
-            // before the household text: a member with no home counts as lost there
-            if (sRpWait.Count > 0) return ClearNpcCore.RepairText(sRpNames, sCnAsk && sCn.HasCopy, sRpWait.Count == sCnNamed, CnFileThere());
-            if (sHhbNames.Length > 0) return sCnAsk ? UD.HbAskText(sHhbNames, sCn.HasCopy) : UD.HbRefuseText(sHhbNames, CnFileThere());
-            return sCn.RefuseText(sCnOver, sCnNamed, names, ask, CnOn());
-        }
 
         // EA ignores the result of this save (trip, town move, hold), so nothing is refused: notices only
         static void DsRefuse(string names)

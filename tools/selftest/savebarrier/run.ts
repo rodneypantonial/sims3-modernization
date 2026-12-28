@@ -151,6 +151,9 @@ const over: [string, string, string, string][] = [
   ['a move answer is read from the current save', 'core', 'return r.MoveCancel; }', 'return Cur.MoveCancel; }'],
   ['a move is not marked before the hold', 'sb', 'if (move) run.MoveBegin(Simulator.CurrentTask.Value);', ''],
   ['every save is marked as a move', 'sb', 'if (move) run.MoveBegin(', 'run.MoveBegin('],
+  ['no native blocks the save', 'sb', ' && CbLive() && sSgName', ' && sSgName'],
+  ['an empty name blocks the save', 'sb', ' && sSgName.Length > 0', ''],
+  ['a new name blocks the save', 'sb', ' && !CloudedSaveGuardCore.TargetGone', ''],
   ['a written move stays refused', 'sb', 'if (move) run.MoveCancel = r != 0;', ''],
   ['the move answer is read twice', 'core', 'sMoves.Remove(task); ', ''],
   ['TargetGone is one static for all saves', 'core', 'public static bool TargetGone { get { return SaveRun.Cur.TargetGone; } set { SaveRun.Cur.TargetGone = value; } }', 'public static bool TargetGone;'],
@@ -176,6 +179,8 @@ const over: [string, string, string, string][] = [
 ];
 over.push(
   ['a free new name is not used', 'sb', 'return !SaveRun.Cur.sSgNewName && SgNewNameFollows(kind);', 'return false;'],
+  ['the first save with a lost Sim is refused', 'sb', 'else if (!SbNameFree(kind)) { warn = noSim; copy = go = false; }', ''],
+  ['the first save with a lost Sim is refused, no new name asked', 'sb', 'SaveRun.Cur.sSgKeepOld = true;', ''],
   ['a failed copy is told as made', 'sb', 'return c == 1 ? " A safety', 'return c != 2 ? " A safety'],
   ['no older save is told as a failed copy', 'sb', 'c == 2 ? "" :', 'c == 3 ? "" :'],
 );

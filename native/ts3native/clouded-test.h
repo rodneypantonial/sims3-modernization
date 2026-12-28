@@ -1431,6 +1431,8 @@ static void TestClouded() {
                     const DWORD ir = skipInfo ? 0 : SaveInfoHook(NULL, NULL, pg, 0, travelSave);
                     // as the game (0xAB1338): the backup step runs before the copy when the target has a .nhd; its 0 ends the save, target untouched
                     const bool go = ir != SW_KEEP_REFUSED && (!to || (travelSave & 0xFF) || GetFileAttributesW(to) == INVALID_FILE_ATTRIBUTES || (SaveBackupHook(NULL, NULL, L"t") & 0xFF));
+                    wchar_t up[MAX_PATH] = L"";
+                    if (put && to && go) WCpy(up, to), CutLast(up), CreateDirectoryW(up, NULL);  // a save set aside left no folder: the game makes it
                     if (put && to && go) assert(ClWriteAll(to, put, (DWORD)strlen(put)));
                     memset(pg, 0, 0x1000);
                     return gameR;
@@ -1751,6 +1753,16 @@ static void TestClouded() {
                             assert(ClCarryImpl(26, 3) == 0 && ClCarryImpl(26, 0) == 4 && ClCarryImpl(26, 0) == 0);
                             g_swKept = was;
                         }
+                        assert(ClCarryImpl(25, 0) == -2 && ClCarryImpl(25, 0) == 0);  // ts3fixes hears of it, once
+                        // set aside: a name that fits in the copy's folder but not in its .part, so the copy fails. No handle may be open in
+                        // the save here: Windows then refuses to rename its folder, whatever the share mode
+                        wchar_t deep[MAX_PATH];
+                        wcscpy_s(deep, sv), wcscat_s(deep, L"\\");
+                        while (wcslen(deep) < 235) wcscat_s(deep, L"n");
+                        assert(ClWriteAll(kn, "old save", 8) && ClWriteAll(deep, "x", 1)), g_rkOutN = 1;
+                        save(0, 0), assert(g_swKeepRes == 3 && oldIs("new save") && GetFileAttributesW(deep) == INVALID_FILE_ATTRIBUTES && copies() == 1);
+                        assert(ClCarryImpl(25, 0) == 3 && ClCarryImpl(25, 0) == 0);  // told, once
+                        assert(ClWriteAll(kn, "old save", 8)), g_rkOutN = 1;
                         save(1, 0), assert(oldIs("new save"));  // a trip is never refused
                         wcscpy_s(g_rkFor, kn), g_rkUnsafe = true, g_swKeepName[0] = 0;
                         assert(RkSaveBackstop(true) == 1 && wcsstr(g_swKeepName, L".sims3") && !wcschr(g_swKeepName, L'\\'));  // a trip names its own copy source

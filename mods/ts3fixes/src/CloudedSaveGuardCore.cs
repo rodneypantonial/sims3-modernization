@@ -128,12 +128,12 @@ namespace Ts3Fixes
         public bool sSgWrite;
         static readonly Dictionary<ulong, SaveRun> sSeps = new Dictionary<ulong, SaveRun>();
         public static void SepBegin(ulong task) { sSeps[task] = new SaveRun(); }
-        public void SepJoin(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { sSgKeepOld = r.sSgKeepOld; sSgCopyHeld = r.sSgCopyHeld; sSgNewName = r.sSgNewName; sSgFresh = r.sSgFresh; sSgSaid = r.sSgSaid; sSeps[task] = this; } }
+        public void SepJoin(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { sSgKeepOld = r.sSgKeepOld; sSgCopyHeld = r.sSgCopyHeld; sSgNewName = r.sSgNewName; sSgFresh = r.sSgFresh; sSgCopied = r.sSgCopied; sSgSaid = r.sSgSaid; sSeps[task] = this; } }
         public static bool SepIn(ulong task) { return sSeps.ContainsKey(task); }
         public static bool SepHas(ulong task) { return sSeps.ContainsKey(task); }
         public static bool SepKeepOld(ulong task) { SaveRun r; return sSeps.TryGetValue(task, out r) && (r.sSgKeepOld = true); }
         public static void SepFresh(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) r.sSgFresh = true; }
-        public static void SepCopy(ulong task, bool held, bool newName) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { r.sSgCopyHeld = held; r.sSgNewName = newName; } }
+        public static void SepCopy(ulong task, bool held, bool newName, bool copied = false) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { r.sSgCopyHeld = held; r.sSgNewName = newName; r.sSgCopied = copied; } }
         public static void SepSaid(ulong task, List<string> said) { SaveRun r; if (sSeps.TryGetValue(task, out r)) r.sSgSaid = said; }
         public static SaveRun SepTake(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) sSeps.Remove(task); return r; }
         public static void MoveReset() { sMoves.Clear(); sSeps.Clear(); sParked.Clear(); }   // world quit: a frame torn down without Dispose leaves nothing
@@ -323,6 +323,14 @@ namespace Ts3Fixes
         public static string MoveFailedNotice(bool old, bool copy) { return "Not saved: this town could not be written. The move goes ahead. If the disk is still full, your household may not arrive in the new town. "
             + (!old && !copy ? "No earlier save of this name was found to get it back from." : "It is then only in your earlier save" + (old ? ", which is still in your Saves folder" + (copy ? ", and so is its safety copy (its name ends in .keep- and the time)" : "") : "")
             + ". To get it back, load that save. If it is not in the load list, take its newest folder in Saves that ends in .backup or .keep- and the time, and remove that ending from the folder name."); }
+        // the write over the old save, after no new name could be written (CloudedSeparateSave.cs)
+        // mutant: ["a failed write over is told as saved", "(saved ? \"The game could not be saved under", "(true ? \"The game could not be saved under"]
+        public static string OverNotice(string lots, string name, bool saved, bool kept)
+        {
+            return (lots.Length == 0 ? "" : "These lots could not be loaded back completely: " + lots + ". ")
+                + (saved ? "The game could not be saved under a new name, so it was saved as \"" + name + "\"." : "The game could not be saved.")
+                + (kept ? " Your previous save is in your Saves folder as " + name + ".sims3.keep- and the date." : "");
+        }
         public static string OutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again: if they still cannot load, the game is saved after a safety copy of your old save, and their content may be lost."; }
         public static string MoveNotice(string lots) { return "These lots could not be loaded back: " + lots + ". The trip or move goes ahead. A safety copy of your save is made first where possible, and their content may be lost."; }
         public const int kOutCopied = 0, kOutEarlier = 1, kOutNoOld = 2, kOutNone = 3, kOutCopiedLate = 4;   // what OutWritten says about the copy

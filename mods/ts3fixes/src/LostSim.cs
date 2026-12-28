@@ -14,7 +14,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, string> sLsNames = new Dictionary<ulong, string>();   // noted and not yet rebuilt, for the notice
         static bool sLsTravel, sLsMoving;
         static int sLsEpoch;
-        static string sLsRefused { get { return SaveRun.Cur.sLsRefused; } set { SaveRun.Cur.sLsRefused = value; } }   // this save is refused for these household Sims (DsRefuseText)
+        static string sLsRefused { get { return SaveRun.Cur.sLsRefused; } set { SaveRun.Cur.sLsRefused = value; } }   // this save is written without these household Sims
         static readonly Dictionary<ulong, bool> sLsWarned = new Dictionary<ulong, bool>();   // no native: told once; a load from file starts again
         static List<ulong> sLsWarn { get { return SaveRun.Cur.sLsWarn; } set { SaveRun.Cur.sLsWarn = value; } }   // no native: refused now, warned once the player was told (DsRefuse)
         static bool sLsGo { get { return SaveRun.Cur.sLsGo; } set { SaveRun.Cur.sLsGo = value; } }   // no native: warned before, this save is written
