@@ -16,7 +16,6 @@ namespace Ts3Fixes
     {
         static readonly FieldInfo sRsfInfo = typeof(ResortWorker).GetField("mWorkerInfo", BindingFlags.Instance | BindingFlags.NonPublic);
         static readonly ResortStaffCore sRsf = new ResortStaffCore();
-        static ulong sRsfDropping;   // the lot whose drop slice runs now
         static int sRsfKept, sRsfMoved, sRsfGone;
 
         static bool RsfOn() { return ShortcutOn("cloudedresortstaff"); }
@@ -31,7 +30,7 @@ namespace Ts3Fixes
         // world load: the lots left out, with the ids of the mark; quit: nothing is out
         static void RsfWorld(bool born)
         {
-            sRsf.Clear(); sRsfDropping = 0; sRsfKept = sRsfMoved = sRsfGone = 0;
+            sRsf.Clear(); sRsfKept = sRsfMoved = sRsfGone = 0;
             int n = born ? CbCount() : 0;
             for (int i = 0; i < n; i++) { ulong lot = CloudedIc.Id(i); List<ulong> ids; sCiMark.TryGetValue(lot, out ids); sRsf.Out(lot, ids); }
         }
@@ -60,7 +59,7 @@ namespace Ts3Fixes
             if (all == null || !all.TryGetValue(id, out info)) return false;
             RsfEndShift(w, info);
             if (!RsfOn()) return false;
-            bool keep = dispose ? sRsf.KeepOnDispose(sRsfDropping, id.Value) : sRsf.KeepOnPass(GameObject.GetObject(id) != null, CbCount() > 0);
+            bool keep = dispose ? sRsf.KeepOnDispose(id.Value) : sRsf.KeepOnPass(GameObject.GetObject(id) != null, CbCount() > 0);
             if (keep && ++sRsfKept <= 20) CbDiag("resortstaff: kept id=0x" + id.Value.ToString("X16") + " hired=0x" + info.DesiredSimDescriptionID.ToString("X16") + (dispose ? " drop" : " pass"));
             return keep;
         }
@@ -90,10 +89,11 @@ namespace Ts3Fixes
             }
         }
 
-        // after a page-in that brought the lot in, collision pairs moved first: records of objects that did not come back go
-        static void RsfPageIn(ulong lot)
+        // after a page-in that brought the lot in, collision pairs moved first: after a whole one, records of objects that did not
+        // come back go; a short one removes nothing (a retry or repair may still bring them)
+        static void RsfPageIn(ulong lot, bool whole)
         {
-            List<ulong> ids = sRsf.In(lot);
+            List<ulong> ids = sRsf.In(lot, whole, v => GameObject.GetObject(new ObjectGuid(v)) != null);
             if (ids.Count == 0 || !RsfOn()) return;
             try
             {
@@ -132,8 +132,10 @@ namespace Ts3Fixes
                 }
             }
             string v = "resortstaff: on=" + RsfOn() + " records " + n + " lots-out " + sRsf.Count + " kept " + sRsfKept + " moved " + sRsfMoved + " gone " + sRsfGone;
+            string posts = RsfPosts(0);
             DiagLine(v);
-            return v + RsfPosts(0);
+            DiagLine("resortstaff: posts" + posts);
+            return v + posts;
         }
 
         // Harness ops resort-hire / resort-pass / resort-sell (test world only). post = bar | desk | stand | 0x<object id>.

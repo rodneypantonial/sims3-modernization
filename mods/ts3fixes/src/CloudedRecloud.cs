@@ -2167,7 +2167,6 @@ namespace Ts3Fixes
             if (fz && FrozenPageOutCore.PreNote(true, s.OwnNext, s.Vector.Count)) noteOnly = FpoOwnNoteSlice(s, t0, budgetUs);   // sec. 10.3: all owners before any destroy, sliced
             if (s.RingOn) CloudedIc.DestroyRec(2, 1);   // docs/384 §4.1 r2k: destroys requested from here are the drop's (nested flush: depth)
             sMgOwn++;   // docs/402: the drop's own writes are never guarded
-            ulong rsWas = sRsfDropping; sRsfDropping = s.Id;
             string dg = CbDestroyEnter();   // docs/405 §9: a page-in asked inside the drop waits for the next CbStep
             try
             {
@@ -2202,7 +2201,7 @@ namespace Ts3Fixes
                 catch (Exception x) { DiagLine("recloud: drop native-only " + no.ToString("X16") + " threw " + x.GetType().Name); }
             }
             }
-            finally { sRsfDropping = rsWas; sMgOwn--; if (s.RingOn) CloudedIc.DestroyRec(2, 0); CbDestroyLeave(dg); }
+            finally { sMgOwn--; if (s.RingOn) CloudedIc.DestroyRec(2, 0); CbDestroyLeave(dg); }
             if (fz) FpoLotSnap(s.Id, Sims3.Gameplay.Utilities.SimClock.CurrentTicks);   // sec. 10.3 O4: handles added in this slice start now
             long us = CbNowUs() - t0;
             s.Ticks++; s.BusyUs += us; if (us > s.MaxTickUs) s.MaxTickUs = us;
@@ -2258,6 +2257,7 @@ namespace Ts3Fixes
         // its page-in read it), and what the drop left standing is the page's own content: half loaded, the page-in brings the rest.
         static void RcDropThrew(RcSlice s, Exception x)
         {
+            sRsf.StillLive(s.Id, s.Vector.FindAll(o => RcObj(o) != null));   // CloudedResortStaff.cs: a later sale of these deletes
             RcLot r;
             if (!sRcLots.TryGetValue(s.Id, out r) || r.Census != s.Before)
             {
