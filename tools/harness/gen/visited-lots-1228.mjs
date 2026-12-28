@@ -49,8 +49,8 @@ const smoke = (k, via) => [...start, ...live,
 const census = [...all.find(r => r.id === 'visitor-count-bp').steps.filter(s => !['patches', 'set_speed', 'log_match'].includes(s.cmd)), ...live,
   { cmd: 'set_speed', args: { speed: 'normal' }, waitS: 1920, note: '32 min idle: the trigger runs on unpaused frames only' },
   { ...op('recloud-auto:sum'), max: 1500, note: 'answers of the trigger, information only' },
-  { ...op('recloud-auto:status'), max: 1500, mustMatch: '^recloud-auto: on=1 scans=[1-9][0-9]* .* outs=[1-9].* hh-out=0 ', note: 'the trigger scanned, took a lot out in play (born lots do not count) and holds no household lot out' },
-  { ...op('visitorclear census'), max: 1500, mustMatch: '^visitor-census: OK lots=[1-9][0-9]* clouded=[1-9][0-9]* born=[0-9]+ kept=[0-9]+ no-reason=0$', note: 'the totals; the table is one visitor-census: line per lot in ts3native.log' }];
+  { ...op('visitorclear census'), max: 1500, mustMatch: '^visitor-census: OK lots=[1-9][0-9]* clouded=[1-9][0-9]* born=[0-9]+ kept=[0-9]+ no-reason=0$', note: 'the totals; the table is one visitor-census: line per lot in ts3native.log' },
+  { ...op('recloud-auto:status'), max: 1500, mustMatch: '^recloud-auto: on=1 scans=[1-9][0-9]* .* outs=[1-9].* hh-out=0 ', note: 'the trigger scanned, took a lot out in play (born lots do not count) and holds no household lot out' }];
 // queue B. HH: Sunset Valley suburban park, 501 m from the Alto home (gen/recloud-auto-visits-1212.mjs)
 const HH = 0x090800218A79BDF0n, HHX = '0x090800218A79BDF0', KEPT = `^ts3fixes: visitor-census: lot=${HHX} name="[^"\\n]*" state=kept reason=household\\s*$`;
 const kept = (l, s) => `ts3fixes: visitor-census: lot=${l} name="Park" state=${s}`;
