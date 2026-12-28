@@ -21,16 +21,16 @@ namespace Ts3Fixes
     public interface IMovingWorldsModel { }
     public static class CloudedCore { public const int kFlagPaged = 1; }
     public static class GameStates { public static bool WorldMoveRequested; public static string LoadFileName; }
-    public static class Simulator { public struct Id { public ulong Value; } public static Id CurrentTask = new Id { Value = 1 }; }
+    public static class Simulator { public struct Id { public ulong Value; } public static Id CurrentTask = new Id { Value = 1 }; public static int Slept; public static void Sleep(uint n) { if (++Slept == 3) Fixes.Busy = Fixes.Lent = false; } }
     public static partial class Fixes
     {
-        public static bool Busy, sMoved;
+        public static bool Busy, Lent, sMoved, sSaved;
         public static ulong sSgMoveRedo;
         public static ulong sSgRedone;
         static bool SbBusy() { return Busy; }
-        static bool SbLent() { return false; }
-        public static bool NoName;
-        static bool CnThere(string n) { return NoName || n == "Town - separate"; }
+        static bool SbLent() { return Lent; }
+        public static bool NoName; public static int Taken = 1;
+        static bool CnThere(string n) { if (NoName) return true; int i; if (n == "Town - separate") return Taken >= 1; return int.TryParse(n.Substring(n.LastIndexOf(' ') + 1), out i) && i <= Taken; }
         static void ThLog(string s) { }
         static void SgNotice(string s) { Said.Add(s); }
         public static System.Collections.Generic.List<string> Said = new System.Collections.Generic.List<string>();
@@ -38,30 +38,34 @@ namespace Ts3Fixes
     static class MoveTest
     {
         static int sBad;
-        static void Run(string what, bool saved, bool refusedBefore, bool redoOk, bool redoRefused, bool moved, int saves, string name, string why = CloudedSaveGuardCore.kMoveNotSaved)
+        // the move always goes; "told" = the notice of an unsaved move
+        static void Run(string what, bool saved, bool refusedBefore, bool redoOk, bool redoRefused, bool savedOut, int saves, string name)
         {
             Sims3.UI.Options m = Sims3.UI.Responder.Instance.OptionsModel = new Sims3.UI.Options { Result = redoOk, Refused = redoRefused };
-            Fixes.Said.Clear(); Fixes.sMoved = false; GameStates.WorldMoveRequested = true;
+            Fixes.Said.Clear(); Fixes.sMoved = Fixes.sSaved = false; GameStates.WorldMoveRequested = true; Simulator.Slept = 0;
             if (refusedBefore) new SaveRun().MoveBegin(1);
             Fixes.ThHooks.MoveHook(null, null, saved);
-            bool ok = Fixes.sMoved == moved && m.Saves == saves && m.SaveName == name && GameStates.WorldMoveRequested == moved && Fixes.sSgMoveRedo == 0
-                && Fixes.Said.Contains(why) == !moved;
-            if (!ok) { Console.WriteLine("FAIL move: " + what + " moved=" + Fixes.sMoved + " saves=" + m.Saves + " name=" + m.SaveName); sBad++; }
+            bool ok = Fixes.sMoved && Fixes.sSaved == savedOut && m.Saves == saves && m.SaveName == name && GameStates.WorldMoveRequested && Fixes.sSgMoveRedo == 0
+                && Fixes.Said.Contains(CloudedSaveGuardCore.kMoveUnsaved) == !savedOut;
+            if (!ok) { Console.WriteLine("FAIL move: " + what + " moved=" + Fixes.sMoved + " saved=" + Fixes.sSaved + " saves=" + m.Saves + " name=" + m.SaveName); sBad++; }
         }
         static int Main()
         {
             Run("saved", true, false, false, false, true, 0, "Town.sims3");
             Run("EA refused, second try writes a new name", false, false, true, false, true, 1, "Town - separate 2.sims3");
-            Run("EA refused twice", false, false, false, false, false, 1, "Town.sims3");
-            Run("second try refused by us", false, false, true, true, false, 1, "Town.sims3");
+            Run("EA refused twice: goes on unsaved", false, false, false, false, false, 1, "Town.sims3");
+            Run("second try refused by us: goes on unsaved", false, false, true, true, false, 1, "Town.sims3");
             Run("we refused in SbRun, no separate save: second try writes a new name", false, true, true, false, true, 1, "Town - separate 2.sims3");
             Fixes.sSgRedone = 1;
             Run("the separate save's redo was the one", false, true, true, false, false, 0, "Town.sims3");
             Fixes.sSgRedone = 0; Fixes.NoName = true;
-            Run("no free save name", false, false, true, false, false, 0, "Town.sims3", CloudedSaveGuardCore.kMoveNoName);
-            Fixes.NoName = false;
-            Fixes.Busy = true;
-            Run("another save runs", false, false, true, false, false, 0, "Town.sims3", CloudedSaveGuardCore.kMoveBusy);
+            Run("no free save name: goes on unsaved", false, false, true, false, false, 0, "Town.sims3");
+            Fixes.NoName = false; Fixes.Taken = 150;
+            Run("150 names taken: the next one", false, false, true, false, true, 1, "Town - separate 151.sims3");
+            Fixes.Taken = 1; Fixes.Busy = true;
+            Run("another save runs: waits, then saves", false, false, true, false, true, 1, "Town - separate 2.sims3");
+            Fixes.Lent = true;
+            Run("SaveName is lent: waits, then saves", false, false, true, false, true, 1, "Town - separate 2.sims3");
             if (sBad == 0) Console.WriteLine("travelhold town move ok");
             return sBad == 0 ? 0 : 1;
         }

@@ -311,3 +311,13 @@ The lots could not be checked before the trip home. The trip goes on.
 
 **Pre-mortem.** A lot whose check is still pending when the hold ends is not named before the trip. A Traveler trip whose
 household cannot be selected again goes, on the way out, with whoever is active then. A hook that misses on a Traveler version falls back per frame.
+
+### 11.1 A town move is never cancelled (2026-12-28, NOT RUN)
+
+The three "Your move did not start" notices were ours (`MoveHook`, `CloudedTravelHold.cs`). EA's move itself goes on with
+`saved=false`: `SaveGameForWorldMove` returns false for its "continue without saving" button and `SitInCarToTriggerMove` passes
+`mMovingWorldSaved` to `MoveToNewWorld` [verified, EA 1.69 IL]. Going on writes nothing over the old save, so nothing is lost
+from it and nothing unloadable is made. Now: not saved (any reason) = one second try under a new name; it first waits for another
+running save; `SepName` looks up to 9999 names; still not saved = the move goes on with one notice (`kMoveUnsaved`).
+A failed safety copy on a trip was already right: the trip goes on and `kKeepFailedTrip` (or `KeepNotice` / `OutWritten`
+"no copy") says so (`SgKeepWrite`, saveguard and saveaudit cover it).

@@ -1417,7 +1417,7 @@ Downloads: public pages directly; MTS downloads that need login only through Rod
 
 ## Lane trip-hold-port-1228 (2026-12-28): trips with clouded lots always go through, built, not run
 
-NRaas Traveler trips page clouded lots in too; warnings only, no refusal (docs/1001 section 11). Builds `ts3fixes.package.trip-hold-port-1228[-ea169]`, queue `trip-hold-port-1228` (unpinned asi, ini, agent). Next: pin and run; a Traveler trip job is missing.
+NRaas Traveler trips page clouded lots in too; warnings only, no refusal (docs/1001 section 11). A town move is never cancelled either: it waits for another save, then goes on unsaved with a notice (11.1). Builds `ts3fixes.package.trip-hold-port-1228[-ea169]`, queue `trip-hold-port-1228` (unpinned asi, ini, agent). Next: pin and run; a Traveler trip job is missing.
 
 ## Lane syncroute-caller-1227 (2026-12-28): sync burst caller log built, not run
 

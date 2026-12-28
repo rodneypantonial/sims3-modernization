@@ -9,7 +9,6 @@
 // mutant: ["edit town stays without its height map", "if (h != null) h.SetValue(null, true);", ""]
 // mutant: ["a cancelled trip leaves re-clouding frozen", "if (!go && !SbBusy()) SaveThaw();", ""]
 // mutant: ["a refused town move goes on", "if (!cancel || saved)", "if (true)"]
-// mutant: ["the town move stays requested", "GameStates.WorldMoveRequested = false;", ""]
 // mutant: ["attempts of one hold count as separate saves", "sCarryRedo = true;", ""]
 // mutant: ["the dry run can commit", "return kThDry;", "return 0;"]
 // mutant: ["the trip home goes with a lot out", "            if (!go) return;", ""]
@@ -486,26 +485,25 @@ namespace Ts3Fixes
             }
             public static bool BoardOrig(Household household, List<Sim> sims, WorldName world, bool move) { return false; }   // TravelUtil.FinalBoardingCall
 
+            // the move always goes, as EA's own "continue without saving": the old save is not written, so it stays whole
             public static void MoveHook(Sim sim, IMovingWorldsModel info, bool saved)
             {
-                bool cancel = SaveRun.MoveTake(Simulator.CurrentTask.Value);
+                SaveRun.MoveTake(Simulator.CurrentTask.Value);   // a refusal of ours came as saved = false
                 // not saved (EA refused, late, name dialog, or we refused and no separate save ran): one second try under a new name
-                // mutant: ["a move we refused is cancelled without a second try", "if (!saved) {", "if (!cancel && !saved) {"]
-                // mutant: ["a move EA refused goes on unsaved", "if (!saved) { saved = MoveRedo(out why); cancel = !saved; }", ""]
-                string why = CloudedSaveGuardCore.kMoveNotSaved;
-                if (!saved) { saved = MoveRedo(out why); cancel = !saved; }
-                if (!cancel || saved) { MoveOrig(sim, info, saved); return; }
-                GameStates.WorldMoveRequested = false;
-                ThLog("town move cancelled, its save was refused: EA keeps the old file");
-                SgNotice(why);
-                if (sim != null) sim.ShowTNSIfSelectable(Sims3.Gameplay.Utilities.Localization.LocalizeString(sim.IsFemale, "Gameplay/Visa/TravelUtil:ForceMoveCancel"), StyledNotification.NotificationStyle.kSystemMessage, ObjectGuid.InvalidObjectGuid);
+                // mutant: ["a move EA refused gets no second try", "if (!saved) saved = MoveRedo();", ""]
+                if (!saved) saved = MoveRedo();
+                // mutant: ["an unsaved move is silent", "if (!saved) { ThLog(", "if (false) { ThLog("]
+                if (!saved) { ThLog("town move goes on unsaved: EA keeps the old file"); SgNotice(CloudedSaveGuardCore.kMoveUnsaved); }
+                MoveOrig(sim, info, saved);
             }
             // under a new name: no existing file is touched. One redo per save: none after the separate save's, and none inside this write
             // mutant: ["a move gets a second redo", "|| sSgRedone == Simulator.CurrentTask.Value) return false;", ") return false;"]
-            static bool MoveRedo(out string why)
+            static bool MoveRedo()
             {
-                why = SbBusy() || SbLent() ? CloudedSaveGuardCore.kMoveBusy : CloudedSaveGuardCore.kMoveNotSaved;   // the real reason for the notice
-                if (SbBusy() || SbLent() || sSgRedone == Simulator.CurrentTask.Value) return false;
+                if (sSgRedone == Simulator.CurrentTask.Value) return false;
+                // another save is writing: the second try starts by itself when it has finished (SaveGate and SbLent free a dead one)
+                // mutant: ["the second try does not wait for another save", "while (SbBusy() || SbLent()) using", "if (false) using"]
+                while (SbBusy() || SbLent()) using (SaveRun.Yield()) Simulator.Sleep(0);
                 bool moving = GameStates.WorldMoveRequested, saved = false;
                 try
                 {
@@ -513,7 +511,7 @@ namespace Ts3Fixes
                     var m = Sims3.UI.Responder.Instance.OptionsModel;
                     string old = m.SaveName, from = string.IsNullOrEmpty(GameStates.LoadFileName) ? old : GameStates.LoadFileName;
                     string name = CloudedSaveGuardCore.SepName(string.IsNullOrEmpty(from) ? "Move" : from, CnThere);
-                    if (name == null) { why = CloudedSaveGuardCore.kMoveNoName; return false; }
+                    if (name == null) return false;
                     try
                     {
                         sSgMoveRedo = task;
@@ -523,7 +521,7 @@ namespace Ts3Fixes
                         // mutant: ["a refused second try counts as saved", "saved = !SaveRun.MoveTake(task) && ok;", "saved = ok;"]
                         saved = !SaveRun.MoveTake(task) && ok;
                     }
-                    finally { sSgMoveRedo = 0; GameStates.WorldMoveRequested = moving && saved; if (!saved) m.SaveName = old; }
+                    finally { sSgMoveRedo = 0; GameStates.WorldMoveRequested = moving; if (!saved) m.SaveName = old; }
                     if (saved) SgNotice(CloudedSaveGuardCore.MoveNewNameNotice(name));
                 }
                 catch (Exception x) { ThLog("town move second save threw " + x.GetType().Name); }
