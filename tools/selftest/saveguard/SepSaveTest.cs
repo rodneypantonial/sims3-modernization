@@ -115,6 +115,7 @@ namespace Ts3Fixes
         static List<ulong> SgOutChecked() { return sOut; }
         static bool SgKeepsOld() { return sOut.Count > 0; }
         static string SgLotNames(List<ulong> l) { return l.Count > 0 ? "Lot" + l[0] : ""; }
+        static ulong sSgRedone, sSgMoveRedo;
         static void SgNotice(string t) { sNotice += t; }
         static void ShortcutLog(string s) { }
         static void ScAfterSave(List<ulong> l, bool t, uint rc, int n) { sReclouded += l.Count; }

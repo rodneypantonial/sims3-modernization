@@ -514,6 +514,17 @@ namespace Ts3Fixes
             return r;
         }
 
+        // true = refuse this write, so that the redo writes under a new name. false = no old file can be lost by going on
+        // mutant: ["a second try is refused again", "|| SaveRun.Cur.sSgNewName || (sSgMoveRedo != 0 && sSgMoveRedo == Simulator.CurrentTask.Value)", ""]
+        static bool SbMoveLost(string names, bool there)
+        {
+            SaveRun.Cur.sSgMoveFailed = true;
+            SgSay(CloudedSaveGuardCore.MoveSimNotice(names));
+            if (!there || SaveRun.Cur.sSgNewName || (sSgMoveRedo != 0 && sSgMoveRedo == Simulator.CurrentTask.Value)) return false;
+            SaveRun.Cur.sSgKeepOld = true;
+            return true;
+        }
+
         static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write write, SbOwnFn own)
         {
             try { return SbRunTwice(travel, kind, write, own); }
@@ -588,9 +599,12 @@ namespace Ts3Fixes
             try { FpSaveFlush(); } catch (Exception) { }
             try { sDsInSave = true; noSim = DsBeforeSave(travel, kind); } catch (Exception x) { noSim = DsCheckThrew("DsBeforeSave", x, false) ? "?" : null; sCnCopy = sCnGo = false; sCnWarn = null; try { LsRecordThrown(); } catch (Exception) { } if (noSim == null || travel || sSgMove || kind == CloudedSaveGuardCore.kHold) DsThrowCleanup(); }
             finally { sDsInSave = false; }
-            bool there = !CloudedSaveGuardCore.TargetGone, copy = there && noSim != null && sCnCopy, go = there && noSim != null && sCnGo, asked = false;   // kClearLostNpc: refused as well, but the old save is copied first
+            bool there = !CloudedSaveGuardCore.TargetGone, copy = there && kind != CloudedSaveGuardCore.kMove && noSim != null && sCnCopy, go = there && noSim != null && sCnGo, asked = false;   // kClearLostNpc: refused as well, but the old save is copied first
             int saves = SaveRun.Saves;
-            if (noSim != null && !copy && !go && DsRefuse(travel || sSgMove || kind == CloudedSaveGuardCore.kHold, noSim)) { if (saves == SaveRun.Saves && !SaveGate.Shared()) DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }   // the direct-save list is the running saves' together
+            // a town move's write is never refused for good: the old save stays and the redo writes under a new name
+            // mutant: ["a move with a lost Sim writes over the old save", "noSim != null && !go && SbMoveLost(noSim, there)", "false"]
+            bool moveLost = kind == CloudedSaveGuardCore.kMove && noSim != null && !go && SbMoveLost(noSim, there);
+            if (moveLost || noSim != null && !copy && !go && DsRefuse(travel || sSgMove || kind == CloudedSaveGuardCore.kHold || kind == CloudedSaveGuardCore.kMove, noSim)) { if (saves == SaveRun.Saves && !SaveGate.Shared()) DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }   // the direct-save list is the running saves' together
             List<ulong> paged = new List<ulong>();
             // rollback data: an EA write that failed keeps the last good save's re-cloud keep data
             Dictionary<ulong, List<string>> rcSaved = new Dictionary<ulong, List<string>>(sRcSaved), rcPose = new Dictionary<ulong, List<string>>(sRcSavedPose);
@@ -634,7 +648,7 @@ namespace Ts3Fixes
                     {   // asked twice: DvRecheck may wait for frames
                         if (over || own != null && (over = !own())) return 11;
                         sSgMove = ownMove; sSgTrip = trip;
-                        if (!DvRecheck(travel || ownMove || kind == CloudedSaveGuardCore.kHold)) return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError;
+                        if (!DvRecheck(travel || ownMove || kind == CloudedSaveGuardCore.kHold, kind == CloudedSaveGuardCore.kMove && !go, there)) return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError;
                         if (own != null && (over = !own())) return 11;
                         sSgMove = ownMove; sSgTrip = trip;
                         SgDisarm();   // a save beside this one that threw between its arm and EA's write left that arm; write() arms its own
@@ -674,7 +688,7 @@ namespace Ts3Fixes
             {
                 string gl = "desimsave: save goes on without a Sim for " + noSim + " copy=" + sCnGoRes + " r=" + r; ShortcutLog(gl); DiagLine(gl);
                 if (r == 0) SgNotice(ClearNpcCore.GoText(noSim, sCnGoRes == 1));
-                else if (sCnGoRes == -1) { carried = 0; DsRefuse(false, noSim); }   // no copy: nothing written, and not written again
+                else if (sCnGoRes == -1) { carried = 0; DsRefuse(kind == CloudedSaveGuardCore.kMove, noSim); }   // no copy: nothing written, and not written again
             }
             if (copy)
             {

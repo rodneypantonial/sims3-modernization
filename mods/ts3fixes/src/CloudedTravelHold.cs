@@ -498,10 +498,11 @@ namespace Ts3Fixes
                 SgNotice(CloudedSaveGuardCore.kMoveNotSaved);
                 if (sim != null) sim.ShowTNSIfSelectable(Sims3.Gameplay.Utilities.Localization.LocalizeString(sim.IsFemale, "Gameplay/Visa/TravelUtil:ForceMoveCancel"), StyledNotification.NotificationStyle.kSystemMessage, ObjectGuid.InvalidObjectGuid);
             }
-            // under a new name: no existing file is touched. The only redo of this move: SbRun arms its own only for a move it saw.
+            // under a new name: no existing file is touched. One redo per save: none after the separate save's, and none inside this write
+            // mutant: ["a move gets a second redo", "|| sSgRedone == Simulator.CurrentTask.Value) return false;", ") return false;"]
             static bool MoveRedo()
             {
-                if (SbBusy() || SbLent()) return false;
+                if (SbBusy() || SbLent() || sSgRedone == Simulator.CurrentTask.Value) return false;
                 bool moving = GameStates.WorldMoveRequested, saved = false;
                 try
                 {
@@ -531,7 +532,8 @@ namespace Ts3Fixes
 
             public static void ThHomeAsk(bool traveler)
             {
-                if (!(traveler ? ThTrOn() : ThOn())) { sThDays.Clear(); ThHomeGo(traveler); return; }
+                // mutant: ["a thrown trip home with the hold off stays requested", "if (!ok) { ThHomeOff(); if (!SbBusy()) SaveThaw(); }", ""]
+                if (!(traveler ? ThTrOn() : ThOn())) { sThDays.Clear(); bool ok = false; try { ThHomeGo(traveler); ok = true; } finally { if (!ok) { ThHomeOff(); if (!SbBusy()) SaveThaw(); } } return; }
                 sThNow = null;
                 try
                 {

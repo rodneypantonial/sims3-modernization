@@ -62,3 +62,12 @@ Done: case 3 (136fd2723, includes the kMoveNotSaved cancel notice of case 4 and 
 Passing singly: travelhold, savebarrier (mutations 84/84), saveguard with sepsave.
 Open: case 2, then 4 (check only), 5, 6. Not run: saveaudit, householdexempt, clearnpc, directsave; the new `// mutant:` lines
 (two in CloudedTravelHold.cs, two in CloudedSaveBarrier.cs) alone.
+
+## Progress (2026-12-28, third agent)
+Coded: cases 2, 5, 6, one redo per save (sSgRedone, also with the travel hold off) and the test op `saveguard-throw`
+(log line `save-guard: TEST MODE throw armed`). Case 2 differs from the plan: a go-on save (old save copied first) does not
+call SbMoveLost, its "not replaced" text would be false. MoveSimNotice says "Some Sims may not be saved completely." when the
+check itself threw (names "?"). Case 4: the cancel notice came with case 3.
+Left: see the next commit note for the selftest rerun; then the plan's "Then" section (builds, builds.json, queue pin, PLAN.md, docs/1001).
+householdexempt FAILs on CloudedTravelHold*.cs scope lines this step did not touch (sites.json not updated by the port).
+Not run: the new `// mutant:` lines alone.

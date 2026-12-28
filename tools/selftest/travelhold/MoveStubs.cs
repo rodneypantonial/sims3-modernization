@@ -26,6 +26,7 @@ namespace Ts3Fixes
     {
         public static bool Busy, sMoved;
         public static ulong sSgMoveRedo;
+        static ulong sSgRedone;
         static bool SbBusy() { return Busy; }
         static bool SbLent() { return false; }
         static bool CnThere(string n) { return n == "Town - separate"; }

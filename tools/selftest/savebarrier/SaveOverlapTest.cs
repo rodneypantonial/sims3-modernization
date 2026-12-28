@@ -105,7 +105,8 @@ namespace Ts3Fixes
         static bool DsCheckThrew(string what, Exception x, bool household) { Console.WriteLine("FAIL [" + sRow + "] " + what + " threw " + x); sBad++; return true; }
         static void LsRecordThrown() { }
         static void DsThrowCleanup() { }
-        static bool DvRecheck(bool b) { return true; }
+        static bool DvRecheck(bool b, bool move, bool there) { return true; }
+        static void SgSay(string t) { }
         static int SbSims() { return 1; }
         static uint DsWriteLinked(SaveBarrierCore.Write w) { return w(); }
         static object CnCarry() { return null; }

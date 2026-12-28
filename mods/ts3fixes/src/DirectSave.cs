@@ -119,7 +119,7 @@ namespace Ts3Fixes
 
         // in the write step, after the settle: false = an NPC would be lost, nothing is written
         // (ignored = EA ignores the result: written as it is, as DsRefuse)
-        static bool DvRecheck(bool ignored)
+        static bool DvRecheck(bool ignored, bool move, bool there)
         {
             if (sDv.Ids.Count == 0) return true;
             List<ulong> unsure = new List<ulong>();
@@ -130,7 +130,7 @@ namespace Ts3Fixes
                 if (!DsMake(d, 1)) { DsAddName(ref names, d); ShortcutLog("directsave: lost alarm and no Sim: " + DsName(d)); }
             }
             foreach (ulong id in unsure) { SimDescription d = SimDescription.Find(id); DsAddName(ref names, d); ShortcutLog("directsave: cannot be read: " + DsName(d)); }
-            return names.Length == 0 || !DsRefuse(ignored, names);
+            return names.Length == 0 || !(move ? SbMoveLost(names, there) : DsRefuse(ignored, names));
         }
 
         // after the write, also a failed one

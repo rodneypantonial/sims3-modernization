@@ -46,12 +46,12 @@ wiring('a3-drop', (s: string) => {
 const runStubs = (pageInFirst: boolean) => `delegate bool SbOwnFn();
 static class Instantiator { public static bool kCloudedSavePageInFirst = ${pageInFirst}; }
 static class SepKept { public static bool Refuses(string name, Predicate<string> there) { return false; } }
-class SaveRun { public static SaveRun Cur = new SaveRun(), Move; public bool MoveCancel; public bool sSgKeepOld; public void SepJoin(ulong task) { }
+class SaveRun { public static SaveRun Cur = new SaveRun(), Move; public bool MoveCancel; public bool sSgKeepOld, sSgMoveFailed; public void SepJoin(ulong task) { }
   public struct Resume : IDisposable { public void Dispose() {} } public static Resume Yield() { return new Resume(); }
   public void MoveBegin(ulong task) { MoveCancel = true; Move = this; } }`;
 const runMembers = `static string sCnAsked, sCnName; static int sCnAttempt;
   static bool CnThere(string n) { return true; } static void CnApply(string n, bool gone) {} static bool CnOn() { return false; } static bool HhbOn() { return false; } static bool ShortcutOn(string s) { return false; }
-  static void SgNotice(string s) {}`;
+  static void SgNotice(string s) {} static ulong sSgMoveRedo;`;
 const guardStub = (ignored: string) => `static class CloudedSaveGuardCore { public static string File(string s) { return s; } public const string kMove = "move", kGame = "game", kBusyNotice = "busy"; public static string ForKind(string kind, string text) { return text; } public static bool Told(string kind) { return kind == kGame; } public static bool MoveCancels, TargetGone; public static bool Ignored(bool travel, string k) { return ${ignored}; } }`;
 const simStub = (body: string) => `static class Simulator { public struct Task { public ulong Value; } public static Task CurrentTask { get { return new Task(); } } ${body} }`;
 
@@ -699,7 +699,7 @@ ${body.split('//SPLIT')[1]} }
   class Household { public static Household ActiveHousehold; public List<Sim> AllActors = new List<Sim>(); }
   static class Simulator { public static object Task; public static int Added; public static object GetTask(ObjectGuid g) { return Task; } public static ObjectGuid AddObject(object o) { Added++; Task = o; return new ObjectGuid(); } }
   static List<ThDay> sThDays = new List<ThDay>(), sThHeld = new List<ThDay>(); static List<ThDay> sThNow; static ObjectGuid sThHome; static bool sThOut, on = true, work, boom; static int orig, off;
-  static bool ThOn() { return on; } static bool ThWork() { if (boom) throw new Exception(); return work; } static void ThHomeTask() {} static void ThHomeOff() { off++; } static void ThLog(string s) {} static void HomeOrig() { orig++; } static bool ThTrOn() { return on; } static void ThHomeGo(bool t) { HomeOrig(); } static void HomeHook() { ThHomeAsk(false); } static void ThHomeTrTask() {} static void ThSay(string s) {}
+  static bool ThOn() { return on; } static bool ThWork() { if (boom) throw new Exception(); return work; } static void ThHomeTask() {} static void ThHomeOff() { off++; } static bool SbBusy() { return false; } static void SaveThaw() {} static void ThLog(string s) {} static void HomeOrig() { orig++; } static bool ThTrOn() { return on; } static void ThHomeGo(bool t) { HomeOrig(); } static void HomeHook() { ThHomeAsk(false); } static void ThHomeTrTask() {} static void ThSay(string s) {}
   static int[] counters = new int[10000]; static int[] PatchCounters() { return counters; }
 ${body.split('//SPLIT')[0]}
   static int Main() {
