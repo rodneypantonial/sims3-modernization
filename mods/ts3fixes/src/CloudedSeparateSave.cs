@@ -139,11 +139,11 @@ namespace Ts3Fixes
         // the write after a replace: it failed = say where the old save is. Told or done once.
         // mutant: ["a failed replace is silent", "if (!saved) SgNotice", "if (false) SgNotice"]
         // Under SaveHook this result is not final (a refused write is retried): SaveHook tells it
-        // mutant: ["a refused inner write is told before the retry", "if (!SaveRun.SepIn(Simulator.CurrentTask.Value)) ", ""]
+        // mutant: ["a refused inner write is told before the retry", "if (!SaveRun.SepIn(Simulator.CurrentTask.Value) || sSgReplacedTask == 0) ", ""]
         static uint SgReplaced(uint r, bool travel, string wrote)
         {
             if (r == 0 && !travel) SbNoteUnmark(CloudedSaveGuardCore.Bare(wrote));   // any route: an earlier failed save of this name is over
-            if (!SaveRun.SepIn(Simulator.CurrentTask.Value) || sSgReplacedTask == 0) SgReplacedDone(r == 0, wrote);
+            if (!SaveRun.SepIn(Simulator.CurrentTask.Value) || sSgReplacedTask == 0) SgReplacedDone(r == 0, travel ? "" : wrote);
             return r;
         }
         // wrote: the finished save's name; "" = not known, takes its own task's mark only; null = the replace's write never comes

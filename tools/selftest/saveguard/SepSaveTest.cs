@@ -143,6 +143,7 @@ namespace Ts3Fixes
             SgReplaced(0, false, "old.sims3"); Ok(CloudedIc.Note == "", "failed then written plain save: no note");
             CloudedIc.Note = "*Other\n"; for (int i = 0; i < 100; i++) { CloudedIc.Note += "*Old\n"; SbNoteUnmark("Old"); Ok(CloudedIc.Note.Length < 600, "note file stays small"); }
             Ok(string.Join(",", SbNoteLive(CloudedIc.Note).ToArray()) == "*Other", "only the other name is told");
+            CloudedIc.Note = "*Old\n" + new string('x', 1019) + "\n"; SbNoteUnmark("Old"); Ok(CloudedIc.Note.EndsWith("/Old\n") && CloudedIc.Note.Length > 1024, "a full read may hide notes: no delete");
             New(""); SepWorld.WriteFails = true; Ok(!saveAs() && SepWorld.Files["old.keep"] == "old" && sNotice.Contains("Old.sims3.keep-"), "replace, write fails: the notice says where the old save is");
             New(""); CloudedIc.RenameFail = true; CloudedIc.Fail = false; CloudedIc.Copies = 0; Ok(saveAs() && CloudedIc.Copies == 1 && CloudedIc.Bytes == "old" && sNotice == null, "replace, rename fails: a full copy");
             New(""); CloudedIc.RenameFail = true; Ok(saveAs() && SepWorld.Files["old"] == "old" && SepWorld.Files["old - separate"] == "new" && sNotice.Contains("Old - separate"), "replace, no copy either: no delete, written under a new name");
@@ -155,6 +156,7 @@ namespace Ts3Fixes
             Simulator.CurrentTask.Value++; SgReplacedDone(false); SgReplacedDone(true); Ok(sNotice == null, "another task's save neither takes nor clears the notice");
             Simulator.CurrentTask.Value = t; SgReplacedDone(false); Ok(sNotice != null && sNotice.Contains("keep-"), "the owner's result is told"); SaveRun.SepTake(t);
             New(""); SgBeforeDelete("Old"); DeleteHook.Hook("Old"); SgReplaced(0, false, "Other.sims3"); SgReplacedDone(true, ""); Ok(CloudedIc.Note == "*Old\n" && sNotice == null, "a task 0 mark survives another save's finish");
+            SgReplaced(0, true, "Old.sims3"); Ok(CloudedIc.Note == "*Old\n" && sNotice == null, "a travel save of the name takes neither mark nor note");
             SgReplaced(1, false, "Old.sims3"); Ok(sNotice != null && sNotice.Contains("keep-"), "a task 0 mark: its own failed write is told");
             New(""); SepWorld.Upload = false; new PassportEndHook().EndHook(); Ok(sNotice != null && sNotice.Contains("keep-"), "passport replaced, no upload: told where the old save is");
             New(""); SgBeforeDelete("Old"); DeleteHook.Hook("Old"); SbSweep(0); SbSweep(120000); Ok(sNotice != null && sNotice.Contains("keep-"), "replaced and never written: the sweep tells");

@@ -256,8 +256,8 @@ namespace Ts3Fixes
         // A save of this name was written: its marks go. Alone, the file is deleted. Beside other notes it is cancelled by an added
         // line; only a long file is rewritten, so none is lost in normal use
         // shortcut: the native has no atomic rewrite, a crash between its delete and appends loses the other notes; a native op would end that
-        // mutant: ["a written save keeps its note", "if (others.Count == 0) CloudedIc", "if (others.Count < 0) CloudedIc"]
-        // mutant: ["a written save deletes an earlier note", "if (others.Count == 0) CloudedIc", "if (true) CloudedIc"]
+        // mutant: ["a written save keeps its note", "if (others.Count == 0 && n", "if (others.Count < 0 && n"]
+        // mutant: ["a written save deletes an earlier note", "if (others.Count == 0 && n < kSbNoteRead)", "if (true)"]
         // mutant: ["a long note file is never shortened", "n >= kSbNoteRead / 2 && ", "false && "]
         static void SbNoteUnmark(string name)
         {
@@ -269,7 +269,7 @@ namespace Ts3Fixes
                 for (int i = 0; i < n; i++) all.Append((char)CloudedIc.Carry(kSbNoteOp, 2, (uint)i));
                 List<string> others = SbNoteLive(all.ToString());
                 if (others.RemoveAll(delegate(string l) { return SbNoteMarks(l, name); }) == 0) return;
-                if (others.Count == 0) CloudedIc.Carry(kSbNoteOp, 3, 0);
+                if (others.Count == 0 && n < kSbNoteRead) CloudedIc.Carry(kSbNoteOp, 3, 0);
                 else if (n >= kSbNoteRead / 2 && n < kSbNoteRead && CloudedIc.Carry(kSbNoteOp, 3, 0) == 1)   // read whole, so safe to rewrite
                     foreach (string line in others) SbNoteWrite(line);
                 else SbNoteWrite("/" + name);
