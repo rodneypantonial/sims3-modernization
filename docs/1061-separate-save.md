@@ -277,4 +277,9 @@ damaged, both damaged, wrong lot, half-written copy, renewal, orphan prune.
   copy verdict. A cached bad worker verdict is read again.
 - All nine `.damaged` names taken: `.damaged9` is replaced (replaces the 9.1 and 9 "no free name" rule).
 - `OutBegin` answers -8 while a copy job is queued or running, so a late renewal cannot meet the lot's next page.
-- Open from the review of points 1-3: `docs/handoff/lot-page-copy-followup-1228.md`.
+- Any other failed open of a page is -8 once per page; the second failure is -6 and marks the lot bad.
+- A page header that cannot be read proves no stamp match: the full page check runs.
+- An unreadable or unparsable manifest is skipped by the generation guard only, logged once per `born.*` listing; the prune
+  then keeps all pages.
+- The generations the manifests name are cached and parsed again only when the `born.*` listing changes.
+- Review findings and their commits: `docs/handoff/lot-page-copy-followup-1228.md`.

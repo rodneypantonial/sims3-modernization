@@ -1,6 +1,7 @@
 # lot-page-copy-followup-1228 handoff (base 73a0caaef, docs/1061 section 9)
 
-State: points 1-6 done, three source-shape selftests fixed, `selftest.exe --clouded` (1.67) passes. Open: the review section.
+State: points 1-6 done, three source-shape selftests fixed, `selftest.exe --clouded` (1.67) passes. The five review findings are fixed
+(1 b8be1fef8, 2 2cd8a8865, 3 16b51308d, 4 61133ec28, 5 ab0dbe699). NOT RUN in game.
 
 ## Point 2
 - `ClLocked` (sharing / lock violation only). `ClReadAll` keeps the `ReadFile` error. `ClPageFile` answers `CL_COPY_BUSY`
@@ -21,7 +22,7 @@ selftest only: cl /O2 /MT /W4 /WX /wd4505 selftest.cpp kernel32.lib /link /BASE:
 ## Merge points with step 6a (feature/lot-repair-page-1228), not merged
 `ClPageFile`, `ClCopyProof`, `ClCopyMake` (clouded-pagecopy.inl), `ClPruneRun` (manifest loop moved to `ClNamedRows`), `ClNextGenIn`.
 
-## review of points 1 to 3, open
+## review of points 1 to 3 (all fixed, see status below)
 Review of 73a0caaef..d3fb4f696: PASS, no blockers. Lines at d3fb4f696, native/ts3native/clouded.cpp unless named.
 1. :2271, :2383, :2491: a locked page with a cached "good" verdict is not busy: ClOpen fails, ClOpenFail returns -6, ClBadSet
    marks the lot bad and it never clouds again. Fix: ClOpen failing on a paged row probes the open, -8 on sharing / lock violation.
@@ -37,5 +38,7 @@ Review of 73a0caaef..d3fb4f696: PASS, no blockers. Lines at d3fb4f696, native/ts
 - 1 fixed b8be1fef8, 2 fixed 2cd8a8865, 3 fixed 16b51308d. Each new test fails with its fix removed.
 - 4 fixed 61133ec28. Parse cost per OutBegin, offline, warm cache: about 5 ms (20 manifests of 20 rows), 30 ms (100 of 40),
   250 ms (500 of 100). With an unchanged born.* listing: 0.5 to 3.4 ms.
-- 5 open: `ClCopyRun` logs "the page fails its check" for another write's page too (`other`, clouded-pagecopy.inl). Own text,
-  then grep tools and clouded-test.h for the old one.
+- 5 fixed ab0dbe699: `ClCopyMake` returns -4 for another write's page, logged "the page is from another save or write".
+- Rule review of 95e818a5c..4bd023788, fixed ab0dbe699: any failed page open answers -8 once per page before -6 (a lock gone
+  before the probe, or a holder only EA's open rejects; 16 pages remembered, more failing in turns are never marked), and
+  manifests the generation guard skips are logged once per listing (no test for the log line).
