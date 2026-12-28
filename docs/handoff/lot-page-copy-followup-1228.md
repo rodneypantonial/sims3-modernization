@@ -28,3 +28,15 @@ selftest only: cl /O2 /MT /W4 /WX /wd4505 selftest.cpp kernel32.lib /link /BASE:
 
 ## Merge points with step 6a (feature/lot-repair-page-1228), not merged
 `ClPageFile`, `ClCopyProof`, `ClCopyMake` (clouded-pagecopy.inl), `ClPruneRun` (manifest loop moved to `ClNamedRows`), `ClNextGenIn`.
+
+## review of points 1 to 3, open
+Review of 73a0caaef..d3fb4f696: PASS, no blockers. Lines at d3fb4f696, native/ts3native/clouded.cpp unless named.
+1. :2271, :2383, :2491: a locked page with a cached "good" verdict is not busy: ClOpen fails, ClOpenFail returns -6, ClBadSet
+   marks the lot bad and it never clouds again. Fix: ClOpen failing on a paged row probes the open, -8 on sharing / lock violation.
+2. :2265-2270: stamp check fails open: a failed second header read passes another write's page. Fix: `seal` set and header
+   unreadable = CL_COPY_BUSY; uncached path compares with the `h` bytes already read, before free(h).
+3. :2550-2554, :819: one unreadable manifest turns off the generation reuse guard for every lot. Fix: ClNextGenIn skips only
+   the bad manifest; prune keeps fail-all.
+4. :2551: every OutBegin parses all born.* manifests on the sim thread (cost not measured). Fix: cache highest named
+   generation per lot per world load, update at save.
+5. clouded-pagecopy.inl:116 and ClCopyRun log: another write's page logs "the page fails its check"; own message.

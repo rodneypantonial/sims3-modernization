@@ -693,6 +693,21 @@ static void TestClPageFile() {
     idle(), put(page, pb, sizeof pb), put(copy, pa, sizeof pa), put(chdr, &a, sizeof a);
     assert(!ClPageFile(0xA, 1, a.headerCrc, out) && !wcscmp(out, copy));
     idle();
+    {  // a cached bad verdict whose sizes and times still match is not trusted: the page is read again
+        const HANDLE th0 = g_coThread;
+        const int check0 = g_coCheck, verN0 = g_coVerN;
+        put(page, pa, sizeof pa), put(hdr, &a, sizeof a), forget();
+        static CoJob job;
+        job = CoJob();
+        wcscpy_s(job.a, page), wcscpy_s(job.b, hdr);
+        job.id = 0xA, job.gen = 1, job.guid = g_clGuid, job.world = ClWorldHash(), job.stamp = ClStamp();
+        CoRunCheck(&job);
+        job.why = "stale verdict";
+        g_coCheck = 1, g_coThread = (HANDLE)1, g_coVerN = 0, CoVerPut(&job);
+        assert(!ClPageFile(0xA, 1, a.headerCrc, out) && !wcscmp(out, page));
+        idle();
+        g_coThread = th0, g_coCheck = check0, g_coVerN = verN0;
+    }
     wcscpy_s(g_clRoot, root0), strcpy_s(g_clWorld, world0), g_clGuid = guid0;
     forget(), RemoveTree(root);
 }

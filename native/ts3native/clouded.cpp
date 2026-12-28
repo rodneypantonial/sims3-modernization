@@ -2268,15 +2268,16 @@ static const char* ClPageFile(ClU64 id, DWORD gen, DWORD seal, wchar_t* page) {
         free(own);
         return why;
     };
-    if (hit && !g_coVerify) return ClPageOrCopy(sealed(cached), cj, page);
+    // only a good verdict is trusted: a renewal can leave a damaged page's sizes and times on the new one
+    if (hit && !cached && !g_coVerify) return ClPageOrCopy(sealed(cached), cj, page);
     DWORD hn = 0, pn = 0, he = 0, pe = 0;
     const LONGLONG q0 = ClQpc();
     u8* h = ClReadAll(hdr, &hn, &he);
     u8* p = h ? ClReadAll(page, &pn, &pe) : NULL;
     const char* why = ClPageCheck(h, hn, p, pn, id, gen, g_clGuid, ClWorldHash(), ClStamp());
     free(h), free(p);
-    if (hit) g_coSt.simUs[CO_CHECK] += ClUs(ClQpc() - q0), g_coSt.simN[CO_CHECK]++;  // verify: the sim thread's own cost of the check the worker did
-    if (hit) CoVerLine("check", cached == why || (cached && why && !strcmp(cached, why)) ? 1 : 2, "lot=0x%016I64X gen=%lu worker=%s sim=%s", id, gen, cached ? cached : "good", why ? why : "good");
+    if (hit && g_coVerify) g_coSt.simUs[CO_CHECK] += ClUs(ClQpc() - q0), g_coSt.simN[CO_CHECK]++;  // verify: the sim thread's own cost of the check the worker did
+    if (hit && g_coVerify) CoVerLine("check", cached == why || (cached && why && !strcmp(cached, why)) ? 1 : 2, "lot=0x%016I64X gen=%lu worker=%s sim=%s", id, gen, cached ? cached : "good", why ? why : "good");
     const char* bad = ClPageOrCopy(sealed(why), cj, page);
     return bad && (ClLocked(he) || ClLocked(pe)) ? CL_COPY_BUSY : bad;  // locked and no copy used: not damaged, not missing
 }
