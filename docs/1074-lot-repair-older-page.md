@@ -21,10 +21,23 @@ as not there (today's "no older copy" notice, pages kept, nothing refused). [ver
   each save before the manifest. Older builds ignore it; nothing goes into the save.
 - A load reads it only for its own save's manifest (same clock). Save As and a renamed copy: same clock, same history. EA's
   `.backup`: the older save's own history.
-- History file missing (save from an older build), damaged, or manifest taken from another clock (trip, clock gap): only the
+- History file missing (save from an older build), damaged, or manifest taken from another clock (clock gap, or a trip not covered below): only the
   pages that manifest itself loads, plus pages written afterwards in the session. So a lot whose current page is already
   damaged at load is not restored; the player gets the notice and plays on.
-- shortcut: a trip (and the return home) drops the history of older pages. Keeping it needs a travel-aware hand-over.
+- Trips: the return home loads an earlier manifest under a later clock (a fallback load), which by the rule above brings no
+  history. A travel save therefore notes {world folder, clock, manifest CRC} in memory (`ClTripSaved`, only when its
+  manifest was written; 8 worlds, oldest dropped) and the next open of that world takes `born.<clock>.<crc>.hist` back
+  (`ClTripLoaded`, op 26 ask 5). [verified: code read and offline `--clouded` cases]
+- Carried only when all hold: the load is a trip or return (`GameStates.IsTravelling` and not a new game, sent by
+  `CbWorldLoaded` after the open), a note exists for this world folder, the clock is not before the note, and the manifest
+  taken is the noted one (same clock and CRC) with a readable history. Any other load from a save clears all notes; a clock
+  before the note drops that note. Logs: `cloudedborn: world load travelling=yes|no`, `clouded: page history carried over
+  the trip pages=N clock=..` or `... not carried over the trip: ...`.
+- The notes live in the process only: a save loaded mid-vacation or after a restart, then a return home, carries nothing
+  (limit, same as a fallback load).
+- [inferred] `IsTravelling` is still true at the world-load event of a trip or return and false on a load from the menu
+  (IL: set before `SwitchWorlds`, cleared in `PostTravelingFixUp` / `OnArrivalAtVacationWorld`; docs/370 s.28 for the
+  order). Not seen in game.
 - Page written but game stopped before the save: not in any history.
 
 ## Records skipped in an older-page load
