@@ -706,11 +706,11 @@ namespace Ts3Fixes
                 h = 0;
                 walk = null;
                 // woohoosnap / pairsnap (WooHooSnap.cs, docs/686 §20): a WooHoo partner's or a paired social's failed plan
-                WhsCase w = null;
-                try { w = WhsBegin(sim, r, afterWalk); }
+                long wh = 0;
+                try { wh = WhsBegin(sim, r, afterWalk, out walk); }
                 catch (ResetException) { throw; }
                 catch (Exception e) { WhsError(false, 0, e); }
-                if (w != null) { walk = w.Near; h = SaveHold.Put(w); return kStWhs; }
+                if (wh != 0) { h = wh; return kStWhs; }
                 BuCase k = null;
                 try { k = BuBegin(sim, r); }
                 catch (ResetException) { throw; }
