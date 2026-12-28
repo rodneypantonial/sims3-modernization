@@ -2228,6 +2228,7 @@ struct ClPrep {
 // page-in of any lot takes the switch first thing, so every way out of that load finds it gone. World quit drops it too.
 struct ClSrcSwap { ClU64 id; DWORD gen, count; };
 static ClSrcSwap g_clSwap;
+static ClU64 g_clOlderIn;  // the lot whose last started load read an older page; its Done must not clear the mark
 // The first of a lot's saved ids that still has a script handle and no object (destroyed, handle not yet drained); 0 = none.
 // Loaded now, bind would refuse it and the loader destroys the fresh object. A live object with the id never waits.
 static ClU64 ClHandleLeft(const ClU64* ids, int n, const ClBindOps* o) {
@@ -2312,6 +2313,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     p.openUs = ClUs(ClQpc() - tOpen);
     p.lot = lot, p.pkg = pkg, p.refill = refill, p.paged = paged, p.keeps = keeps, p.def = def;
     p.swapGen = sw.id ? sw.gen : 0, p.swapCount = sw.count;
+    g_clOlderIn = sw.id;
     ClQtBegin(id);
     g_clReq = id;
     g_clBsN = 0, g_clBsRow = def ? -4 : paged ? -3 : refill ? -2 : 0;  // §64.5: only a plain born row has the world load's stream indexes; -4: save indexes, bound here
@@ -2419,8 +2421,8 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
     if (rc != 0 && rc != -1 && rc != -2 && rc != -3 && rc != -5 && rc != -8 && rc != -13 && !(rc == -21 && now > 0)) ClBadSet(id, true);
     const bool refill = (g_clSet[k].flags & CL_REFILL) != 0;
     // in from its own page, not from a save's content: a whole verdict on this load is proof, so it may clear an earlier mark
-    // mutant: ["an older page clears the damaged mark", "!refill && !p.swapGen) ClBadProve(id);", "!refill) ClBadProve(id);"]
-    if ((rc == 0 || (rc == -21 && now > 0)) && !(defer & CL_SLDEF) && !refill && !p.swapGen) ClBadProve(id);
+    // mutant: ["an older page clears the damaged mark", "!refill && g_clOlderIn != id) ClBadProve(id);", "!refill) ClBadProve(id);"]
+    if ((rc == 0 || (rc == -21 && now > 0)) && !(defer & CL_SLDEF) && !refill && g_clOlderIn != id) ClBadProve(id);
     const bool ends = ClRowEnds(rc, now);
     if (ends && (g_clSet[k].defer & CL_SLDEF)) g_clDefN--, ClDeferUnreserve(id);
     if (ends) g_clSet[k] = g_clSet[--g_clSetN], g_clGen++, ClRckClear(id);  // §217.6: the keep ids go with the row
@@ -3050,7 +3052,7 @@ static int ClQuitImpl() {
     g_clBadNewN = g_clBadSaidN = 0, g_clBadSaidRead = false;
     const int n = g_clSetN;
     ClCostLog(true);  // docs/389 N1 R2: the session's last index / lot-object / memo summary
-    g_clSwap = ClSrcSwap{};
+    g_clSwap = ClSrcSwap{}, g_clOlderIn = 0;
     g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0, g_clMemoLot = 0, g_clGen++;
     ClLqPub(g_clSet, 0), ClLqClear();
     if (g_clLqStat[0] || g_clLqStat[1] || g_clLqStat[3])
