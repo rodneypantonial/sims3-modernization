@@ -20,19 +20,14 @@ Done: stamp = the page header CRC in the paged manifest row (9th column, `ClLot.
 87843d820: copy loads with header unreadable or page gone only if it matches the seal; native --clouded PASS.
 838e7e3cc: repro clouded-damaged-page-hdr-copy-sv + a job in both queues; page-files.ts --self-test ok.
 
-## Now (2026-12-28 ~11:05 PHT, head 0bd106e36 + this commit)
-- Done: failed-read retry is in (ClReadAll sets err on a failed read, dc53fae6c) with a test; copy and renewed page keep the page's
-  write time; docs/1061 section 9 has stamp, pre-mortem and merge notes with step 6a (9.3).
-- Mutants: `out-pc/mut.py` now runs TestClPageCopy alone, 2 at a time, own TEMP per mutant (~2 min each). Caught: first-damaged,
-  both-damaged, wrong-lot, half-written, copy-time (base passes). Run the rest by name: renewal older-refused stamp-wrong stamp-none
-  good-page-same memo-off openfail stale-tmp-age tmp-delete seal-not-written row-unstamped stamp-on-fail busy-written-off
-  no-retry-window seal-not-read read-fault renewal-time copy-time. `timeout 590 python -u out-pc/mut.py <names> > out-pc/mut3.log`.
-  native/m-* are copies: never commit.
+## Now (2026-12-28 ~11:50 PHT, after 9146d38ab)
+- Mutants: all caught (the 14 left, `seal-mismatch-free` added to out-pc/mut.py). `--clouded` PASS on the head.
+- Builds registered (from b80c1ea59): asi.lotpagecopy1228 42b3d67cb50e (full native selftest ok), -ea169 8caaf0a96c1d (EA selftest
+  not run); damaged-page repro inis now carry PageCopy=1.
+- FvcRoad fix d7e43c7a6 already in the pinned 1227 packages (reverse apply clean, mods/ equals 90815ba2d). No package build.
+- Both queues dry-run OK (8 ok, 0 warn, 0 fail per job). test-audit --at write: no lines. --at gate: rc 2, one V
+  (save-matrix: diff touches the save path via the merged base, no queue has a saveMatrix job), one P (flake candidates).
 
 ## Left
-1. Rest of the mutants (above).
-2. asi 1.67 (`native/ts3native/build.cmd <out>`) and EA (`out-pc\ea.cmd`), copy over game-copy `ts3native.asi.lotpagecopy1228[-ea169]`
-   (the files there are from before the last source changes), `builds.ts add ... --commit --lineage lotpagecopy[-ea169]`, ini pins
-   `ts3native.ini.damaged-page-repro-1228[-ea169]`, EA `tools/static/refs-resolve-check.ts`, queue dry-runs, `test-audit.ts`.
-   No managed change: the queues keep the pinned copy-first-save-1227 packages.
-3. PLAN.md line, ledger row commit update. Later: selftest-all, push, gate.
+Clear the save-matrix V (saveMatrix job or show it is base-only), then run queues, selftest-all, push, gate, merge with 6a
+(docs/1061 9.3). `out-pc/` and `native/m-*` are scratch: never commit.
