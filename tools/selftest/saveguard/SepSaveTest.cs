@@ -370,6 +370,8 @@ namespace Ts3Fixes
             Simulator.CurrentTask.Value = task;
             // a Sim not put back and the new name: one notice with both
             string one = "Ann could not be put back in the world. " + CloudedSaveGuardCore.CopyNewNameNotice("", "Old - separate") + " Nobody was removed.";
+            // a kept name, a taken name, a write not written: no copy failed there, none is claimed
+            Ok(!CloudedSaveGuardCore.CopyNewNameNotice("", "x").Contains("copied"), "new name notice claims no failed copy");
             load("save"); SepWorld.SimTold = true; SepWorld.Locked = true; SepWorld.AnyWay = true; sNotice = null; bool told = SepWorld.Save(false); SepWorld.SimTold = false;
             Ok(told && sNotice == one, "a Sim and the new name: one notice, got " + sNotice);
             load("save"); SepWorld.SimTold = true; sOut.Add(9); sNotice = null; told = SepWorld.Save(false); SepWorld.SimTold = false; sOut.Clear();
