@@ -13,6 +13,9 @@
 //   Except a routing NPC whose situation is no visit on a lot without household (GoHereWithSituation or GroupingSituation on a
 //   community lot, lines of 12-19 and 12-21): situation_clear has nothing to end, so its queue is cancelled (never a household_where name), 2x per home, then rotate.
 //   A refused route blocker on a single lot ("(retry)") ends nothing and is asked again each second until maxS.
+//   "REFUSED frozen lot cancelled (guard-E<n>)" (docs/402 G1: an outside placement, parenting or move-in hit the lot in the F freeze)
+//   or "(first-npc-move-in-lot)" (EA's NPC move-in pick) leaves the lot live: asked again like the transient ones, TRANSIENT_TRIES
+//   asks; a "(household)" cancel is not (FarLotExempt: a household, selected or unknown-scope Sim reads the lot).
 //   clearKept (a control step, after the tie under test is cleared): "a household lives here (desim kept: keep X; ...)" where X's
 //   last "desimrefs: kept" line names a situation is cleared as a route blocker (X's visit, situation_clear refuses household);
 //   without clearKept that refusal is the answer under test (gap2-claims-tied 12-19: Erin's visit kept host Jamie Jolina).
@@ -40,6 +43,9 @@ const POLL = { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: ['recloud-poll'] }
 const PARTY_MS = 1000; // a party names its Sim the whole time: only the end of the route helps, so ask often
 const KEEP_MEMO_MS = 6000; // DH.kKeepMemoS is 5 s: an earlier "keeps" answer is reused that long
 export const TRANSIENT = /^recloud: recloud refused lot=(0x[0-9A-F]{16}): (native begin -7 |a household lives here \(desim kept: desim in flight \d+\))/;
+// docs/402 G1 (c): the guard cancels the F freeze, the lot stays live and is asked again like TRANSIENT
+// mutant: ["an npc pick cancel is the answer", "|first-npc-move-in-lot)\\)$/", ")\\)$/"]
+export const GUARD = /^recloud: REFUSED frozen lot cancelled \((guard-E\d+|first-npc-move-in-lot)\)$/;
 const TRANSIENT_TRIES = 3, TRANSIENT_MS = 3000, CANCEL_TRIES = 2;
 // page-in lines of a lot ('recloud in-why lot=X why=...'): their count and the newest reason
 export const inWhy = (log: string, lot: string) => { const m = [...log.matchAll(new RegExp(`recloud in-why lot=${lot} why=([^\r\n]*)`, 'g'))]; return { n: m.length, why: m.at(-1)?.[1] ?? '?' }; };
@@ -80,10 +86,11 @@ export async function recloudFree(a: { path: string; op: string; accept: string;
       if (a.held && /^recloud: running /.test(last)) { const q = String((await io.ag('reflect_call', QUIT))?.result); if (/^recloud: quitstate lot=0x[0-9A-F]{16} at=[1-9]/.test(q)) { last = q; break; } }
     } while (!/^recloud: (recloud (out|refused) |REFUSED|FAIL)/.test(last) && io.now() < end);
     const tr = TRANSIENT.exec(last);
-    if (tr) {
-      // mutant: ["a transient refusal is the answer", "if (tr) {", "if (false) {"]
+    // mutant: ["a transient refusal is the answer", "if (tr || GUARD.test(last)) {", "if (GUARD.test(last)) {"]
+    // mutant: ["a guard cancel is the answer", "if (tr || GUARD.test(last)) {", "if (tr) {"]
+    if (tr || GUARD.test(last)) {
       if (++tries < TRANSIENT_TRIES) { io.out(`recloud_free transient: ${last} | ask again (${tries})`); await io.sleep(TRANSIENT_MS); continue; } // selftest-pure-ok: injected clock, the self-check passes a fake one
-      if (rotate(tr[1], tr[2].trim())) continue;
+      if (tr && rotate(tr[1], tr[2].trim())) continue;
     }
     const tied = TIED.exec(last)?.[1] ?? TIED_USES.exec(last)?.[1];
     if (tied) {
@@ -291,6 +298,15 @@ async function selfCheck() {
   n = 0; x = await run([outA], { op: `recloud:${A},${L2}`, log: later }); assert.equal(x.r.result, outA, 'no settleS: no check'); assert.equal(x.ops.length, 1);
   n = 0; x = await run([outA], { op: `recloud:${A}`, settleS: 15, log: later }); assert.equal(x.r.result, outA, 'one home: the answer goes to accept');
   assert.equal(inWhy(back + back.replace(A, L2), A).why, 'must-load: a Sim refers to the lot'); assert.equal(inWhy(back, L2).n, 0);
+  // real lines, season-preshow rerun2/rerun3 2026-12-22: a guard or npc pick cancel is asked again; a household cancel is not
+  const g2 = 'recloud: REFUSED frozen lot cancelled (guard-E2)', gh = 'recloud: REFUSED frozen lot cancelled (household)';
+  const fn = 'recloud: REFUSED frozen lot cancelled (first-npc-move-in-lot)';
+  assert.ok(GUARD.test(g2)); assert.ok(GUARD.test(fn)); assert.ok(GUARD.test('recloud: REFUSED frozen lot cancelled (guard-E3)')); assert.ok(!GUARD.test(gh));
+  assert.ok(!GUARD.test(`${g2} x`)); assert.ok(!GUARD.test(`${fn} x`)); assert.ok(!GUARD.test('recloud: REFUSED frozen lot cancelled (first-move-in)'));
+  x = await run([g2, out]); assert.equal(x.r.result, out, 'a guard cancel is asked again'); assert.equal(x.ops.length, 2); assert.ok(x.asked[1] - x.asked[0] >= 3000);
+  x = await run([g2]); assert.match(x.r.error!, /^hollow: recloud: REFUSED frozen lot cancelled \(guard-E2\) \(accept /, 'three cancels: hollow'); assert.equal(x.ops.length, 3);
+  x = await run([fn, out]); assert.equal(x.r.result, out, 'an npc pick cancel is asked again'); assert.equal(x.ops.length, 2);
+  x = await run([gh, out]); assert.match(x.r.error!, /^hollow: recloud: REFUSED frozen lot cancelled \(household\)/, 'a household cancel is never asked again'); assert.equal(x.ops.length, 1);
   console.log('recloud-free self-check OK');
 }
 if (import.meta.main) { if (process.argv.includes('--self-check')) await selfCheck(); else { console.error('usage: recloud-free.ts --self-check'); process.exit(2); } }
