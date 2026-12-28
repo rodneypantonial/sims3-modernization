@@ -130,3 +130,6 @@ save `Repro-FevNpcEa169`; unseen repro shared, it saves nothing), dry run exit 0
 
 ## Part 14 (12-28): hook frame (`bugfix/fevnpc-hookframe-1228`)
 - `FevNpcHook.InitHook` kept a `FevRec` local; moved to static `FevNpcAdd` (never yields). `PlaceHook` holds no value of our types.
+- Review fixes (one commit each, source rules in the farevents selftest): one bring per record (`FevRec.Tried`, a throw or a child left waiting counts an error); no bring while a household or unknown-scope guest is invited; bring only in `WaitForSelectableGuestToArrive` and not once `SomeGuestsHaveArrived`; ForcePlaceSim hook removed, bring runs with `Simulator.YieldingDisabled` [inferred that CheckYieldingContext(false) then reads false; logged `fevnpc: yieldctx=0|1`, both smoke queues forbid 1].
+- Household refusal counter (+3) can no longer count: the bring stops before it. Smoke queues not run.
+- Repin before any run: `ts3fixes` package pins in `far-events-npcparty-smoke-1227.json` and `-ea169.json`, new builds.json rows (`ts3fixes.package.far-events-npcparty-*`, 1.67 and `-ea169`). Not packaged or registered here.
