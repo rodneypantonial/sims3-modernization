@@ -1007,6 +1007,9 @@ namespace Ts3Fixes
             for (int i = 0; i < 7; i++) SgRepairSwitch(10); Ok(sSgFromOlder.ContainsKey(10) && !Told("could not be restored"), "repair: the readable older page is used after the limit"); CloudedIc.Any = -4;
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); SgPageInEnd(K(10, 3), -4); Notices.Clear(); sCbBackoff[10] = long.MaxValue;
             for (int i = 0; i < 10; i++) SgRepairSwitch(10); Ok(!Told("could not be restored") && !sSgRepairTries.ContainsKey(10), "repair: a refusal inside the backoff is no try"); sCbBackoff.Clear(); CloudedIc.Older = 4;
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Older = -4; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Notices.Clear(); How.Clear(); CloudedIc.Cur = -4;
+            SgRepairScan(); bool again = !sSgRepair[10] && CbBackedOff(10); CloudedIc.Cur = -3; sCbBackoff.Clear(); SgRepairScan(); Ok(again && How.Count == 1, "repair: a current page locked at a retry is tried again");
+            CloudedIc.Cur = -4; Rows.Add(10); sSgRepair[10] = false; for (int i = 0; i < 10; i++) { sCbBackoff.Clear(); SgRepairScan(); } Ok(Told("could not be restored") && sSgRepair[10], "repair: a current page that stays locked is said"); sCbBackoff.Clear(); CloudedIc.Cur = -3; CloudedIc.Older = 4;
             CloudedIc.Cur = -3; sSaveBarrier = was; SgShortReset(); Reset();
         }
 
