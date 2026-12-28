@@ -198,3 +198,20 @@ bugfix/trip-return-hold-1228 (tip 1ccb825d2) has 26 commits after 8b70368b62 (tr
   refuses the reformatted base).
 - Not done: selftest-all, gate, mutants, game run, push, builds.json rows, native build (no native change).
 - To merge: 6a change (14ff6b8c9), 6b, trip hold port, route-frames, freeze parts.
+
+## Part 12 (2026-12-28): route plan groups A, B, C merged (not pushed)
+- **Release condition:** the rule review of group C is PASS only if the D3 fix 7f9c0f705 (SwfPlan holds SwfState over a
+  wait, `StandWait.cs`) ships in the same release. D3 is under review and is the next route merge.
+- 47545ad46 merges 57a3e0c25 (groups A, C), c8da9938b the review doc fixes, 5a8be2711 merges 5b295e701 (group B and the
+  restart-once lines; 57a3e0c25 branched before them). 4ecb8de3d and the d*/e branches are not merged.
+- Conflicts: docs and allow lists keep both sides; `known-offenders.txt` keeps ours without `SafeSpot`/`BplSpot` (fixed by
+  group B); `FewerPlans.cs` keeps ours (`RoutableHook_v037` stays); `waitinglocals/run.ts` strict list covers A and B, one
+  EaCheck block.
+- ts3fixes at 5a8be2711: build/steam167 sha256 e6a03afc56ade6b7, build/ea169 c1e4342d75f7a5de.
+- Exit 0: saveaudit, saveguard, hookbodies, waitinglocals, householdexempt, cloudinggates, standwait, standwaitlocked,
+  standwaitnodest, standwaitsocial, dancefloorlistdiag, rabbitholedirect, rabbitholedoor, rhhousehold.
+- **OPEN, oldframes rc 1:** 3 rows (v0.3.5, v0.3.6, v0.3.7): the released lambda inside `FarthestHook` now resumes in the
+  lambda of `FarthestSorted` (group B moved the sorted path there, 76437a375). Only the method name differs (no locals,
+  stack or callee difference); the path runs only with `farthestsorted` ON (default off). No allow line added: needs review.
+- Not done: selftest-all, gate, mutants, game run, push, builds.json rows.
+- To merge: D3 (7f9c0f705), 6a change (14ff6b8c9), 6b, trip hold port, freeze parts.
