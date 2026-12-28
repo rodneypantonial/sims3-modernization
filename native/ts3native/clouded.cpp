@@ -579,6 +579,8 @@ static bool ClWriteAll(const wchar_t* path, const void* data, DWORD n, bool sync
 // mutant: ["the late error leaves no manifest", "commit = nhd && ClStat(pend, &sz, &tp) && ClStat(nhd, &sz, &tn) && tn >= tp;", "commit = false;"]
 // mutant: ["a late error with the old file writes a manifest", "ClStat(nhd, &sz, &tn) && tn >= tp;", "ClStat(nhd, &sz, &tn);"]
 // mutant: ["a failed save leaves its .pending", "if (!commit) ClPendDrop();", ""]
+// mutant: ["a failed save releases kept marks", "n = commit && g_clGuid ? ClManifestWrite() : 0;", "n = commit && g_clGuid ? ClManifestWrite() : 0; { wchar_t md[MAX_PATH]; if (!commit && ClDir(md)) ClStaleRelease(md, g_clPendRows, g_clPendN); }"]
+// mutant: ["a list not renamed into place releases kept marks", "if (CoFlushOn()) CoBeforeRewrite(txt);  // docs/395: a flush of this path still holding it", "ClStaleRelease(dir, g_clPendRows, g_clPendN);"]
 // mutant: ["pages of a .pending are pruned", "if (!ClNameTicks(d.cFileName, &t, true)) continue;", "if (!ClNameTicks(d.cFileName, &t)) continue;"]
 // mutant: ["a trip is refused", "!g_clPendStrict || travel || !nhd[0]", "!g_clPendStrict || !nhd[0]"]
 // mutant: ["a save is refused unasked", "g_clPend >= 0 || !g_clPendStrict ||", "g_clPend >= 0 ||"]
