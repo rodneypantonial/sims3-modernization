@@ -213,6 +213,7 @@ namespace Ts3Fixes
                 }
                 // docs/656 §8.3 wildlotskip: a lot this horse or its herd could not reach lately is drawn again (same weights)
                 if (pick != null && ShortcutOn("wildlotskip")) pick = WlsHorsePick(horse, pick, on);
+                if (VcRefusePick(pick, "wildhorse")) return null;
                 return pick;
             }
             public static Lot FindOrig(SimDescription horse) { return null; } // WildHorses.FindGoodLot

@@ -39,9 +39,20 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, int> sVcLot = new Dictionary<ulong, int>();        // lot -> Sims we removed there; dropped at lot-out
         static readonly Dictionary<ulong, int> sVcBlocked = new Dictionary<ulong, int>();    // lot -> last reason, so a line is printed once
         static readonly int[] sVcKept = new int[Core.kN];
-        static int sVcLines, sVcTaken, sVcLotsCleared, sVcLotsOut, sVcCapHits;
-        static void VcReset() { sVcCleared.Clear(); sVcLot.Clear(); sVcBlocked.Clear(); Array.Clear(sVcKept, 0, sVcKept.Length); sVcLines = sVcTaken = sVcLotsCleared = sVcLotsOut = sVcCapHits = 0; }
+        static int sVcLines, sVcTaken, sVcLotsCleared, sVcLotsOut, sVcCapHits, sVcRefused;
+        static void VcReset() { sVcCleared.Clear(); sVcLot.Clear(); sVcBlocked.Clear(); Array.Clear(sVcKept, 0, sVcKept.Length); sVcLines = sVcTaken = sVcLotsCleared = sVcLotsOut = sVcCapHits = sVcRefused = 0; }
         static void VcLog(string s) { if (sVcLines++ < 200) DiagLine("visitor-clear: " + s); }
+        // animals never pick a clouded lot (BEp4WhHook.FindHook, ScGateHook.StrayHook). No redraw. A throw keeps EA's pick.
+        static bool VcRefusePick(Lot lot, string who)
+        {
+            try
+            {
+                if (lot == null || !ShortcutOn("cloudedvisitorclear") || !HpClouded(lot.LotId)) return false;
+                if (sVcRefused++ < 20) DiagLine("visitor-clear: pick-refused " + who + " lot=0x" + lot.LotId.ToString("X16"));   // own cap: never eats VcLog's
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
         static string VcCounts()
         {
             string s = " taken=" + sVcTaken + " lots-cleared=" + sVcLotsCleared + " lots-out=" + sVcLotsOut + " cap=" + sVcCapHits + " kept";
