@@ -412,8 +412,8 @@ static void TestClPend() {
     ClBadSet(L1, true), ClBadSet(L1, true), assert(ClBad(dir, L1) && !ClBad(dir, L2));
     ClQuitImpl(), g_clLive = true, wcscpy_s(g_clSrc, L"C:\\none\\Pend Test.world");  // a quit keeps it
     {  // the kept page is said in the log
-        wchar_t lp[MAX_PATH], tmp[MAX_PATH];
-        GetTempPathW(MAX_PATH, tmp), GetTempFileNameW(tmp, L"prn", 0, lp);
+        wchar_t lp[MAX_PATH], ld[MAX_PATH];
+        GetTempPathW(MAX_PATH, ld), GetTempFileNameW(ld, L"prn", 0, lp);
         const HANDLE saved = g_log;
         g_log = CreateFileW(lp, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, NULL);
         assert(g_log != INVALID_HANDLE_VALUE);
