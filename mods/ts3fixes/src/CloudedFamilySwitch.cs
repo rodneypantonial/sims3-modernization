@@ -1,0 +1,231 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using Sims3.Gameplay;
+using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Core;
+using Sims3.SimIFace;
+using Sims3.UI;
+
+namespace Ts3Fixes
+{
+    // docs/handoff/family-switch-1227.md. Switching to a family whose home is clouded: wait (CmiLotIn, 20 s), then ask.
+    // Edit Town "switch to" only; the picker's Play is CloudedPlayPick.cs. SwitchToClick names the household, ExitEditTown (the
+    // first thing that changes) is where the switch is held; returning false is EA's own "did not leave". Behind cloudedborn.
+    // No Sim or save data is touched here, so no exemption question.
+    public static partial class Fixes
+    {
+        static ulong sFsHousehold;   // the household being switched to, only while EA's SwitchToClick runs
+
+        static void FsApply()
+        {
+            try
+            {
+                Type model = typeof(GameStates).Assembly.GetType("Sims3.Gameplay.EditTownModel");
+                Patch(typeof(Sims3.UI.GameEntry.EditTownInfoPanel), "SwitchToClick", Type.EmptyTypes, typeof(FsHook), "ClickHook", "ClickOrig");
+                Patch(model, "ExitEditTown", new Type[] { typeof(bool) }, typeof(FsHook), "ExitHook", "ExitOrig");
+            }
+            catch (Exception x) { ShortcutLog("cloudedborn: family switch hooks failed " + x.GetType().Name + ": " + x.Message); }
+        }
+
+        static ulong FsTarget(object panel)
+        {
+            try
+            {
+                object info = typeof(Sims3.UI.GameEntry.EditTownInfoPanel).GetField("mInfo", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(panel);
+                return ((Sims3.UI.GameEntry.UIBinInfo)info).HouseholdId;
+            }
+            catch (Exception x) { ShortcutLog("cloudedborn: family switch target threw " + x.GetType().Name); return 0; }
+        }
+
+        static bool sFsDeferred;
+
+        static bool FsClouded(ulong household)
+        {
+            Household hh = Household.Find(household);
+            Lot lot = hh == null ? null : hh.LotHome;
+            return lot != null && ShortcutOn("cloudedborn") && HlBorn(lot.LotId);
+        }
+
+        // EA's button runs SwitchToClick in a OneShotFunctionTask; do the same for a caller that cannot sleep. The delegate
+        // is made from EA's method (now holding our hook body), not from ClickHook, whose own body was swapped away.
+        // False = could not start: EA's switch runs as before. [inferred: not run in game]
+        static bool FsDefer(object panel)
+        {
+            try
+            {
+                MethodInfo m = typeof(Sims3.UI.GameEntry.EditTownInfoPanel).GetMethod("SwitchToClick", BindingFlags.Instance | BindingFlags.NonPublic);
+                Sims3.Gameplay.Function click = (Sims3.Gameplay.Function)Delegate.CreateDelegate(typeof(Sims3.Gameplay.Function), panel, m);
+                Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(click));
+                sFsDeferred = true;
+                return true;
+            }
+            catch (Exception x) { ShortcutLog("cloudedborn: family switch task threw " + x.GetType().Name); return false; }
+        }
+
+        // False = stay. No delegate here: this frame sleeps (waitinglocals). A caller that cannot sleep was moved to a task by ClickHook.
+        static bool FsMayLeave(ulong household)
+        {
+            Household hh = Household.Find(household);
+            Lot lot = hh == null ? null : hh.LotHome;
+            // the yield check fails only if FsDefer could not start: then EA's switch, unasked
+            if (lot == null || !ShortcutOn("cloudedborn") || !HlBorn(lot.LotId) || !Simulator.CheckYieldingContext(false)) return true;
+            // EA has hidden the panel and set IsSwitchingHouseholds: a throw must end as "did not leave"
+            try
+            {
+                ulong id = lot.LotId;
+                CmiLotIn(lot);
+                bool yes = CloudedPlayPickCore.Ask(HlBorn(id), GameStates.IsWorldShuttingDown) && FsAsk(lot);
+                int after = CloudedPlayPickCore.After(HlBorn(id), yes, GameStates.IsWorldShuttingDown);
+                // EA checked for a running save before the wait; one may have started since: wait for it, then switch
+                if (after == CloudedPlayPickCore.kGo)
+                {
+                    int t0 = System.Environment.TickCount;
+                    bool told = false;
+                    while (CloudedPlayPickCore.SaveWait(Sims3.UI.Responder.Instance.OptionsModel.SaveGameInProgress, GameStates.IsWorldShuttingDown, unchecked(System.Environment.TickCount - t0)))
+                    {
+                        using (SaveRun.Yield()) Simulator.Sleep(0);
+                        if (!told && unchecked(System.Environment.TickCount - t0) >= kCmiNoticeMs) { told = true; CmiSay(CloudedPlayPickCore.kSaveWaiting); }
+                    }
+                    if (GameStates.IsWorldShuttingDown) after = CloudedPlayPickCore.kDrop;
+                    else if (Sims3.UI.Responder.Instance.OptionsModel.SaveGameInProgress) { after = CloudedPlayPickCore.kStay; FsNotice(CloudedPlayPickCore.SaveStuck(FsName(lot))); }
+                }
+                if (after == CloudedPlayPickCore.kGo)
+                {
+                    PpMake(id, lot, true);   // EA's ActivateSim needs a Sim
+                    if (!FsBodyThere(lot)) after = CloudedPlayPickCore.kStay;
+                }
+                FsNote(id, false, after);
+                return after == CloudedPlayPickCore.kGo;
+            }
+            catch (Sims3.SimIFace.ResetException) { throw; }
+            catch (Exception x)
+            {
+                ShortcutLog("cloudedborn: family switch threw " + x.GetType().Name + ": " + x.Message);
+                FsNotice(CloudedPlayPickCore.Failed(FsName(lot)));
+                return false;
+            }
+        }
+
+        // EA needs one active Sim. A lot that is in is EA's own switch; with it out and nobody at home, one member is put somewhere loaded.
+        static bool FsBodyThere(Lot lot)
+        {
+            bool has = false;
+            if (lot.Household != null)
+                foreach (SimDescription d in lot.Household.AllSimDescriptions)
+                    if (d.CreatedSim != null && !d.Baby) has = true;
+            if (CloudedPlayPickCore.BodyOk(has) || FsPlaceOne(lot)) return true;
+            FsNoBody(lot);
+            return false;
+        }
+
+        // the house's front position, then the lot's edge, then any loaded community lot [inferred: not run in game]
+        static bool FsPlaceOne(Lot lot)
+        {
+            if (lot.Household == null) return false;
+            List<Vector3> spots = new List<Vector3>();
+            try
+            {
+                spots.Add(lot.Position);
+                spots.Add(lot.EntryPoint());
+                foreach (object o in LotManager.AllLots)
+                {
+                    Lot l = o as Lot;
+                    if (l != null && l != lot && !l.IsWorldLot && l.IsCommunityLot && !HlBorn(l.LotId)) spots.Add(l.EntryPoint());
+                }
+            }
+            catch (Exception x) { ShortcutLog("cloudedborn: family switch spots threw " + x.GetType().Name); }
+            List<SimDescription> all = new List<SimDescription>(lot.Household.AllSimDescriptions);
+            for (int rank = 0; rank <= 2; rank++)
+            foreach (SimDescription d in all)
+            {
+                if (FsRank(d) != rank || !PpEligible(d, lot, true)) continue;
+                foreach (Vector3 at in spots)
+                    try
+                    {
+                        if (d.Instantiate(at) == null) continue;
+                        if (at != spots[0]) FsNotice(CloudedPlayPickCore.EdgePlaced(FsName(lot)));
+                        DiagLine("cloudedborn: family switch lot=0x" + lot.LotId.ToString("X16") + " placed away from home sim=" + d.FullName);
+                        return true;
+                    }
+                    catch (Sims3.SimIFace.ResetException) { throw; }
+                    catch (Exception x) { ShortcutLog("cloudedborn: family switch place threw " + x.GetType().Name); }
+            }
+            return false;
+        }
+
+        static int FsRank(SimDescription d) { return CloudedPlayPickCore.Rank(d.Baby, d.IsHuman, d.TeenOrAbove, d.Child); }
+
+        static string FsName(Lot lot) { return string.IsNullOrEmpty(lot.Name) ? lot.Address : lot.Name; }
+
+        static void FsNoBody(Lot lot)
+        {
+            string l = "cloudedborn: family switch lot=0x" + lot.LotId.ToString("X16") + " refused, nobody can be brought in";
+            ShortcutLog(l); DiagLine(l);
+            FsNotice(CloudedPlayPickCore.NoBody(FsName(lot)));
+        }
+
+        // said from the picker or Edit Town, where a notification may not show [inferred]: held until live mode is back
+        // keep: never dropped for age, only a quitting world ends the wait
+        static void FsNotice(string text, bool keep = false)
+        {
+            Simulator.AddObject(new LoopTask(delegate
+            {
+                int t0 = System.Environment.TickCount;
+                while (CloudedPlayPickCore.NoticeWait(GameStates.IsLiveState, GameStates.IsWorldShuttingDown, keep ? 0 : unchecked(System.Environment.TickCount - t0)))
+                    using (SaveRun.Yield()) Simulator.Sleep(0);
+                if (GameStates.IsWorldShuttingDown) return;
+                if (!GameStates.IsLiveState) { ShortcutLog("cloudedborn: family switch notice dropped, no live mode"); return; }
+                try { StyledNotification.Show(new StyledNotification.Format(text, StyledNotification.NotificationStyle.kSystemMessage)); }
+                catch (Sims3.SimIFace.ResetException) { throw; }
+                catch (Exception x) { ShortcutLog("cloudedborn: family switch notice threw " + x.GetType().Name); }
+            }));
+        }
+
+        // A dialog that fails counts as No.
+        static bool FsAsk(Lot lot)
+        {
+            try
+            {
+                return TwoButtonDialog.Show(CloudedPlayPickCore.Question(FsName(lot)), "Yes", "No");
+            }
+            catch (Sims3.SimIFace.ResetException) { throw; }
+            catch (Exception x) { ShortcutLog("cloudedborn: family switch question threw " + x.GetType().Name); return false; }
+        }
+
+        static void FsNote(ulong lot, bool picker, int after)
+        {
+            string l = CloudedPlayPickCore.SwitchLine(lot, picker, after);
+            ShortcutLog(l); DiagLine(l);
+            // Yes with the house still out: the save guard copies and writes instead of refusing once
+            if (after != CloudedPlayPickCore.kGo || !HlBorn(lot)) return;
+            if (!sFsAccepted.Contains(lot)) sFsAccepted.Add(lot);
+            SgMarkBad(lot, true);   // its pages stay the last good source over a reload
+        }
+
+        public class FsHook
+        {
+            public void ClickHook()
+            {
+                ulong household = FsTarget((object)this);
+                bool canSleep = Simulator.CheckYieldingContext(false);
+                if (canSleep) sFsDeferred = false;
+                int how = CloudedPlayPickCore.Click(!canSleep && FsClouded(household), canSleep, sFsDeferred);
+                if (how == CloudedPlayPickCore.kClickDrop || (how == CloudedPlayPickCore.kClickDefer && FsDefer((object)this))) return;
+                sFsHousehold = household;
+                try { ClickOrig(); }
+                finally { sFsHousehold = 0; }
+            }
+            public void ClickOrig() { }
+
+            public bool ExitHook(bool cancelled)
+            {
+                ulong household = sFsHousehold;
+                sFsHousehold = 0;
+                if (household != 0 && !cancelled && !FsMayLeave(household)) return false;
+                return ExitOrig(cancelled);
+            }
+            public bool ExitOrig(bool cancelled) { return false; }
+        }
+    }
+}

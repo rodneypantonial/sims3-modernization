@@ -245,6 +245,7 @@ namespace Ts3Fixes
         // EA deletes the target before save on Save As over a name, a first save over a name and the Passport: a name not listed at the
         // write has nothing left to protect, so no refusal (an unreadable list counts as listed); other saves are not touched
         public static bool TargetGone { get { return SaveRun.Cur.TargetGone; } set { SaveRun.Cur.TargetGone = value; } }
+        public const string kLoadedNotCopied = "No extra copy of the save you loaded could be made. Do not delete or overwrite that save: it may be the only one with the house in it.";
         public const string kBusyNotice = "Not saved: another save is still running. Your game and your last save are unchanged. Save again in a moment.";
         // mutant: ["a forced save says the last save is unchanged", "kind == kForced ? text.Replace(kUnchanged, kForcedText) : text", "text"]
         // EA has deleted a file the player agreed to replace before a forced save starts: that text may not say the last save is unchanged

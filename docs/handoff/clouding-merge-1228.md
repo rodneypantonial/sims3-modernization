@@ -10,24 +10,27 @@ game-copy is a junction: remove only with tools/worktree-clean.ts. Not pushed. N
 - Save As and A share CloudedSaveBarrier.cs, clouded-test.h and saveguard/run.ts: hunks are disjoint, no function changed by both.
 - Selftests must run with the worktree as cwd (`env -C <wt> node tools/selftest/<x>/run.ts`); savebarrier reads cwd.
 
+## Step 3 done: B (7e84f4c08) merged
+- CloudedSaveGuard.cs `SgShortReset`: HEAD's line plus `sFsAccepted.Clear()`. `SgOutForget`: HEAD's `SgKeepsOld` plus B's `sFsAccepted.Remove`.
+  `SgSaveCheck` notice: B's `SgCopyLoaded` call plus HEAD's `SgSay`.
+- savewrite.cpp `SwKeepCopy`: B's size-mismatch log lines plus HEAD's once-per-session size line. ts3native.cpp version: HEAD's string, famswitch1227 note added.
+- saveaudit/run.ts: HEAD stubs plus `TargetGone`, `SgCopyLoaded`; savewrite pattern takes B's size-check lines and HEAD's SwLost.
+- repros.json, docs/index.md: both sides kept. fix-ledger.jsonl: HEAD's bytes plus B's new lines (its copy is all CRLF).
+- Added: `SgMarkBad(id, true)` in `CmiLetGo` and `FsNote` (only SgJudge clears it, on a whole loaded lot). `sFsAccepted` moved to
+  CloudedSaveGuard.cs (the saveguard harness does not compile CloudedFamilySwitch.cs).
+- Doubled placeholder (CloudedBorn.cs `any` path, `SgLastTry`): unchanged. An in-use placeholder stays and the page loads beside it: a double,
+  no loss. Older than both lanes.
+- Kept stricter: with `Separate` on, `SgOutRefuse`'s `sep` branch still ignores `sFsAccepted`, so an accepted lot's save goes to a new name
+  (player not stopped, old save untouched). B wants a write into the same name after the copy: main session / Rodney decides.
+- Open from B: the older-page retry (ClSourceAsk, separate-save-load-1227, needs a new op number); queues not pinned.
+
 ## Left, in this order
-3. B, move-in and family switch: 7e84f4c08 (C:\ts3wt\movein-switch-go-1228, base ebdecdca7).
-4. C, short trip wait: a6983bcaf (C:\ts3wt\trip-short-wait-1228, docs/1073; review PASS, findings fixed). Touches
-   CloudedCore.cs, CloudedTravelHold.cs, saveaudit/savecomplete/directsave tests, shared with Save As and A: keep the stricter rule.
+4. C, short trip wait: a6983bcaf (C:\ts3wt\trip-short-wait-1228, docs/1073; review PASS, findings fixed). Files both sides touch: PLAN.md,
+   fix-ledger, index.md, CloudedSaveGuard.cs (C adds 2 lines: `sSgTrip`, `TripStop`), CloudedSaveGuardCore.cs, repros.json, saveaudit/run.ts
+   (C adds `CloudedCore.TripWait` stubs and new mutant strings; directsave/savecomplete shapes get longer). Keep the stricter rule.
 5. v0.3.7 master 332866d2c8 (already fetched from dev, fetch only). FvcRoad: if a lane carries port d7e43c7a6, keep master's
-   version, do not double it. Base with step 4: 955fc05bd.
+   version, do not double it. Base with step 4: 955fc05bd. Leave it for the next agent.
 SwRenew later.
 
-## To settle in step 3 (read "For the merger" in docs/handoff/movein-switch-go-1228.md)
-- Expected conflicts: CloudedSaveGuard.cs, savewrite.cpp, ts3native.cpp.
-- SgMarkBad (CloudedSaveGuard.cs:271, step 4 has lot-source-keep ops 20/21/22): add SgMarkBad(id, true) in CmiLetGo and
-  FsNote (switch "Yes"); check nothing clears the mark while the lot is out (:755 SgMarkBad(.., false) path).
-- Doubled placeholder: SgLastTry (CloudedSaveGuard.cs ~707, "a doubled spawn is better than no save") with
-  CloudedBorn.cs ~1343 `if (any) e.RemoveAll(g => CbInUse(g, anySim))`: not examined yet.
-- Native op 20: bugfix/separate-save-load-1227 is NOT an ancestor and ClSourceAsk is not in the merged tree, so there is no
-  clash here today. When that branch comes in, renumber its op (24, 25 taken; 26 is lot-repair-page-1228).
-  The same applies to the `sep` predicate note in B's handoff.
+- Selftests must run with the worktree as cwd. Native build + native `--clouded` selftest: see Checks below.
 - registry-reservations.json: the main checkout has uncommitted lines (docs/1072 and others): take only these lanes' lines.
-- Native build + native selftest NOT run on any merged head (Save As handoff: its last native build failed on
-  C_STEER/C_G12R/C_G0H means, load flake [inferred]; the changed op 25 assert is not shown to have run). Run build.cmd
-  (CRLF copy) after step 3.

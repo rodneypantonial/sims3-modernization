@@ -1,11 +1,12 @@
 // Test-only repro steps run by the harness, not the game (repro.ts, clouded carry-save queue (e), docs/1001 §5):
 //   save_hash  {name, label}            sha256 over every file of <user>\Saves\<name>.sims3 (relative path + bytes, sorted), kept under label
 //   save_check {name, same?, bad?}      same: label -> the folder hash must equal it; bad: true|false -> <name>.sims3.bad must exist | not exist
+//   save_check {name, keep}             keep: label -> at least one <name>.sims3.keep-<date>-<time> full copy must hash equal to it (byte-identical)
 // Read-only: never writes, deletes or moves anything. Answers are strings for mustMatch:
 //   "savehash <label> <name> files=N sha256=<64 hex>"  /  "savecheck <name> same=yes|NO bad=present|absent sha256=<hex>"
 //   node tools/harness/save-hash.ts --self-test
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -22,7 +23,7 @@ export function hashFolder(dir: string): { files: number; sha256: string } {
   return { files, sha256: h.digest('hex') };
 }
 
-export function saveHashStep(user: string, cmd: string, args: { name?: string; label?: string; same?: string; bad?: boolean } | undefined, store: Map<string, string>): { ok: boolean; result?: string; error?: string } {
+export function saveHashStep(user: string, cmd: string, args: { name?: string; label?: string; same?: string; bad?: boolean; keep?: string } | undefined, store: Map<string, string>): { ok: boolean; result?: string; error?: string } {
   const a = args ?? {};
   if (!a.name || !SAVE_NAME.test(a.name)) return { ok: false, error: `${cmd}: bad save name ${JSON.stringify(a.name)}` };
   const dir = join(user, 'Saves', `${a.name}.sims3`);
@@ -31,6 +32,15 @@ export function saveHashStep(user: string, cmd: string, args: { name?: string; l
     const r = hashFolder(dir);
     store.set(a.label, r.sha256);
     return { ok: true, result: `savehash ${a.label} ${a.name} files=${r.files} sha256=${r.sha256}` };
+  }
+  if (a.keep !== undefined) {
+    const was = store.get(a.keep);
+    if (was === undefined || was === 'missing') return { ok: false, error: `save_check: no hash of an existing save under label ${a.keep}` };
+    const saves = join(user, 'Saves');
+    const copies = (existsSync(saves) ? readdirSync(saves) : []).filter(f => f.startsWith(`${a.name}.sims3.keep-`) && /\.keep-\d{8}-\d{6}$/.test(f));
+    const match = copies.filter(f => hashFolder(join(saves, f)).sha256 === was).length;
+    const l = `savecheck ${a.name} keep=${copies.length} match=${match}`;
+    return match ? { ok: true, result: l } : { ok: false, error: `${l}: no full copy is byte-identical to ${a.keep}` };
   }
   const r = hashFolder(dir);
   let same = 'n/a';
@@ -72,6 +82,12 @@ if (process.argv[2] === '--self-test') {
     assert.equal(saveHashStep(u, 'save_check', { name: 'Foo', same: 'nolabel' }, st).ok, false);
     assert.equal(saveHashStep(u, 'save_hash', { name: '..\\x', label: 'l' }, st).ok, false, 'path traversal refused');
     assert.equal(saveHashStep(u, 'save_hash', { name: 'Foo' }, st).ok, false, 'label required');
+    writeFileSync(join(d, 'sub', 'b.bin'), 'BBB'); rmSync(join(d, 'sub', 'c.bin'));
+    assert.equal(saveHashStep(u, 'save_check', { name: 'Foo', keep: 'prev' }, st).ok, false, 'no copy');
+    cpSync(d, `${d}.keep-20261231-101112`, { recursive: true });
+    assert.match(saveHashStep(u, 'save_check', { name: 'Foo', keep: 'prev' }, st).result!, /keep=1 match=1$/);
+    writeFileSync(join(`${d}.keep-20261231-101112`, 'a.bin'), 'AAB');
+    assert.equal(saveHashStep(u, 'save_check', { name: 'Foo', keep: 'prev' }, st).ok, false, 'changed copy');
     console.log('save-hash selftest: PASS');
   } finally { rmSync(u, { recursive: true, force: true }); }
 }

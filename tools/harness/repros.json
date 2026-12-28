@@ -429999,6 +429999,3977 @@
     ]
   },
   {
+   "id": "family-switch-picker-loads-sv",
+   "bug": "family switch onto a clouded home whose house does not load (docs/handoff/family-switch-1227.md)",
+   "fix": "ts3fixes CloudedPlayPick.cs: wait 20 s, then ask Switch anyway?",
+   "save": "menu",
+   "note": "NOT RUN (2026-12-27). Sunset Valley born game; Goth home re-clouded, then Play on Goth in the picker.",
+   "expect": "no dialog, Goth active, house in with the same object count",
+   "regexCases": {"cloudedborn: play pick lot={{b}} born=[01] paged=1 ": {"match": ["cloudedborn: play pick lot={{b}} born=0 paged=1 made=2 left=0"], "noMatch": ["cloudedborn: play pick lot=0x0000000000000001 born=0 paged=1 made=2 left=0"]},
+    "\"home_id_hex\":\"0x[0-9A-F]{16}\"": {
+     "match": [
+      "\"home_id_hex\":\"0x6C11001AFEEEF710\""
+     ],
+     "noMatch": [
+      "\"homeless\":true"
+     ]
+    },
+    "^recloud: begun recloud": {
+     "match": [
+      "recloud: begun recloud:0x6C11001AFEEEF710"
+     ],
+     "noMatch": [
+      "recloud: REFUSED busy with recloud"
+     ]
+    },
+    "recloud: recloud out lot={{b}} ": {
+     "match": [
+      "recloud: recloud out lot={{b}} objects=1"
+     ],
+     "noMatch": [
+      "recloud: recloud pending"
+     ]
+    },
+    "\"objects\":{{objs}}\\b": {
+     "match": [
+      "{\"objects\":{{objs}},\"walls\":1}"
+     ],
+     "noMatch": [
+      "{\"objects\":{{objs}}1}"
+     ]
+    }
+   },
+   "steps": [
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "auto_dialog",
+      "args": {
+       "accept": true
+      },
+      "all": [
+       {
+        "path": "title"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 330,
+      "sameMaxS": 330
+     },
+     "note": "accept Mod Scripts Found at the main menu"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 1800,
+      "accept_all": true,
+      "all_seconds": 1800
+     },
+     "note": "the autopilot accepts new-game dialogs"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 900
+     },
+     "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "status"
+      ]
+     },
+     "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+     "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+    },
+    {
+     "cmd": "main_menu",
+     "waitS": 5,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": false
+       }
+      ],
+      "everyS": 3,
+      "maxS": 600,
+      "sameMaxS": 600
+     },
+     "note": "quit to the main menu"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 900
+     },
+     "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "status"
+      ]
+     },
+     "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+     "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 10,
+     "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+     },
+     "note": "every born lot paged in (bare int answer: path \"\")",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": 0
+       }
+      ],
+      "everyS": 20,
+      "maxS": 1200,
+      "sameMaxS": 660
+     }
+    },
+    {
+     "cmd": "game_state",
+     "keep": {
+      "a": "active_household"
+     }
+    },
+    {
+     "cmd": "list_households",
+     "args": {
+      "name": "Goth"
+     },
+     "keep": {
+      "b": "0.home_id_hex",
+      "bdec": "0.home_id"
+     },
+     "mustMatch": "\"home_id_hex\":\"0x[0-9A-F]{16}\""
+    },
+    {
+     "cmd": "lot_objects",
+     "args": {
+      "lot": "{{bdec}}"
+     },
+     "keep": {
+      "objs": "objects"
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud:{{b}}"
+      ]
+     },
+     "mustMatch": "^recloud: begun recloud",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "recloud-poll"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "recloud: recloud out lot={{b}} "
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{bdec}}"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.RcIsOut",
+       "args": [
+        "{{bdec}}"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": true
+       }
+      ],
+      "everyS": 2,
+      "maxS": 30,
+      "hollow": "B's house never left"
+     }
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 900
+     },
+     "note": "ends accept_all: from here the autopilot presses no dialog"
+    },
+    {
+     "cmd": "enter_play_flow",
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 3,
+      "maxS": 300,
+      "sameMaxS": 300
+     }
+    },
+    {
+     "cmd": "picker_play",
+     "args": {
+      "name": "Goth"
+     }
+    },
+    {"cmd": "log_match", "args": {"match": "cloudedborn: play pick lot={{b}} born=[01] paged=1 "}, "until": {"cmd": "log_match", "args": {"match": "cloudedborn: play pick lot={{b}} born=[01] paged=1 "}, "all": [{"path": "", "matches": "^log_match: .*play pick lot={{b}} "}], "everyS": 5, "maxS": 60}, "note": "the pick of Goth's own lot, not an earlier new-game Play"},
+    {
+     "cmd": "picker_state",
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 3,
+      "maxS": 180,
+      "sameMaxS": 180
+     },
+     "note": "no dialog: a dialog would be left up and this wait would fail"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "pause"
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{bdec}}"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.RcIsOut",
+       "args": [
+        "{{bdec}}"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": false
+       }
+      ],
+      "everyS": 2,
+      "maxS": 120,
+      "sameMaxS": 120
+     }
+    },
+    {
+     "cmd": "lot_objects",
+     "args": {
+      "lot": "{{bdec}}"
+     },
+     "mustMatch": "\"objects\":{{objs}}\\b"
+    }
+   ]
+  },
+  {
+   "id": "family-switch-picker-no-sv",
+   "bug": "family switch onto a clouded home whose house does not load (docs/handoff/family-switch-1227.md)",
+   "fix": "ts3fixes CloudedPlayPick.cs: wait 20 s, then ask Switch anyway?",
+   "save": "menu",
+   "note": "NOT RUN (2026-12-27). Sunset Valley born game; Goth home re-clouded and kept out (test switch), then Play on Goth in the picker.",
+   "expect": "dialog, No: old family stays, lot out; Play again asks again",
+   "regexCases": {
+    "\"home_id_hex\":\"0x[0-9A-F]{16}\"": {
+     "match": [
+      "\"home_id_hex\":\"0x6C11001AFEEEF710\""
+     ],
+     "noMatch": [
+      "\"homeless\":true"
+     ]
+    },
+    "^recloud: begun recloud": {
+     "match": [
+      "recloud: begun recloud:0x6C11001AFEEEF710"
+     ],
+     "noMatch": [
+      "recloud: REFUSED busy with recloud"
+     ]
+    },
+    "recloud: recloud out lot={{b}} ": {
+     "match": [
+      "recloud: recloud out lot={{b}} objects=1"
+     ],
+     "noMatch": [
+      "recloud: recloud pending"
+     ]
+    },
+    "^save-guard: TEST MODE keepout armed lot={{b}}$": {
+     "match": [
+      "save-guard: TEST MODE keepout armed lot={{b}}"
+     ],
+     "noMatch": [
+      "save-guard: unknown op"
+     ]
+    },
+    "could not be loaded": {
+     "match": [
+      "AcceptCancelDialog: Goth could not be loaded, so"
+     ],
+     "noMatch": [
+      "AcceptCancelDialog: Are you sure?"
+     ]
+    },
+    "\"clicked\":\"#[0-9]+ no\\b": {
+     "match": [
+      "\"clicked\":\"#5 no (rule)\""
+     ],
+     "noMatch": [
+      "\"clicked\":\"#4 yes (accept requested)\""
+     ]
+    }
+   },
+   "steps": [
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "auto_dialog",
+      "args": {
+       "accept": true
+      },
+      "all": [
+       {
+        "path": "title"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 330,
+      "sameMaxS": 330
+     },
+     "note": "accept Mod Scripts Found at the main menu"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 1800,
+      "accept_all": true,
+      "all_seconds": 1800
+     },
+     "note": "the autopilot accepts new-game dialogs"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 900
+     },
+     "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "status"
+      ]
+     },
+     "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+     "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+    },
+    {
+     "cmd": "main_menu",
+     "waitS": 5,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": false
+       }
+      ],
+      "everyS": 3,
+      "maxS": 600,
+      "sameMaxS": 600
+     },
+     "note": "quit to the main menu"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 900
+     },
+     "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "status"
+      ]
+     },
+     "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+     "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 10,
+     "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+     },
+     "note": "every born lot paged in (bare int answer: path \"\")",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": 0
+       }
+      ],
+      "everyS": 20,
+      "maxS": 1200,
+      "sameMaxS": 660
+     }
+    },
+    {
+     "cmd": "game_state",
+     "keep": {
+      "a": "active_household"
+     }
+    },
+    {
+     "cmd": "list_households",
+     "args": {
+      "name": "Goth"
+     },
+     "keep": {
+      "b": "0.home_id_hex",
+      "bdec": "0.home_id"
+     },
+     "mustMatch": "\"home_id_hex\":\"0x[0-9A-F]{16}\""
+    },
+    {
+     "cmd": "lot_objects",
+     "args": {
+      "lot": "{{bdec}}"
+     },
+     "keep": {
+      "objs": "objects"
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud:{{b}}"
+      ]
+     },
+     "mustMatch": "^recloud: begun recloud",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "recloud-poll"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "recloud: recloud out lot={{b}} "
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "saveguard-keepout:{{b}}"
+      ]
+     },
+     "mustMatch": "^save-guard: TEST MODE keepout armed lot={{b}}$"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{bdec}}"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.RcIsOut",
+       "args": [
+        "{{bdec}}"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": true
+       }
+      ],
+      "everyS": 2,
+      "maxS": 30,
+      "hollow": "B's house never left"
+     }
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 900
+     },
+     "note": "ends accept_all: from here the autopilot presses no dialog"
+    },
+    {
+     "cmd": "enter_play_flow",
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 3,
+      "maxS": 300,
+      "sameMaxS": 300
+     }
+    },
+    {
+     "cmd": "picker_play",
+     "args": {
+      "name": "Goth"
+     }
+    },
+    {
+     "cmd": "picker_state",
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "modal_title",
+        "matches": "could not be loaded"
+       }
+      ],
+      "everyS": 3,
+      "maxS": 90,
+      "sameMaxS": 90
+     },
+     "note": "our dialog, after the 20 s wait; any other dialog here is a FAIL, nothing presses it"
+    },
+    {
+     "cmd": "auto_dialog",
+     "args": {
+      "expect": "could not be loaded, so the family"
+     },
+     "mustMatch": "\"clicked\":\"#[0-9]+ no\\b"
+    },
+    {
+     "cmd": "picker_state",
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "modal",
+        "equals": false
+       },
+       {
+        "path": "active_household",
+        "equals": "{{a}}"
+       }
+      ],
+      "everyS": 3,
+      "maxS": 60,
+      "sameMaxS": 60
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{bdec}}"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.RcIsOut",
+       "args": [
+        "{{bdec}}"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": true
+       }
+      ],
+      "everyS": 2,
+      "maxS": 10
+     }
+    },
+    {
+     "cmd": "picker_play",
+     "args": {
+      "name": "Goth"
+     }
+    },
+    {
+     "cmd": "picker_state",
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "modal_title",
+        "matches": "could not be loaded"
+       }
+      ],
+      "everyS": 3,
+      "maxS": 90,
+      "sameMaxS": 90
+     },
+     "note": "our dialog, after the 20 s wait; any other dialog here is a FAIL, nothing presses it"
+    },
+    {
+     "cmd": "auto_dialog",
+     "args": {
+      "expect": "could not be loaded, so the family"
+     },
+     "mustMatch": "\"clicked\":\"#[0-9]+ no\\b"
+    },
+    {
+     "cmd": "picker_state",
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "modal",
+        "equals": false
+       },
+       {
+        "path": "active_household",
+        "equals": "{{a}}"
+       }
+      ],
+      "everyS": 3,
+      "maxS": 60,
+      "sameMaxS": 60
+     }
+    }
+   ]
+  },
+  {
+   "id": "family-switch-picker-yes-sv",
+   "bug": "family switch onto a clouded home whose house does not load (docs/handoff/family-switch-1227.md)",
+   "fix": "ts3fixes CloudedPlayPick.cs: wait 20 s, then ask Switch anyway?",
+   "save": "menu",
+   "note": "NOT RUN (2026-12-27). Sunset Valley born game; Goth home re-clouded and kept out (test switch), then Play on Goth in the picker.",
+   "expect": "dialog, Yes: Goth active on an empty lot; after saveguard-on the house returns with the same object count",
+   "regexCases": {
+    "\"home_id_hex\":\"0x[0-9A-F]{16}\"": {
+     "match": [
+      "\"home_id_hex\":\"0x6C11001AFEEEF710\""
+     ],
+     "noMatch": [
+      "\"homeless\":true"
+     ]
+    },
+    "^recloud: begun recloud": {
+     "match": [
+      "recloud: begun recloud:0x6C11001AFEEEF710"
+     ],
+     "noMatch": [
+      "recloud: REFUSED busy with recloud"
+     ]
+    },
+    "recloud: recloud out lot={{b}} ": {
+     "match": [
+      "recloud: recloud out lot={{b}} objects=1"
+     ],
+     "noMatch": [
+      "recloud: recloud pending"
+     ]
+    },
+    "^save-guard: TEST MODE keepout armed lot={{b}}$": {
+     "match": [
+      "save-guard: TEST MODE keepout armed lot={{b}}"
+     ],
+     "noMatch": [
+      "save-guard: unknown op"
+     ]
+    },
+    "could not be loaded": {
+     "match": [
+      "AcceptCancelDialog: Goth could not be loaded, so"
+     ],
+     "noMatch": [
+      "AcceptCancelDialog: Are you sure?"
+     ]
+    },
+    "\"clicked\":\"#[0-9]+ yes\\b": {
+     "match": [
+      "\"clicked\":\"#4 yes (accept requested)\""
+     ],
+     "noMatch": [
+      "\"clicked\":\"#5 no (rule)\""
+     ]
+    },
+    "\"objects\":{{objs}}\\b": {
+     "match": [
+      "{\"objects\":{{objs}},\"walls\":1}"
+     ],
+     "noMatch": [
+      "{\"objects\":{{objs}}1}"
+     ]
+    }
+   },
+   "steps": [
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "auto_dialog",
+      "args": {
+       "accept": true
+      },
+      "all": [
+       {
+        "path": "title"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 330,
+      "sameMaxS": 330
+     },
+     "note": "accept Mod Scripts Found at the main menu"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 1800,
+      "accept_all": true,
+      "all_seconds": 1800
+     },
+     "note": "the autopilot accepts new-game dialogs"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 900
+     },
+     "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "status"
+      ]
+     },
+     "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+     "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+    },
+    {
+     "cmd": "main_menu",
+     "waitS": 5,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": false
+       }
+      ],
+      "everyS": 3,
+      "maxS": 600,
+      "sameMaxS": 600
+     },
+     "note": "quit to the main menu"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 900
+     },
+     "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "status"
+      ]
+     },
+     "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+     "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 10,
+     "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+     },
+     "note": "every born lot paged in (bare int answer: path \"\")",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": 0
+       }
+      ],
+      "everyS": 20,
+      "maxS": 1200,
+      "sameMaxS": 660
+     }
+    },
+    {
+     "cmd": "game_state",
+     "keep": {
+      "a": "active_household"
+     }
+    },
+    {
+     "cmd": "list_households",
+     "args": {
+      "name": "Goth"
+     },
+     "keep": {
+      "b": "0.home_id_hex",
+      "bdec": "0.home_id"
+     },
+     "mustMatch": "\"home_id_hex\":\"0x[0-9A-F]{16}\""
+    },
+    {
+     "cmd": "lot_objects",
+     "args": {
+      "lot": "{{bdec}}"
+     },
+     "keep": {
+      "objs": "objects"
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud:{{b}}"
+      ]
+     },
+     "mustMatch": "^recloud: begun recloud",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "recloud-poll"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "recloud: recloud out lot={{b}} "
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "saveguard-keepout:{{b}}"
+      ]
+     },
+     "mustMatch": "^save-guard: TEST MODE keepout armed lot={{b}}$"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{bdec}}"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.RcIsOut",
+       "args": [
+        "{{bdec}}"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": true
+       }
+      ],
+      "everyS": 2,
+      "maxS": 30,
+      "hollow": "B's house never left"
+     }
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 900
+     },
+     "note": "ends accept_all: from here the autopilot presses no dialog"
+    },
+    {
+     "cmd": "enter_play_flow",
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 3,
+      "maxS": 300,
+      "sameMaxS": 300
+     }
+    },
+    {
+     "cmd": "picker_play",
+     "args": {
+      "name": "Goth"
+     }
+    },
+    {
+     "cmd": "picker_state",
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "modal_title",
+        "matches": "could not be loaded"
+       }
+      ],
+      "everyS": 3,
+      "maxS": 90,
+      "sameMaxS": 90
+     },
+     "note": "our dialog, after the 20 s wait; any other dialog here is a FAIL, nothing presses it"
+    },
+    {
+     "cmd": "auto_dialog",
+     "args": {
+      "expect": "could not be loaded, so the family",
+      "accept": true,
+      "rules": false
+     },
+     "mustMatch": "\"clicked\":\"#[0-9]+ yes\\b"
+    },
+    {
+     "cmd": "picker_state",
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 3,
+      "maxS": 300,
+      "sameMaxS": 300
+     }
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "pause"
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{bdec}}"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.RcIsOut",
+       "args": [
+        "{{bdec}}"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": true
+       }
+      ],
+      "everyS": 2,
+      "maxS": 10
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "saveguard-on"
+      ]
+     }
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{bdec}}"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.RcIsOut",
+       "args": [
+        "{{bdec}}"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": false
+       }
+      ],
+      "everyS": 2,
+      "maxS": 120,
+      "sameMaxS": 120
+     }
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "pause"
+     }
+    },
+    {
+     "cmd": "lot_objects",
+     "args": {
+      "lot": "{{bdec}}"
+     },
+     "mustMatch": "\"objects\":{{objs}}\\b"
+    }
+   ]
+  },
+  {
+   "id": "family-switch-picker-yes-save-sv",
+   "bug": "family switch onto a clouded home whose house does not load (docs/handoff/family-switch-1227.md)",
+   "fix": "ts3fixes CloudedPlayPick.cs: wait 20 s, then ask Switch anyway?",
+   "save": "menu",
+   "note": "NOT RUN (2026-12-27). Sunset Valley born game; Goth home re-clouded and kept out (test switch), then Play on Goth in the picker.",
+   "expect": "the save with the accepted house out goes through: full copy of the old save first, one warning",
+   "regexCases": {
+    "\"home_id_hex\":\"0x[0-9A-F]{16}\"": {
+     "match": [
+      "\"home_id_hex\":\"0x6C11001AFEEEF710\""
+     ],
+     "noMatch": [
+      "\"homeless\":true"
+     ]
+    },
+    "^recloud: begun recloud": {
+     "match": [
+      "recloud: begun recloud:0x6C11001AFEEEF710"
+     ],
+     "noMatch": [
+      "recloud: REFUSED busy with recloud"
+     ]
+    },
+    "recloud: recloud out lot={{b}} ": {
+     "match": [
+      "recloud: recloud out lot={{b}} objects=1"
+     ],
+     "noMatch": [
+      "recloud: recloud pending"
+     ]
+    },
+    "^save-guard: TEST MODE keepout armed lot={{b}}$": {
+     "match": [
+      "save-guard: TEST MODE keepout armed lot={{b}}"
+     ],
+     "noMatch": [
+      "save-guard: unknown op"
+     ]
+    },
+    "could not be loaded": {
+     "match": [
+      "AcceptCancelDialog: Goth could not be loaded, so"
+     ],
+     "noMatch": [
+      "AcceptCancelDialog: Are you sure?"
+     ]
+    },
+    "\"clicked\":\"#[0-9]+ yes\\b": {
+     "match": [
+      "\"clicked\":\"#4 yes (accept requested)\""
+     ],
+     "noMatch": [
+      "\"clicked\":\"#5 no (rule)\""
+     ]
+    }
+   },
+   "steps": [
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "auto_dialog",
+      "args": {
+       "accept": true
+      },
+      "all": [
+       {
+        "path": "title"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 330,
+      "sameMaxS": 330
+     },
+     "note": "accept Mod Scripts Found at the main menu"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 1800,
+      "accept_all": true,
+      "all_seconds": 1800
+     },
+     "note": "the autopilot accepts new-game dialogs"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 900
+     },
+     "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "status"
+      ]
+     },
+     "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+     "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+    },
+    {
+     "cmd": "main_menu",
+     "waitS": 5,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": false
+       }
+      ],
+      "everyS": 3,
+      "maxS": 600,
+      "sameMaxS": 600
+     },
+     "note": "quit to the main menu"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 900
+     },
+     "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "status"
+      ]
+     },
+     "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+     "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 10,
+     "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+     },
+     "note": "every born lot paged in (bare int answer: path \"\")",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": 0
+       }
+      ],
+      "everyS": 20,
+      "maxS": 1200,
+      "sameMaxS": 660
+     }
+    },
+    {
+     "cmd": "game_state",
+     "keep": {
+      "a": "active_household"
+     }
+    },
+    {
+     "cmd": "list_households",
+     "args": {
+      "name": "Goth"
+     },
+     "keep": {
+      "b": "0.home_id_hex",
+      "bdec": "0.home_id"
+     },
+     "mustMatch": "\"home_id_hex\":\"0x[0-9A-F]{16}\""
+    },
+    {
+     "cmd": "lot_objects",
+     "args": {
+      "lot": "{{bdec}}"
+     },
+     "keep": {
+      "objs": "objects"
+     }
+    },
+    {
+     "cmd": "save_game",
+     "args": {
+      "name": "Repro-family-switch-1227"
+     },
+     "waitS": 10,
+     "note": "house still in: makes the old file the later save has to copy (a new game has none)"
+    },
+    {
+     "cmd": "respond_dialog",
+     "args": {
+      "button": "OK"
+     },
+     "waitS": 3,
+     "optional": true
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud:{{b}}"
+      ]
+     },
+     "mustMatch": "^recloud: begun recloud",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "recloud-poll"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "recloud: recloud out lot={{b}} "
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "saveguard-keepout:{{b}}"
+      ]
+     },
+     "mustMatch": "^save-guard: TEST MODE keepout armed lot={{b}}$"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{bdec}}"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.RcIsOut",
+       "args": [
+        "{{bdec}}"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": true
+       }
+      ],
+      "everyS": 2,
+      "maxS": 30,
+      "hollow": "B's house never left"
+     }
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 900
+     },
+     "note": "ends accept_all: from here the autopilot presses no dialog"
+    },
+    {
+     "cmd": "enter_play_flow",
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 3,
+      "maxS": 300,
+      "sameMaxS": 300
+     }
+    },
+    {
+     "cmd": "picker_play",
+     "args": {
+      "name": "Goth"
+     }
+    },
+    {
+     "cmd": "picker_state",
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "modal_title",
+        "matches": "could not be loaded"
+       }
+      ],
+      "everyS": 3,
+      "maxS": 90,
+      "sameMaxS": 90
+     },
+     "note": "our dialog, after the 20 s wait; any other dialog here is a FAIL, nothing presses it"
+    },
+    {
+     "cmd": "auto_dialog",
+     "args": {
+      "expect": "could not be loaded, so the family",
+      "accept": true,
+      "rules": false
+     },
+     "mustMatch": "\"clicked\":\"#[0-9]+ yes\\b"
+    },
+    {
+     "cmd": "picker_state",
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 3,
+      "maxS": 300,
+      "sameMaxS": 300
+     }
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "pause"
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{bdec}}"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.RcIsOut",
+       "args": [
+        "{{bdec}}"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": true
+       }
+      ],
+      "everyS": 2,
+      "maxS": 10
+     }
+    },
+    {
+     "cmd": "save_game",
+     "args": {
+      "name": "Repro-family-switch-1227"
+     },
+     "waitS": 10,
+     "note": "the save with the accepted house out goes through: full copy of the old save first, one warning"
+    },
+    {
+     "cmd": "respond_dialog",
+     "args": {
+      "button": "OK"
+     },
+     "waitS": 3,
+     "optional": true
+    }
+   ]
+  },
+  {
+   "id": "family-switch-et-no-sv",
+   "bug": "family switch onto a clouded home whose house does not load (docs/handoff/family-switch-1227.md)",
+   "fix": "ts3fixes CloudedPlayPick.cs: wait 20 s, then ask Switch anyway?",
+   "save": "menu",
+   "note": "NOT RUN (2026-12-27). Edit Town path of family-switch-picker-no-sv.",
+   "expect": "dialog, No: the old family stays, the lot stays out, Edit Town panel back",
+   "regexCases": {
+    "\"home_id_hex\":\"0x[0-9A-F]{16}\"": {
+     "match": [
+      "\"home_id_hex\":\"0x6C11001AFEEEF710\""
+     ],
+     "noMatch": [
+      "\"homeless\":true"
+     ]
+    },
+    "^recloud: begun recloud": {
+     "match": [
+      "recloud: begun recloud:0x6C11001AFEEEF710"
+     ],
+     "noMatch": [
+      "recloud: REFUSED busy with recloud"
+     ]
+    },
+    "recloud: recloud out lot={{b}} ": {
+     "match": [
+      "recloud: recloud out lot={{b}} objects=1"
+     ],
+     "noMatch": [
+      "recloud: recloud pending"
+     ]
+    },
+    "^save-guard: TEST MODE keepout armed lot={{b}}$": {
+     "match": [
+      "save-guard: TEST MODE keepout armed lot={{b}}"
+     ],
+     "noMatch": [
+      "save-guard: unknown op"
+     ]
+    },
+    "could not be loaded": {
+     "match": [
+      "AcceptCancelDialog: Goth could not be loaded, so"
+     ],
+     "noMatch": [
+      "AcceptCancelDialog: Are you sure?"
+     ]
+    },
+    "\"clicked\":\"#[0-9]+ no\\b": {
+     "match": [
+      "\"clicked\":\"#5 no (rule)\""
+     ],
+     "noMatch": [
+      "\"clicked\":\"#4 yes (accept requested)\""
+     ]
+    }
+   },
+   "steps": [
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "auto_dialog",
+      "args": {
+       "accept": true
+      },
+      "all": [
+       {
+        "path": "title"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 330,
+      "sameMaxS": 330
+     },
+     "note": "accept Mod Scripts Found at the main menu"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 1800,
+      "accept_all": true,
+      "all_seconds": 1800
+     },
+     "note": "the autopilot accepts new-game dialogs"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 900
+     },
+     "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "status"
+      ]
+     },
+     "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+     "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+    },
+    {
+     "cmd": "main_menu",
+     "waitS": 5,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": false
+       }
+      ],
+      "everyS": 3,
+      "maxS": 600,
+      "sameMaxS": 600
+     },
+     "note": "quit to the main menu"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 900
+     },
+     "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "status"
+      ]
+     },
+     "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+     "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 10,
+     "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+     },
+     "note": "every born lot paged in (bare int answer: path \"\")",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": 0
+       }
+      ],
+      "everyS": 20,
+      "maxS": 1200,
+      "sameMaxS": 660
+     }
+    },
+    {
+     "cmd": "game_state",
+     "keep": {
+      "a": "active_household"
+     }
+    },
+    {
+     "cmd": "list_households",
+     "args": {
+      "name": "Goth"
+     },
+     "keep": {
+      "b": "0.home_id_hex",
+      "bdec": "0.home_id"
+     },
+     "mustMatch": "\"home_id_hex\":\"0x[0-9A-F]{16}\""
+    },
+    {
+     "cmd": "lot_objects",
+     "args": {
+      "lot": "{{bdec}}"
+     },
+     "keep": {
+      "objs": "objects"
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud:{{b}}"
+      ]
+     },
+     "mustMatch": "^recloud: begun recloud",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "recloud-poll"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "recloud: recloud out lot={{b}} "
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "saveguard-keepout:{{b}}"
+      ]
+     },
+     "mustMatch": "^save-guard: TEST MODE keepout armed lot={{b}}$"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{bdec}}"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.RcIsOut",
+       "args": [
+        "{{bdec}}"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": true
+       }
+      ],
+      "everyS": 2,
+      "maxS": 30,
+      "hollow": "B's house never left"
+     }
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 900
+     },
+     "note": "ends accept_all: from here the autopilot presses no dialog"
+    },
+    {
+     "cmd": "et_move_lot",
+     "args": {
+      "action": "enter"
+     },
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "sub_state",
+        "equals": "EditTownState"
+       }
+      ],
+      "everyS": 3,
+      "maxS": 180,
+      "sameMaxS": 180
+     },
+     "note": "live mode > Edit Town (Options menu path)"
+    },
+    {
+     "cmd": "et_switch",
+     "args": {
+      "name": "Goth"
+     },
+     "waitS": 3,
+     "note": "the panel button \"Switch to\""
+    },
+    {
+     "cmd": "auto_dialog",
+     "args": {
+      "key": "Ui/Caption/GameEntry/EditTown:ChangeActiveHousehold",
+      "accept": true,
+      "rules": false
+     },
+     "waitS": 3,
+     "note": "EA: change the active household?"
+    },
+    {
+     "cmd": "auto_dialog",
+     "args": {
+      "key": "Ui/Caption/GameEntry/EditTown:LoseDescendantWarning",
+      "accept": true,
+      "rules": false
+     },
+     "waitS": 3,
+     "optional": true,
+     "note": "EA warning, only in some games"
+    },
+    {
+     "cmd": "auto_dialog",
+     "args": {
+      "key": "Ui/Caption/GameEntry/EditTown:LoseWPWarning",
+      "accept": true,
+      "rules": false
+     },
+     "waitS": 3,
+     "optional": true,
+     "note": "EA warning, only in some games"
+    },
+    {
+     "cmd": "picker_state",
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "modal_title",
+        "matches": "could not be loaded"
+       }
+      ],
+      "everyS": 3,
+      "maxS": 90,
+      "sameMaxS": 90
+     },
+     "note": "our dialog, after the 20 s wait; any other dialog here is a FAIL, nothing presses it"
+    },
+    {
+     "cmd": "auto_dialog",
+     "args": {
+      "expect": "could not be loaded, so the family"
+     },
+     "mustMatch": "\"clicked\":\"#[0-9]+ no\\b"
+    },
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "modal",
+        "equals": false
+       },
+       {
+        "path": "sub_state",
+        "equals": "EditTownState"
+       },
+       {
+        "path": "active_household",
+        "equals": "{{a}}"
+       }
+      ],
+      "everyS": 3,
+      "maxS": 60,
+      "sameMaxS": 60
+     },
+     "note": "No: still in Edit Town, old family active"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{bdec}}"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.RcIsOut",
+       "args": [
+        "{{bdec}}"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": true
+       }
+      ],
+      "everyS": 2,
+      "maxS": 10,
+      "sameMaxS": 10
+     }
+    }
+   ]
+  },
+  {
+   "id": "family-switch-et-yes-sv",
+   "bug": "family switch onto a clouded home whose house does not load (docs/handoff/family-switch-1227.md)",
+   "fix": "ts3fixes CloudedPlayPick.cs: wait 20 s, then ask Switch anyway?",
+   "save": "menu",
+   "note": "NOT RUN (2026-12-27). Edit Town, Yes: bodies, a chair on the empty lot, first save with full copy and one warning, then the house loads beside the chair. Overlaps and floor / wall counts are logged, not judged.",
+   "expect": "Goth active with Sims on the lot; save goes through; house and chair both there",
+   "regexCases": {
+    "\"home_id_hex\":\"0x[0-9A-F]{16}\"": {
+     "match": [
+      "\"home_id_hex\":\"0x6C11001AFEEEF710\""
+     ],
+     "noMatch": [
+      "\"homeless\":true"
+     ]
+    },
+    "^recloud: begun recloud": {
+     "match": [
+      "recloud: begun recloud:0x6C11001AFEEEF710"
+     ],
+     "noMatch": [
+      "recloud: REFUSED busy with recloud"
+     ]
+    },
+    "recloud: recloud out lot={{b}} ": {
+     "match": [
+      "recloud: recloud out lot={{b}} objects=1"
+     ],
+     "noMatch": [
+      "recloud: recloud pending"
+     ]
+    },
+    "^save-guard: TEST MODE keepout armed lot={{b}}$": {
+     "match": [
+      "save-guard: TEST MODE keepout armed lot={{b}}"
+     ],
+     "noMatch": [
+      "save-guard: unknown op"
+     ]
+    },
+    "could not be loaded": {
+     "match": [
+      "AcceptCancelDialog: Goth could not be loaded, so"
+     ],
+     "noMatch": [
+      "AcceptCancelDialog: Are you sure?"
+     ]
+    },
+    "\"clicked\":\"#[0-9]+ yes\\b": {
+     "match": [
+      "\"clicked\":\"#4 yes (accept requested)\""
+     ],
+     "noMatch": [
+      "\"clicked\":\"#5 no (rule)\""
+     ]
+    },
+    "\"sims\":[1-9]": {
+     "match": [
+      "\"sims\":2"
+     ],
+     "noMatch": [
+      "\"sims\":0"
+     ]
+    },
+    "\"near_found\":true": {
+     "match": [
+      "\"near_found\":true"
+     ],
+     "noMatch": [
+      "\"near_found\":false"
+     ]
+    }
+   },
+   "steps": [
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "auto_dialog",
+      "args": {
+       "accept": true
+      },
+      "all": [
+       {
+        "path": "title"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 330,
+      "sameMaxS": 330
+     },
+     "note": "accept Mod Scripts Found at the main menu"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 1800,
+      "accept_all": true,
+      "all_seconds": 1800
+     },
+     "note": "the autopilot accepts new-game dialogs"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 900
+     },
+     "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "status"
+      ]
+     },
+     "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+     "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+    },
+    {
+     "cmd": "main_menu",
+     "waitS": 5,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": false
+       }
+      ],
+      "everyS": 3,
+      "maxS": 600,
+      "sameMaxS": 600
+     },
+     "note": "quit to the main menu"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 900
+     },
+     "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "status"
+      ]
+     },
+     "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+     "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 10,
+     "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+     },
+     "note": "every born lot paged in (bare int answer: path \"\")",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": 0
+       }
+      ],
+      "everyS": 20,
+      "maxS": 1200,
+      "sameMaxS": 660
+     }
+    },
+    {
+     "cmd": "game_state",
+     "keep": {
+      "a": "active_household"
+     }
+    },
+    {
+     "cmd": "list_households",
+     "args": {
+      "name": "Goth"
+     },
+     "keep": {
+      "b": "0.home_id_hex",
+      "bdec": "0.home_id"
+     },
+     "mustMatch": "\"home_id_hex\":\"0x[0-9A-F]{16}\""
+    },
+    {
+     "cmd": "lot_objects",
+     "args": {
+      "lot": "{{bdec}}"
+     },
+     "keep": {
+      "objs": "objects"
+     }
+    },
+    {
+     "cmd": "save_game",
+     "args": {
+      "name": "Repro-family-switch-1227"
+     },
+     "waitS": 10,
+     "note": "house still in: makes the old file the later save has to copy (a new game has none)"
+    },
+    {
+     "cmd": "respond_dialog",
+     "args": {
+      "button": "OK"
+     },
+     "waitS": 3,
+     "optional": true
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud:{{b}}"
+      ]
+     },
+     "mustMatch": "^recloud: begun recloud",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "recloud-poll"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "recloud: recloud out lot={{b}} "
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "saveguard-keepout:{{b}}"
+      ]
+     },
+     "mustMatch": "^save-guard: TEST MODE keepout armed lot={{b}}$"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{bdec}}"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.RcIsOut",
+       "args": [
+        "{{bdec}}"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": true
+       }
+      ],
+      "everyS": 2,
+      "maxS": 30,
+      "hollow": "B's house never left"
+     }
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 900
+     },
+     "note": "ends accept_all: from here the autopilot presses no dialog"
+    },
+    {
+     "cmd": "et_move_lot",
+     "args": {
+      "action": "enter"
+     },
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "sub_state",
+        "equals": "EditTownState"
+       }
+      ],
+      "everyS": 3,
+      "maxS": 180,
+      "sameMaxS": 180
+     },
+     "note": "live mode > Edit Town (Options menu path)"
+    },
+    {
+     "cmd": "et_switch",
+     "args": {
+      "name": "Goth"
+     },
+     "waitS": 3,
+     "note": "the panel button \"Switch to\""
+    },
+    {
+     "cmd": "auto_dialog",
+     "args": {
+      "key": "Ui/Caption/GameEntry/EditTown:ChangeActiveHousehold",
+      "accept": true,
+      "rules": false
+     },
+     "waitS": 3,
+     "note": "EA: change the active household?"
+    },
+    {
+     "cmd": "auto_dialog",
+     "args": {
+      "key": "Ui/Caption/GameEntry/EditTown:LoseDescendantWarning",
+      "accept": true,
+      "rules": false
+     },
+     "waitS": 3,
+     "optional": true,
+     "note": "EA warning, only in some games"
+    },
+    {
+     "cmd": "auto_dialog",
+     "args": {
+      "key": "Ui/Caption/GameEntry/EditTown:LoseWPWarning",
+      "accept": true,
+      "rules": false
+     },
+     "waitS": 3,
+     "optional": true,
+     "note": "EA warning, only in some games"
+    },
+    {
+     "cmd": "picker_state",
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "modal_title",
+        "matches": "could not be loaded"
+       }
+      ],
+      "everyS": 3,
+      "maxS": 90,
+      "sameMaxS": 90
+     },
+     "note": "our dialog, after the 20 s wait; any other dialog here is a FAIL, nothing presses it"
+    },
+    {
+     "cmd": "auto_dialog",
+     "args": {
+      "expect": "could not be loaded, so the family",
+      "accept": true,
+      "rules": false
+     },
+     "mustMatch": "\"clicked\":\"#[0-9]+ yes\\b"
+    },
+    {
+     "cmd": "picker_state",
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     }
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "pause"
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{bdec}}"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.RcIsOut",
+       "args": [
+        "{{bdec}}"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": true
+       }
+      ],
+      "everyS": 2,
+      "maxS": 10,
+      "sameMaxS": 10
+     }
+    },
+    {
+     "cmd": "lot_objects",
+     "args": {
+      "lot": "{{bdec}}",
+      "tiles": true
+     },
+     "mustMatch": "\"sims\":[1-9]",
+     "note": "the family has bodies on the lot"
+    },
+    {
+     "cmd": "buy_object",
+     "args": {
+      "name": "dining chair",
+      "free": true,
+      "must_place": true
+     },
+     "keep": {
+      "chair": "id"
+     },
+     "note": "one object on the empty lot before the house loads"
+    },
+    {
+     "cmd": "lot_objects",
+     "args": {
+      "lot": "{{bdec}}",
+      "near": "{{chair}}"
+     },
+     "mustMatch": "\"near_found\":true"
+    },
+    {
+     "cmd": "save_game",
+     "args": {
+      "name": "Repro-family-switch-1227"
+     },
+     "waitS": 10,
+     "note": "first save with the accepted house out: full copy first, one warning"
+    },
+    {
+     "cmd": "respond_dialog",
+     "args": {
+      "button": "OK"
+     },
+     "waitS": 3,
+     "optional": true
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "saveguard-on"
+      ]
+     }
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{bdec}}"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.RcIsOut",
+       "args": [
+        "{{bdec}}"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": false
+       }
+      ],
+      "everyS": 2,
+      "maxS": 120,
+      "sameMaxS": 120
+     }
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "pause"
+     }
+    },
+    {
+     "cmd": "lot_objects",
+     "args": {
+      "lot": "{{bdec}}",
+      "tiles": true,
+      "near": "{{chair}}",
+      "above": "{{objs}}"
+     },
+     "mustMatch": "\"near_found\":true",
+     "note": "chair and house objects both there; overlaps, floor tiles and wall edges are only logged"
+    }
+   ]
+  },
+  {
+    "id": "clouded-movein-go-sv",
+    "bug": "a move to a clouded lot must arrive with the whole house",
+    "fix": "ts3fixes CloudedMoveIn.cs: CmiLotIn waits for the lot; CmiLetGo copies, warns once and goes on",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-28). Sunset Valley born game, vacant residential lot 0x6C11001AFEEEF710 re-clouded, then Move Household. Writes only the Repro-movein-go-1228 scratch save.",
+    "expect": "lot in after the move, no object name fewer, also after save and reload",
+    "regexCases": {
+      "^log_match: .*play pick lot={{b}} ": {
+        "match": [
+          "log_match: 1 cloudedborn: play pick lot={{b}} born=1 paged=1 made=2 left=0"
+        ],
+        "noMatch": [
+          "log_match: 0"
+        ]
+      },
+      "\"home_is_target\":true": {
+        "match": [
+          "{\"home_is_target\":true}"
+        ],
+        "noMatch": [
+          "{\"home_is_target\":false}"
+        ]
+      },
+      "\"modal\":false": {
+        "match": [
+          "\"modal\":false"
+        ],
+        "noMatch": [
+          "\"modal\":true"
+        ]
+      },
+      "^recloud: begun recloud": {
+        "match": [
+          "recloud: begun recloud:0x6C11001AFEEEF710"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud"
+        ]
+      },
+      "^\\\"?true": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-movein-go-1228"
+          ]
+        },
+        "note": "no save or full copy of an earlier run may satisfy a check"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "household_funds",
+        "args": {
+          "set": 500000
+        },
+        "note": "throwaway new game; the first family must be able to buy the lot, or EA refuses before Apply"
+      },
+      {
+        "cmd": "lot_census",
+        "args": {
+          "lot": "0x6C11001AFEEEF710",
+          "label": "ref"
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-movein-go-1228"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "respond_dialog",
+        "args": {
+          "button": "OK"
+        },
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001AFEEEF710"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x6C11001AFEEEF710 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "sameMaxS": 120
+        },
+        "note": "the target lot is clouded again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005346646521616"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005346646521616"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "the lot was not clouded at the move"
+        },
+        "note": "the lot must be clouded at the move, else HOLLOW"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005346646521616"
+          ]
+        },
+        "mustMatch": "^\\\"?true",
+        "preNeed": "targetLotClouded"
+      },
+      {
+        "cmd": "move_active_household",
+        "args": {
+          "lot": "0x6C11001AFEEEF710"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "move_active_household_status",
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 2,
+          "maxS": 120,
+          "sameMaxS": 120
+        }
+      },
+      {
+        "cmd": "move_active_household_status",
+        "mustMatch": "\"home_is_target\":true"
+      },
+      {
+        "cmd": "move_active_household_status",
+        "mustMatch": "\"modal\":false"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {},
+        "optional": true,
+        "note": "eye check of the notice"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005346646521616"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005346646521616"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "lot_census",
+        "args": {
+          "lot": "0x6C11001AFEEEF710",
+          "same": "ref",
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-movein-go-1228"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "respond_dialog",
+        "args": {
+          "button": "OK"
+        },
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-movein-go-1228.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-movein-go-1228.sims3"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the written save"
+      },
+      {
+        "cmd": "lot_census",
+        "args": {
+          "lot": "0x6C11001AFEEEF710",
+          "same": "ref",
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "move_active_household_status",
+        "mustMatch": "\"home_is_target\":true"
+      }
+    ]
+  },
+  {
+    "id": "clouded-movein-go-out-sv",
+    "bug": "a lot that stays out must not stop the move; the save that has the house must be kept",
+    "fix": "ts3fixes CloudedMoveIn.cs: CmiLotIn waits for the lot; CmiLetGo copies, warns once and goes on",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-28). As clouded-movein-go-sv with the lot kept out (test switch saveguard-keepout). HOLLOW when the lot was not clouded at the move or came in. The copy relies on the loaded save name following Save As [inferred]; the game_state step fails if it does not.",
+    "expect": "move applied with the lot still out, one move line, a byte-identical full copy, next save written, reload works, copy still there",
+    "regexCases": {
+      "^log_match: .*play pick lot={{b}} ": {
+        "match": [
+          "log_match: 1 cloudedborn: play pick lot={{b}} born=1 paged=1 made=2 left=0"
+        ],
+        "noMatch": [
+          "log_match: 0"
+        ]
+      },
+      "\"home_is_target\":true": {
+        "match": [
+          "{\"home_is_target\":true}"
+        ],
+        "noMatch": [
+          "{\"home_is_target\":false}"
+        ]
+      },
+      "\"modal\":false": {
+        "match": [
+          "\"modal\":false"
+        ],
+        "noMatch": [
+          "\"modal\":true"
+        ]
+      },
+      "^recloud: begun recloud": {
+        "match": [
+          "recloud: begun recloud:0x6C11001AFEEEF710"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud"
+        ]
+      },
+      "^save-guard: TEST MODE keepout armed lot=0x6C11001AFEEEF710$": {
+        "match": [
+          "save-guard: TEST MODE keepout armed lot=0x6C11001AFEEEF710"
+        ],
+        "noMatch": [
+          "save-guard: unknown op"
+        ]
+      },
+      "^\\\"?true": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "\"load_file\":\"Repro-movein-go-1228\\.sims3\"": {
+        "match": [
+          "{\"load_file\":\"Repro-movein-go-1228.sims3\"}"
+        ],
+        "noMatch": [
+          "{\"load_file\":\"\"}"
+        ]
+      },
+      "keep=[1-9][0-9]* match=[1-9]": {
+        "match": [
+          "savecheck x keep=1 match=1"
+        ],
+        "noMatch": [
+          "savecheck x keep=1 match=0"
+        ]
+      },
+      "match=[1-9]": {
+        "match": [
+          "savecheck x keep=2 match=1"
+        ],
+        "noMatch": [
+          "savecheck x keep=2 match=0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-movein-go-1228"
+          ]
+        },
+        "note": "no save or full copy of an earlier run may satisfy a check"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "household_funds",
+        "args": {
+          "set": 500000
+        },
+        "note": "throwaway new game; the first family must be able to buy the lot, or EA refuses before Apply"
+      },
+      {
+        "cmd": "lot_census",
+        "args": {
+          "lot": "0x6C11001AFEEEF710",
+          "label": "ref"
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-movein-go-1228"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "respond_dialog",
+        "args": {
+          "button": "OK"
+        },
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001AFEEEF710"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x6C11001AFEEEF710 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "sameMaxS": 120
+        },
+        "note": "the target lot is clouded again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005346646521616"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005346646521616"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "the lot was not clouded at the move"
+        },
+        "note": "the lot must be clouded at the move, else HOLLOW"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveguard-keepout:0x6C11001AFEEEF710"
+          ]
+        },
+        "mustMatch": "^save-guard: TEST MODE keepout armed lot=0x6C11001AFEEEF710$"
+      },
+      {
+        "cmd": "game_state",
+        "mustMatch": "\"load_file\":\"Repro-movein-go-1228\\.sims3\"",
+        "note": "the copy is taken of the loaded save"
+      },
+      {
+        "cmd": "save_hash",
+        "args": {
+          "name": "Repro-movein-go-1228",
+          "label": "src"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005346646521616"
+          ]
+        },
+        "mustMatch": "^\\\"?true",
+        "preNeed": "targetLotClouded"
+      },
+      {
+        "cmd": "move_active_household",
+        "args": {
+          "lot": "0x6C11001AFEEEF710"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "move_active_household_status",
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 2,
+          "maxS": 120,
+          "sameMaxS": 120
+        }
+      },
+      {
+        "cmd": "move_active_household_status",
+        "mustMatch": "\"home_is_target\":true"
+      },
+      {
+        "cmd": "move_active_household_status",
+        "mustMatch": "\"modal\":false"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {},
+        "optional": true,
+        "note": "eye check of the notice"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005346646521616"
+          ]
+        },
+        "mustMatch": "^\\\"?true",
+        "preNeed": "targetLotClouded",
+        "note": "HOLLOW if the lot came in"
+      },
+      {
+        "cmd": "save_check",
+        "args": {
+          "name": "Repro-movein-go-1228",
+          "keep": "src"
+        },
+        "mustMatch": "keep=[1-9][0-9]* match=[1-9]"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-movein-go-1228"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "respond_dialog",
+        "args": {
+          "button": "OK"
+        },
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-movein-go-1228.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-movein-go-1228.sims3"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the written save"
+      },
+      {
+        "cmd": "move_active_household_status",
+        "mustMatch": "\"home_is_target\":true"
+      },
+      {
+        "cmd": "save_check",
+        "args": {
+          "name": "Repro-movein-go-1228",
+          "keep": "src"
+        },
+        "mustMatch": "match=[1-9]"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

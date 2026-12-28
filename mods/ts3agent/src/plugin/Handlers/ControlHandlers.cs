@@ -1367,6 +1367,42 @@ namespace Ts3Agent
 
         // lot_objects {lot, samples?: 3}: what the lot holds: counts by kind (wall objects, doors, windows, other), objects off the lot or under the terrain
         // (y below World.GetTerrainHeight - 0.3), the lot corners and the first samples with position, terrain height and LotLocation lot id
+        static void LotTiles(Lot lot, Dictionary<string, object> r)
+        {
+            Corners k = lot.Corners;
+            Vector2 o = k.GetVector2Corner(Corner.Origin), x = k.GetVector2Corner(Corner.XAxis), y = k.GetVector2Corner(Corner.YAxis);
+            int nx = (int)Math.Round((x - o).Length()), ny = (int)Math.Round((y - o).Length()), floors = 0, edges = 0;
+            for (int i = 0; i < nx; i++)
+                for (int j = 0; j < ny; j++)
+                {
+                    float u = (i + 0.5f) / nx, v = (j + 0.5f) / ny;
+                    Vector3 p = new Vector3(o.x + (x.x - o.x) * u + (y.x - o.x) * v, 0, o.y + (x.y - o.y) * u + (y.y - o.y) * v);
+                    p.y = World.GetTerrainHeight(p.x, p.z);
+                    LotLocation at = new LotLocation();
+                    if (World.GetLotLocation(p, ref at) != lot.LotId) continue;
+                    for (int level = 0; level < 4; level++)
+                    {
+                        LotLocation t = new LotLocation(at.mX, at.mZ, (sbyte)level, 0);
+                        if (World.HasSolidFloor(lot.LotId, t)) floors++;
+                        if (World.WallExistsBetween(lot.LotId, t, new LotLocation(at.mX + 1, at.mZ, (sbyte)level, 0))) edges++;
+                        if (World.WallExistsBetween(lot.LotId, t, new LotLocation(at.mX, at.mZ + 1, (sbyte)level, 0))) edges++;
+                    }
+                }
+            r["floor_tiles"] = floors; r["wall_edges"] = edges;
+        }
+
+        static void LotNear(Lot lot, string id, Dictionary<string, object> r)
+        {
+            GameObject near = null;
+            List<GameObject> all = new List<GameObject>(lot.GetObjects<GameObject>());
+            foreach (GameObject g in all) if (Util.Id(g.ObjectId).ToString() == id) { near = g; break; }
+            if (near == null) throw new McpException("lot_objects: object " + id + " is not on the lot");
+            List<object> hits = new List<object>();
+            foreach (GameObject g in all)
+                if (g != near && !(g is Sim) && !g.IsWallObject && (g.Position - near.Position).Length() < 0.7f && hits.Count < 10) hits.Add(Util.ObjectName(g));
+            r["near_found"] = true; r["overlaps"] = hits.Count; r["overlap_names"] = hits;
+        }
+
         static object LotObjects(Args a)
         {
             Lot lot = FindLot(a.Str("lot"));
@@ -1406,6 +1442,12 @@ namespace Ts3Agent
                 Dictionary<string, object> d = Util.Obj(); d["x"] = Util.Round(v.x); d["z"] = Util.Round(v.y); cs.Add(d);
             }
             r["corners"] = cs;
+            // tiles: true = floor tiles and wall edges on the lot (levels 0..3), for a before / after comparison in the log
+            if (a.Bool("tiles", false)) LotTiles(lot, r);
+            // near: an object that must stand on this lot; overlaps = other objects within 0.7 of it (reported, never a failure)
+            if (a.Has("near")) LotNear(lot, a.Str("near"), r);
+            // above: fail unless the lot holds more objects than this (a placed one plus the house's)
+            if (a.Has("above") && total <= a.Long("above", 0)) throw new McpException("lot_objects: " + total + " objects, expected more than " + a.Long("above", 0));
             r["objects"] = total; r["wall_objects"] = walls; r["doors"] = doors; r["windows"] = windows; r["sims"] = sims;
             r["below_terrain"] = below; r["off_lot"] = offLot;
             if (total > 0) { r["min_y"] = Util.Round(minY); r["max_y"] = Util.Round(maxY); }

@@ -145,6 +145,7 @@ tools/selftest/savestackb/run.ts
 tools/selftest/fireleftover/run.ts
 tools/selftest/firenre/run.ts
 tools/selftest/focusrules/run.ts
+tools/selftest/switchdialog/run.ts
 tools/selftest/fooddata/run.ts
 tools/selftest/foodfix/run.ts
 tools/selftest/fridgeshare/run.ts
@@ -797,6 +798,7 @@ tools/selftest/savewiring/run.ts
 # savemark-1214 (keep_save self-test compares file mtimes with Date.now): not PURE
 tools/harness/scratch-files.ts TIMING
 tools/selftest/playpick/run.ts PURE
+tools/selftest/cloudedmovein/run.ts PURE
 tools/usage-meter.ts TIMING
 tools/gen-retired-modules.ts PURE
 tools/ci/test-request.ts PURE-TRAP

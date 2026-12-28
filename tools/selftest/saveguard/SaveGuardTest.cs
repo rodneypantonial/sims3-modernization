@@ -566,6 +566,7 @@ namespace Ts3Fixes
             Ok(Logged(" kCloudedNoEmptyLot=0 complete=1"), "the no-empty-lot switch and the result are logged");
             Complete = false; SgLoadLine(); Ok(Logged("ERROR kCloudedSaveComplete is OFF"), "load line when off");
             Log.Clear(); On = false; SgLoadLine(); Ok(Log.Count == 0, "no load line without clouding");
+            Ok(SgOp("saveguard-keepout:0x000000000000000A").Contains("keepout armed") && sKoLot == 10 && SgOp("saveguard-on").Length > 0 && sKoLot == 0, "keepout: armed, then cleared");
             Ok(SgOp("saveguard-off").Contains("off=1") && SgOp("saveguard-fail").Contains("fail=1") && SgOp("saveguard-on").Contains("off=0 fail=0") && SgOp("x").Contains("unknown"), "ops");
         }
 

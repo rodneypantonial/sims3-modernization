@@ -25,10 +25,60 @@ namespace Ts3Fixes
         // Sims we owed (eligible, no Sim) and still have none for. Away / dead / odd residents are not owed.
         public static bool Owed(bool hasSim, bool eligible) { return !hasSim && eligible; }
 
-        // The page-in may defer (flush settle, nested load): the pick waits and retries until the lot is in, hard ceiling 60 s.
-        // A late landing past the ceiling is left>0 in the queue line (FAIL); a player never gets Play with a deferred page-in pending.
-        public const long kCeilingMs = 60000, kStepMs = 20;
+        // The page-in may defer (flush settle, nested load): the pick waits and retries until the lot is in, ceiling 20 s,
+        // then the player is asked (family switch, Rodney 2026-12-27). Yes with the lot still out is left>0 in the queue line.
+        public const long kCeilingMs = 20000, kStepMs = 20;
         public static bool WaitMore(bool born, long elapsedMs) { return born && elapsedMs < kCeilingMs; }
+
+        // Switch click: a caller that cannot sleep on a clouded home is moved into its own task, once; a second one while that waits is dropped
+        public const int kClickRun = 0, kClickDefer = 1, kClickDrop = 2;
+        public static int Click(bool clouded, bool canSleep, bool pending) { return !clouded || canSleep ? kClickRun : pending ? kClickDrop : kClickDefer; }
+
+        // the held family-switch notice: live mode never coming back must not leave the task polling for ever
+        public const long kNoticeCeilingMs = 600000;
+        public static bool NoticeWait(bool live, bool quitting, long elapsedMs) { return !live && !quitting && elapsedMs < kNoticeCeilingMs; }
+
+        // a save that started while the switch waited is waited out, then the switch goes on
+        public static bool SaveWait(bool saving, bool quitting, long elapsedMs) { return saving && !quitting && elapsedMs < kNoticeCeilingMs; }
+        public const string kSaveWaiting = "Waiting for the save to finish.";
+        public static string SaveStuck(string name)
+        {
+            return "The save did not finish, so the switch to the family of " + name + " was not made. Try again after the save.";
+        }
+        public static string EdgePlaced(string name) { return "The family of " + name + " could not be placed at the house, so one of them was placed elsewhere."; }
+
+        // Family switch onto a home that did not load (docs/handoff/family-switch-1227.md): ask only when the lot is still out.
+        // A quitting world gets no dialog and no switch.
+        public const int kGo = 0, kStay = 1, kDrop = 2;
+        public static bool Ask(bool stillOut, bool quitting) { return stillOut && !quitting; }
+        public static int After(bool stillOut, bool yes, bool quitting) { return quitting ? kDrop : !stillOut || yes ? kGo : kStay; }
+        // the picker greyed its arrows on Play: on No they come back
+        public static bool RestoreNav(bool picker, int after) { return picker && after == kStay; }
+        public static string Question(string name)
+        {
+            return name + " could not be loaded, so the family would arrive on an empty lot. Loading the house keeps being retried. Saves made before it has loaded may have it empty. Switch anyway?";
+        }
+        public static string Failed(string name)
+        {
+            return "Something went wrong while bringing in the family of " + name + ", so the switch was not made. Try again.";
+        }
+        public static string SwitchLine(ulong lot, bool picker, int after)
+        {
+            return "cloudedborn: family switch lot=0x" + lot.ToString("X16") + " picker=" + (picker ? 1 : 0) + " result=" + (after == kGo ? "switch" : after == kStay ? "stay" : "drop");
+        }
+
+        // the question was put (or the wait threw): only kGo plays
+        public static bool MayPlay(bool asked, int after) { return !asked || after == kGo; }
+        // Yes with the lot still out: rebuild as if it were in
+        public static bool HomeOut(bool inIndex, bool asIfIn) { return inIndex && !asIfIn; }
+        // EA needs one active Sim whether or not the lot is in: only a member who can be it counts
+        public static bool BodyOk(bool hasSim) { return hasSim; }
+        // who is put down first: teen or older human, child, then whatever else can be the active Sim; -1 (baby) never [inferred]
+        public static int Rank(bool baby, bool human, bool teenUp, bool child) { return baby ? -1 : human && teenUp ? 0 : human && child ? 1 : 2; }
+        public static string NoBody(string name)
+        {
+            return "Nobody in the family of " + name + " could be brought in, so the switch was not made. Try again later.";
+        }
 
         // Runs at all: switch, native live, a known lot.
         public static bool On(bool sw, bool cloudedBorn, bool live, bool lot) { return sw && cloudedBorn && live && lot; }
