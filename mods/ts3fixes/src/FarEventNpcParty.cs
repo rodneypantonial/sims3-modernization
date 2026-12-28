@@ -33,9 +33,8 @@ namespace Ts3Fixes
                 sFnPending = typeof(NpcParty).GetField("mPlaceNpcGuestsFunction", kF);
                 sFnBring = typeof(NpcParty).GetMethod("BringNpcGuests", kF, null, Type.EmptyTypes, null);
                 Type inv = typeof(NpcParty).GetNestedType("DisplayInvitation", kF);
-                sFnStarting = typeof(NpcParty).GetNestedType("PartyStartingSoon", kF);
                 sFnWait = typeof(NpcParty).GetNestedType("WaitForSelectableGuestToArrive", kF);
-                if (sFnParty == null || sFnGuests == null || sFnPending == null || sFnBring == null || inv == null || sFnStarting == null || sFnWait == null)
+                if (sFnParty == null || sFnGuests == null || sFnPending == null || sFnBring == null || inv == null || sFnWait == null)
                     throw new MissingMemberException("NpcParty");
                 // the daily scan alone would miss a party made at 4:00 and started the same day
                 if (!Patch(typeof(NpcParty).GetNestedType("DisplayInvitation", kF), "Init", new Type[] { typeof(NpcParty) }, typeof(FevNpcHook), "InitHook", "InitOrig"))
@@ -106,7 +105,7 @@ namespace Ts3Fixes
 
         static FieldInfo sFnParty, sFnGuests, sFnPending;
         static MethodInfo sFnBring;
-        static Type sFnStarting, sFnWait;
+        static Type sFnWait;
 
         static List<SimDescription> FevNpcGuests(NpcParty p)
         {
@@ -131,6 +130,8 @@ namespace Ts3Fixes
         }
 
         // mutant: ["forced past a household guest", "if (FevNpcHhGuest(p)) return null;    // EA", "// EA"]
+        // mutant: ["brought before EA's starting step", "child.GetType() != sFnWait", "child == null"]
+        // mutant: ["second bring while EA places", "|| p.SomeGuestsHaveArrived", ""]
         // the party whose guests EA has still to bring, else null. Cheap, no side effects: StageLive is asked every 2 s.
         // mutant: ["a failed bring repeats", "|| r.Tried", ""]
         // mutant: ["brought on an ended party", "|| sFnParty.GetValue(null) != (object)p", ""]
@@ -139,7 +140,8 @@ namespace Ts3Fixes
             NpcParty p = r.Ea as NpcParty;
             if (p == null || sFnParty.GetValue(null) != (object)p || SimClock.CurrentTicks >= r.End || !FevOn(r.Kind) || r.Tried) return null;    // one try per party
             object child = p.Child;
-            if (child == null || (child.GetType() != sFnWait && child.GetType() != sFnStarting) || sFnPending.GetValue(p) != null) return null;
+            // never in PartyStartingSoon (would skip EA's own step); EA drops the pending call before it places, arrival is set first
+            if (child == null || child.GetType() != sFnWait || p.SomeGuestsHaveArrived || sFnPending.GetValue(p) != null) return null;
             if (p.Host == null || p.Host.LotHome == null) return null;
             if (FevNpcHhGuest(p)) return null;    // EA schedules its own bring when that Sim arrives, else ends the party
             return p;
