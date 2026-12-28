@@ -105,6 +105,27 @@ will not open is waited for, the readable older one is taken after the retries (
 build never cause a wait); a refusal inside the backoff is no retry; a current page locked at a retry is tried again;
 a -7/-6 that stays is told once and still retried.
 
+## Save between repair and check (follow-up 2, 2026-12-28)
+Queues `lot-repair-save-mid-1228-{steam167,ea169}.json`, repro `clouded-lot-repair-save-mid-sv`, NOT RUN.
+- Forcing, with existing switches only: `kCloudedLotRepair` is false during the save that writes the damaged page (the
+  repair stays queued, no try used) [verified: `RepairGate` returns off before anything]. After that save the page-in
+  checks are frozen (`SlicedPageInCheck freeze`), the lot is read as still out, then the switch is set true.
+- Proof of placement: `recloud-instate` shows the lot's own `check=passes=` with `frozen-checks=1` right before
+  `save_game` (else the job is hollow, not PASS), and the log has `save-flush game pending>=1 ... left=0`.
+- A normal save does not write around a waiting check: `CbSaveFlush` thaws and finishes it before the write
+  [verified: read]. So the in-game case is "save requested while the check waits"; the guard judging a still unfinished
+  check (travel, or the 180-frame ceiling) stays covered by the unit test only.
+- Checked: save finishes, no `save-guard: lot=.. kind=` line for the lot, lot on `bad.txt` (new `page_files bad` op),
+  damaged page unchanged, object count equal after the reload.
+
+Pre-mortem: the check finishes before the freeze (switch held off until frozen, lot read as out after the freeze);
+another lot's check satisfies the status (the pattern reads this lot's `check=`); an older save satisfies the flush line
+(the line alone is not the proof, the frozen check seen just before is); the mark is read from another world's list
+(`bad.txt` of the folder `page_files mark` found in this run).
+
+Static review of the test diff: no product code changed; `page_files bad` only reads; the job writes only
+`Repro-RepairMid-1` and stops if it exists before.
+
 ## Tests
 saveguard 461/461, sepsave 1001, shape checks, `selftest.exe --clouded`. Mutants of the id list: see the handoff; others run at the
 fold. Game case (queues `lot-repair-page-1228-{steam167,ea169}.json`, repro `clouded-lot-repair-older-sv`, NOT RUN): a guitar

@@ -10,7 +10,7 @@ Branch `bugfix/lot-repair-followup2-1228` from f20284ea9 (step 6a, docs/1074). N
 Tests: `node tools/selftest/saveguard/run.ts` rc 0; each new case fails with its fix reverted.
 
 ## Open
-- No repro job step that saves between the repair and its check (case 1 is covered by the unit test only).
+- Case 1 game job: queues `lot-repair-save-mid-1228-{steam167,ea169}.json` (NOT RUN), docs/1074.
 - A repaired lot never clouds again: the damage mark stays, page-out returns -7 (clouded.cpp:2676 `ClBad`). Not built.
 - A save that fails before its copy still lets the repair run, and the next save makes no copy for that lot. Not built.
 - An exempt Sim who lives on a non-household lot makes its repair wait silently, with no "not restored automatically" notice.
@@ -20,3 +20,8 @@ Tests: `node tools/selftest/saveguard/run.ts` rc 0; each new case fails with its
 - C# only (CloudedBorn, CloudedSaveGuard, CloudedSaveGuardCore, SaveGuardTest): no native change, no new switch, no counter.
 - Not done: selftest-all, mutants (new `// mutant:` rows are in CloudedSaveGuard.cs), mod build, fix ledger, PLAN.md.
 - `C:\ts3wt\clouding-merge-1228` may touch CloudedSaveGuard.cs: watch for conflicts.
+
+## Gate (test commit)
+- Done: PLAN.md, fix-ledger row, docs/1074 (forcing, pre-mortem, static review), both queues dry-run rc 0; page-files, reprostep, repro-loop selftests rc 0.
+- builds.json row comes with the merged build. Before a run: repin `fixesPackage` in both queues to that build (now the page-lane pins, which lack this branch's C# fixes), and the `diag:` version line if the asi changes.
+- Not done: selftest-all, gate-check, mutants (new row in page-files.ts not run).
