@@ -1406,6 +1406,16 @@ static void ClRhArmBegin() { g_clOutKeep = 0; }  // OutBegin: an arm belongs to 
 // OutWrite: the arm is consumed; the row carries kept objects only when it was armed for the lot being written
 static bool ClRhArmTake(ClU64 outId) { const bool k = g_clOutKeep != 0 && g_clOutKeep == outId; g_clOutKeep = 0; return k; }
 static DWORD ClPageRowFlags(bool keeps) { return CL_PAGED | (keeps ? CL_KEEPS : 0); }  // pure: selftest
+// Seals and writes the page's header, then fills its row with that stamp. false = header not written, the row stays as it was.
+static bool ClPagedRowPut(const wchar_t* page, ClPageHdr* h, bool keeps, ClLot* row) {
+    ClHdrSeal(h);
+    wchar_t hdr[MAX_PATH];
+    _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", page);
+    if (!ClWriteAll(hdr, h, sizeof *h)) return false;
+    row->id = h->lotId, row->count = h->objectCount, row->census = h->censusHash, row->worth = 0, row->ext = 0, row->defer = 0;
+    row->flags = ClPageRowFlags(keeps), row->gen = h->generation, row->seal = h->headerCrc;
+    return true;
+}
 // kept ids among the lot's live object ids (ClLotObjectsInto); pure over the id array: selftest
 static int ClKeptLive(ClU64 lot, const ClU64* ids, int n) {
     int k = 0;
@@ -2682,10 +2692,8 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     memset(&h, 0, sizeof h);
     h.lotId = id, h.generation = g_clOut.gen, h.worldHash = ClWorldHash(), h.gameGuid = g_clGuid, h.simTicks = g_clTicks, h.linkStamp = ClStamp();
     h.pkgLength = len, h.pkgCrc = crc, h.objectCount = (DWORD)count, h.censusHash = census;
-    ClHdrSeal(&h);
-    wchar_t hdr[MAX_PATH];
-    _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", g_clOut.page);
-    if (!ClWriteAll(hdr, &h, sizeof h)) {
+    ClLot& row = g_clSet[g_clSetN];  // not published before g_clSetN++
+    if (!ClPagedRowPut(g_clOut.page, &h, keeps, &row)) {
         Log("clouded: recloud out-fail lot=0x%016I64X header not written (%lu)", id, GetLastError());
         DeleteFileW(g_clOut.page);
         return -23;
@@ -2698,10 +2706,9 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     // shortcut: CL_SAME plumbing stays (rows, ClSaveRow, selftest), unused; delete it if no exact page == world-file compare comes.
     const bool sameOk = false;
     if (same) Log("clouded: recloud same ignored lot=0x%016I64X: every re-clouded lot is a page row (exact rule)", id);
-    ClLot& row = g_clSet[g_clSetN++];
-    g_clGen++;
+    row.defer = sameOk ? CL_SAME : 0;
+    g_clSetN++, g_clGen++;
     ClLqPub(g_clSet, g_clSetN);
-    row.id = id, row.count = (DWORD)count, row.census = census, row.worth = 0, row.ext = 0, row.flags = ClPageRowFlags(keeps), row.defer = sameOk ? CL_SAME : 0, row.gen = g_clOut.gen, row.seal = h.headerCrc;
     if (rckKeeps) Log("clouded: recloud keep row lot=0x%016I64X dropped=%d kept=%d (session only)", id, ClRckCount(id), ClRckKept(id));
     InterlockedIncrement(&g_clPagesW);
     Log("clouded: recloud page-written lot=0x%016I64X gen=%lu objects=%d census=%08lx bytes=%lu crc=%08lx%s page files written %ld read %ld left=%d", id, g_clOut.gen, count, census, len, crc,

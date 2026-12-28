@@ -518,6 +518,24 @@ static void TestClPageCopy() {
     assert(mn > 0 && ClParse(mb, (size_t)mn, &mg, &mt, &mz, &mm, ms, rb, 2) == 1 && rb[0].seal == h.headerCrc && rb[0].gen == 1 && !rb[0].t0);
     const char* ol = "000000000000000a 1 0 0 8388608 0 00000001\n";
     assert(ClParseList(ol, strlen(ol), rb, 2) == 1 && rb[0].gen == 1 && !rb[0].seal);
+    // an 8-column row (t0, no stamp) loads as a paged row without a stamp
+    const char* ol8 = "000000000000000a 1 0 0 8388608 0 00000001 0\n";
+    assert(ClParseList(ol8, strlen(ol8), rb, 2) == 1 && rb[0].flags == CL_PAGED && rb[0].gen == 1 && !rb[0].seal);
+    // the re-cloud write: the row carries the CRC of the header just written; a failed write stamps nothing
+    wchar_t sp[MAX_PATH], sph[MAX_PATH];
+    _snwprintf_s(sp, MAX_PATH, _TRUNCATE, L"%s\\s.pkg", dir), _snwprintf_s(sph, MAX_PATH, _TRUNCATE, L"%s.hdr", sp);
+    ClPageHdr nh = h, rd = {};
+    nh.headerCrc = 0, nh.generation = 7, nh.objectCount = 3, nh.censusHash = 4;
+    ClLot nr = {}, was;
+    nr.seal = 0x55, was = nr;
+    CreateDirectoryW(sph, NULL);
+    assert(!ClPagedRowPut(sp, &nh, false, &nr) && !memcmp(&nr, &was, sizeof nr));
+    RemoveDirectoryW(sph);
+    assert(ClPagedRowPut(sp, &nh, true, &nr) && nr.id == nh.lotId && nr.gen == 7 && nr.count == 3 && nr.census == 4 && nr.flags == (CL_PAGED | CL_KEEPS));
+    u8* wb = ClPageHdrRead(sp);
+    assert(wb);
+    memcpy(&rd, wb, sizeof rd), free(wb), DeleteFileW(sph);
+    assert(nr.seal && nr.seal == rd.headerCrc && rd.headerCrc == ClCrc32((const u8*)&rd, 60));
     // retries of one (lot, generation) post and read once
     DeleteFileW(copy), forget(), assert(!use(NULL));
     idle(), assert(there(copy));
