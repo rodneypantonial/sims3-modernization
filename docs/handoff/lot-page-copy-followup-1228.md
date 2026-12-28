@@ -1,14 +1,22 @@
 # lot-page-copy-followup-1228 handoff (base 73a0caaef, docs/1061 section 9)
 
-State: points 1 and 2 done, `selftest.exe --clouded` (1.67) passes (base 14 s, head 15 s; a 360 s base run and the earlier
-killed run were slow, not hung). Points 3-6 not started.
+State: points 1, 2 and 3 done, `selftest.exe --clouded` (1.67) passes (base 14 s, head 15 s; a 360 s base run and the earlier
+killed run were slow, not hung). Points 4-6 not started.
 
 ## Point 2
 - `ClLocked` (sharing / lock violation only). `ClReadAll` keeps the `ReadFile` error. `ClPageFile` answers `CL_COPY_BUSY`
   when the page or header is locked and no copy is used; `CoRunCheck` does not cache such a verdict. Test in `TestClPageFile`.
 
+## Point 3
+- `ClPageOrCopy` samples `g_clCopyPending` before reading: while set, a bad page is busy and no `copy = -1` is stored;
+  a good page clears `d->copy`. Test in `TestClPageFile`. Point 1 test: each of its 4 parts reverted makes it fail.
+
+## Open: selftests that failed in the gate triage on this branch (reported by the coordinator, not looked at)
+- cloudedini: `Clouded.PageCopy` missing in PARTNER or ALONE.
+- cloudedindex: its pattern expects `g_clGen++` at the row add.
+- rhcloud: its pattern expects `row.flags = ClPageRowFlags(keeps)`.
+
 ## Remaining (read from the code at base)
-3. `ClPageOrCopy`: sample `g_clCopyPending` before reading; while set, do not store `copy = -1`, return busy. `!why` clears `d->copy`.
 4. Simplest: in `ClPageFile` trust a cached verdict only when it is good (`hit && !cached && !g_coVerify`); re-read bad ones.
 5. `ClKeepDamaged`: when all nine names are taken, replace `.damaged9`.
 6. `ClOutBeginImpl`: return -8 while `g_clCopyPending`. ini `PageCopy` comment (ts3native.ini ~3298): "a page whose header cannot be

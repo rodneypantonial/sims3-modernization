@@ -678,6 +678,21 @@ static void TestClPageFile() {
         idle();
     };
     busy(page, false), busy(page, true), busy(hdr, false), busy(hdr, true);
+    // while a copy job runs a bad pair is busy, not written off; a good page drops an earlier verdict
+    put(page, pb, sizeof pb), put(copy, pb, sizeof pb), put(chdr, &a, sizeof a), forget();
+    InterlockedIncrement(&g_clCopyPending);
+    assert(ClPageFile(0xA, 1, a.headerCrc, out) == CL_COPY_BUSY);
+    InterlockedDecrement(&g_clCopyPending);
+    put(copy, pa, sizeof pa);
+    assert(!ClPageFile(0xA, 1, a.headerCrc, out) && !wcscmp(out, copy));
+    idle(), put(page, pb, sizeof pb), put(copy, pb, sizeof pb), forget();
+    const char* lost = ClPageFile(0xA, 1, a.headerCrc, out);
+    assert(lost && lost != CL_COPY_BUSY);
+    put(page, pa, sizeof pa);
+    assert(!ClPageFile(0xA, 1, a.headerCrc, out));
+    idle(), put(page, pb, sizeof pb), put(copy, pa, sizeof pa), put(chdr, &a, sizeof a);
+    assert(!ClPageFile(0xA, 1, a.headerCrc, out) && !wcscmp(out, copy));
+    idle();
     wcscpy_s(g_clRoot, root0), strcpy_s(g_clWorld, world0), g_clGuid = guid0;
     forget(), RemoveTree(root);
 }

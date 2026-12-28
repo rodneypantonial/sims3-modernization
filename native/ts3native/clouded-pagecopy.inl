@@ -198,7 +198,9 @@ static const char* ClPageOrCopy(const char* why, const ClCopyJob& j, wchar_t* pa
     if (!g_clCopyOn) return why;
     bool fresh;
     ClCopyDone* d = ClCopySeen(j, &fresh);
+    const bool pending = g_clCopyPending != 0;  // sampled before the reads: a job may be half-way through a rewrite
     if (!why) {
+        d->copy = 0;  // the page is good: an earlier verdict on its copy is dropped
         if (InterlockedExchange(&d->again, 0) || fresh) ClCopyPost(j);
         return why;
     }
@@ -218,7 +220,7 @@ static const char* ClPageOrCopy(const char* why, const ClCopyJob& j, wchar_t* pa
         free(own), free(h), free(p);
         d->busy = locked ? d->busy + 1 : 0;
         d->retryAt = locked || missing ? GetTickCount64() + CL_COPY_RETRY_MS : 0;
-        d->copy = !bad || locked || missing ? 0 : -1;
+        d->copy = !bad || locked || missing || pending ? 0 : -1;  // nothing is written off while a job writes
         if (bad) {
             Log("clouded: recloud page-copy unusable lot=0x%016I64X gen=%lu: %s (page: %s)", j.id, j.gen, bad, why);
         } else {
@@ -229,5 +231,5 @@ static const char* ClPageOrCopy(const char* why, const ClCopyJob& j, wchar_t* pa
             return NULL;
         }
     }
-    return !d->copy && d->busy && d->busy < CL_COPY_BUSY_MAX ? CL_COPY_BUSY : why;
+    return pending || (!d->copy && d->busy && d->busy < CL_COPY_BUSY_MAX) ? CL_COPY_BUSY : why;
 }
