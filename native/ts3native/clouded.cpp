@@ -818,6 +818,7 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
         if (!ClPageNameParse(d.cFileName, &id, &gen) || ClPageKept(id, gen, rows, n)) continue;
         int b = 0;
         while (b < badN && bad[b] != id) b++;
+        // mutant: ["a kept marked page is not said", "apply && ++kept <= 8", "false && ++kept"]
         if (b < badN) {  // said so that a test can tell a kept page from a prune that never ran
             if (apply && ++kept <= 8) Log("clouded: recloud prune kept marked lot=0x%016I64X page %S", id, d.cFileName);
             continue;

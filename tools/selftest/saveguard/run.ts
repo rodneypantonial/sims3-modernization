@@ -91,6 +91,7 @@ const shape: [string, boolean][] = [
   ['a stuck drop leaves the sliced queue, it would hold back every other lot', /if \(!RcDropStuck\(id\)\) sSpiQueue\.Add\(w\); (?:else DiagLine\([^;\n]*\); )?return false;/.test(rd('CloudedSliced.cs')) && /r\.PendTold && RcDropPending\(id\); \}/.test(rc)],
   ['the world load keeps a lot given up on out of the background fill', /static void CbWorldLoaded\([^]{0,900}sCbBackoff\.Clear\(\); foreach \(ulong id in sSgPartial\.Keys\) SgBackoff\(id\);/.test(born)],
   ['one too many: asked right after the native load (before the post-loads), without what stood there before', /int pre = !spi && k\.Defer \? CloudedIc\.LotCount\(Lo\(id\), Hi\(id\)\) : -1;[^\n]*\n\s*if \(!spi\) rc = CloudedIc\.PageIn\(Lo\(id\), Hi\(id\)\);\n\s*if \(!spi && k\.Defer && rc == -21\) k\.RowExtra = SgRowExtra\(id, pre\);[^]{0,1500}finally \{ CslAfter\(csl\); \}/.test(born)],
+  ['the bare re-cloud pick skips a marked lot', /if \(RcWouldRefuse\(lots\[i\]\) \|\| CloudedIc\.Carry\(22, Lo\(lots\[i\]\.LotId\), Hi\(lots\[i\]\.LotId\)\) == 1\) continue;/.test(rc)],
   ['short page-in: every drop end is named', /NoteFlush\([^\n]*1 of 22 objects\)\n\s*sRcDropEnd\[id\] = /.test(rc)],
 ];
 const bad = shape.filter(([, ok]) => !ok);

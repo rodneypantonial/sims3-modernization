@@ -1,3 +1,5 @@
+Design doc: docs/1072-clouding-noempty-on-step4.md (finishes the list below).
+
 # Handoff: clouding-noempty-on-step4-1228 (lane A)
 
 Done: port of 858ce373f (kCloudedNoEmptyLot), a3eb37a76 (re-cloud pick skips marked lot), cbe82a906 clouded.cpp hunk (prune kept-page log, no version bump), release-settings cases in saveguard selftest (436/436). savecomplete: one shape check FAIL "no page-out in the save window (one barrier flag)", not yet compared with the base 64c7d9324.

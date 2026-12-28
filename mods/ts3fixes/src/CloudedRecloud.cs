@@ -3405,6 +3405,7 @@ namespace Ts3Fixes
                 checkedN++;
                 try
                 {
+// mutant: ["a marked lot is picked for re-cloud again", "|| CloudedIc.Carry(22, Lo(lots[i].LotId), Hi(lots[i].LotId)) == 1) continue;", ") continue;"]
                     if (RcWouldRefuse(lots[i]) || CloudedIc.Carry(22, Lo(lots[i].LotId), Hi(lots[i].LotId)) == 1) continue;   // lot-source-keep-1227: a marked lot is no pick (RcOut would refuse it every time)
                     best = lots[i].LotId;
                     break;
