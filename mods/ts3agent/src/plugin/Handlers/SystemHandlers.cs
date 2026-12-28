@@ -128,6 +128,7 @@ namespace Ts3Agent
             RegisterOutfitStress(); // OutfitStressHandlers.cs
             RegisterForceSnackBowlFunds(); // ForceSnackBowlFundsHandlers.cs, repro snackbowlfunds-force (docs/2141)
             RegisterThumbCensus(); // ThumbCensusHandlers.cs
+            RegisterRiderStyle(); // RiderStyleHandlers.cs, docs/2068 forced test
             RegisterForceGossipPets(); // ForceGossipPetsHandlers.cs, repro gossippets-force (docs/2133)
             RegisterForceSpProtectFlags(); // ForceSpProtectFlagsHandlers.cs, repro spprotectflags-force (docs/4000)
             RegisterForceSpJobYa(); // ForceSpJobYaHandlers.cs, repro spjobya-force (docs/4001)

@@ -548,6 +548,7 @@ social_jig,ForcedReproHandlers,Live,"none: puts a social jig in the world the wa
 school_census,SchoolCensusHandlers,Live,none (read),harness,,handler,live
 save_census,SaveCensusHandlers,Live,none (read; docs/1016),harness,,handler,live
 presave_dump,PreSaveDump,Any,none (read: per Sim interaction posture and saved task context; srm3 save-fail),harness,,handler,none
+rider_style,RiderStyleHandlers,Live,"none (repro: changes the walk style of a route with two riders that is not running; docs/2068)",harness,,handler,live
 leftoversoonest_force,ForceLeftoverSoonestHandlers,Live,"none: four finished group meals made with Recipe.CreateFinishedFood put in the home fridge with set spoilage alarms, then EA's autonomous Eat Leftovers instance created (never queued) and its pick read (test set-up, docs/2186); undo removes the meals",cheat,,handler,live
 dishnoiseactor_force,ForceDishNoiseActorHandlers,Live,"none: gives the active Sim EA's Turbo Sleep buff (or the Heavy Sleeper trait) for the test (undo takes it off), runs EA's DebugForceRunDishwasher on the nearest dishwasher with that Sim and ends the cycle at once with EA's DishwasherFinishedCallback (test set-up, no player action)",harness,,handler,live
 cookperf_force,ForceCookPerfHandlers,Live,"none: calls EA's Food.CanMake or the Clean Up test 20 times on the active Sim (read only); for cleanupwasher it makes one single serving next to the Sim (destroyed in undo) (test set-up, no player action)",harness,,handler,live
