@@ -65,13 +65,16 @@ namespace Ts3Fixes
                 DrReturnable(d), TgFarRule(s) == UnloadDesimCore.kTakeOk, Core.Again(cleared, (CbNowUs() - at) / 1e6));
         }
 
+        // The ONLY household test of this feature: swap it here when the narrower clouding predicate lands. IsPlayerSim today.
+        static bool VcPlayer(Sim s) { return UdPlayer(s) || Household.ActiveHousehold == null; }
+
         // null = the lot stays; why says why. Household, selected and unknown scope never reach a method.
         static VcMethod VcAsk(Sim s, Lot lot, Dictionary<Sim, bool> carriers, out int why)
         {
             why = Core.kHh;
             try
             {
-                if (UdPlayer(s) || Household.ActiveHousehold == null || s.SimRoutingComponent == null || s.InteractionQueue == null) return null;
+                if (VcPlayer(s) || s.SimRoutingComponent == null || s.InteractionQueue == null) return null;
                 why = VcOwn(s, carriers);
                 if (why == Core.kMay) return sVcFar;
                 foreach (VcMethod m in sVcMethods) if (m.May(s, lot, carriers)) { why = Core.kMay; return m; }

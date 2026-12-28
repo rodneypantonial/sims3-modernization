@@ -125,3 +125,33 @@ Requests to Lenovo: none. Tell them that `CloudedRecloudTrigger.cs` changes at t
 
 Not checked: how EA's stray, horse and service pools make a body again after our fade ([agent] only; read this before building the fade
 path); `FevHolds`; `ReasonCode`; the selftest harness for this area. No runs of this agent are alive.
+
+## Handoff, agent 2 (2026-12-28): part A done, parts B and C not started
+
+Done: the current code compiles against the game (`node tools/setup/build-fixes.ts`, env `TS3_REF_DIR` = main checkout
+`game-copy/assemblies`; refs-resolve-check skipped without a local game-copy). One fix: `kCloudedVisitorClear` False in
+TUNING_XML. VcMethod / sVcMethods / VcAsk signature unchanged. Package not registered. `visitorclear` selftest OK.
+
+Household test: one call site, `VcPlayer` in CloudedVisitorClear.cs (IsPlayerSim today, swap there when the Lenovo's narrower
+predicate lands; do not write our own). The scan filter `!x.Hh` in CloudedRecloudTrigger.cs (RtScan's own household
+answer) runs before it, so the swap must check that line too.
+IsPlayerSim answers yes for a description with `Household == null`. Strays, wild horses and service Sims normally have a
+household object (inferred, not run); any without one is blocked. Report such types, do not work around it.
+
+Part B, notes from this agent's reading (nothing written):
+- `VcReset` is called by `RtReset`. Add `UdOn()` to `VcOn`.
+- Fade: a second VcMethod (`VcFadeTake`, log via=fade). Remove = false if `!sCbSaveHooked`, else `UdStart(s, lot)` (cancel + UdFade,
+  held by UdTick) and return `s.HasBeenDestroyed || sUdFading.ContainsKey(s)`. A fading Sim then answers `again`, so the lot waits.
+- `VcOwn` puts `d.CreatedByService != null` into `odd`; that must become the service fade rule.
+- Core.Ask: replace kFadeNotBuilt by kFade (stray/horse/service with pool rule OK, or townie with `DrReturnable` whom the
+  far rule refuses); `RvTied` blocks; homeless with items (`s.Inventory.FindAll<IGameObject>(false)`) or carrying
+  (`GetObjectInRightHand()`, `CarryStateMachine`) blocks.
+- Pool rule: `d.IsStray`; `WildHorses.IsWildHorse(d)` and not `GameUtils.IsOnVacation()`; service: `DsHome(d) == null`, in a pool
+  of `Services.AllServices` (`IsSimDescriptionInPool`), no service `IsServiceAssigned(d)`. Proposed whitelist of ServiceType:
+  Maid, PizzaDelivery, Babysitter, Repairman, Burglar, Police, Repoman, Firefighter (all else blocked).
+- Refuse picks: in `BEp4WhHook.FindHook` and `ScGateHook.StrayHook` (both patched unconditionally), gated by
+  `ShortcutOn("cloudedvisitorclear")`, not by straycap. Log `visitor-clear: pick-refused` (capped).
+- Log `switch=` from VcOn on change. `back`: keep sim id -> (description, old body), check from VcLotOut's caller.
+
+Still left after B and C: test op `visitorclear put`, queues, docs/12387 move, index line, merge of the six clouding fixes,
+selftest-all, gate. No runs of this agent are alive.

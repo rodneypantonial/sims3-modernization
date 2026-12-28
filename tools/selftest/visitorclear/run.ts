@@ -14,7 +14,7 @@ execFileSync(exe, [], { stdio: 'inherit', timeout: 60000 }); // selftest-pure-ok
 
 const SHAPES: [string, string][] = [
   ['Instantiator.cs', 'kCloudedVisitorClear = false;'],
-  ['CloudedVisitorClear.cs', 'if (UdPlayer(s) || Household.ActiveHousehold == null'],
+  ['CloudedVisitorClear.cs', 'if (VcPlayer(s) ||'], ['CloudedVisitorClear.cs', 'return UdPlayer(s) || Household.ActiveHousehold == null;'],
   ['CloudedRecloudTrigger.cs', 'if (warp == null && p.Movers.Vc.Count > 0) return VcClearNow(lot, p);'],
 ];
 for (const [f, s] of SHAPES) if (!readFileSync(join(SRC, f), 'utf8').includes(s)) { console.log(`FAIL shape ${f}: ${s}`); process.exit(1); }
