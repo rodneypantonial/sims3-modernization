@@ -26,7 +26,7 @@ import { logMatchAnswer, mustMatchFail, mustMatchOnPoll, mustMatchRetry, valueWi
 import { armWait, classifyRefusal, hollowTag, ignoredKeys, showKeys as show, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, loadNotSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
 import { runTiers, TIER_HOLLOW } from './tiers.ts';
 import { deleteScratch, keepSave, stageSave } from './scratch-files.ts';
-import { fillStep, keepVars, movesSeen, newMoves, walkTarget } from './walk-target.ts';
+import { fillStep, keepLoad, keepOpen, keepStore, keepVars, movesSeen, newMoves, walkTarget } from './walk-target.ts';
 import { npcLedger } from './npc-ledger.ts';
 import { liveTour } from './live-tour.ts';
 import { festivalRead } from './festival-read.ts';
