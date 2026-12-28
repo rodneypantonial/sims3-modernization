@@ -559,8 +559,7 @@ static void SwUnsure(const wchar_t* dir, const SwHalfMark& m) {
 // mutant: ["an unreadable old save counts as none", "if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;", ""]
 static int g_swKeepArm, g_swKeepRes, g_swKeepStrict, g_swKeepRefused;
 static bool g_swAsidePending, g_swAsideOwn;  // docs/12392 §3: the old save is renamed in SaveBackupHook, not before the package write
-static bool g_swAsidePending, g_swAsideOwn;  // docs/12392 §3: the old save is renamed in SaveBackupHook, not before the package write
-static int g_swRkRes;  // 3 / -2 of the arm only the backstop made: no op 12 caller reads op 13 for it, ts3fixes asks op 25
+static int g_swRkRes;  // 3 / -2 of the arm only the backstop made: no op 12 caller reads op 13 for it, ts3fixes asks op 28
 static wchar_t g_swKeepDst[MAX_PATH], g_swKeepOnly[MAX_PATH];  // the last copy's path; the last copy-only one (ClIcCarry op 17)
 // mutant: ["a deleted copy still counts", "return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2;", "return 1;"]
 // mutant: ["a plain copy counts as the copy-only one", "if (g_swKeepStrict == 2 && g_swKeepRes == 1) WCpy(g_swKeepOnly, g_swKeepDst);", "WCpy(g_swKeepOnly, g_swKeepDst);"]
@@ -896,8 +895,7 @@ static void SwAfterFailedCopy(const wchar_t* nhd) {
 // mutant: ["a copy now without a user folder counts", "if (!end) return -1;", "if (!end) return 1;"]
 static int SwKeepNow(const wchar_t* root, bool move = false) {
     const wchar_t* const end = wcsstr(root, L"\\ts3native\\");
-    const wchar_t* const n = g_swKeepName;
-    wchar_t nhd[MAX_PATH], src[MAX_PATH];
+    wchar_t nhd[MAX_PATH];
     SYSTEMTIME t;
     GetSystemTime(&t);
     if (!end) return -1;
