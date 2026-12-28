@@ -13,12 +13,9 @@ State requests are deferred (`SetNextState`).
 - 6: the quit tasks and `QuitToWindowsAndSave`; saves are synchronous and before the request.
 - 7: only `ReloadLastWorld`; no save.
 - Asynchronous `SaveGame` is a queued one-shot task with `SaveGameInProgress` true from the call on [verified]. `AutoSave` (soak test) stops itself on world quit.
-- `LiveModeState.SaveWhenModalExits` and `Passport.SaveWhenModalExits` requeue themselves as one-shot tasks while a dialog is open, flag still false [verified]. Nothing in states 5 to 7 removes such a task and `SaveGame` checks no state; whether the engine still ticks it during the teardown is unknown, so it is treated as possible [inferred].
-- Therefore no skip while `SaveGameInProgress` is true or a forced file name is pending (`LiveModeState.mForcedSaveFilename`, `Passport.mForcedSaveFilename`, both cleared only after the save).
-- Gap: the Passport send-Sim save without a forced name leaves no trace while requeued. If it then ran after a skipped reset, the save would hold each skipped Sim where its posture reset left it (possibly inside an object or off its lot, active-household movers not sent home) with the hidden flags and opacity it had: the skipped code is only the search, `SetPosition`/`SetForward`, world re-entry, unhide, opacity 1 and footprint update. No object, relationship or inventory data differs.
-- `TravelDepartureState` (9), `EditOtherWorldState` (11, derives from it) and MoveOtherWorld (12, 13) are requested directly, not through 5, 6 or 7, and save after resetting Sims.
-
-State 5 stays in. Not checked: a save already yielding in one script while the engine quits the world from another.
+- `LiveModeState.SaveWhenModalExits`, `Passport.SaveWhenModalExits` and `PassportModel.SaveWhenModalExits` requeue themselves as one-shot tasks while a dialog is open, flag still false [verified]. Nothing in states 5 to 7 removes such a task and `SaveGame` checks no state; whether the engine still ticks it during the teardown is unknown, so it is treated as possible [inferred].
+- Therefore no skip while `SaveGameInProgress` is true, a forced file name is pending (`LiveModeState.mForcedSaveFilename`, `Passport.mForcedSaveFilename`) or `UIManager.TaskCount` is above 0. Every requeue is a `OneShotFunctionTask` (or `OneShotFunctionWithParams`) that counts there from construction to `Dispose`, and the new one is built before the old one is disposed [verified]. This closes the Passport send-Sim save without a forced name.
+- Cost: any other pending blocking one-shot task (Gameplay timed ones count too) also keeps EA's reset. Whether the count is 0 during the teardown is only shown by the game proof (`skipped=` in the log line) [inferred].
 
 ## Test
 `tools/selftest/hhaudit` (exact states, throw = EA, 3 mutant markers). Queue `quit-sim-reset-1228.json` (12 jobs: smoke, 3 off/on reload pairs = state 7, main-menu pair = 5, save-and-quit pair = 6, travel), not run. A pass needs the `final` totals line. The freeze is random (2.0 to 73.7 s at equal settings): judge by skipped count and the missing route burst, not by quit time.

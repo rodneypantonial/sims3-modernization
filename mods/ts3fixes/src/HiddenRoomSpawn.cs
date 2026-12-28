@@ -78,14 +78,14 @@ namespace Ts3Fixes
             return alt;
         }
 
-        // quitsimreset (docs/1152): the decision is HhAuditCore.QsrSkip (exact state ids; anything thrown keeps EA's search)
-        static bool QsrDecide(out int state) { return HhAuditCore.QsrSkip(QsrState, QsrOn, QsrSaving, out state); }
-        static bool QsrOn() { return ShortcutOn("quitsimreset"); }
-        // SaveGameInProgress covers a running and a queued SaveGame. LiveModeState/Passport.SaveWhenModalExits requeue while a
-        // dialog is open with the flag still false: their forced file name stays set until the save ran.
+        // quitsimreset (docs/12389): the decision is HhAuditCore.QsrSkip (exact state ids; anything thrown keeps EA's search)
+        // SaveGameInProgress covers a running and a queued SaveGame. LiveModeState, Passport and PassportModel
+        // .SaveWhenModalExits requeue while a dialog is open with the flag still false, one of them without a forced file
+        // name: each requeue is a OneShotFunctionTask, counted in UIManager.TaskCount. Any pending one keeps EA's reset.
         static bool QsrSaving()
         {
             if (Sims3.Gameplay.UI.Responder.Instance.OptionsModel.SaveGameInProgress) return true;
+            if (Sims3.UI.UIManager.TaskCount > 0) return true;
             if (!string.IsNullOrEmpty(Sims3.Gameplay.Passport.Passport.mForcedSaveFilename)) return true;
             FieldInfo f = typeof(GameStates).GetField("sSingleton", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
             object o = f.GetValue(null);
@@ -144,6 +144,8 @@ namespace Ts3Fixes
 
         public class HrResetHook
         {
+            // the switch is named in the hook class so check-live-map.ts maps it (CkLive)
+            static bool QsrOn() { return ShortcutOn("quitsimreset"); }
             // EA: if AttemptToFindSafeLocation finds a spot, place there (SetPosition, SetForward, out of and back into the
             // world, unhide, opaque, footprint); else Lot.Position of home lot / virtual home / current lot (non-world).
             public bool PutHook(bool sendHome)
@@ -151,7 +153,7 @@ namespace Ts3Fixes
                 Sim s = (Sim)(object)this;
                 // quitsimreset (every Sim): the world is discarded and no save runs or waits, so the placement search is wasted
                 int state;
-                bool skip = QsrDecide(out state);
+                bool skip = HhAuditCore.QsrSkip(QsrState, QsrOn, QsrSaving, out state);
                 int t0 = System.Environment.TickCount;
                 try { return skip || Place(s, sendHome); }
                 finally
