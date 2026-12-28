@@ -145,3 +145,11 @@ Left, in order:
 3. Update docs/1070: design bullets (kept case, bind first, switch), log line format.
 4. Run `householdexempt` and `savebarrier` selftests again.
 Runs still alive: none.
+
+## Close-out (2026-12-28)
+Second review PASS; both additions in 339ad2bcd (`save-own: on` once, required by jobs a, d, matrix; [inferred] mark).
+Packages from 339ad2bcd: `ts3fixes.package.save-own2-1228-ea169` (queued) and `-steam167`. EA proof: build ref
+Sims3GameplaySystems.dll = publicize(EA 1.69) ff63affbc686, Steam's gives 29c79253bc88; refs-resolve-check 0 (it passes
+against both editions, so it alone does not tell them apart). `test-audit --at gate` (save-matrix rule) exit 0; queue dry run
+exit 0; saveown passes. docs/1070, PLAN.md, ledger, index updated.
+Left: gate row (gate-check, selftest-all), mutants at the fold, the game run. householdexempt and savebarrier not rerun. No runs alive.

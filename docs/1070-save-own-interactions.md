@@ -26,6 +26,7 @@
 
 ## Static review
 - Second code review of 779c11afe: PASS (static only, no game run).
+- Review of the later fixes (kept case, bind first, switch; 030213e6e): PASS (static only). Its two additions are in 339ad2bcd.
 - [verified, code] household and selected Sims are swapped too: the file holds EA's instance or nothing in place of our object, not their exact state (docs/1024 "Own interaction swap", `hh-allow`); Rodney agreed on 2026-12-28: an exception to the household exemption for this fix only, unknown scope included. No teleport, no faked result.
 - [verified, code] the helm stand-in comes from EA's definition directly: no helm interaction listing (and no Test) during a save.
 - [verified, run] `tools/selftest/saveown`, `directsave`, `savecomplete`, `savebarrier`, `saveguard`, `clearnpc`, `householdexempt` pass. SaveOwnCore mutants run at the fold.
