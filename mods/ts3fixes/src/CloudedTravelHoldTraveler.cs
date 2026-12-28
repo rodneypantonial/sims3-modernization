@@ -11,6 +11,7 @@
 // mutant: ["the fallback runs with every hook in", "!(sThTrGap && ThTrOn())", "false"]
 // mutant: ["a boarding without the trip hook has no page-in", "else ThFallStart();", ";"]
 // mutant: ["the flag back after Traveler's save starts the fallback again", "if (rose && sThBoarded) { sThBoarded = false; return; }", ""]
+// mutant: ["a household switch during the hold sends the new household", "if (h != null && !ThReselect(h)) ThWarnChanged();", ""]
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -88,8 +89,8 @@ namespace Ts3Fixes
             {
                 if (ThWork() && Simulator.CheckYieldingContext(false)) fare = ThFareStart(h, 0);   // its watcher clears the flag behind a waiter that is gone
                 ThWaitTry("travel", fare);
-                // the wait takes minutes and Traveler sends whoever is active then. Its call takes no household, so warn and go on
-                if (h != null && Household.ActiveHousehold != h) ThWarnChanged();
+                // the wait takes minutes and Traveler sends whoever is active then. Its call takes no household, so select h again, else warn and go on
+                if (h != null && !ThReselect(h)) ThWarnChanged();
                 else foreach (ulong id in mine)
                         if (!ThHasSim(h, id)) { ThLog("travel: a traveller left the household during the hold, goes anyway"); break; }
             }
