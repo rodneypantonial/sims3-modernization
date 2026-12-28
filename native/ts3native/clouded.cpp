@@ -2287,7 +2287,7 @@ static ClU64 ClPageTime(const wchar_t* page) {  // 0 = not there
 }
 // Order: generations count per lot and the sim clock goes back with an older save, so the page files' last write time (a page
 // is written once) says which page came later. Another lot's ids count only if its page was written after the older one.
-// mutant: ["a list older than the older page counts", "if (t && t <= t0) before++;", "if (!page[0]) before++;"]
+// mutant: ["a list older than the older page counts", "if (t && t <= t0) before++;", "if (t && t <= t0 - t0) before++;"]
 // mutant: ["the object list outlives its page", "wcscpy_s(f + wcslen(f) - 4, 5, L\".ids\"), DeleteFileW(f);", ";"]
 static void ClNewerBuild(ClU64 self, DWORD olderGen) {
     g_clNewerN = 0;

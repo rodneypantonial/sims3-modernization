@@ -127,3 +127,41 @@ repros above the sweep-* block, queues for Steam 1.67 and EA 1.69 (damage step: 
 - Mutant run result: NO verdict for either line. "a list older than the older page counts" is INVALID (does not compile,
   C2220 at clouded.cpp:2298: the replacement leaves `t` unused; rewrite the `to` text). "the object list outlives its page"
   hit the script's 500 s timeout (rc=null), so it is not counted as killed. Source restored, `git status` clean.
+
+## Update 2026-12-28 10:35 (mutants done; second review of a5870aea is FAIL; stopped at context cap)
+- Both `clouded.cpp` mutants KILLED (compile + `--clouded`, 78 s and 83 s; the earlier timeout did not repeat,
+  [inferred] machine load). Mutant 1 text rewritten so it compiles.
+- DO NOT build, stage or pin before the findings below are fixed (coordinator). One commit each, each with an offline
+  test and a mutant. None of them is fixed yet. Single selftests only, no push, no game run.
+
+1. BLOCKER, `ClOlderPage` (clouded.cpp ~3198) and `ClNewerBuild`: any lower generation counts as older, so a page from
+   another history (later save S2, or an abandoned unsaved session) can be picked and duplicates objects. Read in code
+   [verified]: confirmed. Only pages the loaded save's history named or this session wrote may be used; else
+   `CL_SRC_NONE` (player gets the existing `NoOlderNotice`, pages kept).
+   Design (not written): the manifest alone names only the CURRENT generation, so without a new sidecar a repair works
+   only in the session that wrote the newer page. Keep `g_clHist` (lot, gen, page crc): loaded from the manifest rows
+   read in `ClOpenImpl` plus `born.<ticks>.hist` of that same manifest, appended where the page row is added (~2742),
+   written beside the manifest at `ClManifestWrite` commit, cleared in `ClQuitImpl`. The crc matters: `ClNextGen` can
+   reuse the number of a pruned page. `born.*.hist` is ignored by `ClNameTicks` and by the prune [verified].
+   `TestClSource` (clouded-test.h:446-515) needs history entries.
+2. `ClNewerBuild` (~2306): a missing or damaged id list only logs. Repair goes on; the notice must say some objects
+   may appear twice. Needs a way to managed (op 26 is a free op, clouded.cpp ~3267; new ask value) and a text in
+   `CloudedSaveGuardCore.RepairedNotice`.
+3. (~3867, ~3889) Sold or destroyed objects come back; data-only objects (de-instantiated or travelling Sim inventory,
+   contents of a fridge or chest on another re-clouded lot; family inventory to check) can appear twice. Cover those
+   with a cheap id at repair time [not checked which; `ClLotObjectsInto` reads only the lot's object vector]. Rest:
+   plain words in the notice and a known-limit list in docs/1074.
+4. (~3887) Log line when the 1024 skip cap is reached.
+5. `CloudedSaveGuard.cs:502` `SgRepairSwitch` returns unless `why == "repair"`; a houseboat unit (CloudedHouseboats.cs:403,
+   `why + " (unit N)"`), a deferred page-in (CloudedBorn.cs:2922, `why + " (after flush)"`) or the -7 second page-in
+   loads the damaged page and `SgRepairEnd` re-arms only on -4/-25 once, so check the retry per pass. Page-in call sites:
+   CloudedBorn.cs:1677-1738. The clouding merge also edits this file: keep it small and name the lines in the report.
+6. Both queues: `kCloudedLotRepair` read-back. The handoff says it was added (759cd5feb); neither queue's `logRequire`
+   shows it, the repro may: check, add to the queues if the queue read-back is what is meant.
+
+Then: rebuild EA 1.69 + Steam 1.67 ASI and package, stage, builds.json rows with `commit` + lineage, queue pins,
+dry-run + test-audit (700 s limit each, background), gate row (selftest-all, gate-check, mutants by merger, push).
+Guitar check (static): `buy_object` returns `id` as decimal (Util.cs:30) and `@obj:` parses that; `TryToAdd`/`Contains`
+steps are guarded by a hollow `until`, so a refusal cannot pass; docs/668 shows a guitar made and added to a Sim
+inventory [verified by reading]. NOT confirmed: which catalog product `"name": "guitar"` matches first (substring of
+`CatalogName`, no other repro uses it); a non-instrument match would end as a visible FAIL, not a false PASS.
