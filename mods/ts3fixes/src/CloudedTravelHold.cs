@@ -4,7 +4,6 @@
 // mutant: ["a refusal for another reason counts as ok", "== kThDry;", "!= 11;"]
 // mutant: ["a throwing attempt ends the hold", "ThLog(\"attempt threw \" + x.GetType().Name + \": \" + x.Message); return false;", "throw;"]
 // mutant: ["a hold that threw stops the trip", "x.Message); return true; }", "x.Message); return false; }"]
-// mutant: ["a throw lets the trip home go", "ThLog(\"STUCK travel home threw \"", "HomeOrig(); ThLog(\"STUCK travel home threw \""]
 // mutant: ["edit town leaves with a lot out", "{ ThEditStays(); return; }", "{ ThEditStays(); }"]
 // mutant: ["edit town stays without its exit button", "m.Invoke(puck, new object[] { false });", ""]
 // mutant: ["edit town stays without its height map", "if (h != null) h.SetValue(null, true);", ""]
@@ -16,7 +15,7 @@
 // mutant: ["the trip home goes with a lot out", "            if (!go) return;", ""]
 // mutant: ["a refused trip home can never be asked for again", "TravelUtil.PlayerMadeTravelRequest = false;", ""]
 // mutant: ["the flag stays after a refused trip home", "finally { sThHomeHolding = false; if (!go) ThHomeOff(); }", "finally { }"]
-// mutant: ["the flag stays after a throw", "{ ThHomeOff(); ThLog(", "{ ThLog("]
+// mutant: ["a throw on the way home drops the trip", "ThSay(\"The lots could not be checked", "return; ThSay(\"The lots could not be checked"]
 // mutant: ["a quit during the hold leaves the request set", "if (sThBusy || sThHomeHolding) TravelUtil.PlayerMadeTravelRequest = false; ", ""]
 // mutant: ["the trip home hold is not marked", "sThHomeHolding = true;", ""]
 // mutant: ["a stuck hold keeps the long save wait", "if (step == CloudedTravelHoldCore.kGo) CloudedCore.TripWait = false;", "CloudedCore.TripWait = false;"]
@@ -519,7 +518,13 @@ namespace Ts3Fixes
                     }
                     ThDaysApply(sThNow, 1);
                 }
-                catch (Exception x) { ThHomeOff(); ThLog("STUCK travel home threw " + x.GetType().Name + ": " + x.Message); if (sThNow != null) try { ThDaysApply(sThNow, 1); } catch (Exception y) { ThLog("visa days not given back " + y.GetType().Name); } return; }   // unknown = a lot may be out
+                catch (Exception x)   // unknown = a lot may be out: warn and go home anyway
+                {
+                    ThLog("STUCK travel home threw " + x.GetType().Name + ": " + x.Message + ", goes anyway");
+                    if (sThNow == null) sThDays.Clear();
+                    else try { ThDaysApply(sThNow, 1); } catch (Exception y) { ThLog("visa days not given back " + y.GetType().Name); }
+                    ThSay("The lots could not be checked before the trip home. The trip goes on.");
+                }
                 ThHomeGo(traveler);
             }
             public static void ThHomeGo(bool traveler) { if (traveler) ThTrHooks.HomeOrig(); else HomeOrig(); }
