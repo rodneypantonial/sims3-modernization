@@ -9,15 +9,13 @@ state refetched after `Replan`), `BPdHook.RunHook` (`PdEndAsNobody`, shim struct
 
 Run: 1.67 build OK, waitinglocals OK (frames checked in the built IL, direct callers CycleHook / DfGuard / DfFind included).
 
-Still open:
-1. EA 1.69 build (`TS3_REF_DIR=game-copy/assemblies-ea169`), hookbodies, saveaudit, householdexempt, standwait*,
-   dancefloorlistdiag, rabbitholedirect / rhhousehold selftests.
-2. hookbodies allow.txt lines: "one transient restart at load, accepted by Rodney for all older releases".
-3. Fix-ledger rows.
-4. Show the strict list fails on the old bodies (check out 73326d37b's four sources, run waitinglocals, restore).
-5. `junction` game-copy in this worktree: remove only with tools/worktree-clean.ts.
+Finished 2026-12-28: EA 1.69 build; waitinglocals fails on the 73326d37b bodies and passes now; allow.txt lines;
+ledger rows; saveaudit, householdexempt, standwait*, dancefloorlistdiag, rabbithole*, rhhousehold pass.
+Open: hookbodies fails on 10 RouteBackoffHook bodies (file untouched by this branch). Junction game-copy in this
+worktree: remove only with tools/worktree-clean.ts. No game run.
 
 Behaviour notes:
-- An entry resumed from a save has no table entry: `RheMark` answers false (EA's own failure path) and no relaxed entry follows.
-- The saved delegate is a method reference to `Fixes.RheMark` (our declaring type, as for any hook frame); no object of ours.
-- `prankditchempty`'s live check no longer tests `sPdDoor` (generator follows the hook body only).
+- EA gets `Delegate.Combine(RheMark, its own delegate)`: an entry resumed from a save runs EA's callback and goes in
+  (EA's false path walks the Sim back outside and returns false, so answering false was worse than the old closure).
+  A save keeping only the last delegate of the list still keeps EA's [inferred: multicast persistence not run in game].
+- The live check of `prankditchempty` tests `sPdDoor` through a `// live-handle:` line.
