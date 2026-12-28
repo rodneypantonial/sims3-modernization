@@ -1027,6 +1027,10 @@ namespace Ts3Fixes
             for (int i = 0; i < 6; i++) { SgRepairSwitch(10); Refused(-6); } SgRepairSwitch(10); Refused(-20);
             Ok(Notices.FindAll(n => n.Contains("could not be restored")).Count == 1, "repair: the failure is said once");
             SgRepairSwitch(10); sSgFromOlder[10] = true; SgPageInEnd(K(10, 3), 0); Ok(Told("restored from an older copy"), "repair: restored is still said after the failure");
+            // the older page's tries used up: a locked current page still has its own waits
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; CloudedIc.Older = -4; SgPageInEnd(K(10, 3), -4); Notices.Clear();
+            for (int i = 0; i < 6; i++) { SgRepairSwitch(10); SgBackoff(10); } CloudedIc.Cur = -4; sCbBackoff.Clear(); SgRepairScan();
+            Ok(!sSgRepair[10] && CbBackedOff(10) && !Told("could not be restored"), "repair: separate counts for the two locked pages"); CloudedIc.Older = 4;
             CloudedIc.Cur = -3; sSaveBarrier = was; SgShortReset(); Reset();
         }
 

@@ -262,7 +262,7 @@ namespace Ts3Fixes
             foreach (SgEntry e in sSgShort) if (e.Id == id) e.Kept += name;
         }
         public delegate uint SgWriteFn();
-        static void SgShortReset() { sSgRepair.Clear(); sSgRepairWait.Clear(); sSgRepairTries.Clear(); sSgRepairWaits.Clear(); sSgRepairDue.Clear(); sSgRepairDueWait.Clear(); sSgRepairTold.Clear(); sSgFromOlder.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
+        static void SgShortReset() { sSgRepair.Clear(); sSgRepairWait.Clear(); sSgRepairTries.Clear(); sSgRepairWaits.Clear(); sSgRepairDue.Clear(); sSgRepairDueWait.Clear(); sSgRepairTold.Clear(); sSgRepairLocked.Clear(); sSgFromOlder.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
 
         // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
         // file that has them whole. Also when their row has ended. Nothing brings their scripts back before the world is loaded again, so
@@ -489,6 +489,7 @@ namespace Ts3Fixes
             sSgRepair[id] = false; sSgRepairWait[id] = true;
             return true;
         }
+        static readonly Dictionary<ulong, int> sSgRepairLocked = new Dictionary<ulong, int>();   // waits for a locked current page, apart from the older page's tries
         // one "could not be restored" per lot; a later restored notice still goes out
         static readonly Dictionary<ulong, bool> sSgRepairTold = new Dictionary<ulong, bool>();
         static void SgRepairFailed(ulong id)
@@ -536,7 +537,9 @@ namespace Ts3Fixes
             // mutant: ["a current page locked at a retry drops the repair", "sSgRepairWait.ContainsKey(id))", "sSgRepairTries.ContainsKey(id))"]
             if (cur == -4 && sSgRepairWait.ContainsKey(id))
             {
-                if (SgRepairAgain(id, cur)) { SgRepairCount(id); int t; sSgRepairTries.TryGetValue(id, out t); sCbBackoff[id] = CbNowUs() + (5000000L << (t - 1)); return; }
+                int t; sSgRepairLocked.TryGetValue(id, out t);
+                // mutant: ["a locked current page is retried for ever", "if (t < kRepairTries)", "if (true)"]
+                if (t < kRepairTries) { sSgRepairLocked[id] = t + 1; sCbBackoff[id] = CbNowUs() + (5000000L << t); return; }
                 sSgRepair[id] = true;
                 ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " its page stays locked, pages kept");
                 SgRepairFailed(id);
