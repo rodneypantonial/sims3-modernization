@@ -216,7 +216,9 @@ static ClCopyDone* ClCopySeen(const ClCopyJob& j, bool* fresh) {
     for (ClCopyDone& d : g_clCopyDone)
         if (d.id == j.id && d.guid == j.guid && d.gen == j.gen && d.world == j.world && d.stamp == j.stamp && d.seal == j.seal) return &d;
     // a slot counting locked reads is not taken: its count is what ends the asking
-    // shortcut: with all 64 slots counting, the ring takes one anyway; keep the count per row if that shows up
+    // shortcut: with all 64 slots counting, the ring takes one anyway; with 65 or more counting lots the overflow lots evict
+    // each other from that slot, so they get CL_COPY_BUSY as long as the locks last (extra reads only, nothing deleted).
+    // Keep the count per row if that shows up
     ClCopyDone* d;
     int tries = 0;
     do d = &g_clCopyDone[g_clCopyDoneAt++ % 64];
