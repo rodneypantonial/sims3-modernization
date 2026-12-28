@@ -50,14 +50,22 @@ namespace Ts3Fixes
         }
         static readonly VcFadeTake sVcFade = new VcFadeTake();
 
-        static bool VcOn() { return RtOn() && UhOn() && DrOn() && ShortcutOn("cloudedvisitorclear"); }
+        static int sVcSwitch = -1;
+        static bool VcOn()
+        {
+            bool on = RtOn() && UhOn() && DrOn() && UdOn() && ShortcutOn("cloudedvisitorclear");
+            if (sVcSwitch != (on ? 1 : 0)) { sVcSwitch = on ? 1 : 0; DiagLine("visitor-clear: switch=" + on); }
+            return on;
+        }
 
         static readonly Dictionary<ulong, long> sVcCleared = new Dictionary<ulong, long>();   // SimDescriptionId -> us; pruned past 256
         static readonly Dictionary<ulong, int> sVcLot = new Dictionary<ulong, int>();        // lot -> Sims we removed there; dropped at lot-out
         static readonly Dictionary<ulong, int> sVcBlocked = new Dictionary<ulong, int>();    // lot -> last reason, so a line is printed once
         static readonly int[] sVcKept = new int[Core.kN];
         static int sVcLines, sVcTaken, sVcLotsCleared, sVcLotsOut, sVcCapHits, sVcRefused;
-        static void VcReset() { sVcCleared.Clear(); sVcLot.Clear(); sVcBlocked.Clear(); Array.Clear(sVcKept, 0, sVcKept.Length); sVcLines = sVcTaken = sVcLotsCleared = sVcLotsOut = sVcCapHits = sVcRefused = 0; }
+        // Sims we removed, until they have a body again (the log's proof of the way back); dropped with sVcCleared
+        static readonly Dictionary<ulong, KeyValuePair<SimDescription, Sim>> sVcGone = new Dictionary<ulong, KeyValuePair<SimDescription, Sim>>();
+        static void VcReset() { sVcGone.Clear(); sVcSwitch = -1; sVcCleared.Clear(); sVcLot.Clear(); sVcBlocked.Clear(); Array.Clear(sVcKept, 0, sVcKept.Length); sVcLines = sVcTaken = sVcLotsCleared = sVcLotsOut = sVcCapHits = sVcRefused = 0; }
         static void VcLog(string s) { if (sVcLines++ < 200) DiagLine("visitor-clear: " + s); }
         // animals never pick a clouded lot (BEp4WhHook.FindHook, ScGateHook.StrayHook). No redraw. A throw keeps EA's pick.
         static bool VcRefusePick(Lot lot, string who)
@@ -192,21 +200,42 @@ namespace Ts3Fixes
             int[] whys = new int[m.Vc.Count];
             for (int i = 0; i < m.Vc.Count; i++) ways.Add(VcAsk(m.Vc[i], lot, carriers, out whys[i]));
             if (!Core.All(whys, whys.Length)) return "visitors: not all may leave (retry)";
-            if (sVcCleared.Count > 256) sVcCleared.Clear();   // shortcut: forgets the 60 min block early, prune by age if a town gets there
+            if (sVcCleared.Count > 256) { sVcCleared.Clear(); sVcGone.Clear(); }   // shortcut: forgets the 60 min block early, prune by age if a town gets there
             int n = 0;
             for (int i = 0; i < ways.Count; i++)
             {
                 Sim s = m.Vc[i]; ulong sim = s.SimDescription.SimDescriptionId;
+                SimDescription d = s.SimDescription;
                 if (!ways[i].Remove(s, lot)) { VcKept(lot, s, Core.kExt); break; }
-                sVcCleared[sim] = CbNowUs(); n++; sVcTaken++;
+                sVcCleared[sim] = CbNowUs(); sVcGone[sim] = new KeyValuePair<SimDescription, Sim>(d, s); n++; sVcTaken++;
                 VcLog("leave lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(s) + " via=" + (ways[i] == sVcFar ? "far" : ways[i] == sVcFade ? "fade" : "other"));
             }
             if (n > 0) { p.Cancelled = true; sVcLot[lot.LotId] = n; sVcLotsCleared++; }   // one lot per round
             return "visitors leaving n=" + n + " (retry)";
         }
 
+        // looked at when a lot goes out, so the line can be late; no tick of its own
+        static void VcBack()
+        {
+            List<ulong> back = null;
+            foreach (KeyValuePair<ulong, KeyValuePair<SimDescription, Sim>> g in sVcGone)
+            {
+                try
+                {
+                    Sim now = g.Value.Key.CreatedSim;
+                    if (now == null || now == g.Value.Value) continue;
+                    if (back == null) back = new List<ulong>();
+                    back.Add(g.Key);
+                    VcLog("back sim=" + RcSimName(now));
+                }
+                catch (Exception) { }
+            }
+            if (back != null) foreach (ulong k in back) sVcGone.Remove(k);
+        }
+
         static void VcLotOut(ulong id)
         {
+            VcBack();
             int n;
             if (!Core.LotOut(sVcLot.TryGetValue(id, out n), RcIsOut(id))) return;
             sVcLot.Remove(id); sVcLotsOut++;
