@@ -265,3 +265,15 @@ gate, docs index line, PLAN.md.
   it; records come from UdKeepState / DsBedsOff callers: unload de-sim, far take, FarGroup, FarScene, farsimt4) + native mutants for
   played.cpp; stray / wild horse hook vs EA's role-start lot pick; 1.69 compile; native build.
   Not wired: OsAsk / OsLeave from VcAsk (Lenovo's request), OsLeavingHolds in the trigger commit check. No runs of this agent are alive.
+
+## Handoff, agent 10 (2026-12-28): context cap, one step done
+
+- Done: the trigger commit check (`RtNpcHold(Lot)`, CloudedRecloudTrigger.cs) asks `OsLeavingHolds` first. Not compiled or tested.
+- Open, rule break: a household-less Sim still keeps the lot (`CloudedVisitorClear.cs` VcAsk: `UdPlayer(s) ? Core.kNoHh`). Read so far:
+  the far take cannot take it (no home, `FxDescScope` unknown); the fade can, but `UdFade`, `DhScrub` (returns without scrubbing) and
+  `DsNote` all ask `UdPlayer`, so each needs the caller's CqHousehold answer (overload; other callers unchanged). Rebuild: only an EA
+  holder of the SimDescription counts. `Service.mPool` holds descriptions (check `VcService`, which already asks the pool); `PetPool`
+  holds ids only [inferred: a household-less pet is then lost], so keep the hold for those and log why. Not verified: whether such a
+  description survives a save.
+- Not started: OsAsk / OsLeave wiring from VcAsk, the RvTied review (where the relationship record survives the fade is not checked),
+  sites.json (householdexempt still FAILS), selftests and mutants. Then agent 9's list. No runs of this agent are alive.

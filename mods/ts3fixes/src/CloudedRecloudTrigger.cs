@@ -424,6 +424,8 @@ namespace Ts3Fixes
         {
             long t0 = CbNowUs();
             sRtFresh = null;
+            string leaving = OsLeavingHolds(lot);   // an exit can start after the first check
+            if (leaving != null) return leaving;
             try { sRtFresh = RtScan(Sims3.Gameplay.Queries.GetObjects<Sim>()); }
             catch (Exception x) { return "Sim check threw " + x.GetType().Name + " (unknown scope)"; }
             // the pre-check's home rules again at the commit: the household may have bought or moved in while the job ran
