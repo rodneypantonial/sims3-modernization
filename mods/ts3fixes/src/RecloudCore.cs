@@ -681,6 +681,67 @@ namespace Ts3Fixes
             return next;
         }
 
+        // docs/12391: a per-root breadth-first walk that can pause after any node (one MoveNext = one node), so the sliced and the
+        // one-call walk are the same code and visit in the same order. node returns false = stop the walk (refused).
+        public delegate bool WalkNode<T>(T item, Queue<T> more);
+        public static IEnumerator<bool> RootWalk<T>(IList<T> seeds, WalkNode<T> node)
+        {
+            foreach (T seed in seeds)
+            {
+                Queue<T> q = new Queue<T>();
+                q.Enqueue(seed);
+                while (q.Count > 0)
+                {
+                    if (!node(q.Dequeue(), q)) yield break;
+                    yield return true;
+                }
+            }
+        }
+
+        // true = the walk is done; false = the budget is used, resume in a later step (at least one node a call)
+        public static bool WalkStep(IEnumerator<bool> walk, long untilUs, NowUs nowUs)
+        {
+            while (walk.MoveNext()) if (nowUs() >= untilUs) return false;
+            return true;
+        }
+
+        // null = what the sliced walk read still holds; else what changed (the take-out aborts, the lot untouched)
+        public static string WalkStale(long genThen, long genNow, long simsThen, long simsNow)
+        {
+            if (genNow == 0 || genNow != genThen) return "a refusal input";
+            return simsNow != simsThen ? "the Sim descriptions" : null;
+        }
+
+        // docs/12391: whose description is walked again at the commit: household / selected / unknown scope, and every Sim that
+        // is instantiated (its scripts ran between the slices). shortcut: an offline NPC description is not re-read; re-walking
+        // all is the 679 ms frame again, upgrade if a run logs a dangling reference held by one.
+        // a copy with the ids `last` answers true for moved to the end; both parts keep their order (docs/12391 marker)
+        public static List<ulong> MoveLast(List<ulong> ids, Predicate<ulong> last)
+        {
+            List<ulong> r = new List<ulong>(ids.Count), tail = new List<ulong>();
+            foreach (ulong id in ids) (last(id) ? tail : r).Add(id);
+            r.AddRange(tail);
+            return r;
+        }
+        // removes the dropped entries from every List<T> held in a dictionary field of t; null or other fields and values are skipped
+        public static int PurgeLists<T>(object target, Type t, Predicate<T> dropped)
+        {
+            int n = 0;
+            foreach (FieldInfo f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            {
+                System.Collections.IDictionary d = f.GetValue(target) as System.Collections.IDictionary;
+                if (d == null) continue;
+                foreach (object v in d.Values)
+                {
+                    List<T> l = v as List<T>;
+                    if (l != null) n += l.RemoveAll(dropped);
+                }
+            }
+            return n;
+        }
+
+        public static bool Recheck(bool player, bool instantiated) { return player || instantiated; }
+
         // the stage line of RcSliceEnd (what the 173.8 ms tick was spent on); static = "deferred" (scan resumes in slices) or "sync"
         public static string EndLine(ulong lot, double ringMs, double bornMs, double staticMs, bool deferred, double tokMs, double restMs)
         {

@@ -297,6 +297,7 @@ namespace Ts3Fixes
         // (an hour for a community lot with Sims on it, sent home first; else a minute). Private timer field and callback.
         static void SeasonKick(Lot lot)
         {
+            if (RcSlicing(lot.LotId)) return;   // half dropped: the page-in replays the season
             SeasonalLotMarker[] markers = lot.GetObjects<SeasonalLotMarker>();
             if (markers.Length <= 0 || !markers[0].IsKickNeeded()) return;
             if (lot.IsCommunityLot && lot.GetAllActors().Count > 0)

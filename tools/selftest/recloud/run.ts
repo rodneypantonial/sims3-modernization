@@ -24,6 +24,12 @@ execFileSync(exe, [], { stdio: 'inherit' });
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
+  ['marker-purge: null values not skipped', 'if (l != null) n += l.RemoveAll(dropped);', 'n += l.RemoveAll(dropped);'],
+  ['marker-purge: null dictionary not skipped', 'if (d == null) continue;', ''],
+  ['marker-purge: only dictionaries of the first field kind', 'if (d == null) continue;', 'if (d == null) break;'],
+  ['marker-last: markers stay first', 'r.AddRange(tail);', 'r.InsertRange(0, tail);'],
+  ['marker-last: markers lost', 'r.AddRange(tail);', 'tail.Clear();'],
+  ['marker-last: predicate inverted', '(last(id) ? tail : r).Add(id)', '(last(id) ? r : tail).Add(id)'],
   ['task: threaded object passes', 'if (threaded(id)) return', 'if (threaded(id) && id == 0) return'],
   ['task: only the first id is read', 'try { if (threaded(id))', 'try { if (id != 2 && threaded(id))'],
   ['task: everything refuses', 'if (threaded(id)) return', 'if (!threaded(id) || id == 7) return'],
@@ -294,6 +300,8 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
   ['U1 RcStep gives the hold back', (_b, r) => r.includes('if (sRcHeldSince != 0) { sRcNpcT0 = RecloudCore.UnheldT0(sRcNpcT0, sRcHeldSince, CbNowUs()); sRcHeldSince = 0; }') && r.includes('if (sRcJob == null) sRcHeldSince = 0; else if (sRcHeldSince == 0) sRcHeldSince = CbNowUs();'),
     (b, r) => [b, r.replace('sRcNpcT0 = RecloudCore.UnheldT0(sRcNpcT0, sRcHeldSince, CbNowUs());', '')]],
   // docs/389 S3 (r2j): same answers, fewer reads
+  ['sliced ids walk: a stale walk returns before the release and OutBegin', (_b, r) => inOrder(r, ['string cs = RecloudCore.WalkStale(', 'ids walk stale', 'yield break;', 'why = CiOutGate(lot, ci);', 'CloudedIc.OutBegin(lo, hi)']),
+    (b, r) => [b, r.replace('string cs = RecloudCore.WalkStale(', 'string cs = null; (')]],
   ['S3 RcObjectsRefusal assembly verdict per type', (_b, r) => r.includes('bool generic = !RcKnownAsm(g.GetType());') && r.includes('sRcKnownAsm[t] = k = Array.IndexOf(kRcGameplay, t.Assembly.GetName().Name) >= 0;'),
     (b, r) => [b, r.replace('bool generic = !RcKnownAsm(g.GetType());', 'bool generic = RcKnownAsm(g.GetType());')]],
   ['S3 effect owner by id set', (_b, r) => r.includes('owner.IsValid && idSet.ContainsKey(owner.Value)) == RecloudCore.kFxOwnerOffLot'),
@@ -302,7 +310,7 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('if (!m.ContainsKey(n)) m[n] = x;', 'm[n] = x;')]],
   ['released refs go back after the kept objects, before the census and the nulled count', (_b, r) => inOrder(r, ['static void RcFinish(CbCheck k, Lot lot)', 'why = RcReattach(r, out keptOk);', 'CiLotIn(k.Id, k.Rc);', 'List<string> nowRaw = fxCensus', 'RcNulled(r.Refs, out nulled, out repaired, out changed, refsLost);', 'DiagLine(RecloudCore.RefsLostLine(k.Id, refsLost));', 'AcApply(lot, k.Id, r.OutT);']),
     (b, r) => [b, r.replace('CiLotIn(k.Id, k.Rc);', '')]],
-  ['a lot with held urns goes to a page, never to a born row a save skips', (_b, r) => inOrder(r, ['why = CiOutGate(lot);', 'bool same = FpoSame(', 'if (CiUrnsHeld(id)) same = false;', 'rc = CloudedIc.OutWrite(']),
+  ['a lot with held urns goes to a page, never to a born row a save skips', (_b, r) => inOrder(r, ['why = CiOutGate(lot, ci);', 'bool same = FpoSame(', 'if (CiUrnsHeld(id)) same = false;', 'rc = CloudedIc.OutWrite(']),
     (b, r) => [b, r.replace('if (CiUrnsHeld(id)) same = false;', '')]],
   ['S3 RcFinish reuses the census only when nothing was lost', (_b, r) => r.includes('if (lost.Count == 0) { unchanged = lines; return 0; }') && r.includes('List<string> nowRaw = fxCensus ?? RcCensus(k.Id, null), was, now;') && r.includes('catch (Exception x) { fxCensus = null;'),
     (b, r) => [b, r.replace('if (lost.Count == 0) { unchanged = lines; return 0; }', 'unchanged = lines; if (lost.Count == 0) return 0;')]],
@@ -368,7 +376,7 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('now = RecloudCore.ReloadNow(now, saved, hidden);', '')]],
   ['rerun-open-1209 RcRun reuses the kept pick and stores it', (_b, r) => inOrder(r, ['bool kept = RecloudCore.PickKept(op);', 'if (kept && sRcNpcPick != 0) id = sRcNpcPick;', 'if (id == 0) id = RcPick();', 'if (kept) sRcNpcPick = id;']),
     (b, r) => [b, r.replace('if (kept) sRcNpcPick = id;', '')]],
-  ['docs/399 S2 off path: the one-call op drives the iterator unstepped to its end (same op order, one call); all 6 yields sit behind stepped (5 + the S3 reset step; 10 stepped guards, the sliced walk is chosen by CloudedCore.RecloudSlicedWalk(stepped, ...) since the feed op slices too: the docs/416 trigger pre-check, the S3 Global rehold, the docs/399 sec. 10.2 O1-a pre-decide the docs/1002 G6 festival re-check and the audit G2-5 test hold before the last owner ask are guards without a yield)', (_b, r) => r.includes("RcOutIter(id, sliced, ans, stepped);") && /RcOutTry\(id, sliced, ans, false\);\s+while \(it\.MoveNext\(\)\) \{ \}/.test(r) && (r.match(/yield return true/g) || []).length === 6 && (r.match(/if \(stepped/g) || []).length === 10,
+  ['docs/399 S2 off path: the one-call op drives the iterator unstepped to its end (same op order, one call); all 6 yields sit behind stepped (5 + the S3 reset step; 12 stepped guards: the docs/12391 statics warm-up and sliced ids walk yield only when stepped; the sliced walk is chosen by CloudedCore.RecloudSlicedWalk(stepped, ...) since the feed op slices too: the docs/416 trigger pre-check, the S3 Global rehold, the docs/399 sec. 10.2 O1-a pre-decide the docs/1002 G6 festival re-check and the audit G2-5 test hold before the last owner ask are guards without a yield)', (_b, r) => r.includes("RcOutIter(id, sliced, ans, stepped);") && /RcOutTry\(id, sliced, ans, false\);\s+while \(it\.MoveNext\(\)\) \{ \}/.test(r) && (r.match(/yield return true/g) || []).length === 6 && (r.match(/if \(stepped/g) || []).length === 12,
     (b, r) => [b, r.replace('RcOutTry(id, sliced, ans, false);', 'RcOutTry(id, sliced, ans, true);')]],
   // docs/370 §217.7: the page-out records the slotted effects into the slice and the RcLot; the page-in re-slots before the fx restore and the census
   ['§217.7 page-out records the slotted effects and hands them to the page-in', (_b, r) => inOrder(r, ['List<ulong> orphanFx = RcOrphanFx(id, nativeOnly, before);', 'Dictionary<ulong, RecloudCore.FxSlot> fxSlots = RcFxSlots(nativeOnly);', 'sl.FxSlots = fxSlots;']) && r.includes('r.FxSlots = s.FxSlots;'),
@@ -377,6 +385,8 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace(/(\s*try \{ RcReslotFx\(k\.Id, r\.FxSlots\); \}[^\n]*\n)([\s\S]*?List<string> nowRaw = fxCensus \?\? RcCensus\(k\.Id, null\), was, now;)/, '$2$1')]],
   ['§217.7 re-slot uses EA\'s ParentTo call (occupySlot false) and checks the parent after', (_b, r) => r.includes('Slots.AttachToSlot(fx, par, s.Slot, false, ref t, ref axis, 0f)') && r.includes('if (Slots.IsSuccess(rc) && Slots.GetParentId(fx).Value == e.Value) done++; else failed++;'),
     (b, r) => [b, r.replace('Slots.AttachToSlot(fx, par, s.Slot, false, ref t, ref axis, 0f)', 'Slots.AttachToSlot(fx, par, s.Slot, true, ref t, ref axis, 0f)')]],
+  ['docs/12391 marker purge that throws leaves the drop going', (_b, r) => r.includes('try { purged = RcMarkerPurge(g, s); } catch (Exception x) {'),
+    (b, r) => [b, r.replace('try { purged = RcMarkerPurge(g, s); } catch (Exception x) {', 'purged = RcMarkerPurge(g, s); {')]],
   ['§217.7 recording follows the switch', (_b, r) => r.includes('if (!Instantiator.kCloudedReslotFx) return r;'),
     (b, r) => [b, r.replace('if (!Instantiator.kCloudedReslotFx) return r;', '')]],
 ];

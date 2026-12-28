@@ -1317,3 +1317,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [route-frames-c-1228](handoff/route-frames-c-1228.md): group C: rabbit hole entry, dance floor, standwait cycle and prank run sleeping frames without types of ours; strict list in `tools/selftest/waitinglocals/run.ts`; resumed entry always counts as acted.
 - [saverun-frames-1228](handoff/saverun-frames-1228.md): our types out of Sim task frames that can sleep during a save (SaveRun, UfLeave, UfPre, UfArrive), else the type name goes into the save.
 - [handoff/keep-v037-bodies-1228.md](handoff/keep-v037-bodies-1228.md): six _v037 kept bodies, hookbodies per release, proposed v0.3.7 acceptance lines (bugfix/keep-v037-bodies-1228)
+- `docs/12391-recloud-commit-slice.md` marker section (2026-12-28, branch `bugfix/recloud-marker-last-1228`, NOT RUN): switch `cloudedrecloudmarkerlast`, log `recloud: marker destroy`.
