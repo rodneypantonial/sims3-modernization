@@ -171,3 +171,4 @@ inventory [verified by reading]. NOT confirmed: which catalog product `"name": "
   `ClOlderPage`. `ClNewerBuild` needed no change: it reads the loaded manifest's rows, and a history page is an ancestor.
 - Tests in `TestClSource`; mutant "any lower generation counts as older".
 - Findings 2 to 6 and the builds are still open. Registered builds predate this fix.
+- `--clouded` PASS; history mutant KILLED (assert `older(0x100, 3, 3) == 1`), source restored.
