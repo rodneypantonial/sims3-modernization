@@ -1405,6 +1405,41 @@ namespace Ts3Fixes
                 return false;
             }
 
+            // Apart from UfPre: its frame can be saved asleep (UfHold) and must hold no struct of ours.
+            // true = go on to the hold (place = dest, or a spot near it); false = UfPre returns 0 (counted here).
+            bool UfPreAsk(Sim sim, Lot goalLot, Vector3 start, Vector3 dest, int same, bool relaxed, out Vector3 place, out bool bothKnown)
+            {
+                int[] c = PatchCounters();
+                place = dest;
+                bothKnown = false;
+                RouteProfile prof = ProfileOf(sim);
+                Lot startLot = sim.LotCurrent;
+                if (same < 0 || (same == 0 && !relaxed)) { c[314]++; UfRj(338); return false; }
+                // §3.9.7b (2026-11-01): a goal on an object (View on a statue or tree: RouteToPointRadialRange's original destination
+                // is the object's own position, inside its footprint) is not routable itself; relaxed places the Sim on the first
+                // routable outdoor point on the line back towards the start (1-8 m) and the short plan from there does the last
+                // metres. sv-ur-car-loop (unseenroute3): every View plan stopped here (339 +21, 314 +19 in the on arms, 0 acts).
+                if (!prof.Ok || !(IsPointRoutable(dest) || (relaxed && UfNearGoal(dest, start, out place))))
+                {
+                    c[314]++;
+                    if (relaxed) UrRj(339, prof.Ok ? "goal unroutable, no spot near" : "no route profile"); else UfRj(339);
+                    return false;
+                }
+                bool? gv = goalLot != null && !goalLot.IsWorldLot ? UfVerdict(sim, goalLot, prof, dest) : true;
+                bool? sv = startLot != null && !startLot.IsWorldLot ? UfVerdict(sim, startLot, prof, start) : true;
+                if (gv == false || sv == false) { c[314]++; return false; }
+                if (relaxed && !UrReachable(sim, goalLot, startLot, dest, same, gv)) return false;  // §3.9.7 B / C
+                if ((!gv.HasValue || !sv.HasValue) && !relaxed)
+                {
+                    // no verdict: no sim-thread routability plan; the normal plan runs and its success fills D's list
+                    c[326]++;
+                    sUfFill = new UfFill { Route = this, GoalLot = gv.HasValue ? null : goalLot, StartLot = sv.HasValue ? null : startLot, Goal = dest, Start = start, Prof = prof };
+                    return false;
+                }
+                bothKnown = gv.HasValue && sv.HasValue;
+                return true;
+            }
+
             // docs/202 §3.5 D (switch unseenfbpre): an unseen townie's own Route.Plan, made by a RoutingComponent helper that follows
             // the route right after, to an unseen outdoor ground-level goal on another lot (community lot or its own home, no door
             // with a lock) plans nothing. Proofs first: the game's flood colours (ts3native) put the start and the goal in one
@@ -1454,30 +1489,9 @@ namespace Ts3Fixes
                     r = FailFast(RoutePlanResultType.FailedBecauseNoPathToDestination);
                     return 2;
                 }
-                RouteProfile prof = ProfileOf(sim);
-                Lot startLot = sim.LotCurrent;
-                if (same < 0 || (same == 0 && !relaxed)) { c[314]++; return UfRj(338); }
-                // §3.9.7b (2026-11-01): a goal on an object (View on a statue or tree: RouteToPointRadialRange's original destination
-                // is the object's own position, inside its footprint) is not routable itself; relaxed places the Sim on the first
-                // routable outdoor point on the line back towards the start (1-8 m) and the short plan from there does the last
-                // metres. sv-ur-car-loop (unseenroute3): every View plan stopped here (339 +21, 314 +19 in the on arms, 0 acts).
-                Vector3 place = dest;
-                if (!prof.Ok || !(IsPointRoutable(dest) || (relaxed && UfNearGoal(dest, start, out place))))
-                {
-                    c[314]++;
-                    return relaxed ? UrRj(339, prof.Ok ? "goal unroutable, no spot near" : "no route profile") : UfRj(339);
-                }
-                bool? gv = goalLot != null && !goalLot.IsWorldLot ? UfVerdict(sim, goalLot, prof, dest) : true;
-                bool? sv = startLot != null && !startLot.IsWorldLot ? UfVerdict(sim, startLot, prof, start) : true;
-                if (gv == false || sv == false) { c[314]++; return 0; }
-                if (relaxed && !UrReachable(sim, goalLot, startLot, dest, same, gv)) return 0;  // §3.9.7 B / C
-                if ((!gv.HasValue || !sv.HasValue) && !relaxed)
-                {
-                    // no verdict: no sim-thread routability plan; the normal plan runs and its success fills D's list
-                    c[326]++;
-                    sUfFill = new UfFill { Route = this, GoalLot = gv.HasValue ? null : goalLot, StartLot = sv.HasValue ? null : startLot, Goal = dest, Start = start, Prof = prof };
-                    return 0;
-                }
+                Vector3 place;
+                bool bothKnown;
+                if (!UfPreAsk(sim, goalLot, start, dest, same, relaxed, out place, out bothKnown)) return 0;
                 // §3.10 unseenfbghost: seen = the game plans (unknown scope included); medium = the hold is a ghost walk to H, 8-15 m before the goal,
                 // and the real plan runs from H; far = this hold, placed at the goal (as before)
                 long gl = 0;  // SaveHold token of the ghost line
@@ -1515,7 +1529,7 @@ namespace Ts3Fixes
                 if (relaxed)
                 {
                     c[641]++;
-                    if (!gv.HasValue || !sv.HasValue) c[642]++;
+                    if (!bothKnown) c[642]++;
                     if (same == 0) c[643]++;
                     if (other) c[647]++;
                     if (!sim.SimDescription.TeenOrAbove) c[651]++;
