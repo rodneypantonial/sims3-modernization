@@ -6,7 +6,7 @@ WIP. Branch `feature/lot-page-copy-1228` from 573ab5d52, worktree `C:\ts3wt\lot-
 An exact second copy of the same page. Pages are immutable per generation, so the copy loses no progress and brings no stale ids.
 Keeping the previous page instead would do both.
 
-## Built [inferred until the native selftest passes]
+## Built [verified: `selftest.exe --clouded` PASS incl. TestClPageCopy; full native build log not yet checked; not run in game]
 - `native/ts3native/clouded-pagecopy.inl`, `[Clouded] PageCopy=1` (default 1, ts3native.ini).
 - `copy.<lot>.<gen>.pkg` + `.hdr`, written and read back on a pool thread (QueueUserWorkItem): after OutWrite, and after a
   good page check (covers pages written before). A good copy is never overwritten.
@@ -19,7 +19,7 @@ Total 1.09 GB, average 198 KB per page, largest 766 KB. A copy is the same size 
 Cap 1024 MB of copies per world folder; over it no new copy is written, nothing is deleted. The cap is not an ini key.
 
 ## Missing
-1. Native build and selftest result (`native/ts3native/build.cmd <out>`, run as `cmd //c ".\build.cmd <out>"`).
+1. Full `build.cmd` result (full selftest was still running at handoff; `--clouded` alone passed).
 2. Mutants (suggested: copy not read back; good copy overwritten; fallback skips the check; prune keeps or drops the copy alone).
 3. PLAN.md, docs/data/fix-ledger.jsonl, design doc with "pre-mortem" and "static review", docs/index.md line, builds.json row.
 4. One damaged-page game job per edition (Steam 1.67, EA 1.69), written, not started, dry-run. Flip one byte of
