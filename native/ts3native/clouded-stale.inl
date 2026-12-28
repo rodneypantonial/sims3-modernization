@@ -1,7 +1,7 @@
 // A save can go out without its list (CloudedSaveManifest.cs): the load then reads an older one, and lots clouded since would load
 // empty or with an older page, and the next prune would delete the newer page. Page files are the evidence: one no list names,
 // written after the list and no later than the loaded save, is this save's page.
-struct ClStaleLot { ClU64 id; int found; DWORD gen; ClPageHdr h; bool proven; };  // found: 1 restored, 2 kept only
+struct ClStaleLot { ClU64 id; int found; DWORD gen; ClPageHdr h; bool proven; ULONGLONG t; };  // found: 1 restored, 2 kept only
 static ClStaleLot g_clStale[CL_MAX];
 static int g_clStaleN;
 static ULONGLONG g_clStaleList, g_clStaleSave;
@@ -26,8 +26,9 @@ static void ClStaleSeen(const wchar_t* page, ClU64 id, DWORD gen) {
         g_clStale[g_clStaleN++] = ClStaleLot{id};
     }
     ClStaleLot& s = g_clStale[i];
-    if (gen <= s.gen) return;  // the highest generation is the latest state
-    s.gen = gen, s.proven = false;
+    // the last write before the save is that save's: a higher generation written earlier is another session's (Save As, a quit)
+    if (s.gen && (t < s.t || (t == s.t && gen <= s.gen))) return;
+    s.gen = gen, s.t = t, s.proven = false;
     _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s.hdr", page);
     DWORD hn = 0, pn = 0;
     u8* h = ClReadAll(f, &hn);
@@ -60,6 +61,35 @@ static void ClStaleScan(const wchar_t* dir, ULONGLONG listT, ULONGLONG saveT, bo
             s.found = 2;
         if (s.found) Log("clouded: stale list: lot=0x%016I64X gen=%lu %s (objects=%d)", s.id, s.gen, s.found == 1 ? "restored from its page" : "page kept, not restored", c);
     }
+}
+// A list just written names `rows`: a kept page's mark goes once its lot's row is at that page or a newer one that holds at least as
+// many objects; the page is then pruned by the normal rules. Else the page may be the only good one of the lot and stays.
+// shortcut: a lot never clouded again, or since with fewer objects, keeps its page for good (at most one set per stale load).
+static void ClStaleRelease(const wchar_t* dir, const ClLot* rows, int n) {
+    wchar_t pat[MAX_PATH], f[MAX_PATH];
+    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\page.*.keep", dir);
+    WIN32_FIND_DATAW d;
+    const HANDLE h = FindFirstFileW(pat, &d);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        ClU64 id = 0;
+        DWORD gen = 0;
+        if (swscanf_s(d.cFileName, L"page.%16I64x.%8lx.pkg.keep", &id, &gen) != 2) continue;
+        const int at = ClFind(rows, n, id);
+        if (at < 0 || !(rows[at].flags & CL_PAGED) || rows[at].gen < gen) continue;
+        if (rows[at].gen > gen) {
+            _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
+            wcscpy_s(f + wcslen(f) - 5, 6, L".hdr");  // ".keep" -> ".hdr"
+            DWORD len = 0;
+            u8* p = ClReadAll(f, &len);
+            const bool fewer = !p || len != sizeof(ClPageHdr) || rows[at].count < ((const ClPageHdr*)p)->objectCount;
+            free(p);
+            if (fewer) continue;
+        }
+        _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
+        DeleteFileW(f);
+    } while (FindNextFileW(h, &d));
+    FindClose(h);
 }
 static int ClStaleOf(ClU64 id) {
     for (int i = 0; i < g_clStaleN; i++)

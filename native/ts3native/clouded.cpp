@@ -844,6 +844,7 @@ static bool ClKeepMarked(const wchar_t* page) {
     return GetFileAttributesW(k) != INVALID_FILE_ATTRIBUTES;
 }
 static int ClStaleOf(ClU64 id);
+static void ClStaleRelease(const wchar_t* dir, const ClLot* rows, int n);
 typedef void (*ClUnnamed)(const wchar_t* page, ClU64 id, DWORD gen);
 static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool apply, DWORD* hash, ClUnnamed seen = NULL) {  // seen: every page no list names
     *hash = 2166136261u;
@@ -2977,6 +2978,7 @@ static int ClManifestWrite() {
     }
     for (int i = 0; i < g_clSetN; i++)
         if (!(g_clSet[i].defer & CL_SLDEF)) ClSaveRow(&g_clSet[i]);  // the live row too: a CL_SAME lot is born from here on, so ClPrunePages drops its page
+    ClStaleRelease(dir, g_clSet, g_clSetN);
     ClLedger(true), ClPrunePages(dir);  // manifests never pruned (docs/370 §53 S2): an older save (Save As, backup slot) needs its own; orphan pages go
     InterlockedIncrement(&ts3native_clouded.manifestsWritten);
     return g_clPendN;

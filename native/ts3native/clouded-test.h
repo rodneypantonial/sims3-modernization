@@ -466,6 +466,64 @@ static void TestClPend() {
         objs = 0, wipe(), page(11), age(nhd, 12), lots(0), wcscpy_s(g_clOpenNhd, nhd);
         ClOpenImpl();
         assert(ClStaleOf(L1) == 2 && there(k) && ClPruneRun(dir, g_clSet, 0, true, &hash) == 0 && there(p1));
+        // the list's generation is older than the page's: raised to the newer one, or told; never the older one silently
+        auto older = [&](int saveSec) {
+            wipe(), ClPageName(nm, 64, L1, 2);
+            char m[512];
+            const int len = ClFormat(m, sizeof m, g_clGuid, 0x70, 0, 0, L"w", NULL, 0);
+            assert(len > 0);
+            ClLot row = {L1, 4, 7, 0, ClPageRowFlags(false), 0, 0, 2};
+            const int len2 = ClFormat(m, sizeof m, g_clGuid, 0x70, 0, 0, L"w", &row, 1);
+            assert(len2 > 0 && ClWriteAll(txt, m, len2));
+            page(11), objs = 0;
+            return open(saveSec);
+        };
+        assert(older(12) >= 1 && g_clSet[0].id == L1 && g_clSet[0].gen == 3 && ClStaleOf(L1) == 1);
+        // a higher generation written before this save's own page (another session's) is not the one restored
+        wipe(), manifest(txt, L2, 0x70), page(11);
+        wchar_t p4[MAX_PATH], h4[MAX_PATH], k4[MAX_PATH];
+        ClPageName(nm, 64, L1, 4), _snwprintf_s(p4, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, nm);
+        _snwprintf_s(h4, MAX_PATH, _TRUNCATE, L"%s.hdr", p4), _snwprintf_s(k4, MAX_PATH, _TRUNCATE, L"%s.keep", p4);
+        {
+            ClPageHdr hp = {};
+            hp.lotId = L1, hp.generation = 4, hp.worldHash = ClWorldHash(), hp.gameGuid = g_clGuid, hp.simTicks = g_clTicks, hp.linkStamp = ClStamp();
+            hp.pkgLength = 1, hp.pkgCrc = ClCrc32((const u8*)"p", 1), hp.objectCount = 5, hp.censusHash = 9;
+            ClHdrSeal(&hp);
+            assert(ClWriteAll(p4, "p", 1) && ClWriteAll(h4, &hp, sizeof hp));
+            age(p4, 10), age(p1, 11);
+        }
+        assert(open(12) == 2 && g_clSet[1].gen == 3);
+        DeleteFileW(p4), DeleteFileW(h4), DeleteFileW(k4);
+        // a page of another save game, world or game build is kept, never loaded
+        for (int w = 0; w < 3; w++) {
+            wipe(), manifest(txt, L2, 0x70), page(11);
+            DWORD hn = 0;
+            u8* hb = ClReadAll(h1, &hn);
+            assert(hb && hn == sizeof(ClPageHdr));
+            ClPageHdr hw = *(const ClPageHdr*)hb;
+            free(hb);
+            if (w == 0) hw.gameGuid++;
+            else if (w == 1) hw.worldHash++;
+            else hw.linkStamp++;
+            ClHdrSeal(&hw), assert(ClWriteAll(h1, &hw, sizeof hw));
+            assert(open(12) == 1 && ClStaleOf(L1) == 2 && there(k) && there(p1));
+        }
+        // the mark goes only when a written list names the lot at that page, or a newer one with no fewer objects
+        {
+            wipe(), page(11), assert(ClWriteAll(k, "", 0));
+            ClLot r = {L2, 5, 9, 0, ClPageRowFlags(false), 0, 0, 9};
+            ClStaleRelease(dir, &r, 1), assert(there(k));   // another lot
+            r.id = L1, r.gen = 2, ClStaleRelease(dir, &r, 1), assert(there(k));  // an older page
+            r.gen = 4, r.count = 4, ClStaleRelease(dir, &r, 1), assert(there(k));  // newer, fewer objects
+            r.gen = 4, r.count = 5, ClStaleRelease(dir, &r, 1), assert(!there(k));
+            assert(ClWriteAll(k, "", 0)), r.gen = 3, r.count = 1, ClStaleRelease(dir, &r, 1), assert(!there(k) && there(p1));
+            assert(ClWriteAll(k, "", 0)), r.flags = 0, r.gen = 9, ClStaleRelease(dir, &r, 1), assert(there(k));  // a born row names no page
+        }
+        // the manifest write releases the mark: the restored lot is named by the list now
+        wipe(), page(11), assert(ClWriteAll(k, "", 0) && ClWriteAll(pend, "x", 1));
+        lots(0), g_clSet[0] = ClLot{L1, 5, 9, 0, ClPageRowFlags(false), 0, 0, 3}, g_clSetN = 1, g_clPend = 1;
+        ClManifestWrite(), CoDrain("test"), assert(!there(k) && there(p1));
+        g_clPend = 0, wipe();
         DeleteFileW(k), DeleteFileW(h1), g_clStaleObjs = ClStaleObjsReal, g_clStaleN = 0;
         wipe(), manifest(pend, L1, 0x77);
     }
