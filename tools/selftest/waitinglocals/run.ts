@@ -148,7 +148,9 @@ if (back.length) fail('a fixed sleeping frame holds an unsaveable value again:\n
     '::FrPlan', '::FrNear', '::FrSteps', '::FcpPickTile',
     // group D (docs/handoff/route-frames-d-1228.md)
     '::BuBegin', '::BuBeginKey', '::BuApproachRest', '::BuOutPre', '::SrGraceEnd', '::UnProbe', '::UnBegin', '::UnBeginKey', '::UnAfterKey', '+BuRouteHook::UnEnd',
-    '+BuRouteHook::RouteHook', '+BuRouteHook::RouteEnded', '+BuRouteHook::RouteBlocked', '+BuRouteHook::RouteStuck', '::LiveMeta');
+    '+BuRouteHook::RouteHook', '+BuRouteHook::RouteEnded', '+BuRouteHook::RouteBlocked', '+BuRouteHook::RouteStuck', '::LiveMeta',
+    // group D part 2: reach assist, reach door, reach use, social reach, view lenient
+    '::RaResolveRest', '::RaNear', '::RaNearRing', '::RaPlacesPlan', '::RuNearPlan', '::RuPlace', '::RuFirePlan', '::RuBegin', '::SrNearPlan', '::SrBegin', '::VlPlace', '::VlBegin', '::RdNearPlaces');
   const bad: string[] = [], canSleep = discoverSet(a);
   for (const n of STRICT) {
     const ms = a.methods.filter((m) => m.id.includes('Ts3Fixes.Fixes' + n + '('));
