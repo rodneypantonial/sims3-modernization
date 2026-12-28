@@ -638,6 +638,7 @@ static void TestClPageFile() {
     forget();
     assert(ClPageFile(0xA, 1, a.headerCrc, out));  // another write of this generation: refused
     idle(), assert(GetFileAttributesW(copy) == INVALID_FILE_ATTRIBUTES);
+    assert(ClCopyMake(ClCopyOf(page, 0xA, 1, g_clGuid, ClWorldHash(), ClStamp(), a.headerCrc)) == -1 && GetFileAttributesW(copy) == INVALID_FILE_ATTRIBUTES);
     assert(!ClPageFile(0xA, 1, 0, out) && !wcscmp(out, page));  // no seal in the row: as before
     idle();
     put(copy, pa, sizeof pa), put(chdr, &a, sizeof a), forget();
