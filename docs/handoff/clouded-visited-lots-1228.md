@@ -161,3 +161,27 @@ refusal, fade path (all 8 service classes kept), switch= and back lines, visitor
 queues, docs/12387 move, index line, six clouding fixes merge, selftest-all, gate. Open: a townie whom the far rule refuses
 still blocks (the earlier note's fade fallback for it was not in the brief); the scan filter `!x.Hh` (CloudedRecloudTrigger.cs)
 runs before VcPlayer, so the Lenovo's shared predicate goes in at both places; `back` is only looked at when a lot goes out.
+
+## Handoff, agent 3 (2026-12-28): task 1 done, task 2 partly, 3-6 not started (context cap)
+
+Task 1 (b5482956cf): a townie the far rule refuses now fades (VcFadeable) when it has a home, no relationship with the household
+and is not carrying. Covered: age / occult, pet, timed buff, near a viewer. visitorclear OK, 46 mutants killed.
+Kept (lot stays): unknown scope (counts as household); role or on-duty service (Lenovo); tie (opportunity, pregnant, guest, romance,
+phone, any relationship: Lenovo's tied Sims); no home (homeless townies, Lenovo); situation or free will off for all, growing up,
+dead / ghost, medical / law career the far record refuses (pager alarm dies with the body), carrying, items with no family inventory
+(all unsafe). Open: the fade releases the townie's home bed ownership (UdKeepState, same as today's de-sim), timed moodlets may be lost
+(inferred, not run).
+
+Task 2: 0386f60a08 cherry-picked (clean; its own text says WIP: mutants not completed, not run; unloaddesim selftest NOT rerun here).
+None of the six was an ancestor, none is on master. NOT merged, for the orchestrator to decide:
+- 2fbf00ea3: needs the 13-commit save-own chain (HEAD..2fbf00ea3), all save-own, no Lenovo file, one conflict docs/51. Looks safe.
+- fcc0bc3a8 (183 commits), 8c5eb00ed (189), a01228e61 (184), 7e84f4c08 (60): each is a branch tip that drags the whole chain since
+  955fc05bdd, changes Lenovo files (CloudedRecloud, CloudedSaveGuard(Core), clouded.cpp, savewrite.cpp, CloudedFamilySwitch) and
+  conflicts in repros.json / docs/51 / householdexempt sites.json (7e84f4c08: repros.json). Stopped as the brief says.
+
+FindHook sleep claim (allow.txt:364): our code in it (WhLists, VcRefusePick: ShortcutOn, HpClouded, DiagLine) shows no Sleep or yield in
+the lines read; EA callees (FindOrig = EA FindGoodLot, gnome test, GetSims, HasTrait, RandomUtil) not read in decompiled code. Still [inferred].
+
+Not done: test op `visitorclear put`, queues (Steam + EA), test-audit, dry run, docs/12387 move, index line, PLAN.md, package rebuild /
+register / repin (registered package is older than b5482956cf), recloudtrigger / straycap / hookbodies / unloaddesim selftests.
+No runs of this agent are alive.
