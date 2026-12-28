@@ -15,11 +15,15 @@ Stopped at the context limit. Nothing pushed, no game run.
 - bornensure fails on the base too: the regex "the refusal names the lots without scripts" does not allow the `GoneTold` line in CloudedSaveLoad.cs. File and test are identical to 9d072bd64 and the regex does not match the base file. Not this lane, left as is. [verified]
 
 ## Open
-1. `UfLeave` (UnseenFallback.cs) still has a `RouteProfile prof` local (our struct, not SaveRun) in a frame that sleeps in DoRoute / UfHold, so the handed-over expectation "UfLeave drops from the list" is not met. Same pattern; a helper like UfFillAsk would fix it.
-2. selftest-all was not run on the head; `C:\ts3wt\st-all.log` has no end marker, so whether that run finished is unknown.
+1. selftest-all was not run on the head; `C:\ts3wt\st-all.log` has no end marker, so whether that run finished is unknown.
 
-## Saved frames (inferred)
-`git grep SaveRun v0.3.7` is empty, so SaveRun needs no old-body copy. UfLeave and HgrAfterGoHome exist in v0.3.7, but their bodies already differ from it (a TgRefuse line was added), so commit 2 adds no new loss for released saves. Whether the v0.3.7 bodies need a kept copy (UfLeave_v035 may already match) is a separate question: check with the hookbodies tool.
+## Third agent (2026-12-28)
+- UfLeave: `UfLeaveAsk` (UnseenFallback.cs, replaces `UfFillAsk`) holds the `RouteProfile`; the sleeping frame has none. waitinglocals does not list UfLeave. [verified]
+- bornensure: the regex now allows the `GoneTold` notice line. It still fails with `left = 1` and with `SgOutRefuse(null, ...)`. [verified]
+- Passed singly: saveaudit, waitinglocals, unseenfb, bornensure, savebarrier, hookbodies; 1.67 and 1.69 compile, refs 0 unresolved. [verified]
+
+## Saved frames
+The UfLeave source in v0.3.5, v0.3.6 and v0.3.7 is the same, and equals the kept `UfLeave_v035` (comments and name aside) [verified by diff]. So an old frame lands there by IL checksum [inferred: ssremap `--dll --old` not run]. No `UfLeave_v037`: a second copy with the same checksum makes SsRemap refuse both. `git grep SaveRun v0.3.7` is empty. HgrAfterGoHome: not re-checked.
 
 ## Merge notes (other lane: trip-hold-port-1228, CloudedTravelHold*.cs)
 CloudedTravelHold.cs only: ThHold and ThOnce use `int held = SaveRun.Hold(); try { ... } finally { SaveRun.Back(held); }`; every `using (SaveRun.Yield()) Simulator.Sleep(0);` there is `SaveSleep(0);`. A new sleep from that lane must use `SaveSleep`.
