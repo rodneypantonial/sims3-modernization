@@ -104,3 +104,21 @@ For the Alienware's Steam queues (ancestry checked at 44c915d96):
 | quitsimreset | NOT in | after its gate; no branch or commit of that name in this clone |
 
 bugfix/trip-return-hold-1228 (tip 1ccb825d2) has 26 commits after 8b70368b62 (trip return hold); not asked for, not checked.
+
+## Part 6 (2026-12-28): a9636bed9 taken, trip hold NOT merged
+- 12f2f5408 cherry-pick of a9636bed9 (queue.ts only), no conflict.
+- Trip hold: merge tried and aborted. Candidate is bd60cac91 (contains c1e236c1a4..8b70368b62, passed gate row triphold73,
+  local `dev/bugfix/trip-return-hold-1228`). Local bugfix/trip-return-hold-1228 is at 1ccb825d2, 26 commits after 8b70368b62;
+  past bd60cac91 the only mod code is 0d5fe2263 (saveguard-fail test aid), so the hold needs none of them.
+- Why aborted: the incoming side holds a trip or move (stuck lot, proven loss, throwing check, lot without scripts) with up
+  to several rounds of waiting. This line's 6d16d83d3 (later, "never stop the player") warns and lets it go; only the parked
+  urn check had held, and no longer does. The standing rule keeps this line's behaviour, so the hold cannot be merged as is.
+- Left as a lane, not a merge: port onto this line's go-ahead code the Traveler coverage (CloudedTravelHoldTraveler.cs,
+  kCloudedTravelHoldTraveler), sThHomeHolding quit flag clear, c9c838037 (task carries whose trip), 98a22ce50 (second hold),
+  the Written mark and the loss and no-script texts reworded as warnings. Drop the refusals and their mutants.
+- Conflicts seen: PLAN.md, docs/index.md, CloudedBorn/SaveGuard/SaveGuardCore/TravelHold.cs, saveaudit, savebarrier,
+  saveguard, travelhold. FvcRoad files (d7e43c7a6) merged with no change to this line.
+- Checks at 12f2f5408: fixes build 1.67 and EA 1.69 rc 0; refs-resolve 1.67 all 0, EA 0 unresolved and 1 by-name lookup of a
+  missing member (mods/ts3agent ForceWitchWandsHandlers.cs:151, JellyBeanBush.Singleton, agent source, not from this step).
+  Native build and `selftest.exe --clouded` PASS. Exit 0: saveaudit, savebarrier, saveguard, travelhold, savecomplete,
+  directsave, rhcloud, recloud, cloudedmovein, playpick, movefix, switchdialog. No selftest-all, gate, game run or push.
