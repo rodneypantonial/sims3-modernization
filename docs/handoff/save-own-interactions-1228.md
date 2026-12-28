@@ -136,3 +136,12 @@ Running wait: not fixable by the swap (our frames and object are in the saved Si
 No mod code changed, packages unchanged. Queue: Energy -90 sleep, 45 s before the save, N/A unless Work waits behind the sleep
 before and after; dry run exit 0. `HsHelmHandOff`: no job (needs household Sim on a born houseboat deck).
 For the merger: run the SaveOwnCore.cs / SaveOwn.cs mutant records. Left: gate-check, selftest-all, game run. No runs alive.
+
+## Review fixes after 0a3502ff0 (2026-12-28, context cap reached)
+Done: items 1-5 in SaveOwn.cs / SaveOwnCore.cs. Trip dropped only for a clouded lot; lot in but not bound = `RhHhBind` first; no EA interaction possible = ours stays in the queue and file (`kept=N`, `save-own: kept sim= why=`); priority and cancel flag copied; failures use `DiagLine`; switch `saveown` (`kSaveOwnSwap`, ON, logs `save-own: off`). `tools/selftest/saveown` passes, its 12 mutants killed; ts3fixes 1.67 compiles (`build-167`).
+Left, in order:
+1. Build the EA 1.69 package into `build-ea169`; register both packages under new names (the registered `save-own-1228-ea169` is from 9f2508a44 and lacks these fixes).
+2. Repin `tools/harness/queues/save-own-1228-ea.json` to the new EA package; its regexes should end `running-left=0 kept=0` (job a) with matching regexCases; dry-run.
+3. Update docs/1070: design bullets (kept case, bind first, switch), log line format.
+4. Run `householdexempt` and `savebarrier` selftests again.
+Runs still alive: none.

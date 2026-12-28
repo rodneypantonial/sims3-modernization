@@ -1309,6 +1309,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kDoorLockOwner = true;    // doorlockowner (docs/582 B4 §1): door locks to a dead or moved-out owner opened, re-pointed or pruned (household-visible)
         [Tunable] public static bool kElevatorKitten = true;    // elevatorkitten (docs/582 B4 §2): kittens and puppies refused by the elevator route planner as the doors refuse them
         [Tunable] public static bool kElevatorResetRiders = true;    // elevatorresetriders (docs/582 B4 §3): riders waiting in a resetting elevator get the failsafe reset at once, not after 30 sim-minutes (household-visible)
+        [Tunable] public static bool kSaveOwnSwap = true;    // saveown (docs/1070): our queued interactions stay out of saves
         [Tunable] public static bool kElevatorSavedLog = true;    // elevatorsavedlog (docs/582 B4 §4): log only: saved elevator rider entries by state at world load
         [Tunable] public static bool kStarLightReset = true;    // starlightreset (docs/582 B4 §5): a lit StarLight reset no longer resets the selected Sim (household-visible)
         [Tunable] public static bool kMoonDialListener = true;    // moondiallistener (docs/582 B4 §6): a deleted moon dial removes its moon-change listener

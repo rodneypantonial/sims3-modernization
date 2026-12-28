@@ -13,10 +13,14 @@ namespace Ts3Fixes
             public Predicate<object> Busy;
         }
 
+        public static readonly object LeaveOut = new object();   // stand's answer: the file gets nothing
+        public delegate void Kept(object ours, string why);      // why: the exception's type, or null
+
         // Takes our entries out of one queue's list for the time of the write. ours: our types. busy: running or in transition,
         // left alone (the Sim's saved task stack holds it anyway, and the loaded task needs it in the queue). stand: the EA
-        // interaction that takes its place in the file, or null to leave the entry out.
-        public static void Out(IList list, Predicate<object> ours, Predicate<object> busy, Converter<object, object> stand, List<Taken> taken, ref int left)
+        // interaction that takes its place in the file, or LeaveOut. null, our own type or a throw: none can be made, so
+        // ours stays where it is (the load without the mod removes it, the load with the mod keeps the trip) and kept is told.
+        public static void Out(IList list, Predicate<object> ours, Predicate<object> busy, Converter<object, object> stand, Kept kept, List<Taken> taken, ref int left)
         {
             for (int i = 0; i < list.Count; i++)
             {
@@ -26,9 +30,11 @@ namespace Ts3Fixes
                 if (busy(o)) { left++; continue; }
                 Taken t = new Taken();
                 t.List = list; t.At = i; t.Ours = o; t.Busy = busy;
-                // mutant: ["a throwing stand-in keeps our entry", "catch (Exception) { t.Stand = null; }", "catch (Exception) { continue; }"]
-                try { t.Stand = stand(o); } catch (Exception) { t.Stand = null; }
-                if (t.Stand != null && ours(t.Stand)) t.Stand = null;
+                object s = null; string why = null;
+                try { s = stand(o); } catch (Exception e) { why = e.GetType().Name; }
+                // mutant: ["a failed stand-in drops the trip", "{ kept(o, why); continue; }", "s = LeaveOut;"]
+                if (s == null || (s != LeaveOut && ours(s))) { kept(o, why); continue; }
+                t.Stand = s == LeaveOut ? null : s;
                 if (t.Stand != null) list[i] = t.Stand;
                 else { list.RemoveAt(i); i--; }
                 taken.Add(t);

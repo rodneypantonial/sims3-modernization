@@ -1111,6 +1111,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kShellDoorSummon value="True" />
     <kDisposeBase value="True" />
     <kBoardingSchoolMoney value="True" />
+    <kSaveOwnSwap value="True" />
     <kFreshClothingResume value="True" />
     <kTwinBellyShape value="True" />
     <kBoatStaleSwimmer value="True" />

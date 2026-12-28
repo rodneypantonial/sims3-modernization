@@ -13,11 +13,15 @@ static class SaveOwnTest
     static bool Ours(object o) { return ((string)o)[0] == 'O'; }
     static object Stand(object o) { return "S" + ((string)o).Substring(1); }
     static object None(object o) { return null; }
+    static object Out_(object o) { return SaveOwnCore.LeaveOut; }
+    static List<string> sKept = new List<string>();
+    static void Keep(object o, string why) { sKept.Add((string)o + ":" + (why ?? "-")); }
+    static string Kept() { string s = string.Join(",", sKept.ToArray()); sKept.Clear(); return s; }
 
     static int Out(List<object> l, string busy, Converter<object, object> stand)
     {
         int left = 0;
-        SaveOwnCore.Out(l, Ours, delegate(object o) { return (string)o == busy; }, stand, sTaken, ref left);
+        SaveOwnCore.Out(l, Ours, delegate(object o) { return (string)o == busy; }, stand, Keep, sTaken, ref left);
         return left;
     }
 
@@ -46,13 +50,18 @@ static class SaveOwnTest
         Eq("nothing left recorded", "0", sTaken.Count.ToString());
 
         l = Q("O1", "O2", "E1", "O3");
-        Eq("no stand-in: left out of the save", "E1", Save(l, None, false));
+        Eq("clouded lot: left out of the save", "E1", Save(l, Out_, false));
         Eq("left out: back in order", "O1,O2,E1,O3", S(l));
-        Eq("stand-in throws: left out", "E1", Save(l, delegate(object o) { throw new Exception(); }, false));
-        Eq("stand-in of our own type: left out", "E1", Save(l, delegate(object o) { return "O9"; }, false));
-        Eq("after those: back in order", "O1,O2,E1,O3", S(l));
-        Eq("mixed: one stand-in, one left out", "S1,E1", Save(l, delegate(object o) { return (string)o == "O1" ? "S1" : null; }, false));
+        Kept();
+        Eq("no stand-in: ours stays", "O1,O2,E1,O3", Save(l, None, false));
+        Eq("no stand-in: counted", "O1:-,O2:-,O3:-", Kept());
+        Eq("stand-in throws: ours stays", "O1,O2,E1,O3", Save(l, delegate(object o) { throw new InvalidOperationException(); }, false));
+        Eq("stand-in throws: reason", "O1:InvalidOperationException,O2:InvalidOperationException,O3:InvalidOperationException", Kept());
+        Eq("stand-in of our own type: ours stays", "O1,O2,E1,O3", Save(l, delegate(object o) { return "O9"; }, false));
+        Eq("after those: in order", "O1,O2,E1,O3", S(l));
+        Eq("mixed: stand-in, left out, kept", "S1,E1,O3", Save(l, delegate(object o) { return (string)o == "O1" ? "S1" : (string)o == "O2" ? SaveOwnCore.LeaveOut : null; }, false));
         Eq("mixed: back in order", "O1,O2,E1,O3", S(l));
+        Kept();
 
         l = Q("O1", "O2");
         Eq("running entry counted", "1", Out(l, "O1", Stand).ToString());
@@ -62,7 +71,7 @@ static class SaveOwnTest
 
         l = Q("E1", null, "E2");
         int left = 0;
-        SaveOwnCore.Out(l, delegate(object o) { return false; }, delegate(object o) { return false; }, Stand, sTaken, ref left);
+        SaveOwnCore.Out(l, delegate(object o) { return false; }, delegate(object o) { return false; }, Stand, Keep, sTaken, ref left);
         Eq("EA entries only: none taken", "0", sTaken.Count.ToString());
 
         // the stand-in left the queue, moved, or started before the put-back: ours is not put over it
@@ -76,7 +85,7 @@ static class SaveOwnTest
         Eq("stand-in moved: left in place", "S1", S(l));
         l = Q("E1", "O1");
         bool started = false; int n = 0;
-        SaveOwnCore.Out(l, Ours, delegate(object o) { return started && (string)o == "S1"; }, Stand, sTaken, ref n);
+        SaveOwnCore.Out(l, Ours, delegate(object o) { return started && (string)o == "S1"; }, Stand, Keep, sTaken, ref n);
         started = true;
         Eq("stand-in running: counted", "1", SaveOwnCore.Back(sTaken).ToString());
         Eq("stand-in running: left in place", "E1,S1", S(l));
@@ -87,9 +96,9 @@ static class SaveOwnTest
         Eq("household waiting trip: live queue unchanged", "Owork", S(l));
         Eq("household failed save: EA's at the write", "Swork", Save(l, Stand, true));
         Eq("household failed save: live queue unchanged", "Owork", S(l));
-        Eq("household clouded lot: left out of the file", "", Save(l, None, false));
+        Eq("household clouded lot: left out of the file", "", Save(l, Out_, false));
         Eq("household clouded lot: live queue unchanged", "Owork", S(l));
-        Eq("household clouded lot, failed save", "", Save(l, None, true));
+        Eq("household clouded lot, failed save", "", Save(l, Out_, true));
         Eq("household clouded lot, failed save: live queue unchanged", "Owork", S(l));
         Eq("household running trip: counted", "1", Out(l, "Owork", Stand).ToString());
         SaveOwnCore.Back(sTaken);
