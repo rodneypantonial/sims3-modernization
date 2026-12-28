@@ -238,12 +238,63 @@ namespace Ts3Fixes
         }
 
         // Null = the game's behaviour. Reads, counts and plans the walk up; moves nothing.
+        // Frozen callers (RouteUse_v035 / _v034) and UseStart take the case itself; nothing of ours is in this frame while it plans.
         static BuCase BuBegin(Sim sim, Route r)
         {
+            long t = BuBeginKey(sim, r);
+            return BuTake(BuBeginKey(sim, r));
+        }
+
+        static BuCase BuTake(long t)
+        {
+            BuCase k = SaveHold.Get<BuCase>(t);
+            SaveHold.Drop(t);
+            return k;
+        }
+
+        // The case behind a token (0 = none). The walk-up plan sleeps: this frame holds the token and game values only.
+        static long BuBeginKey(Sim sim, Route r)
+        {
+            GameObject obj;
+            bool walkUp;
+            long t = BuBeginCase(sim, r, out obj, out walkUp);
+            if (t == 0 || !walkUp) return t;
+            bool keep = false;
+            try
+            {
+                Route near = sim.CreateRoute();
+                near.DoRouteFail = false;
+                near.ExecutionFromNonSimTaskIsSafe = r.ExecutionFromNonSimTaskIsSafe;
+                near.SetOption(Route.RouteOption.DoLineOfSightCheckUserOverride, true);
+                near.PlanToPointRadialRange(obj, obj.PositionOnFloor, kBuNearMin, kBuNearMax, RouteDistancePreference.PreferNearestToRouteDestination,
+                    RouteOrientationPreference.TowardsObject, obj.LotCurrent.LotId, new int[] { obj.RoomId });
+                keep = BuBeginNear(sim, obj, t, near);
+                return keep ? t : 0;
+            }
+            finally { if (!keep) SaveHold.Drop(t); }
+        }
+
+        // After the walk-up plan. False: unreachable, or the case is gone (a load) = no case.
+        static bool BuBeginNear(Sim sim, GameObject obj, long t, Route near)
+        {
+            BuCase k = SaveHold.Get<BuCase>(t);
+            if (k == null) return false;
+            int[] c = PatchCounters();
+            if (!near.PlanResult.Succeeded()) { c[kBuUnreachable]++; BuCoolSet(sim, obj); return false; }
+            k.Near = near;
+            c[kBuNear]++;
+            return true;
+        }
+
+        // Everything before the walk-up plan. Never sleeps.
+        static long BuBeginCase(Sim sim, Route r, out GameObject obj, out bool walkUp)
+        {
+            obj = null;
+            walkUp = false;
             BuRec rec;
-            if (sim == null || sim.HasBeenDestroyed || sim.SimDescription == null || !sBuRecs.TryGetValue(r.Handle, out rec) || rec.N == 0) return null;
-            GameObject obj = r.DestObj as GameObject;
-            if (obj == null || !ReferenceEquals(obj, rec.D[rec.N - 1].mTargetObject)) return null;  // the list is of another plan of this route
+            if (sim == null || sim.HasBeenDestroyed || sim.SimDescription == null || !sBuRecs.TryGetValue(r.Handle, out rec) || rec.N == 0) return 0;
+            obj = r.DestObj as GameObject;
+            if (obj == null || !ReferenceEquals(obj, rec.D[rec.N - 1].mTargetObject)) return 0;  // the list is of another plan of this route
             int[] c = PatchCounters();
             c[kBuTries]++;
             RoutePlanResult pr = r.PlanResult;
@@ -255,32 +306,21 @@ namespace Ts3Fixes
             if (kind && d != BlockedUseCore.kGo && RuSlotCase(sim, obj)) d = BlockedUseCore.kGo;  // reachuse (ReachUse.cs, docs/686 §12): a chore at its target's own slots
             bool seat = kind && d != BlockedUseCore.kGo && SrSeatCase(sim, obj);  // seatreach (DoorSeat.cs, docs/686 §39): a seat's own slots
             if (seat) d = BlockedUseCore.kGo;
-            if (d == BlockedUseCore.kNone) { c[kBuNotKind]++; return null; }
-            if (d == BlockedUseCore.kWould) { c[kBuWould]++; return null; }
-            if (d == BlockedUseCore.kExempt) { c[kBuExempt]++; return null; }
+            if (d == BlockedUseCore.kNone) { c[kBuNotKind]++; return 0; }
+            if (d == BlockedUseCore.kWould) { c[kBuWould]++; return 0; }
+            if (d == BlockedUseCore.kExempt) { c[kBuExempt]++; return 0; }
             long last;
             if (sBuCool.TryGetValue(BuCoolKey(sim, obj), out last) && BlockedUseCore.Cooling(SimClock.CurrentTicks, last, SimClock.ConvertToTicks(kBuCooldownMinutes, TimeUnit.Minutes)))
-            { c[kBuCooling]++; return null; }
+            { c[kBuCooling]++; return 0; }
 
             BuCase k = new BuCase();
             k.Obj = obj; k.Rec = rec; k.Saved = pr; k.Seat = seat; k.Assist = assist;
             BuSlots s = BuReadSlots(sim, rec, false);
             float nearest = float.MaxValue;
             for (int i = 0; i < s.N; i++) if (s.Usable[i] && s.Dist[i] < nearest) nearest = s.Dist[i];
-            if (nearest == float.MaxValue) { c[kBuNoSlot]++; BuCoolSet(sim, obj); return null; }
-            if (BlockedUseCore.NeedNear(sim.LotCurrent == obj.LotCurrent, sim.Level == obj.Level, sim.RoomId == obj.RoomId, nearest, kBuNearMax))
-            {
-                Route near = sim.CreateRoute();
-                near.DoRouteFail = false;
-                near.ExecutionFromNonSimTaskIsSafe = r.ExecutionFromNonSimTaskIsSafe;
-                near.SetOption(Route.RouteOption.DoLineOfSightCheckUserOverride, true);
-                near.PlanToPointRadialRange(obj, obj.PositionOnFloor, kBuNearMin, kBuNearMax, RouteDistancePreference.PreferNearestToRouteDestination,
-                    RouteOrientationPreference.TowardsObject, obj.LotCurrent.LotId, new int[] { obj.RoomId });
-                if (!near.PlanResult.Succeeded()) { c[kBuUnreachable]++; BuCoolSet(sim, obj); return null; }
-                k.Near = near;
-                c[kBuNear]++;
-            }
-            return k;
+            if (nearest == float.MaxValue) { c[kBuNoSlot]++; BuCoolSet(sim, obj); return 0; }
+            walkUp = BlockedUseCore.NeedNear(sim.LotCurrent == obj.LotCurrent, sim.Level == obj.Level, sim.RoomId == obj.RoomId, nearest, kBuNearMax);
+            return SaveHold.Put(k);
         }
 
         static void BuRestoreOptions(Route r, BuCase k)
