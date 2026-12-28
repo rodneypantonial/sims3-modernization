@@ -92,3 +92,15 @@ list named at gen N (which also loaded the older gen silently).
 - NOT done: stale-scan design for copies ("Stale + copy design" above: `ClStaleSeen` with `ClPageOrCopy` and copy write time,
   `copy.*` walk for missing pages, tests for both); test for the restored `row.seal`; full native selftest; ts3native EA 1.69;
   ts3fixes 1.67 and EA 1.69; selftests saveguard, saveaudit, cloudinggates.
+
+## Agent g (2026-12-28): stale scan reads the second copy
+
+- Done (313fcdc6b, 266b4551e): `ClStaleSeen` reads the page or, on a failed check, `ClPageOrCopy`; `ClPruneRun` with `seen`
+  walks `copy.*` for missing pages; a damaged page gives way to an older readable one and deletes nothing. Busy does not.
+- Tests in `TestClPend` (the stale block). Without the change the damaged-newest and missing-newest cases each fail.
+- The older-good-page case was not run against the old code.
+- Proven by undo: switched load with the row's seal fails `TestClSource` (`ClPageInPrep(0x61, p) == -5`); stale restore without
+  `row.seal` fails `TestClPend`.
+- `selftest --clouded` 1.67 PASS. ts3native EA 1.69 compiles (not registered, sha256 aabc63d3...).
+- NOT done (verification agent): full native selftest, ts3fixes 1.67 and EA 1.69, saveguard, saveaudit, cloudinggates.
+- Unproven: the stale restore from a copy in the game (no run); mutants for the new branches.
