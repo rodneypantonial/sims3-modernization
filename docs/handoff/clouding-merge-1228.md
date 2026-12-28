@@ -252,3 +252,21 @@ bugfix/trip-return-hold-1228 (tip 1ccb825d2) has 26 commits after 8b70368b62 (tr
 - The other two `LswFind` overloads are dropped by checksum. No overload with the released signature was kept.
 - The `LiveMeta@v0.3.5` line removed in part 13 is now covered by a rerun: oldframes 0 FAIL, 0 unused on v0.3.5 to v0.3.7.
 - Passed: hookbodies, oldframes, waitinglocals, cloudinggates. No rebuild (part 13 packages stand). D2 still not merged.
+
+## Part 15 (2026-12-28): D2, trip port, marker fix merged (not pushed)
+- Merges: 2efdaa354 (D2 59b1a50e8), 34fec9166 (trip port ecc80b451), then the marker merge (b6375212d).
+- Trip port: `saveaudit` and `savebarrier` run.ts also conflicted; their stubs and the travelhold stub follow the int
+  `SaveRun.Hold`/`Yield`/`Back` form. savebarrier accepts the `no save run to yield` wait.
+- Recloud commit slice doc is 12391 (was 12387).
+- **OPEN, oldframes rc 1 since D2 (9 rows, v0.3.5 to v0.3.7, no allow line added, needs review):**
+  `Fixes.RuNearPlan` (delegate `RuStandAt test` became `long test`); the released `RaNear` lambda (checksum now equals the
+  `FcTick` lambda); the released `SrNearPlan` lambda (equals the `SrTestHold` lambda).
+  What an old saved frame would do if it existed: resume inside that other method. [inferred from source] It cannot exist:
+  both lambdas have a display class of ours as `this`; every released caller of `RuNearPlan` (RaNear, SrNearPlan, RuPlace,
+  VlPlace, the view diag) holds a class of ours or a closure of ours in its frame, so the writer refuses the whole task
+  (docs/51 I-881-1). Not run. If accepted: allow lines in `tools/selftest/oldframes/allow.txt` as in part 14.
+- `fix-repro-check.ts` prints (tail only read; not checked whether older than this merge): `clouded-lot-repair-older-sv`
+  and `clouded-lot-repair-trip-sv` regexCases not a mustMatch; `saveown` missing from PatchHandlers `names`.
+- Not done: final ts3fixes/ts3agent build and refs-resolve (context limit); oldframes and hookbodies rerun on the final
+  head; sweep self-check; repin of queues `recloud-marker-last-1228-ea` and `trip-hold-port-1228`; selftest-all, gate,
+  push. Not merged on purpose: 6a write side, 6a load side, save-keep-old.
