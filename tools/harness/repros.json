@@ -430004,7 +430004,7 @@
     "fix": "fixes-9998 / CloudedIc.Mark op 26",
     "save": "menu",
     "note": "NOT RUN (2026-12-28). Run by queues lot-repair-page-1228-*. Normal speed only.",
-    "expect": "page refused, save written after a full copy, lot repaired in the background, saved, reloaded with its content; damaged page file kept",
+    "expect": "page refused, save written after a full copy, lot repaired in the background, saved, reloaded with its content; damaged page file kept; an object moved to a Sim inventory after the older page was written exists exactly once",
     "steps": [
       {
         "cmd": "game_state",
@@ -430129,6 +430129,28 @@
         "note": "the second pass uses the same single job slot and may take this lot itself: let it finish"
       },
       {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedLotRepair"
+        },
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Ts3Fixes.Instantiator.kCloudedLotRepair"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^[Tt]rue$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10,
+          "hollow": "kCloudedLotRepair is not true in the loaded package"
+        },
+        "note": "switch read-back"
+      },
+      {
         "cmd": "vacate_home",
         "args": {
           "count": 12,
@@ -430208,6 +430230,22 @@
           "label": "o1"
         },
         "mustMatch": "^save_lot "
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "name": "guitar",
+          "near": "lot:7787005354166349920",
+          "free": true,
+          "must_place": true,
+          "label": "moved"
+        },
+        "keep": {
+          "movedId": "id"
+        },
+        "mustMatch": "\"in_lot\":true",
+        "waitS": 3,
+        "note": "the object with the identity under test: bought onto the lot after objBefore, so it is in every page written now and must not be on the lot after the repair"
       },
       {
         "cmd": "reflect_call",
@@ -430351,6 +430389,45 @@
           },
           "hollow": "the lot never came back in"
         }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@household.AllActors[0].Inventory.TryToAdd",
+          "args": [
+            "@obj:{{movedId}}"
+          ]
+        },
+        "waitS": 3,
+        "note": "it moves off the lot into a Sim inventory after the older page was written; the next page lacks it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@household.AllActors[0].Inventory.Contains",
+          "args": [
+            "@obj:{{movedId}}"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "@household.AllActors[0].Inventory.Contains",
+            "args": [
+              "@obj:{{movedId}}"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^[Tt]rue$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "hollow": "the moved object is not in the Sim inventory"
+        },
+        "note": "a refused TryToAdd means the case did not happen"
       },
       {
         "cmd": "reflect_call",
@@ -430622,7 +430699,37 @@
         },
         "keep": {
           "objNow": "objects"
-        }
+        },
+        "mustMatch": "\"objects\":{{objBefore}}[,}]",
+        "note": "exactly the objects from before the object was bought: a second copy of it on the lot fails here"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@household.AllActors[0].Inventory.Contains",
+          "args": [
+            "@obj:{{movedId}}"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "@household.AllActors[0].Inventory.Contains",
+            "args": [
+              "@obj:{{movedId}}"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^[Tt]rue$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "hollow": "the moved object is not in the Sim inventory"
+        },
+        "note": "still in the inventory after repair, save and reload; with the lot count above: exactly one"
       },
       {
         "cmd": "page_files",
