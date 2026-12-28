@@ -18,21 +18,16 @@ A page stays if the live set or any born manifest names that lot + generation; m
 lot keeps all pages. So an older page exists when the lot was re-clouded at least twice with a save after an earlier
 re-cloud. First re-cloud only, or re-clouds never saved: no older page. Frequency in real saves not measured.
 
-## Managed design (not written)
-- Switch `[Tunable] Instantiator.kCloudedLotRepair = true`.
-- `SgPageInEnd`: rc -4 adds the lot to a repair set (cleared in `SgShortReset`). One try per lot per session.
-- `CbScan`, only when not `sSaveBarrier`: skip with a notice if `RkHouseholdLot(lot, Household.ActiveHousehold)`,
-  `RkExemptSimOn(lot)`, lot == null (household / selected / unknown: not auto-repaired, pages and mark kept) or
-  `CiUrnsHeld(id)` (held urns may be missing from the older page; they stay held and live). Else `CbPageIn(id, "repair")`.
-- In `CbPageIn`, right before `CloudedIc.PageIn`: `CloudedIc.Mark(26, lo, hi, 1 /*older*/, 1 /*use*/, 0, 0)` for the
-  lot being repaired (any page-in drops the switch, so set it nowhere earlier). 4 = switched; <0 = no usable older page.
-  `CbClearEnsure`'s second load (rc -7) is not switched.
-- Census exception: a repaired lot returns early from `SgLoaded` (before `sRcLots` census) and goes to `SgNotJudged`
-  in `SgJudge` (never `SgMarkBad(false)`).
-- Notices through `SgNotice`, text and gate pure in `CloudedSaveGuardCore`, with mutants: repaired / no older page.
-- "Copy first": pages are immutable and the damaged one stays; no extra file copy planned.
+## Managed part (written 2026-12-28)
+- `kCloudedLotRepair` (Instantiator, ON); `SgRepair*` in CloudedSaveGuard.cs, `RepairGate` / `RepairRetry` / texts in CloudedSaveGuardCore.cs;
+  `SgRepairScan` in CbScanBody, `SgRepairSwitch` in CbPageIn (before the `int pre` line, a source shape check needs PageIn right after it).
+- Only a current page native reads as damaged (op 26 ask 0 = -3) is passed over; unreadable or missing is not.
+- Exemption is judged by `RkHouseholdLot` / `RkExemptSimOn` / null lot / held urns, in the scan and again before the switch.
+- Counter 9998 = lots repaired. saveguard 438/438, sepsave 1001, 39 shape checks. Mutant lines added but not run (merger).
+- Builds: EA 1.69 compile-only via `probe-out/build-ea2.cmd` (`/DTS3A_TABLE`), 1.67 via build.cmd (output in
+  `native/ts3native/probe-out/n167`, log `probe-out/n167.log`). The `vswhere.exe is not recognized` line is harmless.
 
 ## Still to do
-Managed part, saveguard tests and mutants, native build + selftest, docs/1062 design with pre-mortem and static review,
-docs/index.md, PLAN.md, fix-ledger.jsonl, builds.json row, repros above the sweep-* block, queues for Steam 1.67 and
-EA 1.69 (damage step: see `test/damaged-page-repro-1228`).
+Read the native selftest result in `probe-out/n167.log` (was still running), `node tools/selftest-all.ts`, ts3fixes package
+build, docs/1062 design with pre-mortem and static review, docs/index.md, PLAN.md, fix-ledger.jsonl, builds.json rows,
+repros above the sweep-* block, queues for Steam 1.67 and EA 1.69 (damage step: see `test/damaged-page-repro-1228`), push.
