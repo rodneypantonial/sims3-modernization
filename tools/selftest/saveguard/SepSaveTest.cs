@@ -90,7 +90,7 @@ namespace Ts3Fixes
                 if (op == 24)   // save-lost.txt
                 {
                     if (a == 0) { Line += (char)b; if (b == '\n') { Note += Line; Line = ""; } return 1; }
-                    if (a == 1) return Note.Length;
+                    if (a == 1) return Math.Min(Note.Length, 1024);   // as native: one read
                     if (a == 2) return Note[(int)b];
                     Note = ""; return 1;
                 }
@@ -144,6 +144,7 @@ namespace Ts3Fixes
             SgReplaced(0, false, "old.sims3"); Ok(CloudedIc.Note == "", "failed then written plain save: no note");
             CloudedIc.Note = "*Other\n"; for (int i = 0; i < 100; i++) { CloudedIc.Note += "*Old\n"; SbNoteUnmark("Old"); Ok(CloudedIc.Note.Length < 600, "note file stays small"); }
             Ok(string.Join(",", SbNoteLive(CloudedIc.Note).ToArray()) == "*Other", "only the other name is told");
+            CloudedIc.Note = "*Keep\n*Old\n" + new string('x', 1006) + "\n*Half name\n"; SbNoteUnmark("Old"); Ok(CloudedIc.Note == "*Keep\n" + new string('x', 1006) + "\n", "a longer note file: a name cut by the native's limit is not kept as a half one");
             CloudedIc.Note = "*Old\n" + new string('x', 1019) + "\n"; SbNoteUnmark("Old"); Ok(!CloudedIc.Note.Contains("Old") && CloudedIc.Note.Length <= 1024, "a longer note file: the mark is gone from what the native shows");
             New(""); SepWorld.WriteFails = true; Ok(!saveAs() && SepWorld.Files["old.keep"] == "old" && sNotice.Contains("Old.sims3.keep-"), "replace, write fails: the notice says where the old save is");
             New(""); CloudedIc.RenameFail = true; CloudedIc.Fail = false; CloudedIc.Copies = 0; Ok(saveAs() && CloudedIc.Copies == 1 && CloudedIc.Bytes == "old" && sNotice == null, "replace, rename fails: a full copy");
