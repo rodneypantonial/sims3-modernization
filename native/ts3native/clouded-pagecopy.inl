@@ -240,7 +240,8 @@ static void ClCopyNewPage(const ClCopyJob& j) {  // a page just written: whateve
 // mutant: ["a posted-again copy is not posted", "if (InterlockedExchange(&d->again, 0) || fresh) ClCopyPost(j);", "if (fresh) ClCopyPost(j);"]
 // mutant: ["a locked page header writes the copy off", "const bool locked = bad && (ce || (!own && oe));", "const bool locked = bad && ce;"]
 // mutant: ["a locked copy is written off", "const bool locked = bad && (ce || (!own && oe));", "const bool locked = bad && !own && oe;"]
-// mutant: ["a missing copy is written off", "const bool missing = bad && !locked && !whole && GetFileAttributesW(copy) == INVALID_FILE_ATTRIBUTES;", "const bool missing = false;"]
+// mutant: ["a missing copy is written off", "const bool missing = bad && !locked && !whole && (", "const bool missing = false && ("]
+// mutant: ["a copy without its header is written off", "|| GetFileAttributesW(chdr) == INVALID_FILE_ATTRIBUTES);", ");"]
 // mutant: ["no retry window", "d->retryAt = locked || missing ? GetTickCount64() + CL_COPY_RETRY_MS : 0;", "d->retryAt = 0;"]
 // mutant: ["a copy that fails is loaded", "        if (bad) {\n            Log(", "        if (false) {\n            Log("]
 // mutant: ["a locked copy is asked for without end", "d->busy && d->busy < CL_COPY_BUSY_MAX) ? CL_COPY_BUSY", "d->busy >= 0) ? CL_COPY_BUSY"]
@@ -257,8 +258,8 @@ static const char* ClPageOrCopy(const char* why, const ClCopyJob& j, wchar_t* pa
         if (InterlockedExchange(&d->again, 0) || fresh) ClCopyPost(j);
         return why;
     }
-    wchar_t copy[MAX_PATH];
-    ClCopyName(j.page, copy);
+    wchar_t copy[MAX_PATH], chdr[MAX_PATH];
+    ClCopyName(j.page, copy), _snwprintf_s(chdr, MAX_PATH, _TRUNCATE, L"%s.hdr", copy);
     if (!d->copy && GetTickCount64() >= d->retryAt) {  // a good verdict is not kept: the copy can rot or vanish
         DWORD oe = 0, ce = 0;
         u8* own = ClPageHdrRead(j.page, &oe);
@@ -269,7 +270,7 @@ static const char* ClPageOrCopy(const char* why, const ClCopyJob& j, wchar_t* pa
         if (!bad) bad = ClCopyProof(own, h, j.seal);
         // only files read whole (or empty) prove damage; a missing or locked one is read again later
         const bool locked = bad && (ce || (!own && oe));
-        const bool missing = bad && !locked && !whole && GetFileAttributesW(copy) == INVALID_FILE_ATTRIBUTES;
+        const bool missing = bad && !locked && !whole && (GetFileAttributesW(copy) == INVALID_FILE_ATTRIBUTES || GetFileAttributesW(chdr) == INVALID_FILE_ATTRIBUTES);
         free(own), free(h), free(p);
         d->busy = locked ? d->busy + 1 : 0;
         d->retryAt = locked || missing ? GetTickCount64() + CL_COPY_RETRY_MS : 0;

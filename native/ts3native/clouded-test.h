@@ -1328,6 +1328,12 @@ static void TestClPageCopyMore() {
     put(a.copy, pkg, sizeof pkg), put(a.chdr, &a.h, sizeof a.h), rearm();
     assert(!use(a, "bad") && !wcscmp(out, a.copy));
     idle(), assert(!ClPairCheck(a.page, a.j));
+    // a copy whose .pkg is there and .hdr is not (between the two renames of a copy write) is not there yet either
+    put(a.page, pkg, 10), DeleteFileW(a.chdr), forget();
+    w = use(a, "bad"), assert(w && w != CL_COPY_BUSY && !wcscmp(out, a.page));
+    put(a.chdr, &a.h, sizeof a.h), rearm();
+    assert(!use(a, "bad") && !wcscmp(out, a.copy));
+    idle(), assert(!ClPairCheck(a.page, a.j));
     // a copy locked for good: asked for again CL_COPY_BUSY_MAX - 1 times, then the page's own verdict stands
     put(a.page, pkg, 10), forget();
     HANDLE cl = CreateFileW(a.copy, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
