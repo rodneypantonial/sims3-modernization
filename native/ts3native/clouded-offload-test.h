@@ -360,6 +360,30 @@ static void TestClOffload() {
         free(hb), free(pb);
         assert(CoCheckTake(0x41, 1, pg, hd, 0x77, 0xAB, 0x52DEC247, &why) == 1 && sync && !strcmp(why, sync));
     }
+    // a read that fails (another process holds the header or the page) is no verdict, the next check accepts the page; a page read
+    // whole with a wrong checksum is refused and the verdict kept
+    {
+        wchar_t name[40], pg[MAX_PATH], hd[MAX_PATH];
+        TcoPage(dir, 0x43, 1, 7);
+        ClPageName(name, 40, 0x43, 1), _snwprintf_s(pg, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name), _snwprintf_s(hd, MAX_PATH, _TRUNCATE, L"%s.hdr", pg);
+        for (const wchar_t* locked : {(const wchar_t*)hd, (const wchar_t*)pg}) {
+            HANDLE lk = CreateFileW(locked, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+            assert(lk != INVALID_HANDLE_VALUE && CoPostCheckAt(dir, 0x43, 1, 0x77, 0xAB, 0x52DEC247, false));
+            CoDrain("test");
+            CloseHandle(lk);
+            assert(CoCheckTake(0x43, 1, pg, hd, 0x77, 0xAB, 0x52DEC247, &why) == 0);
+        }
+        assert(CoPostCheckAt(dir, 0x43, 1, 0x77, 0xAB, 0x52DEC247, false));
+        CoDrain("test");
+        assert(CoCheckTake(0x43, 1, pg, hd, 0x77, 0xAB, 0x52DEC247, &why) == 1 && why == NULL);
+        TcoPage(dir, 0x44, 1, 7);
+        ClPageName(name, 40, 0x44, 1), _snwprintf_s(pg, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name), _snwprintf_s(hd, MAX_PATH, _TRUNCATE, L"%s.hdr", pg);
+        { u8 bad[100]; memset(bad, 8, sizeof bad); TcoPut(pg, bad, sizeof bad); }
+        assert(CoPostCheckAt(dir, 0x44, 1, 0x77, 0xAB, 0x52DEC247, false));
+        CoDrain("test");
+        for (int twice = 0; twice < 2; twice++)
+            assert(CoCheckTake(0x44, 1, pg, hd, 0x77, 0xAB, 0x52DEC247, &why) == 1 && why && !strcmp(why, "page missing, or its length or crc differ"));
+    }
     // page-in right after its prefetch (concurrent page-in): the pending check holds the page-in until it is applied, then hits
     {
         TcoPage(dir, 0x42, 3, 9);
