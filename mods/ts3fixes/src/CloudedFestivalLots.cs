@@ -159,7 +159,7 @@ namespace Ts3Fixes
             FlHours(lot, s.Venue, out s.Open, out s.Close);
             sFlSnap[id] = s;
             PatchCounters()[kFlOut]++;
-            CbDiag(string.Format("cloudedborn: festival-out lot=0x{0} season={1} venue={2} open={3} close={4}", id.ToString("X16"), s.Season, s.Venue, s.Open, s.Close));
+            CbDiag(string.Format("cloudedborn: festival-out lot=0x{0} season={1} venue={2} open={3} close={4} {5}", id.ToString("X16"), s.Season, s.Venue, s.Open, s.Close, FlVisibility(ms[0], s.Season, false)));
         }
 
         static FlSnap FlOut(Lot lot)
@@ -204,7 +204,7 @@ namespace Ts3Fixes
             SeasonalLotMarker m = ms[0];
             int season = Convert.ToInt32(sFlSeasonF.GetValue(m));
             int[] items = FlItems(m);
-            string vis = FlVisibility(m, season), eggs = FlEggs(lot);
+            string vis = FlVisibility(m, season, true), eggs = FlEggs(lot);
             bool kick = CloudedFestivalCore.KickPending(season, FlTarget(items, false), items);
             long tph = SimClock.ConvertToTicks(1f, TimeUnit.Hours);
             bool missed = kick && sSmSeasonT.Count > 0 && CloudedCore.KickMissed(sRcLots[lot.LotId].OutT, sSmSeasonT[sSmSeasonT.Count - 1], SimClock.CurrentTicks, tph);
@@ -259,7 +259,7 @@ namespace Ts3Fixes
         // relocation of intersecting objects, which already happened before the page-out): every set but Common and the shown one
         // out of the world with its floor cutout off, the shown set in the world with its cutout on; script-less GUIDs by hidden
         // flags as SetSeason. fixed = objects whose state the page-in had changed (0 = the page file kept it).
-        static string FlVisibility(SeasonalLotMarker m, int shown)
+        static string FlVisibility(SeasonalLotMarker m, int shown, bool apply)   // apply=false: page-out read, changes nothing
         {
             System.Collections.IDictionary d = sFlItemsF.GetValue(m) as System.Collections.IDictionary;
             int hid = 0, show = 0, fixd = 0;
@@ -277,14 +277,14 @@ namespace Ts3Fixes
                     if (ls == shown)
                     {
                         show++;
-                        if (go != null) { if (!go.InWorld) { fixd++; go.AddToWorld(); } World.SetFloorCutoutStateForObject(g, true); }
-                        else World.ObjectSetHiddenFlags(g, 0u);
+                        if (go != null) { if (!go.InWorld) { fixd++; if (apply) go.AddToWorld(); } if (apply) World.SetFloorCutoutStateForObject(g, true); }
+                        else if (apply) World.ObjectSetHiddenFlags(g, 0u);
                     }
                     else
                     {
                         hid++;
-                        if (go != null) { if (go.InWorld) { fixd++; go.RemoveFromWorld(); } World.SetFloorCutoutStateForObject(g, false); }
-                        else World.ObjectSetHiddenFlags(g, uint.MaxValue);
+                        if (go != null) { if (go.InWorld) { fixd++; if (apply) go.RemoveFromWorld(); } if (apply) World.SetFloorCutoutStateForObject(g, false); }
+                        else if (apply) World.ObjectSetHiddenFlags(g, uint.MaxValue);
                     }
                 }
             }
