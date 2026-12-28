@@ -152,7 +152,7 @@ if (real.violations.length) fail('new save-unsafe hook frame(s) (fix, or allow-l
 
 // Group C (same rule): the rabbit hole entry, the dance floor steps, the stand-and-wait cycle, the prank run, and their callers.
 {
-  const STRICT = ['Fixes::LswFind', 'Fixes+LswExitHook::ExitHook', 'Fixes::LswCheck', 'Fixes::BtwGiveUp', 'Fixes::FpWait', 'Fixes+RheEnterHook::EnterHook', 'Fixes::DfGuard', 'Fixes::DfFind', 'Fixes::SwfCycle', 'Fixes+SwfObstacleHook::CycleHook', 'Fixes+BPdHook::RunHook'];
+  const STRICT = ['Fixes::PdAfterFail', 'Fixes+MbRunHook::RunHook', 'Fixes::FrPlan', 'Fixes::FrNear', 'Fixes::FrSteps', 'Fixes::FcpPickTile', 'Fixes::LswFind', 'Fixes+LswExitHook::ExitHook', 'Fixes::LswCheck', 'Fixes::BtwGiveUp', 'Fixes::FpWait', 'Fixes+RheEnterHook::EnterHook', 'Fixes::DfGuard', 'Fixes::DfFind', 'Fixes::SwfCycle', 'Fixes+SwfObstacleHook::CycleHook', 'Fixes+BPdHook::RunHook'];
   const bad: string[] = [];
   for (const n of STRICT) {
     const ms = a.methods.filter((m) => m.id.includes('Ts3Fixes.' + n + '('));
