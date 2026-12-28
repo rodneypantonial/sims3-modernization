@@ -326,8 +326,9 @@ namespace Ts3Fixes
                 // mutant: ["a lot the write brought back still counts as missing", "lots.FindAll(SgMissing().Contains)", "lots"]
                 if (saved && fresh != null) sSgOursLots = lots.FindAll(SgMissing().Contains);
                 // the copy and then the write both failed (disk full): the retry below is not reached, so told here
-                // mutant: ["a failed copy and write say nothing", "if (!saved && failed && (run == null || !run.sSgKeepOld)) SgNotice(CloudedSaveGuardCore.kSepFailed);", ""]
-                if (!saved && failed && (run == null || !run.sSgKeepOld)) SgNotice(CloudedSaveGuardCore.kSepFailed);
+                // mutant: ["a failed copy and write say nothing", "{ SgNotice(CloudedSaveGuardCore.kSepFailed); SaveRun.MoveTake(task); }", "SaveRun.MoveTake(task);"]
+                // mutant: ["a failed copy and write stop the town move", "SgNotice(CloudedSaveGuardCore.kSepFailed); SaveRun.MoveTake(task);", "SgNotice(CloudedSaveGuardCore.kSepFailed);"]
+                if (!saved && failed && (run == null || !run.sSgKeepOld)) { SgNotice(CloudedSaveGuardCore.kSepFailed); SaveRun.MoveTake(task); }   // a town move goes ahead unsaved
                 // the old file has to stay (kept name, no copy, a failed copy): written under a new name, without asking
                 // mutant: ["a kept file refuses the save", "SbLate() || run == null || !run.sSgKeepOld", "SbLate() || run == null || true"]
                 // mutant: ["a late owner writes again", "saved || SbLate() ||", "saved ||"]
