@@ -89,6 +89,9 @@ public static class CloudScopeCore
 | 12 | no household, dead (`d.IsDead` or `d.DeathStyle != None`), and its grave's `Urnstone.mOriginalHouseholdId` is the player's by the born-urn rule (`BuOwnId`, `CloudedBornUrn.cs:466-471` [verified]: 0, the active, travel or NPC household, or a played household) or the grave is `PlayerMoveable`, or no grave is found | household | `record` |
 | 13 | no household, none of 9-12 | **not household** | `no-hh` |
 
+Row 8, as built: EA puts urn ghosts (`GhostSpawn`) and lamp genies (`CreateGenie`) in the NPC household [verified, EA 1.69
+S:1292501, S:552485], so for a dead Sim or a genie the NPC household counts as no household and rows 9-13 decide.
+
 Row 7 uses the plain `Household.ActiveHousehold`, not `DsActive()` (`DesimSave.cs:600`, which remembers the household
 while no Sim is selected): with no selected Sim the answer must stay "household" (row 4).
 
@@ -180,6 +183,8 @@ public static class OtherSimsCore
     // the lot level: every holder must leave or pass, else nobody is asked to leave
     public static bool LotMayClear(int holders, int hold, int household);
     public static bool HeldBack(int type, string holdList);   // kCloudedOtherSimsHold, comma separated type names
+    // the entry that holds this Sim, as `type` or `type.sub`; null = not held
+    public static string HeldBy(int type, string sub, string holdList);
 }
 
 public static partial class Fixes
@@ -234,7 +239,7 @@ answers `kHold "seen"` when `!TownieUnseen(s, null)`.
 | Switch | Default | Meaning |
 |---|---|---|
 | `kCloudedOtherSims` (`cloudedothersims`) | OFF until game proof, then ON (clouding feature) | on: `OsAsk` answers by type; off: every Sim of these types answers `kHold "off"`, which is today's behaviour |
-| `kCloudedOtherSimsHold` | `"genie,service,vehicle,rider,carrier,homeless"` (the types with verdict NOT SAFE in sections 3-6; the final list is in section 8) | comma list of type names that answer `kHold "held back"`; one bad type is held back alone by adding its name |
+| `kCloudedOtherSimsHold` | `"genie,service.butler,vehicle,rider,carrier,homeless"` (the types with verdict NOT SAFE in sections 3-6; the services with verdict NOT SAFE other than the butler hold in their own rule, 4.2) | comma list of names that answer `kHold "held back: <entry>"`; one bad type is held back alone by adding its name. An entry is a type name (`service`: all of them) or `<type>.<sub>`: `service.<EA ServiceType>` (`service.butler`, `service.maid`, `service.pizzadelivery`) or `staff.<EA Role.RoleType>`. Whole names, case ignored; other types have no sub-names |
 | `kCloudedOtherSimsOwnPass` | OFF | the pass of 2.3 (test driver until the fold) |
 | `kCloudedScopeLog` | OFF | section 1.3 |
 
@@ -372,7 +377,9 @@ paparazzi or bartender on a far lot outside hours; expect `act=left`, then after
 | Repo man and social worker are armed only for the active household; the alarm does not test again | S:12852, 12346, 12883, 12405 |
 | Burglar spawn tests `HouseholdOwnsResidentialLot`; police for curfew go to the lot of an active-household teen | S:2558317, 1161841-1161903 |
 | Mail and newspaper: the active Sim's home or `Lot.IsActive` | O:768490-768504, 767014-767032 |
-| **`situation.EndService()`** (virtual): restores motives, clears `Sim.Service`, sets `mDestroyWorkerOnExit`, exits; `CleanUp` then fades the worker or calls `MakeSimGoHome` and destroys the car if flagged; no charge call (a charge needs an active household on the lot) | S:2100850, 1774403, 395501-395580, 395128-395131 |
+| **`situation.EndService()`** (virtual) does **not** make the worker leave (corrected 2026-12-28, same in 1.67): every override that writes `mDestroyWorkerOnExit` sets it to **false**, so `CleanUp` skips the fade and `MakeSimGoHome`; EA uses it for "stay and socialize". No charge call, no yield seen; a worker body is required (a null `Worker` or `Motives` throws) | S:2100850-2100863, 395525-395558, 395760-395774, 395081, 395508 |
+| The body goes only through `Exit`, `OnExit`, `Service.OnAssignmentFinished`, which queues `Sim/DestroyMyself` only when the worker's household is the NPC household, `DeathStyle` is 0 and the situation is not socializing. Any other worker stays on the lot without a service | S:404006-404164, 205141 |
+| `ButlerSituation.EndService` skips `UnsetButlerBed` (which `SetToLeave` runs). The butler has no day test: with a recurrent request the rule loops, without one the family loses its butler for good; `kIsRecurrent` is tuning data, not read | S:2429692, 2429633, 2428710 |
 | `Service.EndService(desc)` also removes the Sim from the pool: **not used** | S:403472 |
 | Non-recurrent requests are cleared when the worker is made; the maid comes once a day; a firefighter is sent again while the fire count asks for it | S:404556-404570, 2099092-2099100, 1772130-1772169 |
 | Burglar: goods are in `BurglarSituation.StolenObjects`; only its Leave states settle them; `ReturnAllStolenGoods(sim)` exists | S:701935-701973, 703004-703049, 702824 |
@@ -387,7 +394,8 @@ reason holds the lot (docs/12387 0.6, `scripted=`). A service's `CreateSituation
 
 Conclusion from the facts: the body is never removed from outside (the Alienware's inference is confirmed: it exits the
 situation through a path that can dereference null). The only safe early end is the situation's own `EndService()`,
-and only for services with nothing to settle.
+only for services with nothing to settle, and only for a worker that `OnAssignmentFinished` then destroys (second
+corrected row above).
 
 ### 4.2 Rules
 
@@ -397,7 +405,9 @@ tests that first).
 
 | Service | Rule | Why |
 |---|---|---|
-| Maid, butler, repairman, pizza | **leave**: `situation.EndService()` | nothing to settle, no bill without an active household on the lot |
+| Any worker below whose household is not the NPC household, whose `DeathStyle` is not 0, or whose situation is socializing | **hold** `why=body would stay` | tested first: `EndService()` would leave the body on the lot without a service (4.1) |
+| Maid, repairman, pizza | **leave**: `situation.EndService()`; the body goes through `OnAssignmentFinished` | nothing to settle, no bill without an active household on the lot |
+| Butler | **hold** by `service.butler` in the default hold list (2.4) | his recurrence (`kIsRecurrent`) is not read: the rule could loop or the family could lose him for good; his bed is not given back (4.1) |
 | Babysitter | leave only when no child, toddler or baby body is on the lot any more (they are the Alienware's and leave first; asked again each round) | EA sends a new babysitter while children are alone: without this order it loops |
 | Firefighter | leave only when the lot has no fire (`lot.FireManager` empty; the builder names the read) | EA sends firefighters again while the fire count asks for it; a fire is never left |
 | Burglar, police, repo man, reaper, social worker, mail, newspaper, and every service type not named here | **hold** `why=service type` | goods, pairs or debt to settle, or they only serve the player's household, where the lot is never clouded |
@@ -411,7 +421,7 @@ Lost on purpose: the rest of the NPC household's cleaning or repair on a lot nob
 
 ### 4.3 Save, load, second load, load without the mod
 
-After `EndService()` the situation has exited and the worker is leaving the EA way. A save then holds what EA writes
+After `EndService()` the situation has exited and the worker (NPC household only, 4.2) has `DestroyMyself` queued. A save then holds what EA writes
 after any finished service. A save during the leave walk holds a service Sim with a body walking off, as in the normal
 game. No record of ours. Same without the mod.
 
@@ -427,9 +437,10 @@ game. No record of ours. Same without the mod.
 
 ### 4.5 Static tests (selftest `tools/selftest/othersims-service/run.ts`)
 
-Pure core `OtherSimsServiceCore.Act(kind, seen, childrenOnLot, fireOnLot)`: kinds maid, butler, repairman, pizza leave;
+Pure core `OtherSimsServiceCore.Act(kind, seen, childrenOnLot, fireOnLot)`: kinds maid, repairman, pizza leave;
 babysitter leaves only with 0 children; firefighter only with no fire; every other kind (including an unknown type name)
-holds. Mutants: each condition, and "unknown kind leaves". Source checks: `CloudedOtherSimsService.cs` contains no
+holds. The butler's own rule may be written, the hold list keeps him. A worker whose body would stay holds for every
+kind (4.2 first row). Mutants: each condition, and "unknown kind leaves". Source checks: `CloudedOtherSimsService.cs` contains no
 `FadeOut`, `Destroy`, `SetObjectToReset` or `Service.EndService(`; the kind is taken from the situation's exact type
 name, not `is` (a mod's subclass is unknown).
 
@@ -445,7 +456,8 @@ gone, the lot clouded a round later, the pool unchanged (`Service` pool count be
 
 | Service | Verdict |
 |---|---|
-| Maid, butler, repairman, pizza | **SAFE FOR THIS RELEASE** after the game proof above: EA's own end call, nothing to settle |
+| Maid, repairman, pizza | **SAFE FOR THIS RELEASE** after the game proof above, for a worker in the NPC household: EA's own end call, nothing to settle; any other worker is held |
+| Butler | **NOT SAFE**: held by `service.butler` until `kIsRecurrent` is read |
 | Babysitter, firefighter | **SAFE** with their condition; the hold before it is bounded (children leave first; a fire ends) |
 | Burglar, police | **NOT SAFE**: held. Stolen goods and the police pairing must be settled in order (`ReturnAllStolenGoods`, burglar before police); rare on a non-household lot; the situation ends by itself within about 2 sim-hours |
 | Repo man, social worker, reaper | **NOT SAFE**: held. Only on a lot of the player's former household after a switch, or unknown (reaper: `KillSim.Run` not read); each ends by itself |
@@ -717,6 +729,16 @@ of about 10-15 min each plus save, load, second load and one no-mod load per pac
 8. Maid, butler, repairman, pizza run on NPC lots only after a family switch (4.1).
 9. A fading body counts as "on the lot" until destroyed (2.3).
 10. The phone path makes a body for a called Sim without one (6.4).
+
+### 11.1 Package S as built: differences from this design (2026-12-28)
+
+- The slot rule in `OsLeave` refuses every Sim in a slot, so the 120-minute resets of 5.2 (vehicle, rider, carrier) cannot start. They
+  stay in the hold list.
+- `OsOnlyInitialItems` passes only an empty inventory; the items of `SeedNPCInventory` are not listed yet (5.2).
+- The "same call" rows of 1.4 are not closed for death (`KillSimExecute` sleeps after `Remove`) and for
+  `NeighborAdoption.FinishAdoption` (a sleep before `Add`).
+- `OsLeavingHolds(Lot)` is the trigger's form of `OsLeavingHolds(ulong)`: null = free, else a reason that ends in `(retry)`; a throw
+  refuses the lot.
 
 ## 12. Open questions
 
