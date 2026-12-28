@@ -99,3 +99,30 @@ right. travelhold, savebarrier (8/8, 36/36, 84/84), saveguard, saveaudit, househ
 for 1.67 and EA 1.69 (not registered). Left, hand mutants only: the hold-off trip home one (CloudedTravelHold.cs ThHomeAsk), the
 separate save "move's second try claims a failed copy" one, and the three new ones in MoveHook / MoveRedo.
 Not looked at: ThSay "The trip home did not start ..." (CloudedTravelHold.cs ~235, ~242), judge against warn-don't-interrupt.
+
+## Progress (2026-12-28, sixth agent, stopped at the context cap)
+Done (2d773f340): both "The trip home did not start" paths get one second try (ThReselectTwice; ThHomeGo retries once, never
+when the world is already changing, ResetException rethrown). travelhold passes; the other selftests and builds were NOT rerun.
+Verdicts: both messages can still show after the second try. Unselectable: Traveler does nothing without its travelling
+household, so going on is a no-op. Throw twice: the game's own failure. No save is written by us on either path [inferred];
+the Sims stay in the vacation world and the trip home can be asked for again.
+Search for other stops (read, not changed): "board refused by the hold" and ThEditStays are reached only at world teardown
+(every ThHold / ThOnce path returns true) [verified by reading]. BoardOrig refusals are EA's. Traveler holds never refuse.
+The town move always goes (cf7c86fd7). TravelFix1214 `portalboarding` DOES refuse a time portal trip, by EA's own final
+boarding check that EA skips for a solo traveller (docs/2052 §8): an EA bug fix, but a refusal we add; ask Rodney if unsure.
+
+Left, in this order (rule review of cf7c86fd7: FIX FIRST; paths under mods/ts3fixes/src; failing case first for 1-3, one mutant each):
+1. MAJOR CloudedTravelHold.cs, MoveRedo `while (SbBusy() || SbLent())`: no ceiling (skips the 10 min SbHung drop) and a
+   throw is outside the try. Replace with `SbWait(CloudedSaveGuardCore.kMove, System.Environment.TickCount, false, null);`
+   (CloudedSaveBarrier.cs SbWait; it rethrows ResetException). Update the mutant line above MoveRedo and MoveStubs.cs.
+2. MAJOR CloudedTravelHold.cs, MoveRedo `catch (Exception x)`: swallows ResetException, a quit or load then goes on into
+   MoveOrig. Add `catch (Sims3.SimIFace.ResetException) { throw; }` before it. (The trip home retry already does this.)
+3. MAJOR ClearNpc.cs CnThere / CloudedSaveGuardCore.cs SepName: every name test lists all saves again, an unreadable list
+   counts as taken, up to 9999 listings in one frame. List once into a set (CnAny, ClearNpc.cs:74), SepName returns null if
+   the listing throws. Callers: CloudedSeparateSave.cs:274,330, CloudedTravelHold.cs MoveRedo, DisposeSpread.cs:374.
+4. MINOR CloudedSaveGuardCore.cs kMoveUnsaved / MoveNewNameNotice "Your earlier save was not changed": not certain when
+   EA's write failed after its backup step (CloudedSaveBarrier.cs SbRunTwice): then point to the game's .backup.
+5. MINOR CloudedSaveBarrier.cs:431 comment "MoveHook stops the move" is false.
+Then: the mutants (two older text asserts, three in MoveHook/MoveRedo, three new trip-home ones in CloudedTravelHold.cs, one
+per item above), savebarrier / saveguard / saveaudit / householdexempt singly, builds 1.67 and EA 1.69, ledger, PLAN.md
+line, docs/1001, and `git merge-tree` against the head of C:\ts3wt\clouding-merge-1228 (not run by this agent).
