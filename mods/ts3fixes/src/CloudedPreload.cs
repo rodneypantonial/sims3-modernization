@@ -79,6 +79,13 @@ namespace Ts3Fixes
             return PsStep(tickMs);
         }
 
+        // its queued load was dropped: out of the ring, so the next scan may ask again even if the hold is over by then
+        static void PlDropRequested(ulong id)
+        {
+            PlLot p;
+            if (sPlLots.TryGetValue(id, out p) && p.State == PreloadCore.kRequested) { PsCancel(id); sPlLots.Remove(id); }
+        }
+
         // requested lots that are in (no row, no pending check)
         static void PlDone(long now)
         {
@@ -140,6 +147,8 @@ namespace Ts3Fixes
             {
                 Lot lot = LotManager.GetLot(p.Id);
                 if (lot == null) { drop.Add(p.Id); continue; }
+                // a far event's hold gives its cap slot back
+                if (p.State == PreloadCore.kRequested && !SpiLoading(p.Id) && FevPageHold(p.Id)) { PsCancel(p.Id); drop.Add(p.Id); continue; }
                 double dummy; string why; float dA = PlNearest(anchors, lot, out dummy, out why);
                 int v = PreloadCore.Verdict(p.State, dA, CldDist(cam, lot), kCldFarM, (now - p.LoadedAt) / 1e6, tight);
                 if (v == PreloadCore.kCancel) { PsCancel(p.Id); PatchCounters()[kPlCancel]++; drop.Add(p.Id); DiagLine("clouded-preload: cancel lot=0x" + p.Id.ToString("X16") + " why=turned-away"); }
@@ -153,7 +162,7 @@ namespace Ts3Fixes
             for (int i = 0; i < rows; i++)
             {
                 ulong id = CloudedIc.Id(i);
-                if (sPlLots.ContainsKey(id)) continue;
+                if (sPlLots.ContainsKey(id) || FevPageHold(id)) continue;   // a far event builds its guests first
                 Lot lot = LotManager.GetLot(id);
                 if (lot == null) continue;
                 double extra; string why; float dA = PlNearest(anchors, lot, out extra, out why);

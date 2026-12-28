@@ -188,7 +188,7 @@ namespace Ts3Fixes
         static void FevClear()                                  // world quit: drop every record
         {
             sFevBook.Clear();
-            sFevStages.Clear(); sFevShownLots.Clear(); sFevMood.Clear(); sFevBack.Clear(); sFevStuck.Clear(); sFevHideLogged = false;
+            sFevStages.Clear(); sFevShownLots.Clear(); sFevMood.Clear(); sFevBack.Clear(); sFevStuck.Clear(); sFevAliveThrew.Clear(); sFevHideLogged = false;
             sFevNotHeld = sFevGivenBack = sFevKept = 0;
             sFevLoadPending = sFevFrameLogged = sFevLiveThrew = false;
             sFevEnded = sFevLiveOnly = sFevHeld = sFevStaged = sFevAborted = sFevErrors = 0;
@@ -246,12 +246,19 @@ namespace Ts3Fixes
             FevArm();
         }
 
-        static bool FevAlive(FevRec r)
+        static readonly Dictionary<ulong, bool> sFevAliveThrew = new Dictionary<ulong, bool>();   // by record key: logged once
+
+        // ifThrows: true keeps the record (a parked EA event is not dropped on an adapter bug); the page hold passes false
+        static bool FevAlive(FevRec r, bool ifThrows = true)
         {
             FevAdapter a = FevFor(r);
             if (a == null) return false;
             try { return a.Alive(r); }
-            catch (Exception e) { FevFail(a.GetType().Name + " alive", e); return true; }
+            catch (Exception e)
+            {
+                if (!sFevAliveThrew.ContainsKey(r.Key)) { sFevAliveThrew[r.Key] = true; FevFail(a.GetType().Name + " alive", e); }
+                return ifThrows;
+            }
         }
 
         // One alarm for the earliest end of a held event.
@@ -582,9 +589,43 @@ namespace Ts3Fixes
             catch (Exception) { return true; }                  // unknown counts as household
         }
 
+        // Keeps a lot out of the ring's and the fill's page sets (never out of a must-load, save or Edit Town page-in).
+        static bool FevPageHold(ulong lot)
+        {
+            if (sFevBook.Count == 0 || sFevStages.ContainsKey(lot)) return false;
+            try
+            {
+                long now = SimClock.CurrentTicks;
+                return sFevBook.HasDue(lot, now) && FevPageHoldDue(lot, now);
+            }
+            catch (Exception e) { FevFail("page hold", e); }
+            return false;                                       // unreadable: the lot pages in as before
+        }
+
+        // Apart from FevPageHold: the closure over lot is allocated at method entry, and that one runs per clouded row per tick.
+        static bool FevPageHoldDue(ulong lot, long now)
+        {
+            return sFevBook.Stageable(lot, now, delegate(FevRec x)
+            {
+                FevAdapter a = FevFor(x);
+                if (a == null || !FevOn(x.Kind) || x.Phase != FevPhase.Planned) return false;
+                bool? live = FevLiveOf(a, x);
+                return live == true && FevCore.HoldsPageIn(x.Phase, live, FevAlive(x, false), FevHh(x), FevSeen(lot), FevComing(x));
+            }) != null;
+        }
+
         static bool FevHeads(Sim s, ulong lot)
         {
-            if (s == null || s.InteractionQueue == null) return false;
+            if (s == null) return false;
+            SimRoutingComponent rc = s.SimRoutingComponent;     // Go Here on terrain: only the route's end names the lot
+            if (rc != null && rc.IsRouting)
+            {
+                Route route = rc.GetCurrentRoute();
+                uint n = route == null ? 0 : route.GetNumSegments();
+                Vector3 end; Lot to = LotManager.GetLot(lot);
+                if (n != 0 && to != null && route.GetSegmentEndPoint(n - 1, out end) && CldDist(end, to) <= 0f) return true;
+            }
+            if (s.InteractionQueue == null) return false;
             Sims3.Gameplay.Interactions.InteractionInstance i = s.InteractionQueue.GetCurrentInteraction() as Sims3.Gameplay.Interactions.InteractionInstance;
             if (i == null || i.Target == null) return false;
             Lot l = (object)i.Target as Lot;

@@ -145,11 +145,17 @@ for (const a of ['if (FevHh(r) || (shown && !load)) { FevUnpark(a, r); return; }
   'catch (Exception) { return true; }                  // unknown counts as household',
   'if (!sCbSaveHooked) {', 'st.Tries = 0; FevRelease(id, st.R.Key);', '!sFevStages.ContainsKey(lot) && !FevHolds(lot) && !sFevBook.Running(lot, SimClock.CurrentTicks)', '|| FevLiveOf(a, r) != null) return;', 'if (st.Live && s != null) { st.Next++; st.Tries = 0; return; }', 'return !st.Sims.Contains(id) && (id == st.R.Host',
   '|| !FevSeen(p.Key))', 'if (FevAlive(st.R)) sFevBook.Unstage(st.R); else sFevBook.Drop(st.R.Key);', 'if (!st.Hh && FevComing(st.R)) st.Hh = true;', 'if (st.Live) FevShowNow(st, "error");',
-  '|| CbIndex(r.Lot) >= 0) sFevBook.Unstage(r);', 'if (st.Live) { st.Next++; st.Tries = 0;'])
+  '|| CbIndex(r.Lot) >= 0) sFevBook.Unstage(r);', 'if (st.Live) { st.Next++; st.Tries = 0;',
+  // the page hold asks Alive, a throwing Alive ends that hold only, and logs once per record
+  'FevCore.HoldsPageIn(x.Phase, live, FevAlive(x, false), FevHh(x)', 'static bool FevAlive(FevRec r, bool ifThrows = true)', 'return ifThrows;',
+  'if (!sFevAliveThrew.ContainsKey(r.Key)) { sFevAliveThrew[r.Key] = true; FevFail(', 'sFevAliveThrew.Clear();'])
   if (!fe.replace(/\r/g, '').includes(a)) fail('rule gone: ' + a);
 if (fe.split('.Table(r)').length !== 2) fail('Table() called outside FevTableOf');
 for (const [f, a] of [['CloudedSliced.cs', 'FevHolds(id) ? "far-event"'], ['CloudedSliced.cs', 'FevOnView(id);'], ['CloudedSliced.cs', 'FevReveal(id);'],
-  ['CloudedBorn.cs', 'FevStageStep();'], ['CloudedSaveBarrier.cs', 'FevBeforeSave();'], ['CloudedBorn.cs', 'FevShown(k.Id);'], ['CloudedBorn.cs', 'FevShownStep();'], ['DesimSave.cs', 'FevMoodBack(d);'], ['FarSimT4.cs', 'sFt4AsPlaced != id && FrbAt(d, p.Position,'], ['EventCrowd.cs', '|| FevOwnsLot(l.LotId)) continue;'], ['Liveness.cs', 'if (FevOwnsLot(l.LotId)) continue;'], ['Liveness.cs', 'CbOut(l) || FevOwnsLot(l.LotId)) continue;'], ['FarScene.cs', '&& !FevOwnsLot(sVwLots[i].LotId)) lot'], ['FarSceneYard.cs', '&& !FevOwnsLot(sYrdLots[i].LotId)) lot'], ['FarWalk.cs', '|| FevOwnsLot(l.LotId)) continue;'], ['EventCrowd.cs', 'if (FevClaimed(s.SimDescription.SimDescriptionId))']])
+  ['CloudedBorn.cs', 'FevStageStep();'], ['CloudedSaveBarrier.cs', 'FevBeforeSave();'], ['CloudedBorn.cs', 'FevShown(k.Id);'], ['CloudedBorn.cs', 'FevShownStep();'], ['DesimSave.cs', 'FevMoodBack(d);'], ['FarSimT4.cs', 'sFt4AsPlaced != id && FrbAt(d, p.Position,'], ['EventCrowd.cs', '|| FevOwnsLot(l.LotId)) continue;'], ['Liveness.cs', 'if (FevOwnsLot(l.LotId)) continue;'], ['Liveness.cs', 'CbOut(l) || FevOwnsLot(l.LotId)) continue;'], ['FarScene.cs', '&& !FevOwnsLot(sVwLots[i].LotId)) lot'], ['FarSceneYard.cs', '&& !FevOwnsLot(sYrdLots[i].LotId)) lot'], ['FarWalk.cs', '|| FevOwnsLot(l.LotId)) continue;'], ['EventCrowd.cs', 'if (FevClaimed(s.SimDescription.SimDescriptionId))'],
+  ['CloudedSliced.cs', 'if (n.Preload && FevPageHold(n.Id)) { sSpiQueue.RemoveAt(k); PlDropRequested(n.Id); return false; }'],   // a held lot's queued preload or fill never starts, a must-load does
+  ['CloudedPreload.cs', '!SpiLoading(p.Id) && FevPageHold(p.Id)) { PsCancel(p.Id);'],
+  ['CloudedPreload.cs', 'if (sPlLots.TryGetValue(id, out p) && p.State == PreloadCore.kRequested) { PsCancel(id); sPlLots.Remove(id); }']])   // and gives its ring cap slot back
   if (!src(f).includes(a)) fail('consumer gone in ' + f + ': ' + a);
 for (const a of ["case FevKind.Alien: return \"farevnight\";", "FevNightRegister(all);", "if (ShortcutOn(\"farevfuture\"))", "if (ShortcutOn(\"farevhold\"))"])
   if (!fe.includes(a)) fail("lane wiring changed: " + a);

@@ -39,7 +39,7 @@ namespace Ts3Fixes
             if (!SpiOn() && (sSpiFlight != 0 || sSpiQueue.Count != 0)) return false;   // docs/370 §154: a floor lot slicing, one lot at a time
             if (Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause) return false;
             PsReq best = null;
-            foreach (PsReq q in sPsQueue) if (!CbBackedOff(q.Id) && (best == null || q.EtaS < best.EtaS)) best = q;
+            foreach (PsReq q in sPsQueue) if (!CbBackedOff(q.Id) && !FevPageHold(q.Id) && (best == null || q.EtaS < best.EtaS)) best = q;
             if (best == null) return false;
             bool floor; long now = CbNowUs();
             if (!CloudedCore.SlackGo(ref sPsBank, ref sPsLastUs, tickMs, CloudedCore.EstimateMs((int)CloudedIc.Expect(Lo(best.Id), Hi(best.Id), 0)), now, SlackFloorLive(), out floor)) return false;

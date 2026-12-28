@@ -122,6 +122,14 @@ namespace Ts3Fixes
             return null;
         }
 
+        // Allocation-free pre-check of Stageable for the page hold: does the lot have a Planned record that is due?
+        // mutant: ["an ended event costs a list", "r.Phase == FevPhase.Planned && now", "now"]
+        public bool HasDue(ulong lot, long now)
+        {
+            foreach (FevRec r in mRecs.Values) if (r.Lot == lot && r.Phase == FevPhase.Planned && now >= r.Start && now < r.End) return true;
+            return false;
+        }
+
         static bool Live(Dictionary<ulong, List<Till>> d, ulong id, long now)
         {
             List<Till> l;
@@ -264,6 +272,12 @@ namespace Ts3Fixes
         // live = FevAdapter.StageLive.
         // mutant: ["a failed hold is staged", "live == true", "live != false"]
         internal static bool Stages(FevPhase p, bool? live) { return p == FevPhase.Held || (p == FevPhase.Planned && live == true); }
+
+        // the preload ring and the fill leave the lot clouded: a StageLive build is owed and nobody is there to see or use it
+        // mutant: ["a cancelled event holds the lot", "&& alive", ""]
+        // mutant: ["a household Sim waits for the camera", "&& !hh", ""]
+        // mutant: ["held with the camera there", "&& !seen", ""]
+        internal static bool HoldsPageIn(FevPhase p, bool? live, bool alive, bool hh, bool seen, bool coming) { return p == FevPhase.Planned && live == true && alive && !hh && !seen && !coming; }
 
         internal const int kTries = 2, kRetry = 0, kFill = 1, kWithdraw = 2;
 
