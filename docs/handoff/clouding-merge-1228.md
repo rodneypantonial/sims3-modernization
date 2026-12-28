@@ -342,3 +342,6 @@ bugfix/trip-return-hold-1228 (tip 1ccb825d2) has 26 commits after 8b70368b62 (tr
 - After r3: build ts3native + selftest.exe, `selftest.exe --clouded` then full native (p5b-test.h:455 is a timing assert), build ts3fixes,
   saveaudit + saveguard selftests, `selftest-all --full` with TIMING, mutants (3 orphan sweep ones never run), gate-check.
 - f7a9ddb73 (resort staff proof repros + queue `resort-staff-1228-ea.json`, not compiled, not run): merged; only conflict repros.json (4 new ids added).
+- Read-only check (inferred, context limit): auto re-cloud (`cloudedrecloudauto`) holds a lot for any instantiated Sim on it (`RtNpcHold`,
+  CloudedRecloudTrigger.cs:436-469); born / second-mark / save-all paths go through `UdAction` + `UnloadDesimCore.Classify`
+  (UnloadDesimCore.cs:91-98), where a non-household, not "odd" Sim is faded (unseen) or walked off (seen) and does not keep the lot.
