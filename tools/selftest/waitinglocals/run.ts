@@ -132,10 +132,12 @@ if (back.length) fail('a fixed sleeping frame holds an unsaveable value again:\n
 {
   const STRICT = ['RouteBackoffHook::PlanHook', 'RouteBackoffHook::ReplanHook', 'RouteBackoffHook::PlanFromPointHook', 'RouteBackoffHook::ReplanFromPointHook',
     'RouteBackoffHook::UfPlan', 'RouteBackoffHook::UfPlanBody', 'RouteBackoffHook::PlanBackoffBody', 'RouteBackoffHook::PlanFailRepeat',
-    'RouteBackoffHook::AsyncWait', 'RouteBackoffHook::StepAside'];
+    'RouteBackoffHook::AsyncWait', 'RouteBackoffHook::StepAside',
+    // group D part 2: reach assist, reach door, reach use, social reach, view lenient
+    'RaResolveRest', 'RaNear', 'RaNearRing', 'RaPlacesPlan', 'RuNearPlan', 'RuPlace', 'RuFirePlan', 'RuBegin', 'SrNearPlan', 'SrBegin', 'VlPlace', 'VlBegin'];
   const bad: string[] = [], canSleep = discoverSet(a);
   for (const n of STRICT) {
-    const ms = a.methods.filter((m) => m.id.includes('Ts3Fixes.Fixes+' + n + '('));
+    const ms = a.methods.filter((m) => m.id.includes('Ts3Fixes.Fixes' + (n.includes('::') ? '+' : '::') + n + '('));
     if (!ms.length) fail('strict route frame method not found: ' + n);
     for (const m of ms) {
       const at = (what: string, t: string) => { if (/Ts3Fixes\./.test(t)) bad.push(`${m.id}: ${what} ${t}`); };
