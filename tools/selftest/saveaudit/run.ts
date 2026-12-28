@@ -190,6 +190,7 @@ ${method(sbs, 'public static class SaveGate')}
 static class T {
   static bool sSaveBarrier, sSbTravel, sThBusy, sSbIdle, sSbDead, inProgress; static int sSbIdleAt, sSbSwept; static string sSbWhy;
   static bool sSbUpload; static bool SgUploading() { return false; }
+  static ulong sSgReplacedTask; static void SgReplacedDone(bool saved) { sSgReplacedTask = 0; }
   static bool SaveInProgress() { return inProgress; } static void SaveThaw() { sSaveBarrier = false; }
   static void ShortcutLog(string s) {} static void DiagLine(string s) {}
   ${body}
@@ -640,19 +641,26 @@ wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite(
     ...inOrder('SwInfoHookLive', method(s, 'static bool SwInfoHookLive('), ['return Readable(p, 5) && p[0] == 0xE8 && g_swInfoSite + 5 + *(const DWORD*)(p + 1) == (DWORD)(uintptr_t)SaveInfoHook;']),
     // op 19: the copy outside a save: our folder gives the user folder, none = failed; the name is used once
     ...inOrder('SwKeepNow', method(s, 'static int SwKeepNow('), [String.raw`const wchar_t* const end = wcsstr(root, L"\\ts3native\\");`, 'if (!end) return -1;',
-      'SwKeepCopy(nhd, t, true) : -1;', 'g_swKeepName[0] = 0;', 'return r;']),
+      // a copy never moves the source; a rename takes one checked name, only under the user's Saves folder
+      String.raw`const int r = !move ? (PathFmt(nhd, L"%.*s\\now.nhd", u, root) ? SwKeepCopy(nhd, t, true) : -1)`,
+      String.raw`: SwKeepNameOk(g_swKeepName) && PathFmt(nhd, L"%.*s\\Saves\\%s\\now.nhd", u, root, g_swKeepName) ? SwKeepCopy(nhd, t, false, true) : -1;`,
+      'g_swKeepName[0] = 0;', 'return r;']),
     ...inOrder('SwKeepThere', method(s, 'static int SwKeepThere('), ['return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2;']),
     // the .part rename is retried while a file is held, 20 times at most
     ...inOrder('SwRename', method(s, 'static bool SwRename('), ['if (MoveFileExW(part, dst, MOVEFILE_WRITE_THROUGH)) return true;',
       'if (i == 20 || (e != ERROR_SHARING_VIOLATION && e != ERROR_ACCESS_DENIED && e != ERROR_LOCK_VIOLATION)) return false;', 'Sleep(100);']),
-    ...inOrder('SwTripSource', method(s, 'static bool SwTripSource('), [String.raw`if (wcslen(n) <= 6 || !EndsWithI(n, L".sims3") || wcspbrk(n, L"\\/:*?\"<>|")) return false;`]),
+    // a kept name is one .sims3 file name, checked before a trip's save is looked for under Saves
+    ...inOrder('SwKeepNameOk', method(s, 'static bool SwKeepNameOk('), [String.raw`return wcslen(n) > 6 && EndsWithI(n, L".sims3") && !wcspbrk(n, L"\\/:*?\"<>|");`]),
+    ...inOrder('SwTripSource', method(s, 'static bool SwTripSource('), ['const wchar_t* n = g_swKeepName;', 'if (!SwKeepNameOk(n)) return false;',
+      String.raw`if (PathFmt(src, L"%s\\Saves\\%s", up, n)`]),
     // the copy: a trip's save by its name, else the folder of the world file; unreadable = failed, missing = no old save; never over a copy
     // of the same second (it counts only when byte for byte the same, else -2..-9); copied as .part and renamed when whole; a failed copy leaves no .part
     ...inOrder('SwKeepCopy', method(s, 'static int SwKeepCopy('), ['if (!nhd || !nhd[0] || wcsnlen(nhd, MAX_PATH) >= MAX_PATH || !EndsWithI(nhd, L".nhd")) return -1;',
       'if (travel) {', 'if (!SwTripSource(nhd, src)) return -1;', '} else {', 'WCpy(src, nhd);', 'CutLast(src);', 'if (!EndsWithI(src, L".sims3")) return -1;',
       'const DWORD a = GetFileAttributesW(src);', 'if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;',
       'if (a == INVALID_FILE_ATTRIBUTES) return 2;', 'for (int i = 1;; i++) {', 'return -1;', 'WCpy(g_swKeepDst, dst);',
-      'if (GetFileAttributesW(dst) == INVALID_FILE_ATTRIBUTES) break;', 'if (SwSame(src, dst)) return 1;',
+      'if (GetFileAttributesW(dst) == INVALID_FILE_ATTRIBUTES) break;', 'if (!move) if (SwSame(src, dst)) return 1;',
+      'if (move) {', 'const bool moved = SwRename(src, dst);', 'return moved ? 1 : -1;',
       'if (!PathFmt(part, L"%s.part", dst)) return -1;', 'if (dir) RemoveTree(part); else DeleteFileW(part);',
       'const bool ok = (dir ? CopyTree(src, part) : CopyFileW(src, part, TRUE) && FlushPath(part)) && SwRename(part, dst);',
       'if (!ok && dir) RemoveTree(part);', 'else if (!ok) DeleteFileW(part);', 'return ok ? 1 : -1;']),

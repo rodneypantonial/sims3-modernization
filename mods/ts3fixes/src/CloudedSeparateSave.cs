@@ -11,8 +11,8 @@ namespace Ts3Fixes
 {
     // mutant: ["a throw lets EA delete", "bool keep = true;", "bool keep = false;"]
     // mutant: ["a running save lets EA delete", "if (!SbBusy())\n            {", "keep = false; if (!SbBusy())\n            {"]
-    // mutant: ["a lot still out lets EA delete", "keep = SgKeepsOld();", "keep = false;"]
-    // mutant: ["the kept file has no lot names", "if (keep) lots = SgLotNames(SgOutChecked());", ""]
+    // mutant: ["a lot still out lets EA delete", "keep = copy < 0;", "keep = false;"]
+    // mutant: ["the kept file has no lot names", "SepKeptNotice(name, SgLotNames(SgOutChecked()))", "SepKeptNotice(name, null)"]
     // mutant: ["a kept file leaves the freeze", "if (keep) SgPreEnd(false);", ""]
     // mutant: ["Save As over a kept file is written", "SaveRun.SepKeepOld(Simulator.CurrentTask.Value);", ""]
     // mutant: ["the new-town name is not kept", "return !SgKeepName(fileName);", "return !SgBeforeDelete(fileName);"]
@@ -24,7 +24,7 @@ namespace Ts3Fixes
     // mutant: ["a running Passport upload loses the freeze", "if (!SgUploading()) SgPassportEnd();", "SgPassportEnd();"]
     // mutant: ["a failed Passport upload still counts as running", "sSgUploadFailed = true; ", ""]
     // mutant: ["a new Passport upload after a failed one is not seen", "sSgUploadFailed = false; ", ""]
-    // mutant: ["a failed Passport upload leaves the freeze", "finally { SgPassportEnd(); }", "finally { }"]
+    // mutant: ["a failed Passport upload leaves the freeze", "sSgUploadFailed = true; SgPassportEnd();", "sSgUploadFailed = true;"]
     // mutant: ["a second separate save writes over the first", "SepName(from, CnThere);", "SepName(from, n => SaveExistsHook.ExistsHook(n));"]
     // mutant: ["a kept name stays refused after the player agreed", "SepKept.Agreed(name);", ""]
     // mutant: ["an agreed replace still goes to our new name", "if (SgSameName(name, sSgOursFrom)) sSgOursFrom = null;", ""]
@@ -32,7 +32,7 @@ namespace Ts3Fixes
     // mutant: ["the new-town save misses a typed extension", "if (!ExistsOrig(CloudedSaveGuardCore.Bare(fileName))) return false;", "if (!ExistsOrig(fileName)) return false;"]
     // mutant: ["the Passport save misses a typed extension", "return ExistsOrig(CloudedSaveGuardCore.Bare(fileName)) &&", "return ExistsOrig(fileName) &&"]
     // mutant: ["a world quit keeps the lots of the old town", "sSgPrePaged.Clear(); sSgPassport = false;", "sSgPassport = false;"]
-    // mutant: ["a world quit keeps the kept names", "SepKept.Reset(); }", "}"]
+    // mutant: ["a world quit keeps the kept names", "SepKept.Reset(); ", ""]
     // docs/1061: a save with a lot that cannot be loaded back is written after a full copy of the old save and the player is warned.
     public static partial class Fixes
     {
@@ -64,13 +64,15 @@ namespace Ts3Fixes
         static bool sSgUploadFailed;   // our own flag: a later EA Notify still reads the field, so it is not cleared
         static bool SgUploading() { return sSgUpload != null && !sSgUploadFailed && sSgUpload.GetValue(null) != null; }
         static bool sSgPassport;   // a Passport replace was allowed, its save is still to come
-        static void SgSepReset() { sSgPrePaged.Clear(); sSgPassport = false; SepKept.Reset(); sSgOursFrom = sSgOurs = null; sSgOursLots = null; }   // world quit: those lots are gone
+        static void SgSepReset() { sSgPrePaged.Clear(); sSgPassport = false; SepKept.Reset(); sSgOursFrom = sSgOurs = null; sSgOursLots = null; sSgReplaceName = sSgReplacedOld = null; }   // world quit: those lots are gone
 
         // EA is about to delete the save of this name: copy it first when a lot would be missing from the next one. True = the copy
         // failed, keep the file (the write then goes to a new name).
         // The freeze stays on when the file goes, so no lot goes out again before the write; SgPreEnd ends it.
+        // mutant: ["a dropped Save As deletes with the save hooks off", "if (SbLate()) { SbTellLate(); return true; }   // also with CbLive false", ""]
         static bool SgBeforeDelete(string name)
         {
+            if (SbLate()) { SbTellLate(); return true; }   // also with CbLive false
             if (!sCbSaveHooked || !CbLive()) return false;
             bool keep = true;   // a throw or a save still running keeps the file
             // EA deletes before it sets SaveName: destroyed here by a trip, it must not owe the current name
@@ -93,7 +95,67 @@ namespace Ts3Fixes
             }
             ShortcutLog("separatesave: before the delete of an existing save: " + (keep ? "no copy, the file is kept" : "goes on"));
             if (keep) SgNotice(CloudedSaveGuardCore.SepKeptNotice(name, SgLotNames(SgOutChecked())));
+            else { sSgReplaceName = name; sSgReplaceTask = Simulator.CurrentTask.Value; }
             return keep;
+        }
+        // docs/1071: EA deletes the replaced save before it writes the new one. That delete, and only that one (same task and name as
+        // the question above; the menu's delete stays a delete), renames the save to a .keep name instead.
+        static string sSgReplaceName, sSgReplacedOld;
+        static ulong sSgReplaceTask, sSgReplacedTask;   // Replaced: the Save As that owns it, 0 = the next save (another task)
+        // true = renamed, EA's delete is not run
+        // mutant: ["the menu delete is turned into a rename", "|| sSgReplaceTask != Simulator.CurrentTask.Value ", ""]
+        // mutant: ["a failed rename takes no copy", "r = SgKeepOld(name, 19);", ""]
+        static bool SgReplaceDelete(string name)
+        {
+            if (sSgReplaceName == null || sSgReplaceTask != Simulator.CurrentTask.Value || !SgSameName(name, sSgReplaceName)) return false;
+            sSgReplaceName = null;
+            int r = SgKeepOld(name, 25);
+            bool renamed = r == 1;
+            if (!renamed && r != 2) r = SgKeepOld(name, 19);
+            if (r == 2) return false;   // no such save
+            if (r == 1)
+            {
+                sSgReplacedOld = CloudedSaveGuardCore.Bare(name);
+                SbNoteWrite("*" + sSgReplacedOld);   // a quit or crash before the write: the next world says where the old save is
+                // task 0: only a write of this name, or an end with no write, takes it
+                sSgReplacedTask = SaveRun.SepIn(Simulator.CurrentTask.Value) ? Simulator.CurrentTask.Value : 0;
+                return renamed;
+            }
+            // no copy, no delete: the write goes under a new name, which SaveHook tells. A save from another task is refused by its name
+            // mutant: ["no copy still deletes", "return true;   // the old save stays", "return false;"]
+            // mutant: ["a later save writes over the file that has no copy", "SepKept.Keep(name, Sims3.UI.Responder.Instance.OptionsModel.SaveName);   // another task", ";"]
+            if (!SaveRun.SepKeepOld(Simulator.CurrentTask.Value))
+                SepKept.Keep(name, Sims3.UI.Responder.Instance.OptionsModel.SaveName);   // another task
+            return true;   // the old save stays
+        }
+        static int SgKeepOld(string name, int op)
+        {
+            // an older asi has no KeepFrom or op: counts as no copy
+            // mutant: ["a missing native call aborts the save", "catch (Exception) { return -1; }   // older asi", "catch (ResetException) { throw; }"]
+            try { return CloudedIc.KeepFrom(CloudedSaveGuardCore.Bare(name) + ".sims3") == 1 ? CloudedIc.Carry(op, 0, 0) : -1; }
+            catch (ResetException) { throw; }
+            catch (Exception) { return -1; }   // older asi
+        }
+        // the write after a replace: it failed = say where the old save is. Told or done once.
+        // mutant: ["a failed replace is silent", "if (!saved) SgNotice", "if (false) SgNotice"]
+        // Under SaveHook this result is not final (a refused write is retried): SaveHook tells it
+        // mutant: ["a refused inner write is told before the retry", "if (!SaveRun.SepIn(Simulator.CurrentTask.Value) || sSgReplacedTask == 0) ", ""]
+        static uint SgReplaced(uint r, bool travel, string wrote)
+        {
+            if (r == 0 && !travel) SbNoteUnmark(CloudedSaveGuardCore.Bare(wrote));   // any route: an earlier failed save of this name is over
+            if (!SaveRun.SepIn(Simulator.CurrentTask.Value) || sSgReplacedTask == 0) SgReplacedDone(r == 0, travel ? "" : wrote);
+            return r;
+        }
+        // wrote: the finished save's name; "" = not known, takes its own task's mark only; null = the replace's write never comes
+        static void SgReplacedDone(bool saved, string wrote = null)
+        {
+            // mutant: ["another save takes the notice", "sSgReplacedTask != Simulator.CurrentTask.Value)", "false)"]
+        // mutant: ["another save takes a task 0 mark", "wrote != null && !SgSameName(wrote, sSgReplacedOld)", "false"]
+            if (sSgReplacedOld == null) return;
+            if (sSgReplacedTask == 0 ? wrote != null && !SgSameName(wrote, sSgReplacedOld) : sSgReplacedTask != Simulator.CurrentTask.Value) return;
+            if (!saved) SgNotice(CloudedSaveGuardCore.ReplaceFailedNotice(sSgReplacedOld));
+            else SbNoteUnmark(sSgReplacedOld);   // a failed write keeps it: a closing world shows no warning
+            sSgReplacedOld = null;
         }
         // mutant: ["a late owner takes the newer save's paged lots", "if (SbLate() && (SbBusy() || SbLent())) return;", ""]
         static void SgPreEnd(bool saved)
@@ -234,6 +296,11 @@ namespace Ts3Fixes
                 finally
                 {
                     run = SaveRun.SepTake(task);
+                    // EA's delete runs inside SaveOrig: a "No" at "replace?" must not leave the name for a later delete of this task
+                    // mutant: ["a refused replace turns a later delete into a rename", "if (sSgReplaceTask == task) sSgReplaceName = null;", ""]
+                    if (sSgReplaceTask == task) sSgReplaceName = null;
+                    // final here, unless the retry below follows
+                    if (saved || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) SgReplacedDone(saved, "");
                     if (forceSaveAs) typed = m.SaveName;   // the name the player typed, before it is put back
                     // mutant: ["a late owner restores its old name", "if (!SbLate())   // the name", "if (true)   // the name"]
                     if (!SbLate())   // the name is this save's
@@ -250,7 +317,7 @@ namespace Ts3Fixes
                 // mutant: ["a failed copy and write say nothing", "if (!saved && failed && (run == null || !run.sSgKeepOld)) SgNotice(CloudedSaveGuardCore.kSepFailed);", ""]
                 if (!saved && failed && (run == null || !run.sSgKeepOld)) SgNotice(CloudedSaveGuardCore.kSepFailed);
                 // the old file has to stay (kept name, no copy, a failed copy): written under a new name, without asking
-                // mutant: ["a kept file refuses the save", "!run.sSgKeepOld", "true"]
+                // mutant: ["a kept file refuses the save", "SbLate() || run == null || !run.sSgKeepOld", "SbLate() || run == null || true"]
                 // mutant: ["a late owner writes again", "saved || SbLate() ||", "saved ||"]
                 if (saved || SbLate() || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) return saved;
                 // EA writes the loaded save's name unless told to use SaveName
@@ -261,7 +328,7 @@ namespace Ts3Fixes
                 try { missing = SgMissing();   // ours again if nothing is lost by it, else a free name (not EA's test: hooked)
                     name = (SgSameName(from, sSgOursFrom) || SgSameName(from, sSgOurs)) && SgNothingLost(missing) ? sSgOurs : CloudedSaveGuardCore.SepName(from, CnThere); }
                 catch (Exception x) { ShortcutLog("separatesave: ERROR name test threw " + x.GetType().Name); }
-                if (name == null) { SgNotice(CloudedSaveGuardCore.kSepFailed); return false; }
+                if (name == null) { SgReplacedDone(false, ""); SgNotice(CloudedSaveGuardCore.kSepFailed); return false; }
                 // mutant: ["a failed late retry restores its old name", "!saved && !SbLate()) m", "!saved) m"]
                 try
                 {
@@ -271,7 +338,7 @@ namespace Ts3Fixes
                     SbSet(m, name + ".sims3");   // as EA's own Save As sets it
                     saved = SaveOrig(true, false);
                 }
-                finally { SaveRun.SepTake(task); if (!saved && !SbLate()) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
+                finally { SaveRun.SepTake(task); SgReplacedDone(saved, ""); if (!saved && !SbLate()) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
                 ShortcutLog("separatesave: " + (saved ? "written under a new name" : "ERROR not written"));
                 if (saved) { sSgOursFrom = CloudedSaveGuardCore.Bare(from); sSgOurs = name; sSgOursLots = missing.FindAll(SgMissing().Contains); }
                 SgNotice(saved ? CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(SgOutChecked()), name) : CloudedSaveGuardCore.kSepFailed);
@@ -315,7 +382,7 @@ namespace Ts3Fixes
         // EA deletes a save only after the player's yes: from here on that name may be written, also when the file is still there
         public static class DeleteHook
         {
-            public static bool Hook(string name) { SepKept.Agreed(name); if (SgSameName(name, sSgOurs)) sSgOursLots = null; if (SgSameName(name, sSgOursFrom)) sSgOursFrom = null; return Orig(name); }   // agreed: no redirect
+            public static bool Hook(string name) { SepKept.Agreed(name); if (SgSameName(name, sSgOurs)) sSgOursLots = null; if (SgSameName(name, sSgOursFrom)) sSgOursFrom = null; return SgReplaceDelete(name) || Orig(name); }   // agreed: no redirect
             public static bool Orig(string name) { return false; } // GameUtils.DeleteSaveFile(string)
         }
 
@@ -351,6 +418,6 @@ namespace Ts3Fixes
             public static void ErrorHook(uint error) { try { ErrorOrig(error); } finally { sSgUploadFailed = true; SgPassportEnd(); } }
             public static void ErrorOrig(uint error) { } // Passport.OnPassportErrorNotify(uint)
         }
-        static void SgPassportEnd() { if (sSgPassport) SgPreEnd(false); }
+        static void SgPassportEnd() { if (sSgPassport) { SgReplacedDone(false); SgPreEnd(false); } }   // no write follows
     }
 }

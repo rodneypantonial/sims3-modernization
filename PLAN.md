@@ -6068,3 +6068,7 @@ Agent command that ends or polls the visits on an NPC lot is built and selfteste
 - 2026-12-27 separate-save (`bugfix/clouding-separate-save-1227`, NOT RUN, docs/1061): a lot that cannot load keeps the save refused; the separate save under a new name is not written until it can hold the older copy or the shipped lot (`SepFilled`, docs/1061 section 5). SUPERSEDED the same day by copy-first (`bugfix/copy-first-save-1227`, docs/1061 section 1): full copy then write, a new name when no copy is possible.
 
 - 2026-12-27 selftest-limits (`bugfix/selftest-limits-1227`, tooling only, no game run): pr-preflight and cloudedhouseboats self-checks get 180 s (class SLOW), selftest-all's own self-check 420 s (docs/1015 §13).
+
+## Save As keeps the replaced save (2026-12-28)
+bugfix/saveas-keep-old-1228 (docs/1071): native build and selftest green, saveguard, savebarrier, saveaudit, compaction selftests green, Steam 1.67 and EA 1.69 packages registered, not run in game, no queue. Next: restack on the new copy-first head (op 24 conflicts expected), selftest-all, gate, fold after copy-first.
+bugfix/saveas-keep-old-1228 (docs/1071): a written save cancels every note of its name; saveguard and savebarrier selftests green, not run in game.

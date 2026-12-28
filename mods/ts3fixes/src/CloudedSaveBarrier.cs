@@ -22,7 +22,7 @@ using Sims3.SimIFace;
 // mutant: ["travel waits without a ceiling", "return Busy(now) && unchecked(now - since) < kTravelWaitMs;", "return Busy(now);"]
 // mutant: ["travel waits for nobody", "return Busy(now) && unchecked(now - since) < kTravelWaitMs;", "return unchecked(now - since) < kTravelWaitMs;"]
 // mutant: ["inner normal save written", "if (SbBusy() && !mustWrite)", "if (false)"]
-// mutant: ["gate left only without a throw", "SaveGate.Leave(token);", "if (done) SaveGate.Leave(token);"]
+// mutant: ["gate left only without a throw", "SaveGate.Leave(token);\n                // audit F2", "if (done) SaveGate.Leave(token);\n                // audit F2"]
 // mutant: ["settle pass does not refresh", "sSbPassN++; SbAlive();", "sSbPassN++;"]
 // mutant: ["page-in does not refresh", "SbAlive(); if (!sSbPagedIn", "if (!sSbPagedIn"]
 // mutant: ["world quit keeps the gate", "sSbWhy = null; SaveGate.Reset(); ThReset(); }", "sSbWhy = null; }"]
@@ -240,7 +240,44 @@ namespace Ts3Fixes
             catch (Exception) { return false; }
         }
 
-        // mutant: ["a note is told again in every world", "CloudedIc.Carry(kSbNoteOp, 3, 0);", ";"]
+        // docs/1071: a replaced save is the line "*name" until a save of that name is written ("/name" = written, it cancels every
+        // "*name" before it; no file name has either character)
+        static List<string> SbNoteLive(string read)
+        {
+            if (read.EndsWith("\n")) read = read.Substring(0, read.Length - 1);   // an empty line left is a save with no name
+            List<string> live = new List<string>();
+            foreach (string line in read.Split('\n'))
+                if (line.StartsWith("/")) live.RemoveAll(delegate(string l) { return SbNoteMarks(l, line.Substring(1)); });
+                else live.Add(line);
+            return live;
+        }
+        static bool SbNoteMarks(string line, string name) { return string.Equals(line, "*" + name, StringComparison.OrdinalIgnoreCase); }
+
+        // A save of this name was written: its marks go. Alone, the file is deleted. Beside other notes it is cancelled by an added
+        // line; only a long file is rewritten, so none is lost in normal use
+        // shortcut: the native has no atomic rewrite, a crash between its delete and appends loses the other notes; a native op would end that
+        // mutant: ["a written save keeps its note", "if (others.Count == 0 && n", "if (others.Count < 0 && n"]
+        // mutant: ["a written save deletes an earlier note", "if (others.Count == 0 && n < kSbNoteRead)", "if (true)"]
+        // mutant: ["a long note file is never shortened", "n >= kSbNoteRead / 2 && ", "false && "]
+        static void SbNoteUnmark(string name)
+        {
+            try
+            {
+                int n = CloudedIc.Carry(kSbNoteOp, 1, 0);
+                if (n <= 0) return;
+                System.Text.StringBuilder all = new System.Text.StringBuilder();
+                for (int i = 0; i < n; i++) all.Append((char)CloudedIc.Carry(kSbNoteOp, 2, (uint)i));
+                List<string> others = SbNoteLive(all.ToString());
+                if (others.RemoveAll(delegate(string l) { return SbNoteMarks(l, name); }) == 0) return;
+                if (others.Count == 0 && n < kSbNoteRead) CloudedIc.Carry(kSbNoteOp, 3, 0);
+                else if (n >= kSbNoteRead / 2 && n < kSbNoteRead && CloudedIc.Carry(kSbNoteOp, 3, 0) == 1)   // read whole, so safe to rewrite
+                    foreach (string line in others) SbNoteWrite(line);
+                else SbNoteWrite("/" + name);
+            }
+            catch (Exception) { }   // older asi
+        }
+
+        // mutant: ["a note is told again in every world", "CloudedIc.Carry(kSbNoteOp, 3, 0);   // not shown", ";   // not shown"]
         // mutant: ["the note does not name the save", "told += (told.Length == 0 ? \"\" : \", \") + one;", "told = \"a game\";"]
         // mutant: ["a note read in part is deleted", "&& !cut", ""]
         static void SbNoteShow()
@@ -253,15 +290,18 @@ namespace Ts3Fixes
             bool cut = n >= kSbNoteRead;
             string read = all.ToString(), told = "";
             if (cut) read = read.Substring(0, read.LastIndexOf('\n') + 1);   // no half name
-            if (read.EndsWith("\n")) read = read.Substring(0, read.Length - 1);   // an empty line left is a save with no name
-            foreach (string line in read.Split('\n'))
+            List<string> replaced = new List<string>();
+            foreach (string line in SbNoteLive(read))
             {
+                if (line.StartsWith("*")) { replaced.Add(line.Substring(1)); continue; }
                 string name = line.EndsWith(".sims3") ? line.Substring(0, line.Length - 6) : line;
                 string one = name.Length == 0 ? "a new game" : "\"" + name + "\"";
                 if (told.Contains(one)) continue;
                 told += (told.Length == 0 ? "" : ", ") + one;
             }
-            if (SgNotice(kSbNoted + told + (cut ? " and more, listed in ts3native\\save-lost.txt" : "") + ". What you did since the save before is not in it.") && !cut)
+            bool shown = told.Length == 0 || SgNotice(kSbNoted + told + (cut ? " and more, listed in ts3native\\save-lost.txt" : "") + ". What you did since the save before is not in it.");
+            foreach (string old in replaced) shown &= SgNotice(CloudedSaveGuardCore.ReplaceFailedNotice(old));
+            if (shown && !cut)
                 CloudedIc.Carry(kSbNoteOp, 3, 0);   // not shown, or not all of it: kept for the next world
         }
 
@@ -300,6 +340,7 @@ namespace Ts3Fixes
             if (unchecked(now - sSbIdleAt) <= (up ? SaveGate.kUploadMs : SaveGate.kStaleMs)) return;
             // Reset first: nobody stamped the gate all this time (a live save under it would), so a save left under it is dead too
             sSbIdle = false; sSbDead = false; SaveGate.Reset(); SaveThaw(); sSbSwept++;
+            sSgReplacedTask = 0; SgReplacedDone(false);   // replaced and never written: say where the old save is
             if (sSgPassport || sSgPrePaged.Count > 0) SgPreEnd(false);   // a replace whose save never came: its lots may go out again
             string l = "save-barrier: thawed, its owner is gone why=" + sSbWhy + " n=" + sSbSwept;
             ShortcutLog(l); DiagLine(l);

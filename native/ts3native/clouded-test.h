@@ -1297,6 +1297,54 @@ static void TestClouded() {
                             got_n = 0, q = ClReadAll(got, &got_n);  // read back: the copy holds the old save
                             assert(q && got_n == 8 && !memcmp(q, "old save", 8)), free(q), RemoveTree(g_swKeepDst);
                         }
+                        {   // op 25 (docs/1071): the replaced save is renamed, not copied; temporary folders only
+                            wchar_t root[MAX_PATH], ksrc[MAX_PATH], w[MAX_PATH], kept[MAX_PATH], was[MAX_PATH];
+                            _snwprintf_s(root, MAX_PATH, _TRUNCATE, L"%sts3native\\lw\\clouded\\", tmp);
+                            auto there = [](const wchar_t* p) { return GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES; };
+                            auto holds = [](const wchar_t* dir) {
+                                wchar_t f[MAX_PATH];
+                                _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", dir);
+                                DWORD n = 0;
+                                u8* d = ClReadAll(f, &n);
+                                const bool ok = d && n == 8 && !memcmp(d, "old save", 8);
+                                return free(d), ok;
+                            };
+                            auto make = [&](const wchar_t* name) {
+                                wcscpy_s(g_swKeepName, name);
+                                _snwprintf_s(ksrc, MAX_PATH, _TRUNCATE, L"%s\\%s", sd, name), _snwprintf_s(w, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", ksrc);
+                                assert(CreateDirectoryW(ksrc, NULL) && ClWriteAll(w, "old save", 8));
+                            };
+                            const wchar_t* const odd = L"My s\x00e4ve \x65e5.sims3";  // spaces and non-ASCII letters; through the op itself
+                            make(odd), wcscpy_s(was, g_clRoot), wcscpy_s(g_clRoot, root);
+                            assert(ClCarryImpl(25, 0) == 1 && !g_swKeepName[0] && !there(ksrc) && wcsstr(g_swKeepDst, L".sims3.keep-") && holds(g_swKeepDst));
+                            wcscpy_s(g_clRoot, was), RemoveTree(g_swKeepDst);
+                            wcscpy_s(g_swKeepName, L"gone.sims3"), g_swKeepDst[0] = 0;  // target missing: nothing made
+                            assert(SwKeepNow(root, true) == 2 && !g_swKeepDst[0]);
+                            make(L"busy.sims3");  // a file of the save is open: no rename, the full copy op 19 still works
+                            HANDLE lk = CreateFileW(w, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+                            assert(lk != INVALID_HANDLE_VALUE && SwKeepNow(root, true) == -1 && holds(ksrc) && !there(g_swKeepDst));
+                            wcscpy_s(g_swKeepName, L"busy.sims3");
+                            assert(SwKeepNow(root) == 1 && holds(ksrc) && holds(g_swKeepDst)), CloseHandle(lk), RemoveTree(g_swKeepDst), RemoveTree(ksrc);
+                            const SYSTEMTIME mt = {2026, 12, 2, 23, 4, 5, 6, 0};
+                            make(L"twice.sims3");  // the .keep name is taken, even by a whole copy: the next one
+                            assert(SwKeepCopy(kn, mt, true) == 1), wcscpy_s(kept, g_swKeepDst);
+                            assert(SwKeepCopy(kn, mt, true, true) == 1 && EndsWithI(g_swKeepDst, L"-2") && !there(ksrc) && holds(kept) && holds(g_swKeepDst));
+                            make(L"twice.sims3");
+                            for (int i = 3; i <= 9; i++) {
+                                wchar_t taken[MAX_PATH];
+                                _snwprintf_s(taken, MAX_PATH, _TRUNCATE, L"%s.keep-20261223-040506-%d", ksrc, i);
+                                assert(CreateDirectoryW(taken, NULL));
+                            }
+                            assert(SwKeepCopy(kn, mt, true, true) == -1 && holds(ksrc));  // every name of this second taken: the save stays
+                            RemoveTree(ksrc);
+                            wchar_t longName[MAX_PATH];  // the .keep name would pass MAX_PATH: refused, the save stays
+                            const int len = 245 - (int)wcslen(sd) - 1;
+                            assert(len > 10 && len < 255);
+                            for (int i = 0; i < len; i++) longName[i] = L'a';
+                            wcscpy_s(longName + len - 6, MAX_PATH - len + 6, L".sims3");
+                            make(longName), g_swKeepDst[0] = 0;
+                            assert(SwKeepNow(root, true) == -1 && holds(ksrc) && !g_swKeepDst[0]), RemoveTree(ksrc);
+                        }
                         {   // op 24, the lost-save note: two names, read back after, delete; the folder missing, the file locked or too big
                             wchar_t user[MAX_PATH], root[MAX_PATH], dir[MAX_PATH], note[MAX_PATH];
                             _snwprintf_s(user, MAX_PATH, _TRUNCATE, L"%slost", tmp), _snwprintf_s(root, MAX_PATH, _TRUNCATE, L"%s\\ts3native\\lw\\clouded\\", user);
@@ -1338,7 +1386,7 @@ static void TestClouded() {
                     {   // strict arm: a failed copy refuses the save before the write; strict off writes as before
                         wchar_t xd[MAX_PATH];
                         _snwprintf_s(xd, MAX_PATH, _TRUNCATE, L"%s\\x.dat", sv);
-                        auto oldIs = [&](const char* want) { DWORD ln = 0; u8* q = ClReadAll(kn, &ln); const bool ok = q && ln == strlen(want) && !memcmp(q, want, ln); free(q); return ok; };
+                        auto oldIs = [&](const char* want) { DWORD longName = 0; u8* q = ClReadAll(kn, &longName); const bool ok = q && longName == strlen(want) && !memcmp(q, want, longName); free(q); return ok; };
                         assert(CreateDirectoryW(sv, NULL) && ClWriteAll(kn, "old save", 8) && ClWriteAll(xd, "x", 1));
                         to = kn, put = "new save";
                         const int ref0 = g_swKeepRefused;

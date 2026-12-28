@@ -1628,7 +1628,7 @@ static void TestMonoJit() {
     assert(!ApplyMonoJit(L"Z:\\no-such-dir\\none.ini") && !C.jitOn && !g_ilpPost);
     wchar_t ini[MAX_PATH + 32];
     GetTempPathW(MAX_PATH, ini);
-    wcscat_s(ini, L"monojit-test.ini");
+    swprintf_s(ini + wcslen(ini), _countof(ini) - wcslen(ini), L"monojit-test-%lu.ini", GetCurrentProcessId());  // per process: worktrees run selftests at once
     WritePrivateProfileStringW(L"MonoJit", L"Enabled", L"1", ini);
     assert(!ApplyMonoJit(ini) && !C.jitOn && !g_ilpPost);  // the selftest exe is not Steam 1.67
     WritePrivateProfileStringW(L"MonoJit", L"Mode", L"3", ini);
@@ -2232,7 +2232,7 @@ static void TestMonoJit() {
             {  // the ini path: on, the KB / slot caps (a quarter of the region / table), the budget clamp, the delay
                 wchar_t cwIni[MAX_PATH];
                 GetTempPathW(MAX_PATH, cwIni);
-                wcscat_s(cwIni, L"ts3native-selftest-cloudwarm.ini");
+                swprintf_s(cwIni + wcslen(cwIni), _countof(cwIni) - wcslen(cwIni), L"ts3native-selftest-cloudwarm-%lu.ini", GetCurrentProcessId());
                 FILE* fi = NULL;
                 assert(!_wfopen_s(&fi, cwIni, L"w") && fi);
                 fputs("[MonoJit]\nCloudWarm=1\nCloudWarmKB=999999\nCloudWarmSlots=999999\nCloudWarmUs=1\nCloudWarmDelayMs=250\n", fi);

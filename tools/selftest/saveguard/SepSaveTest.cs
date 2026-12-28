@@ -36,10 +36,10 @@ namespace Ts3Fixes
         // EA's SaveFileNameExists: the listed names lose their extension, the asked name does not
         public static bool Exists(string n) { return Files.ContainsKey(n.ToLower()); }
         public static int Asked;
-        public static bool DeleteFails;
+        public static bool DeleteFails, No;   // No: at "replace?"
         public static bool Delete(string n) { return !DeleteFails && Files.Remove(Bare(n)); }
         // EA: exists, "replace?" (yes), DeleteSaveFile
-        static void Ask(bool there, string n) { if (there) { Asked++; Fixes.DeleteHook.Hook(n); } if (AfterAsk != null) AfterAsk(); }
+        static void Ask(bool there, string n) { if (there) { Asked++; if (!No) Fixes.DeleteHook.Hook(n); } if (AfterAsk != null) AfterAsk(); }
         static string Ext(string n) { return n.EndsWith(".sims3", StringComparison.OrdinalIgnoreCase) ? n : n + ".sims3"; }
         public static bool Sync(bool force, bool saveAs)
         {
@@ -67,7 +67,8 @@ namespace Ts3Fixes
         static string sSbWhy, sNotice;
         static int sSbPassN, sScLots, sReclouded, sFails, sN;
         static List<ulong> sOut = new List<ulong>();
-        static bool CbLive() { return true; }
+        static bool sLive = true;
+        static bool CbLive() { return sLive; }
         static bool SbBusy() { return sBusy; } static string SgSaveKind() { return "save"; }
         // the claim region itself is DisposeSpread.cs's (run.ts): owned at every SaveOrig as the worker sees it, given back on every exit
         public static void AtSaveOrig() { ObjectGuid me = Simulator.CurrentTask; Simulator.CurrentTask = new ObjectGuid { Value = 999 }; Ok(SbLent(), "SaveName is owned while EA saves"); Simulator.CurrentTask = me; }
@@ -81,12 +82,26 @@ namespace Ts3Fixes
         static List<ulong> SgOut() { return new List<ulong>(sOut); }
         static class CloudedIc   // the native copy: Saves\<name> to <name>.keep-*
         {
-            public static int Copies; public static bool Fail; public static string From, Bytes; public static Action OnCarry;
+            public static int Copies; public static bool Fail, RenameFail, Missing; public static string From, Bytes, Note = "", Line = ""; public static Action OnCarry;
             public static int KeepFrom(string n) { From = n; return 1; }
             public static int Carry(int op, uint a, uint b)
             {
-                string k = From.ToLower().Replace(".sims3", "");
+                if (Missing) throw new MissingMethodException();
+                if (op == 24)   // save-lost.txt
+                {
+                    if (a == 0) { Line += (char)b; if (b == '\n') { Note += Line; Line = ""; } return 1; }
+                    if (a == 1) return Note.Length;
+                    if (a == 2) return Note[(int)b];
+                    Note = ""; return 1;
+                }
+                string k = From.ToLower(); if (k.EndsWith(".sims3")) k = k.Substring(0, k.Length - 6);
                 if (OnCarry != null) OnCarry();
+                if (op == 25)   // the rename: no second file
+                {
+                    if (!SepWorld.Files.ContainsKey(k)) return 2;   // as native: absent from Saves is 2, before any rename
+                    if (RenameFail) return -1;
+                    SepWorld.Files[k + ".keep"] = SepWorld.Files[k]; SepWorld.Files.Remove(k); return 1;
+                }
                 if (Fail) return -1;
                 if (!SepWorld.Files.ContainsKey(k)) return 2;
                 Bytes = SepWorld.Files[k]; Copies++; return 1;
@@ -115,9 +130,46 @@ namespace Ts3Fixes
         }
         static void Ok(bool ok, string n) { sN++; if (!ok) { sFails++; Console.WriteLine("FAIL sepsave: " + n); } }
         static OptionsModel M { get { return Sims3.UI.Responder.Instance.OptionsModel; } }
+        static void ReplaceKeepsOld()
+        {
+            ulong t0 = Simulator.CurrentTask.Value;
+            Func<bool> saveAs = delegate { bool ok = SepWorld.Save(true); SepWorld.WriteFails = CloudedIc.RenameFail = false; return ok; };
+            New(""); CloudedIc.Copies = 0; Ok(saveAs() && SepWorld.Files["old.keep"] == "old" && SepWorld.Files["old"] == "new" && CloudedIc.Copies == 0 && sNotice == null, "replace: the old save is renamed, not deleted");
+            string atWrite = null; New(""); SepWorld.InSync = delegate { }; SepWorld.AfterWrite = delegate { atWrite = CloudedIc.Note; };
+            Ok(saveAs() && atWrite == "*Old\n" && CloudedIc.Note == "", "replace: the note is there until the write has succeeded"); SepWorld.AfterWrite = null;
+            New(""); CloudedIc.Note = "Town\n"; Ok(saveAs() && CloudedIc.Note == "Town\n*Old\n/Old\n", "replace: an earlier lost save keeps its note");
+            New(""); SepWorld.WriteFails = true; saveAs(); Ok(CloudedIc.Note == "*Old\n", "replace, not written: the note stays");
+            SgReplaced(1, false, "Old.sims3"); Ok(CloudedIc.Note == "*Old\n", "failed plain save: the note stays");
+            SgReplaced(0, false, "old.sims3"); Ok(CloudedIc.Note == "", "failed then written plain save: no note");
+            CloudedIc.Note = "*Other\n"; for (int i = 0; i < 100; i++) { CloudedIc.Note += "*Old\n"; SbNoteUnmark("Old"); Ok(CloudedIc.Note.Length < 600, "note file stays small"); }
+            Ok(string.Join(",", SbNoteLive(CloudedIc.Note).ToArray()) == "*Other", "only the other name is told");
+            CloudedIc.Note = "*Old\n" + new string('x', 1019) + "\n"; SbNoteUnmark("Old"); Ok(CloudedIc.Note.EndsWith("/Old\n") && CloudedIc.Note.Length > 1024, "a full read may hide notes: no delete");
+            New(""); SepWorld.WriteFails = true; Ok(!saveAs() && SepWorld.Files["old.keep"] == "old" && sNotice.Contains("Old.sims3.keep-"), "replace, write fails: the notice says where the old save is");
+            New(""); CloudedIc.RenameFail = true; CloudedIc.Fail = false; CloudedIc.Copies = 0; Ok(saveAs() && CloudedIc.Copies == 1 && CloudedIc.Bytes == "old" && sNotice == null, "replace, rename fails: a full copy");
+            New(""); CloudedIc.RenameFail = true; Ok(saveAs() && SepWorld.Files["old"] == "old" && SepWorld.Files["old - separate"] == "new" && sNotice.Contains("Old - separate"), "replace, no copy either: no delete, written under a new name");
+            New(""); CloudedIc.RenameFail = true; SepWorld.Live(); CloudedIc.RenameFail = false; Ok(SepWorld.Files["old"] == "old" && SepWorld.Files["old - separate"] == "new" && sNotice.Contains("Old - separate"), "new town, no copy: the same");
+            New(""); CloudedIc.Missing = true; Ok(saveAs() && SepWorld.Files["old"] == "old" && SepWorld.Files["old - separate"] == "new", "older asi: the save goes through, the old one stays");
+            CloudedIc.Missing = false;
+            New(""); Simulator.CurrentTask.Value = 41; SbClaim(); SbDrop(); sLive = false; Ok(SgBeforeDelete("Old") && sNotice == kSbLaterLost, "a dropped Save As with CbLive false: no delete, told");
+            sLive = true; SbRelease(true); Simulator.CurrentTask.Value = t0;
+            New(""); ulong t = Simulator.CurrentTask.Value; SaveRun.SepBegin(t); SgBeforeDelete("Old"); DeleteHook.Hook("Old");
+            Simulator.CurrentTask.Value++; SgReplacedDone(false); SgReplacedDone(true); Ok(sNotice == null, "another task's save neither takes nor clears the notice");
+            Simulator.CurrentTask.Value = t; SgReplacedDone(false); Ok(sNotice != null && sNotice.Contains("keep-"), "the owner's result is told"); SaveRun.SepTake(t);
+            New(""); SgBeforeDelete("Old"); DeleteHook.Hook("Old"); SgReplaced(0, false, "Other.sims3"); SgReplacedDone(true, ""); Ok(CloudedIc.Note == "*Old\n" && sNotice == null, "a task 0 mark survives another save's finish");
+            SgReplaced(0, true, "Old.sims3"); Ok(CloudedIc.Note == "*Old\n" && sNotice == null, "a travel save of the name takes neither mark nor note");
+            SgReplaced(1, false, "Old.sims3"); Ok(sNotice != null && sNotice.Contains("keep-"), "a task 0 mark: its own failed write is told");
+            New(""); SepWorld.Upload = false; new PassportEndHook().EndHook(); Ok(sNotice != null && sNotice.Contains("keep-"), "passport replaced, no upload: told where the old save is");
+            New(""); SgBeforeDelete("Old"); DeleteHook.Hook("Old"); SbSweep(0); SbSweep(120000); Ok(sNotice != null && sNotice.Contains("keep-"), "replaced and never written: the sweep tells");
+            New(""); SgBeforeDelete("Old"); Simulator.CurrentTask.Value++; DeleteHook.Hook("Old"); Ok(!SepWorld.Files.ContainsKey("old.keep") && !SepWorld.Files.ContainsKey("old"), "the menu's delete stays a delete");
+            New(""); SepWorld.No = true; SepWorld.Save(true); SepWorld.No = false; DeleteHook.Hook("Old"); Ok(!SepWorld.Files.ContainsKey("old.keep") && !SepWorld.Files.ContainsKey("old"), "after No at replace?, a later delete stays a delete");
+            New(""); SgBeforeDelete("Old"); DeleteHook.Hook("Mine"); Ok(!SepWorld.Files.ContainsKey("mine.keep") && !SepWorld.Files.ContainsKey("mine"), "another name is deleted");
+            New(""); t = Simulator.CurrentTask.Value; SaveRun.SepBegin(t); SgBeforeDelete("Old"); DeleteHook.Hook("Old");
+            Ok(SgReplaced(11, false, "Old") == 11 && sNotice == null, "under SaveHook the inner result is not told"); SaveRun.SepTake(t); SgReplacedDone(true);
+            New(""); SgBeforeDelete("Old"); DeleteHook.Hook("Old"); Ok(SgReplaced(11, false, "Old") == 11 && sNotice.Contains("keep-"), "a later task's refused write says it too");
+        }
         static void New(string why)
         {
-            SgSepReset(); SaveRun.MoveReset(); CloudedIc.Fail = true; sSgOutKept.Clear(); sSgCopyTold.Clear(); sOut.Clear(); sBusy = sThrow = sSaveBarrier = false; sReclouded = 0; sNotice = null; sSbWhy = null;
+            CloudedIc.Note = ""; SgSepReset(); SaveRun.MoveReset(); CloudedIc.Fail = true; sSgOutKept.Clear(); sSgCopyTold.Clear(); sOut.Clear(); sBusy = sThrow = sSaveBarrier = false; sReclouded = 0; sNotice = null; sSbWhy = null;
             SepWorld.Asked = 0; SepWorld.Files.Clear(); SepWorld.Files["old"] = "old"; SepWorld.Files["mine"] = "old"; SepWorld.Typed = "Old"; SepWorld.Upload = true; SepWorld.PreThrow = false; SepWorld.AnyWay = true; M.SaveName = "";
             SepWorld.AfterAsk = delegate { sBusy = sThrow = false; sOut.Clear(); };   // the reason is gone at the write: the lot loads on retry
             if (why == "lot" || why == "lot stays") sOut.Add(9);
@@ -274,6 +326,7 @@ namespace Ts3Fixes
             New(""); SepWorld.Upload = true; new PassportEndHook().EndHook(); PassportErrorHook.ErrorHook(1); SgBeforeDelete("Old"); SbSweep(0); SbSweep(60001); Ok(!sSaveBarrier, "sweep: after a failed upload, EA's field still set, a dead freeze thaws in a minute");
             New(""); SepWorld.Upload = true; new PassportEndHook().EndHook(); SbSweep(0); SbSweep(120000); Ok(sSaveBarrier, "sweep: an upload after a failed one counts again");
             New("lot"); SepWorld.Live(); sSgPrePaged.Add(5); SgSepReset(); Ok(sSgPrePaged.Count == 0 && SbHead("Old") == 0, "world quit clears the lots and the kept names");
+            ReplaceKeepsOld();
             // the kept name remembers the player's SaveName, not the temporary one another task has in it
             New("lot"); M.SaveName = "mine.sims3"; Simulator.CurrentTask.Value = 5; bool theirs = SbClaim(); SbSet(M, "temp.sims3"); Simulator.CurrentTask.Value = 6;
             Ok(theirs && SgKeepName("Old") && SepKept.Restore("Old") == "mine.sims3", "kept under an owned SaveName: the player's own is remembered, got " + SepKept.Restore("Old")); SbRestore();
