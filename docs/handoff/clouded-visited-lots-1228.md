@@ -442,7 +442,7 @@ Next: repros and queue from the job table of agent 16, build and register the pa
 ## Handoff, agent 19 (2026-12-28): queue A written, queue B not started (context cap)
 
 - Queue A: `tools/harness/queues/clouded-visited-lots-1228a.json`, repros `visited-lots-townie-sv`, `visited-lots-child-sv`, `visited-lots-census-bp`, all
-  written by `tools/harness/gen/visited-lots-1228.mjs` (edit that file, then rerun it). Dry run exit 0. No game run.
+  written by a generator that has since been removed (stale): edit the JSON by hand. Dry run exit 0. No game run.
 - The smoke is two jobs because one `check` covers all marks and two Sims can have homes far apart. The child job requires `via=fade`; that a
   child cannot be far-taken is [inferred]. The townie job accepts any `via=`.
 - Both smoke jobs use the first game of Sunset Valley, where every lot is loaded, so no page-in is needed before `put`. Before `check` the camera goes
@@ -516,7 +516,7 @@ ts3-rule-reviewer on 6a5b95e738..HEAD. No runs of this agent are alive.
   read from `Instantiator` directly, so `patches` cannot set it.
 - Agent 16's "variant package" plan is dropped. Set `clouded-visited-lots-1228c` (package from 45bcefd4de; asi and ini same files as 1228b)
   is pinned by the three queues; dry runs exit 0.
-- `gen/visited-lots-1228.mjs` is behind the committed repros and queues (hand edits since); do not rerun it without porting them.
+- The generator `gen/visited-lots-1228.mjs` was removed (behind the committed repros and queues): edit the JSON by hand.
 - Open: selftest-all, gate, chain cvl-a-1228-r2. Dry run prints J (two HOLLOW rows of the last chain, caused by the switch being off).
 
 ## 12-29: audit fixes (queues 1228a/1228b)
