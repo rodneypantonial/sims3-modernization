@@ -120,3 +120,10 @@ Open, in order:
   (auto-repin skips a queue that also pins the follow-up-fold set). Other pins had commits and matching hashes.
 - `queue.ts --dry-run` now exits 2 for a gateBranch queue with a compiled pin that no row gives a commit (`noCommit`, gate-stamp.ts). Needs a short review.
 - Not pushed. The gate must pass again on the new head before the chain starts (the old stamp's builds.json has no `-h` row).
+
+## EA 1.69 (branch feature/far-events-npcparty-ea-1228, 2026-12-28)
+Base 7d7aef9436. `ts3fixes.package.far-events-npcparty-1227-g-ea169` and `ts3agent.package.far-events-npcparty-1227-h-ea169`
+built against `game-copy/assemblies-ea169`; refs-resolve-check 0 unresolved (Ts3Fixes, Ts3Agent, Ts3AgentPlugin with
+Ts3Agent.dll on `--game`) [verified]. All 105 ts3fixes InternalCall names are in the `follow-up-fold-1224-ea169` asi
+[verified by string scan]. Queue `far-events-npcparty-smoke-ea169` (repro `far-events-npcparty-ea169-sv` = Steam steps with
+save `Repro-FevNpcEa169`; unseen repro shared, it saves nothing), dry run exit 0, NOT RUN. Gate not run, not pushed.
