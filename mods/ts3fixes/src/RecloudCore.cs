@@ -681,6 +681,37 @@ namespace Ts3Fixes
             return next;
         }
 
+        // docs/12387: a per-root breadth-first walk that can pause after any node (one MoveNext = one node), so the sliced and the
+        // one-call walk are the same code and visit in the same order. node returns false = stop the walk (refused).
+        public delegate bool WalkNode<T>(T item, Queue<T> more);
+        public static IEnumerator<bool> RootWalk<T>(IList<T> seeds, WalkNode<T> node)
+        {
+            foreach (T seed in seeds)
+            {
+                Queue<T> q = new Queue<T>();
+                q.Enqueue(seed);
+                while (q.Count > 0)
+                {
+                    if (!node(q.Dequeue(), q)) yield break;
+                    yield return true;
+                }
+            }
+        }
+
+        // true = the walk is done; false = the budget is used, resume in a later step (at least one node a call)
+        public static bool WalkStep(IEnumerator<bool> walk, long untilUs, NowUs nowUs)
+        {
+            while (walk.MoveNext()) if (nowUs() >= untilUs) return false;
+            return true;
+        }
+
+        // null = what the sliced walk read still holds; else what changed (the take-out aborts, the lot untouched)
+        public static string WalkStale(long genThen, long genNow, long simsThen, long simsNow)
+        {
+            if (genNow == 0 || genNow != genThen) return "a refusal input";
+            return simsNow != simsThen ? "the Sim descriptions" : null;
+        }
+
         // the stage line of RcSliceEnd (what the 173.8 ms tick was spent on); static = "deferred" (scan resumes in slices) or "sync"
         public static string EndLine(ulong lot, double ringMs, double bornMs, double staticMs, bool deferred, double tokMs, double restMs)
         {

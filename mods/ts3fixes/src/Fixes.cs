@@ -2579,6 +2579,7 @@ namespace Ts3Fixes
                 case "farrebuildunseen": return Instantiator.kFarRebuildUnseen;  // FarSimRebuild.cs
                 case "clouddesimwake": return Instantiator.kCloudedDesimWake;  // FarSimRebuild.cs
                 case "cloudedrecloudroutewait": return Instantiator.kCloudedRecloudRouteWait;  // CloudedRecloud.cs
+                case "cloudedrecloudidsslice": return Instantiator.kCloudedRecloudIdsSlice;  // CloudedRecloud.cs
                 case "clouddesimtied": return Instantiator.kCloudedDesimTied;  // FarSimRebuild.cs
                 case "desimrefs": return Instantiator.kDesimRefs;  // DesimRefs.cs: removed NPC bodies leave EA's exited situations and ownerless wish timers
                 case "desimsitkeep": return Instantiator.kDesimSitKeep;  // DesimRefs.cs: an NPC in a running party or welcome wagon keeps its body

@@ -1800,6 +1800,15 @@ namespace Ts3Fixes
                     else { sFpoUs = CbNowUs(); yield return false; }   // the freeze cap does not run while the test holds
                 }
             }
+            // docs/12387: the catalogue walk of the frozen lot in slices, before the one-step commit (off: whole, inside CiOutGate)
+            CiWalk ci = null;
+            if (stepped && why == null && CiOn() && ShortcutOn("cloudedrecloudidsslice"))
+            {
+                RcStage("ids-walk");
+                long ciGen = RcGen(id), ciSims = CiSimStamp();
+                ci = new CiWalk(lot); ci.Gen = ciGen; ci.Sims = ciSims;
+                while (!ci.Step(CbNowUs() + RecloudCore.kSliceBudgetUs)) yield return false;   // a household arrival or a save ends the freeze here
+            }
             if (stepped && why == null)
             {
                 yield return true;   // F step 5 ends here; the rest (gates, native begin, seed, write, detach) is one step: the native write is S7
@@ -1819,6 +1828,17 @@ namespace Ts3Fixes
                     if (st != null) { ans[0] = st; yield break; }
                     why = RtNpcHold(lot);   // an NPC that set off during the sliced job: no cancel, the lot is given up for this round
                 }
+                if (ci != null)   // the census is the same (above): then the rest the sliced catalogue walk rests on
+                {
+                    string cs = RecloudCore.WalkStale(ci.Gen, RcGen(id), ci.Sims, CiSimStamp());
+                    if (cs != null)
+                    {
+                        c[kRcRefused]++;
+                        string cl = "recloud refused lot=0x" + id.ToString("X16") + ": ids walk stale, " + cs + " changed since it began (retry)";
+                        DiagLine(cl);
+                        ans[0] = "recloud: " + cl; yield break;
+                    }
+                }
                 if (why == null) FpoGlobalRelease(id, true);
             }
             if (stepped && why == null) why = FlRefusal(lot);   // docs/1002 G6: sim time passed over the frozen steps; a festival window, kick or notice that opened meanwhile keeps the lot
@@ -1826,7 +1846,7 @@ namespace Ts3Fixes
             if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen);   // docs/2016: no yield from here to the write; asks only what came since the first answer
             if (why == null && (why = RcTaskRefusal(id, kinds, sHsKeepPort.ContainsKey(id) ? rkKept : null)) != null) c[kRcTask]++;   // same step as OutBegin / OutWrite
             if (why == null) why = RhRecloudGate(lot);   // docs/370 sec. 159 (G5): refusal + job detach before any rabbit hole is destroyed (a refused later step: the parked jobs rebind in RhTick)
-            if (why == null) { RcStage("ids-release"); why = CiOutGate(lot); }   // docs/370 §65.1: catalogue release last, all-or-nothing
+            if (why == null) { RcStage("ids-release"); why = CiOutGate(lot, ci); }   // docs/370 §65.1: catalogue release last, all-or-nothing
             if (why != null)
             {
                 c[kRcRefused]++;
@@ -2094,7 +2114,10 @@ namespace Ts3Fixes
                     GameObject g = RcObj(o);
                     if (g == null) { s.Gone++; continue; } // went with its parent
                     if (fz) FpoOwnNote(g);
+                    long d0 = CbNowUs(); int gc0 = GC.CollectionCount(0);
                     try { g.Destroy(); s.Destroyed++; } catch (Exception x) { DiagLine("recloud: drop " + o.ToString("X16") + " Destroy threw " + x.GetType().Name); }
+                    long du = CbNowUs() - d0;   // docs/12387: one Destroy took 1.27 s once; name it and say whether a GC ran inside
+                    if (du > 50000) DiagLine("recloud: slow destroy " + o.ToString("X16") + " " + g.GetType().FullName + " i=" + i + " ms=" + du / 1000 + " gc=" + (GC.CollectionCount(0) - gc0));
                     continue;
                 }
                 // docs/376 §11.10: native-only objects by id, EA's ScriptObject.Destroy native pair (one a parent took is gone: no-op);

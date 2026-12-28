@@ -372,11 +372,12 @@ namespace Ts3Fixes
 
         // re-cloud page-out gate (docs/370 §65.1): walk every description for outside references to the lot's objects, then
         // CiRelease. Null = go (released refs reattach at this lot's page-in); else the refusal. Off: null, no walk.
-        static string CiOutGate(Lot lot)
+        static string CiOutGate(Lot lot, CiWalk w)
         {
             if (!CiOn()) return null;
-            string refuse;
-            List<string> hits = CiWalkHits(lot, out refuse);
+            if (w == null) { w = new CiWalk(lot); w.Step(long.MaxValue); }   // no sliced walk: the whole walk in this step
+            string refuse = w.Refuse;
+            List<string> hits = w.Hits;
             if (refuse != null) { sCiRefused++; CbDiag("clouded-ids: refused lot=0x" + lot.LotId.ToString("X16") + " " + refuse); return refuse; }
             string st = CiStaticScan(lot, null);
             if (st != null) { sCiRefused++; CbDiag("clouded-ids: refused lot=0x" + lot.LotId.ToString("X16") + " " + st); return st; }
@@ -503,44 +504,73 @@ namespace Ts3Fixes
         // "Type.field" of every reference from a description (depth 4, BCL collections keep their holder's key) to a non-Sim
         // object on the lot or to a CareerLocation of one. A household / selected / unknown-scope description holding one refuses
         // (household untouched); past the node cap refuses (incomplete = never a silent accept).
-        static List<string> CiWalkHits(Lot lot, out string refuse)
+        // docs/12387: resumable (RecloudCore.RootWalk, one root per description). Only the keys are kept: CiRelease reads the
+        // careers and urns it writes again at the commit, so a slice never leaves a stale object to write to.
+        sealed class CiWalk
         {
-            refuse = null;
-            List<string> hits = new List<string>();
-            Dictionary<object, bool> seen = new Dictionary<object, bool>(new RcByRef());
-            List<object> kids = new List<object>();
-            int nodes = 0; long reads = 0, t0 = CbNowUs();
-            try {
-            foreach (SimDescription d in SimDescription.GetSimDescriptionsInWorld())
+            public readonly List<string> Hits = new List<string>();
+            public string Refuse;
+            public long Gen, Sims;   // the change stamps at the start (CiWalkStale)
+            readonly Dictionary<object, bool> seen = new Dictionary<object, bool>(new RcByRef());
+            readonly List<object> kids = new List<object>();
+            readonly Lot lot;
+            readonly IEnumerator<bool> it;
+            readonly Dictionary<ulong, bool> keep;   // RkKeptRef reads a static: another op between two slices must not change it
+            int nodes, steps; long reads, us, maxUs;
+
+            public CiWalk(Lot l)
             {
-                if (d == null) continue;
-                bool player = CiPlayer(d);
-                Queue<object[]> q = new Queue<object[]>();
-                q.Enqueue(new object[] { d, 0, "SimDescription" });
-                while (q.Count > 0)
+                lot = l; keep = sRkKeep;
+                List<object[]> seeds = new List<object[]>();
+                foreach (SimDescription d in SimDescription.GetSimDescriptionsInWorld())
+                    if (d != null) seeds.Add(new object[] { d, 0, "SimDescription", CiPlayer(d) });
+                it = RecloudCore.RootWalk<object[]>(seeds, Node);
+            }
+
+            // true = done (hits or a refusal); a throw refuses
+            public bool Step(long untilUs)
+            {
+                long t0 = CbNowUs(); bool done = true;
+                Dictionary<ulong, bool> was = sRkKeep; sRkKeep = keep;
+                try { done = RecloudCore.WalkStep(it, untilUs, CbNowUs); }
+                catch (Exception x) { Refuse = "reference walk threw " + x.GetType().Name + " (unknown scope)"; }
+                finally
                 {
-                    if (++nodes > 200000) { refuse = "reference walk incomplete (node cap)"; return hits; }
-                    object[] e = q.Dequeue();
-                    object o = e[0]; int depth = (int)e[1]; string via = (string)e[2];
-                    if (depth >= 4 || RecloudCore.Leaf(o)) continue;
-                    if (o is Array) { if (!RecloudCore.Children(o, kids, 100000)) { refuse = "reference walk incomplete (array)"; return hits; } foreach (object v in kids) CiStep(lot, v, depth, via, player, hits, seen, q, ref refuse); }
-                    else
-                    {
-                        CiWalkType wt = CiWalkTypeOf(o.GetType());
-                        for (int k = 0; k < wt.Fields.Length; k++)
-                        {
-                            object v = null;
-                            try { v = wt.Fields[k].GetValue(o); } catch (Exception) { }
-                            reads++;
-                            CiStep(lot, v, depth, wt.Bcl ? via : wt.Keys[k], player, hits, seen, q, ref refuse);
-                        }
-                    }
-                    if (refuse != null) return hits;
+                    sRkKeep = was;
+                    long u = CbNowUs() - t0; us += u; steps++; if (u > maxUs) maxUs = u;
                 }
+                if (done) { CiCost("ciwalk", lot, nodes, reads, us); DiagLine("clouded-ids: walk lot=0x" + lot.LotId.ToString("X16") + " steps=" + steps + " max-step-ms=" + (maxUs / 1000.0).ToString("F1")); }
+                return done;
             }
-            return hits;
+
+            bool Node(object[] e, Queue<object[]> q)
+            {
+                if (++nodes > 200000) { Refuse = "reference walk incomplete (node cap)"; return false; }
+                object o = e[0]; int depth = (int)e[1]; string via = (string)e[2]; bool player = (bool)e[3];
+                if (depth >= 4 || RecloudCore.Leaf(o)) return true;
+                if (o is Array) { if (!RecloudCore.Children(o, kids, 100000)) { Refuse = "reference walk incomplete (array)"; return false; } foreach (object v in kids) CiStep(lot, v, depth, via, player, Hits, seen, q, ref Refuse); }
+                else
+                {
+                    CiWalkType wt = CiWalkTypeOf(o.GetType());
+                    for (int k = 0; k < wt.Fields.Length; k++)
+                    {
+                        object v = null;
+                        try { v = wt.Fields[k].GetValue(o); } catch (Exception) { }
+                        reads++;
+                        CiStep(lot, v, depth, wt.Bcl ? via : wt.Keys[k], player, Hits, seen, q, ref Refuse);
+                    }
+                }
+                return Refuse == null;
             }
-            finally { CiCost("ciwalk", lot, nodes, reads, CbNowUs() - t0); }
+        }
+
+        // which Sim descriptions exist (a birth, death or new NPC between two slices)
+        static long CiSimStamp()
+        {
+            long n = 0, set = 0;
+            foreach (SimDescription d in SimDescription.GetSimDescriptionsInWorld())
+                if (d != null) { n++; unchecked { set += RecloudTriggerCore.Mix(4, (long)d.SimDescriptionId); } }
+            return RecloudTriggerCore.Mix(n, set);
         }
 
         // docs/389 S3 row 14: per type once: the walked fields (RecloudCore.Fields minus those whose declared type only holds
@@ -592,7 +622,7 @@ namespace Ts3Fixes
             if (step == CloudedIdentityCore.kStepHit) { if (!hits.Contains(key)) hits.Add(key); return; }
             if (g != null || v is Lot || v is SimDescription || v is Household || seen.ContainsKey(v)) return;   // other roots walk themselves
             if (!v.GetType().IsValueType) seen[v] = true;
-            q.Enqueue(new object[] { v, depth + 1, key });
+            q.Enqueue(new object[] { v, depth + 1, key, player });
         }
 
         static ICollection<string> CiLiveCustom()
