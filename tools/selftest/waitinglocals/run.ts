@@ -145,11 +145,15 @@ if (back.length) fail('a fixed sleeping frame holds an unsaveable value again:\n
       methodLocals(m).forEach((t, i) => at('local ' + i, t));
       at('signature', m.id.slice(m.id.indexOf('(')));
       // `this` is not listed: a hook runs on the game's Route object, the declared class is only in the method reference
+      // one call site each: a second one plans twice and leaves the first token held
+      const names = callSites(a, m).map((c) => c.calleeName);
+      for (const one of ['BuBeginKey', 'UnBeginKey', 'UnAfterKey', 'UnProbe', 'PlanToPointRadialRange'])
+        if (names.filter((x) => x === one).length > 1) bad.push(`${m.id}: calls ${one} more than once`);
       // stack values count only below a call that can sleep (as waiting-hook-locals inspect)
       for (const c of callSites(a, m)) if (/Orig$/.test(c.calleeName) || /Simulator::Sleep\(/.test(c.callee) || canSleep.some((x) => c.callee.startsWith(x.id))) c.stack.slice(0, Math.max(0, c.stack.length - c.consumed)).forEach((t) => at('stack', t));
     }
   }
-  if (bad.length) fail('a type of ours in a route plan frame that can sleep:\n' + [...new Set(bad)].join('\n'));
+  if (bad.length) fail('a type of ours in a route plan frame that can sleep, or a doubled call:\n' + [...new Set(bad)].join('\n'));
 }
 if (real.violations.length) fail('new save-unsafe hook frame(s) (fix, or allow-list with a proof in waiting-hooks.txt):\n' + real.violations.join('\n'));
 

@@ -428,7 +428,8 @@ namespace Ts3Fixes
         {
             snapPos = snapFwd = default(Vector3); snapSetFwd = snapFade = false; snapName = snapTag = 0;
             bool here, noClip, optObjects, optOverride, optChecks;
-            if (!BuRestPre(sim, kt, out here, out noClip, out optObjects, out optOverride, out optChecks)) return BlockedUseCore.kKeep;
+            RoutePlanResult saved;
+            if (!BuRestPre(sim, kt, out here, out noClip, out optObjects, out optOverride, out optChecks, out saved)) return BlockedUseCore.kKeep;
             RoutePlanResult pr = default(RoutePlanResult);
             if (here)
             {
@@ -441,6 +442,7 @@ namespace Ts3Fixes
                     r.SetOption(Route.RouteOption.PassThroughObjects, optObjects);
                     r.SetOption(Route.RouteOption.UserOverrideSlotObstruction, optOverride);
                     r.SetOption(Route.RouteOption.DoSlotObstructionChecksUserOverride, optChecks);
+                    r.PlanResult = saved;  // else the game walks the through-objects plan with no remembered way out
                     return BlockedUseCore.kKeep;
                 }
             }
@@ -448,9 +450,10 @@ namespace Ts3Fixes
         }
 
         // False: keep at once. Never sleeps.
-        static bool BuRestPre(Sim sim, long kt, out bool here, out bool noClip, out bool optObjects, out bool optOverride, out bool optChecks)
+        static bool BuRestPre(Sim sim, long kt, out bool here, out bool noClip, out bool optObjects, out bool optOverride, out bool optChecks, out RoutePlanResult saved)
         {
             here = noClip = optObjects = optOverride = optChecks = false;
+            saved = default(RoutePlanResult);
             BuCase k = SaveHold.Get<BuCase>(kt);
             if (k == null) return false;
             GameObject obj = k.Obj;
@@ -458,6 +461,7 @@ namespace Ts3Fixes
             if (sim.HasBeenDestroyed || sim.HasExitReason()) return false;  // cancelled or gone during a grace: the game's failure, no clip
             noClip = k.Assist != null && !k.Assist.ClipWalk;  // reachplay's slots (crib, a jig): the goal repair only, a normal walk
             optObjects = k.OptObjects; optOverride = k.OptOverride; optChecks = k.OptChecks;
+            saved = k.Saved;
             return true;
         }
 
