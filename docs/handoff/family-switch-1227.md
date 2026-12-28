@@ -14,8 +14,11 @@ State: code, offline test and EA 1.69 package (not registered). No game run, gat
 | Still out, No, Edit Town | ExitEditTown returns false: EA shows the panel again, current family stays |
 | Still out, No, picker | Play not run, arrows back on |
 | World quitting | no dialog, no switch |
-| Save started during the wait (Edit Town) | stay |
-| Caller that cannot sleep | EA's switch, unasked; no player action gets there (proof under "For the fourth review") |
+| Save started during the wait (Edit Town) | waited out; stuck 10 min: copy of the loaded save, warning, switch |
+| Caller that cannot sleep | moved to a task; if that fails, a body is placed and the switch goes on, unasked |
+| Question dialog fails | warning, switch goes on |
+| Our step throws | a body is placed, copy if the lot is out, warning, switch goes on (not after a No) |
+| No member can be given a Sim (all dead, never selectable or unbuildable) | notification, current family stays |
 
 Paths: Edit Town `SwitchToClick` + `EditTownModel.ExitEditTown` (CloudedFamilySwitch.cs); picker `PlayExisting` (CloudedPlayPick.cs,
 ceiling was 60 s then play, now 20 s then ask). Decisions: CloudedPlayPickCore.cs, test `tools/selftest/playpick/run.ts`.
