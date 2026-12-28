@@ -1801,6 +1801,21 @@ namespace Ts3Fixes
                 return false;
             }
 
+            // Apart from UfArrive, as UfPreAsk: true = the start needs no verdict or has a good one.
+            bool UfArriveAsk(Sim sim, Lot sl, Vector3 start)
+            {
+                int[] c = PatchCounters();
+                RouteProfile prof = ProfileOf(sim);
+                if (!prof.Ok) { UfRj(339); return false; }
+                if (sl != null && !sl.IsWorldLot)
+                {
+                    bool? sv = UfVerdict(sim, sl, prof, start);
+                    if (sv == false) { c[320]++; return false; }
+                    if (!sv.HasValue) { c[326]++; sUfFill = new UfFill { Route = this, StartLot = sl, Start = start, Prof = prof }; return false; }
+                }
+                return true;
+            }
+
             // §3.6 D-arrive (switch unseenfbarrive): the Sim is unseen, the goal is in view. Hold for the walk to H (the first unseen
             // street point from the goal towards the Sim), place the Sim at H facing the goal, then the real plan H -> goal: the
             // player sees it walk in. Proofs for the skipped leg: same colour start / H / goal, and a start on a lot has a verdict.
@@ -1811,15 +1826,8 @@ namespace Ts3Fixes
                 if (dist < UfPreCore.kSplitMinDistM) return UfRj(329);
                 if (!UfFollows()) return UfRj(336);
                 if (!MayYield()) return UfRj(337);
-                RouteProfile prof = ProfileOf(sim);
                 Lot sl = sim.LotCurrent;
-                if (!prof.Ok) return UfRj(339);
-                if (sl != null && !sl.IsWorldLot)
-                {
-                    bool? sv = UfVerdict(sim, sl, prof, start);
-                    if (sv == false) { c[320]++; return 0; }
-                    if (!sv.HasValue) { c[326]++; sUfFill = new UfFill { Route = this, StartLot = sl, Start = start, Prof = prof }; return 0; }
-                }
+                if (!UfArriveAsk(sim, sl, start)) return 0;
                 Vector3 h;
                 if (!UfColourA(start, sl) || UfColourB(dest, LotManager.GetLotAtPoint(dest)) != 1) { c[320]++; return UfRj(338); }
                 if (!UfHandOff(dest, start, dist, out h)) { c[320]++; return 0; }
