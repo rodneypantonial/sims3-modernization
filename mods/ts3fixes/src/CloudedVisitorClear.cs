@@ -297,6 +297,7 @@ namespace Ts3Fixes
                     if (dist > best) { best = dist; far = l; }
                 }
                 if (far == null) return "visitorclear put: REFUSED no loaded far lot";
+                Sim spare = null;   // a pet with no relationship: taken only if no pet has one
                 SortedDictionary<string, int> skips = new SortedDictionary<string, int>(StringComparer.Ordinal);
                 foreach (Sim s in all)
                 {
@@ -304,25 +305,30 @@ namespace Ts3Fixes
                     if (VcPlayer(s) || !Core.BedKeep(DsPlayer(s.SimDescription))) continue;
                     if (!VcKindIs(s, kind) || (kind != "role" && UdOdd(s, carriers))) continue;
                     string skip = VcPutSkip(s, far);
+                    if (skip == CloudedVisitorCheckCore.kIdentityOnly) { if (spare == null) spare = s; continue; }
                     if (skip != null)
                     {
                         int had; skips.TryGetValue(skip, out had); skips[skip] = had + 1;
                         if (had < 10) DiagLine("visitorclear put: skip sim=" + RcSimName(s) + " why=" + skip);
                         continue;
                     }
-                    if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions();
-                    s.SetPosition(far.EntryPoint());
-                    if (s.LotCurrent != far) return "visitorclear put: REFUSED the Sim did not arrive lot=0x" + far.LotId.ToString("X16");
-                    sVcPut[far.LotId] = true; sVcPutSim = s.SimDescription.SimDescriptionId;
-                    string line = "visitorclear put: " + kind + " sim=" + RcSimName(s) + " lot=0x" + far.LotId.ToString("X16");
-                    DiagLine(line);
-                    return line;
+                    return VcMove(s, far, kind, "");
                 }
+                if (spare != null) return VcMove(spare, far, kind, " " + CloudedVisitorCheckCore.kIdentityOnly);
                 string left = "";
                 foreach (KeyValuePair<string, int> k in skips) left += " " + k.Key + "=" + k.Value;
                 return VcSay("visitorclear put: REFUSED no NPC of kind " + kind + " skipped" + (left.Length == 0 ? " none" : left));
             }
             catch (Exception x) { return "visitorclear put: REFUSED threw " + x.GetType().Name; }
+        }
+
+        static string VcMove(Sim s, Lot far, string kind, string note)
+        {
+            if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions();
+            s.SetPosition(far.EntryPoint());
+            if (s.LotCurrent != far) return "visitorclear put: REFUSED the Sim did not arrive lot=0x" + far.LotId.ToString("X16");
+            sVcPut[far.LotId] = true; sVcPutSim = s.SimDescription.SimDescriptionId;
+            return VcSay("visitorclear put: " + kind + " sim=" + RcSimName(s) + " lot=0x" + far.LotId.ToString("X16") + note);
         }
 
         // The household test of this feature: CqHousehold (CloudedScope.cs, docs/12392 1.2).

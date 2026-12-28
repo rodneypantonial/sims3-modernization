@@ -5,9 +5,12 @@ namespace Ts3Fixes
     public static class CloudedVisitorCheckCore
     {
         // why a candidate is not put, null = it may go. Without a bed or a relationship the later check would compare nothing.
-        public static string PutSkip(bool homeIsTarget, bool homeOut, int beds, int rels)
+        // A pet (horse, stray) owns no bed: none is asked for, and one without a relationship is taken only if no other has one.
+        public const string kIdentityOnly = "identity-only";
+        public static string PutSkip(bool homeIsTarget, bool homeOut, int beds, int rels, bool pet)
         {
             if (homeIsTarget) return "home-is-target";
+            if (pet) return rels <= 0 ? kIdentityOnly : null;
             if (homeOut) return "home-lot-out";
             if (beds <= 0) return "no-bed";
             return rels <= 0 ? "no-relationship" : null;
@@ -27,10 +30,17 @@ namespace Ts3Fixes
             return Near(now, left - away, kMinutesTol) ? kMatch : kDiffers;
         }
 
-        // an expired moodlet is not compared; nothing compared of a kind that was marked = no proof
-        public static bool Ok(int marks, int ids, int beds, int rels, int moods, int bad)
+        // one mark: a human without a compared bed, relationship or moodlet proves nothing (an expired moodlet is not compared);
+        // a pet may have nothing but its identity
+        public static bool Hollow(bool pet, int beds, int rels, int moods) { return !pet && (beds <= 0 || rels <= 0 || moods <= 0); }
+        static string Count(bool pet, int n, string none) { return pet && n <= 0 ? "n/a (" + none + ")" : n.ToString(); }
+        public static string Compared(bool pet, int beds, int rels, int moods)
         {
-            return marks > 0 && ids > 0 && beds > 0 && rels > 0 && moods > 0 && bad == 0;
+            return "identity=1 beds=" + Count(pet, beds, "pet") + " relationships=" + Count(pet, rels, "pet has none") + " moodlets=" + moods;
+        }
+        public static bool Ok(int marks, int ids, int hollow, int bad)
+        {
+            return marks > 0 && ids > 0 && hollow == 0 && bad == 0;
         }
 
         // one reason per kept lot. scan: what the last scan said (null = nothing yet, "" = ready), blocker: why a visitor may not leave,
@@ -61,9 +71,16 @@ namespace Ts3Fixes
         // mutant: ["away time ignored", "Near(now, left - away, kMinutesTol)", "Near(now, left, kMinutesTol)"]
         // mutant: ["no marks pass", "marks > 0 && ", ""]
         // mutant: ["no identity passes", "ids > 0 && ", ""]
-        // mutant: ["no bed compared passes", "beds > 0 && ", ""]
-        // mutant: ["no relationship compared passes", "rels > 0 && ", ""]
-        // mutant: ["no moodlet compared passes", "moods > 0 && ", ""]
+        // mutant: ["pet needs a bed", "if (pet) return rels <= 0 ? kIdentityOnly : null;", ""]
+        // mutant: ["pet without a relationship not put off", "rels <= 0 ? kIdentityOnly : null", "null"]
+        // mutant: ["every pet put off", "rels <= 0 ? kIdentityOnly : null", "kIdentityOnly"]
+        // mutant: ["no bed compared passes", "beds <= 0 || ", ""]
+        // mutant: ["no relationship compared passes", "rels <= 0 || moods", "moods"]
+        // mutant: ["no moodlet compared passes", " || moods <= 0", ""]
+        // mutant: ["pet held to the human rule", "!pet && (", "("]
+        // mutant: ["hollow mark passes", "hollow == 0 && ", ""]
+        // mutant: ["human called n/a", "pet && n <= 0", "n <= 0"]
+        // mutant: ["pet count hidden", "pet && n <= 0", "pet"]
         // mutant: ["difference passes", " && bad == 0", ""]
         // mutant: ["no scan gets a reason", "if (scan == null) return \"none\";", ""]
         // mutant: ["blocker dropped", "if (scan == \"occupied\" && blocker != null) return \"occupied:\" + blocker;", ""]

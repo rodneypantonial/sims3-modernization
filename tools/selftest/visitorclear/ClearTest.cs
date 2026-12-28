@@ -50,16 +50,20 @@ class ClearTest
         Is("bed-keep", C.BedKeep(false) && !C.BedKeep(true));
         Is("lot-out", C.LotOut(true, true) && !C.LotOut(true, false) && !C.LotOut(false, true));
         // test ops: put (home is the target, home out, beds, relationships)
-        Is("put ok", K.PutSkip(false, false, 1, 1) == null);
-        Is("put skips", K.PutSkip(true, true, 0, 0) == "home-is-target" && K.PutSkip(false, true, 0, 0) == "home-lot-out" && K.PutSkip(false, false, 0, 1) == "no-bed" && K.PutSkip(false, false, 1, 0) == "no-relationship");
+        Is("put ok", K.PutSkip(false, false, 1, 1, false) == null);
+        Is("put skips", K.PutSkip(true, true, 0, 0, false) == "home-is-target" && K.PutSkip(false, true, 0, 0, false) == "home-lot-out" && K.PutSkip(false, false, 0, 1, false) == "no-bed" && K.PutSkip(false, false, 1, 0, false) == "no-relationship");
+        Is("put pet", K.PutSkip(false, false, 0, 1, true) == null && K.PutSkip(false, true, 0, 1, true) == null && K.PutSkip(false, false, 0, 0, true) == K.kIdentityOnly && K.PutSkip(true, false, 0, 1, true) == "home-is-target");
         // check: one item, then a moodlet (there, left at the mark, now, minutes away), then the final word
         Is("same", K.Same(true, true) == K.kMatch && K.Same(true, false) == K.kDiffers && K.Same(false, true) == K.kMissing);
         Is("near", K.Near(10, 15, 5) && K.Near(15, 10, 5) && !K.Near(10, 16, 5) && !K.Near(16, 10, 5));
         Is("untimed", K.Moodlet(true, -1, -1, 500) == K.kMatch && K.Moodlet(false, -1, 0, 500) == K.kMissing && K.Moodlet(true, -1, 100, 0) == K.kDiffers);
         Is("timed", K.Moodlet(true, 2880, 2380, 500) == K.kMatch && K.Moodlet(true, 2880, 2880, 500) == K.kDiffers && K.Moodlet(false, 2880, 0, 500) == K.kMissing);
         Is("ran out", K.Moodlet(false, 100, 0, 500) == K.kExpired);
-        Is("check ok", K.Ok(1, 1, 1, 1, 1, 0) && !K.Ok(1, 1, 1, 1, 1, 1));
-        Is("check empty", !K.Ok(0, 1, 1, 1, 1, 0) && !K.Ok(1, 0, 1, 1, 1, 0) && !K.Ok(1, 1, 0, 1, 1, 0) && !K.Ok(1, 1, 1, 0, 1, 0) && !K.Ok(1, 1, 1, 1, 0, 0));
+        Is("check ok", K.Ok(1, 1, 0, 0) && !K.Ok(1, 1, 0, 1) && !K.Ok(1, 1, 1, 0));
+        Is("check empty", !K.Ok(0, 1, 0, 0) && !K.Ok(1, 0, 0, 0));
+        Is("human hollow", !K.Hollow(false, 1, 1, 1) && K.Hollow(false, 0, 1, 1) && K.Hollow(false, 1, 0, 1) && K.Hollow(false, 1, 1, 0) && !K.Hollow(true, 0, 0, 0));
+        Is("compared pet", K.Compared(true, 0, 0, 0) == "identity=1 beds=n/a (pet) relationships=n/a (pet has none) moodlets=0" && K.Compared(true, 0, 3, 2) == "identity=1 beds=n/a (pet) relationships=3 moodlets=2" && K.Compared(true, 1, 3, 2).Contains("beds=1 "));
+        Is("compared human", K.Compared(false, 0, 0, 0) == "identity=1 beds=0 relationships=0 moodlets=0");
         // census
         Is("reason", K.Reason(null, null, "x") == "none" && K.Reason("occupied", "tied", "x") == "occupied:tied" && K.Reason("near", null, "x") == "near" && K.Reason("wait", null, null) == "wait");
         Is("reason answer", K.Reason("wait", null, "x") == "refused:x" && K.Reason("", null, "x") == "refused:x" && K.Reason("", null, null) == "ready");

@@ -33,7 +33,7 @@ namespace Ts3Fixes
 
         sealed class VcMark
         {
-            public SimDescription D; public Sim Body; public ulong Id, Hh, Home; public int Loads; public float At;
+            public bool Pet; public SimDescription D; public Sim Body; public ulong Id, Hh, Home; public int Loads; public float At;
             public List<KeyValuePair<ObjectGuid, int>> Beds; public Dictionary<ulong, float> Rels; public Dictionary<BuffNames, float> Moods = new Dictionary<BuffNames, float>();
         }
         static readonly Dictionary<ulong, VcMark> sVcMarks = new Dictionary<ulong, VcMark>();
@@ -60,11 +60,12 @@ namespace Ts3Fixes
         }
         static bool VcLotOutNow(ulong id) { return CbIndex(id) >= 0 || RcIsOut(id); }
 
+        static ulong VcHhId(SimDescription d) { return d.Household == null ? 0 : d.Household.HouseholdId; }
         static string VcPutSkip(Sim s, Lot target)
         {
             Lot home = s.LotHome;
             bool gone = home != null && VcLotOutNow(home.LotId);
-            return VK.PutSkip(home == target, gone, gone ? 0 : VcBedsOf(s).Count, VcRelsOf(s.SimDescription).Count);
+            return VK.PutSkip(home == target, gone, gone ? 0 : VcBedsOf(s).Count, VcRelsOf(s.SimDescription).Count, !s.SimDescription.IsHuman);
         }
 
         static string VcSay(string s) { DiagLine(s); return s; }
@@ -81,7 +82,7 @@ namespace Ts3Fixes
                 if (FnrFindBuff(FarBuffCore.kCarry, out timed) && FnrBuff(s, timed) == null) s.BuffManager.AddElement(timed, 2880f, Origin.None);
                 foreach (BuffNames b in new BuffNames[] { BuffNames.WishHappiness, BuffNames.CleanSheets }) if (FnrBuff(s, b) == null && s.BuffManager.AddElement(b, -1f, Origin.None)) break;
                 VcMark m = new VcMark();
-                m.D = d; m.Body = s; m.Id = sVcPutSim; m.Hh = d.Household.HouseholdId; m.Home = s.LotHome == null ? 0 : s.LotHome.LotId;
+                m.D = d; m.Body = s; m.Id = sVcPutSim; m.Hh = VcHhId(d); m.Pet = !d.IsHuman; m.Home = s.LotHome == null ? 0 : s.LotHome.LotId;
                 m.Loads = sVcLoads; m.At = SimClock.ElapsedTime(TimeUnit.Minutes); m.Beds = VcBedsOf(s); m.Rels = VcRelsOf(d);
                 List<FbRec> carried = FbRead(s, true);
                 if (carried != null) foreach (FbRec r in carried) m.Moods[r.B.Guid] = r.Left;
@@ -100,7 +101,7 @@ namespace Ts3Fixes
         static string VcCheckNow()
         {
             if (sVcMarks.Count == 0) return VcSay("visitorclear check: FAIL no marks (memory only: none made, or lost with the process)");
-            int ids = 0, beds = 0, rels = 0, moods = 0, bad = 0, loads = 0;
+            int ids = 0, beds = 0, rels = 0, moods = 0, bad = 0, loads = 0, hollow = 0, humans = 0;
             try
             {
                 Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>();
@@ -110,7 +111,9 @@ namespace Ts3Fixes
                     loads = Math.Max(loads, since);
                     SimDescription d = SimDescription.Find(m.Id);
                     ids++;
-                    bad += VcItem("identity", VK.Same(d != null, d != null && (since > 0 || d == m.D) && d.Household != null && d.Household.HouseholdId == m.Hh), "id=" + m.Id);
+                    if (!m.Pet) humans++;
+                    int beds0 = beds, rels0 = rels, moods0 = moods;
+                    bad += VcItem("identity", VK.Same(d != null, d != null && (since > 0 || d == m.D) && VcHhId(d) == m.Hh), "id=" + m.Id);
                     if (d == null) continue;
                     int bodies = 0;
                     foreach (Sim o in all) if (o != null && !o.HasBeenDestroyed && o.SimDescription != null && o.SimDescription.SimDescriptionId == m.Id) bodies++;
@@ -141,11 +144,13 @@ namespace Ts3Fixes
                         if (v != VK.kExpired) moods++;
                         bad += VcItem("moodlet", v, "name=" + b.Key + " was=" + b.Value + " now=" + (now == null ? "-" : now.TimeoutCount.ToString()) + " away-min=" + away);
                     }
+                    if (VK.Hollow(m.Pet, beds - beds0, rels - rels0, moods - moods0)) hollow++;
+                    DiagLine("visitorclear check: compared id=" + m.Id + " " + VK.Compared(m.Pet, beds - beds0, rels - rels0, moods - moods0));
                 }
             }
             catch (Exception x) { bad++; DiagLine("visitorclear check: threw " + x.GetType().Name); }
-            return VcSay("visitorclear check: " + (VK.Ok(sVcMarks.Count, ids, beds, rels, moods, bad) ? "OK" : "FAIL") + " marks=" + sVcMarks.Count + " loads-since-mark=" + loads
-                + " identities=" + ids + " beds=" + beds + " relationships=" + rels + " moodlets=" + moods + " bad=" + bad);
+            return VcSay("visitorclear check: " + (VK.Ok(sVcMarks.Count, ids, hollow, bad) ? "OK" : "FAIL") + " marks=" + sVcMarks.Count + " loads-since-mark=" + loads
+                + " identities=" + ids + " beds=" + (humans == 0 && ids > 0 && beds == 0 ? "n/a (pet)" : beds.ToString()) + " relationships=" + rels + " moodlets=" + moods + " bad=" + bad);
         }
 
         static string VcCensus()
