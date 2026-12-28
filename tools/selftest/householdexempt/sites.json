@@ -661,6 +661,7 @@
  {"file":"CloudedOtherSims.cs","text":"return OtherSimsCore.LotMayClear(holders, hold, household);","cls":"read","test":"othersims (docs/12392 2: type, far and lot tests, no Sim is changed here)"},
  {"file":"CloudedOtherSimsTied.cs","text":"if (HhLinkedNpc(s, s.CurrentInteraction) || FqOppTie(Household.ActiveHousehold, s) || UdTied(s)) return OsHold(OtherSimsCore.kTied, \"not built\");","cls":"read","test":"othersims (docs/12392 6: a tie only holds, nothing leaves)"},
  {"file":"CloudedScope.cs","text":"return CloudScopeCore.Household(code);","cls":"exempt","test":"cloudscope: the household test for clouding, one case per row of docs/12392 1.2"},
+ {"file":"CloudedScope.cs","text":"return CloudScopeCore.Household(code);","cls":"exempt","test":"cloudscope: the household test for clouding, one case per row of docs/12392 1.2"},
  {"file":"CloudedScope.cs","text":"Household act = Household.ActiveHousehold;","cls":"exempt","test":"cloudscope: the household test for clouding, one case per row of docs/12392 1.2"},
  {"file":"CloudedScope.cs","text":"bool selected = s != null && (s == PlumbBob.SelectedActor || (d != null && s.IsSelectable));","cls":"exempt","test":"cloudscope: the household test for clouding, one case per row of docs/12392 1.2"},
  {"file":"CloudedScope.cs","text":"if (!live || act == null || selected || d == null)","cls":"exempt","test":"cloudscope: the household test for clouding, one case per row of docs/12392 1.2"},
