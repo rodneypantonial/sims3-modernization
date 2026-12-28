@@ -127,6 +127,7 @@ namespace Ts3Fixes
         // sSgWrite = the checks are judging a save's write: they refuse nothing, every damaged lot goes to SgKeepWrite's copy lists
         public bool sSgWrite;
         public string sSgSimOut;   // SbNewName: who could not be put back; SaveHook tells it with the new name
+        public bool sSgWarned;   // this run's write already told the player a Sim may be missing
         static readonly Dictionary<ulong, SaveRun> sSeps = new Dictionary<ulong, SaveRun>();
         public static void SepBegin(ulong task) { sSeps[task] = new SaveRun(); }
         public void SepJoin(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { sSgKeepOld = r.sSgKeepOld; sSgCopyHeld = r.sSgCopyHeld; sSgNewName = r.sSgNewName; sSgFresh = r.sSgFresh; sSgCopied = r.sSgCopied; sSgSaid = r.sSgSaid; sSeps[task] = this; } }
@@ -305,6 +306,7 @@ namespace Ts3Fixes
         }
         public static string CopyNotice(string lots) { return "These lots could not be loaded back completely: " + lots + ". A full copy of your save was made first."; }
         public static string RestoredSaveNotice(string lots, bool copy) { return "These lots were restored from an older saved version: " + lots + ". Recent changes on them may be missing." + (copy ? " A full copy of your save was made first." : ""); }
+        public static string SimStays(string who) { return who + " could not be put back in the world. Nobody was removed."; }
         public static string CopyNewNameNotice(string lots, string name) { return (lots.Length == 0 ? "" : "These lots could not be loaded back completely: " + lots + ". ") + "Your earlier save was not changed. The game was saved as \"" + name + "\" and you are now playing that save."; }
         public static string SepOutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again to retry."; }
         public static string SepKeptNotice(string name, string lots) { return "The save \"" + name + "\" was not replaced: " + (lots == null ? "the lots could not be checked or another save is running" : "these lots could not be loaded back: " + lots) + ". It was not deleted."; }

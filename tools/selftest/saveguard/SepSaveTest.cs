@@ -30,7 +30,7 @@ namespace Ts3Fixes
         public static Dictionary<string, string> Files = new Dictionary<string, string>();
         public static string Typed, Forced;
         public static bool WriteFails, NewFails; public static bool Upload, PreThrow, AnyWay;   // AnyWay: every later rule of SbRun would write
-        public static bool SimTold;
+        public static bool SimTold, Found;
         public static Action AfterAsk, AfterWrite, InSync;
         public static bool Full;   // a write under a free name fails too
         public static bool Disk;   // every write fails on EA's own error; the copy before it was made
@@ -142,6 +142,7 @@ namespace Ts3Fixes
             if (r != 0) return r;
             if (sKind == CloudedSaveGuardCore.kMove) SaveRun.Cur.MoveBegin(Simulator.CurrentTask.Value);   // as SbRun; the hook has to clear it
             if (SepWorld.SimTold) SaveRun.Cur.sSgSimOut = "Ann";   // as SbNewName
+            if (SepWorld.Found) SaveRun.Cur.sSgWarned = true;   // as SbRun's "saved anyway" warning
             if (SepWorld.AnyWay) return NewNameWrite(delegate
             {
                 SepWorld.Writes.Add(CloudedSaveGuardCore.Bare(name));
@@ -288,6 +289,10 @@ namespace Ts3Fixes
             Ok(!SepWorld.Save(true) && Kept && sNotice.Contains(CloudedSaveGuardCore.kSepFailed) && M.SaveName == "mine.sims3", "no new name, no copy, no setting aside: not written over");
             run(true, false); SepWorld.SimTold = true; sNotice = null; bool saved = SepWorld.Save(true); SepWorld.SimTold = false;
             Ok(!saved && Kept && sNotice.Contains("Ann could not be put back in the world. Nobody was removed.") && sNotice.Contains(CloudedSaveGuardCore.kSepFailed), "nowhere to go with a Sim not put back: both told, got " + sNotice);
+            run(false, false); SepWorld.SimTold = true; sNotice = null; saved = SepWorld.Save(true); SepWorld.SimTold = false;
+            Ok(saved && sNotice.Contains("Ann could not be put back in the world. Nobody was removed."), "written over with a Sim not put back: told, got " + sNotice);
+            run(false, false); SepWorld.SimTold = SepWorld.Found = true; sNotice = null; saved = SepWorld.Save(true); SepWorld.SimTold = SepWorld.Found = false;
+            Ok(saved && !sNotice.Contains("Nobody was removed"), "written over after the warning: no second Sim text, got " + sNotice);
             run(true, false);
             sCanList = true; sListed = 0;
             Ok(!SepWorld.Save(true) && Kept && sListed == 1 && !sNotice.Contains(CloudedSaveGuardCore.kSepFailed) && M.SaveName == "mine.sims3", "no new name, no copy, no setting aside: listed for a new name, no failure beside it");
@@ -384,6 +389,8 @@ namespace Ts3Fixes
             Ok(told && sNotice == one, "a Sim and the new name: one notice, got " + sNotice);
             load("save"); SepWorld.SimTold = true; sOut.Add(9); sNotice = null; told = SepWorld.Save(false); SepWorld.SimTold = false; sOut.Clear();
             Ok(told && sNotice != null && sNotice.StartsWith("Ann could not be put back") && sNotice.Contains("could not be loaded back completely") && sNotice.Contains("saved as \"Old - separate\""), "a Sim, a lot out and the new name: all told, got " + sNotice);
+            load("save"); SepWorld.SimTold = SepWorld.Found = true; SepWorld.Locked = true; SepWorld.AnyWay = true; sNotice = null; told = SepWorld.Save(false); SepWorld.SimTold = SepWorld.Found = false;
+            Ok(told && sNotice == CloudedSaveGuardCore.CopyNewNameNotice("", "Old - separate"), "a retry that warned: only the new name, got " + sNotice);
             load(CloudedSaveGuardCore.kMove); SepWorld.SimTold = true; sNotice = null; told = SepWorld.Save(false); SepWorld.SimTold = false;
             Ok(told && sNotice == one && !SaveRun.MoveTake(Simulator.CurrentTask.Value), "town move with a Sim not put back: one notice and it goes on, got " + sNotice);
             SepWorld.Locked = SepWorld.Full = SepWorld.Disk = false; SepWorld.Race = 0; sKind = "save"; SaveRun.Cur = new SaveRun(); Sims3.Gameplay.GameStates.LoadFileName = null; New("");

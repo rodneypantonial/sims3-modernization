@@ -354,7 +354,14 @@ namespace Ts3Fixes
                 // the old file has to stay (kept name, no copy, a failed copy): written under a new name, without asking
                 // mutant: ["a kept file refuses the save", "SbLate() || run == null || !run.sSgKeepOld", "SbLate() || run == null || true"]
                 // mutant: ["a late owner writes again", "saved || SbLate() ||", "saved ||"]
-                if (saved || SbLate() || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.WorldMoveRequested ? GameStates.MovingWorldName : null)) return saved;
+                if (saved || SbLate() || run == null || !run.sSgKeepOld) return saved;
+                // no new name can follow a world change: a Sim not put back is still told
+                // mutant: ["a world change drops the Sim", "if (run.sSgSimOut != null) SgNotice(Cl", "if (false) SgNotice(Cl"]
+                if (CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.WorldMoveRequested ? GameStates.MovingWorldName : null))
+                {
+                    if (run.sSgSimOut != null) SgNotice(CloudedSaveGuardCore.SimStays(run.sSgSimOut));
+                    return saved;
+                }
                 // EA writes the loaded save's name unless told to use SaveName
                 // mutant: ["save as names the new file after the old one", "forceSaveAs && !string.IsNullOrEmpty(typed) ? typed :", ""]
                 string from = forceSaveAs && !string.IsNullOrEmpty(typed) ? typed :
@@ -368,6 +375,7 @@ namespace Ts3Fixes
                 if (run.sSgTaken && fresh != null) tried.Add(fresh);
                 // mutant: ["our own refused save is written again", "bool reuse = !SgSameName(fresh, sSgOurs) && !SgSameName(from, sSgOurs);", "bool reuse = true;"]
                 bool reuse = !SgSameName(fresh, sSgOurs) && !SgSameName(from, sSgOurs);
+                SaveRun second = null;
                 // shortcut: 3 taken names in a row give up; SepName itself has 99
                 // mutant: ["one taken name ends the retry", "i < 3; i++)", "i < 1; i++)"]
                 for (int i = 0; i < 3; i++)
@@ -377,7 +385,6 @@ namespace Ts3Fixes
                         name = reuse && (SgSameName(from, sSgOursFrom) || SgSameName(from, sSgOurs)) && SgNothingLost(missing) ? sSgOurs : CloudedSaveGuardCore.SepName(from, n => CnThere(n) || tried.Contains(n)); }
                     catch (Exception x) { ShortcutLog("separatesave: ERROR name test threw " + x.GetType().Name); }
                     if (name == null) break;
-                    SaveRun second = null;
                     // mutant: ["a failed late retry restores its old name", "!saved && !SbLate()) m", "!saved) m"]
                     try
                     {
@@ -401,12 +408,13 @@ namespace Ts3Fixes
                 ShortcutLog("separatesave: " + (saved ? "written under a new name" : "ERROR not written"));
                 if (saved) { sSgOursFrom = CloudedSaveGuardCore.Bare(from); sSgOurs = name; sSgOursLots = missing.FindAll(SgMissing().Contains); }
                 // a Sim not put back (SbNewName) and the new name: one notice
-                // mutant: ["the new name is told without the Sim", "run.sSgSimOut != null ? run.sSgSimOut", "false ? run.sSgSimOut"]
-                // mutant: ["a Sim is lost from the notice of a save with nowhere to go", "if (run.sSgSimOut != null) SgNotice", "if (false) SgNotice"]
+                // mutant: ["the new name is told without the Sim", "run.sSgSimOut != null && !second.sSgWarned ? run.sSgSimOut", "false ? run.sSgSimOut"]
+                // mutant: ["a Sim is lost from the notice of a save with nowhere to go", "kept == -1 && run.sSgSimOut != null", "false"]
+                // mutant: ["a warned retry adds a contrary notice", "&& !second.sSgWarned", ""]
                 if (saved)
                 {
                     string said = CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(SgOutChecked()), name);
-                    SgNotice(run.sSgSimOut != null ? run.sSgSimOut + " could not be put back in the world. " + said + " Nobody was removed." : said);
+                    SgNotice(run.sSgSimOut != null && !second.sSgWarned ? run.sSgSimOut + " could not be put back in the world. " + said + " Nobody was removed." : said);
                     return true;
                 }
                 if (SbLate()) { SbTellLate(); return false; }
@@ -419,9 +427,10 @@ namespace Ts3Fixes
                 // no copy and no setting aside: writing over would leave no good save of this name. Every free name just failed too, so it is
                 // listed and tried under a new name once more (SbListLost; never from the worker's own write, so never endlessly)
                 // mutant: ["a save with nowhere to go is not tried again", "move || !SbListLost()", "true"]
-                if (kept == -1 && run.sSgSimOut != null) SgNotice(run.sSgSimOut + " could not be put back in the world. Nobody was removed.");
+                if (kept == -1 && run.sSgSimOut != null) SgNotice(CloudedSaveGuardCore.SimStays(run.sSgSimOut));
                 if (kept == -1) { if (move || !SbListLost()) SgNotice(move ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(from), copied || run.sSgCopied) : CloudedSaveGuardCore.kSepFailed); return false; }
                 if (SbLate()) { SbTellLate(); return false; }
+                SaveRun last = null;
                 try
                 {
                     SaveRun.SepBegin(task);
@@ -432,10 +441,13 @@ namespace Ts3Fixes
                     SbSet(m, CloudedSaveGuardCore.Bare(from) + ".sims3");
                     saved = SaveOrig(true, false);
                 }
-                finally { SaveRun.SepTake(task); if (!saved && !SbLate()) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
+                finally { last = SaveRun.SepTake(task); if (!saved && !SbLate()) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
                 ShortcutLog("separatesave: " + (saved ? "written over the old save, kept=" : "ERROR not written over either, kept=") + kept);
                 // mutant: ["a save written over keeps its redirect", "if (saved) SgWrittenOver(from);", ""]
                 if (saved) SgWrittenOver(from);
+                // mutant: ["the write over drops the Sim", "if (run.sSgSimOut != null && (last", "if (false && (last"]
+                // mutant: ["the write over warns of the Sim twice", "|| !last.sSgWarned", "|| true"]
+                if (run.sSgSimOut != null && (last == null || !last.sSgWarned)) SgNotice(CloudedSaveGuardCore.SimStays(run.sSgSimOut));
                 // mutant: ["the write over is not told", "!SbListLost(told + \" It is saved under a new name as soon as that is possible.\")) SgNotice(told);", "!SbListLost(told)) { }"]
                 // mutant: ["the write over does not name the copy", "saved, kept == 1)", "saved, false)"]
                 if (!saved && move) SgNotice(CloudedSaveGuardCore.MoveFailedNotice(CnThere(from), kept == 1 || copied || run.sSgCopied));

@@ -407,6 +407,8 @@ namespace Ts3Fixes
                         Check("told " + Fixes.sTold, how == "kept name" || !follows && copy == -1 ? Fixes.sTold == 0 : Fixes.sTold > 0);
                         string said = string.Join(" | ", sNotices.ToArray());
                         if (follows) Check("SaveHook is asked to write this same save under a new name", SaveRun.Cur.sSgKeepOld);
+                        if (follows && how == "before") Check("SaveHook is told who stayed out: " + SaveRun.Cur.sSgSimOut, SaveRun.Cur.sSgSimOut == "a Sim");
+                        Check("the warning is marked only when told: " + said, SaveRun.Cur.sSgWarned == said.Contains("may be missing"));
                         if (follows) Check("old save untouched, told: " + a.Result + " " + said, a.Result != 0 && !sWritten.Contains("A") && (how == "kept name" || said.Contains("under a new name")) && !said.Contains("was saved"));
                         else if (copy == -1)
                         {
