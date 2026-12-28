@@ -268,7 +268,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
     : s.cmd === 'lot_census' ? await lotCensusStep(args, lotCounts, { ag, sleep, now: Date.now }) // test-only, read-only (lot-check.ts)
     : s.cmd === 'save_lot' ? saveLotStep(USER, args, lotCounts)
     : s.cmd === 'page_files' // test-only (page-files.ts): our page files away for one load; the game must not be in a world then
-    ? (args?.op === 'away' || args?.op === 'defer-guid') && (await ag('game_state')).result?.in_world !== false ? { ok: false, error: 'page_files away / defer-guid: the game is in a world (or does not answer)' } : pageFilesStep(USER, args, pageMark, startedAt)
+    ? (args?.op === 'away' || args?.op === 'defer-guid') && (await ag('game_state')).result?.in_world !== false ? { ok: false, error: 'page_files away / defer-guid: the game is in a world (or does not answer)' } : pageFilesStep(USER, args, pageMark, startedAt, () => logTail(1 << 24, logStart))
     : s.cmd === 'delete_scratch'
     ? (() => { try { return { ok: true, result: deleteScratch(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
     : s.tiers ? await runTiers(s.cmd, s.tiers, a => ag(s.cmd, a as object, s.timeoutS), l => console.log(`${stamp()} ${l}`)) // tiers.ts: run-time pick, then the hard-coded target, else hollow

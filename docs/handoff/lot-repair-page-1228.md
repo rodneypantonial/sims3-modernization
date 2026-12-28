@@ -31,3 +31,18 @@ re-cloud. First re-cloud only, or re-clouds never saved: no older page. Frequenc
 Read the native selftest result in `probe-out/n167.log` (was still running), `node tools/selftest-all.ts`, ts3fixes package
 build, docs/1062 design with pre-mortem and static review, docs/index.md, PLAN.md, fix-ledger.jsonl, builds.json rows,
 repros above the sweep-* block, queues for Steam 1.67 and EA 1.69 (damage step: see `test/damaged-page-repro-1228`), push.
+
+## Update 2026-12-28 09:11 (second agent, stopped at context limit)
+- Merged fcc0bc3a8. Game jobs written: queues `lot-repair-page-1228-{steam167,ea169}.json`, repro `clouded-lot-repair-older-sv`
+  (page_files steps from 18b832a16). NOT dry-run, NOT run. They name `game-copy/ts3native.{asi,ini}.lot-repair-page-1228[-ea169]`
+  and `ts3fixes.package.lot-repair-page-1228[-ea169]`, none staged yet (ini: copy of damaged-page-repro-1228's).
+- With `feature/lot-page-copy-1228` merged: the jobs set `Clouded.PageCopy=0` (no copy made or read), so the damaged newest
+  page reaches `rc -4` and the older-page repair. Keep that key when repinning.
+- `TUNING_XML` now has `kCloudedLotRepair` (build-fixes.ts refused without it). Package build not rerun.
+- New mutants NOT run: run-mutants and the scope guard refuse lanes; merger runs them on
+  `CloudedSaveGuard.cs` (household kept lot, older page judged, no older page said, readable page passed over),
+  `CloudedSaveGuardCore.cs` (household lot repaired unasked) and the two in `clouded.cpp`. "Damaged page kept" is the
+  native mutant "an older page clears the damaged mark".
+- Native selftest (`probe-out/n167.log`, started 08:58) still running at 09:11 (pid 25380), no verdict yet.
+- Still to do: that verdict, package builds (Steam, `TS3_REF_DIR=game-copy/assemblies-ea169` for EA), staging, builds.json
+  rows, queue dry-runs, docs/1062 (pre-mortem, static review), index line, PLAN.md, fix-ledger.jsonl.

@@ -429999,6 +429999,747 @@
     ]
   },
   {
+    "id": "clouded-lot-repair-older-sv",
+    "bug": "docs/1062: a clouded lot whose newest page is damaged is repaired from an older page",
+    "fix": "fixes-9998 / CloudedIc.Mark op 26",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-28). Run by queues lot-repair-page-1228-*. Normal speed only.",
+    "expect": "page refused, save written after a full copy, lot repaired in the background, saved, reloaded with its content; damaged page file kept",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "page_files",
+        "args": {
+          "op": "absent",
+          "save": "Repro-Damaged-1"
+        },
+        "mustMatch": "^pagefiles absent ",
+        "note": "stops the run: a save of this name from before is not ours; the job writes only the save it creates"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^secondpass .* done=True$"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 300
+        },
+        "note": "the second pass uses the same single job slot and may take this lot itself: let it finish"
+      },
+      {
+        "cmd": "vacate_home",
+        "args": {
+          "count": 12,
+          "force": true
+        },
+        "waitS": 10,
+        "max": 900,
+        "mustMatch": "\"moved\":[1-9]\\d*[,}]",
+        "note": "smallest NPC households first; the lot under test is the home of one Sim (Jamie Jolina), so 12 should include it, the next step checks it"
+      },
+      {
+        "cmd": "lot_info",
+        "args": {
+          "lot": "lot:7787005354166349920"
+        },
+        "max": 400,
+        "mustMatch": "\"household\":null",
+        "preNeed": "targetLotVacant",
+        "note": "0x6C11001CBF267060 (House Plan B) must really be vacant: a household there = the test did not happen, not a save loss"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-Damaged-1"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "reference save: every lot in, creates the file the damaged save later copies"
+      },
+      {
+        "cmd": "lot_objects",
+        "args": {
+          "lot": "lot:7787005354166349920"
+        },
+        "keep": {
+          "objBefore": "objects"
+        },
+        "mustMatch": "\"objects\":[1-9]",
+        "note": "content of the lot before anything touches it"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-Damaged-1",
+          "world": "Sunset Valley",
+          "lot": "0x6C11001CBF267060",
+          "label": "ref"
+        },
+        "mustMatch": "^save_lot "
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-Damaged-1",
+          "world": "Sunset Valley",
+          "lot": "0x6C11001D27D24720",
+          "label": "o0"
+        },
+        "mustMatch": "^save_lot "
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-Damaged-1",
+          "world": "Sunset Valley",
+          "lot": "0x6C11001CC6D05A30",
+          "label": "o1"
+        },
+        "mustMatch": "^save_lot "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (?!running )"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "hollow": "the re-cloud job slot never got free",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 150
+          }
+        },
+        "note": "one job slot for the whole game"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CBF267060"
+          ]
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005354166349920"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^true$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 150
+          },
+          "hollow": "the lot never finished re-clouding"
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-Damaged-1"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "names the first page in a manifest, so prune keeps it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001CBF267060"
+          ]
+        },
+        "note": "back in",
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005354166349920"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^false$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 150
+          },
+          "hollow": "the lot never came back in"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (?!running )"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "hollow": "the re-cloud job slot never got free",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 150
+          }
+        },
+        "note": "one job slot for the whole game"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CBF267060"
+          ]
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005354166349920"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^true$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 150
+          },
+          "hollow": "the lot never finished re-clouding"
+        }
+      },
+      {
+        "cmd": "page_files",
+        "args": {
+          "op": "mark",
+          "world": "SunsetValley",
+          "lot": "0x6C11001CBF267060"
+        },
+        "mustMatch": "^pagefiles mark "
+      },
+      {
+        "cmd": "page_files",
+        "args": {
+          "op": "damage",
+          "lot": "0x6C11001CBF267060"
+        },
+        "mustMatch": "^pagefiles damage page\\.6c11001cbf267060\\."
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-Damaged-1"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "the save under test: the page cannot load"
+      },
+      {
+        "cmd": "keep_save",
+        "args": {
+          "save": "Repro-Damaged-1"
+        },
+        "note": "the save completed and is on disk"
+      },
+      {
+        "cmd": "page_files",
+        "args": {
+          "op": "intact",
+          "save": "Repro-Damaged-1",
+          "lot": "0x6C11001CBF267060"
+        },
+        "mustMatch": "^pagefiles intact "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005354166349920"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^false$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 150
+          },
+          "hollow": "the lot never came back in"
+        },
+        "note": "repaired in the background from the older page: the lot comes in on its own"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-Damaged-1"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "the save with the repaired lot"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-Damaged-1",
+          "world": "Sunset Valley",
+          "lot": "0x6C11001D27D24720",
+          "same": "o0"
+        },
+        "mustMatch": "^save_lot same=yes "
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-Damaged-1",
+          "world": "Sunset Valley",
+          "lot": "0x6C11001CC6D05A30",
+          "same": "o1"
+        },
+        "mustMatch": "^save_lot same=yes "
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "page_files",
+        "args": {
+          "op": "log-mark",
+          "lot": "0x6C11001CBF267060"
+        },
+        "mustMatch": "^pagefiles log-mark "
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-Damaged-1.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "the save written with the damaged lot loads again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001CBF267060"
+          ]
+        },
+        "note": "the damaged lot is asked for again; judged by the next two steps",
+        "waitS": 30
+      },
+      {
+        "cmd": "lot_objects",
+        "args": {
+          "lot": "lot:7787005354166349920"
+        },
+        "keep": {
+          "objNow": "objects"
+        }
+      },
+      {
+        "cmd": "page_files",
+        "args": {
+          "op": "lot-back",
+          "lot": "0x6C11001CBF267060",
+          "before": "{{objBefore}}",
+          "now": "{{objNow}}"
+        },
+        "mustMatch": "^pagefiles lot-back .* refused=0$",
+        "note": "present and empty without a report = FAIL"
+      },
+      {
+        "cmd": "page_files",
+        "args": {
+          "op": "intact",
+          "save": "Repro-Damaged-1",
+          "lot": "0x6C11001CBF267060"
+        },
+        "mustMatch": "^pagefiles intact "
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-Damaged-1"
+          ]
+        }
+      }
+    ],
+    "regexCases": {
+      "\"objects\":[1-9]": {
+        "match": [
+          "{\"objects\":412,\"wall_objects\":3}"
+        ],
+        "noMatch": [
+          "{\"objects\":0,\"wall_objects\":0}"
+        ]
+      },
+      "^pagefiles absent ": {
+        "match": [
+          "pagefiles absent Repro-Damaged-1"
+        ],
+        "noMatch": [
+          "page_files absent: x"
+        ]
+      },
+      "^pagefiles log-mark ": {
+        "match": [
+          "pagefiles log-mark refused=1"
+        ],
+        "noMatch": [
+          "page_files: unknown op log-mark"
+        ]
+      },
+      "^pagefiles lot-back ": {
+        "match": [
+          "pagefiles lot-back objects=0/100 refused=1"
+        ],
+        "noMatch": [
+          "page_files lot-back: present and not reported"
+        ]
+      },
+      "\"moved\":[1-9]\\d*[,}]": {
+        "match": [
+          "{\"homes\":[{\"lot\":\"Garden Cottage - 2br, 1ba\",\"household\":\"Steel\",\"vacant\":true}],\"moved\":12}"
+        ],
+        "noMatch": [
+          "{\"homes\":[],\"moved\":0}"
+        ]
+      },
+      "\"household\":null": {
+        "match": [
+          "{\"lot\":{\"id\":\"lot:7787005354166349920\",\"name\":\"House Plan B - 2br, 1ba\",\"residential\":true,\"has_house\":true,\"household\":null}}"
+        ],
+        "noMatch": [
+          "{\"lot\":{\"id\":\"lot:7787005354166349920\",\"name\":\"House Plan B - 2br, 1ba\",\"residential\":true,\"has_house\":true,\"household\":\"Jolina\"}}"
+        ]
+      },
+      "^secondpass .* done=True$": {
+        "match": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=3 running=0x6C11001CBF267060 done=False",
+          "secondpass pending=True feed=0 running=0x0000000000000000 done=False"
+        ]
+      },
+      "^recloud: (?!running )": {
+        "match": [
+          "recloud: idle",
+          "recloud: REFUSED frozen lot cancelled (routes)"
+        ],
+        "noMatch": [
+          "recloud: running recloud:0x7D6F001A00D62480",
+          "recloud: running recloud:0x7D6F001A00D62480 (waits: paused)"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
