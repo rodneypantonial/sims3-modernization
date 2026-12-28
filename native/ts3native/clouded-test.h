@@ -453,7 +453,240 @@ static void TestClPend() {
     g_clPendRes = 0, to[0] = 0;
     printf("clouded born manifest before the save ok\n");
 }
+// docs/1074: the source check and the one-load switch. Pages on disk, a fake world without the lot: a page-in that gets
+// past its page check answers -5, one that does not answers -4
+static void TestClSource() {
+    static ClLot set0[CL_MAX];
+    static u8 wm[0x100], lt[0x40];
+    const int n0 = g_clSetN;
+    const bool live0 = g_clLive;
+    const ClU64 guid0 = g_clGuid;
+    const DWORD pp0 = CL_WM_PP;
+    char world0[sizeof g_clWorld];
+    wchar_t root0[MAX_PATH], tmp[MAX_PATH], dir[MAX_PATH];
+    memcpy(set0, g_clSet, sizeof set0), memcpy(world0, g_clWorld, sizeof world0), wcscpy_s(root0, g_clRoot);
+    GetTempPathW(MAX_PATH, tmp), wcscat_s(tmp, L"ts3n-clsrc-test\\"), RemoveTree(tmp), CreateDirectoryW(tmp, NULL), wcscpy_s(g_clRoot, tmp);
+    strcpy_s(g_clWorld, "n1"), g_clGuid = 7, g_clLive = true;
+    static DWORD wpp;
+    wpp = (DWORD)(uintptr_t)wm, CL_WM_PP = (DWORD)(uintptr_t)&wpp, wm[0x41] = 1;
+    assert(ClDir(dir));
+    auto put = [](const wchar_t* f, const void* d, DWORD n) {
+        HANDLE h = CreateFileW(f, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+        DWORD w = 0;
+        assert(h != INVALID_HANDLE_VALUE && WriteFile(h, d, n, &w, NULL) && w == n);
+        CloseHandle(h);
+    };
+    auto page = [&](DWORD gen, DWORD count, bool damaged, DWORD stamp, bool listed = true) {
+        static u8 pkg[64];
+        memset(pkg, (int)gen, sizeof pkg);
+        ClPageHdr h = {};
+        h.lotId = 0x61, h.generation = gen, h.worldHash = ClWorldHash(), h.gameGuid = g_clGuid, h.linkStamp = stamp, h.pkgLength = sizeof pkg;
+        h.pkgCrc = ClCrc32(pkg, sizeof pkg), h.objectCount = count, ClHdrSeal(&h);
+        if (damaged) pkg[0] ^= 1;
+        wchar_t name[40], f[MAX_PATH];
+        ClPageName(name, 40, 0x61, gen), _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name);
+        put(f, pkg, sizeof pkg), wcscat_s(f, L".hdr"), put(f, &h, sizeof h);
+        if (listed) ClHistAdd(0x61, gen, h.pkgCrc);
+    };
+    memset(&g_clSet[0], 0, sizeof g_clSet[0]), g_clSet[0].id = 0x61, g_clSet[0].flags = CL_PAGED, g_clSet[0].gen = 3, g_clSet[0].count = 5, g_clSetN = 1;
+    const ClLot row = g_clSet[0];
+    ClPrep p = {};
+    // no page at all: the current one is unreadable (proves no damage), no older one
+    g_clOlderOk = true;
+    assert(ClSourceAsk(0x61, CL_ASK_CURRENT, false) == CL_SRC_UNREADABLE && ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_NONE && !g_clSwap.id);
+    {  // a 0-byte page is damaged
+        wchar_t d[MAX_PATH], n[40], e[MAX_PATH];
+        assert(ClDir(d)), ClPageName(n, 40, 0x61, 3), _snwprintf_s(e, MAX_PATH, _TRUNCATE, L"%s\\%s", d, n);
+        const HANDLE z = CreateFileW(e, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+        assert(z != INVALID_HANDLE_VALUE), CloseHandle(z);
+        assert(ClSourceAsk(0x61, CL_ASK_CURRENT, false) == CL_SRC_BAD);
+        DeleteFileW(e);
+    }
+    page(3, 5, true, ClStamp());
+    page(1, 12, false, ClStamp());
+    page(2, 9, true, ClStamp());
+    assert(ClSourceAsk(0x61, CL_ASK_CURRENT, false) == CL_SRC_BAD && ClSourceAsk(0x62, CL_ASK_CURRENT, false) == CL_SRC_NOROW);
+    assert(ClSourceAsk(0x61, CL_ASK_ORIGINAL, true) == CL_SRC_NONE && ClSourceAsk(0x61, CL_ASK_LIBRARY, true) == CL_SRC_NONE && !g_clSwap.id);
+    assert(ClSourceAsk(0x61, CL_ASK_OLDER, false) == CL_SRC_OLDER && !g_clSwap.id);  // the check changes nothing
+    g_clOlderOk = false, assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_NONE && !g_clSwap.id), g_clOlderOk = true;  // no skip, no older page
+    { const ClU64 req = g_clReq; g_clReq = 0x99; g_clSwap = ClSrcSwap{0x61, 1, 12}; assert(ClPageInImpl(0x61) == -2 && !g_clSwap.id); g_clReq = req; }  // busy: no load, no switch
+    assert(!memcmp(&row, &g_clSet[0], sizeof row));
+    // one load: the switched one passes its page check, the next is back on the row's own page
+    assert(ClPageInPrep(0x61, p) == -4);
+    assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_OLDER && g_clSwap.gen == 1 && g_clSwap.count == 12);
+    assert(ClPageInPrep(0x61, p) == -5 && !g_clSwap.id);
+    assert(ClPageInPrep(0x61, p) == -4 && !memcmp(&row, &g_clSet[0], sizeof row));
+    // an early refusal, another lot's page-in and a world quit all drop it
+    ClSourceAsk(0x61, CL_ASK_OLDER, true), g_clLive = false;
+    assert(ClPageInPrep(0x61, p) == -1 && !g_clSwap.id), g_clLive = true;
+    ClSourceAsk(0x61, CL_ASK_OLDER, true);
+    assert(ClPageInPrep(0x62, p) == -1 && !g_clSwap.id);
+    ClSourceAsk(0x61, CL_ASK_OLDER, true), ClQuitImpl();
+    assert(!g_clSwap.id);
+    // the loaded count is checked against the older page's header, not the row
+    g_clSet[0] = row, g_clSetN = 1, g_clLive = true;
+    p = ClPrep{}, p.lot = (DWORD)(uintptr_t)lt, p.paged = true;
+    assert(ClPageInEnd(0x61, p, 1, 1, 0) == -21);
+    p.swapGen = 1, p.swapCount = 0;
+    assert(ClPageInEnd(0x61, p, 1, 1, 0) == 0);
+    // docs/1074: a newer older page that will not open is waited for; census 2 (retries used up) takes the readable one
+    page(1, 12, false, ClStamp()), page(2, 9, false, ClStamp());
+    for (int hdr = 0; hdr < 2; hdr++) {
+        wchar_t d[MAX_PATH], n[40], e[MAX_PATH];
+        assert(ClDir(d)), ClPageName(n, 40, 0x61, 2), _snwprintf_s(e, MAX_PATH, _TRUNCATE, L"%s\\%s%s", d, n, hdr ? L".hdr" : L"");
+        const HANDLE z = CreateFileW(e, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        assert(z != INVALID_HANDLE_VALUE);
+        assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_UNREADABLE && !g_clSwap.id);
+        assert(ClMarkImpl(26, 0x61, CL_ASK_OLDER, 2, 0, 0) == CL_SRC_OLDER && g_clSwap.gen == 1);
+        CloseHandle(z);
+    }
+    page(2, 9, false, ClStamp() + 1);  // another build's page never opens a wait
+    assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_OLDER && g_clSwap.gen == 1);
+    g_clSwap = ClSrcSwap{}, page(2, 9, true, ClStamp());
+    // older pages that cannot be used: damaged = bad data, another game build = only unreadable
+    page(1, 12, true, ClStamp());
+    assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_BAD && !g_clSwap.id);
+    page(1, 12, false, ClStamp() + 1);
+    assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_UNREADABLE && !g_clSwap.id);
+    // a keep row and a deferred row have no older page
+    g_clSet[0].flags |= CL_KEEPS;
+    assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_NONE);
+    g_clSet[0].flags = CL_PAGED, g_clSet[0].defer = CL_SLDEF;
+    assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_NONE);
+    // a born row reads the world file: readable only with the size and time the set recorded
+    wchar_t src0[MAX_PATH];
+    wcscpy_s(src0, g_clSrc);
+    const ClU64 sz0 = g_clSrcSize, tm0 = g_clSrcTime;
+    _snwprintf_s(g_clSrc, MAX_PATH, _TRUNCATE, L"%sw.world", tmp), put(g_clSrc, "abc", 3), ClStat(g_clSrc, &g_clSrcSize, &g_clSrcTime);
+    g_clSet[0].flags = 0, g_clSet[0].defer = 0;
+    assert(ClSourceAsk(0x61, CL_ASK_CURRENT, false) == CL_SRC_WORLD);
+    g_clSrcSize++, assert(ClSourceAsk(0x61, CL_ASK_CURRENT, false) == CL_SRC_UNREADABLE);
+    g_clSrc[0] = 0, assert(ClSourceAsk(0x61, CL_ASK_CURRENT, false) == CL_SRC_NONE);
+    wcscpy_s(g_clSrc, src0), g_clSrcSize = sz0, g_clSrcTime = tm0;
+    // docs/1074 page history. S1 names gen 1, a later save S2 gen 2, gen 3 is written after loading a save, gen 5 never saved
+    {
+        const ClU64 ticks0 = g_clTicks;
+        auto save = [&](ClU64 ticks, DWORD gen) {  // the two files a save leaves; returns the history's path in hist
+            ClLot r = row;
+            r.gen = gen;
+            char mbuf[600];
+            const int len = ClFormat(mbuf, sizeof mbuf, g_clGuid, ticks, 1, 1, L"C:\\none\\n1.world", &r, 1);
+            assert(len > 0);
+            ClHistWrite(dir, ticks, mbuf, (DWORD)len);
+            wchar_t f[MAX_PATH];
+            _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, ticks), put(f, mbuf, (DWORD)len);
+            static wchar_t hist[MAX_PATH];
+            ClHistPath(hist, dir, ticks, mbuf, (DWORD)len);
+            return hist;
+        };
+        // loads the save of that clock, then the lot's current page is `cur`; the generation a repair would read, 0 = none
+        auto older = [&](ClU64 ticks, DWORD cur, DWORD written) {
+            ClQuitImpl();
+            g_clLive = true, g_clTicks = ticks, g_clOlderOk = true;
+            ClOpenImpl();
+            if (written) ClHistAdd(0x61, written, ClHistPageCrc(dir, 0x61, written));  // what a re-cloud of this session adds
+            g_clSet[0] = row, g_clSet[0].gen = cur, g_clSetN = 1;
+            return ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_OLDER ? g_clSwap.gen : 0u;
+        };
+        ClQuitImpl(), g_clLive = true;
+        for (DWORD g = 1; g <= 5; g++) page(g, 5 + g, g == 3, ClStamp(), false);
+        ClHistAdd(0x61, 1, ClHistPageCrc(dir, 0x61, 1));
+        wchar_t h1[MAX_PATH], h2[MAX_PATH];
+        wcscpy_s(h1, save(0x100, 1));
+        // second save of the session: its own list, the first one stays
+        ClHistAdd(0x61, 2, ClHistPageCrc(dir, 0x61, 2));
+        wcscpy_s(h2, save(0x200, 2));
+        assert(wcscmp(h1, h2) && GetFileAttributesW(h1) != INVALID_FILE_ATTRIBUTES);
+        assert(older(0x100, 3, 3) == 1);  // the blocker: S2's gen 2 is not this save's (any name: saves are keyed by clock)
+        assert(older(0x100, 4, 4) == 1);  // nor an abandoned session's gen 3 or an unsaved (crashed) write
+        assert(older(0x200, 4, 4) == 2);
+        assert(older(0x100, 1, 0) == 0);  // no older page in this history, though lower numbers would not exist anyway
+        assert(older(0x200, 6, 0) == 2);  // never the unsaved gen 5 / 4
+        assert(older(0x250, 4, 0) == 2 && older(0x250, 2, 0) == 0);  // trip, clock gap: the fallback's own page, not its history
+        // history damaged, or missing (a save of an older build): only the pages the manifest itself loads
+        static const u8 junk[20] = {1};
+        put(h2, junk, sizeof junk);
+        assert(older(0x200, 4, 0) == 2 && older(0x200, 2, 0) == 0);
+        DeleteFileW(h2);
+        assert(older(0x200, 2, 0) == 0 && older(0x200, 4, 4) == 2);
+        // a number used again for another page is not the listed one
+        ClQuitImpl(), g_clLive = true, g_clTicks = 0x100, ClOpenImpl();
+        ClHistAdd(0x61, 2, 1);
+        g_clSet[0] = row, g_clSet[0].gen = 3, g_clSetN = 1;
+        assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_OLDER && g_clSwap.gen == 1);
+        // the save itself writes the list, under the manifest's own crc
+        ClQuitImpl(), g_clLive = true, g_clTicks = 0x300;
+        ClHistAdd(0x61, 1, 1), ClLedger(true), g_clSrc[0] = 0;
+        assert(ClManifestPrepare() == 1);
+        wchar_t pat[MAX_PATH];
+        _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\born.0000000000000300.*.hist", dir);
+        assert(GetFileAttributesW(pat) == INVALID_FILE_ATTRIBUTES);  // a wildcard is no path
+        WIN32_FIND_DATAW fd;
+        HANDLE fh = FindFirstFileW(pat, &fd);
+        assert(fh != INVALID_HANDLE_VALUE);
+        FindClose(fh);
+        // trips: the travel save's history comes back on the return, and only then
+        ClQuitImpl(), g_clLive = true;
+        ClTripLoaded(false);
+        DWORD gens = 0;
+        auto load = [&](ClU64 ticks, int trip) {  // world open as the game does it, then ts3fixes' ask
+            ClQuitImpl();
+            g_clLive = true, g_clTicks = ticks, g_clOlderOk = true;
+            ClOpenImpl();
+            return ClMarkImpl(26, 0, CL_ASK_TRIP, trip, 0, 0);
+        };
+        auto reclouded = [&](DWORD gen) {  // a re-cloud of this session
+            page(gen, 5 + gen, false, ClStamp(), false);
+            ClHistAdd(0x61, gen, ClHistPageCrc(dir, 0x61, gen));
+            g_clSet[0] = row, g_clSet[0].gen = gens = gen, g_clSetN = 1;
+            // no lot is live here, so the saves below write empty manifests: an earlier save's manifest keeps the page from the prune
+            char mbuf[600];
+            wchar_t f[MAX_PATH];
+            const int len = ClFormat(mbuf, sizeof mbuf, g_clGuid, gen, 1, 1, L"C:\\none\\n1.world", &g_clSet[0], 1);
+            _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, (ClU64)gen), put(f, mbuf, (DWORD)len);
+        };
+        auto saveAt = [&](ClU64 ticks, bool travel) {
+            g_clTicks = ticks, g_clSet[0] = row, g_clSet[0].gen = gens, g_clSetN = 1;
+            ClSaveInfo(L"", travel);
+            assert(ClManifestWrite() >= 0);
+        };
+        auto repair = [&]() {
+            g_clSet[0] = row, g_clSet[0].gen = gens, g_clSetN = 1;
+            return ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_OLDER ? g_clSwap.gen : 0u;
+        };
+        // trip out of a never-saved session, then home: without the ask the fallback manifest knows only the current page
+        reclouded(21), saveAt(0x1000, false), reclouded(22);  // 22 is in no save before the trip's
+        saveAt(0x1080, true);
+        assert(load(0x1100, 1) == 1 && repair() == 21);
+        // two trips in a row
+        reclouded(23);
+        saveAt(0x1200, true);
+        assert(load(0x1300, 1) == 1 && repair() == 22);
+        // an older save loaded after a trip: nothing carried, and the note is gone for good
+        saveAt(0x1400, true);
+        assert(load(0x1200, 0) == 0);
+        assert(load(0x1500, 1) == 0 && repair() == 0);
+        // the clock before the trip save, and a manifest that is not the one the trip wrote
+        load(0x1400, 0), reclouded(24), reclouded(25), saveAt(0x1600, true);
+        assert(load(0x1500, 1) == 0);
+        reclouded(26), saveAt(0x1700, true);
+        {  // the same clock written again with other content, as another save of that moment would leave it
+            wchar_t f[MAX_PATH];
+            _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.0000000000001700.txt", dir), put(f, "other", 5); ClHistWrite(dir, 0x1700, "other", 5);  // with its own history
+        }
+        assert(load(0x1800, 1) == 0);
+        // per lot the newest eight
+        ClQuitImpl(), g_clLive = true;
+        for (DWORD g = 1; g <= 9; g++) ClHistAdd(0x61, g, g);
+        assert(g_clHistN == CL_HIST_PER_LOT && !ClHistHas(0x61, 1, 1) && ClHistHas(0x61, 9, 9));
+        ClQuitImpl();
+        g_clTicks = ticks0, g_clLive = true;
+    }
+    memcpy(g_clSet, set0, sizeof set0), g_clSetN = n0, g_clLive = live0, g_clGuid = guid0, CL_WM_PP = pp0;
+    memcpy(g_clWorld, world0, sizeof world0), wcscpy_s(g_clRoot, root0), RemoveTree(tmp);
+}
 static void TestClouded() {
+    TestClSource();
     TestClSliced();  // docs/384 §13, docs/370 §113
     TestClOffload();  // docs/395 [Clouded] Offload
     TestClCarry();  // docs/1001 [Clouded] CarrySave pure part
@@ -1810,7 +2043,7 @@ static void TestClouded() {
                 static DWORD& Par() { static DWORD p; return p; }
                 static ClU64& Dead() { static ClU64 d; return d; }
                 static DWORD* Lot() { static DWORD l[16]; return l; }
-                static DWORD Find(DWORD, ClU64 sid) { return sid == 0x6600000055ULL ? (DWORD)(uintptr_t)Obj(0) : 0; }
+                static DWORD Find(DWORD, ClU64 sid) { return sid == 0x6600000055ULL || sid == 0x6600000057ULL ? (DWORD)(uintptr_t)Obj(0) : 0; }
                 static DWORD Parent(DWORD) { return Par(); }
                 static void Destroy(DWORD, ClU64 sid) { Dead() = sid; }
                 static DWORD LotOf(ClU64 sid) { return sid == 0x1234 ? (DWORD)(uintptr_t)Lot() : 0; }
@@ -1894,6 +2127,101 @@ static void TestClouded() {
             obj[9] ^= 1, assert(kept()), obj[9] ^= 1;                       // another class under the sid
             live[10] = 0x400000, assert(kept()), live[10] = 0;              // the live one is going
             vec[1] = vec[0], assert(kept()), vec[1] = (DWORD)(uintptr_t)live;  // live on another lot
+            {  // docs/1074: older page. Moved with its contents, or without them; live on the same lot; on a lot not loaded yet
+                const int p = g_clRemapN, n = g_clBesideN;
+                g_clOlderIn = g_clInPageIn, g_clElseN = 0, g_clBesideRows = 0, B::Par() = 0x999;
+                // live on the same lot: linked as beside-skip, not counted as gone, a child's row into it stays
+                ClReserveRetry(NULL, 0, 0x55, 0x66), B::Dead() = 0;
+                assert(ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p) && B::Dead() == nu && !g_clElseN && g_clBesideN == n + 1);
+                // container moved: its child's row goes (id 0); a row into another parent stays (contents left behind stand unlinked)
+                vec[1] = vec[0], ClXctxRestore();
+                ClU64 kids[6] = {31, sid, 0, 32, 0x777, 0};
+                xctx[10] = (DWORD)(uintptr_t)kids, xctx[11] = (DWORD)(uintptr_t)(kids + 6);
+                ClReserveRetry(NULL, 0, 0x55, 0x66);
+                assert(ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p) && g_clElseN == 1 && g_clRemapN == p);
+                assert(end() == 86 && kids[0] == 0 && kids[3] == 32);
+                // moved with its contents: the child (its own saved id) is live too, its record goes the same way, its parent row with it
+                const ClU64 cid = 0x0000006600000057ULL;
+                const int pc = ClRemapCount();
+                ClXctxRestore(), kids[0] = cid, kids[1] = sid, kids[3] = 32, kids[4] = 0x777;
+                ClReserveRetry(NULL, 0, 0x57, 0x66), B::Dead() = 0;
+                assert(cid != sid && ClBesideSkip(0, cid, (DWORD)(uintptr_t)obj, pc) && B::Dead() == nu && g_clElseN == 2 && g_clElse[0] == sid && g_clElse[1] == cid);
+                assert(end() == 86 && kids[0] == 0 && kids[3] == 32);
+                // on a lot that is still deferred: its id line names it
+                static ClLot saveSetRow, saveDefRow;
+                const int sn = g_clSetN, dn = g_clDefListN, off0 = g_clDefOff[0], cnt0 = g_clDefCnt[0];
+                ClU64* const idv = g_clDefIdV;
+                ClU64 line[1] = {0x0000000900000001ULL};
+                saveSetRow = g_clSet[0], saveDefRow = g_clDefList[0];
+                g_clSet[0] = g_clDefList[0] = ClLot{}, g_clSet[0].id = g_clDefList[0].id = 0x4321, g_clSet[0].defer = CL_SLDEF;
+                g_clSetN = g_clDefListN = 1, g_clDefOff[0] = 0, g_clDefCnt[0] = 1, g_clDefIdV = line;
+                g_clElseN = 0, B::Dead() = 0;
+                assert(!ClElseSkip(0, sid, (DWORD)(uintptr_t)obj) && !B::Dead());          // obj is not the record's object
+                assert(!ClElseSkip(0, nu + 1, (DWORD)(uintptr_t)obj) && !B::Dead());       // nor listed
+                assert(ClElseSkip(0, nu, (DWORD)(uintptr_t)obj) && B::Dead() == nu && g_clElseN == 1);
+                g_clSet[0].defer = 0, assert(!ClElseSkip(0, nu, (DWORD)(uintptr_t)obj));   // that lot is loaded: the live test decides
+                g_clSet[0].defer = CL_SLDEF, g_clOlderIn = 0, assert(!ClElseSkip(0, nu, (DWORD)(uintptr_t)obj));  // a current page
+                {  // docs/1074: moved onto a lot re-clouded since the older page: its page's id list tells
+                    wchar_t root0[MAX_PATH], tmp[MAX_PATH], dir[MAX_PATH], self[MAX_PATH], other[MAX_PATH], f[MAX_PATH], name[40];
+                    char world0[sizeof g_clWorld];
+                    const ClU64 guid0 = g_clGuid;
+                    memcpy(world0, g_clWorld, sizeof world0), wcscpy_s(root0, g_clRoot);
+                    GetTempPathW(MAX_PATH, tmp), wcscat_s(tmp, L"ts3n-clids-test\\"), RemoveTree(tmp), CreateDirectoryW(tmp, NULL), wcscpy_s(g_clRoot, tmp);
+                    strcpy_s(g_clWorld, "n1"), g_clGuid = 7, assert(ClDir(dir));
+                    const ClU64 me = g_clInPageIn;
+                    ClPageName(name, 40, me, 1), _snwprintf_s(self, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name);
+                    ClPageName(name, 40, 0x4321, 2), _snwprintf_s(other, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name);
+                    auto put = [](const wchar_t* path, DWORD when) {
+                        HANDLE h = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+                        const FILETIME t = {when, 0x01D00000};
+                        assert(h != INVALID_HANDLE_VALUE && SetFileTime(h, NULL, NULL, &t));
+                        CloseHandle(h);
+                    };
+                    ClPageHdr ph = {};
+                    ph.pkgCrc = 0x1234;
+                    _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s.hdr", other);
+                    assert(ClWriteAll(f, &ph, sizeof ph));
+                    put(self, 100), put(other, 200);
+                    memcpy(g_clIdsBuf + sizeof(ClIdsHdr), &nu, sizeof nu);
+                    assert(ClIdsWrite(other, 0x4321, 2, 0x1234, 1));
+                    g_clSet[0].flags = CL_PAGED, g_clSet[0].defer = 0, g_clSet[0].gen = 2;
+                    auto skips = [&] {
+                        ClNewerBuild(me, 1), g_clOlderIn = me, g_clElseN = 0, B::Dead() = 0;
+                        return ClElseSkip(0, nu, (DWORD)(uintptr_t)obj);
+                    };
+                    assert(skips() && B::Dead() == nu && g_clElseN == 1);     // moved to a re-clouded lot
+                    assert(!ClDoubtTake(me));                                 // every list read: nothing to warn about
+                    g_clElseN = CL_ELSE_ROWS - 1;
+                    assert(ClElseSkip(0, nu, (DWORD)(uintptr_t)obj) && g_clElseN == CL_ELSE_ROWS && ClDoubtTake(g_clInPageIn));  // the cap is told
+                    assert(!ClElseSkip(0, nu, (DWORD)(uintptr_t)obj));
+                    put(self, 300), assert(!skips() && !g_clNewerN);          // the other page is older than this one
+                    put(self, 100), ph.pkgCrc = 0x9999, assert(ClWriteAll(f, &ph, sizeof ph) && !skips());  // list of another page
+                    ph.pkgCrc = 0x1234, assert(ClWriteAll(f, &ph, sizeof ph) && skips());
+                    _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s.ids", other);
+                    assert(ClWriteAll(f, "junk", 4) && !skips() && !g_clNewerN);  // damaged list: unknown
+                    assert(ClMarkImpl(26, me, CL_ASK_DOUBT, 0, 0, 0) == 1 && !ClMarkImpl(26, me, CL_ASK_DOUBT, 0, 0, 0));  // told once
+                    assert(DeleteFileW(f) && !skips() && ClDoubtTake(me));        // no list (an older build's page)
+                    assert(!ClIdsWrite(other, 0x4321, 2, 0x1234, -1));
+                    // the list goes with its page
+                    assert(ClIdsWrite(other, 0x4321, 2, 0x1234, 1) && GetFileAttributesW(f) != INVALID_FILE_ATTRIBUTES);
+                    DWORD hash = 0;
+                    assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 2 && GetFileAttributesW(f) == INVALID_FILE_ATTRIBUTES);
+                    g_clNewerN = 0, g_clElseN = 0, RemoveTree(tmp);
+                    memcpy(g_clWorld, world0, sizeof world0), wcscpy_s(g_clRoot, root0), g_clGuid = guid0;
+                }
+                g_clSet[0] = saveSetRow, g_clDefList[0] = saveDefRow, g_clSetN = sn, g_clDefListN = dn, g_clDefOff[0] = off0, g_clDefCnt[0] = cnt0, g_clDefIdV = idv;
+                g_clElseN = 0, g_clBesideRows = 0, g_clBesideN = n, vec[1] = (DWORD)(uintptr_t)live, B::Dead() = 0;
+                ClXctxRestore(), xctx[10] = (DWORD)(uintptr_t)rows, xctx[11] = (DWORD)(uintptr_t)(rows + 6);
+            }
+            {  // docs/1074: older page, the object is live off the lot: skipped also with BesideSkip off, its child's row not linked
+                const int n = g_clBesideN;
+                vec[1] = vec[0], g_clBesideOn = false, g_clOlderIn = g_clInPageIn, g_clElseN = 0, g_clBesideRows = 0;
+                ClXctxRestore(), rows[0] = 7, rows[1] = sid, rows[3] = nu, rows[4] = 0x777;
+                ClReserveRetry(NULL, 0, 0x55, 0x66);
+                assert(ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p0) && B::Dead() == nu && ClRemapCount() == p0 && g_clElseN == 1 && g_clBesideN == n);
+                assert(end() == 86 && rows[0] == 0 && rows[3] == nu);
+                g_clOlderIn = 0, g_clElseN = 0, g_clBesideOn = true, vec[1] = (DWORD)(uintptr_t)live, B::Dead() = 0;
+            }
             ClReserveRetry(NULL, 0, 0x55, 0x66), g_clRemapOld[p0] = 0x99;  // the pair at that place is another record's
             assert(!ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p0) && !B::Dead() && ClRemapCount() == p0 + 1), g_clRemapN = p0;
             const bool saveLive = g_clReserveLive, saveKeep = g_clKeepOn;

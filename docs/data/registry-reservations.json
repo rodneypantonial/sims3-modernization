@@ -18942,6 +18942,26 @@
       "by": "merge/v037-into-master-1227",
       "what": "houseboatnodest (HouseboatNoDest.cs, docs/2006) (moved from 9654-9661, slot collision at the v0.3.7 merge)",
       "at": "2026-12-27T03:37:23.929Z"
+    },
+    {
+      "id": "fixes-9998",
+      "kind": "fixes",
+      "from": 9998,
+      "to": 9998,
+      "by": "lot-repair-page-1228",
+      "what": "docs/1074 lot repair from an older page: counter lots repaired; CloudedIc.Mark op 26 (source check + one-load switch, was 20 in 5995ee896)",
+      "at": "2026-12-28T00:53:16.059Z",
+      "worktree": "C:\\ts3wt\\lot-repair-page-1228"
+    },
+    {
+      "id": "doc-1074",
+      "kind": "doc",
+      "from": 1074,
+      "to": 1074,
+      "by": "lot-repair-page-1228",
+      "what": "lot-repair-page-1228",
+      "at": "2026-12-28T01:13:05.070Z",
+      "worktree": "C:\\ts3wt\\lot-repair-page-1228"
     }
   ]
 }

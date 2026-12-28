@@ -27,6 +27,7 @@ namespace Sims3.Gameplay
     public static class GameStates { public static string LoadFileName = "Town.sims3"; public static TripData sTravelDataSet { set { sTravelData = value; } } static TripData sTravelData; }
 }
 
+namespace Sims3.Gameplay.CAS { }
 namespace Sims3.Gameplay.Core
 {
     public class Lot { public ulong LotId; }
@@ -35,10 +36,13 @@ namespace Sims3.Gameplay.Core
 
 namespace Ts3Fixes
 {
-    static class Instantiator { public static bool kCloudedSaveRefuseShort, kCloudedSavePageInFirst, kCloudedNoEmptyLot, kCloudedSaveComplete; }
+    static class Instantiator { public static bool kCloudedSaveRefuseShort, kCloudedSavePageInFirst, kCloudedNoEmptyLot, kCloudedSaveComplete, kCloudedLotRepair = true; }
 
+    public class Household { public static Household ActiveHousehold; }
     static class CloudedIc
     {
+        public static int Cur = -3, Older = 4, Any = -4, Used, Doubt;   // op 26: the current page's state, the older page's answer, switches asked
+        public static int Mark(int op, uint lo, uint hi, uint ask, uint use, uint w, uint f) { if (op != 26) return -1; if (ask == 0) return Cur; if (ask == 4) return Doubt; if (use != 0) Used++; return use == 2 && Older == -4 ? Any : Older; }
         public static bool CountThrows; public static int Count() { if (CountThrows) throw new InvalidOperationException("count"); return Fixes.Rows.Count; }
         public static int FromOk = 1; public static string From;   // the save named for a travel save's copy
         public static int KeepFrom(string s) { From = s; return FromOk; }
@@ -110,6 +114,10 @@ namespace Ts3Fixes
         static void CiLotIn(ulong id, int rc) { Back.Add(id); }
         static readonly List<ulong> Graves = new List<ulong>(), Stuck = new List<ulong>(); static bool GraveThrows;   // lots with held dead Sims; Stuck: no live urn takes the Sim
         static List<ulong> CiUrnLots() { return new List<ulong>(Graves); }
+        static bool HhLot, Saving;   // docs/1074 repair stubs
+        static bool RkHouseholdLot(Lot lot, Household hh) { return HhLot; }
+        static bool RkExemptSimOn(Lot lot) { return false; }
+        static bool SaveInProgress() { return Saving; }
         static bool CiUrnsHeld(ulong id) { return Graves.Contains(id); }
         static void CiUrnsBack(ulong id, bool isIn) { if (GraveThrows) { GraveThrows = false; throw new InvalidOperationException(); } Back.Add(isIn ? id : id + 1000); if (!Stuck.Contains(id)) Graves.Remove(id); }
         static string GravesAt(bool travel, string kind) { Back.Clear(); Log.Clear(); SgRefuse(travel, kind); Back.Sort(); return string.Join(",", Back.ConvertAll(v => v.ToString()).ToArray()); }
@@ -970,9 +978,66 @@ namespace Ts3Fixes
             RuleReset(); SgShortReset(); Reset();
         }
 
+        // docs/1074: repair from an older page
+        static void RepairCases()
+        {
+            RuleReset(); SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); HhLot = false; bool was = sSaveBarrier; sSaveBarrier = false;
+            SgPageInEnd(K(10, 3), -4); How.Clear(); SgRepairScan(); Ok(How.Count == 1, "repair: a refused page is tried by the scan");
+            SgRepairSwitch(10); Ok(CloudedIc.Used == 1, "repair: switched to the older page");
+            SgRepairSwitch(10); Ok(CloudedIc.Used == 2, "repair: the second page-in of the same load is switched too");
+            SgRepairSwitch(11); Ok(CloudedIc.Used == 2, "repair: a lot with no refused page is not switched");
+            Order.Clear(); Notices.Clear(); CloudedIc.Marks.Clear(); SgPageInEnd(K(10, 3), 0); SgJudge(K(10, 3), null, null, 0);
+            Ok(Told("restored from an older copy") && Told("sold, destroyed or taken") && sSgShort.Count == 0 && !CloudedIc.Marks.Contains("-10"), "repair: the damaged page is kept, the lot not judged by the newest census");
+            How.Clear(); SgPageInEnd(K(10, 3), -4); SgRepairScan(); Ok(How.Count == 0, "repair: one try per lot and session");
+
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); HhLot = true; sSaveBarrier = false; CloudedIc.Used = 0; Notices.Clear(); How.Clear();
+            SgPageInEnd(K(10, 3), -4); SgRepairScan(); SgRepairSwitch(10);
+            Ok(How.Count == 0 && CloudedIc.Used == 0 && Told("not restored automatically"), "repair: a household lot only gets a notice");
+            HhLot = false;
+
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Older = -2; Notices.Clear();
+            SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Ok(Told("no older copy") && !sSgFromOlder.ContainsKey(10), "repair: no older page is said");
+            CloudedIc.Older = 4; SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); HhLot = true; CloudedIc.Cur = -4; CloudedIc.Used = 0; Notices.Clear(); How.Clear();
+            SgPageInEnd(K(10, 3), -4); SgRepairScan(); Ok(How.Count == 0 && CloudedIc.Used == 0 && !Told("damaged lot"), "repair: an unreadable page is not passed over nor called damaged");
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); HhLot = false; CloudedIc.Used = 0; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Ok(CloudedIc.Used == 0, "repair: a page not read as damaged is not passed over at page-in");
+            HhLot = false; CloudedIc.Cur = -3;
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); sSaveBarrier = false; How.Clear(); SgPageInEnd(K(10, 3), -25); SgRepairScan(); Ok(How.Count == 1, "repair: -25 is tried too");
+            Notices.Clear(); SgRepairSwitch(10); SgPageInEnd(K(10, 3), -21); Ok(Told("not everything on it") && Told("sold, destroyed or taken"), "repair: a short older load is said");
+            CloudedIc.Doubt = 1; SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); Notices.Clear(); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); SgPageInEnd(K(10, 3), 0); Ok(Told("may appear twice"), "repair: an unknown object list is said"); CloudedIc.Doubt = 0;
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Notices.Clear(); SgPageInEnd(K(10, 3), -20); Ok(Told("could not be restored"), "repair: a failed older load is said");
+            foreach (int wait in new int[] { -7, -6 })
+            {
+                SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); sSaveBarrier = false; Notices.Clear(); How.Clear(); SgPageInEnd(K(10, 3), wait);
+                sCbBackoff[10] = long.MaxValue; SgRepairScan(); bool held = How.Count == 0; sCbBackoff.Clear(); SgRepairScan();
+                Ok(!Told("could not be restored") && held && How.Count == 1, "repair: rc " + wait + " is a wait, tried again after the backoff");
+                for (int i = 0; i < 4; i++) { SgRepairSwitch(10); SgPageInEnd(K(10, 3), wait); }
+                bool quiet = !Told("could not be restored"); SgRepairSwitch(10); SgPageInEnd(K(10, 3), wait); bool said = Told("could not be restored"); Notices.Clear();
+                SgRepairSwitch(10); SgPageInEnd(K(10, 3), wait); Ok(quiet && said && !Told("could not be restored") && !sSgRepair[10], "repair: rc " + wait + " that stays is said once, still retried");
+                SgRepairSwitch(10); SgPageInEnd(K(10, 3), 0); Ok(Told("restored from an older copy"), "repair: a later success after rc " + wait + " corrects the notice");
+            }
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Used = 0; Notices.Clear(); How.Clear();
+            sSaveBarrier = true; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); SgPageInEnd(K(10, 3), -4); SgRepairScan();
+            Ok(CloudedIc.Used == 0 && How.Count == 0 && !Told("damaged lot") && !Told("older cop"), "repair: not inside a save");
+            sSaveBarrier = false; SgRepairScan(); SgRepairSwitch(10); Ok(How.Count == 1 && CloudedIc.Used == 1, "repair: after the save the scan tries it");
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Used = 0; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Notices.Clear();
+            SgPageInEnd(K(10, 3), -4); How.Clear(); SgRepairScan(); Ok(How.Count == 1 && !Told("could not be restored"), "repair: an older page locked at the load is retried");
+            for (int i = 0; i < 10; i++) { SgRepairSwitch(10); SgPageInEnd(K(10, 3), -4); } Ok(Told("could not be restored") && CloudedIc.Used == 7, "repair: the locked retry has a limit");
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Used = 0; CloudedIc.Older = -4; SgPageInEnd(K(10, 3), -4); Notices.Clear();
+            SgRepairSwitch(10); How.Clear(); SgRepairScan(); Ok(How.Count == 1 && !Told("damaged lot"), "repair: an older page locked at the switch is retried");
+            for (int i = 0; i < 10; i++) SgRepairSwitch(10); Ok(Told("could not be restored") && !Told("no older copy"), "repair: a page that stays locked is not called missing");
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Any = 4; SgPageInEnd(K(10, 3), -4); Notices.Clear();
+            for (int i = 0; i < 7; i++) SgRepairSwitch(10); Ok(sSgFromOlder.ContainsKey(10) && !Told("could not be restored"), "repair: the readable older page is used after the limit"); CloudedIc.Any = -4;
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); SgPageInEnd(K(10, 3), -4); Notices.Clear(); sCbBackoff[10] = long.MaxValue;
+            for (int i = 0; i < 10; i++) SgRepairSwitch(10); Ok(!Told("could not be restored") && !sSgRepairTries.ContainsKey(10), "repair: a refusal inside the backoff is no try"); sCbBackoff.Clear(); CloudedIc.Older = 4;
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Older = -4; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Notices.Clear(); How.Clear(); CloudedIc.Cur = -4;
+            SgRepairScan(); bool again = !sSgRepair[10] && CbBackedOff(10); CloudedIc.Cur = -3; sCbBackoff.Clear(); SgRepairScan(); Ok(again && How.Count == 1, "repair: a current page locked at a retry is tried again");
+            CloudedIc.Cur = -4; Rows.Add(10); sSgRepair[10] = false; for (int i = 0; i < 10; i++) { sCbBackoff.Clear(); SgRepairScan(); } Ok(Told("could not be restored") && sSgRepair[10], "repair: a current page that stays locked is said"); sCbBackoff.Clear(); CloudedIc.Cur = -3; CloudedIc.Older = 4;
+            CloudedIc.Cur = -3; sSaveBarrier = was; SgShortReset(); Reset();
+        }
+
         public static int Main()
         {
-            Core(); Throwing(); SavedIds(); Game(); KeepCases(); RuleCases(); ListCases(); ReleaseSettings(); GoneCases();
+            Core(); RepairCases(); Throwing(); SavedIds(); Game(); KeepCases(); RuleCases(); ListCases(); ReleaseSettings(); GoneCases();
             Console.WriteLine("saveguard " + (sN - sBad) + "/" + sN + " ok");
             return sBad == 0 ? 0 : 1;
         }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
 using Sims3.SimIFace;
 
@@ -18,6 +19,10 @@ using Sims3.SimIFace;
 // mutant: ["a throwing short line makes the lot loaded", "catch (Exception x) { SgThrew(k.Id, \"short page-in line\", x); }", "catch (Exception) { return rc; }"]
 // mutant: ["unreadable ids count as loaded", "catch (Exception y) { SgThrew(k.Id, \"page-in ids\", y); }", "catch (Exception) { return rc; }"]
 // mutant: ["a throwing repaired line stops the page-in end", "catch (Exception x) { SgThrew(k.Id, \"repaired line\", x); }", "finally { }"]
+// mutant: ["an older page is judged by the newest census", "if (sSgFromOlder.Remove(k.Id))", "if (false)"]
+// mutant: ["no older page is not said", "SgNotice(CloudedSaveGuardCore.NoOlderNotice(SgOne(id)));", ""]
+// mutant: ["the scan repairs a kept lot", "if (gate == CloudedSaveGuardCore.kRepairGo) { CbPageIn", "if (gate != 0) { CbPageIn"]
+// mutant: ["a readable page is passed over", "0, 0, 0, 0) != -3)", "0, 0, 0, 0) == 99)"]
 // mutant: ["a check that threw is never judged", "SgThrew(k.Id, \"check\", x); SgJudge(k, null, null, 0);", "SgThrew(k.Id, \"check\", x);"]
 // mutant: ["a check that threw leaves graves empty", "SgJudge(k, null, null, 0); CiLotIn(k.Id, k.Rc); }", "SgJudge(k, null, null, 0); }"]
 // mutant: ["partial load not kept out", "sSgPartial[k.Id] = 1;", ""]
@@ -259,7 +264,7 @@ namespace Ts3Fixes
             foreach (SgEntry e in sSgShort) if (e.Id == id) e.Kept += name;
         }
         public delegate uint SgWriteFn();
-        static void SgShortReset() { CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sFsAccepted.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
+        static void SgShortReset() { sSgRepair.Clear(); sSgRepairWait.Clear(); sSgRepairTries.Clear(); sSgRepairWaits.Clear(); sSgFromOlder.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sFsAccepted.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
 
         // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
         // file that has them whole. Also when their row has ended. Nothing brings their scripts back before the world is loaded again, so
@@ -464,8 +469,130 @@ namespace Ts3Fixes
         }
 
         // CbPageIn, right after native's result
+        static readonly Dictionary<ulong, bool> sSgRepairWait = new Dictionary<ulong, bool>();   // refused for now: the scan keeps to the page-in backoff
+        // docs/1074: lots whose page was refused (rc -4): one repair try per lot and session, from an older page, run by the scan
+        static readonly Dictionary<ulong, bool> sSgRepair = new Dictionary<ulong, bool>();      // true = tried
+        static readonly Dictionary<ulong, bool> sSgFromOlder = new Dictionary<ulong, bool>();   // loading an older page: the newest census does not judge it
+        static readonly Dictionary<ulong, int> sSgRepairTries = new Dictionary<ulong, int>();
+        static readonly Dictionary<ulong, int> sSgRepairWaits = new Dictionary<ulong, int>();   // rc -6 / -7 at the load
+        const int kRepairTries = 6;   // waits of the page-in backoff (5 s doubling), about 5 min
+        // older = native's answer about the older page: 4 = one is readable, -4 = locked or unreadable for now
+        static bool SgRepairAgain(ulong id, int older)
+        {
+            int n; sSgRepairTries.TryGetValue(id, out n);
+            if (older != 4 && older != -4) return false;
+            // a refusal inside the backoff (a caller that ignores it) uses up no try
+            // mutant: ["a refusal inside the backoff counts", "if (!CbBackedOff(id))", "if (true)"]
+            if (!CbBackedOff(id))
+            {
+                // mutant: ["a locked older page is retried for ever", "if (n >= kRepairTries) return false;", ""]
+                if (n >= kRepairTries) return false;
+                sSgRepairTries[id] = n + 1;
+            }
+            sSgRepair[id] = false; sSgRepairWait[id] = true;
+            return true;
+        }
+        static string SgOne(ulong id) { List<ulong> l = new List<ulong>(); l.Add(id); return SgLotNames(l); }
+
+        static int SgRepairGate(ulong id)
+        {
+            try
+            {
+                Lot lot = LotManager.GetLot(id);
+                return CloudedSaveGuardCore.RepairGate(Instantiator.kCloudedLotRepair, lot != null, lot == null || RkHouseholdLot(lot, Household.ActiveHousehold), lot == null || RkExemptSimOn(lot), CiUrnsHeld(id));
+            }
+            catch (Exception x) { SgThrew(id, "repair gate", x); return CloudedSaveGuardCore.kRepairKeep; }
+        }
+
+        static void SgRepairScan()
+        {
+            if (sSgRepair.Count == 0 || sSaveBarrier || SaveInProgress()) return;
+            ulong id = 0;
+            foreach (KeyValuePair<ulong, bool> p in sSgRepair) if (!p.Value && !(sSgRepairWait.ContainsKey(p.Key) && CbBackedOff(p.Key))) { id = p.Key; break; }
+            if (id == 0) return;
+            int gate = SgRepairGate(id);
+            if (gate == CloudedSaveGuardCore.kRepairOff) return;
+            if (CbIndex(id) < 0) { sSgRepair[id] = true; return; }   // in already
+            // rc -4 is also a missing or locked file and a changed world source: only a page read as damaged is repaired or named
+            int cur = CloudedIc.Mark(26, Lo(id), Hi(id), 0, 0, 0, 0);
+            // locked at the moment of a retry: a try like the others, with its own wait since nothing is loaded here
+            // mutant: ["a current page locked at a retry drops the repair", "cur == -4 && sSgRepairTries.ContainsKey(id)", "false"]
+            if (cur == -4 && sSgRepairTries.ContainsKey(id))
+            {
+                if (SgRepairAgain(id, cur)) { sCbBackoff[id] = CbNowUs() + (5000000L << (sSgRepairTries[id] - 1)); return; }
+                sSgRepair[id] = true;
+                ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " its page stays locked, pages kept");
+                SgNotice(CloudedSaveGuardCore.RepairFailedNotice(SgOne(id)));
+                return;
+            }
+            if (cur != -3) { sSgRepair[id] = true; ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " its page is not read as damaged"); return; }
+            if (gate == CloudedSaveGuardCore.kRepairGo) { CbPageIn(id, "repair"); return; }
+            sSgRepair[id] = true;
+            ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " not automatic (household / unknown scope / held urns), pages kept");
+            SgNotice(CloudedSaveGuardCore.RepairKeptNotice(SgOne(id)));
+        }
+
+        // in CbPageIn right before the load (any page-in drops native's switch), whatever asked for it
+        static void SgRepairSwitch(ulong id)
+        {
+            // never inside a save: it has no full copy yet; the save goes through and warns, the scan repairs after it
+            if (sSaveBarrier) return;
+            bool tried;
+            // mutant: ["the second page-in of a repair loads the damaged page", "!sSgFromOlder.ContainsKey(id) && ", ""]
+            if (!sSgFromOlder.ContainsKey(id) && (!sSgRepair.TryGetValue(id, out tried) || tried)) return;
+            // mutant: ["a readable page is passed over at page-in", "if (CloudedIc.Mark(26, Lo(id), Hi(id), 0, 0, 0, 0) != -3) return;", ""]
+            if (SgRepairGate(id) != CloudedSaveGuardCore.kRepairGo) return;
+            if (CloudedIc.Mark(26, Lo(id), Hi(id), 0, 0, 0, 0) != -3) return;
+            sSgRepair[id] = true;
+            int older = CloudedIc.Mark(26, Lo(id), Hi(id), 1, 1, 0, 0);
+            // mutant: ["a locked older page is reported as none", "if (older == -4 && SgRepairAgain(id, older)) return;", ""]
+            if (older == -4 && SgRepairAgain(id, older)) return;
+            // the retries are used up: census 2 takes the newest page that does open
+            // mutant: ["a locked newer page blocks a readable older one for good", "older = CloudedIc.Mark(26, Lo(id), Hi(id), 1, 2, 0, 0);", "{ }"]
+            if (older == -4) older = CloudedIc.Mark(26, Lo(id), Hi(id), 1, 2, 0, 0);
+            if (older == 4) { sSgFromOlder[id] = true; return; }
+            ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " no usable older page, pages kept");
+            if (older == -4) { SgNotice(CloudedSaveGuardCore.RepairFailedNotice(SgOne(id))); return; }
+            SgNotice(CloudedSaveGuardCore.NoOlderNotice(SgOne(id)));
+        }
+
+        static void SgRepairEnd(ulong id, int rc)
+        {
+            if ((rc == -4 || rc == -25) && !sSgRepair.ContainsKey(id)) sSgRepair[id] = false;   // -25: read whole and damaged, no copy loadable
+            if (!sSgFromOlder.ContainsKey(id)) return;
+            if (rc != 0 && rc != -21)
+            {
+                sSgFromOlder.Remove(id);
+                ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " failed rc=" + rc + ", pages kept");
+                if (CloudedSaveGuardCore.RepairRetry(rc))
+                {
+                    sSgRepair[id] = false; sSgRepairWait[id] = true;
+                    // -6 / -7 can be for good: said once, still retried; a later success sends the restored notice
+                    // mutant: ["a wait that never ends is never said", "if (w == kRepairTries)", "if (false)"]
+                    if ((rc == -6 || rc == -7) && !CbBackedOff(id))
+                    {
+                        int w; sSgRepairWaits.TryGetValue(id, out w); sSgRepairWaits[id] = ++w;
+                        if (w == kRepairTries) SgNotice(CloudedSaveGuardCore.RepairFailedNotice(SgOne(id)));
+                    }
+                }
+                // rc -4: a locked file or a bad one. Native passes a bad page over, so "one is there" covers the next older page too
+                // mutant: ["a locked older page is final at the load", "rc == -4 && SgRepairAgain", "false && SgRepairAgain"]
+                else if (rc == -4 && SgRepairAgain(id, CloudedIc.Mark(26, Lo(id), Hi(id), 1, 0, 0, 0))) return;
+                else SgNotice(CloudedSaveGuardCore.RepairFailedNotice(SgOne(id)));
+                return;
+            }
+            PatchCounters()[9998]++;
+            string l = "save-guard: repaired lot=0x" + id.ToString("X16") + " from an older page rc=" + rc;
+            ShortcutLog(l); DiagLine(l);
+            // -21: native counted other than the older page holds (records of objects live elsewhere do not count as missing)
+            // mutant: ["the doubled-object warning is dropped", "? CloudedSaveGuardCore.kRepairTwice :", "? \"\" :"]
+            string twice = CloudedIc.Mark(26, Lo(id), Hi(id), 4, 0, 0, 0) == 1 ? CloudedSaveGuardCore.kRepairTwice : "";   // 4: an object list was unknown
+            SgNotice((rc == 0 ? CloudedSaveGuardCore.RepairedNotice(SgOne(id)) : CloudedSaveGuardCore.RepairedShortNotice(SgOne(id))) + twice);
+        }
+
         static void SgPageInEnd(CbCheck k, int rc)
         {
+            SgRepairEnd(k.Id, rc);
             if (rc == 0 || rc == -21)
             {   SgOutForget(k.Id);   // in: a later failure is asked anew
                 // the rest of a half loaded lot is in: this page-in gets its own verdict
@@ -566,6 +693,7 @@ namespace Ts3Fixes
         static int SgLoaded(CbCheck k, int rc, bool sliced)
         {
             RcLot r;
+            if (sSgFromOlder.ContainsKey(k.Id)) return rc;   // an older page holds less than the newest census: SgJudge names it
             if (k.Defer && (rc == 0 || rc == -21)) k.RowLost = SgRowLost(k.Id);
             if (!(rc == 0 || rc == -21) || !sRcLots.TryGetValue(k.Id, out r)) return rc;
             SgHalve(k.Id, r.Census);
@@ -750,6 +878,12 @@ namespace Ts3Fixes
             {   // the old count is stale: named, never judged
                 try { SgNotJudged(k, st != null ? st.Count : CloudedIc.LotCount(Lo(k.Id), Hi(k.Id)), "refill"); }
                 catch (Exception x) { ShortcutLog("save-guard: refill lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }
+                return;
+            }
+            if (sSgFromOlder.Remove(k.Id))
+            {   // docs/1074: never judged, and never SgMarkBad(false): the damaged page stays
+                try { SgNotJudged(k, st != null ? st.Count : CloudedIc.LotCount(Lo(k.Id), Hi(k.Id)), "older"); }
+                catch (Exception x) { ShortcutLog("save-guard: older lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }
                 return;
             }
             SgEntry e = new SgEntry();

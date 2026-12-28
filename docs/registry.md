@@ -1280,7 +1280,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 9688-9690 | reserved (save-trip-hold-1222, `fixes-9688`) | urn trip hold: [9688] unused since 2026-12-28 (no trip is cancelled), [9689] parked urns without a proxy, [9690] restores failed |
 | 9691-9693 | reserved (save-trip-hold-1222, `fixes-9691`) | trip hold: [9691] visa days held back, [9692] urn check gave way on the trip home, [9693] travel fare refunded |
 | 9694-9696 | reserved (save-trip-hold-1222, `fixes-9694`) | urn trip home last try: [9694] urns repaired, [9695] left broken, [9696] deleted (ownerless, after the full copy) |
-| **9998+** | next free | reserve here  |
+| 9998 | reserved (lot-repair-page-1228, `fixes-9998`) | docs/1074 lot repair from an older page: counter lots repaired; CloudedIc.Mark op 26 (source check + one-load switch, was 20 in 5995ee896) |
+| **9999+** | next free | reserve here  |
 | 9810-9811 | `OverwatchProbe.cs` / `OverwatchProbeCore.cs` / `FewerPlans.cs` (docs/2075, `kCounterSlots` 9820; reservation `fixes-9810`, 2026-12-12, branch `fix/owprobespawn-1212`), `owprobespawn` | built 2026-12-12, default off, not yet run in game: [9810] spawn-spot probes marked (hidden from Overwatch), [9811] spawn-spot probes left counted (owprobespawn or owprobeplans off); 9812 spare |
 | 13840-13841 | `UnicornAlarm.cs` `unicornalarm` (docs/2624, block `fixes-13840` reserved by hand 2026-12-21, `kCounterSlots` 13842; branch `fix/unicornalarm`) | 13840 alarm handle put back after a callback cleared it, 13841 errors |
 | 14480 | `UnicornAlarm.cs` `unicornalarm` (docs/2624, block `fixes-14480` reserved by svc-build-1221 2026-12-21, `kCounterSlots` 14481; branch `fix/unicornalarm`) | 14480 would: switch off, a callback cleared a live repeating alarm handle |

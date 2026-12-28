@@ -506,6 +506,11 @@ namespace Ts3Fixes
             {
                 ulong g = LoadSaveManager.GetCurrentGameGuid(); long t = SimClock.CurrentTicks;
                 n = CloudedIc.Open(GameUtils.GetCurrentWorld().ToString(), Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t));
+                // docs/1074 trips: after the open; only a trip or return load may take the page history noted at the travel save.
+                // A first arrival in a vacation world has IsNewGame set too (docs/370, ObjectSpawner): the carry asks IsTravelling alone
+                bool trip = GameStates.IsTravelling;
+                CloudedIc.Mark(26, 0, 0, 5, trip ? 1u : 0u, 0, 0);
+                DiagLine("cloudedborn: world load travelling=" + (trip ? "yes" : "no"));
                 CiResWorld(n > 0);   // docs/370 §65.8: native id reserve starts empty, born lots' mark ids go in
                 if (n > 0 && !GameStates.IsNewGame) PatchCounters()[6008]++;
                 if (n > 0 && GameStates.IsNewGame) sCbBornT0 = t;
@@ -514,7 +519,7 @@ namespace Ts3Fixes
                 // state change from it), so HasData is not known yet; the mark runs at the end of WorldBuilderData.StartupComplete
                 // a travel load of a world this save already holds (home after the future, new-game False) comes from the travel
                 // save, never a .world file: native refuses that mark by design (mark-refused, c1207 fxjig), so none is asked for
-                bool savedTravel = GameStates.IsTravelling && !GameStates.IsNewGame;
+                bool savedTravel = trip && !GameStates.IsNewGame;
                 // lever1c 1209: a save load with no manifest (save-complete paged every born lot in, §53) is no .world load either:
                 // native refused that mark (mark-refused, a forbid hit on every reload); none is asked for, as for a saved travel
                 bool savedLoad = !GameStates.IsNewGame;
@@ -1388,6 +1393,7 @@ namespace Ts3Fixes
             }
             SgBesideNote(id);
             TsBefore(id);   // again: the placeholders are gone, and what stays may have moved since the refused try
+            SgRepairSwitch(id);
             int rc = CloudedIc.PageIn(Lo(id), Hi(id));
             try
             {
@@ -1738,6 +1744,7 @@ namespace Ts3Fixes
                 try
                 {
                     List<GameObject> hint = spi || sSgPartial.ContainsKey(id) ? null : CbSpawnHint(id);   // half loaded: what is there is no spawn (SgSpawns)
+                    if (!spi) SgRepairSwitch(id);
                     int pre = !spi && k.Defer ? CloudedIc.LotCount(Lo(id), Hi(id)) : -1;   // what stands on a deferred lot before its load (SgRowExtra)
                     if (!spi) rc = CloudedIc.PageIn(Lo(id), Hi(id));
                     if (!spi && k.Defer && rc == -21) k.RowExtra = SgRowExtra(id, pre);   // right after native's own count, before the post-loads
@@ -2734,6 +2741,7 @@ namespace Ts3Fixes
         static void CbScanBody()
         {
             CbDrainRequests();
+            SgRepairScan();
             CbCountPendingSituations();
             Household hh = Household.ActiveHousehold;
             Lot active = LotManager.ActiveLot;
