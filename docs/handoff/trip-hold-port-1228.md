@@ -66,3 +66,4 @@ Without refusals a Traveler trip started while the active household changes duri
 - Next: C: replace static sThHomeTr by ThHomeTask / ThHomeTrTask -> ThHomeRun(bool) (c9c838037), add a travelhold shape
   check; adapt the f3-trip and vd harnesses in saveaudit and PROCESS_WIDE in savebarrier.
 - Then: build fixes 1.67 and EA 1.69 with refs-resolve on both. Nothing built yet. Then 98a22ce50 and loss texts.
+- saveaudit rerun result: exit 1, 'mutant anchor missing: sThHeld = sThNow;' (run.ts vd harness, the line is now followed by 'sThHomeTr = traveler;'). Fix the anchor, rerun; C changes the same harness.
