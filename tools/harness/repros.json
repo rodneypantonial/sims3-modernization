@@ -429656,7 +429656,7 @@
      "path": "Ts3Fixes.Fixes.RtOn",
      "args": []
     },
-    "until": {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.RtOn", "args": []}, "all": [{"path": "", "equals": true}], "everyS": 10, "maxS": 600},
+    "until": {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.RtOn", "args": []}, "all": [{"path": "", "equals": true}], "everyS": 10, "maxS": 600, "timeoutS": 120},
     "mustMatch": "^true$",
     "note": "switch read back: re-cloud trigger"
    },
