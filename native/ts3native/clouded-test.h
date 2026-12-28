@@ -496,6 +496,13 @@ static void TestClPend() {
                 ClLot later = g_clSet[1];
                 later.gen = 4;
                 assert(there(k)), ClStaleRelease(dir, &later, 1), assert(there(k));  // k: the damaged page, generation 3
+                {   // behind with no readable page (the scan holds the damaged one): a newer row releases nothing
+                    const ClStaleLot was = g_clStale[0];
+                    const int wasN = g_clStaleN;
+                    g_clStale[0] = ClStaleLot{L1}, g_clStale[0].gen = 3, g_clStale[0].damaged = true, g_clStale[0].found = 3, g_clStaleN = 1;
+                    ClStaleRelease(dir, &later, 1), assert(there(k));
+                    g_clStale[0] = was, g_clStaleN = wasN;
+                }
                 // the older mark is this save's and every later save's of this session, not a sibling's
                 g_clStaleTicks = 0x55, assert(!ClOlderRow(g_clSet[1])), g_clStaleTicks = 0x77;
                 g_clTicks = 0x99, ClOlderCarry(dir, &g_clSet[1], 1), g_clTicks = 0x77;
@@ -556,6 +563,18 @@ static void TestClPend() {
             assert(ClOpenImpl() == 1 && !ClStaleOf(L1) && there(r1));
             age(txt, 20), age(nhd, 12), lots(0), wcscpy_s(g_clOpenNhd, nhd);
             assert(ClOpenImpl() == 2 && g_clSet[1].gen == 3 && ClStaleOf(L1) == 1 && !there(r1)), idle();
+            {   // a newer page of another game is not damaged: it keeps its place, the older one is not restored
+                wipe(), manifest(txt, L2, 0x77), page(11);
+                u8* hb = ClPageHdrRead(p1);
+                assert(hb);
+                ClPageHdr o = *(const ClPageHdr*)hb;
+                free(hb);
+                ClPageHdr other = o;
+                other.gameGuid ^= 1, ClHdrSeal(&other), o.generation = 2, ClHdrSeal(&o);
+                assert(ClWriteAll(h1, &other, sizeof other) && ClWriteAll(p2, "p", 1) && ClWriteAll(h2, &o, sizeof o)), age(p1, 11), age(p2, 11);
+                assert(open(12) == 1 && ClStaleOf(L1) == 2);
+                DeleteFileW(p2), DeleteFileW(h2);
+            }
             g_clCopyOn = copyOn, DeleteFileW(c1), DeleteFileW(ch1), DeleteFileW(p2), DeleteFileW(h2);
         }
         // exact list, a page of an unsaved session (newer than the save): not taken, not marked, pruned as before
@@ -677,6 +696,14 @@ static void TestClPend() {
             assert(ClManifestWrite() == 1 && there(k9)), CoDrain("test"), DeleteFileW(k9);
         }
         marked(), assert(ClManifestWrite() == 1), CoDrain("test"), assert(!there(k) && there(p1));
+        {   // a written save takes the older mark of its paged rows along
+            wchar_t m[MAX_PATH];
+            ClOlderName(dir, L1, paged.gen, m);
+            const ClU64 st = g_clStaleTicks;
+            g_clStaleTicks = 0x55, DeleteFileW(m);
+            marked(), assert(ClManifestWrite() == 1 && there(m)), CoDrain("test"), DeleteFileW(m);
+            g_clStaleTicks = st;
+        }
         g_clPend = 0, wipe();
         DeleteFileW(k), DeleteFileW(h1), g_clStaleObjs = ClStaleObjsReal, g_clStaleN = 0;
         wipe(), manifest(pend, L1, 0x77);
