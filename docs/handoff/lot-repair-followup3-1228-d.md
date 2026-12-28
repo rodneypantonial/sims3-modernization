@@ -54,3 +54,27 @@ list named at gen N (which also loaded the older gen silently).
   (`/DTS3A_TABLE`), ts3fixes 1.67 and EA 1.69 (`tools/setup/build-fixes.ts`, `TS3_REF_DIR`), selftests saveguard, saveaudit,
   cloudinggates. Mutants run and killed: restored, restored gen, written rows, scan bail, bad seen, bad not restored.
   Not run: failed save (its anchor `if (!commit) ClPendDrop();` occurs twice), rename.
+
+## Agent e (2026-12-28), stopped at the context cap
+
+- Done: two marker mutants added in `clouded.cpp` (failed save releases kept marks; list not renamed releases kept marks),
+  both killed by `selftest --clouded`; "a failed save leaves its .pending" killed too (marker lines are masked, so its
+  anchor is unique). Commit 23e1a5c93.
+- Step 1 still open: full selftest rerun (p5b timing assert; `git diff` from the merge base with 1e51d0501 touches no p5b
+  file [verified], other agents' selftest.exe ran meanwhile), ts3native EA 1.69, ts3fixes 1.67 and EA 1.69, selftests
+  saveguard, saveaudit, cloudinggates.
+- Step 2 not committed: merge of 1e51d0501 was started and aborted. Conflicts: clouded.cpp (5 hunks), clouded-test.h,
+  ts3native.cpp, page-files.ts, repros.json (keyed merge driver refuses the base format, text merge), PLAN.md, docs/index.md.
+- clouded.cpp resolution notes: hunk 1 keep ours history + keep block up to the `ClUnnamed` typedef, then theirs
+  (`ClStaleTmp`, `ClCopyOrphans`, `ClNamedRows`); the `ClPruneRun` after it auto-merges `seen`/`ClKeepMarked` in its page loop
+  but needs our `ClUnnamed seen = NULL` parameter and the `bail` lambda (bad < 0, `ClNamedRows` < 0). Hunk 2 theirs. Hunk 3
+  both (ids and copy delete). Hunk 4 `ClPageFile(id, sw.id ? sw.gen : row.gen, sw.id ? 0 : row.seal, page)` plus theirs
+  CL_COPY_BUSY line. Hunk 5 keep only `ClHistAdd` (theirs fills the row in `ClPagedRowPut`).
+- Check after merge: an older-page switch applies `swapGen`/`swapCount` to the row (near `p.swapGen`); the row's `seal` must
+  become that page's header CRC (or 0), else the next page-in refuses it as another write [inferred].
+- Stale + copy design: in `ClStaleSeen` gate on the write time of page or `copy.*`; on a failed `ClPageCheck` call
+  `ClPageOrCopy` with seal = page header CRC, or the copy's when the page header is gone; take time and header from the file it
+  returns; set `row.seal`. `ClPruneRun` with `seen` must also walk `copy.*.pkg` whose page is missing (also when no `page.*`
+  exists). `ClCopyOrphans` returns on `g_clKeepAll || g_clStaleAll` (move `g_clStaleAll` next to `g_clKeepAll`) and skips
+  `ClKeepMarked(page)`.
+- Scratch (untracked, ignored): `probe-out/lot-repair-followup3-cl.cmd <out> [full]` and `...-mut.py <file> <mutant names>`.
