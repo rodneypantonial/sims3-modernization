@@ -388,6 +388,7 @@ namespace Ts3Fixes
             ApplyCloudedTimeStatue();   // docs/370 §72 (CloudedTimeStatue.cs), inert while kCloudedTimeStatue is off
             ApplyCloudedWorldTypes();   // lever 3 (CloudedWorldTypes.cs): CauseEffectService arrival-pass read hook, inert while kCloudedWorldTypes is off
             ApplyCloudedVenueType();   // docs/370 §60 B3
+            ApplyCloudedResortStaff();
             ApplyCloudedResort();   // docs/415 §2 resorts: DoUpdate skipped while out, caught up at page-in
             // docs/370 §60 B4: EA's required-venue placement writes a venue onto a target lot; a born target would get the venue while
             // its own layer is still to page in, so the targets page in first (new game: PlayFlowState; old save: the wizard)
@@ -3046,6 +3047,7 @@ namespace Ts3Fixes
             }
             if (op == "resort") return RzCheck();   // docs/415 §2
             if (op == "resort-daily") return RzDaily();
+            if (op == "resort-staff") return RsfCheck();   // CloudedResortStaff.cs
             if (op == "resort-own") return RzOwn();
             if (op.StartsWith("catchup")) return CxCheck(op);   // docs/370 §54 harness
             if (op == "venuenpc" || op == "venuehh") return VnVisitCheck(op == "venuehh");   // docs/370 §43 lever 1

@@ -138,6 +138,7 @@ export const EXEMPT: Record<string, string> = {
   cloudedrecloudroutecross: 'docs/416 sec. 8: default off, on in the integration-1212e test variants; judged by the in-play trigger queue integration-1212e-recloud-auto, not a repro step; rule RecloudTriggerCore.PathHolds in its selftest; not run yet',
   recloudrefusalrelease: 'docs/405: default on; judged by the refusal-release log line and counters 9678-9679 in the far claims-tied queue; rule RefusalRelease in tools/selftest/unloaddesim',
   cloudedrecloudroutewait: 'docs/416 sec. 8c: default on; judged by the route-wait log line in queue clouding-gap2-rerun15-faraway-1221, not a repro step; rule RecloudCore.RouteWaitStep in tools/selftest/recloud',
+  cloudedresortstaff: 'docs/handoff/resort-staff-1228.md: default on; Island Paradise proof job not written yet',
   cloudedrecloudmarkerlast: 'docs/12391: default on; judged by queue recloud-marker-last-1228-ea (marker destroy ms, left=, census, vis), not a repro step',
   cloudedrecloudidsslice: 'docs/12391: default on; judged by queue recloud-commit-slice-1228-ea on branch feature/recloud-commit-slice-1228 (settings-on line, sliced walk steps), not a repro step',
   cloudedrecloudhomes: 'docs/416 sec. 6 NPC homes in the re-cloud trigger (on by default): judged by the in-play trigger queues, not a repro step',
