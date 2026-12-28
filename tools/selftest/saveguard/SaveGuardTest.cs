@@ -1183,7 +1183,7 @@ namespace Ts3Fixes
 
         public static int Main()
         {
-            Core(); RepairCases(); Throwing(); SavedIds(); Game(); KeepCases(); RuleCases(); ListCases(); AsideCases(); GoneCases();
+            Core(); RepairCases(); Throwing(); SavedIds(); Game(); KeepCases(); RuleCases(); ListCases(); AsideCases(); ReleaseSettings(); GoneCases();
             Console.WriteLine("saveguard " + (sN - sBad) + "/" + sN + " ok");
             return sBad == 0 ? 0 : 1;
         }

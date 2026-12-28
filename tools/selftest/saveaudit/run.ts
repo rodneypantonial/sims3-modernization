@@ -47,7 +47,7 @@ const runStubs = (pageInFirst: boolean) => `delegate bool SbOwnFn();
 static class Instantiator { public static bool kCloudedSavePageInFirst = ${pageInFirst}; }
 static class SepKept { public static bool Refuses(string name, Predicate<string> there) { return false; } }
 class SaveRun { public static SaveRun Cur = new SaveRun(), Move; public bool MoveCancel; public bool sSgKeepOld, sSgKept; public void SepJoin(ulong task) { }
-  public struct Resume : IDisposable { public void Dispose() {} } public static Resume Yield() { return new Resume(); }
+  public static int Yield() { return 0; } public static void Back(int y) {}
   public void MoveBegin(ulong task) { MoveCancel = true; Move = this; } }`;
 const runMembers = `static bool SgNewNameFollows(string k) { return true; } static string sCnAsked, sCnName; static int sCnAttempt;
   static bool CnThere(string n) { return true; } static void CnApply(string n, bool gone) {} static bool CnOn() { return false; } static bool HhbOn() { return false; } static bool ShortcutOn(string s) { return false; }
@@ -607,7 +607,7 @@ behaviour('keep-travel', (body) => `using System; using System.Collections.Gener
 delegate uint SgWriteFn();
 class SgEntry { public string Kept; public ulong Id; public bool Whole; }
 class SaveRun { public static SaveRun Cur = new SaveRun(); public bool sSgCopied, sSgCopyHeld, sSgNewName, sSgKeepOld, sSgWrite, sSgArmed; public System.Collections.Generic.List<string> sSgSaid = new System.Collections.Generic.List<string>(); }
-static class CloudedSaveGuardCore { public static string UrnGoneNotice(int n) { return "gone " + n; } public const string kHold = "hold"; public static bool Written(bool t, string k) { return t; } public const string kCheckThrewAgain = ""; public static bool Separate = true; public static bool RefuseAllowed(string k) { return Separate && (k == "game" || k == "background" || k == "forced"); } public static string NoCopyNotice(bool o, int a, int b, int u, int t) { return ""; } public static string KeepNotice(int a, int b, bool c, int d, int e, int f = 0) { return c ? "" : "U"; } public static string KeepResult(int a, int r) { return ""; }
+static class CloudedSaveGuardCore { public static bool TargetGone; public static string UrnGoneNotice(int n) { return "gone " + n; } public const string kHold = "hold"; public static bool Written(bool t, string k) { return t; } public const string kCheckThrewAgain = ""; public static bool Separate = true; public static bool RefuseAllowed(string k) { return Separate && (k == "game" || k == "background" || k == "forced"); } public static string NoCopyNotice(bool o, int a, int b, int u, int t) { return ""; } public static string KeepNotice(int a, int b, bool c, int d, int e, int f = 0) { return c ? "" : "U"; } public static string KeepResult(int a, int r) { return ""; }
   ${method(fix('CloudedSaveGuardCore.cs'), 'public static bool KeepWarned(')} public static bool KeepRefused(bool s, int a, int r, uint w) { return s && a == 1 && r == -1 && w != 0; } public const int kOutCopied = 0, kOutEarlier = 1, kOutNoOld = 2, kOutNone = 3, kOutCopiedLate = 4; public const string kEarlierNoCopy = "", kKeepRefused = "", kKeepFailed = "F", kKeepFailedTrip = "T", kOutNoCopy = "", kBackground = "background save", kMove = "move save"; public static bool Quiet(string kind) { return kind == kBackground; } public static string UnarmedNotice(int a, int b, int c, int d) { return ""; }
   ${method(fix('CloudedSaveGuardCore.cs'), 'public static bool UnarmedRefuses(')} }
 static class CloudedIc { public static int Arm, Res, Arms; public static int KeepFrom(string s) { return 1; } public static int Carry(int op, uint a, int b) { if (op == 12) Arms++; return op == 12 ? Arm : Res; } }
@@ -623,7 +623,7 @@ static class T {
   const ulong kSgOutThrew = ulong.MaxValue - 1, kSgShortThrew = ulong.MaxValue - 2, kSgUrnThrew = ulong.MaxValue - 3; static bool IsThrowKey(ulong id) { return id >= kSgUrnThrew && id <= kSgOutThrew; }
   static Dictionary<ulong, string> sSgNoScriptKept = new Dictionary<ulong, string>(), sBuKept = new Dictionary<ulong, string>(), sSgOutKept = new Dictionary<ulong, string>(); static List<ulong> sSgKeepOut = new List<ulong>(); static void SgOutWarn(List<ulong> a, int how) {}
   static Dictionary<string, int> sSgTold = new Dictionary<string, int>(); static int sSgSave = 1; static string sSgName = "a";
-  static bool sSgNoRun; static Dictionary<string, bool> sSgNoCopy = new Dictionary<string, bool>(); static bool SgStrictNative() { return true; } static void SgDisarm() {} static void SgCopyLoaded(string k) {}
+  static void SgBackstopTell(string kind) {} static bool sSgNoRun; static Dictionary<string, bool> sSgNoCopy = new Dictionary<string, bool>(); static bool SgStrictNative() { return true; } static void SgDisarm() {} static void SgCopyLoaded(string k) {}
   static bool CbLive() { return true; } static string SgTripSave() { return "a.sims3"; } static void SgThrew(int a, string b, Exception x) {} static void SgNotice(string s) {} static string said = ""; static void SgSay(string s) { said += s; } static Dictionary<ulong, bool> sSgCopyTold = new Dictionary<ulong, bool>(); static void ShortcutLog(string s) {} static void DiagLine(string s) {} static int[] PatchCounters() { return new int[10000]; }
   static string order = ""; static void BuDestroyAtWrite() { order += "D"; } static bool SgNewNameFollows(string kind) { return CloudedSaveGuardCore.RefuseAllowed(kind); }
   ${body}
@@ -693,7 +693,7 @@ wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite(
     ...inOrder('SaveInfoHook', method(s, 'static DWORD __fastcall SaveInfoHook('), ['const DWORD r = g_saveInfoOrig(lsm, NULL, info, keepId, travelSave);',
       'if (r == 0) SwNoteNhd(info);', 'if (g_swKeepArm) {', 'g_swKeepArm = 0;', 'g_swKeepRes = r == 0 ? SwKeepCopy(g_swNhd, t, (travelSave & 0xFF) != 0) : 0;',
       'if (g_swKeepStrict == 2 && g_swKeepRes == 1) WCpy(g_swKeepOnly, g_swKeepDst);', 'if (g_swKeepStrict && g_swKeepRes == -1) {', 'g_swKeepRefused++;',
-      'g_swKeepStrict = 0;', 'return SW_KEEP_REFUSED;', 'if (!g_swKeepStrict && g_swKeepRes == -1 && !(travelSave & 0xFF)) {', 'SwKeepCopy(g_swNhd, t, false, true) == 1', 'g_swKeepRes = -2;', 'if (r == 0 && g_swKeepStrict == 2) {', 'g_swKeepStrict = 0;', 'return SW_KEEP_REFUSED;',
+      'g_swKeepStrict = 0;', 'return SW_KEEP_REFUSED;', 'if (!g_swKeepStrict && g_swKeepRes == -1 && !(travelSave & 0xFF)) {', 'g_swAsidePending = true, g_swAsideOwn = own;', 'else if (!SwAsideNow(own)) return SW_KEEP_REFUSED;', 'if (r == 0 && g_swKeepStrict == 2) {', 'g_swKeepStrict = 0;', 'return SW_KEEP_REFUSED;',
       'if (r == 0 && ClSaveInfo(g_swNhd, (travelSave & 0xFF) != 0)) return SW_KEEP_REFUSED;']),
     // op 12 / 13: no arm without the save hooks; strict as asked; copy only answers 2; a result read ends an unused copy-only request
     ...inOrder('SwKeep', method(s, 'static int SwKeep('), ['if (!arm) {', 'if (strict == 1) g_swKeepName[0] = 0;', 'if (strict == 1 || g_swKeepStrict == 2) g_swKeepArm = g_swKeepStrict = 0;', 'return g_swKeepRes;',
@@ -701,7 +701,10 @@ wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite(
     ...inOrder('SwInfoHookLive', method(s, 'static bool SwInfoHookLive('), ['return Readable(p, 5) && p[0] == 0xE8 && g_swInfoSite + 5 + *(const DWORD*)(p + 1) == (DWORD)(uintptr_t)SaveInfoHook;']),
     // op 19: the copy outside a save: our folder gives the user folder, none = failed; the name is used once
     ...inOrder('SwKeepNow', method(s, 'static int SwKeepNow('), [String.raw`const wchar_t* const end = wcsstr(root, L"\\ts3native\\");`, 'if (!end) return -1;',
-      'r = !aside ? SwKeepCopy(nhd, t, true)', 'SwKeepCopy(nhd, t, false, true) : -1;', 'g_swKeepName[0] = 0;', 'return r;']),
+      // a copy never moves the source; a rename takes one checked name, only under the user's Saves folder
+      String.raw`const int r = !move ? (PathFmt(nhd, L"%.*s\\now.nhd", u, root) ? SwKeepCopy(nhd, t, true) : -1)`,
+      String.raw`: SwKeepNameOk(g_swKeepName) && PathFmt(nhd, L"%.*s\\Saves\\%s\\now.nhd", u, root, g_swKeepName) ? SwKeepCopy(nhd, t, false, true) : -1;`,
+      'g_swKeepName[0] = 0;', 'return r;']),
     ...inOrder('SwKeepThere', method(s, 'static int SwKeepThere('), ['return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2;']),
     // the .part rename is retried while a file is held, 20 times at most
     ...inOrder('SwRename', method(s, 'static bool SwRename('), ['if (MoveFileExW(part, dst, MOVEFILE_WRITE_THROUGH)) return true;',
@@ -716,7 +719,8 @@ wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite(
       'if (travel) {', 'if (!SwTripSource(nhd, src)) return -1;', '} else {', 'WCpy(src, nhd);', 'CutLast(src);', 'if (!EndsWithI(src, L".sims3")) return -1;',
       'const DWORD a = GetFileAttributesW(src);', 'if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;',
       'if (a == INVALID_FILE_ATTRIBUTES) return 2;', 'for (int i = 1;; i++) {', 'return -1;', 'WCpy(g_swKeepDst, dst);',
-      'if (GetFileAttributesW(dst) == INVALID_FILE_ATTRIBUTES) break;', 'if (!move && SwSame(src, dst)) return 1;',
+      'if (GetFileAttributesW(dst) == INVALID_FILE_ATTRIBUTES) break;', 'if (!move) if (SwSame(src, dst)) return ClSrcMoved(src, dst), 1;',
+      'if (move) {', 'const bool moved = SwRename(src, dst);', 'return moved ? 1 : -1;',
       'if (!PathFmt(part, L"%s.part", dst)) return -1;', 'if (dir) RemoveTree(part); else DeleteFileW(part);',
       'bool ok = dir ? CopyTree(src, part) : CopyFileW(src, part, TRUE) && FlushPath(part);', 'const bool sizeBad = ok && !dir && !SameSize(src, part);',
       'ok = ok && !sizeBad && SwRename(part, dst);', 'const DWORD err = ok || sizeBad ? 0 : GetLastError();',

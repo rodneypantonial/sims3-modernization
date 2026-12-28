@@ -29,7 +29,7 @@ if (!run(sb, '')) process.exit(1);
 const lf = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n');
 const core = lf('CloudedSaveGuardCore.cs');
 const perSave = ['ClearNpc.cs', 'DesimSave.cs', 'PetStock.cs', 'CloudedSaveBarrier.cs', 'CloudedSaveGuard.cs', 'CloudedCarry.cs'].map(lf).join('\n');
-const lines = ['sCnName', 'sCnCopy', 'sCnGo', 'sCnGoRes', 'sCnWarn', 'sCnLostNow', 'sSbPagedIn', 'sSgSaved', 'sSgMove', 'sSgT0', 'sSgName', 'sCarryRedo', 'sDsInSave'].map(n => {
+const lines = ['sCnName', 'sCnCopy', 'sCnGo', 'sCnGoRes', 'sCnWarn', 'sCnLostNow', 'sSbPagedIn', 'sSgSaved', 'sSgMove', 'sSgTrip', 'sSgT0', 'sSgName', 'sCarryRedo', 'sDsInSave'].map(n => {
   const m = perSave.match(new RegExp(`^ *static [^=\\n]*\\b${n} \\{ get \\{ return SaveRun\\.Cur\\.${n}; \\}.*$`, 'm'));
   if (!m) { console.log('FAIL overlap test: no SaveRun accessor for ' + n); process.exit(1); }
   return m[0];
@@ -40,7 +40,9 @@ const cnThere = perSave.match(/^ *static bool CnThere\(string name\)\n[^]*?^ {8}
 if (!cnThere) { console.log('FAIL overlap test: CnThere not found'); process.exit(1); }
 const kept = perSave.match(/^ *const string kSgNotSaved = .*$/m), keepOld = perSave.match(/^ *static int SbKeepOld\(string file, uint aside\)\r?\n[^]*?^ {8}\}$/m);
 if (!kept || !keepOld) { console.log('FAIL overlap test: kSgNotSaved / SbKeepOld not found'); process.exit(1); }
-const real = [...lines, carryOn[0], cnThere[0], kept[0], keepOld[0], 'static void SgSay(string t) { }', 'static string SgRenamed(string f) { return f; }'].join('\n');
+const saveSleep = perSave.match(/^ *static void SaveSleep\(.*$/m);
+if (!saveSleep) { console.log('FAIL overlap test: SaveSleep not found'); process.exit(1); }
+const real = [...lines, carryOn[0], cnThere[0], saveSleep[0], kept[0], keepOld[0], 'static void SgSay(string t) { }', 'static string SgRenamed(string f) { return f; }'].join('\n');
 function overlap(src: string, tag: string, acc = real, rules = core): boolean {
   const from = src.indexOf('        static int sSbWrote;'), to = src.indexOf('        // one settle pass (docs/412');
   if (from < 0 || to < from) { console.log('FAIL overlap test: SbRun block not found'); process.exit(1); }

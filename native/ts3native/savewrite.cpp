@@ -529,7 +529,7 @@ static void SwUnsure(const wchar_t* dir, const SwHalfMark& m) {
 // mutant: ["a failed info step copies", "g_swKeepRes = r == 0 ?", "g_swKeepRes = true ?"]
 // mutant: ["the arm stays for the next save", "g_swKeepArm = 0, g_swKeepStrict = 0;  // this save only", "g_swKeepStrict = 0;  // this save only"]
 // mutant: ["a copy over an earlier one", "if (GetFileAttributesW(dst) == INVALID_FILE_ATTRIBUTES) break;", "break;"]
-// mutant: ["an earlier copy counts unread", "if (!move && SwSame(src, dst)) return 1;", "if (!move) return 1;"]
+// mutant: ["an earlier copy counts unread", "if (!move) if (SwSame(src, dst)) return ClSrcMoved(src, dst), 1;", "if (!move) return 1;"]
 // mutant: ["a travel save copies the working folder", "if (travel) {", "if (travel && !nhd) {"]
 // mutant: ["a travel name may leave Saves", "&& !wcspbrk(n, L\"\\\\/:*?\\\"<>|\")", ""]
 // mutant: ["the trip's name stays for the next save", "g_swKeepName[0] = 0;  // and its name", "// and its name"]

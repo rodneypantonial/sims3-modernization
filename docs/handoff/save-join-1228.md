@@ -20,3 +20,17 @@ Branch bugfix/save-join-1228 = save-keep-old bffbb7326 + merge of lot-list-noref
 5. Merge lot-list's later managed fixes.
 
 Design: docs/12392-save-held-file.md on docs/save-held-design-1228.
+
+## Second pass (2026-12-28, stopped at context cap)
+Restored/updated: directsave `sSgTrip` in recheck shape; cloudedindex `ClSrcSwap{}`; savebarrier `sSgTrip` accessor + `SaveSleep`;
+saveaudit old lane's SwKeepNow..SwKeepCopy wiring, Yield/Back stub, TargetGone; SaveGuardTest `ReleaseSettings()` call.
+Fixed: SaveOverlapTest stub aside = op 25; clouded-test.h backstop result = op 28; savewrite.cpp marker "an earlier copy counts unread".
+
+Open:
+- saveaudit: 4 savewrite mutants survive: "a renamed save is not followed by page-ins", "the old save is renamed before the package write",
+  "a target without .nhd is written over unkept", "a pending rename is dropped" (no wiring rule covers them: the next step's tests).
+- saveguard FAILs: "always throws: written and told, no new copy", "household / unknown scope: never refused for good, copied first",
+  "out: copied, warned, written", "out: later saves do not warn again", "no scripts: told, copied, then written". Cause not looked at
+  (check SaveGuardTest.cs stubs for the aside op 25 first; ReleaseSettings() is newly called).
+- savebarrier: not rerun to a result after the stub fix.
+- Native build (out: /tmp/save-join-1228-build.log), selftest.exe --clouded, --savekeep 1..14: results not read. Managed compile not done.
