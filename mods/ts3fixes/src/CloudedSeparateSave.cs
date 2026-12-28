@@ -282,6 +282,7 @@ namespace Ts3Fixes
             public bool SaveOrig(bool forceUseSaveName, bool forceSaveAs) { return false; } // OptionsModel.SaveGameSynchronous(bool, bool)
         }
 
+        static bool SgRestoredWhole(ulong id) { return !sSgNoScript.ContainsKey(id) && sSgShort.Exists(e => e.Id == id && e.Whole) && !sSgShort.Exists(e => e.Id == id && !e.Whole); }
         static void SgCopyTell(List<ulong> lots, string from, string fresh, bool failed, SaveRun run)
         {
             bool renamed = fresh != null && !SgSameName(fresh, sSgOurs);
@@ -293,9 +294,13 @@ namespace Ts3Fixes
             // mutant: ["the new name is not told", "if (other) SgNotice(", "if (false) SgNotice("]
             // mutant: ["a later save to the other name is silent", "other = fresh != null && !SgSameName(fresh, from)", "other = renamed"]
             // mutant: ["a failed copy of our own file is silent", "else if (failed &&", "else if (false &&"]
-            if (other) SgNotice(CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(lots), fresh));
+            // a wholly restored lot loaded: said as restored, never as "could not be loaded back"
+            // mutant: ["a whole repair is named as damaged after the copy", "bad = news.FindAll(o => !SgRestoredWhole(o));", "bad = news;"]
+            List<ulong> back = news.FindAll(SgRestoredWhole), bad = news.FindAll(o => !SgRestoredWhole(o));
+            if (other) SgNotice(CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(lots.FindAll(o => !SgRestoredWhole(o))), fresh));
             else if (failed && (run == null || !run.sSgSaid.Contains(CloudedSaveGuardCore.kKeepFailed))) SgNotice(CloudedSaveGuardCore.kKeepFailed);
-            else if (!failed && news.Count > 0) SgNotice(CloudedSaveGuardCore.CopyNotice(SgLotNames(news)));
+            else if (!failed && bad.Count > 0) SgNotice(CloudedSaveGuardCore.CopyNotice(SgLotNames(bad)));
+            if (back.Count > 0) SgNotice(CloudedSaveGuardCore.RestoredSaveNotice(SgLotNames(back), !other && !failed));
             foreach (ulong o in news) sSgCopyTold[o] = true;
         }
 
