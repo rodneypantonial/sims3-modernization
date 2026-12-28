@@ -44,7 +44,9 @@ Still not done: steps 2 to 6 (items 2 and 3, busy-gate proof for the removed ove
 - Overlap mutant restored as "a refused save underneath clears the other save's alarms". Reason: keep `&& !SaveGate.Shared()`. In the game it is covered only by the SaveName claim, not by the busy gate; if the claim failed, a refused save underneath would clear the alarms of the save on top and silently lose an NPC. This replaces the busy-gate reasoning in the WIP note.
 - clearnpc: removed the obsolete mutant "refused though a new name follows" (its code went with item 1).
 
-## First for the next agent
-1. saveaudit still exits 1: `mutant anchor missing: uint w = ea();` (run.ts, stale anchor; fix and rerun, more may follow).
-2. Mutants "list i2" / "list i3" (rows in SaveGuardTest.cs:804-806 pass; their `// mutant:` lines, `CloudedSaveManifest.cs:65` and `CloudedSaveGuard.cs:1223`, not applied by hand).
-3. New mutants for items 1-3, householdexempt / hookbodies / waitinglocals, ledger row, PLAN.md line.
+## Test side done (2026-12-28, a8de15547)
+- saveaudit anchor follows the moved writes; `list i2` / `list i3` mutants killed (the i2 marker now replaces with `;`, the empty replacement did not compile). They stay `// mutant:` rows of saveguard, the only runner that compiles that code.
+- savebarrier: mutants for free new name, failed copy, no older save (test row added for no older save).
+- `DsRefuse`: dialog removed. Every caller passes ignored = true, so the rest after the early return is unreachable too (`DsRefuseText`, `sCn.Warn`, `UD.SaveRefuses`); not removed.
+- Tests on the final code: saveaudit, savebarrier, directsave, savekept, clearnpc, saveguard, householdexempt (stale write-delegate anchor fixed), hookbodies, waitinglocals (needs TS3_REF_DIR) exit 0. Builds 1.67 and EA 1.69 exit 0, refs 0 unresolved, not registered.
+- Left: gate, mutant run at the fold, game run, push.
