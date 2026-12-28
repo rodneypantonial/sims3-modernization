@@ -22,7 +22,7 @@ Done: stamp = the page header CRC in the paged manifest row (9th column, `ClLot.
 
 ## Missing
 3. Mutants: `python out-pc/mut.py` (16 incl. base, one at a time, compiles copies in native/m-*, source untouched) started,
-   log out-pc/mut.log; results not read. Delete native/m-* afterwards (untracked, never commit). Not covered by any
+   log out-pc/mut.log; stopped at the context cap before any result: rerun. Delete native/m-* afterwards (untracked, never commit). Not covered by any
    selftest: `row.seal = h.headerCrc` in the re-cloud write (only the hdr repro in game).
 4. asi 1.67 (`native/ts3native/build.cmd <out>`) and EA (`out-pc\ea.cmd`), copy to game-copy
    `ts3native.asi.lotpagecopy1228[-ea169]`, `builds.ts add ... --lineage lotpagecopy[-ea169]`, also ini pins
