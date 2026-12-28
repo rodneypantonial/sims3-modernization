@@ -93,7 +93,7 @@ namespace Ts3Fixes
         static string RtDistText() { return " out-m=" + (int)RtOutM() + " cam-m=" + (int)RtCamM(); }
 
         // RcWorldLoaded: a new world forgets every clock (a re-entered lot starts idle from its first scan)
-        static void RtReset() { sRtSum.Clear(); sRtSkip.Clear(); sRtSumAt = 0; sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtLots.Clear(); sRtDist[0] = sRtDist[1] = 0; sRtPending = 0; sRtFresh = null; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; RvReset(); }
+        static void RtReset() { VcReset(); sRtSum.Clear(); sRtSkip.Clear(); sRtSumAt = 0; sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtLots.Clear(); sRtDist[0] = sRtDist[1] = 0; sRtPending = 0; sRtFresh = null; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; RvReset(); }
 
         static void RtMax(int slot, long us)
         {
@@ -255,12 +255,12 @@ namespace Ts3Fixes
                     }
                     v = RecloudTriggerCore.Verdict(exempt, npcHome, clouded, held, seen, far, idle, p.Tight, Math.Max((cool - now) / 1e6, Math.Max(live, cap)));
                     if (v == RecloudTriggerCore.kWait && live > 0) sRtLiveWait++;
-                    if (v == RecloudTriggerCore.kWait && cap > 0) sRtCapped++;
+                    if (v == RecloudTriggerCore.kWait && cap > 0) { sRtCapped++; if (lot.GetSimsCount() != 0 && VcOn()) sVcCapHits++; }
                     if (v == RecloudTriggerCore.kWait && cool > now) c[kRt + 4]++;
                     if (v == RecloudTriggerCore.kReady && lot.GetSimsCount() != 0)   // an occupied lot costs no household walk
                     {
                         gated = true;   // reads the Sims inside rabbit holes
-                        if (RtOccupied(lot)) { v = RecloudTriggerCore.kWait; occupied = true; }
+                        if (RtOccupied(lot) && !VcOnlyLeavers(lot)) { v = RecloudTriggerCore.kWait; occupied = true; }
                     }
                     if (v == RecloudTriggerCore.kReady && home)
                     {
@@ -367,6 +367,7 @@ namespace Ts3Fixes
             CldScriptFact(f, lot, p.ScriptRefs, p.ScriptKnown);
             f.SelectedNear = CldB(CldNear(selected.Position, lot));
             p.Movers.Cancel = RtNcOn() && !p.Cancelled;
+            p.Movers.Clear = !p.Cancelled && p.Census == null && VcOn() && RcFestivalRefusal(lot) == null;
             if (p.Census == null) { string hold = RtNpcHold(lot, p.Movers, CbNowUs() + (long)(CloudedSlicedCore.kMinMs * 1000), kRtMore); if (hold != null) return hold; }
             bool hhRoute = false;
             foreach (Sim s in p.Sims)
@@ -376,12 +377,14 @@ namespace Ts3Fixes
                 if (rc == null) { hhRoute = true; continue; }   // unknown scope
                 if (rc.IsRouting && UdPlayer(s) && CldNear(s.Position, lot)) hhRoute = true;
             }
+            if (p.Movers.Vc.Count > 0) f.SimsOn = CloudedCore.kNo;   // docs/12387: they leave before the lot goes
             f.OpenInteractions = CloudedCore.kNo;   // RtNpcHold read them
             f.PendingRoutes = CldB(hhRoute || p.Route.ContainsKey(lot));
             bool house = p.House.ContainsKey(lot);
-            if (p.Movers.Nc.Count > 0 || p.Census != null)
+            if (p.Movers.Nc.Count > 0 || p.Movers.Vc.Count > 0 || p.Census != null)
             {   // the queued targets of the Sims about to be cancelled must not count as SimRefers, or a community lot is never asked
                 List<Sim> cancel = p.Census ?? new List<Sim>(); foreach (RtNc c in p.Movers.Nc) cancel.Add(c.S);
+                cancel.AddRange(p.Movers.Vc);
                 bool known;
                 RkScanBegin();
                 try { f.SimRefers = CloudedCensusCore.SimRefers(p.RefsKnown, CldSimRefs(p.Sims, out known, cancel).ContainsKey(lot.LotId)); if (!known) f.SimRefers = CloudedCore.kUnknown; }
@@ -402,6 +405,7 @@ namespace Ts3Fixes
             if (r == CloudedCore.kCloudable)
             {
                 string warp = CbWarpRefusal(lot, false) ?? RcTaskPre(id);   // docs/370 §234, before the job clears Sims and routes
+                if (warp == null && p.Movers.Vc.Count > 0) return VcClearNow(lot, p);
                 return warp != null || p.Movers.Nc.Count == 0 ? warp : RtNcCancelNow(lot, p);   // cancel only when nothing else holds the lot
             }
             return (home ? "home: " : "") + CloudedCore.Name(r);
@@ -441,7 +445,7 @@ namespace Ts3Fixes
                 {
                     float[] b = new float[4];
                     m.Box = HpBox(lot, out b[0], out b[1], out b[2], out b[3]) ? b : null;
-                    m.LotId = lot.LotId; m.At = 0; m.Nc.Clear();   // Nc: collected only, RtNcCancelNow sends
+                    m.LotId = lot.LotId; m.At = 0; m.Nc.Clear(); m.Vc.Clear();   // Nc: collected only, RtNcCancelNow sends
                 }
                 for (bool first = true; m.At < m.L.Count; first = false)
                 {
@@ -454,6 +458,8 @@ namespace Ts3Fixes
                     if (r == null && !far && RtRouteTo(x, lot, until)) r = "route";
                     bool crosses = r == null && !far && (RtCrossOn() || x.Hh) && RtCrosses(x, m.Box);   // docs/416 sec. 8
                     if (r == null && !crosses) { RtNcFree(s, lot.LotId); continue; }
+                    int vcWhy;
+                    if (!x.Hh && r == "on the lot" && m.Clear && VcAsk(s, lot, VcCarriers(Sims3.Gameplay.Queries.GetObjects<Sim>()), out vcWhy) != null) { m.Vc.Add(s); continue; }
                     if (!x.Hh && r != "on the lot" && m.Cancel)
                     {
                         RtNc c = RtNcAsk(s, r, lot.LotId);
@@ -515,7 +521,7 @@ namespace Ts3Fixes
             public Sim S; public int Node; public bool Hh, Routing, Read; public Vehicle V; public Vector3 At; public string Blind;
             public List<RecloudTriggerCore.RoutePath> Paths = new List<RecloudTriggerCore.RoutePath>(); public bool HasEnd; public Vector3 End;
         }
-        sealed class RtMovers { public List<RtMover> L = new List<RtMover>(); public List<RtNc> Nc = new List<RtNc>(); public int At; public ulong LotId; public float[] Box; public bool Cancel; }
+        sealed class RtMovers { public List<RtMover> L = new List<RtMover>(); public List<RtNc> Nc = new List<RtNc>(); public int At; public ulong LotId; public float[] Box; public bool Cancel, Clear; public List<Sim> Vc = new List<Sim>(); }
 
         // every Sim with its position and its group, once per scan; routes are read later and only where a lot needs them (RtRead)
         static RtMovers RtScan(Sim[] sims)
@@ -696,7 +702,7 @@ namespace Ts3Fixes
                 l.Home = lot != null && lot.Household != null; if (l.Home) sRtHomeOuts++;
                 l.N++; l.Out = true; l.OutAt = now; l.Outs.Add(now);
                 if (l.Outs.Count > RecloudTriggerCore.kMaxOutsHour) l.Outs.RemoveAt(0);
-                RtNcLotOut(id);
+                RtNcLotOut(id); VcLotOut(id);
                 outs = " home=" + (l.Home ? 1 : 0) + " n=" + l.N + " hour=" + RecloudTriggerCore.InHour(l.Outs, now);
             }
             else { c[kRt + 3]++; sRtCoolUntil[id] = now + (long)(RecloudTriggerCore.CooldownS(a) * 1e6); }

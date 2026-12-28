@@ -1,0 +1,157 @@
+// docs/12387: when visitors are the only thing holding a far, unseen lot, the far take removes them first; the lot clouds in a
+// LATER round, empty. Switch cloudedvisitorclear (off). No EA cancel-and-fade here (strays, wild horses, off-duty service: not built).
+using System;
+using System.Collections.Generic;
+using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Core;
+using Core = Ts3Fixes.CloudedVisitorClearCore;
+
+namespace Ts3Fixes
+{
+    public static partial class Fixes
+    {
+        // EXTENSION POINT: another file adds a method for a type we block (sVcMethods.Add at apply time). Asked only for a Sim that is
+        // NOT household / selected / unknown scope and that our own rules block. Default: nobody answers = blocks.
+        public abstract class VcMethod
+        {
+            public abstract bool May(Sim s, Lot lot, Dictionary<Sim, bool> carriers);   // read only; a throw = block
+            public abstract bool Remove(Sim s, Lot lot);   // true = the body is gone or going
+        }
+        static readonly List<VcMethod> sVcMethods = new List<VcMethod>();
+
+        sealed class VcFarTake : VcMethod
+        {
+            public override bool May(Sim s, Lot lot, Dictionary<Sim, bool> carriers) { return VcOwn(s, carriers) == Core.kMay; }
+            public override bool Remove(Sim s, Lot lot)
+            {
+                // not UdHandOff: it falls back to EA cancel and fade when far refuses
+                int refuse;
+                FarTake t = FarSurface.TakeForUnload(s, lot.LotId, UnloadDesimCore.ReasonCode("visitor"), out refuse);
+                return t == FarTake.Taken || t == FarTake.Pending;
+            }
+        }
+        static readonly VcFarTake sVcFar = new VcFarTake();
+
+        static bool VcOn() { return RtOn() && UhOn() && DrOn() && ShortcutOn("cloudedvisitorclear"); }
+
+        static readonly Dictionary<ulong, long> sVcCleared = new Dictionary<ulong, long>();   // SimDescriptionId -> us; pruned past 256
+        static readonly Dictionary<ulong, int> sVcLot = new Dictionary<ulong, int>();        // lot -> Sims we removed there; dropped at lot-out
+        static readonly Dictionary<ulong, int> sVcBlocked = new Dictionary<ulong, int>();    // lot -> last reason, so a line is printed once
+        static readonly int[] sVcKept = new int[Core.kN];
+        static int sVcLines, sVcTaken, sVcLotsCleared, sVcLotsOut, sVcCapHits;
+        static void VcReset() { sVcCleared.Clear(); sVcLot.Clear(); sVcBlocked.Clear(); Array.Clear(sVcKept, 0, sVcKept.Length); sVcLines = sVcTaken = sVcLotsCleared = sVcLotsOut = sVcCapHits = 0; }
+        static void VcLog(string s) { if (sVcLines++ < 200) DiagLine("visitor-clear: " + s); }
+        static string VcCounts()
+        {
+            string s = " taken=" + sVcTaken + " lots-cleared=" + sVcLotsCleared + " lots-out=" + sVcLotsOut + " cap=" + sVcCapHits + " kept";
+            for (int i = 1; i < Core.kN; i++) if (sVcKept[i] > 0) s += " " + Core.Name(i) + "=" + sVcKept[i];
+            return s;
+        }
+
+        static int VcOwn(Sim s, Dictionary<Sim, bool> carriers)
+        {
+            SimDescription d = s.SimDescription;
+            Household hh = Household.ActiveHousehold;
+            bool tied = false, situation = false, with = false, act = false, other = false;
+            tied = d.IsPregnant || TieGuest(s, d, hh) || TiePhone(hh) || TieRomance(d);
+            List<Sim> players = new List<Sim>(hh.AllActors);
+            VcActs(s, players, ref with, ref act);
+            RtNcSituations(s, players, ref situation, ref with, ref other);
+            if (RtNcShares(s, players)) with = true;
+            long at; bool cleared = sVcCleared.TryGetValue(d.SimDescriptionId, out at);
+            return Core.Ask(UdOdd(s, carriers) || other || d.CreatedByService != null, tied || with || act, !TownieUnseen(s, null),
+                d.IsDeer || d.IsRaccoon || d.IsUnicorn, d.IsStray || d.IsServicePerson || Sims3.Gameplay.PetSystems.WildHorses.IsWildHorse(d),
+                DrReturnable(d), TgFarRule(s) == UnloadDesimCore.kTakeOk, Core.Again(cleared, (CbNowUs() - at) / 1e6));
+        }
+
+        // null = the lot stays; why says why. Household, selected and unknown scope never reach a method.
+        static VcMethod VcAsk(Sim s, Lot lot, Dictionary<Sim, bool> carriers, out int why)
+        {
+            why = Core.kHh;
+            try
+            {
+                if (UdPlayer(s) || Household.ActiveHousehold == null || s.SimRoutingComponent == null || s.InteractionQueue == null) return null;
+                why = VcOwn(s, carriers);
+                if (why == Core.kMay) return sVcFar;
+                foreach (VcMethod m in sVcMethods) if (m.May(s, lot, carriers)) { why = Core.kMay; return m; }
+                return null;
+            }
+            catch (Exception) { why = Core.kOdd; return null; }
+        }
+
+        static Dictionary<Sim, bool> VcCarriers(Sim[] all)
+        {
+            Dictionary<Sim, bool> c = new Dictionary<Sim, bool>();
+            foreach (Sim s in all) { try { Sim p = s == null ? null : s.Parent as Sim; if (p != null) c[p] = true; } catch (Exception) { } }
+            return c;
+        }
+
+        static void VcKept(Lot lot, Sim s, int why)
+        {
+            int last;
+            if (sVcBlocked.TryGetValue(lot.LotId, out last) && last == why) return;
+            sVcBlocked[lot.LotId] = why; sVcKept[why]++;
+            VcLog("blocked lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(s) + " why=" + Core.Name(why) + VcCounts());
+        }
+
+        // the scan: an occupied lot goes on to the pre-check when every Sim on it may leave
+        static bool VcOnlyLeavers(Lot lot)
+        {
+            if (!VcOn() || RcFestivalRefusal(lot) != null) return false;
+            try
+            {
+                Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>();
+                Dictionary<Sim, bool> carriers = VcCarriers(all);
+                int n = 0;
+                foreach (Sim s in all)
+                {
+                    if (s == null || s.HasBeenDestroyed || s.LotCurrent != lot || RkStays(lot.LotId, s)) continue;
+                    int why;
+                    if (VcAsk(s, lot, carriers, out why) == null) { VcKept(lot, s, why); return false; }
+                    n++;
+                }
+                return n > 0 && n <= Core.kMaxSims;
+            }
+            catch (Exception) { return false; }
+        }
+
+        // The pre-check passed every other gate with the leavers left out. Scan and rules again, whole and in this step: all or nobody.
+        // Never pages out in this round: the answer is always a refusal.
+        static string VcClearNow(Lot lot, RtRound p)
+        {
+            if (DrHeld()) return "visitors: held (retry)";
+            long t0 = CbNowUs();
+            Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>();
+            RtMovers m = RtScan(all);
+            m.Cancel = RtNcOn(); m.Clear = true;
+            string hold = RtNpcHold(lot, m, t0 + (long)(CloudedSlicedCore.kMaxMs * 1000), "the Sim check ran out of time (retry)");
+            if (hold != null) return hold;
+            if (m.Nc.Count > 0) return RtNcCancel(lot.LotId, m.Nc, p);   // cancel first, remove in a later round
+            Dictionary<Sim, bool> carriers = VcCarriers(all);
+            List<VcMethod> ways = new List<VcMethod>();
+            int[] whys = new int[m.Vc.Count];
+            for (int i = 0; i < m.Vc.Count; i++) ways.Add(VcAsk(m.Vc[i], lot, carriers, out whys[i]));
+            if (!Core.All(whys, whys.Length)) return "visitors: not all may leave (retry)";
+            if (sVcCleared.Count > 256) sVcCleared.Clear();   // shortcut: forgets the 60 min block early, prune by age if a town gets there
+            int n = 0;
+            for (int i = 0; i < ways.Count; i++)
+            {
+                Sim s = m.Vc[i]; ulong sim = s.SimDescription.SimDescriptionId;
+                if (!ways[i].Remove(s, lot)) { VcKept(lot, s, Core.kExt); break; }
+                sVcCleared[sim] = CbNowUs(); n++; sVcTaken++;
+                VcLog("leave lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(s) + " via=" + (ways[i] == sVcFar ? "far" : "other"));
+            }
+            if (n > 0) { p.Cancelled = true; sVcLot[lot.LotId] = n; sVcLotsCleared++; }   // one lot per round
+            return "visitors leaving n=" + n + " (retry)";
+        }
+
+        static void VcLotOut(ulong id)
+        {
+            int n;
+            if (!Core.LotOut(sVcLot.TryGetValue(id, out n), RcIsOut(id))) return;
+            sVcLot.Remove(id); sVcLotsOut++;
+            VcLog("lot-out lot=0x" + id.ToString("X16") + " sims=" + n + VcCounts());
+        }
+    }
+}

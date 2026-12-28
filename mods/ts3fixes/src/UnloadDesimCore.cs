@@ -682,7 +682,7 @@ namespace Ts3Fixes
         // reason code for FarSurface.TakeForUnload (1 born, 2 recloud, 3 street, 4 tile)
         public static int ReasonCode(string reason)
         {
-            return reason == "born" ? 1 : reason == "recloud" ? 2 : reason == "street" ? 3 : reason == "tile" ? 4 : 0;
+            return reason == "born" ? 1 : reason == "recloud" ? 2 : reason == "street" ? 3 : reason == "tile" ? 4 : reason == "visitor" ? 7 : 0;
         }
     }
 }
