@@ -62,3 +62,14 @@ SwRenew later.
   native asi + selftest.exe built (C:\ts3wt\cm-nout), `selftest.exe --clouded` PASS.
 - OPEN, gate will fail: householdexempt has 5 unlisted scope sites in `CloudedFamilySwitch.cs` (B's file, untouched by C).
   Review them and list them in `tools/selftest/householdexempt/sites.json`.
+
+## Part 4 done (2026-12-28)
+- e66969fb7 householdexempt: the 5 CloudedFamilySwitch.cs sites listed as `read`, no exemption; exit 0 (136/136 mutants).
+  FsPlaceOne gives a body only to a member who has none (player's own switch); an exemption would block the switch.
+  The file header "No Sim or save data is touched here" predates that placement.
+- 8a8a052b6 merged bugfix/night-plan-bash-limit-1228 @7a6ca4078.
+- propagate.ts: 124 scopeless rows are clouding-line triage rows (already in merge base 955fc05bd), never had a scope.
+  9 of them carry a commit and are never propagated; add a scope by hand if one should be. `status` rc 0, self-test ok
+  (takes over 3 min here, `status` longer).
+- playpick, switchdialog, cloudedhousehold, saveguard, movefix, skip-fixed self-test: exit 0.
+- Left: step 5 (master), then gate. Not pushed.
