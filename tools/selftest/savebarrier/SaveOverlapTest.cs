@@ -67,6 +67,7 @@ namespace Ts3Fixes
         static void ShortcutLog(string s) { }
         static void DiagLine(string s) { if (s.StartsWith("save-report:")) sReport[sRunning] = s; }
         static void SgNotice(string s) { sNotices.Add(s); }
+        static void SgNotWritten() { SaveRun.Cur.sSgKeepOld = true; SgNotice(kSgNotSaved); }
         static void SaveFreeze(string why) { sSaveBarrier = true; }
         static string SgSaveKind() { return CloudedSaveGuardCore.kGame; }
         static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }

@@ -24,7 +24,7 @@ namespace Sims3.Gameplay.Objects.Decorations.Mimics { public class MovieSetPiece
 namespace Sims3.Gameplay
 {
     public class TripData { public string mSaveName; }
-    public static class GameStates { public static string LoadFileName = "Town.sims3"; public static TripData sTravelDataSet { set { sTravelData = value; } } static TripData sTravelData; public static bool IsTravelling; public static string MovingWorldName; }
+    public static class GameStates { public static bool WorldMoveRequested; public static string LoadFileName = "Town.sims3"; public static TripData sTravelDataSet { set { sTravelData = value; } } static TripData sTravelData; public static bool IsTravelling; public static string MovingWorldName; }
 }
 
 namespace Sims3.Gameplay.CAS { }
@@ -293,13 +293,27 @@ namespace Ts3Fixes
         // docs/1072: clouding on, kCloudedSaveComplete=False: a plain born lot is still paged in; a stuck one is copied, told once, and the save goes
         static void BackstopCases()
         {
-            Reset(); Notices.Clear(); CloudedIc.Backstop = -2; SgKeepWrite(false, "save", W0); Ok(Notices.Contains(kSgNotSaved), "backstop: an unwritten save is told");
+            Reset(); Notices.Clear(); CloudedIc.Backstop = -2; SaveRun.Cur.sSgKeepOld = false; SgKeepWrite(false, "save", W0); Ok(NewNameOrTold(), "backstop: an unwritten save gets a new name, else is told");
             Reset(); Notices.Clear(); CloudedIc.Backstop = 3; SgKeepWrite(false, "save", W0); Ok(SaveRun.Cur.sSgCopied && Notices.Contains(SgRenamed(sSgName + ".sims3")), "backstop: a set aside is told"); CloudedIc.Backstop = 0;
             // SgReplaced reads op 26 after this: what was told here must be gone there, a split save (4) must not
             CloudedIc.Backstop = 3; CloudedIc.Kept = 1; SgBackstopTell("save"); Ok(CloudedIc.Kept == 0, "backstop: a rename is told once");
             CloudedIc.Backstop = -2; CloudedIc.Kept = 3; SgBackstopTell("save"); Ok(CloudedIc.Kept == 0, "backstop: an unwritten save is told once");
             CloudedIc.Kept = 4; SgBackstopTell("save"); Ok(CloudedIc.Kept == 4, "backstop: a split save is still told");
             CloudedIc.Backstop = 0; CloudedIc.Kept = 1; SgBackstopTell("save"); Ok(CloudedIc.Kept == 1, "backstop: a copy it did not tell stays to tell"); CloudedIc.Kept = 0;
+            // docs/12393: with SaveHook over the save each "not written" asks for its retry under a new name and says nothing; without it the player is told
+            foreach (bool hook in new bool[] { true, false }) foreach (string way in new string[] { "backstop", "no copy", "native", "move" })
+            {
+                Reset(); RuleReset(); SgShortReset(); SaveRun.MoveReset(); SaveRun.Cur = new SaveRun(); sSgName = "town"; CloudedSaveGuardCore.Separate = true; Notices.Clear();
+                if (hook) SaveRun.SepBegin(5);
+                SaveRun.Cur.SepJoin(5);
+                string kind = way == "move" ? CloudedSaveGuardCore.kMove : "save";
+                if (way == "backstop") CloudedIc.Backstop = -2;
+                else { Rows.Add(10); sSgKeepOut.Add(10); if (way == "no copy") { CloudedIc.Armed = 0; CloudedIc.CopyNow = CloudedIc.AsideNow = -1; } else CloudedIc.KeepRes = -2; }
+                SgKeepWrite(false, kind, delegate { return 11u; });
+                Ok(SaveRun.Cur.sSgKeepOld == hook && Told("Not saved under this name") == !hook, "not written, " + way + ", SaveHook " + hook + ": " + (hook ? "new name" : "told"));
+                CloudedIc.Backstop = 0; CloudedIc.Armed = CloudedIc.KeepRes = 1; CloudedIc.CopyNow = 1; CloudedIc.AsideNow = 1;
+            }
+            SaveRun.MoveReset(); SaveRun.Cur = new SaveRun(); Reset(); RuleReset(); SgShortReset(); CloudedSaveGuardCore.Separate = false;
         }
 
         static void ReleaseSettings()
@@ -711,7 +725,7 @@ namespace Ts3Fixes
             foreach (bool direct in new[] { true, false })
             {
                 string how = direct ? "direct SaveGame" : "world change";
-                Action no2 = delegate { if (direct) SaveRun.MoveReset(); else Sims3.Gameplay.GameStates.MovingWorldName = "x"; SaveRun.Cur = new SaveRun(); Notices.Clear(); Order.Clear(); };
+                Action no2 = delegate { if (direct) SaveRun.MoveReset(); else { Sims3.Gameplay.GameStates.MovingWorldName = "x"; Sims3.Gameplay.GameStates.WorldMoveRequested = true; } SaveRun.Cur = new SaveRun(); Notices.Clear(); Order.Clear(); };
                 Reset(); SgShortReset(); sSgKeepUrn.Clear(); Instantiator.kCloudedSaveRefuseShort = false; CloudedSaveGuardCore.Separate = true; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
                 CloudedIc.Armed = 1; CloudedIc.KeepRes = -1; no2(); uint got = SgKeepWrite(false, "save", ea); Ok(got == 0 && CloudedIc.Strict == 0 && Told(CloudedSaveGuardCore.kKeepFailed) && !SaveRun.Cur.sSgKeepOld, how + ", short lot, copy fails: written and warned");
                 // native's answers with strict off and no copy: set aside then written (3); nor that, nothing written (-2)
@@ -722,7 +736,7 @@ namespace Ts3Fixes
                 Reset(); SgShortReset(); CloudedSaveGuardCore.Separate = true; SgBegin(); sSgKeepUrn.Clear(); sSgKeepUrn.Add(77); CloudedIc.Armed = -1; no2();
                 Ok(SgKeepWrite(false, "save", ea) == 0 && Order.Contains("write") && Notices.Count > 0 && !SaveRun.Cur.sSgKeepOld, how + ", urn, no copy to arm: written and warned");
             }
-            SgShortReset(); sSgKeepUrn.Clear(); CloudedIc.Armed = CloudedIc.KeepRes = 1; Sims3.Gameplay.GameStates.MovingWorldName = null; CloudedSaveGuardCore.Separate = false;
+            SgShortReset(); sSgKeepUrn.Clear(); CloudedIc.Armed = CloudedIc.KeepRes = 1; Sims3.Gameplay.GameStates.MovingWorldName = null; Sims3.Gameplay.GameStates.WorldMoveRequested = false; CloudedSaveGuardCore.Separate = false;
             // no copy can be made (save hooks off, older native): refused once and told, then written with a warning
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
             CloudedIc.Armed = -1; Notices.Clear(); Order.Clear();
@@ -741,7 +755,7 @@ namespace Ts3Fixes
             Reset(); SgShortReset(); SgJudge(K(10, 3), src, null, 0); SgBegin(); SgRefuse(false, CloudedSaveGuardCore.kMove); CloudedIc.KeepRes = 3; Notices.Clear();
             Ok(SgKeepWrite(false, CloudedSaveGuardCore.kMove, ea) == 0 && CloudedIc.Strict == 0 && Told("renamed instead") && SaveRun.Cur.sSgCopied, "town move, copy fails, native set it aside: told");
             Reset(); SgShortReset(); SgJudge(K(10, 3), src, null, 0); SgBegin(); SgRefuse(false, CloudedSaveGuardCore.kMove); CloudedIc.KeepRes = -2; Notices.Clear();
-            Ok(SgKeepWrite(false, CloudedSaveGuardCore.kMove, delegate { return 11u; }) == 11 && CloudedIc.Strict == 0 && Told("was not changed"), "town move, nor set aside: not written, told");
+            Ok(SgKeepWrite(false, CloudedSaveGuardCore.kMove, delegate { return 11u; }) == 11 && CloudedIc.Strict == 0 && NewNameOrTold(), "town move, nor set aside: not written, new name else told");
             CloudedIc.KeepRes = 1;
             // a throw between the arm and EA's save: the next run disarms
             Reset(); SgShortReset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save"); Order.Clear();
@@ -799,7 +813,9 @@ namespace Ts3Fixes
         }
 
         // a write with no name: nothing to copy or set aside, so written as before. AsideCases has the named ones
-        static bool NotOver(string kind) { Order.Clear(); uint r = SgKeepWrite(false, kind, W0); return r == 11 && !Order.Contains("write") && Told("Not saved under this name"); }
+        static bool NotOver(string kind) { Order.Clear(); SaveRun.Cur.sSgKeepOld = false; uint r = SgKeepWrite(false, kind, W0); return r == 11 && !Order.Contains("write") && NewNameOrTold(); }
+        // with SaveHook over this save it writes a new name and nothing is said here; without, the player is told (docs/12393)
+        static bool NewNameOrTold() { bool hook = CloudedSaveGuardCore.Separate && SaveRun.SepHas(5); return hook ? SaveRun.Cur.sSgKeepOld && !Told("Not saved under this name") : Told("Not saved under this name"); }
         static uint NoName(string kind, SgWriteFn w) { string was = sSgName; sSgName = ""; try { return SgKeepWrite(false, kind, w); } finally { sSgName = was; } }
 
         static void AsideCases()
@@ -808,7 +824,7 @@ namespace Ts3Fixes
             set(); CloudedIc.AsideNow = 1;
             Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Asides == 1 && Order.Contains("write") && Notices.Exists(n => n.Contains("town.sims3.keep-")), "keep write, copy fails: the old save set aside, then written");
             set(); CloudedIc.AsideNow = -1;
-            Ok(SgKeepWrite(false, "save", W0) == 11 && CloudedIc.Asides == 1 && !Order.Contains("write") && Notices.Exists(n => n.StartsWith("Not saved under this name")), "keep write, nothing keeps the old save: not written over");
+            Ok(SgKeepWrite(false, "save", W0) == 11 && CloudedIc.Asides == 1 && !Order.Contains("write") && NewNameOrTold(), "keep write, nothing keeps the old save: not written over");
             set(); SgKeepWrite(true, "travel save", W0); Ok(CloudedIc.Asides == 0 && Order.Contains("write"), "keep write, trip: never set aside");
             CloudedIc.Armed = 1;
         }
@@ -848,7 +864,7 @@ namespace Ts3Fixes
             hooked(); CloudedSaveGuardCore.Separate = false; written("list d: no SaveHook and no copy"); CloudedSaveGuardCore.Separate = true;
             hooked(); SaveRun.MoveReset(); SaveRun.Cur = new SaveRun(); Ok(SgManifestWrite(false, "save", disk) == 0 && Order.Contains("write"), "list e: direct SaveGame, no name: written"); SgManifestTell(); Ok(Told("No full copy of your earlier save could be made"), "list e: warned");
             hooked(); Late = true; written("list f: late owner"); Late = false;
-            hooked(); Sims3.Gameplay.GameStates.MovingWorldName = "x"; written("list g: world change"); Sims3.Gameplay.GameStates.MovingWorldName = null;
+            hooked(); Sims3.Gameplay.GameStates.MovingWorldName = "x"; Sims3.Gameplay.GameStates.WorldMoveRequested = true; written("list g: world change"); Sims3.Gameplay.GameStates.MovingWorldName = null; Sims3.Gameplay.GameStates.WorldMoveRequested = false;
             // one full copy per save: a later try reuses it, a later failed copy changes nothing
             hooked(); CloudedIc.Copies = 0; CloudedIc.CopyNow = 1;
             Ok(SgManifestWrite(false, "save", disk) == 0, "list h: first try copied and written");

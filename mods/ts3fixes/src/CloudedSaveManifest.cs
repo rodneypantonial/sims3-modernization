@@ -78,8 +78,7 @@ namespace Ts3Fixes
                 }
                 else
                 {
-                    SaveRun.Cur.sSgKeepOld = true;   // SaveHook writes under a new name, and says so
-                    if (!SgNewNameFollows(kind)) SgSay(kSgNotSaved);
+                    SgNotWritten();   // SaveHook writes under a new name, and says so
                     sSgManifest = 0;
                     SgManifestLog(kind, travel, "no copy, the old file stays", w);
                     return w;

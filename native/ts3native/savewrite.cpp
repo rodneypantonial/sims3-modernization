@@ -962,8 +962,20 @@ static bool SwInfoHookLive() {
     const u8* p = (const u8*)(uintptr_t)g_swInfoSite;
     return Readable(p, 5) && p[0] == 0xE8 && g_swInfoSite + 5 + *(const DWORD*)(p + 1) == (DWORD)(uintptr_t)SaveInfoHook;
 }
+// op 13 id 3: the next save's target must be a new folder; id 4: was it taken? (docs/12392 §1, a name is checked at the write)
+static bool g_swMustBeNew, g_swTaken;
+static bool SwTargetThere() {
+    wchar_t dir[MAX_PATH];
+    WCpy(dir, g_swNhd);
+    wchar_t* s = wcsrchr(dir, L'\\');
+    if (!s) return false;
+    *s = 0;
+    return GetFileAttributesW(dir) != INVALID_FILE_ATTRIBUTES;
+}
 static int SwKeep(bool arm, int strict = 0) {  // ClIcCarry op 12 (arm the next save; id 1 = strict, 2 = copy only) / op 13 (its result; id 1 = disarm; op 14 = refusals so far)
     if (!arm) {
+        if (strict == 3) return g_swMustBeNew = true, g_swTaken = false, 1;
+        if (strict == 4) return g_swTaken ? 1 : 0;
         if (strict == 1) g_swKeepName[0] = 0;  // op 13 id 1: a save run begins, what an earlier one armed is stale
         if (strict == 1 || g_swKeepStrict == 2) g_swKeepArm = g_swKeepStrict = 0;
         return g_swKeepRes;
@@ -1045,6 +1057,14 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
     const DWORD r = g_saveInfoOrig(lsm, NULL, info, keepId, travelSave);
     g_st.infoEnd = UsSince(g_st.t0);
     if (r == 0) SwNoteNhd(info);
+    const bool mustBeNew = g_swMustBeNew;
+    g_swMustBeNew = false;  // this write only
+    if (r == 0 && mustBeNew && g_swNhd[0] && SwTargetThere()) {
+        g_swTaken = true;
+        g_swKeepArm = 0;
+        Log("save keep: REFUSED, the new save name is taken: nothing is written");
+        return SW_KEEP_REFUSED;
+    }
     const int rk = r == 0 && g_swKeepStrict != 2 ? RkSaveBackstop((travelSave & 0xFF) != 0) : 0;  // copy only writes nothing anyway
     const bool own = rk && !g_swKeepArm;
     if (g_swRkRes == -2) g_swRkRes = 0;  // a later write of this save run got here: that one counts
