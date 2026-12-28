@@ -691,6 +691,12 @@ Ours, on by default in v0.3.7. Order of work: `docs/handoff/safespot-asleep-save
 [verified] the EA 1.69 and Steam 1.67 IL of the check are identical. Another mod's hook on the check is still called (memo off, one log line).
 `waiting-hook-locals.ts` now treats callers of the check and of `Route::PlanFromPoint` as sleeping frames and refuses `RadialRangeDestination`. Mutants: 4/4 killed.
 
+### 20.4 Rule review (2026-12-28)
+- Our structs (`VerdictKey`, `RouteProfile`) on the sleeping frames would be written into the save by type name [verified, static, docs/51 I-873-2]; now in a held record, the frame keeps its number. Load without the mod: the frame is of our method, so the task is dropped and the Sim reset anyway (section 2) [inferred for these two frames].
+- The audit refuses our structs. 46 older methods with one are in `known-offenders.txt`; not fixed, not examined for sleeping.
+- `finally` around the sleeping calls drops the record: handlers come from the method, the saved stack keeps an instruction offset [inferred; the game test covers it].
+- The memo diagnostic compares with EA's body again (`RoutableOrig`, planned sync).
+
 ### 20.3 Static review and pre-mortem
 - Unproven: the Callback arguments of `CreateTeleportInstanceToPosition`, frames further up than EA's 25 direct callers.
 - Open: `AttemptToPutInSafeLocation` (HssRun) and the NRaas ResetTask call (HssOwReset), both diagnostics, reach the check while their frames hold our objects.

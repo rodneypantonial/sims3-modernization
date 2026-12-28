@@ -134,7 +134,7 @@ namespace Ts3Fixes
             return t != TerrainType.WorldSea && t != TerrainType.WorldPond && t != TerrainType.LotPool && t != TerrainType.LotPond;
         }
 
-        // Our own version of EA's whole check (docs/1016 §19): EA's body holds a RadialRangeDestination (not persistable) across
+        // Our own version of EA's whole check (docs/1016 §20): EA's body holds a RadialRangeDestination (not persistable) across
         // the plan, and a plan that sleeps on a route job is then saved with that frame. Here no frame holds a destination.
         // Another mod's hook under ours (sRoutableForeign) must keep running: then its code answers, as before.
         static bool sRoutableForeign;
@@ -396,7 +396,7 @@ namespace Ts3Fixes
             for (int i = 0; i < 4; i++) { c[2 * i] = k[i]; c[2 * i + 1] = (k[i] + k[(i + 1) % 4]) * 0.5f; }
             return c;
         }
-        // Its own frame: the check command plans routes, which can sleep (docs/1016 §19)
+        // Its own frame: the check command plans routes, which can sleep (docs/1016 §20)
         static string SemMemoLine(Sim sim, Lot lot)
         {
             string live = "";

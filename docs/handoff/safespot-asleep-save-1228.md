@@ -89,3 +89,10 @@ Open:
 - Step 5 done: queue `safespot-asleep-save-1228-ea` + repro `safespot-asleep-save`, dry run OK. No new agent command (`reflect_call` has its preconditions row).
   The repro has no log wait: it runs ultra 90 s under the hold's 120 s cap; the logRequire lines decide HOLLOW. "Not reset" is judged by savefail_ours 0 and 0 script errors only.
 - Open: hitch comparison arm (today's build vs this one) is not designed and not in the queue.
+
+## Handoff 8 (2026-12-28, rule review fixes; stopped on the context limit)
+- Done, one commit each: no struct of ours on the sleeping check frames + audit refuses our structs; held record dropped in `finally`; memo diagnostic uses `RoutableOrig` planned sync; queue (released 2, savefail_unknown); docs comments section 20.
+- waitinglocals run.ts green on assemblies-ea169 after the diagnostic change; on both ref sets after the first change only.
+- NOT done: rebuild EA and Steam packages at head (never compiled for Steam since these edits), refs-resolve-check, builds.json, repin, queue dry run (queue JSON edited since the last one). The queue still pins the old package.
+- Confirmed in code for the queue: `released` is logged once the save sets `sCheckHold` false; a resumed loaded stack logging it again is [inferred], the queue now tests it.
+- Gate row (suggested): `| bugfix/safespot-asleep-save-1228 | SafeSpot check asleep during a save | review fixes in, rebuild + dry run open |`
