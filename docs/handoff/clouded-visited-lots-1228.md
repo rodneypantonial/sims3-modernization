@@ -344,3 +344,49 @@ gate, docs index line, PLAN.md.
 - Tested: farsimbuffs (143/143, 9 fade mutants; 2 new core mutants killed by hand), visitorclear (82), desimrefs (35/35),
   householdexempt (136/136), package compile with the 1.67 references. Not run: 1.69 compile, game, queues, selftest-all, gate.
   No runs of this agent are alive.
+
+## Handoff, agent 16 (2026-12-28): game queue NOT written, only read and designed (context cap)
+
+No code, queue, repro or package was changed. Everything below is from reading code unless marked [inferred].
+
+Reuse:
+- `tools/harness/queues/clouded-lot-visitors-1227.json` with repros `visitor-count-ap` / `visitor-count-bp` (repros.json): new game twice
+  (the second is born clouded), first family, 32 min idle. This is the start for all four jobs; switches go on by the `patches` step with a
+  `mustMatch` read-back. Its asi, ini and agent package are `follow-up-fold-1224`; that asi has no bed lines (played.cpp).
+- `VcOn` needs `RtOn`, `UhOn`, `DrOn`, `UdOn` and `cloudedvisitorclear`. Require the log line `visitor-clear: switch=True`: it proves all five.
+- Test ops of `CloudedBornCheck`: `visitorclear put <townie|child|horse|stray|role>`, `recloud-auto:now`, `recloud-auto:status` (`hh-out=`
+  must be 0), `recloud-auto:sum`, `savedups`, `npc-digest-mark` / `-check`.
+
+Missing test ops (put them in a new `CloudedVisitorCheck.cs`, dispatched at CloudedBorn.cs:2966, read only except the test moodlet):
+1. `visitorclear mark`, after `put`: remember by SimDescriptionId the description, the household id, the old body, relationships
+   (`Relationship.GetRelationships(d)`: other id and liking), beds (walk of `DsBedsOff`, DesimSave.cs:587, without the release) and
+   moodlets. Add one carried timed moodlet and one from `FarBuffCore.CarryEndless`, so that the comparison is never empty.
+   `put` must pick a Sim that owns a bed and has a relationship, or answer REFUSED: otherwise those two checks are hollow.
+2. `visitorclear check`: same description, a NEW body, one body only, then every remembered part equal; prints `body=same` when no fade
+   happened, and that fails the job. Natural expiry of other moodlets is not a loss: compare the two added ones and list the rest.
+3. `visitorclear census`: one line per lot except the world lot, `visitor-census: lot= name= state=out|kept reason=`, then a total line
+   `lots= out= kept= no-reason=`. Reason, in this order: `FarLotExempt` = household; held; near; seen; NPC home gate; else the last
+   answer for that lot (`sVcBlocked` name, `sRtLast` pre-refusal, job answer); else waiting for idle time, cooldown, live time or out cap.
+   `RecloudTriggerCore.SkipCause` has the first part. The trigger keeps answers per reason, not per lot (`sRtSum`), so a small map
+   lot -> last answer is needed in `RtSumAdd`. `sVcBlocked` is not cleared when the visitor walks off: check that the Sim is still there.
+   Fail only when `no-reason` is over 0 or no lot is out. queue.ts prints one REPORT line per job for `visitor-count`; copy that for the total.
+
+Jobs (caps are estimates):
+| Job | Steps after the common start | Not hollow because | Cap |
+|---|---|---|---|
+| 1 smoke | put townie, mark, `now` until out, page that lot in, wait for the Sim, check | `leave lot=` and `lot-out lot=` for the lot id that `put` printed, `body=new` | 45 min |
+| 2 household control | send the selected Sim to a far lot by an ordinary visit, camera back, `now` for 10 rounds; at the same time a put lot | the put lot goes out, the household lot is in the census as kept, reason household | 45 min |
+| 3 save and reload | job 1 up to lot-out, npc-digest-mark, save, reload, npc-digest-check, savedups, check | `lot-out` before the save, `saved` line, no refusal line | 60 min |
+| 4 census | Bridgeport, 32 min idle, census | at least one lot out and samples of the trigger (`scans=`) over 0 | 75 min |
+- Job 2: the visiting Sim is moved by its own interaction, never by a teleport. Which agent step does this was not looked up.
+- Job 3: the marks live in memory; whether they outlive a reload in the same process is not checked (`npc-digest` relies on it).
+  Homeless faded Sims may lose carried moodlets: job 3 uses a townie with a home, so this cannot fail it.
+- The townie leaves by the far take or by the fade; print `via=` and do not require one. For "the fade happened", job 1 also needs a Sim
+  that must fade (`put child` [inferred: the far rule refuses age]) and `via=fade`.
+
+Package: the registered `ts3fixes.package.clouded-visited-lots-1228` (f57b5e431a) is older than this head and has none of the later work.
+Needed: a new ts3fixes package and a ts3native.asi of the head that has the ops above, registered under new names, with the matching ini
+from native/ts3native. Build with `node tools/setup/build-fixes.ts` and `TS3_REF_DIR` = main checkout `game-copy/assemblies`; not the Bin folder.
+
+Next: ops, compile, householdexempt/sites.json for new household questions, visitorclear selftest, repros, queue, test-audit, dry run, build.
+No runs of this agent are alive.
