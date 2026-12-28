@@ -161,6 +161,7 @@ const once = np.indexOf('r.Tried = true;');   // one bring per party
 if (!np.includes('|| r.Tried) return null;') || once < 0 || once > np.indexOf('sFnBring.Invoke(p, null);')) fail('npc party bring can repeat');
 if (!np.slice(np.indexOf('static NpcParty FevNpcOwed('), np.indexOf('static bool sFev')).includes('if (FevNpcHhGuest(p)) return null;')) fail('npc party brought while a household guest is invited');
 if (!np.includes('child.GetType() != sFnWait || p.SomeGuestsHaveArrived ||') || np.includes('"PartyStartingSoon"')) fail('npc party bring outside WaitForSelectableGuestToArrive, or a second one');
+if (np.includes('ForcePlaceSim", place') || np.includes('PlaceHook') || !np.includes('Simulator.YieldingDisabled = true;') || !np.includes('Simulator.YieldingDisabled = yield;') || !np.includes('"fevnpc: yieldctx="')) fail('npc party bring may sleep, or the ForcePlaceSim hook is back');
 for (const a of ['DoDisplayInvitation', '"Pulse"', 'AlarmManager', '.Exit();\n                PatchCounters'])
   if (np.includes(a)) fail('npc party writes EA state: ' + a);
 console.log(`farevents ok (${mutants.length} mutants killed, switches default off)`);

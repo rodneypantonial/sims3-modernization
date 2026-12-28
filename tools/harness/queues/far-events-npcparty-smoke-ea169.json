@@ -28,12 +28,14 @@
         "Startup.DxDiagCache": 1
       },
       "logForbid": {
+        "fevnpc: yieldctx=1": 0,
         "farevents: .* MISSING": 0
       },
       "run": {
         "repro": "far-events-npcparty-unseen-sv"
       },
       "regexCases": {
+        "fevnpc: yieldctx=1": { "match": ["ts3fixes: fevnpc: yieldctx=1"], "noMatch": ["ts3fixes: fevnpc: yieldctx=0"] },
         "farevents: .* MISSING": {
           "match": [
             "ts3fixes: farevents: save hook missing, off MISSING"
@@ -65,6 +67,7 @@
         "Startup.DxDiagCache": 1
       },
       "logForbid": {
+        "fevnpc: yieldctx=1": 0,
         "farevents: .* MISSING": 0
       },
       "run": {
@@ -82,6 +85,7 @@
             "ts3fixes: farevents: order load-scan t=1234 household=True records=0 held=0"
           ]
         },
+        "fevnpc: yieldctx=1": { "match": ["ts3fixes: fevnpc: yieldctx=1"], "noMatch": ["ts3fixes: fevnpc: yieldctx=0"] },
         "farevents: .* MISSING": {
           "match": [
             "ts3fixes: farevents: save hook missing, off MISSING"

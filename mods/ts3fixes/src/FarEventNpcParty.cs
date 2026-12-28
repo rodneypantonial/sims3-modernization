@@ -39,10 +39,6 @@ namespace Ts3Fixes
                 // the daily scan alone would miss a party made at 4:00 and started the same day
                 if (!Patch(typeof(NpcParty).GetNestedType("DisplayInvitation", kF), "Init", new Type[] { typeof(NpcParty) }, typeof(FevNpcHook), "InitHook", "InitOrig"))
                     throw new MissingMethodException("DisplayInvitation.Init");
-                Type[] place = new Type[] { typeof(Sim), typeof(Vector3), typeof(Vector3), typeof(Lot) };
-                MethodInfo m = typeof(NpcParty).GetMethod("ForcePlaceSim", kF | BindingFlags.FlattenHierarchy, null, place, null);
-                if (m == null || !Patch(m.DeclaringType, "ForcePlaceSim", place, typeof(FevNpcHook), "PlaceHook", "PlaceOrig"))
-                    throw new MissingMethodException("ForcePlaceSim");
             }
 
             public override void Scan(List<FevRec> into)
@@ -147,8 +143,6 @@ namespace Ts3Fixes
             return p;
         }
 
-        static bool sFevNpcPlacing;
-
         // D6 guest places for EA's bring, the host not in it: Room, less the hidden bodies of other events still waiting
         // for a take (as FevStart counts them), plus this record's own reservation, less the host's body.
         // mutant: ["host not counted", "- (r.Host != 0 ? 1 : 0)", "- 0"]
@@ -166,7 +160,8 @@ namespace Ts3Fixes
         // pure-end
 
         // EA's own BringNpcGuests, for a viewed, started party whose guests EA has not brought. Called directly, so the
-        // guests are in the party in the same frame: ForcePlaceSim is the only sleep in it and our hook skips that.
+        // guests are in the party in the same frame: ForcePlaceSim is the only sleep in it.
+        // With yielding off its ForcePlaceSim skips its Sleep(0) [inferred: CheckYieldingContext is native; logged below].
         // It instantiates and teleports every guest description it finds, so for the call the list holds only: guests
         // of r.Guests that EA still lists: those already on the lot, plus others up to FevNpcRoom. A household, selected or
         // unknown-scope guest is never in it (no teleport).
@@ -192,16 +187,19 @@ namespace Ts3Fixes
                 }
                 if (bring.Count == 0) return;    // an empty EA bring could still move the party on, without its guests
                 r.Built = Math.Max(r.Built, bring.Count + (r.Host != 0 ? 1 : 0));    // the host is a body too
+                bool yield = Simulator.YieldingDisabled;
                 try
                 {
-                    sFevNpcPlacing = true;
+                    Simulator.YieldingDisabled = true;
+                    string line = "fevnpc: yieldctx=" + (Simulator.CheckYieldingContext(false) ? 1 : 0);    // 1 = the smoke queue fails
+                    AppliedLog().Add("tuned: " + line); DiagLine(line);
                     sFnGuests.SetValue(p, bring);
                     r.Tried = true;    // a throw or a party left waiting is not retried: EA does not either
                     sFnBring.Invoke(p, null);
                 }
                 finally
                 {
-                    sFevNpcPlacing = false;
+                    Simulator.YieldingDisabled = yield;
                     sFnGuests.SetValue(p, all);
                 }
                 if (p.Child != null && p.Child.GetType() == sFnWait) { PatchCounters()[kFevNpcPartySlot + 5]++; return; }
@@ -305,16 +303,6 @@ namespace Ts3Fixes
                 FevNpcAdd(parent);    // no local of our types here: this frame may wait and the save refuses it
             }
             public void InitOrig(NpcParty parent) { } // receives NpcParty+DisplayInvitation.Init
-
-            public static void PlaceHook(Sim sim, Vector3 position, Vector3 forward, Lot greetSimOnLot)
-            {
-                if (!sFevNpcPlacing) { PlaceOrig(sim, position, forward, greetSimOnLot); return; }
-                sim.SetObjectToReset();                  // EA's body without its Sleep(0)
-                if (greetSimOnLot != null) sim.GreetSimOnLot(greetSimOnLot);
-                sim.SetPosition(position);
-                sim.SetForward(forward);
-            }
-            public static void PlaceOrig(Sim sim, Vector3 position, Vector3 forward, Lot greetSimOnLot) { } // receives ForcePlaceSim
         }
     }
 }
