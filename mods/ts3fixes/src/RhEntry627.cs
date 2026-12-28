@@ -153,8 +153,39 @@ namespace Ts3Fixes
             sRheMissing = typeof(RabbitHole).GetMethod("AnimateEnterRabbitHole", kInstAll, null,
                 new Type[] { typeof(Sim), typeof(Slot), typeof(bool), typeof(Route.RouteMetaType) }, null) == null ? "RabbitHole.AnimateEnterRabbitHole" : "";
             if (sRheMissing.Length > 0) AppliedLog().Add("rhentryrelax: not found: " + sRheMissing);  // the hook still carries RabbitHoleHook's trip steps
+            World.OnWorldLoadStartedEventHandler -= RheWorldGone;
+            World.OnWorldLoadStartedEventHandler += RheWorldGone;
             Patch(typeof(RabbitHole), "RouteNearEntranceAndEnterRabbitHole", typeof(RheEnterHook), "EnterHook", "EnterOrig");
         }
+
+        // "did EA call beforeEntering" without a closure of ours in the sleeping frame (a save would store its type name):
+        // EA gets one cached static delegate, the entry's state sits here by the Sim's task id. Game types only.
+        static readonly Dictionary<ulong, RabbitHole.BeforeEnteringRabbitHoleDelegate> sRheOrig = new Dictionary<ulong, RabbitHole.BeforeEnteringRabbitHoleDelegate>();
+        static readonly Dictionary<ulong, bool> sRheActed = new Dictionary<ulong, bool>();
+        static readonly RabbitHole.BeforeEnteringRabbitHoleDelegate sRheMark = RheMark;
+
+        static bool RheMark()
+        {
+            ulong task = Simulator.CurrentTask.Value;
+            RabbitHole.BeforeEnteringRabbitHoleDelegate orig;
+            // no entry = an entry resumed from a save: EA's "not yet", its own failure path retries
+            if (!sRheOrig.TryGetValue(task, out orig)) return false;
+            sRheActed[task] = true;
+            return orig();
+        }
+
+        // no entry = resumed from a save, unknown whether EA acted: counts as acted (no relaxed entry)
+        static bool RheActed(ulong task) { bool b; return !sRheActed.TryGetValue(task, out b) || b; }
+
+        // back to the outer entry of the same task, or gone
+        static void RheUnmark(ulong task, RabbitHole.BeforeEnteringRabbitHoleDelegate prev, bool prevActed)
+        {
+            if (prev == null) { sRheOrig.Remove(task); sRheActed.Remove(task); return; }
+            sRheOrig[task] = prev;
+            sRheActed[task] = prevActed;
+        }
+
+        static void RheWorldGone(object sender, EventArgs e) { sRheOrig.Clear(); sRheActed.Clear(); }
 
         // Tiers: 0 = EA's (no relaxed entry), 1 = unseen (route-less arrival), 2 = middle (alternate slot, walked).
         internal const int kRheEa = 0, kRheUnseen = 1, kRheNear = 2;
@@ -183,11 +214,25 @@ namespace Ts3Fixes
                     if (d != kRhdPass) return d == kRhdEntered;
                     return EnterOrig(a, inst, beforeEntering, canUseCar, routeMetaType, playRouteFailure);
                 }
-                bool acted = false;
-                BeforeEnteringRabbitHoleDelegate wrapped = beforeEntering == null ? null
-                    : (BeforeEnteringRabbitHoleDelegate)delegate { acted = true; return beforeEntering(); };
-                d = EnterPre(a, inst, wrapped, routeMetaType);
-                if (d != kRhdPass ? d == kRhdEntered : EnterOrig(a, inst, wrapped, canUseCar, routeMetaType, playRouteFailure)) return true;
+                bool acted = false, mark = beforeEntering != null && beforeEntering != sRheMark, prevActed = false;
+                ulong task = 0;
+                BeforeEnteringRabbitHoleDelegate prev = null, wrapped = beforeEntering;
+                if (mark)
+                {
+                    task = Simulator.CurrentTask.Value;
+                    sRheOrig.TryGetValue(task, out prev);
+                    sRheActed.TryGetValue(task, out prevActed);
+                    sRheOrig[task] = beforeEntering;
+                    sRheActed[task] = false;
+                    wrapped = sRheMark;
+                }
+                try
+                {
+                    d = EnterPre(a, inst, wrapped, routeMetaType);
+                    if (d != kRhdPass ? d == kRhdEntered : EnterOrig(a, inst, wrapped, canUseCar, routeMetaType, playRouteFailure)) return true;
+                    if (mark) acted = RheActed(task);
+                }
+                finally { if (mark) RheUnmark(task, prev, prevActed); }
                 try { return Relaxed(a, inst, beforeEntering, routeMetaType, acted); }
                 catch (ResetException) { throw; }
                 catch (Exception) { PatchCounters()[3587]++; return false; }
