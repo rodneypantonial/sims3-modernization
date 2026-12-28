@@ -324,3 +324,21 @@ Open, in order:
   MoveRedo / "move always goes" (136fd2723, 30e259d09, 27fd7cc8f): conflict expected at merge, MoveHook here still cancels
   a refused move.
 - [inferred] in a real town move MovingWorldName is set, so SgNewNameFollows is false and the write over is not reached.
+
+## Twentieth pass (2026-12-29): preview merge, stopped at the context cap
+
+- db6c2bf95: clouding-final-1229 (8cb94ce3c) merged in. ts3fixes 1.67 and EA 1.69 compile. Native build
+  (`build.cmd out-sj`, log build/save-join-1228/native.log) produced ts3native.asi; its self-check end not confirmed.
+- Choices to check:
+  - SbRun: preview's "a town move never overwrites the old save without a Sim" refusal stands before the lane's copy or
+    rename block; kMove counts as ignored there.
+  - DvRecheck returns names; for a move it is SbMoveLost and SbRun refuses the write.
+  - Separate save: lane's retry loop, plus preview's sSgMoveRedo stop, SepNameIn/CnAny (tried names added to the listing)
+    and MoveNewNameNotice.
+  - Late save in SbRun: preview's "This save was not made" only for ignored kinds (move, trip, hold), with no requeue;
+    other kinds keep the lane's requeue (`SbTellLate(string text = null)`). The message choice is open for Rodney.
+- Not done: the nine suites (none run), the list of callers lost by the merge, check of conflicted test stubs (merged by
+  token merge, never compiled). directsave/run.ts 'missed NPC: not rechecked' mutant may still have the old DvRecheck
+  string.
+- Next: fix that mutant line, run saveguard, savebarrier, savecomplete, directsave, savekept, cloudedcensus,
+  householdexempt, tpgate, travelhold one at a time, then the caller audit against both parents (5f8cca201, 8cb94ce3c).
