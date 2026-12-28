@@ -428731,7 +428731,7 @@
      "path": "Ts3Fixes.Fixes.sVcMarks[0].Key.ToString",
      "args": []
     },
-    "mustMatch": "^[0-9]{10,20}$",
+    "mustMatch": "^[1-9][0-9]{0,19}$",
     "keep": {
      "sim": ""
     }
@@ -428961,6 +428961,16 @@
      "visitorclear mark: sim=A B id=12 beds=0 relationships=4 moodlets=2 (memory only)"
     ]
    },
+   "^[1-9][0-9]{0,19}$": {
+    "match": [
+     "306",
+     "7787005354166349920"
+    ],
+    "noMatch": [
+     "0",
+     ""
+    ]
+   },
    "^[0-9]{10,20}$": {
     "match": [
      "7787005354166349920"
@@ -429185,7 +429195,7 @@
      "path": "Ts3Fixes.Fixes.sVcMarks[0].Key.ToString",
      "args": []
     },
-    "mustMatch": "^[0-9]{10,20}$",
+    "mustMatch": "^[1-9][0-9]{0,19}$",
     "keep": {
      "sim": ""
     }
@@ -429413,6 +429423,16 @@
     "noMatch": [
      "visitorclear mark: REFUSED the put Sim is household scope now",
      "visitorclear mark: sim=A B id=12 beds=0 relationships=4 moodlets=2 (memory only)"
+    ]
+   },
+   "^[1-9][0-9]{0,19}$": {
+    "match": [
+     "306",
+     "7787005354166349920"
+    ],
+    "noMatch": [
+     "0",
+     ""
     ]
    },
    "^[0-9]{10,20}$": {
@@ -429965,7 +429985,7 @@
      "path": "Ts3Fixes.Fixes.sVcMarks[0].Key.ToString",
      "args": []
     },
-    "mustMatch": "^[0-9]{10,20}$",
+    "mustMatch": "^[1-9][0-9]{0,19}$",
     "keep": {
      "sim": ""
     }
@@ -430189,6 +430209,16 @@
     "noMatch": [
      "visitorclear mark: REFUSED the put Sim is household scope now",
      "visitorclear mark: sim=A B id=12 beds=0 relationships=4 moodlets=2 (memory only)"
+    ]
+   },
+   "^[1-9][0-9]{0,19}$": {
+    "match": [
+     "306",
+     "7787005354166349920"
+    ],
+    "noMatch": [
+     "0",
+     ""
     ]
    },
    "^[0-9]{10,20}$": {
@@ -430451,7 +430481,7 @@
      "path": "Ts3Fixes.Fixes.sVcMarks[0].Key.ToString",
      "args": []
     },
-    "mustMatch": "^[0-9]{10,20}$",
+    "mustMatch": "^[1-9][0-9]{0,19}$",
     "keep": {
      "sim": ""
     }
@@ -430747,6 +430777,16 @@
     "noMatch": [
      "visitorclear mark: REFUSED the put Sim is household scope now",
      "visitorclear mark: sim=A B id=12 beds=0 relationships=4 moodlets=2 (memory only)"
+    ]
+   },
+   "^[1-9][0-9]{0,19}$": {
+    "match": [
+     "306",
+     "7787005354166349920"
+    ],
+    "noMatch": [
+     "0",
+     ""
     ]
    },
    "^[0-9]{10,20}$": {
