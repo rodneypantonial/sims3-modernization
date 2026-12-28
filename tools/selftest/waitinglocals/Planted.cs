@@ -25,7 +25,8 @@ namespace Ts3Fixes
         public static int BadGeneric() { List<OwnC> l = new List<OwnC>(); int r = GameOrig(); return r + l.Count; }
         public static int BadTransitiveInner() { return GameOrig(); }
         public static int BadTransitiveOuter() { OwnC c = new OwnC(); int r = BadTransitiveInner(); return r + c.X; }
-        public static int OkPlain(string s, OkStruct o, OkEnum e) { OkStruct t = o; OkEnum u = e; int r = GameOrig(); return r + s.Length + (int)t.A + (int)u; }
+        public static int OkPlain(string s, OkEnum e) { OkEnum u = e; int r = GameOrig(); return r + s.Length + (int)u; }
+        public static int BadPlainStruct(OkStruct o) { OkStruct t = o; int r = GameOrig(); return r + t.A; }
         public static int AllowedLocal() { OwnC c = new OwnC(); int r = GameOrig(); return r + c.X; }
         public static int NotAHook() { OwnC c = new OwnC(); return c.X; }
         public static int SecondClosure(int k) { Func<int> f = () => k; return f(); }  // two closure classes: BadClosure stays refused
@@ -103,5 +104,21 @@ namespace Ts3Fixes
         public static int O() { return 0; }
         public static int OwnSlotStub() { OwnC c = new OwnC(); int r = O(); return r + c.X; }
         public static int OwnStubNoSite() { OwnC c = new OwnC(); int r = Planted.GameOrig(); return r + c.X; }
+    }
+}
+
+// Stand-ins for EA's route types (same names, our own empty bodies): a plan can sleep with no *Orig call in the frame.
+namespace Sims3.SimIFace
+{
+    public class Route { public void PlanFromPoint(int p) { } public void Add(object d) { } }
+    namespace RouteDestinations { public class RadialRangeDestination { public int R; } }
+}
+namespace Ts3Fixes
+{
+    public static class PlantedRoute
+    {
+        public static int BadDestination() { var d = new Sims3.SimIFace.RouteDestinations.RadialRangeDestination(); var r = new Sims3.SimIFace.Route(); r.Add(d); r.PlanFromPoint(1); return d.R; }
+        public static void BadCaller() { OwnC c = new OwnC(); OkRoute(); c.X++; }
+        public static void OkRoute() { var r = new Sims3.SimIFace.Route(); r.PlanFromPoint(1); }
     }
 }

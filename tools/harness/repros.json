@@ -497683,5 +497683,100 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "safespot-asleep-save",
+    "bug": "docs/1016: a Sim task asleep in our SafeSpot route check during a save could not be written and was reset at each load",
+    "fix": "mods/ts3fixes/src/SpotEdgeMemo.cs (EaCheck, no own objects on the sleeping frames)",
+    "save": "Baseline-BP-Spring",
+    "note": "Test-only hold (SafeSpotHold arm) keeps the next non-household check asleep until a save is written, 120 s cap, so the 90 s wait stays under it. No check by a non-household Sim in that time = HOLLOW (no holding line).",
+    "expect": "holding line; savefail_ours 0 with routable_waiting >= 1 on the save; the save loads again; 0 script errors",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SafeSpotHold",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "safespothold armed True",
+        "note": "test-only"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 90,
+        "note": "until an unseen Sim runs the check"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SafeSpotHold-1228"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "scratch name, never a Baseline save"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "SafeSpotHold-1228.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "SafeSpotHold-1228.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "reload"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "play after the reload"
+      }
+    ],
+    "regexCases": {
+      "safespothold armed True": {
+        "match": [
+          "safespothold armed True"
+        ],
+        "noMatch": [
+          "safespothold armed False"
+        ]
+      }
+    }
   }
 ]
