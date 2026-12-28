@@ -436,7 +436,7 @@ static int ClCarryImpl(int op, ClU64 id) {
     if (op == 20 || op == 21) return ClBadSet(id, op == 20), 1;
     if (op == 22) return ClBadAsk(id);
     if (op == 24) return SwLost(ClRoot() ? g_clRoot : L"", (int)(DWORD)id, (int)(id >> 32));  // the lost-save note
-    if (op == 19) return SwKeepNow(ClRoot() ? g_clRoot : L"");  // the named save's full copy now, before a trip destroys an urn
+    if (op == 19) return SwKeepNow(ClRoot() ? g_clRoot : L"", id == 1);  // the named save's full copy now; id 1: the save set aside instead
     if (!g_clCarryOn || !g_clSaveLoad) return -1;
     switch (op) {
     case 0: return ClFind(g_clSet, g_clSetN, id) >= 0 ? ClCarryPrepare(id) : 0;

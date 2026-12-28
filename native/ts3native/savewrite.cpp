@@ -585,16 +585,40 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = fal
     return ok ? 1 : -1;
 }
 #ifndef TS3A_RETAIL  // only clouded.cpp ClIcCarry calls it, and clouding is not built for retail 1.67 (C4505 there)
-// Op 19: the full copy of Saves\<the name KeepFrom gave> at once, outside a save (root = our folder under the game's user folder).
-// 1 = copied, 2 = no such save, -1 = no name or the copy failed.
+// The save itself renamed to a copy's name (needs no space): same folder, so atomic, and never over anything there. 1 = renamed, -1 = not.
+static int SwKeepAside(const wchar_t* src, const SYSTEMTIME& t) {
+    wchar_t dst[MAX_PATH];
+    for (int i = 1; i <= 9; i++) {
+        wchar_t n[4] = L"";
+        if (i > 1) _snwprintf_s(n, 4, _TRUNCATE, L"-%d", i);
+        if (!PathFmt(dst, L"%s.keep-%04u%02u%02u-%02u%02u%02u%s", src, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, n)) break;
+        if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) continue;
+        const bool ok = SwRename(src, dst);  // MoveFileEx without replace or copy
+        Log("save keep: old save %s %ls -> %ls (err %lu)", ok ? "set aside" : "NOT set aside", Tail(src), Tail(dst), ok ? 0 : GetLastError());
+        if (!ok) break;
+        WCpy(g_swKeepDst, dst);
+        return 1;
+    }
+    return -1;
+}
+// Op 19: the full copy of Saves\<the name KeepFrom gave> at once, outside a save (root = our folder under the game's user folder), or
+// with aside the save itself renamed to the copy's name. 1 = kept, 2 = no such save, -1 = no name or it failed.
 // mutant: ["a copy now without a user folder counts", "if (!end) return -1;", "if (!end) return 1;"]
-static int SwKeepNow(const wchar_t* root) {
+// mutant: ["a set aside only copies", "r = aside ? SwKeepAside(src, t)", "r = false ? SwKeepAside(src, t)"]
+static int SwKeepNow(const wchar_t* root, bool aside = false) {
     const wchar_t* const end = wcsstr(root, L"\\ts3native\\");
-    wchar_t nhd[MAX_PATH];
+    const wchar_t* const n = g_swKeepName;
+    wchar_t nhd[MAX_PATH], src[MAX_PATH];
     SYSTEMTIME t;
     GetSystemTime(&t);
     if (!end) return -1;
-    const int r = PathFmt(nhd, L"%.*s\\now.nhd", (int)(end - root), root) ? SwKeepCopy(nhd, t, true) : -1;
+    int r = -1;
+    if (wcslen(n) > 6 && EndsWithI(n, L".sims3") && !wcspbrk(n, L"\\/:*?\"<>|") && PathFmt(src, L"%.*s\\Saves\\%s", (int)(end - root), root, n) &&
+        PathFmt(nhd, L"%.*s\\now.nhd", (int)(end - root), root)) {
+        // no save of this name: nothing to keep, nothing to write over
+        if (GetFileAttributesW(src) == INVALID_FILE_ATTRIBUTES) r = GetLastError() == ERROR_FILE_NOT_FOUND || GetLastError() == ERROR_PATH_NOT_FOUND ? 2 : -1;
+        else r = aside ? SwKeepAside(src, t) : SwKeepCopy(nhd, t, true);
+    }
     g_swKeepName[0] = 0;
     return r;
 }

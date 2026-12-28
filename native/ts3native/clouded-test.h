@@ -1529,6 +1529,22 @@ static void TestClouded() {
                             _snwprintf_s(got, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", g_swKeepDst);
                             got_n = 0, q = ClReadAll(got, &got_n);  // read back: the copy holds the old save
                             assert(q && got_n == 8 && !memcmp(q, "old save", 8)), free(q), RemoveTree(g_swKeepDst);
+                            {   // lo = 1: the save is set aside; a taken name is skipped, an open folder stays, no save of the name = 2
+                                auto there = [](const wchar_t* p) { return GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES; };
+                                wcscpy_s(g_swKeepName, L"gone.sims3"), assert(SwKeepNow(root, false) == 2);
+                                wcscpy_s(g_swKeepName, L"gone.sims3"), assert(SwKeepNow(root, true) == 2);
+                                HANDLE open_ = CreateFileW(tw, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+                                assert(open_ != INVALID_HANDLE_VALUE && SwKeepAside(ts, trt) == -1 && there(tw)), CloseHandle(open_);
+                                wchar_t first[MAX_PATH];
+                                _snwprintf_s(first, MAX_PATH, _TRUNCATE, L"%s.keep-20261222-010203", ts);
+                                assert(CreateDirectoryW(first, NULL) && SwKeepAside(ts, trt) == 1 && !there(ts) && wcsstr(g_swKeepDst, L"-010203-2"));
+                                assert(there(first));
+                                assert(MoveFileExW(g_swKeepDst, ts, 0) && RemoveDirectoryW(first));
+                                wcscpy_s(g_swKeepName, L"t\x00e9.sims3"), assert(SwKeepNow(root, true) == 1 && !g_swKeepName[0] && !there(ts));
+                                _snwprintf_s(got, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", g_swKeepDst);
+                                got_n = 0, q = ClReadAll(got, &got_n);
+                                assert(q && got_n == 8 && !memcmp(q, "old save", 8)), free(q), assert(MoveFileExW(g_swKeepDst, ts, 0));
+                            }
                         }
                         {   // op 24, the lost-save note: two names, read back after, delete; the folder missing, the file locked or too big
                             wchar_t user[MAX_PATH], root[MAX_PATH], dir[MAX_PATH], note[MAX_PATH];
