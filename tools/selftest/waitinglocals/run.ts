@@ -136,7 +136,7 @@ if (back.length) fail('a fixed sleeping frame holds an unsaveable value again:\n
   const STRICT = ['RouteBackoffHook::PlanHook', 'RouteBackoffHook::ReplanHook', 'RouteBackoffHook::PlanFromPointHook', 'RouteBackoffHook::ReplanFromPointHook',
     'RouteBackoffHook::UfPlan', 'RouteBackoffHook::UfPlanBody', 'RouteBackoffHook::PlanBackoffBody', 'RouteBackoffHook::PlanFailRepeat',
     'RouteBackoffHook::AsyncWait', 'RouteBackoffHook::StepAside'].map((n) => '+' + n)
-    .concat('::SafeSpot', '::BplSpot', '::SemRoutable', '+FarthestLotHook::FarthestHook', '+RoutableCacheHook::RoutableCheck');
+    .concat('::SafeSpot', '::BplSpot', '::SemRoutable', '+FarthestLotHook::FarthestHook', '+RoutableCacheHook::RoutableCheck', '::LiveMeta');
   const bad: string[] = [], canSleep = discoverSet(a);
   for (const n of STRICT) {
     const ms = a.methods.filter((m) => m.id.includes('Ts3Fixes.Fixes' + n + '('));
@@ -144,8 +144,9 @@ if (back.length) fail('a fixed sleeping frame holds an unsaveable value again:\n
     for (const m of ms) {
       const at = (what: string, t: string) => { if (/Ts3Fixes\./.test(t)) bad.push(`${m.id}: ${what} ${t}`); };
       methodLocals(m).forEach((t, i) => at('local ' + i, t));
-      // a RoutableCacheHook parameter is the game's Sim passed on as `this` (SemRoutable), so the value is EA's type
-      at('signature', m.id.slice(m.id.indexOf('(')).replace(/Ts3Fixes\.Fixes\+RoutableCacheHook,/, ''));
+      // a hook-class parameter is the game's object passed on as `this` (SemRoutable, LiveMeta): the value is EA's type, and the
+      // class name is already in the saved stack as the caller's method class
+      at('signature', m.id.slice(m.id.indexOf('(')).replace(/Ts3Fixes\.Fixes\+(RoutableCacheHook|AutMetaHook),/, ''));
       // `this` is not listed: a hook runs on the game's Route object, the declared class is only in the method reference
       // stack values count only below a call that can sleep (as waiting-hook-locals inspect)
       for (const c of callSites(a, m)) if (/Orig$/.test(c.calleeName) || /Simulator::Sleep\(/.test(c.callee) || canSleep.some((x) => c.callee.startsWith(x.id))) c.stack.slice(0, Math.max(0, c.stack.length - c.consumed)).forEach((t) => at('stack', t));
