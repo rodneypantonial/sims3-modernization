@@ -505427,6 +505427,533 @@
     ]
   },
   {
+   "id": "save-same-clock-forced-1229",
+   "bug": "two saves made while paused shared one clouded-lots list: loading the first save could lose a lot",
+   "fix": "b03131cbe: the earlier list of a clock is kept as born.<clock>.<write time>.prev",
+   "save": "menu",
+   "note": "NOT RUN. A = X held out by saveguard-keepout (test only), B = X in. Fix present: load A reads the .prev. Without it: reads the later 0-lot list, FAIL.",
+   "expect": "load of A reads the count A wrote, from the .prev; X refills to its game 1 object count",
+   "regexCases": {
+    "\"objects\":[1-9]": {
+     "match": [
+      "{\"objects\":12,\"sims\":0}"
+     ],
+     "noMatch": [
+      "{\"objects\":0,\"sims\":0}"
+     ]
+    },
+    "cloudedborn: pagein lot=0x0908001FDB5CDC40 .* rc=0 |save-guard: TEST MODE keepout armed lot=0x0908001FDB5CDC40": {
+     "match": [
+      "ts3fixes: cloudedborn: pagein lot=0x0908001FDB5CDC40 why=recloud-in rc=0 ms=5.0 passes=1 objects=9",
+      "save-guard: TEST MODE keepout armed lot=0x0908001FDB5CDC40"
+     ],
+     "noMatch": [
+      "ts3fixes: cloudedborn: pagein lot=0x1 why=recloud-in rc=0 ms=5.0 passes=1 objects=9"
+     ]
+    },
+    "^log_match: save-guard: TEST MODE keepout armed": {
+     "match": [
+      "log_match: save-guard: TEST MODE keepout armed lot=0x0908001FDB5CDC40"
+     ],
+     "noMatch": [
+      "log_match: ts3fixes: cloudedborn: pagein lot=0x0908001FDB5CDC40 why=recloud-in rc=0 ms=5.0 passes=1 objects=9",
+      "log_match: none"
+     ]
+    },
+    "^save-guard: TEST MODE keepout armed lot=0x0908001FDB5CDC40$": {
+     "match": [
+      "save-guard: TEST MODE keepout armed lot=0x0908001FDB5CDC40"
+     ],
+     "noMatch": [
+      "save-guard: off=0 fail=0"
+     ]
+    },
+    "cloudedborn: pagein lot=0x0908001FDB5CDC40 .* rc=0 .*": {
+     "match": [
+      "ts3fixes: cloudedborn: pagein lot=0x0908001FDB5CDC40 why=recloud-in rc=0 ms=5.0 passes=1 objects=9"
+     ],
+     "noMatch": [
+      "ts3fixes: cloudedborn: pagein lot=0x1 why=recloud-in rc=0 ms=5.0 passes=1 objects=9"
+     ]
+    },
+    "born manifest-written lots=([1-9]\\d*) result=\\d+ clock=[0-9a-f]+$": {
+     "match": [
+      "clouded: born manifest-written lots=1 result=0 clock=00000000000a1b2c"
+     ],
+     "noMatch": [
+      "clouded: born manifest-written lots=0 result=0 clock=a"
+     ]
+    },
+    "^log_match: born manifest-written lots=[1-9]": {
+     "match": [
+      "log_match: born manifest-written lots=1 result=0 clock=00000000000a1b2c"
+     ],
+     "noMatch": [
+      "log_match: none"
+     ]
+    },
+    "^save-guard: off=0 fail=0$": {
+     "match": [
+      "save-guard: off=0 fail=0"
+     ],
+     "noMatch": [
+      "save-guard: off=0 fail=1"
+     ]
+    },
+    "^log_match: .*cloudedborn: pagein lot=0x0908001FDB5CDC40": {
+     "match": [
+      "log_match: ts3fixes: cloudedborn: pagein lot=0x0908001FDB5CDC40 why=recloud-in rc=0 ms=5.0 passes=1 objects=9"
+     ],
+     "noMatch": [
+      "log_match: none"
+     ]
+    },
+    "born manifest-written lots=([1-9]\\d*) result=\\d+ clock=[0-9a-f]+$[^]*born manifest-read lots=\\1 of .*$": {
+     "match": [
+      "clouded: born manifest-written lots=1 result=0 clock=00000000000a1b2c\nclouded: born manifest-read lots=1 of 1 (not empty 0, not found 0) x\\born.00000000000a1b2c.01dbaa0011223344.prev",
+      "clouded: born manifest-written lots=1 result=0 clock=00000000000a1b2c\nclouded: born manifest-read lots=1 of 1 (not empty 0, not found 0) x\\born.00000000000a1b2c.txt"
+     ],
+     "noMatch": [
+      "clouded: born manifest-written lots=1 result=0 clock=00000000000a1b2c\nclouded: born manifest-read lots=0 of 0 x",
+      "clouded: born manifest-written lots=1 result=0 clock=00000000000a1b2c"
+     ]
+    },
+    "born\\.[0-9a-f]+\\.[0-9a-f]+\\.prev$": {
+     "match": [
+      "log_match: clouded: born manifest-read lots=1 of 1 (not empty 0, not found 0) x\\born.00000000000a1b2c.01dbaa0011223344.prev"
+     ],
+     "noMatch": [
+      "log_match: clouded: born manifest-read lots=1 of 1 (not empty 0, not found 0) x\\born.00000000000a1b2c.txt",
+      "log_match: none"
+     ]
+    },
+    "born\\.[0-9a-f]+\\.txt$": {
+     "match": [
+      "log_match: clouded: born manifest-read lots=1 of 1 (not empty 0, not found 0) x\\born.00000000000a1b2c.txt"
+     ],
+     "noMatch": [
+      "log_match: clouded: born manifest-read lots=1 of 1 (not empty 0, not found 0) x\\born.00000000000a1b2c.01dbaa0011223344.prev",
+      "log_match: none"
+     ]
+    }
+   },
+   "steps": [
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "auto_dialog",
+      "args": {
+       "accept": true
+      },
+      "all": [
+       {
+        "path": "title"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 330,
+      "progress": {
+       "cmd": "game_state",
+       "path": "sub_state",
+       "maxS": 150
+      }
+     },
+     "note": "accept Mod Scripts Found at the main menu"
+    },
+    {
+     "cmd": "delete_scratch",
+     "args": {
+      "saves": [
+       "Cleanup-Test-SC-A",
+       "Cleanup-Test-SC-B"
+      ]
+     }
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 1800,
+      "accept_all": true,
+      "all_seconds": 1800
+     },
+     "note": "the autopilot accepts new-game dialogs"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900
+     },
+     "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "pause"
+     }
+    },
+    {
+     "cmd": "value_mark",
+     "args": {
+      "name": "objects",
+      "agent": {
+       "cmd": "lot_objects",
+       "args": {
+        "lot": "650770282979318848",
+        "samples": 0
+       }
+      },
+      "path": "objects"
+     },
+     "note": "objects of X in game 1 (loaded)"
+    },
+    {
+     "cmd": "lot_objects",
+     "args": {
+      "lot": "650770282979318848",
+      "samples": 0
+     },
+     "mustMatch": "\"objects\":[1-9]",
+     "note": "the mark is not 0"
+    },
+    {
+     "cmd": "main_menu",
+     "note": "quit so the next new game starts born"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900
+     },
+     "note": "new game 2 from the same .world: the lots game 1 marked are never-loaded"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "pause"
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "hold"
+      ]
+     },
+     "mustMatch": "cloudedborn: hold left [0-9]+",
+     "note": "no background fill"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "status"
+      ]
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "saveguard-keepout:0x0908001FDB5CDC40"
+      ]
+     },
+     "mustMatch": "^save-guard: TEST MODE keepout armed lot=0x0908001FDB5CDC40$",
+     "note": "test only: X cannot page in, as a stuck lot; without this a save pages every lot in first"
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "cloudedborn: pagein lot=0x0908001FDB5CDC40 .* rc=0 |save-guard: TEST MODE keepout armed lot=0x0908001FDB5CDC40"
+     },
+     "mustMatch": "^log_match: save-guard: TEST MODE keepout armed",
+     "note": "X must not have been paged in: else VOID"
+    },
+    {
+     "cmd": "save_game",
+     "args": {
+      "name": "Cleanup-Test-SC-A"
+     },
+     "waitS": 5,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "save_in_progress",
+        "equals": false
+       }
+      ],
+      "everyS": 2,
+      "maxS": 180
+     },
+     "note": "waits for the ceiling, then is written with X out"
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "born manifest-written lots=([1-9]\\d*) result=\\d+ clock=[0-9a-f]+$"
+     },
+     "until": {
+      "cmd": "log_match",
+      "args": {
+       "match": "born manifest-written lots=([1-9]\\d*) result=\\d+ clock=[0-9a-f]+$"
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "^log_match: born manifest-written lots=[1-9]"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "saveguard-on"
+      ]
+     },
+     "mustMatch": "^save-guard: off=0 fail=0$"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud-in:0x0908001FDB5CDC40"
+      ]
+     }
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "cloudedborn: pagein lot=0x0908001FDB5CDC40 .* rc=0 .*"
+     },
+     "until": {
+      "cmd": "log_match",
+      "args": {
+       "match": "cloudedborn: pagein lot=0x0908001FDB5CDC40 .* rc=0 .*"
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "^log_match: .*cloudedborn: pagein lot=0x0908001FDB5CDC40"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 180
+     }
+    },
+    {
+     "cmd": "save_game",
+     "args": {
+      "name": "Cleanup-Test-SC-B"
+     },
+     "waitS": 5,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "save_in_progress",
+        "equals": false
+       }
+      ],
+      "everyS": 2,
+      "maxS": 180
+     },
+     "note": "same paused clock, X in; its list has 0 lots and logs no line"
+    },
+    {
+     "cmd": "main_menu"
+    },
+    {
+     "cmd": "load_save",
+     "timeoutS": 600,
+     "args": {
+      "file": "Cleanup-Test-SC-A.sims3",
+      "reload": true
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": true
+       },
+       {
+        "path": "load_file",
+        "equals": "Cleanup-Test-SC-A.sims3"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 600
+     }
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "pause"
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "hold"
+      ]
+     },
+     "mustMatch": "cloudedborn: hold left [0-9]+",
+     "note": "no background fill"
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "born manifest-written lots=([1-9]\\d*) result=\\d+ clock=[0-9a-f]+$[^]*born manifest-read lots=\\1 of .*$"
+     },
+     "until": {
+      "cmd": "log_match",
+      "args": {
+       "match": "born manifest-written lots=([1-9]\\d*) result=\\d+ clock=[0-9a-f]+$[^]*born manifest-read lots=\\1 of .*$"
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "born\\.[0-9a-f]+\\.[0-9a-f]+\\.prev$"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "naOn": {
+       "matches": "born\\.[0-9a-f]+\\.txt$",
+       "why": "B did not replace the list of A (another clock)"
+      },
+      "note": "count of A read back from the kept .prev; none = the list of A was lost (the fault)"
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud-in:0x0908001FDB5CDC40"
+      ]
+     }
+    },
+    {
+     "cmd": "value_check",
+     "args": {
+      "name": "objects",
+      "agent": {
+       "cmd": "lot_objects",
+       "args": {
+        "lot": "650770282979318848",
+        "samples": 0
+       }
+      },
+      "path": "objects",
+      "atLeast": 0,
+      "atMost": 0,
+      "untilS": 180
+     }
+    },
+    {
+     "cmd": "main_menu"
+    },
+    {
+     "cmd": "delete_scratch",
+     "args": {
+      "saves": [
+       "Cleanup-Test-SC-A",
+       "Cleanup-Test-SC-B"
+      ]
+     }
+    }
+   ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
