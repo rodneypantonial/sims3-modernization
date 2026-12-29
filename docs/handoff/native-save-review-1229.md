@@ -84,3 +84,9 @@ All four confirmed in the code and fixed, `--played` covers each:
 Mutant run stopped at 16 of 34 (context limit). Survivors seen: "no path is an empty set" (known equivalent); "a full union passes as whole", "a pending debt is not loaded", "no file is whole" (a test was added for each afterwards, `--played` passes, mutants not rerun). "a file over the buffer is read cut" did not compile (older mutant line).
 
 Open: rerun the mutants (`C:/ts3wt/nsr-tmp/mut.py`, `--played` per `// mutant:` line, about 45 s each), full build.cmd, full native selftest with own TEMP, `node tools/selftest-all.ts`, ts3-rule-reviewer on c1ca0a4beb..HEAD. clouded.cpp not touched (bugfix/save-lock-retry-1229 owns ClOpenImpl, ClManifestPrepare, ClWriteAll).
+
+## Sixth pass (2026-12-29)
+- Old c1ca0a4beb played.cpp with the new tests (two dummy globals so it compiles) fails at played-test.h:213. Each fault alone, undone by mutant, fails its own test: 1 "a failed append is forgotten" / "pending is never retried", 2 "an append does not start its own line", 3 "the .add loses the debt" / "the .add loses partial" / "the old .add is not owed", 4 "no file is whole" / "an empty list is whole".
+- Mutants: 34 lines in played.cpp, 32 killed, 2 equivalent ("no path is an empty set"; "a late read drops the new ids": every id held while blind is also in .add or pending, merged by PlLoad).
+- Rule review of c1ca0a4beb..bf9cda5cd2: PASS, all minor. Fixed: owed chain cut at 16 now sets partial; an add kept aside carries partial; a cut pending node is partial. Left open (safe direction): `.add` is never truncated (past 256 KB the set is unknown for good); `# from <old>` in `.add` outlives the paid debt (old files deleted later = unknown for good).
+- PLAN.md not updated by this lane (merger).

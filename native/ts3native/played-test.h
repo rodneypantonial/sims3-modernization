@@ -259,6 +259,12 @@ static void TestPlayed() {
         RemoveDirectoryW(pt), PlLine("open N w");
         assert(has("ask 6") && has("ask 8") && !has("whole"));
         path("R", L"", pa), DeleteFileW(pa), path("N", L".add", pa), DeleteFileW(pa), DeleteFileW(q), path("P", L".add", pa);
+        // a header-only file and an add it cannot take: still unknown after a restart
+        put(q, "# header only\r\n"), assert(CreateDirectoryW(pt, NULL));
+        PlLine("open N w"), PlLine("add 8");
+        RemoveDirectoryW(pt), PlLine("open N w");
+        assert(has("ask 8") && !has("whole"));
+        DeleteFileW(q), DeleteFileW(qa);
         // two files that owe each other end
         put(p, "5\r\n# from N\r\n"), put(q, "6\r\n# from P\r\n"), put(fileL, "7\r\n# from P\r\n"), DeleteFileW(pa);
         PlLine("open L w");

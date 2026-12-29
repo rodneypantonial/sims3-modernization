@@ -352,6 +352,7 @@ static void PlKeepAdds(const u64* ids, int n, const char* from = "", bool partia
         p->next = g_plPend, g_plPend = p;
     }
     PlUnion(p->ids, &p->n, ids, n);
+    partial = partial || p->n == kPlMax;  // cut, or too full to tell
     if (from[0]) SCpy(p->from, from);
     p->partial = p->partial || partial;
 }
@@ -470,6 +471,7 @@ static void PlFromMerge() {
     if (!any) return;
     if (!main) g_plPartial = true;
     Log("played: %s: %d households added from %s, unreadable at Save As", g_plKey, g_plN - had, g_plFrom);
+    if (next[0] && g_plHops >= 15) g_plPartial = true;  // the chain is cut here
     SCpy(g_plFrom, ++g_plHops < 16 ? next : "");
     PlSave();
 }
@@ -519,6 +521,7 @@ static u8 PlLostLine(const char* s, const wchar_t* base) {
 
 // One "played: ..." line (prefix already cut).
 // mutant: ["a rejected line keeps the last answer", "g_plAnswer = 0;  // unknown", "(void)0;  //"]
+// mutant: ["an add kept aside loses partial", "PlKeepAdds(&id, 1, g_plFrom, g_plPartial);", "PlKeepAdds(&id, 1);"]
 // mutant: ["the stamp is the clock alone", "g_plSealNhd && PlLoadedMark(kPlForSeal) == g_plSealNhd", "true"]
 // mutant: ["a missing mark matches a missing mark", "g_plSeal == id && g_plSealNhd &&", "g_plSeal == id &&"]
 // mutant: ["a new send keeps the cut one", "g_plOwnNewN = 0, g_plOwnOver = false;\n    } else if (!strncmp(s, \"ownput", ";\n    } else if (!strncmp(s, \"ownput"]
@@ -570,7 +573,7 @@ static void PlLine(const char* s) {
             return;
         }
         g_plIds[g_plN++] = id;
-        if (!PlUnsaved(g_plKey) && !PlSave()) PlKeepAdds(&id, 1);
+        if (!PlUnsaved(g_plKey) && !PlSave()) PlKeepAdds(&id, 1, g_plFrom, g_plPartial);
         Log("played: added hh=%llu to %s (%d played)", id, g_plKey, g_plN);
     } else if (!strcmp(s, "whole")) {  // 1 = the set lacks no file's households: a cleanup may trust a "no"
         g_plAnswer = g_plOpen && !g_plBlind && !g_plFrom[0] && !g_plPartial;
