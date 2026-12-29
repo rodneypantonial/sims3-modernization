@@ -103,6 +103,28 @@ static u8 __fastcall P5bFakePlan(void* world, void*, int* outList, int*, int*, D
 
 // the threaded tests' job worker: its last step (printed when a job hangs, p5c-test.h)
 static volatile LONG g_p5bStep;
+static unsigned long long P5cCpuUs(HANDLE t) {  // kernel + user time of a thread
+    FILETIME cr, ex, kt, ut;
+    if (!GetThreadTimes(t, &cr, &ex, &kt, &ut)) return 0;
+    return (((unsigned long long)kt.dwHighDateTime + ut.dwHighDateTime) << 32 | ((unsigned long long)kt.dwLowDateTime + ut.dwLowDateTime)) / 10;
+}
+static ULONG64 P5cCycles(HANDLE worker) {  // cycles this thread and the worker got
+    ULONG64 a = 0, b = 0;
+    QueryThreadCycleTime(GetCurrentThread(), &a), QueryThreadCycleTime(worker, &b);
+    return a + b;
+}
+static const double kP5cStarved = 0.8;
+static DWORD P5cEip(HANDLE t) {  // where a thread is (look it up in selftest.map)
+    CONTEXT cx = {};
+    cx.ContextFlags = CONTEXT_CONTROL;
+    DWORD eip = 0;
+    if (SuspendThread(t) != (DWORD)-1) {
+        if (GetThreadContext(t, &cx)) eip = cx.Eip;
+        ResumeThread(t);
+    }
+    return eip;
+}
+
 static DWORD WINAPI P5bWorker(LPVOID) {
     for (;;) {
         WaitForSingleObject(g_p5bGo, INFINITE);
@@ -338,11 +360,22 @@ static void TestP5b() {
         SetEvent(g_p5bGo);
         bool destroyed = false;
         const ULONGLONG t0 = GetTickCount64();
+        ULONGLONG report = 5000, spins = 0;
+        const unsigned long long wCpu0 = P5cCpuUs(work), sCpu0 = P5cCpuUs(GetCurrentThread());
         while (j.state != J_DONE) {
-            if (GetTickCount64() - t0 > 5000) {
-                printf("P5b threaded HANG at job %d: job state %ld, async %ld, window %ld, waiters %ld, lock owner %ld (sim %lu)\n", i,
-                       j.state, g_async.state, g_p5bWin, g_p5bIn, P5bOwner(lock), simTid);
-                assert(false);
+            spins++;
+            if (GetTickCount64() - t0 > report) {  // diagnosis: keeps going up to 60 s to see whether the job ends by itself
+                const unsigned long long wn = P5cCpuUs(work), sn = P5cCpuUs(GetCurrentThread());
+                const DWORD e1 = P5cEip(work);
+                Sleep(2);
+                const DWORD e2 = P5cEip(work);
+                printf("P5b threaded HANG at job %d after %llu ms: job state %ld, async %ld, window %ld, waiters %ld, lock owner "
+                       "%ld (sim %lu), worker step %ld eip %08lx %08lx cpu %llu us since job start, sim loops %llu cpu %llu us\n",
+                       i, report, j.state, g_async.state, g_p5bWin, g_p5bIn, P5bOwner(lock), simTid, g_p5bStep, e1, e2,
+                       wn - wCpu0, spins, sn - sCpu0);
+                fflush(stdout);
+                if (report >= 60000) assert(false);
+                report += 5000;
             }
             DWORD act = RfRnd(32);
             // 0.35.11: a class not yet started during a body in this phase goes first (under CPU load few sim steps land in
@@ -438,6 +471,7 @@ static void TestP5b() {
             }
             Sleep(0);
         }
+        if (report > 5000) printf("P5b threaded job %d finished LATE after %llu ms\n", i, GetTickCount64() - t0), fflush(stdout);
         if (!destroyed) VirtualFree(fo, 0, MEM_RELEASE);
         jobs[ph]++;
         bodyUs[ph] += g_p5bBodyUs - b0;

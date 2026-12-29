@@ -77,22 +77,6 @@ static void P5cGameDestroy(DWORD* o) {  // DestroyById's own part: out of the ha
     P5cRelease(&p, NULL);
 }
 
-static unsigned long long P5cCpuUs(HANDLE t) {  // kernel + user time of a thread
-    FILETIME cr, ex, kt, ut;
-    if (!GetThreadTimes(t, &cr, &ex, &kt, &ut)) return 0;
-    return (((unsigned long long)kt.dwHighDateTime + ut.dwHighDateTime) << 32 | ((unsigned long long)kt.dwLowDateTime + ut.dwLowDateTime)) / 10;
-}
-static DWORD P5cEip(HANDLE t) {  // where a thread is (look it up in selftest.map)
-    CONTEXT cx = {};
-    cx.ContextFlags = CONTEXT_CONTROL;
-    DWORD eip = 0;
-    if (SuspendThread(t) != (DWORD)-1) {
-        if (GetThreadContext(t, &cx)) eip = cx.Eip;
-        ResumeThread(t);
-    }
-    return eip;
-}
-
 static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int* list) {
     Ts3nCounters& k = ts3native_counters;
     static_assert(offsetof(Ts3nCounters, p5cReady) == 0x3078 && offsetof(Ts3nCounters, p5cFree) == 0x307C &&
@@ -179,6 +163,7 @@ static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int
     // per phase: started during a job body; got the lock (or, destroys and saves, finished) inside the job; wait time
     LONG all[4][C_N] = {}, inJ[4][C_N] = {}, jobs[4] = {}, skew[4] = {}, taken[4] = {}, recW[4] = {}, hkW = 0;
     LONGLONG waitUs[4][C_N] = {}, bodyUs[4] = {}, lentUs[4] = {};
+    ULONG64 cpuCy[4] = {}, wallCy[4] = {};  // cycles the sim + worker threads got, TSC cycles passed
     const LONG hgJobs0 = k.hgJobs, hgStale0 = k.hgStaleAfter, hgTrip0 = k.hgTrip, hgA3 = k.hgAdmit[3], hgA4 = k.hgAdmit[4];
     const LONG hgA10 = k.hgAdmit[10], hgLong0 = k.hgLongHold;
     // 0.35.11: the hand-over needs a lent window seen while the body runs; under CPU load none came in jobs 380-389 (hand at
@@ -204,6 +189,7 @@ static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int
         g_p5cCutW = g_spWrites;
         const LONGLONG b0 = g_p5bBodyUs;
         const LONG w0 = k.p5bWinUs, tk0 = k.m2Taken, jc0 = k.p5cJobs;
+        const ULONG64 cy0 = P5cCycles(work), tsc0 = __rdtsc();
         InterlockedExchange(&j.state, J_QUEUED);
         SetEvent(g_p5bGo);
         bool destroyed = false, handDone = false;
@@ -345,6 +331,7 @@ static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int
         P5cFlush();  // the next START / READY poll: no job runs
         assert(g_p5cGyN == 0 && g_p5cObj == NULL);
         jobs[ph]++;
+        cpuCy[ph] += P5cCycles(work) - cy0, wallCy[ph] += __rdtsc() - tsc0;
         bodyUs[ph] += g_p5bBodyUs - b0;
         lentUs[ph] += k.p5bWinUs - w0;
         if (k.m2Taken != tk0) taken[ph]++;
@@ -412,8 +399,14 @@ static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int
     if (!(share(2) > share(1) && mean(2, C_WR) < mean(1, C_WR) && mean(2, C_DES) < mean(1, C_DES)))
         printf("P5c FreeLock FAIL: share %.1f vs %.1f %%, writer wait %.3f vs %.3f ms, destroy wait %.3f vs %.3f ms (phase 2 vs 1)\n",
                share(2), share(1), mean(2, C_WR), mean(1, C_WR), mean(2, C_DES), mean(1, C_DES)), fflush(stdout);
-    TIMING_ASSERT("P5c FreeLock share and mean waits",
-                  share(2) > share(1) && mean(2, C_WR) < mean(1, C_WR) && mean(2, C_DES) < mean(1, C_DES));
+    // on a free PC one of the two threads always runs (sim spins, worker works): well under 1 means they sat preempted
+    const double cpu1 = (double)cpuCy[1] / wallCy[1], cpu2 = (double)cpuCy[2] / wallCy[2];
+    printf("P5c FreeLock cpu/wall %.2f (phase 1) %.2f (phase 2)\n", cpu1, cpu2), fflush(stdout);
+    if (cpu1 < kP5cStarved || cpu2 < kP5cStarved)
+        printf("P5c FreeLock not judged, CPU starved (cpu/wall %.2f, %.2f, need %.2f)\n", cpu1, cpu2, kP5cStarved), fflush(stdout);
+    else
+        TIMING_ASSERT("P5c FreeLock share and mean waits",
+                      share(2) > share(1) && mean(2, C_WR) < mean(1, C_WR) && mean(2, C_DES) < mean(1, C_DES));
     printf("P5c HoldKeyed (docs/189 phase 1): %ld jobs, re-keyed gates (3, 4) in a job %ld/%ld (mean wait %.2f ms, FreeLock "
            "alone %.2f), gate-0 misses %ld/%ld, kept (F-G, 10) 0/%ld; %ld gate writes in windows, %ld windows with an admitted "
            "gate (%ld with a write: refused), retake tripwire 0\n", jobs[3], inJ[3][C_HK], all[3][C_HK],
