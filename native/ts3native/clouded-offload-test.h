@@ -299,6 +299,17 @@ static void TestClOffload() {
         bad->bytes = NULL, CoApply(bad);
         assert(g_coSt.faults == 1 && g_coSt.prunes == 1);
         VirtualFree(res, 0, MEM_RELEASE);
+        // a faulted check or flush job leaves no lot held
+        for (int kind : {CO_CHECK, CO_FLUSH}) {
+            CoJob* dead = CoNew(kind);
+            dead->id = 0x77, dead->ok = -99, dead->ph = 0x1234;
+            if (kind == CO_CHECK) g_coPend[g_coPendN++] = 0x77;
+            else g_coFlushIds[g_coFlushIdN++] = 0x77, g_coFlushPath[g_coFlushPathN++] = 0x1234;
+            assert(CoPageHeld(0x77));
+            CoApply(dead);
+            assert(!CoPageHeld(0x77) && g_coPendN == 0 && g_coFlushIdN == 0 && g_coFlushPathN == 0);
+        }
+        g_coSt.faults = 1;
         CoJob ok;
         memset(&ok, 0, sizeof ok), ok.kind = CO_FLUSH, wcscpy_s(ok.a, f2);
         assert(CoRunGuarded(&ok) == 0 && ok.ok == 1);
@@ -548,7 +559,7 @@ static void TestClOffload() {
         g_coDrainMs = ms;
         CoDrain("test");
         assert(g_coFlushPathN == 0 && g_coFlushIdN == 0 && g_coSt.flushes == fl + 2 + CL_MAX && g_coSt.flushFails == ff + 1);
-        // only the page list full (entries of faulted jobs)
+        // only the page list full (entries with no job behind them)
         for (int i = 0; i < CL_MAX; i++) g_coFlushIds[i] = 0x9000 + i;
         g_coFlushIdN = CL_MAX, g_coPageFor = f2, CoPostFlush(f2, NULL, 0), g_coPageFor = NULL;
         assert(g_coFlushIdN == CL_MAX && g_coFlushPathN == 0 && g_coSt.flushes == fl + 3 + CL_MAX);
@@ -591,8 +602,17 @@ static void TestClOffload() {
         LeaveCriticalSection(&g_coCs);
         g_coDrainMs = ms;
         assert(CoDrain("test") && !g_coStuck && !CoPageHeld(0x50));
+        {   // the source question applies what is done first
+            CoJob* done = CoNew(CO_FLUSH);
+            done->id = 0x50, done->ok = 1, g_coFlushIds[g_coFlushIdN++] = 0x50;
+            EnterCriticalSection(&g_coCs);
+            g_coDoneHead = g_coDoneTail = done;
+            LeaveCriticalSection(&g_coCs);
+            ClSourceAsk(0x50, CL_ASK_CURRENT, false);
+            assert(!CoPageHeld(0x50) && !g_coDoneHead);
+        }
         assert(ClPageInPrep(0x50, pp) == -4);  // it gets to its page now (none here)
-        g_coFlushIds[g_coFlushIdN++] = 0x50;  // left by a faulted job: no timeout, so no refusal
+        g_coFlushIds[g_coFlushIdN++] = 0x50;  // an entry with no job behind it: no timeout, so no refusal
         assert(ClPageInPrep(0x50, pp) == -4), g_coFlushIdN = 0;
         g_clSet[0] = row0, g_clSetN = n0, g_clLive = live0, g_clGuid = guid0, CL_WM_PP = pp0, ClLmDrop();
         memcpy(g_clWorld, wn0, sizeof wn0), wcscpy_s(g_clRoot, rt0), g_tcoTimeout = to, g_coSt.flushFails = ff;

@@ -1065,7 +1065,7 @@ static void TestClSource() {
     assert(ClPageInPrep(0x61, p) == -4);
     assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_OLDER && g_clSwap.gen == 1 && g_clSwap.count == 12);
     assert(ClPageInPrep(0x61, p) == -5 && !g_clSwap.id);
-    while (g_clCopyPending) Sleep(1);  // PageCopy: the switched load queued a copy; a bad page answers busy until then
+    WAIT_WHILE(g_clCopyPending, 1);  // PageCopy: the switched load queued a copy; a bad page answers busy until then
     assert(ClPageInPrep(0x61, p) == -4 && !memcmp(&row, &g_clSet[0], sizeof row));
     // an early refusal, another lot's page-in and a world quit all drop it
     ClSourceAsk(0x61, CL_ASK_OLDER, true), g_clLive = false;
@@ -1277,6 +1277,15 @@ static void TestClPageCopy() {
     auto idle = [] { for (int i = 0; i < 500 && g_clCopyPending; i++) Sleep(10); assert(!g_clCopyPending); };
     wchar_t chdr[MAX_PATH], tmpf[MAX_PATH];
     _snwprintf_s(chdr, MAX_PATH, _TRUNCATE, L"%s.hdr", copy);
+    {  // posted jobs run one at a time, and posting does not wait for the one running
+        const HANDLE gate = CreateEventW(NULL, TRUE, FALSE, NULL);
+        assert(gate && ClCopyEnv() && TrySubmitThreadpoolCallback([](PTP_CALLBACK_INSTANCE, void* e) { WaitForSingleObject((HANDLE)e, INFINITE); }, gate, ClCopyEnv()));
+        ClCopyPost(j), Sleep(200);
+        assert(g_clCopyPending == 1 && !there(copy));
+        SetEvent(gate), idle(), CloseHandle(gate);
+        assert(!ClPairCheck(copy, j));
+        DeleteFileW(copy), DeleteFileW(chdr);
+    }
     g_clCopyCap = 10, assert(ClCopyMake(j) == -2 && !there(copy)), g_clCopyCap = 1024ull << 20;
     const FILETIME made = {0, 0x01D00000};
     HANDLE ft = CreateFileW(page, FILE_WRITE_ATTRIBUTES, 0, NULL, OPEN_EXISTING, 0, NULL);
@@ -1494,6 +1503,30 @@ static void TestClPageFile() {
         ClLot* rows = NULL;
         assert(ClNamedRows(dir, NULL, 0, &rows) == -1);
         free(rows);
+        {   // the list cannot grow: every later manifest is counted unread, none is written past the old size
+            wchar_t big[MAX_PATH], one[MAX_PATH];
+            _snwprintf_s(big, MAX_PATH, _TRUNCATE, L"%s\\grow", dir), CreateDirectoryW(big, NULL);
+            static char mbuf[CL_MAX * 64];
+            static ClLot many[CL_MAX];
+            for (int i = 0; i < CL_MAX; i++) many[i] = {}, many[i].id = 0x100 + i;
+            const int n8 = ClFormat(mbuf, sizeof mbuf, g_clGuid, 0x77, 0, 0, L"C:\\none\\Page Test.world", many, CL_MAX);
+            const int files = CL_KEEP + 3;  // CL_KEEP + 1 fit
+            for (int i = 1; i <= files; i++) _snwprintf_s(one, MAX_PATH, _TRUNCATE, L"%s\\born.%016x.txt", big, i), put(one, mbuf, (DWORD)n8);
+            static int asked;
+            asked = 0;
+            g_clRealloc = [](void*, size_t) -> void* { asked++; return NULL; };
+            int unread = 0;
+            const int got = ClNamedRows(big, NULL, 0, &rows, &unread);
+            assert(got == CL_MAX * (CL_KEEP + 1) && unread == 2 && asked == 2);
+            free(rows);
+            assert(ClNamedRows(big, NULL, 0, &rows) == -1);
+            free(rows);
+            g_clRealloc = realloc;
+            assert(ClNamedRows(big, NULL, 0, &rows) == CL_MAX * files);
+            free(rows);
+            for (int i = 1; i <= files; i++) _snwprintf_s(one, MAX_PATH, _TRUNCATE, L"%s\\born.%016x.txt", big, i), DeleteFileW(one);
+            RemoveDirectoryW(big);
+        }
         DeleteFileW(junk), _snwprintf_s(junk, MAX_PATH, _TRUNCATE, L"%s\\born.0000000000000001.txt", dir), DeleteFileW(junk);
     }
     {  // the parse is kept while the born.* listing is the same: a changed or removed manifest is seen, a locked one is not kept
@@ -2644,6 +2677,14 @@ static void TestClouded() {
                             assert(lk != INVALID_HANDLE_VALUE && SwKeepNow(root, true) == -1 && holds(ksrc) && !there(g_swKeepDst));
                             wcscpy_s(g_swKeepName, L"busy.sims3");
                             assert(SwKeepNow(root) == 1 && holds(ksrc) && holds(g_swKeepDst)), CloseHandle(lk), RemoveTree(g_swKeepDst), RemoveTree(ksrc);
+                            {   // a flush worker still holds a file of the save just written: the rename waits for it
+                                make(L"flushing.sims3");
+                                static HANDLE held;
+                                held = CreateFileW(w, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+                                assert(held != INVALID_HANDLE_VALUE && !g_fj.thread);
+                                g_fj.thread = CreateThread(NULL, 0, [](void*) -> DWORD { Sleep(200); CloseHandle(held); return 0; }, NULL, 0, NULL);
+                                assert(g_fj.thread && SwKeepNow(root, true) == 1 && !g_fj.thread && !there(ksrc) && holds(g_swKeepDst)), RemoveTree(g_swKeepDst);
+                            }
                             const SYSTEMTIME mt = {2026, 12, 2, 23, 4, 5, 6, 0};
                             make(L"twice.sims3");  // the .keep name is taken, even by a whole copy: the next one
                             assert(SwKeepCopy(kn, mt, true) == 1), wcscpy_s(kept, g_swKeepDst);
@@ -2669,7 +2710,7 @@ static void TestClouded() {
                             _snwprintf_s(user, MAX_PATH, _TRUNCATE, L"%slost", tmp), _snwprintf_s(root, MAX_PATH, _TRUNCATE, L"%s\\ts3native\\lw\\clouded\\", user);
                             _snwprintf_s(dir, MAX_PATH, _TRUNCATE, L"%s\\ts3native", user), _snwprintf_s(note, MAX_PATH, _TRUNCATE, L"%s\\save-lost.txt", dir);
                             auto name = [&](const wchar_t* s) { for (; *s; ++s) assert(SwLost(root, 0, *s) == 1); return SwLost(root, 0, L'\n'); };
-                            static wchar_t lostBuf[1100];  // the loaded note
+                            static wchar_t lostBuf[1400];  // the loaded note
                             int lostN = 0;
                             auto lostLoad = [&]() { lostN = SwLost(root, 1, 0); for (int i = 0; i < lostN; i++) lostBuf[i] = (wchar_t)SwLost(root, 2, i); lostBuf[lostN] = 0; return (const wchar_t*)lostBuf; };
                             RemoveTree(user);
@@ -2688,7 +2729,7 @@ static void TestClouded() {
                             memcpy(cut, longName, MAX_PATH * sizeof(wchar_t)), cut[MAX_PATH] = L'\n';
                             assert(name(longName) == 1 && !wcscmp(lostLoad(), cut));
                             for (int i = 0; i < 4; i++) assert(name(longName) == 1);
-                            lostLoad(), assert(lostN == 1024);  // bigger than the read buffer: the first 1024 characters, no overrun
+                            lostLoad(), assert(lostN == 5 * (MAX_PATH + 1) && lostBuf[lostN - 1] == L'\n');  // over 1024 characters: all of it
                             assert(SwLost(root, 3, 0) == 1), RemoveTree(user);
                         }
                         wcscpy_s(g_swKeepName, L"t\x00e9.sims3");

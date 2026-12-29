@@ -226,7 +226,7 @@ namespace Ts3Fixes
         // a warning drawn over a closing world is not seen: the save's name waits in ts3native\save-lost.txt (native Carry op 24:
         // lo 0 = one char, a newline adds the line; 1 = load, its length; 2 = char hi; 3 = delete) and is told once in the next world
         const int kSbNoteOp = 24;
-        const int kSbNoteRead = 1024;   // ts3native SwLost reads this many characters at once
+        const int kSbNoteLong = 1024;   // a note file this long is rewritten, not added to
         const string kSbNoted = "A save did not happen before the game closed: ";
         static bool sSbNoteSeen;   // looked in this world, or written by it: a closing world never takes its own note
 
@@ -257,13 +257,10 @@ namespace Ts3Fixes
 
         // A save of this name was written: its marks go. Alone, the file is deleted. Beside other notes it is cancelled by an added
         // line; only a long file is rewritten, so none is lost in normal use
-        // shortcut: the native shows 1024 characters, a line added past them is never read. A longer file is rewritten from the shown
-        // part and the rest is dropped (it was never shown either); a paged native read would keep it
-        // mutant: ["a long file gets its cancel line out of sight", "n >= kSbNoteRead / 2 && ", "n >= kSbNoteRead / 2 && n < kSbNoteRead && "]
         // shortcut: the native has no atomic rewrite, a crash between its delete and appends loses the other notes; a native op would end that
         // mutant: ["a written save keeps its note", "if (others.Count == 0) Cloud", "if (others.Count < 0) Cloud"]
         // mutant: ["a written save deletes an earlier note", "if (others.Count == 0)", "if (true)"]
-        // mutant: ["a long note file is never shortened", "n >= kSbNoteRead / 2 && ", "false && "]
+        // mutant: ["a long note file is never shortened", "n >= kSbNoteLong / 2 && ", "false && "]
         static void SbNoteUnmark(string name)
         {
             try
@@ -273,11 +270,10 @@ namespace Ts3Fixes
                 System.Text.StringBuilder all = new System.Text.StringBuilder();
                 for (int i = 0; i < n; i++) all.Append((char)CloudedIc.Carry(kSbNoteOp, 2, (uint)i));
                 string read = all.ToString();
-                if (n >= kSbNoteRead) read = read.Substring(0, read.LastIndexOf('\n') + 1);   // no half name
                 List<string> others = SbNoteLive(read);
                 if (others.RemoveAll(delegate(string l) { return SbNoteMarks(l, name); }) == 0) return;
                 if (others.Count == 0) CloudedIc.Carry(kSbNoteOp, 3, 0);
-                else if (n >= kSbNoteRead / 2 && CloudedIc.Carry(kSbNoteOp, 3, 0) == 1)
+                else if (n >= kSbNoteLong / 2 && CloudedIc.Carry(kSbNoteOp, 3, 0) == 1)
                     foreach (string line in others) SbNoteWrite(line);
                 else SbNoteWrite("/" + name);
             }
@@ -286,17 +282,13 @@ namespace Ts3Fixes
 
         // mutant: ["a note is told again in every world", "CloudedIc.Carry(kSbNoteOp, 3, 0);   // not shown", ";   // not shown"]
         // mutant: ["the note does not name the save", "told += (told.Length == 0 ? \"\" : \", \") + one;", "told = \"a game\";"]
-        // mutant: ["a note read in part is deleted", "&& !cut", ""]
         static void SbNoteShow()
         {
             int n = CloudedIc.Carry(kSbNoteOp, 1, 0);
             if (n <= 0) return;   // none, unreadable, or an older native
             System.Text.StringBuilder all = new System.Text.StringBuilder();
             for (int i = 0; i < n; i++) all.Append((char)CloudedIc.Carry(kSbNoteOp, 2, (uint)i));
-            // shortcut: a longer note is told as its first names in every world, the file stays; a paged native read would end that
-            bool cut = n >= kSbNoteRead;
             string read = all.ToString(), told = "";
-            if (cut) read = read.Substring(0, read.LastIndexOf('\n') + 1);   // no half name
             List<string> replaced = new List<string>();
             foreach (string line in SbNoteLive(read))
             {
@@ -306,10 +298,10 @@ namespace Ts3Fixes
                 if (told.Contains(one)) continue;
                 told += (told.Length == 0 ? "" : ", ") + one;
             }
-            bool shown = told.Length == 0 || SgNotice(kSbNoted + told + (cut ? " and more, listed in ts3native\\save-lost.txt" : "") + ". What you did since the save before is not in it.");
+            bool shown = told.Length == 0 || SgNotice(kSbNoted + told + ". What you did since the save before is not in it.");
             foreach (string old in replaced) shown &= SgNotice(CloudedSaveGuardCore.ReplaceFailedNotice(old));
-            if (shown && !cut)
-                CloudedIc.Carry(kSbNoteOp, 3, 0);   // not shown, or not all of it: kept for the next world
+            if (shown)
+                CloudedIc.Carry(kSbNoteOp, 3, 0);   // not shown: kept for the next world
         }
 
         // from CbStep. A field, not a waiting task: a trip destroys tasks. After a trip it is written in the destination world:
