@@ -49,3 +49,7 @@ Lane gate, then rerun4.
 - Goths as NPCs born clouded: [inferred] the played household is Vita Alto; docs/handoff/clouded-visited-lots-1228.md saw Goth Manor re-clouded and Mortimer faded by the unload de-sim.
 - Queue rerun5 is now 3 jobs: townie, child old rule (body must go), child new rule (body stays, then the visitor-clear flow). `desimreturn: made` and the child put line are not log requirements (the preflight cannot check them); step checks cover them.
 - Left: selftest-all on the head if not stamped, lane gate, run.
+
+## Gate state at handoff (context cap), 2026-12-29
+- Incremental selftest on 3239ac71ef: 229 PASS, 0 FAIL, 0 TIMEOUT, 0 SKIP.
+- queueGate on rerun5 refuses: newest stamp is e0791c9805, which lacks ts3fixes.package.cvl-townie-lost-1229b. Run `node tools/harness/gate-check.ts --branch bugfix/cvl-townie-lost-1229` on the head (result in the lane report), then start rerun5 (not run).

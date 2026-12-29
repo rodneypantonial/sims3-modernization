@@ -3051,3 +3051,5 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-29 | 01:08 | 5h -, 7d 74% | G | cvl-townie-1228 | |
 | 2026-12-29 | 01:15 | 5h -, 7d 74% | G | cvl-child-1228 | |
 | 2026-12-29 | 01:23 | 5h -, 7d 74% | G | cvl-census-bp-1228 | |
+| 2026-12-29 | 20:38 | 5h -, 7d 82% | G | cvl-townie-1228 | |
+| 2026-12-29 | 20:57 | 5h -, 7d 82% | G | cvl-child-1228 | |

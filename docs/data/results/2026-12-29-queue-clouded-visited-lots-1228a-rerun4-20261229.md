@@ -1,0 +1,10 @@
+# Queue clouded-visited-lots-1228a-rerun4-20261229 2026-12-29
+
+Tool: `tools/harness/queue.ts` (docs/TESTING.md). Times UTC (PHT in brackets). Rows: `probe-out/queue/clouded-visited-lots-1228a-rerun4-20261229-2026-12-29.jsonl`.
+
+## 2026-12-29T12:31 UTC, build e0791c9805, jobs cvl-townie-1228, cvl-child-1228
+
+| job | start | min | result | verdict | exit | commit / private / largest free MB (before -> after) | counters changed | note |
+|---|---|---|---|---|---|---|---|---|
+| cvl-townie-1228 | 12:31 (20:31) | 6.8 | **FAIL** | FAIL: hollow repro: no NPC with a loaded home, a bed and a relationship; repro step reflect_call answer does not match /^visitorclear put: townie sim=.+ lot=0x[0-9A-F]{16}$/: visitorclear put: REFUSED no NPC of kind townie skipped none<br>HOLLOW: events not fired: log /^ts3fixes: visitor-clear: leave lot=0x[0-9A-F]{16} / 0 lines (want >= 1) [cut: full row in the jsonl] | 1 | 1345.7/1246.2/1899.2 -> 1971.9/1905/1664.8 | - | timing: invalid (job FAIL: FAIL: hollow repro: no NPC with a loaded home, a bed and a relationship; repro step reflect_call answer does not match /; noise medium; correctness-only tool ProbeSnap.CallSites); build: asi 01cdab88b25f ts3native.asi.clouded-visited-lots-1229b ts3native 0.36.376-followfold1224b (log ok) [cut: full row in the jsonl] |
+| cvl-child-1228 | 12:38 (20:38) | 21.4 | **FAIL** | FAIL: reflect_call until [{"path":"","matches":"^visitorclear held: (taken/LOST)"}] not met in 900 s: "visitorclear held: on-lot why=seen moves=0"<br>PASS: repro events fired<br>PASS: no forbidden log lines<br>REPORT: ErrorTrap correction lines (not a FAIL, data loss to review): 7 SimDescription Removed, 0 Destroyed: Sims3 [cut: full row in the jsonl] | 1 | 1468.1/1363.2/1884.8 -> 2074.9/2004.4/1605.8 | - | timing: invalid (job FAIL: FAIL: reflect_call until [{"path":"","matches":"^visitorclear held: (taken/LOST)"}] not met in 900 s: "visitorclear held; noise medium; correctness-only tool ProbeSnap.CallSites); build: asi 01cdab88b25f ts3native.asi.clouded-visited-lots-1229b ts3native 0.36.376-followfold1224b (log ok) [cut: full row in the jsonl] |
