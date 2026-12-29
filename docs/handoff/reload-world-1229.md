@@ -33,3 +33,10 @@ Review and gate prep (2026-12-29, second agent)
 - The gate picks 44 EA-edition queues, not 5. Five fail so far on deleted `atlas.asi` pins (in no checkout): atlas-pond-world-1127, atlas-window-restore-1127, atlas-houseboat-ip-1127, atlas-rebase-p3-1126, boatroutenull-ip-1127. They are picked because 259ccfd35 added `inWorld` to four atlas repros. The run had not finished when this was written.
 - Open decision: restore those atlas.asi builds into game-copy, or move the five finished queues to `tools/harness/queues/archive/` (the gate does not read it). Do not drop the `inWorld` flags: they keep the repros on EA's in-game load path.
 - Final: 12 of 44 fail (C:\ts3wt\_selftest-logs\reload-world-1229-all-dry.txt). 11 on missing old pins (asi, fixesPackage, extraAsi): the five above plus footprint-ghost, golive-final, golive-unseen-gate2, lc6a-perlot-correct-1123, mem-suspects-verify, master1112b-verify. The 12th, spring-saves-one, fails on audit findings (V rewind, more not read).
+
+## spring-saves-one gate fix (2026-12-29)
+
+- Queue: object form with `"rewind": "off"` and a reason. Repro `make-spring-all`: `sameMaxS: 240` on its three warm-up waits.
+  Dry run rc 0 (remaining `P pending-ledger` lines do not fail it). Not run in game.
+- Checks: repro-wiring and queue-wiring `--self-check`, repro-order-check: ok. selftest-all on this head was stopped
+  at the coordinator's request; the full one runs on bugfix/quit-reload-join-1229.
