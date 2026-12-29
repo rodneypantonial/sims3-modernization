@@ -4,7 +4,7 @@ Base `bugfix/cvl-r3-1229` @c467cc5c39. Done, pushed at ed7816bcab:
 - Just-null household counts as household for 60 game minutes (`VcHhFresh`).
 - `tools/selftest/visitorclear/run.ts` OK, 145 mutants killed, 0 survived.
 - `OsAsk` and save-refusal answers, static review, pre-mortem: docs/1024, "Only household Sims keep a lot".
-- `played-test.h` has a `bedbegin` case. A rebuild that runs it was started (PowerShell task, native then mod); check its result. Not verified to fail on the old handler by a run.
+- `played-test.h` has a `bedbegin` case. The rebuild with it FAILED on `gcmark-test.h` line 472 (`g5Windows` assert, unrelated, load-sensitive; the earlier build passed): rerun `build.cmd` once, do not assume the new case passed. Mod package rebuilt OK. Not verified to fail on the old handler by a run.
 
 Open:
 1. Register builds `ts3fixes.package|ts3native.asi|ts3native.ini.clouded-visited-lots-1229b` (lineage clouded-lot-visitors), built from the head; stage under the main checkout `game-copy/`.
