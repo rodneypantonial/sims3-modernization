@@ -110,5 +110,5 @@ methods (inferred; a tokens-used far below the lot's plausible references means 
 - Fixed: swap-stack-audit table rows (bec30c599); builds.json notes name the lane (2916cfcbe). Sizes queue dry run exit 0; pins unchanged.
 - gate-check on 2916cfcbe (vs c93455b9ea) still FAILs:
   - selftest: no stamp for the new tree; the gate run makes it.
-  - `recloud-stamp-1228-ea.json`: pins rst1228 / rsts1228 packages and the rst1228 asi, which are not on disk and not in builds.json. Next: decide between building them and dropping the queue (never run; its shadow run is still the gate for turning decide on).
+  - `recloud-stamp-1228-ea.json`: repinned 2026-12-29 to the lane's `recloud-commit-1229` / `-shadow-1229` EA builds (215571a1b, no `mods` or `native` change since) and the `clouding-final-1229b` agent; the planned rst1228 builds were never made. Dry run exit 0. Not run; its shadow run is still the gate for turning decide on.
   - `trip-hold-port-1228.json`: fix-ledger row bugfix/chain-audit-lane-builds-1221 has commit "pending". Next: `node tools/harness/propagate.ts fix-pending --dry-run`, then without the flag, checking which ledger file it writes.
