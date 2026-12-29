@@ -90,3 +90,4 @@ Open: rerun the mutants (`C:/ts3wt/nsr-tmp/mut.py`, `--played` per `// mutant:` 
 - Mutants: 34 lines in played.cpp, 32 killed, 2 equivalent ("no path is an empty set"; "a late read drops the new ids": every id held while blind is also in .add or pending, merged by PlLoad).
 - Rule review of c1ca0a4beb..bf9cda5cd2: PASS, all minor. Fixed: owed chain cut at 16 now sets partial; an add kept aside carries partial; a cut pending node is partial. Left open (safe direction): `.add` is never truncated (past 256 KB the set is unknown for good); `# from <old>` in `.add` outlives the paid debt (old files deleted later = unknown for good).
 - PLAN.md not updated by this lane (merger).
+- build.cmd with the unpinned selftest passes on 6999a12acc (own TEMP C:/ts3wt/nsr-tmp/tmp). selftest-all and gate not run. The rule review saw bf9cda5cd2, not the last three fixes.
