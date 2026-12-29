@@ -503811,7 +503811,7 @@
           "retryOn": {
             "path": "",
             "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001BA64BDBA0 )",
-            "maxS": 240,
+            "maxS": 120,
             "cmd": "reflect_call",
             "args": {
               "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -503821,8 +503821,8 @@
             }
           },
           "everyS": 5,
-          "maxS": 360,
-          "sameMaxS": 360,
+          "maxS": 180,
+          "sameMaxS": 60,
           "hollow": "lot 0x6C11001BA64BDBA0 did not page out (refused or still busy): see the last recloud-poll answer"
         },
         "note": "page-out 1: must report the lot out"
@@ -503879,7 +503879,7 @@
           "retryOn": {
             "path": "",
             "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001BA64BDBA0 )",
-            "maxS": 240,
+            "maxS": 120,
             "cmd": "reflect_call",
             "args": {
               "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -503889,8 +503889,8 @@
             }
           },
           "everyS": 5,
-          "maxS": 360,
-          "sameMaxS": 360,
+          "maxS": 180,
+          "sameMaxS": 60,
           "hollow": "lot 0x6C11001BA64BDBA0 did not page out (refused or still busy): see the last recloud-poll answer"
         },
         "note": "page-out 2: must report the lot out"

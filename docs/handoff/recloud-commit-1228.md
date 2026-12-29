@@ -142,3 +142,8 @@ Next (both repros, `recloud-commit-sizes-smoke-sv` and `-sv`), not done:
 - Lots: Shotgun Style 0x...A64BDBA0 (55), Garden Cottage 0x...B93EA3970 (104), Ye Olde Tudor 0x...FE4606BD0 (278). In the failed smoke all three passed the near-household rule and were refused only for NPC routes [verified in the log]; a harness `recloud:` op cancels NPC routes instead of refusing [inferred from GameOp / RouteStep]. Smoke uses the 55 lot.
 - Waits for `born-second-pass feed done` (printed, verified in the log); sends the Altos home before each page-out [inferred to be enough]; each page-out polls until `recloud out lot=`, re-sending on a refusal for up to 240 s.
 - Not done: the household stays unfrozen; lot coordinates were not available, so no distance is computed. If a lot is refused "near a household Sim", place the Altos by coordinates from `lot_info`.
+# recloud-commit-1228 handoff (2026-12-30)
+
+- Next: run tools/harness/queues/recloud-commit-sizes-rerun2-1230-ea.json (release pins, stamp off, about 30 min, quiet machine). Not run.
+- clouded-writehash.inl pre-filter: not compiled, not tested. Build the asi and run the writehash native test before any stamp arm.
+- Untracked scratch build-steam167-recloud-commit-edit.mjs in the worktree can be deleted.

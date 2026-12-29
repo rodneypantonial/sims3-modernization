@@ -88,3 +88,6 @@ This lane does NOT fix the stall. About 0.7 s plus the hash stays in one step on
 - Switches off: the old walk decides and no stamp line is written; the queue's release arms require no `recloud-stamp:` line.
 - No new slice boundary and no new way to leave a half lot; no save format change; no teleport or faked result.
 - Not reviewed by a second reader: the stamp glue (`CiWalk`, `CiLate`, `RecHash`) is covered by the pure-rule selftests only.
+
+## Stamp arm live (2026-12-30)
+recloud-commit-sizes-rerun1: with `cloudedrecloudstampdecide` the `ids-walk` step took 4.3-5.2 s (`recloud stage=done max-step-us`) and 5 take-outs ended `frozen-timeout` (30 s cap) [verified, log]. Stamp-off runs: 63-124 slices of 5-15 ms [verified, log]. Cause [inferred]: the native hash called `VirtualQuery` for every aligned word that is not a heap pointer; fixed in source by asking the GC block header first. Not built, not measured. Both switches stay off by default.

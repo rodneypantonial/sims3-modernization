@@ -24,7 +24,10 @@ static volatile long g_clRwhOdd;  // candidates whose class has a rank without t
 static bool ClRwhInBlock(const void* p, size_t n) { return !g_clRwhRoom || n <= g_clRwhRoom(p); }
 // The class of the array at word w, or NULL when w is not an array object.
 static const u8* ClRwhArray(ClRwhPages& c, uintptr_t w) {
-    if (w < 0x10000 || (w & 7) || !ClRwhReadable(c, (const void*)w, 16)) return NULL;
+    if (w < 0x10000 || (w & 7)) return NULL;
+    // GC header lookup first: most words are not heap pointers, and VirtualQuery per such word stalls the sim thread for seconds
+    if (g_clRwhRoom && g_clRwhRoom((const void*)w) < 16) return NULL;
+    if (!ClRwhReadable(c, (const void*)w, 16)) return NULL;
     const u8* vt = *(const u8* const*)w;
     if ((uintptr_t)vt < 0x10000 || ((uintptr_t)vt & 3) || !ClRwhReadable(c, vt, 4)) return NULL;
     const u8* k = *(const u8* const*)vt;
