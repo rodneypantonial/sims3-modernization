@@ -108,6 +108,22 @@ namespace Ts3Fixes
 
         public static int Main()
         {
+            Lot lot; GameObject tw = Twin(out lot); CbDropKeepTwins(lot, 7, new List<ObjectGuid>());
+            Check(tw.HasBeenDestroyed && sCiTwinDropped.ContainsKey(2) && sGated == 1, "a twin is dropped through the gate and recorded");
+            tw = Twin(out lot); tw.InInventory = true; CbDropKeepTwins(lot, 7, new List<ObjectGuid>());
+            Check(!tw.HasBeenDestroyed, "a held twin stays");
+            tw = Twin(out lot); tw.Inventory = new Inventory(); tw.Inventory.IsEmpty = false; CbDropKeepTwins(lot, 7, new List<ObjectGuid>());
+            Check(!tw.HasBeenDestroyed, "a twin that holds things stays");
+
+            sCbMarkGuid = 5; sCbMarkIds.Add(1); CbMarkDataFor(5); CbMarkDataFor(0);
+            Check(sCbMarkIds.Count == 1, "the same or an unknown game keeps the lists");
+            CbMarkDataFor(6); Check(sCbMarkIds.Count == 0, "another game drops the lists");
+
+            CloudedIc.Lots.Add(1); CloudedIc.Lots.Add(2); sPageThrows = new InvalidOperationException();
+            try { CbPageAll("t", false, null); } catch (InvalidOperationException) { }
+            Check(sPaged.Contains(2), "the other lots are still paged in");
+            sPageThrows = new ResetException(); Check(Resets(delegate { CbPageAll("t", false, null); }), "a reset goes through the page-all");
+
             CloudedIc.Pairs.Add(new ulong[] { 9, 0, 0 }); GameObject.All.Clear(); sBsHeld[0] = new GameObject();
             Simulator.AddThrows = new InvalidOperationException(); BsBind(7);
             Check(sBsHeld.ContainsKey(0), "a failed bind stays held");
