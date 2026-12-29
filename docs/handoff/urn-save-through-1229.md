@@ -104,3 +104,14 @@ The rest were expectation changes (urns no longer arm the full copy; op 33 room 
 Separate-save patch not installed: already closed by the rule (`RefuseAllowed` false gives how=1, copy else rename) [verified by reading]; asserted by the "no separate save ... renamed" case.
 
 Left: SepSaveTest gap case (note lost, copy failed, new name, load it, save over the old name; replace keeps the old file as `.keep-`, no lot lost, no note); saveguard run.ts shape check and saveaudit names; mutant lines; comments on urn full copy in CloudedSaveGuardCore.cs / CloudedBornUrn.cs; savebarrier, savecomplete, saveaudit; Steam and EA compile; PLAN.md, fix ledger, registry slot 9581.
+
+## Managed half finished (scope cut by Rodney, 12-29: no more work on very rare faults)
+- ts3fixes compiles for Steam and EA from e7f72ec92 sources (not registered in builds.json).
+- Gap test added in SepSaveTest.cs: passes with no code change (the Save As delete renames to `.keep-`).
+- Known issue: urn note lost AND the copy failed is covered only by that offline test; not run in game.
+- Not done: new mutant lines; existing urn mutants not run; comments in CloudedBornUrn.cs (about lines 46 and 371) still speak of the armed full copy.
+
+Join (managed expects, via KeepFrom(<name>.sims3) == 1, else 0):
+- op 33: (0,0) empties the missing-urn set, (lo,hi) adds one; return ignored.
+- op 34 (a = how: 0 copy, 1 copy or rename, 2 mark hold only): 0 = no new copy needed, 1 = copied, 2 = renamed, 3 = no old file, -1 = neither.
+- op 35, after a written non-trip save; return ignored.
