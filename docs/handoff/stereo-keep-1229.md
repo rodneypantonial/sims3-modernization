@@ -9,5 +9,5 @@ The queue reads on, sound ref, `Sound.IsPlaying()` for one community stereo. Not
 `CloudedStereo.cs` is not ported (conflicts with this fix).
 
 ## Open
-- Suites recloud, recloudtrigger, saveguard, householdexempt after the ops port: logs `C:\ts3wt\stereo-keep-1229-<suite>.log`.
+- Suites recloud, recloudtrigger, saveguard, householdexempt: all rc=0 after the ops port. Full `selftest-all` not run.
 - `test-audit.ts` suggests `fold-queue.ts` (saves about 16 min); not applied, each arm keeps its own job.
