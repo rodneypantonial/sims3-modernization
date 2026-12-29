@@ -4,7 +4,7 @@
 // background command, failure), so nothing depends on agents following the rule.
 import type { Register } from 'claude-code'
 
-export type Report = { at: number; agent: string; task: string; status: string; result: string; decisions: string; next: string; details: string; urgent: string }
+export type Report = { at: number; agent: string; task: string; status: string; result: string; decisions: string; next: string; details: string; urgent: string; full?: string }
 export type Item = { file: string; line: number; raw: string; r: Report | null }
 export const DEFAULTS = { count: 3, waitMs: 120_000, orphanMs: 600_000, tickMs: 5_000 }
 
@@ -38,20 +38,38 @@ export function due(items: readonly Item[], now: number, busy: number, cfg = DEF
   return ''
 }
 
-export function compose(items: readonly Item[], why: string, held: ReadonlySet<string>): string {
+/** Agents and briefs whose final message is read by a program or has a fixed form: they never get the rule. A brief matched by mistake only loses the batching. */
+const OWN_TYPES = ['ts3-rule-reviewer', 'ts3-poster', 'ts3-test-auditor']
+const OWN_BRIEF = /\bVERDICT\s*:|\b(last|final) line\b(?![^.\n]*Assisted with AI)|\bfinal (message|answer|reply|response|output)\b|\b(end|finish|close) (your \w+ )?with\b(?![^.\n]*Assisted with AI)|\b(answer|reply|respond|return|output|print|report)( back)?( with)? (only|exactly|just|nothing but)\b|\bjson\b[^.\n]{0,20}\bonly\b/i
+export const hasOwnFormat = (type: string, brief: string): boolean => OWN_TYPES.includes(type) || OWN_BRIEF.test(brief)
+
+/** The agent's final message is only the line that report.ts told it to give. Anything more, or no readable result, is content. */
+export const isBareReported = (text: string): boolean => /^\W*Reported\b[.:]?([^\n]*\.jsonl)?\W*$/i.test(/<result>([\s\S]*)<\/result>/.exec(text)?.[1]?.trim() ?? '')
+
+/** The report call with the file and agent as arguments: the command keeps its start, so permission rules on `node tools/report.ts` still match. */
+export function withTarget(cmd: string, file: string, id: string): string {
+  if (/['\n]/.test(file)) return cmd // not quotable the same way in both shells: report.ts then stores nothing and asks for the normal report
+  return cmd.replace(/(^|[;&|\n]\s*)(node\s+["']?(?:[^\s"';&|]*[\\/])?report\.ts["']?\s+add)(?=\s)/, (_, a: string, b: string) => `${a}${b} --file '${file}' --agent '${id}'`)
+}
+
+export function compose(items: readonly Item[], why: string, held: { has(id: string): boolean }, newer: ReadonlySet<string> = new Set()): string {
   const row = (i: Item) => {
     if (!i.r) return `- unreadable report line (${i.file}): ${i.raw.slice(0, 600)}`
     const r = i.r
-    return `- agent ${r.agent}${held.has(r.agent) ? ' (finished)' : ' (may still run)'} | ${r.task} | ${r.status}${r.urgent ? ` | URGENT ${r.urgent}` : ''} | ${r.result}` +
-      `${r.decisions ? ` | decisions: ${r.decisions}` : ''}${r.next ? ` | next: ${r.next}` : ''}${r.details ? ` | details: ${r.details}` : ''}`
+    return `- agent ${r.agent}${newer.has(r.agent) ? ' (OLDER than its notification you already got)' : held.has(r.agent) ? ' (finished)' : ' (may still run)'} | ${r.task} | ${r.status}${r.urgent ? ` | URGENT ${r.urgent}` : ''} | ${r.result}` +
+      `${r.decisions ? ` | decisions: ${r.decisions}` : ''}${r.next ? ` | next: ${r.next}` : ''}${r.details ? ` | details: ${r.details}` : ''}${r.full ? ` | shortened here, full text: ${r.full}` : ''}`
   }
   return `<agent-reports count="${items.length}" why="${why}">\nBatched by the report-batch mod: each is delivered once, the agents' own notifications were held.\n${items.map(row).join('\n')}\n</agent-reports>`
 }
 
-export const RULE = '\n\nReporting (report-batch): when your work is done, file your report once with `node tools/report.ts add --task "<what>" --status ok|fail|partial --result "<one line: outcome, branch and sha>" [--decisions "<question for Rodney>"] [--next "<next step>"] [--details <path of the full report or handoff>] [--urgent crash|security|dataloss|question|slot]` (run it from the repo or your worktree; `slot` = a game or selftest slot became free). If it answers "stored", end with the single line "Reported." and nothing else. If it answers anything else, or fails, give your normal final report.'
+export const RULE = '\n\nReporting (report-batch): when your work is done, file your report with `node tools/report.ts add --task "<what>" --status ok|fail|partial --result \'<outcome, branch and sha, then every finding the brief asks for>\' [--decisions "<question for Rodney>"] [--next "<next step>"] [--details <path of the full report or handoff>] [--urgent crash|security|dataloss|question|slot]` (run it from the repo or your worktree; `slot` = a game or selftest slot became free). Text over 400 characters is kept whole in a file, so leave nothing out. After a follow-up message with new results, file again. If it answers "stored", end with the single "Reported" line it prints and nothing else. If it answers anything else, or fails, give your normal final report.'
 
 let files: string[] = [] // report files this session chain reads: the current one last
-let held = new Set<string>() // agents whose notification was held
+let held = new Map<string, string>() // agents whose notification was held, and the last report on file at that time
+let newer = new Set<string>() // agents with a normal notification shown while an earlier report was pending
+let ruled = new Set<string>() // agents that got the rule. Lost at a reload: their report call then stores nothing and they report normally.
+let sent = new Map<string, number>() // delivered lines per file, also when the .done file cannot be written
+let isBroken = false // the last delivery failed: hold nothing more until one works
 let isBusy = false
 let waits = 0
 let cfg = DEFAULTS
@@ -65,7 +83,7 @@ async function current($: any): Promise<string> {
 async function allPending($: any): Promise<Item[]> {
   await current($)
   const out: Item[] = []
-  for (const f of files) out.push(...pending(f, await read($, f), Number(await read($, `${f}.done`)) || 0))
+  for (const f of files) out.push(...pending(f, await read($, f), Math.max(sent.get(f) ?? 0, Number(await read($, `${f}.done`)) || 0)))
   return out
 }
 async function check($: any): Promise<void> {
@@ -73,17 +91,29 @@ async function check($: any): Promise<void> {
   isBusy = true
   try {
     const items = await allPending($)
-    if (!items.length) return
+    if (!items.length) {
+      isBroken = false
+      return
+    }
     const filed = new Set(items.map(i => i.r?.agent))
     const busy = (await $.agent.list()).filter((a: any) => ['pending', 'running', 'waiting'].includes(a.status) && !filed.has(a.id)).length
     const why = due(items, Date.now(), busy, cfg)
     if (!why) return
-    const r = await $.prompt.submit({ text: compose(items, why, held) })
-    if (r?.drop !== undefined) return // refused (a clear is in progress): they stay pending and go out at a later tick
+    const r = await $.prompt.submit({ text: compose(items, why, held, newer) })
+    // auto-clear keeps a prompt on disk during a hard clear and sends it itself: that is a delivery, a second submit would double it.
+    if (r?.drop !== undefined && !String(r.drop).startsWith('auto-clear: kept')) { // refused: they stay pending and go out at a later tick
+      isBroken = true
+      return
+    }
     // Marked only after the prompt entered. shortcut: a crash between these two lines delivers the batch a second time, never zero times.
-    for (const f of new Set(items.map(i => i.file))) await $.fs.write(`${f}.done`, String(Math.max(...items.filter(i => i.file === f).map(i => i.line)) + 1))
-    for (const i of items) if (i.r) held.delete(i.r.agent)
+    for (const i of items) {
+      sent.set(i.file, Math.max(sent.get(i.file) ?? 0, i.line + 1))
+      if (i.r) held.delete(i.r.agent), newer.delete(i.r.agent)
+    }
+    isBroken = false
+    for (const f of new Set(items.map(i => i.file))) await $.fs.write(`${f}.done`, String(sent.get(f)))
   } catch (err) {
+    isBroken = true
     $.ui.log(`report-batch: ${String(err).slice(0, 160)}`)
   } finally { isBusy = false }
 }
@@ -106,28 +136,39 @@ export const register: Register = on => {
     $.clock.every(cfg.tickMs, () => void check($))
     return r
   })
-  on('agent.spawn', ($: any, e: any, next: any) => (files.length ? next({ ...e, prompt: e.prompt + RULE }) : next(e)))
+  on('agent.spawn', async ($: any, e: any, next: any) => {
+    // Only a new background agent of the main session: the report of any other goes to its parent, a script or the waiting call.
+    if (!files.length || e.parentAgentId || e.workflow || e.isTeammate || e.resume || e.background === false || hasOwnFormat(e.subagentType, e.prompt)) return next(e)
+    const r = await next({ ...e, prompt: e.prompt + RULE })
+    if (r?.agentId) ruled.add(r.agentId)
+    return r
+  })
   on('tool.call', async ($: any, e: any, next: any) => {
     const cmd = String(e.command ?? '')
-    if (!files.length || !e.agentId || !/report\.ts\b/.test(cmd) || (e.tool !== 'Bash' && e.tool !== 'PowerShell')) return next(e)
+    if (!files.length || !ruled.has(e.agentId) || !/report\.ts\b/.test(cmd) || (e.tool !== 'Bash' && e.tool !== 'PowerShell')) return next(e)
     const [file, id] = [await current($), String(e.agentId).replace(/[^\w.@-]/g, '')]
-    const env = e.tool === 'Bash' ? `export TS3_REPORT_FILE='${file}' TS3_REPORT_AGENT='${id}'; ` : `$env:TS3_REPORT_FILE='${file}'; $env:TS3_REPORT_AGENT='${id}'; `
-    const r = await next({ ...e, command: env + cmd })
+    const r = await next({ ...e, command: withTarget(cmd, file, id) })
     void check($) // an urgent report wakes at once
     return r
   })
   on('prompt.submit', async ($: any, e: any, next: any) => {
     if (!files.length || e.origin?.kind !== 'task-notification') return next(e)
     const n = kindOf(e.text)
-    if (n.kind === 'waiting') {
+    if (n.kind === 'waiting' && ruled.has(n.id)) { // of another agent it can be the only copy of its result (a shell left running)
       $.ui.status(`report-batch: ${++waits} waiting notices not shown`)
       return { drop: 'report-batch: the agent only waits on its own background work' }
     }
-    if (n.kind === 'finished' && (await allPending($)).some(i => i.r?.agent === n.id)) {
-      held.add(n.id)
+    if (n.kind !== 'finished') return next(e) // failure, background command
+    const own = (await allPending($).catch(() => [] as Item[])).filter(i => i.r?.agent === n.id)
+    if (!own.length) return next(e) // dead agent, or already delivered
+    const last = `${own.at(-1)!.file}:${own.at(-1)!.line}`
+    if (!isBroken && isBareReported(e.text) && held.get(n.id) !== last) {
+      held.set(n.id, last)
+      newer.delete(n.id)
       void check($)
       return { drop: 'report-batch: held, its report comes with the next batch' }
     }
-    return next(e) // no report on file: dead agent, failure, background command, or already delivered
+    newer.add(n.id) // the message has content of its own, or nothing was filed since the last one
+    return next(e)
   })
 }

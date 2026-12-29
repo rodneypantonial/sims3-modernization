@@ -15,23 +15,33 @@ Measured from the transcripts (4,217 notifications, 7 days): 3,060 "Agent finish
 81% under 180 s. Proposed limit: 120 s after the oldest undelivered report (`REPORT_BATCH_WAIT_MS`), 3 reports (`REPORT_BATCH_COUNT`).
 
 Built:
-- `tools/report.ts add`: one capped line (under 1.5 KB) per report, one append call. Fields: agent, task, status, result, decisions, next,
+- `tools/report.ts add`: one capped line (under 1.5 KB) per report, one append call. When a field is cut, the whole report goes
+  to `<session>-<agent>-<time>.txt` next to it and the batch names that path. A bad flag or status is refused, nothing stored. Fields: agent, task, status, result, decisions, next,
   details, urgent. A failure or an open decision is urgent by itself; `--urgent crash|security|dataloss|question|slot` for the rest.
 - `.claude/mods/report-batch` (own mod, no file shared with auto-clear):
-  - `agent.spawn`: appends the reporting rule to every agent brief (the one place all agent types get, also the types without CLAUDE.md).
-  - `tool.call`: an agent's Bash or PowerShell call that names `report.ts` gets `TS3_REPORT_FILE` and `TS3_REPORT_AGENT` in front.
-    Without them (mod off) the tool stores nothing and tells the agent to give its normal final report.
-  - `prompt.submit`: a waiting notice is dropped; "finished" of an agent with an undelivered report is held; all else passes
-    (dead agent, failure, background command).
+  - `agent.spawn`: appends the reporting rule to the brief of a new background agent of the main session. Not for nested agents,
+    workflow agents, teammates, resumes, foreground calls, ts3-rule-reviewer, ts3-poster, ts3-test-auditor, or a brief that fixes the last
+    message (`hasOwnFormat`; a wrong match only loses the batching). A wish such as "report under 25 lines: sha, a row per finding" is
+    not a fixed format: that content goes into the report.
+  - `tool.call`: `node .../report.ts add` of an agent that got the rule gets `--file` and `--agent` behind `add`; the start of the command
+    stays, so permission rules on it still match. Without them (mod off, nested agent, mod reloaded) the tool stores nothing and tells the agent to give its normal final report.
+  - `prompt.submit`: a waiting notice of an agent with the rule is dropped. "finished" is held only when the agent has an undelivered
+    report that is new since its last held notice, its message is only the "Reported" line, and the last delivery did not fail. All else
+    passes unchanged. A pending report older than a passed message is marked OLDER in the batch.
   - Wake (one prompt with all undelivered reports): urgent, 3 reports, 120 s, no other agent running, or a damaged line.
   - File: `<main checkout>/.claude/reports/<session>.jsonl` (gitignored), delivered count in `<file>.done`, written after the prompt entered.
     Clear: the old file stays in the list. Crash: the next session adopts files with undelivered lines older than 10 min.
 
-Self-checks: `node tools/report.ts --self-check` 6/6 (12 parallel writers, 300 lines, cap, urgent rules).
-`claude plugin test .claude/mods/report-batch` 6/6 (limits, three reports one turn and delivered once, dead agent, failure, urgent report,
-clear with undelivered reports, crash and damaged line, brief rule). `claude plugin validate` passes.
+  - auto-clear: during a hard clear it keeps the batch prompt on disk and sends it itself. report-batch counts that as delivered (before, it
+    submitted the batch again every 5 s and each copy was kept). It reads the words `auto-clear: kept`; a report.ts self-check guards them.
 
-Not verified live: the `agent.spawn` prompt rewrite, the `tool.call` command rewrite, and that `e.agentId` equals the notification's
+Self-checks: `node tools/report.ts --self-check` 12/12. `claude plugin test .claude/mods/report-batch` 13/13, one or more tests per review
+finding (own format, nested, full text, follow-up result, command form, auto-clear hold, failed delivery). `claude plugin validate` passes.
+
+Known limit: a "waiting" notice of an agent with the rule is dropped with its text. If that agent ignored the rule and left a shell running
+for good, its result is only in its transcript.
+
+Not verified live: the `agent.spawn` prompt rewrite and its `parentAgentId` and `background` fields (read in the engine's type file), the `tool.call` command rewrite, and that `e.agentId` equals the notification's
 `<task-id>` (auto-clear already relies on the last one). A crash between the wake prompt and the `.done` write delivers a batch twice.
 A free slot is known only when an agent says so (`--urgent slot`); background commands of the main session pass unheld as today.
 
