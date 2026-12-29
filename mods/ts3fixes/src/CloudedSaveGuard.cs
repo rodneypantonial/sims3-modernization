@@ -70,7 +70,7 @@ using Sims3.SimIFace;
 // mutant: ["every retry is a new loss", "SgLoadedAgain(k, n); return;", "SgLoadedAgain(k, n);"]
 // mutant: ["the lot's own half counts as spawns", "return sSgPartial.ContainsKey(id) ? new List<GameObject>() : sp;", "return sp;"]
 // mutant: ["no lot has spawns", "return sSgPartial.ContainsKey(id) ? new List<GameObject>() : sp;", "return new List<GameObject>();"]
-// mutant: ["a deferred lot is not loaded beside content", "if (left > 0 && (travel || sSgMove || sThLast)) left = SgLastTry(paged);", ""]
+// mutant: ["a deferred lot is not loaded beside content", "if (left > 0 && (travel || sSgMove || sThLast)) left = SgLastTry(paged);", "if (left > 0 && (travel || sSgMove || sThLast)) { }"]
 // mutant: ["a normal save loads beside everything", "if (left > 0 && (travel || sSgMove || sThLast))", "if (left > 0)"]
 // mutant: ["a town move has no last try", "if (left > 0 && (travel || sSgMove || sThLast))", "if (left > 0 && travel)"]
 // mutant: ["a lot with a page gets the last try", "if (!CslDeferred(id) || sCbHhBorn", "if (sCbHhBorn"]
