@@ -48,6 +48,6 @@ Other ext users (none reads 23-30 except `RowCost`): `CloudedHouseboatsCore.cs:1
 ## Fixed 2026-12-30 (supersedes the STOP above; option 1 built)
 - `CloudedCore.EnsurePack` / `EnsureRead` guard `kRowCwt` at the born, houseboat and re-cloud writers and the page-in reader. Cost writes (`CwtRow`) build the word from scratch at the mark, before the pack, so a count never lands on a cost row.
 - Native: deferred (save load) and carried rows keep bits 23-30 of a row without `CL_EXT_CWT` (`ClExtDeferred`), with a selftest.
-- [verified] EA 1.69 ts3fixes and ts3native compile; native selftest passed on the second run (first: `p5b-test.h:471 adm2 < adm1` under load). bornensure 34/34 mutants, bornreview, cloudedworldtypes and cloudedhouseboats green.
+- [verified] EA 1.69 ts3fixes and ts3native compile; native selftest passed on the second run (first: `p5b-test.h:471 adm2 < adm1` under load). bornensure 34/34 mutants, bornreview, cloudedworldtypes, cloudedhouseboats, recloud and farsimshells green.
 - [verified, code read] Unknown because of `kRowCwt`: born-marked lots of the Into the Future world only (`kCloudedWorldTypes` ships on), until re-clouded (the page row starts at ext 0). No lot count measured.
-- Left: native `// mutant:` lines not run; recloud and farsimshells results; Steam build, builds.json, fix-ledger, PLAN, docs/51, design doc, queue, test-audit, selftest-all, gate.
+- Left: native `// mutant:` lines not run; Steam build, builds.json, fix-ledger, PLAN, docs/51, design doc, queue, test-audit, selftest-all, gate.
