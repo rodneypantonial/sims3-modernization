@@ -97,6 +97,8 @@ async function census(io: Io): Promise<Census> {
 
 async function play(io: Io): Promise<number> {
   const t = await ask(io, 'time');
+  // the agent caps a dialog window at 900 s, the census runs up to 30 min: re-armed each call, or a late dialog pauses the game and locks the speed
+  await ask(io, 'dialog_expect', { seconds: 900, accept_all: true, all_seconds: 900 });
   if (/^pause/i.test(String(t.speed))) await ask(io, 'set_speed', { speed: 'normal' });
   return Number(t.minutes_total);
 }
