@@ -1,6 +1,7 @@
 {
  "note": "FORCED: put and hold teleport the visitor and cancel their actions; PASS is no evidence of natural clearing. docs/12387 queue A, NOT RUN: a visited far lot clouds and its visitor returns whole (2 jobs). The census runs from its own queue (branch bugfix/cvl-census-1229). A job without a visitor leave and a lot-out line fails.",
  "gateBranch": "bugfix/cvl-r3-1229",
+ "repin": false,
  "rewind": "off",
  "rewindReason": "each job starts a new game",
  "independentJobs": true,
