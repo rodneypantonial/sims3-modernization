@@ -2,7 +2,7 @@
   "note": "hhcleanup-keep-ea-1229 (docs/handoff/hhcleanup-keep-1229.md): damaged households, save, load, check, save, reload, check. RUN ONLY after the PLACEHOLDER fixes package is replaced by the registered build of bugfix/hhcleanup-review-1229. The cleanup log line pattern is in tools/harness/hhcleanup-check.ts.",
   "independentJobs": false,
   "gateBranch": "bugfix/hhcleanup-keep-1229",
-  "agentPackage": "game-copy/ts3agent.package.hhcleanup-keep-1229-ea169",
+  "agentPackage": "game-copy/ts3agent.package.hhcleanup-keep2-1229-ea169",
   "edition": "ea",
   "rewind": "off",
   "rewindReason": "the check needs real save files loaded from disk",
@@ -77,7 +77,7 @@
         "^FAIL\\b": 0,
         ": already compiled": 0
       },
-      "agentPackage": "game-copy/ts3agent.package.hhcleanup-keep-1229-ea169"
+      "agentPackage": "game-copy/ts3agent.package.hhcleanup-keep2-1229-ea169"
     },
     {
       "id": "hhcleanup-keep-control-ea",
@@ -105,7 +105,7 @@
         ": already compiled": 0,
         "hhcleanup: hh=": 0
       },
-      "agentPackage": "game-copy/ts3agent.package.hhcleanup-keep-1229-ea169"
+      "agentPackage": "game-copy/ts3agent.package.hhcleanup-keep2-1229-ea169"
     },
     {
       "id": "hhcleanup-keep-recorded-ea",
@@ -131,7 +131,7 @@
         "^FAIL\\b": 0,
         ": already compiled": 0
       },
-      "agentPackage": "game-copy/ts3agent.package.hhcleanup-keep-1229-ea169"
+      "agentPackage": "game-copy/ts3agent.package.hhcleanup-keep2-1229-ea169"
     },
     {
       "id": "hhcleanup-keep-unrecorded-ea",
@@ -157,7 +157,7 @@
         "^FAIL\\b": 0,
         ": already compiled": 0
       },
-      "agentPackage": "game-copy/ts3agent.package.hhcleanup-keep-1229-ea169"
+      "agentPackage": "game-copy/ts3agent.package.hhcleanup-keep2-1229-ea169"
     }
   ],
   "stopQueueOnFail": true
