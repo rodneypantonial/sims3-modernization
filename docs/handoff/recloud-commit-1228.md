@@ -97,3 +97,11 @@ methods (inferred; a tokens-used far below the lot's plausible references means 
 - No new slice boundary is added, so no new way to leave a half lot. Interrupt coverage is source-order checks
   (savebarrier, cloudedsliced, playwait, recloud), not a behaviour run.
 - The shadow run (`recloud-stamp-1228-ea.json`, older pins) is still the gate for turning decide on.
+
+### State after the builds (same day)
+- Built and registered (lineage recloud-commit): the two asi and three packages named above, plus Steam
+  `ts3fixes.package.recloud-commit-1229`. Native Steam selftest passed. Queue dry run rc 0. Not started.
+- Suites: recloudtrigger, cloudedidentity, modguard, frozenpageout pass; recloud failed to compile (local `h` twice),
+  renamed to `hs`, rerun result in `C:/ts3wt/recloud-commit-1228-st-recloud.log`; saveaudit, savebarrier,
+  cloudedsliced, playwait in the matching `-st-*.log` files.
+- Open: PLAN.md and fix ledger rows, gate, shadow run.

@@ -437,16 +437,16 @@ static class RecloudTest
             Chk(RecloudCore.Recheck(true, false) && RecloudCore.Recheck(false, true) && !RecloudCore.Recheck(false, false), "recheck: household / unknown scope and instantiated Sims");
             {
                 string why;
-                int[] sz = { 16, 32 }, ok = { 0, 0 }; long[] h = { 1, 2 };
-                List<int> c = RecloudCore.StampChanged(sz, h, ok, sz, new long[] { 1, 2 }, ok, out why);
+                int[] sz = { 16, 32 }, ok = { 0, 0 }; long[] hs = { 1, 2 };
+                List<int> c = RecloudCore.StampChanged(sz, hs, ok, sz, new long[] { 1, 2 }, ok, out why);
                 Chk(c != null && c.Count == 0 && why == null, "stamp: unchanged passes");
-                c = RecloudCore.StampChanged(sz, h, ok, sz, new long[] { 1, 3 }, ok, out why);
+                c = RecloudCore.StampChanged(sz, hs, ok, sz, new long[] { 1, 3 }, ok, out why);
                 Chk(c != null && c.Count == 1 && c[0] == 1, "stamp: changed node (a new reference is a new hash) found");
-                c = RecloudCore.StampChanged(sz, h, ok, new int[] { 20, 32 }, h, ok, out why);
+                c = RecloudCore.StampChanged(sz, hs, ok, new int[] { 20, 32 }, hs, ok, out why);
                 Chk(c != null && c.Count == 1 && c[0] == 0, "stamp: changed size found");
-                Chk(RecloudCore.StampChanged(sz, h, ok, sz, h, new int[] { 0, 1 }, out why) == null && why == "unreadable", "stamp: freed node refused");
-                Chk(RecloudCore.StampChanged(sz, h, new int[] { 2, 0 }, sz, h, ok, out why) == null && why == "unreadable", "stamp: unreadable at the walk refused");
-                Chk(RecloudCore.StampChanged(sz, h, ok, new int[] { 16 }, new long[] { 1 }, new int[] { 0 }, out why) == null && why == "count", "stamp: count refused");
+                Chk(RecloudCore.StampChanged(sz, hs, ok, sz, hs, new int[] { 0, 1 }, out why) == null && why == "unreadable", "stamp: freed node refused");
+                Chk(RecloudCore.StampChanged(sz, hs, new int[] { 2, 0 }, sz, hs, ok, out why) == null && why == "unreadable", "stamp: unreadable at the walk refused");
+                Chk(RecloudCore.StampChanged(sz, hs, ok, new int[] { 16 }, new long[] { 1 }, new int[] { 0 }, out why) == null && why == "count", "stamp: count refused");
                 Dictionary<ulong, bool> seeded = new Dictionary<ulong, bool>(); seeded[5] = false; seeded[6] = true;
                 Chk(RecloudCore.StampSeedDoubt(seeded, 5, false, true) == null && RecloudCore.StampSeedDoubt(seeded, 6, true, false) == null, "stamp: same status passes");
                 Chk(RecloudCore.StampSeedDoubt(seeded, 5, true, false) == "household status" && RecloudCore.StampSeedDoubt(seeded, 6, false, false) == "household status", "stamp: household status change refused");

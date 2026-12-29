@@ -208,8 +208,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "stopQueueOnFail": false,
-      "keepPin": true
+      "stopQueueOnFail": false
     },
     {
       "id": "recloud-sizes-new-1",
@@ -352,8 +351,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "stopQueueOnFail": false,
-      "keepPin": true
+      "stopQueueOnFail": false
     }
   ]
 }
