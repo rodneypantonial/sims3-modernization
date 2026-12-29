@@ -15139,6 +15139,12 @@ static void SettleImagePages() {
 int main(int argc, char** argv) {
     SettleImagePages();
     setvbuf(stdout, NULL, _IONBF, 0);  // a crash keeps what was printed
+    // the tests use fixed names under %TEMP%: one folder per process, or two runs at once break each other's files
+    static wchar_t tmp[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    swprintf_s(tmp + wcslen(tmp), MAX_PATH - wcslen(tmp), L"ts3n-st-%lu", GetCurrentProcessId());
+    CreateDirectoryW(tmp, NULL), SetEnvironmentVariableW(L"TMP", tmp);
+    atexit([] { RemoveDirectoryW(tmp); });  // only when empty: a failed run keeps its files
     if (argc > 1 && !strcmp(argv[1], "--jitnorm")) return JnCli(argc, argv);
     if (argc > 1 && !strcmp(argv[1], "--monojit")) return TestMonoJit(), 0;  // docs/396: the [MonoJit] checks alone (tools/selftest/cloudwarm/covmut.ts)
     if (argc > 1 && !strcmp(argv[1], "--played")) return TestPlayed(), puts("played ok"), 0;  // the played file and lost-Sim list checks alone
