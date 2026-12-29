@@ -1208,7 +1208,9 @@ else if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.fil
   try {
     const input = JSON.parse(readFileSync(0, 'utf8')), ti = input.tool_input ?? {};
     // loaded only for a path with "questions": this hook runs before every tool call
-    const questions = /questions/i.test(String(ti.file_path ?? ti.notebook_path ?? ti.path ?? '')) ? (await import('./questions.ts')).guard : undefined;
+    const qp = String(ti.file_path ?? ti.notebook_path ?? ti.path ?? ''); let real = ''; // a link or 8.3 name of the folder
+    if (qp) try { real = realpathSync.native(resolve(input.cwd ?? '.', qp, '..')); } catch { /* no such folder */ }
+    const questions = /questions/i.test(qp + real) ? (await import('./questions.ts')).guard : undefined;
     out(decide(input, { ...realCtx(), questions }));
   } catch (e) {
     process.stderr.write(`orchestrator-guard: hook error, allowing: ${(e as Error).message}\n`);

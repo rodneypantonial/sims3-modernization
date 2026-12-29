@@ -169,6 +169,13 @@ function persist($: any, id = ''): Promise<void> {
   writes = run.catch(() => {})
   return run
 }
+/** For .claude/hooks/questions.ts: only what the user typed himself. A kept message sent again has the origin "plugin", so it never comes here. */
+async function noteTyped($: any, text: string) {
+  const file = `${await $.session.root()}/.claude/questions/typed-${await $.session.id()}.json`
+  let old: unknown = []
+  try { old = JSON.parse(await read($, file)) } catch { /* none yet */ }
+  await $.fs.write(file, JSON.stringify([...(Array.isArray(old) ? old : []), { at: Date.now(), text }].slice(-20)))
+}
 /** The prompt box holds this sent text: as typed, or as the chip of one long paste with the same number of lines. */
 export function isSameDraft(box: string, sent: string): boolean {
   const paste = /^<pasted_content[^>]*>\n([\s\S]*)\n<\/pasted_content[^>]*>$/.exec(sent.trim())?.[1]
@@ -871,6 +878,7 @@ export const register: Register = on => {
       }
     }
     foreign($)
+    if (e.origin.kind === 'composer') await noteTyped($, e.text).catch(() => {}) // before next: the UserPromptSubmit hooks run in there
     return next(e)
   })
   on('prompt.edit', ($, e, next) => {

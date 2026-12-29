@@ -82,6 +82,15 @@ test('over the hard limit: clears at once, the messages and reports reach the ne
   expect(x.handoff.includes(words) && x.handoff.includes(report)).toBe(true)
   expect(x.sent.slice(1).map((e: any) => e.text)).toEqual([words, report])
 })
+test('only a prompt typed by the user is noted as typed, not a kept one that is sent again', slow, async ($: any, on: any) => {
+  const typed = (x: any, id: string) => JSON.parse(x.files.get(`/r/.claude/questions/typed-${id}.json`) ?? '[]').map((t: any) => t.text)
+  const x = await play($, on, { during: x => x.say('1a') })
+  expect([x.clears, x.sent.at(-1).text, typed(x, 's1'), typed(x, 's2')]).toEqual([1, '1a', [], []])
+  for (const kind of ['scheduled-trigger', 'task-notification', 'plugin', 'bridge']) await x.say('1b', kind)
+  await x.say('2a')
+  await x.say('hello')
+  expect(typed(x, 's2')).toEqual(['2a', 'hello'])
+})
 test('below the hard limit: a report still postpones, and the countdown stays', slow, async ($: any, on: any) => {
   const x = await play($, on, { tokens: 150_000, after: x => x.say(report, 'task-notification') })
   expect([x.clears, x.entered.length]).toEqual([0, 1])
