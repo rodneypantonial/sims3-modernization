@@ -24,7 +24,7 @@ function shape(g: string, u: string, d: string, s: string): string[] {
     ['off by default', /kDirectSimSave = false;/.test(rd('Instantiator.cs')) && /"directsimsave"/.test(g)],
     ['alarms leave memory in the barrier finally', /finally\s*\{\s*try \{ if \(!SaveGate\.Shared\(\)\) DvClear\(\); \}/.test(s)],
     ['a refused save clears too', /!SaveGate\.Shared\(\)\) DvClear\(\); SaveThaw\(\);/.test(s)],
-    ['recheck right before the write', /string unmade = DvRecheck\([^\n]*\n[^\n]*SbNewName\(kind, unmade\)[^\n]*\n\s*if \(own [^\n]*\n\s*sSgMove = ownMove; sSgTrip = trip;\n\s*SgDisarm\(\);[^\n]*\n\s*(?:\/\/[^\n]*\n\s*)*if \(SbLate\(\)\) \{ if \(CloudedSaveGuardCore\.Ignored\(travel, kind\)\) \{ SbTellLate\(kSbNotMade\); \} return 11; \}[^\n]*\n\s*return write\(\);/.test(s)],
+    ['recheck right before the write', /string unmade = DvRecheck\([^\n]*\n[^\n]*SbNewName\(kind, unmade\)[^\n]*\n\s*if \(own [^\n]*\n\s*sSgMove = ownMove; sSgTrip = trip;\n\s*SgDisarm\(\);[^\n]*\n\s*(?:\/\/[^\n]*\n\s*)*if \(SbLate\(\)\) \{ if \(CloudedSaveGuardCore\.Ignored\(travel, kind\) \|\| kind == CloudedSaveGuardCore\.kHold\) \{ SbTellLate\(kSbNotMade\); \} return 11; \}[^\n]*\n\s*return write\(\);/.test(s)],
     ['the rule of every arm is DsDecide (household, selected, unknown scope)', /sDv\.Arm\(ids, delegate\(ulong id\) \{ return DsDecide\(desc\[id\]\); \}/.test(g)],
     ['the load asks the shared predicate', /LoadRule\(IsPlayerDesc\(d\), DsHasSim\(d\)/.test(load)],
     ['load: claimed before the alarm goes', load.indexOf('DsClaim(d, null);') > 0 && load.indexOf('DsClaim(d, null);') < load.indexOf('am.RemoveAlarm(')],
@@ -79,7 +79,7 @@ const mutants: [string, 'core' | 'game' | 'ud' | 'ds' | 'sb', string, string][] 
   ['duplicate: alarm though the Sim is there', 'core', 'if (hasSim) return kDrop;', ''],
   ['duplicate: armed and made, game side', 'ds', 'gone.RemoveAll(', 'all.RemoveAll('],
   ['missed NPC: lost alarm not made', 'core', 'if (yes) make.Add(id);', ''],
-  ['missed NPC: not rechecked', 'sb', 'string unmade = DvRecheck(travel || ownMove || kind == CloudedSaveGuardCore.kHold);', 'string unmade = null;'],
+  ['missed NPC: not rechecked', 'sb', 'string unmade = DvRecheck(travel || ownMove || kind == CloudedSaveGuardCore.kHold, moveOnly, there);', 'string unmade = null;'],
   ['missed NPC: alarm gone before the claim', 'game', 'DsClaim(d, null);', ''],
   ['missed NPC: unholdable one dropped', 'game', 'if (r == DV.kHoldLater) UdReinstateLater(d, DsHome(d));', ''],
   ['missed NPC: dropped at the load', 'core', 'return gone ? kDrop : kTake;', 'return kDrop;'],
@@ -89,6 +89,7 @@ const mutants: [string, 'core' | 'game' | 'ud' | 'ds' | 'sb', string, string][] 
   ['held NPC built at the load: not far-held', 'core', 'farOn ? kHoldFar :', 'farOn ? kHoldLater :'],
   ['held NPC built at the load: no waiting for the far model', 'core', 'late ? kHoldLater : kHoldWait', 'kHoldLater'],
 ];
+mutants.push(['EA write ahead of the late check', 'sb', 'if (SbLate()) {', 'return write(); if (SbLate()) {']);
 mutants.push(['a Sim built during the save is not counted', 'game', 'if (d != null && DsHasSim(d)) built++;', '']);
 mutants.push(
   ['item lost: no family inventory', 'core', '!(on && family)', '!on'],

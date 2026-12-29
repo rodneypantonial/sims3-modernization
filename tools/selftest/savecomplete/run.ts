@@ -48,7 +48,7 @@ const shape: [string, boolean][] = [
 const csl = readFileSync(join(SRC, 'CloudedSaveLoad.cs'), 'utf8');
 function stageOrder(b: string, c: string): [string, boolean][] {
   return [
-    ['barrier: page-ins and flush in the settle pass, snapshot after the settle, EA write last', /CslPageInDeferred\([^;]*\);[^]{0,200}ScPageInAll\(paged\);[^]{0,160}CbSaveFlush\(travel, sSbPassN == 1\);/.test(b) && /delegate\s*\{\s*DsWatchTick\(false\); ms = [^]{0,300}SbSnapshot\(travel, kind, paged\);[^]{0,300}delegate\s*\{[^}]{0,240}string unmade = DvRecheck\([^;]*\);\s*if \(unmade != null\) \{ if \(moveOnly\) return [^;]*kOtherError;[^}]{0,120}\}[^}]{0,440}if \(SbLate\(\)\) \{ if \([^{}]*\) \{ SbTellLate\(kSbNotMade\); \} return 11; \}[^\n}]*\n\s*return write\(\);/.test(b)],
+    ['barrier: page-ins and flush in the settle pass, snapshot after the settle, EA write last', /CslPageInDeferred\([^;]*\);[^]{0,200}ScPageInAll\(paged\);[^]{0,160}CbSaveFlush\(travel, sSbPassN == 1\);/.test(b) && /delegate\s*\{\s*DsWatchTick\(false\); ms = [^]{0,300}SbSnapshot\(travel, kind, paged\);[^]{0,300}delegate\s*\{(?:(?!write\(\))[^}]){0,240}string unmade = DvRecheck\([^;]*\);\s*if \(unmade != null\) \{ if \(moveOnly\) return [^;]*kOtherError;[^}]{0,120}\}(?:(?!write\(\))[^}]){0,440}if \(SbLate\(\)\) \{ if \([^{}]*\) \{ SbTellLate\(kSbNotMade\); \} return 11; \}[^\n}]*\n\s*return write\(\);/.test(b.replace(/^[ \t]*\/\/.*\r?\n/gm, '').replace(/[ \t]+\/\/[^\n"]*/g, '').replace(/[ \t]{2,}/g, ' '))],
     ['snapshot stages after the settle, before the write', /SbSnapshot\(bool travel, string kind, List<ulong> paged\)[^]{0,700}CslStageStep\(kind\);/.test(b)],
     ['page-in-deferred step pages in only (no staging)', /static int CslPageInDeferred\(string why\)\s*\{(?:(?!CslStage\(\))[^])*?\n        \}/.test(c)],
     ['stage step gated on cloudedsaveload + cloudedborn', /static void CslStageStep\(string why\)\s*\{\s*try \{ if \(CslNative\(\) && ShortcutOn\("cloudedsaveload"\) && ShortcutOn\("cloudedborn"\)\) CslStage\(\); \}/.test(c)],
@@ -93,6 +93,8 @@ console.log(`savecomplete carry-skip mutations killed ${skipMutants.length}/${sk
 const orderMutants: [string, (b: string) => string, (c: string) => string][] = [
   ['snapshot (staging) moved before the settle: SbSnapshot call dropped from the snapshot step', b => b.replace('if (!over) SbSnapshot(travel, kind, paged);', ''), c => c],
   ['staging dropped from the snapshot', b => b.replace('CslStageStep(kind);   //', '//'), c => c],
+  ['EA write ahead of the late check', b => b.replace('if (SbLate()) {', 'return write(); if (SbLate()) {'), c => c],
+  ['EA write ahead of the recheck', b => b.replace('string unmade = DvRecheck(', 'return write(); string unmade = DvRecheck('), c => c],
   ['staging back in the page-in-deferred step', b => b, c => c.replace(/(static int CslPageInDeferred\(string why\)\s*\{)/, '$1 CslStage();')],
 ];
 for (const [name, mb, mc] of orderMutants) {

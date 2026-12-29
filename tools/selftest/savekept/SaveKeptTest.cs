@@ -69,12 +69,6 @@ namespace Ts3Fixes
             for (int i = 0; i < m.Sims; i++) l.Add(new GameObject { ObjectId = new ObjectGuid(id * 100 + 70 + (ulong)i) });
             return l.ToArray();
         }
-        // the save's replay of EA's world-start steps: nothing to do on the model world
-        static int sCdOwn;
-        static void SaveSleep(uint ticks) { Simulator.Sleep(ticks); }
-        static List<ObjectGuid> CbDropArchTwins(Lot lot, ulong id) { return new List<ObjectGuid>(); }
-        static int CbWorldStartReplay(Lot lot, uint flags) { return 0; }
-        static void CwtReplay(Lot lot) { }
         static long CbNowUs() { return 0; }
         static void DiagLine(string s) { Log.Add(s); }
         static bool FpoKillPending(ulong id) { return W[id].Kill; }
