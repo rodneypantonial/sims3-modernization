@@ -775,6 +775,16 @@ static void TestClPend() {
             g_heldSpent = 0;
 #endif
         }
+        auto dropPrev = [&] {  // the hand-written list kept at the first save equals its list: it must not answer for it
+            wchar_t q[MAX_PATH], f[MAX_PATH];
+            WIN32_FIND_DATAW fd;
+            _snwprintf_s(q, MAX_PATH, _TRUNCATE, L"%s\\born.*.prev", dir);
+            const HANDLE hh = FindFirstFileW(q, &fd);
+            if (hh == INVALID_HANDLE_VALUE) return;
+            do _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, fd.cFileName), DeleteFileW(f);
+            while (FindNextFileW(hh, &fd));
+            FindClose(hh);
+        };
         // g) two saves at one game clock (paused: save, view the lot, Save As): each save loads its own list
         {
             wchar_t as[MAX_PATH];
@@ -788,6 +798,7 @@ static void TestClPend() {
                 assert(len > 0 && ClWriteAll(txt, b, (DWORD)len) && ClWriteAll(p3, "p", 1));
             }
             CK("g", load() == 1 && save(0) == 0 && rows(txt) == 1);  // the first save lists the lot
+            dropPrev();
             Sleep(50), g_clSetN = 0, wcscpy_s(to, as);
             CK("g", save(0) == 0 && rows(txt) == 0);  // viewed: the Save As list has no clouded lot
             ClPruneRun(dir, g_clSet, g_clSetN, true, &hash);
@@ -799,6 +810,33 @@ static void TestClPend() {
             quit(), g_clOpenNhd[0] = 0;
             CK("g unknown save time", load() == 0 && !has(L2));
             DeleteFileW(as);
+        }
+        // h) the Save As list cannot be written during the save and is written by the retry, over the first save's file
+        {
+            wchar_t as[MAX_PATH], shut[MAX_PATH];
+            _snwprintf_s(as, MAX_PATH, _TRUNCATE, L"%s.saveas", nhd), _snwprintf_s(shut, MAX_PATH, _TRUNCATE, L"%s.tmp", pend);
+            start();
+            {
+                ClLot r = {};
+                r.id = L2, r.count = 7, r.flags = CL_PAGED, r.gen = 3;
+                char b[600];
+                const int len = ClFormat(b, sizeof b, g_clGuid, g_clTicks, 1, 1, L"C:\\none\\Pend Test.world", &r, 1);
+                assert(len > 0 && ClWriteAll(txt, b, (DWORD)len) && ClWriteAll(p3, "p", 1));
+            }
+            CK("h", load() == 1 && save(0) == 0 && rows(txt) == 1);
+            dropPrev();
+            Sleep(50), g_clSetN = 0, wcscpy_s(to, as);
+            assert(CreateDirectoryW(shut, NULL));  // one held file: the new list cannot be written
+            CK("h", save(0) == 0 && rows(txt) == 1);
+            assert(RemoveDirectoryW(shut));
+            CK("h retry", ClLate() == 1 && rows(txt) == 0);
+            ClPruneRun(dir, g_clSet, g_clSetN, true, &hash);
+            CK("h", there(p3));
+            quit(), wcscpy_s(g_clOpenNhd, nhd);
+            CK("h first save", load() == 1 && has(L2));
+            quit(), wcscpy_s(g_clOpenNhd, as);
+            CK("h save as", load() == 0 && !has(L2));
+            g_clOpenNhd[0] = 0, DeleteFileW(as);
         }
         printf("clouded-test lost-lots: %d failed checks\n", fails), fflush(stdout);
 #ifndef CLT_OLD
