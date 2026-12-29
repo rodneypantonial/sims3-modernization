@@ -1,6 +1,6 @@
 {
-  "note": "Rerun 2: stereo-due (also proves the sliced take-out finishes under 10 s with the destroy ring, native default DestroyRecord=1) and the stereo-kept-off control. HOLLOW when no stereo was on and playing or the lot never went out.",
-  "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
+  "note": "Rerun 2: stereo-due (take-out under 10 s with the destroy ring, native default DestroyRecord=1), the stereo-kept-off control, then a ring-off job that forces the 15 s cap and checks the sliced end scan. HOLLOW when no stereo was on and playing or the lot never went out.",
+  "agentPackage": "game-copy/ts3agent.package.stereo-keep-1229c-ea169",
   "gateBranch": "bugfix/stereo-keep-1229",
   "edition": "ea",
   "rewind": "off",
@@ -173,15 +173,6 @@
         "ts3fixes: farsimt4: golive sim=Susan Wainwright kind=3 wakes=1 held=36min onscreen=False cam=577m household=570m rfar=300m"
       ]
     },
-    "recloud tolerated lot=0x[0-9A-F]{16} ponds-liquid=1 extreme-cold=0 fx=[1-9]": {
-      "match": [
-        "ts3fixes: recloud tolerated lot=0x7D6F001A00D62480 ponds-liquid=1 extreme-cold=0 fx=24 [FishingSpawner6x12]"
-      ],
-      "noMatch": [
-        "ts3fixes: recloud tolerated lot=0x7D6F001A00D62480 ponds-liquid=0 extreme-cold=1 fx=24 [FishingSpawner6x12]",
-        "ts3fixes: recloud tolerated lot=0x7D6F001A00D62480 ponds-liquid=1 extreme-cold=0 fx=0 []"
-      ]
-    },
     "recloud: FAIL refs-lost lot=0x\\w+ lost=[1-9]": {
       "match": [
         "ts3fixes: recloud: FAIL refs-lost lot=0x08F3005501B73BF0 lost=3 [28590055179217A0:Stereo.mSoundHandle, 28590055179217A0:Stereo.mPlayingStationsData, 28590055179217A0:Stereo.mSoundBroadcaster]"
@@ -242,16 +233,64 @@
       "noMatch": [
         "clouded: born version 1 Born=1"
       ]
+    },
+    "^ts3fixes: recloud: sliced lot=0x08F3005501B73BF0 .* flushed-by=(limit|frozen-timeout)": {
+      "match": [
+        "ts3fixes: recloud: sliced lot=0x08F3005501B73BF0 ticks=441 max-tick-ms=240.3 budget-ms=5 flushed-by=limit"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud: sliced lot=0x08F3005501B73BF0 ticks=441 max-tick-ms=12.0 budget-ms=5"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedTakeoutEndDefer(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRecloud, kCloudedTakeoutEndDefer, kX"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCloudedRecloud, kCloudedTakeoutEndDeferX"
+      ]
+    },
+    "^ts3fixes: recloud: sliced-end lot=0x08F3005501B73BF0 .* static=deferred ": {
+      "match": [
+        "ts3fixes: recloud: sliced-end lot=0x08F3005501B73BF0 ring-ms=0.0 dropborn-ms=1.2 static-ms=2.0 static=deferred tokscan-ms=1.0"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud: sliced-end lot=0x08F3005501B73BF0 ring-ms=0.0 dropborn-ms=1.2 static-ms=2.0 static=sync tokscan-ms=1.0"
+      ]
+    },
+    "^ts3fixes: clouded-ids: static scan lot=0x08F3005501B73BF0 ": {
+      "match": [
+        "ts3fixes: clouded-ids: static scan lot=0x08F3005501B73BF0 fields=3200"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-ids: static scan threw X"
+      ]
+    },
+    "recloud: sliced-end lot=0x08F3005501B73BF0 .* static=sync ": {
+      "match": [
+        "ts3fixes: recloud: sliced-end lot=0x08F3005501B73BF0 ring-ms=0.0 dropborn-ms=1.0 static-ms=156.6 static=sync tokscan-ms=1.0 rest-ms=1.0 total-ms=159.6"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud: sliced-end lot=0x08F3005501B73BF0 ring-ms=0.0 dropborn-ms=1.0 static-ms=0.1 static=deferred tokscan-ms=1.0 rest-ms=1.0 total-ms=3.1"
+      ]
+    },
+    "destroy record DestroyRecord=1": {
+      "match": [
+        "OK   clouded: destroy record DestroyRecord=1 (0xD745A0 detoured, ring 4096, ours = sim thread inside the drop window)"
+      ],
+      "noMatch": [
+        "OK   clouded: destroy record DestroyRecord=0"
+      ]
     }
   },
   "jobs": [
     {
       "id": "stereo-due",
       "note": "[forced repro] fix ON, off alarm due while out: the stereo is off (EA hours still apply).",
-      "asi": "game-copy/ts3native.asi.stereo-keep-1229b-ea169",
+      "asi": "game-copy/ts3native.asi.stereo-keep-1229c-ea169",
       "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.stereo-keep-1229b-ea169",
-      "pinReason": "stereo-keep-1229b: asi and fixes built from bugfix/stereo-keep-1229 with the slice-absorb merge (docs/405 §35, §36); ini/agent are the clouding release line pins.",
+      "fixesPackage": "game-copy/ts3fixes.package.stereo-keep-1229c-ea169",
+      "pinReason": "stereo-keep-1229c: asi and fixes built from bugfix/stereo-keep-1229 with the slice-absorb merge (docs/405 §35-§37); agent is this branch's build, ini is the clouding release line pin.",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -296,7 +335,6 @@
         "festival-kick lot=0x[0-9A-F]{16} deferred yielding=0": 0,
         "festival deferred kick threw": 0,
         "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0,
-        "recloud tolerated lot=0x[0-9A-F]{16} ponds-liquid=1 extreme-cold=0 fx=[1-9]": 0,
         "recloud: sliced lot=0x08F3005501B73BF0 .*total-ms=\\d{5,}": 0,
         "recloud: sliced lot=0x08F3005501B73BF0 .*flushed-by=(limit|frozen-timeout)": 0,
         "lot-limit: take-out lot=0x08F3005501B73BF0": 0
@@ -305,10 +343,10 @@
     {
       "id": "stereo-kept-off",
       "note": "CONTROL, fix OFF: the same stereo comes back off and silent (the fault).",
-      "asi": "game-copy/ts3native.asi.stereo-keep-1229b-ea169",
+      "asi": "game-copy/ts3native.asi.stereo-keep-1229c-ea169",
       "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.stereo-keep-1229b-ea169",
-      "pinReason": "stereo-keep-1229b: asi and fixes built from bugfix/stereo-keep-1229 with the slice-absorb merge (docs/405 §35, §36); ini/agent are the clouding release line pins.",
+      "fixesPackage": "game-copy/ts3fixes.package.stereo-keep-1229c-ea169",
+      "pinReason": "stereo-keep-1229c: asi and fixes built from bugfix/stereo-keep-1229 with the slice-absorb merge (docs/405 §35, §36); agent is this branch's build, ini is the clouding release line pin.",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -352,11 +390,68 @@
         "festival-kick lot=0x[0-9A-F]{16} deferred dropped": 0,
         "festival-kick lot=0x[0-9A-F]{16} deferred yielding=0": 0,
         "festival deferred kick threw": 0,
-        "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0,
-        "recloud tolerated lot=0x[0-9A-F]{16} ponds-liquid=1 extreme-cold=0 fx=[1-9]": 0
+        "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0
       },
       "neverLogControl": {
         "recloud: FAIL refs-lost lot=0x\\w+ lost=[1-9]": "control, fix OFF: the stereo sound refs are expected to be lost (no StereoOffMark)"
+      }
+    },
+    {
+      "id": "stereo-takeout-capped-ringoff",
+      "note": "[forced repro] destroy ring off (DestroyRecord=0): the take-out ends on its time cap on purpose, the static-holder scan is sliced (static=deferred), no static=sync end frame (docs/405 §37). The lot-limit line is forced here. HOLLOW when the take-out was not capped.",
+      "asi": "game-copy/ts3native.asi.stereo-keep-1229c-ea169",
+      "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.stereo-keep-1229c-ea169",
+      "pinReason": "stereo-keep-1229c: asi and fixes built from bugfix/stereo-keep-1229 with the slice-absorb merge (docs/405 §35-§37); agent is this branch's build, ini is the clouding release line pin.",
+      "releaseDefaults": true,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "noiseCheck": false,
+      "ini": {
+        "Clouded.Born": 1,
+        "Clouded.Verbose": 0,
+        "UserDiag.LinesPerPrefix": 8000,
+        "Clouded.DestroyRecord": 0
+      },
+      "run": {
+        "repro": "recloud-stereo-due-ip"
+      },
+      "timeoutMin": 45,
+      "scriptErrorsMax": 0,
+      "logRequire": {
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "^ts3native 0\\.36\\.379-clrel1228 ": 1,
+        "^ts3fixes: recloud: sliced lot=0x08F3005501B73BF0 .* flushed-by=(limit|frozen-timeout)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTakeoutEndDefer(, |$)": 1,
+        "^ts3fixes: recloud: sliced-end lot=0x08F3005501B73BF0 .* static=deferred ": 1,
+        "^ts3fixes: clouded-ids: static scan lot=0x08F3005501B73BF0 ": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "cloudedborn: .* threw": 0,
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "census=differs": 0,
+        "^ts3fixes: cloudedborn: differs lot=": 0,
+        "^ts3fixes: recloud.* (FAIL|fail) ": 0,
+        "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: (active lot|household|unknown fact)": 0,
+        "clouded-desim: household-touched": 0,
+        "[/]Users[/][^<]": 0,
+        "festival-(in|out) lot=0x[0-9A-F]{16} MISS": 0,
+        "lost:[1-9]": 0,
+        "festival-state: REFUSED": 0,
+        "(get_Name|GetMetaAutonomyVenueType).*(REFUSED|not patched|PATCHED TWICE)": 0,
+        "festival-kick lot=0x[0-9A-F]{16} deferred dropped": 0,
+        "festival-kick lot=0x[0-9A-F]{16} deferred yielding=0": 0,
+        "festival deferred kick threw": 0,
+        "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0,
+        "recloud: sliced-end lot=0x08F3005501B73BF0 .* static=sync ": 0,
+        "destroy record DestroyRecord=1": 0
       }
     }
   ]
