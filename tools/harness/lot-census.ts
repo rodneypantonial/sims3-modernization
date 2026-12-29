@@ -1,6 +1,6 @@
 // "Do most lots cloud now?" (queue clouded-census-1229). Repro commands of repro.ts:
 //   lot_types  : first new game (every lot loaded): home / community / empty per lot id, written for the census job.
-//   cloud_census : second job, born-clouded game: "visitorclear census" once settled and again after playMin of unpaused play.
+//   cloud_census : both jobs (args born:false = the played town of the first job, no born lot expected): "visitorclear census" once settled and again after playMin of unpaused play.
 // Test only, read only (set_speed normal is the one change).   node tools/harness/lot-census.ts --self-check
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -102,7 +102,7 @@ async function play(io: Io): Promise<number> {
 }
 
 /** Settled = the four counts equal in 3 reads 60 s apart while unpaused (born lots stopped paging in), at most settleMaxMin. */
-export async function cloudCensus(io: Io, a: { playMin?: number; settleMaxMin?: number }): Promise<string> {
+export async function cloudCensus(io: Io, a: { playMin?: number; settleMaxMin?: number; born?: false }): Promise<string> {
   const types: Record<string, string> = JSON.parse(readFileSync(io.typesFile, 'utf8'));
   const total = (await ask(io, 'list_lots')).length;
   const t0 = io.now(), max = (a.settleMaxMin ?? 20) * 60000;
@@ -124,7 +124,7 @@ export async function cloudCensus(io: Io, a: { playMin?: number; settleMaxMin?: 
   const end = report('after play', await census(io), total, types);
   end.lines.forEach(io.log);
   const fail = [...first.fail, ...end.fail, ...(sim > simStart ? [] : ['sim clock did not move during the play'])];
-  if (c.born === 0) fail.push('born 0: the skip list of the first job was not used');
+  if (c.born === 0 && a.born !== false) fail.push('born 0: the skip list of the first job was not used');
   if (fail.length) throw new Error(`cloud_census: ${fail.join('; ')}`);
   return end.lines.at(-1)!;
 }
