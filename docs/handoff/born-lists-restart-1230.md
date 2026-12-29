@@ -81,3 +81,6 @@ The stored script-less count is reused in later sessions without comparing mods 
 ## 2026-12-30 (finish agent)
 - The session-only `mark` base now uses the gate's count (`sCbMarkGate`, set by the born and houseboat marks), like the stored count; `sCbMarkNoScript` keeps the keys for the diff.
 - The re-cloud's store moved into `CbEnsureStore` (same try, same order) so bornensure runs it; the injected-ext case now goes through `CslStageEnsure`; added: held lot stays unknown, PagedExt throw.
+- Native (selftest-only.cmd, one line at a time): HEAD green; `clouded-test.h` 3698-3700 and 3710-3712 and 3713 (op 6) all killed by their own assert (7/7). With ed09610912's clouded.cpp (plus a ClDeferAdmit wrapper of its inline lines so it compiles) the test fails at clouded-test.h:3719 (op 6).
+- Under load p5b-test.h:460 and played-test.h:201 (nested out folder) fail; neither is this fix.
+- Not done: Steam and EA 1.69 packages and asi builds, builds.json, queue dry run, gate papers, save-load queue job, test-audit, selftest-all. The queue pins ts3native and ts3fixes `born-lists-restart-1230-ea169`. EA fixes: `TS3_REF_DIR=game-copy/assemblies-ea169`, absolute `TS3_BUILD_DIR`; EA asi: `/DTS3A_TABLE` (.github/workflows/build.yml line 62).
