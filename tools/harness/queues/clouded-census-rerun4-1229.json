@@ -1,11 +1,11 @@
 {
  "note": "Do most lots cloud now? Read the \"SUMMARY first read:\", \"SUMMARY settled:\" and \"SUMMARY after play:\" lines of cvl-census-mark-1229 (played town). PASS needs no lot waiting at the 80 min cap and at least 17 lots clouded (repro census-bp-mark). The r4 ts3fixes package is told from older ones by the born-second-pass skip why= line (same tuning digest and native version string). The born job needs this job's skip list: separate run.",
- "gateBranch": "bugfix/cvl-census-1229",
+ "gateBranch": "bugfix/recloud-frozen-timeout-1229",
  "rewind": "off",
  "rewindReason": "each job starts a new game",
  "independentJobs": false,
  "stopQueueOnFail": true,
- "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
+ "agentPackage": "game-copy/ts3agent.package.cvl-census-r4-1229",
  "regexCases": {
   "^OK   route phases SyncPlans": {
    "match": [
@@ -37,9 +37,9 @@
    ],
    "noMatch": [
     "ts3fixes: cloudedborn: born-second-pass skip lot=0x0908001F397A8970 why=empty lot",
-     "ts3fixes: cloudedborn: born-second-pass recloud lot=0x0908001F397A8970 answer recloud: REFUSED frozen lot cancelled (save)",
-     "ts3fixes: cloudedborn: born-second-pass recloud lot=0x0908001F397A8970 answer recloud: FAIL drop recloud out lot=0x0908001F397A8970 objects=1",
-     "ts3fixes: cloudedborn: born-second-pass recloud lot=0x0908001F397A8970 answer recloud: out"
+    "ts3fixes: cloudedborn: born-second-pass recloud lot=0x0908001F397A8970 answer recloud: REFUSED frozen lot cancelled (save)",
+    "ts3fixes: cloudedborn: born-second-pass recloud lot=0x0908001F397A8970 answer recloud: FAIL drop recloud out lot=0x0908001F397A8970 objects=1",
+    "ts3fixes: cloudedborn: born-second-pass recloud lot=0x0908001F397A8970 answer recloud: out"
    ]
   },
   "visitor-census: lot=0x[0-9A-F]{16} name=\".*\" state=clouded": {
@@ -124,6 +124,51 @@
   }
  },
  "jobs": [
+  {
+   "id": "cvl-census-smoke-1229",
+   "note": "smoke: builds load, mark written, switch read back; stops the queue on FAIL",
+   "asi": "game-copy/ts3native.asi.cvl-census-r4-1229",
+   "iniBase": "game-copy/ts3native.ini.cvl-census-r4-1229",
+   "fixesPackage": "game-copy/ts3fixes.package.cvl-census-r4-1229",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "rewind": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 25,
+   "ini": {
+    "Clouded.Born": 1,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000,
+    "Far.Surface": 1,
+    "RouteJobPhases.SyncPlans": 1,
+    "RouteJobPhases.SyncLinesPerMin": 200,
+    "RouteAsync.LogFallbackCaller": 8
+   },
+   "run": {
+    "repro": "census-bp-smoke"
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "logRequire": {
+    "^ts3native 0[.]36[.]376-followfold1224b ": 1,
+    "^.*cloudedborn: mark world .* lots [1-9]": 1,
+    "^ts3fixes: visitor-clear: switch=True": 1,
+    "^OK   route phases SyncPlans": 1
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "cloudedborn: .* threw": 0,
+    "recloud-auto: round threw": 0,
+    "clouded-desim: household-touched": 0
+   },
+   "recloudAuto": true
+  },
   {
    "id": "cvl-census-mark-1229",
    "note": "job 1: first Bridgeport new game, writes the skip list and the lot types, then the census of this played town",
