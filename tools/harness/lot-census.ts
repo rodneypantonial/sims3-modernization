@@ -85,6 +85,17 @@ export function report(label: string, c: Census, total: number, types: Record<st
   };
 }
 
+/** Lots the born second pass put back in its queue: the last answer was a cancel by time, save or a stale walk, with a retry left (SaveAllCore.SecondRequeue, 3 retries). */
+export function requeued(logText: string): Set<string> {
+  const fails = new Map<string, number>(), out = new Set<string>();
+  for (const m of logText.matchAll(/born-second-pass recloud lot=0x([0-9A-F]{16}) answer (.*)/g)) {
+    const id = BigInt('0x' + m[1]).toString(), failed = /walk stale|cancelled \((frozen-timeout|save)\)/.test(m[2]);
+    if (failed) fails.set(id, (fails.get(id) ?? 0) + 1);
+    if (failed && fails.get(id)! <= 3) out.add(id); else out.delete(id);
+  }
+  return out;
+}
+
 async function census(io: Io): Promise<Census> {
   const start = io.logSize();
   const total = String(await ask(io, 'reflect_call', { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: ['visitorclear census'] }));
@@ -114,7 +125,8 @@ export async function cloudCensus(io: Io, a: { playMin?: number; settleMaxMin?: 
     const key = `${c.eligible}/${c.clouded}/${c.born}/${c.kept}`;
     same = key === prev ? same + 1 : 1; prev = key;
     io.log(`settling ${Math.round((io.now() - t0) / 1000)} s: eligible/clouded/born/kept ${key}, same ${same}/3`);
-    waiting = c.lots.filter(l => l.reason === 'ready' || l.reason === 'wait').length;
+    const again = requeued(io.logFrom(0));
+    waiting = c.lots.filter(l => !l.clouded && (l.reason === 'ready' || l.reason === 'wait' || again.has(l.id))).length;
     if (same >= 3 && c.noReason === 0 && !waiting || io.now() - t0 >= max) break;
     await io.sleep(60000); // selftest-pure-ok: injected clock
   }
@@ -171,5 +183,16 @@ if (process.argv[1]?.endsWith('lot-census.ts') && process.argv.includes('--self-
     assert.equal(out.some(l => l.startsWith('SUMMARY settled:')), clears);
     assert.equal(out.some(l => l.startsWith('SUMMARY NOT SETTLED (cap, 1 lots still waiting):')), !clears);
   }
+  // a cancelled freeze is waiting while a retry is left, final once the 3 retries are used up
+  const ans = (a: string) => 'x cloudedborn: born-second-pass recloud lot=0x0000000000000001 answer recloud: ' + a + '\r\n';
+  const late = ans('REFUSED frozen lot cancelled (frozen-timeout)');
+  for (const [log, waits] of [[late, true], [ans('REFUSED frozen lot cancelled (save)').repeat(3), true], [late.repeat(4), false],
+    [late + ans('out'), false], [ans('REFUSED frozen lot cancelled (household)'), false]] as const) assert.equal(requeued(log).has('1'), waits, log);
+  const out5: string[] = [];
+  let t5 = 0;
+  const io5 = { typesFile, now: () => t5, sleep: async (ms: number) => { t5 += ms; }, logSize: () => 0, log: (l: string) => out5.push(l), logFrom: () => late + line(1, 'kept reason=refused:x'), // selftest-pure-ok: injected clock
+    ag: async (cmd: string) => ({ ok: true, result: cmd === 'list_lots' ? [{}] : cmd === 'time' ? { minutes_total: t5, speed: 'normal' } : cmd === 'dialog_expect' ? {} : 'visitor-census: OK lots=1 clouded=0 born=1 kept=1 no-reason=0' }) } as unknown as Io;
+  await cloudCensus(io5, { playMin: 1, settleMaxMin: 10 });
+  assert.ok(out5.some(l => l.startsWith('SUMMARY NOT SETTLED (cap, 1 lots still waiting):')));
   console.log('lot-census self-check OK');
 }
