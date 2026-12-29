@@ -3202,6 +3202,16 @@ static void ClTripSaved() {
 }
 // born.<save clock>.<list clock>.<loaded clock>.<loaded save's write time>.<exact>.owed (empty: all of it is in the name, which a
 // held file cannot hide). Its save's load follows the list it names, with the limits of the save that was first loaded
+// A list, record or mark is never dated later than the save it belongs to (ClOpenImpl orders them by that time). One written
+// after its save gets the save file's time. g_clSaveAt: set while ClSavePost writes, 0 before the save (the file is older already)
+static ULONGLONG g_clSaveAt, g_clLateAt, g_clLoadAt;  // g_clLoadAt: time of the loaded save at its first open, 0 = not known
+static void ClSetTime(const wchar_t* f, ULONGLONG at) {
+    if (!at) return;
+    const FILETIME ft = {(DWORD)at, (DWORD)(at >> 32)};
+    const HANDLE h = CreateFileW(f, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE || !SetFileTime(h, NULL, NULL, &ft)) Log("clouded: ERROR time of %S not set (error %lu)", ClRel(f), GetLastError());
+    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+}
 static bool ClOweMark() {
     wchar_t d[MAX_PATH], m[MAX_PATH];
     if (!ClDir(d)) return false;
@@ -3211,6 +3221,7 @@ static bool ClOweMark() {
         Log("clouded: ERROR owed list mark not written (error %lu)", GetLastError());
         return false;
     }
+    ClSetTime(m, g_clSaveAt);
     return true;
 }
 // a list or mark that a save that reached the disk could not write: written again at the next save, at quit and on carry op 36
@@ -3221,6 +3232,7 @@ static DWORD g_clPendLen, g_clLateLen;
 static int ClLate() {  // 0 nothing waits, 1 written now, -1 still failing
     if (!g_clLatePath[0]) return 0;
     if (!ClWriteAll(g_clLatePath, g_clLateBuf, g_clLateLen)) return -1;
+    ClSetTime(g_clLatePath, g_clLateAt);
     Log("clouded: late write done %S", ClRel(g_clLatePath));
     if (g_clLateRec[0]) DeleteFileW(g_clLateRec), ClLedger(true);
     g_clLatePath[0] = 0;
@@ -3249,7 +3261,10 @@ static int ClManifestPrepare() {
     wchar_t dir[MAX_PATH], pend[MAX_PATH], txt[MAX_PATH];
     // a save with no empty born lot still writes a 0-lot manifest when the ledger lists this game, so its load never falls back
     // to an older manifest naming lots filled since
-    if (!n && (!ClDir(dir) || !ClLedger(false))) return g_clPend = 0;
+    // Also when this clock has a record: without a newer list of its own, a load of this save would take that older save's record
+    wchar_t old[MAX_PATH] = L"";
+    if (!n && ClDir(dir)) ClRecPath(dir, g_clTicks, old);
+    if (!n && (!old[0] || (!ClLedger(false) && GetFileAttributesW(old) == INVALID_FILE_ATTRIBUTES))) return g_clPend = 0;
     if (n && !ClDir(dir)) return -1;
     char* const buf = g_clPendBuf;
     const int len = ClFormat(buf, sizeof g_clPendBuf, g_clGuid, g_clTicks, g_clSrcSize, g_clSrcTime, g_clSrc[0] ? g_clSrc : L"-", keep, n);
@@ -3262,9 +3277,11 @@ static int ClManifestPrepare() {
         ClRecPath(dir, g_clTicks, rec);
         // mutant: ["a failed list write leaves no record", "!ClWriteAll(rec, buf, (DWORD)len, true)", "false"]
         if (len > 0 && !ClWriteAll(rec, buf, (DWORD)len, true)) Log("clouded: ERROR nor its record (error %lu)", GetLastError());
+        else if (len > 0) ClSetTime(rec, g_clSaveAt);  // the second try, after the save: dated with it, else a load passes it over
         if (len > 0) g_clPendLen = (DWORD)len;
         return -1;
     }
+    ClSetTime(pend, g_clSaveAt);
     g_clPendN = n;
     return g_clPend = 1;
 }
@@ -3281,7 +3298,7 @@ static int ClManifestWrite() {
         wchar_t d[MAX_PATH];
         if (ClDir(d)) {
             _snwprintf_s(g_clLatePath, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.%016I64x.%016I64x.%016I64x.%d.owed", d, g_clTicks, g_clOwedList, g_clOweClock, g_clOweAt, g_clOweExact ? 1 : 0);
-            g_clLateLen = 0, g_clLateRec[0] = 0;
+            g_clLateLen = 0, g_clLateRec[0] = 0, g_clLateAt = g_clSaveAt;
         }
         return -1;
     }
@@ -3290,6 +3307,7 @@ static int ClManifestWrite() {
         if (g_clPend < 0 && g_clPendLen && ClDir(d)) {  // the save is on disk: its list is written again later
             ClPendPath(d, p, g_clLatePath), ClRecPath(d, g_clTicks, g_clLateRec);
             memcpy(g_clLateBuf, g_clPendBuf, g_clLateLen = g_clPendLen);
+            g_clLateAt = g_clSaveAt;
         }
         return ClPendDrop(), g_clPend;
     }
@@ -3418,12 +3436,14 @@ static void ClSavePost(DWORD result, const wchar_t* nhd) {
         } __except (ClFault(GetExceptionInformation())) {
             g_rkSaveLotN = 0;
         }
+        g_clSaveAt = nhd ? ClPageTime(nhd) : 0;
         n = commit && g_clGuid ? ClManifestWrite() : 0;
         if (commit) g_clPendRes = n < 0 ? -2 : 1;
         if (result == 0 && g_clSaveLoad) ClDeferWrite(nhd);
     } __except (ClFault(GetExceptionInformation())) {
         n = -99;
     }
+    g_clSaveAt = 0;
     g_clPend = 0;
     g_clStageN = -1;  // this save's rows only, also after a fault
     if (n || g_clSetN) Log("clouded: born manifest-%s lots=%d result=%lu clock=%016I64x", n < 0 ? "fail" : !commit ? "skip" : "written", n, result, g_clTicks);
@@ -3518,6 +3538,7 @@ static int ClOpenImpl() {
     wchar_t pend[MAX_PATH];
     // a re-read (op 32) keeps the first load's limits: the save file may have been written over since
     ULONGLONG saveT = g_clAgain ? g_clOweAt : g_clOpenNhd[0] ? ClPageTime(g_clOpenNhd) : 0;  // before ClPendTake uses the name up
+    if (!g_clAgain) g_clLoadAt = saveT;
     g_clStaleClock = g_clAgain ? g_clOweClock : g_clTicks;
     const bool readPend = ClPendTake(dir, pend);
     bool any = readPend, exact = readPend;
@@ -3532,28 +3553,31 @@ static int ClOpenImpl() {
         } while (FindNextFileW(h, &d));
         FindClose(h);
     }
-    // a .owed of this clock (ClOweMark): a save made while that list could not be read. Newer than this clock's own list, it
-    // wins. The limits and the exact flag are those of the save first loaded then, not of the save made since
+    // THE choice of what speaks for this clock: its own list (.txt, or the .pending taken above), its .unwritten record or a
+    // .owed mark (ClOweMark). Each is dated no later than its own save (ClSetTime). Rule: those not newer than the loaded save
+    // come before newer ones, then the newest wins; at equal times record, mark, list. Unknown save time: the newest.
+    // Newer ones still count when nothing else is there: no source is passed over in favour of no lots.
+    auto rank = [](ULONGLONG at) -> ULONGLONG { return at && (!g_clLoadAt || at <= g_clLoadAt) ? at | 1ull << 63 : at; };
     ClU64 owed = 0, oClock = 0, oAt = 0, o[4];
     int oExact = 0, ex = 0;
     ULONGLONG owedAt = 0;
     _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, g_clTicks);
-    const ULONGLONG ownAt = ClPageTime(f);
+    const ULONGLONG ownAt = ClPageTime(readPend ? pend : f);
     _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.*.owed", dir, g_clTicks);
     h = FindFirstFileW(pat, &d);
     if (h != INVALID_HANDLE_VALUE) {
         do {
             const ULONGLONG w = (ULONGLONG)d.ftLastWriteTime.dwHighDateTime << 32 | d.ftLastWriteTime.dwLowDateTime;
-            if (wcslen(d.cFileName) == 79 && swscanf_s(d.cFileName + 22, L"%16I64x.%16I64x.%16I64x.%d", &o[0], &o[1], &o[2], &ex) == 4 && w >= ownAt && w >= owedAt)
+            if (wcslen(d.cFileName) == 79 && swscanf_s(d.cFileName + 22, L"%16I64x.%16I64x.%16I64x.%d", &o[0], &o[1], &o[2], &ex) == 4 && rank(w) >= rank(owedAt))
                 owed = o[0], oClock = o[1], oAt = o[2], oExact = ex, owedAt = w;
         } while (FindNextFileW(h, &d));
         FindClose(h);
     }
-    // a list that could not be written under its own name (ClManifestPrepare): this save's own, if the save is not older
     wchar_t rec[MAX_PATH];
     ClRecPath(dir, g_clTicks, rec);
     const ULONGLONG recAt = ClPageTime(rec);
-    const bool useRec = !owed && !readPend && recAt && saveT && recAt <= saveT;
+    const bool useRec = recAt && rank(recAt) >= rank(ownAt) && rank(recAt) >= rank(owedAt);
+    if (useRec || rank(owedAt) < rank(ownAt)) owed = 0;
     if (useRec) any = exact = true;
     if (owed) any = true, exact = oExact != 0, saveT = oAt, g_clStaleClock = oClock;
     if (!any) {
@@ -3567,8 +3591,8 @@ static int ClOpenImpl() {
     // mutant: ["the owed list is not followed", "owed ? owed : ClUse", "ClUse"]
     const ClU64 use = owed ? owed : ClUse(g_clTicks, exact, best, newest);
     g_clUse = use;
-    if (readPend && !owed) wcscpy_s(f, pend);
-    else if (useRec) wcscpy_s(f, rec);
+    if (useRec) wcscpy_s(f, rec);
+    else if (readPend && !owed) wcscpy_s(f, pend);
     else ClListPath(dir, use, f);
     DWORD n = 0;
     u8* p = use ? ClReadHeld(f, &n) : NULL;
