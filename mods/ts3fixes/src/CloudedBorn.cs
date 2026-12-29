@@ -2920,9 +2920,9 @@ namespace Ts3Fixes
             FpoDirtyPoll(); FpoSpawnReplay();   // docs/399 S5: Build/Buy / Edit Town marks the active lot dirty
             SpiModeGate();   // docs/384 §6: travel, CAS, Buy / Build: a loading lot finishes now
             if (GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
-            try { SbSweep(System.Environment.TickCount); } catch (Exception) { }   // audit F2
+            try { SbSweep(System.Environment.TickCount); } catch (Exception) { }   // audit F2; selftest-pure-ok: compiled out of the PURE check, cloudedlistowed cuts only the owed list block
             try { ThFallback(); } catch (Exception) { }   // CloudedTravelHoldTraveler.cs
-            try { SbHeldStep(System.Environment.TickCount); SbOweStep(); } catch (Exception x) { ShortcutLog("save-barrier: owed save threw " + x.GetType().Name); }
+            try { SbHeldStep(System.Environment.TickCount); SbOweStep(); } catch (Exception x) { ShortcutLog("save-barrier: owed save threw " + x.GetType().Name); } // selftest-pure-ok: compiled out of the PURE check, cloudedlistowed cuts only the owed list block
             if (GameStates.IsTravelling)
             {   // first visit without a base camp: Edit Town opens before the arrival ends. Page-ins only, their checks run after the arrival
                 if (n > 0 && !sSaveBarrier && GameStates.IsEditTownState) { CbClock(); CbPageAll("edit town", false, null); }
