@@ -775,6 +775,31 @@ static void TestClPend() {
             g_heldSpent = 0;
 #endif
         }
+        // g) two saves at one game clock (paused: save, view the lot, Save As): each save loads its own list
+        {
+            wchar_t as[MAX_PATH];
+            _snwprintf_s(as, MAX_PATH, _TRUNCATE, L"%s.saveas", nhd);
+            start();
+            {
+                ClLot r = {};
+                r.id = L2, r.count = 7, r.flags = CL_PAGED, r.gen = 3;
+                char b[600];
+                const int len = ClFormat(b, sizeof b, g_clGuid, g_clTicks, 1, 1, L"C:\\none\\Pend Test.world", &r, 1);
+                assert(len > 0 && ClWriteAll(txt, b, (DWORD)len) && ClWriteAll(p3, "p", 1));
+            }
+            CK("g", load() == 1 && save(0) == 0 && rows(txt) == 1);  // the first save lists the lot
+            Sleep(50), g_clSetN = 0, wcscpy_s(to, as);
+            CK("g", save(0) == 0 && rows(txt) == 0);  // viewed: the Save As list has no clouded lot
+            ClPruneRun(dir, g_clSet, g_clSetN, true, &hash);
+            CK("g", there(p3));
+            quit(), wcscpy_s(g_clOpenNhd, nhd);
+            CK("g first save", load() == 1 && has(L2));
+            quit(), wcscpy_s(g_clOpenNhd, as);
+            CK("g save as", load() == 0 && !has(L2));
+            quit(), g_clOpenNhd[0] = 0;
+            CK("g unknown save time", load() == 0 && !has(L2));
+            DeleteFileW(as);
+        }
         printf("clouded-test lost-lots: %d failed checks\n", fails), fflush(stdout);
 #ifndef CLT_OLD
         assert(!fails);
