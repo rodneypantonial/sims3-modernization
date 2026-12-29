@@ -9,3 +9,8 @@
 - Start: `node tools/harness/chain.ts start cvl-census-r4-1229 --stop-on-fail C:/ts3wt/recloud-frozen-timeout:tools/harness/queues/clouded-census-rerun4-1229.json`
 - Not run: selftest-all, gate-check, native selftest (no native or mod source change since abf8c545aa), game.
 - Background runs left alive: none.
+
+## Open: gate row test-audit will FAIL (save-matrix)
+- `test-audit.ts --at gate` rule 25: the branch diff against master touches `CloudedSaveAll.cs` and `DesimSave.cs`, and no queue of this branch has a `saveMatrix` job.
+- A waiver in the census queue does not reach the gate (gate-check passes only queues containing `"saveMatrix"`).
+- To decide: add a matrix queue on the r4 builds (model: `clouding-savematrix-steam-1228.json` on merge/clouding-release-1228, about 10 + 45 min; its newer save-matrix.ts commits up to b9c4107903 are not on this branch), or take the matrix from the merged clouding build and waive it.
