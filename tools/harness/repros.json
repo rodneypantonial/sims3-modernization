@@ -487650,9 +487650,9 @@
     },
     "bug": "docs/512 §6: after a deferred age-up done at instantiation the aging alarm stays armed and ages the Sim again; a new Elder dies",
     "fix": "ts3fixes AgeUpAbort.cs: ageupabort (default on) cancels the alarm, counters 9875 cancelled / 9876 failed",
-    "save": "AgeUpAlarm-BP-v037",
+    "save": "Baseline-SV",
     "keepFrom": "ageup-alarm-1226",
-    "note": "New game process on the save of ageup-alarm-save; hollow without its kept ids. Reads the same two Sims right after the load and again after one game day (past the 00:06 day pass). A just-aged Sim is not due, so EA arms no alarm then: none is expected. A Sim no household holds any more stops the read (no Sim for id). Membership in AgingManager's list is not readable.",
+    "note": "quitsimreset on: trip to France and back, save, reload; no Sim id lost or doubled after the return and after the reload (sim_census). EA, 2026-12-29: Sunset Valley, because EA BP stalled after travel home (2026-11-24). PASS = home, live mode, clock at Normal.",
     "expect": "same age, handle=invalid alarms=0 after the reload; after a day the same, and not old enough",
     "steps": [
       {
@@ -487768,6 +487768,32 @@
         "note": "young: after the day pass"
       },
       {
+        "cmd": "sim_census",
+        "args": {
+          "mark": true
+        },
+        "mustMatch": "^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]",
+        "note": "remember every Sim id before the trip"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "mustMatch": "\"quitsimreset\": ?[Tt]rue",
+        "note": "switch read back"
+      },
+      {
+        "cmd": "sim_census",
+        "args": {},
+        "mustMatch": "^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]",
+        "note": "after the return"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "mustMatch": "\"quitsimreset\": ?[Tt]rue",
+        "note": "switch read back"
+      },
+      {
         "cmd": "aging_alarm",
         "max": 400,
         "args": {
@@ -487776,6 +487802,18 @@
         "waitS": 1,
         "mustMatch": "\"age\":\"{{adultAge}}\",\"state\":\"handle=invalid alarms=0 (?!.*unreadable)oldEnough=False ",
         "note": "adult: after the day pass"
+      },
+      {
+        "cmd": "sim_census",
+        "args": {},
+        "mustMatch": "^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]",
+        "note": "after the reload"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "mustMatch": "\"quitsimreset\": ?[Tt]rue",
+        "note": "switch read back"
       }
     ],
     "cleanup": []

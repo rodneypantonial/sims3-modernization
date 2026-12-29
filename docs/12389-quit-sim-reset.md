@@ -54,3 +54,17 @@ EA evidence so far (queue `quit-sim-reset-ea-1228`, 2026-12-28): the off arm log
 - A failed or unreadable state read keeps EA's reset but is never logged: `state` stays -1 and `QsrLogs` drops the line (`HrResetHook.PutHook` in `HiddenRoomSpawn.cs`).
 - `UIManager.TaskCount > 0` also counts EA's own quit tasks, so the skip may never happen on the quit path (`QsrSaving`). Not measured for state 6.
 - Known risk kept: a save first requested after a skip (by a mod or a late request) would save unplaced Sims (`PutHook`).
+
+## Safety queue `quit-sim-reset-ea-safety-1229` (EA 1.69, 2026-12-29, NOT RUN)
+- Save and quit, off and on (state 6, one forced reset): the rerun1 pair on the EA pins, new save names `QsrQuit1229Off` / `QsrQuit1229On` (rerun1 reused `V035Final3-smoke`, an existing scratch save).
+- Travel with the switch on: `quit-sim-reset-travel` on `Baseline-SV` (EA Bridgeport stalled after travel home on 2026-11-24), France and back, save `QsrTravel1229`, reload. `sim_census` marks all Sim ids before the trip; missing 0 and dupes 0 after the return and after the reload, which covers the active household. `quitsimreset` is read back after each step.
+
+### Pre-mortem
+| What can go wrong | How it shows |
+|---|---|
+| No Sim reset during travel | no `state=9 ... why=state` line: FAIL, the job proves nothing |
+| An NPC is culled during the trip (not the switch) | `missing` above 0: FAIL, needs an off run to attribute |
+| The census list is lost on the world change | `marked` 0: FAIL, never a false pass |
+| `savefail_ours` above 0, as in the 2026-12-28 travel job | FAIL: a finding to attribute before any default change |
+
+Static review: test and queue files only, no product code changes.
