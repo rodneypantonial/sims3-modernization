@@ -1,7 +1,7 @@
 {
   "note": "quit-freeze-measure-ea (docs/handoff/quit-freeze-repro-1228.md), EA 1.69, measurement, NOT RUN. FAILs only on an unfinished cycle, a script error or missing log lines.",
   "gateBranch": "test/quit-freeze-repro-1228",
-  "agentPackage": "game-copy/ts3agent.package.quit-sim-reset-1228d-ea169",
+  "agentPackage": "game-copy/ts3agent.package.quit-freeze-repro-1228-ea169",
   "edition": "ea",
   "rewind": "off",
   "rewindReason": "save and reload cycles in one process",
@@ -78,7 +78,7 @@
         "StallWatch.KeepNoSim": 1,
         "StallWatch.StackKB": 1024
       },
-      "pinReason": "asi, ini: released v0.3.7 EA set v037-ea-smoke-1228-ea169; ts3fixes, ts3agent: this branch (docs/data/builds.json)."
+      "pinReason": "asi, ini: released v0.3.7 EA set v037-ea-smoke-1228-ea169; ts3fixes: bugfix/quit-sim-reset-ea-1228; ts3agent: this branch (docs/data/builds.json)."
     }
   ]
 }
