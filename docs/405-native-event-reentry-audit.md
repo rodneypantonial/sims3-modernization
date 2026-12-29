@@ -731,3 +731,4 @@ Draft queue needs a package from this branch merged with `bugfix/stereo-keep-122
 - No lot can be put out again after the save (visitor, reservation): the job fails by name, not hollow.
 - Only the reload case re-clouds; the other cases still save with the lot already paged in.
 - The clouded lot's objects are not compared after reload (open).
+- Also (triage of chain142): `recloudFirst` counted a re-cloud still running at 180 s as refused and asked another lot, so a late success was lost. Now waits 600 s, and a job still running then fails the case with no further lot asked (self-check added). Job timeout 40 min still covers it.
