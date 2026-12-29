@@ -4,6 +4,9 @@
 //   node tools/report.ts --self-check
 // The mod adds --file and --agent to the agent's call. Without them nothing is written and the agent is told to report in its final
 // message (the normal notification). A field over its cap is cut in the line, the whole report then goes to a text file named in `full`.
+// mutant: ["open decision not urgent", "? 'question' : ''", "? '' : ''"]
+// mutant: ["bad status accepted", "if (!['ok', 'fail', 'partial'].includes(f.status ?? '')) throw", "if (false) throw"]
+// mutant: ["field cap off", "t.length > n ?", "false ?"]
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { spawn, spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
