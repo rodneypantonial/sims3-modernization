@@ -236,7 +236,7 @@ static bool ClStaleHold(ClU64 id) {
     s.until = until;
     if (now < until) return true;
     s.wait = false, s.found = 3;
-    ClOlderAt(dir, g_clSet[at], 0, g_clStaleTicks);  // its page-in filters what moved to other lots since
+    if (g_clSet[at].flags & CL_PAGED) ClOlderAt(dir, g_clSet[at], 0, g_clStaleTicks);  // its page-in filters what moved to other lots since
     Log("clouded: ERROR stale list: lot=0x%016I64X gen=%lu still locked after %lu s: the older page loads, the newer one is kept", id, was.gen, CL_STALE_HOLD_MS / 1000);
     return false;
 }
@@ -244,7 +244,7 @@ static void ClStaleCarry(const wchar_t* dir, const ClLot* rows, int n) {  // a s
     for (int i = 0; i < g_clStaleN && g_clTicks; i++) {
         const ClStaleLot& s = g_clStale[i];
         const int at = ClFind(rows, n, s.id);
-        if (at < 0 || !(rows[at].flags & CL_PAGED) || rows[at].gen >= s.gen) continue;
+        if (at < 0 || ((rows[at].flags & CL_PAGED) && rows[at].gen >= s.gen)) continue;  // a born row waits for the page too
         wchar_t name[40], f[MAX_PATH];
         ClPageName(name, 40, s.id, s.gen);
         _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s.retry", dir, name);

@@ -2578,6 +2578,8 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     const bool def = (g_clSet[k].defer & CL_SLDEF) != 0;  // docs/370 §10.1: deferred on a save load
     if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || (!CL_RB(wm + 0x41) && !(def && g_clInLoad))) return -3;
     if (CL_RB(wm + 0x45)) return -3;  // a save is being written
+    // before refill / paged: the hold may swap a born row for the newest page's, or must keep its world-file load waiting
+    if (!def && !sw.id && ClStaleHold(id)) return -8;  // the newest page is locked: only this lot waits, ts3fixes asks again
     const bool refill = !def && (g_clSet[k].flags & CL_REFILL) != 0, paged = !def && (g_clSet[k].flags & CL_PAGED) != 0;
     // docs/395: a deferred row reads the snapshot (wait for its copy); a page file may still be held for its flush (EA's open
     // must not meet the worker's write handle)
@@ -2585,7 +2587,6 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
         if (!CoDrain("deferred page-in", true) && g_coSnapLeft > 0 && !g_clInLoad) return -8;  // load-now: its reader is gone after the load
     } else if (def) CoPoll();  // a finished copy not applied yet sets g_clDefFrom now
     if (paged && !CoPageReady(id)) return -8;
-    if (paged && !sw.id && ClStaleHold(id)) return -8;  // the newest page is locked: only this lot waits, ts3fixes asks again
     const wchar_t* from = ClPageFrom(def);
     wchar_t page[MAX_PATH];
     const LONGLONG tOpen = ClQpc();  // docs/384 §7: page check (read, CRC) + package open
