@@ -131,6 +131,17 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kBoardGems value="True" />
+    <kSparWinKeep value="True" />
+    <kSparWatchEnd value="True" />
+    <kSparPregnant value="True" />
+    <kBoardWatch value="True" />
+    <kDummyTrainers value="True" />
+    <kDummyCancel value="True" />
+    <kZenFocusKeep value="True" />
+    <kGiAge value="True" />
+    <kCatacombSafe value="True" />
+    <kToyPlayRate value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
