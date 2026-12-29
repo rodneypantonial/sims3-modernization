@@ -25,9 +25,8 @@ Design (needs a sidecar format change, so not built):
 - Lists written before this stay unknown until the world is marked again.
 - Tests: native parse round trip, missing row, stale world version; bornensure for the order.
 
-## Left to do (agent stopped at its context limit, 2026-12-30)
+## Step 1 finished (2026-12-30), not run in game
 
-- Lane suites: all `tools/selftest/*/run.ts` that name `CloudedBorn.cs` (only bornreview is confirmed green).
-- Build ts3fixes: Steam 1.67 = `node tools/setup/build-fixes.ts` with its default refs; EA 1.69 = `TS3_REF_DIR=game-copy/assemblies-ea169`, absolute `TS3_BUILD_DIR`. Register with lineage `clouding-release`, repin. The asi did not change.
-- Write `tools/harness/queues/stereo-keep-rerun3-1230-ea.json`: stereo-kept (first), stereo-due, stereo-takeout-capped-ringoff, stereo-kept-off; each `logRequire` `^ts3fixes: cloudedborn: mark lists kept n=[1-9]` and `logForbid` `cloudedborn: ensure-held .*via=none`; dry-run, test-audit gate mode with base 90ce382b7553992bed774a3dc53fe87c1bc114fc.
-- `tools/harness/queues/stereo-keep-ab-1230-ea.json` is untracked and not needed; a delete hook refused removing it.
+- 61 selftest suites that name `CloudedBorn.cs`: 60 exit 0. `householdexempt` fails on three unlisted scope sites in `CloudedRecloud.cs` ("walk: waiting", `RcGenSim`, `sWsHold`); that file and `sites.json` are unchanged by 7179e1350c, so the failure is older. Not fixed.
+- `ts3fixes.package.stereo-keep-1230-ea169` (33935923) and `-steam167` (4af51c4b) from 7179e1350c; asi and agent stay 1229c.
+- Queues `stereo-keep-rerun3-1230-ea` and `stereo-keep-savematrix-rerun2-1230-ea`: dry run and test-audit gate exit 0.
