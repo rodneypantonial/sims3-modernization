@@ -22,3 +22,9 @@ Open self-check failures after the merge (fix before the gate):
 - `waitinglocals`: `Ts3Fixes.Fixes+BHhCleanupHook::CleanupHook()` has a local `HdTown` (from `bugfix/hhnull-early-1230`): fix, or a line with a proof in `waiting-hooks.txt`.
 - `oldframes`: unused allow lines `CbTask.Simulate@v0.3.5`, `@v0.3.6`, `@v0.3.7` (release side).
 - `hookbodies`: `CbVenueTypeHook.UpdateHook` differs from v0.3.5, released body not kept (release side).
+
+## Three failing selftest suites (2026-12-30)
+- Fixed: waitinglocals (HdClean helper), hookbodies (UpdateHook_v037), oldframes (3 stale CbTask.Simulate lines removed).
+- ts3fixes compiled for EA 1.69 and Steam. CleanupHook change not yet run in a game: needs one household-cleanup job on this build.
+- Not run: suite mutants (hookbodies/run.ts, oldframes/run.ts, old-frames.ts, waiting-hook-locals.ts, waiting-hook-sleep.ts; tools unchanged, run at the fold).
+- Gate hole (not changed): tools/selftest-lock.ts:181-185 picks checks by file names in the check source; waitinglocals/run.ts names no ts3fixes source it reads by readdirSync, so a change to Batch588Logic.cs does not select it.
