@@ -97,3 +97,6 @@ So the fix alone will likely not give 20 clean runs.
 - Product: `FpoFCancel` / `FpoFirst` (CloudedFrozenPageOut.cs) are managed, on the sim thread, with no lock or timeout
   (read). No product race of this shape.
 - Run 6's rename error 5 lines are TestSaveSlim case 7, printed by every run: not the trigger.
+- Run 22 (SIGTERM 600 s): last line is TestStallWatch's and stdout is unbuffered, so it was in TestModTime or in
+  TestClouded before the "clouded cache random" line (read). Hang or slow: unknown, no line prints between (inferred:
+  slow walk or a wait in that span). Next step: stamp each line with seconds, or loop `selftest.exe --clouded`.
