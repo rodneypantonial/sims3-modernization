@@ -502,9 +502,9 @@ ${copy === null ? `3. There is no ${statusName} to update.` : copy
       : `Update ${statusName} in the repo root briefly with Edit, never Write: correct outdated facts in place and leave every other line as it is.`} Its full old text is already kept in ${copy}.`
     : `3. Do not change ${statusName}: no copy of it could be saved.`}
 No secrets in any file. Then answer with the one word READY.
-${isHard
-    ? 'If you asked the user something and they have not answered yet, write that question word for word under "## Open questions", with its options: it is shown again after the clear. Still answer READY.'
-    : 'But if you asked the user something and they have not answered yet, do none of this and answer HOLD and the open question instead.'}`
+If you asked the user something and they have not answered yet, write that question word for word under "## Open questions", with its options, and also into the questions file of this terminal if the start note named one: it is shown again after the clear. Still answer READY.${isHard
+    ? ''
+    : '\nOnly if a step that cannot be undone is half done and this conversation must finish it: do none of this and answer HOLD and that step instead. An open question is no reason for HOLD.'}`
   $.prompt.submit({ text }).catch((err: unknown) => {
     if (phase === 'asked') fail($, `the handoff request was refused (${String(err).slice(0, 120)})`)
   })
@@ -617,13 +617,13 @@ async function clear($: any) {
     await persist($) // under the new session id first
     await persist($, oldSession)
     await addHeld($)
-    if (isHard) questions = openQuestions(await read($, p.live))
+    questions = openQuestions(await read($, p.live))
   } catch (err) {
     tell($, `the files after the clear could not be written (${String(err).slice(0, 120)}). Kept messages are still sent.`)
   }
   if (questions) $.ui.log(`auto-clear: still open from before the clear:\n${questions}`)
   isOwnPrompt = true
-  $.command.run({ command: 'handoff', args: `Automatic clear (${marker}). Read ${p.live} first: it is the newest handoff.${archive && ` It was shortened; the full first version: ${archive}.`} The old conversation: claude --resume ${oldSession}${questions && `\nAsk the user these open questions again at the end of your answer, word for word:\n${questions}`}` })
+  $.command.run({ command: 'handoff', args: `Automatic clear (${marker}). Read ${p.live} first: it is the newest handoff.${archive && ` It was shortened; the full first version: ${archive}.`} The old conversation: claude --resume ${oldSession}${questions && `\nAsk the user these open questions again at the end of your answer, word for word; one that is in the numbered batch of the start note only there, not twice:\n${questions}`}` })
     .catch((err: unknown) => lost($, String(err).slice(0, 120)))
 }
 function lost($: any, why: string, result: 'fail' | 'unknown' = 'fail') {
@@ -974,9 +974,9 @@ export const register: Register = on => {
       else if (e.reason !== 'answer') fail($, `the handoff turn ended with ${e.reason}`)
       else if (isHard && !/\bREADY\b/.test(e.answer)) fail($, 'the handoff turn did not answer READY')
       else if (!isHard && /\bHOLD\b/.test(e.answer)) {
-        reset($, limits.retryMs, 'postponed', 'a question to the user is open')
+        reset($, limits.retryMs, 'postponed', 'a step that cannot be undone is half done')
         seqAtHold = seq
-        tell($, 'not cleared: a question to you is still open. Answer it first.')
+        tell($, `not cleared: a step that cannot be undone is half done. Will try again later. ${e.answer.replace(/\s+/g, ' ').slice(0, 200)}`)
       } else if (seq !== seqAtAsk) inUse($) // a message came into the handoff turn: it may not be in the file
       else {
         const big = await tooBig($)

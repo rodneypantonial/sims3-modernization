@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import { isSameDraft } from '../hooks/auto-clear'
 
 // At the hard limit: one clear after READY without the countdown, and nothing that came in between is lost.
-async function play($: any, on: any, o: { tokens?: number; noDisk?: boolean; during?: (x: any) => Promise<unknown>; after?: (x: any) => Promise<unknown>; questions?: string; left?: string; reason?: string }) {
+async function play($: any, on: any, o: { tokens?: number; noDisk?: boolean; during?: (x: any) => Promise<unknown>; after?: (x: any) => Promise<unknown>; questions?: string; left?: string; reason?: string; answer?: string }) {
   const clock = mock.clock(on)
   mock.store(on)
   mock.env(on, {})
@@ -62,7 +62,7 @@ async function play($: any, on: any, o: { tokens?: number; noDisk?: boolean; dur
   files.set('/p/memory/handoff-live.md', `${/auto-clear s1 \w+/.exec(ask)![0]}\n\n## Loops\nnone\n\n## Agents\nnone\n\n## Open questions\n${o.questions ?? 'none'}\n\n## Half-done\nnone\n\n## Dead ends\nnone\n\n## Next\nwait\n`)
   await $.classic.Stop({ stop_hook_active: false, session_crons: [], background_tasks: [] })
   saved()
-  await $.turn.complete({ turnId: 't2', reason: o.reason ?? 'answer', answer: 'READY' })
+  await $.turn.complete({ turnId: 't2', reason: o.reason ?? 'answer', answer: o.answer ?? 'READY' })
   await o.after?.(x)
   await clock.advance(3000)
   if (x.clears) {
@@ -113,6 +113,15 @@ test('a half-typed prompt holds the clear', slow, async ($: any, on: any) => {
 test('an open question is asked again; the status command does not postpone', slow, async ($: any, on: any) => {
   const x = await play($, on, { questions: 'Tea or coffee?', after: x => x.$.command.run({ command: 'auto-clear', args: 'status', origin: { kind: 'composer' } }) })
   expect([x.clears, x.args.includes('Tea or coffee?')]).toEqual([1, true])
+})
+test('below the hard limit an open question does not hold the clear and is asked again', { timeoutMs: 100_000 }, async ($: any, on: any) => {
+  const x = await play($, on, { tokens: 150_000, questions: 'Tea or coffee?', after: async x => { await x.wait(1000); await x.wait(31_000) } })
+  expect([x.clears, x.args.includes('Tea or coffee?')]).toEqual([1, true])
+  expect(/questions file of this terminal[^\n]*Still answer READY\.\n[^\n]*cannot be undone[^\n]*HOLD/.test(x.sent[0].text)).toBe(true)
+})
+test('below the hard limit HOLD for a half-done step holds the clear', { timeoutMs: 100_000 }, async ($: any, on: any) => {
+  const x = await play($, on, { tokens: 150_000, answer: 'HOLD: the push is half done', after: async x => { await x.wait(1000); await x.wait(31_000) } })
+  expect([x.clears, x.files.get('/p/auto-clear/attempts.json')!.includes('half done')]).toEqual([0, true])
 })
 test('the /ac alias answers like /auto-clear: the status command does not postpone', slow, async ($: any, on: any) => {
   const x = await play($, on, { questions: 'Tea or coffee?', after: x => x.$.command.run({ command: 'ac', args: 'status', origin: { kind: 'composer' } }) })
