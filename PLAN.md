@@ -1405,7 +1405,7 @@ Downloads: public pages directly; MTS downloads that need login only through Rod
 
 ## Lane bodiless-sim-keep-1224 (2026-12-24): lost-Sim list built, not run
 
-- 2026-12-29 lane cvl-townie-lost-1229 (bugfix/cvl-townie-lost-1229): visited-lots rerun4 hollow twice; test-only fixes written, not built; rerun5 pending (docs/handoff/cvl-townie-lost-1229.md).
+- 2026-12-29 lane cvl-townie-lost-1229 (bugfix/cvl-townie-lost-1229): visited-lots rerun4 hollow twice; test steps and a product fix (lost body after the return, ab47291220) built (ts3fixes.package.cvl-townie-lost-1229b); rerun5 pending (docs/handoff/cvl-townie-lost-1229.md).
 
 Switch `lostsimkeep` (ON): a Sim the save still has no body for is noted (sidecar file, nothing in the save) and rebuilt on a later load. Builds `*.bodiless-sim-keep-1224-steam167`, queue `lostsim-census-smoke-1224` (reload, travel, save matrix) not armed. Open: rebuild has no clouded-lot test, no game run. Details: `docs/1057-lost-sim-list.md`.
 
