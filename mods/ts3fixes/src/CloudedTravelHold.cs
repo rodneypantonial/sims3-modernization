@@ -160,9 +160,13 @@ namespace Ts3Fixes
             catch (Exception x) { ThLog("STUCK " + why + " threw " + x.GetType().Name + ": " + x.Message); return true; }
         }
 
+        // the hold's own task was reset: its waiter goes on as from a stuck hold (no urn without its data; the trip's own save pages in)
+        static void ThCut() { sThOk = true; BuUnmark(); ThLog("STUCK: the hold task was reset, goes anyway"); ThLotNotice(); }
+
         static void ThTask()
         {
             try { sThOk = ThTry("travel"); }
+            catch (Sims3.SimIFace.ResetException) { ThCut(); throw; }
             finally { sThBusy = false; }
         }
 

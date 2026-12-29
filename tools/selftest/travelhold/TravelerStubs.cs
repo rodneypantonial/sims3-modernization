@@ -78,6 +78,7 @@ namespace Ts3Fixes
         static bool ThHomeHold() { return Held(); }
         static bool DsSelect(Sim s) { if (!sSelects) return false; if (sSelectFails > 0) { sSelectFails--; return false; } Household.ActiveHousehold = s.Home; return true; }
         static void SaveFreeze(string why) { sFreeze++; sSaveBarrier = true; }
+        static void ThCut() { }
         static void SaveThaw() { sThaw++; sSaveBarrier = false; }
         static bool SbBusy() { return false; }
         static bool ThAttempt() { return true; }

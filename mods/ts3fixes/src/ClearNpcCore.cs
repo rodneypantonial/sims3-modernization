@@ -96,6 +96,9 @@ namespace Ts3Fixes
         public delegate bool RepairFn();
         public delegate void UndoFn();
         public delegate void ThrewFn(string step, Exception x);
+        // a destroyed save task goes on up (by name: no game types here); everything else is logged as before
+        // mutant: ["a reset is only logged","if (x.GetType().Name == \"ResetException\") throw x; log(","log("]
+        public static ThrewFn Rethrowing(ThrewFn log) { return delegate(string step, Exception x) { if (x.GetType().Name == "ResetException") throw x; log(step, x); }; }
         // one repair of a Sim the normal rebuild could not make: a failure or a throw puts the Sim back as it was, and the save refuses
         // mutant: ["a throw is not caught","catch (Exception x) { threw(\"repair\", x); }","finally { }"]
         // mutant: ["a failed repair is not undone","if (!ok) try { undo(); }","if (ok) try { undo(); }"]
@@ -549,7 +552,13 @@ namespace Ts3Fixes
                 at = "finish"; if (stays(id)) finish(id);
                 at = "check"; if (!gone(id)) return Broken = "still there after the clear";
             }
-            catch (Exception x) { return Broken = at + " threw " + x.GetType().Name; }
+            catch (Exception x)
+            {   // a destroyed save task (by name) goes on up. In finish only its wait can be cut: the urn's Dispose still runs next tick
+                bool reset = x.GetType().Name == "ResetException";
+                if (!reset || at != "finish") Broken = at + " threw " + x.GetType().Name;
+                if (reset) throw;
+                return Broken;
+            }
             mFails.Remove(id);
             return null;
         }
