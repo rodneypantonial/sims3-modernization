@@ -5,7 +5,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync, openSync, closeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, matchesGlob, posix, resolve } from 'node:path';
 import { cleanGitEnv } from './git-env.ts';
 
 // `check` set = per-check holder (2026-12-11); absent = an old-style run holding it for its whole TIMING phase.
@@ -167,10 +167,107 @@ export function changedFiles(root: string, base: string): string[] {
 // Core set: always run in --changed mode.
 export const CORE = ['tools/selftest-all.ts', 'tools/selftest-lock.ts', 'tools/registry.ts', 'tools/hook-sites.ts', 'tools/check-docs-code.ts', 'tools/dbpf.ts', 'tools/harness/queue.ts'];
 
+// ---- folder scans (selftest-select-1230): a suite that reads a folder by scan never names the files in it, so the name rule below misses
+// them (Batch588Logic.cs did not select waitinglocals). SCANS declares, per file with a scan call, the repo globs it reads ([] = none);
+// a suite inherits the globs of every module it imports; the self-test fails on a scan call with no entry. A new scan in a file that
+// already has an entry is not noticed: widen the entry with it.
+export const SCAN_CALL = /\b(readdirSync|readdir|opendirSync|globSync|glob)\(|['"`](ls-tree|ls-files)['"`]/;
+export const SCANS: Record<string, string[]> = {
+  'tools/selftest/cloudeddeeds/run.ts': ['mods/ts3fixes/src/**/*.cs'],
+  'tools/selftest/cloudedhousehold/run.ts': ['mods/ts3fixes/src/**/*.cs'],
+  'tools/selftest/cloudednativeguard/run.ts': ['mods/ts3fixes/src/**/*.cs'],
+  'tools/selftest/desimrefs/run.ts': ['mods/ts3fixes/src/**/*.cs'],
+  'tools/selftest/farobj/run.ts': ['mods/ts3fixes/src/**/*.cs'],
+  'tools/selftest/hookbodies/run.ts': ['mods/ts3fixes/src/**/*.cs'],
+  'tools/selftest/householdexempt/sweep.ts': ['mods/ts3fixes/src/**/*.cs'],
+  'tools/selftest/icguard/run.ts': ['mods/ts3fixes/src/**/*.cs'],
+  'tools/selftest/savebarrier/run.ts': ['mods/ts3fixes/src/**/*.cs'],
+  'tools/selftest/saveguard/run.ts': ['mods/ts3fixes/src/**/*.cs'],
+  'tools/selftest/swapinvoke/run.ts': ['mods/ts3fixes/src/**/*.cs'],
+  'tools/selftest/switchcache/run.ts': ['mods/ts3fixes/src/**/*.cs'],
+  'tools/selftest/waitinglocals/run.ts': ['mods/ts3fixes/src/**/*.cs'],
+  'tools/setup/tuning-defaults.ts': ['mods/ts3fixes/src/**/*.cs'],
+  'tools/selftest/cloudedini/run.ts': ['native/ts3native/**/*.{cpp,h,inl}'],
+  'tools/hook-sites.ts': ['native/ts3native/**/*.{cpp,h,inl}'],
+  'tools/selftest/cloudwarm/covmut.ts': ['native/ts3native/**'],
+  'tools/compat-scan.ts': ['mods/ts3fixes/src/**/*.cs', 'native/ts3native/**/*.{cpp,h,inl}'],
+  'tools/old-frames.ts': ['mods/ts3fixes/src/**/*.cs'], // no scan of its own: builds the working tree with build-fixes.ts (spawn)
+  'tools/builds.ts': ['mods/ts3fixes/src/**'],
+  'tools/harness/reach-check.ts': ['mods/ts3agent/src/**/*.cs'],
+  'tools/harness/realism.ts': ['mods/ts3agent/src/**/*.cs'],
+  'tools/harness/hide-spawns.ts': ['tools/**/*.{ts,cjs,mjs,js}', '.claude/hooks/**/*.{ts,cjs,mjs,js}'],
+  'tools/harness/game-exe.ts': ['tools/harness/*.{ts,mjs,js}'],
+  'tools/harness/repin.ts': ['tools/harness/queues/**/*.json'],
+  'tools/harness/world-coverage.ts': ['tools/harness/queues/**/*.json'],
+  'tools/harness/story-households.ts': ['tools/harness/stories/**/*.json'],
+  'tools/harness/story-fuzzer.ts': ['tools/harness/stories/**/*.json'],
+  // scans only run-time, temp, game or toolchain folders: no repo folder
+  'tools/selftest/csc-shim.ts': [],
+  'tools/selftest-cache.ts': [],
+  'tools/selftest-lock.ts': [],
+  'tools/managed-callgraph.ts': [],
+  'tools/mod-set.ts': [],
+  'tools/publish-public.ts': [],
+  'tools/worktree-clean.ts': [],
+  'tools/harness/arm-ms.ts': [],
+  'tools/harness/atlas-set.ts': [],
+  'tools/harness/audit/input-exists.ts': [],
+  'tools/harness/backup-docs.ts': [],
+  'tools/harness/chain-resume.ts': [],
+  'tools/harness/cleanup.ts': [],
+  'tools/harness/dump-stacks.ts': [],
+  'tools/harness/extra-asi.ts': [],
+  'tools/harness/frame-lead.ts': [],
+  'tools/harness/freeze-report.ts': [],
+  'tools/harness/game-alive.ts': [],
+  'tools/harness/hitch-ab.ts': [],
+  'tools/harness/hitch-attr-report.ts': [],
+  'tools/harness/hold.ts': [],
+  'tools/harness/known-script-errors.ts': [],
+  'tools/harness/player-baseline.ts': [],
+  'tools/harness/propagate.ts': [],
+  'tools/harness/queue.ts': [],
+  'tools/harness/repro-gif.ts': [],
+  'tools/harness/repro-loop.ts': [],
+  'tools/harness/rewind-refusals.ts': [],
+  'tools/harness/routing-failfast.ts': [],
+  'tools/harness/run-mutants.ts': [],
+  'tools/harness/run-verdict.ts': [],
+  'tools/harness/sample-split.ts': [],
+  'tools/harness/save-stats.ts': [],
+  'tools/harness/sim-budget-report.ts': [],
+  'tools/harness/skip-fixed.ts': [],
+  'tools/harness/stall-split.ts': [],
+  'tools/harness/track.ts': [],
+  'tools/harness/vanilla.ts': [],
+  'tools/harness/worst-hitches.ts': [],
+};
+const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"]+\.ts)['"]/g;
+// repo paths of f and every module it imports by a relative path, transitively
+// mutant: ["imports of imports not followed", "for (const p of queue)", "for (const p of queue.slice(0, 1))"]
+export function importClosure(f: string, read: (p: string) => string): string[] {
+  const queue = [f], seen = new Set(queue);
+  for (const p of queue) for (const m of read(p).matchAll(IMPORT)) {
+    const q = posix.join(posix.dirname(p), m[1]);
+    if (!seen.has(q)) { seen.add(q); queue.push(q); }
+  }
+  return queue;
+}
+// the files a dir suite or script owns and imports
+// mutant: ["helper declarations dropped", "own.flatMap(o => importClosure(o, read))", "own"]
+export const scanGlobs = (own: string[], read: (p: string) => string, table = SCANS): string[] =>
+  [...new Set(own.flatMap(o => importClosure(o, read)).flatMap(p => table[p] ?? []))];
+// files of the suites (their own modules and imports) that scan a folder and have no SCANS entry
+// mutant: ["undeclared scan accepted", "!table[p] && SCAN_CALL.test(read(p))", "false"]
+export const undeclaredScans = (suites: string[], read: (p: string) => string, table = SCANS): string[] =>
+  [...new Set(suites.flatMap(f => importClosure(f, read)))].filter(p => !table[p] && SCAN_CALL.test(read(p))).sort();
+
 // Pure: which scanned scripts to run. `src(f)` returns the text of a script (for selftest dirs: of its whole dir) to find
 // changed sources/targets it mentions. A changed script runs itself; tools/selftest/<n>/* runs <n>/run.ts; a script whose
-// text names a changed path (or the basename of a changed file, >= 8 chars) runs too.
-export function selectChanged(files: string[], changed: string[], src: (f: string) => string, core = CORE): string[] {
+// text names a changed path (or the basename of a changed file, >= 8 chars) runs too, and so does a script one of whose `scans(f)`
+// globs (scanGlobs) matches a changed path.
+// mutant: ["scan globs ignored", "|| scans(f).some(g => changed.some(c => matchesGlob(c, g)))", ""]
+export function selectChanged(files: string[], changed: string[], src: (f: string) => string, core = CORE, scans: (f: string) => string[] = () => []): string[] {
   const set = new Set(files), out = new Set(core.filter(c => set.has(c)));
   const names = changed.map(c => ({ p: c, b: basename(c) })).filter(c => c.b.length >= 8 || c.p.includes('/'));
   for (const c of changed) {
@@ -181,7 +278,7 @@ export function selectChanged(files: string[], changed: string[], src: (f: strin
   for (const f of files) {
     if (out.has(f)) continue;
     const s = src(f);
-    if (names.some(n => s.includes(n.p) || (n.b.length >= 8 && s.includes(n.b)))) out.add(f);
+    if (names.some(n => s.includes(n.p) || (n.b.length >= 8 && s.includes(n.b))) || scans(f).some(g => changed.some(c => matchesGlob(c, g)))) out.add(f);
   }
   return [...out].sort();
 }
@@ -249,9 +346,9 @@ export function findCarryBase(root: string, dir: string, needTiming: boolean, ma
 // mutant: ["unlistable inputs carried", "if (pl.never && !CARRY_OK_NEVER.test(pl.never)) return true;", ""]
 export const CARRY_OK_NEVER = /^(known flaky|machine state in|clock in)/;
 // mutant: ["traced check picked by name", "!plan(f).traced || CORE.includes(f)", "true"]
-export function carrySelect(files: string[], changed: string[], src: (f: string) => string, planOf: (f: string) => { never?: string; inputs: string[]; traced?: boolean }): string[] {
+export function carrySelect(files: string[], changed: string[], src: (f: string) => string, planOf: (f: string) => { never?: string; inputs: string[]; traced?: boolean }, scans?: (f: string) => string[]): string[] {
   const memo = new Map<string, ReturnType<typeof planOf>>(), plan = (f: string) => { let p = memo.get(f); if (!p) memo.set(f, p = planOf(f)); return p; };
-  const out = new Set(selectChanged(files, changed, src).filter(f => !plan(f).traced || CORE.includes(f)));
+  const out = new Set(selectChanged(files, changed, src, CORE, scans).filter(f => !plan(f).traced || CORE.includes(f)));
   const hit = (f: string) => {
     const pl = plan(f);
     if (pl.never && !CARRY_OK_NEVER.test(pl.never)) return true;
@@ -582,6 +679,23 @@ function selfCheck() {
     ok(sel(['tools/selftest/foo/Foo.cs']).includes('tools/selftest/foo/run.ts'), 'selftest dir file -> its run.ts');
     ok(sel(['native/ts3native/foo.cpp']).includes('tools/selftest/bar/run.ts') && !sel(['native/ts3native/foo.cpp']).includes('tools/selftest/foo/run.ts'), 'target path mentioned by selftest');
     ok(!sel(['docs/x.md']).includes('tools/other.ts'), 'doc change selects only core');
+    // folder scans (selftest-select-1230): the real case, a helper module, an unrelated change
+    const repo = join(import.meta.dirname, '..');
+    const rdr = (p: string) => { try { return readFileSync(join(repo, p), 'utf8'); } catch { return ''; } };
+    const suites = readdirSync(join(repo, 'tools', 'selftest'), { withFileTypes: true }).flatMap(e => e.isDirectory() ? readdirSync(join(repo, 'tools', 'selftest', e.name)).filter(n => n.endsWith('.ts')).map(n => `tools/selftest/${e.name}/${n}`) : e.name.endsWith('.ts') ? [`tools/selftest/${e.name}`] : []);
+    // scans alone (no text): the name rule must not be what selects them
+    const real = (ch: string) => selectChanged(suites, [ch], () => '', [], f => scanGlobs([f], rdr));
+    for (const n of ['waitinglocals', 'hookbodies', 'oldframes']) ok(real('mods/ts3fixes/src/Batch588Logic.cs').includes(`tools/selftest/${n}/run.ts`), `Batch588Logic.cs selects ${n}`);
+    ok(!real('docs/unrelated-note.md').includes('tools/selftest/waitinglocals/run.ts'), 'unrelated change does not select waitinglocals');
+    ok(undeclaredScans(suites, rdr).length === 0, `folder scan without a SCANS entry: ${undeclaredScans(suites, rdr)}`);
+    const stale = Object.keys(SCANS).filter(p => !rdr(p)); // a moved or removed file
+    ok(stale.length === 0, `SCANS entry for a missing file: ${stale}`);
+    const mem: Record<string, string> = { 's.ts': "import { a } from './h.ts';", 'h.ts': "import { b } from './deep/i.ts';", 'deep/i.ts': 'readdirSync(d)', 'u.ts': "await import('./v.ts')", 'v.ts': "git(['ls-tree', ref])" };
+    const mr = (p: string) => mem[p] ?? '', tab = { 'deep/i.ts': ['x/src/*.cs'] };
+    const msel = (ch: string) => selectChanged(['s.ts', 'u.ts'], [ch], () => '', [], f => scanGlobs([f], mr, tab)).join();
+    ok(msel('x/src/New.cs') === 's.ts', `scan through two helpers: ${msel('x/src/New.cs')}`);
+    ok(msel('x/src/sub/New.cs') === '' && msel('x/src/New.txt') === '', 'other depth or extension not selected by a scan');
+    ok(undeclaredScans(['s.ts', 'u.ts'], mr, tab).join() === 'v.ts', `undeclared: ${undeclaredScans(['s.ts', 'u.ts'], mr, tab)}`);
     // git-based changedFiles in a temp repo
     const g = (...a: string[]) => execFileSync('git', ['-C', tmp, '-c', 'user.email=a@b', '-c', 'user.name=t', ...a], { encoding: 'utf8', windowsHide: true });
     g('init', '-q', '-b', 'main'); writeFileSync(join(tmp, 'a.txt'), '1'); g('add', '.'); g('commit', '-q', '-m', 'one');

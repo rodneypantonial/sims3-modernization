@@ -6080,3 +6080,7 @@ Agent command that ends or polls the visits on an NPC lot is built and selfteste
 - 2026-12-23 claims-tied (`bugfix/claims-tied-fix-1223`, NOT RUN): home wake waits for the page-in, load and placeholder holds wake (docs/405 §33). Queues `far-claims-tied-rerun17-1223`, then `save-matrix-claims-tied-1223`.
 
 - 2026-12-25 (merge/v037-final-1224): double age-up fix (72fcd4f579, 63bd94d4ce, 6e9f89d8b7, ed0c883071, selftest 85a24a79d9 of bugfix/ageup-flag-1223) is in v0.3.7; offline tests only, no game run; a flag already stale in a save is not repaired.
+
+## Lane selftest-select-1230 (2026-12-30): incremental selftest selects folder-scan suites
+
+Built on bugfix/selftest-select-1230, needs fold. A changed file now selects every check that scans its folder (`SCANS` in tools/selftest-lock.ts); ts3fixes changes run 76 checks instead of 8. Details: docs/1015-pipeline-gaps.md.

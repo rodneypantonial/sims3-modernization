@@ -310,3 +310,15 @@ Measured (probe, 63 TIMING checks, before = 43 docs-only / 41 code-only): docs-o
 - A data file that lists paths can shift the read set without making the entry stale; bounded by CARRY_DEPTH 3, `--stale` after folds and `--full-timing`.
 - A check that reads a file only on some runs traces one path.
 - 4 checks stay untraced (broad), so they rerun on most diffs.
+
+## Folder scans and the incremental scope (selftest-select-1230, 2026-12-30)
+
+Fault [verified]: `selectChanged` picked a suite only when its text named a changed path, so a suite that reads a folder by scan was not picked for a file in it. `mods/ts3fixes/src/Batch588Logic.cs` (lane bugfix/hhnull-early-1230) did not select `waitinglocals`; the fault showed after the merge.
+
+Rule before: core set, the changed script, `<dir>/run.ts` for a changed dir file, and scripts naming a changed path or basename (8+ chars). Rule now: all of that, plus scripts whose `SCANS` globs (tools/selftest-lock.ts), own or inherited through relative imports, match a changed path. It only adds. A scan call in a file a tools/selftest suite reaches, with no `SCANS` entry, fails the selftest-lock self-check (core set, always runs). old-frames.ts has an entry without a scan call: it builds the working tree through build-fixes.ts.
+
+Cost [verified count, inferred minutes]: a ts3fixes `.cs` change selects 76 checks instead of 8 (of 940 scripts); `native/ts3native/ts3native.cpp` 34 instead of 23. No per-check times are recorded; at about 1.5 s per check of wall time (recent incremental stamps) that is about 2 more minutes.
+
+Pre-mortem: a second scan added to a file that already has an entry is not noticed; a suite that reads a folder through a spawned child (not an import) needs its own entry, as old-frames.ts has; a scan call the regex does not know (a shell `find`, a PowerShell listing) passes the check; the imports of broad modules (queue.ts) make many checks inherit globs, which costs time but cannot hide a fault.
+
+Static review: `selectChanged` and `carrySelect` take `scans` as a new optional argument and only add to the result; the stamp format, carry refusal and TIMING deferral are unchanged. Traced checks in `carrySelect` are still picked by their read trace only (unchanged, not audited here). Mutants run by hand on the four new ones: all killed.
