@@ -429091,7 +429091,7 @@
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
-      "visitorclear make Gunther Goth"
+      "visitorclear make townie"
      ]
     },
     "timeoutS": 120,
@@ -429100,7 +429100,7 @@
      "args": {
       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
       "args": [
-       "visitorclear make Gunther Goth"
+       "visitorclear make townie"
       ]
      },
      "timeoutS": 120,
@@ -429114,18 +429114,18 @@
      "maxS": 600,
      "sameMaxS": 600
     },
-    "note": "forced setup: the second pass is cut to the home of Gunther Goth, desim-return makes the body"
+    "note": "forced setup: the second pass is cut to the home of a clouded NPC (townie or child), desim-return makes the body"
    },
    {
     "cmd": "reflect_call",
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
-      "visitorclear make Gunther Goth"
+      "visitorclear make townie"
      ]
     },
     "timeoutS": 120,
-    "mustMatch": "^visitorclear make: ready sim=Gunther Goth$",
+    "mustMatch": "^visitorclear make: ready sim=[^=]+$",
     "hollow": "the forced state was not made: see the visitorclear make line"
    },
    {
@@ -429154,7 +429154,7 @@
       "visitorclear put townie"
      ]
     },
-    "mustMatch": "^visitorclear put: townie sim=Gunther Goth lot=0x[0-9A-F]{16}$",
+    "mustMatch": "^visitorclear put: townie sim=[^=]+ lot=0x[0-9A-F]{16}$",
     "hollow": "the made Sim was dropped by a put filter: see the REFUSED line",
     "note": "only the Sim of \"make\" is taken"
    },
@@ -429602,7 +429602,7 @@
      "visitorclear held: on-lot why=may moves=0"
     ]
    },
-   "^visitorclear put: townie sim=Gunther Goth lot=0x[0-9A-F]{16}$": {
+   "^visitorclear put: townie sim=[^=]+ lot=0x[0-9A-F]{16}$": {
     "match": [
      "visitorclear put: townie sim=Gunther Goth lot=0x0908001F397A8970"
     ],
@@ -429619,7 +429619,7 @@
      "visitorclear make: waiting clouding sim=Gunther Goth"
     ]
    },
-   "^visitorclear make: ready sim=Gunther Goth$": {
+   "^visitorclear make: ready sim=[^=]+$": {
     "match": [
      "visitorclear make: ready sim=Gunther Goth"
     ],
@@ -429761,7 +429761,7 @@
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
-      "visitorclear make Mortimer Goth"
+      "visitorclear make child"
      ]
     },
     "timeoutS": 120,
@@ -429770,7 +429770,7 @@
      "args": {
       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
       "args": [
-       "visitorclear make Mortimer Goth"
+       "visitorclear make child"
       ]
      },
      "timeoutS": 120,
@@ -429784,18 +429784,18 @@
      "maxS": 600,
      "sameMaxS": 600
     },
-    "note": "forced setup: the second pass is cut to the home of Mortimer Goth, desim-return makes the body"
+    "note": "forced setup: the second pass is cut to the home of a clouded NPC (townie or child), desim-return makes the body"
    },
    {
     "cmd": "reflect_call",
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
-      "visitorclear make Mortimer Goth"
+      "visitorclear make child"
      ]
     },
     "timeoutS": 120,
-    "mustMatch": "^visitorclear make: ready sim=Mortimer Goth$",
+    "mustMatch": "^visitorclear make: ready sim=[^=]+$",
     "hollow": "the forced state was not made: see the visitorclear make line"
    },
    {
@@ -429866,7 +429866,7 @@
       "visitorclear put child"
      ]
     },
-    "mustMatch": "^visitorclear put: child sim=Mortimer Goth lot=0x[0-9A-F]{16}$",
+    "mustMatch": "^visitorclear put: child sim=[^=]+ lot=0x[0-9A-F]{16}$",
     "hollow": "the made Sim was dropped by a put filter: see the REFUSED line",
     "note": "only the Sim of \"make\" is taken"
    },
@@ -430315,7 +430315,7 @@
      "visitorclear held: on-lot why=may moves=0"
     ]
    },
-   "^visitorclear put: child sim=Mortimer Goth lot=0x[0-9A-F]{16}$": {
+   "^visitorclear put: child sim=[^=]+ lot=0x[0-9A-F]{16}$": {
     "match": [
      "visitorclear put: child sim=Mortimer Goth lot=0x0908001F397A8970"
     ],
@@ -430332,7 +430332,7 @@
      "visitorclear make: waiting clouding sim=Mortimer Goth"
     ]
    },
-   "^visitorclear make: ready sim=Mortimer Goth$": {
+   "^visitorclear make: ready sim=[^=]+$": {
     "match": [
      "visitorclear make: ready sim=Mortimer Goth"
     ],
@@ -430503,7 +430503,7 @@
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
-      "visitorclear make Mortimer Goth"
+      "visitorclear make child"
      ]
     },
     "timeoutS": 120,
@@ -430512,7 +430512,7 @@
      "args": {
       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
       "args": [
-       "visitorclear make Mortimer Goth"
+       "visitorclear make child"
       ]
      },
      "timeoutS": 120,
@@ -430526,18 +430526,18 @@
      "maxS": 600,
      "sameMaxS": 600
     },
-    "note": "forced setup: the second pass is cut to the home of Mortimer Goth, desim-return makes the body"
+    "note": "forced setup: the second pass is cut to the home of a clouded NPC (townie or child), desim-return makes the body"
    },
    {
     "cmd": "reflect_call",
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
-      "visitorclear make Mortimer Goth"
+      "visitorclear make child"
      ]
     },
     "timeoutS": 120,
-    "mustMatch": "^visitorclear make: (ready sim=Mortimer Goth|REFUSED body gone sim=Mortimer Goth)$",
+    "mustMatch": "^visitorclear make: (ready sim=[^=]+|REFUSED body gone sim=[^=]+)$",
     "hollow": "the forced state was not made: see the visitorclear make line"
    },
    {
@@ -430636,7 +430636,7 @@
      "visitorclear make: waiting clouding sim=Mortimer Goth"
     ]
    },
-   "^visitorclear make: (ready sim=Mortimer Goth|REFUSED body gone sim=Mortimer Goth)$": {
+   "^visitorclear make: (ready sim=[^=]+|REFUSED body gone sim=[^=]+)$": {
     "match": [
      "visitorclear make: ready sim=Mortimer Goth",
      "visitorclear make: REFUSED body gone sim=Mortimer Goth"

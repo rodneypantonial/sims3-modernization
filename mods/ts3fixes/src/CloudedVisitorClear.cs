@@ -306,14 +306,37 @@ namespace Ts3Fixes
         static bool sVcMadeGone;    // it was seen without a body: clouding took it
         static int sVcPages;
         static string sVcBody;      // the made Sim's body watch: null running, "same", "gone", "replaced"
+        // "townie" / "child": a name fixed in the queue may belong to a home clouding never takes (rerun5: the Goth home refused), so pick an NPC whose home is out
+        static SimDescription VcPick(bool child)
+        {
+            SimDescription best = null;
+            foreach (Household h in Household.sHouseholdList)
+                if (h != Household.ActiveHousehold) foreach (SimDescription x in h.AllSimDescriptions)
+                {
+                    if (x == null || x.CreatedSim != null || !x.IsHuman || x.HasActiveRole || !(child ? x.Child : x.TeenOrAbove)) continue;
+                    if (!Core.BedKeep(DsPlayer(x)) || VcRelsOf(x).Count == 0) continue;
+                    Lot home = DsHome(x);
+                    if (home == null || home == LotManager.ActiveLot || !VcLotOutNow(home.LotId)) continue;
+                    if (best == null || string.CompareOrdinal(x.FullName, best.FullName) < 0) best = x;
+                }
+            return best;
+        }
+
         static string VcMake(string name)
         {
             try
             {
                 SimDescription d = null;
+                bool pick = name == "townie" || name == "child";
                 foreach (Household h in Household.sHouseholdList)
-                    foreach (SimDescription x in h.AllSimDescriptions) if (x != null && x.FullName == name) d = x;
-                foreach (DsRec r in sDs.Values) if (r.D.FullName == name) d = r.D;
+                    foreach (SimDescription x in h.AllSimDescriptions) if (x != null && (pick ? x.SimDescriptionId == sVcMade : x.FullName == name)) d = x;
+                foreach (DsRec r in sDs.Values) if (pick ? r.D.SimDescriptionId == sVcMade : r.D.FullName == name) d = r.D;
+                if (pick && sVcMade == 0)
+                {
+                    d = VcPick(name == "child");
+                    if (d == null) return VcSay("visitorclear make: " + (sCb2Pending || sCb2Feed.Count > 0 || sCb2FeedLot != 0 ? "waiting" : "REFUSED") + " no clouded NPC home kind=" + name);
+                }
+                if (pick && d != null) name = d.FullName;
                 if (d == null) return VcSay("visitorclear make: REFUSED no Sim named " + name);
                 if (!Core.BedKeep(DsPlayer(d)) || (d.CreatedSim != null && VcPlayer(d.CreatedSim))) return VcSay("visitorclear make: REFUSED household scope sim=" + name);
                 if (sVcMade != d.SimDescriptionId) { sVcMade = d.SimDescriptionId; sVcMadeGone = false; sVcPages = 0; sVcBody = null; }

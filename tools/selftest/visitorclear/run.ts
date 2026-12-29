@@ -121,6 +121,7 @@ const SHAPES: [string, string][] = [
   ['CloudedBorn.cs', 'if (op != null && op.StartsWith("visitorclear make ")) return VcMake(op.Substring(18));'],
   ['CloudedVisitorClear.cs', 'if (!Core.BedKeep(DsPlayer(d)) || (d.CreatedSim != null && VcPlayer(d.CreatedSim))) return VcSay("visitorclear make: REFUSED household scope sim=" + name);'],
   ['CloudedVisitorClear.cs', 'if (!sVcMadeGone) return VcSay("visitorclear make: REFUSED clouding never took the body sim=" + name);'],
+  ['CloudedVisitorClear.cs', 'if (home == null || home == LotManager.ActiveLot || !VcLotOutNow(home.LotId)) continue;'],
   ['CloudedVisitorClear.cs', 'if (CbPageIn(home.LotId, "harness make")) sVcPages++;'],
   ['CloudedVisitorClear.cs', 'if (sVcMade != 0 && (s == null || s.SimDescription == null || s.SimDescription.SimDescriptionId != sVcMade)) continue;'],
   ['CloudedVisitorClear.cs', 'sVcWatches = 0; sVcMade = 0;'],
