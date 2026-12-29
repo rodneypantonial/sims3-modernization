@@ -54,6 +54,7 @@ class ClearTest
         Is("bed-keep", C.BedKeep(false) && !C.BedKeep(true));
         Is("lot-out", C.LotOut(true, true) && !C.LotOut(true, false) && !C.LotOut(false, true));
         // test ops: put (home is the target, home out, beds, relationships)
+        Is("holder", K.Holder(false, false, false, false, false) == "none" && K.Holder(true, false, false, false, false) == "desim-claim" && K.Holder(false, true, true, true, true) == "t4+farscene+fading+return-queued");
         Is("put ok", K.PutSkip(false, false, 1, 1, false) == null);
         Is("put skips", K.PutSkip(true, true, 0, 0, false) == "home-is-target" && K.PutSkip(false, true, 0, 0, false) == "home-lot-out" && K.PutSkip(false, false, 0, 1, false) == "no-bed" && K.PutSkip(false, false, 1, 0, false) == "no-relationship");
         Is("put pet", K.PutSkip(false, false, 0, 1, true) == null && K.PutSkip(false, true, 0, 1, true) == null && K.PutSkip(false, false, 0, 0, true) == K.kIdentityOnly && K.PutSkip(true, false, 0, 1, true) == "home-is-target");

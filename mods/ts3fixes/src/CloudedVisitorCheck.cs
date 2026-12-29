@@ -8,6 +8,7 @@ using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.ActorSystems;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.Objects.Beds;
 using Sims3.Gameplay.Socializing;
 using Sims3.Gameplay.Utilities;
@@ -253,6 +254,7 @@ namespace Ts3Fixes
                     bool live = s != null && !s.HasBeenDestroyed;
                     // after a reload every body is new: that alone does not prove the Sim left
                     bad += VcItem("body", VK.Same(live, bodies == 1 && (since > 0 || s != m.Body)), "body=" + (!live ? "none" : since > 0 ? "reloaded" : s == m.Body ? "same" : "new") + " bodies=" + bodies);
+                    if (!live) DiagLine("visitorclear check: holder id=" + m.Id + " " + VcHolder(d));
                     if (!live) continue;
                     bool homeOut = m.Home != 0 && VcLotOutNow(m.Home);
                     List<KeyValuePair<ObjectGuid, int>> nowBeds = homeOut ? new List<KeyValuePair<ObjectGuid, int>>() : VcBedsOf(s);
@@ -283,6 +285,59 @@ namespace Ts3Fixes
             catch (Exception x) { bad++; DiagLine("visitorclear check: threw " + x.GetType().Name); }
             return VcSay("visitorclear check: " + (VK.Ok(sVcMarks.Count, ids, hollow, bad) ? "OK" : "FAIL") + " marks=" + sVcMarks.Count + " loads-since-mark=" + loads
                 + " identities=" + ids + " beds=" + (humans == 0 && ids > 0 && beds == 0 ? "n/a (pet)" : beds.ToString()) + " relationships=" + rels + " moodlets=" + moods + " bad=" + bad);
+        }
+
+        // ---- diagnostic, test only: both run only for a Sim "mark" recorded, so nothing in play. Read only.
+        static string VcHolder(SimDescription d)
+        {
+            try
+            {
+                ulong id = d.SimDescriptionId;
+                bool fading = false, scene = false;
+                foreach (Sim o in sUdFading.Keys) if (o.SimDescription == d) fading = true;
+                foreach (ScnRec r in sScnL) if (r.D == d) scene = true;
+                return "holder=" + VK.Holder(sDs.ContainsKey(id), sDvHold.Contains(d) || sFt4.Has(id) || sFt4Desc.ContainsKey(id), scene, fading, sUdRsLater.Exists(e => e.Key == d))
+                    + " created=" + (d.CreatedSim == null ? "null" : "destroyed") + " household=" + (d.Household == null ? "none" : d.Household.Name);
+            }
+            catch (Exception x) { return "holder=unread " + x.GetType().Name; }
+        }
+
+        const long kVcWatchUs = 600000000L;   // the check's own wait
+
+        // desim-return just made this Sim
+        static void VcWatch(SimDescription d) { if (sVcMarks.ContainsKey(d.SimDescriptionId)) Simulator.AddObject(new VcWatchTask { D = d, Loads = sVcLoads }); }
+
+        sealed class VcWatchTask : Task
+        {
+            public SimDescription D;
+            public int Loads;
+            public override void Simulate()
+            {
+                long end = CbNowUs() + kVcWatchUs, next = 0;
+                Sim first = D.CreatedSim;
+                string seen = "never-seen";
+                while (Loads == sVcLoads && !GameStates.IsWorldShuttingDown && CbNowUs() < end)
+                {
+                    if (CbNowUs() >= next)
+                    {
+                        next = CbNowUs() + 1000000;
+                        try
+                        {
+                            Sim s = D.CreatedSim;
+                            if (s == null || s.HasBeenDestroyed || s != first)
+                            {
+                                DiagLine("visitorclear watch: body " + (s == null || s.HasBeenDestroyed ? "gone" : "replaced") + " id=" + D.SimDescriptionId + " at=" + SimClock.CurrentTime() + " last " + seen + " " + VcHolder(D));
+                                return;
+                            }
+                            InteractionInstance ia = s.InteractionQueue == null ? null : s.InteractionQueue.GetCurrentInteraction();
+                            seen = "at=" + SimClock.CurrentTime() + " lot=0x" + (s.LotCurrent == null ? 0UL : s.LotCurrent.LotId).ToString("X16") + " doing=" + (ia == null ? "-" : ia.GetType().FullName);
+                        }
+                        catch (Exception x) { DiagLine("visitorclear watch: threw " + x.GetType().Name); return; }
+                    }
+                    Simulator.Sleep(0);
+                }
+                DiagLine("visitorclear watch: end id=" + D.SimDescriptionId + " last " + seen);
+            }
         }
 
         static string VcCensus()

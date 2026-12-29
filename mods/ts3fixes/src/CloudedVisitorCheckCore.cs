@@ -7,6 +7,12 @@ namespace Ts3Fixes
         // why a candidate is not put, null = it may go. Without a bed or a relationship the later check would compare nothing.
         // A pet (horse, stray) owns no bed: none is asked for, and one without a relationship is taken only if no other has one.
         public const string kIdentityOnly = "identity-only";
+        // who holds a Sim with no body (diagnostic): "none" = nobody known, it may be a lost Sim
+        public static string Holder(bool claim, bool t4, bool scene, bool fading, bool queued)
+        {
+            string h = (claim ? "+desim-claim" : "") + (t4 ? "+t4" : "") + (scene ? "+farscene" : "") + (fading ? "+fading" : "") + (queued ? "+return-queued" : "");
+            return h.Length == 0 ? "none" : h.Substring(1);
+        }
         public static string PutSkip(bool homeIsTarget, bool homeOut, int beds, int rels, bool pet)
         {
             if (homeIsTarget) return "home-is-target";
