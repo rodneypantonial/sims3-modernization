@@ -32,4 +32,4 @@ With the merge to master in the main checkout: hooks and settings are read from 
 
 ## Mod tests
 `claude plugin test .claude/mods/auto-clear` needs about 510 s. Under `timeout 110` two test files are killed ("the file did not load", exit code 143) and count as 2 failures; with 580 s the unchanged code gave 81 pass, 0 fail.
-After the change: the full run gave 82 pass, 1 fail; the fail was the new open-question test itself (its 60 s countdown outlasted the test). With `AUTO_CLEAR_WINDOW_MS` set in the two new tests, both pass (run alone). The full suite was not run again after that test-only fix.
+Full run at 9b29e97bbe (0.3.3): 84 pass, 0 fail, 487 s.
