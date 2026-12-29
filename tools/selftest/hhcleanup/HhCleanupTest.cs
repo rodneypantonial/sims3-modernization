@@ -90,7 +90,7 @@ static class HhCleanupTest
             big = H("big", a, b, c); small = H("small", d); small.M.Add(a);
             all = order == 0 ? Run(null, big, small) : Run(null, small, big);
             Check(Once(all, a) && big.M.Contains(a) && a.Home == big && !small.Disposed && small.M.Count == 1 && Lost(all, a, b, c, d) == 0,
-                "shared Sim, unknown played: larger keeps it, unshared member stays, order " + order);
+                "shared Sim, neither played: larger keeps it, unshared member stays, order " + order);
             Hh one = H("one", a, b), two = H("two", c); two.M.Add(a); one.M.Add(d); one.M.Remove(d); two.M.Add(d); a.Home = two;
             all = order == 0 ? Run(null, one, two) : Run(null, two, one);
             Check(Once(all, a) && Lost(all, a, b, c, d) == 0, "shared Sim, no Sim lost, order " + order);
