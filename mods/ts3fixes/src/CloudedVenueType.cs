@@ -130,6 +130,19 @@ namespace Ts3Fixes
                 if (t <= 0) { UpdateOrig(); return; }
                 CbVenuePut(lot, t);
             }
+            // Released v0.3.5 to v0.3.7 body, kept for saved frames (docs/1021). Do not change.
+            public void UpdateHook_v037()
+            {
+                Lot lot = (Lot)(object)this;
+                int t = 0;
+                try { t = CbStoredVenue(lot); } catch (Exception) { t = 0; }
+                if (t <= 0) { UpdateOrig(); return; }
+                if (sCbVenueField == null) sCbVenueField = typeof(Lot).GetField("mMetaAutonomyType", kCbAny);
+                Lot.MetaAutonomyType old = lot.GetMetaAutonomyType;
+                sCbVenueField.SetValue(lot, (Lot.MetaAutonomyType)t);
+                sCbVenueSet++;
+                if (old != (Lot.MetaAutonomyType)t) RealEstateManager.OnLotUpdateType(lot);   // EA's own tail when the type changes
+            }
             public void UpdateOrig() { } // receives Lot.UpdateCommercialMetaAutonomyType's original body
         }
     }
