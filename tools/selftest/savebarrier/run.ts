@@ -11,12 +11,17 @@ const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
 const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 
-function run(src: string, tag: string): boolean {
+function verdict(r: boolean | null, name: string, kill: () => void) {
+  if (r === false) kill(); else console.log(`FAIL mutant ${r ? 'survived' : 'does not compile'}: ${name}`);
+}
+function run(src: string, tag: string): boolean | null {   // null: does not compile, never a kill
   const f = join(out, `savebarrier${tag}.cs`), exe = join(out, `savebarrier-test${tag}.exe`);
   writeFileSync(f, src);
   try {
     execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/define:SAVEBARRIER_TEST', `/out:${exe}`,
       join(import.meta.dirname, 'SaveBarrierTest.cs'), f], { stdio: tag ? 'ignore' : 'inherit' });
+  } catch { return null; }
+  try {
     execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit', timeout: 20000 });
     return true;
   } catch { return false; }
@@ -43,7 +48,7 @@ if (!kept || !keepOld) { console.log('FAIL overlap test: kSgNotSaved / SbKeepOld
 const saveSleep = perSave.match(/^ *static void SaveSleep\(.*$/m);
 if (!saveSleep) { console.log('FAIL overlap test: SaveSleep not found'); process.exit(1); }
 const real = [...lines, carryOn[0], cnThere[0], saveSleep[0], kept[0], keepOld[0], 'static void SgSay(string t) { }', '        static ulong sSgMoveRedo;', 'static string SgRenamed(string f) { return f; }'].join('\n');
-function overlap(src: string, tag: string, acc = real, rules = core): boolean {
+function overlap(src: string, tag: string, acc = real, rules = core): boolean | null {   // null: does not compile, never a kill
   const from = src.indexOf('        static int sSbWrote;'), to = src.indexOf('        // one settle pass (docs/412');
   if (from < 0 || to < from) { console.log('FAIL overlap test: SbRun block not found'); process.exit(1); }
   const f = join(out, `saveoverlap${tag}.cs`), g = join(out, `saveoverlap-pure${tag}.cs`), c = join(out, `saveoverlap-core${tag}.cs`), exe = join(out, `saveoverlap-test${tag}.exe`);
@@ -54,6 +59,8 @@ function overlap(src: string, tag: string, acc = real, rules = core): boolean {
   try {
     execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/define:SAVEBARRIER_TEST', '/nowarn:0649,0414,0169', `/out:${exe}`,
       join(import.meta.dirname, 'SaveOverlapTest.cs'), f, g, c, join(SRC, 'CloudedCarryCore.cs'), join(SRC, 'CloudedCore.cs'), join(SRC, 'UnloadDesimCore.cs'), join(SRC, 'CloudedSpawnGateCore.cs'), join(SRC, 'RecloudCore.cs'), join(SRC, 'CloudedIdentityCore.cs')], { stdio: tag ? 'ignore' : 'inherit' });
+  } catch { return null; }
+  try {
     execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit', timeout: 60000 });
     return true;
   } catch { return false; }
@@ -62,7 +69,7 @@ if (!overlap(sb, '')) process.exit(1);
 // past the ceiling a save whose newer save stopped is still written once more, and only once
 const ceil = sb.replace('kSbOverMs = 600000', 'kSbOverMs = 0');
 if (ceil === sb || !overlap(ceil, '-ceil')) { console.log('FAIL no write after the ceiling'); process.exit(1); }
-if (overlap(ceil.replace('int extra = 1;', 'int extra = 0;'), '-ceil0')) { console.log('FAIL mutant survived: no write after the ceiling'); process.exit(1); }
+if (overlap(ceil.replace('int extra = 1;', 'int extra = 0;'), '-ceil0') !== false) { console.log('FAIL mutant survived: no write after the ceiling'); process.exit(1); }
 
 const rd = (f: string) => readFileSync(join(SRC, f), 'utf8');
 const born = rd('CloudedBorn.cs'), rc = rd('CloudedRecloud.cs'), sa = rd('CloudedSaveAll.cs'), csl = rd('CloudedSaveLoad.cs'),
@@ -141,7 +148,7 @@ const mutants: [string, string, string][] = [
 let killed = 0;
 for (const [name, from, to] of mutants) {
   if (!sb.includes(from)) { console.log('FAIL mutation anchor missing: ' + name); process.exit(1); }
-  if (run(sb.replace(from, to), '-mut')) console.log('FAIL mutant survived: ' + name); else killed++;
+  verdict(run(sb.replace(from, to), '-mut'), name, () => killed++);
 }
 console.log(`savebarrier mutations killed ${killed}/${mutants.length}`);
 // each overlap fix taken out, one at a time: [name, which text, from, to]
@@ -195,7 +202,7 @@ for (const [name, where, from, to] of over) {
   const t = { sb, acc: real, core }[where as 'sb' | 'acc' | 'core'];
   if (!t.includes(from)) { console.log('FAIL mutation anchor missing: ' + name); process.exit(1); }
   const u = { sb, acc: real, core, [where]: t.replace(from, to) };
-  if (overlap(u.sb, '-mut', u.acc, u.core)) console.log('FAIL mutant survived: ' + name); else okOver++;
+  verdict(overlap(u.sb, '-mut', u.acc, u.core), name, () => okOver++);
 }
 console.log(`save overlap mutations killed ${okOver}/${over.length}`);
 const compaction = readFileSync(join(SRC, 'Compaction.cs'), 'utf8');
@@ -238,7 +245,7 @@ const badSites = sites.filter(([, text, re]) => !re.test(text));
 if (badSites.length) { for (const [what] of badSites) console.log('FAIL claim site: ' + what); process.exit(1); }
 // the real name rule, in the stub class below
 const fileRule = core.match(/ {8}public static string File\([^\n]*\n/)![0] + core.match(/ {8}public static string Bare\([^]*?\n {8}\}\n/)![0];
-function laterRun(code: string, tag: string, owe = owed): boolean {
+function laterRun(code: string, tag: string, owe = owed): boolean | null {   // null: does not compile, never a kill
   const f = join(out, `sblater${tag}.cs`), exe = join(out, `sblater${tag}.exe`);
   writeFileSync(f, `using System; using System.Collections.Generic;
 class ResetException : Exception { }
@@ -253,17 +260,17 @@ static class Simulator {
   public static ObjectGuid CurrentTask = new ObjectGuid { Value = 7 };
   public static List<LoopTask> Q = new List<LoopTask>();
   public static ObjectGuid AddObject(LoopTask t) { Q.Add(t); ObjectGuid g = new ObjectGuid(); g.N = Q.Count; return g; }
-  public static LoopTask GetTask(ObjectGuid g) { return g.N > 0 ? Q[g.N - 1] : g.Value != 0 && g.Value != Dead ? new LoopTask(null) : null; }
+  public static LoopTask GetTask(ObjectGuid g) { return g.N > 0 ? (g.N <= Q.Count ? Q[g.N - 1] : null) : g.Value != 0 && g.Value != Dead ? new LoopTask(null) : null; }
   public static ulong Dead;
   public static bool CheckYieldingContext(bool b) { return false; }
   public static Action OnSleep;   // a sleep lets the running save end; after the run the row's own state is back
   public static void Sleep(uint n) { Fixes.busy = false; if (OnSleep != null) { Action a = OnSleep; OnSleep = null; a(); } }
-  public static void Run() { bool b = Fixes.busy; for (int i = 0; i < Q.Count; i++) if (Q[i] != null) { try { Q[i].F(); } catch (ResetException) { } Q[i] = null; } Fixes.busy = b; }
+  public static void Run() { bool b = Fixes.busy; ObjectGuid was = CurrentTask; if (was.Value == 0) CurrentTask.Value = 7;   /* a queued save always runs in a task */ for (int i = 0; i < Q.Count; i++) if (Q[i] != null) { try { Q[i].F(); } catch (ResetException) { } Q[i] = null; } CurrentTask = was; Fixes.busy = b; }
 }
 namespace Sims3 { namespace Gameplay { namespace UI { public class OptionsModel { public string SaveName { get; set; } public OptionsModel() { SaveName = "old.sims3"; } } } } }
 class LoadSaveFileInfo : IDisposable { public string ID; public void Dispose() { } }
 static class LoadSaveManager { public static string ID = "loaded.sims3:World"; public static LoadSaveFileInfo GetCurrentSaveGameInfo() { return ID == null ? null : new LoadSaveFileInfo { ID = ID }; } }
-static class CloudedSaveGuardCore { ${fileRule} public static string ReplaceFailedNotice(string n) { return "kept " + n; } public static bool Full; public static bool Ignored(bool travel, string kind) { return kind == "move"; } public const string kBusyNotice = "busy"; public static bool sTold; public static bool Told(string kind) { return sTold; } public static string ForKind(string kind, string s) { return s; } public public static bool Taken; delegate bool SepList(Predicate<string> m); public public static string SepName(string from, System.Func<string, bool> there) { return Full ? null : there("new") ? "new 2" : "new"; } }
+static class CloudedSaveGuardCore { ${fileRule} public static string ReplaceFailedNotice(string n) { return "kept " + n; } public static bool Full; public static bool Ignored(bool travel, string kind) { return kind == "move"; } public const string kBusyNotice = "busy"; public static bool sTold; public static bool Told(string kind) { return sTold; } public static string ForKind(string kind, string s) { return s; } public static bool Taken; public delegate bool SepList(Predicate<string> m); public static string SepNameIn(string from, SepList list) { bool there = false; list(delegate(string n) { there |= n == "new"; return false; }); return Full ? null : there ? "new 2" : "new"; } }
 static class SaveGate { public static bool Wait(int now, int since) { return false; } }   // the 30 s ceiling is over
 static class TravelUtil { public static bool PlayerMadeTravelRequest; }
 static class GameStates {
@@ -296,7 +303,7 @@ static partial class Fixes {
   static List<string> said = new List<string>(); static string order = "";
   static void ShortcutLog(string s) { }
   static bool noShow; static bool SgNotice(string s) { said.Add(s); return !noShow; }
-  static bool CnThere(string n) { return CloudedSaveGuardCore.Taken && n == "new"; } static bool CnAny(Predicate<string> m) { return false; }
+  static bool CnAny(Predicate<string> m) { return CloudedSaveGuardCore.Taken && m("new"); }
   public class DisposeSaveHook : Sims3.Gameplay.UI.OptionsModel, Sims3.UI.IOptionsModel { public bool Throw, Cancel, Other; public int Fails; public string Wrote, As = ""; public List<string> All = new List<string>(); public Sims3.Gameplay.Function During;
     public bool SaveGame(bool a, bool b, bool c) { return SaveHook(a, b, c); }
     public bool SaveHook(bool a, bool b, bool c) { order += "s"; As += c ? "T" : "F"; if (!a) return true; Wrote = SaveName; All.Add(SaveName); if (During != null) { Sims3.Gameplay.Function d = During; During = null; d(); } if (Cancel) { sSbCancelledBy = Other ? 9UL : Simulator.CurrentTask.Value; return false; } if (Fails == 0) return true; Fails--; if (Throw) throw new InvalidOperationException(); return false; } }
@@ -378,7 +385,7 @@ static partial class Fixes {
       order = ""; SbLater(s, false, false, false); sSbOwnLoad = true; quit(); sSbOwnLoad = false; ok &= order.Length == 1; Simulator.Run();   // compaction's own load is not held
     }
     System.Action<int, bool> go = delegate(int fails, bool quit) { said.Clear(); order = ""; s.Fails = fails; s.SaveName = "old.sims3"; SbLater(s, false, false, false); if (quit) GameStates.TransitionToGameStateQuit(); ok &= said.Count == (quit ? 1 : 0); said.Clear(); Simulator.Run(); };
-    go(1, false); ok &= order == "s" && said.Count == 1 && s.SaveName == "old.sims3";   // no quit held: told, no second try
+    go(1, false); ok &= order == "ss" && said.Count == 1 && said[0].Contains("new") && s.SaveName == "new.sims3";   // no quit held: the same second try
     go(1, true); ok &= order == "ssQ" && said.Count == 1 && said[0].Contains("new") && s.SaveName == "new.sims3";   // second try under a new name, then the quit
     s.Throw = true; go(1, true); ok &= order == "ssQ";
     go(9, true); ok &= order == "ss" && said.Count == 1 && s.SaveName == "old.sims3";   // both fail: told, stays in the game
@@ -388,7 +395,7 @@ static partial class Fixes {
     s.Cancel = s.Other = true; go(0, true); ok &= order == "ss" && said.Count == 1; s.Other = false;   // another task's cancel is not ours
     go(0, true); ok &= order == "sQ" && said.Count == 0; s.Cancel = false;   // a cancelled name dialog is no failure
     go(9, true); ok &= order == "ss";   // and the cancel does not stick
-    order = ""; SbLater(s, false, false, false); Simulator.Run(); ok &= order == "s";   // no quit left over
+    order = ""; s.Fails = 0; SbLater(s, false, false, false); Simulator.Run(); ok &= order == "s";   // no quit left over
     Instantiator.kCloudedSaveQueue = false; said.Clear(); order = ""; ok &= !SbLater(s, false, false, false); GameStates.TransitionToGameStateQuit(); ok &= order == "Q" && said.Count == 0;   // switch off: EA's
     Instantiator.kCloudedSaveQueue = true; s.Cancel = false; s.Fails = 0;
     s.SaveName = "mine.sims3"; SbLater(s, false, true, false); s.SaveName = "other.sims3"; Simulator.Run(); ok &= s.Wrote == "mine.sims3" && s.SaveName == "other.sims3";   // the running save changed the name
@@ -452,6 +459,7 @@ static partial class Fixes {
       && said[0].Split('"').Length - 1 == 2 * (whole.Substring(0, 1024).Split('\\n').Length - 1);   // whole lines only
     live = true; CloudedIc.File = ""; said.Clear(); busy = false; off = false;
     // the worker has lent SaveName and is not at the gate yet
+    Simulator.CurrentTask = new ObjectGuid { Value = 7 };   // an earlier row leaves no task
     ObjectGuid me = Simulator.CurrentTask, other = new ObjectGuid { Value = 8 };
     Action<bool, string> need = delegate(bool good, string what) { if (!good) { ok = false; Console.WriteLine("FAIL row " + what + ": SaveName=" + s.SaveName + " wrote=" + s.Wrote); } };
     bool sy, u, mine, mineA; string back, backA;
@@ -525,7 +533,8 @@ static partial class Fixes {
     return ok ? 0 : 1;
   }
 }`);
-  try { execFileSync(CSC, ['/nologo', `/out:${exe}`, f], { stdio: tag ? 'ignore' : 'inherit' }); execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit', timeout: 20000 }); return true; }
+  try { execFileSync(CSC, ['/nologo', `/out:${exe}`, f], { stdio: tag ? 'ignore' : 'inherit' }); } catch { return null; }
+  try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit', timeout: 20000 }); return true; }
   catch { return false; }
 }
 const stubs: [string, string][] = [['LeaveOrig', 'L'], ['QuitOrig', 'Q'], ['QuitNowOrig', 'N'], ['LauncherOrig', 'X'], ['ReloadOrig', 'R'], ['MovingOrig', 'M']];
@@ -563,7 +572,7 @@ laterMut.push(['SbRestore(); sSbBroken++;', 'sSbBroken++;'], ['SbLate() || SbLen
 for (const [from, to] of laterMut) {
   const at = from.startsWith('(!') ? 'if ' + from : from;
   if (!counted.includes(at)) console.log('FAIL mutant anchor missing: ' + from);
-  else if (laterRun(counted.replace(at, to), '-mut')) console.log('FAIL mutant survived: ' + from); else laterKilled++;
+  else verdict(laterRun(counted.replace(at, to), '-mut'), from, () => laterKilled++);
 }
 const oweMut: [string, string][] = [['return SbHung(kind, waited);', 'return false;'], ['if (SbBusy()) waited = 0;', ''], [' || SbLate()) return false;', ') return false;'], ['Math.Min(unchecked(now - last), 1000)', 'unchecked(now - last)'], ['SbBusy() || SbLent()', 'SbBusy()'], ['&& !SbLent()', ''], ['if (!SbNoteWrite(want)) sSbLost = true;', ''], ['&& !cut', ''], ['if (cut) read =', 'if (false) read ='], ['if (name == null) { sSbLost = true; return; }', ''], ['(SbLent() ? sSbReal : null) ?? Sims3', 'Sims3'], ['if (!useSaveName)', 'if (false)'],
   ['if (!SbSaveOff()) return ea(); SbOwe', 'return ea(); SbOwe'], ['|| SbSaveOff()) return;', ') return;'], ['foreach (SbReq r in sSbList) r.Owed = false;', ''], ['if (SbPending()) return;', ''], ['if (sSbList.RemoveAll(r => r.Name == null) > 0) SgNotice(kSbLaterLost);', ''], ['if (read.EndsWith("\\n"))', 'if (false)'],
@@ -572,7 +581,7 @@ const oweMut: [string, string][] = [['return SbHung(kind, waited);', 'return fal
   ['told += (told.Length == 0 ? "" : ", ") + one;', 'told = "a game";'], ['SbNoteShow();   /* once per world */', ''], ['if (SgSaveRefused((Sims3.Gameplay.UI.OptionsModel)(object)Sims3.UI.Responder.Instance.OptionsModel)) return;', '']];
 for (const [from, to] of oweMut) {
   if (!owed.includes(from)) console.log('FAIL mutant anchor missing: ' + from);
-  else if (laterRun(counted, '-mut', owed.replace(from, to))) console.log('FAIL mutant survived: ' + from); else laterKilled++;
+  else verdict(laterRun(counted, '-mut', owed.replace(from, to)), from, () => laterKilled++);
 }
 console.log(`queued save: ${laterOk ? 'ok' : 'FAIL'}, mutations killed ${laterKilled}/${laterMut.length + oweMut.length}`);
 process.exit(killed === mutants.length && okOver === over.length && laterOk && laterKilled === laterMut.length + oweMut.length && cpOk && oweOk ? 0 : 1);
