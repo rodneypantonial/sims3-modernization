@@ -63,3 +63,4 @@ Hang, cause in the test code only (selftest.cpp), not yet fixed:
 - Script: %TEMP%\nsr-hang-1229\go3.ps1 (3 pinned runs, stops at first failure; build first with native/ts3native/nsr-st.cmd into out-hang/).
 - Open: 3 of 3 pinned PASS (see below); full build.cmd + full selftest on the final commit with own TEMP; run the played.cpp `// mutant:` lines; rerun alone the load-sensitive ones (gcmark-test.h:472, p5fault-test.h:130, pagein-threads C5); delete nsr-nt.cmd, nsr-st.cmd, out-hang/ in native/ts3native (.merge_file_* at repo root are not from this task).
 - Shipped lines changed since 6ce55bf7b9 by this agent: none (tests only). 54258b52c9 (previous agent) still needs the delta review.
+- Last pinned run (7743852f4e): run 1 failed after 208 s at selftest.cpp:735 (`h2PassLockUs[1] - noneUs >= 20000`, next load-only assumption). 3 of 3 NOT reached.
