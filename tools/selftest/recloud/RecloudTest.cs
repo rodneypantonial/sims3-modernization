@@ -456,8 +456,8 @@ static class RecloudTest
         Chk(!RecloudCore.OutByDrop(false, false, false, true) && !RecloudCore.OutByDrop(false, true, false, false), "ring: a game record or the baseline explains it");
         Chk(RecloudCore.OutByDrop(false, false, false, false), "ring: dead without any record counts against the drop");
         Chk(RecloudCore.OutByDrop(false, false, true, true) && !RecloudCore.OutByDrop(false, true, true, false), "ring lost or off: the full walk's rule (not in the baseline)");
-        Chk(RecloudCore.SliceLine(0x7D6F001A00D62480UL, 197, 6630.26, 1951.04, 16.36, 11.36, 0.84, null) == "recloud: sliced lot=0x7D6F001A00D62480 ticks=197 total-ms=6630.3 busy-ms=1951.0 max-tick-ms=16.4 max-slice-ms=11.4 max-absorb-ms=0.8 budget-ms=5", "slice: summary line");
-        Chk(RecloudCore.SliceLine(1UL, 3, 1, 1, 1, 1, 1, "pagein must-load: festival").EndsWith(" flushed-by=pagein-must-load:-festival"), "slice: flush reason one token");
+        Chk(RecloudCore.SliceLine(0x7D6F001A00D62480UL, 197, 6630.26, 1951.04, 16.36, 11.36, 0.84, null, 300) == "recloud: sliced lot=0x7D6F001A00D62480 ticks=197 total-ms=6630.3 busy-ms=1951.0 max-tick-ms=16.4 max-slice-ms=11.4 max-absorb-ms=0.8 budget-ms=5 item-ms=22.10", "slice: summary line");
+        Chk(RecloudCore.SliceLine(1UL, 3, 1, 1, 1, 1, 1, "pagein must-load: festival", 0).EndsWith(" flushed-by=pagein-must-load:-festival"), "slice: flush reason one token");
         // triage 1209: the resumable static scan visits the same fields in the same order as one call; the stage and l3 lines; the careers random-pick rule
         {
             long clock = 0; int[] calls = new int[1];
