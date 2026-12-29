@@ -94,7 +94,7 @@ namespace Ts3Fixes
         static int sVcLines, sVcKeyLines, sVcTaken, sVcLotsCleared, sVcLotsOut, sVcCapHits, sVcRefused;
         // Sims we removed, until they have a body again (the log's proof of the way back); dropped with sVcCleared
         static readonly Dictionary<ulong, KeyValuePair<SimDescription, Sim>> sVcGone = new Dictionary<ulong, KeyValuePair<SimDescription, Sim>>();
-        static void VcReset() { sVcLoads++; sVcWhy.Clear(); sVcNoHhSince.Clear(); sVcGone.Clear(); sVcSwitch = -1; sVcCleared.Clear(); sVcWatches = 0; sVcMade = 0; sVcBody = null; sDrWindowOld = false; sDrRecoverAllowed = 0; sVcLot.Clear(); sVcBlocked.Clear(); Array.Clear(sVcKept, 0, sVcKept.Length); sVcLines = sVcKeyLines = sVcTaken = sVcLotsCleared = sVcLotsOut = sVcCapHits = sVcRefused = 0; }
+        static void VcReset() { sVcLoads++; sVcWhy.Clear(); sVcNoHhSince.Clear(); sVcGone.Clear(); sVcSwitch = -1; sVcCleared.Clear(); sVcWatches = 0; sVcMade = 0; sVcBody = null; sDrWindowOld = false; sVcLot.Clear(); sVcBlocked.Clear(); Array.Clear(sVcKept, 0, sVcKept.Length); sVcLines = sVcKeyLines = sVcTaken = sVcLotsCleared = sVcLotsOut = sVcCapHits = sVcRefused = 0; }
         static void VcLog(string s) { if (sVcLines++ < 200) DiagLine("visitor-clear: " + s); }
         // leave and lot-out: the queues require them, so blocked / back lines must not use up their room
         static void VcKey(string s) { if (sVcKeyLines++ < 400) DiagLine("visitor-clear: " + s); }

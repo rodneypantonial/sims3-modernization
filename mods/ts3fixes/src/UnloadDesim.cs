@@ -398,11 +398,11 @@ namespace Ts3Fixes
         // docs/386 G2 (rerun-open-1209, CompatResolve CrRm*): NRaas RecoverMissingSimTask.Allowed before the mod's body. olfxjig 1209:
         // ErrorTrap "Recover Missing Logs: Bennett Obi" after clouded-desim faded him; a rebuild on a clouded home is a Sim on a
         // terrain-only lot. true = refuse (the mod's caller then skips the Sim, as for its own placeholder rule).
-        static int sUdRecoverRefused, sDrRecoverAllowed;
-        static bool sDrWindowOld;   // test op "visitorclear oldwindow" only: the old rule (refuse with a body too)
+        static int sUdRecoverRefused;
+        static bool sDrWindowOld;   // test op "visitorclear oldwindow" only: the old rule (refuse Overwatch with a body too)
         static bool UdRecoverRefused(SimDescription d, string mod)
         {
-            bool refuse, gap = false;
+            bool refuse, gap = false, body = false;
             try
             {
                 Lot home = d == null ? null : d.LotHome;
@@ -412,17 +412,17 @@ namespace Ts3Fixes
                 long until;
                 if (!refuse && d != null && sDrRecover.TryGetValue(d.SimDescriptionId, out until))
                 {
-                    bool stub = NraasCompatCore.RecoverGate(UdOn(), ShortcutOn("overwatchshim")), body = d.CreatedSim != null;
-                    refuse = gap = UnloadDesimCore.RecoverReturnRefused(stub, DrOn(), IsPlayerDesc(d), body && !sDrWindowOld, SimClock.CurrentTicks, until);
-                    if (!refuse && body && sDrRecoverAllowed < 32 && UnloadDesimCore.RecoverReturnRefused(stub, DrOn(), IsPlayerDesc(d), false, SimClock.CurrentTicks, until))
-                    {
-                        sDrRecoverAllowed++;
-                        string l = "clouded-desim: recover-return-allowed sim=" + d.FullName + " by=" + mod + " has-sim=1";
-                        ShortcutLog(l); CbDiag(l);
-                    }
+                    bool gate = NraasCompatCore.RecoverGate(UdOn(), ShortcutOn("overwatchshim")), ow = mod == "NRaasOverwatch" && !sDrWindowOld, has = d.CreatedSim != null;
+                    refuse = gap = UnloadDesimCore.RecoverReturnRefused(gate, DrOn(), IsPlayerDesc(d), ow, has, SimClock.CurrentTicks, until);
+                    body = !gap && UnloadDesimCore.RecoverReturnRefused(gate, DrOn(), IsPlayerDesc(d), false, has, SimClock.CurrentTicks, until);
                 }
             }
             catch (Exception) { return false; }   // unreadable: the mod's own answer (unknown scope is never refused)
+            if (body && sDrRecoverBody++ < 32)
+            {
+                string l = "clouded-desim: recover-allowed-return sim=" + d.FullName + " by=" + mod + " has-sim=1 n=" + sDrRecoverBody;
+                ShortcutLog(l); CbDiag(l);
+            }
             if (!refuse) return false;
             if (gap)
             {
