@@ -28,6 +28,7 @@ namespace Ts3Agent
         static void RegisterHouseholds()
         {
             Dispatcher.Register("make_household", MakeHousehold);
+            Dispatcher.Register("damage_households", DamageHouseholds);
         }
 
         // make_household {name, sims: [{key, first, last, age, gender, traits: [TraitNames], wish?: primitive id (YA+),
