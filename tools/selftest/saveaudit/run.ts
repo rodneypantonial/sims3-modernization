@@ -614,7 +614,7 @@ behaviour('keep-travel', (body) => `using System; using System.Collections.Gener
 delegate uint SgWriteFn();
 class SgEntry { public string Kept; public ulong Id; public bool Whole; }
 class SaveRun { public static SaveRun Cur = new SaveRun(); public bool sSgCopyHeld, sSgNewName, sSgKeepOld, sSgWrite; public System.Collections.Generic.List<string> sSgSaid = new System.Collections.Generic.List<string>(); }
-static class CloudedSaveGuardCore { public const int kUrnCopied = 1, kUrnNoOld = 2, kUrnNoCopy = -1, kUrnEarlier = 3; public static string UrnNotice(int u, int c, string s, bool t) { return "urn " + c; } public static bool TargetGone; public static string UrnGoneNotice(int n) { return "gone " + n; } public const string kHold = "hold"; public static bool Written(bool t, string k) { return t; } public const string kCheckThrewAgain = ""; public static bool Separate = true; public static bool RefuseAllowed(string k) { return Separate && (k == "game" || k == "background" || k == "forced"); } public static string NoCopyNotice(bool o, int a, int b, int u, int t) { return ""; } public static string KeepNotice(int a, int b, bool c, int d, int e, int f = 0) { return c ? "" : "U"; } public static string KeepResult(int a, int r) { return ""; }
+static class CloudedSaveGuardCore { public const int kUrnCopied = 1, kUrnNoOld = 2, kUrnNoCopy = -1, kUrnEarlier = 3, kUrnKeptBackup = 4, kUrnNotTried = 5, kUrnNoRoom = 6; public static string UrnNotice(int u, int c, string s, bool t) { return "urn " + c; } public static bool TargetGone; public static string UrnGoneNotice(int n) { return "gone " + n; } public const string kHold = "hold"; public static bool Written(bool t, string k) { return t; } public const string kCheckThrewAgain = ""; public static bool Separate = true; public static bool RefuseAllowed(string k) { return Separate && (k == "game" || k == "background" || k == "forced"); } public static string NoCopyNotice(bool o, int a, int b, int u, int t) { return ""; } public static string KeepNotice(int a, int b, bool c, int d, int e, int f = 0) { return c ? "" : "U"; } public static string KeepResult(int a, int r) { return ""; }
   ${method(fix('CloudedSaveGuardCore.cs'), 'public static bool KeepWarned(')} public static bool KeepRefused(bool s, int a, int r, uint w) { return s && a == 1 && r == -1 && w != 0; } public const int kOutCopied = 0, kOutEarlier = 1, kOutNoOld = 2, kOutNone = 3, kOutCopiedLate = 4; public const string kEarlierNoCopy = "", kKeepRefused = "", kKeepFailed = "F", kKeepFailedTrip = "T", kOutNoCopy = "", kBackground = "background save", kMove = "move save"; public static bool Quiet(string kind) { return kind == kBackground; } public static string UnarmedNotice(int a, int b, int c, int d) { return ""; }
   ${method(fix('CloudedSaveGuardCore.cs'), 'public static bool UnarmedRefuses(')} }
 static class CloudedIc { public static int Arm, Res, Arms; public static int KeepFrom(string s) { return 1; } public static int Carry(int op, uint a, int b) { if (op == 12) Arms++; return op == 12 ? Arm : Res; } }
@@ -629,6 +629,8 @@ static class T {
   static bool sSgNoRun; static Dictionary<string, bool> sSgNoCopy = new Dictionary<string, bool>(); static bool SgStrictNative() { return true; } static void SgDisarm() {} static void SgCopyLoaded(string k) {}
   static bool CbLive() { return true; } static string SgTripSave() { return "a.sims3"; } static void SgThrew(int a, string b, Exception x) {} static void SgNotice(string s) {} static string said = ""; static void SgSay(string s) { said += s; } static Dictionary<ulong, bool> sSgCopyTold = new Dictionary<ulong, bool>(); static void ShortcutLog(string s) {} static void DiagLine(string s) {} static int[] PatchCounters() { return new int[10000]; }
   static string order = ""; static void BuDestroyAtWrite() { order += "D"; } static void SgUnsureCopy(bool travel) { }
+  static int SgUrnOp(int op) { return 0; } static Dictionary<string, bool> sSgBackupKept = new Dictionary<string, bool>(), sSgUrnTold = new Dictionary<string, bool>();
+  ${method(fix('CloudedSaveGuard.cs'), 'static void SgSayUrn(')}
   ${body}
   static string Write(bool travel, string kind, bool listed) { CloudedIc.Arm = 1; CloudedIc.Res = -1; sSgKeepShort.Clear(); if (listed) sSgKeepShort.Add(new SgEntry()); order = ""; SgKeepWrite(travel, kind, delegate { order += "W"; return 5; }); return order; }
   static bool Marked(bool travel, int arm, int res, uint w) { CloudedIc.Arm = arm; CloudedIc.Res = res; sBuKept.Clear(); sSgKeepUrn.Add(1); SgKeepWrite(travel, "x", delegate { return w; }); return sBuKept.ContainsKey(1); }
@@ -647,10 +649,10 @@ static class T {
     if (CloudedIc.Arms != 0) return 6;   // one copy per save name
     // a copy that fails at the write is told (save, trip), a made one is not; with no SaveHook and no copy the notice before the write says so
     sSgSave++;
-    said = ""; Marked(false, 1, -1, 0); if (!said.Contains("urn -1")) return 8; said = ""; sSgKeepNoScript.Add(5); Write(false, "x", false); CloudedIc.Res = -1; sSgKeepNoScript.Add(6); SgKeepWrite(false, "x", delegate { return 0; }); if (!said.Contains("F")) return 8;
-    said = ""; Marked(true, 1, -1, 0); if (!said.Contains("urn -1")) return 9; said = ""; sSgKeepNoScript.Add(7); SgKeepWrite(true, "x", delegate { return 0; }); if (!said.Contains("T")) return 9;
-    sBuKept.Clear(); said = ""; Marked(false, 1, 1, 0); if (said.Contains("F")) return 10;
-    CloudedSaveGuardCore.Separate = false; sBuKept.Clear(); said = ""; Marked(false, -1, 0, 0); if (!said.Contains("urn -1")) return 11; said = ""; sSgKeepNoScript.Add(8); CloudedIc.Arm = -1; SgKeepWrite(false, "x", delegate { return 0; }); return said.Contains("U") ? 0 : 11;
+    said = ""; sSgUrnTold.Clear(); Marked(false, 1, -1, 0); if (!said.Contains("urn -1")) return 8; said = ""; sSgKeepNoScript.Add(5); Write(false, "x", false); CloudedIc.Res = -1; sSgKeepNoScript.Add(6); SgKeepWrite(false, "x", delegate { return 0; }); if (!said.Contains("F")) return 8;
+    said = ""; sSgUrnTold.Clear(); Marked(true, 1, -1, 0); if (!said.Contains("urn -1")) return 9; said = ""; sSgKeepNoScript.Add(7); SgKeepWrite(true, "x", delegate { return 0; }); if (!said.Contains("T")) return 9;
+    sBuKept.Clear(); said = ""; sSgUrnTold.Clear(); Marked(false, 1, 1, 0); if (said.Contains("F")) return 10;
+    CloudedSaveGuardCore.Separate = false; sBuKept.Clear(); said = ""; sSgUrnTold.Clear(); Marked(false, -1, 0, 0); if (!said.Contains("urn 5")) return 11; said = ""; sSgKeepNoScript.Add(8); CloudedIc.Arm = -1; SgKeepWrite(false, "x", delegate { return 0; }); return said.Contains("U") ? 0 : 11;
   }
 }`, keep, [['unarmed-marked', swap(keep, 'res == 1 && name', '(res == 1 || armed != 1) && name')], ['failed-marked', swap(keep, 'res == 1 && name', 'res != 0 && name')], ['no-file-marked', swap(keep, 'res == 1 && name', '(res == 1 || res == 2) && name')],
   ['refusable-destroys', swap(keep, '(sh.Count + ns.Count + us.Count + ouNew.Count == 0 || CloudedSaveGuardCore.Written(travel, kind))', 'true')], ['never-destroys', swap(keep, 'BuDestroyAtWrite();', ';')],
@@ -728,6 +730,8 @@ wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite(
       'if (!ok && dir) RemoveTree(part);', 'else if (!ok) DeleteFileW(part);', 'if (sizeBad) Log(', '(size mismatch)', 'return ok ? 1 : -1;']),
     ...inOrder('SwLost', method(s, 'static int SwLost('), ['if (what == 3) return DeleteFileW(path) ? 1 : 0;', 'if (add) CreateDirectoryW(dir, NULL);',
       'add ? FILE_APPEND_DATA : GENERIC_READ', 'DWORD done = 0; outN = 0;', "in[n] = L'\\n';"]),
+    // docs/handoff/urn-save-through-1229: no room answers 2; .backup is kept only when it is the save op 33 saw
+    ...inOrder('SwUrnSave', method(s, 'static int SwUrnSave('), ['return need && free < need * 2 + (64ull << 20) ? 2 : 1;', 'SwSig(bak) != sig']),
   ];
   const MARK = /^\s*\/\/ mutant: /, marks: string[] = [];
   const masked = sw.split('\n').map(l => MARK.test(l) ? `\u0000M${marks.push(l) - 1}\u0000` : l).join('\n');
