@@ -507,14 +507,14 @@ namespace Ts3Fixes
             {
                 ulong g = LoadSaveManager.GetCurrentGameGuid(); long t = SimClock.CurrentTicks;
                 n = CloudedIc.Open(GameUtils.GetCurrentWorld().ToString(), Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t));
+                sCbListOwed = n == -3; sCbListNextUs = 0;
                 // docs/1074 trips: after the open; only a trip or return load may take the page history noted at the travel save.
                 // A first arrival in a vacation world has IsNewGame set too (docs/370, ObjectSpawner): the carry asks IsTravelling alone
                 bool trip = GameStates.IsTravelling;
                 CloudedIc.Mark(26, 0, 0, 5, trip ? 1u : 0u, 0, 0);
                 DiagLine("cloudedborn: world load travelling=" + (trip ? "yes" : "no"));
                 SgStaleTell();
-                if (n == -3) SgNotice("The list of clouded lots could not be read, so those lots show empty now. Their saved contents are kept. Load this save again, or a save made after this, to bring them back.");
-                if (n == -4) SgNotice("The list of clouded lots is damaged, so those lots may show empty. Their saved contents and a copy of the list are kept in the ts3native folder.");
+                if (n == -3) SgNotice("The list of clouded lots could not be opened, so those lots show empty for now. Their saved contents are kept. Do not build on them until this save is loaded again.");
                 CiResWorld(n > 0);   // docs/370 §65.8: native id reserve starts empty, born lots' mark ids go in
                 if (n > 0 && !GameStates.IsNewGame) PatchCounters()[6008]++;
                 if (n > 0 && GameStates.IsNewGame) sCbBornT0 = t;
@@ -543,6 +543,33 @@ namespace Ts3Fixes
             CbEnsureTask();
         }
 
+        // ---- the owed lot list (native -3: it would not open at load) ----
+        static bool sCbListOwed;
+        static long sCbListNextUs;
+
+        static void CbListStep(long nowUs)
+        {
+            if (!sCbListOwed || nowUs < sCbListNextUs) return;
+            sCbListNextUs = nowUs + 2000000;
+            CbListRetry();
+        }
+
+        static void CbListRetry()
+        {
+            if (!sCbListOwed) return;
+            try
+            {
+                int r = CloudedIc.Carry(32, 0, 0);   // native ClReread: one try, no wait
+                if (r == -3) return;
+                sCbListOwed = false;
+                CiResWorld(r > 0);
+                CbAdvKeysLoad(r);
+                if (r > 0) SgNotice("The list of clouded lots was opened, so those lots are back.");
+            }
+            catch (Exception x) { ShortcutLog("cloudedborn: list retry threw " + x.GetType().Name + ": " + x.Message); }
+        }
+        // ---- end of the owed lot list ----
+
         // one task per world epoch; also called when a harness re-cloud is queued (a task that ended must not strand it)
         static bool CbEnsureTask()
         {
@@ -557,7 +584,7 @@ namespace Ts3Fixes
             EtcWorldQuit();
             if (sSmPend.Count > 0) DiagLine("cloudedborn: world quit cleared lot-type pending n=" + sSmPend.Count);   // repro clouded-lottype-nextsave-sv requires it
             sSmPend.Clear();
-            sCbEpoch++; RecSkipEnsureCore.Clear(); sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
+            sCbEpoch++; RecSkipEnsureCore.Clear(); sCbHold = false; sCbListOwed = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
             TkpWorldQuit();   // docs/370 §242 (cloudedtokenprune; off: only its own state): before RcWorldQuit drops the token maps
             RcWorldQuit(); VgReset(); ScReset(); EvrReset(); SgShortReset(); SgSepReset(); LrReset(); /* only here: load-now fills the lists before CbWorldLoaded */ sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit(); CiEpReset();
             sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCslNoReader.Clear(); sCbKept.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbSitPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
@@ -2964,6 +2991,7 @@ namespace Ts3Fixes
                         long now = CbNowUs();
                         double tickMs = (now - last) / 1000.0;
                         last = now;
+                        CbListStep(now);
                         try { CbStep(tickMs); }
                         catch (Exception x) { ShortcutLog("cloudedborn: step threw " + x.GetType().Name + ": " + x.Message); }
                         SaveSleep(0);

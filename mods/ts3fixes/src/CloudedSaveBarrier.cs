@@ -598,6 +598,7 @@ namespace Ts3Fixes
             double ms = 0;
             // first: every NPC we made Sim-less has a Sim in the file (DesimSave.cs); refused = EA's generic save error, nothing written
             try { CloudedIc.Carry(13, 1, 0); } catch (Exception) { }   // no keep arm left over from a save that never reached EA's write
+            CbListRetry();   // an owed lot list is tried again before this save; still owed, the save goes through
             SaveFreeze(kind);
             bool ownMove = !travel && CloudedSaveGuardCore.Written(travel, kind), over = false;
             sSgMove = ownMove;

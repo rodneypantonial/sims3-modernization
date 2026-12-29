@@ -1,0 +1,66 @@
+// Offline self-check of the owed lot list (native -3 at load): the block is cut out of mods/ts3fixes/src/CloudedBorn.cs and run
+// against a model of native op 32; the wiring is checked in the source. Windows (.NET Framework csc).
+//   node tools/selftest/cloudedlistowed/run.ts
+import { execFileSync, CSC } from '../csc-shim.ts';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const ROOT = resolve(import.meta.dirname, '..', '..', '..');
+const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
+const out = join(ROOT, 'build', 'selftest');
+mkdirSync(out, { recursive: true });
+const src = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n');
+const fail = (m: string): never => { console.log('FAIL cloudedlistowed: ' + m); process.exit(1); };
+
+const born = src('CloudedBorn.cs');
+const from = born.indexOf('        // ---- the owed lot list'), to = born.indexOf('        // ---- end of the owed lot list ----');
+if (from < 0 || to < 0) fail('the owed list block is not in CloudedBorn.cs');
+const wired: [string, string][] = [
+  ['the load notes an owed list', 'sCbListOwed = n == -3;'],
+  ['the task tries it', 'CbListStep(now);'],
+  ['world quit ends it', 'sCbHold = false; sCbListOwed = false;'],
+  ['the -3 notice', 'Do not build on them until this save is loaded again.'],
+];
+for (const [what, s] of wired) if (!born.includes(s)) fail(what);
+if (born.includes('n == -4')) fail('native no longer answers -4');
+const bar = src('CloudedSaveBarrier.cs'), retry = bar.indexOf('CbListRetry();');
+if (retry < 0 || retry > bar.indexOf('SaveFreeze(kind);')) fail('a save tries the owed list first');
+
+const code = `using System;
+static class P
+{
+    static int sAnswer, sCalls, sNotices, sRes, sKeys;
+    static class CloudedIc { public static int Carry(int op, uint a, uint b) { if (op != 32) throw new Exception("op " + op); sCalls++; return sAnswer; } }
+    static void CiResWorld(bool b) { sRes++; }
+    static void CbAdvKeysLoad(int n) { sKeys++; }
+    static void SgNotice(string s) { sNotices++; }
+    static void ShortcutLog(string s) { throw new Exception(s); }
+${born.slice(from, to)}
+    static void Need(bool ok, string what) { if (!ok) { Console.WriteLine("FAIL cloudedlistowed: " + what); Environment.Exit(1); } }
+    static void Load(bool owed, int answer) { sCbListOwed = owed; sCbListNextUs = 0; sAnswer = answer; sCalls = sNotices = sRes = sKeys = 0; }
+    static void Main()
+    {
+        Load(false, 3); CbListStep(1); CbListRetry();
+        Need(sCalls == 0, "nothing owed, nothing asked");
+        Load(true, -3); CbListStep(5); CbListStep(1000000); CbListStep(2000004);
+        Need(sCalls == 1, "one try in 2 s");
+        CbListStep(2000005);
+        Need(sCalls == 2 && sCbListOwed && sRes == 0 && sKeys == 0 && sNotices == 0, "still owed: nothing opened or said");
+        sAnswer = 4; CbListStep(4000005);
+        Need(!sCbListOwed && sRes == 1 && sKeys == 1 && sNotices == 1, "read late: opened and told");
+        CbListStep(9000000); CbListRetry();
+        Need(sCalls == 3 && sNotices == 1, "told once");
+        Load(true, -3); CbListRetry();
+        Need(sCalls == 1 && sCbListOwed, "a save while owed tries at once and goes on");
+        sAnswer = 2; CbListRetry(); CbListStep(9000000);
+        Need(sCalls == 2 && sNotices == 1, "read at a save: not asked or told again");
+        Load(true, 0); CbListRetry();
+        Need(!sCbListOwed && sRes == 1 && sNotices == 0, "no lots came back: no notice");
+        Console.WriteLine("PASS cloudedlistowed");
+    }
+}
+`;
+const cs = join(out, 'cloudedlistowed.cs'), exe = join(out, 'cloudedlistowed-test.exe');
+writeFileSync(cs, code);
+execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langversion:5', `/out:${exe}`, cs], { stdio: 'inherit' });
+execFileSync(exe, [], { stdio: 'inherit' });
