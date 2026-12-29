@@ -1,7 +1,7 @@
 {
- "note": "hhcleanup-keep-ea-1229 rerun4: unrecorded failed rerun3 on a wrong test expectation: the load records the active household before the cleanup, so a first load reads played=known n=1. hh_check now asks for 'no file yet' plus only the active household. Smoke passed in rerun3, repeated (short). NOT RUN.",
+ "note": "hhcleanup-keep-ea-1229 rerun4: unrecorded failed rerun3 on a wrong test expectation: the load records the active household before the cleanup, so a first load reads played=known n=1. hh_check now asks for 'no file yet' plus only the active household. Smoke passed in rerun3, repeated (short). Pins the hhnull-early build, which contains the household lane: one run proves both. NOT RUN.",
  "independentJobs": false,
- "gateBranch": "bugfix/hhcleanup-keep-1229",
+ "gateBranch": "bugfix/hhnull-early-1230",
  "agentPackage": "game-copy/ts3agent.package.hhcleanup-keep2-1229-ea169",
  "edition": "ea",
  "rewind": "off",
@@ -58,7 +58,7 @@
    "note": "[est 5 min] smoke: load, damage step answers.",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.hhcleanup-keep-1229-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.hhnull-early-1230-ea169",
    "releaseDefaults": true,
    "save": "Baseline-SV",
    "gameArgs": [
@@ -85,7 +85,7 @@
    "note": "[est 12 min] played household recorded.",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.hhcleanup-keep-1229-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.hhnull-early-1230-ea169",
    "releaseDefaults": true,
    "save": "Baseline-SV",
    "gameArgs": [
@@ -112,7 +112,7 @@
    "note": "[est 12 min] first load with the mod: record unknown.",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.hhcleanup-keep-1229-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.hhnull-early-1230-ea169",
    "releaseDefaults": true,
    "save": "Baseline-SV",
    "gameArgs": [
