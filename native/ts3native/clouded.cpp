@@ -536,6 +536,7 @@ static DWORD CoNameHash(DWORD h, const wchar_t* s) {  // FNV-1a over a file name
     return (h ^ '|') * 16777619u;
 }
 // err: 0 = read, empty or no such file (a caller may write it anew); else why the content is unknown
+static void* (*g_clReadAlloc)(size_t) = malloc;  // selftest: a failed allocation
 static u8* ClReadAll(const wchar_t* path, DWORD* len, DWORD* err = NULL) {
     *len = 0;
     if (err) *err = 0;
@@ -547,8 +548,8 @@ static u8* ClReadAll(const wchar_t* path, DWORD* len, DWORD* err = NULL) {
     }
     const DWORD n = GetFileSize(f, NULL);
     DWORD got = 0;
-    u8* p = n && n < 0x1000000 ? (u8*)malloc(n) : NULL;
-    DWORD bad = ERROR_READ_FAULT;  // a byte-range lock keeps its own code (ClLocked)
+    u8* p = n && n < 0x1000000 ? (u8*)g_clReadAlloc(n) : NULL;
+    DWORD bad = !p && n && n < 0x1000000 ? ERROR_NOT_ENOUGH_MEMORY : ERROR_READ_FAULT;  // a byte-range lock keeps its own code (ClLocked)
     if (p && !ReadFile(f, p, n, &got, NULL)) bad = GetLastError(), free(p), p = NULL;
     if (p && got != n) free(p), p = NULL;
     CloseHandle(f);
@@ -558,7 +559,7 @@ static u8* ClReadAll(const wchar_t* path, DWORD* len, DWORD* err = NULL) {
 }
 // mutant: ["a denied file reads as damaged", "|| err == ERROR_ACCESS_DENIED; }", "; }"]
 // another process holds the file for now (a scanner or a pending delete answers "denied"): it says nothing about what is in it
-static bool ClLocked(DWORD err) { return err == ERROR_SHARING_VIOLATION || err == ERROR_LOCK_VIOLATION || err == ERROR_ACCESS_DENIED; }
+static bool ClLocked(DWORD err) { return err == ERROR_NOT_ENOUGH_MEMORY || err == ERROR_SHARING_VIOLATION || err == ERROR_LOCK_VIOLATION || err == ERROR_ACCESS_DENIED; }
 // A denial can be for good (unlike a lock): after 30 s per file it stops reading as "busy" and the damaged path takes over (warn,
 // older copy, repair; nothing deleted). A read that is not denied restarts the clock.
 static const DWORD CL_DENIED_MS = 30000;

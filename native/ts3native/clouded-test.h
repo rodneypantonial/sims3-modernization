@@ -585,6 +585,24 @@ static void TestClPend() {
             age(txt, 20), age(nhd, 12), lots(0), wcscpy_s(g_clOpenNhd, nhd);
             assert(ClOpenImpl() == 2 && g_clSet[1].gen == 3 && ClStaleOf(L1) == 1 && there(r1)), idle();
             ClStaleRelease(dir, g_clSet, g_clSetN), assert(!there(r1) && !there(k));  // the mark goes when a written list names the page
+            {   // a page that cannot be read (here: past the read cap) is not a damaged one: it keeps its place and the mark
+                twin(), age(p1, 11), age(c1, 11);
+                const wchar_t* big[2] = {p1, c1};
+                for (int i = 0; i < 2; i++) {
+                    const HANDLE b = CreateFileW(big[i], GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+                    assert(b != INVALID_HANDLE_VALUE && SetFilePointer(b, 0x1000000, NULL, FILE_BEGIN) == 0x1000000 && SetEndOfFile(b));
+                    CloseHandle(b), age(big[i], 11);
+                }
+                assert(open(12) == 1 && ClStaleOf(L1) == 2 && !g_clStale[0].damaged && g_clStale[0].wait && there(r1)), idle();
+                DeleteFileW(r1);
+            }
+            {   // a failed allocation is temporary: the page-in asks again, nothing is judged
+                twin();
+                g_clReadAlloc = [](size_t) -> void* { return NULL; };
+                DWORD n = 0, err = 0;
+                assert(!ClReadAll(p1, &n, &err) && err == ERROR_NOT_ENOUGH_MEMORY && ClBusy(err, p1));
+                g_clReadAlloc = malloc;
+            }
             // a denied file is a locked one, not a damaged one
             assert(ClLocked(ERROR_ACCESS_DENIED));
             {   // a denial has a ceiling, a lock does not; only that file's clock, restarted by a read that is not denied

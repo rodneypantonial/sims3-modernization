@@ -118,7 +118,7 @@ static void ClStaleSeen(const wchar_t* page, ClU64 id, DWORD gen) {
             else free(ch), free(cp);
             free(own), free(seal);
         }
-        if (!why || !(ClLocked(pe) || ClLocked(oe) || ClLocked(ce))) break;
+        if (!why || !(pe || oe || ce)) break;  // not read = not judged: only bytes really read prove damage
         why = CL_COPY_BUSY;
         if (g_clStaleWait <= 0) break;
         Sleep(50), g_clStaleWait -= 50;
