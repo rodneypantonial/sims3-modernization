@@ -1795,6 +1795,20 @@ static void TestClouded() {
         g_rkRowN = 4, tl[1] = false, g_rkRecLotN = 1, g_rkRecLot[0] = 7;
         assert(RkSaveCheckAll(fn) == 2 && g_rkShortLot[0] == 7 && g_rkShortLot[1] == 9);
         g_rkOutN = 0, g_rkRecLotN = 0;
+        {   // one lot's failed page-in does not leave the other lots out of the save
+            g_rkPageInFn = [](ClU64 lot, const ClU64*, int) -> int {
+                if (lot == 7) return -5;
+                int n = 0;
+                for (int i = 0; i < g_rkOutN; i++)
+                    if (g_rkOut[i].lot != lot) g_rkOut[n++] = g_rkOut[i];
+                g_rkOutN = n;
+                return 1;
+            };
+            g_rkOutN = 3, g_rkOut[0].lot = 7, g_rkOut[1].lot = 8, g_rkOut[2].lot = 9;
+            RkPageAllOut();
+            assert(g_rkOutN == 1 && g_rkOut[0].lot == 7 && !g_rkSaving);
+            g_rkOutN = 0, g_rkPageInFn = RkPageInImpl;
+        }
         assert(RkSaveCheckAll(fn) == 0);
         g_rkSaveLotN = 0, g_rkSaveShort = 0;
         g_rkRowN = 0, g_rkRecLotN = 0, g_rkDeadN = 0, g_rkDeadOk = false, g_rkOrphans = 0, g_rkGen++;

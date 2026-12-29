@@ -241,16 +241,28 @@ static int RkSaveCheckAll(RkLiveFn live) {
     return g_rkShortN;
 }
 // every skipped / paged-out record live again (page-in loop of RkSavePre); the check follows
+static int (*g_rkPageInFn)(ClU64, const ClU64*, int) = RkPageInImpl;  // selftest: no world
+static ClU64 RkNextOut(const ClU64* skip, int n) {  // the first lot with records out that is not in `skip`; 0 = none
+    for (int i = 0; i < g_rkOutN; i++) {
+        int j = 0;
+        while (j < n && skip[j] != g_rkOut[i].lot) j++;
+        if (j == n) return g_rkOut[i].lot;
+    }
+    return 0;
+}
 static void RkPageAllOut() {
     g_rkSaving = true;
     __try {
-    for (int guard = 0; g_rkOutN && guard < RK_PICK; guard++) {
-        const ClU64 lot = g_rkOut[0].lot;
-        const int left = g_rkOutN, rc = RkPageInImpl(lot, NULL, 0);
+    static ClU64 failed[RK_LOTS];  // a lot that fails is passed over, the others still page in
+    int nf = 0;
+    for (int guard = 0; g_rkOutN && guard < RK_PICK && nf < RK_LOTS; guard++) {
+        const ClU64 lot = RkNextOut(failed, nf);
+        if (!lot) break;
+        const int left = g_rkOutN, rc = g_rkPageInFn(lot, NULL, 0);
         InterlockedIncrement(&g_rkSavePageIns);
         if (rc < 0 || g_rkOutN == left) {
             Log("clouded: recskip save-pagein-fail lot=0x%016I64X rc=%d left=%d (these lots are reported short)", lot, rc, g_rkOutN);
-            break;
+            failed[nf++] = lot;
         }
     }
     } __finally {
