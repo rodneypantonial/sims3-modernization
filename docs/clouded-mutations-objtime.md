@@ -187,6 +187,23 @@ All in `CloudedAlarmCarry.cs`; no new switch, counter or save data. Ledger: docs
   load too; one that guards by its saved handle sees the left timer as after a load.
 - Selftest `tools/selftest/alarmcarryshell`: 69 cases, 241 mutants; the three cases marked KNOWN are strict.
 
+## 4.6 "another lot" refusal for an EA Sim.Placeholder (2026-12-30, branch bugfix/placeholder-lot-1230, not run in game)
+
+Seen: `recloud refused ... its current lot is another lot [Sim+Placeholder lot=0xFFFF...]` (chain142, EA). No "(retry)".
+
+- [verified, EA IL] The base class is made only by `AgeUpNpcSituation.DematerializeAndAgeUp` (NPC age-up, any age). Babies and toddlers get the subclass `ChildPlaceholder`, which prints another class name.
+- [verified, EA IL] The situation polls every 2 sim seconds until the Sim is destroyed, ages it up, exits, and `CleanUp` rematerialises or destroys the placeholder. `DoDematerialize` waits 60 ticks per loop while the Sim has a current interaction.
+- [verified, EA IL] 0xFFFFFFFFFFFFFFFF is `kWorldLotId`; `GameObject.LotCurrent` of a non-Sim without a parent is `mLotCurrent`, set only by `InternalOnSetLotCurrent`.
+- [inferred] The lot lists the new object before its managed lot is set, or the Sim stood off the lot. Either way the placeholder lasts seconds.
+
+Fix: the refusal ends "(retry)" for the base class only, and names the Sim id, household kind (household / npc / unknown) and position. No object is moved, deleted or let out, so every household kind holds the lot as before. Existing switch (kCloudedRecloud), no new one, nothing in saves. Only what reads "(retry)" changes: the shorter trigger cooldown, the stone retry, and no release of Sims for a "final" refusal.
+
+A `ChildPlaceholder` with a wrong current lot would stay final. Not seen in a log; it needs its own evidence.
+
+Pre-mortem: a save in the middle of an age-up can lose the one-shot dematerialise task and leave the placeholder long [inferred, vanilla]; then "(retry)" asks more often (trigger cooldown, stone step capped at 8 tries) and the refusal line now shows which Sim and where. A description read that throws prints the exception name and stays final.
+
+Static review: one new string tail on one refusal; `IsPlayerDesc` is used for the label only. No repro job: the fix is wording and retry.
+
 ## 5. Next
 
 1. Run `clouded-alarmcarry-1209.json` once exact page-in/out testing allows a game run. Rerun with kCloudedAlarmCarry off as the

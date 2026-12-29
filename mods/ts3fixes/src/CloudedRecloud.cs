@@ -1100,6 +1100,20 @@ namespace Ts3Fixes
             return " [" + g.GetType().FullName + " lot=" + l + "]";
         }
 
+        static string RcPlaceholderText(GameObject g)
+        {
+            Sim.Placeholder p = g as Sim.Placeholder;
+            if (p == null) return "";
+            try
+            {
+                SimDescription d = p.SimDescription;
+                bool known = d != null && d.Household != null;
+                Vector3 v = p.Position;
+                return RecloudCore.PlaceholderTail(p is Sims3.Gameplay.ActorSystems.Children.CaregiverRoutingMonitor.ChildPlaceholder, known, known && IsPlayerDesc(d), d == null ? 0UL : d.SimDescriptionId, v.x, v.y, v.z);
+            }
+            catch (Exception x) { return " placeholder read threw " + x.GetType().Name; }
+        }
+
         // recloudrefusalrelease loop guard: a lot whose Sims were released after a final refusal is not taken from again for a while
         static string RcBeforeTakes(ulong lot)
         {
@@ -1150,7 +1164,7 @@ namespace Ts3Fixes
                 bool generic = !RcKnownAsm(g.GetType());
                 if (generic && !GnOn()) return at + "class of unknown scope (" + g.GetType().FullName + ")";
                 if (g.HasBeenDestroyed) return at + "already destroyed";
-                if (g.LotCurrent != lot) return at + "its current lot is another lot" + RcObjText(g);
+                if (g.LotCurrent != lot) return at + "its current lot is another lot" + RcObjText(g) + RcPlaceholderText(g);
                 if (g.InUse) return at + "in use" + RcObjText(g);
                 int hops = 0;
                 for (IGameObject q = g.Parent; q != null; q = q.Parent)
