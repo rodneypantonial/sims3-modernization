@@ -349,7 +349,9 @@ static int ClFormat(char* out, size_t cap, ClU64 guid, ClU64 ticks, ClU64 size, 
 }
 static int ClParse(const char* p, size_t n, ClU64* guid, ClU64* ticks, ClU64* size, ClU64* time, wchar_t* src, ClLot* lots, int cap) {
     const char* e = (const char*)memchr(p, '\n', n);
-    if (!e) return -1;
+    // every written list ends in a newline: one that does not was cut short, and its rows are not all there
+    // mutant: ["a list cut short is read as a shorter one", "|| p[n - 1] != '\n'", ""]
+    if (!e || p[n - 1] != '\n') return -1;
     char head[MAX_PATH * 3 + 200];
     const size_t hl = (size_t)(e - p);
     if (hl >= sizeof head) return -1;
