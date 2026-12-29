@@ -428,8 +428,9 @@ namespace Ts3Fixes
             int t0 = System.Environment.TickCount;
             bool off0 = SbSaveOff();   // our own saves under a held trip start this way and are not stopped
             string name = sCnAsked; sCnAsked = null;   // CnSave, the line before: this request's own, kept across every wait below
-            bool gone = name == null ? CloudedSaveGuardCore.TargetGone : !CnThere(name);
             string last = sCnName;
+            // an unnamed save asks about the last named file now: the previous save's answer is from before it was written
+            bool gone = name == null ? last != null && !CnThere(last) : !CnThere(name);
             SaveRun run = SaveRun.Cur = new SaveRun();   // this save's own, until it returns; a yield of any other hands it back
             string asked = name != null ? CloudedSaveGuardCore.File(name) : SbAsked();   // ours: no yield yet, a newer save renames SaveName later
             run.SepJoin(Simulator.CurrentTask.Value);
