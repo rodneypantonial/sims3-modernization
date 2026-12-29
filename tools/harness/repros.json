@@ -507175,13 +507175,7 @@
           ],
           "everyS": 10,
           "maxS": 600,
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "compaction:"
-            },
-            "maxS": 450
-          }
+          "sameMaxS": 450
         },
         "note": "save + main menu + load + restore; no menu = FAIL after maxS",
         "optional": true

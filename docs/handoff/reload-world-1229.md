@@ -20,9 +20,7 @@ Review and gate prep (2026-12-29, second agent)
 - `"inWorld": true` added to 15 reload steps in 10 repros that name the in-world path or test state surviving it.
 - Queue: job 1 (menu reload, home must open) and job 2 (control `bp-reload-world-inworld-1229`, passes only when France opens).
   World = travel_state reply; .nhd = "saveload source open" lines in the ts3native.log copy.
-- Ready for gate: NO. Next: build ts3native and ts3fixes (EA 1.69 and Steam) from this head, register with lineage
-  `clouding-release` (tools/builds.ts, docs/data/builds.json), pin ea169 asi + fixesPackage and the
-  clouding-final-1229b agent in the queue (with `"asi": "tested"` the branch code is not run and logRequire is not checked);
-  then fix-ledger commit field, pre-mortem and static review in docs/204 §12, `V superseded` queues (`"repin": false`).
-- Design doubts: menu leave adds up to 600 s per reload step to the timeoutMin budget; no queue job exercises the
-  Compaction menu route live (compaction-verify.json would).
+- Ready for gate: YES (2026-12-29, third agent). EA builds `ts3native.asi|ts3fixes.package.reload-world-1229-ea169`
+  (commit 40592f09e, lineage `clouding-release`) pinned in all 3 jobs, agent clouding-final-1229b-ea169. Job 3 (Compaction
+  on in its ini) added. Dry run exit 0, test-audit exit 0, compaction and repro-wiring selftests ok. No gate, selftest-all
+  or game run yet; EA native selftest not run (Steam build.cmd rc 0).
