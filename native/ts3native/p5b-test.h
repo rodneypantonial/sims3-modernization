@@ -20,6 +20,7 @@ static volatile LONG g_p5bBody;            // the worker is inside a job body (b
 static volatile LONG g_p5bTStop, g_p5bBad, g_p5bAsks, g_p5bLivePlans;
 static volatile LONG g_p5bNeedDestroy;      // TestP5b: a lent clone run stays put until the sim has destroyed its frame's object
 static HANDLE g_p5bGo;
+static volatile LONG g_p5bProbe;           // probes left: the lent clone run stays put until the sim has made them
 static LONG g_p5bSpinUs = 3000;            // clone-run work before and after its door ask
 static int* g_p5bArgs[4];
 static int g_p5bVariant;                   // 1: the clone run takes the live lock (livelock tripwire)
@@ -81,6 +82,8 @@ static u8 __fastcall P5bFakePlan(void* world, void*, int* outList, int*, int*, D
         assert(world == g_p4CloneWorld);
         if (g_p5bWin && P5bMine()) InterlockedIncrement(&g_p5bBad);  // lent out: the clone run runs without it
         while (g_p5bNeedDestroy && g_p5bWin) Sleep(0);
+        // bounded: without a lend the sim blocks in its acquire until the job ends, and the probe then counts as not inside
+        for (const ULONGLONG p0 = GetTickCount64(); g_p5bProbe && g_p5bWin && GetTickCount64() - p0 < 5000;) Sleep(0);
         P5bSpin(g_p5bSpinUs);
         if (g_p5bVariant == 1) {  // clone-run code reaching the live lock: tripwire, retaken first, then nested
             void* lock = g_p5bW + 0x918;
@@ -296,6 +299,7 @@ static void TestP5b() {
     LONG all[3][C_N] = {}, inJ[3][C_N] = {}, destroysLent = 0, triesHeldOut = 0, jobs[3] = {};
     LONG lent0[3][C_N] = {}, lentGot[3][C_N] = {};  // started while the window was open; of those, granted inside the job
     LONGLONG waitUs[3][C_N] = {}, bodyUs[3] = {}, lentUs[3] = {};
+    LONG probed = 0;  // probes granted while the job was still parked
     g_rfSeed = 5150;
     g_p5bNeedDestroy = 1;
     const LONG taken0 = k.m2Taken, live0 = k.m2Fb[P4_AB_LIVELOCK], trip0 = k.p5bRetakeTrip, ask0 = k.p5bRetakeAsk;
@@ -314,6 +318,8 @@ static void TestP5b() {
         assert(j.p4 == 2);
         const LONGLONG b0 = g_p5bBodyUs;
         const LONG w0 = k.p5bWinUs;
+        // one job per lending mode: 1 steering call (release only), then a gate-12 read and a gate-0 hit (gates)
+        g_p5bProbe = i == 41 ? 1 : i == 201 ? 2 : 0;
         InterlockedExchange(&j.state, J_QUEUED);
         SetEvent(g_p5bGo);
         bool destroyed = false;
@@ -340,6 +346,12 @@ static void TestP5b() {
             }
             // one destroy while lent, for certain: under CPU load the sim may get no step inside any lent body
             if (g_p5bNeedDestroy && g_p5bWin && g_p5bBody && !destroyed) act = 31;
+            const bool probe = g_p5bProbe && g_p5bWin && g_p5bBody;
+            if (g_p5bProbe && !probe) {  // a probe job: no sim acquire before the window (a waiter would get it refused)
+                Sleep(0);
+                continue;
+            }
+            if (probe) act = ph == 1 ? 0 : g_p5bProbe == 2 ? 16 : 22;
             if (act >= 14 && act < 16) {  // a try outside a steering frame: the worker's hold, lent out or not
                 const bool lent = g_p5bWin != 0;
                 const LONG r = LockAcquireHook(lock, NULL, &kP5bTry);
@@ -401,6 +413,7 @@ static void TestP5b() {
                 if (c == C_STEER) LockReleaseHook(lock, NULL);
                 LockReleaseHook(lock, NULL);
                 t_steerRet = 0;
+                if (probe) probed += inJob, InterlockedDecrement(&g_p5bProbe);
             } else {  // a destroy of the frame's object (closure #4): waits for the job, then frees the page
                 if (g_p5bWin) destroysLent++, g_p5bNeedDestroy = 0;
                 static LONG us;
@@ -456,8 +469,9 @@ static void TestP5b() {
         for (int c = c0; c < c1; c++) us += waitUs[p][c];
         return us / 1000.0 / jobs[p];
     };
-    TIMING_ASSERT("P5b mean waits drop per mode",
-                  mean(1, C_STEER) < mean(0, C_STEER) && mean(2, C_G12R) < mean(1, C_G12R) && mean(2, C_G0H) < mean(1, C_G0H));
+    // an admitted class stops waiting for the job once its switch is on (the job stayed parked until each probe returned);
+    // without it, it never gets in (inJ == 0 above). Was: mean and per-job waits compared by the clock, which failed under load
+    assert(probed == 3);
     // 0.35.11: most admitted waits that start while the window is open are granted inside it. Was: of all waits that start
     // during a body (held parts too), more than half; under CPU load the held parts stretch and that fell to 38 of 76
     if (!(2 * lentGot[1][C_STEER] > lent0[1][C_STEER] && 2 * lentGot[2][C_G12R] > lent0[2][C_G12R]))
@@ -466,9 +480,8 @@ static void TestP5b() {
                inJ[2][C_G12R], all[2][C_G12R]);
     TIMING_ASSERT("P5b most lent waits granted in the window",
                   2 * lentGot[1][C_STEER] > lent0[1][C_STEER] && 2 * lentGot[2][C_G12R] > lent0[2][C_G12R]);
-    // the admitted classes' own wait per job drops; the total need not (the sim reaches the next writer wait sooner)
+    // printed only: the admitted classes' own wait per job drops; the total need not (the sim reaches the next writer wait sooner)
     const double sum1 = perJob(1, 0, C_N), sum2 = perJob(2, 0, C_N), adm1 = perJob(1, C_G12R, C_G12W), adm2 = perJob(2, C_G12R, C_G12W);
-    TIMING_ASSERT("P5b admitted wait per job drops", adm2 < adm1);
     printf("P5b (ReleaseLock=1, ReleaseGates=1): counters v63; refusals switch / verify / no job / not owner / waiter, recursive "
            "hold lent and taken back, gate classes, a gate-0 hit lent and a miss given back; threaded (sim + worker, real +0x918), "
            "%ld held / %ld steering-lent / %ld gate-lent jobs (lent %.1f%% / %.1f%% of job time), sim acquires started during a "

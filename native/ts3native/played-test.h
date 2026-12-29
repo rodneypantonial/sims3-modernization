@@ -197,7 +197,13 @@ static void TestPlayed() {
             wcscat_s(out, suffix);
         };
         auto lock = [](const wchar_t* f) {
-            HANDLE h = CreateFileW(f, GENERIC_READ, 0, NULL, OPEN_ALWAYS, 0, NULL);
+            // share 0 fails while any other process has the file just written open (a virus scanner under load): wait it out
+            HANDLE h = INVALID_HANDLE_VALUE;
+            for (const ULONGLONG t0 = GetTickCount64();; Sleep(10)) {
+                h = CreateFileW(f, GENERIC_READ, 0, NULL, OPEN_ALWAYS, 0, NULL);
+                if (h != INVALID_HANDLE_VALUE || GetLastError() != ERROR_SHARING_VIOLATION || GetTickCount64() - t0 > 5000) break;
+            }
+            if (h == INVALID_HANDLE_VALUE) printf("played: cannot lock %ls (%lu)\n", f, GetLastError());
             assert(h != INVALID_HANDLE_VALUE);
             return h;
         };

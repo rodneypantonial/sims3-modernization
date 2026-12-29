@@ -38,3 +38,10 @@ Open self-check failures after the merge (fix before the gate):
 - NOT RUN: source mutants of `tools/selftest/hookbodies/run.ts`, `tools/selftest/oldframes/run.ts`, `tools/old-frames.ts`, `tools/waiting-hook-locals.ts`, `tools/waiting-hook-sleep.ts` (`node tools/harness/run-mutants.ts <file>`).
 - `tools/harness/fix-repro-check.ts` FAILED (2), fix before the gate: `cloudedrecloudfarroute` is exempt but covered by `recloud-walk-stale-forced-fix-sv` (drop the exemption); `clouded-save-refused-sv` log_match example does not match its own pattern. Both repro rows are the same as at 49f7bceb36.
 - `ts3native` selftest: run 1 failed one timing assert (`p5b-test.h:471`) with a game chain running; run 2 ok.
+
+## Debts, 2026-12-30
+- **RELEASE CONDITION: `quitsimreset` is ON in this build since 243bd4e2b7 (the lane had it OFF until proven). It is proven on EA only, for quit and reload (chain139). The Steam runs `savequit-on`, `travel-off` and `travel-on` (Alienware) must PASS before the release.**
+- `fix-repro-check` fixed: `clouded-save-refused-sv` waited for `log_match: ts3fixes: ...`, the harness answers the matched text only, so the until could never pass. `cloudedrecloudfarroute` exemption dropped (repro `recloud-walk-stale-forced-fix-sv` covers it, not run in game).
+- `p5b-test.h` 460 and 471: clock comparisons replaced by 3 probes with the lent job parked (`probed == 3`).
+- `played-test.h:201`: the test's own `CreateFileW` with share 0 on a file it had just written; cause is another process holding it under load (inferred, not reproduced; temp dir, not the output folder). The helper now waits out a sharing violation only (5 s) and prints the error.
+- NOT RUN: mutants of `hookbodies/run.ts`, `oldframes/run.ts`, `old-frames.ts`, `waiting-hook-locals.ts`, `waiting-hook-sleep.ts` (57 marker lines) and of the new P5b asserts: the selftest scope guard denies mutant runs to `ts3-lane-builder`. The merger runs `node tools/harness/run-mutants.ts <file> --check "node <check>"`.
