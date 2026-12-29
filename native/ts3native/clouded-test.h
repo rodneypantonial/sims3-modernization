@@ -107,9 +107,23 @@ static void TestClCacheRandom(int* gapDup, int* gapLayer) {
     const bool live0 = g_clLive;
     g_clLive = true;
     enum { NLOT = 24, NLAY = 3, TOP = NLAY, NC = NLAY + 1, CAP = 48 };
-    static __declspec(align(16)) u8 lotm[NLOT][0x420], laym[NLAY][0xB8], wmm[0xB4];
-    static DWORD vec[2][NC][CAP];  // two buffers per container: a realloc moves the vector to the other one
-    static DWORD junk = 0x01079D68;
+    struct World {
+        u8 lotm[NLOT][0x420];
+        u8 laym[NLAY][0xB8];
+        u8 wmm[0xB4];
+        DWORD vec[2][NC][CAP];  // two buffers per container: a realloc moves the vector to the other one
+        DWORD junk;
+    };
+    // VirtualAlloc, not static arrays: in the first run of a new exe VirtualQuery on image memory is many times slower
+    // (383 s against 12 s for this test, docs/handoff/cache-selftest-speed-1229.md)
+    World* w = (World*)VirtualAlloc(NULL, sizeof(World), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    assert(w);
+    auto& lotm = w->lotm;
+    auto& laym = w->laym;
+    auto& wmm = w->wmm;
+    auto& vec = w->vec;
+    DWORD& junk = w->junk;
+    junk = 0x01079D68;
     const DWORD wm = (DWORD)(uintptr_t)wmm;
     int n[NC], buf[NC], parent[NLAY];
     auto lotp = [&](int i) { return (DWORD)(uintptr_t)lotm[i]; };
@@ -177,6 +191,7 @@ static void TestClCacheRandom(int* gapDup, int* gapLayer) {
             }
         }
     ClLmDrop();
+    VirtualFree(w, 0, MEM_RELEASE);
     // pair index = linear first-row search: rows change only with a generation bump (the caller's contract) or a count change
     static ClTrRow pr[320];
     int pairBad = 0;
