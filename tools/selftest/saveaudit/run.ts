@@ -708,9 +708,11 @@ behaviour('freeze-new', (body) => `static class T { static bool sSaveBarrier = t
   static int Main() { SaveFreeze("options"); return sSbDead ? 1 : 0; } }`, sf, [['stays-dead', swap(sf, 'sSbDead = false;', '')]]);
 
 // ---- a missing urn: the file is copied before the write and noted after it ----
-const urnCalls = ['SgUrnMiss(all);', 'urnCopy = SgUrnOp(34, target,', 'SgUrnOp(35, target, 0, urns);'];
-wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite('); return urnCalls.filter((x) => !m.includes(x)); }, sg,
-  [['urns-not-copied', swap(sg, urnCalls[1], 'urnCopy = 0 * (')], ['not-noted', swap(swap(sg, urnCalls[2], ';'), urnCalls[2], ';')]]);
+// each call by its whole line: the `// mutant:` comments quote the same text, so comment lines are dropped first
+const urnCalls = ['SgUrnMiss(all);', 'urnCopy = SgUrnOp(34, target,', 'if (r == 0 && rule && !travel) SgUrnOp(35, target, 0, urns);', 'if (w == 0 && rule && !travel) SgUrnOp(35, target, 0, urns);'];
+const sgCode = sg.replace(/^\s*\/\/.*$/gm, '');
+wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite('); return urnCalls.filter((x) => !m.includes(x)); }, sgCode,
+  [['urns-not-copied', swap(sgCode, urnCalls[1], 'urnCopy = 0 * (')], ['refused-not-noted', swap(sgCode, urnCalls[2], ';')], ['written-not-noted', swap(sgCode, urnCalls[3], ';')]]);
 
 // ---- savewrite.cpp (native, no Win32 run here): the save's mark, the keep copy, the strict and copy-only refusals ----
 // Ordered source rules per function (comments dropped, spaces folded). Their mutants are the file's own `// mutant:` lines, applied
@@ -776,9 +778,9 @@ wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite(
       'add ? FILE_APPEND_DATA : GENERIC_READ', 'DWORD done = 0; outN = 0;', "in[n] = L'\\n';", 'size.QuadPart < (1 << 22)']),
     // docs/handoff/urn-save-through-1229, the note ops: nothing missing and no hold = no copy; a covering note = no copy; how 2 only notes hold;
     // rename only for how 1; a failed keep notes hold, a copy notes the source
-    ...inOrder('SwUrnMiss', method(s, 'static int SwUrnMiss('), ['if (!id)', 'else g_swMissOver = true;']),
+    ...inOrder('SwUrnMiss', method(s, 'static int SwUrnMiss('), ['if (!id)', 'g_swMiss[g_swMissN++] = id;', 'else g_swMissOver = true;']),
     ...inOrder('SwNoteCovers', method(s, 'static bool SwNoteCovers('), ['sig && !g_swMissOver && sig == SwSig(src)', 'if (!found) return false;']),
-    ...inOrder('SwUrnKeep', method(s, 'static int SwUrnKeep('), ['if (op == 35) {', 'if (!hold) {', 'if (!g_swMissN) return 0;', 'if (SwNoteCovers(src, note, sig, ids)) return 0;',
+    ...inOrder('SwUrnKeep', method(s, 'static int SwUrnKeep('), ['if (op == 35) {', 'if (!g_swMissN) DeleteFileW(path);', 'if (!hold) {', 'if (!g_swMissN) return 0;', 'if (SwNoteCovers(src, note, sig, ids)) return 0;',
       'if (how == 2) {', 'SwNoteWrite(path, 0, false);', 'int r = SwKeepCopy(nhd, t);', 'if (how == 1 && r == -1 && SwKeepCopy(nhd, t, false, true) == 1) r = 2;',
       'if (r == -1) SwNoteWrite(path, 0, false);', 'else if (r == 1) SwNoteWrite(']),
   ];
