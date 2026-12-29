@@ -95,7 +95,7 @@ const SHAPES: [string, string][] = [
   ['CloudedVisitorClear.cs', '!Core.BedKeep(DsPlayer(d)) || d.Household == null'],
   ['CloudedVisitorClear.cs', 'if (!DiagLine("played: bedsame") || !DiagSend(6, 0)) { sDsBedsWhole = true; return; }'],
   ['CloudedVisitorClear.cs', 'if (!sDsBeds.ContainsKey(e.Key)) sDsBeds[e.Key] = e.Value;'],
-  ['CloudedVisitorClear.cs', 'if (VcPlayer(s) || !Core.BedKeep(DsPlayer(s.SimDescription))) continue;'],
+  ['CloudedVisitorClear.cs', 'if (first >= 0) { drop[first]++; continue; }'],
   ['DesimSave.cs', 'DsBedsRead();\n            if'],
   ['DesimSave.cs', 'sDsBedsRead = sDsBedsWhole = false;'],
   // test ops mark, check, census

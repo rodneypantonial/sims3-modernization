@@ -112,14 +112,6 @@
         "ts3fixes: visitorclear make: REFUSED no home lot sim=Mortimer Goth"
       ]
     },
-    "^ts3fixes: visitorclear put: child sim=Mortimer Goth lot=": {
-      "match": [
-        "ts3fixes: visitorclear put: child sim=Mortimer Goth lot=0x0908001F397A8970"
-      ],
-      "noMatch": [
-        "ts3fixes: visitorclear put: REFUSED no NPC of kind child skipped none only-made=True"
-      ]
-    },
     "^ts3fixes: visitorclear watch: start sim=Mortimer Goth id=[0-9]+ marked=True$": {
       "match": [
         "ts3fixes: visitorclear watch: start sim=Mortimer Goth id=123 marked=True"
@@ -168,14 +160,6 @@
       ],
       "noMatch": [
         "visitorclear body: gone"
-      ]
-    },
-    "^ts3fixes: desimreturn: made sim=Mortimer Goth": {
-      "match": [
-        "ts3fixes: desimreturn: made sim=Mortimer Goth lot=0x1"
-      ],
-      "noMatch": [
-        "ts3fixes: desimreturn: made sim=Bella Goth lot=0x1"
       ]
     },
     "^ts3fixes: clouded-desim: recover-return-allowed sim=Mortimer Goth by=NRaasOverwatch has-sim=1$": {
@@ -281,7 +265,6 @@
       ],
       "logRequire": {
         "^ts3native 0[.]36[.]376-followfold1224b ": 1,
-        "^ts3fixes: desimreturn: made sim=Mortimer Goth": 1,
         "^ts3fixes: clouded-desim: recover-refused-return sim=Mortimer Goth by=NRaasOverwatch has-sim=1 ": 1,
         "^ts3fixes: visitorclear watch: body (gone|replaced) id=": 1
       },
@@ -326,10 +309,8 @@
         "^ts3fixes: visitor-clear: lot-out lot=0x[0-9A-F]{16} ": 1,
         "^ts3native 0[.]36[.]376-followfold1224b ": 1,
         "^ts3fixes: visitorclear make: ready sim=Mortimer Goth$": 1,
-        "^ts3fixes: visitorclear put: child sim=Mortimer Goth lot=": 1,
         "^ts3fixes: visitorclear hold: taken ": 1,
         "^ts3fixes: visitorclear watch: start sim=Mortimer Goth id=[0-9]+ marked=True$": 1,
-        "^ts3fixes: desimreturn: made sim=Mortimer Goth": 1,
         "^ts3fixes: clouded-desim: recover-return-allowed sim=Mortimer Goth by=NRaasOverwatch has-sim=1$": 1
       },
       "logForbid": {

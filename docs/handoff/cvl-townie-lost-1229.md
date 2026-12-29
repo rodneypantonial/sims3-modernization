@@ -41,3 +41,11 @@ Lane gate, then rerun4.
 2. `node tools/selftest-all.ts`; `node tools/selftest/visitorclear/run.ts`; `node tools/selftest/unloaddesim/run.ts` (they may check source shapes or `wake` strings).
 3. Queue dry run (`queue.ts` dry-run), then the start-check functions read-only: only the gate stamp may be missing. Check the logRequire prefixes against the emitting lines (`VcSay`/`DiagLine` give `ts3fixes: ` [inferred from the older rows]).
 4. Older clouded-visited queues pinned to 1229d: repin only if the gate requires it.
+
+## Built 2026-12-29: lost body fixed, forced queue ready for the gate (supersedes the lists above)
+- Build `ts3fixes.package.cvl-townie-lost-1229b` (sha256 6389dde783a0, commit ab47291220), compiles clean.
+- Fix (docs/handoff/child-body-force-1229.md path 1, on branch child-body-force-1229): the desim-return window refuses NRaas only while the Sim has no body. No user switch (bug fix inside desim-return); test op `visitorclear oldwindow` runs the old rule. An allowed ask with a body logs `recover-return-allowed ... has-sim=1`.
+- Forced ops: `visitorclear make <First Last>`, `put`, `oldwindow`, `body` (the made Sim's watch, 120 s). Household, selected and unknown scope refused.
+- Goths as NPCs born clouded: [inferred] the played household is Vita Alto; docs/handoff/clouded-visited-lots-1228.md saw Goth Manor re-clouded and Mortimer faded by the unload de-sim.
+- Queue rerun5 is now 3 jobs: townie, child old rule (body must go), child new rule (body stays, then the visitor-clear flow). `desimreturn: made` and the child put line are not log requirements (the preflight cannot check them); step checks cover them.
+- Left: selftest-all on the head if not stamped, lane gate, run.
