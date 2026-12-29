@@ -3,10 +3,8 @@
 - Duet full selftest on abf8c545aa: no failure from the branch (PR #3 comment 8178129729). No fix needed.
 - Merged bugfix/cvl-census-1229 @d8f63093e5 (census queue rerun4, lot-census.ts, builds). One gate covers both; do not run the census from cvl-census-1229.
 - ts3agent rebuilt for the `cloudedvisitorclear` switch name: `ts3agent.package.cvl-census-r4-1229` (80e09c8ff069, lineage clouded-lot-visitors), repinned with repin.ts.
-- Queue `tools/harness/queues/clouded-census-rerun4-1229.json`: gateBranch is this branch; new smoke job `cvl-census-smoke-1229` (repro `census-bp-smoke`) first, then `cvl-census-mark-1229`.
 - The worktree game-copy is now a junction to the main one (old contents in probe-out/game-copy-local).
 - Gate: `node <main checkout>/tools/harness/gate-check.ts --branch bugfix/recloud-frozen-timeout-1229 --json`
-- Start: `node tools/harness/chain.ts start cvl-census-r4-1229 --stop-on-fail C:/ts3wt/recloud-frozen-timeout:tools/harness/queues/clouded-census-rerun4-1229.json`
 - Not run: selftest-all, gate-check, native selftest (no native or mod source change since abf8c545aa), game.
 - Background runs left alive: none.
 
@@ -16,10 +14,26 @@
 - Harness: save-matrix.ts proofs up to b9c4107903 (without their mods change: the ts3agent here lists no lot residents, so that check is info only) and the extra reload sides in queue.ts. Self-checks ok; selftest-all not run on this head.
 - `git diff abf8c545aa HEAD -- mods native` is empty.
 - Earlier cvl-census gate rc=1 (cvl-census-1229/probe-out/gate.json): only git warnings and slow dry-run lines, no exception text. Likely killed from outside [inferred].
-- Start both: `node tools/harness/chain.ts start cvl-census-r4-1229 --stop-on-fail C:/ts3wt/recloud-frozen-timeout:tools/harness/queues/clouded-census-rerun4-1229.json C:/ts3wt/recloud-frozen-timeout:tools/harness/queues/clouding-savematrix-recloud-frozen-1229.json`
 - Open: gate-check; game runs.
 
 ## Save matrix: de-sim check (2026-12-29)
 - Full matrix job now requires at least 1 `ts3fixes: desimsave: held N made N refused 0 simless-by-us 0 kind=save ` with N >= 1 (a save that had de-simmed Sims to write). Seen on Baseline-BP-Spring with shipped defaults: bp-savematrix-fevon (far-events-core-live-1227) and bp-savematrix-held-job-port-1226-recloud-first, each `held 1 made 1`. Not added to the smoke (reload case only, no proof there).
 - Second-pass requeue (`SaveAllCore.SecondRequeue`): report only. No line of its own; it shows as `cloudedborn: born-second-pass recloud lot=0x... answer ...walk stale|cancelled (save)|cancelled (frozen-timeout)` followed by the same lot again. No job forces a deferred lot in the second pass.
 - NOT covered: the visitor clear (`kCloudedVisitorClear` false here, as shipped), incl. the household-less `NoHh` lines in DesimSave.cs. A matrix with the switch on is needed on bugfix/cvl-review-fixes-1229 or the fold. That branch (1e5828144a) has one: job `cvl-savematrix-on-bp-1228` in `clouded-visited-lots-1228b.json` (`--script-on cloudedvisitorclear --visitor-first`); it does not run this branch's frozen-timeout code.
+
+## Forced frozen-timeout job (2026-12-29, test review fixes)
+- Census queue clouded-census-rerun4-1229 (both jobs) and repro census-bp-smoke removed here; bugfix/cvl-census-1229 keeps the forced census lane. census-bp-mark stays (older census queues use it). If the merger takes cvl-census first, the queue file is a modify/delete conflict: keep the cvl side.
+- Queue clouded-frozen-requeue-1229, repro clouded-frozen-requeue-bp, Baseline-BP-Spring, lot 0xF59000345CBEAE40 (went out in the held-job-port save matrix, 2026-12-27), est 15 min.
+- Forcing: harness op recloud-tmo:<lot> puts the lot in the born second pass feed (not through a born load) and backdates that one freeze past kCapUs. Household, selected and unknown scope refused. Cleared by FpoReset.
+- Requires, same lot: cancelled (frozen-timeout), recloud-tmo: requeued tries=1, recloud out. No cancel = HOLLOW-PRE.
+- Save matrix queue: both jobs now forbid a refused desimsave/directsave and a refused save.
+- Reviewer inference, not changed: each retry can redo route cancel and fade on the lot NPCs, up to 4 freezes of 30 s without a pause. The job logs route-cancels and faded per attempt (recloud-tmo: npc). The forced timeout hits at the first freeze step, so that attempt is expected to read 0: the repeat is NOT proven.
+- Unproven: save during the freeze (no job), the born-load keep set across the retry, a real 30 s slow walk. NOT RUN.
+- Start: node tools/harness/chain.ts start frozen-requeue-1229 --stop-on-fail C:/ts3wt/recloud-frozen-timeout:tools/harness/queues/clouded-frozen-requeue-1229.json C:/ts3wt/recloud-frozen-timeout:tools/harness/queues/clouding-savematrix-recloud-frozen-1229.json
+
+## Left for a fresh agent (context limit)
+1. Wait for no gate-check/selftest-all process, then build: node tools/setup/build-fixes.ts --tag frozen-requeue-1229 (check where it writes). The C# (op recloud-tmo, FpoTmoNpc, requeue line) is NOT COMPILED.
+2. Register as ts3fixes.package.frozen-requeue-1229 (tools/builds.ts add/register, lineage clouded-lot-visitors); put it at game-copy/ts3fixes.package.frozen-requeue-1229, the name queue clouded-frozen-requeue-1229 already pins.
+3. The save matrix queue still pins the cvl-census-r4 package (same product code; only harness additions differ). Decide whether to repin.
+4. Dry-run both queues, test-audit.ts --at gate, selftest-all (tools/selftest/frozenrequeue/run.ts is new; run alone: ok), check the preNeed names tmoArmed/frozenTimeout pass, and that selftest-all picks the new folder up.
+5. Untracked .merge_file_* in the worktree root: leave.
