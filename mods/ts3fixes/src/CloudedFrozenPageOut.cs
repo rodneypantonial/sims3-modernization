@@ -140,7 +140,7 @@ namespace Ts3Fixes
         }
         static bool FpoOn() { return Instantiator.kCloudedFrozenPageOut && RecloudOn(); }
         static bool FpoFrozen(ulong id) { return sFpoId != 0 && sFpoId == id; }
-        static void FpoReset() { sFpoTmoLot = 0; sFpoTmoDue = false; sFpoDirty.Clear(); sFpoRing0 = -1; sFpoArriveWho = 0; sFpoId = 0; sFpoIt = null; sFpoRunning = false; sFpoCancelWhy = null; sFpoHeld.Clear(); sFpoHeldState = 0; sFpoOwn.Clear(); sFpoCasc.Clear(); sFpoSpawnRe.Clear(); sFpoSpawnDue.Clear(); sFpoKill.Clear(); sFpoLotH.Clear(); MgReset(); }   // world reset / quit: the world ends, no shift needed
+        static void FpoReset() { sFpoDirty.Clear(); sFpoTmoLot = 0; sFpoTmoDue = false; sFpoRing0 = -1; sFpoArriveWho = 0; sFpoId = 0; sFpoIt = null; sFpoRunning = false; sFpoCancelWhy = null; sFpoHeld.Clear(); sFpoHeldState = 0; sFpoOwn.Clear(); sFpoCasc.Clear(); sFpoSpawnRe.Clear(); sFpoSpawnDue.Clear(); sFpoKill.Clear(); sFpoLotH.Clear(); MgReset(); }   // world reset / quit: the world ends, no shift needed
 
         // S4 addendum (docs/399 sec. 14.4): the game's Dispose of an object our drop destroyed destroys its kids (Plant.Dispose: soil, seed) at
         // the ScriptTick drain, after the drop window; the ring then holds those as the game's. Kids are noted before our Destroy of the owner
