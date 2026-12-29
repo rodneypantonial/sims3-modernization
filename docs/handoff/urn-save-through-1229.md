@@ -80,3 +80,17 @@ Start at the tests (step 2 above, written red first), then CloudedSaveGuard.cs (
 - Town move: a new name seems possible there too. CloudedSaveBarrier.cs:489-491 gives a failed move write a second try with sSgKeepOld, and :539-542 sets sSgKeepOld for a move; CloudedSeparateSave.cs:351 has MoveNewNameNotice. But :328 skips the new name under WorldChange/sSgMoveRedo. Settle which of these a `return 11` from SgKeepWrite reaches before keeping "move: copy, else rename, else LOST"; if the second try takes a new name, use how 0 for a move too.
 - Keep count [inferred]: one per distinct holder, because op 35 notes the written file (copy, write, note covers = 0 next save). Exceptions: a write with a missing urn and a damaged lot can make two identical copies once (urn keep, then the armed copy; same-second ones are merged by SwKeepCopy); anything that changes the save folder after op 35 makes SwSig stale and gives one copy per save (needs a test or a game run).
 - Note lost + copy failed + load new name + save over old: a missing note already means keep, but only while an urn is missing in that session. A session loaded from the new name has no parked urn for it [inferred], so op 34 returns 0 for the old file and EA writes over it. Not closed by the "missing note" default.
+
+## WIP handoff 3 (bugfix/urn-keep-managed-1229): managed rule written, old suite cases not updated
+Done:
+- `UrnRule()` in `tools/selftest/saveguard/SaveGuardTest.cs` with a fake disk for native ops 12/13/19/33-35: cases (a)-(f), town move rename, no second copy. Red on b383ef93a: a, b, c, d, e, move rename, f all failed (577/584).
+- `CloudedSaveGuard.cs` SgKeepWrite: one urn rule before any early return (ops 33, 34), op 35 after a written non-trip save; retry, `sSgUrnOut`, `sSgBackupKept`, `sSgUrnPending`, `sBuKept`, `kUrnLost` removed. Move: copy, else rename, else return 11 (CloudedTravelHold MoveHook then writes a new name or moves unsaved; old file untouched) [verified by reading]. New name is chosen on native -1 with or without a missing urn.
+
+The gap (note lost, copy failed, player saves the new name over the old one): no new code needed [inferred from reading]. A session loaded from the new name can reach the old name only through Save As or the Passport; EA deletes the file first and `SgReplaceDelete` renames it to `.keep-` (else copies, else keeps it). Not covered: `CloudedSaveGuardCore.Separate` false (patch failed, ERROR logged). Still to add: a SepSaveTest assert that a successful replace keeps the old file as `.keep-` with no lot lost and no note.
+
+Left, in order:
+1. Update the old urn cases in SaveGuardTest.cs (FAIL lines of `node tools/selftest/saveguard/run.ts`): they expect the old ops and `Did()` strings. `UrnSaveThrough` is largely replaced by `UrnRule`; move its notice cases onto the fake disk. Check each "mark:" / "unsure:" / "displaced note" failure really is an expectation change (urns no longer arm the full copy).
+2. `tools/selftest/saveguard/run.ts` shape check names SgUrnBack; `tools/selftest/saveaudit/run.ts` follows removed names. Check the new `// mutant:` lines.
+3. Comments in CloudedSaveGuardCore.cs / CloudedBornUrn.cs still speaking of a full copy for urns.
+4. Run saveguard, savebarrier, savecomplete; compile ts3fixes Steam and EA; register.
+5. PLAN.md, fix ledger, docs/registry.md slot 9581, replace "What can still be lost" with the design table.

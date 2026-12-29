@@ -44,7 +44,6 @@ namespace Ts3Fixes
         static int sBuStranded, sBuPark, sBuDup, sBuIn, sBuFail, sBuOther, sBuMarkLift, sBuMarkPin;
         static bool sBuSaveAttached;
         // urns that stayed out of a save, cleared once attached again: never refused, a full copy is made before where possible (SgKeepWrite)
-        static readonly Dictionary<ulong, string> sBuKept = new Dictionary<ulong, string>();   // a full copy was made before it was left out
         static readonly List<ulong> sSgKeepUrn = new List<ulong>();   // this write: urns written without for the first time
         static Sim[] sBuMarkSims;
         static readonly FieldInfo sBuGenealogy = typeof(SimDescription).GetField("mGenealogy", BindingFlags.Instance | BindingFlags.NonPublic);   // null after SimDescription.Dispose
@@ -131,7 +130,7 @@ namespace Ts3Fixes
         {
             foreach (BuPark p in sBuParked.Values) if (p.Served && p.Desc != null) sCiHeld.Remove(p.Desc.SimDescriptionId);
             sBuParked.Clear(); sBuSaveAttached = false;
-            sBuKept.Clear(); sSgKeepUrn.Clear(); sBuMarkSims = null;
+            sSgKeepUrn.Clear(); sBuMarkSims = null;
             sBuStranded = sBuPark = sBuDup = sBuIn = sBuFail = sBuOther = 0;
         }
 
