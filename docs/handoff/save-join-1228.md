@@ -342,3 +342,20 @@ Open, in order:
   string.
 - Next: fix that mutant line, run saveguard, savebarrier, savecomplete, directsave, savekept, cloudedcensus,
   householdexempt, tpgate, travelhold one at a time, then the caller audit against both parents (5f8cca201, 8cb94ce3c).
+
+## Twenty-first pass (2026-12-29): suites, stopped at the context cap
+
+- Native: full selftest.exe, `--clouded`, `--played`, `--savekeep 1..16` green on 1060e66d3 (private TEMP). The stop at
+  clouded-test.h:2298 was `g_swKeepRes` left by an earlier test; test fix only.
+- Product fix (WIP commit, not yet built by a suite run): a late travel hold got no "This save was not made" after the
+  merge (`Ignored` does not cover kHold, the hold runs SbRunOnce so no retry either). SbRun now tells it too.
+  SaveOverlapTest has new move/trip rows; hold is a shape row in savebarrier/run.ts. savebarrier NOT run.
+- saveguard: duplicate `Simulator.CurrentTask` stub removed, compiles; red row left: "list: a later good write of the
+  same save clears the earlier warning" (SaveGuardTest.cs:957; old test or product not judged). SepSaveTest rows
+  "nowhere to go with a Sim" / "write over fails: owed" not repaired.
+- savecomplete: red, 2nd half of the "barrier: page-ins ... EA write last" regex in run.ts (after SbSnapshot: the
+  DvRecheck / SbLate part) does not match the merged code yet. Probe: C:\ts3wt\save-join-1228-re.mjs.
+- Not run: savebarrier, directsave, savekept, cloudedcensus, householdexempt, tpgate, travelhold; managed build of the
+  product fix.
+- Left over, untracked: native/ts3native/save-join-1228-sel.cmd (selftest.exe-only build), C:\ts3wt\save-join-1228-*.mjs,
+  C:\ts3wt\save-join-1228-tmp. Delete not allowed by the hook; do not commit them.

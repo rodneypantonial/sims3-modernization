@@ -72,7 +72,7 @@ namespace Ts3Fixes
         static void SaveFreeze(string why) { sSaveBarrier = true; }
         static string SgSaveKind() { return CloudedSaveGuardCore.kGame; }
         static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }
-        static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); } static bool sIsLate; static bool SbLate() { return sIsLate; } const string kSbNotMade = ""; static void SbTellLate(string t = null) { } static void SbDrop() { } static void SbRestore() { } static int sSbBroken; struct SbOwner { public ulong Value; } static SbOwner sSbBy;
+        static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); } static bool sIsLate; static bool SbLate() { return sIsLate; } const string kSbNotMade = "not made"; static readonly List<string> sTold = new List<string>(); static void SbTellLate(string t = null) { sTold.Add(t); } static void SbDrop() { } static void SbRestore() { } static int sSbBroken; struct SbOwner { public ulong Value; } static SbOwner sSbBy;
         static void SgManifestTell() { }
         static bool sOff; static bool SbSaveOff() { return sOff; }
         static string sLate; static string sSaveName, sSbOwedName;   // OptionsModel.SaveName: the save asked for last
@@ -361,6 +361,13 @@ namespace Ts3Fixes
             a = Start("A", false, g); sIsLate = true; Resume(a); sIsLate = false;
             Check("late: nothing written by it", a.Result == 11 && sWritten.Count == 0);
             Is("late: tried again under a new name", string.Join(",", sLater.ToArray()), "new:A.sims3");
+            foreach (bool trip in new bool[] { false, true })
+            {   // the other side: a move or trip is told, never tried again
+                World("a hung " + (trip ? "trip" : "move") + " whose claim was dropped"); sTold.Clear();
+                a = Start("A", trip, trip ? g : CloudedSaveGuardCore.kMove); sIsLate = true; Resume(a); sIsLate = false;
+                Check("late " + (trip ? "trip" : "move") + ": nothing written, not tried again", a.Result == 11 && sWritten.Count == 0 && sLater.Count == 0);
+                Is("late " + (trip ? "trip" : "move") + ": told", string.Join(",", sTold.ToArray()), "not made");
+            }
 
             World("gone over by a save of the same file");
             a = Start("A", false, g); sFiles.Remove("A"); b = Start("A", false, g); Resume(b); Resume(a);   // B: target gone, so it goes over A

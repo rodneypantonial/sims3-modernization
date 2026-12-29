@@ -228,7 +228,7 @@ const sites: [string, string, RegExp][] = [
   ['travel and move wait for the owner', sbAll, /if \(SbBusy\(\) \|\| SbLent\(\)\)\s*\{\s*if \(mustWrite\) SbWait/],
   ['reset gives the name back', sbAll, /static void SbReset\(\) \{ SbRestore\(\); sSbGone\.Clear\(\);/],
   ['a late Save As keeps the file it would delete', sepAll, /SbWait\("save as"[^\n]*\n\s*if \(SbLate\(\)\) \{ SbTellLate\(\); return true; \}/],
-  ['a late owner is refused at the write', sbAll, /if \(SbLate\(\)\) \{ SbTellLate\(kSbNotMade\); return 11; \}[^\n]*\n\s*return write\(\);/],
+  ['a late owner is refused at the write', sbAll, /if \(SbLate\(\)\) \{ if \(CloudedSaveGuardCore\.Ignored\(travel, kind\) \|\| kind == CloudedSaveGuardCore\.kHold\) \{ SbTellLate\(kSbNotMade\); \} return 11; \}[^\n]*\n\s*return write\(\);/],
   ['options save puts no name back once late', dsAll, /finally\s*\{\s*SbBack\(Sims3\.UI\.Responder\.Instance\.OptionsModel, back\);/],
 ];
 const badSites = sites.filter(([, text, re]) => !re.test(text));

@@ -753,7 +753,7 @@ namespace Ts3Fixes
                         sSgMove = ownMove; sSgTrip = trip;
                         SgDisarm();   // a save beside this one that threw between its arm and EA's write left that arm; write() arms its own
                         // mutant: ["a late save is not told it was not made", "SbTellLate(kSbNotMade); ", ""]
-                        if (SbLate()) { if (CloudedSaveGuardCore.Ignored(travel, kind)) { SbTellLate(kSbNotMade); } return 11; }   // hung past SbWait's ceiling: the name is no longer this save's
+                        if (SbLate()) { if (CloudedSaveGuardCore.Ignored(travel, kind) || kind == CloudedSaveGuardCore.kHold) { SbTellLate(kSbNotMade); } return 11; }   // hung past SbWait's ceiling: the name is no longer this save's
                         return write();
                     },
                     delegate
