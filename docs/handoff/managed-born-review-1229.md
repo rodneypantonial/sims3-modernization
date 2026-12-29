@@ -39,13 +39,22 @@ The seven findings of agent a144cdba08db19456 (P1-P7):
 - P7 CbMark records keep ids (Mark 6) and mark lists before the calls that can throw.
 Not compiled against the EA DLLs: check tw.InInventory / tw.Inventory.IsEmpty with the managed build.
 
-## Still open (full text of 3-8 is in the first agent's prompt; all read, not fixed)
-- 3 BsGroupLoaded: see above; whether object groups load during play is an undecided RE question.
-- 4 real by reading. CloudedSaveBarrier.cs SbRun: an unnamed save takes `gone` from the previous SaveRun.Cur.TargetGone.
-  Fix: `name == null ? (last != null && !CnThere(last)) : !CnThere(name)`; in SaveRun.MoveReset also `Cur = new SaveRun();`
-  (CloudedSaveGuardCore.cs near line 134; check ForHold users and the savebarrier test).
-- 5 real by reading. CloudedBornScript.cs BsBind: `sBsHeld.Remove(index)` runs before the bind. Remove it only after
-  AddObjectPostLoad returned (or the id already has a logic); rethrow ResetException.
-- 7 real by reading. CloudedBornUrn.cs BuPark: move `sCiHeld[...]` and `sBuParked[p.Guid] = p` to directly after DetachObject;
-  BuReset also sets `sBuMarkSims = null`.
-- 8 not traced (save snapshot matches GUID only; also match the save clock, only if small).
+## Third agent
+- 4 fixed (94a784bb0e): unnamed save asks `!CnThere(last)`; `SaveRun.Cur` reset in MoveReset. Cases in SaveOverlapTest.
+- 5 fixed (2f895518e8), 7 fixed (9f3892c216), P1-P7 tests (c6c70e40e1): tools/selftest/bornreview.
+- Mod compiles against the EA DLLs; `tw.InInventory` / `tw.Inventory.IsEmpty` compile.
+
+## Still open
+- 3, RE question (not solved): in TS3W.exe, does any caller of ScriptCore `LoadSaveManager.BeginLoadObjects` (new
+  `mObjectGroupReader`, then `ObjectGroupLoaded`) run while a world is already playing (after `OnWorldLoadFinished`,
+  e.g. lot import, household move-in, travel companion load), or only during a world load? Start: docs/370 near lines
+  261, 3480, 7134-7161 and docs/399 line 794. If it runs in play: `BsGroupLoaded` (CloudedBornScript.cs) calls BsCapture,
+  which resets all held state; guard `if (sCbWorldStarted) return;`.
+- 8 not traced: the save snapshot (CloudedBorn.cs, the pre-save snapshot / CbSnapClear users) matches by GUID only; check
+  whether a snapshot of another save of the same game can be taken as current, and if so also match the save clock.
+- P4 rest not traced: CbMarkDataFor keeps the mark lists for another save of the same game guid (an older save loaded in
+  one session reads newer lists: sCbMarkIds, sCbMarkLv, sCbMarkOut).
+
+## Needs a game run
+Save As then plain Save (safety copy taken again); travel / town switch then save; born new game urns and script-state
+binds after page-in; keep-twin drop.
