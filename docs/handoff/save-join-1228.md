@@ -359,3 +359,22 @@ Open, in order:
   product fix.
 - Left over, untracked: native/ts3native/save-join-1228-sel.cmd (selftest.exe-only build), C:\ts3wt\save-join-1228-*.mjs,
   C:\ts3wt\save-join-1228-tmp. Delete not allowed by the hook; do not commit them.
+
+## Twenty-second pass (2026-12-29): managed compile, saveguard, stopped at the context cap
+
+- Managed compile of bcbee81f2: ts3fixes 1.67 builds, 0 unresolved refs (build/save-join-1228/ts3fixes.package).
+  EA 1.69 NOT rebuilt: C:\ts3wt\save-join-1228-tmp\assemblies-ea169 holds build output, not game DLLs; use
+  game-copy/assemblies-ea169 as TS3_REF_DIR.
+- Late save notice checked by reading (CloudedSaveBarrier.cs:756, SbRun SbLateRetry): move, trip and hold get the
+  notice; other kinds are listed under a new name. No code change.
+- SaveGuardTest "later good write clears the earlier warning": test fault (AsideNow = -1 leaked from the case before,
+  so the first write was refused). Fixed in the test; saveguard 594/594 ok.
+- SepSaveTest still red, verdict open:
+  - "nowhere to go with a Sim": writes are Old (fails on Lot9) then "Old - separate" (fails); notices are
+    SepKeptNotice and kSepFailed, no SimStays, so run.sSgSimOut was null. Next: check whether the SbRun head regex in
+    run.ts still includes SepJoin before the stub sets sSgSimOut (inferred: harness, not product).
+  - "write over fails: owed": write over failed, OverNotice told directly instead of listed. Inferred: sSbTask left
+    equal to the current task by an earlier case; check before judging the product.
+- cloudedcensus limit 240 to 420 s (the later duplicate key was the one in force).
+- Not run: sepsave fix, savecomplete, savebarrier, directsave, savekept, cloudedcensus, householdexempt, tpgate,
+  travelhold.

@@ -688,7 +688,7 @@ const TIMEOUT_S: Record<string, number> = {
   'tools/selftest/cloudedcensus/run.ts': 300,   // 193 s alone after the C2 random test (2026-12-08); csc build + mutations
   'tools/selftest/epcensus/run.ts': 360,   // csc per core mutant: 29 core mutants + coverage build (docs/370 §165)
   'tools/selftest/householdexempt/run.ts': 300, // csc per core mutant: 42 mutants + behaviour + inventory (2026-12-08)
-  'tools/selftest/cloudedcensus/run.ts': 240, // csc build + 69 mutations: 76 s alone with chains running
+  'tools/selftest/cloudedcensus/run.ts': 420, // csc build + 69 mutations: 216 s alone (2026-12-29), 240 was too close
   'tools/selftest/oldframes/run.ts': 600, // builds Ts3Fixes v0.3.5, v0.3.6 and the tree
   'tools/selftest/waitinglocals/run.ts': 300, // call graph of the real Ts3Fixes.dll + csc fixture: 81 s alone 2026-12-20 (TIMEOUT twice at the 60 s default, retry alone included), x3
   'tools/selftest/deadrefs/run.ts': 360, // csc of DeadRefs + the LC-5..7 cores: ~50 s alone, over 60 s with 4 in parallel

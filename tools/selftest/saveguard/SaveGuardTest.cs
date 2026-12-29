@@ -953,7 +953,7 @@ namespace Ts3Fixes
             CloudedSaveGuardCore.MoveCancels = false; Notices.Clear(); Order.Clear(); locked = 0; SaveRun.Cur.sSgKeepOld = false;
             Ok(SgManifestWrite(false, "save", disk) == 0 && Did() == "carry15,write,carry16" && CloudedIc.ListStrict == 1, "list: the next save writes it again"); SgManifestTell(); Ok(Notices.Count == 0, "list: nothing left to tell");
             // a redo of the same save (SbRunRedo): a write that went without the list, then one that wrote it; nothing is left to tell
-            CloudedSaveGuardCore.MoveCancels = true; Notices.Clear(); locked = 99; SgManifestWrite(false, CloudedSaveGuardCore.kMove, disk); CloudedSaveGuardCore.MoveCancels = false; locked = 0; SaveRun.Cur.sSgKeepOld = false; Order.Clear();
+            CloudedSaveGuardCore.MoveCancels = true; locked = 99; CloudedIc.AsideNow = 1; Ok(SgManifestWrite(false, CloudedSaveGuardCore.kMove, disk) == 0, "list: the first write of the redo went without the list"); CloudedSaveGuardCore.MoveCancels = false; Notices.Clear(); locked = 0; SaveRun.Cur.sSgKeepOld = false; Order.Clear();   // the set-aside notice is told at once; only the pending warning counts here
             Ok(SgManifestWrite(false, "save", disk) == 0 && Did() == "carry15,write,carry16", "list: written again in the same save"); SgManifestTell(); Ok(Notices.Count == 0, "list: a later good write of the same save clears the earlier warning");
             Rows.Clear(); sSgName = ""; CloudedIc.CopyNow = 0;
             CloudedIc.ListRes = -1; Notices.Clear(); Order.Clear();
