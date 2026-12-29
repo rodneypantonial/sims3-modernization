@@ -261,6 +261,25 @@ static void TestClSliced() {
         assert(obj[0] == (DWORD)(uintptr_t)&vt[1] && !ClIsLotVt(obj[0]) && g_clSlVtObj == 0);
         assert(!ClSlVtInstall(o, 0x30 / 4));  // too few slots to hold +0x30
     }
+    // a lot gone between slices, and a refused quit cancel: dropped, the lot (address 1: any touch faults) never written
+    void (*const teardown)(ClLayerState&) = g_clSlTeardown;
+    g_clSlTeardown = [](ClLayerState&) {};
+    for (int pass = 0; pass < 2; pass++) {
+        g_tslN = g_tslGotN = 0, g_tslSpinUs = 300;
+        assert(ClSlStart(TslBody, TslServe) == NULL && !ClSlRun(100));
+        memset(&g_clSlL, 0, sizeof g_clSlL);
+        g_clSlL.on = true, g_clSlL.id = 0x1234, g_clSlL.ls.lot = 1;
+        if (pass) {
+            g_clSlc.inSlice = true;
+            assert(!ClSlCancel("quit") && g_clSlL.quit);
+            g_clSlc.inSlice = false;
+        }
+        assert(ClSlSlice(0) && !g_clSlL.on && g_clSlL.rcReady == !pass && g_clSlL.rc == -25 && !g_clSlc.live);
+        g_clSlL.rcReady = false, g_tslSpinUs = 0;
+        ClSlDropFree();
+    }
+    g_clSlTeardown = teardown;
+    memset(&g_clSlL, 0, sizeof g_clSlL);
     // docs/370 §113 stubs: every CloudedNative icall of the live table has exactly one stub row, every row a live icall, and
     // each value has a stub function returning it (64-bit, so int / uint / ulong callers all read it)
     {

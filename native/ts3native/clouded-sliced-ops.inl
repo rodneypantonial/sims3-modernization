@@ -13,6 +13,7 @@
 // Cancel (docs/384 §16): ClQuitImpl drops the page-in in flight (no post, no creates during teardown; the fiber is freed later).
 struct ClSlLoad {
     bool on, held, rcReady;
+    bool quit;  // a refused quit cancel: dropped before the next slice
     ClU64 id;
     ClPrep p;
     ClLayerState ls;
@@ -129,6 +130,22 @@ static void ClSlFrameNote() {
     L.frameT0 = 0;
     if (us > L.maxFrameUs) L.maxFrameUs = us;
 }
+static void (*g_clSlTeardown)(ClLayerState&) = ClLayerTeardown;  // of a drop; the selftest swaps it
+// drop without writing to the lot: it left the world tree between slices (Edit Town), or the quit cancel was refused
+static void ClSlDrop(const char* why) {
+    ClSlLoad& L = g_clSlL;
+    ClSlLeaveSlice();  // only when a slice holds lot+0xD0, entered while the lot was there
+    L.ls.locked = false;
+    g_clSlVtObj = 0;
+    ClSlEnd(true);
+    __try {
+        g_clSlTeardown(L.ls);
+    } __except (ClFault(GetExceptionInformation())) {
+    }
+    g_clSlHidN = 0, g_clInPageIn = 0;
+    L.on = false, L.rc = -25, L.rcReady = !L.quit;
+    Log("sliced-pagein: dropped lot=0x%016I64X why=%s (lot not touched)", L.id, why);
+}
 static void ClSlFinish(bool fault) {  // main fiber: the fiber ended (or faulted); post, teardown, end as the one-call page-in
     ClSlLoad& L = g_clSlL;
     const ClU64 id = L.id;
@@ -185,6 +202,8 @@ static bool ClSlSlice(DWORD budgetUs) {
     if (!L.on) return true;
     if (g_clSlc.inSlice || GetCurrentThreadId() != g_clSlc.tid || GetCurrentFiber() != g_clSlc.main) return false;
     const LONGLONG t = ClQpc();
+    if (L.quit) return ClSlDrop("quit pending"), true;
+    if (ClFindLotWalk(L.id) != L.ls.lot) return ClSlDrop("lot left the world tree"), true;
     ClSlEnterSlice();
     bool done = false, fault = false;
     __try {
@@ -196,6 +215,7 @@ static bool ClSlSlice(DWORD budgetUs) {
     InterlockedIncrement(&ts3native_counters.spSlices);
     L.ticks += ClQpc() - t;
     if (g_clVerbose) Log("sliced-pagein: slice lot=0x%016I64X n=%lu us=%lu budget-us=%lu%s", L.id, g_clSlc.slices, ClUs(ClQpc() - t), budgetUs, done || fault ? " last" : "");
+    if (L.quit) return ClSlDrop("quit pending"), true;  // refused inside this slice
     if (!done && !fault) {
         ClSlLeaveSlice();
         ClSlFrameNote();
@@ -226,8 +246,10 @@ static bool ClSlCancel(const char* why) {
     if (!L.on) return false;
     if (g_clSlc.inSlice || ClSlOnFiber() || GetCurrentThreadId() != g_clSlc.tid) {
         Log("sliced-pagein: cancel refused lot=0x%016I64X why=%s (inside a slice or off the sim thread)", L.id, why);
+        L.quit = true;  // the only caller is world quit
         return false;
     }
+    if (ClFindLotWalk(L.id) != L.ls.lot) return L.quit = true, ClSlDrop(why), true;
     const DWORD slices = g_clSlc.slices;
     ClSlVtRemove();
     ClSlLeaveSlice();
@@ -326,6 +348,7 @@ static int ClSlFlushImpl() {
 // rest now; 1 = work left, <= 0 = done with PageIn's rc. Another lot while one is in flight (or its rc unread): -50 (busy).
 static int ClSliceImpl(ClU64 id, int budgetUs) {
     const ClSlLoad& L = g_clSlL;
+    if (L.on && L.quit) ClSlSlice(0);  // the old world's page-in goes first
     if ((L.on || L.rcReady) && L.id != id) return -50;
     if (L.on) return budgetUs < 0 ? ClSlFlushImpl() : ClSlStepImpl((DWORD)budgetUs);
     if (L.rcReady) return ClSlStepImpl(0);  // finished by a native flush (save, lot load): its rc, once
