@@ -496,6 +496,8 @@ static class RecloudTest
             Chk(last == 5 && z == 2, "scan slice: the last field ends the scan inside its call");
         }
         Chk(RecloudCore.EndLine(0x7D6F001A00D62480UL, 1.04, 2.5, 150.26, false, 3.0, 0.5) == "recloud: sliced-end lot=0x7D6F001A00D62480 ring-ms=1.0 dropborn-ms=2.5 static-ms=150.3 static=sync tokscan-ms=3.0 rest-ms=0.5 total-ms=157.3", "stage line: sync");
+        Chk(CloudedLimits.DeferEndScan(true, "limit") && CloudedLimits.DeferEndScan(true, "frozen-timeout"), "end scan: a time-cap flush defers");
+        Chk(!CloudedLimits.DeferEndScan(true, "save") && !CloudedLimits.DeferEndScan(true, "pagein fill") && !CloudedLimits.DeferEndScan(false, "limit"), "end scan: reader flushes and switch off scan at once");
         Chk(RecloudCore.EndLine(1UL, 0, 0, 0, true, 0, 0).Contains(" static=deferred "), "stage line: deferred");
         Chk(RecloudCore.StaticScanLine(0x7D6F001A00D62480UL, 3200, 40, 410.04, 380.5, 10.9, 2) == "clouded-ids: static scan lot=0x7D6F001A00D62480 fields=3200 ticks=40 total-ms=410.0 busy-ms=380.5 max-tick-ms=10.9 dangling=2 budget-ms=5", "static scan line");
         Chk(RecloudCore.TokKindName(RecloudCore.kTokObject) == "object" && RecloudCore.TokKindName(RecloudCore.kTokStatic) == "static" && RecloudCore.TokKindName(RecloudCore.kTokStaticKey) == "static-key"

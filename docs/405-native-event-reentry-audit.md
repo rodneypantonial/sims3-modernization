@@ -697,3 +697,17 @@ destroy ring line and a sliced take-out of lot 0x08F3005501B73BF0 under 10 s (no
 Static review: the merge changes no stereo code; the only hand-merged managed line keeps `sRcStereoOff.Clear()` beside
 section 34's saved-record test. Pre-mortem: the take-out can still be slow on a loaded machine (10 s bound, ring runs
 were 0.7-1.0 s); the EA native self-test is not run; hollow when no stereo is playing before the page-out.
+
+## 37. End frame of a time-capped take-out: the static-holder scan ran at once (2026-12-29, `bugfix/takeout-endframe-1229`, draft queue `takeout-endframe-1229-ea`, NOT RUN)
+
+[verified, chain121-stereo logs] lot 0x08F3005501B73BF0: `sliced-end ... static-ms=156.6 / 164.7 / 222.7 static=sync`,
+total-ms 168.5 / 178.8 / 240.3, equal to max-tick-ms. All three drops ended `flushed-by=limit` or `frozen-timeout`.
+Cause: `RcSliceFlush` called `RcSliceEnd(s)` (scan at once) for every reason. Not the commit step of the re-cloud commit lane
+(that is before the drop: seed, native write, detach).
+Fix: switch `cloudedtakeoutenddefer` (`kCloudedTakeoutEndDefer`, ON): for the two time-cap reasons the scan uses the existing
+deferred path of a normal end (`CbStep`, 10 ms a step; `CiFlushScan` finishes it before any gate that reads its pins).
+Reader flushes (page-in, run, queue, save, travel) are unchanged. Objects dropped, saves and household guards are unchanged.
+Expected: end frame about 12-20 ms (end total minus static-ms) plus one 10 ms scan step [inferred from the three lines].
+Static review: one argument at one call site. Pre-mortem: a page-in during the pending scan reads statics the same way as after
+a normal end; a world quit drops the scan as before.
+Draft queue needs a package from this branch merged with `bugfix/stereo-keep-1229` (the repro ops are there).

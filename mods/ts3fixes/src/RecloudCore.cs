@@ -32,6 +32,11 @@ namespace Ts3Fixes
         // half of the limit is over: the work gets the full play budget, so that the limit is rarely reached with much left
         public static bool Hurry(long usedMs, int limitMs) { return usedMs * 2 >= limitMs; }
         public static bool Over(long usedMs, int limitMs) { return usedMs >= limitMs; }
+        // a take-out ended by its own time cap has no reader waiting, so its static-holder scan goes on in slices (157-223 ms at once);
+        // a flush for a reader (page-in, run, queue, save, travel) still scans at once
+        public static bool DeferEndScan(bool on, string why) { return on && (why == "limit" || why == "frozen-timeout"); }
+        // mutant: ["end scan never deferred","return on && (why == \"limit\" || why == \"frozen-timeout\");","return false;"]
+        // mutant: ["end scan deferred for every flush","return on && (why == \"limit\" || why == \"frozen-timeout\");","return on;"]
         // a queued load is late: not a preload, and waiting since it was asked for and since its deadline
         public static bool Late(bool preload, long askedUs, long deadlineUs, long nowUs) { return !preload && nowUs - Math.Max(askedUs, deadlineUs) >= kNeededMs * 1000L; }
 
