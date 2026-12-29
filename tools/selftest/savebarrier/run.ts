@@ -99,7 +99,7 @@ shape.push(['SaveRun hands frames a number, no struct', !/\bstruct\b/.test(rd('C
 // so a sleeping or loaded Sim frame's number never meets a later trip's fare.
 // sSbNoteSeen: per world, not per save; SbReset clears it (the note file is read once in each world).
 // sSgMoveRedo: the task whose write is MoveRedo's; sSgRedone: the task whose save had its redo; both read only against the current task.
-const PROCESS_WIDE = 'sThEdit sCnAttempt sCnKill sCnKillAsked sCnAsked sSbTravel sSbWhy sSbPassN sSbIdle sSbIdleAt sSbSwept sSbUpload sSbNoteSeen sSbDead sSbWrote sSgMoveRedo sSgRedone sSgOff sSgFailIn sSgThrow sSgHalf sSgAskShort sSgAskNoScript sSgAskUrn sSgAskThrew sSgRefused sSgTripTold sSgNoRun sThLast sSgLastTry sThIn sThBusy sThOk sThTask sThHome sThOut sThBack sThWhy sThNow sThFareNo sThHomeHolding sThTrGap sThTrDone sThAsked sThBoarded sThBoardAt sThFall sRpTest sRpTestId sRpTestSkips sRpNoRepair sRpNoCopy sRpOldTold sLsTravel sLsMoving sLsEpoch sLsTest'.split(' ');
+const PROCESS_WIDE = 'sThEdit sCnAttempt sCnKill sCnKillAsked sCnAsked sSbTravel sSbWhy sSbPassN sSbIdle sSbIdleAt sSbSwept sSbUpload sSbNoteSeen sSgFailed sSgFailedAt sSbDead sSbWrote sSgMoveRedo sSgRedone sSgOff sSgFailIn sSgThrow sSgHalf sSgAskShort sSgAskNoScript sSgAskUrn sSgAskThrew sSgRefused sSgTripTold sSgNoRun sThLast sSgLastTry sThIn sThBusy sThOk sThTask sThHome sThOut sThBack sThWhy sThNow sThFareNo sThHomeHolding sThTrGap sThTrDone sThAsked sThBoarded sThBoardAt sThFall sRpTest sRpTestId sRpTestSkips sRpNoRepair sRpNoCopy sRpOldTold sLsTravel sLsMoving sLsEpoch sLsTest'.split(' ');
 const statics = [...(saveText + '\n' + rd('LostSim.cs')).matchAll(/^\s*(?:(?:internal|public|private) )?static (?!readonly|const)[^=(\n{]*?\bs(?:Sg|Cn|Sb|Hhb|Rp|Th|Ls)[A-Z][^(\n{]*;/gm)]
   .flatMap(m => [...m[0].replace(/=[^,;]*/g, '').matchAll(/\b(s(?:Sg|Cn|Sb|Hhb|Rp|Th|Ls)[A-Z]\w*)\s*[,;]/g)].map(x => x[1]));
 const fresh = statics.filter(n => !PROCESS_WIDE.includes(n));
@@ -267,7 +267,7 @@ static partial class Fixes {
   static void DiagLine(string s) { }
   static List<string> said = new List<string>(); static string order = "";
   static void ShortcutLog(string s) { }
-  static bool noShow; static bool SgNotice(string s) { said.Add(s); return !noShow; }
+  static bool noShow; static bool SgShow(string s) { said.Add(s); return !noShow && s != noShowOf; } static string noShowOf;
   static bool CnThere(string n) { return false; } static bool CnAny(Predicate<string> m) { return false; }
   public class DisposeSaveHook : Sims3.Gameplay.UI.OptionsModel, Sims3.UI.IOptionsModel { public bool Throw, Cancel, Other; public int Fails; public string Wrote, As = ""; public List<string> All = new List<string>(); public Sims3.Gameplay.Function During;
     public bool SaveGame(bool a, bool b, bool c) { return SaveHook(a, b, c); }
@@ -405,13 +405,26 @@ static partial class Fixes {
     sSbTask = Simulator.AddObject(new LoopTask(null)); Simulator.Q[0] = null; busy = true;
     CloudedIc.File = ""; s.SaveName = "mine.sims3"; SbLater(s, false, false, true); ok &= sSbTask.N == 2;
     GameStates.TransitionToGameStateQuit(); SbHeldStep(sSbHeldAt + kSbHeldMs); ok &= CloudedIc.File == "\\n"; busy = false; Simulator.Q.Clear(); sSbTask = ObjectGuid.InvalidObjectGuid;
-    // a note that could not be shown is kept
-    said.Clear(); noShow = true; CloudedIc.File = "Town.sims3\\n"; sSbNoteSeen = false; SbOweStep(); ok &= said.Count == 1 && CloudedIc.File == "Town.sims3\\n";
-    noShow = false; sSbNoteSeen = false; SbOweStep(); ok &= said.Count == 2 && CloudedIc.File == "";
+    // Show returned null: the note stays, is asked again only after the wait, in the same world, and is told once
+    said.Clear(); noShow = true; CloudedIc.File = "Town.sims3\\n"; sSbNoteSeen = false; SbOweStep(); SbOweStep(); ok &= said.Count == 1 && CloudedIc.File == "Town.sims3\\n";
+    noShow = false; SbOweStep(); ok &= said.Count == 1 && CloudedIc.File != "";
+    sSgFailedAt -= kSgRetryMs; SbOweStep(); ok &= said.Count == 2 && CloudedIc.File == "";
+    SbOweStep(); ok &= said.Count == 2;
+    // a replace notice that cannot be shown keeps the file; what was shown is not repeated
+    said.Clear(); noShowOf = "kept Old"; CloudedIc.File = "Town.sims3\\n*Old\\n"; sSbNoteSeen = false; SbOweStep(); ok &= said.Count == 2 && CloudedIc.File != "";
+    noShowOf = null; sSgFailedAt -= kSgRetryMs; SbOweStep(); ok &= said.Count == 3 && said[2] == "kept Old" && CloudedIc.File == "";
+    // any other notice not shown waits, once, and is shown once
+    said.Clear(); noShow = true; ok &= !SgNotice("x") && !SgNotice("x"); noShow = false; SbOweStep(); ok &= said.Count == 2;
+    sSgFailedAt -= kSgRetryMs; SbOweStep(); SbOweStep(); ok &= said.Count == 3 && said[2] == "x" && sSgUnshown.Count == 0;
+    // a world quit or load drops queued words, our own reload keeps them
+    noShow = true; SgNotice("y"); SgNotice(kSbLaterLost); sSbOwnLoad = true; SbOweDrop(); sSbOwnLoad = false; ok &= sSgUnshown.Count == 2;
+    SbOweDrop(); ok &= sSgUnshown.Count == 1 && sSgUnshown[0] == kSbLaterLost; sSgUnshown.Clear(); noShow = false; sSgFailed = false;
+    // the lost-save words too
+    said.Clear(); noShow = true; sSbLost = true; SbOweStep(); noShow = false; sSgFailedAt -= kSgRetryMs; SbOweStep(); SbOweStep(); ok &= said.Count == 2 && said[1] == kSbLaterLost && !sSbLost;
     // a long note (review 1229: native loads the whole file): every name is told, then the file is dropped
     said.Clear(); CloudedIc.File = ""; for (int i = 0; i < 100; i++) CloudedIc.File += i + " Long town.sims3\\n";
     sSbNoteSeen = false; SbOweStep();
-    ok &= said.Count == 1 && CloudedIc.File == "" && said[0].Contains("\\"0 Long town\\"") && said[0].Contains("\\"99 Long town\\"");
+    ok &= said.Count == 1 && CloudedIc.File == "" && said[0].Contains("\\"0 Long town\\"") && said[0].Contains("\\"99 Long town\\"") && said[0].Split('"').Length == 201;
     live = true; CloudedIc.File = ""; said.Clear(); busy = false; off = false;
     // the worker has lent SaveName and is not at the gate yet
     ObjectGuid me = Simulator.CurrentTask, other = new ObjectGuid { Value = 8 };
@@ -528,7 +541,7 @@ for (const [from, to] of laterMut) {
 const oweMut: [string, string][] = [['return SbHung(kind, waited);', 'return false;'], ['if (SbBusy()) waited = 0;', ''], [' || SbLate()) return false;', ') return false;'], ['Math.Min(unchecked(now - last), 1000)', 'unchecked(now - last)'], ['SbBusy() || SbLent()', 'SbBusy()'], ['&& !SbLent()', ''], ['if (!SbNoteWrite(want)) sSbLost = true;', ''], ['if (name == null) { sSbLost = true; return; }', ''], ['(SbLent() ? sSbReal : null) ?? Sims3', 'Sims3'], ['if (!useSaveName)', 'if (false)'],
   ['if (!SbSaveOff()) return ea(); SbOwe', 'return ea(); SbOwe'], ['|| SbSaveOff()) return;', ') return;'], ['foreach (SbReq r in sSbList) r.Owed = false;', ''], ['if (SbPending()) return;', ''], ['if (sSbList.RemoveAll(r => r.Name == null) > 0) SgNotice(kSbLaterLost);', ''], ['if (read.EndsWith("\\n"))', 'if (false)'],
   ['forceSaveAs ? null : SbTarget', 'SbTarget'],
-  ['SbOwe(kind, want);', ''], ['|| SbLent())', '|| !SbBusy() && SbLent())'], ['if (!SbNoteWrite(r.Name)) sSbLost = true;', ''], ['sSbNoteSeen = true;   // ours', ''], ['CloudedIc.Carry(kSbNoteOp, 3, 0);   // not shown', ';   // not shown'], ['if (shown)\n', 'if (true)\n'],
+  ['SbOwe(kind, want);', ''], ['|| SbLent())', '|| !SbBusy() && SbLent())'], ['if (!SbNoteWrite(r.Name)) sSbLost = true;', ''], ['sSbNoteSeen = true;   // ours', ''], ['CloudedIc.Carry(kSbNoteOp, 3, 0); }', '}'], ['if (shown) {', 'if (true) {'], ['shown &= SbNoteSay(', 'SbNoteSay('], ['< kSgRetryMs))', '< 0))'], ['if (!sSgUnshown.Contains(text)) sSgUnshown.Add(text);', ''], ['if (sSbNoteShown.Contains(text)) return true;', ''], ['else sSbNoteSeen = false;', ''], ['sSgUnshown.RemoveAll(t => t != kSbLaterLost);', ''],
   ['told += (told.Length == 0 ? "" : ", ") + one;', 'told = "a game";'], ['SbNoteShow();   /* once per world */', ''], ['if (SgSaveRefused((Sims3.Gameplay.UI.OptionsModel)(object)Sims3.UI.Responder.Instance.OptionsModel)) return;', '']];
 for (const [from, to] of oweMut) if (isKilled(from, () => laterRun(counted, '-mut', once(owed, from, to)))) laterKilled++;
 console.log(`queued save: ${laterOk ? 'ok' : 'FAIL'}, mutations killed ${laterKilled}/${laterMut.length + oweMut.length}`);
