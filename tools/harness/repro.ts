@@ -271,7 +271,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
     : s.cmd === 'stage_save' ? (() => { try { return { ok: true, result: stageSave(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), join(ROOT, 'game-copy'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
     : s.cmd === 'carry_diff' // test-only, read-only (carry-diff.ts, queue a byte-diff)
     ? carryDiffStep(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), existsSync(join(BIN, 'ts3native.log')) ? readFileSync(join(BIN, 'ts3native.log'), 'latin1') : '', args)
-    : s.cmd === 'save_hash' || s.cmd === 'save_check' // test-only, read-only (save-hash.ts)
+    : s.cmd === 'save_hash' || s.cmd === 'save_check' || s.cmd === 'save_classes' // test-only, read-only (save-hash.ts)
     ? saveHashStep(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), s.cmd, args, saveHashes)
     : s.cmd === 'lot_census' ? await lotCensusStep(args, lotCounts, { ag, sleep, now: Date.now }) // test-only, read-only (lot-check.ts)
     : s.cmd === 'save_lot' ? saveLotStep(USER, args, lotCounts)

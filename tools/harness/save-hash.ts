@@ -4,11 +4,16 @@
 //   save_check {name, keep}             keep: label -> at least one <name>.sims3.keep-<date>-<time> full copy must hash equal to it (byte-identical)
 // Read-only: never writes, deletes or moves anything. Answers are strings for mustMatch:
 //   "savehash <label> <name> files=N sha256=<64 hex>"  /  "savecheck <name> same=yes|NO bad=present|absent sha256=<hex>"
+//   save_classes {name, forbid: [class names]}  fails when the save's script class table holds one of them (tools/save-has-class.ts)
 //   node tools/harness/save-hash.ts --self-test
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { found } from '../save-has-class.ts';
+import { nhdObjs, openObjs } from '../save-objs.ts';
+
+const saveClassNames = (dir: string) => readdirSync(dir).filter(f => f.endsWith('.nhd')).flatMap(f => openObjs(nhdObjs(join(dir, f))).classes.map(c => c.name));
 
 export const SAVE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
@@ -23,10 +28,19 @@ export function hashFolder(dir: string): { files: number; sha256: string } {
   return { files, sha256: h.digest('hex') };
 }
 
-export function saveHashStep(user: string, cmd: string, args: { name?: string; label?: string; same?: string; bad?: boolean; keep?: string } | undefined, store: Map<string, string>): { ok: boolean; result?: string; error?: string } {
+export function saveHashStep(user: string, cmd: string, args: { name?: string; label?: string; same?: string; bad?: boolean; keep?: string; forbid?: string[] } | undefined, store: Map<string, string>, read = saveClassNames): { ok: boolean; result?: string; error?: string } {
   const a = args ?? {};
   if (!a.name || !SAVE_NAME.test(a.name)) return { ok: false, error: `${cmd}: bad save name ${JSON.stringify(a.name)}` };
   const dir = join(user, 'Saves', `${a.name}.sims3`);
+  if (cmd === 'save_classes') {
+    if (!a.forbid?.length) return { ok: false, error: 'save_classes: forbid missing' };
+    let names: string[];
+    try { names = read(dir); } catch (e) { return { ok: false, error: `save_classes ${a.name}: cannot read: ${(e as Error).message}` }; }
+    if (!names.length) return { ok: false, error: `save_classes ${a.name}: no classes read` };
+    const hit = found(names, a.forbid);
+    const line = `saveclasses ${a.name} classes=${names.length} ours=${found(names, ['RouteBackoffHook']).length} found=${hit.join(' ') || 'none'}`;
+    return hit.length ? { ok: false, error: line } : { ok: true, result: line };
+  }
   if (cmd === 'save_hash') {
     if (!a.label) return { ok: false, error: 'save_hash: label missing' };
     const r = hashFolder(dir);
@@ -82,6 +96,11 @@ if (process.argv[2] === '--self-test') {
     assert.equal(saveHashStep(u, 'save_check', { name: 'Foo', same: 'nolabel' }, st).ok, false);
     assert.equal(saveHashStep(u, 'save_hash', { name: '..\\x', label: 'l' }, st).ok, false, 'path traversal refused');
     assert.equal(saveHashStep(u, 'save_hash', { name: 'Foo' }, st).ok, false, 'label required');
+    const cls = (names: string[]) => saveHashStep(u, 'save_classes', { name: 'Foo', forbid: ['UfLast'] }, st, () => names);
+    assert.equal(cls(['Sims3.X']).ok, true);
+    assert.match(cls(['Ts3Fixes.UfLast']).error!, /found=Ts3Fixes\.UfLast$/);
+    assert.equal(cls([]).ok, false, 'an empty class table proves nothing');
+    assert.equal(saveHashStep(u, 'save_classes', { name: 'Foo', forbid: ['UfLast'] }, st).ok, false, 'no .nhd in the folder');
     writeFileSync(join(d, 'sub', 'b.bin'), 'BBB'); rmSync(join(d, 'sub', 'c.bin'));
     assert.equal(saveHashStep(u, 'save_check', { name: 'Foo', keep: 'prev' }, st).ok, false, 'no copy');
     cpSync(d, `${d}.keep-20261231-101112`, { recursive: true });
