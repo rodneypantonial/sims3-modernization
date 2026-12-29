@@ -592,3 +592,7 @@ Next, in order:
 - Cause seen: switch read-back got no reply in the 8 s step default about 20 s after live mode; the game still presented frames. The visited-lots and visited repro steps now set `timeoutS: 60`.
 - The longer wait is only the reply wait: a dead or frozen game still fails the step after at most 60 s. `repro.ts` and `profile-world.ts` print `SLOW REPLY <cmd>: <s> s` for any reply over 8 s, so a slowdown stays visible.
 - Rerun queue: `tools/harness/queues/clouded-visited-lots-1228a-rerun1-20261229.json` (not run).
+
+## Gate for the rerun (cvl-slow-reply-1229)
+
+The 1229b/1229c pins had no passing gate stamp. `ts3fixes.package.cvl-slow-reply-1229` is a lane head build with the same source digest and tunables as `clouded-visited-lots-1229c` (the queue keeps its 1229b/1229c pins); rerun1 now names this branch in `gateBranch`.

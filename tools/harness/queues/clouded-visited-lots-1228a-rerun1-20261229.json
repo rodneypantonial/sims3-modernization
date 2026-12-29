@@ -1,6 +1,6 @@
 {
  "note": "RERUN 1 of cvl-townie-1228 and cvl-child-1228 (no mailbox reply 12 s after go-live; repros now wait 60 s). FORCED: put and hold teleport the visitor and cancel their actions; PASS is no evidence of natural clearing. docs/12387 queue A, NOT RUN: a visited far lot clouds and its visitor returns whole (2 jobs). The census runs from its own queue (branch bugfix/cvl-census-1229). A job without a visitor leave and a lot-out line fails.",
- "gateBranch": "bugfix/cvl-r3-1229",
+ "gateBranch": "bugfix/cvl-slow-reply-1229",
  "rewind": "off",
  "rewindReason": "each job starts a new game",
  "independentJobs": true,
