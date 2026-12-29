@@ -75,6 +75,8 @@ const MUTATIONS: [string, string, string][] = [
   ['refs-lost: repaired counts', 'return isNull && !repaired && ident', 'return isNull && ident'],
   ['refs-lost: effects count', 'ident != "VisualEffect" && !ident', '!ident'],
   ['refs-lost: preview suite counts', ' && !ident.StartsWith("BuyModeSuite", StringComparison.Ordinal);', ';'],
+  ['refs-lost: cold excuses any field', 'return extremeCold && (', 'return extremeCold || ('],
+  ['refs-lost: cold not needed', 'return extremeCold && (', 'return ('],
   ['recloud-age ages an unset out clock', 'if (outT <= 0 || !(hours > 0)', 'if (!(hours > 0)'],
   ['recloud-age has no ceiling', ' || hours > kAgeMaxH || ticksPerHour', ' || ticksPerHour'],
   ['recloud-age can reach tick 0', 'return outT - back >= 1 ? outT - back : 1;', 'return outT - back >= 0 ? outT - back : 0;'],
