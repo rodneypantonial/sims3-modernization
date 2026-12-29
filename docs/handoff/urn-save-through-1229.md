@@ -120,3 +120,13 @@ Join (managed expects, via KeepFrom(<name>.sims3) == 1, else 0):
 saveguard 576/576, sepsave 1165, shape 43, savebarrier and savecomplete pass. saveaudit (run.ts adapted to the new rule, still failing):
 - keep-travel returns 11: last case (Separate = false, unarmed) expects the "U" notice, gets " ". Cause not found; harness state [inferred].
 - native half: marker "no missing urn still copies" does not match savewrite.cpp, and the run stops at `method not found: static int SwUrnSave(`. Both need the joined native code (keep-disk branch); native files untouched here.
+
+## Join with native ops 33-35 (8824eaa96), 12-29
+Green: saveaudit, saveguard 576/576 (includes SepSaveTest, 1165 checks), savebarrier, savecomplete; ts3fixes Steam and EA compile. Not registered, not run in game. 08e138cee not merged: uncompiled second version of the save guard, no extra case found.
+- Trip save with a missing urn [verified by reading]: only a hold note on the loaded save (CloudedSaveGuard.cs SgKeepWrite, op 34 how 2). The trip does not write that file; the next write over it copies first, also when no urn is missing then (savewrite.cpp SwUrnKeep, `hold`).
+- Refused write retried under a new name [verified by reading]: no urn note for the new file, and none needed: the urn is not in it, so writing over it loses no grave. The old file keeps its hold note.
+
+Known issues (two faults or an exact kill needed; not fixed):
+- Hold note cannot be written (native log line) and the next save over the old file has no missing urn: no copy.
+- Town move when the old save can be neither copied nor renamed: the write is refused; where the move's redo keeps the same name (CloudedSeparateSave.cs, the `sSgMoveRedo` / `WorldChange` test) it is refused again [inferred].
+- The kUrnNoRoom notice names only low disk space; a file held by another program ends there too.
