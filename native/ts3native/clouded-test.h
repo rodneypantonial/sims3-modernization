@@ -690,6 +690,37 @@ static void TestClPend() {
                 CloseHandle(x);
                 assert(ClOlderAt(dir, r, 0x99, 0) == 1), DeleteFileW(m);
             }
+            {   // denied = a folder at the mark's path
+                const ClLot r = {L1, 5, 9, 0, ClPageRowFlags(false), 0, 0, 2};
+                auto wait = [] { for (ClDeniedFile& e : g_clDenied) if (e.hash) e.since -= CL_DENIED_MS; };
+                wchar_t m[MAX_PATH];
+                ULONGLONG v[CL_RETRY_N];
+                ClOlderName(dir, r.id, r.gen, m), DeleteFileW(r1);
+                for (const wchar_t* f : {(const wchar_t*)m, (const wchar_t*)r1}) {  // a good read restarts the clock
+                    auto read = [&] { return f == m ? ClOlderRow(r) : ClRetryRead(r1, v); };
+                    assert(CreateDirectoryW(f, NULL) && read() == -1);
+                    assert(RemoveDirectoryW(f) && read() == 0);
+                    wait();
+                    assert(CreateDirectoryW(f, NULL) && read() == -1);
+                    wait();
+                    assert(read() == (f == m ? 1 : -2));  // denied for good: taken as there
+                    assert(RemoveDirectoryW(f) && read() == 0);
+                }
+            }
+            {   // a retry mark denied for good: the page is kept and told, and the row's older page loads filtered
+                twin(), age(p1, 11), age(c1, 11);
+                ULONGLONG v[CL_RETRY_N];
+                assert(CreateDirectoryW(r1, NULL) && ClRetryRead(r1, v) == -1);
+                for (ClDeniedFile& e : g_clDenied) if (e.hash) e.since -= CL_DENIED_MS;
+                age(txt, 8), age(nhd, 6), lots(0), wcscpy_s(g_clOpenNhd, nhd);
+                assert(ClOpenImpl() == 1 && g_clStaleN == 1 && !g_clStale[0].wait && ClStaleOf(L1) == 2 && there(k));
+                g_clSet[g_clSetN++] = ClLot{L1, 5, 9, 0, ClPageRowFlags(false), 0, 0, 2};
+                ClStaleApply(dir, g_clStale[0]);
+                assert(ClOlderRow(g_clSet[g_clSetN - 1]) == 1 && g_clSet[g_clSetN - 1].gen == 2), idle();
+                wchar_t m[MAX_PATH];
+                ClOlderName(dir, L1, 2, m), DeleteFileW(m);
+                assert(RemoveDirectoryW(r1) && ClRetryRead(r1, v) == 0);
+            }
             {   // a manifest locked for a moment is read, not reported as -2 (no born-mark, no id reserve)
                 twin();
                 age(txt, 20), age(nhd, 12), lots(0), wcscpy_s(g_clOpenNhd, nhd);

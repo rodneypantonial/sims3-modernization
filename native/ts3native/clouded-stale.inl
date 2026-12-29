@@ -10,13 +10,19 @@ static int g_clStaleWait;  // ms a whole scan may still wait for locked files
 // "<page>.retry" (a load found the page locked): that load's list time and save time, then the clock of every later save written
 // with the lot still behind it, so a load of any of them takes the page as its own. Goes with the .keep mark.
 #define CL_RETRY_N 18  // 2 times + 16 clocks. shortcut: past 16 the oldest save's clock drops out
-static int ClRetryRead(const wchar_t* f, ULONGLONG* m) {  // values read; 0 = no mark; -1 = there and busy
+// 0 = read or no such file; -1 = there and busy, ask again; -2 = unreadable for good (denied 30 s): the caller assumes the mark is there.
+static int ClMarkErr(const u8* b, DWORD err, const wchar_t* f) {
+    const bool busy = ClBusy(err, f);  // every read: a good one restarts the denial clock
+    return b || !err ? 0 : busy ? -1 : -2;
+}
+static int ClRetryRead(const wchar_t* f, ULONGLONG* m) {  // values read; 0 = no mark; < 0: ClMarkErr
     DWORD n = 0, err = 0;
     u8* b = ClReadAll(f, &n, &err);
     const int k = b && n >= 16 && n <= CL_RETRY_N * 8 && !(n % 8) ? (int)(n / 8) : 0;
     if (k) memcpy(m, b, n);
+    const int e = ClMarkErr(b, err, f);
     free(b);
-    return !b && err && ClBusy(err, f) ? -1 : k;  // denied for good (30 s): as no mark, nothing is refused for ever
+    return e ? e : k;
 }
 // "<page>.older" (the row's stamp, then the clocks of the saves that hold this older row): the row's page is not the newest, its
 // page-in runs the older-page duplicate filter. A sibling save has another clock. Every later save of this session is added.
@@ -27,23 +33,26 @@ static void ClOlderName(const wchar_t* dir, ClU64 id, DWORD gen, wchar_t* f) {
     _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s.older", dir, name);
 }
 #define CL_OLDER_N 17  // the stamp + 16 clocks. shortcut: past 16 the oldest save's clock drops out, never the loaded one's
-static int ClOlderRead(const wchar_t* f, DWORD seal, ClU64* v) {  // values read; 0: none, or another write's; -1: there and busy
+static int ClOlderRead(const wchar_t* f, DWORD seal, ClU64* v) {  // values read; 0: none, or another write's; < 0: ClMarkErr
     DWORD n = 0, err = 0;
     u8* b = ClReadAll(f, &n, &err);
     int k = b && n >= 16 && n <= CL_OLDER_N * 8 && !(n % 8) && *(const ClU64*)b == seal ? (int)(n / 8) : 0;
     if (k) memcpy(v, b, n);
+    const int e = ClMarkErr(b, err, f);
     free(b);
-    return !b && err && ClBusy(err, f) ? -1 : k;
+    return e ? e : k;
 }
 // whether the save with clock `ticks` holds this older row; `add`: from now on the save with that clock does too
-static int ClOlderAt(const wchar_t* dir, const ClLot& r, ClU64 ticks, ClU64 add) {  // 1 / 0; -1: the mark is busy, nothing written
+static int ClOlderAt(const wchar_t* dir, const ClLot& r, ClU64 ticks, ClU64 add) {  // 1 / 0; -1: the mark is busy. Unreadable: nothing is written
     wchar_t f[MAX_PATH];
     ClOlderName(dir, r.id, r.gen, f);
     ClU64 v[CL_OLDER_N] = {r.seal};
     int k = ClOlderRead(f, r.seal, v), i = 1;
     if (k < 0) {
-        if (add) Log("clouded: ERROR older mark busy, not written lot=0x%016I64X: moved objects may load twice", r.id);
-        return -1;
+        if (add) Log("clouded: ERROR older mark %s, not written lot=0x%016I64X", k == -1 ? "busy" : "unreadable", r.id);
+        else if (k == -2) Log("clouded: ERROR older mark unreadable lot=0x%016I64X: taken as there, the page loads filtered and a damaged mark stays", r.id);
+        // unreadable for good = held: the duplicate filter and a kept damaged mark lose nothing, and the lot is not held for ever
+        return k == -2 ? 1 : -1;
     }
     while (i < k && v[i] != ticks) i++;
     const bool held = i < k;
@@ -82,18 +91,20 @@ static void ClStaleSeen(const wchar_t* page, ClU64 id, DWORD gen) {
     _snwprintf_s(again, MAX_PATH, _TRUNCATE, L"%s.retry", page);
     ULONGLONG lo = g_clStaleList, m[CL_RETRY_N];
     int mn = ClRetryRead(again, m);
-    while (mn < 0 && g_clStaleWait > 0) Sleep(50), g_clStaleWait -= 50, mn = ClRetryRead(again, m);
+    while (mn == -1 && g_clStaleWait > 0) Sleep(50), g_clStaleWait -= 50, mn = ClRetryRead(again, m);
     bool mine = mn > 0 && g_clStaleSave && m[1] == g_clStaleSave;
     for (int i = 2; i < mn; i++) mine = mine || (g_clStaleTicks && m[i] == g_clStaleTicks);
     if (mine && m[0] < lo) lo = m[0];
     auto in = [lo](ULONGLONG t) { return t > lo && (!g_clStaleSave || t <= g_clStaleSave); };
     const bool ours = in(ClPageTime(page)) || in(ClPageTime(use));
-    const bool unknown = !ours && mn < 0;  // the busy mark may make it this save's: it waits like a locked page
-    if (!ours && !unknown && !g_clStaleAll) return;  // normal load: a page of an unsaved session, pruned as before
+    const bool unknown = !ours && mn == -1;  // the busy mark may make it this save's: it waits like a locked page
+    const bool denied = !ours && mn == -2;  // nor can this one be ruled out: kept and told, never restored
+    if (denied) Log("clouded: ERROR retry mark unreadable lot=0x%016I64X gen=%lu: the page is kept, it may be this save's", id, gen);
+    if (!ours && !unknown && !denied && !g_clStaleAll) return;  // normal load: a page of an unsaved session, pruned as before
     wchar_t f[MAX_PATH];
     _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s.keep", page);
     if (!ClKeepMarked(page) && !ClWriteAll(f, "", 0)) g_clKeepAll = true, Log("clouded: ERROR keep mark not written (error %lu): no page is pruned until the game quits", GetLastError());
-    if (!ours && !unknown) return;
+    if (!ours && !unknown && !denied) return;
     int i = 0;
     while (i < g_clStaleN && g_clStale[i].id != id) i++;
     if (i == g_clStaleN) {
@@ -101,6 +112,10 @@ static void ClStaleSeen(const wchar_t* page, ClU64 id, DWORD gen) {
         g_clStale[g_clStaleN++] = ClStaleLot{id};
     }
     ClStaleLot& s = g_clStale[i];
+    if (denied) {
+        if (!s.gen) s.gen = gen, s.unknown = true;  // unknown without wait: any page really judged replaces it
+        return;
+    }
     ClCopyJob cj = ClCopyOf(page, id, gen, g_clGuid, ClWorldHash(), ClStamp());
     u8 *h = NULL, *p = NULL;
     DWORD pn;
@@ -144,7 +159,7 @@ static void ClStaleSeen(const wchar_t* page, ClU64 id, DWORD gen) {
     if (proven && (t > s.pT || (t == s.pT && gen > s.pGen))) s.pGen = gen, s.pT = t, s.ph = hh;
     // a damaged page never displaces a readable one, and gives way to it: the older good page is restored
     // else the last write before the save is that save's: a higher generation written earlier is another session's (Save As, a quit)
-    if (!s.gen || (damaged == s.damaged ? t > s.t || (t == s.t && gen > s.gen) : s.damaged)) {
+    if (!s.gen || (s.unknown && !s.wait) || (damaged == s.damaged ? t > s.t || (t == s.t && gen > s.gen) : s.damaged)) {
         s.gen = gen, s.t = t, s.damaged = damaged, s.proven = proven, s.wait = why == CL_COPY_BUSY, s.unknown = unknown;
         if (!why) s.h = hh;
     }
@@ -165,7 +180,8 @@ static void ClStaleApply(const wchar_t* dir, ClStaleLot& s) {  // restore, keep 
         ClHistAdd(s.id, gen, ph.pkgCrc);
     };
     // the newest is locked: the lot takes the newest readable page of this save, so the hold has a row to retry from
-    if (may && s.wait && s.pGen && (at < 0 || !(g_clSet[at].flags & CL_PAGED) || g_clSet[at].gen < s.pGen)) take(s.ph, s.pGen);
+    const bool waits = may && s.wait && s.pGen && (at < 0 || !(g_clSet[at].flags & CL_PAGED) || g_clSet[at].gen < s.pGen);
+    if (waits) take(s.ph, s.pGen);
     if (may && s.proven && older) {
         take(s.h, s.gen);
         s.found = 1;
@@ -174,11 +190,13 @@ static void ClStaleApply(const wchar_t* dir, ClStaleLot& s) {  // restore, keep 
     // the lot loads a page behind a damaged newer one: this restore's, or the one the list already names
     const int now = ClFind(g_clSet, g_clSetN, s.id);
     const bool behind = now >= 0 && (g_clSet[now].flags & CL_PAGED) && !deferred && g_clSet[now].gen < s.badGen;
+    // its row's page may not be the newest of this save: filtered
+    if (s.unknown && !s.wait && now >= 0 && (g_clSet[now].flags & CL_PAGED) && !deferred && g_clSet[now].gen < s.gen) ClOlderAt(dir, g_clSet[now], 0, g_clStaleTicks);
     if (behind && (s.found == 1 || (s.damaged && c == 0))) {
         ClOlderAt(dir, g_clSet[now], 0, g_clStaleTicks);
         s.found = 3;
     }
-    if (s.found) Log("clouded: stale list: lot=0x%016I64X gen=%lu %s (objects=%d)", s.id, s.gen, s.found == 1 ? "restored from its page" : s.found == 3 ? "restored from an older page, the newest is damaged" : "page kept, not restored", c);
+    if (s.found) Log("clouded: stale list: lot=0x%016I64X gen=%lu %s (objects=%d)", s.id, s.gen, s.found == 1 ? "restored from its page" : s.found == 3 ? "restored from an older page, the newest is damaged" : waits ? "row restored from an older page, this newer one is locked: the lot waits for it" : "page kept, not restored", c);
 }
 // listT: write time of the list read (0 = none); saveT: of the loaded save (0 = not known); stale: the list may not be this save's
 static void ClStaleScan(const wchar_t* dir, ULONGLONG listT, ULONGLONG saveT, bool stale) {
