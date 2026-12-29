@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-11703",
+      "kind": "doc",
+      "from": 11703,
+      "to": 11703,
+      "by": "unread3-build-1222",
+      "what": "fridgegrill, watchskatersnull, skateexit, hologhost, beeperagain, towerslot, laptopback, vgnomegone, gnomescan",
+      "at": "2026-12-22T21:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-104180",
+      "kind": "fixes",
+      "from": 104180,
+      "to": 104239,
+      "by": "unread3-build-1222",
+      "what": "fridgegrill 104180-104182, watchskatersnull 104183-104185, skateexit 104186-104188, hologhost 104189-104191, beeperagain 104192-104194, towerslot 104195-104197, laptopback 104198-104200, vgnomegone 104201-104203, gnomescan 104204-104206, the rest spare",
+      "at": "2026-12-22T21:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
