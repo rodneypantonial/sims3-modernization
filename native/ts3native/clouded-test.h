@@ -3706,6 +3706,29 @@ static void TestClouded() {
         assert(ClCarryStage(0x1230, 0) == 1 && g_clStage[0].ext == 0x01800000u);
         g_clSet[0] = s0, g_clDefList[0] = d0, g_clSetN = sn, g_clDefListN = dn, g_clStageN = st;
     }
+    {  // born-lists-restart-1230: stage, defer file, load list, admit: the count survives a save load
+        // mutant: ["defer file drops the count","ClDeferRowFlags(l[i].flags), l[i].ext)  //","ClDeferRowFlags(l[i].flags), 0ul)  //"]
+        // mutant: ["carried row written without its count","ClDeferRowFlags(l[i].flags), l[i].ext, l[i].t0)","ClDeferRowFlags(l[i].flags), 0ul, l[i].t0)"]
+        // mutant: ["admit drops the count","d.ext = ClExtDeferred(d.ext),","d.ext = 0,"]
+        // mutant: ["op 6 stores nothing",".ext = ClExtDeferred(count), g_clStageN;",".ext = 0, g_clStageN;"]
+        const ClLot s0 = g_clSet[0], d0 = g_clDefList[0], g0 = g_clStage[0];
+        const int sn = g_clSetN, dn = g_clDefListN, st = g_clStageN, dfn = g_clDefN, sl = g_clSaveLoad;
+        const bool live = g_clLive;
+        g_clSetN = 0, g_clStageN = 0, g_clLive = true, g_clSaveLoad = 1;
+        assert(ClIcDeferStage(1, 0x1230, 0, 4, 7, 9) == 1 && ClIcDeferStage(6, 0x1231, 0, 5u << 23, 0, 0) == -3 && g_clStage[0].ext == 0);
+        assert(ClIcDeferStage(6, 0x1230, 0, 6u << 23, 0, 0) == 1);
+        static char db[512];
+        for (ClU64 t0 = 0; t0 < 2; t0++) {  // a fresh row and a carried one
+            g_clStage[0].t0 = t0;
+            const int dk = ClDeferFormat(db, sizeof db, 1, 2, 3, g_clStage, 1);
+            assert(dk > 0 && ClParseList(db, (size_t)dk, g_clDefList, 1) == 1 && g_clDefList[0].t0 == t0);
+            g_clDefListN = 1, g_clSetN = 0;
+            ClDeferAdmit(0x1230);
+            assert(g_clSetN == 1 && g_clSet[0].ext == 6u << 23 && g_clSet[0].count == 4);
+        }
+        g_clSet[0] = s0, g_clDefList[0] = d0, g_clStage[0] = g0;
+        g_clSetN = sn, g_clDefListN = dn, g_clStageN = st, g_clDefN = dfn, g_clSaveLoad = sl, g_clLive = live, g_clGen++;
+    }
     {  // §78.2 PagedExt: only a page row of the live set takes an ext word (houseboat unit through re-cloud)
         const ClLot keep0 = g_clSet[0], keep1 = g_clSet[1];
         g_clSet[1].flags |= CL_PAGED, g_clSet[1].ext = 0;

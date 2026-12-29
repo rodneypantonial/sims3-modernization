@@ -67,3 +67,10 @@ Open:
 - Queue has no save-load deferred job yet. Add, per arm: load a save, save again (stages deferred rows), quit; new process loads it, pages the deferred lot in, reads `sCbEnsureList`, re-clouds it.
 - Queue `tools/harness/queues/born-lists-restart-1230-ea.json` (commits after ed09610912) pins fix packages not built yet; asi version string stays 0.36.379-clrel1228. Dry run: control jobs 0 FAIL, fix jobs fail only on the missing pins. Minutes (estimate): 12, 10, 12, 10.
 - Then: packages + builds.json (pinReason keeps pins; there is no `keepPin` job key), fix-ledger, PLAN, docs/51, design doc, index line, dry-run, test-audit base 7179e1350c, push.
+
+## 2026-12-30 (compile + test agent; stopped at context cap)
+- Found and fixed [verified, code read]: `ClDeferFormat` wrote no `ext` column, so the save-load count never reached the defer file. Now column 6. Admit step moved into `ClDeferAdmit` so a selftest covers stage, format, parse, admit (`clouded-test.h`, 4 `// mutant:` lines, not run; not proven on ed09610912).
+- Check A: born / houseboat marks counted `NoScript.Count`, which keeps queued start-ups (`GetProxyPreInit`) that the gate excludes. Now `CbLotState.Gate` (the gate's rule), CloudedBorn.cs CbState + writers. Guarded by a run.ts wiring check only. The session-only `mark` list base (`CbEnsureBase`) still uses `NoScript.Count` (not changed).
+- Op 6 contract [verified, code read]: older asi falls to `op != 1 && op != 4` = -3, nothing written; older package never calls it, staged ext stays 0 = unknown.
+- Test results: see the commit body / agent report.
+- Open: check B (skip-list reuse with other mods/packs, not looked at); replace the injected-ext BornEnsureTest case (~168); test "held lot stays unknown" and "PagedExt throw leaves no row beside a loaded lot"; run all mutants incl. the three older ClExtDeferred lines; Steam build.

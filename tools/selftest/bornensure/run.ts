@@ -57,7 +57,8 @@ need(/if \(lot != null && !k\.Replayed && CloudedCore\.CheckHoldUnbound\(k\.Repl
 need(/CloudedCore\.JudgeDue\(ready, now, \+\+jk\.LateLooks\)\) \{ sCbJudgeLate\.Remove\(id\); CbJudgeLateRun\(jk, lot\); \}/.test(born), 'CbEnsureLate judges a deferred lot when due');
 need(/CloudedCore\.JudgeDue\(lot == null \|\| !sCbEnsureHeld\.ContainsKey\(id\), sSaveBarrier, 0\)\)\s+\{\s+sCbJudgeLate\[id\] = k;/.test(born), 'CbFinish defers the judge of a held lot');
 need(born.split('sCbEnsureList.Clear();').length === 3, 'both world resets clear the stored counts');
-need(born.includes('rowExt = CloudedCore.EnsurePack(rowExt, st.NoScript.Count);') && src('CloudedHouseboats.cs').includes('CloudedCore.EnsurePack(r.Ext | CloudedHouseboatsCore.UnitBits(r.Unit), r.St.NoScript.Count)'), 'born and houseboat marks store the count through the guarded helper');
+need(born.includes('rowExt = CloudedCore.EnsurePack(rowExt, st.Gate);') && src('CloudedHouseboats.cs').includes('CloudedCore.EnsurePack(r.Ext | CloudedHouseboatsCore.UnitBits(r.Unit), r.St.Gate)'), 'born and houseboat marks store the count through the guarded helper');
+need(born.includes('if (Simulator.GetProxyPreInit(o) == null) s.Gate++;'), 'the mark counts by the gate\'s rule (a queued start-up is not script-less)');
 need(born.includes('CbEnsureFromRow(id, CloudedIc.Expect(Lo(id), Hi(id), 5));'), 'the page-in reads the row\'s count');
 need(born.split('sCbJudgeLate.Clear();').length === 3, 'both world resets clear the deferred judges');
 if (fails.length) { fails.forEach(f => console.log('FAIL wiring: ' + f)); process.exit(1); }

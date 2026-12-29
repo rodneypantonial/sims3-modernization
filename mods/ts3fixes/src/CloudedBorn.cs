@@ -793,7 +793,7 @@ namespace Ts3Fixes
                         | (cloudIds != null ? CloudedCore.kFlagKeeps : 0u) | (pxRec != 0 ? CloudedReaderProxyCore.kFlagProxy | pxRec : 0u);   // §56 keeps, §52 proxy record (§55 layout)
                     uint rowExt = CwtRow(future, lot.LotId)   // docs/370 §55: lever 3c bits ride in the ext word
                         | (sSpKeyLots.ContainsKey(lot.LotId) ? CloudedCore.kExtAdvKeys : 0u);   // §70.4 adventure-key tomb lot (ext bit 31)
-                    rowExt = CloudedCore.EnsurePack(rowExt, st.NoScript.Count);
+                    rowExt = CloudedCore.EnsurePack(rowExt, st.Gate);
                     if (!CbShellExt(lot, ref rowExt)) { CbDiag("cloudedborn: penthouse lot=0x" + lot.LotId.ToString("X16") + " kept (no ext room for the shell record)"); continue; }   // §63
                     if (hbUnit > 0) { HbDefer(hbUnit, lot, st, rowFlags, rowExt); continue; }   // marked after the loop, only whole units
                     if (CloudedIc.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, rowFlags) > 0)
@@ -1031,7 +1031,7 @@ namespace Ts3Fixes
             return r;
         }
 
-        class CbLotState { public List<string> LateObjs = new List<string>(); public int Late; public CloudedCore.IdLedger N; public int Count, Rand, Sims, Native, Held, SimHeld, SimHeldVec, SimHeldVal, Outside, Fx, Spawn, Raw, Foreign, CutOut; public List<string> Unlisted = new List<string>(); public List<string> SimHeldKeys = new List<string>(); public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ulong> NatIds = new List<ulong>(); public List<string> NatKeys = new List<string>(); public List<bool> NatPx = new List<bool>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; public List<ulong> StrayIds = new List<ulong>(), OutIds = new List<ulong>(); }
+        class CbLotState { public List<string> LateObjs = new List<string>(); public int Late; public CloudedCore.IdLedger N; public int Gate, Count, Rand, Sims, Native, Held, SimHeld, SimHeldVec, SimHeldVal, Outside, Fx, Spawn, Raw, Foreign, CutOut; public List<string> Unlisted = new List<string>(); public List<string> SimHeldKeys = new List<string>(); public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ulong> NatIds = new List<ulong>(); public List<string> NatKeys = new List<string>(); public List<bool> NatPx = new List<bool>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; public List<ulong> StrayIds = new List<ulong>(), OutIds = new List<ulong>(); }
         static CbLotState CbState(Lot lot, ulong id) { return CbState(lot, id, null, null); }
         static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried) { return CbState(lot, id, carried, null); }
         // carried: kept spawn ids of the save snap (§91): the same objects after the reload stay out, as they were at the save
@@ -1150,6 +1150,7 @@ namespace Ts3Fixes
                 if (CloudedCore.NativeOnlyOut(kt)) { s.Fx++; continue; }
                 if (CloudedCore.NRowLeft(isN, false, false)) nLeft++;   // docs/1000 N row still on the lot (an effect never: ruled out above)
                 if (CbTransientNative(o.Value)) continue;   // §165 A: a recorded spawner Spirit, out of the key list (count as before)
+                if (Simulator.GetProxyPreInit(o) == null) s.Gate++;   // the ensure gate's count (CbEnsureNoScript): a queued start-up is not script-less
                 s.NoScript.Add(key);   // §104 R3: all of them (the mark stores them, the page-in diffs them by key)
                 if (s.Odd.Count < 16) s.Odd.Add("<no script> " + key);
             }
