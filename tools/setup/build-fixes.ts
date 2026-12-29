@@ -131,6 +131,13 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kBoardnext value="True" />
+    <kTreasuresweep value="True" />
+    <kEarlybuffkeep value="True" />
+    <kDropoutclean value="True" />
+    <kEarlyonlyhome value="True" />
+    <kTripclockstamp value="True" />
+    <kEarlycutoff value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
