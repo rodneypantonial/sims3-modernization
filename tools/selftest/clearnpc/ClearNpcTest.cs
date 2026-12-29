@@ -134,8 +134,36 @@ static class ClearNpcTest
         Is(what, r + " outfit=" + rec["outfit"] + " job=" + rec["job"] + " lost=" + string.Join(",", lost.ToArray()) + " builds=" + builds + " undone=" + undone, want);
     }
 
+    class ResetException : Exception { }
     static int Main()
     {
+        // a destroyed save task: threw rethrows, and the undo still runs
+        bool rtUndone = false, rtThrown = false;
+        try { Ts3Fixes.ClearNpcCore.Repair(delegate { throw new ResetException(); }, delegate { rtUndone = true; }, delegate(string s, Exception x) { throw x; }); }
+        catch (ResetException) { rtThrown = true; }
+        // a reset from the rebuild or from a recreate build goes on up through Rethrowing, and the undo still runs
+        C.ThrewFn re = C.Rethrowing(delegate(string s, Exception x) { });
+        bool srThrown = false;
+        try { C.ShortRepair(() => false, () => true, () => true, () => true, () => { }, () => { }, () => { throw new ResetException(); }, re); }
+        catch (ResetException) { srThrown = true; }
+        if (!srThrown) { Console.WriteLine("FAIL " + "short repair: a reset in the rebuild goes on up"); return 1; }
+        bool skUndone = false, skThrown = false;
+        try { C.ShortRepair(() => false, () => true, () => true, () => { throw new ResetException(); }, () => { skUndone = true; }, () => { }, () => true, re); }
+        catch (ResetException) { skThrown = true; }
+        if (!skThrown || !skUndone) { Console.WriteLine("FAIL short repair: a reset in keep goes on up after the undo"); return 1; }
+        bool rcUndone = false, rcThrown = false;
+        try { new C().Recreate(true, () => true, new C.RePart[] { new C.RePart { Name = "p", Read = () => false, Aside = () => true, Back = () => { } } }, delegate { throw new ResetException(); }, () => { rcUndone = true; }, re, new System.Collections.Generic.List<string>()); }
+        catch (ResetException) { rcThrown = true; }
+        if (!rcThrown || !rcUndone) { Console.WriteLine("FAIL " + "recreate: a reset goes on up after the undo"); return 1; }
+        foreach (string at in new string[] { "kill", "finish" })
+        {
+            C cl = new C();
+            bool thrown = false;
+            try { cl.Clear(1, i => C.kNpc, i => null, i => { if (at == "kill") throw new ResetException(); }, i => true, i => { throw new ResetException(); }, i => true); }
+            catch (ResetException) { thrown = true; }
+            if (!thrown || (cl.Broken != null) != (at == "kill")) { Console.WriteLine("FAIL " + "clear: a reset in " + at + " goes on up, broken only for a half kill"); return 1; }
+        }
+        if (!rtThrown || !rtUndone) { Console.WriteLine("FAIL repair rethrow keeps undo"); return 1; }
         if (Ts3Fixes.ClearNpcCore.RecreatedText("A", false, false, false) != null || !Ts3Fixes.ClearNpcCore.RecreatedText("A", false, true, false).Contains("job was lost")
             || !Ts3Fixes.ClearNpcCore.RecreatedText("A", true, false, false).Contains("clothes changed")) { Console.WriteLine("FAIL recreated text"); return 1; }
         // the cap: 3 lost NPCs may be cleared, 4 refuse the save and none is

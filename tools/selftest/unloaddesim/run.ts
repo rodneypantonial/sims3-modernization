@@ -138,7 +138,7 @@ const shape: [string, boolean][] = [
   ['return: a directly saved NPC DvTick still holds is far-Sim\'s', /DrFar\(DsRec r\) \{ return sDvHold\.Contains\(r\.D\) \|\|/.test(dr)],
   ['return: every way we leave an NPC without a Sim is a claim', /DsClaim\(s\.SimDescription, s\);/.test(ds) && /if \(!sDs\.ContainsKey\(d\.SimDescriptionId\)\) DrNote\(d\);\s*sDs\[d\.SimDescriptionId\] = r;/.test(ds) && /public void Lost\(ulong id\)[^}]*DsClaim\(d, null\);[^}]*UdReinstateLater/.test(t4)],
   ['keep: far-held and away residents do not hold a home', /DrReturnable\(r\.D\) && !DrFar\(r\) && !UdAway\(r\.D, lot\)/.test(dr)],
-  ['save: a destroyed Sim not yet disposed is no Sim (rule and both tries)', (ds.match(/DsHasSim\(d\)/g) ?? []).length === 15 && !ds.includes('return d.CreatedSim != null;')],
+  ['save: a destroyed Sim not yet disposed is no Sim (rule and both tries)', (ds.match(/DsHasSim\(d\)/g) ?? []).length === 16 && !ds.includes('return d.CreatedSim != null;')],
   ['travel save: later build rounds after the make, never for a refusable game save', ds.includes('if (travel || sSgMove || kind == CloudedSaveGuardCore.kHold)\n') && ds.indexOf('UD.SaveRounds(') > ds.indexOf('UD.SaveMake(')],
   ['barrier: parked Sims flushed before the desim make, also on the travel save', (b => b.indexOf('try { FpSaveFlush(); }') > b.indexOf('try { ScnTravelShow(); }') && b.indexOf('try { FpSaveFlush(); }') < b.indexOf('noSim = DsBeforeSave('))(rdn(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8'))],
   ['save: the disposal is waited for before the make', drainWaits(ds, sbar)],
@@ -172,7 +172,7 @@ const shape: [string, boolean][] = [
     && ds.includes('if (sHhbCopy && sHhbGame && CnSureNow()) sCnCopy = true;') && ds.includes('if (sHhbNames.Length > 0) SgNotice(UD.HbWarnText(sHhbNames));') && ds.includes('foreach (KeyValuePair<ulong, SimDescription> e in sFt4Desc)   // far records')],
   // docs/handoff/clouding-fold-1221.md leg 19, A1 + S2
   ['save refuses: a lost household member, a throw of that pass and every NPC left over reach the names the refusal reads',
-    /hhLost = DsHouseholdSave\(true, ref names\); \}[^\n]*\n\s*catch \(Exception x\) \{ if \(DsCheckThrew\("switched-to save pass", x, true\)\) \{ names = "\?"; hhThrew = true; \} \}/.test(ds) && ds.includes('foreach (ulong id in n.Lost) if (!hhLost.Contains(id)) DsAddName(ref names, desc[id]);') && ds.includes('return names.Length == 0 ? null : names;')],
+    /hhLost = DsHouseholdSave\(true, ref names\); \}[^\n]*\n\s*catch \(Sims3\.SimIFace\.ResetException\) \{ throw; \}\s*catch \(Exception x\) \{ if \(DsCheckThrew\("switched-to save pass", x, true\)\) \{ names = "\?"; hhThrew = true; \} \}/.test(ds) && ds.includes('foreach (ulong id in n.Lost) if (!hhLost.Contains(id)) DsAddName(ref names, desc[id]);') && ds.includes('return names.Length == 0 ? null : names;')],
   ['save refuses: unreadable, or a fade we could not end, is unsure and not household scope', ds.includes('if (!player && DsFades(d)) return UD.kRsUnsure;') && ds.includes('catch (Exception) { return UD.kRsUnsure; }') && !ds.includes('return UD.kRsScope;')],
   ['switch: a far take waits for the disposal of its Sim', ft.includes('if (!alive && t.S != null && t.D != null && t.D.CreatedSim == t.S) continue;') && ft.indexOf('t.D.CreatedSim == t.S) continue;') < ft.indexOf('int r = UD.PendStep(now - t.T0, alive);')],
   ['switch gate unloaddesim + cloudedborn', /ShortcutOn\("unloaddesim"\) && ShortcutOn\("cloudedborn"\)/.test(ud)],

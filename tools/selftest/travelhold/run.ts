@@ -30,6 +30,7 @@ const parts = join(out, 'travelhold-parts.cs'), trav = join(out, 'travelhold-tra
 writeFileSync(parts, `using System; using Sims3.Gameplay.CAS; using Sims3.Gameplay.Actors; using Sims3.SimIFace; using Sims3.UI; namespace Ts3Fixes { public static partial class Fixes {
 ${cut('static void ThHomeTask()', 'static void ThDaysApply(')}
 ${cut('static bool ThOnce(string why)', '// The hold runs in a task')}
+${cut('static void ThCut()', '// No frames to wait in')}
 static class ThHooks { ${cut('public static void ThHomeAsk(bool traveler)', 'public static void HomeOrig()')} static void HomeOrig() { } } } }`);
 let model = tr;
 for (const [stub, body] of [
@@ -78,7 +79,7 @@ const shape: [string, boolean][] = [
   ['all hooks or none', (th.match(/ok = ok && Patch\(/g) ?? []).length === 5 && /sThIn = ok;/.test(th)],
   ['the town move save is refusable only while the move hook is in', /bool move = kind == CloudedSaveGuardCore\.kMove && ThOn\(\);/.test(sb) && /CloudedSaveGuardCore\.MoveCancels = move;\n\s*if \(name != null\)[^\n]*\n\s*int token = SaveGate\.Enter/.test(sb) && /Ignored\(travel, kind\) && \(travel \|\| !MoveCancels\);/.test(core)],
   ['a refused town move save stops the move', /run\.MoveBegin\(Simulator\.CurrentTask\.Value\);/.test(sb) && /if \(move\) run\.MoveCancel = r != 0;/.test(sb) && /if \(move && !ThTry\(kind\) && !gone\)/.test(sb) && /SaveRun\.MoveTake\(Simulator\.CurrentTask\.Value\)/.test(rd('CloudedTravelHold.cs'))],
-  ['only the dry write counts as a good attempt, a throw as one without progress', /delegate \{ return kThDry; \}, out carried\) == kThDry; \}[^\n]*\n\s*catch \(Exception x\) \{ ThLog\([^\n]*return false; \}/.test(th)],
+  ['only the dry write counts as a good attempt, a throw as one without progress', /delegate \{ return kThDry; \}, out carried\) == kThDry; \}[^\n]*\n\s*catch \(Sims3\.SimIFace\.ResetException\) \{ throw; \}\s*catch \(Exception x\) \{ ThLog\([^\n]*return false; \}/.test(th)],
   ['a hold that throws never holds the trip', (th.match(/catch \(Exception x\) \{ ThLog\("STUCK "[^\n]*return true; \}/g) ?? []).length === 2 && /sThOk = ThTry\("travel"\);/.test(th)],
   ['a caller that cannot wait gets one attempt', /int held = SaveRun\.Hold\(\);\s*try\s*\{[^{}]*SgTripCheck\(\);\s*CloudedCore\.TripSign = ThTripSign; CloudedCore\.TripStart\(\);\s*ok = !SbBusy\(\) && ThAttempt\(\);\s*CloudedCore\.TripWait = !ok;\s*\}\s*finally \{ SaveRun\.Back\(held\); \}\s*SgTripLoss\(\);[^]{0,200}return true;/.test(th)],
   ['a thrown trip home with the hold off ends the request and thaws', /ok = true; \} finally \{ if \(!ok\) \{ ThHomeOff\(\); if \(!SbBusy\(\)\) SaveThaw\(\); \} \}/.test(th)],

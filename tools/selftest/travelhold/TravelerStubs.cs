@@ -48,7 +48,7 @@ namespace Sims3.UI
 namespace Ts3Fixes
 {
     public static class Instantiator { public static bool kCloudedTravelHoldTraveler = true; }
-    public static class CloudedCore { public static bool TripWait; public static Fn TripSign; public static void TripStart() { TripWait = true; } public delegate void Fn(); }
+    public static class CloudedCore { public static bool TripWait; public static Fn TripSign; public static int Starts; public static void TripStart() { TripWait = true; Starts++; } public delegate void Fn(); }
     public static class GameStates { public static Household TravelHousehold; public static bool IsTravelling, IsWorldShuttingDown, IsGameShuttingDown; }
     class SaveRun { public static int Saves; public static int Hold() { return 0; } public static void Back(int y) { } }
 
@@ -74,7 +74,11 @@ namespace Ts3Fixes
         static void ThFlagDrop() { }
         static bool Held() { sHolds++; if (sSwitch != null) Household.ActiveHousehold = sSwitch; return true; }
         static bool ThWaitTry(string why, int fare) { return Held(); }
-        static bool ThTry(string why) { return Held(); }
+        static bool ThTry(string why) { if (sReset) throw new ResetException(); return Held(); }
+        static bool sReset;
+        static int sUnmark, sNotice;
+        static void BuUnmark() { sUnmark++; }
+        static void ThLotNotice() { sNotice++; }
         static bool ThHomeHold() { return Held(); }
         static bool DsSelect(Sim s) { if (!sSelects) return false; if (sSelectFails > 0) { sSelectFails--; return false; } Household.ActiveHousehold = s.Home; return true; }
         static void SaveFreeze(string why) { sFreeze++; sSaveBarrier = true; }
@@ -96,7 +100,7 @@ namespace Ts3Fixes
         {
             sHome = new Household(); sOther = new Household(); Sim s = new Sim(); s.Home = sHome; sHome.Sims.Add(s);
             Household.ActiveHousehold = GameStates.TravelHousehold = sHome;
-            sGo = sBack = sHolds = sLoss = sThaw = sFreeze = 0; sWork = true; sThrow = false; sSelects = true; sHomeThrows = sSelectFails = 0; GameStates.IsTravelling = false; sSwitch = null;
+            sGo = sBack = sHolds = sLoss = sThaw = sFreeze = 0; sWork = true; sThrow = false; sSelects = true; sHomeThrows = sSelectFails = 0; sReset = false; sUnmark = sNotice = 0; GameStates.IsTravelling = false; sSwitch = null;
             sThBusy = sThTrGap = sThBoarded = sThAsked = sSaveBarrier = false; sThTask = sThFall = sThHome = ObjectGuid.InvalidObjectGuid;
             Simulator.Tasks.Clear(); StyledNotification.Shown.Clear(); Sims3.Gameplay.Visa.TravelUtil.PlayerMadeTravelRequest = true;
         }
@@ -119,6 +123,15 @@ namespace Ts3Fixes
             Reset(); sHomeThrows = 1; GameStates.IsTravelling = true; threw = false; try { ThHomeRun(true); } catch (InvalidOperationException) { threw = true; }
             Ok(threw && sBack == 0, "trip home throws with the world already changing: no second try");
             Reset(); sThrow = true; ThHooks.ThHomeAsk(true); Ok(sBack == 1 && StyledNotification.Shown.Count == 1, "a throw before the trip home warns and goes");
+            // the hold's own task destroyed: the waiter goes on as from a stuck hold, the reset goes on up
+            Reset(); sReset = sThBusy = true; bool cut = false; try { ThTask(); } catch (ResetException) { cut = true; }
+            Ok(cut && sThOk && !sThBusy && sUnmark == 1 && sNotice == 1 && sLoss == 1, "a reset of the hold task: waiter goes on, warned");
+            Reset(); sReset = sThBusy = CloudedCore.TripWait = true; CloudedCore.Starts = 0; try { ThTask(); } catch (ResetException) { }
+            Ok(CloudedCore.Starts == 1, "a reset of the hold task: the trip save starts a fresh quiet window");
+            Reset(); sReset = sThBusy = true; CloudedCore.TripWait = false; CloudedCore.Starts = 0; try { ThTask(); } catch (ResetException) { }
+            Ok(CloudedCore.Starts == 0 && !CloudedCore.TripWait, "a reset of the hold task: no short wait switched on where there was none");
+            Reset(); sReset = true; ThFallStart(); cut = false; try { Simulator.Tasks[0].Run(); } catch (ResetException) { cut = true; }
+            Ok(cut && sThOk && !sThBusy && sFreeze == 1 && sLoss == 1 && sNotice == 1, "a reset of the fallback hold: frozen for the trip, warned");
             Reset(); ThOnce("x"); Ok(sLoss == 1, "a caller that cannot wait is warned");
 
             Reset(); sThTrGap = true; ThFallback(); Ok(Simulator.Tasks.Count == 1, "missing hook: a new request starts the fallback");

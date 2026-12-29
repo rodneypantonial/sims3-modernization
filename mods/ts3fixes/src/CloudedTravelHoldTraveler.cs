@@ -192,6 +192,7 @@ namespace Ts3Fixes
                 if (sThOk) SaveFreeze("travel, a hook is missing");   // also when the request is over by now: the car clears it before the trip
                 else if (!SbBusy()) SaveThaw();
             }
+            catch (Sims3.SimIFace.ResetException) { ThCut(); SaveFreeze("travel, a hook is missing"); throw; }
             finally { sThBusy = false; }
         }
     }

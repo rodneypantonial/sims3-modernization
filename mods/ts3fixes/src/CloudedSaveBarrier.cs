@@ -166,7 +166,7 @@ namespace Ts3Fixes
 
         static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; sSbDead = false; }
         static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }   // DisposeSaveHook tail: a cancelled save (G3 gate) thaws too
-        static void SbReset() { SbRestore(); sSbGone.Clear(); SbOweDrop(); sSbNoteSeen = false; sSaveBarrier = false; sSbTravel = false; sSbDead = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
+        static void SbReset() { SbRestore(); sSbGone.Clear(); sFsDeferred = false; SbOweDrop(); sSbNoteSeen = false; sSaveBarrier = false; sSbTravel = false; sSbDead = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
         static void SbAlive() { SaveGate.Alive(System.Environment.TickCount); }
         static bool SbBusy() { return SaveGate.Busy(System.Environment.TickCount); }
         static bool SbSaveOff() { try { string why; return Sims3.Gameplay.Gameflow.Singleton.IsSaveDisabled(out why); } catch (Exception) { return false; } }
@@ -614,7 +614,9 @@ namespace Ts3Fixes
             // parked Sims woken: SaveTravelHook and a direct SaveGame skip SaveHook's flush, and a parked task would be saved inside our sleep
             // mutant: ["no parked flush in the barrier", "try { FpSaveFlush(); } catch (Exception) { }", ""]
             try { FpSaveFlush(); } catch (Exception) { }
-            try { sDsInSave = true; noSim = DsBeforeSave(travel, kind); } catch (Exception x) { noSim = DsCheckThrew("DsBeforeSave", x, false) ? "?" : null; sCnCopy = sCnGo = false; sCnWarn = null; try { LsRecordThrown(); } catch (Exception) { } if (noSim == null || travel || sSgMove || kind == CloudedSaveGuardCore.kHold) DsThrowCleanup(); }
+            try { sDsInSave = true; noSim = DsBeforeSave(travel, kind); }
+            catch (Sims3.SimIFace.ResetException) { try { DsThrowCleanup(); if (!SaveGate.Shared()) DvClear(); } finally { SaveThaw(); } throw; }   // destroyed task: nothing is written
+            catch (Exception x) { noSim = DsCheckThrew("DsBeforeSave", x, false) ? "?" : null; sCnCopy = sCnGo = false; sCnWarn = null; try { LsRecordThrown(); } catch (Exception) { } if (noSim == null || travel || sSgMove || kind == CloudedSaveGuardCore.kHold) DsThrowCleanup(); }
             finally { sDsInSave = false; }
             bool there = !CloudedSaveGuardCore.TargetGone, copy = there && kind != CloudedSaveGuardCore.kMove && noSim != null && sCnCopy, go = there && noSim != null && sCnGo, asked = false;   // kClearLostNpc: refused as well, but the old save is copied first
             int saves = SaveRun.Saves;

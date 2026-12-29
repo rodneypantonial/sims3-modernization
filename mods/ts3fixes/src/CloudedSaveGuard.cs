@@ -910,12 +910,15 @@ namespace Ts3Fixes
             int n0 = SgRetryLeft(), left = n0, tries = 0;
             if (n0 == 0) return 0;
             if (sSgT0 == 0) sSgT0 = System.Environment.TickCount | 1;
+            int noSleep = 0;   // since when Sleep throws: not in a task, or a destroyed one
             while (CloudedCore.SaveRetry(left, travel || sSgMove || Instantiator.kCloudedSavePageInFirst, unchecked(System.Environment.TickCount - sSgT0)))
             {
                 if (CloudedCore.TripStop(sSgTrip, left, System.Environment.TickCount)) break;   // a trip does not wait for a stuck lot
+                // no frames: the game is frozen while we spin, so no longer than the flush settle
+                if (noSleep != 0 && unchecked(System.Environment.TickCount - noSleep) > CloudedCore.kTripStuckMs) break;
                 SbAlive();   // the retry can take 30 s, the gate must not look left
                 long w0 = CbNowUs();
-                while (CbNowUs() - w0 < 50000) { try { SaveSleep(0); } catch (Sims3.SimIFace.ResetException) { throw; } catch (Exception) { } }   // not in a task: wall time only
+                while (CbNowUs() - w0 < 50000) { try { SaveSleep(0); noSleep = 0; } catch (Sims3.SimIFace.ResetException) { throw; } catch (Exception) { if (noSleep == 0) noSleep = System.Environment.TickCount | 1; } }   // not in a task: wall time only
                 foreach (ulong id in SgOut())
                 {
                     int was, now; sCbFails.TryGetValue(id, out was);
@@ -926,6 +929,7 @@ namespace Ts3Fixes
                         else CbPageIn(id, "savecomplete");   // last-try rules (CbClearEnsure)
                         if (CbIndex(id) < 0 && ScOn() && !paged.Contains(id)) paged.Add(id);
                     }
+                    catch (Sims3.SimIFace.ResetException) { throw; }
                     catch (Exception x) { failed = true; ShortcutLog("save-guard: retry lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
                     if (failed || sCbFails.TryGetValue(id, out now) && now > was) { if (id != sSpiFlight) sSgTried[id] = true; }
                     else if (CbIndex(id) >= 0 && id != sSpiFlight) SgWaited(id);
@@ -956,6 +960,7 @@ namespace Ts3Fixes
                     if (inNow && ScOn() && !paged.Contains(id)) paged.Add(id);
                     ShortcutLog("save-guard: last try beside lot=0x" + id.ToString("X16") + " in=" + (inNow ? 1 : 0));
                 }
+                catch (Sims3.SimIFace.ResetException) { throw; }
                 catch (Exception x) { ShortcutLog("save-guard: last try lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
                 finally { sSgLastTry = 0; }
             }
