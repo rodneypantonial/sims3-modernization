@@ -659,7 +659,7 @@ static class T {
 
 // ---- a new freeze clears the mark of a destroyed waiting save ----
 const sf = method(sbs, 'static void SaveFreeze(string why)');
-behaviour('freeze-new', (body) => `static class T { static bool sSaveBarrier = true, sSbDead = true; static string sSbWhy;
+behaviour('freeze-new', (body) => `static class T { static bool sSaveBarrier = true, sSbDead = true; static string sSbWhy; static void QsrSaveStarts() {}
   ${body}
   static int Main() { SaveFreeze("options"); return sSbDead ? 1 : 0; } }`, sf, [['stays-dead', swap(sf, 'sSbDead = false;', '')]]);
 

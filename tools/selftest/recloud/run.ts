@@ -358,7 +358,7 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b.replace('int ep = mEp;', 'int ep = sCbEpoch;'), r]],
   ['R5 RcStep waits while saving', (_b, r) => r.includes('RecloudCore.StepRuns(sRcJob != null, RcPaused(), sSaveBarrier || SaveInProgress())'),
     (b, r) => [b, r.replace('sSaveBarrier || SaveInProgress()', 'false')]],
-  ['R5 save page-in runs frozen: the barrier flag is set before the settle (no own flag in the walk)', (b, r) => inOrder(b, ['delegate { SaveFreeze(kind);', 'RcSaveBegin();']) && b.includes('static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; sSbDead = false; }') && !/sRcSaving/.test(r),
+  ['R5 save page-in runs frozen: the barrier flag is set before the settle (no own flag in the walk)', (b, r) => inOrder(b, ['delegate { SaveFreeze(kind);', 'RcSaveBegin();']) && b.includes('static void SaveFreeze(string why) { QsrSaveStarts(); if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; sSbDead = false; }') && !/sRcSaving/.test(r),
     (b, r) => [b.replace('delegate { SaveFreeze(kind);', 'delegate { '), r]],
   ['R5 save page-in skips a lot paged in meanwhile', (_b, r) => r.includes('if (!sRcLots.TryGetValue(id, out r)) {') && !r.includes('RcLot r = sRcLots[id];'),
     (b, r) => [b, r.replace('RcLot r;', 'RcLot r = sRcLots[id];')]],

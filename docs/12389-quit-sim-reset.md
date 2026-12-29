@@ -1,6 +1,6 @@
 # World-quit freeze: skip the Sim placement search while the world is discarded (`quitsimreset`)
 
-2026-12-28, branch `bugfix/quit-sim-reset-1228`. Switch default OFF until the game proof. Applies to all Sims (a skip, no save change).
+2026-12-28, branch `bugfix/quit-sim-reset-1228`. Switch default ON since 2026-12-30 (`kQuitSimReset`; EA game proof, Steam NOT RUN). Applies to all Sims (a skip, no save change).
 
 ## Fix
 `HrResetHook.PutHook` (`HiddenRoomSpawn.cs`, on `Sim.AttemptToPutInSafeLocation`) returns true without searching when `HhAuditCore.QsrSkip` says the state machine is in LeaveInWorld (5), InWorldToQuit (6) or ReloadWorld (7). Anything thrown or unreadable runs EA's search. Travel, moving and Edit Another Town (9 to 13) never skip.
@@ -21,7 +21,7 @@ State requests are deferred (`SetNextState`).
 `tools/selftest/hhaudit` (exact states, throw = EA, 3 mutant markers). Queue `quit-sim-reset-1228.json` (12 jobs: smoke, 3 off/on reload pairs = state 7, main-menu pair = 5, save-and-quit pair = 6, travel). Run 2026-12-28: 6 of the first 8 jobs PASS (smoke, one off/on pair, main-menu pair, save-and-quit off), save-and-quit on was hollow (no line), travel failed on `savefail_ours` (not from `quitsimreset`). Rerun `quit-sim-reset-1228-rerun1-1228.json` (save-and-quit pair, `quit_game reset_sim`) not run. The reload and menu checks need the `final` totals line; the rerun's state-6 checks take any line of that state, since only a later world event writes `final`. The freeze is random (2.0 to 73.7 s at equal settings): judge by skipped count and the missing route burst, not by quit time.
 
 ## Static review and pre-mortem
-- A Sim left unplaced is in a world that is thrown away. A save that still happens places it first (section at the end).
+- A Sim left unplaced is in a world that is thrown away. No EA path saves after a skip; a save that still happens (another mod) does not place it and only writes a log line (section "Can a save follow a skip").
 - `AttemptToPutInSafeLocation` returning true only skips EA's second `sendHome` try (`Sim` reset, `Urnstone`).
 - The state may still be 4 when the resets run: the log shows it, and the fix then does nothing.
 
@@ -132,3 +132,7 @@ What stays: one log line, `quitsimreset: save started after a skip, unplaced=N`,
 
 A run with no `quitsimreset: state=` line could not tell "no Sim was reset" from "hook not installed". The first world event now logs `quitsimreset: hook Sim.AttemptToPutInSafeLocation installed`, or `NOT installed: <Patch reason>`. Queue `quit-reload-join-1229-saveguard-ea` requires it and forbids `save started after a skip`.
 No harness step forces a Sim reset in quit state 5: `quit_game reset_sim` swaps only state 6 (`HarnessHandlers.cs`). The `state=5` lines of the join-world jobs come from EA's own main-menu quit.
+
+## EA save matrix (2026-12-30, NOT RUN)
+
+`quit-reload-join-1229-savematrix-ea`: case reload, save-path switches off and on, each save loaded, on 1229d-ea169. It requires the hook install line and the page-in line, and forbids `NOT installed` and `save started after a skip`. No travel case and no clouded-lot object compare. `save-matrix.ts` waits 600 s for the first re-cloud (180 s counted a slow one as refused).
