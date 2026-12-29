@@ -119,3 +119,4 @@ All 3 jobs ran; all FAIL.
 Next: `quit-sim-reset-ea-safety-rerun1-1229` (4 jobs, about 50 min; dry-run ok, not started), on a quiet machine (selftest was at 10% CPU in two jobs). If travel fails on `savefail_ours` again: read the `savefail:` line, then run a travel arm with the switch off to attribute. `node tools/selftest-all.ts` was NOT run on b1ef2d02c and this commit (agent token limit).
 
 Still missing before default ON in the clouding release: a state-6 result, a travel pass with census, the Steam proof (Alienware, bugfix/quit-sim-reset-1228 @db28910b3d), `kQuitSimReset = true` and release listing, gate pass and merge, triage of the `refs-lost` line.
+- WIP at this commit: `node tools/selftest-all.ts --max-hours 1` still running, result not read. Next: rerun it (or `--failed`), gate `quit-sim-reset-ea-safety-rerun1-1229.json` (`--base` full sha of 4d036ac19, detach.ts by bare name), start with `_selftest-logs/arm70.sh`. Not gated, not started.
