@@ -1283,6 +1283,9 @@ namespace Ts3Fixes
                 // mutant: ["a later save without the urn is silent", "if (r == 0 && urnOnly) SgSayUrn", "if (false) SgSayUrn"]
                 if (r == 0 && urnOnly) SgSayUrn(name, all, SgUrnState(travel, urnCopy), urnSave, travel, "");
                 if (r == 0 && rule && !travel) SgUrnOp(35, target, 0, urns);
+                // the grave is left out of this name and no copy of it was made: a later copy of the name is not of a whole save
+                // mutant: ["an urn write without a copy leaves no mark", "(urnCopy == -1 || urnCopy == 3) && name != \"||\") sSgNoCopy[name] = true;", "false) sSgNoCopy[name] = true;"]
+                if (r == 0 && rule && !travel && urns > 0 && (urnCopy == -1 || urnCopy == 3) && name != "||") sSgNoCopy[name] = true;
                 bool here;   // a whole save over the name in the same world: its file misses nothing again
                 if (r == 0 && !travel && kind != CloudedSaveGuardCore.kHold && CbLive() && whole && sSgNoCopy.TryGetValue(name, out here) && here) sSgNoCopy.Remove(name);
                 return r;
@@ -1397,7 +1400,7 @@ namespace Ts3Fixes
             foreach (string k in new List<string>(sSgUrnTold.Keys)) if (k.EndsWith(end)) sSgUrnTold.Remove(k);
         }
         // native's answer to op 34 as a notice; a trip writes only the working copy, so no copy of the save is made then
-        static int SgUrnState(bool travel, int copy) { return travel ? CloudedSaveGuardCore.kUrnNotTried : copy == 0 ? CloudedSaveGuardCore.kUrnEarlier : copy == 3 ? CloudedSaveGuardCore.kUrnNoOld : copy; }
+        static int SgUrnState(bool travel, int copy) { return travel ? CloudedSaveGuardCore.kUrnNotTried : copy == 0 ? CloudedSaveGuardCore.kUrnEarlier : copy == 3 ? CloudedSaveGuardCore.kUrnNoOld : copy == 2 ? CloudedSaveGuardCore.kUrnKeptBackup : copy; }   // 2 = renamed
         // the urn notice: once per urn and save name, again only when it gets worse (a copy, then none)
         static void SgSayUrn(string name, List<ulong> ids, int state, string save, bool travel, string tail)
         {

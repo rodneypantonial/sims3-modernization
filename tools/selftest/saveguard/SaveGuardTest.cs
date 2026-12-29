@@ -51,7 +51,7 @@ namespace Ts3Fixes
         public static int Disarmed;   // op 13 id 1
         public static uint Strict;   // lo of the last arm (1 = a failed copy refuses)
         public static List<string> Marks = new List<string>(); public static int Copies, CopyNow = -1;   // ops 19-21
-        public static int Behind, NoFilter, UrnRoom = 1, UrnKeep = 1; public static List<int> Urn = new List<int>(); public static int Carry(int op, uint lo, uint hi) { if (Disk.On && (op == 12 || op == 13 || op == 19 || (op >= 33 && op <= 35))) return Disk.Carry(From, op, lo, hi); if (op == 31) return Behind; if (op == 33 || op == 34 || op == 35) { Urn.Add(op); return op == 33 ? UrnRoom : UrnKeep; } if (op == 30 && NoFilter == 1 && lo == Sims3.Gameplay.Core.LotManager.Restored) return 4; if (op == 30) return lo == Sims3.Gameplay.Core.LotManager.Restored ? 1 : lo == Sims3.Gameplay.Core.LotManager.Kept ? 2 : 0; if (op == 20 || op == 21) { Marks.Add((op == 20 ? "+" : "-") + lo); return 1; } if (op == 19) { Copies++; return CopyNow; } if (op != 14) Fixes.Order.Add("carry" + op); if (op == 12) Strict = lo; if (op == 13 && lo == 1) { Disarmed++; return 0; } return op == 12 ? Armed : op == 13 ? KeepRes : op == 14 ? Refusals : op == 15 ? ListArm(lo) : op == 16 ? ListRes : -1; }
+        public static string CopiedFrom; public static int Behind, NoFilter, UrnKeep = 1; public static List<int> Urn = new List<int>(); public static int Carry(int op, uint lo, uint hi) { if (Disk.On && (op == 12 || op == 13 || op == 19 || (op >= 33 && op <= 35))) return Disk.Carry(From, op, lo, hi); if (op == 31) return Behind; if (op == 33 || op == 34 || op == 35) { Urn.Add(op); return op == 33 ? 1 : UrnKeep; } if (op == 30 && NoFilter == 1 && lo == Sims3.Gameplay.Core.LotManager.Restored) return 4; if (op == 30) return lo == Sims3.Gameplay.Core.LotManager.Restored ? 1 : lo == Sims3.Gameplay.Core.LotManager.Kept ? 2 : 0; if (op == 20 || op == 21) { Marks.Add((op == 20 ? "+" : "-") + lo); return 1; } if (op == 19) { Copies++; CopiedFrom = From; return CopyNow; } if (op != 14) Fixes.Order.Add("carry" + op); if (op == 12) Strict = lo; if (op == 13 && lo == 1) { Disarmed++; return 0; } return op == 12 ? Armed : op == 13 ? KeepRes : op == 14 ? Refusals : op == 15 ? ListArm(lo) : op == 16 ? ListRes : -1; }
         public static class Disk
         {
             public static bool On, NoCopy, NoRename, Displaced;
@@ -94,6 +94,8 @@ namespace Ts3Fixes
                 if (sArmed && !Displaced) { sArmed = false; sRes = Copy(sArmName); if (sRes == -1 && sStrict) return 7; }
                 Put(n, graves); return 0;
             }
+            public static void Add(string n, params ulong[] g) { Put(n, g); }
+            public static bool Kept(ulong id) { return Keeps.Exists(k => k.Contains(id)); }
             public static bool Has(ulong id) { foreach (List<ulong> f in Files.Values) if (f.Contains(id)) return true; return Keeps.Exists(k => k.Contains(id)); }
         }
         public static int ListArmed = 1, ListRes = 1; public static uint ListStrict;   // the list of clouded lots: op 15 (armed), op 16 (result)
@@ -593,7 +595,7 @@ namespace Ts3Fixes
             Unsure(10); Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 1 && CloudedIc.From == "town.sims3", "unsure: the save of this name is copied");
             Unsure(10); sSgName = ""; Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 1 && CloudedIc.From == "Loaded.sims3", "unsure: no name yet, the loaded save is copied");
             Unsure(10); Ok(SgKeepWrite(true, "travel save", W0) == 0 && CloudedIc.Copies == 1 && CloudedIc.From == "Loaded.sims3", "unsure: a trip copies the save it left from");
-            Unsure(10); CloudedIc.CopyNow = 2; Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 2 && CloudedIc.From == "Loaded.sims3" && Did() == "write", "unsure: no file of the new name, the loaded save is asked; nothing there is no failure");
+            Unsure(10); CloudedIc.CopyNow = 2; Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 2 && CloudedIc.CopiedFrom == "Loaded.sims3" && Did() == "write", "unsure: no file of the new name, the loaded save is asked; nothing there is no failure");
             Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 2, "unsure: nothing to copy is asked once");
             Unsure(10); Ok(SgKeepWrite(false, CloudedSaveGuardCore.kHold, W0) == 0 && CloudedIc.Copies == 0 && Did() == "write", "unsure: a hold copies nothing");
             LiveCb = false; SgKeepWrite(false, "save", W0); Ok(CloudedIc.Copies == 0, "unsure: clouding not live, no copy"); LiveCb = true;
@@ -983,57 +985,24 @@ namespace Ts3Fixes
         static bool Short(string kind) { SgBegin(); return SgRefuse(false, kind); }
         static uint UrnWrite(ulong urn) { sSgKeepUrn.Add(urn); Order.Clear(); CloudedIc.Urn.Clear(); return SgKeepWrite(false, "save", W0); }
         static bool Ran(string step) { return step == "carry33" ? CloudedIc.Urn.Contains(33) : step == "carry34" ? CloudedIc.Urn.Contains(34) : Order.Contains(step); }
-        // a save without a grave urn goes through: one notice per save name, the last file with the urn kept, no write on a full disk
+        static string sWas, sWasName; static bool sWasSep;
+        static void Grave(string name) { if (!CloudedIc.Disk.On) { sWas = Sims3.Gameplay.GameStates.LoadFileName; sWasName = sSgName; sWasSep = CloudedSaveGuardCore.Separate; } CloudedIc.Disk.New(1); Session(name); }
+        static void Done() { CloudedIc.Disk.On = false; CloudedSaveGuardCore.Separate = sWasSep; Sims3.Gameplay.GameStates.LoadFileName = sWas; sSgName = sWasName; SaveRun.Cur.sSgKeepOld = false; }
+        // a save without a grave urn goes through: one notice per save name, told again only when worse, the grave stays in a file
         static void UrnSaveThrough()
         {
-            RuleReset(); sSgName = "town";
-            Ok(UrnWrite(1) == 0 && Ran("carry33") && !Ran("carry34") && Notices.Count == 1, "urn: written and told once, a made copy keeps no backup");
-            Ok(UrnWrite(1) == 0 && UrnWrite(1) == 0 && Notices.Count == 1, "urn: three saves, one notice");
-            RuleReset(); sSgName = "town"; UrnWrite(1); CloudedIc.KeepRes = -1; CloudedIc.UrnKeep = 0; sSgNoCopy.Clear(); Notices.Clear();
-            sSgKeepUrn.Add(1); Ok(UrnWrite(2) == 0 && Ran("carry34") && Notices.Count == 1 && Notices[0].Contains("No copy could be made"), "urn: a copy and then none is told again");
-            Ok(UrnWrite(2) == 0 && Notices.Count == 1, "urn: the worse state is told once");
-            RuleReset(); sSgName = "town"; CloudedIc.KeepRes = -1; CloudedIc.UrnKeep = 1;
-            Ok(UrnWrite(1) == 0 && Ran("carry34") && Told("the save from before was kept"), "urn: a failed copy keeps the backup");
-            Ok(UrnWrite(1) == 0 && !Ran("carry34") && Notices.Count == 1, "urn: the backup is kept once per save name");
-            RuleReset(); sSgName = "town"; CloudedSaveGuardCore.Separate = true; CloudedIc.UrnRoom = 2;
-            Ok(KeptOld(UrnWrite(1)) && !Ran("write") && Told("too little free disk space"), "urn: no room, the save goes to a new name");
-            CloudedIc.UrnRoom = 0; RuleReset(); sSgName = "town";
-            Ok(Went(UrnWrite(1)), "urn: room unknown, written as before");
-            CloudedIc.UrnRoom = 2; RuleReset(); sSgName = "town"; Rows.Add(10); Def.Add(10); sSgKeepOut.Add(10); CloudedIc.Armed = 1; CloudedIc.KeepRes = -1; sSgKeepUrn.Add(1); Order.Clear(); CloudedIc.Urn.Clear();
-            uint r = SgKeepWrite(false, "save", W0);
-            Ok(!Ran("carry33") && !Ran("carry34") && !Told("grave may be missing") && CloudedIc.Strict == 1, "urn: with a lot out the urn rules stay out, refusal armed");
-            CloudedIc.UrnRoom = CloudedIc.UrnKeep = 1;
-            // a second urn, both copies failing: its own .keep and its own notice
-            RuleReset(); sSgName = "town"; CloudedIc.KeepRes = -1; UrnWrite(1); Notices.Clear(); sSgKeepUrn.Add(1);
-            Ok(UrnWrite(2) == 0 && Ran("carry34") && Told("the save from before was kept"), "urn: a second urn gets the backup kept and told");
-            Notices.Clear(); sSgKeepUrn.Add(1);
-            Ok(UrnWrite(2) == 0 && !Ran("carry34") && Notices.Count == 0, "urn: the same two urns again, silent");
-            CloudedIc.UrnKeep = 0; sSgKeepUrn.Add(1); sSgKeepUrn.Add(2); Notices.Clear();
-            Ok(UrnWrite(3) == 0 && Told("No copy could be made"), "urn: a third urn without a copy is told");
-            // .backup held: tried again before the next write
-            RuleReset(); sSgName = "held"; CloudedIc.KeepRes = -1; CloudedIc.UrnKeep = -1; UrnWrite(1); CloudedIc.UrnKeep = 1; Notices.Clear();
-            Ok(UrnWrite(1) == 0 && CloudedIc.Urn.Count > 0 && CloudedIc.Urn[0] == 35 && Told("the save from before was kept"), "urn: a held backup is kept at the next save");
-            // the urn returns, then goes missing again with a failing copy: nothing noted about the first absence counts
-            RuleReset(); sSgName = "town"; CloudedIc.KeepRes = -1; CloudedIc.UrnKeep = 1; UrnWrite(1); SgUrnBack(1); Notices.Clear();
-            Ok(UrnWrite(1) == 0 && Ran("carry34") && Told("the save from before was kept"), "urn back: a failed copy keeps the backup again, and tells");
-            RuleReset(); sSgName = "town"; UrnWrite(1); SgUrnBack(1); Notices.Clear(); CloudedIc.KeepRes = -1; CloudedIc.UrnKeep = 0;
-            Ok(UrnWrite(1) == 0 && Ran("carry34") && Told("No copy could be made"), "urn back: no stale file is named");
-            RuleReset(); sSgName = "held"; CloudedIc.KeepRes = -1; CloudedIc.UrnKeep = -1; UrnWrite(1); SgUrnBack(1); CloudedIc.Urn.Clear(); CloudedIc.UrnKeep = 1; UrnWrite(2);
-            Ok(!CloudedIc.Urn.Contains(35), "urn back: its pending retry is dropped");
-            // two failed retries and another save name in between: still pending
-            RuleReset(); sSgName = "held"; CloudedIc.KeepRes = -1; CloudedIc.UrnKeep = -1; UrnWrite(1); UrnWrite(1); sSgName = "other"; UrnWrite(1); sSgName = "held"; UrnWrite(1); CloudedIc.UrnKeep = 1; Notices.Clear();
-            Ok(UrnWrite(1) == 0 && Ran("carry34") == false && CloudedIc.Urn.Contains(35) && Told("the save from before was kept"), "urn: a held backup stays pending until it is kept");
-            RuleReset(); sSgName = "held"; CloudedIc.KeepRes = -1; CloudedIc.UrnKeep = -1; UrnWrite(1); CloudedIc.UrnKeep = 0; Notices.Clear();
-            Ok(UrnWrite(1) == 0 && Told("could not be kept") && UrnWrite(1) == 0 && !CloudedIc.Urn.Contains(35), "urn: a gone backup is told and no longer pending");
-            // a trip and a mixed write keep nothing for the urn: a later failed copy still asks for the backup
-            RuleReset(); sSgName = "town"; CloudedIc.KeepRes = -1; CloudedIc.UrnKeep = 1; sSgKeepUrn.Add(1); SgKeepWrite(true, "travel save", W0);
-            Ok(UrnWrite(1) == 0 && Ran("carry34"), "urn: a trip write does not count the urn as gone");
-            RuleReset(); sSgName = "town"; CloudedIc.Armed = 0; CloudedIc.CopyNow = -1; sSgKeepUrn.Add(1); Rows.Add(10); Def.Add(10); sSgKeepOut.Add(10); SgKeepWrite(false, CloudedSaveGuardCore.kMove, W0);
-            CloudedIc.Armed = 1; CloudedIc.KeepRes = -1; CloudedIc.UrnKeep = 1;
-            Ok(UrnWrite(1) == 0 && Ran("carry34"), "urn: a mixed write without a copy does not count the urn as gone");
-            RuleReset(); sSgName = "town"; CloudedIc.Armed = 0; CloudedIc.CopyNow = 1; CloudedIc.Copies = 0; sSgKeepUrn.Add(1);
-            Ok(SgKeepWrite(false, CloudedSaveGuardCore.kMove, W0) == 0 && CloudedIc.Copies == 1 && Told("A full copy"), "urn: a town move with no armed copy copies now");
-            RuleReset();
+            string was = Sims3.Gameplay.GameStates.LoadFileName; bool sep = CloudedSaveGuardCore.Separate;
+            Grave("town"); DiskSave("save", 1); Ok(DiskSave("save", 1) == 0 && DiskSave("save", 1) == 0 && Notices.Count == 1, "urn: three saves, one notice");
+            sSgNoCopy.Clear(); CloudedIc.Disk.NoCopy = true; sSgKeepUrn.Add(1); Ok(KeptOld(DiskSave("save", 2)) && Notices.Count == 2 && Told("new name") && CloudedIc.Disk.Kept(1), "urn: a copy and then none is told again");
+            Ok(KeptOld(DiskSave("save", 2)) && Notices.Count == 2, "urn: the worse state is told once");
+            SgUrnBack(2); Ok(KeptOld(DiskSave("save", 2)) && Notices.Count == 3, "urn back: missing again is told again");
+            Grave("town"); CloudedSaveGuardCore.Separate = false; CloudedIc.Disk.NoCopy = true; Ok(DiskSave("save", 1) == 0 && Told("the save from before was kept") && CloudedIc.Disk.Kept(1), "urn: a failed copy keeps the old save by name");
+            Ok(DiskSave("save", 1) == 0 && CloudedIc.Disk.Keeps.Count == 1 && Notices.Count == 1, "urn: it is kept once per save name");
+            Grave("town"); CloudedIc.Disk.NoCopy = true; DiskSave("save", 1); CloudedIc.Disk.NoCopy = false; Ok(DiskSave("save", 1) == 0 && CloudedIc.Disk.Kept(1) && CloudedIc.Disk.Keeps.Count == 1, "urn: a held file is copied at the next save that can");
+            Grave("town"); Rows.Add(10); Def.Add(10); sSgKeepOut.Add(10); CloudedIc.Disk.NoCopy = true; CloudedIc.Strict = 9; Ok(KeptOld(DiskSave("save", 1)) && CloudedIc.Disk.Files["town.sims3"].Contains(1), "urn: with a lot out and no copy the old save is not written");
+            Grave("town"); Rows.Add(10); Def.Add(10); sSgKeepOut.Add(10); CloudedIc.Disk.NoCopy = true; Ok(DiskSave(CloudedSaveGuardCore.kMove, 1) == 0 && CloudedIc.Disk.Kept(1), "urn: a mixed town move without a copy keeps the grave");
+            Grave("town"); Ok(DiskSave(CloudedSaveGuardCore.kMove, 1) == 0 && CloudedIc.Disk.Kept(1) && Told("A full copy"), "urn: a town move copies and says so");
+            CloudedIc.Disk.On = false; CloudedSaveGuardCore.Separate = sep; RuleReset(); Sims3.Gameplay.GameStates.LoadFileName = was;
         }
         // the rule: grave 1 is in town.sims3 and no longer in the world; whatever happens, a file on disk keeps it
         static uint DiskSave(string kind, ulong missing) { if (missing != 0) sSgKeepUrn.Add(missing); return SgKeepWrite(false, kind, delegate { return CloudedIc.Disk.Write(sSgName + ".sims3", new List<ulong>(missing == 0 ? new ulong[] { 1 } : new ulong[0])); }); }
@@ -1060,7 +1029,7 @@ namespace Ts3Fixes
             Ok(n == 1 && CloudedIc.Disk.Keeps.Count == 1, "urn rule: the second save needs no second copy");
             CloudedIc.Disk.On = false; CloudedSaveGuardCore.Separate = sep; RuleReset(); Sims3.Gameplay.GameStates.LoadFileName = was;
         }
-        static void RuleReset() { Reset(); SgShortReset(); CloudedIc.Urn.Clear(); sSgKeepUrn.Clear(); sSgKeepShort.Clear(); Instantiator.kCloudedSaveRefuseShort = false; CloudedIc.Armed = CloudedIc.KeepRes = 1; CloudedIc.Refusals = 0; sSgNoRun = false; sSgNoCopy.Clear(); Homes = SimPending = WaitOnly = false; Notices.Clear(); Order.Clear(); PageInAfter = 1000; }
+        static void RuleReset() { Reset(); SgShortReset(); CloudedIc.Urn.Clear(); CloudedIc.UrnKeep = 1; sSgKeepUrn.Clear(); sSgKeepShort.Clear(); Instantiator.kCloudedSaveRefuseShort = false; CloudedIc.Armed = CloudedIc.KeepRes = 1; CloudedIc.Refusals = 0; sSgNoRun = false; sSgNoCopy.Clear(); Homes = SimPending = WaitOnly = false; Notices.Clear(); Order.Clear(); PageInAfter = 1000; }
         static void ShortLot() { RuleReset(); Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), Ls(L(1, "A"), L(2, "B"), L(3, "C")), null, 0); }
         static void OutLot() { RuleReset(); Rows.Add(10); Def.Add(10); }
         static bool KeptOld(uint r) { bool k = SaveRun.Cur.sSgKeepOld; SaveRun.Cur.sSgKeepOld = false; return r == 11 && k; }
@@ -1085,12 +1054,14 @@ namespace Ts3Fixes
             }
             ShortLot(); Short("save"); SgTarget("town2", false); CloudedIc.KeepRes = 2; Ok(!Short("save") && SgKeepWrite(false, "save", W0) == 0, "Save As, short lot: written");
             SgTarget("town", true); CloudedIc.KeepRes = 1; Order.Clear(); Ok(!Short("save") && SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,notice,write,carry13", "Save As, short lot: the old name copies");
-            RuleReset(); sSgKeepUrn.Add(77); SgTarget("town2", false); CloudedIc.KeepRes = 2; Ok(SgKeepWrite(false, "save", W0) == 0, "Save As, urn: no mark");
-            sSgKeepUrn.Add(77); SgTarget("town", true); CloudedIc.KeepRes = 1; Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,write,carry13,notice", "Save As, urn: the old name copies");
+            // a grave urn: every name that is written over gets its own copy, once
+            Grave("town"); CloudedIc.Disk.Add("town2.sims3", 2); SgTarget("town2", true); Ok(DiskSave("save", 2) == 0 && CloudedIc.Disk.Kept(2) && CloudedIc.Disk.Kept(1) == false, "Save As, urn: the file written over is copied");
+            sSgName = "town"; Ok(DiskSave("save", 2) == 0 && CloudedIc.Disk.Kept(1) && Told("town.sims3.keep-"), "Save As, urn: the old name copies");
+            Done();
 
             // a copy counts for the save name it was made of, and for no name
             ShortLot(); Short("save"); Ok(!Short("save") && SgKeepWrite(false, "save", W0) == 0, "name, short lot: copied"); SgTarget("town2", true); Order.Clear(); Ok(!Short("save") && SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,notice,write,carry13", "name, short lot: another name copies");
-            RuleReset(); sSgKeepUrn.Add(77); SgKeepWrite(false, "save", W0); Order.Clear(); sSgKeepUrn.Add(77); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "write", "name, urn: copied once"); SgTarget("town2", true); sSgKeepUrn.Add(77); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,write,carry13,notice", "name, urn: another name copies");
+            Grave("town"); CloudedIc.Disk.Add("town2.sims3", 2); DiskSave("save", 1); Ok(DiskSave("save", 1) == 0 && CloudedIc.Disk.Keeps.Count == 1, "name, urn: copied once"); SgTarget("town2", true); Ok(DiskSave("save", 1) == 0 && CloudedIc.Disk.Keeps.Count == 2 && CloudedIc.Disk.Kept(2), "name, urn: another name copies"); Done();
             RuleReset(); SgNoScript(12, "t"); Write("save"); Ok(!Write("save") && SgKeepWrite(false, "save", W0) == 0, "name, no scripts: copied"); SgTarget("town2", true); Order.Clear(); Ok(!Write("save") && SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,notice,write,carry13", "name, no scripts: another name copies");
             RuleReset(); SgTarget("", true); sSgKeepUrn.Add(77); Ok(SgKeepWrite(false, "save", W0) == 0, "name: no save name, no mark");
 
@@ -1125,7 +1096,8 @@ namespace Ts3Fixes
             RuleReset(); CloudedIc.Refusals = -1; SgNoScript(12, "t"); Write("save"); Order.Clear(); Notices.Clear(); Ok(!Write("save") && Went(SgKeepWrite(false, "save", W0)) && Told("A full copy of your save is made first"), "older native, no scripts: written, copy armed, told");
             // only out lots and no copy: never told that the next save goes without one
             OutLot(); CloudedIc.Armed = 0; WriteTried("save"); Order.Clear(); Notices.Clear(); Ok(!WriteTried("save") && Went(SgKeepWrite(false, "save", W0)) && Warned(), "no copy, out lot: written, warned"); Order.Clear(); Notices.Clear(); Ok(!WriteTried("save") && Went(SgKeepWrite(false, "save", W0)) && Warned(), "no copy, out lot: and at every try");
-            RuleReset(); CloudedIc.Armed = 0; sSgKeepUrn.Add(77); Ok(SgKeepWrite(false, move, W0) == 0 && Did() == "carry12,write,notice" && Told("the save from before was kept"), "no copy, urn: the move goes, warned");
+            Grave("town"); CloudedIc.Disk.NoCopy = true; Ok(DiskSave(move, 1) == 0 && CloudedIc.Disk.Kept(1) && Told("the save from before was kept"), "no copy, urn: the move goes, the old save renamed, warned"); Done();
+            RuleReset(); CloudedIc.Armed = 0; sSgKeepUrn.Add(77); Ok(SgKeepWrite(false, move, W0) == 0, "no copy, urn: the move goes"); Order.Clear();
             sSgKeepUrn.Add(77); Order.Clear(); Notices.Clear(); Ok(Went(SgKeepWrite(false, "save", W0)) && Notices.Count == 0, "no copy, urn: the save after the move goes, warned");
             CloudedSaveGuardCore.Separate = true; Notices.Clear(); SgBegin(); sSgKeepUrn.Add(77); Ok(Went(SgKeepWrite(false, "save", W0)) && Notices.Count == 0, "no copy, urn, separate save on: written, warned"); CloudedSaveGuardCore.Separate = false;
 
@@ -1155,19 +1127,21 @@ namespace Ts3Fixes
             ShortLot(); SgOutWarn(Us(10), CloudedSaveGuardCore.kOutCopiedLate); Ok(Logged("full copy first, of a file written without one") && !Logged("(no copy)"), "late copy: logged as a copy");
             ShortLot(); SaveRun.Cur.sSgCopyHeld = true; Notices.Clear(); SgOutWarn(Us(10), CloudedSaveGuardCore.kOutCopiedLate); Ok(Notices.Count == 1, "late copy made for this save: the damage is still told"); SaveRun.Cur.sSgCopyHeld = false;
             // a copy that ran clears the displaced note; a failed one does not
-            RuleReset(); sSgNoRun = true; CloudedIc.KeepRes = -1; sSgKeepUrn.Add(77); SgKeepWrite(false, CloudedSaveGuardCore.kMove, W0); Ok(sSgNoRun, "displaced note: a failed copy keeps it");
-            CloudedIc.KeepRes = 1; sSgKeepUrn.Add(77); SgKeepWrite(false, "save", W0); Ok(!sSgNoRun, "displaced note: a copy that ran clears it");
+            ShortLot(); Short("save"); sSgNoRun = true; CloudedIc.KeepRes = -1; SgKeepWrite(false, CloudedSaveGuardCore.kMove, W0); Ok(sSgNoRun, "displaced note: a failed copy keeps it");
+            CloudedSaveGuardCore.Separate = true; Short("save"); Order.Clear(); Ok(KeptOld(SgKeepWrite(false, "save", W0)) && !Did().Contains("write"), "displaced note: a short lot goes to a new name, the old save is not written"); CloudedSaveGuardCore.Separate = false;
+            CloudedIc.KeepRes = 1; Short("save"); SgKeepWrite(false, CloudedSaveGuardCore.kMove, W0); Ok(!sSgNoRun, "displaced note: a copy that ran clears it");
             // Save As (no old file to copy) ran the hook too
-            RuleReset(); sSgNoRun = true; CloudedIc.KeepRes = 2; SgTarget("town2", false); sSgKeepUrn.Add(77); SgKeepWrite(false, "save", W0); Ok(!sSgNoRun, "displaced note: a Save As clears it");
+            ShortLot(); SgTarget("town2", false); Short("save"); sSgNoRun = true; CloudedIc.KeepRes = 2; SgKeepWrite(false, "save", W0); Ok(!sSgNoRun, "displaced note: a Save As clears it");
+            Grave("town"); sSgNoRun = true; Ok(DiskSave("save", 1) == 0 && CloudedIc.Disk.Kept(1) && sSgNoRun, "displaced note: an urn copy does not use the hook, the note stays"); Done(); sSgNoRun = false;
             // a short check that throws before its loop keeps the known short lots: no copy, no write, at every try
             ShortLot(); Short("save"); sCbChecks.Add(null); Short("save"); Ok(!Short("save") && sSgKeepShort.Count == 1, "throwing short check: the short lot stays short");
             CloudedIc.Armed = -1; Notices.Clear(); Order.Clear(); Ok(Went(SgKeepWrite(false, "save", W0)) && Warned(), "throwing short check: no copy, written, warned"); Short("save"); Notices.Clear(); Order.Clear(); Ok(Went(SgKeepWrite(false, "save", W0)) && Warned(), "throwing short check: and again"); sCbChecks.Clear();
             // a whole save of the name in the same world ends its mark; a damaged, failed or after-reload one does not
-            RuleReset(); CloudedIc.KeepRes = 2; sSgKeepUrn.Add(77); SgKeepWrite(false, "save", W0); Ok(sSgNoCopy.Count == 1, "mark: set");
+            RuleReset(); CloudedIc.UrnKeep = 3; sSgKeepUrn.Add(77); SgKeepWrite(false, "save", W0); Ok(sSgNoCopy.Count == 1, "mark: set");
             sSgKeepUrn.Clear(); sSgKeepOut.Add(10); sSgOutKept[10] = "|" + sSgName + "|"; SgKeepWrite(false, "save", W0); Ok(sSgNoCopy.Count == 1, "mark: kept by a save that still has a lot out");
             sSgKeepUrn.Clear(); SgKeepWrite(false, "save", W3); Ok(sSgNoCopy.Count == 1, "mark: kept by a failed write");
             SgKeepWrite(false, "save", W0); Ok(sSgNoCopy.Count == 0, "mark: gone after a whole save");
-            CloudedIc.KeepRes = 2; sSgKeepUrn.Add(77); SgKeepWrite(false, "save", W0); SgShortReset(); sSgKeepUrn.Clear(); SgKeepWrite(false, "save", W0); Ok(sSgNoCopy.Count == 1, "mark: kept over a reload");
+            CloudedIc.UrnKeep = 3; sSgKeepUrn.Add(77); SgKeepWrite(false, "save", W0); SgShortReset(); sSgKeepUrn.Clear(); SgKeepWrite(false, "save", W0); Ok(sSgNoCopy.Count == 1, "mark: kept over a reload");
 
             // a page-in that only waits is not a failed try: let go only after kShortLoads saves
             OutLot(); WaitOnly = true; bool all = true;
@@ -1178,10 +1152,9 @@ namespace Ts3Fixes
             // (f) only an armed write forgets the unarmed question (urns, checks that threw); a new one after it is refused once again
             CloudedSaveGuardCore.Separate = true;
             // a grave urn alone never refuses: written, told after the write with what was copied
-            RuleReset(); SgTarget("town", true); sSgKeepUrn.Add(77); CloudedIc.Strict = 9; Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Strict == 0 && Did() == "carry12,write,carry13,notice" && Told("A grave may be missing") && Told("town.sims3.keep-") && Notices.Count == 1, "urn alone, copy ok: written, told once with the copy's name");
-            RuleReset(); SgTarget("town", true); sSgKeepUrn.Add(77); CloudedIc.KeepRes = -1; Ok(Went(SgKeepWrite(false, "save", W0)) && Told("A grave may be missing") && Told("the save from before was kept") && Notices.Count == 1, "urn alone, copy failed: written, told once");
-            RuleReset(); SgTarget("town", true); sSgKeepUrn.Add(77); CloudedIc.Armed = -1; CloudedIc.CopyNow = -1; Ok(Went(SgKeepWrite(false, "save", W0)) && Told("A grave may be missing") && Told("the save from before was kept") && Notices.Count == 1, "urn alone, not armed: written, told");
-            RuleReset(); SgTarget("town", true); sSgKeepUrn.Add(77); CloudedIc.Armed = 0; CloudedIc.CopyNow = 1; CloudedIc.Copies = 0; Ok(Went(SgKeepWrite(false, "save", W0)) && CloudedIc.Copies == 1 && Told("town.sims3.keep-"), "urn alone, not armed: copied here, written");
+            Grave("town"); CloudedIc.Strict = 9; Order.Clear(); Ok(DiskSave("save", 1) == 0 && !Did().Contains("carry12") && CloudedIc.Disk.Kept(1) && Told("A grave may be missing") && Told("town.sims3.keep-") && Notices.Count == 1, "urn alone, copy ok: written, told once with the copy's name");
+            Grave("town"); CloudedIc.Disk.NoCopy = true; Ok(KeptOld(DiskSave("save", 1)) && CloudedIc.Disk.Files["town.sims3"].Contains(1) && Told("saved under a new name") && Notices.Count == 1, "urn alone, copy failed: the old save is not written, a new name, told once");
+            Done();
             // with a lot out it is refused as before
             RuleReset(); SgTarget("town", true); sSgKeepUrn.Add(77); sSgKeepOut.Add(10); CloudedIc.Armed = -1; CloudedIc.Strict = 9; Ok(KeptOld(SgKeepWrite(false, "save", W0)) && CloudedIc.Strict == 1 && !Did().Contains("write") && !Told("A grave may be missing"), "urn and a lot out, not armed: refused as before");
             SgBegin(); sSgKeepUrn.Add(77); SaveRun.Cur.sSgCopyHeld = true; Ok(SgKeepWrite(false, "save", W0) == 0 && !SaveRun.Cur.sSgKeepOld && Told("A grave may be missing"), "held: the old save is safe, written, told"); SaveRun.Cur.sSgCopyHeld = false;
@@ -1193,18 +1166,18 @@ namespace Ts3Fixes
             foreach (int armed in new[] { -1, 0 })
             {
                 RuleReset(); sSgKeepUrn.Add(77); CloudedIc.Armed = armed; CloudedIc.CopyNow = 1; CloudedIc.KeepRes = 0; Order.Clear(); SaveRun.Cur.sSgKeepOld = false;
-                Ok(SgKeepWrite(false, "save", W0) == 0 && Did().Contains("write") && !SaveRun.Cur.sSgKeepOld && Told("A full copy") && !Told(CloudedSaveGuardCore.kKeepFailed) && CloudedIc.From == "town.sims3", "no separate save, urn: copied now, written, told (arm " + armed + ")");
+                Grave("town"); CloudedSaveGuardCore.Separate = false; CloudedIc.Armed = armed; Ok(DiskSave("save", 1) == 0 && CloudedIc.Disk.Kept(1) && Told("A full copy"), "no separate save, urn: copied, written, told (arm " + armed + ")"); Done();
                 ShortLot(); Short("save"); Short("save"); CloudedIc.Armed = armed; CloudedIc.CopyNow = 1; Order.Clear(); Notices.Clear();
                 Ok(SgKeepWrite(false, "save", W0) == 0 && Did().Contains("write") && Told("A full copy") && !Told(CloudedSaveGuardCore.kKeepFailed), "no separate save, short lot: copied now, written (arm " + armed + ")");
-                RuleReset(); sSgKeepUrn.Add(77); CloudedIc.Armed = armed; CloudedIc.CopyNow = -1; Order.Clear();
-                Ok(SgKeepWrite(false, "save", W0) == 0 && Did().Contains("write") && !SaveRun.Cur.sSgKeepOld && Told("the save from before was kept"), "no separate save, no copy possible: written, warned (arm " + armed + ")");
+                Grave("town"); CloudedSaveGuardCore.Separate = false; CloudedIc.Armed = armed; CloudedIc.Disk.NoCopy = true; Ok(DiskSave("save", 1) == 0 && !SaveRun.Cur.sSgKeepOld && CloudedIc.Disk.Kept(1) && Told("the save from before was kept"), "no separate save, no copy possible: the old save renamed, written, warned (arm " + armed + ")"); Done();
             }
             CloudedIc.CopyNow = -1; sSgName = file;
 
             // a lot that is in with a dead Sim no live urn takes is short: copied first, warned, written
             RuleReset(); Graves.Add(10); Stuck.Add(10); SgTarget("town", true); Order.Clear(); SaveRun.Cur.sSgWrite = true; bool said = Short("save"); SaveRun.Cur.sSgWrite = false; Ok(!said && SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,notice,write,carry13" && Notices.Count > 0, "graves stuck, lot in: copied, warned, written"); Graves.Clear(); Stuck.Clear();
             // a trip with a parked urn goes, with the copy and a warning
-            RuleReset(); SgTarget("town", true); sSgKeepUrn.Add(77); Order.Clear(); Ok(SgKeepWrite(true, "travel save", W0) == 0 && Did() == "carry12,write,carry13,notice", "parked urn: the trip goes with copy and warning");
+            Grave("town"); Ok(DiskSave("travel save", 0) == 0, "parked urn: a plain trip"); sSgKeepUrn.Add(1); Ok(SgKeepWrite(true, "travel save", W0) == 0 && Told("A grave may be missing") && CloudedIc.Disk.Keeps.Count == 0, "parked urn: the trip goes with a warning, the save file untouched");
+            Ok(DiskSave("save", 0) == 0 && CloudedIc.Disk.Kept(1), "parked urn: the next save over the loaded name copies first"); Done();
             // no copy possible: it goes all the same, warned
             RuleReset(); CloudedIc.Armed = 0; sSgKeepUrn.Add(77); Order.Clear(); Ok(Went(SgKeepWrite(true, "travel save", W0)) && Told("No copy of the save was made"), "no copy possible: the trip goes, warned");
             // a save with a lot out is written, with the copy

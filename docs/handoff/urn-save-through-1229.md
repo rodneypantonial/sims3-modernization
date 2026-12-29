@@ -94,3 +94,13 @@ Left, in order:
 3. Comments in CloudedSaveGuardCore.cs / CloudedBornUrn.cs still speaking of a full copy for urns.
 4. Run saveguard, savebarrier, savecomplete; compile ts3fixes Steam and EA; register.
 5. PLAN.md, fix ledger, docs/registry.md slot 9581, replace "What can still be lost" with the design table.
+
+## WIP handoff 4: the 33 old cases judged, saveguard 576/576
+Two real regressions found and fixed in CloudedSaveGuard.cs:
+- A town move that renamed the old save (op 34 = 2) was told as "no copy, the save had no file yet". `SgUrnState` now maps 2 to `kUrnKeptBackup`.
+- An urn write with no copy (-1) or a new file (3) no longer marked the name in `sSgNoCopy`, so a later lot copy of it was not called damaged. Marked again.
+
+The rest were expectation changes (urns no longer arm the full copy; op 33 room check and the `.backup` retry are gone, the on-disk hold note replaces them). Notice cases now run on the fake disk and assert the surviving file and the notice.
+Separate-save patch not installed: already closed by the rule (`RefuseAllowed` false gives how=1, copy else rename) [verified by reading]; asserted by the "no separate save ... renamed" case.
+
+Left: SepSaveTest gap case (note lost, copy failed, new name, load it, save over the old name; replace keeps the old file as `.keep-`, no lot lost, no note); saveguard run.ts shape check and saveaudit names; mutant lines; comments on urn full copy in CloudedSaveGuardCore.cs / CloudedBornUrn.cs; savebarrier, savecomplete, saveaudit; Steam and EA compile; PLAN.md, fix ledger, registry slot 9581.
