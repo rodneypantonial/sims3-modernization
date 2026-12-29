@@ -172,7 +172,8 @@ for (const [name, where, from, to] of over) {
 }
 console.log(`save overlap mutations killed ${okOver}/${over.length}`);
 const compaction = readFileSync(join(SRC, 'Compaction.cs'), 'utf8');
-if (!/sSbOwnLoad = true;\s+try\s+\{[\s\S]{0,300}TransitionToLeaveInWorld\(\);[\s\S]{0,200}TransitionToGameStateReloadWorld\([^\n]*\s+\}\s+finally \{ sSbOwnLoad = false; \}/.test(compaction)) { console.log('FAIL compaction reloads outside sSbOwnLoad'); process.exit(1); }
+// the reload goes through the main menu (CompactMenuStartup), so only the quit is ours to mark; no waiting save may be left before it
+if (!/CpSaveWaiting\(\)\) throw [^\n]*\s+sSbOwnLoad = true;\s+try\s+\{[\s\S]{0,300}TransitionToLeaveInWorld\(\);\s+\}\s+finally \{ sSbOwnLoad = false; \}/.test(compaction) || compaction.includes('TransitionToGameStateReloadWorld(')) { console.log('FAIL compaction reloads outside sSbOwnLoad'); process.exit(1); }
 // the queued save and EA's quits (DisposeSpread.cs, the real text): a save that throws is told and the next one runs; a quit waits for it
 const later = readFileSync(join(SRC, 'DisposeSpread.cs'), 'utf8').replace(/\r\n/g, '\n').replace(/^ *\/\/ mutant:.*\n/gm, '').split('// rule 12-27: a save asked outside a task')[1].split('        public class DisposeSaveHook')[0].replace(/^[^\n]*\n/, '');
 // the owed save (CloudedSaveBarrier.cs, the real text): the recheck at the write, and the write once saving is allowed
