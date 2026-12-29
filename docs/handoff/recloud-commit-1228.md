@@ -136,3 +136,9 @@ Next (both repros, `recloud-commit-sizes-smoke-sv` and `-sv`), not done:
 3. Each page-out: check the answer (`recloud-poll` must match `^recloud: recloud out lot=`), mustMatch so a refusal fails the step
    with its reason. NPC route refusals are transient: a few soft retries.
 4. Then a rerun queue (new name, smoke first) and dry run. Never change the refusal rules to make the test pass.
+
+## 2026-12-29: repros fixed, rerun queue (not run)
+- `tools/harness/queues/recloud-commit-sizes-rerun1-1229-ea.json` replaces `recloud-commit-sizes-1229-ea.json` (same pins, arms, smoke first). Dry run exit 0.
+- Lots: Shotgun Style 0x...A64BDBA0 (55), Garden Cottage 0x...B93EA3970 (104), Ye Olde Tudor 0x...FE4606BD0 (278). In the failed smoke all three passed the near-household rule and were refused only for NPC routes [verified in the log]; a harness `recloud:` op cancels NPC routes instead of refusing [inferred from GameOp / RouteStep]. Smoke uses the 55 lot.
+- Waits for `born-second-pass feed done` (printed, verified in the log); sends the Altos home before each page-out [inferred to be enough]; each page-out polls until `recloud out lot=`, re-sending on a refusal for up to 240 s.
+- Not done: the household stays unfrozen; lot coordinates were not available, so no distance is computed. If a lot is refused "near a household Sim", place the Altos by coordinates from `lot_info`.

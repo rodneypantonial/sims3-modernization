@@ -1,5 +1,5 @@
 {
-  "note": "Commit step re-cloud at about 55, 150 and 278 objects: smoke, shadow (stamp compared with the old walk on every commit), then release new new release. After the run: node tools/harness/recloud-frames.ts probe-out/queue/recloud-commit-sizes-1229-ea-*-ts3native.log (verdict per arm, laps, write split, longest frame release/new). About 48 min (6 jobs of about 8 min). Timing: needs quiet machine. The lane does not claim to fix the stall. Not run.",
+  "note": "REPLACED by recloud-commit-sizes-rerun1-1229-ea.json; do not run. Commit step re-cloud at about 55, 150 and 278 objects: smoke, shadow (stamp compared with the old walk on every commit), then release new new release. After the run: node tools/harness/recloud-frames.ts probe-out/queue/recloud-commit-sizes-1229-ea-*-ts3native.log (verdict per arm, laps, write split, longest frame release/new). About 48 min (6 jobs of about 8 min). Timing: needs quiet machine. The lane does not claim to fix the stall. Not run.",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
   "gateBranch": "feature/recloud-commit-1228",
