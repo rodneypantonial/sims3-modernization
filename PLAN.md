@@ -1469,6 +1469,10 @@ Stale-list load and record-skip save check (`docs/handoff/native-stale-review-12
 
 Unread clouded list is owed, never empty (docs/handoff/save-lock-retry-1229.md). bugfix/pageinprep-test-1229: the clouded-test.h ClPageInPrep failure was a test fault, fixed; a failure there is now a real finding.
 
+## Lane same-clock-1229 (2026-12-29): two saves at one game clock keep their own lot lists, selftest only, not run
+
+Paused: save, view a clouded lot, Save As. The later list replaced the earlier one and the first save lost the lot. The earlier list is now kept as `born.<clock>.<write time>.prev` (handoff `docs/handoff/same-clock-1229.md`). Features stay ON. Left: merge, build registration, mutants at the fold, game test.
+
 ## Lane trip-hold-port-1228 (2026-12-28): trips with clouded lots always go through, built, not run
 
 NRaas Traveler trips page clouded lots in too; warnings only, no refusal (docs/1001 section 11). A town move is never cancelled either: it waits for another save, then goes on unsaved with a notice (11.1). Builds `ts3fixes.package.trip-hold-port-1228[-ea169]`, queue `trip-hold-port-1228` (unpinned asi, ini, agent). 2026-12-28: selftests and both builds pass on the review fixes; newer builds `-1228b[-ea169]`, repin the queue before a run. Next: pin and run; a Traveler trip job is missing.
