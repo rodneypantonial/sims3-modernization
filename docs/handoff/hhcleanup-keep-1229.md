@@ -50,3 +50,8 @@ Leftovers not deleted: `C:\\ts3wt\\hhcleanup-keep-1229-wire.cjs`, `-q.cjs`, `-au
 
 ## Final (fifth agent, 2026-12-29)
 Merged 814510ca9, fixed the small review findings, fixes package `ts3fixes.package.hhcleanup-keep-1229-ea169` registered (commit 7f252d49f) and pinned in the queue; Steam compile ok; dry run and test-audit exit 0. This replaces "Left" and the pin notes above. Left: gate (selftest-all, gate-check), then the game run.
+
+## rerun2 recorded FAIL (2026-12-30)
+- All household checks passed. 4 NREs, all NRaas Overwatch `OnWorldLoadFinished` (SimListing.GetFullResidents x2, GetResidents, SkillBooter), on the reload of the damaged save. All walk `Household.EverySimDescription()`: they hit the null member entry `hh_damage` inserts. That NRaas runs before `Household.Cleanup` is inferred from this; the second reload (repaired save) had no errors.
+- Not our code, not EA. Test change: queue content `no-nraas` on the damaged arms; `scriptErrorsMax` stays 0. rerun3: smoke, unrecorded, recorded.
+- Open for players: a real null entry would still reach NRaas before the cleanup. Removing it earlier would be a new feature; not done.

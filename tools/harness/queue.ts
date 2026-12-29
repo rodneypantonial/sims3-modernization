@@ -1039,7 +1039,8 @@ export function wiHeader(text: string) {
 // no-cc (player baseline 12-05): every Mods .package no fix installed (install-fixes state.json) and not ours = Rodney's current CC plus the
 // Store repacks; fixes.json user-cc is the old 10-11 backup set (offload-phase0.ts only)
 const CONTENT: Record<string, string[]> = { 'as-is': [], 'no-cc': ['player-cc'], 'no-store': ['store-repacks-test'],
-  'no-randomizer': ['randomizer'], 'no-cc-nraas': ['player-cc', 'nraas-errortrap', 'nraas-overwatch'] };
+  'no-randomizer': ['randomizer'], 'no-cc-nraas': ['player-cc', 'nraas-errortrap', 'nraas-overwatch'],
+  'no-nraas': ['nraas-errortrap', 'nraas-overwatch'] };
 const NEVER_MOVE = /(^|\/)(ts3agent|ts3fixes|ts3-nointro)\.package$/i;
 // match: only files whose Mods-relative path contains it
 type ContentSet = { include: string[]; exclude: string[]; match?: string };
