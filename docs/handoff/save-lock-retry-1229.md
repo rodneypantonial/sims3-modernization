@@ -120,3 +120,5 @@ Builds (scratch, not registered): Steam ts3fixes.package sha 5393e8a2, EA 45e484
   list is owed, -2 means the owed mark was not written: CbListNotStoredNotice replaces the manifest notice.
 - Green: cloudedlistowed, bornensure (26/26 mutants), cloudednativeguard, saveguard, savebarrier.
 - The urn branch's native-note references to op 33 are its own; native save-lock-native handoff text "op 33" now means op 36.
+- Builds of d8340032d (scratch, not registered): Steam ts3fixes.package 47331f72390b, EA 75f4c92b23cb, Steam ts3native.asi df5832ce6932 (selftest ok on the second run; the first failed the timing assert p5b-test.h:432), EA ts3native-ea169.asi bde7d1e8dbe4 (no selftest). refs-resolve-check was skipped in the ts3fixes builds.
+- Left before the release merge: rebase or merge with the release branch and urn-save-through, take the newer savecomplete / saveaudit tests, gate, mutants, builds.json, game run.
