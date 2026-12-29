@@ -147,6 +147,9 @@ static void TestP5Fault(void* lock, int* list);  // p5fault-test.h
 
 static void TestP5b() {
     Ts3nCounters& k = ts3native_counters;
+    QueryPerformanceFrequency(&g_qpf);  // UsSince divides by it; the game sets it at attach, run alone no test has yet
+    g_p4Heap = g_p4Heap ? g_p4Heap : HeapCreate(0, 0, 0);  // the capture's heap and line buffer: P4's install sets both
+    g_p4Buf = g_p4Buf ? g_p4Buf : (char*)VirtualAlloc(NULL, kP4BufCap, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     static_assert(offsetof(Ts3nCounters, p5bReady) == 0x3028 && offsetof(Ts3nCounters, p5bRelease) == 0x302C &&
                   offsetof(Ts3nCounters, p5bRefused) == 0x3034 && offsetof(Ts3nCounters, p5bWinUs) == 0x3044 &&
                   offsetof(Ts3nCounters, p5bSimAcq) == 0x3058 && offsetof(Ts3nCounters, p5bRecMax) == 0x3064 &&
@@ -171,6 +174,9 @@ static void TestP5b() {
     static DWORD simTid;
     simTid = GetCurrentThreadId();
     g_rtSimTidSlot = &simTid;
+    DWORD* const savedHostPtr = g_hostPtr;  // CanYield (a destroy waiting on a job) reads it; unset it is the game's own global 0x11EE514
+    static DWORD noHost;
+    g_hostPtr = &noHost;
     g_lockOrig = P5bAcq, g_rgRelOrig = P5bRel;
     g_rgLock = lock;
     g_async.owner = simTid, g_async.lock = NULL, g_async.state = A_IDLE;
@@ -178,6 +184,8 @@ static void TestP5b() {
     k.workerMode = 0, k.budgetMode = 0;
     g_planOrig = P5bFakePlan;
     g_p4ListFree = P4FakeListFree;
+    g_fpVt[0] = (void*)P4FpDestroy;  // the fake paths' vtable (destroy and unlink), which the list free and the clone call
+    g_fpVt[0x88 / 4] = g_fpVt[0x90 / 4] = (void*)P4FpUnlink;
     g_p4DoorJmp = (void*)P5bFakeDoor;
     void (*poolIn)() = g_p4PoolsEnterJob;
     void (*poolOut)() = g_p4PoolsLeaveJob;
@@ -518,6 +526,7 @@ static void TestP5b() {
     g_async = savedAsync;
     g_rgLock = savedRgLock;
     g_lockOrig = savedAcq, g_rgRelOrig = savedRel;
+    g_hostPtr = savedHostPtr;
     g_rtSimTidSlot = savedSim;
     g_srWmSlot = savedWm;
     g_p5bLp = NULL;

@@ -1,0 +1,33 @@
+# p5b-race-1230: 0xC0000005 of TestP5b run alone
+
+Result: skipped test setup, not a product race (a). Product code unchanged.
+
+## Cause [verified, symbolized crash runs with a temporary `--p5b` shortcut]
+TestP5b leaned on state that earlier tests leave behind. Run alone, in the order hit:
+
+| Missing | Crash | Where the product sets it before use |
+|---|---|---|
+| `g_qpf` | divide by zero, `UsSince` in `P5bOpen` (p5b.cpp:196) | `StartWorker` / budget init, ts3native.cpp (`QueryPerformanceFrequency`) |
+| `g_p4Heap`, `g_p4Buf` | AV, `HeapAlloc(NULL)` from `P4Alloc` (p4.cpp:570), worker thread | p4.cpp:1598-1600, before `g_p4On = 1` (:1626) |
+| `g_fpVt` | call to 0, `P4FakeListFree`, main thread | test fake only |
+| `g_hostPtr` | AV read 0x011EE514, `CanYield` in `WaitAsyncDone` (ts3native.cpp:5657), main thread | the game's own global, always mapped in TS3W |
+
+The last one is why it was flaky [inferred]: `CanYield` is called only when a destroy finds the job running, and 0x011EE514 is mapped in the
+selftest process only by chance. In a full run an earlier test leaves `g_hostPtr` pointing at its own fake (printed: 0x20D14238).
+
+Fix: TestP5b sets all of it (p5b-test.h).
+
+## Runs
+- TestP5b alone, fixed: 20/20 idle (before the last comment-only state; same code).
+- Control with only TestP4..TestP5 in front (old test): 1/20; those tests also need earlier state (TestP4 reads 0x011D9128,
+  p4.cpp:1297), so a partial prefix is no valid control. The control that works is the full selftest.
+
+## Not done
+- 20 full-selftest passes under load (about 2.5 min each idle).
+- Hand-applied product breaks against `assert(probed == 3)` / `inJ[0][C_STEER] == 0` (p5b-test.h ~:460-482). Candidates:
+  `P5bAllowed` (p5b.cpp:127) without the `t_steerRet` steer row; `P5bGate` returning `P5B_NO` for G12, then for G0.
+- played-test.h:201, the 5 s wait on a sharing violation: not looked at.
+
+Shortcut used (not committed): in `main`, `if (!strcmp(argv[1], "--p5b")) return TestP5b(), 0;` plus an unhandled-exception filter with dbghelp
+(`/DELAYLOAD:dbghelp.dll`, else the heapcall test's "dbghelp not loaded" assert fails). Scratch files `native/ts3native/p5b-race-1230-*` and
+`out-p5b*` in the worktree are untracked.
