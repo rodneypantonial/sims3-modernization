@@ -874,6 +874,7 @@
           "exception C0000005 at 0x0050A1B2 (info 00000000 00000000) thread 2684 eip 0050A1B2 esp 001AFD54; stack code refs: 00693170 0059386B"
         ]
       }
-    }
+    },
+    {"id":"cvl-switch-readback-slow-sim","on":"verdict","verdict":"known","fix":["7ce08e015a"],"class":"harness: right after a new game goes live the sim thread is slow (ErrorTrap load sweep, long sync route plans; inferred) and the mailbox answers later than the 8 s step default; the game is still presenting. visited-* switch read-backs now wait 60 s","match":"^FAIL: step failed$","cases":{"match":["FAIL: step failed"],"noMatch":["FAIL: hollow repro: no NPC"],"when":["03:54:57 step reflect_call {\"path\":\"Ts3Fixes.Fixes.RtHomesOn\",\"args\":[]}: ERROR no reply to 'reflect_call' (game paused, loading or blocked?)"],"whenNoMatch":["03:54:47 step reflect_call {\"path\":\"Ts3Fixes.Fixes.RtOn\",\"args\":[]}: true"]},"when":"step reflect_call \\{\"path\":\"Ts3Fixes\\.Fixes\\.(RtOn|RtHomesOn|VcOn)\".*ERROR no reply to 'reflect_call'"}
   ]
 }
