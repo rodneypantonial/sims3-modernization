@@ -68,3 +68,10 @@ EA evidence so far (queue `quit-sim-reset-ea-1228`, 2026-12-28): the off arm log
 | `savefail_ours` above 0, as in the 2026-12-28 travel job | FAIL: a finding to attribute before any default change |
 
 Static review: test and queue files only, no product code changes.
+
+## Safety queue rerun3 (`bugfix/quit-travel-reload-control-1229`, 2026-12-29, NOT RUN)
+Test code only; no product change. `quit_game reset_sim` puts `QuitResetState` in state 6, the load job checks Sim ids of the on arm's save (`quit-cycle.ts --record` / `--expect`), agent `ts3agent.package.quit-sim-reset-1229b-ea169`. Queue `quit-sim-reset-ea-safety-rerun3-1229`, dry run rc 0, 1 WARN (runtime-joined log line), about 64 min by the job notes (12, 12, 6, 15 plus loads).
+
+Static review [verified, EA 1.69 IL]: `QuitResetState` derives from `InWorldToQuitState` (same ctor, id 6, name). `Startup` resets one Sim, then calls EA's `Startup` non-virtually; `Shutdown` and `OnEnterNotInWorld` are inherited. `GameStates` adds its states and keeps no reference, and tests this one with `isinst`, which a subclass passes. `StateMachine` finds states by list and id and sets the current state before `Startup`. Household, selectable and no-active-household cases reset nothing; an exception is logged and EA's `Startup` still runs.
+
+Pre-mortem: (1) no non-household Sim qualifies: the job fails on the missing `reset_sim: done` line. (2) The game drops or creates service Sims on load: missing ids would fail the load job; read which ids before blaming the fix. (3) The record file is from an earlier run: the on arm deletes it first and the load job checks the loaded file name. (4) The id list makes a large agent answer: the job fails with "no id list". (5) The swap stays after a quit that did not happen: the game exits in this job, not reused.

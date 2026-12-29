@@ -6,6 +6,6 @@
 - Compile (EA 1.69) ok, 0 errors. IL check [verified]: QuitResetState is a subclass of EA's InWorldToQuitState (same ctor, id 6); Startup = reset, then a non-virtual call to EA's Startup; Shutdown and OnEnterNotInWorld inherited; GameStates tests it with isinst and keeps no own reference; StateMachine finds states by list and id and sets mCurState before Startup. So EA's quit path is kept.
 
 ## Left
-1. Compile the agent for EA, build the package, add the builds.json row, set `agentPackage` in rerun3 (now the OLD package: do not run), dry run, repro selftests.
-2. Load job: it only proves the on-arm save loads and saves again. Add a content check (world, household, Sim ids recorded before the quit; quit-cycle.ts `--record` / `--expect`).
-3. Gate needs: ledger, design doc note, PLAN line. selftest-all not run.
+- Done 2026-12-29: compile, IL check, content check, package 1229b registered and pinned, dry run rc 0, self-checks (interaction report, repro wiring, repro loop, quit-cycle), PLAN, ledger, design doc.
+- Not done: gate (needs a slot; selftest-all not run), game run.
+- No new agent command (`sim_census` got a `list` arg, `quit_game reset_sim` existed): no preconditions row.
