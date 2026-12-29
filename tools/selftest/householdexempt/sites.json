@@ -675,5 +675,8 @@
  { "file": "CloudedVisitorCount.cs", "text": "Household hh = Household.ActiveHousehold;", "cls": "read", "test": "visitorcount (docs/12387: counts only, changes nothing)" },
  { "file": "CloudedVisitorCount.cs", "text": "if (PlHeld(id) || FarLotExempt(lot) || RtSeen(lot)) return;", "cls": "read", "test": "visitorcount (docs/12387: counts only, changes nothing)" },
  { "file": "CloudedVisitorCount.cs", "text": "if (x.Hh || UdPlayer(s)) { hh = true; continue; }", "cls": "read", "test": "visitorcount (docs/12387: counts only, changes nothing)" },
- { "file": "CloudedVisitorCount.cs", "text": "foreach (SimDescription m in Household.ActiveHousehold.AllSimDescriptions)", "cls": "read", "test": "visitorcount (docs/12387: counts only, changes nothing)" }
+ { "file": "CloudedVisitorCount.cs", "text": "foreach (SimDescription m in Household.ActiveHousehold.AllSimDescriptions)", "cls": "read", "test": "visitorcount (docs/12387: counts only, changes nothing)" },
+ { "file": "CloudedRecloud.cs", "text": "if (lot == null || Sim.ActiveActor == null) return \"walk: waiting\";", "cls": "harness", "test": "pin (harness: CloudedBornCheck walk-hold / walk-status / walk-release, 2fad8cb05; test-only wait of the after-save walk, off until armed; takes and changes nothing)" },
+ { "file": "CloudedRecloud.cs", "text": "RcGenSim(Sim.ActiveActor, lot, new Dictionary<string, string>());", "cls": "harness", "test": "pin (harness: CloudedBornCheck walk-hold / walk-status / walk-release, 2fad8cb05; test-only wait of the after-save walk, off until armed; takes and changes nothing)" },
+ { "file": "CloudedRecloud.cs", "text": "if (sWsHold && id == sScRunning && Sim.ActiveActor != null && !RecloudTriggerCore.Near(CldDist(Sim.ActiveActor.Position, lot), RtOutM()))", "cls": "harness", "test": "pin (harness: CloudedBornCheck walk-hold / walk-status / walk-release, 2fad8cb05; test-only wait of the after-save walk, off until armed; takes and changes nothing)" }
 ]
