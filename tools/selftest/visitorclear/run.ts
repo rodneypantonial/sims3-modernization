@@ -76,7 +76,7 @@ const SHAPES: [string, string][] = [
   ['CloudedVisitorClear.cs', 'if (!sDsBeds.ContainsKey(e.Key)) sDsBeds[e.Key] = e.Value;'],
   ['CloudedVisitorClear.cs', 'if (VcPlayer(s) || !Core.BedKeep(DsPlayer(s.SimDescription))) continue;'],
   ['DesimSave.cs', 'DsBedsRead();\n            if'],
-  ['DesimSave.cs', 'sDsBedsRead = false;'],
+  ['DesimSave.cs', 'sDsBedsRead = sDsBedsWhole = false;'],
   // test ops mark, check, census
   ['CloudedVisitorClear.cs', 'string skip = VcPutSkip(s, far);\n                    if (skip == CloudedVisitorCheckCore.kIdentityOnly)'],
   ['CloudedVisitorClear.cs', 'sVcPutSim = s.SimDescription.SimDescriptionId;'],
