@@ -1063,18 +1063,10 @@ namespace Ts3Fixes
                             if (h != null && DiagLine("played: ask " + h.HouseholdId) && DiagSend(6, 0)) mPlayed[h.HouseholdId] = true;
                 }
                 catch (Exception) { mPlayed.Clear(); PatchCounters()[2967]++; }
-                DiagLine("hhcleanup: at cleanup saveId=" + (id ? "yes" : "no") + " played=" + (PlayedKnown() ? "known" : "unknown") + " n=" + mPlayed.Count);
+                DiagLine("hhcleanup: at cleanup saveId=" + (id ? "yes" : "no") + " played=" + (mPlayed.Count > 0 ? "known" : "unknown") + " n=" + mPlayed.Count);
             }
 
             public bool Played(Household h) { return h.IsActive || mPlayed.ContainsKey(h.HouseholdId); }
-            public bool PlayedKnown() { return mPlayed.Count > 0; }
-
-            public void Move(SimDescription s, Household from, Household to)
-            {
-                from.Remove(s);
-                try { if (!to.Contains(s)) to.Add(s); }
-                finally { if (!to.Contains(s) && !from.Contains(s)) from.AllSimDescriptions.Add(s); }
-            }
 
             public void Dispose(Household h, Household heir)
             {
@@ -1082,6 +1074,7 @@ namespace Ts3Fixes
                 if (heir != null && !heir.IsSpecialHousehold && heir.LotHome == null && lot != null && lot.Household == h)
                 {
                     HhCleanupCore.HandOver(delegate { h.MoveOut(); }, delegate { lot.MoveIn(heir); },
+                        delegate { return lot.Household == heir; },
                         delegate { if (heir.LotHome == lot) heir.MoveOut(); lot.MoveIn(h); });
                 }
                 if (h.Proxy != null) { Simulator.DestroyObject(h.ObjectId); return; }
