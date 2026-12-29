@@ -655,12 +655,20 @@ namespace Ts3Fixes
         static ulong sCbMarkGuid;   // the game the mark lists below belong to; refreshed at each save
         static ulong CbGameGuid() { try { return LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { return 0; } }
         static void CbMarkDataClear() { sCbMarkClasses.Clear(); sCbMarkIds.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); CiMarkClear(); }
-        // a load of another game's save must not be judged by this session's mark lists (a reload of the same game keeps them)
+        static string sCbMarkWorld;   // the world file the mark lists were read from
+        // The lists describe the world file's lots, so a new game on the same world keeps them: native keeps its skip list there and no
+        // second mark runs. A load of another game's save must not be judged by them, nor another world (a reload of the same game keeps them)
         static void CbMarkDataFor(ulong game)
         {
+            string world = World.GetWorldFileName();
+            bool newGame = GameStates.IsNewGame, trip = GameStates.IsTravelling, fresh = newGame && !trip;
+            ulong old = sCbMarkGuid; int n = sCbMarkClasses.Count;
             // guid 0 lists (a never saved new game) are dropped too; an empty set keeps CiEpReset off a session's first load
-            if (game == 0 || game == sCbMarkGuid || (sCbMarkGuid == 0 && sCbMarkClasses.Count == 0)) return;
-            sCbMarkGuid = 0; CbMarkDataClear(); FpClear();
+            bool drop = fresh ? n != 0 && world != sCbMarkWorld : game != 0 && game != sCbMarkGuid && (sCbMarkGuid != 0 || n != 0);
+            if (drop) { sCbMarkGuid = 0; CbMarkDataClear(); FpClear(); }
+            else if (fresh && n != 0) sCbMarkGuid = game;
+            DiagLine("cloudedborn: mark lists " + (drop ? "dropped" : "kept") + " n=" + n + " old-guid=0x" + old.ToString("X16") + " guid=0x" + game.ToString("X16")
+                + " new-game=" + (newGame ? "yes" : "no") + " travelling=" + (trip ? "yes" : "no") + " world=" + world);
         }
 
         // the skip list of this world file (native refuses a save load: no world-file source)
@@ -670,7 +678,7 @@ namespace Ts3Fixes
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
             if (first == null || CloudedIc.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
             sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
-            sCbKeepLive.Clear(); CbMarkDataClear(); sCbMarkGuid = CbGameGuid(); CbSnapClear(); sCbPageIn.Clear(); FpClear(); sCbMsPar.Clear(); sTsHeld.Clear();
+            sCbKeepLive.Clear(); CbMarkDataClear(); sCbMarkGuid = CbGameGuid(); sCbMarkWorld = World.GetWorldFileName(); CbSnapClear(); sCbPageIn.Clear(); FpClear(); sCbMsPar.Clear(); sTsHeld.Clear();
             sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = 0; sCbSumClasses.Clear();
             Cb2Reset();   // docs/370 §187: a new first mark drops the last one's deferred list
             HbBuildUnits();   // docs/370 §44 lever 2: port + houseboat units (kCloudedHouseboats; nothing when off)

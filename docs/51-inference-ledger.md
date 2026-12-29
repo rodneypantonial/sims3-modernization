@@ -10927,3 +10927,8 @@ Nothing of the cancel has run in the game. Verified offline only: the cause in c
 - [inferred] After a move with a save, `CurrentGame.sims3` holds the old town as saved, equals `Saves\<name>`, and that save is the newest. Test: hash both after the move-dialog save and before "load old town"; read 0xC6D970.
 - [inferred] "Load old town" can still go wrong if `SaveGame` returns true after a failed copy, or another save has a future mTime (wrong loading screen). Test: trace the return value; static for the mTime pick.
 - [inferred] `TravelDepartureState` wants the working copy, so the set byte is right there. Test: static only.
+
+## Born mark lists across games (2026-12-30, code read and rerun2 logs; docs/handoff/stereo-keep-1229.md)
+
+- [inferred] The rerun2 `ensure-held ... via=none` rows come from `CbMarkDataFor` dropping the first new game's lists before the second new game on the same world. Test: queue `stereo-keep-rerun3-1230-ea` (`mark lists kept`, no `via=none`).
+- [inferred] After a game restart or on a save load, a born lot with script-less objects gets the same hold (native keeps its skip list on disk, managed mark lists are memory only). Test: mark, quit the game, new game on the same world, recloud a lot with noscript > 0.
