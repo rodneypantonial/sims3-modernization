@@ -1024,22 +1024,20 @@ namespace Ts3Fixes
             return false;
         }
 
-        // The game side of HhCleanupCore. Log: one line per disposal or repair, capped per load.
+        // The game side of HhCleanupCore. Log: one line per disposal or repair (Core caps repairs, errors are capped here).
         class HdTown : IHhTown<Household, SimDescription>
         {
-            const int kLines = 40;
-            int mLines;
-            bool mAsked, mStore;
+            int mErrors;
+            readonly Dictionary<ulong, bool> mPlayed = new Dictionary<ulong, bool>();
 
             void Line(Household h, string what)
             {
-                if (mLines++ >= kLines) return;
                 try { DiagLine("hhcleanup: hh=" + h.HouseholdId + " \"" + h.Name + "\" members=" + h.AllSimDescriptions.Count + ": " + what); }
                 catch (Exception) { try { DiagLine("hhcleanup: hh=" + h.HouseholdId + ": " + what); } catch (Exception) { } }
             }
 
             public void Note(Household h, string what) { Line(h, what); }
-            public void Error(Household h, Exception e) { PatchCounters()[2967]++; Line(h, "kept, error: " + e.GetType().Name); }
+            public void Error(Household h, Exception e) { PatchCounters()[2967]++; if (mErrors++ < 40) Line(h, "kept, error: " + e.GetType().Name); }
             public bool Special(Household h) { return h.IsSpecialHousehold; }
             public List<SimDescription> Members(Household h) { return h.AllSimDescriptions; }
             public bool HasLink(Household h) { return h.Proxy != null; }
@@ -1048,17 +1046,28 @@ namespace Ts3Fixes
             public void SetHome(SimDescription s, Household h) { if (s.Household != h) s.OnHouseholdChanged(h, true); }
 
             // No Sim is selected yet at this point of the load, so "played" comes from the played-household sidecar
-            // (PlayedHouseholds.cs); PlayedWorldLoad opens it again later. Store unavailable: nobody counts as played.
-            public bool Played(Household h)
+            // (PlayedHouseholds.cs); PlayedWorldLoad opens it again later. A missing file also answers "ready", so only
+            // a set that names a household of this town counts as recorded. Also writes the one at-cleanup log line.
+            public void ReadPlayed(List<Household> all)
             {
-                if (h.IsActive) return true;
-                if (!mAsked)
+                bool id = false;
+                try
                 {
-                    mAsked = true;
-                    mStore = DiagLine("played: open " + PlayedSaveKey() + " " + GameUtils.GetCurrentWorld()) && DiagSend(6, 0);
+                    using (LoadSaveFileInfo info = LoadSaveManager.GetCurrentSaveGameInfo()) id = info != null && !string.IsNullOrEmpty(info.ID);
                 }
-                return mStore && DiagLine("played: ask " + h.HouseholdId) && DiagSend(6, 0);
+                catch (Exception) { }
+                try
+                {
+                    if (DiagLine("played: open " + PlayedSaveKey() + " " + GameUtils.GetCurrentWorld()) && DiagSend(6, 0))
+                        foreach (Household h in all)
+                            if (h != null && DiagLine("played: ask " + h.HouseholdId) && DiagSend(6, 0)) mPlayed[h.HouseholdId] = true;
+                }
+                catch (Exception) { mPlayed.Clear(); PatchCounters()[2967]++; }
+                DiagLine("hhcleanup: at cleanup saveId=" + (id ? "yes" : "no") + " played=" + (PlayedKnown() ? "known" : "unknown") + " n=" + mPlayed.Count);
             }
+
+            public bool Played(Household h) { return h.IsActive || mPlayed.ContainsKey(h.HouseholdId); }
+            public bool PlayedKnown() { return mPlayed.Count > 0; }
 
             public void Move(SimDescription s, Household from, Household to)
             {
@@ -1072,8 +1081,8 @@ namespace Ts3Fixes
                 Lot lot = h.LotHome;
                 if (heir != null && !heir.IsSpecialHousehold && heir.LotHome == null && lot != null && lot.Household == h)
                 {
-                    h.MoveOut();
-                    lot.MoveIn(heir);
+                    HhCleanupCore.HandOver(delegate { h.MoveOut(); }, delegate { lot.MoveIn(heir); },
+                        delegate { if (heir.LotHome == lot) heir.MoveOut(); lot.MoveIn(h); });
                 }
                 if (h.Proxy != null) { Simulator.DestroyObject(h.ObjectId); return; }
                 h.Dispose();
@@ -1094,6 +1103,7 @@ namespace Ts3Fixes
                 }
                 List<Household> all = Household.sHouseholdList;
                 HdTown town = new HdTown();
+                town.ReadPlayed(all);
                 Household npc = sHdNpc.GetValue(null) as Household;
                 foreach (Household h in all)
                 {
@@ -1112,8 +1122,7 @@ namespace Ts3Fixes
                 }
                 Household tourist = sHdTourist.GetValue(null) as Household;
                 if (GameUtils.IsInstalled(ProductVersion.EP1)) tourist = null;
-                HhCleanupCore.Run(new List<Household>(all), tourist, town);
-                if (tourist != null) sHdTourist.SetValue(null, null);
+                if (HhCleanupCore.Run(new List<Household>(all), tourist, town)) sHdTourist.SetValue(null, null);
                 PatchCounters()[2965]++;
             }
 
