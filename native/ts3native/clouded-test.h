@@ -440,7 +440,7 @@ static void TestClPend() {
             wipe();
         };
         auto quit = [&] {  // the process ends; the next one loads the same world
-            ClQuitImpl(), g_clKeepAll = g_clStaleAll = false, g_clLive = true, lots(0);
+            ClQuitImpl(), g_clKeepAll = g_clStaleAll = g_clBadLost = g_clOwed = false, g_clLive = true, lots(0);  // the process ends: its sticky flags go too
             strcpy_s(g_clWorld, "Pend Test.world"), g_clGuid = 0x1234, wcscpy_s(g_clSrc, L"C:\\none\\Pend Test.world");
         };
         auto start = [&] { quit(), clear(), g_clTicks = 0x77, wcscpy_s(to, nhd), put = "new save", gameR = infoR = 0, ClLedger(true); };
