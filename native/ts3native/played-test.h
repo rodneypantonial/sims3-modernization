@@ -253,6 +253,12 @@ static void TestPlayed() {
         PlLine("open N w");
         assert(!has("whole"));
         DeleteFileW(q), DeleteFileW(qa);
+        // over an existing save that cannot be written: the .add keeps "partial" for the set it replaces
+        put(q, "6\r\n"), assert(CreateDirectoryW(pt, NULL));
+        PlLine("open R w"), PlLine("add 8"), PlLine("saveas N w");  // R: saved town with no file, unknown
+        RemoveDirectoryW(pt), PlLine("open N w");
+        assert(has("ask 6") && has("ask 8") && !has("whole"));
+        path("R", L"", pa), DeleteFileW(pa), path("N", L".add", pa), DeleteFileW(pa), DeleteFileW(q), path("P", L".add", pa);
         // two files that owe each other end
         put(p, "5\r\n# from N\r\n"), put(q, "6\r\n# from P\r\n"), put(fileL, "7\r\n# from P\r\n"), DeleteFileW(pa);
         PlLine("open L w");

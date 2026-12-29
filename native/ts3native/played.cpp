@@ -223,7 +223,7 @@ static void PlFromOf(const char* txt, size_t len, char (&out)[104]) {
 // mutant: ["any open error is no file yet", "g_plBlind = e != ERROR_FILE_NOT_FOUND", "g_plBlind = false && e"]
 // mutant: ["no path is an empty set", "g_plBlind = e != ERROR_FILE_NOT_FOUND;", "g_plBlind = e != ERROR_FILE_NOT_FOUND && e != ERROR_BAD_PATHNAME;"]
 // mutant: ["the kept adds are not read", "PlMergeAdds(key);", ";"]
-// mutant: ["a file over the buffer is read cut", "return ok && size <= sizeof(g_plBuf) && *got == size ? 0 :", "return ok ? 0 :"]
+// mutant: ["a file over the buffer is read cut", "return ok && size <= sizeof(g_plBuf) && *got == size ? 0 :", "return ok && size + 1 ? 0 :"]
 static void PlLoadFile(const char* key) {
     g_plBlind = false;
     g_plFrom[0] = 0;
@@ -316,6 +316,7 @@ static void PlLoad(const char* key) {
 // mutant: ["a failed append is forgotten", "p->next = g_plPend, g_plPend = p;", "free(p); return;"]
 // mutant: ["pending is never retried", "    PlRetryPend();\n", ""]
 // mutant: ["a written pending entry stays", "*at = p->next, free(p);", "at = &p->next;"]
+// mutant: ["the .add loses partial", "partial ? \"# partial\\r\\n\" : \"\"", "partial && !partial ? \"# partial\\r\\n\" : \"\""]
 static bool PlAppend(const char* key, const u64* ids, int n, const char* from, bool partial) {
     wchar_t path[MAX_PATH];
     if (g_plTestBase ? !PlPathIn(g_plTestBase, key, path) : !PlPath(key, path)) return false;
@@ -442,7 +443,7 @@ static void PlRetry() {
 }
 
 // Add the households (and the stone lot) of the file a Save As could not read. Unreadable or gone: tried again at the next line.
-// mutant: ["the owed file is never read", "if (!any) return;", "return;"]
+// mutant: ["the owed file is never read", "if (!any) return;", "if (had >= 0) return;"]
 // mutant: ["a chain of owed files stops at the first", "PlFromOf(g_plBuf, got, next);  // it may owe one too", ";"]
 // mutant: ["the old .add is not owed", "part < 2", "part < 1"]
 // mutant: ["owed files may loop", "++g_plHops < 16 ? next : \"\"", "next"]
@@ -517,7 +518,7 @@ static u8 PlLostLine(const char* s, const wchar_t* base) {
 }
 
 // One "played: ..." line (prefix already cut).
-// mutant: ["a rejected line keeps the last answer", "g_plAnswer = 0;  // unknown", "(void)0;"]
+// mutant: ["a rejected line keeps the last answer", "g_plAnswer = 0;  // unknown", "(void)0;  //"]
 // mutant: ["the stamp is the clock alone", "g_plSealNhd && PlLoadedMark(kPlForSeal) == g_plSealNhd", "true"]
 // mutant: ["a missing mark matches a missing mark", "g_plSeal == id && g_plSealNhd &&", "g_plSeal == id &&"]
 // mutant: ["a new send keeps the cut one", "g_plOwnNewN = 0, g_plOwnOver = false;\n    } else if (!strncmp(s, \"ownput", ";\n    } else if (!strncmp(s, \"ownput"]
