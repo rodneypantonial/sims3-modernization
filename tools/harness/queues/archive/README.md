@@ -17,3 +17,10 @@ Finished, replaced or old-build queues. Table with class and proof: docs/data/qu
 | golive-unseen-gate2 | run 2026-11-07; go-live decision in PLAN.md (`autunseen`) | its credit2, credit3 and pace follow-ups |
 | mem-suspects-verify | run 2026-10-25 on an old leak-suspect build; catalogue job never passed | none; write a new one if the suspects return |
 | master1112b-verify | run 2026-11-12/13, every job PASS after reruns (PLAN.md) | done |
+
+## 2026-12-30 (branch bugfix/quit-reload-join-1229: superseded reload queues)
+
+| queue | why archived | replaced by |
+|---|---|---|
+| quit-reload-join-1229-reload-ea | run 2026-12-29 on adb8d8875, FAIL; wait without a progress guard | quit-reload-join-1229-reload-ea-rerun3-1230 |
+| quit-reload-join-1229-reload-ea-rerun1-1230 | run 2026-12-29: job 1 PASS with the switch off, job 3 FAIL (no compaction on `SaveGame(true)`) | quit-reload-join-1229-reload-ea-rerun3-1230 |

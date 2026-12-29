@@ -5,5 +5,5 @@
 
 ## 12-30 reload-ea triage (fail agent)
 - quit-ea passed. reload-ea FAILs were harness: iniBase rc3 had [Clouded] Born=0; Frida inject fails on EA. No crash.
-- Next: run tools/harness/queues/quit-reload-join-1229-reload-ea-rerun1-1230.json (jobs 1 and 3, ~35 min).
+- Next: run tools/harness/queues/quit-reload-join-1229-reload-ea-rerun3-1230.json (rerun1 and the first reload-ea queue are archived).
 - Open: job 3 logged no "compaction: verdict" line after the save; cause not checked.

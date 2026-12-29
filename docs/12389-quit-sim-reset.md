@@ -87,3 +87,16 @@ Merges the reload fix (docs/204: after a trip, Compaction and `load_save` reload
 | One lane's queue passes only on its own build | both queues pin the joined builds and run on them |
 
 Static review: the merge adds no product line of its own beyond the two lanes and the released `PutHook` body taken from the quit-sim-reset branch (commit `4e8218ddd`); each side keeps its own review above and in docs/204.
+
+## Joined lane: EA reload rerun3 (2026-12-30, NOT RUN)
+Queue `quit-reload-join-1229-reload-ea-rerun3-1230` replaces `-reload-ea` and `-reload-ea-rerun1-1230` (moved to `queues/archive/`). Changed since adb8d8875: both jobs use the `-qsr` repros (switch `quitsimreset` ON, read back, and a `state=5 ... skipped>=1 ... final` line required); the agent's `save_game task=true` saves through EA's `SaveGameTask`.
+
+### Pre-mortem
+| What can make a PASS hollow | State |
+|---|---|
+| The switch is on but skips no Sim | covered by `logRequire`; no EA run has logged a `state=5` line with `skipped>=1` yet, so the first run can also FAIL here |
+| The save goes through `SaveGame(true)`, which never runs `SaveGameTask`, so compaction is never tried | happened in rerun1 (no `compaction:` line); fixed in 5deee7a838; the compaction job requires the verdict, begin, done and restored lines |
+| One quit without a freeze is read as proof of the fix | it is not: without the switch 8 of 15 EA quits did not freeze either (2026-12-29) |
+| The `task=true` wait is reset by the compaction reload | the save is judged by the disk check and the compaction lines, not by the call's answer |
+
+Static review (diff from adb8d8875): one code file under `mods/`, `ControlHandlers.cs` in the test agent (`save_game` gets `task`, default false, so other callers keep the synchronous save). The rest is queues, repros, the agent build row and docs. No change in the fixes mod or the ASI.

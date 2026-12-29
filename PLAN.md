@@ -2576,7 +2576,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 
 ## Where things stand
 
-- **quit-reload-join-1229** (branch `bugfix/quit-reload-join-1229`, 2026-12-29, NOT RUN, needs gate and fold): reload after a trip goes through the main menu only, plus the world-quit freeze fix `quitsimreset` (EA: 0 of 10 quits froze with it, 7 of 15 without), features stay ON; queues `quit-reload-join-1229-quit-ea` and `quit-reload-join-1229-reload-ea`; docs/12389.
+- **quit-reload-join-1229** (branch `bugfix/quit-reload-join-1229`, 2026-12-29, NOT RUN, needs gate and fold): reload after a trip goes through the main menu only, plus the world-quit freeze fix `quitsimreset` (EA: 0 of 10 quits froze with it, 7 of 15 without), features stay ON; queues `quit-reload-join-1229-quit-ea` and `quit-reload-join-1229-reload-ea-rerun3-1230`; docs/12389.
 - **reload-world-1229** (branch bugfix/reload-world-1229, 2026-12-29): Compaction reloads only through the main menu; harness `load_save` with `reload: true` goes through the main menu (`"inWorld": true` keeps the in-world reload). Not run in game: queue `reload-world-1229-ea` (3 jobs, about 38 min, job 3 Compaction on) waits. docs/204 §12, docs/handoff/reload-world-1229.md.
 - 2026-12-29 recloud-walk-stale (`bugfix/recloud-walk-stale-1229`, docs/416 sec. 8d, `cloudedrecloudfarroute` default ON, built, NOT RUN, needs fold): queue `recloud-walk-stale-1229-ea` pins `ts3native.asi.clouding-final-1229-ea169` (e883aacab3dd, 8cb94ce3c): dry run and test audit ok (1 WARN per job: pagein regex not checkable), not gated.
 - 12-29 bugfix/managed-save-review-1229: save code passes a destroyed save task on up instead of swallowing it; the save retry leaves its loop after 1.1 s without a working Sleep; not folded.
