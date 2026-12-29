@@ -43,7 +43,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, BuPark> sBuParked = new Dictionary<ulong, BuPark>();
         static int sBuStranded, sBuPark, sBuDup, sBuIn, sBuFail, sBuOther, sBuMarkLift, sBuMarkPin;
         static bool sBuSaveAttached;
-        // urns that stayed out of a save, cleared once attached again: never refused, a full copy is made before where possible (SgKeepWrite)
+        // urns that stayed out of a save, cleared once attached again: the write that leaves one out follows the urn rule in SgKeepWrite (copy, rename or a new name)
         static readonly List<ulong> sSgKeepUrn = new List<ulong>();   // this write: urns written without for the first time
         static Sim[] sBuMarkSims;
         static readonly FieldInfo sBuGenealogy = typeof(SimDescription).GetField("mGenealogy", BindingFlags.Instance | BindingFlags.NonPublic);   // null after SimDescription.Dispose
@@ -337,7 +337,7 @@ namespace Ts3Fixes
         }
 
         // the write's refusal while a parked urn is not attached, as for a lot without its scripts: once, with the reason; later saves
-        // are written after a full copy of the old save. A travel or town move save EA cannot stop is written after the copy too
+        // follow the urn rule in SgKeepWrite: the old file is copied, a town move's renamed, else the save takes a new name
         static bool BuSaveRefuse(bool travel, string kind) { if (kind == CloudedSaveGuardCore.kHold) { sSgKeepUrn.Clear(); return !sSgOff && BuTripRefuse(); } return SgChecked(kSgUrnThrew, "urn check", travel, kind, delegate { return BuSaveRefuseRun(travel, kind); }); }
         static bool BuSaveRefuseRun(bool travel, string kind)
         {
@@ -368,7 +368,7 @@ namespace Ts3Fixes
         }
 
         // the trip holds (sThOut): would every parked urn go into a save now? Attach, count, detach. Not Edit Town. It never holds the trip
-        // (Rodney 2026-12-27): the travel save leaves an unattached urn out after it armed a full copy (BuSaveRefuse, SgKeepWrite), and warns
+        // (Rodney 2026-12-27): the travel save leaves an unattached urn out and warns; the loaded save gets a hold note, so the next write over it copies first (SgKeepWrite)
         static bool BuTripRefuse()
         {
             if (!sThOut || sBuParked.Count == 0) return false;
