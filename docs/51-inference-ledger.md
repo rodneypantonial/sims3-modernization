@@ -10916,3 +10916,6 @@ Nothing of the cancel has run in the game. Verified offline only: the cause in c
 ## Sliced page-in dropped mid-session (2026-12-29)
 - [inferred] A sliced page-in dropped after `BeginLoadObjects` without `EndLoadObjects` is safe while play goes on: `mObjectGroupReader` / `sTaskStates` stay until the next begin overwrites them [verified decompiled ScriptCore `LoadSaveManager`], no post loads run, ctx / set / reader are destroyed by the teardown.
 - [inferred] A lot back in the world under the same id is the same lot; a replaced lot gets a new id.
+
+## Null household entries at post-load (2026-12-30)
+- [inferred] The native loader raises `LoadSaveManager.ObjectGroupsPostLoad` after the household member lists are deserialized and before `World.OnWorldLoadFinished`; `hhnull-early-1230-ea` proves or refutes it (docs/handoff/hhcleanup-keep-1229.md).
