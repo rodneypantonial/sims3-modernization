@@ -155,7 +155,7 @@ const over: [string, string, string, string][] = [
   ['TargetGone is one static for all saves', 'core', 'public static bool TargetGone { get { return SaveRun.Cur.TargetGone; } set { SaveRun.Cur.TargetGone = value; } }', 'public static bool TargetGone;'],
   ['MoveCancels is one static for all saves', 'core', 'public static bool MoveCancels { get { return SaveRun.Cur.MoveCancels; } set { SaveRun.Cur.MoveCancels = value; } }', 'public static bool MoveCancels;'],
   ['a yield hands nothing back', 'core', 'sParked.Remove(slot); Cur = r;', 'sParked.Remove(slot);'],
-  ['a save makes no SaveRun of its own', 'sb', 'SaveRun.Cur = new SaveRun();', 'SaveRun.Cur;'],   // '' left 'SaveRun run =' with no value: a compile error, never a kill
+  ['a save makes no SaveRun of its own', 'sb', 'SaveRun.Cur = new SaveRun();', ''],
   ['a finished save drops the others\' carry marks', 'sb', 'if (!SaveGate.Shared()) CarryReset();', 'CarryReset();'],
   ['a save beside another carries', 'acc', ' && !SaveGate.Shared()', ''],
   ['an unreadable save list reads as no file', 'acc', 'catch (Exception) { return true; }', 'catch (Exception) { return false; }'],
@@ -521,8 +521,7 @@ const laterMut: [string, string][] = [['SbSet(m, want);\n', '\n'], ['SbBack(m, b
   ['if (then != null) then();', ''], ['sSbTask = ObjectGuid.InvalidObjectGuid;   // the quit', '// the quit'], ['SgNotice(kSbLaterLost);\n', '\n'],
   ['saveAs) || sSbCancelledBy == Simulator.CurrentTask.Value;', 'saveAs);'], ['== Simulator.CurrentTask.Value;', '!= 0;'], ['sSbOwnLoad || ', ''], ['finally { if (name != null && !SbLate()) m.SaveName = now; ', 'finally { '], ['sSbCancelledBy = 0;\n', '\n'],
   ['!Instantiator.kCloudedSaveQueue || ', ''], ['&& unchecked(now - sSbHeldAt) < kSbHeldMs', ''], ['SbPending() && ', ''], ['SgNotice(kSbQuitHeld); ', ''], ['SbNoteWrite(r.Name);', '']];
-// 'if (name != null) { }', not '': without the call the try block has no return on every path, a compile error that counted as a kill
-for (const [from, to] of [['if (name != null) SbSet(m, name);', 'if (name != null) { }'], ['m.SaveGame(true,', 'm.SaveGame(false,'], ['forceSaveAs ? null : ', ''], ['null, saveAs)', 'null, false)'], ['&& !SbLent() ||', '||'],
+for (const [from, to] of [['SbSet(m, name);', ''], ['m.SaveGame(true,', 'm.SaveGame(false,'], ['forceSaveAs ? null : ', ''], ['null, saveAs)', 'null, false)'], ['&& !SbLent() ||', '||'],
   ['sSbList.RemoveAll(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));', ''], ['StringComparison.OrdinalIgnoreCase', 'StringComparison.Ordinal'], ['!x.Owed || !SbSaveOff()', '!SbSaveOff()'], ['!x.Owed || !SbSaveOff() &&', '!x.Owed ||'],
   ['while ((SbBusy() || SbLent()) && !SbTurn("save", ref last, ref waited, ref by)) Simulator.Sleep(0);', ''], ['if (sSbNow != r) return;\n', '\n'], ['if (sSbNow != r) return;   //', '//'], ['if (!sSbList.Contains(r)) continue;', ''], ['&& sSbList.Contains(r)) ok', ') ok'],
   ['if (!sSbList.Remove(r) || ok) continue;', 'sSbList.Remove(r); if (ok) continue;'], ['bool mine = SbClaim();   // SbWork', 'bool mine = false;   // SbWork'], ['if (name != null && !SbLate()) m.SaveName = now; SbRelease(mine);', 'if (name != null && !SbLate()) m.SaveName = now;'], ['sSbNow ?? (', '(false ? null : '],
