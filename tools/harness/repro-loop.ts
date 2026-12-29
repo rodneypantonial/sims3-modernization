@@ -539,6 +539,27 @@ export async function untilMenuSettled(ag: (cmd: string, args?: any) => Promise<
   }
 }
 
+// load_save with "reload": true goes through the main menu (docs/204 §12: after a travel save EA's in-world reload opens the
+// holiday world; the menu path clears that flag). "inWorld": true keeps the in-world reload, for a step that tests it.
+// Returns the args to send, or why the menu was not reached.
+export async function menuReload(ag: (cmd: string, args?: any) => Promise<any>, cmd: string, args: any,
+  io: { sleep: (ms: number) => Promise<unknown>; now: () => number; log: (l: string) => void }, maxS = 600): Promise<{ args: any; why: string | null }> {
+  if (cmd !== 'load_save' || !args?.reload) return { args, why: null };
+  const { inWorld, ...sent } = args;
+  if (inWorld) { io.log('load_save reload: route in world'); return { args: sent, why: null }; }
+  delete sent.reload;
+  const inGame = async () => (await ag('game_state'))?.result?.in_world !== false; // no answer counts as in the world
+  if (await inGame()) {
+    io.log('load_save reload: route main menu, leaving to the main menu first');
+    const dialog = async () => JSON.stringify((await ag('pending_dialogs').catch(() => null))?.result ?? null).slice(0, 300);
+    const r = await untilUnlocked(() => ag('main_menu'), await ag('main_menu'), { ...io, dialog }, MENU_LOCKED, 'main_menu: dialog');
+    if (!r?.ok && !/still pending|no reply/.test(String(r?.error))) return { args: sent, why: `main_menu before the load: ${r?.error}` };
+    for (const t0 = io.now(); await inGame(); await io.sleep(2000))
+      if (io.now() - t0 >= maxS * 1000) return { args: sent, why: `still in the world ${maxS} s after main_menu; not loading` };
+  } else io.log('load_save reload: route main menu, not in a world');
+  return { args: sent, why: await untilMenuSettled(ag, io) };
+}
+
 // onArm: called at each firing's start, before its first step (profile-world.ts: arm slice + ts3native snapshot for wait-ab.ts
 // and hitch-ab.ts, docs/189 §16)
 export type LoopIO = StepIO & { onArm?: (arm: Arm, firing: number) => Promise<void> };

@@ -914,6 +914,8 @@ namespace Ts3Agent
             if (string.IsNullOrEmpty(name))
                 throw new McpException("this game has no save name yet; pass name=\"...\"");
             if (UIManager.GetModalWindow() == null && !om.CanSaveGame()) throw new McpException("the game cannot save right now");
+            // task=true: EA's async SaveGameTask, the player's Save. ts3fixes wraps only that task (compaction, docs/204 §4).
+            bool task = a.Bool("task", false);
             sSaveName = name;
             sSaveError = null;
             sSavePopup = false;
@@ -924,7 +926,7 @@ namespace Ts3Agent
             Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(delegate
             {
                 string error = "the save task was reset";
-                try { RunSave(om, name, asNew); error = null; }
+                try { RunSave(om, name, asNew, task); error = null; }
                 catch (ResetException) { throw; }
                 catch (Exception e) { error = DescribeError(e); }
                 finally
@@ -939,7 +941,7 @@ namespace Ts3Agent
             return r;
         }
 
-        static void RunSave(IOptionsModel om, string name, bool asNew)
+        static void RunSave(IOptionsModel om, string name, bool asNew, bool task)
         {
             for (WindowBase modal; (modal = UIManager.GetModalWindow()) != null; Simulator.Sleep(0))
             {
@@ -955,7 +957,8 @@ namespace Ts3Agent
             sAgentSaveAt = System.Environment.TickCount;
             sSaveState = "saving";
             // synchronous: a popup or the error dialog of a refused save keeps this call (and SaveGameInProgress) open until it is closed
-            if (!om.SaveGame(true, asNew, false)) throw new McpException("the game refused the save (popup open or saving disabled)");
+            if (!om.SaveGame(!task, asNew, false)) throw new McpException("the game refused the save (popup open or saving disabled)");
+            while (task && om.SaveGameInProgress) Simulator.Sleep(0);  // a compaction reload resets this wait; the disk check decides
             if (!SaveFileListed(name)) throw new McpException("the game lists no save '" + name + "' after saving");
         }
 

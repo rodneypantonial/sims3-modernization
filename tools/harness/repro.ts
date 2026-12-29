@@ -23,7 +23,7 @@ import { recloudFree } from './recloud-free.ts';
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
 import { logMatchAnswer, mustMatchFail, mustMatchOnPoll, mustMatchRetry, valueWindowStep, verdictFail } from './fixes-require.ts';
-import { armWait, classifyRefusal, hollowTag, ignoredKeys, showKeys as show, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, loadNotSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
+import { armWait, menuReload, classifyRefusal, hollowTag, ignoredKeys, showKeys as show, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, loadNotSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
 import { runTiers, TIER_HOLLOW } from './tiers.ts';
 import { deleteScratch, keepSave, stageSave } from './scratch-files.ts';
 import { fillStep, keepLoad, keepOpen, keepStore, keepVars, movesSeen, newMoves, walkTarget } from './walk-target.ts';
@@ -127,7 +127,9 @@ function sweepDeps(a: any): Partial<SweepDeps> {
       for (const s of a.reload) {
         const gone = s.cmd === 'load_save' ? missingSave(s.args?.file) : '';
         if (gone) return `load_save: ${gone}`;
-        const res = await ag(s.cmd, s.args, s.timeoutS), mm = mustMatchFail(s, res);
+        const menu = await menuReload(ag, s.cmd, s.args, { sleep, now: Date.now, log: l => console.log(`${stamp()} ${l}`) });
+        if (menu.why) return `load_save: ${menu.why}`;
+        const res = await ag(s.cmd, menu.args, s.timeoutS), mm = mustMatchFail(s, res);
         const err = !res?.ok && !s.until ? `${s.cmd}: ${res?.error ?? 'failed'}` : mm;
         if (err && s.soft) { console.log(`${stamp()} SOFT FAIL reload ${s.cmd}: ${String(err).slice(0, 900)}`); continue; } // a status read, not the load
         if (err) return err;
@@ -238,7 +240,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
     continue;
   }
   // "keysFromPrev": true fills args.keys with the keys of the previous step's items (e.g. cas_parts -> wear_parts)
-  const args = s.keysFromPrev && prev?.items ? { ...s.args, keys: prev.items.map((x: any) => x.key) } : s.args;
+  let args = s.keysFromPrev && prev?.items ? { ...s.args, keys: prev.items.map((x: any) => x.key) } : s.args;
   // "delete_scratch" runs here, not in the game: removes Repro-* scratch saves and Atlas placement sidecars (scratch-files.ts)
   // a load from the menu waits until EA has left the old world (repro-loop.ts untilMenuSettled, sv-clouded-integ 2026-12-05)
   if (s.cmd === 'load_world' || (s.cmd === 'load_save' && !args?.reload)) {
@@ -247,6 +249,9 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
   }
   const gone = s.cmd === 'load_save' ? missingSave(args?.file) : ''; // a hard stop, soft or not: every later step would run in the wrong world
   if (gone) await fail(`${stamp()} FAIL: step ${stepNo} load_save: ${gone}`);
+  const menu = await menuReload(ag, s.cmd, args, { sleep, now: Date.now, log: l => console.log(`${stamp()} ${l}`) });
+  if (menu.why) await fail(`${stamp()} FAIL: step ${stepNo} load_save: ${menu.why}`); // as a missing save: later steps would run in the wrong world
+  args = menu.args;
   const save = s.cmd === 'save_game' ? startSave({ ag, sleep }) : null;
   // "clouded_sweep" runs here too: the per-world page-in / re-cloud loop over every clouded lot (clouded-sweep.ts, docs/370 §81)
   // "waitUntil" (+ minS, maxS, sameMaxS): repro-loop.ts armWait, counted from before the step; a cap is a FAIL here

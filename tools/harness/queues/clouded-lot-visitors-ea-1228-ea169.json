@@ -1,5 +1,7 @@
 {
  "note": "EA 1.69 version of clouded-lot-visitors-1227 (asi, ini, agent: follow-up fold EA pins; ts3fixes: EA build of this lane). NOT RUN. docs/12387 visitor counter, not armed, not run. THE ANSWER to \"average lots kept loaded only by visitors\" (threshold about 3) is the middle number (average) of held=now/average/peak on the last visitor-count: line of each job (REPORT line in the verdict). deer..service = the same split by category (a lot with two categories counts in both). hh, tied, other, scripted, reason are lots NOT counted in held. Sweep-type new games, no save used or written.",
+ "repin": false,
+ "repinReason": "belongs to another lane, only merged here; pins stay as authored (clouding-final-1229-ea169).",
  "gateBranch": "feature/clouded-lot-visitors-ea-1228",
  "rewind": "off",
  "rewindReason": "each job starts a new game",

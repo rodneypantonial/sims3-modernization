@@ -1,3 +1,5 @@
+using System;
+
 namespace Ts3Fixes
 {
     // Game-independent decisions of the sites where the household exemption was found unneeded (docs/289, 2026-11-18):
@@ -40,6 +42,39 @@ namespace Ts3Fixes
         // hiddenroomspawn (HiddenRoomSpawn.cs, docs/289): act on a placement? No scope input: household, selected and unknown-scope
         // Sims too, because it only acts when EA's spot is a hidden or closed room (vanilla traps the Sim there for good).
         public static bool HrActs(bool on, bool spotBad) { return on && spotBad; }
+
+        // quitsimreset (HiddenRoomSpawn.cs, docs/12389): skip the placement search? Only while the world is discarded with no
+        // save left to run: LeaveInWorld 5, InWorldToQuit 6, ReloadWorld 7. Travel, moving and Edit Another Town are 9 to 13
+        // and save after resetting Sims. Never while a save runs or is requeued behind a dialog (`saving`): it would store the
+        // unplaced Sims. No scope input. An unreadable state (-1) or anything thrown keeps EA's search.
+        public delegate int QsrRead();
+        public delegate bool QsrSwitch();
+        public delegate string QsrWhyNot();
+        public static bool QsrSkip(QsrRead read, QsrSwitch on, QsrWhyNot saving, out int state, out string why)
+        {
+            state = -1;
+            why = null;
+            try
+            {
+                state = read();
+                why = !(state >= 5 && state <= 7) ? "state" : !on() ? "off" : saving();
+                return why == null;
+            }
+            catch (Exception e) { why = "error:" + e.GetType().Name; return false; }
+        }
+
+        // What still wants to save (no spaces: it goes into the log line); null = nothing.
+        public static string QsrBlock(bool saveFlag, uint tasks, string forced, string liveForced, bool upload)
+        {
+            if (saveFlag) return "saveflag";
+            if (tasks > 0) return "tasks:" + tasks;
+            if (!string.IsNullOrEmpty(forced) || !string.IsNullOrEmpty(liveForced)) return "forcedname";
+            if (upload) return "upload";
+            return null;
+        }
+
+        // Log only around a world quit or move (5 to 13): live play (4) must not print a line a second.
+        public static bool QsrLogs(int state) { return state >= 5 && state <= 13; }
 
         // residentspawnslot (ResidentSpawnSlot.cs, docs/289): test the resident's own door slot against its VirtualLotHome? No scope input.
         public static bool RsUseHome(bool on, bool hasHome, bool sameLot) { return on && hasHome && !sameLot; }

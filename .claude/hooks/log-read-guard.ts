@@ -244,7 +244,8 @@ export function decide(input: Input, ctx: Ctx): Verdict {
     return v;
   }
   if (/ctx_execute_file$|ctx_index$/.test(tool)) { const p = String(ti.path ?? ''); return isLog(p) ? deny() : ok; }
-  if (/ctx_batch_execute$/.test(tool)) { for (const c of ti.commands ?? []) { const v = bash(String(c?.command ?? '')); if (!v.allow) return v; } return ok; }
+  if (/ctx_batch(_execute)?$/.test(tool)) { for (const c of ti.commands ?? []) { const v = bash(String((typeof c === 'string' ? c : c?.command) ?? '')); if (!v.allow) return v; } return ok; }
+  if (/ctx_execute$/.test(tool) && isLog(String(ti.file ?? ''))) return deny();
   if (/ctx_execute$/.test(tool)) { const code = String(ti.code ?? ''); const t = tokens(code); return (t.some(isLog) || t.some(isDir)) && CODE_READ.test(code) ? deny() : ok; }
   return ok;
 }
@@ -308,6 +309,12 @@ function selfCheck() {
     ['ctx_execute no log ok', 'mcp__plugin_context-mode_context-mode__ctx_execute', { language: 'javascript', code: `console.log(1+1)` }, true, 'a1'],
     ['ctx_batch cat log', 'mcp__plugin_context-mode_context-mode__ctx_batch_execute', { commands: [{ label: 'a', command: `cat ${L}` }], queries: ['q'] }, false, 'a1'],
     ['ctx_batch git ok', 'mcp__plugin_context-mode_context-mode__ctx_batch_execute', { commands: [{ label: 'a', command: 'git status' }] }, true, 'a1'],
+    ['ctx_batch 2.x string cat log', 'mcp__plugin_context-mode_context-mode__ctx_batch', { commands: ['git status', `cat ${L}`] }, false, 'a1'],
+    ['ctx_batch 2.x object cat log', 'mcp__plugin_context-mode_context-mode__ctx_batch', { commands: [{ label: 'a', command: `cat ${L}` }] }, false, 'a1'],
+    ['ctx_batch 2.x string git ok', 'mcp__plugin_context-mode_context-mode__ctx_batch', { commands: ['git status'] }, true, 'a1'],
+    ['ctx_execute 2.x file log', 'mcp__plugin_context-mode_context-mode__ctx_execute', { file: L, code: 'x', language: 'javascript' }, false, 'a1'],
+    ['ctx_execute 2.x file drop', 'mcp__plugin_context-mode_context-mode__ctx_execute', { file: 'C:/ts3-exchange/to-lenovo/x/a.md', code: 'x', language: 'javascript' }, false, 'a1'],
+    ['ctx_execute 2.x file source ok', 'mcp__plugin_context-mode_context-mode__ctx_execute', { file: 'C:/r/tools/x.ts', code: 'x', language: 'javascript' }, true, 'a1'],
     ['grep glob brace non-log (the reported case)', 'Grep', { pattern: 'x', path: 'C:/r/.claude/worktrees/w', output_mode: 'content', glob: '{CHANGELOG.md,mods/ts3fixes/src/Instantiator.cs}' }, true, 'a1'],
     ['grep glob CHANGELOG', 'Grep', { pattern: 'x', path: 'C:/r/.claude/worktrees/w', output_mode: 'content', glob: 'CHANGELOG.md' }, true, 'a1'],
     ['grep glob docs md', 'Grep', { pattern: 'x', path: 'C:/r/.claude/worktrees/w', output_mode: 'content', glob: 'docs/*.md' }, true, 'a1'],
