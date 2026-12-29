@@ -893,3 +893,4 @@ tools/ghidra/names/harvest.ts PURE
 tools/selftest/bartendercount/run.ts
 tools/selftest/resortworkermotive/run.ts
 tools/selftest/ghostlife/run.ts
+tools/selftest/bornreview/run.ts SLOW
