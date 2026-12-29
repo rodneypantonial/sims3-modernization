@@ -334,7 +334,8 @@ namespace Ts3Fixes
             public int Loads;
             public override void Simulate()
             {
-                long end = CbNowUs() + kVcWatchUs, next = 0;
+                // the made Sim: 2 min is past the return window, and short enough that no later re-cloud takes him
+                long end = CbNowUs() + (D.SimDescriptionId == sVcMade ? 120000000L : kVcWatchUs), next = 0;
                 Sim first = D.CreatedSim;
                 DiagLine("visitorclear watch: start sim=" + D.FullName + " id=" + D.SimDescriptionId + " marked=" + sVcMarks.ContainsKey(D.SimDescriptionId));
                 string seen = "never-seen";
@@ -349,6 +350,7 @@ namespace Ts3Fixes
                             if (s == null || s.HasBeenDestroyed || s != first)
                             {
                                 DiagLine("visitorclear watch: body " + (s == null || s.HasBeenDestroyed ? "gone" : "replaced") + " id=" + D.SimDescriptionId + " at=" + SimClock.CurrentTime() + " last " + seen + " " + VcHolder(D));
+                                if (D.SimDescriptionId == sVcMade) sVcBody = s == null || s.HasBeenDestroyed ? "gone" : "replaced";
                                 return;
                             }
                             InteractionInstance ia = s.InteractionQueue == null ? null : s.InteractionQueue.GetCurrentInteraction();
@@ -358,6 +360,7 @@ namespace Ts3Fixes
                     }
                     Simulator.Sleep(0);
                 }
+                if (D.SimDescriptionId == sVcMade && Loads == sVcLoads) sVcBody = "same";
                 DiagLine("visitorclear watch: end id=" + D.SimDescriptionId + " last " + seen);
             }
         }

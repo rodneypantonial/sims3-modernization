@@ -398,7 +398,8 @@ namespace Ts3Fixes
         // docs/386 G2 (rerun-open-1209, CompatResolve CrRm*): NRaas RecoverMissingSimTask.Allowed before the mod's body. olfxjig 1209:
         // ErrorTrap "Recover Missing Logs: Bennett Obi" after clouded-desim faded him; a rebuild on a clouded home is a Sim on a
         // terrain-only lot. true = refuse (the mod's caller then skips the Sim, as for its own placeholder rule).
-        static int sUdRecoverRefused;
+        static int sUdRecoverRefused, sDrRecoverAllowed;
+        static bool sDrWindowOld;   // test op "visitorclear oldwindow" only: the old rule (refuse with a body too)
         static bool UdRecoverRefused(SimDescription d, string mod)
         {
             bool refuse, gap = false;
@@ -410,7 +411,16 @@ namespace Ts3Fixes
                     home != null && CbIndex(home.LotId) >= 0, d != null && sFt4Desc.TryGetValue(d.SimDescriptionId, out held) && held == d);
                 long until;
                 if (!refuse && d != null && sDrRecover.TryGetValue(d.SimDescriptionId, out until))
-                    refuse = gap = UnloadDesimCore.RecoverReturnRefused(NraasCompatCore.RecoverGate(UdOn(), ShortcutOn("overwatchshim")), DrOn(), IsPlayerDesc(d), SimClock.CurrentTicks, until);
+                {
+                    bool stub = NraasCompatCore.RecoverGate(UdOn(), ShortcutOn("overwatchshim")), body = d.CreatedSim != null;
+                    refuse = gap = UnloadDesimCore.RecoverReturnRefused(stub, DrOn(), IsPlayerDesc(d), body && !sDrWindowOld, SimClock.CurrentTicks, until);
+                    if (!refuse && body && sDrRecoverAllowed < 32 && UnloadDesimCore.RecoverReturnRefused(stub, DrOn(), IsPlayerDesc(d), false, SimClock.CurrentTicks, until))
+                    {
+                        sDrRecoverAllowed++;
+                        string l = "clouded-desim: recover-return-allowed sim=" + d.FullName + " by=" + mod + " has-sim=1";
+                        ShortcutLog(l); CbDiag(l);
+                    }
+                }
             }
             catch (Exception) { return false; }   // unreadable: the mod's own answer (unknown scope is never refused)
             if (!refuse) return false;

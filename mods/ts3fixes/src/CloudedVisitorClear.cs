@@ -94,7 +94,7 @@ namespace Ts3Fixes
         static int sVcLines, sVcKeyLines, sVcTaken, sVcLotsCleared, sVcLotsOut, sVcCapHits, sVcRefused;
         // Sims we removed, until they have a body again (the log's proof of the way back); dropped with sVcCleared
         static readonly Dictionary<ulong, KeyValuePair<SimDescription, Sim>> sVcGone = new Dictionary<ulong, KeyValuePair<SimDescription, Sim>>();
-        static void VcReset() { sVcLoads++; sVcWhy.Clear(); sVcNoHhSince.Clear(); sVcGone.Clear(); sVcSwitch = -1; sVcCleared.Clear(); sVcWatches = 0; sVcMade = 0; sVcLot.Clear(); sVcBlocked.Clear(); Array.Clear(sVcKept, 0, sVcKept.Length); sVcLines = sVcKeyLines = sVcTaken = sVcLotsCleared = sVcLotsOut = sVcCapHits = sVcRefused = 0; }
+        static void VcReset() { sVcLoads++; sVcWhy.Clear(); sVcNoHhSince.Clear(); sVcGone.Clear(); sVcSwitch = -1; sVcCleared.Clear(); sVcWatches = 0; sVcMade = 0; sVcBody = null; sDrWindowOld = false; sDrRecoverAllowed = 0; sVcLot.Clear(); sVcBlocked.Clear(); Array.Clear(sVcKept, 0, sVcKept.Length); sVcLines = sVcKeyLines = sVcTaken = sVcLotsCleared = sVcLotsOut = sVcCapHits = sVcRefused = 0; }
         static void VcLog(string s) { if (sVcLines++ < 200) DiagLine("visitor-clear: " + s); }
         // leave and lot-out: the queues require them, so blocked / back lines must not use up their room
         static void VcKey(string s) { if (sVcKeyLines++ < 400) DiagLine("visitor-clear: " + s); }
@@ -305,6 +305,7 @@ namespace Ts3Fixes
         static ulong sVcMade;       // the Sim "make" asked for: "put" takes no other
         static bool sVcMadeGone;    // it was seen without a body: clouding took it
         static int sVcPages;
+        static string sVcBody;      // the made Sim's body watch: null running, "same", "gone", "replaced"
         static string VcMake(string name)
         {
             try
@@ -315,7 +316,8 @@ namespace Ts3Fixes
                 foreach (DsRec r in sDs.Values) if (r.D.FullName == name) d = r.D;
                 if (d == null) return VcSay("visitorclear make: REFUSED no Sim named " + name);
                 if (!Core.BedKeep(DsPlayer(d)) || (d.CreatedSim != null && VcPlayer(d.CreatedSim))) return VcSay("visitorclear make: REFUSED household scope sim=" + name);
-                if (sVcMade != d.SimDescriptionId) { sVcMade = d.SimDescriptionId; sVcMadeGone = false; sVcPages = 0; }
+                if (sVcMade != d.SimDescriptionId) { sVcMade = d.SimDescriptionId; sVcMadeGone = false; sVcPages = 0; sVcBody = null; }
+                if (sVcBody == "gone" && d.CreatedSim == null) return VcSay("visitorclear make: REFUSED body gone sim=" + name);
                 if (d.CreatedSim == null) sVcMadeGone = true;
                 Lot home = DsHome(d);
                 if (home == null) return VcSay("visitorclear make: REFUSED no home lot sim=" + name);

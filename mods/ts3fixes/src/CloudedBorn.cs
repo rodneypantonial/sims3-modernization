@@ -2965,6 +2965,8 @@ namespace Ts3Fixes
             if (op == "catchuprecloud") op = "recloud:0x" + sCxPick.ToString("X16");   // docs/clouded-mutations-objtime.md §4 repro: re-cloud the catch-up pick
             sVcHarness = true;   // only the harness calls this: desim-return's makes get a body watch
             if (op != null && op.StartsWith("visitorclear make ")) return VcMake(op.Substring(18));   // docs/12387 (test only)
+            if (op == "visitorclear oldwindow") { sDrWindowOld = true; return VcSay("visitorclear oldwindow: set"); }
+            if (op == "visitorclear body") return "visitorclear body: " + (sVcBody ?? "watching");
             if (op != null && op.StartsWith("visitorclear put ")) return VcPut(op.Substring(17));   // docs/12387 (test only)
             if (op == "visitorclear id") return VcIdNow();
             if (op == "visitorclear mark") return VcMarkNow();

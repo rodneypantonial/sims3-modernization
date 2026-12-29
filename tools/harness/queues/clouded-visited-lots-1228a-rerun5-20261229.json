@@ -1,5 +1,5 @@
 {
-  "note": "rerun5: forced setup. townie = Gunther Goth, child = Mortimer Goth; \"visitorclear make\" cuts the second pass to their home, desim-return makes the body, then the product path runs. fixesPackage 1229b of cvl-townie-lost.",
+  "note": "rerun5: forced setup. townie = Gunther Goth, child = Mortimer Goth; \"visitorclear make\" cuts the second pass to their home, desim-return makes the body, then the product path runs. fixesPackage 1229b of cvl-townie-lost. Child: two arms (old return-window rule must lose the body, new rule keeps it); NRaas Overwatch proves itself by its refused / allowed line.",
   "gateBranch": "bugfix/cvl-townie-lost-1229",
   "rewind": "off",
   "rewindReason": "each job starts a new game",
@@ -127,6 +127,80 @@
       "noMatch": [
         "ts3fixes: visitorclear watch: start sim=Mortimer Goth id=123 marked=False"
       ]
+    },
+    "^visitorclear oldwindow: set$": {
+      "match": [
+        "visitorclear oldwindow: set"
+      ],
+      "noMatch": [
+        "visitorclear oldwindow: none"
+      ]
+    },
+    "^visitorclear make: (ready sim=Mortimer Goth|REFUSED body gone sim=Mortimer Goth)$": {
+      "match": [
+        "visitorclear make: ready sim=Mortimer Goth",
+        "visitorclear make: REFUSED body gone sim=Mortimer Goth"
+      ],
+      "noMatch": [
+        "visitorclear make: REFUSED no home lot sim=Mortimer Goth"
+      ]
+    },
+    "^visitorclear body: (same|gone|replaced)$": {
+      "match": [
+        "visitorclear body: same",
+        "visitorclear body: gone"
+      ],
+      "noMatch": [
+        "visitorclear body: watching"
+      ]
+    },
+    "^visitorclear body: gone$": {
+      "match": [
+        "visitorclear body: gone"
+      ],
+      "noMatch": [
+        "visitorclear body: same"
+      ]
+    },
+    "^visitorclear body: same$": {
+      "match": [
+        "visitorclear body: same"
+      ],
+      "noMatch": [
+        "visitorclear body: gone"
+      ]
+    },
+    "^ts3fixes: desimreturn: made sim=Mortimer Goth": {
+      "match": [
+        "ts3fixes: desimreturn: made sim=Mortimer Goth lot=0x1"
+      ],
+      "noMatch": [
+        "ts3fixes: desimreturn: made sim=Bella Goth lot=0x1"
+      ]
+    },
+    "^ts3fixes: clouded-desim: recover-return-allowed sim=Mortimer Goth by=NRaasOverwatch has-sim=1$": {
+      "match": [
+        "ts3fixes: clouded-desim: recover-return-allowed sim=Mortimer Goth by=NRaasOverwatch has-sim=1"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-desim: recover-refused-return sim=Mortimer Goth by=NRaasOverwatch has-sim=1 n=1"
+      ]
+    },
+    "^ts3fixes: clouded-desim: recover-refused-return sim=Mortimer Goth by=NRaasOverwatch has-sim=1 ": {
+      "match": [
+        "ts3fixes: clouded-desim: recover-refused-return sim=Mortimer Goth by=NRaasOverwatch has-sim=1 n=1"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-desim: recover-refused-return sim=Mortimer Goth by=NRaasOverwatch has-sim=0 n=1"
+      ]
+    },
+    "^ts3fixes: visitorclear watch: body (gone|replaced) id=": {
+      "match": [
+        "ts3fixes: visitorclear watch: body gone id=1 at=x"
+      ],
+      "noMatch": [
+        "ts3fixes: visitorclear watch: end id=1 last x"
+      ]
     }
   },
   "jobs": [
@@ -177,6 +251,47 @@
       }
     },
     {
+      "id": "cvl-child-oldwindow-1229",
+      "note": "CONTROL, old return-window rule: PASS = made, Overwatch refused with a body, body gone. A body that stays disproves the cause.",
+      "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229b",
+      "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229b",
+      "fixesPackage": "game-copy/ts3fixes.package.cvl-townie-lost-1229b",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "rewind": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 90,
+      "recloudAuto": true,
+      "ini": {
+        "Clouded.Born": 1,
+        "Startup.DxDiagCache": 1,
+        "Clouded.Verbose": 0,
+        "UserDiag.LinesPerPrefix": 8000,
+        "Far.Surface": 1
+      },
+      "run": {
+        "repro": "visited-lots-child-oldwindow-sv"
+      },
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "logRequire": {
+        "^ts3native 0[.]36[.]376-followfold1224b ": 1,
+        "^ts3fixes: desimreturn: made sim=Mortimer Goth": 1,
+        "^ts3fixes: clouded-desim: recover-refused-return sim=Mortimer Goth by=NRaasOverwatch has-sim=1 ": 1,
+        "^ts3fixes: visitorclear watch: body (gone|replaced) id=": 1
+      },
+      "logForbid": {
+        "clouded: native fault": 0,
+        "cloudedborn: .* threw": 0,
+        "clouded-desim: household-touched": 0
+      }
+    },
+    {
       "id": "cvl-child-1228",
       "note": "FORCED: the harness makes the state (Mortimer Goth) and teleports him; PASS is no evidence of natural clearing. CORRECTNESS: put on a far lot, the lot clouds, both lots return, check OK",
       "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229b",
@@ -213,13 +328,16 @@
         "^ts3fixes: visitorclear make: ready sim=Mortimer Goth$": 1,
         "^ts3fixes: visitorclear put: child sim=Mortimer Goth lot=": 1,
         "^ts3fixes: visitorclear hold: taken ": 1,
-        "^ts3fixes: visitorclear watch: start sim=Mortimer Goth id=[0-9]+ marked=True$": 1
+        "^ts3fixes: visitorclear watch: start sim=Mortimer Goth id=[0-9]+ marked=True$": 1,
+        "^ts3fixes: desimreturn: made sim=Mortimer Goth": 1,
+        "^ts3fixes: clouded-desim: recover-return-allowed sim=Mortimer Goth by=NRaasOverwatch has-sim=1$": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
         "cloudedborn: .* threw": 0,
         "recloud-auto: round threw": 0,
-        "clouded-desim: household-touched": 0
+        "clouded-desim: household-touched": 0,
+        "^ts3fixes: clouded-desim: recover-refused-return sim=Mortimer Goth by=NRaasOverwatch has-sim=1 ": 0
       }
     }
   ]

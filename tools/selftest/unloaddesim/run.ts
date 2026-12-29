@@ -269,7 +269,7 @@ const shape: [string, boolean][] = [
   ['recover-return: a dropped entry with no Sim drops it', dr.includes('if (s == UD.kRetDrop && d.CreatedSim == null) sDrRecover.Remove(d.SimDescriptionId);')],
   ['recover-return: world reset clears it', dr.includes('sDrRecover.Clear(); sDrRecoverHits = 0;')],
   ['recover-return: the line has its own cap, not UdLog\'s', ud.includes('if (sDrRecoverHits++ < 32)') && ud.includes('ShortcutLog(l); CbDiag(l);') && !ud.includes('UdLog("clouded-desim: recover-refused-return')],
-  ['recover-return: asked with desim-return on, NPC test, sim time', ud.includes('DrOn(), IsPlayerDesc(d), SimClock.CurrentTicks, until);')],
+  ['recover-return: asked with desim-return on, NPC test, sim time', ud.includes('DrOn(), IsPlayerDesc(d), body && !sDrWindowOld, SimClock.CurrentTicks, until);')],
 ];
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }
@@ -335,6 +335,7 @@ if (process.argv.includes('--mutate')) {
     ['save: later mid page-in', 'return live && !pipeline && !checking;', 'return live && !checking;', 'core'],
     ['save: later mid checks', 'return live && !pipeline && !checking;', 'return live && !pipeline;', 'core'],
     ['save: later native off', 'return live && !pipeline', 'return !pipeline', 'core'],
+    ['recover-return: refuses with a body', '!player && !hasBody && now < until', '!player && now < until', 'core'],
     ['recover: stub off refuses', 'if (!stubOn || hasSim || player) return false;', 'if (hasSim || player) return false;', 'core'],
     ['recover: Sim present refuses', 'if (!stubOn || hasSim || player) return false;', 'if (!stubOn || player) return false;', 'core'],
     ['recover: household refused', 'if (!stubOn || hasSim || player) return false;', 'if (!stubOn || hasSim) return false;', 'core'],
