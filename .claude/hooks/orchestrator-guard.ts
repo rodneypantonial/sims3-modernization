@@ -40,7 +40,8 @@ import { isNight } from './night-window.ts';
 import { readUsageFile, usageCap } from '../../tools/usage-latest.ts';
 
 const BUDGET = 8;
-const REASON = 'orchestrator: delegate to an agent (AGENTS.md: Main agent orchestrates)';
+// The text names the next step: a bare "delegate" was retried in other words (session audit 12-29: 180 such refusals in 7 days, 70 in the first 20 requests after a clear).
+const REASON = 'orchestrator: delegate to an agent (AGENTS.md: Main agent orchestrates). Next step: do not retry or reword this call; start an Agent with it in the brief (ts3-lean for a small job with known files). Main runs only read-only git and the harness status tools';
 const BUDGET_REASON = `orchestrator: turn budget of ${BUDGET} Bash/PowerShell/Read calls reached; delegate to an agent (AGENTS.md: Main agent orchestrates)`;
 
 // mutant: ["Fable cap for every model", "/^claude-fable\\b/.test(model)", "true"]
@@ -53,7 +54,7 @@ const CAP_REASON = 'context cap reached (150k, Fable 400k): commit WIP + write d
 
 type Input = { transcript_path?: string; session_id?: string; prompt_id?: string; agent_id?: string; agent_type?: string; tool_name?: string; cwd?: string; tool_input?: Record<string, any> };
 export type Sub = { n: number; model: string };
-type Ctx = { subCtx: (input: Input) => Sub | null; off: boolean; home: string; tmp: string; env: Record<string, string | undefined>; lines: (file: string) => number | null; bump: (session: string, prompt: string) => number; override?: (line: string) => void; now?: () => Date; owners?: (cwd: string) => { cwd: string[]; proj: string[] }; userPrompt?: (input: Input) => string | null; st?: HState };
+type Ctx = { subCtx: (input: Input) => Sub | null; off: boolean; home: string; tmp: string; env: Record<string, string | undefined>; lines: (file: string) => number | null; bump: (session: string, prompt: string) => number; override?: (line: string) => void; now?: () => Date; owners?: (cwd: string) => { cwd: string[]; proj: string[] }; userPrompt?: (input: Input) => string | null; st?: HState; questions?: (input: Input) => string | null };
 type Verdict = { allow: true; note?: string } | { allow: false; reason: string };
 const ALLOW: Verdict = { allow: true };
 const deny = (reason = REASON): Verdict => ({ allow: false, reason });
@@ -113,6 +114,17 @@ const HARNESS_SUB = /^node (\.\/)?tools\/(harness\/)?(chain|track)\.ts (status|l
 // chain.ts start: the orchestrator's own job (queues run outside the session); never a queue from a temp folder
 // mutant: ["chain start from temp","(?!.*[\\\\/](temp|tmp)[\\\\/])",""]
 const CHAIN_START = /^node (\.\/)?tools\/harness\/chain\.ts start (?!.*[\\/](temp|tmp)[\\/])/i;
+// SessionStart text (`--brief`): what main may run, read from the rules above, so a session after a clear does not learn it from refusals.
+const alts = (re: RegExp) => (/\(\(?([a-z][a-z| -]+)\)/.exec(re.source)?.[1] ?? '').split('|').join(', ');
+export const BRIEF_AGENTS = ['ts3-lean', 'ts3-fail-triage', 'ts3-lane-builder', 'ts3-merger'];
+export const brief = () => [
+  'Main session = orchestrator. Hooks refuse the rest; a refusal means "hand it to an agent", never "try another command".',
+  `- Bash/PowerShell: git ${alts(GIT_SUB)}, branch (list only); node tools/harness/<${alts(HARNESS)}>.ts; chain.ts or track.ts status|list; chain.ts start. At most ${BUDGET} Bash/PowerShell/Read calls per turn.`,
+  `- Everything else (edits, searches, builds, other commands): Agent. ${BRIEF_AGENTS[0]} = small job with known files, ${BRIEF_AGENTS[1]} = FAIL or HOLLOW job, ${BRIEF_AGENTS[2]} = build, ${BRIEF_AGENTS[3]} = merge.`,
+  // shortcut: the memory list is written by hand (memory-guard.ts ALLOWED), update both when that list changes
+  '- memory/: only MEMORY.md, handoff-live*.md, auto-handoff* and inbox.md. Rules go to repo docs, AGENTS.md or a hook (through an agent); state goes to the handoff, written only at auto-clear or when Rodney asks.',
+  `- Context: note from ${MAIN_WARN / 1000}k, no Agent or SendMessage from ${MAIN_DENY / 1000}k.`,
+].join('\n');
 const REPO_DIR = /^([^\s$]*\/)?(sims-?3-modernization[\w.-]*|\.claude\/worktrees\/[\w.-]+|ts3wt\/[\w.-]+)\/?$/i;
 const ENV_VAL = `(?:"[^"$]*"|'[^']*'|[^\\s"'$;&|]*)`;
 const TS3_ENV = new RegExp(`^(?:export\\s+(?:TS3_(?:LAUNCH|EXE|REF_DIR|REPO)=${ENV_VAL}\\s*)+(?:&&|;|\\n)\\s*|(?:TS3_(?:LAUNCH|EXE|REF_DIR|REPO)=${ENV_VAL}\\s+)+)`);
@@ -592,6 +604,9 @@ export function decide(input: Input, ctx: Ctx): Verdict {
 }
 function decideCore(input: Input, ctx: Ctx): Verdict {
   if (ctx.off) return ALLOW;
+  // questions.ts guard(): null = not a questions file, '' = the main session writes its own one, else the refusal
+  // mutant: ["any questions file", "if (qv) return deny(qv);", ""]
+  const qv = ctx.questions?.(input) ?? null; if (qv) return deny(qv); if (qv === '') return ALLOW;
   if ((input.tool_name === 'Bash' || input.tool_name === 'PowerShell') && ctx.env.PERSONAL_GITHUB_TOKEN) { try { const c = String(input.tool_input?.command ?? ''); if (/\bgh\b/.test(c) && ctx.owners && ghPersonalHit(c, ctx.owners(input.cwd ?? process.cwd()))) return deny(GH_REASON); } catch (e) { process.stderr.write(`orchestrator-guard: gh token check failed, allowing: ${(e as Error).message}\n`); } }
   if (input.tool_name === 'Bash' || input.tool_name === 'PowerShell') { try { const r = deleteVerdict(String(input.tool_input?.command ?? ''), ctx.now?.() ?? new Date(), ctx); if (r) return deny(r); } catch (e) { process.stderr.write(`orchestrator-guard: delete check failed, allowing: ${(e as Error).message}\n`); } }
   if (input.agent_id || input.agent_type) {
@@ -872,6 +887,13 @@ function selfCheck(): number {
   t('main STATUS.md refused when the prompt is unknown', !decide(main('Write', { file_path: 'C:/Users/Default/repo/STATUS.md', content: 'x' }), ask(null)).allow && !decide(main('Edit', { file_path: 'C:/Users/Default/repo/STATUS.md', new_string: 'x' }), mk()).allow);
   t('main STATUS.md: 12 KB ok, over 12 KB refused even when asked', decide(main('Write', { file_path: 'C:/r/STATUS.md', content: 'x'.repeat(STATUS_MAX) }), ask('handoff')).allow && !decide(main('Write', { file_path: 'C:/r/STATUS.md', content: 'x'.repeat(STATUS_MAX + 1) }), ask('handoff')).allow);
   t('STATUS guard: sub-agent edits and other files unaffected', statusVerdict({ tool_input: { file_path: 'C:/r/docs/a.md', content: 'x' } }, ask(null)) === null && decide(main('Write', { file_path: 'C:/Users/Default/.claude/projects/p/memory/a.md' }), ask(null)).allow);
+  { // the questions file of a terminal: the verdicts themselves are tested in questions.ts
+    const p = 'C:/r/.claude/questions/1-1.json', q = (v: string | null) => mk({ questions: () => v }), w = main('Write', { file_path: p, content: '[]' });
+    t('own questions file: written', decide(w, q('')).allow);
+    t('questions file refused with its reason', (() => { const v = decide(w, q('questions: x')) as any; return !v.allow && v.reason === 'questions: x'; })());
+    t('a sub-agent is refused too', !decide({ ...w, agent_id: 'a' }, q('questions: x')).allow);
+    t('without a verdict the old rules hold', !decide(w, q(null)).allow && !decide(w, mk()).allow && !decide(main('Write', { file_path: 'C:/r/.claude/settings.json', content: 'x' }), q(null)).allow);
+  }
   t('main docs/STATUS.md edit denied', !decide(main('Edit', { file_path: 'C:/Users/Default/repo/docs/STATUS.md' }), mk()).allow);
   const edit = (tool: string, file_path: string, new_string = 'x') => main(tool, { file_path, new_string, old_string: 'y' });
   t('main Edit doc allowed', decide(edit('Edit', 'C:/ts3wt/w/docs/a.md'), mk()).allow);
@@ -1170,14 +1192,26 @@ function selfCheck(): number {
   t('bridge wait: exact background command allowed', bg(bw, true));
   t('bridge wait: foreground or appended refused', !bg(bw) && !bg(bw, false) && !bg(bw + ' && msbuild x.sln', true) && !bg(bw + '; rm x', true) && !bg(bw + ' extra', true));
   console.log(fail ? `orchestrator-guard self-check: ${fail} FAIL` : `orchestrator-guard self-check: ok (${sh.length + wr.length + st.length + capSh.length + hy.length + ch.length + ed.length + dl.length * 2 + 75 + sr.length + 33} cases)`);
+  { // brief: built from the live rules, short, and every agent it names exists
+    const b = brief(), root = resolve(import.meta.dirname, '..', '..');
+    const bad = [!/git status, log, show/.test(b) && 'git list', !/<triage-diff, run-verdict, verdict, status/.test(b) && 'harness list', !b.includes(`At most ${BUDGET} `) && 'budget', b.length > 1200 && 'over 1200 chars',
+      ...BRIEF_AGENTS.map(a => !existsSync(resolve(root, '.claude', 'agents', a + '.md')) && `agent ${a} missing`), !/Next step: do not retry/.test(REASON) && 'reason names no next step', !REASON.startsWith('orchestrator: delegate to an agent') && 'reason prefix'].filter(Boolean);
+    if (bad.length) { fail++; console.log('FAIL brief: ' + bad.join(', ')); }
+  }
   return fail ? 1 : 0;
 }
 
-if (process.argv.includes('--self-check')) process.exit(selfCheck());
+if (process.argv.includes('--brief')) { try { process.stdout.write(brief() + '\n'); } catch { /* SessionStart: never blocks */ } }
+else if (process.argv.includes('--self-check')) process.exit(selfCheck());
 else if (process.argv.slice(2).some(x => x.startsWith('-'))) { process.stderr.write(`orchestrator-guard: unknown flag ${process.argv.slice(2).join(' ')} (only --self-check; the hook itself takes JSON on stdin)\n`); process.exit(2); }
 else if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
   try {
-    out(decide(JSON.parse(readFileSync(0, 'utf8')), realCtx()));
+    const input = JSON.parse(readFileSync(0, 'utf8')), ti = input.tool_input ?? {};
+    // loaded only for a path with "questions": this hook runs before every tool call
+    const qp = String(ti.file_path ?? ti.notebook_path ?? ti.path ?? ''); let real = ''; // a link or 8.3 name of the folder
+    if (qp) try { real = realpathSync.native(resolve(input.cwd ?? '.', qp, '..')); } catch { /* no such folder */ }
+    const questions = /questions/i.test(qp + real) ? (await import('./questions.ts')).guard : undefined;
+    out(decide(input, { ...realCtx(), questions }));
   } catch (e) {
     process.stderr.write(`orchestrator-guard: hook error, allowing: ${(e as Error).message}\n`);
   }

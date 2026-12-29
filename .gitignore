@@ -89,6 +89,8 @@ native/clmut-work/
 native/cwcovmut-*/
 # orchestrator guard override (only the user creates it)
 .claude/orchestrator-off
+# open questions to the user, one file per terminal (.claude/hooks/questions.ts)
+/.claude/questions/
 
 # old blocks moved out of STATUS.md (.claude/mods/auto-clear/status-trim.ts, or by hand)
 /.claude/status-archive-*

@@ -194,7 +194,7 @@ const scenarios: Record<string, () => Promise<unknown>> = {
     await type('Reply with the word PONG.'); await sleep(12000)
     say(`prompt while the clear is pending: clears ${clears()} (want 0)\nscreen:\n${screen()}`)
   },
-  // An open question, dismissed; then a question in plain text that stays unanswered (HOLD)
+  // An open question, dismissed; then a question in plain text: written down, it does not hold the clear
   async autoquestion() {
     await type('Use the AskUserQuestion tool to ask me: tea or coffee? Options tea and coffee.')
     await until('question shown', () => /Enter to select/i.test(screen()), 60)
@@ -206,9 +206,8 @@ const scenarios: Record<string, () => Promise<unknown>> = {
   },
   async autohold() {
     await turn('Ask me in plain text, with no tool: "Tea or coffee?" Say that you need my answer before you go on, then end your turn.')
-    await until('HOLD', () => holds() > 0, 60); await sleep(45000)
-    say(`unanswered question: clears ${clears()} (want 0), asks ${asks()} (want 1)`); shot()
-    await turn('Coffee. Reply OK.'); await until('cleared once answered', () => clears() > 0, 120)
+    await until('cleared with the question open', () => clears() > 0, 180)
+    say(`open question: clears ${clears()} (want 1), HOLD ${holds()} (want 0), in the handoff ${/tea or coffee/i.test(readFileSync(join(memory, 'handoff-live.md'), 'utf8'))} (want true)`); shot()
   },
   // A background agent's permission prompt: from the start, and in the window
   async autoperm() { await perm(0) },

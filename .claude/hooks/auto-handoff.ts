@@ -195,7 +195,7 @@ function osStart(pid: number): string {
   } catch { return ''; }
 }
 /** Unknown counts as alive: a live terminal's loops must never be offered as lost. */
-function alive(key: string, sessions: string): boolean {
+export function alive(key: string, sessions: string): boolean {
   const [pid, start] = key.split('-');
   if (!Number(pid)) return false;
   try { process.kill(Number(pid), 0); } catch (e: any) { return e.code === 'EPERM'; }
@@ -204,7 +204,7 @@ function alive(key: string, sessions: string): boolean {
 }
 
 /** Files of this claude process, or null when this is no main session of this checkout. */
-function identify(inp: any, env: Env) {
+export function identify(inp: any, env: Env) {
   const tp = inp.transcript_path; const pid = Number(env.CLAUDE_PID);
   if (inp.agent_id || typeof tp !== 'string' || slug(basename(dirname(tp))) !== slug(ROOT) || /^sdk/.test(env.CLAUDE_CODE_ENTRYPOINT ?? '') || !pid) return null;
   const mem = join(dirname(tp), 'memory'); const dir = join(mem, 'auto-handoff'); const sessions = join(dirname(tp), '..', '..', 'sessions');
