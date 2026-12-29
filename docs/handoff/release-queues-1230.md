@@ -46,3 +46,11 @@ Job shape: recloud a lot with an NPC urn; `urnsref`; urnbreak; save under a new 
 - Group 3 re-cloud slot wait (180 s) not lengthened; needs a progress guard.
 - Missing-grave job not written; the source question (can a shipped player path reach it, which Sims) is not answered beyond the findings above: `kCloudedUrnTripDestroy` on destroys the unattached urn with no copy.
 - Final test-audit, dry runs and gate docs rows for groups 2-5 not redone; no PLAN.md, fix-ledger or docs rows added.
+
+## Third session (2026-12-30): shipped settings
+- EA "shipped ini" = `tools/ea-ini.ts` output `ts3native-ea169-rc.ini`, not the repo ini. Every job (except ourMods:false save-own-c) uses `iniBase game-copy/ts3native.ini.release-queues-1230-ea169` (that output for this branch, registered in builds.json) and `releaseDefaults: true` (no dogfood, no Light/PkgLock overlay). `job.ini` holds harness keys only (`UserDiag.LinesPerPrefix`, `DxDiagCache` at the shipped 0).
+- FINAL SET: regenerate that ini from the final source (`node tools/ea-ini.ts --out <dir>`), register, and repin `iniBase` with asi/fixes/agent.
+- Lot repair now runs with shipped `PageCopy=1`: new step `page_files damage part "copy"` flips the second copy too. Re-cloud slot waits 180 s -> 900 s (progress guard 150 s kept).
+- Checks: seven dry runs exit 0, test-audit 0 V, page-files self-test ok. Not run: save-matrix.ts self-check, gate-check.
+- Gate-ready NO: PLAN.md, fix-ledger and docs/index rows not added.
+- Background runs alive: none.

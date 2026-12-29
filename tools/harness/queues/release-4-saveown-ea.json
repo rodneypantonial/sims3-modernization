@@ -146,12 +146,7 @@
     "repro": "save-own-load-trip"
    },
    "timeoutMin": 15,
-   "scriptErrorsMax": 0,
-   "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
-   "releaseDefaults": true,
-   "ini": {
-    "Startup.DxDiagCache": 0
-   }
+   "scriptErrorsMax": 0
   }
  ],
  "edition": "ea",
