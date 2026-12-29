@@ -3039,7 +3039,7 @@
       {
         "cmd": "hh_check",
         "args": {
-          "shared": "once",
+          "record": "known",
           "first": true
         },
         "waitS": 2
@@ -3087,7 +3087,7 @@
       {
         "cmd": "hh_check",
         "args": {
-          "shared": "once"
+          "record": "known"
         },
         "waitS": 2
       }
@@ -3097,7 +3097,7 @@
       "sims": [],
       "minutes": 1
     },
-    "expect": "after each load every household keeps its Sims, the shared Sim is in the played household only; the first load logs one repair per damaged household",
+    "expect": "after each load every household keeps its Sims, the shared Sim stays listed in both and exists once; the first load logs each damaged household",
     "switches": [
       "hhcleanupdup"
     ]
@@ -3166,7 +3166,7 @@
       {
         "cmd": "hh_check",
         "args": {
-          "shared": "both",
+          "record": "unknown",
           "first": true
         },
         "waitS": 2
@@ -3214,7 +3214,7 @@
       {
         "cmd": "hh_check",
         "args": {
-          "shared": "once"
+          "record": "known"
         },
         "waitS": 2
       }
@@ -3224,7 +3224,7 @@
       "sims": [],
       "minutes": 1
     },
-    "expect": "first load: the shared Sim stays listed in both, played household complete; after save and reload the record is known and it is in the played household only",
+    "expect": "first load: record unknown; after save and reload it is known; both times the shared Sim stays listed in both and exists once",
     "switches": [
       "hhcleanupdup"
     ]

@@ -2,14 +2,14 @@
 
 Branch `bugfix/hhcleanup-keep-1229` (from fedbcae0c), worktree `C:\ts3wt\hhcleanup-keep-1229`. Approved 2026-12-29, all households. No gate, chain, game or fold.
 
-## Behaviour (`hhcleanupdup`, stays default ON; rules in `mods/ts3fixes/src/HhCleanupCore.cs`)
-- Duplicate or null member entry: entry removed, household kept.
-- No Proxy, has Sims: `Simulator.AddObject(household)`, the call `Household.Create` uses [verified, IL]. Runs before EA's `Household.Startup`. Special households are left to Startup.
-- Sim in two households: kept in one: played, then normal over special, then more members, then the one the Sim points to. No whole-household fold any more: unshared members stay where they are.
-- Played: `IsActive`, else the played-household sidecar (`played: open` / `ask`), since no Sim is selected yet [inferred]. Store unavailable or new save: nobody counts as played, the other rules decide; no Sim is lost either way.
-- Disposed: normal households with no members (a household emptied by the step above moves its heir into its lot if the heir has no home), and the tourist one without World Adventures.
-- A household that throws is kept. Log: `hhcleanup: hh=<id> "<name>" members=<n>: <what>`, 40 per load.
-- Switch off: EA's own method, which still deletes them.
+## Behaviour the test expects (`hhcleanupdup`, default ON; code on `bugfix/hhcleanup-review-1229`, final change pending)
+- Duplicate or null entry inside one list: removed. Household without Proxy that has Sims: made again (`Simulator.AddObject`).
+- No Sim is taken from any normal household, whatever is recorded as played: a Sim in two normal households stays in both lists, logged.
+- A special or tourist household loses a Sim that a normal household also lists.
+- A Sim listed only in household h whose home pointer names a household that does not list it: pointer set to h.
+- Disposed: normal households with no members, and the tourist one without World Adventures.
+- Log: `hhcleanup: hh=<id> ...`; repair lines capped at 40 per load, disposal lines never capped.
+- Switch off: EA's own method.
 
 ## Checked
 - `node tools/selftest/hhcleanup/run.ts` ok. The old-rule comparison is a model of the earlier code, not the earlier code itself, and covers duplicate and missing Proxy only; the fold case has no old-code arm.
@@ -37,6 +37,13 @@ Third agent (2026-12-29): wiring, repros and queue written; nothing run in game.
 - `hh_check` reads `hhcleanup: at cleanup saveId=yes|no played=known|unknown n=<count>` (pattern only in `hhcleanup-check.ts`; the line comes from `bugfix/hhcleanup-review-1229`, check its text before the run). `first: true` also requires one repair line per damaged household, so damage lost by save and load fails. It does not prove that the stray home pointer survived [inferred gap].
 - Queue `tools/harness/queues/hhcleanup-keep-ea-1229.json` (30 min [estimate]). test-audit: no findings but old pending-ledger rows. Dry run: fails only on the placeholder fixes pin.
 
-Left: build and register the reviewed fixes package, put it in place of `game-copy/PLACEHOLDER-...`, dry run, selftest-all, gate, run. Not written: the old-code arm and the undamaged control. `repro.ts list` crashes on an older entry without `save` (not from this branch).
+Fourth agent (2026-12-29): merged c17b82496, then the second review failed it. Test side now follows the rules above: control job (undamaged town, no `hhcleanup: hh=` line), `hh_check {record}`, agent `count_sim` (shared Sim: 2 lists, 1 description, 1 object, after each load; whether the game makes it twice is unproven). Fixes package NOT built, placeholder pin kept. The logged-shared-Sim pattern is loose (`listed`): check the final product text [inferred]. Special/tourist rule has no damage case.
+
+Left, after the final product commit (from the worktree):
+1. `git merge bugfix/hhcleanup-review-1229`
+2. `TS3_REF_DIR=$PWD/game-copy/assemblies-ea169 TS3_BUILD_DIR=$PWD/build/hhcleanup-keep-1229 node tools/setup/build-fixes.ts`, copy to `game-copy/ts3fixes.package.hhcleanup-keep-1229-ea169`
+3. `node tools/builds.ts add game-copy/ts3fixes.package.hhcleanup-keep-1229-ea169 --name ts3fixes.package.hhcleanup-keep-1229-ea169 --commit <head>`, lineage `hhcleanup-keep-ea169`
+4. Replace `PLACEHOLDER-ts3fixes.package.hhcleanup-review-1229-ea169` in the queue (4 jobs), dry run, `test-audit.ts --at write`, selftest-all, gate, run.
+Not written: the old-code arm. `repro.ts list` crashes on an older entry without `save` (not from this branch).
 
 Leftovers not deleted: `C:\\ts3wt\\hhcleanup-keep-1229-wire.cjs`, `-q.cjs`, `-audit.txt`, `C:\ts3wt\hhcleanup-keep-1229-edit.cjs`, `-docs.cjs`, `-loss.json`, and an IL dump in the main checkout's git-ignored `game-copy/hhk-il/` (178 MB, never commit).

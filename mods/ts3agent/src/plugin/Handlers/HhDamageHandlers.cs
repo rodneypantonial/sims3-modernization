@@ -14,6 +14,34 @@ namespace Ts3Agent
     {
         static readonly BindingFlags kHidden = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
 
+        // count_sim {sim}: read only. Lists naming the Sim, distinct descriptions of its id, Sim objects in the world.
+        static object CountSim(Args a)
+        {
+            RequireLive();
+            string want = a.Str("sim", "");
+            List<SimDescription> seen = new List<SimDescription>();
+            int lists = 0, bodies = 0;
+            foreach (Household hh in Household.sHouseholdList)
+            {
+                if (hh == null) continue;
+                bool listed = false;
+                foreach (SimDescription s in hh.AllSimDescriptions)
+                {
+                    if (s == null || Util.Id(s.SimDescriptionId).ToString() != want) continue;
+                    listed = true;
+                    if (!seen.Contains(s)) seen.Add(s);
+                }
+                if (listed) lists++;
+            }
+            foreach (Sims3.Gameplay.Actors.Sim sim in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.Actors.Sim>())
+                if (sim.SimDescription != null && Util.Id(sim.SimDescription.SimDescriptionId).ToString() == want) bodies++;
+            Dictionary<string, object> r = Util.Obj();
+            r["lists"] = lists;
+            r["descriptions"] = seen.Count;
+            r["bodies"] = bodies;
+            return r;
+        }
+
         // damage_households {}: replies the ids the check needs
         static object DamageHouseholds(Args a)
         {
