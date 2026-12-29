@@ -514,6 +514,7 @@ namespace Ts3Fixes
                 DiagLine("cloudedborn: world load travelling=" + (trip ? "yes" : "no"));
                 SgStaleTell();
                 if (n == -3) SgNotice("The list of clouded lots could not be read, so those lots show empty now. Their saved contents are kept. Load this save again, or a save made after this, to bring them back.");
+                if (n == -4) SgNotice("The list of clouded lots is damaged, so those lots may show empty. Their saved contents and a copy of the list are kept in the ts3native folder.");
                 CiResWorld(n > 0);   // docs/370 §65.8: native id reserve starts empty, born lots' mark ids go in
                 if (n > 0 && !GameStates.IsNewGame) PatchCounters()[6008]++;
                 if (n > 0 && GameStates.IsNewGame) sCbBornT0 = t;

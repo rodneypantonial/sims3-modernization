@@ -181,6 +181,9 @@ static int __cdecl ClRegSource(void* fn) { g_clSource = fn; return 1; }
 static int __cdecl ClRegPolicy(void* fn) { g_clPolicy = fn; return 1; }
 
 static bool g_clLive;  // the slot holds ClThunk
+// this world's list could not be read: its rows are unknown, not none. Until the next world load no list is written (none may
+// stand in for it, and a later save's load falls back to it) and no lot is re-clouded.
+static bool g_clOwed;
 static volatile bool g_clDrWorld;  // docs/384 §4.1 r2k: a clouded world is open (ClOpen .. ClQuit); the destroy ring writes only then
 static void ClDrQuit();  // clouded-destroyrec.inl
 static void ClJnQuit();  // clouded-journal.inl (docs/389 N2)
@@ -477,7 +480,8 @@ static int ClDbpf(const u8* p, size_t n, DWORD type, ClU64 inst, DWORD* size, DW
 // clock ticks from "born.<16 hex>.txt"; pend: "born.<16 hex>.pending" too (a manifest written before its save, ClManifestPrepare)
 static bool ClNameTicks(const wchar_t* name, ClU64* t, bool pend = false) {
     const size_t n = wcslen(name);
-    return ((n == 25 && !_wcsicmp(name + 21, L".txt")) || (pend && n == 29 && !_wcsicmp(name + 21, L".pending"))) && !_wcsnicmp(name, L"born.", 5) && swscanf_s(name + 5, L"%16I64x", t) == 1;
+    // ".kept": a list a later save of the same clock replaced (ClKeepOlder); its pages stay named
+    return ((n == 25 && !_wcsicmp(name + 21, L".txt")) || (pend && n == 43 && !_wcsicmp(name + 38, L".kept")) || (pend && n == 29 && !_wcsicmp(name + 21, L".pending"))) && !_wcsnicmp(name, L"born.", 5) && swscanf_s(name + 5, L"%16I64x", t) == 1;
 }
 // the manifest a load reads: its own clock time, else the newest earlier one only when nothing is newer (no save came after it)
 static ClU64 ClUse(ClU64 ticks, bool exact, ClU64 best, ClU64 newest) { return exact ? ticks : best && newest == best ? best : 0; }
@@ -996,7 +1000,8 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
     if (badN < 0) return bail();
     ClLot* rows = NULL;
     const int n = ClNamedRows(dir, live, liveN, &rows);
-    if (n < 0) return free(rows), bail();
+    // mutant: ["an unreadable list stops one prune only", "if (n < 0) return g_clKeepAll = true, free(rows), bail();", "if (n < 0) return free(rows), bail();"]
+    if (n < 0) return g_clKeepAll = true, free(rows), bail();
     int del = 0, kept = 0;
     wchar_t pat[MAX_PATH], f[MAX_PATH];
     WIN32_FIND_DATAW d;
@@ -3172,10 +3177,74 @@ struct ClTrip { wchar_t dir[MAX_PATH]; ClU64 ticks; DWORD crc; };
 static ClTrip g_clTrip[8];
 static int g_clTripN;
 static DWORD g_clPendCrc;  // of the manifest ClManifestPrepare last wrote
+static const char* g_clPendText;
+static int g_clPendLen;
 static ClU64 g_clUse;      // the manifest ticks the last world open took
-// this world's list could not be read: its rows are unknown, not none. Until the next world load no list is written (none may
-// stand in for it, and a later save's load falls back to it) and no lot is re-clouded.
-static bool g_clOwed;
+// before a list takes the name of another: a row only the old one has (or an old one that does not parse) keeps it as
+// born.<clock>.<write time>.kept, which a load of the older save reads. false: not kept, so not to be replaced.
+static bool ClKeepOlder(const wchar_t* txt, const wchar_t* next) {
+    if (GetFileAttributesW(txt) == INVALID_FILE_ATTRIBUTES) return true;
+    static ClLot a[CL_MAX], b[CL_MAX];
+    ClU64 gid, tk, sz, tm;
+    wchar_t src[MAX_PATH], kept[MAX_PATH];
+    DWORD an = 0, bn = 0;
+    u8 *p = ClReadHeld(txt, &an), *q = ClReadHeld(next, &bn);
+    const int m = p ? ClParse((const char*)p, an, &gid, &tk, &sz, &tm, src, a, CL_MAX) : -1;
+    const int n = q ? ClParse((const char*)q, bn, &gid, &tk, &sz, &tm, src, b, CL_MAX) : -1;
+    const bool read = p != NULL;
+    free(p), free(q);
+    if (!read) return false;
+    int i = 0;
+    for (; i < m; i++) {
+        const int at = ClFind(b, n > 0 ? n : 0, a[i].id);
+        if (at < 0 || b[at].gen != a[i].gen) break;
+    }
+    if (m >= 0 && i == m) return true;
+    _snwprintf_s(kept, MAX_PATH, _TRUNCATE, L"%.*s.%016I64x.kept", (int)wcslen(txt) - 4, txt, ClPageTime(txt));
+    return CopyFileW(txt, kept, FALSE) != 0;
+}
+// the list could not be written: a mark per page makes the load of this save take it, and the write is repeated off the main thread
+static DWORD g_clOwedMs = 2000;  // selftest: shorter
+static volatile LONG g_clOwedRuns;
+struct ClOwedList { wchar_t txt[MAX_PATH]; DWORD len; char buf[1]; };
+static DWORD WINAPI ClOwedThread(void* arg) {
+    ClOwedList* o = (ClOwedList*)arg;
+    wchar_t tmp[MAX_PATH];
+    _snwprintf_s(tmp, MAX_PATH, _TRUNCATE, L"%s.owed.tmp", o->txt);
+    // shortcut: gives up after 300 tries (10 min); the page marks still serve paged lots
+    for (int i = 0; i < 300 && GetFileAttributesW(o->txt) == INVALID_FILE_ATTRIBUTES; i++) {
+        Sleep(g_clOwedMs);
+        const HANDLE h = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (h == INVALID_HANDLE_VALUE) continue;
+        DWORD w = 0;
+        const bool ok = WriteFile(h, o->buf, o->len, &w, NULL) && w == o->len && FlushFileBuffers(h);
+        CloseHandle(h);
+        // no replace: a list written meanwhile is newer
+        if (ok && MoveFileExW(tmp, o->txt, MOVEFILE_WRITE_THROUGH)) Log("clouded: born manifest written late %S", ClRel(o->txt));
+    }
+    DeleteFileW(tmp);
+    free(o);
+    InterlockedDecrement(&g_clOwedRuns);
+    return 0;
+}
+static void ClListRescue(const wchar_t* dir, const ClLot* rows, int n, const char* buf, int len) {
+    wchar_t f[MAX_PATH], name[40], pend[MAX_PATH];
+    for (int i = 0; i < n; i++) {
+        if (!(rows[i].flags & CL_PAGED)) continue;
+        ClPageName(name, 40, rows[i].id, rows[i].gen);
+        _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s.retry", dir, name);
+        const ULONGLONG mark[3] = {1, 0, g_clTicks};  // list time 1: the page may be any age; save time unknown; this save's clock
+        if (GetFileAttributesW(f) == INVALID_FILE_ATTRIBUTES && !ClWriteAll(f, mark, sizeof mark)) Log("clouded: ERROR retry mark not written lot=0x%016I64X (error %lu)", rows[i].id, GetLastError());
+    }
+    ClOwedList* o = len > 0 ? (ClOwedList*)malloc(sizeof(ClOwedList) + len) : NULL;
+    if (!o) return;
+    ClPendPath(dir, pend, o->txt);
+    o->len = (DWORD)len, memcpy(o->buf, buf, len);
+    InterlockedIncrement(&g_clOwedRuns);
+    const HANDLE t = CreateThread(NULL, 0, ClOwedThread, o, 0, NULL);
+    if (t) CloseHandle(t);
+    else free(o), InterlockedDecrement(&g_clOwedRuns);
+}
 static void ClTripSaved() {
     wchar_t dir[MAX_PATH];
     if (g_clPend != 1 || !ClDir(dir)) return;
@@ -3207,8 +3276,10 @@ static int ClManifestPrepare() {
     if (!n && (!ClDir(dir) || !ClLedger(false))) return g_clPend = 0;
     if (n && !ClDir(dir)) return -1;
     static char buf[CL_MAX * 112 + MAX_PATH * 3 + 200];
+    g_clPendText = buf, g_clPendN = n;  // for the rescue when the write below fails
     const int len = ClFormat(buf, sizeof buf, g_clGuid, g_clTicks, g_clSrcSize, g_clSrcTime, g_clSrc[0] ? g_clSrc : L"-", keep, n);
     ClPendPath(dir, pend, txt);
+    g_clPendLen = len;
     g_clPendCrc = len > 0 ? ClCrc32((const u8*)buf, (DWORD)len) : 0;
     if (len > 0) ClHistWrite(dir, g_clTicks, buf, (DWORD)len);  // before the manifest: a manifest on disk has its history
     if (len <= 0 || !ClWriteAll(pend, buf, (DWORD)len, true)) {
@@ -3224,12 +3295,17 @@ static void ClPendDrop() {  // its save did not reach the disk, or it could not 
 }
 // after the save: the .pending becomes this save's manifest. Lots in it, 0 nothing to write, -1 failed
 static int ClManifestWrite() {
-    if (g_clPend != 1 && ClManifestPrepare() != 1) return ClPendDrop(), g_clPend;  // no info step, or it failed there: once more
     wchar_t dir[MAX_PATH], pend[MAX_PATH], txt[MAX_PATH];
+    if (g_clPend != 1 && ClManifestPrepare() != 1) {  // no info step, or it failed there: once more
+        // mutant: ["a list that cannot be written leaves its pages unmarked", "ClListRescue(dir, g_clPendRows", "if (false) ClListRescue(dir, g_clPendRows"]
+        if (g_clPend < 0 && g_clPendN > 0 && ClDir(dir)) ClListRescue(dir, g_clPendRows, g_clPendN, g_clPendText, g_clPendLen);
+        return ClPendDrop(), g_clPend;
+    }
     if (!ClDir(dir)) return -1;
     ClPendPath(dir, pend, txt);
     if (CoFlushOn()) CoBeforeRewrite(txt);  // docs/395: a flush of this path still holding it
-    if (!MoveHeld(pend, txt, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+    // mutant: ["a list with fewer lots replaces the same clock's list without a copy", "!ClKeepOlder(txt, pend) || !MoveHeld", "!MoveHeld"]
+    if (!ClKeepOlder(txt, pend) || !MoveHeld(pend, txt, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
         // shortcut: the .pending stays and the load takes it, but a second save at the same clock writes over it: a crash in that save
         // loses the first save's manifest. Number the .pending files if that is ever seen.
         Log("clouded: ERROR born manifest %S not renamed (error %lu): left for the load", ClRel(pend), GetLastError());
@@ -3386,7 +3462,7 @@ static bool ClPendTake(const wchar_t* dir, wchar_t* pend) {
         Log("clouded: born pending not used %S: %s", ClRel(pend), tn ? "the loaded save is older" : "the loaded save file is not known");
         return false;
     }
-    const bool ok = MoveHeld(pend, txt, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+    const bool ok = ClKeepOlder(txt, pend) && MoveHeld(pend, txt, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
     Log("clouded: born pending taken %S renamed=%d (error %lu)", ClRel(pend), ok ? 1 : 0, ok ? 0 : GetLastError());
     ClLedger(true);  // the commit that did not run would have added it
     return !ok;
@@ -3414,6 +3490,7 @@ static int ClOpenImpl() {
     const ULONGLONG saveT = g_clOpenNhd[0] ? ClPageTime(g_clOpenNhd) : 0;  // before ClPendTake uses the name up
     const bool readPend = ClPendTake(dir, pend);
     bool any = readPend, exact = readPend;
+    ClU64 bestPend = 0;  // an earlier save's list that was never renamed counts like one that was
     WIN32_FIND_DATAW d;
     HANDLE h = FindFirstFileW(pat, &d);
     if (h != INVALID_HANDLE_VALUE) {
@@ -3425,10 +3502,23 @@ static int ClOpenImpl() {
         } while (FindNextFileW(h, &d));
         FindClose(h);
     }
+    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\born.*.pending", dir);
+    h = saveT ? FindFirstFileW(pat, &d) : INVALID_HANDLE_VALUE;
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            wchar_t q[MAX_PATH];
+            _snwprintf_s(q, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
+            if (!ClNameTicks(d.cFileName, &t, true) || t >= g_clTicks || ClPageTime(q) > saveT) continue;
+            any = true, newest = t > newest ? t : newest;
+            // mutant: ["an earlier save's pending list is ignored", "t > best) best = bestPend = t;", "false) best = bestPend = t;"]
+            if (t > best) best = bestPend = t;
+        } while (FindNextFileW(h, &d));
+        FindClose(h);
+    }
     if (!any) {
         ClStaleScan(dir, 0, saveT, true);
         DWORD err = 0;
-        if (!ClLedger(false, &err)) return 0;  // never had born lots
+        if (!ClLedger(false, &err)) return g_clSetN;  // never had born lots, or their list was never written
         if (err) Log("clouded: born pages-missing: ledger not readable (error %lu) and the manifest folder is empty: lots of this save may be missing", err);
         else Log("clouded: born pages-missing: the ledger lists this game and world, its manifest folder is empty");
         return -2;
@@ -3436,7 +3526,23 @@ static int ClOpenImpl() {
     const ClU64 use = ClUse(g_clTicks, exact, best, newest);
     g_clUse = use;
     if (readPend) wcscpy_s(f, pend);
-    else _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, use);
+    else _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.%s", dir, use, use == bestPend ? L"pending" : L"txt");
+    // written after the loaded save: a later save of the same clock. This save's list is the newest kept one not after it
+    if (use && !readPend && saveT && ClPageTime(f) > saveT) {
+        ClU64 at = 0;
+        _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.*.kept", dir, use);
+        h = FindFirstFileW(pat, &d);
+        if (h != INVALID_HANDLE_VALUE) {
+            do {
+                wchar_t q[MAX_PATH];
+                _snwprintf_s(q, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
+                const ULONGLONG w = ClPageTime(q);
+                // mutant: ["a kept list is never read", "w <= saveT && w > at", "false"]
+                if (w <= saveT && w > at) at = w, wcscpy_s(f, q);
+            } while (FindNextFileW(h, &d));
+            FindClose(h);
+        }
+    }
     DWORD n = 0;
     DWORD readErr = 0;
     u8* p = use ? ClReadHeld(f, &n, &readErr) : NULL;
@@ -3446,6 +3552,7 @@ static int ClOpenImpl() {
     const int k = p ? ClParse((const char*)p, n, &gid, &tk, &size, &time, src, lots, CL_MAX) : -1;
     // only this save's own list: a fallback manifest (trip, clock gap) brings no history beyond the pages it loads (the seed below)
     if (k >= 0 && gid == g_clGuid && exact) ClHistRead(dir, use, p, n);
+    const bool damaged = use && k < 0 && (!readErr || readErr == ERROR_READ_FAULT);
     free(p);
     const char* why = !use ? "no usable manifest at or before this save's clock time" : k < 0 ? "manifest unreadable" : gid != g_clGuid ? "manifest of another game" : NULL;
     if (why) {
@@ -3453,7 +3560,14 @@ static int ClOpenImpl() {
         ClStaleScan(dir, 0, saveT, true);
         // held or not readable now, not damaged (an empty or short file reads as ERROR_READ_FAULT)
         g_clOwed = readErr && readErr != ERROR_READ_FAULT;
-        return g_clOwed ? -3 : -2;
+        if (g_clOwed || damaged) g_clKeepAll = true;  // its pages are named in it alone
+        if (!damaged) return g_clOwed ? -3 : -2;
+        // damaged: a save goes on and may take the name, so a copy stays for a repair by hand
+        wchar_t copy[MAX_PATH];
+        _snwprintf_s(copy, MAX_PATH, _TRUNCATE, L"%s.damaged", f);
+        // mutant: ["a damaged list is replaced without a copy", "!CopyFileW(f, copy, TRUE) && GetLastError() != ERROR_FILE_EXISTS", "false"]
+        if (!CopyFileW(f, copy, TRUE) && GetLastError() != ERROR_FILE_EXISTS) g_clOwed = true;  // no copy: no list is written
+        return -4;
     }
     bool born = false;  // paged rows read their page files: the world file's plan matters only when a born row is listed
     for (int i = 0; i < k; i++) born = born || !(lots[i].flags & CL_PAGED);

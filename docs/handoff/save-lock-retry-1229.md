@@ -1,35 +1,35 @@
-# Save file locks: retry + unread clouded list (WIP, NOT built, NOT run)
+# Save file locks: retry + unread clouded list (WIP, compiles for Steam, selftest RED, EA not built)
 
-Branch bugfix/save-lock-retry-1229 from 6b0dbd0eb. No build, selftest, registry, PLAN or gate yet.
+Branch bugfix/save-lock-retry-1229. No registry, PLAN or gate yet.
 
-## Step 1, by reading (not measured)
-- Born manifest read fails at load (before this commit): ClOpenImpl returns -2, set empty. SgStaleTell warns "may be
-  missing" per page (only if the .nhd time is known). No full copy. Page files and the old list are kept. The next save
-  writes a 0-lot list (ClManifestPrepare, ledger line); its load is exact, so the lots stay empty with no message.
-  Permanent unless an older save is loaded. The 8 x 25 ms retry does not change this for a lock over 200 ms.
-- Manifest write fails twice (trip): no list for that save; the load falls back to an older list (inexact) and the stale
-  scan restores newer proven pages; player warned (CloudedSaveManifest.cs). Hole, NOT fixed: no list at all yet for the
-  world. Then lo=0 in ClStaleScan, pages are never "proven", nothing is restored (no ledger line: load returns 0).
-- .pending unreadable AND not renamable at load: a later save's load ignores that .pending (other clock). NOT fixed.
-- ClOpen (page package) fails: ClOpenFail gives -8, then -6; row and page stay. No loss.
-- Save guard repair: rc -2 / -8 are retried (RepairRetry). Page-in -8: the row stays, asked again. No loss found.
+## State
+- ad863f78d plus the g_clOwed move compiled; selftest rc 0 on rerun (first run: timing assert p5b-test.h:466, flake).
+- The WIP commit after it compiles (build.cmd, Steam) but selftest fails at clouded-offload-test.h (prunes == 1,
+  pruneDeleted == 2). Likely cause [inferred]: the new sticky g_clKeepAll (set by any failed list read or prune scan) is
+  left set by an earlier test. Reset g_clKeepAll in the tests that provoke it, or in that test's setup.
+- NO new tests written yet for anything below. Nothing is proven.
 
-## Fix in this commit
-- g_clOwed: list not readable at load (any error but ERROR_READ_FAULT) gives -3, a notice, no list write until the next
-  world load, .pending not dropped, re-cloud begin answers -2. A later save's load falls back to the kept list.
-  Damaged (parse failure) lists behave as before.
-- Held retry capped: 40 waits of 25 ms per 10 s window, all calls together (about 1 s, up to 1.25 s with timer
-  granularity; a save or load over 10 s can get a second window). Before: unbounded (per older/keep write).
-- Tests: TestClPend (-3, same and later clock), TestClHeld (total cap). Mutant comments added, not run.
+## Done in code (untested)
+- Unreadable list: -3, no list written, g_clKeepAll (nothing pruned until quit). Damaged list: -4, copy
+  <list>.damaged, saves go on, notice (CloudedBorn.cs). Existing asserts expecting -2 for damaged may need -4.
+- ClKeepOlder: a list that drops a row of the same clock's list keeps it as born.<clock>.<mtime>.kept (counted by the
+  prune); a load whose .nhd is older than born.<clock>.txt reads the newest .kept not after the save.
+- 3a: list write fails: .retry mark per paged row (load proves the page with no list at all) + thread repeats the write.
+  !any path returns g_clSetN instead of 0 when there is no ledger.
+- 3b: a load also takes an earlier born.<t>.pending (not newer than the .nhd).
+- kHeldWindowTries 40 -> 10 (250 ms per 10 s). TestClHeld's "< 2500" and the 60 ms holds must be rechecked.
 
 ## Next
-1. build.cmd (Steam, EA) + build-retail if used; ts3fixes build; fix compile errors. SgNotice is in CloudedBorn.cs
-   CbWorldLoaded right after SgStaleTell.
-2. Selftest with own TMP/TEMP. Show failure without the fix: remove `if (g_clOwed) return g_clPend = 0;`, set
-   kHeldWindowTries to 100000, and for TestClHeld's retry asserts make HeldWait return false.
-   Check other tests that rely on held files succeeding after the 40-wait window is used up.
-3. Forced holds from a second process (C:\ts3wt\save-selftest-flake-1229-hold.py).
-4. 20 runs, 10 under load (loop .cjs, waitfor.ts); selftest-all; docs/1074 or 370 note; PLAN; builds.json.
-5. Old loop at hand-over: 2 runs done, both code 0 (C:\ts3wt\save-selftest-flake-1229-runs\plain\results.txt).
-6. v0.3.7 and preview dev 1f53c0881c: check by git show whether ClOpenImpl has the same -2 path and ClManifestPrepare
-   the 0-lot write.
+1. Fix the red selftest, commit. Build EA: build-retail.cmd with C:\ts3wt\save-lock-retry-1229-build.ps1.
+2. Tests in clouded-test.h TestClPend (lambdas manifest/save/age/lots/rows are there; block dir = write fails; stale tests
+   near line 470 and 884 show how to make real pages): held at load (short, whole session, several saves, older list
+   present or not), same clock save then quit + prune keeps list and pages, fewer lots keeps .kept and the old save loads
+   it, prune deletes nothing after an unreadable list, -3/-4 notice reaches the player (managed: check StyledNotification
+   at world load as SgStaleTell uses it), 3a, 3b. Each must fail without its fix (mutant comments in place; also run
+   against 09f280733 behaviour). Measure the longest hold with GetTickCount around save and load with all files held;
+   ClStaleScan's own 250 ms wait adds to it.
+3. 20 selftest runs, 10 under CPU load; selftest-all; docs note; PLAN; builds.json. ts3fixes (managed) not built.
+4. Check v0.3.7 and preview dev 1f53c0881c for the same -2 path and 0-lot write (git show).
+
+Build helpers: C:\ts3wt\save-lock-retry-1229-build.ps1 <cmd> <out>, -run.ps1 <exe>; logs in save-lock-retry-1229-out\.
+No runs of mine are alive.
