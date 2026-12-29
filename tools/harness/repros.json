@@ -505685,8 +505685,8 @@
      "cmd": "delete_scratch",
      "args": {
       "saves": [
-       "Cleanup-Test-SC-A",
-       "Cleanup-Test-SC-B"
+       "Repro-SC-A",
+       "Repro-SC-B"
       ]
      }
     },
@@ -505871,7 +505871,7 @@
     {
      "cmd": "save_game",
      "args": {
-      "name": "Cleanup-Test-SC-A"
+      "name": "Repro-SC-A"
      },
      "waitS": 5,
      "until": {
@@ -505949,7 +505949,7 @@
     {
      "cmd": "save_game",
      "args": {
-      "name": "Cleanup-Test-SC-B"
+      "name": "Repro-SC-B"
      },
      "waitS": 5,
      "until": {
@@ -505972,7 +505972,7 @@
      "cmd": "load_save",
      "timeoutS": 600,
      "args": {
-      "file": "Cleanup-Test-SC-A.sims3",
+      "file": "Repro-SC-A.sims3",
       "reload": true
      },
      "waitS": 10,
@@ -505985,7 +505985,7 @@
        },
        {
         "path": "load_file",
-        "equals": "Cleanup-Test-SC-A.sims3"
+        "equals": "Repro-SC-A.sims3"
        }
       ],
       "everyS": 5,
@@ -506067,8 +506067,8 @@
      "cmd": "delete_scratch",
      "args": {
       "saves": [
-       "Cleanup-Test-SC-A",
-       "Cleanup-Test-SC-B"
+       "Repro-SC-A",
+       "Repro-SC-B"
       ]
      }
     }
