@@ -4,6 +4,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -15,13 +16,7 @@ function run(src: string, tag: string): boolean {
   writeFileSync(f, src);
   execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/define:SAVEALL_TEST', `/out:${exe}`,
     join(import.meta.dirname, 'SaveCompleteTest.cs'), f], { stdio: tag ? 'ignore' : 'inherit' });
-  // only the test's own failure (exit 1 + its FAIL line) is false; a start failure or crash throws, else it counts as a killed mutant
-  try { const o = execFileSync(exe, [], { encoding: 'utf8', stdio: 'pipe' }); if (!tag) process.stdout.write(o); return true; }
-  catch (e: any) {
-    if (e.status !== 1 || !/^FAIL /m.test(e.stdout)) throw e;
-    if (!tag) process.stdout.write(e.stdout);
-    return false;
-  }
+  return testPasses(exe, tag, 60000);
 }
 
 const sa = readFileSync(join(SRC, 'CloudedSaveAll.cs'), 'utf8').replace(/^ *\/\/ mutant:.*\r?\n/gm, ''); // else a mutant hits the marker line
@@ -132,9 +127,6 @@ const mutants: [string, string, string][] = [
   ['second save doubles lots', 'if (!q.Contains(id)) q.Add(id);', 'q.Add(id);'],
 ];
 let killed = 0;
-for (const [name, from, to] of mutants) {
-  if (sa.split(from).length !== 2) { console.log('FAIL mutation anchor not found exactly once: ' + name); process.exit(1); }
-  if (run(sa.replace(from, to), '-mut')) console.log('FAIL mutant survived: ' + name); else killed++;
-}
+for (const [name, from, to] of mutants) if (isKilled(name, () => run(once(sa, from, to), '-mut'))) killed++;
 if (killed !== mutants.length) process.exit(1);
 console.log(`savecomplete mutations killed ${killed}/${mutants.length}`);
