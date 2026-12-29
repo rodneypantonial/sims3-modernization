@@ -394,3 +394,6 @@ Static review: diff vs `da18840e91` is PLAN.md plus those two comment lines; no 
 Approved: a lot whose objects have an unknown owner may page out; the household's own things are sent back to it and its trash is
 deleted (`cloudedleftovers`, default ON, docs/2016 part 3). With the switch off the older hold stays (unknown counts as household). This moves household objects on purpose; graves, vehicles, plants and
 anything in doubt stay. No new exemption: household-owned things still hold the lot when they cannot be resolved.
+
+## Only household Sims keep a lot (Rodney, 2026-12-28)
+A Sim without a household does not keep a lot loaded. Code (branch `bugfix/cvl-review-fixes-1229`, NOT built as a package, NOT run): behind `cloudedvisitorclear` (default OFF) `RtKeepsLot` asks `CqHousehold` for such a Sim (selected, kin, linked, record, unreadable stay household). Run whatever `cloudedvisitorclear` says: moodlet carry (`FbFadeTake`/`FbFadeBack`) and bed give-back (`DsBeds*`).

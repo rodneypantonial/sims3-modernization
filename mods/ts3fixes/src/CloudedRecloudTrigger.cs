@@ -562,7 +562,15 @@ namespace Ts3Fixes
         {
             int n; if (nodes.TryGetValue(o, out n)) return n;
             Sim s = o as Sim;
-            return nodes[o] = g.Add(s != null && UdPlayer(s));
+            return nodes[o] = g.Add(s != null && RtKeepsLot(s));
+        }
+        // Rodney 12-28: only household Sims keep a lot; a Sim without a household does not (cloudedvisitorclear only).
+        // UdPlayer answers household for it, so CqHousehold is asked (selected, kin, linked, record, unreadable stay household)
+        static bool RtKeepsLot(Sim s)
+        {
+            if (!UdPlayer(s)) return false;
+            try { return s.SimDescription.Household != null || !VcOn() || VcPlayer(s); }
+            catch (Exception) { return true; }
         }
         // links o to everything it hangs on, all levels up; the answer is the nearest vehicle on the way. A level that cannot be read, or more than 8 = household
         static Vehicle RtLinkUp(RecloudTriggerCore.SimGroups g, Dictionary<object, int> nodes, GameObject o)

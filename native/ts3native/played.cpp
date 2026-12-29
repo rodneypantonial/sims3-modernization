@@ -409,6 +409,9 @@ static void PlLine(const char* s) {
     } else if (!strncmp(s, "bedput ", 7)) {
         if (g_plBedNewN >= kPlBedMax) g_plBedOver = true;
         else if (PlBedRow(s + 7, s + strlen(s), g_plBedNew[g_plBedNewN])) g_plBedNewN++;
+    } else if (!strcmp(s, "bedbegin")) {  // a half-sent list from an earlier save is dropped
+        g_plBedNewN = 0;
+        g_plBedOver = false;
     } else if (!strcmp(s, "bedend")) {
         const u64 mark = ClSavedMarkPeek();  // "ownend" comes after this and uses the mark up
         if (mark) {

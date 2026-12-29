@@ -97,7 +97,7 @@ namespace Ts3Fixes
             sDsHeld.Remove(key);
             DsKeep(d, had.Value);
         }
-        static void DsReset() { sDsHeld.Clear(); sDsNoActive = 0; sDs.Clear(); sDsResume.Clear(); sDsBuilds.Late = false; sDsWatch.Clear(); sDsShort.Clear(); sDsBeds.Clear(); sDsBedsRead = false; sDsDeselected = null; sDsReselect = null; sDsWishes.Clear(); DsPetReset(); sDsHhUs = 0; sDsMaking = 0; sDsHhLines = 0; sCn.Reset(GameStates.IsTravelling); DvReset(); HeldReset(); }
+        static void DsReset() { sDsHeld.Clear(); sDsNoActive = 0; sDs.Clear(); sDsResume.Clear(); sDsBuilds.Late = false; sDsWatch.Clear(); sDsShort.Clear(); sDsBeds.Clear(); sDsBedsRead = sDsBedsWhole = false; sDsDeselected = null; sDsReselect = null; sDsWishes.Clear(); DsPetReset(); sDsHhUs = 0; sDsMaking = 0; sDsHhLines = 0; sCn.Reset(GameStates.IsTravelling); DvReset(); HeldReset(); }
 
         // every Sim build of a save goes through DsBuild (UD.SaveBuilds): the late Dispose of a failed body must not unlink the good one
         static readonly UD.SaveBuilds sDsBuilds = new UD.SaveBuilds();

@@ -128,7 +128,7 @@ namespace Ts3Fixes
             if (RtNcShares(s, players)) with = true;
             long at; bool cleared = sVcCleared.TryGetValue(d.SimDescriptionId, out at);
             if (d.Household == null)
-                return Core.AskNoHh(VcOdd(s, carriers) || other, tied || with || act, !TownieUnseen(s, null), VcHolds(s), VcNeeded(s, d),
+                return Core.AskNoHh(VcOdd(s, carriers) || other, tied || with || act, VcPlayer(s) || !TownieUnseenCut(s), VcHolds(s), VcNeeded(s, d),
                     Core.Again(cleared, (CbNowUs() - at) / 1e6));
             bool service = d.IsServicePerson || d.CreatedByService != null, horse = Sims3.Gameplay.PetSystems.WildHorses.IsWildHorse(d);
             bool pool = service || horse || d.IsStray, poolOk = false, holds = false, known = false;
@@ -203,7 +203,7 @@ namespace Ts3Fixes
         }
 
         // ---- beds of Sims without their body whose home lot is out at save time: kept in the per-save file (played.cpp) ----
-        static bool sDsBedsRead;
+        static bool sDsBedsRead, sDsBedsWhole;   // whole: the stored list is in sDsBeds, so a send may replace it
 
         // every switch whose path removes a body (DsBedsOff): unload de-sim and its far take, farsimt4, far scene and group, visitor clear
         static bool DsBedsOn() { return UdOn() || Ft4On() || ScnOn() || ShortcutOn("cloudedvisitorclear"); }
@@ -216,6 +216,8 @@ namespace Ts3Fixes
                 if (!DsBedsOn() && sDsBeds.Count == 0) return;
                 HmLoad();
                 DsBedsRead();   // a save before the first tick must not drop the stored list
+                if (!sDsBedsWhole) return;   // not read (no household yet, or the read threw): the stored list stays
+                DiagLine("played: bedbegin");
                 int n = 0;
                 foreach (DsBedRec r in sDsBeds.Values)
                 {
@@ -243,8 +245,8 @@ namespace Ts3Fixes
             try
             {
                 HmLoad();
-                if (!DiagLine("played: bedsame") || !DiagSend(6, 0)) return;
-                if (DiagLine("played: bedbit 4096") && DiagSend(6, 0)) return;   // an older ts3native leaves the last answer
+                if (!DiagLine("played: bedsame") || !DiagSend(6, 0)) { sDsBedsWhole = true; return; }   // nothing stored for this save
+                if (DiagLine("played: bedbit 4096") && DiagSend(6, 0)) { sDsBedsWhole = true; return; }   // an older ts3native leaves the last answer
                 Dictionary<ulong, DsBedRec> read = new Dictionary<ulong, DsBedRec>();
                 for (int row = 0; row < 512 && DiagLine("played: bedbit " + row) && DiagSend(6, 0); row++)
                 {
@@ -260,6 +262,7 @@ namespace Ts3Fixes
                     r.Parts.Add(new KeyValuePair<ObjectGuid, int>(new ObjectGuid(DsBedWord(row, 1)), (int)DsBedWord(row, 2) - 1));
                 }
                 foreach (KeyValuePair<ulong, DsBedRec> e in read) if (!sDsBeds.ContainsKey(e.Key)) sDsBeds[e.Key] = e.Value;
+                sDsBedsWhole = true;
                 if (read.Count > 0) VcLog("beds read sims=" + read.Count);
             }
             catch (Exception x) { ShortcutLog("desimsave: beds read threw " + x.GetType().Name); }
@@ -428,7 +431,10 @@ namespace Ts3Fixes
             {
                 Sim s = m.Vc[i]; ulong sim = s.SimDescription.SimDescriptionId;
                 SimDescription d = s.SimDescription;
-                if (!ways[i].Remove(s, lot)) { VcKept(lot, s, Core.kExt); break; }
+                bool gone;
+                try { gone = ways[i].Remove(s, lot); }
+                catch (Exception x) { gone = false; VcLog("remove threw " + x.GetType().Name + " sim=" + RcSimName(s)); }   // the ones removed before stay counted below
+                if (!gone) { VcKept(lot, s, Core.kExt); break; }
                 sVcCleared[sim] = CbNowUs(); sVcGone[sim] = new KeyValuePair<SimDescription, Sim>(d, s); n++; sVcTaken++;
                 VcKey("leave lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(s) + " via=" + (ways[i] == sVcFar ? "far" : ways[i] == sVcFade ? "fade" : ways[i] == sVcNoHh ? "nohh-fade" : ways[i] == sVcOs ? "exit" : "other"));
             }
