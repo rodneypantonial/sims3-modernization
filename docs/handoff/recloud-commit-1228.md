@@ -74,3 +74,26 @@ branch's repro recloud-write-probe-sv (tools/harness/repros.json) brought over a
 
 Unchecked: compile (native and script), selftests, that EA's writer reaches mVisited only through the hooked ReferenceHashtable
 methods (inferred; a tokens-used far below the lot's plausible references means a path is missed), no selftest for the counter.
+
+## 2026-12-29: merged d1439b045, sizes queue
+
+- Merged merge/clouding-final-1229 (d1439b045); it already had step 1 (timers) and the sliced walk. Cherry-picked the
+  stage-frame line (93d6e4cdb). Native version 0.36.379-rcm1228, CL_IC_VERSION 22.
+- New queue `tools/harness/queues/recloud-commit-sizes-1229-ea.json` (smoke, then release, new, new, release; repros
+  `recloud-commit-sizes-smoke-sv`, `recloud-commit-sizes-sv`). Lot sizes are from the earlier logs and the holders
+  matrix [inferred until a run prints the counts]. Not dry-run until the builds are registered.
+- Builds expected: `ts3native.asi.recloud-commit-1229-ea169` (+ Steam `ts3native.asi.recloud-commit-1229`),
+  `ts3fixes.package.recloud-commit-1229-ea169` (defaults), `ts3fixes.package.recloud-commit-dec-1229-ea169`
+  (`--on kCloudedRecloudStampDecide`).
+
+### What the code removes (from the design's measured table, not from a run of this code)
+- Only the Sim recheck walk (165-361 ms), and only with `cloudedrecloudstampdecide` on (default off until a shadow run
+  has no miss). The hash that replaces it is not measured. The 1st, 9th, 17th... decided commit still walks.
+- With the switch off the commit step is as in the release build.
+- Left for the 278-object lot, parts of the 1067 ms release figure: before-gates 244, between 89, seed 120, native write
+  223, detach 27 = about 0.7 s plus the hash, in one step. Largest rest: EA's native write (120-342 ms, one pass, no
+  resume point) and the unattributed part before the recheck (36-244 ms; the `recloud-commit:` line now splits it).
+  The 50 ms target is NOT reached. Next: run the queue, read the laps, then the sliced write (docs/12390).
+- No new slice boundary is added, so no new way to leave a half lot. Interrupt coverage is source-order checks
+  (savebarrier, cloudedsliced, playwait, recloud), not a behaviour run.
+- The shadow run (`recloud-stamp-1228-ea.json`, older pins) is still the gate for turning decide on.
