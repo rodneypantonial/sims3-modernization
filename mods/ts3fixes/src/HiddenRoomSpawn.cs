@@ -37,6 +37,12 @@ namespace Ts3Fixes
                 World.OnWorldQuitEventHandler += QsrWorldEvent;
                 World.OnWorldLoadFinishedEventHandler += QsrWorldEvent;
                 World.OnEnterNotInWorldEventHandler += QsrWorldEvent;  // after the teardown: totals on a quit with no next load
+                // the old world is gone: nothing of it can be saved. Not on OnWorldQuit: a mod's handler there may still save
+                World.OnWorldLoadFinishedEventHandler += QsrForgetEvent;
+                World.OnEnterNotInWorldEventHandler += QsrForgetEvent;
+                // every save passes one of EA's two static calls (CloudedBorn.cs hooks the same pair); no guard, no skip
+                sQsrGuarded = Patch(typeof(LoadSaveManager), "SaveGame", new Type[] { typeof(LoadSaveFileInfo), typeof(bool) }, typeof(QsrSaveHook), "SaveGameHook", "SaveGameOrig");
+                sQsrGuarded &= Patch(typeof(LoadSaveManager), "SaveTravel", Type.EmptyTypes, typeof(QsrSaveHook), "SaveTravelHook", "SaveTravelOrig");
             }
             Patch(typeof(Service), "GetPositionNearLotCorners", typeof(HrCornersHook), "CornersHook", "CornersOrig");
             Patch(typeof(Service), "CreateSim", typeof(HrCreateHook), "CreateHook", "CreateOrig");
@@ -86,6 +92,7 @@ namespace Ts3Fixes
         // runs, null = nothing waits; a field that cannot be read throws, which also keeps EA's reset.
         static string QsrSaving()
         {
+            if (!sQsrGuarded) return "noguard";
             object o = typeof(GameStates).GetField("sSingleton", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public).GetValue(null);
             o = QsrField(o, "mInWorldState");
             Array subs = o == null ? null : QsrField(o, "mSubStates") as Array;
@@ -111,7 +118,7 @@ namespace Ts3Fixes
             return m == null || m.CurState == null ? -1 : m.CurStateId;
         }
         static FieldInfo sQsrGame, sQsrMachine;
-        static bool sQsrHooked;
+        static bool sQsrHooked, sQsrGuarded, sQsrPlacing, sQsrUnreadLogged;
         static int sQsrState = -2, sQsrSims, sQsrSkipped, sQsrMs, sQsrAt;
         static string sQsrWhy;
 
@@ -148,6 +155,45 @@ namespace Ts3Fixes
             catch (Exception) { }
         }
 
+        static void QsrForgetEvent(object sender, EventArgs e) { HhAuditCore.QsrForget(); }
+
+        // A save after a skip: EA's placement for the Sims left unplaced, before anything is written. Never refuses the save.
+        static void QsrBeforeSave()
+        {
+            try
+            {
+                int failed;
+                sQsrPlacing = true;
+                int n = HhAuditCore.QsrPlaceLeft(QsrPlaceOne, out failed);
+                if (n + failed > 0) DiagLine("quitsimreset: save after a skip, placed=" + n + " failed=" + failed);
+            }
+            catch (Exception) { }
+            finally { sQsrPlacing = false; }
+        }
+        static void QsrPlaceOne(object sim, bool sendHome)
+        {
+            Sim s = (Sim)sim;
+            if (s.HasBeenDestroyed) return;
+            // EA's callers try again with sendHome after a false answer
+            if (!s.AttemptToPutInSafeLocation(sendHome) && !sendHome) s.AttemptToPutInSafeLocation(true);
+        }
+
+        public class QsrSaveHook
+        {
+            public static uint SaveGameHook(LoadSaveFileInfo info, bool bIsTravelling)
+            {
+                QsrBeforeSave();
+                return SaveGameOrig(info, bIsTravelling);
+            }
+            public static uint SaveGameOrig(LoadSaveFileInfo info, bool bIsTravelling) { return 0; }
+            public static uint SaveTravelHook()
+            {
+                QsrBeforeSave();
+                return SaveTravelOrig();
+            }
+            public static uint SaveTravelOrig() { return 0; }
+        }
+
         public class HrResetHook
         {
             // the switch is named in the hook class so check-live-map.ts maps it (CkLive)
@@ -158,14 +204,19 @@ namespace Ts3Fixes
             {
                 Sim s = (Sim)(object)this;
                 // quitsimreset (every Sim): the world is discarded and no save runs or waits, so the placement search is wasted
-                int state;
-                string why;
-                bool skip = HhAuditCore.QsrSkip(QsrState, QsrOn, QsrSaving, out state, out why);
+                int state = -2;  // -2: not asked (placing before a save)
+                string why = null;
+                bool skip = !sQsrPlacing && HhAuditCore.QsrSkip(QsrState, QsrOn, QsrSaving, out state, out why);
+                if (skip) HhAuditCore.QsrRemember(s, sendHome);
                 int t0 = System.Environment.TickCount;
                 try { return skip || Place(s, sendHome); }
                 finally
                 {
-                    try { if (HhAuditCore.QsrLogs(state)) QsrLog(state, skip, why, System.Environment.TickCount - t0); }
+                    try
+                    {
+                        if (state == -1 && !sQsrUnreadLogged) { sQsrUnreadLogged = true; DiagLine("quitsimreset: game state not read, EA's reset runs, why=" + why); }
+                        if (HhAuditCore.QsrLogs(state)) QsrLog(state, skip, why, System.Environment.TickCount - t0);
+                    }
                     catch (Exception) { }
                 }
             }

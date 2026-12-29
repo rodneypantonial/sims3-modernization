@@ -67,6 +67,15 @@ static class HhAuditTest
         Check(!HhAuditCore.QsrSkip(delegate { return 6; }, delegate { throw new NullReferenceException(); }, delegate { return null; }, out st, out why), "quitsimreset: switch read throws = EA");
         Check(!HhAuditCore.QsrSkip(delegate { return 6; }, delegate { return true; }, delegate { return "upload"; }, out st, out why) && why == "upload", "quitsimreset: save running or waiting = EA");
         Check(!HhAuditCore.QsrSkip(delegate { return 6; }, delegate { return true; }, delegate { throw new NullReferenceException(); }, out st, out why) && why != null, "quitsimreset: save read throws = EA");
+        int failed;
+        string got = "";
+        HhAuditCore.QsrPlace place = delegate(object o, bool h) { if ((string)o == "bad") throw new InvalidOperationException(); got += o + (h ? "+" : "-"); };
+        HhAuditCore.QsrForget();
+        HhAuditCore.QsrRemember("a", false); HhAuditCore.QsrRemember("bad", false); HhAuditCore.QsrRemember("b", true);
+        Check(HhAuditCore.QsrPlaceLeft(place, out failed) == 2 && failed == 1 && got == "a-b+", "quitsimreset: a save places every skipped Sim, one failure does not stop it");
+        Check(HhAuditCore.QsrPlaceLeft(place, out failed) == 0 && failed == 0 && got == "a-b+", "quitsimreset: each Sim once");
+        HhAuditCore.QsrRemember("c", false); HhAuditCore.QsrForget();
+        Check(HhAuditCore.QsrPlaceLeft(place, out failed) == 0 && got == "a-b+", "quitsimreset: the old world's Sims are forgotten");
         Check(HhAuditCore.QsrBlock(false, 0, null, "", false) == null, "quitsimreset: nothing waits");
         Check(HhAuditCore.QsrBlock(true, 0, null, null, false) == "saveflag", "quitsimreset: save flag");
         Check(HhAuditCore.QsrBlock(false, 2, null, null, false) == "tasks:2", "quitsimreset: pending task");

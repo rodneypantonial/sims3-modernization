@@ -10,6 +10,10 @@
 // mutant: ["quitsimreset ignores the Passport forced name","!string.IsNullOrEmpty(forced) ||",""]
 // mutant: ["quitsimreset ignores the live forced name","|| !string.IsNullOrEmpty(liveForced)",""]
 // mutant: ["quitsimreset ignores a Passport upload","if (upload) return","if (false) return"]
+// mutant: ["quitsimreset save places nothing","try { place(sims[i], home[i]); placed++; }","try { placed++; }"]
+// mutant: ["quitsimreset places a Sim twice","            QsrForget();\n            int placed","            int placed"]
+// mutant: ["quitsimreset keeps the old world's Sims","sQsrLeft.Clear(); sQsrHome.Clear();",""]
+// mutant: ["quitsimreset loses sendHome","place(sims[i], home[i])","place(sims[i], false)"]
 // mutant: ["quitsimreset logs live play","return state >= 5 && state <= 13;","return state >= 4 && state <= 13;"]
 // mutant: ["quitsimreset skips on a throw","\"error:\" + e.GetType().Name; return false;","\"error:\" + e.GetType().Name; return true;"]
 import { execFileSync, CSC } from '../csc-shim.ts';

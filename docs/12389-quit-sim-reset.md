@@ -21,7 +21,7 @@ State requests are deferred (`SetNextState`).
 `tools/selftest/hhaudit` (exact states, throw = EA, 3 mutant markers). Queue `quit-sim-reset-1228.json` (12 jobs: smoke, 3 off/on reload pairs = state 7, main-menu pair = 5, save-and-quit pair = 6, travel). Run 2026-12-28: 6 of the first 8 jobs PASS (smoke, one off/on pair, main-menu pair, save-and-quit off), save-and-quit on was hollow (no line), travel failed on `savefail_ours` (not from `quitsimreset`). Rerun `quit-sim-reset-1228-rerun1-1228.json` (save-and-quit pair, `quit_game reset_sim`) not run. The reload and menu checks need the `final` totals line; the rerun's state-6 checks take any line of that state, since only a later world event writes `final`. The freeze is random (2.0 to 73.7 s at equal settings): judge by skipped count and the missing route burst, not by quit time.
 
 ## Static review and pre-mortem
-- A Sim left unplaced is in a world that is thrown away. Risk: a mod saves from a world-quit handler: it would save unplaced Sims (switch off by default).
+- A Sim left unplaced is in a world that is thrown away. A save that still happens places it first (section at the end).
 - `AttemptToPutInSafeLocation` returning true only skips EA's second `sendHome` try (`Sim` reset, `Urnstone`).
 - The state may still be 4 when the resets run: the log shows it, and the fix then does nothing.
 
@@ -51,9 +51,9 @@ EA evidence so far (queue `quit-sim-reset-ea-1228`, 2026-12-28): the off arm log
 - Queue: `logRequire` asks for 5 state-7 `final why=off` lines, so a wrong arm, a skipped Sim or a missing quit cannot pass. `mods/` has no change after 5606396dd, the commit in the agent package's `builds.json` row, and the package on disk has that row's sha256.
 
 ## Open follow-ups
-- A failed or unreadable state read keeps EA's reset but is never logged: `state` stays -1 and `QsrLogs` drops the line (`HrResetHook.PutHook` in `HiddenRoomSpawn.cs`).
+- Closed 2026-12-30: a failed state read is logged once per session.
 - `UIManager.TaskCount > 0` also counts EA's own quit tasks, so the skip may never happen on the quit path (`QsrSaving`). Not measured for state 6.
-- Known risk kept: a save first requested after a skip (by a mod or a late request) would save unplaced Sims (`PutHook`).
+- Closed 2026-12-30: a save first requested after a skip places the skipped Sims first (section at the end).
 
 ## Safety queue `quit-sim-reset-ea-safety-1229` (EA 1.69, 2026-12-29, NOT RUN)
 - Save and quit, off and on (state 6, one forced reset): the rerun1 pair on the EA pins, new save names `QsrQuit1229Off` / `QsrQuit1229On` (rerun1 reused `V035Final3-smoke`, an existing scratch save).
@@ -100,3 +100,28 @@ Queue `quit-reload-join-1229-reload-ea-rerun3-1230` replaces `-reload-ea` and `-
 | The `task=true` wait is reset by the compaction reload | the save is judged by the disk check and the compaction lines, not by the call's answer |
 
 Static review (diff from adb8d8875): one code file under `mods/`, `ControlHandlers.cs` in the test agent (`save_game` gets `task`, default false, so other callers keep the synchronous save). The rest is queues, repros, the agent build row and docs. No change in the fixes mod or the ASI.
+
+## A save after a skip places the skipped Sims first (2026-12-30, NOT RUN)
+Follow-up of a rule review. A skipped Sim is remembered (with `sendHome`). `QsrSaveHook` on `LoadSaveManager.SaveGame` and `SaveTravel` (the two static calls every save passes, as `CloudedBorn.cs` uses) runs EA's own placement for them before anything is written, retrying with `sendHome` like EA's callers. It never refuses a save; one Sim that throws does not stop the rest. If either patch fails, nothing is skipped (`why=noguard`). The list is cleared at load finished and `OnEnterNotInWorld`, not at world quit, so a mod's quit handler that saves is covered. A quit without such a save costs nothing. Household: the placement only restores what EA would have written, for every Sim (household included, as `hiddenroomspawn` does since docs/289). A failed state read is logged once per session. Switch default ON, as in `merge/clouding-final-1229`.
+
+### Save paths after a skip (EA 1.69 IL, read 2026-12-30)
+| Path | Save before state 5/6/7 request | Can a save follow a skip |
+|---|---|---|
+| Quit to Windows (`TransitionToGameStateQuitTask` to `PromptedQuit`), state 6 | yes, synchronous [verified] | no EA save |
+| Save and quit (`QuitToWindowsAndSave`), state 6 | yes, `SaveGame(true)` must return true [verified] | no |
+| `QuitToWindowsNoCheck`, explorer quit, app quit | no save or the quit task above [verified] | no EA save |
+| Main menu (`ExitToMainMenu`, `...NoCancelLogout`), state 5 | yes, synchronous; `NoCheck` and `ServiceSituation` cleanup save nothing [verified] | no EA save |
+| Reload (`ReloadLastWorld`), state 7 | no save [verified] | no |
+| Travel, move, Edit Town (8 to 13) | state 5/6/7 is never requested: `GotoState` sites with 5, 6, 7 are only the ones above [verified] | nothing is skipped |
+| Queued `SaveGameTask`, `SaveWhenModalExits` requeue, Passport upload | `QsrSaving` keeps EA's reset [verified] | covered |
+| Our save barrier (`DisposeSpread.cs`), held quit, moving-save redo (`CloudedTravelHold.cs`) | save, then quit; a hung save dropped at the 10 min ceiling is not proven gone [inferred] | covered by the guard |
+| World-quit handlers (ours: none saves [inferred from the `OnWorldQuit` handler list, not every body]; mods': unknown) | runs during or after the teardown | covered by the guard |
+
+### Pre-mortem
+- A mod saves from a quit handler after many skips: the save then pays the full placement time (the old freeze), once.
+- The placement runs inside a half torn down world: a Sim may throw (`failed=` in the log) and is saved as the skip left it.
+- The extra hook frame is in the saving task's stack like the other save hooks; a save of this build loaded in game is NOT TESTED.
+- A save that writes without these two calls (a native plugin) is not covered.
+
+### Static review
+Read the diff: the guard only acts with a non-empty list, which only a skip fills; the replay cannot skip again (`sQsrPlacing`); no own-class local in `QsrSaveHook`. Mutants in `tools/selftest/hhaudit/run.ts`.

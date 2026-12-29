@@ -1474,7 +1474,7 @@ Stale-list load and record-skip save check (`docs/handoff/native-stale-review-12
 NRaas Traveler trips page clouded lots in too; warnings only, no refusal (docs/1001 section 11). A town move is never cancelled either: it waits for another save, then goes on unsaved with a notice (11.1). Builds `ts3fixes.package.trip-hold-port-1228[-ea169]`, queue `trip-hold-port-1228` (unpinned asi, ini, agent). 2026-12-28: selftests and both builds pass on the review fixes; newer builds `-1228b[-ea169]`, repin the queue before a run. Next: pin and run; a Traveler trip job is missing.
 
 ## Lane quit-sim-reset-1228 (2026-12-28): world-quit freeze fix, not run
-Known issue: a world quit or reload can freeze for up to 73.7 s (Sim placement searches in a discarded world, random). Switch `quitsimreset` (default off), docs/12389, queue `quit-sim-reset-1228` (not run). Build `quit-sim-reset-1228c-steam167` (also no skip while a one-shot task is pending). Next: gate, mutants at the fold, game proof; default ON only after it. State: `docs/handoff/quit-sim-reset-1228.md`.
+Known issue (fixed in the release build): a world quit or reload can freeze for up to 73.7 s (Sim placement searches in a discarded world, random). Switch `quitsimreset` (docs/12389) is ON in the release build; proven on EA for quit and reload (chain139). Release condition: the Steam runs savequit-on, travel-off, travel-on must PASS. A save after a skip places the skipped Sims first (2026-12-30, not run).
 ## Lane syncroute-caller-1227 (2026-12-28): sync burst caller log built, not run
 
 Diagnostic for the silent smoke jobs: full script stack of long sync route searches. Next: gate, then the chain.
