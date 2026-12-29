@@ -507056,5 +507056,159 @@
       }
     ],
     "expect": "travel_state after the in-world reload names France; a Bridgeport answer = fault not reproduced"
+  },
+  {
+    "id": "bp-reload-world-compaction-1229",
+    "bug": "docs/204 §12: Compaction after a trip and a save at home must reload through the main menu and open the home world",
+    "fix": "ts3fixes Compaction.cs: reload only through the main menu",
+    "save": "Baseline-BP-Spring",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
+        "note": "home world before the trip"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household"
+        },
+        "waitS": 2,
+        "note": "a tired Sim drops the queued trip"
+      },
+      {
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "world quit + load: every table reset"
+      },
+      {
+        "cmd": "travel_home",
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "back to Bridgeport: tables as after the first load, not the sum"
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
+        "note": "home again"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "note": "welcome dialogs after a world load would block the save"
+      },
+      {
+        "cmd": "time",
+        "waitS": 75,
+        "note": "the welcome dialog has come and gone"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-Compaction1229"
+        },
+        "waitS": 15,
+        "note": "a scratch save at home; ThresholdMB 4000 makes it compact at once"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "patches",
+          "show": "compaction_",
+          "all": [
+            {
+              "path": "compaction_restored",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 600,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "compaction:"
+            },
+            "maxS": 450
+          }
+        },
+        "note": "save + main menu + load + restore; no menu = FAIL after maxS",
+        "optional": true
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-Compaction1229.sims3"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        },
+        "note": "back in live mode on the compacted file"
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
+        "note": "the compaction reload opened the home world"
+      }
+    ],
+    "expect": "log 'compaction: begin #1 (main menu route)', done #1, restored; travel_state after it names Bridgeport"
   }
 ]
