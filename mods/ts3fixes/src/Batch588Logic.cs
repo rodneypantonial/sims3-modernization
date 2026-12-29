@@ -1106,6 +1106,13 @@ namespace Ts3Fixes
                     CleanupOrig();
                     return;
                 }
+                HdClean();
+            }
+
+            // Not in CleanupHook: that frame calls the game method, so it must hold no local of our own class (waitinglocals).
+            // Nothing here may sleep.
+            static void HdClean()
+            {
                 List<Household> all = Household.sHouseholdList;
                 HdTown town = new HdTown();
                 town.ReadPlayed(all);
