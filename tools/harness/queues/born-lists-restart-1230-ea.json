@@ -244,15 +244,6 @@
     "ts3fixes: farsimt4: golive sim=Susan Wainwright kind=3 wakes=1 held=36min onscreen=False cam=577m household=570m rfar=300m"
    ]
   },
-  "recloud tolerated lot=0x[0-9A-F]{16} ponds-liquid=1 extreme-cold=0 fx=[1-9]": {
-   "match": [
-    "ts3fixes: recloud tolerated lot=0x7D6F001A00D62480 ponds-liquid=1 extreme-cold=0 fx=24 [FishingSpawner6x12]"
-   ],
-   "noMatch": [
-    "ts3fixes: recloud tolerated lot=0x7D6F001A00D62480 ponds-liquid=0 extreme-cold=1 fx=24 [FishingSpawner6x12]",
-    "ts3fixes: recloud tolerated lot=0x7D6F001A00D62480 ponds-liquid=1 extreme-cold=0 fx=0 []"
-   ]
-  },
   "recloud out lot=0x08F3005501B73BF0 objects=[1-9]": {
    "match": [
     "ts3fixes: recloud: recloud out lot=0x08F3005501B73BF0 objects=412 "
@@ -338,8 +329,7 @@
     "festival-kick lot=0x[0-9A-F]{16} deferred dropped": 0,
     "festival-kick lot=0x[0-9A-F]{16} deferred yielding=0": 0,
     "festival deferred kick threw": 0,
-    "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0,
-    "recloud tolerated lot=0x[0-9A-F]{16} ponds-liquid=1 extreme-cold=0 fx=[1-9]": 0
+    "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0
    },
    "stopQueueOnFail": true
   },
@@ -392,8 +382,7 @@
     "festival-kick lot=0x[0-9A-F]{16} deferred dropped": 0,
     "festival-kick lot=0x[0-9A-F]{16} deferred yielding=0": 0,
     "festival deferred kick threw": 0,
-    "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0,
-    "recloud tolerated lot=0x[0-9A-F]{16} ponds-liquid=1 extreme-cold=0 fx=[1-9]": 0
+    "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0
    }
   },
   {
@@ -444,7 +433,6 @@
     "festival-kick lot=0x[0-9A-F]{16} deferred yielding=0": 0,
     "festival deferred kick threw": 0,
     "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0,
-    "recloud tolerated lot=0x[0-9A-F]{16} ponds-liquid=1 extreme-cold=0 fx=[1-9]": 0,
     "ensure-held .* via=none": 0
    }
   },
@@ -495,8 +483,7 @@
     "festival-kick lot=0x[0-9A-F]{16} deferred dropped": 0,
     "festival-kick lot=0x[0-9A-F]{16} deferred yielding=0": 0,
     "festival deferred kick threw": 0,
-    "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0,
-    "recloud tolerated lot=0x[0-9A-F]{16} ponds-liquid=1 extreme-cold=0 fx=[1-9]": 0
+    "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0
    }
   },
   {
@@ -548,7 +535,6 @@
     "festival-kick lot=0x[0-9A-F]{16} deferred yielding=0": 0,
     "festival deferred kick threw": 0,
     "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0,
-    "recloud tolerated lot=0x[0-9A-F]{16} ponds-liquid=1 extreme-cold=0 fx=[1-9]": 0,
     "ensure-held .* via=none": 0
    }
   },
@@ -601,8 +587,7 @@
     "festival-kick lot=0x[0-9A-F]{16} deferred dropped": 0,
     "festival-kick lot=0x[0-9A-F]{16} deferred yielding=0": 0,
     "festival deferred kick threw": 0,
-    "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0,
-    "recloud tolerated lot=0x[0-9A-F]{16} ponds-liquid=1 extreme-cold=0 fx=[1-9]": 0
+    "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0
    }
   },
   {
@@ -652,8 +637,7 @@
     "festival-kick lot=0x[0-9A-F]{16} deferred dropped": 0,
     "festival-kick lot=0x[0-9A-F]{16} deferred yielding=0": 0,
     "festival deferred kick threw": 0,
-    "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0,
-    "recloud tolerated lot=0x[0-9A-F]{16} ponds-liquid=1 extreme-cold=0 fx=[1-9]": 0
+    "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0
    }
   },
   {
@@ -703,8 +687,7 @@
     "festival-kick lot=0x[0-9A-F]{16} deferred dropped": 0,
     "festival-kick lot=0x[0-9A-F]{16} deferred yielding=0": 0,
     "festival deferred kick threw": 0,
-    "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0,
-    "recloud tolerated lot=0x[0-9A-F]{16} ponds-liquid=1 extreme-cold=0 fx=[1-9]": 0
+    "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0
    }
   },
   {
@@ -755,8 +738,39 @@
     "festival-kick lot=0x[0-9A-F]{16} deferred dropped": 0,
     "festival-kick lot=0x[0-9A-F]{16} deferred yielding=0": 0,
     "festival deferred kick threw": 0,
-    "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0,
-    "recloud tolerated lot=0x[0-9A-F]{16} ponds-liquid=1 extreme-cold=0 fx=[1-9]": 0
+    "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0
+   }
+  },
+  {
+   "id": "fix-savematrix",
+   "note": "[est 12 min] save matrix in release mode on Baseline-BP-Spring with the fix build (the diff touches the save path). Pass: every case passes, 0 crashes, no new script error.",
+   "asi": "game-copy/ts3native.asi.born-lists-restart-1230-ea169",
+   "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.born-lists-restart-1230-ea169",
+   "pinReason": "born-lists-restart-1230: fix arm built from bugfix/born-lists-restart-1230; control = 7179e1350c (stereo-keep lane).",
+   "releaseDefaults": true,
+   "agentArm": "sim_gone_load",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "save": "Baseline-BP-Spring",
+   "run": {
+    "matrix": []
+   },
+   "saveMatrix": {
+    "fixes": "shipped"
+   },
+   "timeoutMin": 90,
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+    "^ts3native 0\\.36\\.379-clrel1228 ": 1
+   },
+   "logForbid": {
+    "^FAIL\\b": 0,
+    "clouded: native fault": 0,
+    "clouded: fault in": 0,
+    "[/]Users[/][^<]": 0
    }
   }
  ]

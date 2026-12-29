@@ -99,3 +99,9 @@ The stored script-less count is reused in later sessions without comparing mods 
 - Queue: 9 jobs (smoke, then fix born/deferred, control born/deferred), about 92 min (estimate). Born-row jobs Born=1 SaveLoad=0, deferred Born=1 SaveLoad=1 (shipped ini: both 1), read back by logRequire. Dry run: 9 of 9, reach 0 errors; WARNs: preflight forbid `recloud tolerated` and step-5 reflect_call without until in the two born save jobs.
 - Deferred jobs use lot 0x08F3005501B73BF0; if it is not deferred or has no script-less object they read HOLLOW. Whether it is defer-listable is not verified: then pick another lot.
 - Left: suites waitinglocals, hookbodies, oldframes, savebarrier; fix ledger, PLAN.md, docs/51, design doc (pre-mortem, static review), index line, gameplay-preconditions row, test-audit base 7179e1350c; selftest-all and gate.
+
+## 2026-12-30 (gate papers agent)
+- Queue: `recloud tolerated` forbid removed (that line is written only by code on unfolded branches, e.g. 8ae2336750, not by this build); until-wait added to step 5 of `born-lists-restart-save-fix` / `-ctl`; `fix-savematrix` job added (the diff touches the save path). Dry run 0 warn 0 fail; test-audit `--at gate --base 7179e1350c` exit 0.
+- Added: docs/12395, fix-ledger row, PLAN line, index line, docs/51 entries. No new agent command, so no preconditions row.
+- Suites: waitinglocals green. hookbodies FAILs on `CbVenueTypeHook.UpdateHook` against v0.3.5 and v0.3.7: from base (4db2e532ad; CloudedVenueType.cs not in this branch's diff). oldframes, savebarrier, bornensure: see the gate starter.
+- Not done: selftest-all and gate.
