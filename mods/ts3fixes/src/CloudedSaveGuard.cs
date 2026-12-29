@@ -202,7 +202,7 @@ using Sims3.SimIFace;
 // mutant: ["the native copy is not told to refuse", "CloudedIc.Carry(12, strict ? 1u : 0u, 0)", "CloudedIc.Carry(12, 0, 0)"]
 // mutant: ["no old file of the name counts as a copy", "if (res == 1 && name", "if ((res == 1 || res == 2) && name"]
 // mutant: ["a write with no save name marks the copy", "res == 1 && name != \"||\"", "res == 1"]
-// mutant: ["a failed copy is silent", "if (warned && (armed == 1 ||", "if (false && (armed == 1 ||"]
+// mutant: ["a failed copy is silent", "if (warned && !urnOnly &&", "if (false && !urnOnly &&"]
 // mutant: ["no scripts: refused at every save", "if (!r) sSgKeepNoScript.Add(id);\n            return r;", "return true;"]
 // mutant: ["no scripts: counted as out", "ids.FindAll(o => !sSgNoScript.ContainsKey(o))", "new List<ulong>(ids)"]
 // mutant: ["no scripts: never refused", "foreach (ulong id in sSgNoScript.Keys) r |= SgNoScriptRefuse(", "foreach (ulong id in sSgNoScript.Keys) SgNoScriptRefuse("]
@@ -273,7 +273,7 @@ namespace Ts3Fixes
             foreach (SgEntry e in sSgShort) if (e.Id == id) e.Kept += name;
         }
         public delegate uint SgWriteFn();
-        static void SgShortReset() { sSgUnsure.Clear(); sSgRepair.Clear(); sSgNoOlderTold.Clear(); sSgOlderTold.Clear(); sSgRepairHeld.Clear(); sSgRepairWait.Clear(); sSgRepairTries.Clear(); sSgRepairWaits.Clear(); sSgRepairDue.Clear(); sSgRepairDueWait.Clear(); sSgRepairTold.Clear(); sSgRepairLocked.Clear(); sSgFromOlder.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sFsAccepted.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
+        static void SgShortReset() { sSgUnsure.Clear(); sSgRepair.Clear(); sSgNoOlderTold.Clear(); sSgOlderTold.Clear(); sSgRepairHeld.Clear(); sSgRepairWait.Clear(); sSgRepairTries.Clear(); sSgRepairWaits.Clear(); sSgRepairDue.Clear(); sSgRepairDueWait.Clear(); sSgRepairTold.Clear(); sSgRepairLocked.Clear(); sSgFromOlder.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sFsAccepted.Clear(); sSgTripTold = false; sSgUrnTold.Clear(); sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
 
         // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
         // file that has them whole. Also when their row has ended. Nothing brings their scripts back before the world is loaded again, so
@@ -1202,7 +1202,7 @@ namespace Ts3Fixes
         // whole (savewrite.cpp SwKeepCopy, armed for this save only), then EA writes. A travel save too: it writes only the working copy, but
         // the next save after the trip writes that over the save file with no guard list left. The travel hold writes nothing: no copy.
         // No copy possible (old native, save hooks off): a save EA can refuse with lots out, short or without scripts is refused at every
-        // try; urns and checks that threw refuse once and told, the next one goes on with a warning.
+        // try; checks that threw refuse once and told, the next one goes on with a warning; urns alone never refuse.
         // A copy that FAILS (disk full): native fails the info step before EA's write, the old save stays whole, and the next save copies it
         // again. Every save EA can refuse, whatever RecordSkip is; a travel save and a town move that EA cannot stop are written and warned.
         static uint SgKeepWrite(bool travel, string kind, SgWriteFn ea)
@@ -1249,8 +1249,8 @@ namespace Ts3Fixes
             {
                 uint r = ea();
                 if (r == 0 && kind != CloudedSaveGuardCore.kHold && CbLive()) SgOutWarn(ou, earlier);
-                // mutant: ["a later save without the urn is silent", "if (r == 0 && urnOnly) SgSay", "if (false) SgSay"]
-                if (r == 0 && urnOnly) SgSay(CloudedSaveGuardCore.UrnNotice(urns, sSgNoCopy.ContainsKey(name) ? CloudedSaveGuardCore.kUrnNoCopy : CloudedSaveGuardCore.kUrnEarlier, urnSave, travel));
+                // mutant: ["a later save without the urn is silent", "if (r == 0 && urnOnly) SgSayUrn", "if (false) SgSayUrn"]
+                if (r == 0 && urnOnly) SgSayUrn(name, urns, sSgBackupKept.ContainsKey(name) ? CloudedSaveGuardCore.kUrnKeptBackup : sSgNoCopy.ContainsKey(name) ? CloudedSaveGuardCore.kUrnNotTried : CloudedSaveGuardCore.kUrnEarlier, urnSave, travel, "");
                 bool here;   // a whole save over the name in the same world: its file misses nothing again
                 if (r == 0 && !travel && kind != CloudedSaveGuardCore.kHold && CbLive() && whole && sSgNoCopy.TryGetValue(name, out here) && here) sSgNoCopy.Remove(name);
                 return r;
@@ -1270,7 +1270,21 @@ namespace Ts3Fixes
             try { if (!travel || CloudedIc.KeepFrom(SgTripSave()) == 1) armed = CloudedIc.Carry(12, strict ? 1u : 0u, 0); } catch (Exception x) { SgThrew(0, "keep arm", x); }
             bool damaged = (ouNew.Count > 0 || sh.Count > 0 || ns.Count > t) && refusable && (armed != 1 || sSgNoRun || !SgStrictNative());
             // no refusal possible: a full copy made here and now where the armed one cannot be relied on; without one the save is still written
-            bool now = false;
+            bool now = false, copyFailed = false;
+            // urn only, over a save: room for EA's write (op 27, which also notes the old file for op 28). 2 = no room: EA deletes
+            // .backup and then the old save before it copies, so a full disk could leave neither. That save is left alone
+            bool urnRisk = urnOnly && !travel && us.Count > 0, fromBefore = !sSgNoCopy.ContainsKey(name);   // the old file still holds the urn
+            // mutant: ["a full disk is written over", "if (urnRisk && SgUrnOp(27) == 2 && refusable && allowed)", "if (urnRisk && SgUrnOp(27) == 0)"]
+            if (urnRisk && SgUrnOp(27) == 2 && refusable && allowed)
+            {
+                SgDisarm();
+                PatchCounters()[9581]++;
+                string fl = "save-guard: no room to write over the save, written under a new name kind=" + kind + " urns=" + us.Count;
+                ShortcutLog(fl); DiagLine(fl);
+                SgSayUrn(name, urns, CloudedSaveGuardCore.kUrnNoRoom, urnSave, travel, "");
+                SaveRun.Cur.sSgKeepOld = true;   // SaveHook writes under a new name
+                return 11;
+            }
             // mutant: ["no separate save: a possible copy is not tried", "if (!strict && (damaged", "if (false && (damaged"]
             if (!strict && (damaged || CloudedSaveGuardCore.UnarmedRefuses(refusable, armed, kind)))
             {
@@ -1278,10 +1292,11 @@ namespace Ts3Fixes
                 // mutant: ["a failed copy counts as made", "if (c == 1 || c == 2)", "if (c != 0)"]
                 try { if (sSgName.Length > 0 && CloudedIc.KeepFrom(sSgName + ".sims3") == 1) c = CloudedIc.Carry(19, 0, 0); } catch (Exception x) { SgThrew(0, "copy now", x); }
                 if (c == 1 || c == 2) { SgDisarm(); now = true; armed = 1; res = c; }
+                copyFailed = c == -1;
                 damaged = false;   // written either way; KeepNotice, OutWritten and kKeepFailed below warn
             }
             // lots out, short or without scripts: no copy, no save, at every try (Rodney 2026-12-24); what EA cannot stop is written and warned.
-            // Checks that threw (t) are refused once only, below; urns (us) alone never
+            // Checks that threw (t) are refused once only, below; urns (us) alone are never refused (no room: a new name, above)
             // armed is not enough: an older native ignores strict. Native does not arm over a displaced save hook; sSgNoRun is the net behind that
             if (damaged)
             {
@@ -1333,8 +1348,20 @@ namespace Ts3Fixes
             if ((res == 1 || res == 2) && !now) sSgNoRun = false;   // copied, or no old file to copy: our hook ran
             if (w == 0 && res != 1 && (!held || SaveRun.Cur.sSgNewName) && name != "||") sSgNoCopy[name] = true;   // held: the helper copied it
             if (w == 0) SgOutWarn(ou, ouNew.Count == 0 ? earlier : late ? CloudedSaveGuardCore.kOutCopiedLate : res == 1 ? CloudedSaveGuardCore.kOutCopied : res == 2 ? CloudedSaveGuardCore.kOutNoOld : CloudedSaveGuardCore.kOutNone);
+            if (res == -1) copyFailed = true; else if (res == 1 || res == 2) copyFailed = false;
+            // no copy: only .backup still holds the urn, and the next save replaces it. Kept under a .keep name, once per save name
+            bool kept = false;
+            // mutant: ["the last file with the urn is not kept", "kept = SgUrnOp(28) == 1;", "kept = false;"]
+            // mutant: ["a file without the urn is kept as a copy", "&& copyFailed && fromBefore &&", "&& copyFailed &&"]
+            if (w == 0 && urnRisk && copyFailed && fromBefore && !sSgBackupKept.ContainsKey(name))
+            {
+                kept = SgUrnOp(28) == 1;
+                if (kept) sSgBackupKept[name] = true;
+                string bl = "save-guard: " + (kept ? "the save from before kept as .keep-" : "WARNING .backup could not be kept as .keep-");
+                ShortcutLog(bl); DiagLine(bl);
+            }
             // mutant: ["a failed urn copy is told as made", "armed == 1 && res == 1 ?", "armed == 1 ?"]
-            if (w == 0 && urnOnly) SgSay(CloudedSaveGuardCore.UrnNotice(urns, armed == 1 && res == 1 ? CloudedSaveGuardCore.kUrnCopied : armed == 1 && res == 2 ? CloudedSaveGuardCore.kUrnNoOld : CloudedSaveGuardCore.kUrnNoCopy, urnSave, travel) + (res == 1 && late ? " " + CloudedSaveGuardCore.kEarlierNoCopy : ""));
+            if (w == 0 && urnOnly) SgSayUrn(name, urns, armed == 1 && res == 1 ? CloudedSaveGuardCore.kUrnCopied : armed == 1 && res == 2 ? CloudedSaveGuardCore.kUrnNoOld : kept ? CloudedSaveGuardCore.kUrnKeptBackup : copyFailed ? CloudedSaveGuardCore.kUrnNoCopy : CloudedSaveGuardCore.kUrnNotTried, urnSave, travel, res == 1 && late ? " " + CloudedSaveGuardCore.kEarlierNoCopy : "");
             // only a real copy counts (res 1): none made, or no old file of this name (2), and the next save of the name copies
             if (res == 1 && name != "||")
             {
@@ -1344,6 +1371,23 @@ namespace Ts3Fixes
                 foreach (ulong id in us) { sBuKept.TryGetValue(id, out m); sBuKept[id] = m + name; }
             }
             return w;
+        }
+
+        // the urn notice: once per save name, again only when it gets worse (a copy, then none)
+        static readonly Dictionary<string, bool> sSgUrnTold = new Dictionary<string, bool>();   // value = "no copy" was said
+        static readonly Dictionary<string, bool> sSgBackupKept = new Dictionary<string, bool>();   // the files stay over a world quit
+        static void SgSayUrn(string name, int urns, int state, string save, bool travel, string tail)
+        {
+            bool worse = state == CloudedSaveGuardCore.kUrnNoCopy || state == CloudedSaveGuardCore.kUrnNotTried || state == CloudedSaveGuardCore.kUrnNoRoom, said;
+            // mutant: ["the urn notice repeats at every save", "if (sSgUrnTold.TryGetValue(name, out said) && (said || !worse)) return;", ";"]
+            // mutant: ["a worse state is silent", "&& (said || !worse)) return;", ") return;"]
+            if (sSgUrnTold.TryGetValue(name, out said) && (said || !worse)) return;
+            sSgUrnTold[name] = worse;
+            SgSay(CloudedSaveGuardCore.UrnNotice(urns, state, save, travel) + tail);
+        }
+        static int SgUrnOp(int op)
+        {
+            try { return sSgName.Length > 0 && CloudedIc.KeepFrom(sSgName + ".sims3") == 1 ? CloudedIc.Carry(op, 0, 0) : 0; } catch (Exception x) { SgThrew(0, "urn save op", x); return 0; }
         }
 
         static bool sSgNoRun;   // a copy was armed and the write never reached it; for the whole process

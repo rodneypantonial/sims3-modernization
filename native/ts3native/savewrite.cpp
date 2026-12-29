@@ -631,6 +631,67 @@ static int SwKeepNow(const wchar_t* root, bool move = false) {
     g_swKeepName[0] = 0;
     return r;
 }
+// Ops 27/28: a save written without a grave urn (ts3fixes SgKeepWrite), over <user>\Saves\<the name KeepFrom gave>.
+static unsigned long long g_swOldSig;             // the old save as op 27 saw it, 0 = none
+static unsigned long long g_swFreeTest = ~0ull;  // selftest: the free space op 27 sees
+// names, sizes and write times of every file (CopyFileW keeps the time, so a copy of a folder has the folder's sum)
+static unsigned long long SwSig(const wchar_t* dir) {
+    wchar_t pat[MAX_PATH], sub[MAX_PATH];
+    if (!PathFmt(pat, L"%s\\*", dir)) return 0;
+    WIN32_FIND_DATAW d;
+    HANDLE h = FindFirstFileW(pat, &d);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    unsigned long long n = 0;
+    do {
+        if (!wcscmp(d.cFileName, L".") || !wcscmp(d.cFileName, L"..")) continue;
+        unsigned long long x = 1469598103934665603ull;
+        for (const wchar_t* c = d.cFileName; *c; c++) x = (x ^ towlower(*c)) * 1099511628211ull;
+        if (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) x ^= PathFmt(sub, L"%s\\%s", dir, d.cFileName) ? SwSig(sub) : 0;
+        else {
+            x = (x ^ (((unsigned long long)d.nFileSizeHigh << 32) | d.nFileSizeLow)) * 1099511628211ull;
+            x = (x ^ (((unsigned long long)d.ftLastWriteTime.dwHighDateTime << 32) | d.ftLastWriteTime.dwLowDateTime)) * 1099511628211ull;
+        }
+        n += x;
+    } while (FindNextFileW(h, &d));
+    FindClose(h);
+    return n;
+}
+// 27 (keep false), before the write: 2 = too little room, else 1 and the old save is noted. EA deletes .backup, copies the old save to it,
+// deletes the old save and copies the new one: with twice the old size (and 64 MB) free no step can run out.
+// 28 (keep true), after a written save with no copy: <name>.sims3.backup -> <name>.sims3.keep-<UTC>, only when it is the save op 27 saw.
+// 1 = renamed, 0 = not that save (or none), -1 = the rename failed. <name>.sims3 is never touched.
+// mutant: ["a full disk has room", "return need && free < need * 2 + (64ull << 20) ? 2 : 1;", "return 1;"]
+// mutant: ["any backup is kept as the old save", "SwSig(bak) != sig", "!SwSig(bak)"]
+static int SwUrnSave(const wchar_t* root, bool keep) {
+    const wchar_t* const end = wcsstr(root, L"\\ts3native\\");
+    wchar_t src[MAX_PATH], bak[MAX_PATH], dst[MAX_PATH], pat[MAX_PATH];
+    const unsigned long long sig = g_swOldSig;
+    g_swOldSig = 0;
+    const bool named = end && SwKeepNameOk(g_swKeepName) && PathFmt(src, L"%.*s\\Saves\\%s", (int)(end - root), root, g_swKeepName);
+    g_swKeepName[0] = 0;
+    if (!named) return 0;
+    SlimWait();  // [SaveSlim]: the worker may still rewrite the old save
+    if (!keep) {
+        g_swOldSig = SwSig(src);
+        ULARGE_INTEGER got;
+        unsigned long long free = g_swFreeTest, need = PathFmt(pat, L"%s\\*", src) ? SwBytes(pat) : 0;
+        if (free == ~0ull) free = need && GetDiskFreeSpaceExW(src, &got, NULL, NULL) ? got.QuadPart : ~0ull;
+        return need && free < need * 2 + (64ull << 20) ? 2 : 1;
+    }
+    if (!sig || !PathFmt(bak, L"%s.backup", src) || SwSig(bak) != sig) return 0;
+    SYSTEMTIME t;
+    GetSystemTime(&t);
+    for (int i = 1; i <= 9; i++) {
+        wchar_t n[4] = L"";
+        if (i > 1) _snwprintf_s(n, 4, _TRUNCATE, L"-%d", i);
+        if (!PathFmt(dst, L"%s.keep-%04u%02u%02u-%02u%02u%02u%s", src, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, n)) break;
+        if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) continue;
+        const bool moved = SwRename(bak, dst);
+        Log("save keep: the .backup from before an urn went missing %s %ls -> %ls (err %lu)", moved ? "kept" : "NOT kept", Tail(bak), Tail(dst), moved ? 0 : GetLastError());
+        return moved ? 1 : -1;
+    }
+    return -1;
+}
 // Op 24: saves that did not happen, told in the next world (ts3native\save-lost.txt, UTF-16, one name per line). what: 0 = char x of a
 // name (a newline appends the line), 1 = load (its length, 0 none or unreadable), 2 = loaded char x, 3 = delete. Script thread only.
 // mutant: ["a second lost name overwrites the first", "add ? FILE_APPEND_DATA : GENERIC_READ", "add ? GENERIC_WRITE : GENERIC_READ"]

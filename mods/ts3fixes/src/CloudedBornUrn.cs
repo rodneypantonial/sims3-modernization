@@ -43,7 +43,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, BuPark> sBuParked = new Dictionary<ulong, BuPark>();
         static int sBuStranded, sBuPark, sBuDup, sBuIn, sBuFail, sBuOther, sBuMarkLift, sBuMarkPin;
         static bool sBuSaveAttached;
-        // urns that stayed out of a save, cleared once attached again: refused once, then written after a full copy (SgKeepWrite)
+        // urns that stayed out of a save, cleared once attached again: never refused, a full copy is made before where possible (SgKeepWrite)
         static readonly Dictionary<ulong, string> sBuKept = new Dictionary<ulong, string>();   // a full copy was made before it was left out
         static readonly List<ulong> sSgKeepUrn = new List<ulong>();   // this write: urns written without for the first time
         static Sim[] sBuMarkSims;

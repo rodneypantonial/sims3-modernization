@@ -27,3 +27,16 @@ saveguard, saveaudit, savecomplete pass; ts3fixes compiles for Steam and EA. Old
 
 ## Not done
 PLAN.md, fix ledger, builds.json registration, queue, gate, game run.
+
+## WIP 2026-12-29: review fixes, code written, NOT compiled, NOT tested
+Edit applied by script; only `git diff --stat` was looked at.
+- Point 1: mutant line for "a failed copy is silent" updated to the `!urnOnly` string. Not yet checked: every mutant line near the changes matches exactly once.
+- Points 2, 3: `SgSayUrn` (once per save name, again when it gets worse, cleared in `SgShortReset`), new state `kUrnNotTried`, comments reworded.
+- Point 4: native op 28 (`SwUrnSave`) renames `<save>.sims3.backup` to `.keep-<UTC>` only when its names/sizes/write times equal the old save noted by op 27; once per save name (`sSgBackupKept`).
+- Point 5: native op 27 answers 2 when free space < 2 * old save + 64 MB; managed then writes under a new name (`kUrnNoRoom`), same conditions as a lot refusal. Why: EA deletes `.backup` before copying and the old save before copying (docs/15 step 8/9). Whether EA goes on after a failed backup step was not settled in disassembly [inferred].
+
+Left to do:
+1. Native test in clouded-test.h next to the op 25 block (~line 2630): `g_swFreeTest = 0` gives op 27 = 2 and leaves the save alone; op 27, copy folder to `.backup` with CopyFileW, op 28 = 1; stale backup, absent backup and absent old save give 0; `.sims3` untouched.
+2. Managed tests: three saves in a row give one notice; copy then no copy gives a second; move text says no copy was made; no room returns 11 with `sSgKeepOld`; op 28 only for a failed copy. Each must fail on 17493b023. Fake `CloudedIc` stubs must answer ops 27/28. Harnesses that lift `SgKeepWrite` need `SgSayUrn`, `SgUrnOp`, the two dictionaries. `SbRun`/urn tests: tools/selftest/saveaudit/run.ts ~394-545; saveguard/SaveGuardTest.cs.
+3. Run saveguard, saveaudit, savecomplete, native selftest; compile ts3fixes and native (Steam, EA).
+4. PLAN.md line, docs/index.md line, fix-ledger row, builds.json if needed.

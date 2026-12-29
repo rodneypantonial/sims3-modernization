@@ -438,7 +438,7 @@ namespace Ts3Fixes
                 ? " A full copy of your save is made first, next to it in the Saves folder (the copy's name ends in .keep- and the time); a save name that has no file yet has nothing to copy."
                 : " No copy of your save could be made; the game's own .backup of your save holds the save before this one until you save again.");
         }
-        public const int kUrnCopied = 1, kUrnNoOld = 2, kUrnNoCopy = -1, kUrnEarlier = 3;
+        public const int kUrnCopied = 1, kUrnNoOld = 2, kUrnNoCopy = -1, kUrnEarlier = 3, kUrnKeptBackup = 4, kUrnNotTried = 5, kUrnNoRoom = 6;
         // after a save written without a grave urn. save = "<name>.sims3"; native names a copy "<save>.keep-<UTC time>"
         public static string UrnNotice(int urns, int copy, string save, bool travel)
         {
@@ -446,7 +446,9 @@ namespace Ts3Fixes
             if (copy == kUrnCopied) return s + " A full copy of the save from before was made in the Saves folder: " + save + ".keep- followed by the time.";
             if (copy == kUrnNoOld) return s + " No copy was made, as " + save + " had no file yet; the save you loaded stays as it was.";
             if (copy == kUrnEarlier) return s + " No new copy was made this time; an earlier " + save + ".keep- copy or your older save stays in the Saves folder.";
-            return s + " No copy could be made." + (travel ? " Keep a copy of " + save + " before you save after the trip." : " The game's own " + save + ".backup holds the save before this one, only until you save again: copy it now to keep it.");
+            if (copy == kUrnKeptBackup) return s + " No new copy could be made, so the save from before was kept in the Saves folder: " + save + ".keep- followed by the time.";
+            if (copy == kUrnNoRoom) return (urns == 1 ? "1 urn or grave" : urns + " urns or graves") + " cannot be put into this save, and there is too little free disk space to write over " + save + " safely. It is left as it is and the game is saved under a new name. Free some disk space.";
+            return s + (copy == kUrnNotTried ? " No copy of the save was made." : " No copy could be made.") + (travel ? " Keep a copy of " + save + " before you save after the trip." : " The game's own " + save + ".backup holds the save before this one, only until you save again: copy it now to keep it.");
         }
         public static string UnsureNotice(string lots, bool copy)
         {
