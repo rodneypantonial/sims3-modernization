@@ -624,6 +624,38 @@ static void TestClPend() {
             CK("m", save(0) == 0);
             kill(), failList(L2);
             CK("m newer record", loadSave() == 1 && has(L2) && !has(L1));
+            // n) the next save of the clock fails after its info step: the earlier save keeps its list
+            auto failSave = [&](ClU64 lot, bool listToo) {
+                gameR = 4, put = NULL;
+                if (listToo) assert(CreateDirectoryW(block, NULL));
+                one(lot);
+                CK("n", save(0) == 4);
+                RemoveDirectoryW(block);
+                gameR = 0, put = "new save", kill();
+            };
+            start(), DeleteFileW(lf), failList(L2), kill(), failSave(L1, true);
+            CK("n record", loadSave() == 1 && has(L2) && !has(L1));
+            start(), DeleteFileW(lf), failList(L2), kill(), failSave(L1, true), failSave(L1, true);
+            CK("n twice", loadSave() == 1 && has(L2) && !has(L1));
+            // ... its earlier list is a .pending that was not renamed
+            start(), DeleteFileW(lf), assert(CreateDirectoryW(txt, NULL)), one(L2);
+            CK("n", save(0) == 0 && there(pend));
+            RemoveDirectoryW(txt), kill(), failSave(L1, false);
+            CK("n pending", loadSave() == 1 && has(L2) && !has(L1));
+            // ... the game dies inside that save: nothing puts the record back
+            start(), DeleteFileW(lf), failList(L2), kill();
+            assert(CreateDirectoryW(block, NULL)), one(L1), memset(pg, 0, 0x1000);
+            SaveInfoHook(NULL, NULL, pg, 0, 0);
+            RemoveDirectoryW(block), g_clPend = 0;
+            CK("n killed", loadSave() == 1 && has(L2) && !has(L1));
+            // o) a failed save does not redate the owed mark of the save before it
+            auto owe = [&] { g_clOwed = true, g_clOwedList = 0x76, g_clOweClock = 0x77, g_clOweAt = 0, g_clOweExact = false; };
+            start(), manifest(t76, L2, 0x76), manifest(txt, L1, 0x77), owe();
+            CK("o", save(0) == 0);
+            gameR = 4, put = NULL, owe();
+            CK("o", save(0) == 4);
+            gameR = 0, put = "new save";
+            CK("o mark", loadSave() == 1 && has(L2) && !has(L1));
             gap = 0;
         }
 

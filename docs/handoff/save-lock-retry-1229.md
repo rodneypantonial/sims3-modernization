@@ -135,3 +135,20 @@ Builds (scratch, not registered): Steam ts3fixes.package sha 5393e8a2, EA 45e484
   log `C:\ts3wt\save-lock-retry-1229-st.log`); red run of cases k, l, m on the old clouded.cpp (run started 17:29, built from
   f81780b86 tree); (b) native Steam build.cmd with selftest, ts3fixes Steam then EA, EA asi, suites cloudedlistowed,
   bornensure, saveguard, savebarrier.
+
+## Green run and failed-save fix (2026-12-29)
+- F1, F2 (k, l, m): 5 of 5 red on the old clouded.cpp, green on ec99d0103. `selftest.exe --clouded` PASS.
+- A failed save of the same clock wrote over the earlier save's record or .pending, or re-dated its owed mark (cases n, o:
+  5 of 5 red, then green). Now a copy `born.<clock>.unwritten.prev` is kept, put back when the save fails and read by loads.
+
+Known issues (very rare, not fixed: Rodney cut the scope 2026-12-29; line numbers of 026481030 from a read-only review):
+- Op 32 fault: g_clOwed is cleared (clouded.cpp:3500) and a fault returns -99, which CloudedBorn.cs:579-581 takes as finished.
+- A successful list write clears a waiting list but not a waiting mark of the same clock (:3309); op 36 can write it later.
+- One late slot; a mark has no record (:3217, :3283): two failed marks in a row lose the first.
+- ClLate writes without sync (:3223), then deletes the record (:3225); it has no mutant and op 36 has no mark or -1 test.
+- A failed save's record (newer) is still used for an older save when nothing else is there, with no notice.
+- Clock stepping back: a loaded save's own source still wins unless another source of the same clock is dated within that
+  save's few seconds, or the save file time is unknown (then the newest wins) [inferred].
+- Op 36 can wait up to 250 ms per 10 s on the sim thread (saveslim.cpp:30-46); the comment at CloudedBorn.cs:569 says "no wait".
+- CloudedBorn.cs:581-585 has no separate guards per late step; :516 does not repeat a load notice that Show did not take.
+- clouded-test.h:583-588 still changes the .nhd time in case f1 (k, l, m use real file times).
