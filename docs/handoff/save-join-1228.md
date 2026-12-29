@@ -454,3 +454,22 @@ Open, in order:
   was not made" then a successful redo) left as before.
 - NOT DONE: tasks 2 (sblater.cs "public public", 2 stale anchors), 3 (3 overlap survivors, still 43/46), 4 (other
   mutant runners), 5 (savecomplete, directsave, savekept not rerun; savebarrier still red for the reasons above).
+
+## Twenty-seventh pass (2026-12-29): savebarrier stub fixed, stopped at the context cap
+
+- Fixed: stub compiles; `run()/overlap()/laterRun()` return null on a compile error, `verdict()` prints it, never a kill
+  (37f0e1da0). Stale and non-compiling anchors updated. savebarrier still red on 5 survivors: base rows all pass,
+  source 8/8, overlap 43/46, queued save 88/90, no compile errors.
+- Survivors, read only (not proved, no test written):
+  - "move answer is read twice": not equivalent (second `MoveTake` would answer true again). Test: take twice after a
+    refused/stopped move in SaveOverlapTest.cs near line 260.
+  - "refused save underneath clears ... alarms": the anchor now hits the `moveLost` line (CloudedSaveBarrier.cs:691)
+    first, not line 699. Test a town move with a lost Sim under another save; add a second mutant for the 699 line.
+  - "... no new name asked": the anchor now hits `SbMoveLost` (:607), not `SbNewName` (:826). Retarget to :826 and add
+    a separate mutant + test for :607.
+  - `!Instantiator.kCloudedSaveQueue || ` (DisposeSpread.cs:284): likely equivalent, `SbQueueLater` :291 refuses the
+    same way and `SbTarget` (:192) only reads. Not proved (`SbAsked` not read). Runner has no equivalent list.
+  - `&& sSbRelisted != Simulator.CurrentTask.Value) ok` (DisposeSpread.cs, SbWork): needs a row whose failing write
+    sets `sSbRelisted` (CloudedSaveBarrier.cs:373/403, DisposeSpread.cs:376).
+- NOT DONE: survivors (task 3), `// mutant:` lines of 3134e99aa (4), savecomplete/directsave/savekept/saveguard/sepsave
+  rerun (5), other suites' mutant runners and compile errors (6). No gate, selftest-all, game run or push.
