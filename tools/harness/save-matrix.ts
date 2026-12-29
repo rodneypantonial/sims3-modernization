@@ -186,6 +186,14 @@ export function judgeBracket(a: Snap, e: Snap, b: Snap, unstable: Set<string>) {
   const bad = ja.bad.filter(x => late.has(x.split(' ')[0])), drift = ja.bad.filter(x => !late.has(x.split(' ')[0])).map(x => x.split(' ')[0]);
   return { ok: bad.length === 0, bad, ignored: ja.ignored, drift };
 }
+// identical and per-fix bracket with a closing off save, so a paused world that moves on its own passes: name the types that
+// differ between consecutive off saves ('' = none), so such a change stays visible (route-savefix3 SV 2026-12-23)
+export function movedWhileOff(off: [string, Snap][], unstable: Set<string>): string {
+  return off.slice(1).flatMap(([name, s], i) => {
+    const types = [...differingTypes(off[i][1], s).keys()].filter(t => !unstable.has(t));
+    return types.length ? [`${types.sort().join(', ')} between ${off[i][0].match(/off-\d+$/)?.[0] ?? off[i][0]} and ${name.match(/off-\d+$/)?.[0] ?? name}`] : [];
+  }).join('; ');
+}
 // [SaveWrite] Enabled=0 (apex-ab-saveprep, docs/148 §10) logs no `save:` line: a save is done when its folder exists and the
 // game says no save in progress (exists = folder changed since the save call), after it was seen saving or after one idle guard period (a save shorter than one poll)
 export function savedWithoutLine(exists: boolean, inProgress: unknown, seenBusy: boolean, idle: number): boolean {
@@ -316,6 +324,15 @@ if (values['self-check']) {
     assert.equal(jb.ok, true); assert.deepEqual(jb.drift, ['00b2d882']);
     assert.equal(judgeBracket(a, a, img({ '00b2d882:1:7000000000000': 'i' }), new Set()).ok, false, 'only in the fix save: FAIL');
     assert.equal(judgeBracket(a, e, img({ '00b2d882:1:7000000000000': 'j' }), new Set()).ok, false, 'differs from both off saves: FAIL');
+  }
+  { // identical bracket: on-only change FAILs, an off world that settles passes with world-moved-while-off, no change passes
+    const w = (h: string) => snap({ 'w.nhd': { '06b981ed:0:1': h } });
+    const row = (o2: string, o3: string, on: string, o4: string) => ({ ok: judgeBracket(w(o3), w(o4), w(on), new Set()).ok,
+      moved: movedWhileOff([['Matrix-W-off-2', w(o2)], ['Matrix-W-off-3', w(o3)], ['Matrix-W-off-4', w(o4)]], new Set()) });
+    assert.deepEqual(row('x', 'x', 'y', 'x'), { ok: false, moved: '' });
+    assert.deepEqual(row('bee74c53', 'b4a2549e', 'b8d23935', 'b8d23935'), { ok: true, moved: '06b981ed between off-2 and off-3; 06b981ed between off-3 and off-4' });
+    assert.deepEqual(row('x', 'x', 'x', 'x'), { ok: true, moved: '' });
+    assert.equal(movedWhileOff([['off-1', w('x')], ['off-2', w('y')]], new Set(['06b981ed'])), '', 'unstable in control');
   }
   const xe = (t: string) => `<NRaas.ErrorTrap>\n<Content>\n\n${t}\n\nLoaded Assemblies:\n Ts3Fixes\n</Content>`;
   assert.equal(errSig(xe('Destroyed Object Found: Glass 0x1A2B id 42')), errSig(xe('Destroyed Object Found: Glass 0xFFFF id 7')));
@@ -609,6 +626,7 @@ export function keepSaves(names: string[], dest: string, saves = SAVES): void {
 }
 
 let unstable: Set<string> | null = null;
+let controlOff: string[] = []; // the control's two off saves, the start of identical's off-save chain
 const snaps = new Map<string, Snap>(); // per-fix compares one off save four times
 const snap = (n: string) => snaps.get(n) ?? snaps.set(n, snapshot(dirOf(n))).get(n)!;
 function diffCheck(a: SaveRec, b: SaveRec, what: string, e?: SaveRec): Check {
@@ -903,27 +921,28 @@ const CASES: Case[] = [
     if (a.ok && b.ok) {
       const d = differingTypes(snapshot(dirOf(a.name)), snapshot(dirOf(b.name)));
       unstable = new Set(d.keys());
+      controlOff = [a.name, b.name];
       checks.push({ name: 'unstable types', status: 'info', why: unstable.size ? [...d].map(([t, w]) => `${t} (${w.slice(0, 120)})`).join('; ') : 'none' });
       if (!unstable.has('d84e7fc6')) checks.push({ name: 'known per-save type d84e7fc6', status: 'info', why: 'did not differ in this world' });
     } else checks.push({ name: 'unstable types', status: 'fail', why: 'control saves failed; identical/per-fix cannot run' });
     return { fixes, saves: [a, b], checks };
   } },
-  { id: 'identical', desc: 'paused: save all fixes off, then all on; every stable resource byte-identical after decompression', run: async () => {
+  { id: 'identical', desc: 'paused: save all fixes off, all on, all off again; a stable resource type fails only if the on save differs from both off saves', run: async () => {
     await setFixes({});
     const a = await save('off');
     const fixes = await setFixes(allOn);
     const b = await save('on');
-    const diff = diffCheck(a, b, 'off vs on'), checks = [...availableCheck(fixes), ...ROUTEGATE_NA, ...saveChecks(a), ...saveChecks(b), diff];
-    const saves = [a, b];
-    // a failure gets a closing off save: equal to the on save = the state moved by itself, equal to the first off save = the fixes did it
-    if (diff.status === 'fail' && a.ok && b.ok) {
-      await setFixes({});
-      const e = await save('off');
-      saves.push(e); checks.push(...saveChecks(e));
+    await setFixes({});
+    const e = await save('off');
+    const diff = diffCheck(a, b, 'off vs on', e), saves = [a, b, e];
+    const checks = [...availableCheck(fixes), ...ROUTEGATE_NA, ...saveChecks(a), ...saveChecks(b), ...saveChecks(e), diff];
+    const off = [...controlOff, a.name, e.name];
+    const moved = a.ok && e.ok ? movedWhileOff(off.map(n => [n, snap(n)]), unstable ?? new Set()) : '';
+    if (moved) { log(`world-moved-while-off: ${moved}`); checks.push({ name: 'world-moved-while-off', status: 'info', why: moved }); }
+    if (diff.status === 'fail' && a.ok && b.ok && e.ok) {
       const dest = join(OUT, 'kept', String(Date.now()));
       keepSaves(saves.map(x => x.name), dest);
-      const vs = (x: SaveRec) => [...differingTypes(snap(x.name), snap(e.name)).keys()].join(', ') || 'none';
-      checks.push({ name: 'identical evidence', status: 'info', why: `${e.ok ? `closing off save differs from the on save in: ${vs(b)}; from the first off save in: ${vs(a)}` : 'closing off save failed'}; saves kept in ${dest}` });
+      checks.push({ name: 'identical evidence', status: 'info', why: `saves kept in ${dest}` });
     }
     return { fixes, saves, checks };
   } },
