@@ -563,7 +563,7 @@ static bool ClLocked(DWORD err) { return err == ERROR_NOT_ENOUGH_MEMORY || err =
 // A denial can be for good (unlike a lock): after 30 s per file it stops reading as "busy" and the damaged path takes over (warn,
 // older copy, repair; nothing deleted). A read that is not denied restarts the clock.
 static const DWORD CL_DENIED_MS = 30000;
-struct ClDeniedFile { DWORD hash; ULONGLONG since; };
+struct ClDeniedFile { DWORD hash; ULONGLONG since, last; };
 static ClDeniedFile g_clDenied[64];  // shortcut: with more denied files at once the oldest slot is reused and its clock restarts
 static int g_clDeniedAt;
 // mutant: ["a file denied for good is busy for ever", "return GetTickCount64() - d->since < CL_DENIED_MS;", "return true;"]
@@ -578,7 +578,10 @@ static bool ClBusy(DWORD err, const wchar_t* file) {
         if (d) d->hash = 0;
         return ClLocked(err);
     }
-    if (!d) d = &g_clDenied[g_clDeniedAt++ % 64], *d = ClDeniedFile{h, GetTickCount64()};
+    const ULONGLONG now = GetTickCount64();
+    if (!d) d = &g_clDenied[g_clDeniedAt++ % 64], *d = ClDeniedFile{h, now, now};
+    if (now - d->last > CL_DENIED_MS) d->since = now;  // momentary denials far apart are not one lasting one
+    d->last = now;
     return GetTickCount64() - d->since < CL_DENIED_MS;
 }
 // temp, flush, rename over. docs/395 [Clouded] Offload flush: the flush and the write-through move to the worker (CoPostFlush);

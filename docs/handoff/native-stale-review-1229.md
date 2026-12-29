@@ -21,8 +21,19 @@ Done, built with `build.cmd out`, full native selftest PASS on the first run (no
 - Stale log no longer says "page kept, not restored" when the row took an older page (log text only, no test).
 - Safety copy once per save and missing set (`RkCopyHolds`); existing copies never deleted.
 
-Left:
+## Third round (review of 7a7dbd0ccc)
 
-- Finding 5: not done. The new tests, and the earlier tests for findings 3 to 8, were not run against reverted code (incl. hold moved before refill / paged, -8 on a busy `.older`, `g_rkSkipped` reset; those three have no dedicated assert that was checked).
-- Join with the other branches, selftest-all, gate, builds.json. Game run: clouding correctness queue (save, load of an older list, recskip short save).
-- Expected conflicts: `clouded-test.h` (both other review branches), `clouded.cpp` (one stub line `RkCopied`), `savewrite.cpp` (two lines, forward decl and `RkCopied()` call).
+- Major fixed: a complete save clears `g_rkCopied.made`, so the same records missing again are copied again.
+- A gap over 30 s between two denials starts a new denial (`ClBusy`).
+- `ClOlderCarry` / `ClStaleCarry` wait for a busy mark, up to 2 s each per save. The save is never refused.
+- Finding 5 done: each fix reverted and `selftest.exe --clouded` run; each fails (two by access violation: -8 on a busy `.older`, busy `.older` not overwritten).
+
+Known limits:
+
+- A mark still busy after 2 s, or unreadable, at save time does not get that save's clock. `.older`: a later load of that save loads the page unfiltered (objects may load twice). `.retry`: a later load of that save does not take the newer page as its own (lot shows the older state; the page stays under its `.keep` mark).
+- `ClOlderRow` -8 has no end on a sharing or lock violation, out of memory, or over 64 denied files (slots recycle).
+- A retry mark denied for good: the row's page is filtered only when no other page of this save was judged; else duplicates are possible, as before. (Replaces "older row loads filtered" above.)
+
+Finding 2 claim (`.older` through the duplicate filter loses nothing): verified for what is dropped, with one limit. A record is dropped only if another copy exists: the object is live off the lot (`clouded.cpp` `ClBesideSkip`, `away`), or listed in a re-clouded lot's newer page or a deferred lot's id line (`ClElseSkip`). Limit: the second kind is on disk only; if that lot's page later fails to load, the object is only in the older page file. Records past the skip cap stay (`ClElseAdd`).
+
+Left: join with the other branches, selftest-all, gate, builds.json. Game run: clouding correctness queue (save, load of an older list, recskip short save). Expected conflicts: `clouded-test.h`, `clouded.cpp`, `savewrite.cpp`.

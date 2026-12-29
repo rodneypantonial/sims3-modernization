@@ -644,6 +644,16 @@ static void TestClPend() {
                 assert(open(12) == 1);
                 g_clSet[g_clSetN++] = ClLot{L1, 5, 9, 0, 0, 0, 0, 0};
                 assert(ClStaleHold(L1));
+                {   // the page-in of a born row asks the hold too, not only a paged one's
+                    static u8 wm[0x100];
+                    static DWORD wpp;
+                    const DWORD pp0 = CL_WM_PP;
+                    const bool lv = g_clLive;
+                    wpp = (DWORD)(uintptr_t)wm, CL_WM_PP = (DWORD)(uintptr_t)&wpp, wm[0x41] = 1, g_clLive = true;
+                    ClPrep p = {};
+                    assert(ClPageInPrep(L1, p) == -8);
+                    CL_WM_PP = pp0, g_clLive = lv;
+                }
                 const ClU64 t0 = g_clTicks;
                 ULONGLONG m[CL_RETRY_N];
                 g_clTicks = t0 + 5, ClStaleCarry(dir, g_clSet, g_clSetN);
@@ -670,13 +680,16 @@ static void TestClPend() {
                 twin(), age(p1, 11), age(c1, 11), lock();
                 assert(open(12) == 1);  // writes the mark
                 unlock();
-                const HANDLE x = CreateFileW(r1, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
-                assert(x != INVALID_HANDLE_VALUE);
+                ULONGLONG m0[CL_RETRY_N], m1[CL_RETRY_N];
+                const int n0 = ClRetryRead(r1, m0);
+                // a failed allocation reads as busy while the file stays writable, so a rewrite would really land
+                g_clReadAlloc = [](size_t n) -> void* { return n == 16 ? NULL : malloc(n); };  // 16 = the mark
                 age(txt, 8), age(nhd, 6), lots(0), wcscpy_s(g_clOpenNhd, nhd);  // list and save newer than the page
                 assert(ClOpenImpl() == 1 && g_clStaleN == 1 && g_clStale[0].wait && g_clStale[0].unknown);
                 g_clSet[g_clSetN++] = ClLot{L1, 5, 9, 0, ClPageRowFlags(false), 0, 0, 2};
                 assert(ClStaleHold(L1));
-                CloseHandle(x);
+                g_clReadAlloc = malloc;
+                assert(n0 > 0 && ClRetryRead(r1, m1) == n0 && !memcmp(m0, m1, n0 * sizeof *m0));
                 assert(!ClStaleHold(L1) && g_clSet[g_clSetN - 1].gen == 2 && !g_clStale[0].wait), idle();  // readable: it names another load, no wait
                 DeleteFileW(r1);
             }
@@ -689,6 +702,30 @@ static void TestClPend() {
                 assert(x != INVALID_HANDLE_VALUE && ClOlderRow(r) == -1 && ClOlderAt(dir, r, 0, 0x55) == -1);
                 CloseHandle(x);
                 assert(ClOlderAt(dir, r, 0x99, 0) == 1), DeleteFileW(m);
+            }
+            {   // a mark busy for a moment at save time still gets the save's clock
+                const ClLot r = {L1, 5, 9, 0, ClPageRowFlags(false), 0, 0, 2};
+                const ClStaleLot st = g_clStale[0];
+                const int sn = g_clStaleN;
+                const ClU64 lt0 = g_clStaleTicks, t0 = g_clTicks;
+                wchar_t m[MAX_PATH], rm[MAX_PATH], pn[40];
+                ClOlderName(dir, r.id, r.gen, m), DeleteFileW(m), ClOlderAt(dir, r, 0, 0x99);
+                ClPageName(pn, 40, L1, 3), _snwprintf_s(rm, MAX_PATH, _TRUNCATE, L"%s\\%s.retry", dir, pn);
+                const ULONGLONG two[2] = {1, 2};
+                assert(ClWriteAll(rm, two, sizeof two));
+                g_clStale[0] = ClStaleLot{L1, 0, 3}, g_clStale[0].wait = true, g_clStaleN = 1;
+                g_clStaleTicks = 0x99, g_clTicks = 0x55;
+                static HANDLE x;
+                for (int i = 0; i < 2; i++) {
+                    x = CreateFileW(i ? rm : m, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+                    assert(x != INVALID_HANDLE_VALUE);
+                    const HANDLE th = CreateThread(NULL, 0, [](void*) -> DWORD { Sleep(200), CloseHandle(x); return 0; }, NULL, 0, NULL);
+                    i ? ClStaleCarry(dir, &r, 0) : ClOlderCarry(dir, &r, 1);
+                    WaitForSingleObject(th, INFINITE), CloseHandle(th);
+                }
+                ULONGLONG v[CL_RETRY_N];
+                assert(ClOlderAt(dir, r, 0x55, 0) == 1 && ClRetryRead(rm, v) == 3 && v[2] == 0x55);
+                DeleteFileW(m), DeleteFileW(rm), g_clStale[0] = st, g_clStaleN = sn, g_clStaleTicks = lt0, g_clTicks = t0;
             }
             {   // denied = a folder at the mark's path
                 const ClLot r = {L1, 5, 9, 0, ClPageRowFlags(false), 0, 0, 2};
@@ -704,6 +741,8 @@ static void TestClPend() {
                     assert(CreateDirectoryW(f, NULL) && read() == -1);
                     wait();
                     assert(read() == (f == m ? 1 : -2));  // denied for good: taken as there
+                    for (ClDeniedFile& e : g_clDenied) if (e.hash) e.last -= CL_DENIED_MS + 1;
+                    assert(read() == -1);  // nothing seen in between: a new denial, not a lasting one
                     assert(RemoveDirectoryW(f) && read() == 0);
                 }
             }
@@ -968,6 +1007,23 @@ static void TestClSource() {
     assert(ClPageInEnd(0x61, p, 1, 1, 0) == -21);
     p.swapGen = 1, p.swapCount = 0;
     assert(ClPageInEnd(0x61, p, 1, 1, 0) == 0);
+    {   // a page-in asks again while the older mark is busy, before it opens the page
+        static DWORD lot[0xC0], wl[1];
+        lot[0] = CL_LOT_VT, lot[0x48 / 4] = 0x61, lot[0x2D0 / 4] = 1, wl[0] = (DWORD)(uintptr_t)lot;
+        const DWORD W = (DWORD)(uintptr_t)wm;
+        CL_RD(W + 0x9C) = (DWORD)(uintptr_t)wl, CL_RD(W + 0xA0) = (DWORD)(uintptr_t)(wl + 1), ClLmDrop();
+        g_clSet[0] = row, g_clSet[0].seal = 0, g_clSetN = 1;
+        page(3, 5, false, ClStamp());
+        wchar_t f[MAX_PATH], m[MAX_PATH];
+        assert(!ClPageFile(0x61, 3, 0, f));
+        ClOlderName(dir, 0x61, 3, m), ClOlderAt(dir, g_clSet[0], 0, 0x99);
+        const HANDLE x = CreateFileW(m, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        assert(x != INVALID_HANDLE_VALUE);
+        ClPrep q = {};
+        assert(ClPageInPrep(0x61, q) == -8);
+        CloseHandle(x), DeleteFileW(m), page(3, 5, true, ClStamp());
+        CL_RD(W + 0x9C) = CL_RD(W + 0xA0) = 0, ClLmDrop(), g_clSet[0] = row;
+    }
     // docs/1074: a newer older page that will not open is waited for; census 2 (retries used up) takes the readable one
     page(1, 12, false, ClStamp()), page(2, 9, false, ClStamp());
     for (int hdr = 0; hdr < 2; hdr++) {
@@ -1827,7 +1883,9 @@ static void TestClouded() {
         assert(RkPlayerList(pv, strlen(pv), 0x10, 0x20, 19, 1, 0) == -1 && RkPlayerList(pv, strlen(pv), 0x10, 0x20, 19, 1, 0xAD) == -1);
         assert(RkPlayerList(p4, strlen(p4), 0x10, 0x20, 19, 1, 0xAB) == -1 && RkPlayerList(p4, strlen(p4), 0x10, 0x20, 19, 1, 0) == -1);
         assert(RkGatesMsg(0xAB) == 1 && g_rkGates == 0xAB);
+        g_rkSkipped = 1;  // a skip load's count does not reach the next world's dead scan
         RkQuit();
+        assert(!g_rkSkipped);
         assert(g_rkGates == 0xAB && RkGatesMsg(0) == 1 && !g_rkGates);
         assert(RkHas(pkl, 2, 9, 0xB1) && !RkHas(pkl, 2, 9, 0xA1) && RkDrop(pkl, 2, 7, 0xA1) == 1 && pkl[0].obj == 0xB1 && RkDrop(pkl, 1, 7, 0xA1) == 1);
         memcpy(g_rkRow, rr, sizeof rr), g_rkRowN = 3;
@@ -1923,6 +1981,10 @@ static void TestClouded() {
             assert(save() == 1);
             g_swNhd[0] = 0, g_rkOutN = 0;
             assert(save() == 0);  // less missing is nothing new
+            g_rkOutN = 1;
+            assert(save() == 0 && RkSaveBackstop(false) == 0);  // then a complete save
+            assert(save() == 1);  // the same records missing again: copied again
+            g_rkOutN = 0;
             g_rkCopied.made = false, g_rkShortN = 0;
         }
         {   // a failed read does not delete the index
@@ -2626,6 +2688,8 @@ static void TestClouded() {
                         to = kn, put = "new save";
                         g_rkOn = true, g_rkFor[0] = 0, g_rkPickN = 0, g_rkRecLotN = 0, g_rkChecked = false, g_rkAsked = false, g_rkOutN = 1, g_rkOut[0].lot = 7, g_rkOut[0].obj = 0xA1;
                         save(0, 0), assert(oldIs("new save") && copies() == 1);  // no managed check: written behind the copy, never refused (a town move looks like this)
+                        assert(ClWriteAll(kn, "old save", 8)), save(0, 0), assert(oldIs("new save") && copies() == 0);  // same save, same missing set: no second copy
+                        g_rkCopied.made = false;
                         HANDLE lk = CreateFileW(xd, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
                         assert(lk != INVALID_HANDLE_VALUE && ClWriteAll(kn, "old save", 8)), g_rkOutN = 1;
                         save(0, 0), assert(oldIs("new save")), CloseHandle(lk);  // the copy fails: written too

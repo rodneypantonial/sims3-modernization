@@ -373,7 +373,8 @@ static bool RkCopyHolds() {
 static int RkSaveBackstop(bool travel) {
     const bool unsafe = g_rkUnsafe;
     g_rkUnsafe = false;
-    if (!unsafe) return 0;
+    // a complete save ends the last copy's cover: the same records missing again must not overwrite it uncopied
+    if (!unsafe) return g_rkCopied.made = false, 0;
     if (travel && !g_swKeepName[0]) {  // no managed code named the save: the folder of the loaded world file, if that is a save
         wchar_t up[MAX_PATH];
         WCpy(up, g_rkFor);

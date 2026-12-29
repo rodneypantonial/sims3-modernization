@@ -75,8 +75,9 @@ static int ClOlderRow(const ClLot& r) {
 }
 static void ClOlderCarry(const wchar_t* dir, const ClLot* rows, int n) {  // a save was written with `rows`
     if (!g_clStaleTicks) return;  // no loaded save: nothing is known to be older
+    int wait = 40;  // a busy mark at save time never gets this save's clock: up to 2 s for all rows together. The save is never refused
     for (int i = 0; i < n; i++)
-        if (rows[i].flags & CL_PAGED) ClOlderAt(dir, rows[i], g_clStaleTicks, g_clTicks);
+        while ((rows[i].flags & CL_PAGED) && ClOlderAt(dir, rows[i], g_clStaleTicks, g_clTicks) == -1 && wait-- > 0) Sleep(50);
 }
 // g_clStaleAll: clouded.cpp, beside g_clKeepAll
 static int ClStaleObjsReal(ClU64 id) {
@@ -273,6 +274,7 @@ static bool ClStaleHold(ClU64 id) {
     return false;
 }
 static void ClStaleCarry(const wchar_t* dir, const ClLot* rows, int n) {  // a save was written with `rows`
+    int wait = 40;  // as ClOlderCarry
     for (int i = 0; i < g_clStaleN && g_clTicks; i++) {
         const ClStaleLot& s = g_clStale[i];
         const int at = ClFind(rows, n, s.id);
@@ -282,6 +284,7 @@ static void ClStaleCarry(const wchar_t* dir, const ClLot* rows, int n) {  // a s
         _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s.retry", dir, name);
         ULONGLONG m[CL_RETRY_N];
         int k = ClRetryRead(f, m), j = 2;
+        while (k == -1 && wait-- > 0) Sleep(50), k = ClRetryRead(f, m);
         while (j < k && m[j] != g_clTicks) j++;
         if (k <= 0 || j < k) continue;
         if (k == CL_RETRY_N) memmove(m + 2, m + 3, (--k - 2) * sizeof *m);
