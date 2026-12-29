@@ -81,3 +81,8 @@ Second review (FAIL at 5f5772d2de).
 - Log line renamed to theirs: `recover-allowed-return ... has-sim=1 n=N`. Old comparison rule stays on `visitorclear oldwindow` (Overwatch refused with a body).
 - Build `ts3fixes.package.cvl-townie-lost-1229c` (sha256 ee37183837a9), rerun5 pinned on it, dry run exit 0 (2 WARN "not checkable" on the recover-line requires). Not run. No gate: review first.
 - Review finding fixed: `cvl-townie-1228` now requires the `recover-allowed-return` line for Gunther Goth and forbids the refused one (its `visitorclear make` is the same desim-return make as the child jobs). Queue only.
+
+## Rerun5 triage, 2026-12-30 (bugfix/cvl-make-pick-1230)
+- townie + child-oldwindow HOLLOW, one cause: the named Goth home was never clouded (second-pass re-cloud refused it: "a household lives here" / "frozen lot cancelled (guard-E2)"). `visitorclear make townie|child` now picks an NPC whose home is out; queue patterns match any Sim name (the made Sim is bound by put/only-made, not by the regex). Unproven in game.
+- cvl-child-1228: different failure, no reply to set_speed after picker_play (19:50:26), make never reached. Cause not known.
+- Queue: clouded-visited-lots-1228a-rerun6-20261230, build ts3fixes.package.cvl-make-pick-1230.
