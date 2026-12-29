@@ -83,11 +83,8 @@ namespace Ts3Fixes
                 }
                 for (int i = 0; i < FarViewCore.kRoadProbes; i++)
                 {
-                    int dx, dz;
-                    FarViewCore.Probe(i, out dx, out dz);
-                    Vector3 q = new Vector3(t.x + dx / 100f, t.y, t.z + dz / 100f);
-                    Lot at = LotManager.GetLotAtPoint(q);
-                    if (at != null && at.IsWorldLot && VwInView(q, kUfSimRadiusM)) sVwRoads.Add(q);
+                    Vector3 q;
+                    if (VwRoadAt(t, i, out q)) sVwRoads.Add(q);
                 }
             }
             int sims = 0, cars = 0;
@@ -103,6 +100,15 @@ namespace Ts3Fixes
             if (kVwSlots >= 0) KMirror(sVw.K, kVwSlots, FarViewCore.kK);
             if ((sVw.Settled && sVw.Close) != was || sVwLots.Count != lots0) VwLog(sVw.Line("view"));
             else if (sVw.K[FarViewCore.Samples] % kVwTickS == 0) VwLog(sVw.Line("tick"));
+        }
+
+        // Road probe i around t: a road tile (terrain WorldRoad, as EA reads it) in view. No route is planned.
+        static bool VwRoadAt(Vector3 t, int i, out Vector3 q)
+        {
+            int dx, dz;
+            FarViewCore.Probe(i, out dx, out dz);
+            q = new Vector3(t.x + dx / 100f, t.y, t.z + dz / 100f);
+            return (TerrainType)World.GetTerrainType(q.x, q.z, 0) == TerrainType.WorldRoad && VwInView(q, kUfSimRadiusM);
         }
 
         // a live NPC Sim the player can see now: human, not household scope, not parked (hidden by FS-7), not a hidden scene Sim, on screen

@@ -10,7 +10,7 @@ Target: The Sims 3 **Steam** edition, patch 1.67, all expansion and stuff packs,
 
 **Questions?** [docs/FAQ.md](docs/FAQ.md): save safety, what the switches change, NRaas / S3SS / S3PP overlap, Apex Radiance, how we measure, antivirus flags and known mod conflicts.
 
-**Status:** research project. Latest release: **v0.3.6** (TO-FILL date), Steam and the EA app 1.69.47, a contributor release: fixes by Dalexlol for bugs in the game itself (moving house, dating, trips, food, pets, careers, Seasons), and many fixes now also work for your own Sims; lot clouding is in the code but off. No new speed numbers: the table below is still v0.3.1. Earlier releases: see `CHANGELOG.md`.
+**Status:** research project. Latest release: **v0.3.7** (2026-12-26), Steam and the EA app 1.69.47, a contributor release on top of v0.3.6: 186 pull requests by Dalexlol (fixes for bugs in the game itself, crash and script-error guards, speed-ups); lot clouding is in the code but off. No new speed numbers: the table below is still v0.3.1. Earlier releases: see `CHANGELOG.md`.
 
 **Recommended setup (since 2026-11-13):** [Apex Radiance](https://github.com/loinyx/Sims3-ApexRadiance) with its RTX Remix bridge, which moves rendering into a separate 64-bit process, plus our release. Plain DXVK still works but is legacy and best effort: v0.3.0 and v0.3.1 had no DXVK test run.
 

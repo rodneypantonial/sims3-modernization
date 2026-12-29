@@ -49,8 +49,8 @@ namespace Ts3Fixes
     // Household, selected, unknown scope: never cast, hidden, moved or taken (IsPlayerDesc at the pick, IsPlayerSim at the build,
     // the move, each frame and the take). A Sim that turns household scope while hidden is shown at once and left to EA (Player,
     // must be 0). HouseholdToo is not read.
-    // Lines "farscene: cast|shown|far|..." (capped) and "farscene: sum" with each farview tick. Counter slots 9838-9859
-    // (kScnSlots, docs/registry.md `fixes-9838`, PR #3 question 1): FarSceneCore.K slot i.
+    // Lines "farscene: cast|shown|far|..." (capped) and "farscene: sum" with each farview tick. Counter slots 119131-119152
+    // (kScnSlots, docs/registry.md `fixes-119131`, PR #3 question 1): FarSceneCore.K slot i.
     public static partial class Fixes
     {
         // Phase: our opacity flag (no getter). Ia, IaUs: the current interaction seen settled (no transition, not routing) since IaUs.
@@ -61,7 +61,7 @@ namespace Ts3Fixes
         static readonly List<ScnRec> sScnL = new List<ScnRec>();
         static readonly EcEvent sScnAt = new EcEvent();   // EcSpot's probe state for the lot asked last
         static int sScnProbe, sScnLines;
-        const int kScnSlots = 9838, kScnLogCap = 400;
+        const int kScnSlots = 119131, kScnLogCap = 400;
 
         static bool ScnOn() { return ShortcutOn("farscene") && VwOn() && FsoLive(); }
         static bool ScnHidden(Sim s) { foreach (ScnRec r in sScnL) if (r.S == s && r.Phase == FarSceneCore.PHidden) return true; return false; }

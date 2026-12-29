@@ -70,7 +70,7 @@ for (const t of ['!d.IsValidDescription', 'd.IsDead', 'd.IsGhost', 'd.IsPregnant
 assert.ok(readFileSync(src('FarLease.cs'), 'utf8').includes('|| !EcMay(d)) continue;'), 'FlsBack asks EcMay');
 assert.ok(tk.includes('return k != FarSceneCore.TkUndone;'), 'take: only an undone take counts as refused (a gone Sim is never shown or kept)');
 assert.ok(!/s\.Destroy\(\)/.test(tk.replace('delegate { s.Destroy(); }', '')), 'take: one destroy, inside the core');
-assert.ok(sc.includes('KMirror(sScn.K, kScnSlots, FarSceneCore.kSlots);'), 'mirror: the 22 reserved slots only (9860+ is farwalk\'s)');
+assert.ok(sc.includes('KMirror(sScn.K, kScnSlots, FarSceneCore.kSlots);'), 'mirror: the 22 reserved slots only (119153+ is farwalk\'s)');
 const ds = readFileSync(src('DisposeSpread.cs'), 'utf8'), fp = readFileSync(src('FarSimPark.cs'), 'utf8');
 assert.ok(!ds.includes('ScnSaveFlush'), 'the save hook body stays as it is (a Sim asleep in it restarts on load)');
 assert.ok(/static void FpSaveFlush\(\) \{ try \{ ScnSaveFlush\(\); \} catch \(Exception\) \{ \}[^\n]*Ft4Flush\(true\);/.test(fp), 'the scene flush runs first in FpSaveFlush, before FS-16 and before EA writes');

@@ -61,7 +61,8 @@ export type IniBuild = { name: string; kind: 'ini'; sha256: string; created: str
 export type AgentBuild = { name: string; kind: 'ts3agent'; sha256: string; commit?: string; created: string; note?: string };
 // ApexBuild: an Apex Radiance fork build, ApexRadiance.asi (apex.<tag>) or ts3wrap.exe (ts3wrap.<tag>); sha only, checked by sha
 export type ApexBuild = { name: string; kind: 'apex'; sha256: string; version?: string; commit?: string; created: string; note?: string };
-export type Build = AsiBuild | FixesBuild | IniBuild | AgentBuild | ApexBuild;
+// proofOf: hand-set mark, "functionally <set>'s source, other tunings": audit/pins.ts does not call <set> superseded by it
+export type Build = (AsiBuild | FixesBuild | IniBuild | AgentBuild | ApexBuild) & { proofOf?: string };
 // "Apex Radiance 4.0.11" in the asi's strings (the [Main] log line's source); ts3wrap.exe has none
 export const apexVersion = (b: Buffer) => b.toString('latin1').match(/Apex Radiance (\d+\.\d+\.\d+(?:-[\w.]+)?)\0/)?.[1];
 
@@ -270,6 +271,7 @@ if (process.argv[1]?.endsWith('builds.ts')) {
     for (const b of db) {
       assert.ok(!names.has(b.name), `duplicate DB name ${b.name}`); names.add(b.name);
       assert.match(b.sha256, /^[0-9a-f]{64}$/, `${b.name}: sha256`);
+      if (b.proofOf) assert.ok(db.some(o => o.kind === b.kind && o.name.endsWith(`.${b.proofOf}`)), `${b.name}: proofOf ${b.proofOf} names no ${b.kind} entry`);
       if (b.kind === 'asi') assert.match(b.version, /^\d+\.\d+\.\d+/, `${b.name}: version`);
       else if (b.kind === 'ts3fixes') { assert.match(b.tuningDigest, /^[0-9a-f]{64}$/, `${b.name}: tuningDigest`); assert.ok(Object.keys(b.tuning).length > 10, `${b.name}: tuning`); }
       if (b.kind === 'apex') assert.match(b.name, /^(apex|ts3wrap)\.[\w.+-]+$/, `${b.name}: apex.<tag> or ts3wrap.<tag>`);
