@@ -12,7 +12,7 @@
   "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": {"match":["ts3fixes: settings on: kA, kCloudedSaveComplete, kB"],"noMatch":["ts3fixes: settings on: kCloudedSaveCompleteX"]},
   "^ts3fixes: settings on: (.*, )?kCloudedVisitorClear(, |$)": {"match":["ts3fixes: settings on: kA, kCloudedVisitorClear, kB"],"noMatch":["ts3fixes: settings on: kCloudedVisitorCensus"]},
   "^ts3fixes: visitor-clear: switch-lost": {"match":["ts3fixes: visitor-clear: switch-lost"],"noMatch":["ts3fixes: visitor-clear: switch=False"]},
-  "^ts3native 0[.]36[.]376-followfold1224b ": {
+  "^ts3native 0[.]36[.]377-v037into ": {
    "match": [
     "ts3native 0.36.376-followfold1224b 2026-12-24 00:00:00"
    ],
@@ -100,9 +100,9 @@
   {
    "id": "cvl-household-1228",
    "note": "FORCED: put and hold teleport the visitor and cancel their actions; PASS is no evidence of natural clearing. CORRECTNESS: a townie lot clouds, the lot the selected Sim visits stays loaded, reason=household",
-   "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229b",
-   "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229b",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1229d",
+   "asi": "game-copy/ts3native.asi.cvl-make-pick-r3-1230",
+   "iniBase": "game-copy/ts3native.ini.cvl-make-pick-r3-1230",
+   "fixesPackage": "game-copy/ts3fixes.package.cvl-make-pick-r3-1230",
    "releaseDefaults": true,
    "noiseCheck": false,
    "rewind": false,
@@ -130,7 +130,7 @@
     "^ts3fixes: visitor-clear: switch=True": 1,
     "^ts3fixes: visitor-clear: leave lot=0x[0-9A-F]{16} ": 1,
     "^ts3fixes: visitor-clear: lot-out lot=0x[0-9A-F]{16} ": 1,
-    "^ts3native 0[.]36[.]376-followfold1224b ": 1,
+    "^ts3native 0[.]36[.]377-v037into ": 1,
     "^ts3fixes: visitor-census: lot=0x090800218A79BDF0 name=\"[^\"]*\" state=kept reason=household\\s*$": 1
    },
    "logForbid": {
@@ -143,9 +143,9 @@
   {
    "id": "cvl-reload-1228",
    "note": "FORCED: put and hold teleport the visitor and cancel their actions; PASS is no evidence of natural clearing. CORRECTNESS: the lot is out before the save, the save is written, the townie is whole after the reload",
-   "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229b",
-   "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229b",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1229d",
+   "asi": "game-copy/ts3native.asi.cvl-make-pick-r3-1230",
+   "iniBase": "game-copy/ts3native.ini.cvl-make-pick-r3-1230",
+   "fixesPackage": "game-copy/ts3fixes.package.cvl-make-pick-r3-1230",
    "releaseDefaults": true,
    "noiseCheck": false,
    "rewind": false,
@@ -173,7 +173,7 @@
     "^ts3fixes: visitor-clear: switch=True": 1,
     "^ts3fixes: visitor-clear: leave lot=0x[0-9A-F]{16} ": 1,
     "^ts3fixes: visitor-clear: lot-out lot=0x[0-9A-F]{16} ": 1,
-    "^ts3native 0[.]36[.]376-followfold1224b ": 1
+    "^ts3native 0[.]36[.]377-v037into ": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -183,7 +183,7 @@
     "[Ss]ave (refused|REFUSED)": 0
    }
   },
-{"id":"cvl-savematrix-bp-1228","note":"[est 12 min] Full save matrix in release mode on Baseline-BP-Spring (save-path diff: DesimSave.cs). Pass: every case passes, 0 crashes, no new script error.","asi":"game-copy/ts3native.asi.clouded-visited-lots-1229b","iniBase":"game-copy/ts3native.ini.clouded-visited-lots-1229b","fixesPackage":"game-copy/ts3fixes.package.clouded-visited-lots-1229d","releaseDefaults":true,"agentArm":"sim_gone_load","gameArgs":["-disablestoryprogression"],"save":"Baseline-BP-Spring","run":{"matrix":[]},"saveMatrix":{"fixes":"shipped"},"minCounters":79,"timeoutMin":90,"scriptErrorsMax":0,"logRequire":{"^ts3native 0[.]36[.]376-followfold1224b ":1,"^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)":1,"^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)":1},"logForbid":{"^ts3fixes: settings on: (.*, )?kCloudedVisitorClear(, |$)":0,"^ts3fixes: visitor-clear: switch=True":0}},
-{"id":"cvl-savematrix-on-bp-1228","note":"FORCED: put and hold teleport the visitor and cancel their actions; PASS is no evidence of natural clearing. [est 15-40 min] The same matrix with cloudedvisitorclear ON (--script-on: set and read back at start and end and on the ON reload, exit 1 if not true). --visitor-first puts a townie on a far lot and waits until that lot is out, so every save is made with a visitor away; no leave or lot-out line fails. Pass as above.","asi":"game-copy/ts3native.asi.clouded-visited-lots-1229b","iniBase":"game-copy/ts3native.ini.clouded-visited-lots-1229b","fixesPackage":"game-copy/ts3fixes.package.clouded-visited-lots-1229d","releaseDefaults":true,"agentArm":"sim_gone_load","gameArgs":["-disablestoryprogression"],"save":"Baseline-BP-Spring","recloudAuto":true,"run":{"matrix":["--script-on","cloudedvisitorclear","--visitor-first"]},"saveMatrix":{"fixes":"shipped"},"minCounters":79,"timeoutMin":90,"scriptErrorsMax":0,"logRequire":{"^ts3native 0[.]36[.]376-followfold1224b ":1,"^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)":1,"^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)":1,"^ts3fixes: visitor-clear: switch=True":1,"^ts3fixes: visitor-clear: leave lot=0x[0-9A-F]{16} ":1,"^ts3fixes: visitor-clear: lot-out lot=0x[0-9A-F]{16} ":1},"logForbid":{"^ts3fixes: visitor-clear: switch-lost": 0}}
+{"id":"cvl-savematrix-bp-1228","note":"[est 12 min] Full save matrix in release mode on Baseline-BP-Spring (save-path diff: DesimSave.cs). Pass: every case passes, 0 crashes, no new script error.","asi":"game-copy/ts3native.asi.cvl-make-pick-r3-1230","iniBase":"game-copy/ts3native.ini.cvl-make-pick-r3-1230","fixesPackage":"game-copy/ts3fixes.package.cvl-make-pick-r3-1230","releaseDefaults":true,"agentArm":"sim_gone_load","gameArgs":["-disablestoryprogression"],"save":"Baseline-BP-Spring","run":{"matrix":[]},"saveMatrix":{"fixes":"shipped"},"minCounters":79,"timeoutMin":90,"scriptErrorsMax":0,"logRequire":{"^ts3native 0[.]36[.]377-v037into ":1,"^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)":1,"^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)":1},"logForbid":{"^ts3fixes: settings on: (.*, )?kCloudedVisitorClear(, |$)":0,"^ts3fixes: visitor-clear: switch=True":0}},
+{"id":"cvl-savematrix-on-bp-1228","note":"FORCED: put and hold teleport the visitor and cancel their actions; PASS is no evidence of natural clearing. [est 15-40 min] The same matrix with cloudedvisitorclear ON (--script-on: set and read back at start and end and on the ON reload, exit 1 if not true). --visitor-first puts a townie on a far lot and waits until that lot is out, so every save is made with a visitor away; no leave or lot-out line fails. Pass as above.","asi":"game-copy/ts3native.asi.cvl-make-pick-r3-1230","iniBase":"game-copy/ts3native.ini.cvl-make-pick-r3-1230","fixesPackage":"game-copy/ts3fixes.package.cvl-make-pick-r3-1230","releaseDefaults":true,"agentArm":"sim_gone_load","gameArgs":["-disablestoryprogression"],"save":"Baseline-BP-Spring","recloudAuto":true,"run":{"matrix":["--script-on","cloudedvisitorclear","--visitor-first"]},"saveMatrix":{"fixes":"shipped"},"minCounters":79,"timeoutMin":90,"scriptErrorsMax":0,"logRequire":{"^ts3native 0[.]36[.]377-v037into ":1,"^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)":1,"^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)":1,"^ts3fixes: visitor-clear: switch=True":1,"^ts3fixes: visitor-clear: leave lot=0x[0-9A-F]{16} ":1,"^ts3fixes: visitor-clear: lot-out lot=0x[0-9A-F]{16} ":1},"logForbid":{"^ts3fixes: visitor-clear: switch-lost": 0}}
 ]
 }

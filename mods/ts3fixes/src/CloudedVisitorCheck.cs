@@ -180,6 +180,7 @@ namespace Ts3Fixes
             int why = VcWhyNow(m.Body, m.Body.LotCurrent);
             if (why == Core.kFarRule) return VcSay("visitorclear hold: REFUSED visitor clear can never take the marked Sim why=" + Core.Name(why));   // a moodlet of "mark"
             sVcHoldLot = m.Body.LotCurrent.LotId; sVcHoldMoves = 0; sVcHoldEnd = null; sVcHoldLoads = sVcLoads;
+            VcClearVisitors(m.Body.LotCurrent, m.Body);
             Simulator.AddObject(new VcHoldTask());
             return VcSay("visitorclear hold: sim=" + RcSimName(m.Body) + " lot=0x" + sVcHoldLot.ToString("X16") + " why=" + Core.Name(why));
         }
@@ -211,9 +212,25 @@ namespace Ts3Fixes
             if (s.HasBeenDestroyed || m.D.CreatedSim != s || sUdFading.ContainsKey(s)) { VcHoldStop("LOST another path removed the body"); return; }
             if (VcPlayer(s)) { VcHoldStop("LOST household scope now"); return; }
             if (s.InteractionQueue.Count > 0) s.InteractionQueue.CancelAllInteractions();
-            if (s.LotCurrent != null && s.LotCurrent.LotId == sVcHoldLot) return;
+            if (s.LotCurrent != null && s.LotCurrent.LotId == sVcHoldLot) { VcClearVisitors(s.LotCurrent, s); return; }
             if (++sVcHoldMoves > 20) { VcHoldStop("LOST the Sim keeps leaving"); return; }
             s.SetPosition(LotManager.GetLot(sVcHoldLot).EntryPoint());
+        }
+
+        // setup, test only: NPCs visiting the put lot go home, or the lot stays occupied. Never the tested Sim, never a household,
+        // selected or unknown-scope Sim, never onto a clouded lot. A visitor with no loaded home stays (visitor clear's own case).
+        static void VcClearVisitors(Lot lot, Sim keep)
+        {
+            foreach (Sim o in new List<Sim>(lot.GetSims()))
+            {
+                if (o == null || o == keep || o.HasBeenDestroyed || o.SimDescription == null || o.Parent != null) continue;
+                if (VcPlayer(o) || !Core.BedKeep(DsPlayer(o.SimDescription))) continue;
+                Lot home = DsHome(o.SimDescription);
+                if (home == null || home == lot || home == LotManager.ActiveLot || HpClouded(home.LotId)) continue;
+                if (o.InteractionQueue != null) o.InteractionQueue.CancelAllInteractions();
+                o.SetPosition(home.EntryPoint());
+                DiagLine("visitorclear visitor: sent home sim=" + RcSimName(o));
+            }
         }
 
         // why = visitor clear's own answer now, so a Sim it can never take shows its reason

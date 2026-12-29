@@ -488772,7 +488772,7 @@
      "maxS": 600,
      "sameMaxS": 600
     },
-    "note": "forced setup: the second pass is cut to the home of a clouded NPC (townie or child), desim-return makes the body"
+    "note": "forced setup, may take over 120 s: waits for the born second pass, clouds one NPC home itself (re-cloud op), then desim-return makes the body; ends at ready or REFUSED with the counts"
    },
    {
     "cmd": "reflect_call",
@@ -489442,7 +489442,7 @@
      "maxS": 600,
      "sameMaxS": 600
     },
-    "note": "forced setup: the second pass is cut to the home of a clouded NPC (townie or child), desim-return makes the body"
+    "note": "forced setup, may take over 120 s: waits for the born second pass, clouds one NPC home itself (re-cloud op), then desim-return makes the body; ends at ready or REFUSED with the counts"
    },
    {
     "cmd": "reflect_call",
@@ -490184,7 +490184,7 @@
      "maxS": 600,
      "sameMaxS": 600
     },
-    "note": "forced setup: the second pass is cut to the home of a clouded NPC (townie or child), desim-return makes the body"
+    "note": "forced setup, may take over 120 s: waits for the born second pass, clouds one NPC home itself (re-cloud op), then desim-return makes the body; ends at ready or REFUSED with the counts"
    },
    {
     "cmd": "reflect_call",

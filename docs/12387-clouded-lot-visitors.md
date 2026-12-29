@@ -264,3 +264,18 @@ No loss compared with the unmodded game.
 - [verified, read] Only `via=nohh-fade` removes a Sim that nothing can make again. `VcNeeded` keeps the dead, ghosts, service, role and pooled Sims; pool and far-rule fades keep the description in its household; a homed-less resident with a household is not faded (`no-home`).
 - [inferred] Between the fade and the next load the body is gone, where the unmodded game would keep it until that load. A save in between loses nothing that the load would have kept.
 - Test op `visitorclear id` follows the put Sim by id, bed or not: `described`, `bodies`, `alive`, `loaded`. `SimDescription.Find` does not cover household-less Sims and no runtime list does [verified, decompiled: `Find` reads households, urns and the tutorial list]; only the load list `sLoadedSimDescriptions` holds one without a body. The op reads it from `World.OnWorldLoadFinishedEventHandler`, before the sweep in `PostWorldInitializers` [inferred: initializer order; a late call gives `loaded=unread` and the job fails]. Pass after the reload: `loaded=True` (the save held the Sim) and `alive=False` (the game disposed it); in the control Born and re-cloud are off.
+
+## Forced state: the test clouds its own NPC home (2026-12-30, rerun8, NOT RUN)
+
+Cause of hollow `cvl-townie-1228` in rerun6 [verified in its log]: `visitorclear make townie` answered `REFUSED no clouded NPC home kind=townie`.
+The born second pass had fed only vacant lots to the re-cloud (every candidate line logged `vacant=True`), and `make` only waited for a home that was already out.
+
+Now: `make` picks a loaded NPC home the re-cloud accepts, with a free or own bed, clouds it with `recloud:<lot>`, then runs the old page-in and desim-return steps.
+A home the re-cloud does not take is remembered and the next one tried (at most 8); no candidate = `REFUSED no NPC home can be clouded` with counts.
+During the hold, NPCs visiting the put lot are sent to their loaded home.
+
+Static review: re-cloud is the product op with its own household checks (`RcHomeRefusal`, active household excluded, `BedKeep` and `VcPlayer` on the Sim);
+visitor moves skip the tested Sim, household, selected and unknown scope Sims, carried Sims, and never target a clouded or the active lot. All test-op code.
+
+Pre-mortem: no loaded NPC home has relationships plus a bed (REFUSED with counts); the re-cloud refuses all 8 (REFUSED with `last=`);
+the resident is away from home (not picked); a visitor has no loaded home (stays, visitor clear decides); the 600 s step limit ends a slow second pass.

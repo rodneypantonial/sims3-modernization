@@ -1,6 +1,7 @@
 // docs/12387: when visitors are the only thing holding a far, unseen lot, the far take removes them first; the lot clouds in a
 // LATER round, empty. Switch cloudedvisitorclear (off). Townies leave by the far take; strays, wild horses and off-duty service
 // Sims by EA's cancel and fade (UdStart).
+using Sims3.Gameplay.Objects.Beds;
 using System;
 using System.Collections.Generic;
 using Sims3.Gameplay.Actors;
@@ -306,20 +307,67 @@ namespace Ts3Fixes
         static bool sVcMadeGone;    // it was seen without a body: clouding took it
         static int sVcPages;
         static string sVcBody;      // the made Sim's body watch: null running, "same", "gone", "replaced"
-        // "townie" / "child": a name fixed in the queue may belong to a home clouding never takes (rerun5: the Goth home refused), so pick an NPC whose home is out
-        static SimDescription VcPick(bool child)
+        // "townie" / "child": nothing in a new game clouds an NPC home on its own (the born second pass feeds vacant lots only),
+        // so "make" picks a loaded NPC home with a free or own bed and clouds it itself with the product's re-cloud op.
+        static SimDescription sVcForced;   // the Sim whose home "make" is clouding
+        static ulong sVcForceLot;
+        static string sVcForceLast = "none";
+        static readonly Dictionary<ulong, bool> sVcForceNo = new Dictionary<ulong, bool>();   // homes the re-cloud did not take (at most 8)
+
+        static bool VcHasBed(SimDescription d, Lot home)
+        {
+            foreach (Bed b in home.GetObjects<Bed>())
+                foreach (BedData p in b.PartComp.PartDataList.Values) if (p.Owner == null || p.Owner == d.CreatedSim) return true;
+            return false;
+        }
+
+        static SimDescription VcPick(bool child, out string counts)
         {
             SimDescription best = null;
+            int npc = 0, loaded = 0, bed = 0;
             foreach (Household h in Household.sHouseholdList)
                 if (h != Household.ActiveHousehold) foreach (SimDescription x in h.AllSimDescriptions)
                 {
-                    if (x == null || x.CreatedSim != null || !x.IsHuman || x.HasActiveRole || !(child ? x.Child : x.TeenOrAbove)) continue;
+                    if (x == null || !x.IsHuman || x.HasActiveRole || !(child ? x.Child : x.TeenOrAbove)) continue;
                     if (!Core.BedKeep(DsPlayer(x)) || VcRelsOf(x).Count == 0) continue;
+                    npc++;
                     Lot home = DsHome(x);
-                    if (home == null || home == LotManager.ActiveLot || !VcLotOutNow(home.LotId)) continue;
+                    if (home == null || home == LotManager.ActiveLot || sVcForceNo.ContainsKey(home.LotId) || VcLotOutNow(home.LotId)) continue;
+                    if (x.CreatedSim != null && (x.CreatedSim.LotCurrent != home || VcPlayer(x.CreatedSim))) continue;
+                    if (RcHomeRefusal(home, Household.ActiveHousehold) != null) continue;
+                    loaded++;
+                    if (!VcHasBed(x, home)) continue;
+                    bed++;
                     if (best == null || string.CompareOrdinal(x.FullName, best.FullName) < 0) best = x;
                 }
+            counts = "npcs=" + npc + " home-loaded-and-takable=" + loaded + " with-bed=" + bed + " tried=" + sVcForceNo.Count + " last=" + sVcForceLast;
             return best;
+        }
+
+        // clouds the picked home, then gives the Sim once it is out and has no body; else answer says waiting or REFUSED
+        static SimDescription VcForce(bool child, out string answer)
+        {
+            answer = null;
+            string op = "recloud:0x" + sVcForceLot.ToString("X16");
+            if (sVcForced != null)
+            {
+                if (sRcJob == op || RcSlicing(sVcForceLot)) { answer = "visitorclear make: waiting clouding home sim=" + sVcForced.FullName; return null; }
+                if (VcLotOutNow(sVcForceLot) && sVcForced.CreatedSim == null) return sVcForced;
+                sVcForceLast = VcLotOutNow(sVcForceLot) ? "body-kept" : RcAnswerOf(op) ?? "no-answer";
+                sVcForceNo[sVcForceLot] = true;
+                VcSay("visitorclear make: home not taken sim=" + sVcForced.FullName + " lot=0x" + sVcForceLot.ToString("X16") + " why=" + sVcForceLast);
+                sVcForced = null;
+            }
+            if (sRcJob != null) { answer = "visitorclear make: waiting re-cloud busy"; return null; }
+            string counts;
+            SimDescription d = VcPick(child, out counts);
+            if (d == null || sVcForceNo.Count >= 8) { answer = "visitorclear make: REFUSED no NPC home can be clouded " + counts; return null; }
+            Lot home = DsHome(d);
+            string r = RcHarness("recloud:0x" + home.LotId.ToString("X16"));
+            if (r == null || !r.StartsWith("recloud: begun")) { answer = "visitorclear make: REFUSED re-cloud not begun: " + r; return null; }
+            sVcForced = d; sVcForceLot = home.LotId;
+            answer = "visitorclear make: waiting clouding home sim=" + d.FullName + " lot=0x" + home.LotId.ToString("X16");
+            return null;
         }
 
         static string VcMake(string name)
@@ -333,8 +381,10 @@ namespace Ts3Fixes
                 foreach (DsRec r in sDs.Values) if (pick ? r.D.SimDescriptionId == sVcMade : r.D.FullName == name) d = r.D;
                 if (pick && sVcMade == 0)
                 {
-                    d = VcPick(name == "child");
-                    if (d == null) return VcSay("visitorclear make: " + (sCb2Pending || sCb2Feed.Count > 0 || sCb2FeedLot != 0 ? "waiting" : "REFUSED") + " no clouded NPC home kind=" + name);
+                    if (sCb2Pending || sCb2Feed.Count > 0 || sCb2FeedLot != 0) return VcSay("visitorclear make: waiting second pass kind=" + name);
+                    string answer;
+                    d = VcForce(name == "child", out answer);
+                    if (d == null) return VcSay(answer);
                 }
                 if (pick && d != null) name = d.FullName;
                 if (d == null) return VcSay("visitorclear make: REFUSED no Sim named " + name);
