@@ -1,20 +1,19 @@
-# Handoff: stereo keep port to the clouding release line (stereo-keep-1229)
+# Handoff: stereo-keep-1229 (2026-12-29 PHT, not run in game)
 
-Port done (`kCloudedStereoState`, default ON, docs/405 section 36). Harness ops ported (91e4f6398). EA queue written: `tools/harness/queues/stereo-keep-1229-ea.json` (smoke, fix ON, control fix OFF, due case; about 35-45 min). `--dry-run` green. Not folded, not gated, not run.
+Done: `bugfix/slice-absorb-1229` merged (e80c134db). Builds `ts3native.asi.stereo-keep-1229b-ea169` and
+`ts3fixes.package.stereo-keep-1229b-ea169` (lineage clouding-release, commit e80c134db, copied to game-copy).
+Queue `stereo-keep-rerun2-1229-ea` repinned, stereo-due first with the take-out time check; dry run exit 0.
+Native build.cmd (Steam) passed its self-test; EA native self-test not run.
 
-Build: `ts3fixes.package.stereo-keep-1229-ea169` (builds.json, lineage clouding-release). Asi, ini and agent are the clouding-final-1229 release pins.
+Open, for the next agent (do this before the gate, so there is one build and one gate):
+1. Merge `bugfix/takeout-endframe-1229` @ b618d150f (switch `cloudedtakeoutenddefer`, ON; its handoff is
+   `docs/handoff/takeout-endframe-1229.md` on that branch).
+2. Check its recloud selftest ended green (`C:\ts3wt\_selftest-logs\takeout-endframe-1229-recloud.log`); else rerun after the merge.
+3. Rebuild both packages under a new tag, register, repin the queue.
+4. Add the jobs of `tools/harness/queues/drafts/takeout-endframe-1229-ea.json.draft` only if they really reach the 15 s cap
+   in the fixed build; else a ring-off (`Clouded.DestroyRecord=0`) control job carries that check. Queue under about 50 min.
+5. Dry run, commit, push to dev.
 
-The queue reads on, sound ref, `Sound.IsPlaying()` for one community stereo. Not read: station, broadcaster, a Sim reacting; no home stereo job (the fix does not touch home stereos). Only the game run can prove the music is audible and that the control arm shows the fault.
-
-`CloudedStereo.cs` is not ported (conflicts with this fix).
-
-## Open
-- Suites recloud, recloudtrigger, saveguard, householdexempt: all rc=0 after the ops port. Full `selftest-all` not run.
-- `test-audit.ts` suggests `fold-queue.ts` (saves about 16 min); not applied, each arm keeps its own job.
-
-## stereo-smoke FAIL in chain118-stereo, fixed in the test (2026-12-29)
-- Verdict: hollow repro (verified from the results row). `cloudedborn: REFUSED native born not live`; native log `SKIP clouded: ... Born=0`.
-- Cause 1 (verified): the queue jobs did not set `Clouded.Born` (iniBase has `Born=0`).
-- Cause 2 (read from the steps, not run): `recloud-stereo-smoke-ip` stopped in game 1, which has no born lots. It is now the first 16 steps of `recloud-stereo-kept-ip`.
-- Product not judged: the stereo code never ran. stereo-kept, stereo-kept-off and stereo-due were skipped (stopQueueOnFail).
-- Next: run `tools/harness/queues/stereo-keep-rerun1-1229-ea.json` (dry run exit 0, not started). No rebuild needed. `selftest-all` not run (chain119 was measuring).
+Suites on the e80c134db tree: cloudedini, cloudedsliced, slicequeue green; recloud, recloudtrigger, lostsim: see the agent report.
+Also open: the queue lint P line (estimate drift, 85 vs 17 min) and the dry-run WARN (a forbid on
+`recloud tolerated ... ponds-liquid` matches no format in the build).
