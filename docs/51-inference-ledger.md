@@ -4692,7 +4692,7 @@ Same columns as §3. Queue `tools/harness/queues/p6-slim-verify.json` (not run).
 
 ## 351. Additions 2026-10-25 (docs/191 module 2: forced-GC probe and suspect counters; ts3native 0.36.74; selftest, no game run)
 
-Same columns as §3. Queue `tools/harness/queues/mem-suspects-verify.json` (not run).
+Same columns as §3. Queue `tools/harness/queues/archive/mem-suspects-verify.json` (not run).
 
 | id | doc § | claim | how to test | repro | expected if true | rule | verdict |
 |---|---|---|---|---|---|---|---|

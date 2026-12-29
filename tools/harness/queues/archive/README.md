@@ -1,3 +1,19 @@
 # Archived queues
 
 Finished, replaced or old-build queues. Table with class and proof: docs/data/queue-archive-1212.md. An archived queue must pass `queue.ts --dry-run` and `test-audit.ts` again before it moves back to the parent folder.
+
+## 2026-12-29 (branch bugfix/quit-reload-join-1229, Rodney: archive old test queues)
+
+| queue | why archived | replaced by |
+|---|---|---|
+| atlas-houseboat-ip-1127 | Atlas parked; no results | a fresh queue when Atlas resumes |
+| atlas-pond-world-1127 | Atlas parked; no results | a fresh queue when Atlas resumes |
+| atlas-rebase-p3-1126 | Atlas parked; no results | a fresh queue when Atlas resumes |
+| atlas-window-restore-1127 | Atlas parked; no results | a fresh queue when Atlas resumes |
+| boatroutenull-ip-1127 | old pins gone, NOT RUN; still an open test | draft `../drafts/boatroutenull-ip-rel1229.json.draft` |
+| lc6a-perlot-correct-1123 | old pins (m1123 set), NOT RUN; still an open test | draft `../drafts/lc6a-perlot-correct-rel1229.json.draft` |
+| footprint-ghost | run 2026-11-07, results doc shows PASS rows | `docs/data/results/2026-11-07-queue-footprint-ghost.md` |
+| golive-final | early go-live run for a build nobody will run again | the golive-unseen queues |
+| golive-unseen-gate2 | run 2026-11-07; go-live decision in PLAN.md (`autunseen`) | its credit2, credit3 and pace follow-ups |
+| mem-suspects-verify | run 2026-10-25 on an old leak-suspect build; catalogue job never passed | none; write a new one if the suspects return |
+| master1112b-verify | run 2026-11-12/13, every job PASS after reruns (PLAN.md) | done |
