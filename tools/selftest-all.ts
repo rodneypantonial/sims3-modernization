@@ -758,7 +758,7 @@ function run(args: string[], timeoutS: number, opt: { low?: boolean; trap?: bool
       // kill the tree (a self-check may start csc or a test exe)
       killTree(c.pid!);
     }, timeoutS * 1000);
-    c.on('close', code => { clearTimeout(t); if (c.pid) RUNNING.delete(c.pid); if (clockFile) { try { out = readFileSync(clockFile, 'utf8') + out; } catch { /* no hit */ } rmSync(clockFile, { force: true }); } if (scanFile) { try { out = readFileSync(scanFile, 'utf8') + out; } catch { /* no hit */ } rmSync(scanFile, { force: true }); } res({ code, out, timedOut, ms: Date.now() - t0 }); });
+    c.on('close', code => { clearTimeout(t); if (c.pid) RUNNING.delete(c.pid); if (clockFile) { try { out = readFileSync(clockFile, 'utf8') + out; } catch { /* no hit */ } rmSync(clockFile, { force: true }); } if (scanFile) { try { out += `\n${readFileSync(scanFile, 'utf8')}`; code ||= 1; } catch { /* no hit */ } rmSync(scanFile, { force: true }); } res({ code, out, timedOut, ms: Date.now() - t0 }); });
   });
 }
 
@@ -919,8 +919,8 @@ async function selfCheck() {
     // --base HEAD: the changed set is only the uncommitted files, so a branch far from master (an integration fold) does not pick proctree
     const wtName = ROOT.replaceAll('\\', '/').split('/').pop()!;
     // the failed name must not be picked by --changed on its own, or the mutant that drops failed names survives (12-12)
-    const chg = (f: string) => { try { return selectChanged([f], changedFiles(ROOT, 'HEAD'), p => readFileSync(join(ROOT, p), 'utf8')).length > 0; } catch { return false; } };
-    const fx = ['tools/proctree.ts', 'tools/registry.ts', 'tools/addr-codemod.ts', 'tools/alloc-owner-tags.ts'].find(f => !chg(f)) ?? 'tools/proctree.ts';
+    const read = (p: string) => { try { return readFileSync(join(ROOT, p), 'utf8'); } catch { return ''; } }, chg = (f: string) => { try { return selectChanged([f], changedFiles(ROOT, 'HEAD'), read, [], g => scanGlobs([g], read)).length > 0; } catch { return false; } };
+    const fx = ['tools/proctree.ts', 'tools/addr-codemod.ts', 'tools/alloc-owner-tags.ts'].find(f => !chg(f)) ?? 'tools/proctree.ts';
     const fxRe = new RegExp('PASS +' + fx.replace(/[./]/g, '\\$&'));
     const fr = (tag: string) => spawnSync(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', fx, '--only', 'tools/registry.ts', '--failed', '--base', 'HEAD', '--timing', '--no-lock'], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: join(lk, tag) }, encoding: 'utf8', windowsHide: true });
     mkdirSync(join(lk, 'fa'), { recursive: true });
@@ -952,7 +952,7 @@ async function selfCheck() {
     ok(!/SELFTEST-CLOCK/.test(tn.out) && !/SELFTEST-CLOCK/.test(tp.out), `no clock / no trap: no hit (${tn.out.slice(0, 100)} | ${tp.out.slice(0, 100)})`);
     // scan trap: an undeclared tracked folder is named (fs and git, also through a child), a declared one and an untracked one pass
     const scan = { script: 'tools/x.ts', globs: ['tools/harness/fixtures/verdict/*.json'] };
-    const sc = async (code: string) => (await run(['-e', code], 30, { scan })).out;
+    const sc = async (code: string) => { const r = await run(['-e', code], 30, { scan }); return r.code ? r.out : ''; }; // a hit fails the check
     const ls = (d: string) => `require('node:fs').readdirSync('${d}')`, gl = (d: string) => `require('node:child_process').execFileSync('git', ['ls-files', '--', '${d}'])`;
     for (const code of [ls('docs'), ls('tools/harness'), gl('docs'), kid(ls('docs'))]) { const o = await sc(code); ok(/^SELFTEST-SCAN: tools\/x\.ts listed folder '(docs|tools\/harness)'/m.test(o), `undeclared scan caught (${code.slice(0, 80)}): ${o.slice(0, 200)}`); }
     const free = await sc([ls('tools/harness/fixtures/verdict'), gl('tools/harness/fixtures/verdict'), gl('PLAN.md'), ls('probe-out/..//probe-out'), `require('node:fs').readdirSync(require('node:os').tmpdir())`].map(c => `try { ${c} } catch {}`).join(';'));
@@ -1190,8 +1190,6 @@ async function main() {
     const r = await run([join(ROOT, f), ...a], limitS, { low: pure, trap: trapped, scan: CORE.includes(f) ? undefined : { script: f, globs: scans(f) } });
     const clock = trapped ? /^SELFTEST-CLOCK: .*$/m.exec(r.out)?.[0] : undefined;
     if (clock) { clockUse++; counts.FAIL++; notPass.push(`FAIL ${f}`); console.log(`  FAIL    ${f} (${clock})`); return; }
-    const scanned = /^SELFTEST-SCAN: .*$/m.exec(r.out)?.[0];
-    if (scanned) { counts.FAIL++; notPass.push(`FAIL ${f}`); console.log(`  FAIL    ${f} (${scanned})`); return; }
     // console.assert only prints: count its message as a failure
     const st = verdict(r.timedOut, retrying, r.code, r.out);
     if (st === 'RETRY') { retries.push(f); console.log(`  RETRY   ${f} timed out at ${limitS} s; reruns once alone at the end`); return; }
