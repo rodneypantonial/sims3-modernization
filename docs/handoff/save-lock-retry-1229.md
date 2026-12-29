@@ -113,3 +113,10 @@ Tests: cloudedlistowed extended (late read once, not during a save); the new che
 Step 3 (savecomplete / saveaudit): c0523127b and bugfix/urn-save-through-1229 both carry changed versions of the two tests
 with the new "one barrier flag" line [diff read, not run]: take them at the merge.
 Builds (scratch, not registered): Steam ts3fixes.package sha 5393e8a2, EA 45e484d9.
+
+## Halves joined (d8340032d)
+- Native branch merged. Its op 33 is renumbered to 36: bugfix/urn-save-through-1229 uses 33, 34 and 35 in ClCarryImpl, bugfix/save-join-1228 uses 27 and 28.
+- CbListSaveFailed (CloudedBorn.cs), called by SgManifestTell: res -2 / -3 arms a retry of op 36 every 2 s until it is not -1, or world quit. While the
+  list is owed, -2 means the owed mark was not written: CbListNotStoredNotice replaces the manifest notice.
+- Green: cloudedlistowed, bornensure (26/26 mutants), cloudednativeguard, saveguard, savebarrier.
+- The urn branch's native-note references to op 33 are its own; native save-lock-native handoff text "op 33" now means op 36.
