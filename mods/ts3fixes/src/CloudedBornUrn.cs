@@ -214,18 +214,19 @@ namespace Ts3Fixes
                 if (isClaimed) { sBuFail++; DiagLine("bornurn: keep urn=0x" + p.Guid.ToString("X16") + " (claimed: Dispose would destroy the Sim)"); return; }
                 AlarmHandle a = (AlarmHandle)sCiGhostAlarm.GetValue(u);
                 p.HadAlarm = a != AlarmHandle.kInvalidHandle;
-                if (p.HadAlarm) AlarmManager.Global.RemoveAlarm(a);   // the field keeps its value: a save writes what the world file had
                 u.DeadSimsDescription = null;                         // the script tick's Dispose then skips SimDescription.Dispose
                 p.Group.DetachObject(u);
                 // recorded as soon as it is detached: a throw after this must not lose the urn
                 if (p.Served) sCiHeld[p.Desc.SimDescriptionId] = p.Desc;
                 sBuParked[p.Guid] = p;
                 sBuPark++;
+                if (p.HadAlarm) AlarmManager.Global.RemoveAlarm(a);   // after the detach, which can throw; the field keeps its value: a save writes what the world file had
                 Simulator.DestroyObject(new ObjectGuid(p.Guid));      // script-only: no native destroy; ids leave the host maps at the next tick
                 CbDiag("bornurn: parked urn=0x" + p.Guid.ToString("X16") + " desc=0x" + (p.Desc == null ? 0 : p.Desc.SimDescriptionId).ToString("X16") + " alarm=" + (p.HadAlarm ? 1 : 0));
             }
             catch (Exception x)
             {
+                // a ResetException is not rethrown: CbWorldLoaded's own catch would swallow it and the other urns would stay unparked
                 sBuFail++;
                 if (!sBuParked.ContainsKey(p.Guid) && u.DeadSimsDescription == null) u.DeadSimsDescription = p.Desc;
                 DiagLine("bornurn: park threw " + x.GetType().Name + " urn=0x" + p.Guid.ToString("X16"));

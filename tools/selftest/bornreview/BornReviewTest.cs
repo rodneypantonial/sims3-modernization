@@ -53,10 +53,10 @@ namespace Ts3Fixes
         public static void DestroyObject(ObjectGuid g) { if (DestroyThrows != null) throw DestroyThrows; }
         public static ObjectGuid AddObjectPostLoad(GameObject logic, ObjectGuid id) { if (AddThrows != null) throw AddThrows; return id; }
     }
-    class AlarmManager { public static AlarmManager Global = new AlarmManager(); public void RemoveAlarm(AlarmHandle a) { } }
+    class AlarmManager { public static AlarmManager Global = new AlarmManager(); public static int Removed; public void RemoveAlarm(AlarmHandle a) { Removed++; } }
     class SimDescription { public ulong SimDescriptionId; }
     class Urnstone : GameObject { public SimDescription DeadSimsDescription; public AlarmHandle mGhostAlarm; }
-    class Group { public void DetachObject(object o) { } }
+    class Group { public bool Throws; public void DetachObject(object o) { if (Throws) throw new InvalidOperationException(); } }
     class BuPark { public ulong Guid; public Urnstone Logic; public Group Group; public SimDescription Desc; public bool Served, HadAlarm; }
     class WorldBuilderDeathComponent { public ObjectGuid ClaimedGrave; }
     class Sim { public WorldBuilderDeathComponent WorldBuilderDeath; }
@@ -154,6 +154,9 @@ namespace Ts3Fixes
             p.Logic.DeadSimsDescription = p.Desc; Simulator.DestroyThrows = new InvalidOperationException();
             BuParkOne(p, new Dictionary<ulong, bool>(), new Dictionary<ulong, bool>());
             Check(sBuParked.ContainsKey(3) && sCiHeld.ContainsKey(4), "a detached urn is not lost when parking throws");
+            p.Guid = 8; p.Desc.SimDescriptionId = 9; p.Logic.mGhostAlarm.V = 1; p.Logic.DeadSimsDescription = p.Desc; p.Group.Throws = true;
+            BuParkOne(p, new Dictionary<ulong, bool>(), new Dictionary<ulong, bool>());
+            Check(!sBuParked.ContainsKey(8) && p.Logic.DeadSimsDescription == p.Desc && AlarmManager.Removed == 0, "a failed detach leaves the urn and its alarm");
             return sBad == 0 ? 0 : 1;
         }
     }
