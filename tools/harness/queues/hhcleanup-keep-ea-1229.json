@@ -33,6 +33,23 @@
         "ts3fixes: CastSpell.Cleanup: ok",
         "AutShadow: already on"
       ]
+    },
+    "hhcleanup: at cleanup saveId=": {
+      "match": [
+        "hhcleanup: at cleanup saveId=yes played=unknown n=0"
+      ],
+      "noMatch": [
+        "hhcleanup: hh=1 \"x\" members=1: disposed: no members"
+      ]
+    },
+    "hhcleanup: hh=": {
+      "match": [
+        "hhcleanup: hh=1 \"x\" members=0: disposed: no members",
+        "hhcleanup: hh=2 \"y\" members=2: removed a duplicate member entry"
+      ],
+      "noMatch": [
+        "hhcleanup: at cleanup saveId=yes played=known n=1"
+      ]
     }
   },
   "jobs": [
@@ -59,6 +76,34 @@
       "logForbid": {
         "^FAIL\\b": 0,
         ": already compiled": 0
+      },
+      "agentPackage": "game-copy/ts3agent.package.hhcleanup-keep-1229-ea169"
+    },
+    {
+      "id": "hhcleanup-keep-control-ea",
+      "note": "[est 5 min] control: undamaged town, zero repairs and zero disposals.",
+      "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
+      "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
+      "fixesPackage": "game-copy/PLACEHOLDER-ts3fixes.package.hhcleanup-review-1229-ea169",
+      "releaseDefaults": true,
+      "save": "Baseline-SV",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "run": {
+        "repro": "hhcleanup-keep-control"
+      },
+      "timeoutMin": 15,
+      "scriptErrorsMax": 0,
+      "logRequire": {
+        "^ts3native 0\\.36\\.379-clrel1228 ": 1,
+        "hhcleanup: at cleanup saveId=": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        ": already compiled": 0,
+        "hhcleanup: hh=": 0
       },
       "agentPackage": "game-copy/ts3agent.package.hhcleanup-keep-1229-ea169"
     },

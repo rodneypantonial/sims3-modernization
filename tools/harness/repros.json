@@ -2959,6 +2959,29 @@
     ]
   },
   {
+    "id": "hhcleanup-keep-control",
+    "bug": "Control of hhcleanup-keep: the cleanup does nothing to the undamaged town; nothing saved",
+    "fix": "none (test proof, docs/handoff/hhcleanup-keep-1229.md)",
+    "save": "Baseline-SV",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "the queue job sees one at-cleanup line and no repair or disposal line",
+    "switches": [
+      "hhcleanupdup"
+    ]
+  },
+  {
     "id": "hhcleanup-keep-recorded",
     "bug": "Household cleanup at load loses households or Sims when household data is damaged; played household recorded",
     "fix": "ts3fixes hhcleanupdup keeps every household with Sims (docs/handoff/hhcleanup-keep-1229.md)",

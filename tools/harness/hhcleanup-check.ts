@@ -33,7 +33,8 @@ export function checkHouseholds(before: Hh[], now: Hh[], d: Damage, shared: 'onc
     if (shared === 'both' && id === d.both) want.add(d.shared_sim);
     const missing = [...want].filter(s => !got.sims.includes(s)), extra = got.sims.filter(s => !want.has(s));
     if (missing.length || extra.length) fail.push(`household ${id} "${h.name}" missing {${missing.join(' ')}} extra {${extra.join(' ')}}`);
-    const strays = got.strays.filter(s => !(shared === 'both' && s === d.shared_sim));
+    // record unknown: the stray home pointer of the played household may stay (logged by strayNote), the Sim must not leave
+    const strays = got.strays.filter(s => !(shared === 'both' && (s === d.shared_sim || (s === d.stray_sim && id === d.played))));
     if (strays.length) fail.push(`household ${id} "${h.name}": Sims pointing elsewhere {${strays.join(' ')}}`);
   }
   for (const [s, at] of listed) {
@@ -42,6 +43,11 @@ export function checkHouseholds(before: Hh[], now: Hh[], d: Damage, shared: 'onc
   }
   if (byId.has(d.empty)) fail.push(`the empty control household ${d.empty} is still there`);
   return fail;
+}
+
+export function strayNote(now: Hh[], d: Damage): string {
+  const left = now.find(h => h.id === d.played)?.strays.includes(d.stray_sim);
+  return `stray home pointer of Sim ${d.stray_sim}: ${left ? 'still points elsewhere' : 'repaired'}`;
 }
 
 // The product line of each cleanup run (bugfix/hhcleanup-review-1229). Its one place here.
@@ -90,6 +96,7 @@ export async function hhStep(cmd: string, args: any, ag: (c: string, a?: object)
   const fail = [...checkLog(text, seen, damage, args.shared, args.first === true), ...checkHouseholds(before, l.result, damage, args.shared)];
   seen = [...text.matchAll(AT_CLEANUP)].length;
   for (const f of fail) out(`  ${f}`);
+  if (args.shared === 'both') out(`  ${strayNote(l.result, damage)}`);
   return fail.length ? { ok: false, error: `hh_check FAIL (${fail.length}): ${fail.join(' | ').slice(0, 1500)}` }
     : { ok: true, result: `households ${l.result.length}, all ${args.shared === 'both' ? 'untouched (record unknown)' : 'repaired'}` };
 }
@@ -115,6 +122,10 @@ if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename && proc
   bad([good[0], hh('b', ['b1', 'null']), good[2]], /duplicate or null/);
   bad([hh('p', ['p1', 'p2'], { strays: ['p2'] }), good[1], good[2]], /pointing elsewhere \{p2\}/);
   bad([...good, hh('e', [])], /empty control/);
+  const stray = [hh('p', ['p1', 'p2'], { strays: ['p2'] }), both[1], good[2]];
+  assert.deepEqual(checkHouseholds(base, stray, d, 'both'), []);
+  assert.match(strayNote(stray, d), /still points elsewhere/);
+  assert.match(strayNote(good, d), /repaired/);
   const line = (p: string) => `hhcleanup: at cleanup saveId=yes played=${p} n=3\n`;
   const rep = (h: string, w: string) => `hhcleanup: hh=${h} "x" members=1: ${w}\n`;
   const all = line('known') + rep('n', 'removed null member entries') + rep('d', 'removed a duplicate member entry')
