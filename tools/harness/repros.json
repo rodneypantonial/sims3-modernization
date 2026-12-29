@@ -430539,9 +430539,70 @@
     "timeoutS": 120,
     "mustMatch": "^visitorclear make: (ready sim=Mortimer Goth|REFUSED body gone sim=Mortimer Goth)$",
     "hollow": "the forced state was not made: see the visitorclear make line"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear body"
+     ]
+    },
+    "timeoutS": 120,
+    "until": {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "visitorclear body"
+      ]
+     },
+     "timeoutS": 120,
+     "all": [
+      {
+       "path": "",
+       "matches": "^visitorclear body: (same|gone|replaced)$"
+      }
+     ],
+     "everyS": 10,
+     "maxS": 300,
+     "sameMaxS": 300
+    },
+    "note": "the made body is watched for 120 s"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear body"
+     ]
+    },
+    "timeoutS": 120,
+    "mustMatch": "^visitorclear body: (gone|replaced)$",
+    "note": "the forced Sim himself lost the body"
    }
   ],
   "regexCases": {
+   "^visitorclear body: (same|gone|replaced)$": {
+    "match": [
+     "visitorclear body: same",
+     "visitorclear body: gone"
+    ],
+    "noMatch": [
+     "visitorclear body: watching"
+    ]
+   },
+   "^visitorclear body: (gone|replaced)$": {
+    "match": [
+     "visitorclear body: gone",
+     "visitorclear body: replaced"
+    ],
+    "noMatch": [
+     "visitorclear body: same",
+     "visitorclear body: watching"
+    ]
+   },
    "^true$": {
     "match": [
      "true"
