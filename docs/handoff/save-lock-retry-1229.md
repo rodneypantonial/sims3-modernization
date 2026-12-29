@@ -152,3 +152,7 @@ Known issues (very rare, not fixed: Rodney cut the scope 2026-12-29; line number
 - Op 36 can wait up to 250 ms per 10 s on the sim thread (saveslim.cpp:30-46); the comment at CloudedBorn.cs:569 says "no wait".
 - CloudedBorn.cs:581-585 has no separate guards per late step; :516 does not repeat a load notice that Show did not take.
 - clouded-test.h:583-588 still changes the .nhd time in case f1 (k, l, m use real file times).
+
+Left for the next agent (context cap), on this head, one build at a time: full native Steam `build.cmd <out>` with selftest
+(1800 s), EA native (`C:\ts3wt\save-lock-retry-1229-ea.cmd`), ts3fixes Steam then EA, suites cloudedlistowed, bornensure,
+saveguard, savebarrier. `--clouded` is green; nothing else was run on the F1-F5 or failed-save code.
