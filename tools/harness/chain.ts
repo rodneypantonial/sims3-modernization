@@ -26,7 +26,7 @@ import { failed, preflight, PREFLIGHT_EXIT, report as preflightReport } from './
 import { GAME_EXE, gameRunning } from './game-exe.ts';
 import { checkLine, guardStart, restore as playerRestore } from './player-baseline.ts';
 import { pendingNext } from './repin.ts';
-import { guardNow, jobIdsOf, markStopped, prepare } from './chain-resume.ts';
+import { guardNow, jobIdsOf, markStopped, prepare, resumeQueued } from './chain-resume.ts';
 import { guardExit, killTree, track } from '../proctree.ts';
 import { hideEnv } from './hide-spawns.ts';
 import { addAttention, type Att } from './attention.ts';
@@ -333,14 +333,22 @@ if (cmd === '--self-test') {
 } else if (cmd === 'resume') {
   const name = rest[0] ?? '', p = paths(name), s = readState(p.state);
   if (!s) { console.error(`no chain "${name}" (${p.state})`); process.exit(2); }
-  if (s.ended || s.stopped || (s.pid && alive(s.pid)) || (s.child && alive(s.child))) { console.error(`chain ${name} is not dead (${summary(s)[0]}): start it again instead`); process.exit(2); }
-  let jr: string | null = null; try { jr = readFileSync(join(QUEUE_DIR, 'job-running'), 'utf8'); } catch { /* none */ }
-  const line = prepare(s, jr, q => jobIdsOf(resolve(q.cwd, q.queue)), stamp());
-  if (!rest.includes('--queued')) s.resumes = [...(s.resumes ?? []), stamp()]; // --queued: the idle-watchdog tick already recorded it
-  writeState(p.state, s);
-  writeFileSync(p.log, `${stamp()} chain ${name}: ${line}\n`, { flag: 'a' }); console.log(line);
-  restartGuard(p.log);
-  console.log(`chain ${name}: pid ${launch(name)}, log ${p.log}`);
+  const go = () => {
+    let jr: string | null = null; try { jr = readFileSync(join(QUEUE_DIR, 'job-running'), 'utf8'); } catch { /* none */ }
+    const line = prepare(s, jr, q => jobIdsOf(resolve(q.cwd, q.queue)), stamp());
+    if (!rest.includes('--queued')) s.resumes = [...(s.resumes ?? []), stamp()]; // --queued: the idle-watchdog tick already recorded it
+    writeState(p.state, s);
+    writeFileSync(p.log, `${stamp()} chain ${name}: ${line}\n`, { flag: 'a' }); console.log(line);
+    restartGuard(p.log);
+    console.log(`chain ${name}: pid ${launch(name)}, log ${p.log}`);
+  };
+  if (rest.includes('--queued')) { // the item sat in the backlog (now in backlog/started/): drop it if the chain may no longer resume
+    const why = resumeQueued(QUEUE_DIR, name, { now: Date.now(), alive }, go);
+    if (why) { const line = `queued resume dropped, nothing started: ${why}`; writeFileSync(p.log, `${stamp()} chain ${name}: ${line}\n`, { flag: 'a' }); console.log(`chain ${name}: ${line}`); }
+  } else {
+    if (s.ended || s.stopped || (s.pid && alive(s.pid)) || (s.child && alive(s.child))) { console.error(`chain ${name} is not dead (${summary(s)[0]}): start it again instead`); process.exit(2); }
+    go();
+  }
 } else if (cmd === 'status') {
   const s = readState(paths(rest[0] ?? '').state); if (!s) { console.error(`no chain "${rest[0]}" (${paths(rest[0] ?? '').state})`); process.exit(2); }
   for (const l of summary(s)) console.log(l);
