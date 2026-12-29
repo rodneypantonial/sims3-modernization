@@ -501,3 +501,13 @@ Remaining, in order:
    mutant list.
 
 Not run: `--clouded` / `--savekeep` after the preview merge and on this version string (the 110 s wrapper ended during the selftest.exe compile).
+
+## Seventh pass (2026-12-29, stopped at the context cap)
+- ae87e2730: ts3agent `save_game` takes `save_as: true` (EA's forceSaveAs); save-join-saveas-sv answers the name dialog and "replace?" by
+  `auto_dialog key=` (`dialog_expect` holds the autopilot, which cancels the name dialog). savewiring test ok. Never run in game. The product
+  hooks DeleteSaveFile (docs/1071), so the `.keep` line is still required. Agent package NOT built (`node tools/harness/build-agent.ts`).
+- native/ts3native/out-sj-ea169/ts3native.asi 839a77a7c1ae5273 holds string 0.36.380-savejoin1229; `git log --all -S` shows the string only on this branch.
+- Selftests: C:\ts3wt\save-join-1228-st.cmd (builds out-sj-st/selftest.exe, --clouded, --savekeep 1..16) was running in the background at the
+  stop: log C:\ts3wt\save-join-1228-st.log, per case save-join-1228-st-sk<n>.log. Result not read here.
+- Left: ini + ts3fixes (`tools/setup/build-fixes.ts`, EA 1.69 assemblies; see save-join-1228-build.sh) + agent builds, builds.json rows,
+  queue pins (agentPackage becomes the new one, diag regex clrel1228 -> savejoin1229), rename draft to queues/save-join-1229.json, dry run.
