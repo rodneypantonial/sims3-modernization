@@ -315,3 +315,13 @@ normal unload, as on an in-game Load); queue re-push can push an interaction the
 (Test-gated, same priority and autonomous flag); the menu route may draw the main menu for a frame; mods with statics that
 never reset keep their memory (§8); a crash during the reload loses nothing (the save finished first) but `[CrashReport]` does
 not tag `compaction=1` yet (§6; not built).
+
+## 12. Trip world on in-world reload (2026-12-29, fixed, not run in game)
+
+- A travel save sets a flag in the save manager (+0x1C, 1.67 pointer 0x1182DE4). While set, an in-world reload reads
+  `CurrentGame.sims3`, whose `1a5tf1l3.dat` still names the holiday world. [verified: 1.67 code, measured chain98]
+- `ResetSaveLocation` clears it; `MainMenuState.Startup` reaches it through `ClearStaticsOnReturnToMainMenu`
+  (first instruction, unconditional). [verified: IL]
+- Compaction now reloads only through the main menu; no menu hook: no reload, log line. `Compaction.Route` is removed.
+- EA's `InWorldState.ReloadLastWorld` has no caller in the script assemblies' IL. [verified: IL grep of il-steam167 and
+  il-ea169; native callers by name not searched beyond that]
