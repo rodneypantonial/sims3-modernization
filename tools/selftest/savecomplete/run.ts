@@ -37,7 +37,7 @@ const shape: [string, boolean][] = [
   // AW33: the take-out wait of a handed lot counts from its first try (RcHand, CloudedLimits.HandT0), never from an older job's start
   ['the hand-off sets the re-cloud begin state', /static void RcHand\(string op, long firstUs\)\s*\{\s*sRcNpcT0 = CloudedLimits\.HandT0\(firstUs, CbNowUs\(\)\);/.test(readFileSync(join(SRC, 'CloudedRecloud.cs'), 'utf8'))],
   ['ScStep runs before RcStep in CbStep', /ScStep\(\);(?:[^\n]*\n){1,3}?\s+RcStep\(\);/.test(born)],
-  ['born second pass requeues a cancelled lot', /if \(SaveAllCore\.SecondRequeue\(a, tries\)\) \{[^}]*sCb2Feed\.Add\(sCb2FeedLot\); \}/.test(readFileSync(join(SRC, 'CloudedSecondMark.cs'), 'utf8'))],
+  ['born second pass requeues a cancelled lot', /if \(SaveAllCore\.SecondRequeue\(a, tries\)\) \{[^}]*sCb2NotBefore\[sCb2FeedLot\] = CbNowUs\(\) \+ SaveAllCore\.kSecondRetryGapUs; sCb2Feed\.Add\(sCb2FeedLot\); \}/.test(readFileSync(join(SRC, 'CloudedSecondMark.cs'), 'utf8'))],
   // a save while a retry is pending: the feed waits (the lot is live and saved as such), a running retry is cancelled with "save" and requeued
   ['a save holds the born second pass feed and cancels its running freeze', /CloudedCore\.SecondFeedDue\([^;]*sSaveBarrier \|\| SaveInProgress\(\)\);/.test(readFileSync(join(SRC, 'CloudedSecondMark.cs'), 'utf8')) && /if \(sSaveBarrier \|\| SaveInProgress\(\)\) return "save";/.test(readFileSync(join(SRC, 'CloudedFrozenPageOut.cs'), 'utf8'))],
   ['reset at world load and quit', (born.match(/ScReset\(\);/g) || []).length === 2 && /SbReset\(\)/.test(sa)],

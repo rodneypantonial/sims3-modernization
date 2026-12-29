@@ -30,8 +30,9 @@ namespace Ts3Fixes
         static readonly List<ulong> sCb2Feed = new List<ulong>();
         static ulong sCb2FeedLot;
         static readonly Dictionary<ulong, int> sCb2Tries = new Dictionary<ulong, int>();
+        static readonly Dictionary<ulong, long> sCb2NotBefore = new Dictionary<ulong, long>();   // a requeued lot's next try
 
-        static void Cb2Reset() { sCb2Defer.Clear(); sCb2Pending = false; sCb2Epoch = -1; sCb2DueAt = 0; sCb2EpKeep = null; sCb2Feed.Clear(); sCb2Tries.Clear(); sCb2FeedLot = 0; sCb2YieldAt = 0; }
+        static void Cb2Reset() { sCb2Defer.Clear(); sCb2Pending = false; sCb2Epoch = -1; sCb2DueAt = 0; sCb2EpKeep = null; sCb2Feed.Clear(); sCb2Tries.Clear(); sCb2NotBefore.Clear(); sCb2FeedLot = 0; sCb2YieldAt = 0; }
         static long sCb2YieldAt;   // first step back for a due ep-venue lot, 0 = none
 
         // pass 1, a lot the household rule deferred: travel-home kinds never come back (§167), the rest is read as the mark reads
@@ -186,7 +187,7 @@ namespace Ts3Fixes
         static void Cb2FeedStep()
         {
             if (sCb2Feed.Count == 0 && sCb2FeedLot == 0) return;
-            if (sCb2Epoch != sCbEpoch) { sCb2Feed.Clear(); sCb2Tries.Clear(); sCb2FeedLot = 0; return; }   // the world quit: candidates belong to another load
+            if (sCb2Epoch != sCbEpoch) { sCb2Feed.Clear(); sCb2Tries.Clear(); sCb2NotBefore.Clear(); sCb2FeedLot = 0; return; }   // the world quit: candidates belong to another load
             if (sCb2FeedLot != 0)
             {
                 string op = "recloud:0x" + sCb2FeedLot.ToString("X16");
@@ -195,7 +196,7 @@ namespace Ts3Fixes
                 CbDiag("cloudedborn: born-second-pass recloud lot=0x" + sCb2FeedLot.ToString("X16") + " answer " + a);
                 int tries; sCb2Tries.TryGetValue(sCb2FeedLot, out tries);
                 // a "(retry)" refusal, or a freeze cancelled by time or a save, is not a verdict on the lot: back of the queue, the keep set stays for the next try
-                if (SaveAllCore.SecondRequeue(a, tries)) { if (sCb2FeedLot == sFpoTmoLot) DiagLine("recloud-tmo: requeued lot=0x" + sCb2FeedLot.ToString("X16") + " tries=" + (tries + 1)); CbDiag("cloudedborn: born-second-pass requeue lot=0x" + sCb2FeedLot.ToString("X16") + " tries=" + (tries + 1) + " why=" + a); sCb2Tries[sCb2FeedLot] = tries + 1; sCb2Feed.Add(sCb2FeedLot); }
+                if (SaveAllCore.SecondRequeue(a, tries)) { if (sCb2FeedLot == sFpoTmoLot) DiagLine("recloud-tmo: requeued lot=0x" + sCb2FeedLot.ToString("X16") + " tries=" + (tries + 1)); CbDiag("cloudedborn: born-second-pass requeue lot=0x" + sCb2FeedLot.ToString("X16") + " tries=" + (tries + 1) + " why=" + a); sCb2Tries[sCb2FeedLot] = tries + 1; sCb2NotBefore[sCb2FeedLot] = CbNowUs() + SaveAllCore.kSecondRetryGapUs; sCb2Feed.Add(sCb2FeedLot); }
                 else
                 {
                     if (SaveAllCore.After(a, 0, 0) != 0) CbDiag("cloudedborn: born-second-pass drop lot=0x" + sCb2FeedLot.ToString("X16") + " tries=" + tries + " why=" + a);
@@ -218,14 +219,16 @@ namespace Ts3Fixes
             }
             sCb2Why = null;
             long now = CbNowUs();
+            int next = SaveAllCore.SecondNext(sCb2Feed, sCb2NotBefore, now);
+            if (next < 0) return;
             if (CloudedReentryCore.SecondYields(sEvrQueue.Count > 0, sEvrDue, sCb2YieldAt, now))
             {
                 if (sCb2YieldAt == 0) { sCb2YieldAt = now; if (sEvrRaceTest) DiagLine("cloudedborn: born-second-pass feed yields to ep-venue lot (due in " + ((sEvrDue - now) / 1000) + " ms)"); }
                 return;
             }
             sCb2YieldAt = 0;
-            ulong id = sCb2Feed[0];
-            sCb2Feed.RemoveAt(0);
+            ulong id = sCb2Feed[next];
+            sCb2Feed.RemoveAt(next);
             sCb2FeedLot = id;   // set before the op: its first drive (inside RcHarness) reaches the sliced-walk choice (Cb2Feeding)
             string r = RcHarness("recloud:0x" + id.ToString("X16"));
             if (!(r != null && r.StartsWith("recloud: begun")))

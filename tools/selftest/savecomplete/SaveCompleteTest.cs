@@ -30,6 +30,11 @@ static class SaveCompleteTest
         const string slow = "recloud: recloud refused lot=0x1: the Sim check ran out of time (retry)";
         Check(SaveAllCore.SecondRequeue(slow, 0) && !SaveAllCore.SecondRequeue(slow, SaveAllCore.kWalkRetries), "second pass: (retry) refusal requeued within the cap");
         Check(!SaveAllCore.SecondRequeue("recloud: recloud refused lot=0x1: a household lives here", 0), "second pass: final refusal stays final");
+        var feed = new System.Collections.Generic.List<ulong> { 1, 2 };
+        var wait = new System.Collections.Generic.Dictionary<ulong, long> { { 1, 100 } };
+        Check(SaveAllCore.SecondNext(feed, wait, 99) == 1 && SaveAllCore.SecondNext(feed, wait, 100) == 0, "second pass: a waiting retry lets the next lot go first");
+        feed.RemoveAt(1);
+        Check(SaveAllCore.SecondNext(feed, wait, 99) == -1, "second pass: a lone retry waits");
         Check(SaveAllCore.AfterSliced(late, SaveAllCore.kWalkRetries, t, t) == 1, "walk retries have a limit");
         Check(SaveAllCore.AfterSliced("recloud: REFUSED frozen lot cancelled (save)", 0, t, t) == 2, "a freeze a save ended: retried");
         Check(SaveAllCore.AfterSliced("recloud: REFUSED frozen lot cancelled (household)", 0, t, t) == 1, "household arrived: stays in");

@@ -32,6 +32,14 @@ namespace Ts3Fixes
         // docs/1056 H1 (kCloudedSliceSaveComplete): a sliced walk that went stale or ran out of freeze time, a freeze a save ended, or a
         // "(retry)" refusal past kRetryUs (one walk may take 10-25 s) is a counted retry: kWalkRetries per lot, each with a new window
         public const int kWalkRetries = 3;
+        public const long kSecondRetryGapUs = 10000000L;   // born second pass: a requeued lot waits, so a Sim on it cannot use every try at once
+        // the first candidate that is not waiting, -1 = all wait
+        public static int SecondNext(List<ulong> feed, Dictionary<ulong, long> notBefore, long nowUs)
+        {
+            long at;
+            for (int i = 0; i < feed.Count; i++) if (!notBefore.TryGetValue(feed[i], out at) || at <= nowUs) return i;
+            return -1;
+        }
         public static bool WalkFailed(string a)
         {
             return a != null && (a.Contains("walk stale") || a.Contains("cancelled (frozen-timeout)") || a.Contains("cancelled (save)"));
