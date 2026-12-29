@@ -580,6 +580,15 @@ export function recloudAutoFor(j: { recloudAuto?: true; run?: unknown }, noOurs:
   return j.recloudAuto === true || JSON.stringify(j.run ?? {}).includes('recloud-auto:');
 }
 
+// a `patches` reply can take over 8 s (cvl-townie-1228, at the menu): wait as long as a repro step does, and say when it was slow
+// mutant: ["a slow patches reply is cut off at 8 s", "want }, 60_000)", "want }, 8000)"]
+export async function recloudReadBack(ask: (cmd: string, args: object, waitMs: number) => Promise<any>, want: boolean, say: (t: string) => void, now = Date.now): Promise<{ got?: boolean; why: string }> {
+  const t = now(), r = await ask('patches', { cloudedrecloudauto: want }, 60_000).catch(() => null), s = (now() - t) / 1000;
+  if (s > 8) say(`SLOW REPLY patches: ${s.toFixed(1)} s`);
+  const got = r?.result?.cloudedrecloudauto ?? r?.result?.unlisted?.cloudedrecloudauto; // an unlisted switch reads back under unlisted
+  return { got, why: got === undefined ? `: ${r?.error ?? 'no answer from the probe'}` : '' };
+}
+
 export const VANILLA_NA = ['asi build check', 'ts3fixes build check', 'ts3native.log version gate', 'ts3native.ini features', 'hook FAIL lines and route hook state', 'counter gate and /native counters', 'ts3fixes activity'];
 // "ourMods": false: a plain profile window or one repro (queue repros run --no-load, so no restart; its steps must not need ts3fixes); anything
 // that needs ts3native or ts3fixes, or restarts the game inside the job (cycle.ts would reinstall ts3fixes), is refused. Also the quit-cycle
@@ -3462,6 +3471,14 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     assert.throws(() => pj({ expectFail: 'yes' }), /expectFail/);
     assert.throws(() => pj({ probeTestSqueeze: 1 }), /probeTestSqueeze/); assert.equal(pj({ probeTestSqueeze: true }).probeTestSqueeze, true);
     assert.throws(() => pj({ recloudAuto: false }), /recloudAuto must be true/); assert.equal(pj({ recloudAuto: true }).recloudAuto, true);
+    { // a reply slower than the 8 s step default still counts; no reply says why
+      const said: string[] = []; let clock = 0;
+      const late = async (_c: string, _a: object, waitMs: number) => { clock += 12_000; return waitMs >= 12_000 ? { ok: true, result: { cloudedrecloudauto: true } } : { ok: false, error: 'no reply' }; };
+      assert.deepEqual(await recloudReadBack(late, true, t => said.push(t), () => clock), { got: true, why: '' });
+      assert.deepEqual(said, ['SLOW REPLY patches: 12.0 s']);
+      assert.deepEqual(await recloudReadBack(async () => ({ ok: false, error: 'no reply' }), true, () => {}), { got: undefined, why: ': no reply' });
+      assert.equal((await recloudReadBack(async () => ({ result: { unlisted: { cloudedrecloudauto: false } } }), false, () => {})).got, false);
+    }
     // docs/416: trigger off by default, on for recloudAuto or a recloud-auto: step, nothing without our mods
     assert.equal(recloudAutoFor({ run: { repro: { steps: [{ op: 'recloud:0x1' }] } } }, false), false, 'a plain re-cloud job: trigger off');
     assert.equal(recloudAutoFor({}, false), false, 'no run: off');
@@ -4067,7 +4084,7 @@ if (smoke) {
 async function get(path: string, timeoutMs = 20000): Promise<any> {
   try { return await (await fetch(`${base}/${path}`, { signal: AbortSignal.timeout(timeoutMs) })).json(); } catch { return null; }
 }
-const agent = (cmd: string, args?: object) => { const q = new URLSearchParams({ cmd, timeout: '8000' }); if (args) q.set('args', JSON.stringify(args)); return get(`agent?${q}`); };
+const agent = (cmd: string, args?: object, waitMs = 8000) => { const q = new URLSearchParams({ cmd, timeout: String(waitMs) }); if (args) q.set('args', JSON.stringify(args)); return get(`agent?${q}`, Math.max(20000, waitMs + 5000)); };
 const killTree = (pid?: number) => { if (pid) try { treeKill(pid); } catch { /* gone */ } };
 
 // set while a job's game runs: '' when the game and the probe server are up, else why not; stall = the guard's verdict
@@ -5009,9 +5026,9 @@ for (const [n, j] of jobs.entries()) {
     const rcAuto = recloudAutoFor(j, noOurs(j));
     const setRecloudAuto = async () => {
       if (rcAuto === null) return;
-      const res = (await agent('patches', { cloudedrecloudauto: rcAuto }).catch(() => null))?.result, got = res?.cloudedrecloudauto ?? res?.unlisted?.cloudedrecloudauto; // an unlisted switch reads back under unlisted
+      const { got, why } = await recloudReadBack(agent, rcAuto, t => log(`${j.id}: ${t}`));
       row.recloudAuto = got ?? null; log(`${j.id}: cloudedrecloudauto ${rcAuto ? 'on' : 'off'} (read back ${got ?? 'none'})`);
-      if (rcAuto && got !== true) throw new Error(`cloudedrecloudauto on not read back (${got ?? 'none'}); refused, nothing run`);
+      if (rcAuto && got !== true) throw new Error(`cloudedrecloudauto on not read back (${got ?? 'none'}${why}); refused, nothing run`);
     };
     await setRecloudAuto();
     // a reload mid-job (repro windows, rewind games) starts a new game: fresh /native counters and a rewritten ts3native.log.
