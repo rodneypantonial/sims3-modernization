@@ -208,6 +208,15 @@ namespace Ts3Fixes
             return gap <= dtH;
         }
 
+        // harness recloud-stereo:on (docs/405 §33 repro): off by its own hours at `now`, no alarm due in the next 4 h (the case without
+        // one), and its off alarm in the last 16 h, so inside the 20 h that recloud-age:20 adds even when the page-in is late (the case with one)
+        public static bool StereoReproHours(double now, double on, double off)
+        {
+            return on != off && !HourPassed(now, 4, on) && !HourPassed(now, 4, off)
+                && HourPassed(now - 16, 16, off) && HoursTo(now, on) < HoursTo(now, off);
+        }
+        static double HoursTo(double now, double hour) { double gap = (hour - now) % 24; return gap <= 0 ? gap + 24 : gap; }
+
         // keys = "<object id>:Type.field"
         public static string RefsLostLine(ulong lot, List<string> keys)
         {

@@ -267,6 +267,11 @@ static class RecloudTest
             Chk(RecloudCore.HourPassed(23.94, 25.2, 8) && RecloudCore.HourPassed(23.94, 25.2, 17), "hour: rerun26 (out 23.94, 25.2 h) passed both alarms");
             Chk(!RecloudCore.HourPassed(23.94, 1.2, 8) && !RecloudCore.HourPassed(23.94, 1.2, 17), "hour: a short night trip passes no alarm");
             Chk(RecloudCore.HourPassed(-24.12, 25.2, 8) && RecloudCore.HourPassed(16.5, 1, 17) && !RecloudCore.HourPassed(17, 1, 17), "hour: mod 24, due inside, the alarm at the page-out ran");
+        Chk(RecloudCore.StereoReproHours(22, 8, 17) && RecloudCore.StereoReproHours(22.9, 8, 17), "stereo repro: default hours at 22 are usable");
+        Chk(!RecloudCore.StereoReproHours(22, 18, 3) && !RecloudCore.StereoReproHours(22, 20, 7), "stereo repro: a bar open at 22 is not");
+        Chk(!RecloudCore.StereoReproHours(22, 1, 17) && RecloudCore.StereoReproHours(22, 2.5, 17), "stereo repro: an on alarm due in 4 h is not");
+        Chk(!RecloudCore.StereoReproHours(22, 4, 5.5) && RecloudCore.StereoReproHours(22, 4, 6.5), "stereo repro: an off alarm over 16 h ago is not");
+        Chk(!RecloudCore.StereoReproHours(22, 17, 17), "stereo repro: equal hours are not");
         }
         Chk(RecloudCore.RefsLostLine(0x8C41002E8A3EC4D0UL, new List<string> { "48EE0030CDBF8AE0:Urnstone.DeadSimsDescription" })
             == "recloud: FAIL refs-lost lot=0x8C41002E8A3EC4D0 lost=1 [48EE0030CDBF8AE0:Urnstone.DeadSimsDescription]", "refs-lost line");

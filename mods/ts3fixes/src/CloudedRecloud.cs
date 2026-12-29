@@ -13,6 +13,7 @@ using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.Interfaces;
+using Sims3.Gameplay.Objects.Electronics;
 using Sims3.SimIFace;
 
 namespace Ts3Fixes
@@ -3080,6 +3081,7 @@ namespace Ts3Fixes
             if (op == "recloud-move") return RcMove();
             if (op == "recloud-fill" || op.StartsWith("recloud-fill:")) return RcFillOp(op == "recloud-fill" ? null : op.Substring(13));
             if (op.StartsWith("recloud-age:")) return RcAgeOp(op.Substring(12));
+            if (op.StartsWith("recloud-stereo:")) return RcStereoOp(op.Substring(15));   // docs/405 §33 (test only)
             if (op.StartsWith("recloud-dirty:")) return FpoDirtyOp(op.Substring(14));   // docs/399 S5: marks a lot dirty (test only)
             if (op.StartsWith("recloud-guard:")) return MgTestOp(op.Substring(14));   // docs/402: an outside write while the lot is frozen
             if (op.StartsWith("recloud-farrive:")) return FpoArriveOp(op.Substring(16));   // docs/399 S4: a Sim is sent to the lot while it is frozen
@@ -3414,6 +3416,66 @@ namespace Ts3Fixes
             string ans = "recloud: aged " + aged + " lots by " + h.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "h out " + sRcLots.Count + " household " + hh + " unset " + unset;
             DiagLine(ans);
             return ans;
+        }
+
+        // harness ops recloud-stereo:on|out|state (docs/405 §33 repro, test only): one community stereo without a household on its lot,
+        // off by its own hours now, so EA's replay switches it off when an alarm came due while the lot was out and leaves it on otherwise.
+        // IsPlaying() is read next to the ref: a refused start leaves mSoundHandle set but silent.
+        static ulong sRcStLot, sRcStId;
+        static string RcStereoOp(string arg)
+        {
+            string r = arg == "on" ? RcStereoOn() : arg == "state" ? RcStereoState() : arg == "out" ? null : "recloud: REFUSED unknown op stereo:" + arg;
+            if (r == null)
+            {
+                r = RcStereoState();   // asked again on every retry: a stereo that went silent before the page-out proves nothing
+                if (!r.Contains(" out=0 found=1 on=1 ref=1 playing=1 ")) r = "recloud: REFUSED stereo not playing: " + r;
+                else return RcHarnessOp("recloud:0x" + sRcStLot.ToString("X16"));
+            }
+            DiagLine(r);
+            return r;
+        }
+
+        static float RcStereoHour(StereoCommunity s, string field) { return (float)typeof(StereoCommunity).GetField(field, kCbAny).GetValue(s); }
+
+        static string RcStereoOn()
+        {
+            sRcStLot = sRcStId = 0;
+            int seen = 0, scope = 0, broken = 0, hours = 0, pick = 0;
+            float now = Sims3.Gameplay.Utilities.SimClock.HoursPassedOfDay;
+            foreach (Lot lot in LotManager.AllLots)
+            {
+                if (lot == null || CbIndex(lot.LotId) >= 0) continue;
+                foreach (StereoCommunity s in lot.GetObjects<StereoCommunity>())
+                {
+                    if (s == null || s.HasBeenDestroyed) continue;
+                    seen++;
+                    if (Household.ActiveHousehold == null || lot.IsWorldLot || !lot.IsCommunityLot || lot == LotManager.ActiveLot || MrpScope(lot) != CloudedMasterPushCore.kScopeOk) { scope++; continue; }
+                    if (s.Repairable != null && s.Repairable.Broken) { broken++; continue; }
+                    float on = RcStereoHour(s, "mOnHour"), off = RcStereoHour(s, "mOffHour"), on1 = on, off1 = off;
+                    // hours the replay would change switch by time even with no alarm due: not this repro's case
+                    if (!Sims3.Gameplay.Skills.Bartending.TryGetHoursOfOperation(lot, ref on1, ref off1)) { on1 = RcStereoHour(null, "kCommunityStereoTimeOfDayStart"); off1 = RcStereoHour(null, "kCommunityStereoTimeOfDayStop"); }
+                    if (on != on1 || off != off1 || !RecloudCore.StereoReproHours(now, on, off)) { hours++; continue; }
+                    int d; string obj;
+                    if (!RcPickOk(lot, out d, out obj)) { pick++; break; }
+                    s.TurnOn();
+                    sRcStLot = lot.LotId; sRcStId = s.ObjectId.Value;
+                    return "recloud: stereo on lot=0x" + sRcStLot.ToString("X16") + " id=" + sRcStId.ToString("X16") + " turned-on=" + (s.TurnedOn ? 1 : 0);
+                }
+            }
+            return "recloud: stereo on REFUSED none seen=" + seen + " scope=" + scope + " broken=" + broken + " hours=" + hours + " pick=" + pick + " now=" + now.ToString("F1");
+        }
+
+        static string RcStereoState()
+        {
+            if (sRcStLot == 0) return "recloud: stereo state none";
+            StereoCommunity s = null;
+            Lot lot = LotManager.GetLot(sRcStLot);
+            if (lot != null) foreach (StereoCommunity g in lot.GetObjects<StereoCommunity>()) if (g != null && !g.HasBeenDestroyed && g.ObjectId.Value == sRcStId) s = g;
+            object h = s == null ? null : typeof(Stereo).GetField("mSoundHandle", kCbAny).GetValue(s);
+            Sound snd = h as Sound;
+            return "recloud: stereo state lot=0x" + sRcStLot.ToString("X16") + " id=" + sRcStId.ToString("X16") + " out=" + (CbIndex(sRcStLot) >= 0 ? 1 : 0) + " found=" + (s != null ? 1 : 0)
+                + " on=" + (s != null && s.TurnedOn ? 1 : 0) + " ref=" + (h != null ? 1 : 0) + " playing=" + (snd != null && snd.IsPlaying() ? 1 : 0)
+                + " hours=" + (s == null ? "-" : RcStereoHour(s, "mOnHour").ToString("F1") + "-" + RcStereoHour(s, "mOffHour").ToString("F1")) + " now=" + Sims3.Gameplay.Utilities.SimClock.HoursPassedOfDay.ToString("F1");
         }
 
         static bool RcParse(string s, out ulong id)
