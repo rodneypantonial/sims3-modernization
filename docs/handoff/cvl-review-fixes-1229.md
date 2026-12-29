@@ -28,3 +28,9 @@ Left: 1) 2) `node tools/builds.ts add` for `build/ts3fixes.package`, `native/ts3
 - Builds registered and staged: ts3fixes.package / ts3native.asi / ts3native.ini .clouded-visited-lots-1229b (lineage clouded-lot-visitors). Native selftest passed on the first run.
 - visitorclear selftest OK (145 mutants killed, 0 survived; `id` op has none), save-matrix self-check ok. Three queues dry-run OK.
 Left: rule review, selftest-all, gate-check, game runs (not run).
+
+## Fifth agent (2026-12-29, review findings)
+- Fixed: `visitorclear id` alive=/loaded= (1b8af0c933), control with Born and re-cloud off, nohh grace restarts after 60 s without an ask, PLAN.md dates 2027-01-05. visitorclear selftest 158 mutants killed, 0 survived.
+- New build ts3fixes.package.clouded-visited-lots-1229c (asi, ini unchanged: 1229b). Three queues repinned.
+- loaded=True after reload is [inferred] until the nohh queue runs (docs/51).
+Left: rule review, selftest-all, gate-check, game runs.

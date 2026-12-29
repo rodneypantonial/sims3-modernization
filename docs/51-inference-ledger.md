@@ -10870,3 +10870,4 @@ The actions are read in the disassembly and each has a blind second namer. In th
 - [inferred] The base role restore at load can throw on a null body. Check: role game gate (docs/12392 3.3).
 - [inferred] Maid, butler, repairman and pizza run on NPC lots only after a family switch. Check: `OtherSimsCheck services` in a long run.
 - [inferred] The phone path makes a body for a called Sim without one. Check: O:664095, S:46109.
+- [inferred] `SimDescription.OnWorldLoadFinished` (PostWorldInitializers) runs after `World.OnWorldLoadFinishedEventHandler`, so `visitorclear id` reads the load list before the sweep. Check: nohh control job, `loaded=True alive=False`.
