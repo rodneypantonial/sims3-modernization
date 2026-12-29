@@ -14,9 +14,9 @@
   {
    "id": "save-join-overwrite-sv",
    "asi": "game-copy/ts3native.asi.save-join-1228-ea169",
-   "iniBase": "game-copy/ts3native.ini.save-join-1228-ea169",
+   "iniBase": "game-copy/ts3native.ini.save-join-1229-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.save-join-1228-ea169",
-   "pinReason": "bugfix/save-join-1228 build from 574171017",
+   "pinReason": "bugfix/save-join-1228 build from 574171017, ini from 7aefc363c",
    "releaseDefaults": true,
    "save": "Baseline-SV-Spring",
    "gameArgs": [
@@ -49,9 +49,9 @@
   {
    "id": "save-join-saveas-sv",
    "asi": "game-copy/ts3native.asi.save-join-1228-ea169",
-   "iniBase": "game-copy/ts3native.ini.save-join-1228-ea169",
+   "iniBase": "game-copy/ts3native.ini.save-join-1229-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.save-join-1228-ea169",
-   "pinReason": "bugfix/save-join-1228 build from 574171017",
+   "pinReason": "bugfix/save-join-1228 build from 574171017, ini from 7aefc363c",
    "releaseDefaults": true,
    "save": "menu",
    "gameArgs": [
@@ -79,9 +79,9 @@
   {
    "id": "save-join-travel-bp",
    "asi": "game-copy/ts3native.asi.save-join-1228-ea169",
-   "iniBase": "game-copy/ts3native.ini.save-join-1228-ea169",
+   "iniBase": "game-copy/ts3native.ini.save-join-1229-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.save-join-1228-ea169",
-   "pinReason": "bugfix/save-join-1228 build from 574171017",
+   "pinReason": "bugfix/save-join-1228 build from 574171017, ini from 7aefc363c",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "gameArgs": [

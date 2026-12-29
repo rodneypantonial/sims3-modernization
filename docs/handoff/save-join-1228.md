@@ -519,11 +519,11 @@ Not run: `--clouded` / `--savekeep` after the preview merge and on this version 
 
 ## Ninth pass (2026-12-29 22:20 PHT, builds and pins)
 - `selftest.exe --clouded` and `--savekeep 1..16`: all exit 0 (binary built from 574171017). The stopped run (pid 12012) was already dead. Wrapper with exit codes: C:\ts3wt\save-join-1228-st2.ps1 (1..15; 16 run by hand).
-- EA 1.69 builds registered, lineage save-join-ea169: ts3native.asi 839a77a7, ini 4ef42623 (rc), ts3fixes 5aaae8ee, ts3agent 6accdc1d, all `.save-join-1228-ea169`.
+- EA 1.69 builds registered, lineage save-join-ea169: ts3native.asi 839a77a7, ini 4ef42623 (rc, replaced, see "EA ini fix"), ts3fixes 5aaae8ee, ts3agent 6accdc1d, all `.save-join-1228-ea169`.
 - Queue `tools/harness/queues/save-join-1229.json` (draft and BUILD.txt removed), dry run exit 0, wait-progress audit waived. A Save As job with no `.keep` rename line of Repro-JoinA reads FAIL (logRequire), not VOID.
 - Gate still lacks: selftest-all stamp, mutation record, the game run. Survivors and other open items above are unchanged.
 
 ## EA ini fix (2026-12-29)
-- ini 4ef42623 had all of `[EaCrashFixes]` at 0: the two devlist.cpp rows (0x610500, 0x610550, no EA 1.69 address) had no key in
+- New ini `ts3native.ini.save-join-1229-ea169` 8fdb20da (queue repinned). Old ini 4ef42623 had all of `[EaCrashFixes]` at 0: the two devlist.cpp rows (0x610500, 0x610550, no EA 1.69 address) had no key in
   `tools/ea-ini.ts`, so they flagged the whole section (since a2104cfe6). Fixed with the hunk of c5dbe7ae9 (only `DeviceListLock` is 0 on EA,
   self-check guards whole-section zeroing). build-fixes.ts now passes `TS3_REF_DIR` to refs-resolve-check (`--game`).
