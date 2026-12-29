@@ -8,7 +8,7 @@
   {
    "id": "lot-repair-older-ea169",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
-   "iniBase": "game-copy/ts3native.ini.lot-repair-page-1228-ea169",
+   "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
    "pinReason": "placeholder pin: clouding-final-1229 EA builds; repin to the final build (docs/handoff/release-queues-1230.md)",
    "releaseDefaults": true,
@@ -18,9 +18,8 @@
    ],
    "noiseCheck": false,
    "ini": {
-    "Clouded.Born": 1,
     "UserDiag.LinesPerPrefix": 8000,
-    "Clouded.PageCopy": 0
+    "Startup.DxDiagCache": 0
    },
    "run": {
     "repro": "clouded-lot-repair-older-sv"
@@ -35,7 +34,6 @@
     "save-guard: ERROR written with lots still out: .*\\(full copy first\\)": 1,
     "save-guard: notice: Saved with lots that could not be loaded back": 1,
     "save-guard: repaired lot=0x6C11001CBF267060 from an older page": 1,
-    "diag: ts3native 0\\.36\\.376-lotrepair1228 \\(built": 1,
     "clouded: older page lot=0x6C11001CBF267060 object=0x[0-9A-F]{16} is live off the lot, its record is skipped": 1
    },
    "logForbid": {
@@ -46,7 +44,7 @@
   {
    "id": "lot-repair-save-mid-ea169",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
-   "iniBase": "game-copy/ts3native.ini.lot-repair-page-1228-ea169",
+   "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
    "pinReason": "placeholder pin: clouding-final-1229 EA builds; repin to the final build (docs/handoff/release-queues-1230.md)",
    "releaseDefaults": true,
@@ -56,9 +54,8 @@
    ],
    "noiseCheck": false,
    "ini": {
-    "Clouded.Born": 1,
     "UserDiag.LinesPerPrefix": 8000,
-    "Clouded.PageCopy": 0
+    "Startup.DxDiagCache": 0
    },
    "run": {
     "repro": "clouded-lot-repair-save-mid-sv"
@@ -72,7 +69,6 @@
     "save-guard: ERROR written with lots still out: .*\\(full copy first\\)": 1,
     "save-guard: notice: Saved with lots that could not be loaded back": 1,
     "save-guard: repaired lot=0x6C11001CBF267060 from an older page": 1,
-    "diag: ts3native 0\\.36\\.376-lotrepair1228 \\(built": 1,
     "save keep: full copy of the old save made .*Repro-RepairMid-1": 1,
     "cloudedborn: save-flush game pending=[1-9]\\d* frames=\\d+ left=0 ": 1
    },
@@ -86,7 +82,7 @@
   {
    "id": "page-copy-save-ea169",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
-   "iniBase": "game-copy/ts3native.ini.damaged-page-repro-1228-ea169",
+   "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
    "pinReason": "placeholder pin: clouding-final-1229 EA builds; repin to the final build (docs/handoff/release-queues-1230.md)",
    "releaseDefaults": true,
@@ -96,8 +92,8 @@
    ],
    "noiseCheck": false,
    "ini": {
-    "Clouded.Born": 1,
-    "UserDiag.LinesPerPrefix": 8000
+    "UserDiag.LinesPerPrefix": 8000,
+    "Startup.DxDiagCache": 0
    },
    "run": {
     "repro": "clouded-damaged-page-copy-sv"

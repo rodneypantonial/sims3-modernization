@@ -280,12 +280,8 @@
    "scriptErrorsMax": 0,
    "timeoutMin": 90,
    "ini": {
-    "Clouded.Born": 1,
-    "Startup.DxDiagCache": 1,
-    "Clouded.Verbose": 0,
-    "Clouded.KeepScriptState": 1,
     "UserDiag.LinesPerPrefix": 10000,
-    "Clouded.SaveLoad": 1
+    "Startup.DxDiagCache": 0
    },
    "run": {
     "repro": "trip-wait-stuck-1228"
@@ -303,12 +299,13 @@
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
    ],
-   "pinReason": "placeholder pin: clouding-final-1229 EA builds; repin to the final build (docs/handoff/release-queues-1230.md)"
+   "pinReason": "placeholder pin: clouding-final-1229 EA builds; repin to the final build (docs/handoff/release-queues-1230.md)",
+   "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169"
   },
   {
    "id": "recloud-marker-last-sv",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
-   "iniBase": "game-copy/ts3native.ini.copyfirst1227-ea169-eacrash",
+   "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
    "pinReason": "placeholder pin: clouding-final-1229 EA builds; repin to the final build (docs/handoff/release-queues-1230.md)",
    "releaseDefaults": true,
@@ -320,12 +317,8 @@
    "scriptErrorsMax": 0,
    "timeoutMin": 45,
    "ini": {
-    "Clouded.Born": 1,
-    "Startup.DxDiagCache": 1,
-    "Clouded.Verbose": 0,
-    "Clouded.KeepScriptState": 1,
     "UserDiag.LinesPerPrefix": 8000,
-    "Clouded.SaveLoad": 1
+    "Startup.DxDiagCache": 0
    },
    "run": {
     "repro": "recloud-marker-last-sv"
@@ -359,7 +352,7 @@
    "id": "hhcleanup-keep-smoke-ea",
    "note": "[est 5 min] smoke: load, damage step answers.",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
-   "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
+   "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
    "releaseDefaults": true,
    "save": "Baseline-SV",
@@ -372,22 +365,23 @@
    },
    "timeoutMin": 15,
    "scriptErrorsMax": 0,
-   "logRequire": {
-    "^ts3native 0\\.36\\.379-clrel1228 ": 1
-   },
+   "logRequire": {},
    "logForbid": {
     "^FAIL\\b": 0,
     ": already compiled": 0
    },
    "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
    "content": "no-nraas",
-   "pinReason": "placeholder pin: clouding-final-1229 EA builds; repin to the final build (docs/handoff/release-queues-1230.md)"
+   "pinReason": "placeholder pin: clouding-final-1229 EA builds; repin to the final build (docs/handoff/release-queues-1230.md)",
+   "ini": {
+    "Startup.DxDiagCache": 0
+   }
   },
   {
    "id": "hhcleanup-keep-recorded-ea",
    "note": "[est 12 min] played household recorded.",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
-   "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
+   "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
    "releaseDefaults": true,
    "save": "Baseline-SV",
@@ -400,22 +394,23 @@
    },
    "timeoutMin": 25,
    "scriptErrorsMax": 0,
-   "logRequire": {
-    "^ts3native 0\\.36\\.379-clrel1228 ": 1
-   },
+   "logRequire": {},
    "logForbid": {
     "^FAIL\\b": 0,
     ": already compiled": 0
    },
    "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
    "content": "no-nraas",
-   "pinReason": "placeholder pin: clouding-final-1229 EA builds; repin to the final build (docs/handoff/release-queues-1230.md)"
+   "pinReason": "placeholder pin: clouding-final-1229 EA builds; repin to the final build (docs/handoff/release-queues-1230.md)",
+   "ini": {
+    "Startup.DxDiagCache": 0
+   }
   },
   {
    "id": "hhcleanup-keep-unrecorded-ea",
    "note": "[est 12 min] first load with the mod: record unknown.",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
-   "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
+   "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
    "releaseDefaults": true,
    "save": "Baseline-SV",
@@ -428,16 +423,17 @@
    },
    "timeoutMin": 25,
    "scriptErrorsMax": 0,
-   "logRequire": {
-    "^ts3native 0\\.36\\.379-clrel1228 ": 1
-   },
+   "logRequire": {},
    "logForbid": {
     "^FAIL\\b": 0,
     ": already compiled": 0
    },
    "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
    "content": "no-nraas",
-   "pinReason": "placeholder pin: clouding-final-1229 EA builds; repin to the final build (docs/handoff/release-queues-1230.md)"
+   "pinReason": "placeholder pin: clouding-final-1229 EA builds; repin to the final build (docs/handoff/release-queues-1230.md)",
+   "ini": {
+    "Startup.DxDiagCache": 0
+   }
   }
  ]
 }

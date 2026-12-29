@@ -8,6 +8,8 @@
 //                                         Refused: a list without a nonzero nhd or a lot row, older than this run (startedAt), behind a link, or a head not as written by clouded.cpp.
 //   page_files {op: "damage", lot}          one byte of the lot's newest page of the marked folder is flipped; only a page written since this repro began
 //                                         (never an older page, header, manifest or .keep)
+//                                         part "hdr": the header cut short instead; part "copy": the page's second copy
+//                                         ([Clouded] PageCopy) is flipped, after the page itself was damaged
 //   page_files {op: "intact", lot, save}    that damaged page is still there with the same bytes and its header, and Saves holds a <save>.sims3.keep-*
 //                                         copy of this run with a .nhd
 //   page_files {op: "healed"}                after a second copy was used: the damaged page is written again with its old bytes, the damaged
@@ -111,6 +113,13 @@ function damage(dir: string, lot: string, m: PageMark, since: number, part?: str
   const f = join(dir, name), b = readFileSync(f);
   if (!b.length) throw new Error('page_files damage: the page is empty already');
   const orig = sha(f);
+  if (part === 'copy') { // shipped PageCopy=1: with page and copy both bad the load goes on to the older page
+    const c = join(dir, name.replace(/^page/, 'copy')), cb = existsSync(c) ? readFileSync(c) : null;
+    if (!cb?.length) throw new Error('page_files damage: no second copy of this page');
+    cb[cb.length >> 1] ^= 0xff;
+    writeFileSync(c, cb);
+    return `pagefiles damage ${name.replace(/^page/, 'copy')} bytes=${cb.length} at=${cb.length >> 1}`;
+  }
   if (part === 'hdr') { // the header cut short, the page bytes untouched
     const h = `${f}.hdr`, hb = readFileSync(h);
     if (hb.length <= 10) throw new Error('page_files damage: the header is short already');
@@ -312,6 +321,10 @@ if (process.argv[1]?.endsWith('page-files.ts') && process.argv[2] === '--self-te
     assert.match(run3({ op: 'healed' }).error!, /header of .* not written again/);
     put(d3, `${p2}.hdr`, '0123456789abcdef');
     assert.equal(run3({ op: 'healed' }).ok, true);
+    assert.match(run3({ op: 'damage', lot: lot2, part: 'copy' }).error!, /no second copy/);
+    const c2 = p2.replace(/^page/, 'copy'); writeFileSync(join(d2, c2), 'abcd');
+    assert.equal(run3({ op: 'damage', lot: lot2, part: 'copy' }).result, `pagefiles damage ${c2} bytes=4 at=2`);
+    assert.notEqual(readFileSync(join(d2, c2), 'latin1'), 'abcd');
     put(d2, `${p2}.damaged`, Buffer.from([0x61, 0x62, 0x63 ^ 0xff, 0x64]).toString('latin1'));
     writeFileSync(join(d2, `${p2}.damaged`), Buffer.from([0x61, 0x62, 0x63 ^ 0xff, 0x64]));
     assert.match(run({ op: 'healed' }).error!, /no good copy/);

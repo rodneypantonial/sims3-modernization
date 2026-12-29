@@ -497908,6 +497908,15 @@
         "mustMatch": "^pagefiles damage page\\.6c11001cbf267060\\."
       },
       {
+        "cmd": "page_files",
+        "args": {
+          "op": "damage",
+          "part": "copy",
+          "lot": "0x6C11001CBF267060"
+        },
+        "mustMatch": "^pagefiles damage copy\\.6c11001cbf267060\\."
+      },
+      {
         "cmd": "save_game",
         "args": {
           "name": "Repro-RepairOlder-1"
@@ -502213,6 +502222,15 @@
           "lot": "0x6C11001CBF267060"
         },
         "mustMatch": "^pagefiles damage page\\.6c11001cbf267060\\."
+      },
+      {
+        "cmd": "page_files",
+        "args": {
+          "op": "damage",
+          "part": "copy",
+          "lot": "0x6C11001CBF267060"
+        },
+        "mustMatch": "^pagefiles damage copy\\.6c11001cbf267060\\."
       },
       {
         "cmd": "reflect_set",
