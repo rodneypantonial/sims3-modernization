@@ -1,5 +1,6 @@
 {
- "note": "quit-sim-reset-ea-safety-rerun1-1229 (docs/12389): the state-6 pair again with the forced reset moved into the world-quit callback, then a load of the on arm's save.",
+ "note": "SUPERSEDED by quit-sim-reset-ea-safety-rerun3-1229 (repin: false, record of the older agent 1229 build). quit-sim-reset-ea-safety-rerun1-1229 (docs/12389): the state-6 pair again with the forced reset moved into the world-quit callback, then a load of the on arm's save.",
+ "repin": false,
  "independentJobs": true,
  "gateBranch": "test/quit-freeze-repro-1228",
  "agentPackage": "game-copy/ts3agent.package.quit-sim-reset-1229-ea169",

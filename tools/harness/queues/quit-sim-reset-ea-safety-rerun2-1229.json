@@ -1,5 +1,6 @@
 {
-  "note": "quit-sim-reset-ea-safety-rerun2-1229 (docs/12389): rerun1 travel reloaded France.world after the return save; same trip with quitsimreset on and off to attribute it.",
+  "note": "SUPERSEDED by quit-sim-reset-ea-safety-rerun3-1229 (repin: false, record of the older agent 1229 build). quit-sim-reset-ea-safety-rerun2-1229 (docs/12389): rerun1 travel reloaded France.world after the return save; same trip with quitsimreset on and off to attribute it.",
+  "repin": false,
   "independentJobs": true,
   "gateBranch": "bugfix/quit-travel-reload-control-1229",
   "agentPackage": "game-copy/ts3agent.package.quit-sim-reset-1229-ea169",
