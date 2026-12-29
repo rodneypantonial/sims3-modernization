@@ -387,7 +387,7 @@ namespace Ts3Fixes
             if (!mine && SbLent()) return false;   // a dropped worker sets no name under the new owner
             try
             {
-                // mutant: ["a queued save lands under whatever name the running one left", "SbSet(m, name);", ""]
+                // mutant: ["a queued save lands under whatever name the running one left", "if (name != null) SbSet(m, name);", ""]
                 if (name != null) SbSet(m, name);
                 // synchronous: EA's async form only starts a task and says true, so the held quit would not wait and a failure is never seen
                 return m.SaveGame(true, name != null, saveAs) || sSbCancelledBy == Simulator.CurrentTask.Value;
