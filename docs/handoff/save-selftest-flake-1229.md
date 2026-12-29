@@ -50,3 +50,10 @@ Read in code, the effect before the fix:
 Left: read results; build; loop with holdMs on old and new exe; loop with load (e.g. 8 procs); check what ts3fixes does
 with ClOpen -2 and how often it asks again after -8; 20 passing runs, 10 loaded; native build + selftest-all; docs/PLAN;
 register the build.
+
+Plain loop result (old exe, no added load, others building): 24 runs, then the loop was killed (exit 255, not by itself).
+2 failed, both exit 0xC0000409, neither at the two known asserts, no error code logged, holder unknown:
+- run 17 (CPU 30%): monojit-test.h:2243, `_wfopen_s(cwIni, L"w")` failed (inferred: ini briefly held).
+- run 22 (CPU 82%, died at 20 s): selftest.cpp:2393, `g_svOrigBackups == 0 && c.savePromoted == 2`.
+Logs: runs/plain/r17.log, r22.log. Both need the error code logged; TestMonoJit/selftest.cpp sites are untouched by the fix.
+So the fix alone will likely not give 20 clean runs.
