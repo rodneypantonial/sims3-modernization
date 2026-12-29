@@ -235,7 +235,7 @@ namespace Ts3Fixes
                 Vector3 op = alive ? og.Position : Vector3.Empty, np = ng.Position;
                 if (!CloudedIdentityCore.CollisionTwin(alive, alive && og.LotCurrent == lot, alive ? og.GetType().FullName : null, ng.GetType().FullName,
                     new float[] { op.x, op.y, op.z }, new float[] { np.x, np.y, np.z }, ng.ActorsUsingMe != null && ng.ActorsUsingMe.Count > 0)) continue;
-                try { ng.Destroy(); } catch (Exception) { continue; }
+                try { CbDestroyGated(ng); } catch (Exception) { continue; }
                 sCiTwinDropped[nu] = true; dropped.Add(ng.ObjectId); twins++;
                 CbDiag("clouded-ids: collision twin lot=0x" + id.ToString("X16") + " kept=0x" + o.ToString("X16") + " dropped=0x" + nu.ToString("X16") + " class " + ng.GetType().Name);
             }
