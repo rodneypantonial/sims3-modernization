@@ -662,7 +662,7 @@ static unsigned long long SwSig(const wchar_t* dir) {
 // 35 after a completed write of that name: the note says what the new file lacks, none = no note.
 // mutant: ["a full list drops ids", "g_swMissOver = true;", ""]
 // mutant: ["a hold note is passed over", "sig && !g_swMissOver", "!g_swMissOver"]
-// mutant: ["no missing urn still copies", "if (note >= 0 && sig && !g_swMissN) return 0;", ""]
+// mutant: ["no missing urn still copies", "if (!g_swMissN) return 0;", ""]
 // mutant: ["another file takes the note", "sig == SwSig(src)", "true"]
 // mutant: ["a new urn takes the note", "if (!found) return false;", ""]
 // mutant: ["a town move is not renamed", "if (how == 1 &&", "if (how == 9 &&"]

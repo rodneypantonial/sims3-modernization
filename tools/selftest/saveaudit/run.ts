@@ -734,8 +734,13 @@ wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite(
       'if (!ok && dir) RemoveTree(part);', 'else if (!ok) DeleteFileW(part);', 'if (sizeBad) Log(', '(size mismatch)', 'return ok ? 1 : -1;']),
     ...inOrder('SwLost', method(s, 'static int SwLost('), ['if (what == 3) return DeleteFileW(path) ? 1 : 0;', 'if (add) CreateDirectoryW(dir, NULL);',
       'add ? FILE_APPEND_DATA : GENERIC_READ', 'DWORD done = 0; outN = 0;', "in[n] = L'\\n';"]),
-    // docs/handoff/urn-save-through-1229: no room answers 2; .backup is kept only when it is the save op 33 saw
-    ...inOrder('SwUrnSave', method(s, 'static int SwUrnSave('), ['return need && free < need * 2 + (64ull << 20) ? 2 : 1;', 'SwSig(bak) != sig']),
+    // docs/handoff/urn-save-through-1229, the note ops: nothing missing and no hold = no copy; a covering note = no copy; how 2 only notes hold;
+    // rename only for how 1; a failed keep notes hold, a copy notes the source
+    ...inOrder('SwUrnMiss', method(s, 'static int SwUrnMiss('), ['if (!id)', 'else g_swMissOver = true;']),
+    ...inOrder('SwNoteCovers', method(s, 'static bool SwNoteCovers('), ['sig && !g_swMissOver && sig == SwSig(src)', 'if (!found) return false;']),
+    ...inOrder('SwUrnKeep', method(s, 'static int SwUrnKeep('), ['if (op == 35) {', 'if (!hold) {', 'if (!g_swMissN) return 0;', 'if (SwNoteCovers(src, note, sig, ids)) return 0;',
+      'if (how == 2) {', 'SwNoteWrite(path, 0, false);', 'int r = SwKeepCopy(nhd, t);', 'if (how == 1 && r == -1 && SwKeepCopy(nhd, t, false, true) == 1) r = 2;',
+      'if (r == -1) SwNoteWrite(path, 0, false);', 'else if (r == 1) SwNoteWrite(']),
   ];
   const MARK = /^\s*\/\/ mutant: /, marks: string[] = [];
   const masked = sw.split('\n').map(l => MARK.test(l) ? `\u0000M${marks.push(l) - 1}\u0000` : l).join('\n');
