@@ -47,7 +47,8 @@ function overlap(src: string, tag: string, acc = real, rules = core): boolean {
   const from = src.indexOf('        static int sSbWrote;'), to = src.indexOf('        // one settle pass (docs/412');
   if (from < 0 || to < from) { console.log('FAIL overlap test: SbRun block not found'); process.exit(1); }
   const f = join(out, `saveoverlap${tag}.cs`), g = join(out, `saveoverlap-pure${tag}.cs`), c = join(out, `saveoverlap-core${tag}.cs`), exe = join(out, `saveoverlap-test${tag}.exe`);
-  writeFileSync(f, `using System;\nusing System.Collections.Generic;\nnamespace Ts3Fixes {\npublic static partial class Fixes {\n${acc}\n${src.slice(from, to)}}\n}\n`);
+  writeFileSync(f, `using System;\nusing System.Collections.Generic;\nnamespace Ts3Fixes {\npublic static partial class Fixes {\n${acc}\n${src.slice(from, to).replace(/^ {8}static bool SbListLost[^]*?^ {8}\}$/m, '')   // only SgNotWritten calls it, stubbed here (saveguard tests it)
+}}\n}\n`);
   writeFileSync(g, src);
   writeFileSync(c, rules);
   try {

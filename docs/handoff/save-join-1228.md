@@ -395,3 +395,20 @@ Open, in order:
 - For review: when the copy succeeds and the write then fails, the save is told (rename the .keep file) but not listed
   for a new name. When the failed write over is listed, the earlier "was not replaced ... not deleted" notice stays.
 - Not run: savebarrier, cloudedcensus, householdexempt, tpgate, travelhold, gate, full selftest.
+
+## Twenty-fourth pass (2026-12-29): three red suites green, two more found
+
+- Green: savecomplete (30 shape checks, mutants 16/16 + order 5/5), directsave (41/41), savekept (29/29, 20/20),
+  saveguard 594/594, sepsave 1306, cloudedcensus, householdexempt (135/135), tpgate (46), travelhold (37).
+- Product order in CloudedSaveBarrier.cs was right (page-ins and flush, settle, snapshot, recheck, late check, EA write
+  last). Test patterns only; new EA-write-ahead mutants are killed.
+- householdexempt: sites.json lists the two lines the family switch test was split into (same logic).
+- **savebarrier still FAILS (13 rows in SaveOverlapTest).** It did not compile (duplicate sTold/SgSay, SbListLost in
+  the slice); fixed. Left: "[*, new name, copy *] old save untouched, told" wants "under a new name" from SbRun, but
+  SbNewName only sets sSgSimOut and SaveHook tells it (read, not proven): check the SaveHook notice, then move the
+  row. Also "[go-on copy fails, save] refusal texts: 0, want 1": not looked at.
+- Design, read only: (a) copy kept + EA write fails tells the .keep rename and lists no retry: keep (a failed write is
+  usually disk trouble, the player can save again, SbNoteWrite repeats the warning next world). Possible later: rename
+  .keep back automatically when no .sims3 exists (native). (b) "was not replaced ... not deleted" stays true when the
+  later write fails; no change.
+- Not run: gate, full selftest.

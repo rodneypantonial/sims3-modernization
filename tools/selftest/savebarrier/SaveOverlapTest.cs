@@ -101,8 +101,8 @@ namespace Ts3Fixes
         static int sRefusedTexts;
         static void DsRefuse(string names) { sRefusedTexts++; }
         static string SgTripSave() { return "trip.sims3"; }
-        public static int sTold;
-        static void DsTold() { sTold++; }
+        public static int sToldN;
+        static void DsTold() { sToldN++; }
         public static bool sGoFails;
         static bool sFollows;   // a new name can still follow (a SaveHook save)
         static bool SgNewNameFollows(string kind) { return sFollows; }
@@ -120,7 +120,6 @@ namespace Ts3Fixes
         static void DsThrowCleanup() { }
         static string DvRecheck(bool b, bool move, bool there) { return sWantUnmade.Contains(sRunning) ? "Ann" : null; }
         static readonly List<string> sWantUnmade = new List<string>();
-        static void SgSay(string t) { }
         static int SbSims() { return 1; }
         static uint DsWriteLinked(SaveBarrierCore.Write w) { return w(); }
         static object CnCarry() { return null; }
@@ -428,11 +427,11 @@ namespace Ts3Fixes
                         else if (how == "kept name") SepKept.Keep("A", "a0");
                         else if (how == "go without a copy") { sWantGo.Add("A"); sGoFails = true; }
                         else { sWantCopy.Add("A"); }
-                        Fixes.sTold = 0;
+                        Fixes.sToldN = 0;
                         a = Start("A", false, CloudedSaveGuardCore.kGame); Resume(a);
                         sGoFails = false;
                         // finding 1: a Sim notice counts as told, a kept name names no Sim
-                        Check("told " + Fixes.sTold, how == "kept name" || !follows && copy == -1 ? Fixes.sTold == 0 : Fixes.sTold > 0);
+                        Check("told " + Fixes.sToldN, how == "kept name" || !follows && copy == -1 ? Fixes.sToldN == 0 : Fixes.sToldN > 0);
                         string said = string.Join(" | ", sNotices.ToArray());
                         if (follows) Check("SaveHook is asked to write this same save under a new name", SaveRun.Cur.sSgKeepOld);
                         if (follows && how == "before") Check("SaveHook is told who stayed out: " + SaveRun.Cur.sSgSimOut, SaveRun.Cur.sSgSimOut == "a Sim");
