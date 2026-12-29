@@ -74,3 +74,27 @@ g_clKeepAll on an unreadable list. Kept: the held-wait window cap (10 x 25 ms pe
   about 0.3 s per 10 s, and only while another process holds a file [inferred from the code; write paths not timed].
   ClStaleScan has its own 250 ms per scan (clouded-stale.inl:124), outside that cap.
 - Left: CloudedBorn.cs (open point 5), EA build, ts3fixes, builds.json, PLAN, gate, mutants.
+
+## Point 5 and builds done (22c519da7)
+- NUL in the header: no reader stops at it. Born list contents are parsed only by native ClParse (memchr on newline, takes the
+  row count after the NUL). tools/harness, the agent mod and the save tools never read a list [verified by grep of tracked files].
+  Format unchanged.
+- ts3fixes: CbListStep (CbTask, every 2 s) and CbListRetry (start of the save barrier) ask op 32; on an answer other than -3:
+  CiResWorld, CbAdvKeysLoad, one notice if lots came back. World quit drops it. -4 notice gone.
+- tools/selftest/cloudedlistowed: model run plus wiring checks; 10 source mutants killed by hand. Old code fails at the first
+  check (block missing).
+- Not rerun after a late read [inferred harmless, not tested]: the other world-load steps that saw n=-3 (bornscript, born urns,
+  venues, map tags, the born-lot counter 6008). ErrorTrap guard already counts -3 as lots out.
+- Left: run results and native EA build below; merger: builds.json row for the merged release build, gate, mutants.
+
+## Scope change (coordinator): native is fixed on bugfix/save-lock-native-1229
+- This branch: managed code and tests only from 22c519da7 on. No EA native build here.
+- Op 32 keeps its meaning (-3 owed, 0 nothing owed, above 0 lots back); a failed first list write can also recover by it.
+- CbListNotStoredNotice (CloudedBorn.cs) has NO caller yet. When native returns the failed marker write, call it from the
+  managed side that reads that result: if it is op 16 (ClSavePost), in SgManifestTell (CloudedSaveManifest.cs, told once
+  after the save), not inside the frozen write. Check what SgManifestTell already says for that result to avoid two notices.
+- Self-checks after the move of the save call: saveguard, savebarrier, travelhold, cloudedlistowed, bornensure,
+  cloudednativeguard pass. savecomplete fails the same way at 999fa00c5 (shape "one barrier flag"). saveaudit fails: mutant
+  anchor "not in a task: wall" is in no source at 999fa00c5 either. The full clouded*/born*/save* sweep was stopped unfinished.
+- ts3fixes compiled for Steam and EA from 22c519da7 (before the save call moved and the notice was added): rebuild.
+- Rebuilt after that: ts3fixes Steam 50e2cb814e93, EA ae1138899b06 (sha256 prefix, not registered in builds.json).

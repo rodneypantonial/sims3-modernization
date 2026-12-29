@@ -56,6 +56,8 @@ ${born.slice(from, to)}
         Need(sCalls == 2 && sNotices == 1, "read at a save: not asked or told again");
         Load(true, 0); CbListRetry();
         Need(!sCbListOwed && sRes == 1 && sNotices == 0, "no lots came back: no notice");
+        sNotices = 0; CbListNotStoredNotice();
+        Need(sNotices == 1, "the not-stored notice is shown");
         Console.WriteLine("PASS cloudedlistowed");
     }
 }

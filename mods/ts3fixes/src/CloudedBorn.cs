@@ -568,6 +568,11 @@ namespace Ts3Fixes
             }
             catch (Exception x) { ShortcutLog("cloudedborn: list retry threw " + x.GetType().Name + ": " + x.Message); }
         }
+        // for a save whose list marker native could not write: no caller until native returns that result (handoff)
+        static void CbListNotStoredNotice()
+        {
+            SgNotice("Your game was saved, but the list of clouded lots could not be stored. Keep a copy of this save, and do not build on lots that look empty.");
+        }
         // ---- end of the owed lot list ----
 
         // one task per world epoch; also called when a harness re-cloud is queued (a task that ended must not strand it)
