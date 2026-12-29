@@ -480,3 +480,24 @@ Open, in order:
 - Dry run with --no-preflight: 3 of 3 jobs, reach 0 errors; exit 2 from the missing pins.
 - Not in this queue: own-interaction saves (`save-own-1228-ea`, repin to the join package), a queued save then quit or Edit Town, a plain save during a trip.
 - Gate still lacks: native build + builds.json rows naming this branch (asi, ini, ts3fixes), fix-ledger row for the join, a design doc for the join (member docs 1061, 1070, 1071, 1074) with pre-mortem and static review, mutation record, selftest-all stamp, queue with real pins and `gateBranch`.
+
+## Gate preparation (2026-12-29 22:00 PHT, stopped at the context cap)
+- Version string now `0.36.380-savejoin1229` (not yet checked against other branches' strings).
+- EA 1.69 asi built from this head: `native/ts3native/out-sj-ea169/ts3native.asi` (not registered). Script: `C:\ts3wt\_selftest-logs\save-join-1228-build.cmd`
+  (also runs `selftest.exe --clouded` and `--savekeep 1..15`; logs `save-join-1228-*.log` there).
+- Draft queue finding [verified, EA 1.69 IL `OptionsModel.SaveGameSynchronous`]: the name dialog, `SaveFileNameExists` ("replace?") and
+  `DeleteSaveFile` run only when `SaveName` is empty or `forceSaveAs`. The agent's `save_game` calls `SaveGame(true, asNew, false)`, so it never
+  raises "replace?": job `save-join-saveas-sv` cannot prove the `.keep` rename. Drop it (and its `save keep:` / `clouded:` regexCases) from the
+  queue. Save As over a name stays unproven in game.
+
+Remaining, in order:
+1. `TS3_REF_DIR=game-copy/assemblies-ea169 TS3_BUILD_DIR=build/save-join-1228-ea169 node tools/setup/build-fixes.ts`.
+2. ini: `node tools/ea-ini.ts --out native/ts3native/out-sj-ea169`, take `ts3native-ea169-rc.ini`.
+3. Copy asi, ini, package to the main checkout's `game-copy/ts3*.save-join-1228-ea169`, `builds.ts add` each with `--commit`,
+   then `builds.ts register save-join-1228-ea169 --lineage save-join`. builds.json rows name bugfix/save-join-1228.
+4. Queue: move the draft to `tools/harness/queues/save-join-1229.json` without the Save As job, `logRequire` version `savejoin1229`
+   (+ its regexCases), dry run exit 0.
+5. Gate papers: fix-ledger row, PLAN.md line, `docs/12394-*.md` (reserved, `doc-12394`; design, pre-mortem, static review by reading), docs/index.md line,
+   mutant list.
+
+Not run: `--clouded` / `--savekeep` after the preview merge and on this version string (the 110 s wrapper ended during the selftest.exe compile).
