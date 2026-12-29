@@ -7,6 +7,22 @@
  "stopQueueOnFail": true,
  "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
  "regexCases": {
+  "^OK   route phases SyncPlans": {
+   "match": [
+    "OK   route phases SyncPlans: sim-thread sync plans timed (lines >= 5 ms, LogFallbackMs)"
+   ],
+   "noMatch": [
+    "FAIL route phases SyncPlans: Route_PlanLocked site not timed, sync plans stay untimed"
+   ]
+  },
+  "cloudedborn: born-second-pass skip lot=0x[0-9A-F]{16} why=": {
+   "match": [
+    "ts3fixes: cloudedborn: born-second-pass skip lot=0x0908001F397A8970 why=empty lot"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: born-second-pass recloud lot=0x0908001F397A8970 answer out"
+   ]
+  },
   "^ts3native 0[.]36[.]376-followfold1224b ": {
    "match": [
     "ts3native 0.36.376-followfold1224b 2026-12-24 00:00:00"
@@ -92,9 +108,9 @@
   {
    "id": "cvl-census-mark-1229",
    "note": "job 1: first Bridgeport new game, writes the skip list and the lot types, then the census of this played town",
-   "asi": "game-copy/ts3native.asi.clouded-visited-lots-1228d",
-   "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1228d",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1228d",
+   "asi": "game-copy/ts3native.asi.cvl-census-r4-1229",
+   "iniBase": "game-copy/ts3native.ini.cvl-census-r4-1229",
+   "fixesPackage": "game-copy/ts3fixes.package.cvl-census-r4-1229",
    "releaseDefaults": true,
    "noiseCheck": false,
    "rewind": false,
@@ -109,7 +125,10 @@
     "Startup.DxDiagCache": 1,
     "Clouded.Verbose": 0,
     "UserDiag.LinesPerPrefix": 8000,
-    "Far.Surface": 1
+    "Far.Surface": 1,
+    "RouteJobPhases.SyncPlans": 1,
+    "RouteJobPhases.SyncLinesPerMin": 200,
+    "RouteAsync.LogFallbackCaller": 8
    },
    "run": {
     "repro": "census-bp-mark"
@@ -120,7 +139,9 @@
    "logRequire": {
     "^ts3native 0[.]36[.]376-followfold1224b ": 1,
     "^.*cloudedborn: mark world .* lots [1-9]": 1,
-    "^ts3fixes: visitor-clear: switch=True": 1
+    "^ts3fixes: visitor-clear: switch=True": 1,
+    "^OK   route phases SyncPlans": 1,
+    "cloudedborn: born-second-pass skip lot=0x[0-9A-F]{16} why=": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
