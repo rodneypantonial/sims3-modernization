@@ -473,3 +473,10 @@ Open, in order:
     sets `sSbRelisted` (CloudedSaveBarrier.cs:373/403, DisposeSpread.cs:376).
 - NOT DONE: survivors (task 3), `// mutant:` lines of 3134e99aa (4), savecomplete/directsave/savekept/saveguard/sepsave
   rerun (5), other suites' mutant runners and compile errors (6). No gate, selftest-all, game run or push.
+
+## Game test (2026-12-29, package E): drafted, nothing built or run
+
+- `tools/harness/queues/drafts/save-join-1229.json.draft` + `.BUILD.txt`. Jobs: matrix `overwrite` (smoke: a lot out, save over twice, `.backup` = previous), repro `save-join-saveas-sv` (Save, Save As new, Save As over a name must log the `.keep` rename, reload, no lot emptied), matrix `travel` on BP. Damaged-page queues (lot-repair, page-copy) left out: rare faults.
+- Dry run with --no-preflight: 3 of 3 jobs, reach 0 errors; exit 2 from the missing pins.
+- Not in this queue: own-interaction saves (`save-own-1228-ea`, repin to the join package), a queued save then quit or Edit Town, a plain save during a trip.
+- Gate still lacks: native build + builds.json rows naming this branch (asi, ini, ts3fixes), fix-ledger row for the join, a design doc for the join (member docs 1061, 1070, 1071, 1074) with pre-mortem and static review, mutation record, selftest-all stamp, queue with real pins and `gateBranch`.
