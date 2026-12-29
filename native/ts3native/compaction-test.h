@@ -44,14 +44,14 @@ static void TestCompaction() {
     assert(!CpSaveOk(v0, H));
     v0.lastSaveR = 0, v0.lastSaveN = 4;  // the save before op 7
     assert(!CpSaveOk(v0, H));
-    // op 7 value bits: largest free at the verdict and the gain, bit by bit; mode / route answers
-    const int m0 = g_cpMode, r0 = g_cpRoute;
+    // op 7 value bits: largest free at the verdict and the gain, bit by bit; mode answers
+    const int m0 = g_cpMode;
     const CpState c0 = g_cp;
-    g_cpMode = 2, g_cpRoute = 1;
+    g_cpMode = 2;
     g_cp.verdictMB = 0x2A5, g_cp.beforeMB = 300, g_cp.afterMB = 1200;
     DWORD v = 0, gain = 0;
     for (DWORD b = 0; b < 16; b++) v |= (DWORD)CpOp(0x10000 | b) << b, gain |= (DWORD)CpOp(0x10000 | 1 << 5 | b) << b;
-    assert(v == 0x2A5 && gain == 900 && CpOp(2) == 1 && CpOp(3) == 1);
+    assert(v == 0x2A5 && gain == 900 && CpOp(2) == 1);
     g_cp.afterMB = 200;
     assert(!CpOp(0x10000 | 1 << 5 | 2));  // no gain: 0, never a wrapped value
     g_cpMode = 0;
@@ -65,6 +65,6 @@ static void TestCompaction() {
     { const DWORD k0 = g_clPreloadCap; g_clPreloadCap = 15; DWORD cb = 0;
       for (DWORD b = 0; b <= 8; b++) cb |= (DWORD)CpOp(0x20100 + b) << b;
       assert(cb == (0x100 | 15)); g_clPreloadCap = k0; }
-    g_cpMode = m0, g_cpRoute = r0, g_cp = c0;
+    g_cpMode = m0, g_cp = c0;
     printf("selftest compaction: ok\n");
 }

@@ -28,8 +28,8 @@ namespace Ts3Fixes
     //      only entries whose definition is a static Singleton field (read again at the restore: a mod may replace it at load)
     //      and whose target is a Sim, a lot or an object (no terrain points, picker answers or pie-menu paths).
     //   3. EA's own save loading screen comes up at once with "Compacting... (your game is saved)" in the household name line,
-    //      then EA's in-game Load (GameStates.TransitionToGameStateReloadWorld, Route=0) or Quit to Main Menu + load from the
-    //      MainMenuState start (Route=1; EA's return-to-menu statics clear runs).
+    //      then Quit to Main Menu + load from the
+    //      MainMenuState start (EA's return-to-menu statics clear runs, ResetSaveLocation included).
     //   4. After the load, one sim tick later: camera (only when off by > 2 m), selected Sim, queues (the game's own Test, then
     //      InteractionQueue.Add; the running head restarts), panel, game speed last; one notification with the gain.
     // Any failure before the transition takes the screen down, plays on and turns Compaction off for the session.
@@ -213,11 +213,13 @@ namespace Ts3Fixes
             meta.mSaveFile = file;
             if (string.IsNullOrEmpty(file) || !Sims3.Gameplay.UI.Responder.Instance.MainMenuModel.GetSaveFileDetails(ref meta)) { CpFail(kCpWhyNoDetails); return; }
             meta.mHouseholdName = CompactionCore.kLoadingText;  // the loading screen's household name line (fresh metadata object)
-            bool menu = CpAsk(3);
-            if (menu && !sCpMenuHook)
+            // Only through the main menu: after a travel save the game reads CurrentGame.sims3 (holiday world marker) until
+            // EA's return-to-menu statics clear runs ResetSaveLocation; an in-world reload would skip that (docs/204 §12).
+            if (!sCpMenuHook)
             {
-                DiagLine("compaction: main menu route wanted but the MainMenuState hook is missing: direct route");
-                menu = false;
+                DiagLine("compaction: the MainMenuState hook is missing: no reload (an in-world reload could open a trip's world)");
+                CpFail(kCpWhyState);
+                return;
             }
             CpArm(file);
             bool screen = false;
@@ -233,12 +235,8 @@ namespace Ts3Fixes
                 sSbOwnLoad = true;
                 try
                 {
-                    if (menu)
-                    {
-                        sCpMenuMeta = meta;
-                        GameStates.TransitionToLeaveInWorld();
-                    }
-                    else GameStates.TransitionToGameStateReloadWorld(file, meta, InWorldState.SubState.LiveMode, true);
+                    sCpMenuMeta = meta;
+                    GameStates.TransitionToLeaveInWorld();
                 }
                 finally { sSbOwnLoad = false; }
             }
@@ -252,7 +250,7 @@ namespace Ts3Fixes
             }
         }
 
-        static void CompactMenuStartup()  // MainMenuState.Startup, Route=1: EA's -worldFile start does the same from here
+        static void CompactMenuStartup()  // MainMenuState.Startup: EA's -worldFile start does the same from here
         {
             SaveGameMetadata meta = sCpMenuMeta;
             sCpMenuMeta = null;

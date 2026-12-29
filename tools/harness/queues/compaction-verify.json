@@ -3,7 +3,7 @@
   "jobs": [
     {
       "id": "bp-compaction-optin",
-      "note": "Opt-in path: save under the (forced) threshold -> direct reload -> restore; then a Save over the compacted file that must not compact again. Pass: exit 0, every listed log line, both saves result 1, no failure line, no crash; compaction_requeued + compaction_requeue_skipped + compaction_requeue_fail = compaction_recorded (every recorded entry tried).",
+      "note": "Opt-in path: save under the (forced) threshold -> main menu reload -> restore; then a Save over the compacted file that must not compact again. Pass: exit 0, every listed log line, both saves result 1, no failure line, no crash; compaction_requeued + compaction_requeue_skipped + compaction_requeue_fail = compaction_recorded (every recorded entry tried).",
       "asi": "tested",
       "save": "Baseline-BP-Spring",
       "releaseDefaults": true,
@@ -135,7 +135,7 @@
     },
     {
       "id": "ip-compaction-optin",
-      "note": "Opt-in path: save under the (forced) threshold -> direct reload -> restore; then a Save over the compacted file that must not compact again. Pass: exit 0, every listed log line, both saves result 1, no failure line, no crash; compaction_requeued + compaction_requeue_skipped + compaction_requeue_fail = compaction_recorded (every recorded entry tried).",
+      "note": "Opt-in path: save under the (forced) threshold -> main menu reload -> restore; then a Save over the compacted file that must not compact again. Pass: exit 0, every listed log line, both saves result 1, no failure line, no crash; compaction_requeued + compaction_requeue_skipped + compaction_requeue_fail = compaction_recorded (every recorded entry tried).",
       "asi": "tested",
       "save": "Baseline-IP-Spring",
       "releaseDefaults": true,
@@ -267,7 +267,7 @@
     },
     {
       "id": "bp-compaction-menu",
-      "note": "Main-menu route (Route=1). Pass: exit 0, listed lines; note whether the menu flashed (screen recording or by eye).",
+      "note": "Main-menu route (the only one since 12-29). Pass: exit 0, listed lines; note whether the menu flashed (screen recording or by eye).",
       "asi": "tested",
       "save": "Baseline-BP-Spring",
       "releaseDefaults": true,
@@ -278,8 +278,7 @@
         "SaveWrite.Enabled": 1,
         "Compaction.Enabled": 1,
         "Compaction.ThresholdMB": 4000,
-        "Compaction.MinMinutes": 0,
-        "Compaction.Route": 1
+        "Compaction.MinMinutes": 0
       },
       "logRequire": {
         "^compaction: on ": 1,
@@ -292,8 +291,7 @@
       "logForbid": {
         "^FAIL\\b": 0,
         "[\\\\/]Users[\\\\/][^<]": 0,
-        "^compaction: skipped or failed": 0,
-        "^ts3fixes: compaction: main menu route wanted but": 0
+        "^compaction: skipped or failed": 0
       },
       "run": {
         "repro": "compaction-menu-bp"

@@ -8,7 +8,7 @@
 //   9  the player declined the offer (log only; the arm is used up)
 //   0  verdict: compact now?  (a fresh VirtualQuery walk on the sim thread, ~0.5-30 ms, once per save)
 //   1  after a "no": show the "restart the game" notice? (once, only when Compaction went off for the session and memory is low)
-//   2  mode is "offered" (Enabled=2: ask the player)      3  route is the main menu (Route=1)
+//   2  mode is "offered" (Enabled=2: ask the player)
 //   4  compaction begins (log)                             5  world back after a compaction: log, "did it help" (§3.4)
 //   6  compaction skipped / failed (reason in bits 8-15): off for the session
 //   0x10000 | field << 5 | bit: bit 0-15 of field 0 = largest free MB at the verdict, 1 = gain MB of the last compaction
@@ -20,7 +20,6 @@
 // Nothing goes into the save; the state ts3fixes restores lives in its own memory (the process survives the reload).
 
 static int g_cpMode;                                // 0 off, 1 opt-in (compact after a low save), 2 offered (ask)
-static int g_cpRoute;                               // 0 direct (EA ReloadWorld), 1 main menu (Quit to Main Menu + load)
 static DWORD g_cpOnMB = 320, g_cpRearmMB = 256, g_cpMinMin = 60, g_cpAfterMin = 10;
 static bool g_cpApexGuard;                          // Apex Radiance MemoryGuard on: T_on = max(ours, 320) (docs/204 §3.2)
 
@@ -147,11 +146,10 @@ static u8 CpOp(DWORD lo) {
             return due;
         }
         case 2: return g_cpMode == 2;
-        case 3: return g_cpRoute == 1;
         case 4:
             g_cp.beforeMB = g_cp.verdictMB, g_cp.beginTick = g_cp.lastTick = GetTickCount();
             g_cp.count++;
-            Log("compaction: begin #%d (%s route), largest free before %lu MB, uptime %lu min", g_cp.count, g_cpRoute == 1 ? "main menu" : "direct",
+            Log("compaction: begin #%d (main menu route), largest free before %lu MB, uptime %lu min", g_cp.count,
                 g_cp.beforeMB, (GetTickCount() - g_udT0) / 60000);
             return 1;
         case 5: {
@@ -192,7 +190,6 @@ static void ApplyCompaction(const wchar_t* ini) {
         g_cpMode = 0;
         return;
     }
-    g_cpRoute = GetPrivateProfileIntW(L"Compaction", L"Route", 0, ini) == 1;
     g_cpOnMB = GetPrivateProfileIntW(L"Compaction", L"ThresholdMB", 320, ini);
     g_cpRearmMB = GetPrivateProfileIntW(L"Compaction", L"RearmMB", 256, ini);
     g_cpMinMin = GetPrivateProfileIntW(L"Compaction", L"MinMinutes", 60, ini);
@@ -200,7 +197,7 @@ static void ApplyCompaction(const wchar_t* ini) {
     if (g_cpOnMB > 4000) g_cpOnMB = 4000;
     if (g_cpRearmMB > 2048) g_cpRearmMB = 2048;
     g_cpApexGuard = g_apexFound && (g_apexOn & AXF_MEMORY_GUARD);
-    Log("compaction: on (%s, %s route), threshold %lu MB%s, rearm +%lu MB, at least %lu min apart, after-line at +%lu min",
-        g_cpMode == 2 ? "offered" : "opt-in", g_cpRoute ? "main menu" : "direct", CpThreshold(g_cpOnMB, g_cpApexGuard),
+    Log("compaction: on (%s, main menu route), threshold %lu MB%s, rearm +%lu MB, at least %lu min apart, after-line at +%lu min",
+        g_cpMode == 2 ? "offered" : "opt-in", CpThreshold(g_cpOnMB, g_cpApexGuard),
         g_cpApexGuard ? " (Apex MemoryGuard: at least 320)" : "", g_cpRearmMB, g_cpMinMin, g_cpAfterMin);
 }
