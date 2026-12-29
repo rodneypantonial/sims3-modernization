@@ -1050,6 +1050,8 @@ const CASES: Case[] = [
     await setFixes({});
     const a = await save('reload-off');
     const fixes = await setFixes(allOn);
+    // the save before paged the re-clouded lot in: put one out again, or this save holds no clouded lot
+    if (values['recloud-first']) { const v = await putOut(); log(v); if (!v.startsWith('recloud-first: PASS')) throw new Error(v); }
     const s = await save('reload-on');
     const exp = await householdsNow();
     writeFileSync(PENDING, JSON.stringify({ world, save: s.name, t: Date.now(), expected: exp, census: await takeCensus(ag), on: { save: s.name }, off: { save: a.name } }, null, 1));
@@ -1229,11 +1231,14 @@ log(`cases: ${want.join(', ')}`);
 // a killed earlier run (queue timeout) can leave Sims with autonomy off in this game: take back what the agent tracked
 await restoreAutonomy(true);
 await until('sim_gone_load watch over', 120, async () => simWatchOver((await ag('sim_gone_load')).result));
+async function putOut(): Promise<string> {
+  await ag('set_speed', { speed: 'normal' }); // the visits that refuse it end and their Sims route away only while the clock runs
+  return recloudFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) });
+}
 // autopilot clears dialogs (a modal blocks save_game) but must not hold a speed
 await ag('autopilot', { enabled: true, speed: 'none', dialogs: true });
 if (values['recloud-first']) {
-  await ag('set_speed', { speed: 'normal' }); // the visits that refuse it end and their Sims route away only while the clock runs
-  const v = await recloudFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) });
+  const v = await putOut();
   log(v);
   // no case runs: the job is hollow, a FAIL row (writeMd exit 1), never a PASS; the restore block below still runs (--script-on off, autopilot, speed)
   if (!v.startsWith('recloud-first: PASS')) { record({ id: 'recloud-first', desc: 'a lot out before the first case' }, null, v, null, null); want = []; }

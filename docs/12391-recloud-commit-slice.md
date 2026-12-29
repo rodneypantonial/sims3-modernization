@@ -109,3 +109,19 @@ Queues: `recloud-commit-sizes-rerun2-1230-ea` (release pins, stamp off) first, t
 - The cache lives on the caller's or worker's stack: no sharing between threads, nothing kept between calls [verified, code].
 - Shipped settings never reach it: `RecHash` runs only with a stamp switch on, both default off [verified, code].
 - No save format change, no teleport or faked result, no new switch.
+
+## Save matrix asked for a line that cannot appear (2026-12-30, `bugfix/stamp-matrix-keepline-1230`, harness only, NOT RUN)
+
+- Cause [verified]: `RecloudCore.Unchanged` returns false (docs/370 §75.10), so every re-clouded lot is a page row and `RcSaveLoad` pages it in before a save. `recloud save keep` is never written.
+- Second fault [verified]: no job armed the Sims-gone-at-load census, so the reload case failed with "save_census gave no armed counter".
+- Fix: queue `recloud-commit-savematrix-rerun1-1230-ea` requires `recloud save page-in`; `save-matrix.ts` arms `sim_gone_load` and re-clouds before the reload case's ON save, failing by name when no lot is out. No shipped code, switch or default changes.
+
+### Static review
+
+- Diff: `tools/harness/save-matrix.ts`, the new queue, docs. Test-only; no game-side code. The re-cloud runs only with `recloud-first` set and reuses the put-out step the run already starts with.
+
+### Pre-mortem
+
+- No lot can be put out again after the save (visitor, reservation): the job fails by name, not hollow.
+- Only the reload case re-clouds; the other cases still save with the lot already paged in.
+- The clouded lot's objects are not compared after reload (open).
