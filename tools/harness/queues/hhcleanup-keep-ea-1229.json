@@ -1,5 +1,5 @@
 {
-  "note": "hhcleanup-keep-ea-1229 (docs/handoff/hhcleanup-keep-1229.md): damaged households, save, load, check, save, reload, check. RUN ONLY after the PLACEHOLDER fixes package is replaced by the registered build of bugfix/hhcleanup-review-1229. The cleanup log line pattern is in tools/harness/hhcleanup-check.ts.",
+  "note": "hhcleanup-keep-ea-1229 (docs/handoff/hhcleanup-keep-1229.md): damaged households, save, load, check, save, reload, check. NOT RUN; fixes package ts3fixes.package.hhcleanup-keep-1229-ea169. The cleanup log line pattern is in tools/harness/hhcleanup-check.ts.",
   "independentJobs": false,
   "gateBranch": "bugfix/hhcleanup-keep-1229",
   "agentPackage": "game-copy/ts3agent.package.hhcleanup-keep2-1229-ea169",
@@ -58,7 +58,7 @@
       "note": "[est 5 min] smoke: load, damage step answers.",
       "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
       "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
-      "fixesPackage": "game-copy/PLACEHOLDER-ts3fixes.package.hhcleanup-review-1229-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.hhcleanup-keep-1229-ea169",
       "releaseDefaults": true,
       "save": "Baseline-SV",
       "gameArgs": [
@@ -84,7 +84,7 @@
       "note": "[est 5 min] control: undamaged town, zero repairs and zero disposals.",
       "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
       "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
-      "fixesPackage": "game-copy/PLACEHOLDER-ts3fixes.package.hhcleanup-review-1229-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.hhcleanup-keep-1229-ea169",
       "releaseDefaults": true,
       "save": "Baseline-SV",
       "gameArgs": [
@@ -112,7 +112,7 @@
       "note": "[est 12 min] played household recorded.",
       "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
       "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
-      "fixesPackage": "game-copy/PLACEHOLDER-ts3fixes.package.hhcleanup-review-1229-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.hhcleanup-keep-1229-ea169",
       "releaseDefaults": true,
       "save": "Baseline-SV",
       "gameArgs": [
@@ -138,7 +138,7 @@
       "note": "[est 12 min] first load with the mod: record unknown.",
       "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
       "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
-      "fixesPackage": "game-copy/PLACEHOLDER-ts3fixes.package.hhcleanup-review-1229-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.hhcleanup-keep-1229-ea169",
       "releaseDefaults": true,
       "save": "Baseline-SV",
       "gameArgs": [

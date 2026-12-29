@@ -165,6 +165,7 @@ crowd_unreachable,RouteFreezeHandlers,Live,none,stress,,handler,live
 crowd_sea_lot,RouteFreezeHandlers,Live,none,stress,,handler,live
 list_households,SimHandlers,Any,none (read),harness,,handler,none
 damage_households,HhDamageHandlers,Live,"none: damages household data (shared, duplicate, null member; household without Proxy; empty household), played household included",stress,"save Baseline-SV or Repro-hhcleanup-keep-* only; played household of 2+, 4 other households with Sims",handler,live
+count_sim,HhDamageHandlers,Live,none (read: lists, descriptions and Sim objects of one Sim),harness,,handler,none
 list_sims,SimHandlers,Any,none (read),harness,,handler,none
 sim_details,SimHandlers,Any,none (read),harness,,handler,none
 set_active_sim,SimHandlers,Live,clicking a household portrait,natural,Sim is in the active household,handler + R-HH-4,live

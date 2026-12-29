@@ -47,3 +47,6 @@ Left, after the final product commit (from the worktree):
 Not written: the old-code arm. `repro.ts list` crashes on an older entry without `save` (not from this branch).
 
 Leftovers not deleted: `C:\\ts3wt\\hhcleanup-keep-1229-wire.cjs`, `-q.cjs`, `-audit.txt`, `C:\ts3wt\hhcleanup-keep-1229-edit.cjs`, `-docs.cjs`, `-loss.json`, and an IL dump in the main checkout's git-ignored `game-copy/hhk-il/` (178 MB, never commit).
+
+## Final (fifth agent, 2026-12-29)
+Merged 814510ca9, fixed the small review findings, fixes package `ts3fixes.package.hhcleanup-keep-1229-ea169` registered (commit 7f252d49f) and pinned in the queue; Steam compile ok; dry run and test-audit exit 0. This replaces "Left" and the pin notes above. Left: gate (selftest-all, gate-check), then the game run.
