@@ -1,5 +1,7 @@
 {
  "note": "trip-hold-port-1228: EA 1.69. NOT RUN, asi, ini and agent NOT PINNED. docs/1001 section 11.",
+ "repin": false,
+ "repinReason": "1228b package lost, repinned in the trip-hold lane after its rebuild. Not run; the 1228 pin stays until then.",
  "stopQueueOnFail": false,
  "gateBranch": "feature/trip-hold-port-1228",
  "edition": "ea",
