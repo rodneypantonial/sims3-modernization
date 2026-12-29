@@ -25,7 +25,7 @@ namespace Ts3Fixes
     // mutant: ["a failed Passport upload still counts as running", "sSgUploadFailed = true; ", ""]
     // mutant: ["a new Passport upload after a failed one is not seen", "sSgUploadFailed = false; ", ""]
     // mutant: ["a failed Passport upload leaves the freeze", "sSgUploadFailed = true; SgPassportEnd();", "sSgUploadFailed = true;"]
-    // mutant: ["a second separate save writes over the first", "SepNameIn(from, CnAny);", "SepName(from, n => SaveExistsHook.ExistsHook(n));"]
+    // mutant: ["a second separate save writes over the first", "foreach (string t in tried) add(t); return CnAny(add); });", "foreach (string t in tried) add(t); return false; });"]
     // mutant: ["a kept name stays refused after the player agreed", "SepKept.Agreed(name);", ""]
     // mutant: ["an agreed replace still goes to our new name", "if (SgSameName(name, sSgOursFrom)) sSgOursFrom = null;", ""]
     // mutant: ["Save As misses a typed extension", "bool there = ExistsOrig(CloudedSaveGuardCore.Bare(saveName));", "bool there = ExistsOrig(saveName);"]
@@ -406,7 +406,6 @@ namespace Ts3Fixes
                     // mutant: ["a name just found taken is tried again", "tried.Add(name);", ";"]
                     tried.Add(name);
                 }
-                // mutant: ["a move without its save is told as a plain failure", ": move ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(from), copied || run.sSgCopied) :", ":"]
                 // mutant: ["a move stays cancelled after its save under a new name", "if (move) SaveRun.MoveTake(task);", ""]
                 if (move) SaveRun.MoveTake(task);
                 SgReplacedDone(saved, ""); SgPreEnd(saved);
@@ -430,6 +429,7 @@ namespace Ts3Fixes
                 // mutant: ["written over with no copy", "if (kept == -1) {", "if (false) {"]
                 // a town move goes ahead unsaved: told as that, not as a plain failure
                 // mutant: ["a move without its save is told as a plain failure", "SgNotice(move ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(from), copied || run.sSgCopied) : CloudedSaveGuardCore.kSepFailed);", "SgNotice(CloudedSaveGuardCore.kSepFailed);"]
+                // mutant: ["a move without its save is told as a plain failure", "move ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(from), copied || run.sSgCopied) : CloudedSaveGuardCore.kSepFailed); return false; }", "CloudedSaveGuardCore.kSepFailed); return false; }"]
                 // no copy and no setting aside: writing over would leave no good save of this name. Every free name just failed too, so it is
                 // listed and tried under a new name once more (SbListLost; never from the worker's own write, so never endlessly)
                 // mutant: ["a save with nowhere to go is not tried again", "move || !SbListLost()", "true"]

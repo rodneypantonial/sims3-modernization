@@ -510,6 +510,7 @@ namespace Ts3Fixes
         }
 
         // before a write over Saves\<sSgName>: the copy that stands, else a copy now, else (aside) the old save set aside. -1 = none of these
+        // mutant: ["a second copy per save", "if (SaveRun.Cur.sSgCopied || SaveRun.Cur.sSgCopyHeld && !SaveRun.Cur.sSgNewName) return 1;\n            string file = sSgName", "string file = sSgName"]
         static int SbSafeOld(bool aside)
         {
             if (SaveRun.Cur.sSgCopied || SaveRun.Cur.sSgCopyHeld && !SaveRun.Cur.sSgNewName) return 1;
@@ -1385,7 +1386,7 @@ namespace Ts3Fixes
             // native with strict off and no copy: the old save set aside and then written (3), or neither worked and nothing written (-2)
             // mutant: ["native's set aside is not told", "if (res == 3) {", "if (res == -9) {"]
             if (res == 3) { SgSay(SgRenamed(sSgName + ".sims3")); SaveRun.Cur.sSgCopied = true; SgKeptTold(res); res = 1; }
-            // mutant: ["native's unwritten save is not told", "if (res == -2) {", "if (res == -9) {"]
+            // mutant: ["native's unwritten save is not told", "if (res == -2)\n            {\n                SgKeptTold(res);", "if (res == -9)\n            {\n                SgKeptTold(res);"]
             if (res == -2)
             {
                 SgKeptTold(res);

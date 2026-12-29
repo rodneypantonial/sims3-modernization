@@ -463,6 +463,10 @@ namespace Ts3Fixes
                 New("lot"); SepWorld.Live(); SepWorld.Typed = typed; SepWorld.Live(); Ok(SepWorld.Files["old"] == "new", typed + ": the same on the new-town route");
                 SepWorld.DeleteFails = false;
             }
+            // the rename refused and a full copy made instead: EA's own delete runs and leaves the file; the agreed name is written over
+            New("lot"); SepWorld.Live(); CloudedIc.Fail = false; CloudedIc.RenameFail = true; SepWorld.DeleteFails = true;
+            Ok(SepWorld.Save(true) && SepWorld.Files["old"] == "new" && CloudedIc.Copies == 1, "an agreed replace after a refused rename works when the delete left the file");
+            CloudedIc.RenameFail = SepWorld.DeleteFails = false;
             New("lot"); SepWorld.Live(); Ok(new LiveExistsHook().ExistsHook("Old") && SbHead("Old") == 11, "asked but not agreed: the name stays kept");
             DeleteHook.Hook("Other"); Ok(SbHead("Old") == 11, "another file's delete does not free the name");
             foreach (string why in new string[] { "lot", "throw", "busy" }) { New(why); Ok(SgBeforeDelete("Old"), why + ": the file is kept"); sBusy = false; Ok(!sSaveBarrier, why + ": no freeze after a kept file"); }
