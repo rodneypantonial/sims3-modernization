@@ -80,6 +80,9 @@ export const scriptNotOn = (names: string[], p: any) => names.filter(n => p?.[n]
 export const RECLOUD_ACCEPT = '^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ';
 export async function recloudFirst(io: FreeIO): Promise<string> {
   const r = await recloudFree({ path: 'Ts3Fixes.Fixes.CloudedBornCheck', op: 'recloud', accept: RECLOUD_ACCEPT, maxS: 600 }, io); // 600: a slow re-cloud is not a refusal
+  // a job still running is no refusal
+  // mutant: ["a running job counts as refused","if (!r.ok && /running recloud/.test(String(r.error)))","if (false)"]
+  if (!r.ok && /running recloud/.test(String(r.error))) return `FAIL: recloud-first: job still running after 600 s: ${String(r.error).replace(/^hollow: /, '')}`;
   // mutant: ["a refused re-cloud passes", "r.ok ?", "true ?"]
   return r.ok ? `recloud-first: PASS ${r.result}` : `FAIL: hollow repro: recloud-first: ${String(r.error).replace(/^hollow: /, '')}`;
 }

@@ -664,3 +664,4 @@ Both jobs failed. (a) bp: our mod, the one census line passed the 470 characters
 Not fixed: the two never-allowed `lot-limit` lines of the sv job; the lot-limit rule is unchanged.
 
 Package `ts3fixes.package.far-child-beeper-census-rerun1-1222-ea169` (0 unresolved on assemblies-ea169). Not run in game.
+- Also (triage of chain142): `recloudFirst` counted a re-cloud still running at 180 s as refused and asked another lot, so a late success was lost. Now waits 600 s, and a job still running then fails the case with no further lot asked (self-check added). Job timeout 40 min still covers it.
