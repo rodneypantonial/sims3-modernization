@@ -166,7 +166,7 @@ Pre-mortem:
 
 ## Born second pass: every (retry) refusal goes out (2026-12-30, bugfix/frozen-requeue-contract-1230)
 
-A retry after a frozen-timeout was refused by the commit check ("the Sim check ran out of time") and the lot was dropped [verified in code]. Now every `(retry)` answer is requeued, one cap of `kWalkRetries` = 3 per lot over all reasons, and a drop logs `born-second-pass drop lot= tries= why=`. The 8 ms Sim-check budget starts after `RtScan` (commit check, route-cancel check, visitor clear); the commit check logs `recloud: sim-check over lot= asked= of= scan-ms=`. A requeued lot waits `kSecondRetryGapUs` = 10 s before its next try, other candidates go first: the only candidate could use all 3 tries in seconds with a Sim on it. No new switch. Build `ts3fixes.package.frozen-requeue-contract-1230`, queue `clouded-frozen-requeue-contract-1230` (requires `recloud out`, FAILs on a drop). NOT RUN.
+A retry after a frozen-timeout was refused by the commit check ("the Sim check ran out of time") and the lot was dropped [verified in code]. Now every `(retry)` answer is requeued, one cap of `kWalkRetries` = 3 per lot over all reasons, and a drop logs `born-second-pass drop lot= tries= why=`. The 8 ms Sim-check budget starts after `RtScan` (commit check, route-cancel check, visitor clear); the commit check logs `recloud: sim-check over lot= asked= of= scan-ms=`. A requeued lot waits `kSecondRetryGapUs` = 10 s before its next try, other candidates go first: the only candidate could use all 3 tries in seconds with a Sim on it. No new switch. Build `ts3fixes.package.frozen-requeue-contract-1230`, queue `clouded-frozen-requeue-contract-1230` (requires `recloud out`, FAILs on a drop). NOT RUN. The job's forced frozen-timeout only proves the frozen-timeout requeue; the `(retry)` requeue and the 10 s wait are covered by the unit test and the source check alone.
 
 Static review (diff c219f75893..head, read, not run in game):
 - The wait is one time stamp per requeued lot, cleared with the feed and the try counts; bounded by the candidates. A waiting feed only compares times, once per step.
@@ -174,6 +174,6 @@ Static review (diff c219f75893..head, read, not run in game):
 - No teleport, faked result or save-data change; the household gates of the re-cloud are unchanged.
 
 Pre-mortem:
-- A walk alone over 8 ms: the Sim check still fails on every try [inferred]; the `scan-ms=` line shows it.
+- Nothing bounds `RtScan`, so a check costs the scan time plus at most 8 ms. A walk alone over 8 ms: the Sim check still fails on every try [inferred]; the `scan-ms=` line shows it.
 - A Sim that stays on the lot longer than the 3 tries: the lot stays loaded, the drop line names it.
 - Born-lot mark-list bug not touched (bugfix/stereo-keep-1229).
