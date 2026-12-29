@@ -1,15 +1,13 @@
-# cvl-review-fixes-1229 handoff (WIP, stopped at the context cap)
-Base `bugfix/cvl-r3-1229` @c467cc5c39. Code changed, NOT compiled (mod or ts3native), NOT built, NOT run.
-
-Findings, all confirmed by reading the code:
-1. `UdPlayer` answers household for a Sim without a household, so `RtNpcHold` never asked `VcAsk`. Also a second block the review missed: `VcOwn` passed `!TownieUnseen(s, null)`, and `TownieUnseen` answers "seen" for every `IsPlayerSim`, so `AskNoHh` could never reach `kFade`. Fixed: `RtKeepsLot`, `TownieUnseenCut`.
-2. `DsBedSave` sends nothing unless the stored list was read (`sDsBedsWhole`).
-3. `VcClearNow` guards `Remove` per Sim.
-4. `played.cpp` `bedbegin` resets a half-sent list.
+# cvl-review-fixes-1229 handoff (second agent stopped at the context cap)
+Base `bugfix/cvl-r3-1229` @c467cc5c39. Done, pushed at ed7816bcab:
+- Mod and ts3native compile (`native/ts3native/build.cmd out-cvlrev1229b`, selftest ok; `tools/setup/build-fixes.ts` with `TS3_REF_DIR=<main checkout>/game-copy/assemblies`).
+- Just-null household counts as household for 60 game minutes (`VcHhFresh`).
+- `tools/selftest/visitorclear/run.ts` OK, 145 mutants killed, 0 survived.
+- `OsAsk` and save-refusal answers, static review, pre-mortem: docs/1024, "Only household Sims keep a lot".
+- `played-test.h` has a `bedbegin` case. A rebuild that runs it was started (PowerShell task, native then mod); check its result. Not verified to fail on the old handler by a run.
 
 Open:
-- Compile; registered build (new ts3native too); queue (natural clouding of a lot held only by a household-less Sim, household untouched after save + reload, `logRequire`); dry run.
-- Tests that fail on the old code for 1-4, plus mutants (only the two shape strings in `tools/selftest/visitorclear/run.ts` were updated).
-- Re-review of the removal path now reachable: a Sim whose household is only temporarily null (load, move). `OsAsk` (other Sim types, `kHomeless`) also runs before the no-household branch: check what it now does for these Sims. `DsDecide`/`SaveScope` treats a household-less description as household at a save: check a removed one does not refuse the save.
-- With the switch on, such a Sim now also gets the NPC route rules (cancel, far rule), not only the fade.
-- Census: before this change household-less Sims kept their lots. Do not read `household` or `seen` kept-counts for them as real household or visibility.
+1. Register builds `ts3fixes.package|ts3native.asi|ts3native.ini.clouded-visited-lots-1229b` (lineage clouded-lot-visitors), built from the head; stage under the main checkout `game-copy/`.
+2. Queue, not started, `"gateBranch": "bugfix/cvl-review-fixes-1229"`. No agent op makes a household-less Sim: add `visitorclear put nohh` in `CloudedVisitorClear.cs` `VcPut` (pick as `townie`, which already refuses household / selected; after `VcMove` call `s.SimDescription.Household.Remove(s.SimDescription)`; test only). Add repros in `tools/harness/repros.json` from `visited-lots-reload-sv` (mark / save / reload / check), wait over 60 game minutes before the lot can clear.
+   logRequire: put line `nohh`, `visitor-clear: leave ... via=nohh-fade`, `visitor-clear: lot-out`, `desimsave: held [0-9]+ made [0-9]+ refused 0 `, the `visitorclear check` OK line; logForbid `[Ss]ave (refused|REFUSED)`, `desimsave: .* unsure=`, `clouded-desim: household-touched`. Models: `clouded-visited-lots-1228b.json` (`cvl-reload-1228`). Then dry run.
+3. Not run: selftest-all, gate-check, any game run.
