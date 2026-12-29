@@ -20,7 +20,9 @@ const wired: [string, string][] = [
   ['the load runs the list steps', 'CbListOpened(n, t);'],
   ['the task tries it', 'CbListStep(now);'],
   ['world quit ends it', 'sCbHold = false; sCbListOwed = false;'],
-  ['the -3 notice', 'Do not build on them until this save is loaded again.'],
+  ['the -3 notice', 'if (n == -3 && !CbListBadTell()) SgNotice("The list of clouded lots could not be opened'],
+  ['the -3 notice says to reload', 'Do not build on them until this save is loaded again.'],
+  ['a new load tells the damaged list again', 'sCbListNextUs = 0; sCbListBadTold = false;'],
 ];
 for (const [what, s] of wired) if (!born.includes(s)) fail(what);
 for (const s of ['SgStaleTell();', 'CiResWorld(n > 0);', 'CbAdvKeysLoad(n);', 'BuWorldLoaded(n);', 'PatchCounters()[6008]++'])
@@ -37,12 +39,12 @@ const code = `using System;
 using System.Collections.Generic;
 static class P
 {
-    static int sSgManifest, sLate, sLateCalls, sListTold, sCopyTold, sAnswer, sCalls, sNotices, sRes, sKeys, sStale, sUrns, sVenue, sTags;
+    static int sSgManifest, sLate, sLateCalls, sListTold, sCopyTold, sAnswer, sBad, sBadTold, sCalls, sNotices, sRes, sKeys, sStale, sUrns, sVenue, sTags;
     static bool sSaveBarrier, sSaving;
     static long sCbBornT0;
     static int[] sCounters = new int[7000];
     static class CloudedIc { public static int Count() { return 0; } public static ulong Id(int i) { return 0; }
-        public static int Carry(int op, uint a, uint b) { if (op == 36) { sLateCalls++; return sLate; } if (op != 32) throw new Exception("op " + op); sCalls++; return sAnswer; } }
+        public static int Carry(int op, uint a, uint b) { if (op == 36) { sLateCalls++; return sLate; } if (op == 37) return sBad; if (op != 32) throw new Exception("op " + op); sCalls++; return sAnswer; } }
     static class GameStates { public static bool IsNewGame; }
     static class SimClock { public static long CurrentTicks = 77; }
     static bool SaveInProgress() { return sSaving; }
@@ -53,7 +55,7 @@ static class P
     static void MtListLate() { sTags++; }
     static void CiResWorld(bool b) { sRes++; }
     static void CbAdvKeysLoad(int n) { sKeys++; }
-    static void SgNotice(string s) { sNotices++; if (s.Contains("could not be stored")) sListTold++; if (s.Contains("A full copy of your earlier save was made first.")) sCopyTold++; }
+    static void SgNotice(string s) { sNotices++; if (s.Contains("could not be stored")) sListTold++; if (s.Contains("is damaged and cannot be read")) sBadTold++; if (s.Contains("A full copy of your earlier save was made first.")) sCopyTold++; }
     static string SgLotNames(List<ulong> l) { return ""; }
     static void SgThrew(int a, string b, Exception x) { throw x; }
     static class CloudedSaveManifestCore { public static string Notice(int r, string lots) { return "manifest"; } }
@@ -101,6 +103,12 @@ ${tell}    static void Need(bool ok, string what) { if (!ok) { Console.WriteLine
         Need(sNotices == 1 && sListTold == 0, "list not written: the manifest notice alone");
         sLateCalls = 0; CbListStep(1); CbListStep(9000000);
         Need(sLateCalls == 1 && sCalls == 0, "nothing waits: stop, no list read");
+        Load(true, -3); sBad = 0; CbListRetry();
+        Need(sNotices == 0, "held: the damaged text is not said");
+        sBad = 1; CbListRetry(); CbListRetry();
+        Need(sNotices == 1 && sBadTold == 1 && sCbListOwed, "damaged: told once, still owed");
+        sBad = -1; sCbListBadTold = false; Need(!CbListBadTell(), "an older native: the held text stands");
+        sBad = 0;
         Load(false, 0); sSgManifest = -1; SgManifestTell();
         Need(sNotices == 1 && !sCbListLate, "refused save: nothing pending");
         Load(true, -3); sCopyTold = sListTold = 0; sSgManifest = -2; SgManifestTell();

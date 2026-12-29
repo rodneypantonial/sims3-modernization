@@ -563,9 +563,18 @@ static void TestClPend() {
 #ifndef CLT_OLD
         start(), manifest(txt, L2, 0x77);
         x = holdAll(txt);
-        CK("e", load() == -3 && ClReread() == -3);
+        CK("e", load() == -3 && ClReread() == -3 && ClCarryImpl(37, 0) == 0);
         CloseHandle(x);
         CK("e", ClReread() == 1 && has(L2) && ClReread() == 0);
+        // a damaged or empty list is told apart from a held one (op 37), at the load and at a read again
+        start(), manifest(txt, L2, 0x77), assert(ClWriteAll(txt, "junk", 4, true));
+        CK("e", load() == -3 && ClCarryImpl(37, 0) == 1);
+        start(), manifest(txt, L2, 0x77), assert(ClWriteAll(txt, "", 0, true));
+        CK("e", load() == -3 && ClCarryImpl(37, 0) == 1);
+        start(), manifest(txt, L2, 0x77), x = holdAll(txt);
+        CK("e", load() == -3 && ClCarryImpl(37, 0) == 0);
+        CloseHandle(x), assert(ClWriteAll(txt, "junk", 4, true));
+        CK("e", ClReread() == -3 && ClCarryImpl(37, 0) == 1);
         // the same after a save at a later clock: the list written next names the lot
         start(), manifest(txt, L2, 0x77);
         x = holdAll(txt);

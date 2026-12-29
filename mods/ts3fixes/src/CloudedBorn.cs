@@ -508,7 +508,7 @@ namespace Ts3Fixes
             {
                 ulong g = LoadSaveManager.GetCurrentGameGuid(); long t = SimClock.CurrentTicks;
                 n = CloudedIc.Open(GameUtils.GetCurrentWorld().ToString(), Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t));
-                sCbListOwed = n == -3; sCbListNextUs = 0;
+                sCbListOwed = n == -3; sCbListNextUs = 0; sCbListBadTold = false;
                 // docs/1074 trips: after the open; only a trip or return load may take the page history noted at the travel save.
                 // A first arrival in a vacation world has IsNewGame set too (docs/370, ObjectSpawner): the carry asks IsTravelling alone
                 bool trip = GameStates.IsTravelling;
@@ -516,7 +516,7 @@ namespace Ts3Fixes
                 DiagLine("cloudedborn: world load travelling=" + (trip ? "yes" : "no"));
                 CbMarkDataFor(g);
                 CbSnapFor(g, t);
-                if (n == -3) SgNotice("The list of clouded lots could not be opened, so those lots show empty for now. Their saved contents are kept. Do not build on them until this save is loaded again.");
+                if (n == -3 && !CbListBadTell()) SgNotice("The list of clouded lots could not be opened, so those lots show empty for now. Their saved contents are kept. Do not build on them until this save is loaded again.");
                 CbListOpened(n, t);
                 // docs/370 §28: this event runs before InWorldState.Startup's PostWorldInitializers (EA's ToInWorldState queues the
                 // state change from it), so HasData is not known yet; the mark runs at the end of WorldBuilderData.StartupComplete
@@ -579,7 +579,7 @@ namespace Ts3Fixes
             try
             {
                 int r = CloudedIc.Carry(32, 0, 0);   // native ClReread: one try, no wait
-                if (r == -3) return;
+                if (r == -3) { CbListBadTell(); return; }   // held at the load, damaged once it could be read
                 sCbListOwed = false;
                 CbListOpened(r, SimClock.CurrentTicks);
                 if (r <= 0) return;
@@ -588,6 +588,15 @@ namespace Ts3Fixes
                 SgNotice("The list of clouded lots was opened, so those lots are back.");
             }
             catch (Exception x) { ShortcutLog("cloudedborn: list retry threw " + x.GetType().Name + ": " + x.Message); }
+        }
+        static bool sCbListBadTold;
+        // true = the owed list is damaged (native op 37; an older native answers -1), told once per load
+        static bool CbListBadTell()
+        {
+            if (CloudedIc.Carry(37, 0, 0) != 1) return false;
+            if (!sCbListBadTold) SgNotice("The list of clouded lots is damaged and cannot be read, so those lots show empty. Their saved contents are kept. Loading this save again will not bring them back; a save made before this problem may still show them. Do not build on the empty lots.");
+            sCbListBadTold = true;
+            return true;
         }
         // the end of a save, res -2 / -3: its write is retried. While the list is owed it was the marker (true = told here)
         static bool CbListSaveFailed(int res)

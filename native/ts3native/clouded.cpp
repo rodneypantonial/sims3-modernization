@@ -3537,6 +3537,14 @@ static void ClListPath(const wchar_t* dir, ClU64 ticks, wchar_t* f) {  // that c
 }
 static int ClOpenImpl();
 // ts3fixes asks while -3: one try, no wait. Opens the world again once the list reads; 0 = nothing owed
+// g_clOweBad (clouded-carry.inl): the owed list was read and its content is broken (op 37), it is not just held
+// mutant: ["an empty list is not damaged", "&& !a.nFileSizeLow;", "&& false;"]
+// mutant: ["a held list reads as damaged", "if (p) return k < 0;", "if (true) return k < 0;"]
+static bool ClListBroken(const u8* p, int k, const wchar_t* f) {
+    if (p) return k < 0;
+    WIN32_FILE_ATTRIBUTE_DATA a;  // a 0-byte file reads as NULL
+    return GetFileAttributesExW(f, GetFileExInfoStandard, &a) && !a.nFileSizeHigh && !a.nFileSizeLow;
+}
 static int ClReread() {
     if (!g_clOwed) return 0;
     wchar_t dir[MAX_PATH], f[MAX_PATH], src[MAX_PATH];
@@ -3547,6 +3555,7 @@ static int ClReread() {
     DWORD n = 0;
     u8* p = ClReadAll(f, &n);
     const int k = p ? ClParse((const char*)p, n, &gid, &tk, &sz, &tm, src, rows, CL_MAX) : -1;
+    g_clOweBad = ClListBroken(p, k, f);
     free(p);
     if (k < 0) return -3;
     const ClU64 now = g_clTicks;
@@ -3660,6 +3669,7 @@ static int ClOpenImpl() {
     const int k = p ? ClParse((const char*)p, n, &gid, &tk, &size, &time, src, lots, CL_MAX) : -1;
     // only this save's own list: a fallback manifest (trip, clock gap) brings no history beyond the pages it loads (the seed below)
     if (k >= 0 && gid == g_clGuid && exact) ClHistRead(dir, use, p, n);
+    g_clOweBad = ClListBroken(p, k, f);
     free(p);
     const char* why = !use ? "no usable manifest at or before this save's clock time" : k < 0 ? "manifest unreadable" : gid != g_clGuid ? "manifest of another game" : NULL;
     if (why) {
