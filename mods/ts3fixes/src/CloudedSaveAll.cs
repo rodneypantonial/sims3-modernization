@@ -37,8 +37,8 @@ namespace Ts3Fixes
             return a != null && (a.Contains("walk stale") || a.Contains("cancelled (frozen-timeout)") || a.Contains("cancelled (save)"));
         }
 
-        // the born second pass requeues the same answers, the same number of times
-        public static bool SecondRequeue(string a, int tries) { return WalkFailed(a) && tries < kWalkRetries; }
+        // the born second pass requeues those and every answer marked "(retry)", kWalkRetries per lot over all reasons together
+        public static bool SecondRequeue(string a, int tries) { return (WalkFailed(a) || (a != null && a.Contains("(retry)"))) && tries < kWalkRetries; }
 
         public static bool Counted(string a, long firstUs, long nowUs)
         {

@@ -194,9 +194,13 @@ namespace Ts3Fixes
                 string a = RcAnswerOf(op) ?? "recloud: out";
                 CbDiag("cloudedborn: born-second-pass recloud lot=0x" + sCb2FeedLot.ToString("X16") + " answer " + a);
                 int tries; sCb2Tries.TryGetValue(sCb2FeedLot, out tries);
-                // a freeze cancelled by time or a save is not a verdict on the lot: back of the queue, the keep set stays for the next try
-                if (SaveAllCore.SecondRequeue(a, tries)) { if (sCb2FeedLot == sFpoTmoLot) DiagLine("recloud-tmo: requeued lot=0x" + sCb2FeedLot.ToString("X16") + " tries=" + (tries + 1)); sCb2Tries[sCb2FeedLot] = tries + 1; sCb2Feed.Add(sCb2FeedLot); }
-                else sRcKeepWant.Remove(sCb2FeedLot);
+                // a "(retry)" refusal, or a freeze cancelled by time or a save, is not a verdict on the lot: back of the queue, the keep set stays for the next try
+                if (SaveAllCore.SecondRequeue(a, tries)) { if (sCb2FeedLot == sFpoTmoLot) DiagLine("recloud-tmo: requeued lot=0x" + sCb2FeedLot.ToString("X16") + " tries=" + (tries + 1)); CbDiag("cloudedborn: born-second-pass requeue lot=0x" + sCb2FeedLot.ToString("X16") + " tries=" + (tries + 1) + " why=" + a); sCb2Tries[sCb2FeedLot] = tries + 1; sCb2Feed.Add(sCb2FeedLot); }
+                else
+                {
+                    if (SaveAllCore.After(a, 0, 0) != 0) CbDiag("cloudedborn: born-second-pass drop lot=0x" + sCb2FeedLot.ToString("X16") + " tries=" + tries + " why=" + a);
+                    sRcKeepWant.Remove(sCb2FeedLot);
+                }
                 sCb2FeedLot = 0;
                 if (sCb2Feed.Count == 0) { CbDiag("cloudedborn: born-second-pass feed done"); return; }
             }
