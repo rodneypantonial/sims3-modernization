@@ -13,7 +13,8 @@ Branch bugfix/cache-selftest-speed-1229 from d1439b045. No code change. Machine 
 
 ## Not proven
 - Why a new exe file gets slow VirtualQuery. Inferred: Windows Defender (the only AV listed) treats an unknown
-  image differently. Not tested: whether the second run of the same new file is still slow, private vs image
+  image differently. Verified: the second run of that same new file took 12 s, so only the first run of a new exe is slow (which
+  is every gate run, since it builds a new exe). Not tested: private vs image
   memory in a slow process (the vqbench microbenchmark ran only in a fast one).
 
 ## Game
