@@ -1,10 +1,13 @@
 # Handoff: stereo keep port to the clouding release line (stereo-keep-1229)
 
-Port done (`kCloudedStereoState`, default ON, docs/405 section 36). Compiles for Steam and EA. recloud (239 mutants), recloudtrigger, saveguard, householdexempt pass (run before the last one-line `TimeUnit` name fix). `CloudedStereo.cs` is not ported (main agent's decision).
+Port done (`kCloudedStereoState`, default ON, docs/405 section 36). Harness ops ported (91e4f6398). EA queue written: `tools/harness/queues/stereo-keep-1229-ea.json` (smoke, fix ON, control fix OFF, due case; about 35-45 min). `--dry-run` green. Not folded, not gated, not run.
 
-Game results of docs/405 section 33: due case PASS in rerun30; kept case PASS in rerun28 (rerun27 was hollow for both).
+Build: `ts3fixes.package.stereo-keep-1229-ea169` (builds.json, lineage clouding-release). Asi, ini and agent are the clouding-final-1229 release pins.
 
-## Still to do: the EA game queue (not written, context limit)
-1. Port the harness ops and repros from `bugfix/gap2-festival-fix8-1227`: `2297bc8e9` (ops `recloud-stereo:on|out|state`, `StereoReproHours`, sites.json entry, selftest), `7b6c2974f`, then the later `recloud-stereo` changes in `58d5bc057` and `e919bf7c9` (wait guards, repros run at 1:00). Repro names `recloud-stereo-kept-ip` / `recloud-stereo-due-ip`.
-2. New job: a playing community stereo and a playing home stereo (pick a home without the player's household), cloud, bring back; read before and after: on, station, sound handle, `Sound.IsPlaying()`, broadcaster, one nearby Sim that reacts to music. Sound null or stopped after the return proves a restart is needed. New save names, absent from the harness store too.
-3. Length from history: kept 7.6 min, due 8.7 to 17.5 min (rerun28 / rerun30 logs); about 35 to 45 min with the new job (estimate).
+The queue reads on, sound ref, `Sound.IsPlaying()` for one community stereo. Not read: station, broadcaster, a Sim reacting; no home stereo job (the fix does not touch home stereos). Only the game run can prove the music is audible and that the control arm shows the fault.
+
+`CloudedStereo.cs` is not ported (conflicts with this fix).
+
+## Open
+- Suites recloud, recloudtrigger, saveguard, householdexempt after the ops port: logs `C:\ts3wt\stereo-keep-1229-<suite>.log`.
+- `test-audit.ts` suggests `fold-queue.ts` (saves about 16 min); not applied, each arm keeps its own job.
