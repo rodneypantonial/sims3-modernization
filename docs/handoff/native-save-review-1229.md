@@ -64,3 +64,12 @@ Hang, cause in the test code only (selftest.cpp), not yet fixed:
 - Open: 3 of 3 pinned PASS (see below); full build.cmd + full selftest on the final commit with own TEMP; run the played.cpp `// mutant:` lines; rerun alone the load-sensitive ones (gcmark-test.h:472, p5fault-test.h:130, pagein-threads C5); delete nsr-nt.cmd, nsr-st.cmd, out-hang/ in native/ts3native (.merge_file_* at repo root are not from this task).
 - Shipped lines changed since 6ce55bf7b9 by this agent: none (tests only). 54258b52c9 (previous agent) still needs the delta review.
 - Last pinned run (7743852f4e): run 1 failed after 208 s at selftest.cpp:735 (`h2PassLockUs[1] - noneUs >= 20000`, next load-only assumption). 3 of 3 NOT reached.
+
+## Fourth agent pass (2026-12-29)
+Supersedes the open points above.
+- Unpinned: build.cmd and full selftest pass on a51db6e785, and again with this pass's two test edits.
+- played.cpp mutants: 15 lines, 14 killed. "no path is an empty set" is equivalent: PlLoad's `PlMergeAdds` gets the same ERROR_BAD_PATHNAME and sets `g_plBlind` again.
+- Diff since 54258b52c9 read: the loosened asserts (kH2 not started, 20 s per pass, `rfbMax` reset) stay checked with timing bounds on.
+- Test edits: selftest.cpp h2pass lock wait is now `TIMING_ASSERT`; rwait-test.h case 5 waits for the timeout, not `Sleep(20)`.
+- Pinned run (one core, 4 busy loops, CI=1) stopped as agreed, not a merge condition. Still open: h2ic-test.h:33 `g_g0Win == 0` after `IcPlanHook` (case 3). Inferred, not confirmed: the 250 ms watchdog lets the held job finish first, so `WaitJobDone` sees no wait and drops nothing. That does not explain why the plan ran on the sim thread (line 32 passed), so it was not relaxed.
+- nsr-nt.cmd, nsr-st.cmd and out-hang/ moved to C:/ts3wt/nsr-tmp/moved (a hook blocks deleting). `.merge_file_*` files in the repo root are untracked and left alone.

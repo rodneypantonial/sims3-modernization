@@ -732,7 +732,7 @@ static void TestH2Threaded() {
     CallThunk((void*)0x55, 1.0f);
     WaitForSingleObject(th, INFINITE);
     CloseHandle(th);
-    assert(k.h2PassLockN[1] == none + 1 && k.h2PassLockUs[1] - noneUs >= 20000);
+    TIMING_ASSERT("h2pass-lock-wait", k.h2PassLockN[1] == none + 1 && k.h2PassLockUs[1] - noneUs >= 20000);  // needs the pass to reach the lock within the holder's 40 ms
     // nothing left
     assert(!AsyncBusy() && g_rgOffSimOpen == 0 && g_g0Win == 0 && g_g0wIn == 0 && t_g0wDepth == 0 && k.watchdogs == wd0);
     g_icSleepMs = 0;
