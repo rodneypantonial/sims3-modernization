@@ -631,9 +631,9 @@ static int SwKeepNow(const wchar_t* root, bool move = false) {
     g_swKeepName[0] = 0;
     return r;
 }
-// Ops 27/28: a save written without a grave urn (ts3fixes SgKeepWrite), over <user>\Saves\<the name KeepFrom gave>.
-static unsigned long long g_swOldSig;             // the old save as op 27 saw it, 0 = none
-static unsigned long long g_swFreeTest = ~0ull;  // selftest: the free space op 27 sees
+// Ops 33/34: a save written without a grave urn (ts3fixes SgKeepWrite), over <user>\Saves\<the name KeepFrom gave>.
+static unsigned long long g_swOldSig;             // the old save as op 33 saw it, 0 = none
+static unsigned long long g_swFreeTest = ~0ull;  // selftest: the free space op 33 sees
 // names, sizes and write times of every file (CopyFileW keeps the time, so a copy of a folder has the folder's sum)
 static unsigned long long SwSig(const wchar_t* dir) {
     wchar_t pat[MAX_PATH], sub[MAX_PATH];
@@ -656,9 +656,9 @@ static unsigned long long SwSig(const wchar_t* dir) {
     FindClose(h);
     return n;
 }
-// 27 (keep false), before the write: 2 = too little room, else 1 and the old save is noted. EA deletes .backup, copies the old save to it,
+// 33 (keep false), before the write: 2 = too little room, else 1 and the old save is noted. EA deletes .backup, copies the old save to it,
 // deletes the old save and copies the new one: with twice the old size (and 64 MB) free no step can run out.
-// 28 (keep true), after a written save with no copy: <name>.sims3.backup -> <name>.sims3.keep-<UTC>, only when it is the save op 27 saw.
+// 34 (keep true), after a written save with no copy: <name>.sims3.backup -> <name>.sims3.keep-<UTC>, only when it is the save op 33 saw.
 // 1 = renamed, 0 = not that save (or none), -1 = the rename failed. <name>.sims3 is never touched.
 // mutant: ["a full disk has room", "return need && free < need * 2 + (64ull << 20) ? 2 : 1;", "return 1;"]
 // mutant: ["any backup is kept as the old save", "SwSig(bak) != sig", "!SwSig(bak)"]

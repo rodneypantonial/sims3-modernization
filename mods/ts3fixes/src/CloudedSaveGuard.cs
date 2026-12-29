@@ -1271,11 +1271,11 @@ namespace Ts3Fixes
             bool damaged = (ouNew.Count > 0 || sh.Count > 0 || ns.Count > t) && refusable && (armed != 1 || sSgNoRun || !SgStrictNative());
             // no refusal possible: a full copy made here and now where the armed one cannot be relied on; without one the save is still written
             bool now = false, copyFailed = false;
-            // urn only, over a save: room for EA's write (op 27, which also notes the old file for op 28). 2 = no room: EA deletes
+            // urn only, over a save: room for EA's write (op 33, which also notes the old file for op 34). 2 = no room: EA deletes
             // .backup and then the old save before it copies, so a full disk could leave neither. That save is left alone
             bool urnRisk = urnOnly && !travel && us.Count > 0, fromBefore = !sSgNoCopy.ContainsKey(name);   // the old file still holds the urn
-            // mutant: ["a full disk is written over", "if (urnRisk && SgUrnOp(27) == 2 && refusable && allowed)", "if (urnRisk && SgUrnOp(27) == 0)"]
-            if (urnRisk && SgUrnOp(27) == 2 && refusable && allowed)
+            // mutant: ["a full disk is written over", "if (urnRisk && SgUrnOp(33) == 2 && refusable && allowed)", "if (urnRisk && SgUrnOp(33) == 0)"]
+            if (urnRisk && SgUrnOp(33) == 2 && refusable && allowed)
             {
                 SgDisarm();
                 PatchCounters()[9581]++;
@@ -1351,11 +1351,11 @@ namespace Ts3Fixes
             if (res == -1) copyFailed = true; else if (res == 1 || res == 2) copyFailed = false;
             // no copy: only .backup still holds the urn, and the next save replaces it. Kept under a .keep name, once per save name
             bool kept = false;
-            // mutant: ["the last file with the urn is not kept", "kept = SgUrnOp(28) == 1;", "kept = false;"]
+            // mutant: ["the last file with the urn is not kept", "kept = SgUrnOp(34) == 1;", "kept = false;"]
             // mutant: ["a file without the urn is kept as a copy", "&& copyFailed && fromBefore &&", "&& copyFailed &&"]
             if (w == 0 && urnRisk && copyFailed && fromBefore && !sSgBackupKept.ContainsKey(name))
             {
-                kept = SgUrnOp(28) == 1;
+                kept = SgUrnOp(34) == 1;
                 if (kept) sSgBackupKept[name] = true;
                 string bl = "save-guard: " + (kept ? "the save from before kept as .keep-" : "WARNING .backup could not be kept as .keep-");
                 ShortcutLog(bl); DiagLine(bl);
