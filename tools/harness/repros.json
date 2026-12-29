@@ -504058,6 +504058,24 @@
       },
       {
         "cmd": "reflect_call",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60,
+          "sameMaxS": 60
+        },
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -504151,6 +504169,24 @@
       },
       {
         "cmd": "reflect_call",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60,
+          "sameMaxS": 60
+        },
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -504477,6 +504513,24 @@
       },
       {
         "cmd": "reflect_call",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60,
+          "sameMaxS": 60
+        },
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -504570,6 +504624,24 @@
       },
       {
         "cmd": "reflect_call",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60,
+          "sameMaxS": 60
+        },
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -504902,6 +504974,24 @@
       },
       {
         "cmd": "reflect_call",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60,
+          "sameMaxS": 60
+        },
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -504995,6 +505085,24 @@
       },
       {
         "cmd": "reflect_call",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60,
+          "sameMaxS": 60
+        },
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
