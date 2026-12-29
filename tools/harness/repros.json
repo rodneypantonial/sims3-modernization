@@ -45952,6 +45952,7 @@
       {
         "cmd": "save_game",
         "args": {
+          "task": true,
           "name": "Compaction-BP"
         },
         "waitS": 15,
@@ -46032,6 +46033,9 @@
       },
       {
         "cmd": "save_game",
+        "args": {
+          "task": true
+        },
         "waitS": 5,
         "until": {
           "cmd": "game_state",
@@ -46086,6 +46090,7 @@
       {
         "cmd": "save_game",
         "args": {
+          "task": true,
           "name": "Compaction-BP"
         },
         "waitS": 15,
@@ -46228,6 +46233,7 @@
       {
         "cmd": "save_game",
         "args": {
+          "task": true,
           "name": "Compaction-BP"
         },
         "waitS": 15,
@@ -46290,6 +46296,9 @@
       },
       {
         "cmd": "save_game",
+        "args": {
+          "task": true
+        },
         "waitS": 5,
         "until": {
           "cmd": "game_state",
@@ -46358,6 +46367,7 @@
       {
         "cmd": "save_game",
         "args": {
+          "task": true,
           "name": "Compaction-BP"
         },
         "waitS": 15,
@@ -46427,6 +46437,9 @@
       },
       {
         "cmd": "save_game",
+        "args": {
+          "task": true
+        },
         "waitS": 5,
         "until": {
           "cmd": "game_state",
@@ -46473,6 +46486,7 @@
       {
         "cmd": "save_game",
         "args": {
+          "task": true,
           "name": "Compaction-IP"
         },
         "waitS": 15,
@@ -46553,6 +46567,9 @@
       },
       {
         "cmd": "save_game",
+        "args": {
+          "task": true
+        },
         "waitS": 5,
         "until": {
           "cmd": "game_state",
@@ -46607,6 +46624,7 @@
       {
         "cmd": "save_game",
         "args": {
+          "task": true,
           "name": "Compaction-IP"
         },
         "waitS": 15,
@@ -46749,6 +46767,7 @@
       {
         "cmd": "save_game",
         "args": {
+          "task": true,
           "name": "Compaction-IP"
         },
         "waitS": 15,
@@ -46811,6 +46830,9 @@
       },
       {
         "cmd": "save_game",
+        "args": {
+          "task": true
+        },
         "waitS": 5,
         "until": {
           "cmd": "game_state",
@@ -46879,6 +46901,7 @@
       {
         "cmd": "save_game",
         "args": {
+          "task": true,
           "name": "Compaction-IP"
         },
         "waitS": 15,
@@ -46948,6 +46971,9 @@
       },
       {
         "cmd": "save_game",
+        "args": {
+          "task": true
+        },
         "waitS": 5,
         "until": {
           "cmd": "game_state",
@@ -46994,6 +47020,7 @@
       {
         "cmd": "save_game",
         "args": {
+          "task": true,
           "name": "Compaction-BP"
         },
         "waitS": 15,
@@ -504020,6 +504047,7 @@
       {
         "cmd": "save_game",
         "args": {
+          "task": true,
           "name": "Repro-Compaction1229"
         },
         "waitS": 15,
@@ -507410,10 +507438,31 @@
       {
         "cmd": "save_game",
         "args": {
+          "task": true,
           "name": "QrjCompaction1229"
         },
         "waitS": 15,
         "note": "a scratch save at home; ThresholdMB 4000 makes it compact at once"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "patches",
+          "show": "compaction_",
+          "all": [
+            {
+              "path": "compaction_saves",
+              "atLeast": 1
+            },
+            {
+              "path": "compaction_started",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        },
+        "note": "fail fast: compaction saw the save and began. saves 0 = EA SaveGameTask never ran the hook; saves 1, started 0 = see the compaction: lines in ts3native.log (not considered / verdict)"
       },
       {
         "cmd": "time",
