@@ -25,7 +25,7 @@ namespace Ts3Fixes
     static class CloudedSaveManifestCore
     {
         public const string kRefused = "Your game was not saved, because the list of clouded lots could not be written and no copy of your earlier save could be made. Your earlier save is untouched. Free some disk space and save again.";
-        // res: -1 refused, -2 written without the list, -3 the same after a full copy
+        // res: -1 refused, -2 written without the list or its owed mark, -3 the same after a full copy
         public static string Notice(int res, string lots)
         {
             if (res == -1) return kRefused;
@@ -112,7 +112,7 @@ namespace Ts3Fixes
         {
             int res = sSgManifest;
             sSgManifest = 0;   // told
-            if (res == 0) return;
+            if (res == 0 || CbListSaveFailed(res)) return;
             string lots = "";
             if (res != -1)
                 try

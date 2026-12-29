@@ -508,18 +508,16 @@ namespace Ts3Fixes
             {
                 ulong g = LoadSaveManager.GetCurrentGameGuid(); long t = SimClock.CurrentTicks;
                 n = CloudedIc.Open(GameUtils.GetCurrentWorld().ToString(), Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t));
+                sCbListOwed = n == -3; sCbListNextUs = 0;
                 // docs/1074 trips: after the open; only a trip or return load may take the page history noted at the travel save.
                 // A first arrival in a vacation world has IsNewGame set too (docs/370, ObjectSpawner): the carry asks IsTravelling alone
                 bool trip = GameStates.IsTravelling;
                 CloudedIc.Mark(26, 0, 0, 5, trip ? 1u : 0u, 0, 0);
                 DiagLine("cloudedborn: world load travelling=" + (trip ? "yes" : "no"));
-                SgStaleTell();
                 CbMarkDataFor(g);
                 CbSnapFor(g, t);
-                CiResWorld(n > 0);   // docs/370 §65.8: native id reserve starts empty, born lots' mark ids go in
-                if (n > 0 && !GameStates.IsNewGame) PatchCounters()[6008]++;
-                if (n > 0 && GameStates.IsNewGame) sCbBornT0 = t;
-                CbAdvKeysLoad(n);   // §70.5 the mark's adventure keys, seeded before any opportunity runs   // §54: a new game's born lots are born from this load (a save's: since its day 0)
+                if (n == -3) SgNotice("The list of clouded lots could not be opened, so those lots show empty for now. Their saved contents are kept. Do not build on them until this save is loaded again.");
+                CbListOpened(n, t);
                 // docs/370 §28: this event runs before InWorldState.Startup's PostWorldInitializers (EA's ToInWorldState queues the
                 // state change from it), so HasData is not known yet; the mark runs at the end of WorldBuilderData.StartupComplete
                 // a travel load of a world this save already holds (home after the future, new-game False) comes from the travel
@@ -531,7 +529,6 @@ namespace Ts3Fixes
                 sCbMarkPending = n == 0 && !savedLoad && ShortcutOn("cloudedborn");
                 if (n == 0 && savedLoad) DiagLine("cloudedborn: mark skipped world " + GameUtils.GetCurrentWorld() + (savedTravel ? " (travel load of a saved world, no .world source)" : " (save load, no .world source)"));
                 BsWorldLoaded(n);   // docs/370 §64.5: held world-file script state kept (new game) or dropped; orphan alarms parked
-                BuWorldLoaded(n);   // docs/370 §71.4: world-file urns stranded on born lots parked (kCloudedBornUrns)
             }
             catch (Exception x) { ShortcutLog("cloudedborn: world load threw " + x.GetType().Name + ": " + x.Message); }
             EtcWorldLoaded(n);   // docs/370 sec. 229
@@ -543,6 +540,70 @@ namespace Ts3Fixes
             DiagLine(wl);  // ts3native.log (the ring keeps 40 lines)
             CbEnsureTask();
         }
+
+        // ---- the owed lot list (native -3: it would not open at load) ----
+        static bool sCbListOwed;
+        static long sCbListNextUs;
+        static bool sCbListLate;   // a save could not write its list or owed mark: native keeps it (op 36)
+
+        // every step of a world load that reads the list: at the load, and once more when an owed list opens
+        static void CbListOpened(int n, long t)
+        {
+            SgStaleTell();
+            CiResWorld(n > 0);   // docs/370 §65.8: native id reserve starts empty, born lots' mark ids go in
+            if (n > 0 && !GameStates.IsNewGame) PatchCounters()[6008]++;
+            if (n > 0 && GameStates.IsNewGame) sCbBornT0 = t;   // §54: a new game's born lots are born from this load (a save's: since its day 0)
+            CbAdvKeysLoad(n);   // §70.5 the mark's adventure keys, seeded before any opportunity runs
+            BuWorldLoaded(n);   // docs/370 §71.4: world-file urns stranded on born lots parked (kCloudedBornUrns)
+        }
+
+        static void CbListStep(long nowUs)
+        {
+            // not while a save is being written; the save itself tries at its start (SbRunOnce)
+            if ((!sCbListOwed && !sCbListLate) || nowUs < sCbListNextUs || sSaveBarrier || SaveInProgress()) return;
+            sCbListNextUs = nowUs + 2000000;
+            CbListWriteLate();
+            CbListRetry();
+        }
+
+        static void CbListWriteLate()
+        {
+            if (!sCbListLate) return;
+            try { sCbListLate = CloudedIc.Carry(36, 0, 0) == -1; }   // 0 nothing waits, 1 written, -1 still failing: one try, no wait
+            catch (Exception x) { ShortcutLog("cloudedborn: list write retry threw " + x.GetType().Name + ": " + x.Message); }
+        }
+
+        static void CbListRetry()
+        {
+            if (!sCbListOwed) return;
+            try
+            {
+                int r = CloudedIc.Carry(32, 0, 0);   // native ClReread: one try, no wait
+                if (r == -3) return;
+                sCbListOwed = false;
+                CbListOpened(r, SimClock.CurrentTicks);
+                if (r <= 0) return;
+                CbVenueLate();   // at a load EA asks these two itself, through our hooks
+                MtListLate();
+                SgNotice("The list of clouded lots was opened, so those lots are back.");
+            }
+            catch (Exception x) { ShortcutLog("cloudedborn: list retry threw " + x.GetType().Name + ": " + x.Message); }
+        }
+        // the end of a save, res -2 / -3: its write is retried. While the list is owed it was the marker (true = told here)
+        static bool CbListSaveFailed(int res)
+        {
+            if (res != -2 && res != -3) return false;
+            sCbListLate = true;
+            if (!sCbListOwed) return false;
+            CbListNotStoredNotice(res == -3);
+            return true;
+        }
+        static void CbListNotStoredNotice(bool copied)
+        {
+            SgNotice("Your game was saved, but the list of clouded lots could not be stored. "
+                + (copied ? "A full copy of your earlier save was made first. " : "") + "Keep a copy of this save, and do not build on lots that look empty.");
+        }
+        // ---- end of the owed lot list ----
 
         // one task per world epoch; also called when a harness re-cloud is queued (a task that ended must not strand it)
         static bool CbEnsureTask()
@@ -558,7 +619,7 @@ namespace Ts3Fixes
             EtcWorldQuit();
             if (sSmPend.Count > 0) DiagLine("cloudedborn: world quit cleared lot-type pending n=" + sSmPend.Count);   // repro clouded-lottype-nextsave-sv requires it
             sSmPend.Clear();
-            sCbEpoch++; RecSkipEnsureCore.Clear(); sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
+            sCbEpoch++; RecSkipEnsureCore.Clear(); sCbHold = false; sCbListOwed = false; sCbListLate = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
             TkpWorldQuit();   // docs/370 §242 (cloudedtokenprune; off: only its own state): before RcWorldQuit drops the token maps
             RcWorldQuit(); VgReset(); ScReset(); EvrReset(); SgShortReset(); SgSepReset(); LrReset(); /* only here: load-now fills the lists before CbWorldLoaded */ sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit(); CiEpReset();
             sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCslNoReader.Clear(); sCbKept.Clear(); sCbKeepLive.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbSitPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
@@ -2992,6 +3053,7 @@ namespace Ts3Fixes
                         long now = CbNowUs();
                         double tickMs = (now - last) / 1000.0;
                         last = now;
+                        CbListStep(now);
                         try { CbStep(tickMs); }
                         catch (Exception x) { ShortcutLog("cloudedborn: step threw " + x.GetType().Name + ": " + x.Message); }
                         SaveSleep(0);

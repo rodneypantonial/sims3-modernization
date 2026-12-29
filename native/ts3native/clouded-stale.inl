@@ -5,6 +5,7 @@ struct ClStaleLot { ClU64 id; int found; DWORD gen; ClPageHdr h; bool proven; UL
 static ClStaleLot g_clStale[CL_MAX];
 static int g_clStaleN;
 static ULONGLONG g_clStaleList, g_clStaleSave;
+static ClU64 g_clStaleClock;  // the clock of the save that bounds the scan (0: g_clTicks)
 static const DWORD CL_STALE_HOLD_MS = 30000;  // the longest a lot waits for its locked newest page before the older one loads
 static int g_clStaleWait;  // ms a whole scan may still wait for locked files
 // "<page>.retry" (a load found the page locked): that load's list time and save time, then the clock of every later save written
@@ -157,7 +158,7 @@ static void ClStaleSeen(const wchar_t* page, ClU64 id, DWORD gen) {
     if (damaged && gen > s.badGen) s.badGen = gen;
     ClPageHdr hh = {};
     if (!why) memcpy(&hh, h, sizeof hh);
-    const bool proven = !why && lo && g_clStaleSave && in(t) && hh.simTicks <= g_clTicks;  // no list: no lower bound, never restored
+    const bool proven = !why && lo && g_clStaleSave && in(t) && hh.simTicks <= (g_clStaleClock ? g_clStaleClock : g_clTicks);  // no list: no lower bound, never restored
     if (proven && (t > s.pT || (t == s.pT && gen > s.pGen))) s.pGen = gen, s.pT = t, s.ph = hh;
     // a damaged page never displaces a readable one, and gives way to it: the older good page is restored
     // else the last write before the save is that save's: a higher generation written earlier is another session's (Save As, a quit)

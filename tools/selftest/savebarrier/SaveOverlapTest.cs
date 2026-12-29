@@ -70,6 +70,7 @@ namespace Ts3Fixes
         static void DiagLine(string s) { if (s.StartsWith("save-report:")) sReport[sRunning] = s; }
         static void SgNotice(string s) { sNotices.Add(s); }
         static void SaveFreeze(string why) { sSaveBarrier = true; }
+        static void CbListRetry() { }
         static string SgSaveKind() { return CloudedSaveGuardCore.kGame; }
         static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }
         static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); } static bool SbLate() { return false; } const string kSbNotMade = ""; static void SbTellLate(string t) { } static void SbDrop() { } static void SbRestore() { } static int sSbBroken; struct SbOwner { public ulong Value; } static SbOwner sSbBy;

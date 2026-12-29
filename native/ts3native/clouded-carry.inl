@@ -414,7 +414,11 @@ static int UdSavePeak(bool start);  // userdiag.cpp
 // mutant: ["any id arms the refusal", "g_clPendStrict = id == 1, 1;", "g_clPendStrict = 1, 1;"]
 // mutant: ["op 18 always says our carry broke", "if (op == 18) return g_clCarryBroken ? 1 : 0;", "if (op == 18) return 1;"]
 // mutant: ["op 18 never says our carry broke", "if (op == 18) return g_clCarryBroken ? 1 : 0;", "if (op == 18) return 0;"]
+static int ClReread();
+static int ClLate();
 static int ClCarryImpl(int op, ClU64 id) {
+    if (op == 32) return ClReread();  // read the owed list again (guarded inside)
+    if (op == 36) return ClLate();  // a list that failed to write at its save: 0 nothing waits, 1 written now, -1 still failing
     if (op == 10) return UdSavePeak(!id);  // report only: the save-memory sampler, with CarrySave off too
     // id 1 = drop an arm no save used (ts3fixes threw between arming and EA's write): a later trip or town move must not be refused for it.
     // A copy-only request stays. An older native answers its last result and drops nothing.

@@ -222,6 +222,7 @@ static void TestClOffload() {
     CoDrain("test");
     assert(g_coSt.flushes == 2 && g_coSt.flushFails == 0 && g_coSt.verDiff == 0 && g_coSt.verOk + g_coSt.verSkip == 2 && g_coFlushPathN == 0);
     {   // the manifest before a save is flushed here, not on the worker: the save writes over the old file next
+        g_clOwed = g_clKeepAll = false;  // left by the unreadable-list tests
         wchar_t r0[MAX_PATH], d[MAX_PATH], pend[MAX_PATH], txt[MAX_PATH];
         char world0[sizeof g_clWorld];
         const ClU64 gu0 = g_clGuid, tk0 = g_clTicks;

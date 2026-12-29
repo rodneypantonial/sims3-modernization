@@ -274,11 +274,23 @@ static void TestClQtDiag() {
 #endif
 // The born manifest is written before the save as born.<ticks>.pending and renamed to .txt after it (docs/handoff/fold-manifest-1222.md,
 // item 1). Runs through the save hooks with a fake game. The world of the caller holds two empty lots, 0x4F3A21 and 0x99.
+// drops the born.<clock>.<list>.owed marks beside `txt`
+static void TestDropOwed(const wchar_t* txt) {
+    wchar_t d[MAX_PATH], f[MAX_PATH];
+    wcscpy_s(d, txt), *wcsrchr(d, L'\\') = 0;
+    _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\*.owed", d);
+    WIN32_FIND_DATAW fd;
+    const HANDLE h = FindFirstFileW(f, &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", d, fd.cFileName), DeleteFileW(f);
+    while (FindNextFileW(h, &fd));
+    FindClose(h);
+}
 static void TestClPend() {
     static ClLot set0[CL_MAX];
     static u8* const pg = (u8*)VirtualAlloc(NULL, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     static wchar_t to[MAX_PATH], pend[MAX_PATH], txt[MAX_PATH], block[MAX_PATH];
-    static DWORD infoR, gameR;
+    static DWORD infoR, gameR, gap;  // gap: ms around the .nhd write, so that file times show the order
     static const char* put;   // bytes the copy step leaves in `to` (NULL = the save stops before it)
     static bool heal, sawPend, sawTxt;  // heal: the disk error is gone when the game writes; saw*: files there before the game's first write
     wchar_t root0[MAX_PATH], src0[MAX_PATH], tmp[MAX_PATH], dir[MAX_PATH], lf[MAX_PATH], sv[MAX_PATH], nhd[MAX_PATH], gone[MAX_PATH], plain[MAX_PATH];
@@ -301,7 +313,7 @@ static void TestClPend() {
     _snwprintf_s(gone, MAX_PATH, _TRUNCATE, L"%sgone.sims3\\w.nhd", tmp), _snwprintf_s(plain, MAX_PATH, _TRUNCATE, L"%splain\\w.nhd", tmp);
     CreateDirectoryW(sv, NULL);
     auto there = [](const wchar_t* f) { return GetFileAttributesW(f) != INVALID_FILE_ATTRIBUTES; };
-    auto is = [](const wchar_t* f, const char* want) { DWORD n = 0; u8* q = ClReadAll(f, &n); const bool ok = q && n == strlen(want) && !memcmp(q, want, n); free(q); return ok; };
+    auto is = [](const wchar_t* f, const char* want, size_t len = 0) { DWORD n = 0; u8* q = ClReadAll(f, &n); const bool ok = q && n == (len ? len : strlen(want)) && !memcmp(q, want, n); free(q); return ok; };
     // rows of a manifest file (-1 = none or not readable); the first row's id and flags
     ClU64 id = 0;
     DWORD fl = 0;
@@ -334,7 +346,12 @@ static void TestClPend() {
         return h;
     };
     auto lots = [&](int n) { memset(g_clSet, 0, sizeof g_clSet), g_clSetN = n, g_clDefN = 0, g_clSet[0].id = L1, g_clSet[1].id = L2; };
-    auto wipe = [&] { RemoveDirectoryW(block), DeleteFileW(pend), DeleteFileW(txt), DeleteFileW(lf); };
+#ifndef CLT_OLD
+#define CLT_NOLATE g_clLatePath[0] = 0
+#else
+#define CLT_NOLATE (void)0
+#endif
+    auto wipe = [&] { CLT_NOLATE; RemoveDirectoryW(block), DeleteFileW(pend), DeleteFileW(txt), DeleteFileW(lf), TestDropOwed(txt); };
     g_saveInfoOrig = [](void*, void*, u8* info, int, int) -> DWORD { if (to[0]) wcscpy_s((wchar_t*)(info + kInfoNhdPath), 520, to); return infoR; };
     g_saveGameOrig = [](void*, void*, void*, int travelSave, int) -> DWORD {
         memset(pg, 0, 0x1000);
@@ -342,11 +359,13 @@ static void TestClPend() {
         if (ir) return ir;  // the game writes nothing after a failed info step
         sawPend = GetFileAttributesW(pend) != INVALID_FILE_ATTRIBUTES, sawTxt = GetFileAttributesW(txt) != INVALID_FILE_ATTRIBUTES;
         if (heal) RemoveDirectoryW(block);
+        if (gap) Sleep(gap);
         if (put) {
             wchar_t d[MAX_PATH];
             wcscpy_s(d, to), CutLast(d), CreateDirectoryW(d, NULL);
             assert(ClWriteAll(to, put, (DWORD)strlen(put)));
         }
+        if (gap) Sleep(gap);
         return gameR;
     };
     auto save = [&](int travel) { sawPend = sawTxt = false; const DWORD r = SaveGameHook(NULL, NULL, pg + 0x1000, travel, 0); assert(!g_clPend && !g_clPendStrict); return r; };
@@ -367,6 +386,7 @@ static void TestClPend() {
     // both fail: written without its manifest; an older .pending of this clock goes, it is not this save's
     wipe(), manifest(pend, L2, 0x77), assert(CreateDirectoryW(block, NULL));
     assert(save(0) == 0 && is(nhd, "new save") && !there(txt) && !there(pend) && ClCarryImpl(16, 0) == -2);
+    CLT_NOLATE;  // that list would be written at the next save, into the checks below
 
     // op 15 / 16, with CarrySave off (g_clCarryOn is 0 here): strict = the save is refused, the old file stays byte for byte
     assert(ClWriteAll(nhd, "old save", 8) && ClCarryImpl(14, 0) >= 0 && ClCarryImpl(0, L1) == -1);
@@ -413,6 +433,370 @@ static void TestClPend() {
     manifest(pend, L1, 0x77), manifest(txt, L2, 0x77), age(pend, 10), age(nhd, 9);
     lots(0), wcscpy_s(g_clOpenNhd, nhd), assert(ClOpenImpl() == 1 && g_clSet[0].id == L2 && there(pend) && !g_clOpenNhd[0]);
     lots(0), assert(ClOpenImpl() == 1 && g_clSet[0].id == L2 && there(pend));
+    // the list is held at the load: -3, no list written by a save at this or a later clock, and both loads bring its lots back
+    for (ClU64 later = 0; later <= 1; later++) {
+        wipe(), manifest(txt, L2, 0x77);
+        const HANDLE x = CreateFileW(txt, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        assert(x != INVALID_HANDLE_VALUE);
+        lots(0), assert(ClOpenImpl() == -3 && !g_clSetN);
+        CloseHandle(x);
+        g_clTicks = 0x77 + later;
+        assert(save(0) == 0 && !there(pend) && rows(txt) == 1 && id == L2);
+        lots(0), assert(ClOpenImpl() == 1 && g_clSet[0].id == L2 && !g_clOwed);
+        g_clTicks = 0x77;
+    }
+    // lost-lots cases a to f (docs/handoff/save-lock-retry-1229.md): each failed check is printed, all are asserted at the end
+    {
+        int fails = 0;
+        auto ck = [&](bool ok, const char* what) { if (!ok) printf("clouded-test lost-lots FAIL %s\n", what), fails++; };
+#define CK(c, x) ck(x, c ": " #x)
+        auto clear = [&] {
+            wchar_t p[MAX_PATH], q[MAX_PATH];
+            _snwprintf_s(p, MAX_PATH, _TRUNCATE, L"%s\\*", dir);
+            WIN32_FIND_DATAW fd;
+            const HANDLE fh = FindFirstFileW(p, &fd);
+            if (fh != INVALID_HANDLE_VALUE) {
+                do _snwprintf_s(q, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, fd.cFileName), DeleteFileW(q);
+                while (FindNextFileW(fh, &fd));
+                FindClose(fh);
+            }
+            wipe();
+        };
+        auto quit = [&] {  // the process ends; the next one loads the same world
+            ClQuitImpl(), g_clKeepAll = g_clStaleAll = g_clBadLost = g_clOwed = false, g_clLive = true, lots(0);  // the process ends: its sticky flags go too
+            strcpy_s(g_clWorld, "Pend Test.world"), g_clGuid = 0x1234, wcscpy_s(g_clSrc, L"C:\\none\\Pend Test.world");
+        };
+        auto start = [&] { quit(), clear(), g_clTicks = 0x77, wcscpy_s(to, nhd), put = "new save", gameR = infoR = 0, ClLedger(true); };
+        auto holdAll = [](const wchar_t* f) { HANDLE x = CreateFileW(f, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL); assert(x != INVALID_HANDLE_VALUE); return x; };
+        auto load = [&] { lots(0); return ClOpenImpl(); };
+        auto has = [&](ClU64 lot) { return ClFind(g_clSet, g_clSetN, lot) >= 0; };
+        wchar_t t78[MAX_PATH], p3[MAX_PATH], p9[MAX_PATH], h3[MAX_PATH], pn[64];
+        _snwprintf_s(t78, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, (ClU64)0x78);
+        ClPageName(pn, 64, L2, 3), _snwprintf_s(p3, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, pn), _snwprintf_s(h3, MAX_PATH, _TRUNCATE, L"%s.hdr", p3);
+        ClPageName(pn, 64, L1, 2), _snwprintf_s(p9, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, pn);
+        DWORD hash = 0;
+
+        // a) held at the load, a save at a later clock
+        start(), manifest(txt, L2, 0x77);
+        HANDLE x = holdAll(txt);
+        CK("a", load() == -3 && !g_clSetN);
+        CloseHandle(x), g_clTicks = 0x78;
+        CK("a", save(0) == 0 && !there(t78) && rows(txt) == 1 && id == L2);
+        CK("a", load() == 1 && has(L2));
+
+        // b) held, save at the same clock, quit, prune, a later session: list and page stay
+        start();
+        {
+            ClLot r = {};
+            char b[600];
+            r.id = L2, r.count = 7, r.flags = CL_PAGED, r.gen = 3;
+            const int len = ClFormat(b, sizeof b, g_clGuid, g_clTicks, 1, 1, L"C:\\none\\Pend Test.world", &r, 1);
+            assert(len > 0 && ClWriteAll(txt, b, (DWORD)len) && ClWriteAll(p3, "p", 1) && ClWriteAll(p9, "p", 1));
+        }
+        x = holdAll(txt);
+        CK("b", load() == -3);
+        CloseHandle(x);
+        CK("b", save(0) == 0 && rows(txt) == 1 && id == L2);
+        ClPruneRun(dir, g_clSet, g_clSetN, true, &hash);
+        CK("b", there(p3));
+        quit();
+        CK("b", load() == 1 && has(L2) && g_clSet[0].gen == 3);
+        ClPruneRun(dir, g_clSet, g_clSetN, true, &hash);
+        CK("b", there(p3) && rows(txt) == 1 && id == L2);
+        // the list alone protects p3: no live rows, no .keep mark, another list present that does not name it. The load's scan
+        // marked p9 (.keep), so a fresh unnamed page shows that this prune does delete
+        {
+            wchar_t k3[MAX_PATH], p4[MAX_PATH];
+            _snwprintf_s(k3, MAX_PATH, _TRUNCATE, L"%s.keep", p3);
+            ClPageName(pn, 64, L1, 7), _snwprintf_s(p4, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, pn);
+            manifest(t78, L1, 0x78), DeleteFileW(k3), assert(ClWriteAll(p4, "p", 1));
+            ClPruneRun(dir, NULL, 0, true, &hash);
+            CK("b", !there(p4) && there(p3) && !there(k3));
+            DeleteFileW(txt), ClPruneRun(dir, NULL, 0, true, &hash);
+            CK("b", !there(p3));
+        }
+
+        // c) an older save loaded while a newer list is there: its own list held, then not there at all
+        start(), manifest(txt, L2, 0x77), manifest(t78, L1, 0x78);
+        x = holdAll(txt);
+        CK("c", load() == -3 && !g_clSetN);
+        CloseHandle(x);
+        CK("c", save(0) == 0 && rows(txt) == 1 && id == L2 && rows(t78) == 1 && id == L1);
+        quit();
+        CK("c", load() == 1 && has(L2) && !has(L1));
+        quit(), g_clTicks = 0x78;
+        CK("c", load() == 1 && has(L1) && !has(L2));
+        start(), manifest(t78, L1, 0x78);
+        CK("c2", load() <= 0 && !has(L1));
+        CK("c2", save(0) == 0 && rows(t78) == 1 && id == L1);
+
+        // d) damaged list (junk, cut short, a junk .pending): -3, not replaced
+        for (int cut = 0; cut < 2; cut++) {
+            start(), manifest(txt, L2, 0x77);
+            DWORD n = 0;
+            u8* q = ClReadAll(txt, &n);
+            static char was[600];
+            assert(q && n < sizeof was);
+            n = cut ? n - 12 : 4;
+            memcpy(was, cut ? (const char*)q : "junk", n), was[n] = 0, free(q);
+            assert(ClWriteAll(txt, was, n));
+            CK("d", load() == -3 && !g_clSetN);
+            CK("d", save(0) == 0 && is(txt, was, n) && !there(pend));
+            quit();
+            CK("d", load() == -3 && is(txt, was, n));
+        }
+        start(), assert(ClWriteAll(pend, "junk", 4)), age(pend, 10), age(nhd, 11), wcscpy_s(g_clOpenNhd, nhd);
+        CK("d", load() == -3);
+
+        // e) held, then released: the read again brings the rows back
+#ifndef CLT_OLD
+        start(), manifest(txt, L2, 0x77);
+        x = holdAll(txt);
+        CK("e", load() == -3 && ClReread() == -3);
+        CloseHandle(x);
+        CK("e", ClReread() == 1 && has(L2) && ClReread() == 0);
+        // the same after a save at a later clock: the list written next names the lot
+        start(), manifest(txt, L2, 0x77);
+        x = holdAll(txt);
+        CK("e", load() == -3);
+        CloseHandle(x), g_clTicks = 0x78;
+        CK("e", save(0) == 0 && ClReread() == 1 && has(L2) && g_clTicks == 0x78);
+        CK("e", save(0) == 0 && rows(t78) == 1 && id == L2);
+        {  // the player built on the lot meanwhile: the row is taken beside it (CL_FOREIGN)
+            static u8 wm[0x100], node[0x410];
+            static DWORD wpp, vec[1], obj[2];
+            const DWORD pp = CL_WM_PP;
+            vec[0] = (DWORD)(uintptr_t)node;
+            CL_RD((DWORD)(uintptr_t)wm + 0x9C) = (DWORD)(uintptr_t)vec, CL_RD((DWORD)(uintptr_t)wm + 0xA0) = (DWORD)(uintptr_t)(vec + 1);
+            CL_RD((DWORD)(uintptr_t)node) = CL_LOT_VT, CL_RD((DWORD)(uintptr_t)node + 0x48) = (DWORD)L2, CL_RD((DWORD)(uintptr_t)node + 0x4C) = (DWORD)(L2 >> 32);
+            CL_RD((DWORD)(uintptr_t)node + 0x14) = (DWORD)(uintptr_t)obj, CL_RD((DWORD)(uintptr_t)node + 0x18) = (DWORD)(uintptr_t)(obj + 2);
+            start(), manifest(txt, L2, 0x77);
+            x = holdAll(txt);
+            CK("e-built", load() == -3);
+            CloseHandle(x);
+            wpp = (DWORD)(uintptr_t)wm, CL_WM_PP = (DWORD)(uintptr_t)&wpp, ClLmDrop();
+            CK("e-built", ClLotObjects(ClFindLot(L2)) == 2);
+            CK("e-built", ClReread() == 1 && has(L2) && (g_clSet[0].flags & CL_FOREIGN));
+            CL_WM_PP = pp, ClLmDrop();
+        }
+#endif
+
+        // f1) the first list write fails: its record is what the next load reads; the write is made again in the session
+        {
+            wchar_t rec[MAX_PATH];
+            _snwprintf_s(rec, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.unwritten", dir, (ClU64)0x77);
+            auto fail = [&] {
+                start(), DeleteFileW(lf), assert(CreateDirectoryW(block, NULL));
+                lots(1), g_clSet[0].id = L2, g_clSet[0].flags = CL_PAGED, g_clSet[0].gen = 3, g_clSet[0].count = 5;
+                CK("f1", save(0) == 0 && !there(txt) && ClCarryImpl(16, 0) == -2);
+            };
+            fail();
+            CK("f1 session", ClCarryImpl(36, 0) == 1 && rows(txt) == 1 && id == L2 && !there(rec) && ClCarryImpl(36, 0) == 0);
+            RemoveDirectoryW(block);
+            fail();
+            RemoveDirectoryW(block);
+            // the process dies before any retry: only the record is left
+            g_clOwed = false, g_clKeepAll = g_clStaleAll = false, lots(0), DeleteFileW(txt);
+            age(nhd, 0), SetFileAttributesW(nhd, FILE_ATTRIBUTE_NORMAL);
+            {
+                HANDLE y = CreateFileW(nhd, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+                FILETIME ft;
+                GetSystemTimeAsFileTime(&ft), SetFileTime(y, NULL, NULL, &ft), CloseHandle(y);
+            }
+            wcscpy_s(g_clOpenNhd, nhd);
+            CK("f1 next load", load() == 1 && has(L2) && g_clSet[0].gen == 3);
+        }
+
+        // k, l, m) which source speaks for a clock, with the real write order and real file times (no aged file)
+        {
+            wchar_t t76[MAX_PATH];
+            _snwprintf_s(t76, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, (ClU64)0x76);
+            auto one = [&](ClU64 lot) { lots(1), g_clSet[0].id = lot, g_clSet[0].flags = CL_PAGED, g_clSet[0].gen = 3, g_clSet[0].count = 5; };
+            auto kill = [&] { CLT_NOLATE; quit(); };  // no retry is made: only the files are left
+            auto loadSave = [&] { kill(), wcscpy_s(g_clOpenNhd, nhd); return load(); };
+            auto failList = [&](ClU64 lot) {  // this save reaches the disk, its list does not
+                assert(CreateDirectoryW(block, NULL)), one(lot);
+                CK("k", save(0) == 0 && ClCarryImpl(16, 0) == -2);
+                RemoveDirectoryW(block);
+            };
+            gap = 40;
+            start(), DeleteFileW(lf), failList(L2);
+            CK("k record only", loadSave() == 1 && has(L2));
+            start(), one(L1), CK("k", save(0) == 0 && rows(txt) == 1), failList(L2);
+            CK("k older own list", loadSave() == 1 && has(L2) && !has(L1));
+            // l) save A's list fails; save B at the same clock: .pending written, rename fails, killed
+            start(), DeleteFileW(lf), failList(L2), kill();
+            assert(CreateDirectoryW(txt, NULL)), one(L1);
+            CK("l", save(0) == 0 && there(pend));
+            RemoveDirectoryW(txt);
+            CK("l rows", loadSave() == 1 && has(L1) && !has(L2));
+            // ... and B has no born lot left, the ledger does not list the game
+            start(), DeleteFileW(lf), failList(L2), kill(), DeleteFileW(lf);
+            CK("l", save(0) == 0);
+            CK("l no rows", loadSave() == 0 && !has(L2));
+            // m) an older owed mark, then a save whose list fails
+            start(), manifest(t76, L1, 0x76), g_clOwed = true, g_clOwedList = 0x76, g_clOweClock = 0x77, g_clOweAt = 0, g_clOweExact = false;
+            CK("m", save(0) == 0);
+            kill(), failList(L2);
+            CK("m newer record", loadSave() == 1 && has(L2) && !has(L1));
+            // n) the next save of the clock fails after its info step: the earlier save keeps its list
+            auto failSave = [&](ClU64 lot, bool listToo) {
+                gameR = 4, put = NULL;
+                if (listToo) assert(CreateDirectoryW(block, NULL));
+                one(lot);
+                CK("n", save(0) == 4);
+                RemoveDirectoryW(block);
+                gameR = 0, put = "new save", kill();
+            };
+            start(), DeleteFileW(lf), failList(L2), kill(), failSave(L1, true);
+            CK("n record", loadSave() == 1 && has(L2) && !has(L1));
+            start(), DeleteFileW(lf), failList(L2), kill(), failSave(L1, true), failSave(L1, true);
+            CK("n twice", loadSave() == 1 && has(L2) && !has(L1));
+            // ... its earlier list is a .pending that was not renamed
+            start(), DeleteFileW(lf), assert(CreateDirectoryW(txt, NULL)), one(L2);
+            CK("n", save(0) == 0 && there(pend));
+            RemoveDirectoryW(txt), kill(), failSave(L1, false);
+            CK("n pending", loadSave() == 1 && has(L2) && !has(L1));
+            // ... the game dies inside that save: nothing puts the record back
+            start(), DeleteFileW(lf), failList(L2), kill();
+            assert(CreateDirectoryW(block, NULL)), one(L1), memset(pg, 0, 0x1000);
+            SaveInfoHook(NULL, NULL, pg, 0, 0);
+            RemoveDirectoryW(block), g_clPend = 0;
+            CK("n killed", loadSave() == 1 && has(L2) && !has(L1));
+            // o) a failed save does not redate the owed mark of the save before it
+            auto owe = [&] { g_clOwed = true, g_clOwedList = 0x76, g_clOweClock = 0x77, g_clOweAt = 0, g_clOweExact = false; };
+            start(), manifest(t76, L2, 0x76), manifest(txt, L1, 0x77), owe();
+            CK("o", save(0) == 0);
+            gameR = 4, put = NULL, owe();
+            CK("o", save(0) == 4);
+            gameR = 0, put = "new save";
+            CK("o mark", loadSave() == 1 && has(L2) && !has(L1));
+            gap = 0;
+        }
+
+        // g to j) page headers as a page-out writes them
+        {
+            int (*const was)(ClU64) = g_clStaleObjs;
+            static int objs;
+            g_clStaleObjs = [](ClU64) { return objs; };
+            auto page = [&](DWORD gen, ClU64 clock, int sec) {
+                wchar_t p[MAX_PATH], h[MAX_PATH];
+                ClPageName(pn, 64, L2, gen), _snwprintf_s(p, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, pn), _snwprintf_s(h, MAX_PATH, _TRUNCATE, L"%s.hdr", p);
+                ClPageHdr ph = {};
+                ph.lotId = L2, ph.generation = gen, ph.worldHash = ClWorldHash(), ph.gameGuid = g_clGuid, ph.simTicks = clock, ph.linkStamp = ClStamp();
+                ph.pkgLength = 1, ph.pkgCrc = ClCrc32((const u8*)"p", 1), ph.objectCount = 5, ph.censusHash = 9;
+                ClHdrSeal(&ph);
+                assert(ClWriteAll(p, "p", 1) && ClWriteAll(h, &ph, sizeof ph));
+                age(p, sec);
+            };
+            auto paged = [&](const wchar_t* f, ClU64 clock, DWORD gen) {
+                ClLot r = {};
+                char t[600];
+                r.id = L2, r.count = 5, r.flags = CL_PAGED, r.gen = gen;
+                const int len = ClFormat(t, sizeof t, g_clGuid, clock, 1, 1, L"C:\\none\\Pend Test.world", &r, 1);
+                assert(len > 0 && ClWriteAll(f, t, (DWORD)len));
+            };
+
+            // g) a lot paged in again before the first save lost one object: nothing failed, nothing is owed
+            start(), DeleteFileW(lf), objs = 4, page(3, 0x77, 11), age(nhd, 12), wcscpy_s(g_clOpenNhd, nhd);
+            CK("g", load() != -3);
+
+            // h) owed, then saved: a page of a session quit without saving, later than the loaded save, is not this save's
+            start(), objs = 0, paged(txt, 0x77, 3), age(txt, 5), age(nhd, 10), page(3, 0x77, 8), page(4, 0x77, 11);
+            x = holdAll(txt), wcscpy_s(g_clOpenNhd, nhd);
+            CK("h", load() == -3);
+            CloseHandle(x), g_clTicks = 0x78;
+            CK("h", save(0) == 0);
+            quit(), age(nhd, 20), wcscpy_s(g_clOpenNhd, nhd);
+            CK("h", load() == 1 && has(L2) && g_clSet[0].gen == 3);
+
+            // j) the mark cannot be written: the save says so. k) it is on disk before the game writes the save
+            start(), manifest(txt, L2, 0x77), age(nhd, 10);
+            wchar_t m1[MAX_PATH], m2[MAX_PATH];
+            _snwprintf_s(m1, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.%016I64x.owed.tmp", dir, (ClU64)0x78, (ClU64)0x77);
+            _snwprintf_s(m2, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.%016I64x.%016I64x.%016I64x.1.owed.tmp", dir, (ClU64)0x78, (ClU64)0x77, (ClU64)0x77, ClPageTime(nhd));
+            x = holdAll(txt), wcscpy_s(g_clOpenNhd, nhd);
+            CK("j", load() == -3);
+            g_clTicks = 0x78, assert(CreateDirectoryW(m1, NULL) && CreateDirectoryW(m2, NULL));
+            CK("j", save(0) == 0 && ClCarryImpl(16, 0) == -2);
+            RemoveDirectoryW(m1), RemoveDirectoryW(m2);
+            CK("k", ClManifestPrepare() == 0);
+            {
+                wchar_t p[MAX_PATH];
+                _snwprintf_s(p, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.*.owed", dir, (ClU64)0x78);
+                WIN32_FIND_DATAW fd;
+                const HANDLE fh = FindFirstFileW(p, &fd);
+                CK("k", fh != INVALID_HANDLE_VALUE);
+                if (fh != INVALID_HANDLE_VALUE) FindClose(fh);
+            }
+            CloseHandle(x);
+            g_clStaleObjs = was;
+        }
+#if 1
+        // i) a list of an earlier clock that could not be read stays a fallback: a lot saved whole does not load twice
+        {
+            static u8 wm[0x100], node[0x410];
+            static DWORD wpp, vec[1], obj[2];
+            const DWORD pp = CL_WM_PP;
+            vec[0] = (DWORD)(uintptr_t)node;
+            CL_RD((DWORD)(uintptr_t)wm + 0x9C) = (DWORD)(uintptr_t)vec, CL_RD((DWORD)(uintptr_t)wm + 0xA0) = (DWORD)(uintptr_t)(vec + 1);
+            CL_RD((DWORD)(uintptr_t)node) = CL_LOT_VT, CL_RD((DWORD)(uintptr_t)node + 0x48) = (DWORD)L2, CL_RD((DWORD)(uintptr_t)node + 0x4C) = (DWORD)(L2 >> 32);
+            CL_RD((DWORD)(uintptr_t)node + 0x14) = (DWORD)(uintptr_t)obj, CL_RD((DWORD)(uintptr_t)node + 0x18) = (DWORD)(uintptr_t)(obj + 2);
+            wchar_t t76[MAX_PATH];
+            _snwprintf_s(t76, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, (ClU64)0x76);
+            start(), manifest(t76, L2, 0x76);
+            HANDLE y = holdAll(t76);
+            CK("i", load() == -3);
+            CloseHandle(y), g_clTicks = 0x78;
+            CK("i", save(0) == 0);
+            quit(), g_clTicks = 0x78, lots(0);
+            wpp = (DWORD)(uintptr_t)wm, CL_WM_PP = (DWORD)(uintptr_t)&wpp, ClLmDrop();
+            ClOpenImpl();
+            CK("i", !has(L2));
+            CL_WM_PP = pp, ClLmDrop();
+        }
+#endif
+
+        // f2) a .pending that can be neither read nor renamed: -3, kept, taken by the next load
+        start(), manifest(pend, L2, 0x77), age(pend, 10), age(nhd, 11);
+        x = holdAll(pend);
+        wcscpy_s(g_clOpenNhd, nhd);
+        CK("f2", load() == -3 && !g_clSetN);
+        CK("f2", save(0) == 0);
+        CloseHandle(x);
+        CK("f2", rows(pend) == 1 && id == L2 && !there(txt));
+        quit(), wcscpy_s(g_clOpenNhd, nhd);
+        CK("f2", load() == 1 && has(L2));
+
+        // the longest the sim thread is held with every file of the folder open elsewhere
+        {
+            start(), manifest(txt, L2, 0x77), manifest(pend, L1, 0x77), age(pend, 10), age(nhd, 11);
+            assert(there(lf));
+            HANDLE a[3] = {holdAll(txt), holdAll(pend), holdAll(lf)};
+            ULONGLONG worst = 0, total = 0, t0;
+            auto timed = [&] { const ULONGLONG d = GetTickCount64() - t0; worst = d > worst ? d : worst, total += d; };
+#ifndef CLT_OLD
+            g_heldSpent = 0, g_heldFrom = GetTickCount64();
+#endif
+            for (int i = 0; i < 4; i++) {
+                wcscpy_s(g_clOpenNhd, nhd), t0 = GetTickCount64(), load(), timed();
+                t0 = GetTickCount64(), save(0), timed();
+                quit(), lots(1), t0 = GetTickCount64(), save(0), timed();
+            }
+            printf("clouded-test lost-lots hold: longest call %llu ms, 12 calls %llu ms\n", worst, total);
+            CK("hold", worst < 600 && total < 1500);
+            for (HANDLE y : a) CloseHandle(y);
+#ifndef CLT_OLD
+            g_heldSpent = 0;
+#endif
+        }
+        printf("clouded-test lost-lots: %d failed checks\n", fails), fflush(stdout);
+#ifndef CLT_OLD
+        assert(!fails);
+#endif
+        quit(), clear(), g_clTicks = 0x77, wcscpy_s(to, nhd), put = "new save", ClLedger(true);
+#undef CK
+    }
     // a .pending of another clock: not taken
     wipe(), manifest(pend, L1, 0x77), age(pend, 10), age(nhd, 11), g_clTicks = 0x78;
     lots(0), wcscpy_s(g_clOpenNhd, nhd), assert(ClOpenImpl() == 0 && there(pend)), g_clTicks = 0x77;
@@ -854,7 +1238,8 @@ static void TestClPend() {
                 static HANDLE x;
                 x = CreateFileW(txt, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
                 assert(x != INVALID_HANDLE_VALUE);
-                const HANDLE t6 = CreateThread(NULL, 0, [](void*) -> DWORD { Sleep(200), CloseHandle(x); return 0; }, NULL, 0, NULL);
+                g_heldSpent = 0;  // the load waits through HeldWait (8 x 25 ms, window budget)
+                const HANDLE t6 = CreateThread(NULL, 0, [](void*) -> DWORD { Sleep(100), CloseHandle(x); return 0; }, NULL, 0, NULL);
                 assert(ClOpenImpl() > 0), idle();
                 WaitForSingleObject(t6, INFINITE), CloseHandle(t6);
             }
@@ -1553,8 +1938,8 @@ static void TestClPageFile() {
     }
     {  // the parse is kept while the born.* listing is the same: a changed or removed manifest is seen, a locked one is not kept
         row.gen = 80;
-        const int len2 = ClFormat(text, sizeof text, g_clGuid, 0x77, 0, 0, L"C:\\none\\Page Test.world", &row, 1);
-        put(man, text, (DWORD)len2 - 1);  // another size, so the listing differs however coarse the file time is
+        const int len2 = ClFormat(text, sizeof text, g_clGuid, 0x77, 0, 0, L"C:\\none\\Page Test 2.world", &row, 1);
+        put(man, text, (DWORD)len2);  // another size, so the listing differs however coarse the file time is
         assert(ClNextGenIn(dir, 0xA) == 81 && g_clNamedSig);
         g_clNamed[0].gen = 90;
         assert(ClNextGenIn(dir, 0xA) == 91);  // same listing: no second parse
@@ -1770,6 +2155,7 @@ static void TestClHeld() {
     _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%sts3n-held-%lu", dir, GetCurrentProcessId());
     _snwprintf_s(tmp, MAX_PATH, _TRUNCATE, L"%s.tmp", f);
     DWORD n = 0;
+    g_heldSpent = 0;
     assert(ClWriteAll(f, "old", 3, true));
     TestHold t;
     HANDLE th = TestHoldFile(&t, f, FILE_SHARE_READ, 60);  // a scanner: reads, forbids rename over
@@ -1788,7 +2174,16 @@ static void TestClHeld() {
     CloseHandle(z);
     p = ClReadHeld(f, &n);
     assert(p && n == 4 && !memcmp(p, "new1", 4));
-    free(p), DeleteFileW(f);
+    free(p);
+    // many held files: the waits stop at the window's total
+    const HANDLE y = CreateFileW(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    assert(y != INVALID_HANDLE_VALUE);
+    g_heldSpent = 0, g_heldFrom = GetTickCount64();
+    const ULONGLONG from = GetTickCount64();
+    for (int i = 0; i < 20; i++) assert(!ClWriteAll(f, "no", 2, true));
+    assert(GetTickCount64() - from < 2500);  // 40 waits, not 160 (4 s and more)
+    CloseHandle(y), DeleteFileW(f);
+    g_heldSpent = 0;
 }
 static void TestClouded() {
     TestClHeld();
@@ -2225,6 +2620,19 @@ static void TestClouded() {
     assert(k > 0 && ClParse(buf, (size_t)k, &gid, &t, &s, &tm, src, back, 4) == 2 && gid == 0x1122334455667788ull && t == 0x99 && s == 123456789ull && tm == 0xABCDEF);
     assert(!wcscmp(src, L"C:\\G\\Sunset Valley.world") && back[0].worth == 5120 && back[1].flags == CL_VACANT);
     assert(ClParse("clouded-born 2 guid=1\n", 22, &gid, &t, &s, &tm, src, back, 4) < 0 && ClParse("x", 1, &gid, &t, &s, &tm, src, back, 4) < 0);
+    {  // a list cut at a line end is refused; v0.3.7 reads the header as a C string: same path, no count
+        const char* e1 = (const char*)memchr(buf, '\n', (size_t)k);
+        const char* e2 = (const char*)memchr(e1 + 1, '\n', (size_t)(buf + k - e1 - 1));
+        assert(ClParse(buf, (size_t)(e1 + 1 - buf), &gid, &t, &s, &tm, src, back, 4) == -1);
+        assert(ClParse(buf, (size_t)(e2 + 1 - buf), &gid, &t, &s, &tm, src, back, 4) == -1);
+        assert(!strcmp(strstr(buf, "src="), "src=C:\\G\\Sunset Valley.world"));
+    }
+    {  // byte for byte what v0.3.7's ClFormat writes: still loads
+        const char old[] = "clouded-born 1 guid=0000000000000077 ticks=00000000000000a0 size=3 time=0000000000000004 src=C:\\w.world\n"
+                           "00000000004f3a21 12 0000abcd 340 0 0\n0000000000000099 3 00000001 5 8388608 0 00000002\n";
+        assert(ClParse(old, sizeof old - 1, &gid, &t, &s, &tm, src, back, 4) == 2 && !wcscmp(src, L"C:\\w.world") && back[1].gen == 2);
+        assert(ClParse(old, (size_t)(strchr(old, '\n') + 1 - old), &gid, &t, &s, &tm, src, back, 4) == 0);
+    }
     k = ClFormat(buf, sizeof buf, 0x77, 0xA0, 0, 0, L"-", l, 0);  // 0-lot manifest
     assert(k > 0 && ClParse(buf, (size_t)k, &gid, &t, &s, &tm, src, back, 4) == 0 && t == 0xA0 && !wcscmp(src, L"-"));
     ClU64 ls = 0, lt = 0;
@@ -3143,7 +3551,7 @@ static void TestClouded() {
         ClLot so = {};
         so.defer = CL_SAME, ClSaveRow(&so), assert(so.flags == 0 && so.defer == 0);
         const int sk = ClFormat(buf, sizeof buf, 0x77, 0xB1, 1, 2, L"C:\\G\\Sunset Valley.world", sr, 2);
-        assert(sk > 0 && strstr(buf, "\n0000000000000031 12 00000000 0 0 0\n") && strstr(buf, " 00000005\n"));
+        assert(sk > 0 && strstr(buf + strlen(buf) + 1, "\n0000000000000031 12 00000000 0 0 0\n") && strstr(buf + strlen(buf) + 1, " 00000005\n"));
         assert(ClParse(buf, (size_t)sk, &gid, &t, &s, &tm, src, rb, 4) == 2 && rb[0].flags == 0 && rb[0].gen == 0 && rb[1].gen == 5);
         const char* paged7 = "0000000000000031 12 0 0 8388608 0 00000004\n";  // a paged row read back: gen from the 7th column, defer 0
         assert(ClParseList(paged7, strlen(paged7), rb, 4) == 1 && rb[0].flags == CL_PAGED && rb[0].gen == 4 && rb[0].defer == 0);
