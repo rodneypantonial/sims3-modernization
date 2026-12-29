@@ -122,3 +122,16 @@ Builds (scratch, not registered): Steam ts3fixes.package sha 5393e8a2, EA 45e484
 - The urn branch's native-note references to op 33 are its own; native save-lock-native handoff text "op 33" now means op 36.
 - Builds of d8340032d (scratch, not registered): Steam ts3fixes.package 47331f72390b, EA 75f4c92b23cb, Steam ts3native.asi df5832ce6932 (selftest ok on the second run; the first failed the timing assert p5b-test.h:432), EA ts3native-ea169.asi bde7d1e8dbe4 (no selftest). refs-resolve-check was skipped in the ts3fixes builds.
 - Left before the release merge: rebase or merge with the release branch and urn-save-through, take the newer savecomplete / saveaudit tests, gate, mutants, builds.json, game run.
+
+## Review fixes F1 to F5 (f81780b86..afd8c5f21)
+- Rule (ClOpenImpl): own list (.txt or taken .pending), `.unwritten` record and `.owed` mark of the clock. Those not newer than the
+  loaded save's `.nhd` come before newer ones, then the newest wins; ties: record, mark, list. Newer ones still count when nothing
+  else is there. Files written after their save are dated with the `.nhd` time (ClSetTime), late writes too.
+- A save with no born lot writes an empty list when its clock has a record.
+- Residual [inferred, not tested]: a save that fails after its info step could not write its list leaves its record over the
+  earlier one of the same clock; a clock step backwards (NTP) between two saves orders them wrongly.
+- State at this commit: cloudedlistowed green (red on 026481030 first). Native: NOT verified.
+- Left: (a) `selftest.exe --clouded` on 4a56135a8 (`C:\ts3wt\save-lock-retry-1229-go.sh <ts3native dir> save-lock-retry-1229-out\\st`,
+  log `C:\ts3wt\save-lock-retry-1229-st.log`); red run of cases k, l, m on the old clouded.cpp (run started 17:29, built from
+  f81780b86 tree); (b) native Steam build.cmd with selftest, ts3fixes Steam then EA, EA asi, suites cloudedlistowed,
+  bornensure, saveguard, savebarrier.
