@@ -29,8 +29,9 @@ namespace Ts3Fixes
         // §187 feed: candidates waiting for the §75 re-cloud, and the one whose op runs now (0 = none)
         static readonly List<ulong> sCb2Feed = new List<ulong>();
         static ulong sCb2FeedLot;
+        static readonly Dictionary<ulong, int> sCb2Tries = new Dictionary<ulong, int>();
 
-        static void Cb2Reset() { sCb2Defer.Clear(); sCb2Pending = false; sCb2Epoch = -1; sCb2DueAt = 0; sCb2EpKeep = null; sCb2Feed.Clear(); sCb2FeedLot = 0; sCb2YieldAt = 0; }
+        static void Cb2Reset() { sCb2Defer.Clear(); sCb2Pending = false; sCb2Epoch = -1; sCb2DueAt = 0; sCb2EpKeep = null; sCb2Feed.Clear(); sCb2Tries.Clear(); sCb2FeedLot = 0; sCb2YieldAt = 0; }
         static long sCb2YieldAt;   // first step back for a due ep-venue lot, 0 = none
 
         // pass 1, a lot the household rule deferred: travel-home kinds never come back (§167), the rest is read as the mark reads
@@ -180,13 +181,17 @@ namespace Ts3Fixes
         static void Cb2FeedStep()
         {
             if (sCb2Feed.Count == 0 && sCb2FeedLot == 0) return;
-            if (sCb2Epoch != sCbEpoch) { sCb2Feed.Clear(); sCb2FeedLot = 0; return; }   // the world quit: candidates belong to another load
+            if (sCb2Epoch != sCbEpoch) { sCb2Feed.Clear(); sCb2Tries.Clear(); sCb2FeedLot = 0; return; }   // the world quit: candidates belong to another load
             if (sCb2FeedLot != 0)
             {
                 string op = "recloud:0x" + sCb2FeedLot.ToString("X16");
                 if (sRcJob == op) return;
-                CbDiag("cloudedborn: born-second-pass recloud lot=0x" + sCb2FeedLot.ToString("X16") + " answer " + (RcAnswerOf(op) ?? "recloud: out"));
-                sRcKeepWant.Remove(sCb2FeedLot);
+                string a = RcAnswerOf(op) ?? "recloud: out";
+                CbDiag("cloudedborn: born-second-pass recloud lot=0x" + sCb2FeedLot.ToString("X16") + " answer " + a);
+                int tries; sCb2Tries.TryGetValue(sCb2FeedLot, out tries);
+                // a freeze cancelled by time or a save is not a verdict on the lot: back of the queue, the keep set stays for the next try
+                if (SaveAllCore.SecondRequeue(a, tries)) { sCb2Tries[sCb2FeedLot] = tries + 1; sCb2Feed.Add(sCb2FeedLot); }
+                else sRcKeepWant.Remove(sCb2FeedLot);
                 sCb2FeedLot = 0;
                 if (sCb2Feed.Count == 0) { CbDiag("cloudedborn: born-second-pass feed done"); return; }
             }

@@ -37,6 +37,7 @@ const shape: [string, boolean][] = [
   // AW33: the take-out wait of a handed lot counts from its first try (RcHand, CloudedLimits.HandT0), never from an older job's start
   ['the hand-off sets the re-cloud begin state', /static void RcHand\(string op, long firstUs\)\s*\{\s*sRcNpcT0 = CloudedLimits\.HandT0\(firstUs, CbNowUs\(\)\);/.test(readFileSync(join(SRC, 'CloudedRecloud.cs'), 'utf8'))],
   ['ScStep runs before RcStep in CbStep', /ScStep\(\);(?:[^\n]*\n){1,3}?\s+RcStep\(\);/.test(born)],
+  ['born second pass requeues a cancelled lot', /if \(SaveAllCore\.SecondRequeue\(a, tries\)\) \{[^}]*sCb2Feed\.Add\(sCb2FeedLot\); \}/.test(readFileSync(join(SRC, 'CloudedSecondMark.cs'), 'utf8'))],
   ['reset at world load and quit', (born.match(/ScReset\(\);/g) || []).length === 2 && /SbReset\(\)/.test(sa)],
   ['harness ops wired', born.includes('if (op.StartsWith("savecomplete-")) return ScHarness(op);')],
   ['log line keys', /"clouded-savecomplete: lots=" \+ lots \+ " pagein-ms=" \+ [^;]+" recloud-ms=" \+ recloudMs \+ " save=" \+ save/.test(sa)],
@@ -111,6 +112,8 @@ const mutants: [string, string, string][] = [
   ['no retry', 'return 2;', 'return 1;'],
   ['null answer counted as done', 'if (answer == null) return 1;', 'if (answer == null) return 0;'],
   ['log key renamed', '" recloud-ms="', '" recloudms="'],
+  ['second pass retries forever', 'WalkFailed(a) && tries < kWalkRetries', 'WalkFailed(a)'],
+  ['second pass never requeued', 'WalkFailed(a) && tries < kWalkRetries', 'false'],
   ['walk retries forever', 'triesUsed < kWalkRetries ? 2 : 1', '2'],
   ['stale walk not retried', 'a.Contains("walk stale") || ', ''],
   ['timed-out walk not retried', 'a.Contains("cancelled (frozen-timeout)") || ', ''],
