@@ -189,6 +189,13 @@ namespace Ts3Fixes
             return isNull && !repaired && ident != "VisualEffect" && !ident.StartsWith("BuyModeSuite", StringComparison.Ordinal);
         }
 
+        // EA stops these loop sounds itself below freezing (IReactToExtremeCold OnStartup/OnFreeze, StartSoundAndEffects only
+        // on thaw), so a page-in in the cold leaves them null like any load does. Only these two fields, only while it is cold.
+        public static bool ColdStopped(string field, bool extremeCold)
+        {
+            return extremeCold && (field == "Fountain.mSoundHandle" || field == "FountainJet.mSoundHandle");
+        }
+
         // keys = "<object id>:Type.field"
         public static string RefsLostLine(ulong lot, List<string> keys)
         {

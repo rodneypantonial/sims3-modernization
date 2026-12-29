@@ -389,7 +389,10 @@ namespace Ts3Fixes
                     }
                     catch (Exception) { }
                 }
-                if (RecloudCore.RefLost(v == null, repaired > fixedWas, e.Value)) lost.Add(e.Key);
+                if (!RecloudCore.RefLost(v == null, repaired > fixedWas, e.Value)) continue;
+                if (RecloudCore.ColdStopped(k, Sims3.Gameplay.Seasons.SeasonsManager.Enabled && Sims3.Gameplay.Seasons.SeasonsManager.IsExtremeCold()))
+                    DiagLine("recloud refs cold-off " + e.Key);
+                else lost.Add(e.Key);
             }
             List<string> parts = new List<string>();
             foreach (KeyValuePair<string, int> e in by) parts.Add(e.Key + " x" + e.Value);
