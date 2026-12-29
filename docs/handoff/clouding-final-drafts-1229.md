@@ -47,3 +47,9 @@ Open self-check failures after the merge (fix before the gate):
 - NOT RUN: mutants of `hookbodies/run.ts`, `oldframes/run.ts`, `old-frames.ts`, `waiting-hook-locals.ts`, `waiting-hook-sleep.ts` (57 marker lines) and of the new P5b asserts: the selftest scope guard denies mutant runs to `ts3-lane-builder`. The merger runs `node tools/harness/run-mutants.ts <file> --check "node <check>"`.
 - NOT PROVEN (P5b): the old failure was not reproduced and the 20 passes under load are not done; only one full native selftest passed with the new checks.
 - OPEN: a temporary `selftest --p5b` shortcut (after `TestP4` only) died with 0xC0000005 after the P4 lines in 10 of 14 loaded runs of the old test and 3 of 5 unloaded runs of the new one. Probably missing setup from the skipped tests (inferred); a real race is not ruled out. The full selftest passes. Shortcut removed; next: repeat with `TestP4DeferStop`..`TestP5` before `TestP5b`, under `cdb` if it still dies.
+
+## Merger run for the owed mutants, 2026-12-30
+- NOT RUN: all source mutants. The guard refused the ts3-merger agent: `selftest scope guard: mutant runs are only for the ts3-merger agent on a fold/*, merge/*, master or release/* branch (this call: agent ts3-merger, branch test/ea-verify-v033-m1203); lanes run no mutants. Test only what changed.`
+- Cause: `.claude/hooks/selftest-scope-guard.ts` reads the branch of the session cwd (the main checkout, on a test branch), not of the worktree the command enters. Needs a session whose cwd is this worktree, or the main checkout on master.
+- Baseline check times at bb7215d794: hookbodies 52 s, oldframes 244 s, waitinglocals 154 s. All mutants one at a time: about 2 h (estimate).
+- PASS at bb7215d794: native build and selftest (`build.cmd`, output `clouding-final-1229-mut-out`), `waitinglocals`, `hookbodies`, `oldframes`, `fix-repro-check`.
