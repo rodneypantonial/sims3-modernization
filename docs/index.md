@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/5401-comic-register-alarm.md` (2026-12-22, decompiled, built, NOT RUN): `comicregalarm` (ON, 46010-46019): EA's HobbyShopRegister.OnStartup added one more global magic-hour alarm per register into a static handle (N registers = N comic stock rebuilds at 17:00, never removed); now one alarm in total, removed when the last comic register goes. Repro comicregalarm-force, queue force-comicregalarm-1222.
