@@ -1,7 +1,6 @@
 // Offline self-check of the lost-Sim list (mods/ts3fixes/src/LostSimCore.cs, LostSim.cs). Windows (.NET Framework csc).
 //   node tools/selftest/lostsim/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
-import { killed as kill, testPasses } from '../mutant.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -132,10 +131,8 @@ for (const [a, b] of core) {
   const t = src('LostSimCore.cs').replace(/^.*\/\/ mutant:.*$/gm, '');
   if (!t.includes(a)) { console.log(`FAIL mutant text gone: ${a}`); continue; }
   writeFileSync(mutated, t.replace(a, b));
-  if (kill(`${a}`, () => {
-    execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${mexe}`, join(import.meta.dirname, 'LostSimTest.cs'), mutated, join(SRC, 'ClearNpcCore.cs')], { stdio: 'ignore' });
-    return testPasses(mexe, `${a}`, 120_000);
-  })) killed++;
+  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${mexe}`, join(import.meta.dirname, 'LostSimTest.cs'), mutated, join(SRC, 'ClearNpcCore.cs')], { stdio: 'ignore' });
+  try { execFileSync(mexe, [], { stdio: 'ignore' }); console.log(`FAIL mutant lives: ${a}`); } catch { killed++; }
 }
 console.log(`lostsim mutants killed ${killed}/${wiring.length + core.length}`);
 process.exit(bad || killed < wiring.length + core.length ? 1 : 0);
