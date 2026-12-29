@@ -83,7 +83,7 @@
    "note": "[est 15 min] forced timeout, requeue, recloud out on one lot",
    "asi": "game-copy/ts3native.asi.cvl-census-r4-1229",
    "iniBase": "game-copy/ts3native.ini.cvl-census-r4-1229",
-   "fixesPackage": "game-copy/ts3fixes.package.frozen-requeue-1229",
+   "fixesPackage": "game-copy/ts3fixes.package.recloud-frozen-timeout-1229",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "gameArgs": [

@@ -148,3 +148,18 @@ Static review of c716db986 + 5ae18a320 against 1b: RcGen reads only UdPlayer/hou
 
 ## 4. Tests
 `node tools/selftest/recloudtrigger/run.ts [--mutate]` (74/74). Queues (dry-run, 0 reachability errors, not armed): recloud-trigger-c1-1211 (out + save/reload), c2 (household 15 min, hh-out=0), c3 (stale walk), hitch (timing ABBA ON/OFF on Baseline-BP-Spring, -pc package with kCloudedBornIdentity off, needs quiet machine; the Baseline-BP-Spring save must be in Saves/). Generator tools/harness/gen/recloud-trigger-1211.mjs. Counters 6279-6284.
+
+## Born second pass: requeue after a frozen-timeout or a save (2026-12-29, bugfix/recloud-frozen-timeout-1229)
+
+A born second pass re-cloud that ends "walk stale", "cancelled (save)" or "cancelled (frozen-timeout)" says nothing about the lot. The lot goes to the back of the feed (`SaveAllCore.SecondRequeue`, at most `kWalkRetries` = 3) and keeps its keep set. No new switch. Test op `recloud-tmo:<lot>`, queue `clouded-frozen-requeue-1229`. Build `ts3fixes.package.recloud-frozen-timeout-1229`. NOT RUN.
+
+Static review (diff 72f9b9a7d7..head, read, not run in game):
+- Retry count per lot, capped; `sCb2Tries` and the feed clear on reset and on a new world epoch. One entry per lot at most.
+- `sRcKeepWant` stays only while a retry is queued; the last answer removes it.
+- `FpoTmoOp` refuses a lot that `FarLotExempt` rejects (household, selected, unknown scope); it does nothing until the op is sent and `FpoReset` clears it.
+- The native change only logs the sync plan callers on their own line.
+
+Pre-mortem:
+- Each retry can freeze up to 30 s again and redo route cancel and fade on lot NPCs (up to 4 freezes) [inferred]. The forced timeout hits the first freeze step, so the queue does not prove the repeat.
+- A save during the freeze and the keep set across a retry have no job.
+- A lot that always times out stays loaded after 3 retries: same memory as before the change.

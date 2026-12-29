@@ -32,7 +32,7 @@
 - Start: node tools/harness/chain.ts start frozen-requeue-1229 --stop-on-fail C:/ts3wt/recloud-frozen-timeout:tools/harness/queues/clouded-frozen-requeue-1229.json C:/ts3wt/recloud-frozen-timeout:tools/harness/queues/clouding-savematrix-recloud-frozen-1229.json
 
 ## Built (2026-12-29)
-- ts3fixes.package.frozen-requeue-1229 (717749fc15cc, lineage clouded-lot-visitors) compiled clean from f17364f7de and registered; both queues pin it. ts3agent/asi/ini stay cvl-census-r4.
+- ts3fixes.package.recloud-frozen-timeout-1229 (same file as frozen-requeue-1229, renamed for the gate, 717749fc15cc, lineage clouded-lot-visitors) compiled clean from f17364f7de and registered; both queues pin it. ts3agent/asi/ini stay cvl-census-r4.
 - Read check: op recloud-tmo is off until sent, FpoReset clears it, it only backdates sFpoUs so FpoFCancelWhy, FpoCancel and SecondRequeue run unchanged.
 - Lot evidence: held-job-port save matrix (chain-held-job-port-savematrix-1226.log, 03:08) recloud-first out lot=0xF59000345CBEAE40 objects=97 on Baseline-BP-Spring. Step 1 of the repro proves it again, else HOLLOW.
 - Queue dry runs rc 0; test-audit --at gate on both together rc 0 (repro wait got sameMaxS 240).

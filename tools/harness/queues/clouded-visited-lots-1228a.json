@@ -1,5 +1,6 @@
 {
  "note": "docs/12387 queue A, NOT RUN: a visited far lot clouds and its visitor returns whole (2 jobs), then the Bridgeport census. THE ANSWER to \"do most lots cloud now\" is the visitor-census: OK line of the census job plus its visitor-census: lot= lines (reason per kept lot); numbers only, no limit. A job without a visitor leave and a lot-out line fails.",
+ "repin": false,
  "gateBranch": "feature/clouded-visited-lots-1228",
  "rewind": "off",
  "rewindReason": "each job starts a new game",
