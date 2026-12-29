@@ -16,10 +16,10 @@ stale log names the part since 457324e4f).
   this branch.
 - No full selftest, gate or game run (release selftest running).
 
-## Open
-- Built at 63764bf79, rc 0, in build/ea169 and build/steam167 (ts3fixes.package, off.package, ts3agent.package). Rebuild recipe: (TS3_REF_DIR assemblies / assemblies-ea169, TS3_BUILD_DIR build/<ed>; off arm
-  `--on kCloudedRecloudFarRoute=False --name off`). The copies in game-copy predate the `RtRouteTo` change: replace them.
-- `builds.ts add` for ts3fixes on/off and ts3agent `recloud-walk-stale-1229[-ea169]` (none registered: queue pin FAIL).
-- Queue `recloud-walk-stale-1229-ea` (2 jobs, timeoutMin 60 each): pins moved to asi clouding-final-1229 (0.36.379);
-  dry run not repeated since.
-- Not proven: gain in game; cost of the added household reference walk.
+## Open (2026-12-29, gate work)
+- Builds registered (6 rows, lineage recloud-walk-stale, commit 63764bf79); game-copy `-ea169` copies are the ea169 builds.
+- Queue dry run RED: `ts3native.asi.clouding-final-1229` is a Steam build, the queue edition is ea. Needs an EA 1.69 native of that head
+  (then repin), or a repin decision.
+- recloudtrigger (106), recloud (236/236), fix-repro-check, fixes-require ok. No selftest-all, gate or game run.
+- Merge on merge/clouding-final-1229 @8cb94ce3c: one conflicting file, tools/harness/repros.json (2 hunks; keep both, sweep-* block last).
+- Design, static review, pre-mortem: docs/416 sec. 8d. Not proven: cause, gain in game, cost of the reference walk.

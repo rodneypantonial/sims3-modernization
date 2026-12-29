@@ -2566,6 +2566,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 - Triage every crash against the change ledger; never enter credentials; never commit EA files, decompiled code, saves or captures (the repo is published on GitHub).
 
 ## Where things stand
+- 2026-12-29 recloud-walk-stale (`bugfix/recloud-walk-stale-1229`, docs/416 sec. 8d, `cloudedrecloudfarroute` default ON, built, NOT RUN, needs fold): queue `recloud-walk-stale-1229-ea` dry run RED, its pinned native `clouding-final-1229` has no EA build.
 - 2026-12-26 far-recover-body (`bugfix/far-recover-body-1226`, docs/386 §13): our recover refusal made NRaas Overwatch destroy a far Sim's new body [inferred]; Overwatch is now allowed for a Sim that has one. EA 1.69 only, NOT RUN: queue `far-recover-body-1226-ea`, then gate and fold; Steam 1.67 build not made.
 
 - 2026-12-28 refs-lost after replay (`bugfix/refslost-after-replay-1228`, docs/handoff/refslost-after-replay-1228.md, selftest only, NOT RUN, needs fold): a re-clouded lot paged in by a save gets its world-start replay before the check, each step with its own catch; the meteor/fire deletes run once per lot. Open: no gate, no queue, no in-game check; builds not registered.
