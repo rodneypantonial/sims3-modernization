@@ -503594,109 +503594,14 @@
     "bug": "route type names in saves: a save written while a Sim's route is active must hold none of our route structs (docs/handoff/route-frames-1228.md)",
     "fix": "route plan groups in ts3fixes (RouteSources, RouteBackoff, UnseenFallback)",
     "save": "Baseline-BP-Spring",
-    "note": "Test only. N/A when the Sim is not routing just before and after a save. Limit: IsRouting does not prove a plan hook was asleep at the save; ours= in the saveclasses line counts the RouteBackoffHook method references (above 0 = a hook frame was in the save).",
-    "expect": "both saveclasses lines found=none; the second save loads; 0 script errors",
+    "note": "Test only. route_save walks and saves again and again until a save holds a RouteBackoffHook frame (ours= above 0 in its saveclasses line: a plan hook slept at the save; the fix keeps the hook methods, so the reference stays). N/A when no save did within maxS. Every save is scanned; one forbidden name fails.",
+    "expect": "one saveclasses line with ours above 0, every line found=none; that save loads; 0 script errors",
     "steps": [
       {
-        "cmd": "set_speed",
+        "cmd": "route_save",
         "args": {
-          "speed": "normal"
-        }
-      },
-      {
-        "cmd": "go_at",
-        "args": {
-          "near": "@type:Fridge",
-          "forward": 80,
-          "exact": false
-        },
-        "waitS": 8,
-        "note": "a long walk off the home lot"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "pause"
-        },
-        "note": "the route is frozen while the save is written"
-      },
-      {
-        "cmd": "sim_where",
-        "args": {
-          "sim": "active"
-        },
-        "until": {
-          "cmd": "sim_where",
-          "args": {
-            "sim": "active"
-          },
-          "all": [
-            {
-              "path": "routing",
-              "equals": true
-            }
-          ],
-          "naOn": {
-            "path": "routing",
-            "matches": "^[Ff]alse$",
-            "why": "the Sim was not routing before save RouteNames-Go-1229"
-          },
-          "everyS": 1,
-          "maxS": 15
-        }
-      },
-      {
-        "cmd": "save_game",
-        "args": {
-          "name": "RouteNames-Go-1229"
-        },
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "save_in_progress",
-              "equals": false
-            }
-          ],
-          "everyS": 2,
-          "maxS": 300
-        },
-        "note": "scratch name"
-      },
-      {
-        "cmd": "save_result",
-        "mustMatch": "\"state\":\"ok\""
-      },
-      {
-        "cmd": "sim_where",
-        "args": {
-          "sim": "active"
-        },
-        "until": {
-          "cmd": "sim_where",
-          "args": {
-            "sim": "active"
-          },
-          "all": [
-            {
-              "path": "routing",
-              "equals": true
-            }
-          ],
-          "naOn": {
-            "path": "routing",
-            "matches": "^[Ff]alse$",
-            "why": "the Sim was not routing after save RouteNames-Go-1229"
-          },
-          "everyS": 1,
-          "maxS": 15
-        }
-      },
-      {
-        "cmd": "save_classes",
-        "args": {
-          "name": "RouteNames-Go-1229",
+          "prefix": "RouteNames",
+          "maxS": 420,
           "forbid": [
             "RouteSrcCall",
             "UfLast",
@@ -503707,127 +503612,33 @@
             "FailEntry",
             "RouteProfile",
             "StepAsideLoop"
+          ],
+          "walks": [
+            {
+              "cmd": "go_at",
+              "args": {
+                "near": "@type:Fridge",
+                "forward": 80,
+                "exact": false
+              }
+            },
+            {
+              "cmd": "sim_go_home",
+              "args": {
+                "sim": "active"
+              }
+            }
           ]
         },
-        "note": "release blocker: none of our route structs in the save"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
+        "keep": {
+          "routeSave": "name"
         },
-        "waitS": 25,
-        "note": "get away from home"
-      },
-      {
-        "cmd": "sim_go_home",
-        "args": {
-          "sim": "active"
-        },
-        "waitS": 8
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "pause"
-        },
-        "note": "the route is frozen while the save is written"
-      },
-      {
-        "cmd": "sim_where",
-        "args": {
-          "sim": "active"
-        },
-        "until": {
-          "cmd": "sim_where",
-          "args": {
-            "sim": "active"
-          },
-          "all": [
-            {
-              "path": "routing",
-              "equals": true
-            }
-          ],
-          "naOn": {
-            "path": "routing",
-            "matches": "^[Ff]alse$",
-            "why": "the Sim was not routing before save RouteNames-Home-1229"
-          },
-          "everyS": 1,
-          "maxS": 15
-        }
-      },
-      {
-        "cmd": "save_game",
-        "args": {
-          "name": "RouteNames-Home-1229"
-        },
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "save_in_progress",
-              "equals": false
-            }
-          ],
-          "everyS": 2,
-          "maxS": 300
-        },
-        "note": "scratch name"
-      },
-      {
-        "cmd": "save_result",
-        "mustMatch": "\"state\":\"ok\""
-      },
-      {
-        "cmd": "sim_where",
-        "args": {
-          "sim": "active"
-        },
-        "until": {
-          "cmd": "sim_where",
-          "args": {
-            "sim": "active"
-          },
-          "all": [
-            {
-              "path": "routing",
-              "equals": true
-            }
-          ],
-          "naOn": {
-            "path": "routing",
-            "matches": "^[Ff]alse$",
-            "why": "the Sim was not routing after save RouteNames-Home-1229"
-          },
-          "everyS": 1,
-          "maxS": 15
-        }
-      },
-      {
-        "cmd": "save_classes",
-        "args": {
-          "name": "RouteNames-Home-1229",
-          "forbid": [
-            "RouteSrcCall",
-            "UfLast",
-            "UfSplit",
-            "UrLearn",
-            "BackoffKey",
-            "BackoffEntry",
-            "FailEntry",
-            "RouteProfile",
-            "StepAsideLoop"
-          ]
-        },
-        "note": "release blocker: none of our route structs in the save"
+        "note": "release blocker: none of our route structs in a save that holds a sleeping plan hook"
       },
       {
         "cmd": "load_save",
         "args": {
-          "file": "RouteNames-Home-1229.sims3",
+          "file": "{{routeSave}}.sims3",
           "reload": true
         },
         "waitS": 10,
@@ -503840,7 +503651,7 @@
             },
             {
               "path": "load_file",
-              "equals": "RouteNames-Home-1229.sims3"
+              "equals": "{{routeSave}}.sims3"
             },
             {
               "path": "sub_state",

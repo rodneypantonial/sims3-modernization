@@ -9,7 +9,7 @@
   "jobs": [
     {
       "id": "route-save-names",
-      "note": "[est 9 min] save during a long walk and during go home, then scan both saves' class tables",
+      "note": "[est 6-13 min] walk and save until a save holds a sleeping plan hook (N/A when none), scan every save, load the hit",
       "asi": "FILL",
       "iniBase": "FILL",
       "fixesPackage": "FILL",
@@ -23,7 +23,7 @@
       "run": {
         "repro": "route-save-names"
       },
-      "timeoutMin": 15,
+      "timeoutMin": 18,
       "scriptErrorsMax": 0
     }
   ]

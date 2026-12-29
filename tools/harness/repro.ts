@@ -30,7 +30,7 @@ import { fillStep, keepLoad, keepOpen, keepStore, keepVars, movesSeen, newMoves,
 import { npcLedger } from './npc-ledger.ts';
 import { liveTour } from './live-tour.ts';
 import { festivalRead } from './festival-read.ts';
-import { saveHashStep } from './save-hash.ts';
+import { routeSave, saveHashStep } from './save-hash.ts';
 import { carryDiffStep } from './carry-diff.ts';
 import { lotCensusStep, saveLotStep, type LotStore } from './lot-check.ts';
 import { missingSave, startSave } from './save-written.ts';
@@ -273,6 +273,8 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
     ? carryDiffStep(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), existsSync(join(BIN, 'ts3native.log')) ? readFileSync(join(BIN, 'ts3native.log'), 'latin1') : '', args)
     : s.cmd === 'save_hash' || s.cmd === 'save_check' || s.cmd === 'save_classes' // test-only, read-only (save-hash.ts)
     ? saveHashStep(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), s.cmd, args, saveHashes)
+    : s.cmd === 'route_save' // test-only (save-hash.ts): walk + save until a save holds a plan hook frame
+    ? await routeSave(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), args ?? {}, { ag, sleep, now: Date.now, log: l => console.log(`${stamp()} ${l}`) })
     : s.cmd === 'lot_census' ? await lotCensusStep(args, lotCounts, { ag, sleep, now: Date.now }) // test-only, read-only (lot-check.ts)
     : s.cmd === 'save_lot' ? saveLotStep(USER, args, lotCounts)
     : s.cmd === 'page_files' // test-only (page-files.ts): our page files away for one load; the game must not be in a world then
@@ -296,6 +298,11 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
     dialog: async () => JSON.stringify((await ag('pending_dialogs').catch(() => null))?.result ?? null).slice(0, 300) };
   let res = s.cmd === 'set_speed' ? await untilUnlocked(() => ag(s.cmd, args, s.timeoutS), res0, lockIo)
     : s.cmd === 'main_menu' ? await untilUnlocked(() => ag(s.cmd, args, s.timeoutS), res0, lockIo, MENU_LOCKED, 'main_menu: dialog') : await retryStep(s, resL, { redo: () => ag(s.cmd, args, s.timeoutS), ready: () => ag('repro_ready', {}), ...lockIo });
+  if ((res as any).na) { // route_save: the trigger did not happen
+    console.log(`N/A: not triggered: ${(res as any).na}`);
+    for (const c of r.cleanup ?? []) { const x = await ag(c.cmd, c.args); console.log(`${stamp()} cleanup ${c.cmd}: ${x.ok ? 'ok' : 'ERROR ' + x.error}`); }
+    process.exit(1);
+  }
   // "show": "<prefix>" prints only the result keys with that prefix (the 160-char cut hid the compaction_* counters, 2026-11-02); "max": chars logged
   const shown = res.ok ? JSON.stringify(show(res.result, s.show)) : '', cutAt = s.max ?? (s.show ? 1200 : 160);
   const vm = /verdict: [A-Z][A-Z ]*[A-Z]/.exec(shown), vTail = vm && vm.index + vm[0].length > cutAt ? ` ... ${vm[0]}` : ''; // a cut verdict stays readable

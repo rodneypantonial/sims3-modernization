@@ -4,8 +4,11 @@
 //   save_check {name, keep}             keep: label -> at least one <name>.sims3.keep-<date>-<time> full copy must hash equal to it (byte-identical)
 // Read-only: never writes, deletes or moves anything. Answers are strings for mustMatch:
 //   "savehash <label> <name> files=N sha256=<64 hex>"  /  "savecheck <name> same=yes|NO bad=present|absent sha256=<hex>"
+//   route_save {prefix, walks: [{cmd,args}], forbid: [...], maxS}  walk, save, scan; again until a save holds a RouteBackoffHook
+//     frame (ours>0: a plan hook slept at the save). None within maxS answers {na} (repro.ts: N/A row). Any forbidden name fails.
 //   save_classes {name, forbid: [class names]}  fails when the save's script class table holds one of them (tools/save-has-class.ts)
 //   node tools/harness/save-hash.ts --self-test
+import { saveAndCheck, type SaveIo } from './save-written.ts';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -26,6 +29,33 @@ export function hashFolder(dir: string): { files: number; sha256: string } {
     if (statSync(p).isFile()) { h.update(n.replace(/\\/g, '/')).update('\0').update(readFileSync(p)).update('\0'); files++; }
   }
   return { files, sha256: h.digest('hex') };
+}
+
+type Ans = { ok?: boolean; result?: any; error?: unknown };
+type RouteDeps = { ag: (cmd: string, args?: object) => Promise<Ans>; sleep: (ms: number) => Promise<unknown>; now: () => number; log: (l: string) => void; save?: (io: SaveIo, name: string) => Promise<{ error?: string }> };
+const PLAN_DELAYS_MS = [0, 200, 500, 1000, 2000]; // Go Here to save_game: the plan starts some ticks after the order
+
+export async function routeSave(user: string, a: { prefix?: string; walks?: { cmd: string; args?: object }[]; forbid?: string[]; maxS?: number }, d: RouteDeps, read = saveClassNames): Promise<Ans & { na?: string }> {
+  if (!a.walks?.length || !a.prefix || !a.forbid?.length) return { ok: false, error: 'route_save: prefix, walks and forbid needed' };
+  const t0 = d.now(), tag = t0.toString(36), maxS = a.maxS ?? 360;
+  const fail = (error: string): Ans => ({ ok: false, error: `route_save: ${error}` });
+  let i = 0;
+  for (; d.now() - t0 < maxS * 1000; i++) {
+    const name = `${a.prefix}-${tag}-${i}`, w = a.walks[i % a.walks.length];
+    if (existsSync(join(user, 'Saves', `${name}.sims3`))) return fail(`${name} exists`);
+    await d.ag('set_speed', { speed: 'normal' });
+    const went = await d.ag(w.cmd, w.args);
+    if (!went?.ok) return fail(`${w.cmd}: ${went?.error}`);
+    await d.sleep(PLAN_DELAYS_MS[i % PLAN_DELAYS_MS.length]);
+    const v = await (d.save ?? saveAndCheck)({ ag: d.ag, sleep: d.sleep, now: d.now, log: d.log, dir: join(user, 'Saves') }, name);
+    if (v.error) return fail(v.error);
+    const c = saveHashStep(user, 'save_classes', { name, forbid: a.forbid }, new Map(), read);
+    if (!c.ok) return fail(c.error!);
+    d.log(c.result!);
+    if (!/ ours=0 /.test(c.result!)) return { ok: true, result: { name, attempts: i + 1, line: c.result } };
+    await d.sleep(3000);
+  }
+  return { ok: false, na: `no save held a plan hook frame (${i} saves in ${maxS} s, ours=0 in each)`, error: 'route_save: not triggered' };
 }
 
 export function saveHashStep(user: string, cmd: string, args: { name?: string; label?: string; same?: string; bad?: boolean; keep?: string; forbid?: string[] } | undefined, store: Map<string, string>, read = saveClassNames): { ok: boolean; result?: string; error?: string } {
@@ -107,6 +137,16 @@ if (process.argv[2] === '--self-test') {
     assert.match(saveHashStep(u, 'save_check', { name: 'Foo', keep: 'prev' }, st).result!, /keep=1 match=1$/);
     writeFileSync(join(`${d}.keep-20261231-101112`, 'a.bin'), 'AAB');
     assert.equal(saveHashStep(u, 'save_check', { name: 'Foo', keep: 'prev' }, st).ok, false, 'changed copy');
+  {
+    let t = 0, hook = 2, n = 0;
+    const deps = { save: async () => ({}), ag: async () => ({ ok: true }), sleep: async (ms: number) => { t += ms; }, now: () => t, log: () => {} };
+    const args = { prefix: 'RouteT', walks: [{ cmd: 'go_at' }], forbid: ['UfLast'], maxS: 100 };
+    const hooked = () => (++n > hook ? ['Ts3Fixes.RouteBackoffHook'] : ['Sims3.X']);
+    assert.equal((await routeSave(u, args, deps, hooked)).result.attempts, 3);
+    n = 0; hook = 1e9;
+    assert.match((await routeSave(u, args, deps, hooked)).na!, /ours=0 in each/, 'no hook frame is N/A, never a pass');
+    assert.match(String((await routeSave(u, args, deps, () => ['Ts3Fixes.UfLast'])).error), /found=Ts3Fixes\.UfLast/);
+  }
     console.log('save-hash selftest: PASS');
   } finally { rmSync(u, { recursive: true, force: true }); }
 }
