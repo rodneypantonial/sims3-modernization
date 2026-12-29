@@ -298,7 +298,7 @@ static void TestClPend() {
     _snwprintf_s(gone, MAX_PATH, _TRUNCATE, L"%sgone.sims3\\w.nhd", tmp), _snwprintf_s(plain, MAX_PATH, _TRUNCATE, L"%splain\\w.nhd", tmp);
     CreateDirectoryW(sv, NULL);
     auto there = [](const wchar_t* f) { return GetFileAttributesW(f) != INVALID_FILE_ATTRIBUTES; };
-    auto is = [](const wchar_t* f, const char* want) { DWORD n = 0; u8* q = ClReadAll(f, &n); const bool ok = q && n == strlen(want) && !memcmp(q, want, n); free(q); return ok; };
+    auto is = [](const wchar_t* f, const char* want, size_t len = 0) { DWORD n = 0; u8* q = ClReadAll(f, &n); const bool ok = q && n == (len ? len : strlen(want)) && !memcmp(q, want, n); free(q); return ok; };
     // rows of a manifest file (-1 = none or not readable); the first row's id and flags
     ClU64 id = 0;
     DWORD fl = 0;
@@ -518,9 +518,9 @@ static void TestClPend() {
             memcpy(was, cut ? (const char*)q : "junk", n), was[n] = 0, free(q);
             assert(ClWriteAll(txt, was, n));
             CK("d", load() == -3 && !g_clSetN);
-            CK("d", save(0) == 0 && is(txt, was) && !there(pend));
+            CK("d", save(0) == 0 && is(txt, was, n) && !there(pend));
             quit();
-            CK("d", load() == -3 && is(txt, was));
+            CK("d", load() == -3 && is(txt, was, n));
         }
         start(), assert(ClWriteAll(pend, "junk", 4)), age(pend, 10), age(nhd, 11), wcscpy_s(g_clOpenNhd, nhd);
         CK("d", load() == -3);
@@ -1560,8 +1560,8 @@ static void TestClPageFile() {
     }
     {  // the parse is kept while the born.* listing is the same: a changed or removed manifest is seen, a locked one is not kept
         row.gen = 80;
-        const int len2 = ClFormat(text, sizeof text, g_clGuid, 0x77, 0, 0, L"C:\\none\\Page Test.world", &row, 1);
-        text[len2] = '\n', put(man, text, (DWORD)len2 + 1);  // another size, so the listing differs however coarse the file time is
+        const int len2 = ClFormat(text, sizeof text, g_clGuid, 0x77, 0, 0, L"C:\\none\\Page Test 2.world", &row, 1);
+        put(man, text, (DWORD)len2);  // another size, so the listing differs however coarse the file time is
         assert(ClNextGenIn(dir, 0xA) == 81 && g_clNamedSig);
         g_clNamed[0].gen = 90;
         assert(ClNextGenIn(dir, 0xA) == 91);  // same listing: no second parse
@@ -2188,6 +2188,19 @@ static void TestClouded() {
     assert(k > 0 && ClParse(buf, (size_t)k, &gid, &t, &s, &tm, src, back, 4) == 2 && gid == 0x1122334455667788ull && t == 0x99 && s == 123456789ull && tm == 0xABCDEF);
     assert(!wcscmp(src, L"C:\\G\\Sunset Valley.world") && back[0].worth == 5120 && back[1].flags == CL_VACANT);
     assert(ClParse("clouded-born 2 guid=1\n", 22, &gid, &t, &s, &tm, src, back, 4) < 0 && ClParse("x", 1, &gid, &t, &s, &tm, src, back, 4) < 0);
+    {  // a list cut at a line end is refused; v0.3.7 reads the header as a C string: same path, no count
+        const char* e1 = (const char*)memchr(buf, '\n', (size_t)k);
+        const char* e2 = (const char*)memchr(e1 + 1, '\n', (size_t)(buf + k - e1 - 1));
+        assert(ClParse(buf, (size_t)(e1 + 1 - buf), &gid, &t, &s, &tm, src, back, 4) == -1);
+        assert(ClParse(buf, (size_t)(e2 + 1 - buf), &gid, &t, &s, &tm, src, back, 4) == -1);
+        assert(!strcmp(strstr(buf, "src="), "src=C:\\G\\Sunset Valley.world"));
+    }
+    {  // byte for byte what v0.3.7's ClFormat writes: still loads
+        const char old[] = "clouded-born 1 guid=0000000000000077 ticks=00000000000000a0 size=3 time=0000000000000004 src=C:\\w.world\n"
+                           "00000000004f3a21 12 0000abcd 340 0 0\n0000000000000099 3 00000001 5 8388608 0 00000002\n";
+        assert(ClParse(old, sizeof old - 1, &gid, &t, &s, &tm, src, back, 4) == 2 && !wcscmp(src, L"C:\\w.world") && back[1].gen == 2);
+        assert(ClParse(old, (size_t)(strchr(old, '\n') + 1 - old), &gid, &t, &s, &tm, src, back, 4) == 0);
+    }
     k = ClFormat(buf, sizeof buf, 0x77, 0xA0, 0, 0, L"-", l, 0);  // 0-lot manifest
     assert(k > 0 && ClParse(buf, (size_t)k, &gid, &t, &s, &tm, src, back, 4) == 0 && t == 0xA0 && !wcscmp(src, L"-"));
     ClU64 ls = 0, lt = 0;
@@ -3096,7 +3109,7 @@ static void TestClouded() {
         ClLot so = {};
         so.defer = CL_SAME, ClSaveRow(&so), assert(so.flags == 0 && so.defer == 0);
         const int sk = ClFormat(buf, sizeof buf, 0x77, 0xB1, 1, 2, L"C:\\G\\Sunset Valley.world", sr, 2);
-        assert(sk > 0 && strstr(buf, "\n0000000000000031 12 00000000 0 0 0\n") && strstr(buf, " 00000005\n"));
+        assert(sk > 0 && strstr(buf + strlen(buf) + 1, "\n0000000000000031 12 00000000 0 0 0\n") && strstr(buf + strlen(buf) + 1, " 00000005\n"));
         assert(ClParse(buf, (size_t)sk, &gid, &t, &s, &tm, src, rb, 4) == 2 && rb[0].flags == 0 && rb[0].gen == 0 && rb[1].gen == 5);
         const char* paged7 = "0000000000000031 12 0 0 8388608 0 00000004\n";  // a paged row read back: gen from the 7th column, defer 0
         assert(ClParseList(paged7, strlen(paged7), rb, 4) == 1 && rb[0].flags == CL_PAGED && rb[0].gen == 4 && rb[0].defer == 0);

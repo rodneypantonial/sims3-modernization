@@ -58,3 +58,19 @@ g_clKeepAll on an unreadable list. Kept: the held-wait window cap (10 x 25 ms pe
   scans nothing, so ClStaleLost cannot answer -3. Needs two write faults.
 - Points 3 (newline in v0.3.7 writers), 4 (cut at a line end), 5 (where the 0.3 s wait happens) and 6 (EA, ts3fixes,
   builds.json, PLAN) not done.
+
+## Points 3 to 5 done (full Steam build.cmd with selftest green; no selftest-all, no mutant run, no EA build)
+- 3: every born list v0.3.7 writes ends in a newline (its one writer is ClFormat: header and each row end in one; it returns
+  -1 on overflow, nothing written) [verified, read at tag v0.3.7]. A v0.3.7 literal is in the test.
+- 4: header is now "... src=<path>\0 rows=<n>\n". Fewer or more lines than n = damaged. No count (old list) = accepted.
+  v0.3.7 reads the header as a C string, so it gets the same path and rows [verified by reading its ClParse; v0.3.7 itself
+  not run]. A "# rows" second line was not used: a cut right after the header would still pass as an empty list.
+  Tests that search a list with strstr must start after the NUL.
+- 5: HeldWait (saveslim.cpp:33, added by this branch): 25 ms x 8 per call, at most 10 sleeps per 10 s over all callers.
+  The measured 0.3 s is the load: ClOpenImpl (ClIcOpen, sim thread at world load; ClHistRead also from ClTripLoaded)
+  through ClReadHeld, clouded.cpp:894 and :3507. ClReread probes without waiting first (clouded.cpp:3431).
+  Also during play on the sim thread: writes, ClWriteAll (clouded.cpp:621, :628), page rename in ClOutWriteImpl (:3076),
+  and in the save ClManifestWrite (:3253); ClPendTake (:3410) at load. Not changed: the shared window cap bounds them to
+  about 0.3 s per 10 s, and only while another process holds a file [inferred from the code; write paths not timed].
+  ClStaleScan has its own 250 ms per scan (clouded-stale.inl:124), outside that cap.
+- Left: CloudedBorn.cs (open point 5), EA build, ts3fixes, builds.json, PLAN, gate, mutants.

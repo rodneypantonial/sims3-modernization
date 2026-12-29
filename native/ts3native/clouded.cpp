@@ -333,11 +333,12 @@ static bool ClListHead(const char* p, size_t n, ClU64* size, ClU64* time) {
     int v = 0;  // §55: version 2 adds the ext column; version 1 rows read ext = 0
     return sscanf_s(head, "# clouded born-skip %d size=%I64u time=%I64x", &v, size, time) == 3 && (v == 1 || v == 2);
 }
-// manifest: header line (path = rest of the line, UTF-8), one row per lot
+// manifest: header line (path = rest of the line, UTF-8; then NUL, row count), one row per lot. v0.3.7 reads the header as a
+// C string, so it sees only the path
 static int ClFormat(char* out, size_t cap, ClU64 guid, ClU64 ticks, ClU64 size, ClU64 time, const wchar_t* src, const ClLot* lots, int n) {
     char path[MAX_PATH * 3];
     if (!WideCharToMultiByte(CP_UTF8, 0, src, -1, path, sizeof path, NULL, NULL)) return -1;
-    int k = _snprintf_s(out, cap, _TRUNCATE, "clouded-born 1 guid=%016I64x ticks=%016I64x size=%I64u time=%016I64x src=%s\n", guid, ticks, size, time, path);
+    int k = _snprintf_s(out, cap, _TRUNCATE, "clouded-born 1 guid=%016I64x ticks=%016I64x size=%I64u time=%016I64x src=%s%c rows=%d\n", guid, ticks, size, time, path, 0, n);
     for (int i = 0; i < n && k > 0 && (size_t)k < cap; i++) {
         const ClLot& r = lots[i];  // the generation column only on paged rows: a born row stays 6 columns (§55)
         char tail[32] = "";  // 7th gen; 8th t0 (0) and 9th seal only when the row has one
@@ -360,6 +361,14 @@ static int ClParse(const char* p, size_t n, ClU64* guid, ClU64* ticks, ClU64* si
     int at = 0;
     if (sscanf_s(head, "clouded-born 1 guid=%I64x ticks=%I64x size=%I64u time=%I64x src=%n", guid, ticks, size, time, &at) != 4 || !at) return -1;
     if (!MultiByteToWideChar(CP_UTF8, 0, head + at, -1, src, MAX_PATH) || !src[0]) return -1;
+    // a list cut at a line end has fewer lines than its header says; v0.3.7 lists carry no count
+    const size_t l = strlen(head);
+    int rows = 0, lines = 0;
+    // mutant: ["a list cut at a line end is read as a shorter one", "lines != rows", "false"]
+    if (l < hl) {
+        for (const char* c = e + 1; c < p + n; c++) lines += *c == '\n';
+        if (sscanf_s(head + l + 1, " rows=%d", &rows) != 1 || lines != rows) return -1;
+    }
     return ClParseList(e + 1, n - hl - 1, lots, cap);
 }
 // ---- re-cloud page files (docs/370 §75): <guid dir>\page.<lot id 16 hex>.<generation 8 hex>.pkg, immutable, beside the manifests
