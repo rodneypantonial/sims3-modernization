@@ -86,7 +86,7 @@ static void TestRouteWorkerWait() {
         const LONG waits1 = k.rwWaits, held0 = k.g0wJobsHeld;
         HANDLE w = CreateThread(NULL, 0, W::Run, NULL, 0, NULL);
         assert(w);
-        while (!g_rwParked) Sleep(0);
+        WAIT_WHILE(!g_rwParked, 0);
         Sleep(5);
         InterlockedExchange(&g_g0Win, 0), RwWake();
         assert(WaitForSingleObject(w, 1000) == WAIT_OBJECT_0);

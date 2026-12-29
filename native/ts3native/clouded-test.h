@@ -843,7 +843,7 @@ static void TestClSource() {
     assert(ClPageInPrep(0x61, p) == -4);
     assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_OLDER && g_clSwap.gen == 1 && g_clSwap.count == 12);
     assert(ClPageInPrep(0x61, p) == -5 && !g_clSwap.id);
-    while (g_clCopyPending) Sleep(1);  // PageCopy: the switched load queued a copy; a bad page answers busy until then
+    WAIT_WHILE(g_clCopyPending, 1);  // PageCopy: the switched load queued a copy; a bad page answers busy until then
     assert(ClPageInPrep(0x61, p) == -4 && !memcmp(&row, &g_clSet[0], sizeof row));
     // an early refusal, another lot's page-in and a world quit all drop it
     ClSourceAsk(0x61, CL_ASK_OLDER, true), g_clLive = false;

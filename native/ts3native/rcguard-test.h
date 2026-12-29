@@ -47,7 +47,7 @@ static void __cdecl RcTBody() {
         case 9: {  // a job claimed while the level is kept waits for the lock; the caller's collect drops it first
             u8 out[0x48];
             assert(Start(kH1));
-            while (JobFor(kH1)->state != J_RUNNING) Sleep(0);
+            WAIT_WHILE(JobFor(kH1)->state != J_RUNNING, 0);
             Sleep(20);
             assert(g_async.state != A_RUNNING && JobFor(kH1)->state == J_RUNNING);  // blocked on our level
             const DWORD t0 = GetTickCount();
