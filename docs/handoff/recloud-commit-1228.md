@@ -112,3 +112,27 @@ methods (inferred; a tokens-used far below the lot's plausible references means 
   - selftest: no stamp for the new tree; the gate run makes it.
   - `recloud-stamp-1228-ea.json`: repinned 2026-12-29 to the lane's `recloud-commit-1229` / `-shadow-1229` EA builds (215571a1b, no `mods` or `native` change since) and the `clouding-final-1229b` agent; the planned rst1228 builds were never made. Dry run exit 0. Not run; its shadow run is still the gate for turning decide on.
   - `trip-hold-port-1228.json`: fix-ledger row bugfix/chain-audit-lane-builds-1221 has commit "pending". Next: `node tools/harness/propagate.ts fix-pending --dry-run`, then without the flag, checking which ledger file it writes.
+
+## 2026-12-29: chain119 sizes queue failed at the smoke (triage, WIP, not fixed)
+
+Verdict: test fault (repro). Job `recloud-sizes-smoke` FAIL "events not fired: log /recloud-commit: lot=0x6C11001BA7277F80 ms / 0 lines
+(want >= 2); log /recloud-stamp: / 0 lines". The queue stopped there; the other 5 jobs did not run. No stall numbers.
+
+Verified from the job's logs (probe-out/queue of this worktree, job 13:09 UTC):
+- Page-out 1 (13:16:34Z): `recloud: REFUSED busy with recloud:0x6C11001B51A4D8B0`. The born second pass was still feeding
+  lots through the one re-cloud slot, after the 130 s "EA's own takes end" wait.
+- Page-out 2 (13:18:34Z): `begun`, then `recloud refused lot=0x6C11001BA7277F80: near a household Sim (before the freeze acts)`.
+- The repro has no mustMatch on either answer, so it printed `PASS: steps done`.
+- The second pass also refused the other target lots: 0x6C11001AE6152170 `near a household Sim`, 0x6C11001FE4606BD0
+  `a Sim routes to the lot ... route=near`, 0x7F80 first `walk stale`. So `recloud-commit-sizes-sv` would fail too.
+- Clouded.Born=1 is set (not the stereo-smoke mistake). Job took 10.8 of 30 min: no time limit hit.
+  Machine load: these are refusals, not timeouts; load may have lengthened the second pass (inferred).
+
+Next (both repros, `recloud-commit-sizes-smoke-sv` and `-sv`), not done:
+1. Before the first page-out wait: `until` log_match `born-second-pass feed done`, maxS about 600 (check that line appears:
+   not confirmed in this run's log).
+2. Get household Sims away from the target lots (`CldNear`, `kCldFarM` in mods/ts3fixes/src/CloudedCensus.cs; agent `place_sim`
+   takes sim, x, z; needs the first family's names and a far point), or pick lots far from their home. Not verified which.
+3. Each page-out: check the answer (`recloud-poll` must match `^recloud: recloud out lot=`), mustMatch so a refusal fails the step
+   with its reason. NPC route refusals are transient: a few soft retries.
+4. Then a rerun queue (new name, smoke first) and dry run. Never change the refusal rules to make the test pass.
