@@ -112,6 +112,14 @@ static class HhCleanupTest
         x = H("onlynull", (Sim)null); Run(null, x);
         Check(x.Disposed, "only null members: empty");
 
+        // the early step: null entries only, nothing disposed or moved, a second run removes nothing
+        Hh n1a = H("nulls", a, null, b, null), n1b = H("nonulls", c, c), n1c = H("onlynull", (Sim)null);
+        List<Hh> early = new List<Hh> { n1a, null, n1b, n1c };
+        Check(HhCleanupCore.DropNulls(early, new Town()) == 3, "early step counts the null entries");
+        Check(n1a.M.Count == 2 && n1b.M.Count == 2 && n1c.M.Count == 0, "early step removes null entries only");
+        Check(!n1a.Disposed && !n1b.Disposed && !n1c.Disposed, "early step disposes nothing");
+        Check(HhCleanupCore.DropNulls(early, new Town()) == 0, "early step: nothing left");
+
         Hh bad = H("bad", a); bad.Throws = true; bad.Link = false; Hh good = H("good", b, b);
         all = Run(null, bad, good, null);
         Check(!bad.Disposed && good.M.Count == 1, "a throwing household is kept and does not stop the others");

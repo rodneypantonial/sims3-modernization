@@ -61,6 +61,26 @@ namespace Ts3Fixes
             return home != null && known.ContainsKey(home) && (broken.ContainsKey(home) || town.Members(home).Contains(s));
         }
 
+        // The null-entry step on its own, run before any mod's world-loaded handler walks the lists (docs/588 B10 §13).
+        // Returns the entries removed.
+        internal static int DropNulls<H, S>(List<H> all, IHhTown<H, S> town) where H : class where S : class
+        {
+            int removed = 0, lines = 0;
+            foreach (H h in all)
+            {
+                if (h == null) continue;
+                try
+                {
+                    int n = town.Members(h).RemoveAll(delegate (S s) { return s == null; });
+                    if (n == 0) continue;
+                    removed += n;
+                    Repair(town, ref lines, h, "removed null member entries (" + n + ", at post-load)");
+                }
+                catch (Exception e) { town.Error(h, e); }
+            }
+            return removed;
+        }
+
         // tourist: the household to drop (no World Adventures), else null. True when it was dropped.
         internal static bool Run<H, S>(List<H> all, H tourist, IHhTown<H, S> town) where H : class where S : class
         {

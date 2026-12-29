@@ -55,3 +55,12 @@ Merged 814510ca9, fixed the small review findings, fixes package `ts3fixes.packa
 - All household checks passed. 4 NREs, all NRaas Overwatch `OnWorldLoadFinished` (SimListing.GetFullResidents x2, GetResidents, SkillBooter), on the reload of the damaged save. All walk `Household.EverySimDescription()`: they hit the null member entry `hh_damage` inserts. That NRaas runs before `Household.Cleanup` is inferred from this; the second reload (repaired save) had no errors.
 - Not our code, not EA. Test change: queue content `no-nraas` on the damaged arms; `scriptErrorsMax` stays 0. rerun3: smoke, unrecorded, recorded.
 - Open for players: a real null entry would still reach NRaas before the cleanup. Removing it earlier would be a new feature; not done.
+
+## Null entries removed at post-load (bugfix/hhnull-early-1230, 2026-12-30)
+- Goal: a save with a null member entry loads without script errors with NRaas mods installed. NRaas is not patched.
+- Point: `LoadSaveManager.ObjectGroupsPostLoad` (subscribed in `ApplyHhCleanupDup`, from our static constructor). NRaas registers only `ObjectGroupsPreLoad`, `ObjectGroupSaving` and world events (`NRaas/Common.cs:84-88`) and walks the members from `World.OnWorldLoadFinished`; the game uses post-load for its own fix-ups of loaded objects (Lot, Situation, SharedObjectMarshaler). An event phase, so package load order does not matter.
+- [inferred, the queue proves it] The native loader raises post-load after the household data is back and before world-loaded; no managed code calls either, nor `Household.FixHouseholdsInWorld`.
+- Scope: `HhCleanupCore.DropNulls`, null entries only, the same lists and households as the full step (no exemption, as before: docs/588 B10 §13). Nothing moved or disposed. Switch: `hhcleanupdup` (default ON). Log: `removed null member entries (n, at post-load)`.
+- Static review: one pass over the household list; a household that throws is kept and counted [2967]; the handler swallows everything; the full cleanup is unchanged and still removes nulls if post-load saw none.
+- Pre-mortem: post-load raised before the household list is filled (no line in the job, NRaas errors stay); raised again on a later partial load (a second pass finds nothing); another mod adds a null after post-load (the full cleanup still removes it, after that mod).
+- Queue: `tools/harness/queues/hhnull-early-1230-ea.json` (smoke 5 min, recorded null save with NRaas 12 min). NOT RUN; packages not built.

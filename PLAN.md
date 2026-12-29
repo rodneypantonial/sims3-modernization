@@ -2572,6 +2572,8 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 - Triage every crash against the change ledger; never enter credentials; never commit EA files, decompiled code, saves or captures (the repo is published on GitHub).
 
 ## Where things stand
+
+**2026-12-30 hhnull-early (`bugfix/hhnull-early-1230`):** null household member entries are removed at `ObjectGroupsPostLoad`, before NRaas walks the lists (switch `hhcleanupdup`, ON). Source and queue `hhnull-early-1230-ea` only: build, selftest, dry-run and game run still to do (docs/handoff/hhcleanup-keep-1229.md).
 - 2026-12-29 hhcleanup-keep (`bugfix/hhcleanup-keep-1229`, `docs/handoff/hhcleanup-keep-1229.md`): `hhcleanupdup` never disposes a household with Sims (approved 12-29); selftest and Steam + EA compiles ok, NOT RUN in game. Release needs the damaged-save queue first (`hhcleanup-keep-ea-1229`, written, not run; waits for the reviewed fixes package); not folded.
 - 2026-12-29 hhcleanup review fixes (`bugfix/hhcleanup-review-1229`, merged into `bugfix/hhcleanup-keep-1229`): the third review passed with small findings, fixed on `bugfix/hhcleanup-keep-1229` (stray home pointer, disposal log order, docs/588 section 8); ready for its gate slot. Test expects: no Sim leaves a normal household (a Sim in two stays in both and exists once), stray home pointer repaired; queue has an undamaged control job; NOT RUN in game, not folded.
 - 2026-12-29 recloud-walk-stale (`bugfix/recloud-walk-stale-1229`, docs/416 sec. 8d, `cloudedrecloudfarroute` default ON, built, NOT RUN, needs fold): queue `recloud-walk-stale-1229-ea` pins `ts3native.asi.clouding-final-1229-ea169` (e883aacab3dd, 8cb94ce3c): dry run and test audit ok (1 WARN per job: pagein regex not checkable), not gated.

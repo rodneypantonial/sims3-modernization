@@ -1000,8 +1000,20 @@ namespace Ts3Fixes
         static readonly FieldInfo sHdTourist = typeof(Household).GetField("sTouristHousehold", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
         static string sHdMissing = "";
 
+        // ObjectGroupsPostLoad: every saved object is back, World.OnWorldLoadFinished (where NRaas walks the members) is
+        // still to come, so the package load order does not matter. Null entries only; all households, like the full step.
+        static void HhNullPostLoad()
+        {
+            try
+            {
+                if (ShortcutOn("hhcleanupdup")) HhCleanupCore.DropNulls(Household.sHouseholdList, new HdTown());
+            }
+            catch (Exception) { PatchCounters()[2967]++; }
+        }
+
         static void ApplyHhCleanupDup()
         {
+            LoadSaveManager.ObjectGroupsPostLoad += HhNullPostLoad;   // needs no field lookup, so ahead of the guard below
             sHdMissing = SpNames("Household.mLotHome", sHdLotHome, "Household.sNpcHousehold", sHdNpc, "Household.sTouristHousehold", sHdTourist);
             if (sHdMissing.Length > 0) { AppliedLog().Add("hhcleanupdup: not found: " + sHdMissing); return; }
             Patch(typeof(Household), "Cleanup", Type.EmptyTypes, typeof(BHhCleanupHook), "CleanupHook", "CleanupOrig");
