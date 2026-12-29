@@ -616,6 +616,9 @@ namespace Ts3Fixes
         static void DsReselect(SimDescription d)
         {
             bool ok = DsHasSim(d) && DsSelect(d.CreatedSim);
+            Sim now = PlumbBob.SelectedActor;
+            // the player selected someone since: a kept choice would switch the household back in a later save
+            if (now != null && !now.HasBeenDestroyed) { sDsDeselected = null; sDsReselect = null; return; }
             if (!ok && sDsDeselected != null)
                 try { foreach (Sim o in sDsDeselected.Sims) if (ok = DsSelect(o)) break; }
                 catch (Exception x) { ShortcutLog("desimsave: reselect threw " + x.GetType().Name); }
