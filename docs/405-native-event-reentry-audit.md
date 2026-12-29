@@ -769,3 +769,15 @@ Draft queue needs a package from this branch merged with `bugfix/stereo-keep-122
 - `[UserDiag]` or `[SaveWrite]` off: no start line, so a run with a clouded lot fails as not provable.
 - A lot left `out` in the log by a load of another save inside one game session: a false FAIL, named with lot and save number.
 - A lot goes out again between the start line and the save writing it: not seen by this check [inferred]; the reload's object compare covers the content.
+
+## 40. stereo-kept-off control FAIL on the field order (2026-12-30, `bugfix/stereo-order-1230`, test only, not run)
+Rerun 3 job `stereo-kept-off-r3` FAILed on one forbidden line; the other three jobs PASSed. Test fault, not product.
+The control (fix off) showed the fault [verified: job log]: stereo on=1 ref=1 playing=1 before the re-cloud, on=0 ref=0 playing=0 after,
+`refs-lost ... lost=3` with mSoundHandle, mSoundBroadcaster, mPlayingStationsData. The allow pattern fixed one order
+(Handle, StationsData, Broadcaster: rerun 1). `RcRefs` fills a dictionary in `Type.GetFields` order and `RcNulled` walks it;
+`GetFields` order is not specified, and two real runs printed two orders [verified].
+Fix: the pattern allows the three fields in any order, on one object, each once, nothing else; 13 forbidden and 6 allowed lines
+in the queue `stereo-keep-rerun4-1230-ea` (only this job, same pins). Over the finished rerun 3 log: 0 forbidden hits, all required
+lines present; evidence only, rerun 4 is the proof. The save matrix queue has no order-dependent pattern.
+Static review: queue JSON only; no code, package or switch changed. Pre-mortem: (1) EA nulls a fourth field: the job FAILs, as wanted;
+(2) the stereo keeps one of the three: lost=2 FAILs, as wanted; (3) a second stereo on the lot loses its refs: lost=6 FAILs.
