@@ -1,5 +1,5 @@
 // Shared by the selftests with in-script source mutants: a mutant counts as killed only when the test itself fails.
-import { execFileSync } from 'node:child_process';
+import { execFileSync } from './csc-shim.ts'; // hides the window; runs a shim-built exe through dotnet on Linux
 
 /** false only for the test's own failure (exit 1 + its FAIL line); a start failure, crash or hang throws. */
 export function testPasses(exe: string, tag: string, timeout: number): boolean {

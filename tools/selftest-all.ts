@@ -119,6 +119,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/offload-override-scan.ts': { why: 'game script assemblies and the managed call graph index (its self-check reads both; the index is the one a machine can lack)', needs: 'game-copy/analysis/callgraph/index.json' },
   'tools/mod-method-diff.ts': { why: 'game script assemblies', needs: 'game-copy/assemblies/ScriptCore.dll' },
   'tools/selftest/eabugs500/run.ts': CSC,
+  'tools/selftest/bornreview/run.ts': CSC,
   'tools/selftest/discskillthrow/run.ts': CSC,
   'tools/selftest/firewalkskill/run.ts': CSC,
   'tools/selftest/panicdrowntimer/run.ts': CSC,
