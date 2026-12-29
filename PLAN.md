@@ -6083,4 +6083,4 @@ Agent command that ends or polls the visits on an NPC lot is built and selfteste
 
 ## Lane selftest-select-1230 (2026-12-30): incremental selftest selects folder-scan suites
 
-Built on bugfix/selftest-select-1230, needs fold. A changed file now selects every check that scans its folder (`SCANS` in tools/selftest-lock.ts); ts3fixes changes run 76 checks instead of 8. Details: docs/1015-pipeline-gaps.md.
+Built on bugfix/selftest-select-1230, needs fold. A changed file now selects every check that scans its folder (`SCANS` in tools/selftest-lock.ts); a one-file ts3fixes change selects 101 checks instead of 8. Details: docs/1015-pipeline-gaps.md.

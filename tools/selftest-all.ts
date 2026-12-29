@@ -1064,7 +1064,7 @@ async function main() {
     if (values.changed || values.failed || values.only?.length) { console.log('FAIL --carry does not combine with --changed / --failed / --only; nothing ran'); process.exit(2); }
     const { main } = workTree(ROOT), anc = findCarryBase(ROOT, join(main, 'probe-out', 'selftest'), !deferT);
     if (!anc || !startTree) { console.log(`FAIL --carry: no ancestor of HEAD (400 commits) has a full green stamp${deferT ? '' : ' with TIMING run'}; run without --carry; nothing ran`); process.exit(2); }
-    const ch = execFileSync('git', ['-C', ROOT, 'diff', '--name-only', anc.tree, startTree], { encoding: 'utf8', windowsHide: true, maxBuffer: 64 << 20 }).split(/\r?\n/).filter(Boolean);
+    const ch = execFileSync('git', ['-C', ROOT, 'diff', '--no-renames', '--name-only', anc.tree, startTree], { encoding: 'utf8', windowsHide: true, maxBuffer: 64 << 20 }).split(/\r?\n/).filter(Boolean);
     const refused = carryRefusal(ch);
     if (refused.length) { console.log(`FAIL --carry refused: the diff since ${anc.sha.slice(0, 10)} touches the selftest machinery (${refused.join(', ')}); run without --carry; nothing ran`); process.exit(2); }
     const ix = treeIndex(ROOT), pick = new Set(carrySelect(sel, ch, src, f => { const p = planInputs(ROOT, f, ix); return { never: p.never, inputs: p.inputs.map(([q]) => q), traced: p.traced }; }, scans));
@@ -1079,7 +1079,7 @@ async function main() {
     try { baseSha = execFileSync('git', ['-C', ROOT, 'merge-base', base, 'HEAD'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { /* reported below */ }
     if (!baseSha) { console.log(`FAIL no merge base of ${base} and HEAD (give --base <ref> or TS3_SELFTEST_BASE); nothing ran`); process.exit(2); }
     // incremental: the diff of the tree under test against the merge base, nothing else (untracked files are not in the tree: git add them)
-    const ch = incremental && startTree ? execFileSync('git', ['-C', ROOT, 'diff', '--name-only', baseSha, startTree], { encoding: 'utf8', windowsHide: true, maxBuffer: 64 << 20 }).split(/\r?\n/).filter(Boolean) : changedFiles(ROOT, base);
+    const ch = incremental && startTree ? execFileSync('git', ['-C', ROOT, 'diff', '--no-renames', '--name-only', baseSha, startTree], { encoding: 'utf8', windowsHide: true, maxBuffer: 64 << 20 }).split(/\r?\n/).filter(Boolean) : changedFiles(ROOT, base);
     if (incremental) { const un = workTree(ROOT).untracked; if (un.length) console.log(`note: ${un.length} untracked file(s) are not in the scope (git add them to test them): ${un.slice(0, 5).join(', ')}${un.length > 5 ? ', ...' : ''}`); }
     const pick = new Set(selectChanged(sel, ch, src, CORE, scans));
     if (values.failed) {   // docs/1011 rule 52: the checks that failed in this worktree's last stamp, plus what changed; the stamp is partial
@@ -1152,7 +1152,7 @@ async function main() {
     const timingAll = sel.filter(f => args.get(f) && cls(f) === 'TIMING');
     try {
       const anc = findCarryBase(ROOT, join(workTree(ROOT).main, 'probe-out', 'selftest'), true);
-      const ch = anc ? execFileSync('git', ['-C', ROOT, 'diff', '--name-only', anc.tree, startTree], { encoding: 'utf8', windowsHide: true, maxBuffer: 64 << 20 }).split(/\r?\n/).filter(Boolean) : [];
+      const ch = anc ? execFileSync('git', ['-C', ROOT, 'diff', '--no-renames', '--name-only', anc.tree, startTree], { encoding: 'utf8', windowsHide: true, maxBuffer: 64 << 20 }).split(/\r?\n/).filter(Boolean) : [];
       const ix = treeIndex(ROOT);
       const t = timingCarry(timingAll, anc, ch, fs => carrySelect(fs, ch, src, f => { const p = planInputs(ROOT, f, ix); return { never: p.never, inputs: p.inputs.map(([q]) => q), traced: p.traced }; }, scans));
       if (t) tcarry = { ...t, depth: (anc!.stamp.carryDepth ?? 0) + 1 };
@@ -1268,7 +1268,7 @@ function stampResult(startTree: string, rerun: { checks: string[]; prev?: { name
   try {
     const { tree, main, untracked } = workTree(ROOT);
     if (treeMoved(startTree, tree)) {
-      const ch = execFileSync('git', ['-C', ROOT, 'diff', '--name-only', startTree, tree], { encoding: 'utf8', windowsHide: true }).split(/\r?\n/).filter(Boolean);
+      const ch = execFileSync('git', ['-C', ROOT, 'diff', '--no-renames', '--name-only', startTree, tree], { encoding: 'utf8', windowsHide: true }).split(/\r?\n/).filter(Boolean);
       console.log(`selftest stamp VOID: tree changed mid-run (${startTree.slice(0, 10)} -> ${tree.slice(0, 10)}, ${ch.length} files: ${ch.slice(0, 10).join(', ')}${ch.length > 10 ? ', ...' : ''}); rerun on the final content`);
       return;
     }
