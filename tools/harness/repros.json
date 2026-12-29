@@ -434993,7 +434993,7 @@
       "visitorclear id"
      ]
     },
-    "mustMatch": "^visitorclear id: id=[1-9][0-9]* described=False bodies=1$",
+    "mustMatch": "^visitorclear id: id=[1-9][0-9]* described=False bodies=1 alive=True loaded=none$",
     "note": "one body, in no household"
    },
    {
@@ -435116,7 +435116,7 @@
       "visitorclear id"
      ]
     },
-    "mustMatch": "^visitorclear id: id=[1-9][0-9]* described=False bodies=0$",
+    "mustMatch": "^visitorclear id: id=[1-9][0-9]* described=False bodies=0 alive=False loaded=none$",
     "note": "the nohh-fade took the body"
    },
    {
@@ -435230,7 +435230,7 @@
       "visitorclear id"
      ]
     },
-    "mustMatch": "^visitorclear id: id=[1-9][0-9]* described=False bodies=0$",
+    "mustMatch": "^visitorclear id: id=[1-9][0-9]* described=False bodies=0 alive=False loaded=True$",
     "note": "after the reload, by id: same as the control visited-lots-nohh-ea-sv"
    }
   ],
@@ -435335,22 +435335,37 @@
      "visitorclear put: nohh sim=A B lot=0x0908001F397A8970\nts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade\nts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
     ]
    },
-   "^visitorclear id: id=[1-9][0-9]* described=False bodies=1$": {
+   "^visitorclear id: id=[1-9][0-9]* described=False bodies=1 alive=True loaded=none$": {
     "match": [
-     "visitorclear id: id=306 described=False bodies=1"
+     "visitorclear id: id=306 described=False bodies=1 alive=True loaded=none"
     ],
     "noMatch": [
-     "visitorclear id: id=306 described=True bodies=1",
-     "visitorclear id: id=306 described=False bodies=0"
+     "visitorclear id: id=306 described=False bodies=0 alive=False loaded=none",
+     "visitorclear id: id=306 described=False bodies=0 alive=False loaded=True",
+     "visitorclear id: id=306 described=False bodies=0 alive=False loaded=False",
+     "visitorclear id: id=306 described=False bodies=0 alive=False loaded=unread"
     ]
    },
-   "^visitorclear id: id=[1-9][0-9]* described=False bodies=0$": {
+   "^visitorclear id: id=[1-9][0-9]* described=False bodies=0 alive=False loaded=none$": {
     "match": [
-     "visitorclear id: id=306 described=False bodies=0"
+     "visitorclear id: id=306 described=False bodies=0 alive=False loaded=none"
     ],
     "noMatch": [
-     "visitorclear id: id=306 described=False bodies=1",
-     "visitorclear id: REFUSED no put Sim (run put first)"
+     "visitorclear id: id=306 described=False bodies=1 alive=True loaded=none",
+     "visitorclear id: id=306 described=False bodies=0 alive=False loaded=True",
+     "visitorclear id: id=306 described=False bodies=0 alive=False loaded=False",
+     "visitorclear id: id=306 described=False bodies=0 alive=False loaded=unread"
+    ]
+   },
+   "^visitorclear id: id=[1-9][0-9]* described=False bodies=0 alive=False loaded=True$": {
+    "match": [
+     "visitorclear id: id=306 described=False bodies=0 alive=False loaded=True"
+    ],
+    "noMatch": [
+     "visitorclear id: id=306 described=False bodies=1 alive=True loaded=none",
+     "visitorclear id: id=306 described=False bodies=0 alive=False loaded=none",
+     "visitorclear id: id=306 described=False bodies=0 alive=False loaded=False",
+     "visitorclear id: id=306 described=False bodies=0 alive=False loaded=unread"
     ]
    }
   }
@@ -435458,8 +435473,8 @@
      "path": "Ts3Fixes.Fixes.RtOn",
      "args": []
     },
-    "mustMatch": "^true$",
-    "note": "switch read back: re-cloud trigger"
+    "mustMatch": "^false$",
+    "note": "switch read back: re-cloud off in the control"
    },
    {
     "cmd": "reflect_call",
@@ -435467,8 +435482,8 @@
      "path": "Ts3Fixes.Fixes.RtHomesOn",
      "args": []
     },
-    "mustMatch": "^true$",
-    "note": "switch read back: NPC homes"
+    "mustMatch": "^false$",
+    "note": "switch read back: re-cloud off in the control"
    },
    {
     "cmd": "set_speed",
@@ -435497,7 +435512,7 @@
       "visitorclear id"
      ]
     },
-    "mustMatch": "^visitorclear id: id=[1-9][0-9]* described=False bodies=1$",
+    "mustMatch": "^visitorclear id: id=[1-9][0-9]* described=False bodies=1 alive=True loaded=none$",
     "note": "one body, in no household"
    },
    {
@@ -435580,7 +435595,7 @@
       "visitorclear id"
      ]
     },
-    "mustMatch": "^visitorclear id: id=[1-9][0-9]* described=False bodies=0$",
+    "mustMatch": "^visitorclear id: id=[1-9][0-9]* described=False bodies=0 alive=False loaded=True$",
     "note": "the unmodded game dropped the Sim at the load"
    }
   ],
@@ -435601,22 +435616,26 @@
      "visitorclear put: townie sim=A B lot=0x0908001F397A8970"
     ]
    },
-   "^visitorclear id: id=[1-9][0-9]* described=False bodies=1$": {
+   "^visitorclear id: id=[1-9][0-9]* described=False bodies=1 alive=True loaded=none$": {
     "match": [
-     "visitorclear id: id=306 described=False bodies=1"
+     "visitorclear id: id=306 described=False bodies=1 alive=True loaded=none"
     ],
     "noMatch": [
-     "visitorclear id: id=306 described=True bodies=1",
-     "visitorclear id: id=306 described=False bodies=0"
+     "visitorclear id: id=306 described=False bodies=0 alive=False loaded=none",
+     "visitorclear id: id=306 described=False bodies=0 alive=False loaded=True",
+     "visitorclear id: id=306 described=False bodies=0 alive=False loaded=False",
+     "visitorclear id: id=306 described=False bodies=0 alive=False loaded=unread"
     ]
    },
-   "^visitorclear id: id=[1-9][0-9]* described=False bodies=0$": {
+   "^visitorclear id: id=[1-9][0-9]* described=False bodies=0 alive=False loaded=True$": {
     "match": [
-     "visitorclear id: id=306 described=False bodies=0"
+     "visitorclear id: id=306 described=False bodies=0 alive=False loaded=True"
     ],
     "noMatch": [
-     "visitorclear id: id=306 described=False bodies=1",
-     "visitorclear id: REFUSED no put Sim (run put first)"
+     "visitorclear id: id=306 described=False bodies=1 alive=True loaded=none",
+     "visitorclear id: id=306 described=False bodies=0 alive=False loaded=none",
+     "visitorclear id: id=306 described=False bodies=0 alive=False loaded=False",
+     "visitorclear id: id=306 described=False bodies=0 alive=False loaded=unread"
     ]
    }
   }

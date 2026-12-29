@@ -339,7 +339,7 @@ namespace Ts3Fixes
             s.SetPosition(far.EntryPoint());
             if (s.LotCurrent != far) return "visitorclear put: REFUSED the Sim did not arrive lot=0x" + far.LotId.ToString("X16");
             if (noHh && s.SimDescription.Household != null) s.SimDescription.Household.Remove(s.SimDescription);
-            sVcPut[far.LotId] = true; sVcPutSim = s.SimDescription.SimDescriptionId;
+            sVcPut[far.LotId] = true; sVcPutSim = s.SimDescription.SimDescriptionId; VcWatchLoad();
             return VcSay("visitorclear put: " + (noHh ? "nohh" : kind) + " sim=" + RcSimName(s) + " lot=0x" + far.LotId.ToString("X16") + note);
         }
 
@@ -348,20 +348,21 @@ namespace Ts3Fixes
 
         // A household that is only now null (a move between households) still counts as household until it has stayed null
         // for Core.kNoHhMin game minutes. Game time: a pause does not count. Unreadable = fresh.
-        // shortcut: a household gained and lost again between two asks is not seen; reset from a household-change hook if one is added
-        static readonly Dictionary<ulong, float> sVcNoHhSince = new Dictionary<ulong, float>();
+        // shortcut: a household gained and lost again within Core.kNoHhAskUs without an ask is not seen; reset from a household-change hook if one is added
+        static readonly Dictionary<ulong, KeyValuePair<float, long>> sVcNoHhSince = new Dictionary<ulong, KeyValuePair<float, long>>();   // since (game min), last ask (us)
         static bool VcHhFresh(Sim s)
         {
             try
             {
                 SimDescription d = s.SimDescription;
                 if (d.Household != null) { sVcNoHhSince.Remove(d.SimDescriptionId); return false; }
-                float now = SimClock.ElapsedTime(TimeUnit.Minutes), since;
-                if (!sVcNoHhSince.TryGetValue(d.SimDescriptionId, out since))
-                {
-                    if (sVcNoHhSince.Count >= 256) sVcNoHhSince.Clear();   // forgetting only makes them wait again
-                    sVcNoHhSince[d.SimDescriptionId] = since = now;
-                }
+                float now = SimClock.ElapsedTime(TimeUnit.Minutes);
+                long nowUs = CbNowUs();
+                KeyValuePair<float, long> e;
+                bool known = sVcNoHhSince.TryGetValue(d.SimDescriptionId, out e);
+                float since = Core.NoHhSince(known, e.Key, e.Value, now, nowUs);
+                if (!known && sVcNoHhSince.Count >= 256) sVcNoHhSince.Clear();   // forgetting only makes them wait again
+                sVcNoHhSince[d.SimDescriptionId] = new KeyValuePair<float, long>(since, nowUs);
                 return Core.NoHhFresh(since, now);
             }
             catch (Exception) { return true; }

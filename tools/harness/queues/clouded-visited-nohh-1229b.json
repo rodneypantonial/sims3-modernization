@@ -155,12 +155,26 @@
     "desimsave: held 1 made 1 refused 0 "
    ]
   },
-  "visitorclear id: id=[1-9][0-9]* described=False bodies=0": {
+  "visitorclear id: id=[1-9][0-9]* described=False bodies=0 alive=False loaded=True": {
    "match": [
-    "visitorclear id: id=306 described=False bodies=0"
+    "visitorclear id: id=306 described=False bodies=0 alive=False loaded=True"
    ],
    "noMatch": [
-    "visitorclear id: id=306 described=False bodies=1"
+    "visitorclear id: id=306 described=False bodies=1 alive=True loaded=none",
+    "visitorclear id: id=306 described=False bodies=0 alive=False loaded=none",
+    "visitorclear id: id=306 described=False bodies=0 alive=False loaded=False",
+    "visitorclear id: id=306 described=False bodies=0 alive=False loaded=unread"
+   ]
+  },
+  "visitorclear id: id=[1-9][0-9]* described=False bodies=0 alive=False loaded=none": {
+   "match": [
+    "visitorclear id: id=306 described=False bodies=0 alive=False loaded=none"
+   ],
+   "noMatch": [
+    "visitorclear id: id=306 described=False bodies=1 alive=True loaded=none",
+    "visitorclear id: id=306 described=False bodies=0 alive=False loaded=True",
+    "visitorclear id: id=306 described=False bodies=0 alive=False loaded=False",
+    "visitorclear id: id=306 described=False bodies=0 alive=False loaded=unread"
    ]
   },
   "visitor-clear: leave ": {
@@ -175,7 +189,7 @@
  "jobs": [
   {
    "id": "cvl-nohh-ea-1229b",
-   "note": "[est 10-20 min, not measured] CONTROL, visitor clear off: the same household-less Sim has no body after a plain save and reload.",
+   "note": "[est 10-20 min, not measured] CONTROL, visitor clear off: the same household-less Sim is read from the save and disposed by the game at world load (loaded=True, alive=False). Born and re-cloud off.",
    "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229b",
    "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229b",
    "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1229b",
@@ -188,9 +202,8 @@
    ],
    "scriptErrorsMax": 0,
    "timeoutMin": 75,
-   "recloudAuto": true,
    "ini": {
-    "Clouded.Born": 1,
+    "Clouded.Born": 0,
     "Startup.DxDiagCache": 1,
     "Clouded.Verbose": 0,
     "UserDiag.LinesPerPrefix": 8000,
@@ -204,7 +217,7 @@
    ],
    "logRequire": {
     "visitorclear put: nohh sim=": 1,
-    "visitorclear id: id=[1-9][0-9]* described=False bodies=0": 1
+    "visitorclear id: id=[1-9][0-9]* described=False bodies=0 alive=False loaded=True": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -248,7 +261,8 @@
     "^ts3fixes: visitor-clear: switch=True": 1,
     "^ts3fixes: visitor-clear: lot-out lot=0x[0-9A-F]{16} ": 1,
     "^ts3native 0[.]36[.]376-followfold1224b ": 1,
-    "visitorclear id: id=[1-9][0-9]* described=False bodies=0": 2
+    "visitorclear id: id=[1-9][0-9]* described=False bodies=0 alive=False loaded=True": 1,
+    "visitorclear id: id=[1-9][0-9]* described=False bodies=0 alive=False loaded=none": 1
    },
    "logForbid": {
     "clouded: native fault": 0,

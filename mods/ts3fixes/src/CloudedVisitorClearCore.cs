@@ -37,6 +37,10 @@ namespace Ts3Fixes
         // a household that just went null may come back (move); game minutes
         public const float kNoHhMin = 60;
         public static bool NoHhFresh(float since, float now) { return !(now - since >= kNoHhMin); }
+        // Real time, as the scans are: at ultra speed two scans are hours of game time apart.
+        public const long kNoHhAskUs = 60000000;
+        // the start of the grace; one not asked about for kNoHhAskUs may have had a household in between, so it starts again
+        public static float NoHhSince(bool known, float since, long askedUs, float now, long nowUs) { return known && nowUs - askedUs <= kNoHhAskUs ? since : now; }
 
         // off-duty service Sims that may leave, by ServiceType name
         static readonly string[] sServices = { "Maid", "PizzaDelivery", "Babysitter", "Repairman", "Burglar", "Police", "Repoman", "Firefighter" };

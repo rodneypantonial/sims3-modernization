@@ -20,6 +20,18 @@ function rules(core: string, name: string, quiet: boolean, check = read(CHECK)):
 }
 
 const SHAPES: [string, string][] = [
+  // visitorclear id: the watch is set by put, reads EA's load list, and reports it
+  ['CloudedVisitorClear.cs', 'sVcPutSim = s.SimDescription.SimDescriptionId; VcWatchLoad();'],
+  ['CloudedVisitorCheck.cs', 'World.OnWorldLoadFinishedEventHandler += VcLoadSeen;'],
+  ['CloudedVisitorCheck.cs', 'sVcSeen = null; sVcLoaded = "none";'],
+  ['CloudedVisitorCheck.cs', 'sVcSeen = null; sVcLoaded = "unread";'],
+  ['CloudedVisitorCheck.cs', 'GetField("sLoadedSimDescriptions", BindingFlags.Static | BindingFlags.NonPublic)'],
+  ['CloudedVisitorCheck.cs', 'if (d != null && d.SimDescriptionId == sVcPutSim) sVcSeen = d;'],
+  ['CloudedVisitorCheck.cs', 'sVcLoaded = (sVcSeen != null).ToString();'],
+  ['CloudedVisitorCheck.cs', 'bodies++; d = o.SimDescription;'],
+  ['CloudedVisitorCheck.cs', '(d != null && d.IsValidDescription && d.Household == null) + " loaded=" + sVcLoaded'],
+  ['CloudedVisitorClear.cs', 'float since = Core.NoHhSince(known, e.Key, e.Value, now, nowUs);'],
+  ['CloudedVisitorClear.cs', 'sVcNoHhSince[d.SimDescriptionId] = new KeyValuePair<float, long>(since, nowUs);'],
   ['Instantiator.cs', 'kCloudedVisitorClear = false;'],
   ['CloudedVisitorClear.cs', 'if (VcPlayer(s) ||'], ['CloudedVisitorClear.cs', 'bool fresh = VcHhFresh(s); string why; return CqHousehold(s, out why) || fresh;'],
   // review fixes: a household-less Sim keeps no lot once it has stayed one; bed list sent only when read; one failed remove
@@ -120,7 +132,7 @@ const MUTANTS: [string, string][] = [
   ['"Firefighter" }', '"Firefighter", "Butler" }'], ['cleared && sinceS < kAgainS', 'cleared'],
   ['n > kMaxSims', 'false'], ['if (whys[i] != kMay) return false;', ';'], ['removedThere && isOut', 'removedThere'],
   ['return !player;', 'return true;'],
-  ['!(now - since >= kNoHhMin)', 'false'], ['kNoHhMin = 60', 'kNoHhMin = 0'],
+  ['!(now - since >= kNoHhMin)', 'false'], ['nowUs - askedUs <= kNoHhAskUs', 'true'], ['known && ', ''], ['kNoHhMin = 60', 'kNoHhMin = 0'],
   ['odd ? kOdd :', ''], ['tied ? kTied :', ''], ['seen ? kSeen :', ''], ['holds ? kItems : needed', 'needed'], ['needed ? kNeeded :', ''], [': again ? kAgain : kFade;\n        }\n\n        // a household', ': kFade;\n        }\n\n        // a household'],
 ];
 let survived = 0;
