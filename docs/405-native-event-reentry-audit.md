@@ -678,3 +678,17 @@ The objects dropped are unchanged [inferred: same ring as the 1226 runs]. Still 
 
 Static review: one native default, one log field. Pre-mortem: the detour 0xD745A0 now installs for any ini without the row
 (Born=1 only; shipped ini already set 1); the draft queue needs the stereo repro's package; 1.67 retail stays slow.
+
+## 37. End frame of a time-capped take-out: the static-holder scan ran at once (2026-12-29, `bugfix/takeout-endframe-1229`, draft queue `takeout-endframe-1229-ea`, NOT RUN)
+
+[verified, chain121-stereo logs] lot 0x08F3005501B73BF0: `sliced-end ... static-ms=156.6 / 164.7 / 222.7 static=sync`,
+total-ms 168.5 / 178.8 / 240.3, equal to max-tick-ms. All three drops ended `flushed-by=limit` or `frozen-timeout`.
+Cause: `RcSliceFlush` called `RcSliceEnd(s)` (scan at once) for every reason. Not the commit step of the re-cloud commit lane
+(that is before the drop: seed, native write, detach).
+Fix: switch `cloudedtakeoutenddefer` (`kCloudedTakeoutEndDefer`, ON): for the two time-cap reasons the scan uses the existing
+deferred path of a normal end (`CbStep`, 10 ms a step; `CiFlushScan` finishes it before any gate that reads its pins).
+Reader flushes (page-in, run, queue, save, travel) are unchanged. Objects dropped, saves and household guards are unchanged.
+Expected: end frame about 12-20 ms (end total minus static-ms) plus one 10 ms scan step [inferred from the three lines].
+Static review: one argument at one call site. Pre-mortem: a page-in during the pending scan reads statics the same way as after
+a normal end; a world quit drops the scan as before.
+Draft queue needs a package from this branch merged with `bugfix/stereo-keep-1229` (the repro ops are there).

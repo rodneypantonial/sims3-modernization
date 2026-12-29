@@ -2280,7 +2280,7 @@ namespace Ts3Fixes
             s.Cancel = why;
             RecloudCore.NoteFlush(sRcFlushedAt, id, CbNowUs());
             string r;
-            try { RcSliceTick(s, long.MaxValue); r = RcSliceEnd(s); }
+            try { RcSliceTick(s, long.MaxValue); r = RcSliceEnd(s, CloudedLimits.DeferEndScan(ShortcutOn("cloudedtakeoutenddefer"), why)); }
             catch (Exception x) { sRcDamaged = true; RcDropThrew(s, x); FpoRelease(id); r = "recloud: FAIL slice flush threw " + x.GetType().Name; DiagLine(r); }
             if (sEvrRaceTest) DiagLine("recloud: slice-flush lot=0x" + id.ToString("X16") + " why=" + why + " job=" + (sRcJob ?? "none") + " ends-job=" + (sRcJob != null));
             if (sRcJob != null) { RcAnswer(sRcJob, r); sRcJob = null; sRcRouteCancel.Clear(); sRcRouteFaded.Clear(); RcStageDone(); }
@@ -2334,7 +2334,7 @@ namespace Ts3Fixes
         // the end of the out, after the last slice: drop-born effects, the left / outside / kept checks, the row's bookkeeping
         static string RcSliceEnd(RcSlice s) { return RcSliceEnd(s, false); }
 
-        // defer: the static-holder scan resumes in RcStep slices after the end (RcSliceStep only; the one-call and flush ends scan at once)
+        // defer: the static-holder scan resumes in RcStep slices after the end (RcSliceStep and the time-cap flushes; the one-call and other flush ends scan at once)
         static string RcSliceEnd(RcSlice s, bool defer)
         {
             int[] c = PatchCounters();
