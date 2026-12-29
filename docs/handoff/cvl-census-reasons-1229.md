@@ -14,6 +14,11 @@
 - Queue requires a `born-second-pass recloud ... answer` line and a clouded lot line. r4 ts3fixes read-back = the `skip lot=.. why=` line (tuning digest and native version string equal the older builds).
 - Known drop: a re-cloud cancelled `npc arrives (retry)` is not requeued by the second pass (only walk stale, frozen-timeout, save); that lot is final. If the count lands under 17, read these answers first.
 
+## Audit fixes (2026-12-29)
+- Queue re-cloud regex now needs `answer recloud: recloud out lot=` (success as in `CloudedSaveAll.cs:27`); REFUSED, FAIL drop and the no-record `recloud: out` fallback do not count.
+- `lot-census.ts`: `minClouded` also applies after the play; a settled-clouded lot kept `occupied:` after play is added back, both numbers printed.
+- Checks: `node tools/harness/lot-census.ts --self-check`; dry run `node tools/harness/chain.ts start cvl-census-r4-1229 --dry-run --stop-on-fail <worktree>:tools/harness/queues/clouded-census-rerun4-1229.json`.
+
 ## Left
 - selftest-all stamp (not run: both heavy slots were taken).
 - gate-check on 56820597bb: rc=1, no result rows, only git merge-base warnings and slow dry-run lines (probe-out/gate.json), last warning group includes `fatal: master...dev/records/mutation: no merge base` (link to the exit not checked). Rerun `node tools/harness/gate-check.ts --branch bugfix/cvl-census-1229` and read its rows before starting.

@@ -135,11 +135,16 @@ export async function cloudCensus(io: Io, a: { playMin?: number; settleMaxMin?: 
   const simStart = await play(io);
   let sim = simStart;
   for (let m = 1; m <= (a.playMin ?? 10); m++) { await io.sleep(60000); sim = await play(io); io.log(`playing minute ${m}: sim minutes +${sim - simStart}`); } // selftest-pure-ok: injected clock
-  const end = report('after play', await census(io), total, types);
+  const e = await census(io), end = report('after play', e, total, types);
   end.lines.forEach(io.log);
+  // a lot clouded at the settle that a Sim visits during the play is not lost
+  const was = new Set(c.lots.filter(l => l.clouded).map(l => l.id));
+  const visited = e.lots.filter(l => !l.clouded && l.reason.startsWith('occupied:') && was.has(l.id)).length;
+  io.log(`after play minimum: clouded ${e.clouded}, with ${visited} visited ${e.clouded + visited}`);
   const fail = [...first.fail, ...end.fail, ...(sim > simStart ? [] : ['sim clock did not move during the play'])];
   if (waiting) fail.push(`${waiting} lots still waiting for a re-cloud at the cap`);
   if (c.clouded < (a.minClouded ?? 0)) fail.push(`clouded ${c.clouded} under the minimum ${a.minClouded}`);
+  if (e.clouded + visited < (a.minClouded ?? 0)) fail.push(`after play: clouded ${e.clouded} plus visited ${visited} under the minimum ${a.minClouded}`);
   if (c.born === 0 && a.born !== false) fail.push('born 0: the skip list of the first job was not used');
   if (fail.length) throw new Error(`cloud_census: ${fail.join('; ')}`);
   return end.lines.at(-1)!;
@@ -197,6 +202,14 @@ if (process.argv[1]?.endsWith('lot-census.ts') && process.argv.includes('--self-
     ag: async (cmd: string) => ({ ok: true, result: cmd === 'list_lots' ? [{}] : cmd === 'time' ? { minutes_total: t5, speed: 'normal' } : cmd === 'dialog_expect' ? {} : 'visitor-census: OK lots=1 clouded=0 born=1 kept=1 no-reason=0' }) } as unknown as Io;
   await assert.rejects(cloudCensus(io5, { playMin: 1, settleMaxMin: 10 }), /still waiting for a re-cloud at the cap/);
   assert.ok(out5.some(l => l.startsWith('SUMMARY NOT SETTLED (cap, 1 lots still waiting):')));
+  // the minimum holds after the play too; a lot a Sim visits during the play is not lost
+  for (const [reason, ok] of [['near', false], ['occupied:Sim X', true]] as const) {
+    let t = 0, n = 0;
+    const io6 = { typesFile, now: () => t, sleep: async (ms: number) => { t += ms; }, logSize: () => 0, log: () => {}, logFrom: () => line(1, n > 3 ? `kept reason=${reason}` : 'clouded'), // selftest-pure-ok: injected clock
+      ag: async (cmd: string) => ({ ok: true, result: cmd === 'list_lots' ? [{}] : cmd === 'time' ? { minutes_total: t, speed: 'normal' } : cmd === 'dialog_expect' ? {} : `visitor-census: OK lots=1 clouded=${+(++n <= 3)} born=1 kept=${+(n > 3)} no-reason=0` }) } as unknown as Io;
+    const run = cloudCensus(io6, { playMin: 1, settleMaxMin: 10, minClouded: 1 });
+    if (ok) await run; else await assert.rejects(run, /after play: clouded 0 plus visited 0 under the minimum 1/);
+  }
   // settled, nothing waiting, but too few clouded: a FAIL, the minimum itself passes
   for (const [minClouded, ok] of [[1, true], [2, false]] as const) {
     let t6 = 0;

@@ -31,12 +31,15 @@
     "ts3native 0.0.0 2026-12-24 00:00:00"
    ]
   },
-  "born-second-pass recloud lot=0x[0-9A-F]{16} answer ": {
+  "born-second-pass recloud lot=0x[0-9A-F]{16} answer recloud: recloud out lot=": {
    "match": [
-    "ts3fixes: cloudedborn: born-second-pass recloud lot=0x0908001F397A8970 answer recloud: out"
+    "ts3fixes: cloudedborn: born-second-pass recloud lot=0x0908001F397A8970 answer recloud: recloud out lot=0x0908001F397A8970 objects=1"
    ],
    "noMatch": [
-    "ts3fixes: cloudedborn: born-second-pass skip lot=0x0908001F397A8970 why=empty lot"
+    "ts3fixes: cloudedborn: born-second-pass skip lot=0x0908001F397A8970 why=empty lot",
+     "ts3fixes: cloudedborn: born-second-pass recloud lot=0x0908001F397A8970 answer recloud: REFUSED frozen lot cancelled (save)",
+     "ts3fixes: cloudedborn: born-second-pass recloud lot=0x0908001F397A8970 answer recloud: FAIL drop recloud out lot=0x0908001F397A8970 objects=1",
+     "ts3fixes: cloudedborn: born-second-pass recloud lot=0x0908001F397A8970 answer recloud: out"
    ]
   },
   "visitor-census: lot=0x[0-9A-F]{16} name=\".*\" state=clouded": {
@@ -158,7 +161,7 @@
     "^ts3fixes: visitor-clear: switch=True": 1,
     "^OK   route phases SyncPlans": 1,
     "cloudedborn: born-second-pass skip lot=0x[0-9A-F]{16} why=": 1,
-    "born-second-pass recloud lot=0x[0-9A-F]{16} answer ": 1,
+    "born-second-pass recloud lot=0x[0-9A-F]{16} answer recloud: recloud out lot=": 1,
     "visitor-census: lot=0x[0-9A-F]{16} name=\".*\" state=clouded": 1
    },
    "logForbid": {
