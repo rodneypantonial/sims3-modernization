@@ -53,3 +53,12 @@ Lane gate, then rerun4.
 ## Gate state at handoff (context cap), 2026-12-29
 - Incremental selftest on 3239ac71ef: 229 PASS, 0 FAIL, 0 TIMEOUT, 0 SKIP.
 - queueGate on rerun5 refuses: newest stamp is e0791c9805, which lacks ts3fixes.package.cvl-townie-lost-1229b. Run `node tools/harness/gate-check.ts --branch bugfix/cvl-townie-lost-1229` on the head (result in the lane report), then start rerun5 (not run).
+
+## Lost body: design facts (from child-body-force-1229.md, commit 6d274bd56a, branch child-body-force-1229)
+- `SimDescription.Instantiate` in desim-return's make sends `kSimInstantiated`; `DsBuilt` calls `DrBuilt`, which opens the 10 sim-minute window. [verified]
+- NRaas Overwatch `InstantationCheck.OnTest` listens to that event, asks `RecoverMissingSimTask.Allowed(desc, true)` and calls `sim.Destroy()` on "not allowed". [verified, read in code]
+- We hook that `Allowed`; the window rule was not told whether the Sim has a body, so it refused with one too. The claim is already closed, so the Sim is not made again. [verified]
+- Fix: the window refuses only while the Sim has no body (no second body from NRaas).
+- Trade: NRaas ErrorTrap's queued CheckRecovery asking after the make is now allowed again and may log "recovered" and reset the Sim (triage oldsave-third-rerun2-1224). [inferred] Unproven: no arm forces it. After rerun5, grep the logs for `recover-return-allowed sim=... by=` with a mod other than `NRaasOverwatch` (the line is capped at 32 per load).
+- Not seen in a log yet: the Overwatch destroy itself, and that rerun3 had the same cause. [inferred]
+- Rerun5 old-rule arm ends on `visitorclear body` = gone or replaced for Mortimer Goth (watched 120 s); the new-rule arm requires `same`.

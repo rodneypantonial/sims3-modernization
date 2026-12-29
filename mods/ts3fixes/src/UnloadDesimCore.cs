@@ -650,10 +650,12 @@ namespace Ts3Fixes
 
         // triage oldsave-third-rerun2-1224 (Lala Angelista): ErrorTrap's CheckRecovery saw an NPC between the stub's fade and
         // desim-return's make, and its queued task asked Allowed after the make (Instantiation hands back the existing Sim: logged as
-        // recovered, and reset). So desim-return's NPC is refused, with or without a Sim, until a sim-time deadline: set once at
-        // removal (kRecoverOpenMin) and once at the return (kRecoverBackMin), dropped on give-up, never extended by asking.
+        // recovered, and reset). Refusing with a body too stopped that reset, but NRaas Overwatch InstantationCheck asks right after
+        // the return and destroys the Sim on a refusal. So the desim-return NPC is refused only while it has no body, until a
+        // sim-time deadline: set once at removal (kRecoverOpenMin) and once at the return (kRecoverBackMin), dropped on give-up,
+        // never extended by asking. Trade: the ErrorTrap reset can happen again; a reset is better than a lost body.
+        // docs/handoff/cvl-townie-lost-1229.md, "Lost body: design facts".
         public const int kRecoverOpenMin = 60, kRecoverBackMin = 10;   // [assumed values]
-        // only without a body: NRaas Overwatch asks right after the return and destroys the Sim on a refusal (docs/handoff/child-body-force-1229.md)
         public static bool RecoverReturnRefused(bool stubOn, bool returnOn, bool player, bool hasBody, long now, long until) { return stubOn && returnOn && !player && !hasBody && now < until; }
 
         // harness desimhome forcing (rerun-open-1209, sv-clouded-proxy 1209 "gohome-check none (gone 4)"): no de-instantiated
