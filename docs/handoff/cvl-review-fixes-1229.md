@@ -21,3 +21,10 @@ Done:
 
 Left: 1) 2) `node tools/builds.ts add` for `build/ts3fixes.package`, `native/ts3native/out-cvlrev1229b/ts3native.asi`, `native/ts3native/ts3native.ini` as `...clouded-visited-lots-1229b` (`--lineage clouded-lot-visitors`), copies under the main checkout `game-copy/`. Until then the three queues name builds that do not exist. 3) Dry-run the three queues (TS3_PROPAGATE=0). 4) Rule review, selftest-all, gate-check, game runs.
 
+
+## Fourth agent (2026-12-29)
+- Sim-loss question settled: no loss against the unmodded game (docs/12387, last section). No product fix.
+- Test op `visitorclear id`, control repro visited-lots-nohh-ea-sv, nohh queue now 2 jobs (2bd8532c6b).
+- Builds registered and staged: ts3fixes.package / ts3native.asi / ts3native.ini .clouded-visited-lots-1229b (lineage clouded-lot-visitors). Native selftest passed on the first run.
+- visitorclear selftest OK (145 mutants killed, 0 survived; `id` op has none), save-matrix self-check ok. Three queues dry-run OK.
+Left: rule review, selftest-all, gate-check, game runs (not run).
