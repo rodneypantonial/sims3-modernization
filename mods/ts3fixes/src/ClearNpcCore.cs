@@ -102,9 +102,13 @@ namespace Ts3Fixes
         public static bool Repair(RepairFn build, UndoFn undo, ThrewFn threw)
         {
             bool ok = false;
-            try { ok = build(); }
-            catch (Exception x) { threw("repair", x); }
-            if (!ok) try { undo(); } catch (Exception x) { threw("undo", x); }
+            try
+            {
+                try { ok = build(); }
+                catch (Exception x) { threw("repair", x); }
+            }
+            // finally: threw rethrows a destroyed save task, and the undo still runs
+            finally { if (!ok) try { undo(); } catch (Exception x) { threw("undo", x); } }
             return ok;
         }
 
@@ -142,6 +146,8 @@ namespace Ts3Fixes
             bool ok = false;
             try
             {
+            try
+            {
                 List<RePart> suspects = new List<RePart>(), others = new List<RePart>();
                 foreach (RePart p in parts) (Holds(p.Read, "read " + p.Name, threw) ? others : suspects).Add(p);
                 List<List<RePart>> tries = new List<List<RePart>>();
@@ -176,7 +182,8 @@ namespace Ts3Fixes
                 }
             }
             catch (Exception x) { ok = false; threw("recreate", x); }
-            if (!ok) try { undo(); } catch (Exception x) { Broken = "recreate undo threw " + x.GetType().Name; threw("recreate undo", x); }
+            }
+            finally { if (!ok) try { undo(); } catch (Exception x) { Broken = "recreate undo threw " + x.GetType().Name; threw("recreate undo", x); } }
             return ok ? kReDone : kReFail;
         }
         public static bool Holds(PartFn part, string step, ThrewFn threw)

@@ -103,7 +103,7 @@ namespace Ts3Fixes
         static readonly Dictionary<SimDescription, DsWatched> sDsWatch = new Dictionary<SimDescription, DsWatched>();   // good bodies a late Dispose can still unlink
         const int kDsWatch = 60;   // DsWatchTick calls outside a save (one a frame); the Dispose comes with the game's next tick
         // lets EA's queued Disposes run. In a nested native-to-managed call a sleep aborts the game, so there it does nothing (docs/18)
-        static void DsWait() { try { if (CanYield()) SaveSleep(0); } catch (Exception x) { ShortcutLog("desimsave: wait threw " + x.GetType().Name); } }
+        static void DsWait() { try { if (CanYield()) SaveSleep(0); } catch (Sims3.SimIFace.ResetException) { throw; } catch (Exception x) { ShortcutLog("desimsave: wait threw " + x.GetType().Name); } }
         static bool DsRelink(SimDescription d, Sim s)
         {
             if (d.CreatedSim != null || s == null || s.HasBeenDestroyed || s.SimDescription != d || !Sims3.SimIFace.Objects.IsValid(s.ObjectId)) return false;
@@ -359,6 +359,7 @@ namespace Ts3Fixes
                     Vector3 at; bool haveAt;
                     return (DsMake(r.D, 2, out at, out haveAt) || DsRepair(r.D, at, haveAt)) && DsHhClaim(r, act) == UD.kHhNone;
                 }
+                catch (Sims3.SimIFace.ResetException) { throw; }
                 catch (Exception x) { ShortcutLog("desimsave: switched-to repair threw " + x.GetType().Name); return false; }
             });
             foreach (ulong id in lost)
@@ -615,10 +616,10 @@ namespace Ts3Fixes
         }
         static void DsReselect(SimDescription d)
         {
-            bool ok = DsHasSim(d) && DsSelect(d.CreatedSim);
             Sim now = PlumbBob.SelectedActor;
             // the player selected someone since: a kept choice would switch the household back in a later save
             if (now != null && !now.HasBeenDestroyed) { sDsDeselected = null; sDsReselect = null; return; }
+            bool ok = DsHasSim(d) && DsSelect(d.CreatedSim);
             if (!ok && sDsDeselected != null)
                 try { foreach (Sim o in sDsDeselected.Sims) if (ok = DsSelect(o)) break; }
                 catch (Exception x) { ShortcutLog("desimsave: reselect threw " + x.GetType().Name); }
@@ -970,7 +971,7 @@ namespace Ts3Fixes
         {
             if (!ShortcutOn("repairlostsim")) return false;
             if (sRpNoRepair && d.SimDescriptionId == sRpTestId) { string rl = "repairtest: repair failed on purpose sim=" + DsName(d); ShortcutLog(rl); DiagLine(rl); return false; }
-            ClearNpcCore.ThrewFn threw = delegate(string step, Exception x) { ShortcutLog("desimsave: " + step + " threw " + x.GetType().Name + " sim=" + DsName(d)); };
+            ClearNpcCore.ThrewFn threw = delegate(string step, Exception x) { if (x is Sims3.SimIFace.ResetException) throw x; ShortcutLog("desimsave: " + step + " threw " + x.GetType().Name + " sim=" + DsName(d)); };
             if (ClearNpcCore.NeedsCopy(delegate(ulong i) { return CnScope(d); }, d.SimDescriptionId, delegate { return CnPast(d); })
                 && !(sHhbGame && (sCn.CoveredStill(d.SimDescriptionId, CloudedIc.Carry) || CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry))))
             {
@@ -1046,6 +1047,7 @@ namespace Ts3Fixes
         // a save step that threw: with no Sim removed or armed by us there is nothing to lose, so the save goes on; else SbRunOnce refuses
         static bool DsStepGoesOn(string step, Exception x)
         {
+            if (x is Sims3.SimIFace.ResetException) return false;   // destroyed task: the caller rethrows, nothing is written
             if (!UD.SaveStepGoesOn(sDs.Count, sFt4Desc.Count, sUhTakes.Count, sDv.Ids.Count)) return false;
             ShortcutLog("desimsave: " + step + " threw " + x.GetType().Name + ", no claims: saving");
             return true;
@@ -1106,12 +1108,13 @@ namespace Ts3Fixes
             // sFt4Desc: a far take made just before this save (ScnSaveFlush) must not use up try 1 of a travel save, which cannot be refused
             // Instantiate returns a CreatedSim that is not disposed yet, so the remake needs the drain. Still doomed after this = refused, never silent
             for (int k = 0; k < 3 && (new List<DsRec>(sDs.Values).Exists(r => DsDoomed(r.D)) || new List<SimDescription>(sFt4Desc.Values).Exists(DsDoomed)); k++)
-                try { if (!CanYield()) break; SaveSleep(0); } catch (Exception) { break; }
+                try { if (!CanYield()) break; SaveSleep(0); } catch (Sims3.SimIFace.ResetException) { throw; } catch (Exception) { break; }
             try { DhTick(true); } catch (Exception x) { ShortcutLog("desimrefs: save pass threw " + x.GetType().Name); }   // S1: the bodies just ended let go of their dead references before the write (budget: DH.SaveStep); before SaveMake, and it reads the old Sim object only
             try { UhTick(); }   // a far take whose Sim just went becomes a far record (its car with it)
             catch (Exception x) { if (!DsStepGoesOn("UhTick", x)) throw; }
             bool hhThrew = false;   // then who is lost is not known: refused once for that (DsCheckThrew), then as if nobody of the household was
             try { hhLost = DsHouseholdSave(true, ref names); }   // F-D: after the drain
+            catch (Sims3.SimIFace.ResetException) { throw; }
             catch (Exception x) { if (DsCheckThrew("switched-to save pass", x, true)) { names = "?"; hhThrew = true; } }
             if (sUdStash.Loose > 0) try { sUdStash.Settle(sUdStashOps, true); } catch (Exception) { }   // no item outside an inventory in the file
             try { HeldSaveScan(); }   // before DvBeforeSave: a giver or father needs its body in the file
@@ -1149,6 +1152,7 @@ namespace Ts3Fixes
                 List<ulong> built = UD.SaveRounds(again, delegate
                 {
                     try { if (!CanYield()) return false; SaveSleep(0); return true; }
+                    catch (Sims3.SimIFace.ResetException) { throw; }
                     catch (Exception) { return false; }
                 }, make);
                 if (built.Count > 0)

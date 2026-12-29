@@ -134,8 +134,14 @@ static class ClearNpcTest
         Is(what, r + " outfit=" + rec["outfit"] + " job=" + rec["job"] + " lost=" + string.Join(",", lost.ToArray()) + " builds=" + builds + " undone=" + undone, want);
     }
 
+    class ResetException : Exception { }
     static int Main()
     {
+        // a destroyed save task: threw rethrows, and the undo still runs
+        bool rtUndone = false, rtThrown = false;
+        try { Ts3Fixes.ClearNpcCore.Repair(delegate { throw new ResetException(); }, delegate { rtUndone = true; }, delegate(string s, Exception x) { throw x; }); }
+        catch (ResetException) { rtThrown = true; }
+        if (!rtThrown || !rtUndone) { Console.WriteLine("FAIL repair rethrow keeps undo"); return 1; }
         if (Ts3Fixes.ClearNpcCore.RecreatedText("A", false, false, false) != null || !Ts3Fixes.ClearNpcCore.RecreatedText("A", false, true, false).Contains("job was lost")
             || !Ts3Fixes.ClearNpcCore.RecreatedText("A", true, false, false).Contains("clothes changed")) { Console.WriteLine("FAIL recreated text"); return 1; }
         // the cap: 3 lost NPCs may be cleared, 4 refuse the save and none is

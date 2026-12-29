@@ -420,7 +420,7 @@ namespace Ts3Fixes
                     if (a == kHhMake) { make(id); a = claim(id); }
                     ok = a == kHhNone;
                 }
-                catch (System.Exception) { }
+                catch (System.Exception x) { if (x.GetType().Name == "ResetException") throw; }   // destroyed save task, by name: this file has no game types
                 if (!ok) lost.Add(id);
             }
             return lost;
@@ -438,12 +438,12 @@ namespace Ts3Fixes
             int a = HbClaim(id, claim);
             if (a == kHhNone) return kHbFine;
             if (a != kHhMake) return kHbLost;
-            try { repair(id); } catch (System.Exception) { }
+            try { repair(id); } catch (System.Exception x) { if (x.GetType().Name == "ResetException") throw; }
             a = HbClaim(id, claim);
             if (a == kHhNone) return kHbRepaired;
             if (a != kHhMake || reset == null) return kHbLost;
             if (!copied()) return kHbNeedCopy;
-            try { reset(id); } catch (System.Exception) { }
+            try { reset(id); } catch (System.Exception x) { if (x.GetType().Name == "ResetException") throw; }
             return HbClaim(id, claim) == kHhNone ? kHbReset : kHbLost;
         }
         // copy the old save for the next save's reset? Only when some wait for it and none is lost for good. all = the HouseholdFix answers
