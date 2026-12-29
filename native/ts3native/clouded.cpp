@@ -927,6 +927,8 @@ static void ClCopyOrphans(const wchar_t* dir, const ClLot* rows, int n, const Cl
 }
 // the live rows and every born.* manifest's (.pending too: its save may be the one a load finds); -1 = one cannot be read,
 // unless `unread` is given: that one is left out, and counted there when its read failed. The caller frees *out in both cases.
+// mutant: ["the cap grows before the realloc worked", "else rows = *out = q, cap *= 2;", "else rows = *out = q; cap *= 2;"]
+static void* (*g_clRealloc)(void*, size_t) = realloc;  // selftest: a failing one
 static int ClNamedRows(const wchar_t* dir, const ClLot* live, int liveN, ClLot** out, int* unread = NULL, int* unparsed = NULL) {
     int cap = CL_MAX * (CL_KEEP + 1), n = 0;  // grows: paged manifests are never pruned (R5), so there can be more than CL_KEEP
     ClLot* rows = *out = (ClLot*)malloc(cap * sizeof(ClLot));
@@ -945,9 +947,9 @@ static int ClNamedRows(const wchar_t* dir, const ClLot* live, int liveN, ClLot**
             u8* p = ClReadAll(f, &len);
             wchar_t src[MAX_PATH];  // docs/395: local (the worker and the sim thread's dry run may both be here)
             if (n + CL_MAX > cap) {
-                ClLot* q = (ClLot*)realloc(rows, (cap *= 2) * sizeof(ClLot));
+                ClLot* q = (ClLot*)g_clRealloc(rows, cap * 2 * sizeof(ClLot));
                 if (!q) free(p), p = NULL;
-                else rows = *out = q;
+                else rows = *out = q, cap *= 2;
             }
             const int k = p ? ClParse((const char*)p, len, &gid, &tk, &sz, &tm, src, rows + n, CL_MAX) : -1;
             if (!p && unread) ++*unread;
@@ -3587,8 +3589,10 @@ static int ClOlderPage(ClU64 id, DWORD below, DWORD* gen, DWORD* count, bool any
 // mutant: ["a locked newer page is passed over at once", "(any || *gen > held)", "true"]
 // mutant: ["any lower generation counts as older", "if (!ClHistHas(id, g, ClHistPageCrc(dir, id, g))) continue;", ";"]
 // use = switch the next page-in of this lot to the source asked for (older page only); the answer is the same without it
+// mutant: ["a finished job still holds the page at the source question", "CoPoll();  // a finished flush or check no longer holds the page", ""]
 static int ClSourceAsk(ClU64 id, int ask, bool use, bool any = false) {
     if (use) g_clSwap = ClSrcSwap{};
+    CoPoll();  // a finished flush or check no longer holds the page
     const int k = ClFind(g_clSet, g_clSetN, id);
     if (!g_clLive || k < 0) return CL_SRC_NOROW;
     const ClLot& row = g_clSet[k];

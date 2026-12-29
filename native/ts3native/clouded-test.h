@@ -1255,6 +1255,30 @@ static void TestClPageFile() {
         ClLot* rows = NULL;
         assert(ClNamedRows(dir, NULL, 0, &rows) == -1);
         free(rows);
+        {   // the list cannot grow: every later manifest is counted unread, none is written past the old size
+            wchar_t big[MAX_PATH], one[MAX_PATH];
+            _snwprintf_s(big, MAX_PATH, _TRUNCATE, L"%s\\grow", dir), CreateDirectoryW(big, NULL);
+            static char mbuf[CL_MAX * 64];
+            static ClLot many[CL_MAX];
+            for (int i = 0; i < CL_MAX; i++) many[i] = {}, many[i].id = 0x100 + i;
+            const int n8 = ClFormat(mbuf, sizeof mbuf, g_clGuid, 0x77, 0, 0, L"C:\\none\\Page Test.world", many, CL_MAX);
+            const int files = CL_KEEP + 3;  // CL_KEEP + 1 fit
+            for (int i = 1; i <= files; i++) _snwprintf_s(one, MAX_PATH, _TRUNCATE, L"%s\\born.%016x.txt", big, i), put(one, mbuf, (DWORD)n8);
+            static int asked;
+            asked = 0;
+            g_clRealloc = [](void*, size_t) -> void* { asked++; return NULL; };
+            int unread = 0;
+            const int got = ClNamedRows(big, NULL, 0, &rows, &unread);
+            assert(got == CL_MAX * (CL_KEEP + 1) && unread == 2 && asked == 2);
+            free(rows);
+            assert(ClNamedRows(big, NULL, 0, &rows) == -1);
+            free(rows);
+            g_clRealloc = realloc;
+            assert(ClNamedRows(big, NULL, 0, &rows) == CL_MAX * files);
+            free(rows);
+            for (int i = 1; i <= files; i++) _snwprintf_s(one, MAX_PATH, _TRUNCATE, L"%s\\born.%016x.txt", big, i), DeleteFileW(one);
+            RemoveDirectoryW(big);
+        }
         DeleteFileW(junk), _snwprintf_s(junk, MAX_PATH, _TRUNCATE, L"%s\\born.0000000000000001.txt", dir), DeleteFileW(junk);
     }
     {  // the parse is kept while the born.* listing is the same: a changed or removed manifest is seen, a locked one is not kept

@@ -316,17 +316,24 @@ static void CoVerPut(const CoJob* j) {
     v.id = j->id, v.guid = j->guid, v.gen = j->gen, v.world = j->world, v.stamp = j->stamp, v.why = j->why;
     v.hs = j->r[0], v.ht = j->r[1], v.ps = j->r[2], v.pt = j->r[3], v.us = j->wus;
 }
+// mutant: ["a faulted check job keeps its lot held", "if (j->kind == CO_CHECK) {  // done with it", "if (j->kind == CO_CHECK && j->ok != -99) {  // done with it"]
+// mutant: ["a faulted flush job keeps its lot held", "} else if (j->kind == CO_FLUSH) {  // done with it", "} else if (j->kind == CO_FLUSH && j->ok != -99) {  // done with it"]
 static void CoApply(CoJob* j) {
+    if (j->kind == CO_CHECK) {  // done with it, faulted or not: the lot is not held any more
+        const int p = CoPendFind(j->id);
+        if (p >= 0) g_coPend[p] = g_coPend[--g_coPendN];
+    } else if (j->kind == CO_FLUSH) {  // done with it, faulted or not
+        const int f = j->id ? CoFind64(g_coFlushIds, g_coFlushIdN, j->id) : -1;
+        if (f >= 0) g_coFlushIds[f] = g_coFlushIds[--g_coFlushIdN];
+        const int q = CoFind32(j->ph);
+        if (q >= 0) g_coFlushPath[q] = g_coFlushPath[--g_coFlushPathN];
+    }
     g_coSt.workerUs += j->us;
     if (j->ok != -99 && j->kind != CO_CHECK && j->kind > 0 && j->kind < 5) g_coSt.savedUs[j->kind] += j->wus, g_coSt.savedN[j->kind]++;  // a check counts at its hit
     if (j->ok == -99) {
         if (++g_coSt.faults <= 8) Log("cloudoff: worker fault in job kind %d (%S): the sim-thread path runs for it", j->kind, ClRel(j->a));
     } else if (j->kind == CO_FLUSH) {
         g_coSt.flushes++;
-        const int f = j->id ? CoFind64(g_coFlushIds, g_coFlushIdN, j->id) : -1;
-        if (f >= 0) g_coFlushIds[f] = g_coFlushIds[--g_coFlushIdN];
-        const int q = CoFind32(j->ph);
-        if (q >= 0) g_coFlushPath[q] = g_coFlushPath[--g_coFlushPathN];
         if (!j->ok && ++g_coSt.flushFails <= 16) Log("cloudoff io flush-fail %S (the bytes stay in the OS cache)", ClRel(j->a));
         if (j->ver) CoVerLine("write", j->ver, "%S bytes=%lu", ClRel(j->a), j->n);
     } else if (j->kind == CO_SNAP) {
@@ -337,8 +344,6 @@ static void CoApply(CoJob* j) {
         g_coSt.prunes++, g_coSt.pruneDeleted += (LONG)j->cnt;
         if (j->ver) CoVerLine("prune", j->ver, "deleted=%lu hash=%08lx sim-thread dry run deleted=%d hash=%08lx", j->cnt, j->hash, j->dryN, j->dryHash);
     } else if (j->kind == CO_CHECK) {
-        const int p = CoPendFind(j->id);
-        if (p >= 0) g_coPend[p] = g_coPend[--g_coPendN];
         g_coSt.checks++, g_coSt.checkBytes += j->r[4];
         if (j->pool) g_coPs.bytes += j->r[4], g_coPs.warm += j->warm == 1, g_coPs.dropped += j->warm == 2;
         if (!j->r[5]) g_coSt.checkStale++;
@@ -411,7 +416,7 @@ static bool CoDrain(const char* why, bool canRefuse = false) {
 // a page-in of this lot must not open its page while the worker holds it for a flush: drain first (EA's share mode is not known)
 // (also its check read: EA's share mode for the open is not known [inferred: shares read], so no worker handle meets it)
 static bool CoPageHeld(ClU64 id) { return CoFind64(g_coFlushIds, g_coFlushIdN, id) >= 0 || CoPendFind(id) >= 0; }
-// false = the drain timed out and the worker still holds it. An entry left by a faulted job is no reason to refuse: it never goes.
+// false = the drain timed out and the worker still holds it. An entry with no job behind it is no reason to refuse.
 static bool CoPageReady(ClU64 id) {
     if (!g_coThread || !CoPageHeld(id)) return true;
     CoPoll();
@@ -429,7 +434,7 @@ static void CoBeforeRewrite(const wchar_t* path) {
 }
 static void CoPostFlush(const wchar_t* path, const void* data, DWORD n) {
     if (g_coFlushPathN >= CL_MAX || g_coFlushIdN >= CL_MAX) CoDrain("flush list full");
-    // still full: the drain timed out, or faulted jobs left their entries. Nothing may be written past the lists.
+    // still full: the drain timed out. Nothing may be written past the lists.
     const bool full = g_coFlushPathN >= CL_MAX || g_coFlushIdN >= CL_MAX;
     if (full && !g_coSt.fullFlushes++) Log("cloudoff: flush list full after the drain (paths=%d pages=%d): flushing on the sim thread", g_coFlushPathN, g_coFlushIdN);
     CoJob* j = full ? NULL : CoNew(CO_FLUSH);
