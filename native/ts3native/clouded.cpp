@@ -583,7 +583,7 @@ static bool ClBusy(DWORD err, const wchar_t* file) {
 static const wchar_t* ClRel(const wchar_t* p);
 // for a read with no "ask again" after it (a load): a file held for a moment is waited for (HeldWait)
 // mutant: ["a held list at a load is not waited for", "if (!err || !HeldWait(&n)) break;", "break;"]
-static u8* ClReadHeld(const wchar_t* path, DWORD* len) {
+static u8* ClReadHeld(const wchar_t* path, DWORD* len, DWORD* out = NULL) {
     int n = 0;
     DWORD err = 0;
     u8* p;
@@ -592,6 +592,7 @@ static u8* ClReadHeld(const wchar_t* path, DWORD* len) {
         if (!err || !HeldWait(&n)) break;
     }
     if (n) Log("clouded: %S held by another process: %s after %d tries (error %lu)", ClRel(path), p ? "read" : "not read", n, err);
+    if (out) *out = p ? 0 : err;
     return p;
 }
 // temp, flush, rename over. docs/395 [Clouded] Offload flush: the flush and the write-through move to the worker (CoPostFlush);
@@ -2920,6 +2921,7 @@ static int ClOutAbortImpl() {
 static int ClOutBeginImpl(ClU64 id) {
     ClRhArmBegin();  // docs/1003: an arm belongs to one cycle
     if (!g_clLive || g_clOut.pkg) return -1;
+    if (g_clOwed) return -2;  // no list is written now: a lot clouded here would be in none
     if (g_clCopyPending) return -8;  // PageCopy: a late renewal must not meet a new page of its lot; ts3fixes asks again
     const DWORD wm = ClWorld();
     if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || !CL_RB(wm + 0x41) || CL_RB(wm + 0x45)) return -2;  // no world, or a save is being written
@@ -3171,6 +3173,9 @@ static ClTrip g_clTrip[8];
 static int g_clTripN;
 static DWORD g_clPendCrc;  // of the manifest ClManifestPrepare last wrote
 static ClU64 g_clUse;      // the manifest ticks the last world open took
+// this world's list could not be read: its rows are unknown, not none. Until the next world load no list is written (none may
+// stand in for it, and a later save's load falls back to it) and no lot is re-clouded.
+static bool g_clOwed;
 static void ClTripSaved() {
     wchar_t dir[MAX_PATH];
     if (g_clPend != 1 || !ClDir(dir)) return;
@@ -3185,6 +3190,8 @@ static int ClManifestPrepare() {
     ClLot* const keep = g_clPendRows;
     int n = 0;
     g_clPend = -1, g_clPendN = 0;
+    // mutant: ["an unread list is written over as no lots", "if (g_clOwed) return g_clPend = 0;", ""]
+    if (g_clOwed) return g_clPend = 0;
     for (int i = 0; i < g_clSetN; i++) {
         const DWORD lot = ClFindLot(g_clSet[i].id);
         if (g_clSet[i].defer & CL_SLDEF) continue;  // a deferred lot is never a born lot (ts3fixes pages them all in before the save)
@@ -3213,7 +3220,7 @@ static int ClManifestPrepare() {
 }
 static void ClPendDrop() {  // its save did not reach the disk, or it could not be written anew: never taken for a later one
     wchar_t dir[MAX_PATH], pend[MAX_PATH], txt[MAX_PATH];
-    if (ClDir(dir)) ClPendPath(dir, pend, txt), DeleteFileW(pend);
+    if (!g_clOwed && ClDir(dir)) ClPendPath(dir, pend, txt), DeleteFileW(pend);
 }
 // after the save: the .pending becomes this save's manifest. Lots in it, 0 nothing to write, -1 failed
 static int ClManifestWrite() {
@@ -3386,7 +3393,7 @@ static bool ClPendTake(const wchar_t* dir, wchar_t* pend) {
 }
 #include "clouded-stale.inl"  // a list older than its save: recover or keep the pages it does not name
 static int ClOpenImpl() {
-    g_clUse = 0, g_clStaleN = 0;
+    g_clUse = 0, g_clStaleN = 0, g_clOwed = false;
     g_clStaleTicks = g_clTicks, g_clStaleN = 0;  // here: the early returns below must not keep the last world's
     if (!g_clLive) return -1;
     CoDrain("world open");  // docs/395: every file job of the last world is done
@@ -3431,7 +3438,8 @@ static int ClOpenImpl() {
     if (readPend) wcscpy_s(f, pend);
     else _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, use);
     DWORD n = 0;
-    u8* p = use ? ClReadHeld(f, &n) : NULL;
+    DWORD readErr = 0;
+    u8* p = use ? ClReadHeld(f, &n, &readErr) : NULL;
     static ClLot lots[CL_MAX];
     ClU64 gid = 0, tk = 0, size = 0, time = 0, cs = 0, ct = 0;
     wchar_t src[MAX_PATH];
@@ -3443,7 +3451,9 @@ static int ClOpenImpl() {
     if (why) {
         Log("clouded: born pages-missing %S: %s", ClRel(f), why);
         ClStaleScan(dir, 0, saveT, true);
-        return -2;
+        // held or not readable now, not damaged (an empty or short file reads as ERROR_READ_FAULT)
+        g_clOwed = readErr && readErr != ERROR_READ_FAULT;
+        return g_clOwed ? -3 : -2;
     }
     bool born = false;  // paged rows read their page files: the world file's plan matters only when a born row is listed
     for (int i = 0; i < k; i++) born = born || !(lots[i].flags & CL_PAGED);

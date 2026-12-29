@@ -398,6 +398,18 @@ static void TestClPend() {
     manifest(pend, L1, 0x77), manifest(txt, L2, 0x77), age(pend, 10), age(nhd, 9);
     lots(0), wcscpy_s(g_clOpenNhd, nhd), assert(ClOpenImpl() == 1 && g_clSet[0].id == L2 && there(pend) && !g_clOpenNhd[0]);
     lots(0), assert(ClOpenImpl() == 1 && g_clSet[0].id == L2 && there(pend));
+    // the list is held at the load: -3, no list written by a save at this or a later clock, and both loads bring its lots back
+    for (ClU64 later = 0; later <= 1; later++) {
+        wipe(), manifest(txt, L2, 0x77);
+        const HANDLE x = CreateFileW(txt, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        assert(x != INVALID_HANDLE_VALUE);
+        lots(0), assert(ClOpenImpl() == -3 && !g_clSetN);
+        CloseHandle(x);
+        g_clTicks = 0x77 + later;
+        assert(save(0) == 0 && !there(pend) && rows(txt) == 1 && id == L2);
+        lots(0), assert(ClOpenImpl() == 1 && g_clSet[0].id == L2 && !g_clOwed);
+        g_clTicks = 0x77;
+    }
     // a .pending of another clock: not taken
     wipe(), manifest(pend, L1, 0x77), age(pend, 10), age(nhd, 11), g_clTicks = 0x78;
     lots(0), wcscpy_s(g_clOpenNhd, nhd), assert(ClOpenImpl() == 0 && there(pend)), g_clTicks = 0x77;
@@ -1547,6 +1559,7 @@ static void TestClHeld() {
     _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%sts3n-held-%lu", dir, GetCurrentProcessId());
     _snwprintf_s(tmp, MAX_PATH, _TRUNCATE, L"%s.tmp", f);
     DWORD n = 0;
+    g_heldSpent = 0;
     assert(ClWriteAll(f, "old", 3, true));
     TestHold t;
     HANDLE th = TestHoldFile(&t, f, FILE_SHARE_READ, 60);  // a scanner: reads, forbids rename over
@@ -1565,7 +1578,16 @@ static void TestClHeld() {
     CloseHandle(z);
     p = ClReadHeld(f, &n);
     assert(p && n == 4 && !memcmp(p, "new1", 4));
-    free(p), DeleteFileW(f);
+    free(p);
+    // many held files: the waits stop at the window's total
+    const HANDLE y = CreateFileW(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    assert(y != INVALID_HANDLE_VALUE);
+    g_heldSpent = 0, g_heldFrom = GetTickCount64();
+    const ULONGLONG from = GetTickCount64();
+    for (int i = 0; i < 20; i++) assert(!ClWriteAll(f, "no", 2, true));
+    assert(GetTickCount64() - from < 2500);  // 40 waits, not 160 (4 s and more)
+    CloseHandle(y), DeleteFileW(f);
+    g_heldSpent = 0;
 }
 static void TestClouded() {
     TestClHeld();

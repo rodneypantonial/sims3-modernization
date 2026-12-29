@@ -26,10 +26,17 @@
 
 // A virus scanner, indexer or sync client holds a fresh file for a moment. A file call that failed for that is made again,
 // 8 x 25 ms at most, then the caller's own failure path runs. GetLastError stays the failed call's on false.
-static const int kHeldTries = 8;
+// All calls together wait kHeldWindowTries times per kHeldWindowMs, so many held files cannot freeze a save or a load for long.
+static const int kHeldTries = 8, kHeldWindowTries = 40, kHeldWindowMs = 10000;
+static volatile ULONGLONG g_heldFrom;
+static volatile LONG g_heldSpent;
 static bool HeldWait(int* n) {
     const DWORD e = GetLastError();
     if ((e != ERROR_SHARING_VIOLATION && e != ERROR_LOCK_VIOLATION && e != ERROR_ACCESS_DENIED) || *n >= kHeldTries) return false;
+    const ULONGLONG now = GetTickCount64();
+    if (now - g_heldFrom >= kHeldWindowMs) g_heldFrom = now, g_heldSpent = 0;
+    // mutant: ["the held waits have no total cap", "> kHeldWindowTries", "> 100000"]
+    if (InterlockedIncrement(&g_heldSpent) > kHeldWindowTries) return SetLastError(e), false;
     Sleep(25), ++*n;
     return true;
 }
