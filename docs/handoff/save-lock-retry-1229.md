@@ -1,6 +1,6 @@
 # Save file locks: unread clouded list (tests a to f written; two points open)
 
-Branch bugfix/save-lock-retry-1229. No registry, PLAN, gate, EA or ts3fixes build yet.
+Branch bugfix/save-lock-retry-1229. No registry, PLAN, gate, EA or ts3fixes build yet. selftest-all not run.
 
 ## Proven (selftest.exe --clouded, Steam, green; full build.cmd / selftest-all NOT run on this head)
 Block "lost-lots" in clouded-test.h TestClPend. Old code = 09f280733 with the same block (CLT_OLD).
@@ -45,14 +45,16 @@ g_clKeepAll on an unreadable list. Kept: the held-wait window cap (10 x 25 ms pe
 6. Full build.cmd (Steam), EA (build-retail.cmd via C:\ts3wt\save-lock-retry-1229-build.ps1), ts3fixes; builds.json; PLAN.
 7. Damaged list: that save never re-clouds again (by the rule).
 
-## WIP after debacad65: points 1 and 2 written, selftest FAILS (4 checks, selftest.exe --clouded)
-- Code: ClStaleLost (clouded-stale.inl). No list, or only later clocks have one, and a lot short of its page (same game and
-  world, page clock and write time not after the save): -3, no list owed, nothing loaded, written over or pruned.
-- Test b FAILS: at the new fresh-unnamed-page prune g_clKeepAll is 1 although quit() reset it, so the second load set it
-  (or the first prune did). Who sets it is not found.
-- Test f1 FAILS: k 0 load returns 0, not -3. Not diagnosed. Check first: the blocking directory born.*.pending.tmp is still
-  there at the load, and ClPruneRun may bail inside ClStaleScan (ClNamedRows), so nothing is scanned. If so, RemoveDirectoryW
-  before quit(), and consider the same bail in game (one unparsable born.* list stops the whole page scan).
-- Points 3 (newline in v0.3.7 writers), 4 (cut at a line end), 5 (hold time: 297-344 ms, where it runs), 6 (builds) not done.
-- Note: selftest prints are buffered; DBG lines cannot be matched to test cases without a marker of their own.
-
+## After debacad65: points 1 and 2 done (selftest.exe --clouded and full Steam build.cmd green)
+- Code (facd189b5): ClStaleLost (clouded-stale.inl). No list, or only later clocks have one, and a lot short of its page (same
+  game and world, page clock and write time not after the save): -3, no list owed, nothing loaded, written over or pruned.
+- The 4 failed checks were test leftovers, not the product [verified, printed]: an earlier block sets g_clBadLost
+  (clouded.cpp "else if (bad && !g_clBadLost)", no world folder), so every page scan and prune bailed (b, f1 k 0); g_clOwed
+  from f1 k 0 stayed set for the save of k 1. quit() in the test now clears both. The blocking born.*.pending.tmp folder is
+  not the cause (ClNameTicks skips it).
+- Same test block on debacad65: f1 fails (k 0 load returns 0); b passes (facd189b5 does not change what protects p3).
+- Not another save's: f1 k 1 to 3 (other game, later clock, written after the save).
+- Residual [inferred, not tested]: if a bad mark could not be written earlier in the same run (g_clBadLost), a later load
+  scans nothing, so ClStaleLost cannot answer -3. Needs two write faults.
+- Points 3 (newline in v0.3.7 writers), 4 (cut at a line end), 5 (where the 0.3 s wait happens) and 6 (EA, ts3fixes,
+  builds.json, PLAN) not done.
