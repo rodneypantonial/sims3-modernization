@@ -1332,3 +1332,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/unproven-lot-copy-1228.md` (2026-12-28/29): unproven short page-in: full copy and soft notice, never a refusal.
 - `docs/handoff/save-queue-frames-1228.md` (2026-12-28/29): save callers checked in IL: all run on tasks that are never saved.
 - `docs/handoff/managed-born-review-1229.md` (2026-12-29, branch `bugfix/managed-born-review-1229`, NOT RUN in game): born-lot review fixes (save snapshot and re-cloud census matched by save clock, never saved game mark lists, born urn park, script bind); open: travel save without a safety copy, `tools/selftest/bornreview`.
+- `docs/handoff/urn-save-through-1229.md` (2026-12-29, branch `bugfix/urn-save-through-1229`, NOT RUN in game): save without a grave urn: `.backup` kept as `.keep-<UTC>`, one notice per save name, full disk writes a new name (native carry ops 33/34, `SgKeepWrite`, `SwUrnSave`)

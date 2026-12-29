@@ -41,6 +41,10 @@ Left to do:
 3. Run saveguard, saveaudit, savecomplete, native selftest; compile ts3fixes and native (Steam, EA).
 4. PLAN.md line, docs/index.md line, fix-ledger row, builds.json if needed.
 
+## Verified 2026-12-29 (after the stop below)
+
+Carry ops renumbered 27/28 to 33/34 (`save-join-1228` uses 26-28, `save-lock-retry-1229` 32). Native Steam (with selftest) and EA retail build; ts3fixes resolves 0 missing refs on Steam and EA; saveguard, saveaudit, savecomplete pass; the 37 mutant markers near the changes match once. Items 1-4 of "Left" are done. The open point stands. NOT RUN in game.
+
 ## Stopped 2026-12-29 (context limit)
 Done: ts3fixes compiles for Steam (0 unresolved refs; before the one-line fix below). `saveguard` passes with the new urn cases (16 of them fail on 17493b023 sources). Fix: once `.backup` was kept, a later failed copy of that name no longer says no copy exists (72f8ba348).
 Written, NOT compiled or run: native ops 27/28 test in `clouded-test.h` (before the op 24 block).
