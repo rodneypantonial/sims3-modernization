@@ -241,11 +241,35 @@ namespace Ts3Fixes
             return dCam < c || dEye < c;
         }
         public const int kEndNone = 0, kEndFar = 1, kEndNear = 2, kEndUnknown = 3;   // routeEnd: not routing / band / unreadable
+        // cloudedrecloudfarroute: a route that ends far from the lot stamps as no route. Near and unreadable ends stay.
+        public static int StampEnd(int routeEnd, bool farAsNone) { return farAsNone && routeEnd == kEndFar ? kEndNone : routeEnd; }
         public static long SimWord(long simId, bool near, int routeEnd, bool onLot, bool targetsLot, bool postureOnLot)
         {
             long k = Mix(1, simId);
             k = Mix(k, (near ? 1 : 0) | (onLot ? 2 : 0) | (targetsLot ? 4 : 0) | (postureOnLot ? 8 : 0));
             return Mix(k, routeEnd);
+        }
+
+        // the stale-walk log: one Sim's stamp inputs as text, and the parts that differ between two stamps (at most 6)
+        public static string SimText(bool near, int routeEnd, bool onLot, bool targetsLot, bool postureOnLot)
+        {
+            return "near=" + (near ? 1 : 0) + " on-lot=" + (onLot ? 1 : 0) + " target=" + (targetsLot ? 1 : 0) + " posture=" + (postureOnLot ? 1 : 0)
+                + " route-end=" + (routeEnd == kEndNone ? "none" : routeEnd == kEndFar ? "far" : routeEnd == kEndNear ? "near" : "unknown");
+        }
+        public static string Changed(IDictionary<string, string> then, IDictionary<string, string> now)
+        {
+            List<string> keys = new List<string>(then.Keys), r = new List<string>();
+            foreach (string k in now.Keys) if (!then.ContainsKey(k)) keys.Add(k);
+            keys.Sort(StringComparer.Ordinal);
+            foreach (string k in keys)
+            {
+                string a, b;
+                if (!then.TryGetValue(k, out a)) a = "absent";
+                if (!now.TryGetValue(k, out b)) b = "absent";
+                if (a != b) r.Add(k + " [" + a + "] -> [" + b + "]");
+            }
+            if (r.Count == 0) return "nothing listed";
+            return r.Count <= 6 ? string.Join("; ", r.ToArray()) : string.Join("; ", r.GetRange(0, 6).ToArray()) + "; +" + (r.Count - 6) + " more";
         }
 
         // a start that only the memory-tight idle made ready (counter 6282): how often the [inferred] 30 s rule acts

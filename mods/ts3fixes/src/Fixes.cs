@@ -3004,6 +3004,7 @@ namespace Ts3Fixes
                 case "cloudedrecloudroutewait": return Instantiator.kCloudedRecloudRouteWait;  // CloudedRecloud.cs
                 case "cloudedrecloudidsslice": return Instantiator.kCloudedRecloudIdsSlice;  // CloudedRecloud.cs
                 case "cloudedresortstaff": return Instantiator.kCloudedResortStaff;  // CloudedResortStaff.cs
+                case "cloudedrecloudfarroute": return Instantiator.kCloudedRecloudFarRoute;  // CloudedRecloud.cs
                 case "cloudedrecloudmarkerlast": return Instantiator.kCloudedRecloudMarkerLast;  // CloudedRecloud.cs
                 case "clouddesimtied": return Instantiator.kCloudedDesimTied;  // FarSimRebuild.cs
                 case "desimrefs": return Instantiator.kDesimRefs;  // DesimRefs.cs: removed NPC bodies leave EA's exited situations and ownerless wish timers
