@@ -75,3 +75,15 @@ Test code only; no product change. `quit_game reset_sim` puts `QuitResetState` i
 Static review [verified, EA 1.69 IL]: `QuitResetState` derives from `InWorldToQuitState` (same ctor, id 6, name). `Startup` resets one Sim, then calls EA's `Startup` non-virtually; `Shutdown` and `OnEnterNotInWorld` are inherited. `GameStates` adds its states and keeps no reference, and tests this one with `isinst`, which a subclass passes. `StateMachine` finds states by list and id and sets the current state before `Startup`. Household, selectable and no-active-household cases reset nothing; an exception is logged and EA's `Startup` still runs.
 
 Pre-mortem: (1) no non-household Sim qualifies: the job fails on the missing `reset_sim: done` line. (2) The game drops or creates service Sims on load: missing ids would fail the load job; read which ids before blaming the fix. (3) The record file is from an earlier run: the on arm deletes it first and the load job checks the loaded file name. (4) The id list makes a large agent answer: the job fails with "no id list". (5) The swap stays after a quit that did not happen: the game exits in this job, not reused.
+
+## Joined lane `bugfix/quit-reload-join-1229` (2026-12-29, NOT RUN)
+Merges the reload fix (docs/204: after a trip, Compaction and `load_save` reload only through the main menu, because an in-world reload opened the holiday world) and the quit freeze fix (`quitsimreset`, this doc). Measured 2026-12-29, EA: 0 of 10 quits froze with the switch on, 7 of 15 without. Both features stay ON. Queues `quit-reload-join-1229-quit-ea` (copy of safety rerun3) and `quit-reload-join-1229-reload-ea` (copy of `reload-world-1229-ea`) on this head's builds.
+
+### Pre-mortem
+| What can go wrong | How it shows |
+|---|---|
+| A quit's Sim reset and the main-menu reload meet: the reload quits the world, so the switch acts on that path too | the reload job hangs or fails its `compaction_restored` wait |
+| The main-menu reload still opens the holiday world | reload job 1: `world_file` is not the home world |
+| One lane's queue passes only on its own build | both queues pin the joined builds and run on them |
+
+Static review: the merge adds no product line of its own beyond the two lanes and the released `PutHook` body taken from the quit-sim-reset branch (commit `4e8218ddd`); each side keeps its own review above and in docs/204.
