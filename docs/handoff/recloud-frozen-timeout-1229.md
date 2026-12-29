@@ -10,7 +10,11 @@
 - Not run: selftest-all, gate-check, native selftest (no native or mod source change since abf8c545aa), game.
 - Background runs left alive: none.
 
-## Open: gate row test-audit will FAIL (save-matrix)
-- `test-audit.ts --at gate` rule 25: the branch diff against master touches `CloudedSaveAll.cs` and `DesimSave.cs`, and no queue of this branch has a `saveMatrix` job.
-- A waiver in the census queue does not reach the gate (gate-check passes only queues containing `"saveMatrix"`).
-- To decide: add a matrix queue on the r4 builds (model: `clouding-savematrix-steam-1228.json` on merge/clouding-release-1228, about 10 + 45 min; its newer save-matrix.ts commits up to b9c4107903 are not on this branch), or take the matrix from the merged clouding build and waive it.
+## Save matrix (added 2026-12-29, option (a), no waiver)
+- Queue `tools/harness/queues/clouding-savematrix-recloud-frozen-1229.json`: smoke (reload case, est 10 min), then all cases + `--travel` on Baseline-BP-Spring (est 45 min), same r4 pins as the census queue. NOT RUN.
+- `test-audit.ts --at gate` on both queues: rc 0 (P flake line only). Dry run rc 0; the four pins match builds.json by hand.
+- Harness: save-matrix.ts proofs up to b9c4107903 (without their mods change: the ts3agent here lists no lot residents, so that check is info only) and the extra reload sides in queue.ts. Self-checks ok; selftest-all not run on this head.
+- `git diff abf8c545aa HEAD -- mods native` is empty.
+- Earlier cvl-census gate rc=1 (cvl-census-1229/probe-out/gate.json): only git warnings and slow dry-run lines, no exception text. Likely killed from outside [inferred].
+- Start both: `node tools/harness/chain.ts start cvl-census-r4-1229 --stop-on-fail C:/ts3wt/recloud-frozen-timeout:tools/harness/queues/clouded-census-rerun4-1229.json C:/ts3wt/recloud-frozen-timeout:tools/harness/queues/clouding-savematrix-recloud-frozen-1229.json`
+- Open: gate-check; game runs.
