@@ -2,6 +2,7 @@
 // Windows (.NET Framework csc).
 //   node tools/selftest/cloudedworldtypes/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { killed as kill, testPasses } from '../mutant.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -66,8 +67,10 @@ for (const [name, from, to] of mutants) {
   if (!core.includes(from)) fail('mutant anchor missing: ' + name);
   const mf = join(out, 'CloudedWorldTypesCore.mutant.cs'), me = join(out, 'cloudedworldtypes-mutant.exe');
   writeFileSync(mf, core.replace(from, to));
-  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, test, mf], { windowsHide: true, stdio: 'ignore' });
-  try { execFileSync(me, [], { windowsHide: true, stdio: 'ignore' }); console.log('FAIL mutant survived: ' + name); } catch { killed++; }
+  if (kill(name, () => {
+    execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, test, mf], { windowsHide: true, stdio: 'ignore' });
+    return testPasses(me, name, 120_000);
+  })) killed++;
 }
 if (killed !== mutants.length) process.exit(1);
 console.log(`mutations killed ${killed}/${mutants.length}`);

@@ -1,6 +1,7 @@
 // Offline self-check of kCloudedRetryRefs (mods/ts3fixes/src/CloudedRetryRefs*.cs). Windows (.NET Framework csc).
 //   node tools/selftest/cloudedretryrefs/run.ts [--mutants]
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { killed as kill, testPasses } from '../mutant.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -29,16 +30,9 @@ function test(core: string, game: string, quiet = false): boolean {
   writeFileSync(join(out, 'rr-core.cs'), core);
   writeFileSync(join(out, 'rr-game.cs'), game);
   writeFileSync(join(out, 'rr-guard.cs'), guard);
-  try {
-    execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/nowarn:0649', `/out:${exe}`,
-      join(import.meta.dirname, 'RetryRefsTest.cs'), join(out, 'rr-core.cs'), join(out, 'rr-game.cs'), join(out, 'rr-guard.cs')], { stdio: 'pipe' });
-    const text = execFileSync(exe, [], { encoding: 'utf8', stdio: 'pipe' });
-    if (!quiet) process.stdout.write(text);
-    return true;
-  } catch (e: any) {
-    if (!quiet) process.stdout.write(String(e.stdout ?? e.message));
-    return false;
-  }
+  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/nowarn:0649', `/out:${exe}`,
+    join(import.meta.dirname, 'RetryRefsTest.cs'), join(out, 'rr-core.cs'), join(out, 'rr-game.cs'), join(out, 'rr-guard.cs')], { stdio: 'pipe' });
+  return testPasses(exe, quiet ? 'mutant' : '', 120_000);
 }
 
 const core = src('CloudedRetryRefsCore.cs'), game = src('CloudedRetryRefs.cs');
@@ -88,7 +82,7 @@ if (process.argv.includes('--mutants')) {
     const base = isCore ? core : game;
     if (!base.includes(a)) { console.log('FAIL mutant does not apply: ' + name); bad++; continue; }
     const m = base.replace(a, () => b);
-    if (test(isCore ? m : core, isCore ? game : m, true)) { console.log('SURVIVED ' + name); bad++; } else killed++;
+    if (kill(name, () => test(isCore ? m : core, isCore ? game : m, true))) killed++; else bad++;
   }
   console.log(`mutants killed ${killed} of ${C.length + G.length}`);
 }

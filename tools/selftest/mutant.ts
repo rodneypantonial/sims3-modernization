@@ -2,8 +2,8 @@
 import { execFileSync } from 'node:child_process';
 
 /** false only for the test's own failure (exit 1 + its FAIL line); a start failure, crash or hang throws. */
-export function testPasses(exe: string, tag: string, timeout: number): boolean {
-  try { const o = execFileSync(exe, [], { encoding: 'utf8', stdio: 'pipe', timeout }); if (!tag) process.stdout.write(o); return true; }
+export function testPasses(exe: string, tag: string, timeout: number, args: string[] = []): boolean {
+  try { const o = execFileSync(exe, args, { encoding: 'utf8', stdio: 'pipe', timeout, windowsHide: true, maxBuffer: 64 << 20 }); if (!tag) process.stdout.write(o); return true; }
   catch (e: any) {
     if (!tag) process.stdout.write(e.stdout ?? '');
     if (e.status !== 1 || !/^FAIL /m.test(e.stdout)) throw e;
