@@ -155,3 +155,10 @@ Next (both repros, `recloud-commit-sizes-smoke-sv` and `-sv`), not done:
 - Checked: native `selftest --clouded` PASS (new TestClRwh). Not run: full native selftest, selftest-all.
 - Next: bump TS3NATIVE_VERSION (rcm1230); build and register EA and Steam asi; new queue recloud-commit-stamp-1230-ea.json (smoke, shadow, new-1, new-2 from rerun1-1229, new asi, run after rerun2); in rerun2 add logRequire for `recloud-seed: lot=<lot> ... objs=` per lot and forbid `settings on: ... kCloudedRecloudStamp`; dry runs, test-audit gate mode, PLAN.md, fix-ledger row, docs/12391 pre-mortem and static review, preconditions rows.
 - Untracked scratch left (a hook refused deleting): build-steam167-recloud-commit-edit.mjs, recloud-commit-{old.inl,time.cpp,time.cmd,unit.cpp,selftest.cmd,selftest.log}, recloud-commit-out/.
+
+## 2026-12-30 (second agent), stopped at the context limit
+- Done: rerun2 queue (a7e61164) requires seed object counts, forbids stamp switches; dry run exit 0. Version bumped to 0.36.379-rcm1230.
+- Native `selftest --clouded` PASS. Full selftest once: assertion at clouded-test.h:1025 (`put` in the shared %TEMP%\ts3n-clsrc-test, likely a parallel selftest [inferred]); no hang. Rerun result in the final report.
+- Stamp queue `recloud-commit-stamp-1230-ea.json` written, NOT dry-run: its asi `ts3native.asi.recloud-commit-1230-ea169` is not built.
+- Next: build EA (`set CL=/DTS3A_TABLE&& native\ts3native\build.cmd out\rcm1230-ea169`) and Steam (`out\rcm1230`), copy to game-copy, register both (lineage recloud-commit), dry run + test-audit the stamp queue, gate.
+- Gate open: test-audit `save-matrix` V (branch diff touches the save path, no queue has a saveMatrix job). `queueGate` for rerun2 not confirmed.

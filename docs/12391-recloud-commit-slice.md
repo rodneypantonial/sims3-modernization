@@ -91,3 +91,21 @@ This lane does NOT fix the stall. About 0.7 s plus the hash stays in one step on
 
 ## Stamp arm live (2026-12-30)
 recloud-commit-sizes-rerun1: with `cloudedrecloudstampdecide` the `ids-walk` step took 4.3-5.2 s (`recloud stage=done max-step-us`) and 5 take-outs ended `frozen-timeout` (30 s cap) [verified, log]. Stamp-off runs: 63-124 slices of 5-15 ms [verified, log]. Cause [inferred]: the native hash called `VirtualQuery` for every aligned word that is not a heap pointer; fixed in source by asking the GC block header first. Not built, not measured. Both switches stay off by default.
+
+## Region cache (rcm1230, 2026-12-30, NOT RUN in game)
+
+Source: `native/ts3native/clouded-writehash.inl`. The array test first asks the GC block header (under 16 bytes of room = not an array), and readable regions are cached, 64 per hashing thread and per call. Offline, 256 MB fake heap: 11.3 s before, 5-7 ms after, same hashes [measured offline]. That this explains the in-game 4.3-5.2 s is [inferred].
+
+Queues: `recloud-commit-sizes-rerun2-1230-ea` (release pins, stamp off) first, then `recloud-commit-stamp-1230-ea` (smoke, shadow, new, new). Both about 30-40 min, quiet machine, not run.
+
+### Pre-mortem (region cache)
+- A cached region is freed or protected while the call runs: the read faults, `__try` in `ClRwhHashOne` answers unreadable for that record; no crash.
+- The GC room answer is wrong for a real array: it would be hashed as a plain word and an element change missed. Not expected: an array block is at least 16 bytes [inferred from the array header layout].
+- More than 64 regions in use: the ring evicts and `VirtualQuery` comes back; slower, same hashes.
+- The walk is still slow in game for another cause: the stamp queue forbids `frozen-timeout` and logs `stamp-ms`; switches stay off.
+
+### Static review (region cache)
+- Every read of a candidate word still follows `ClRwhReadable`; the header lookup reads only the GC tables, inside `__try` [verified, code].
+- The cache lives on the caller's or worker's stack: no sharing between threads, nothing kept between calls [verified, code].
+- Shipped settings never reach it: `RecHash` runs only with a stamp switch on, both default off [verified, code].
+- No save format change, no teleport or faked result, no new switch.
