@@ -57,3 +57,18 @@ Plain loop result (old exe, no added load, others building): 24 runs, then the l
 - run 22 (CPU 82%, died at 20 s): selftest.cpp:2393, `g_svOrigBackups == 0 && c.savePromoted == 2`.
 Logs: runs/plain/r17.log, r22.log. Both need the error code logged; TestMonoJit/selftest.cpp sites are untouched by the fix.
 So the fix alone will likely not give 20 clean runs.
+
+## Third pass (12-29): diagnostics built and looped, no flake caught
+- `flakediag.h` (test only): on failure logs error, path, Restart Manager holders, retry after 50/200/1000 ms; wraps
+  MoveFileExW (armed in TestSaveWrite and TestSaveSlim), monojit ini open, clouded page lock. The blind HeldWait loop at
+  the page lock is removed. TestSaveSlim's read-only case 7 prints this on every run: expected noise.
+- Mechanism, measured with a reader that shares everything (ctypes): share-mode-0 open (clouded-test) and `_wfopen_s "w"`
+  (monojit) get error 32; renaming a folder with an open file inside (savewrite promote) gets error 5. So an outside
+  reader is enough to cause sites 1, 3, 4 (inferred: no holder seen at a real failure).
+- Same temp path across runs: refuted for runs 17 and 22 (own TMP/TEMP per run, still failed).
+- diag loop: 6 runs, 4 pass, 2 (run 0, 5) killed at the 600 s cap with no assert. Probably the known hang fixed on
+  bugfix/native-save-review-1229 (337cb6be5, 7743852f4; inferred, not checked).
+- Player side (savewrite.cpp SaveJobPromote, read): failed rename -> temp copy removed, the game's own backup step runs
+  (SaveBackupHook). No save lost. The logged error can be stale when `.backup` still exists (same `||`).
+- Left: merge the hang fix, loop until a flake is logged; fix the two test opens (allow sharing) and prove by loop; build
+  and test the WIP product retry; selftest-all (not run).

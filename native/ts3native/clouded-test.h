@@ -930,11 +930,13 @@ static void TestClSource() {
         wchar_t d[MAX_PATH], n[40], e[MAX_PATH];
         assert(ClDir(d)), ClPageName(n, 40, 0x61, 2), _snwprintf_s(e, MAX_PATH, _TRUNCATE, L"%s\\%s%s", d, n, hdr ? L".hdr" : L"");
         HANDLE z;
-        int held = 0;
-        do z = CreateFileW(e, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
-        while (z == INVALID_HANDLE_VALUE && HeldWait(&held));
-        if (held) printf("DIAG clouded-test lock: %d tries\n", held), fflush(stdout);
-        if (z == INVALID_HANDLE_VALUE) DiagHolders(e, GetLastError(), g_clCopyPending);
+        z = CreateFileW(e, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        if (z == INVALID_HANDLE_VALUE) {
+            const DWORD err = GetLastError();
+            DiagHolders(e, err, g_clCopyPending);
+            FdHolders("page lock", e, err);
+            FdRetryOpen(e, GENERIC_READ, 0);
+        }
         assert(z != INVALID_HANDLE_VALUE);
         assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_UNREADABLE && !g_clSwap.id);
         assert(ClMarkImpl(26, 0x61, CL_ASK_OLDER, 2, 0, 0) == CL_SRC_OLDER && g_clSwap.gen == 1);

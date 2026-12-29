@@ -3,6 +3,7 @@
 #define TS3N_FAULTINJ  // docs/157: the P5 / P5b / P5c fault-injection hooks (p4.cpp, p5.cpp), test builds only
 #define TS3N_TEST_EXPECTED  // TestDetourCallRel: live bytes that differ from the literal, as on EA
 #define TS3N_EA_PORT  // the EA-port-only features (ts3addr.h): [ImageGuard], tested on dummies
+#include "flakediag.h"  // before ts3native.cpp: watches its renames
 #include "ts3native.cpp"
 static void TestUfStrict();  // unseenfbc-test.h (docs/202 §3.1.1), run from the uf block
 #include <assert.h>
@@ -2390,6 +2391,10 @@ static void TestSaveWrite() {
     // 2. the name with ".sims3" is the same folder.
     SvReset(); g_svName = L"Foo.sims3";
     SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
+    if (g_svOrigBackups != 0 || c.savePromoted != 2) {
+        printf("DIAG savewrite 2: game backups %d, promoted %ld, fallbacks %ld, copy ok %ld\n", g_svOrigBackups, (long)c.savePromoted, (long)c.saveFallbacks, (long)g_sj.ok);
+        FdHolders("savewrite 2", g_sv, GetLastError());
+    }
     assert(g_svOrigBackups == 0 && c.savePromoted == 2);
 
     // 3. old save changed during the write -> copy dropped, the game backs up.
@@ -15152,13 +15157,13 @@ int main(int argc, char** argv) {
     TestRouteWorker();
     TestRouteBudget();
     TestRouteAsync();
-    TestSaveWrite();
+    g_fdArm = true, TestSaveWrite(), g_fdArm = false;
     TestSaveFlush();
     TestDecompress();
     TestAlloc();
     TestWaterJps();
     TestSaveCompress();
-    TestSaveSlim();
+    g_fdArm = true, TestSaveSlim(), g_fdArm = false;
     TestHeightCache();
     TestTerrainGrave();
     TestIcLock();
