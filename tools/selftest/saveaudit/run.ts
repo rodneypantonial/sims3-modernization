@@ -654,7 +654,8 @@ static class T {
     said = ""; sSgKeepNoScript.Add(5); Write(false, "x", false); CloudedIc.Res = -1; sSgKeepNoScript.Add(6); SgKeepWrite(false, "x", delegate { return 0; }); if (!said.Contains("F")) return 8;
     said = ""; sSgKeepNoScript.Add(7); SgKeepWrite(true, "x", delegate { return 0; }); if (!said.Contains("T")) return 9;
     said = ""; Marked(false, 1, 1, 0); if (said.Contains("F")) return 10;
-    CloudedSaveGuardCore.Separate = false; SaveRun.Cur = new SaveRun(); said = ""; sSgKeepNoScript.Add(8); CloudedIc.Arm = -1; SgKeepWrite(false, "x", delegate { return 0; }); return said.Contains("U") ? 0 : 11;
+    // no separate save, neither the armed copy nor the copy tried at once works: written, and told there is no copy (a made copy is not "no copy")
+    CloudedSaveGuardCore.Separate = false; SaveRun.Cur = new SaveRun(); said = ""; sSgKeepNoScript.Add(8); CloudedIc.Arm = -1; CloudedIc.Res = -1; SgKeepWrite(false, "x", delegate { return 0; }); return said.Contains("U") ? 0 : 11;
   }
 }`, keep, [['unarmed-marked', swap(keep, 'res == 1 && name', '(res == 1 || armed != 1) && name')], ['failed-marked', swap(keep, 'res == 1 && name', 'res != 0 && name')], ['no-file-marked', swap(keep, 'res == 1 && name', '(res == 1 || res == 2) && name')],
   ['refusable-destroys', swap(keep, '(sh.Count + ns.Count + ouNew.Count == 0 || CloudedSaveGuardCore.Written(travel, kind))', 'true')], ['never-destroys', swap(keep, 'BuDestroyAtWrite();', ';')],
