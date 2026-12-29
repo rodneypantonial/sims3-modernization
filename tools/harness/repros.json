@@ -219586,6 +219586,7 @@
     "note": "New Sunset Valley game, writes only Repro-Join*-1229; a .keep-<UTC> folder of its own save A stays in Saves. HOLLOW when no lot was clouded or EA did not take the replace path. NOT RUN.",
     "expect": "every save ok, the old A renamed to .keep, no lot emptied, the reload saves",
     "regexCases": {
+      "\"clicked\":\"#": {"match": ["{\"open\":true,\"clicked\":\"#1 ok (accept requested)\"}"], "noMatch": ["{\"open\":false}", "{\"open\":true,\"clicked\":\"(left to a harness step)\"}"]},
       "\"moved\":[1-9]\\d*[,}]": {
         "match": [
           "{\"homes\":[{\"lot\":\"Garden Cottage - 2br, 1ba\",\"household\":\"Steel\",\"vacant\":true}],\"moved\":12}"
@@ -220109,25 +220110,14 @@
         },
         "note": "House Plan B goes out; the save must bring it back in"
       },
-      {
-        "cmd": "save_game",
-        "args": {
-          "name": "Repro-JoinA-1229"
-        },
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "save_in_progress",
-              "equals": false
-            }
-          ],
-          "everyS": 2,
-          "maxS": 600
-        },
-        "note": "Save As over the existing name A: EA asks replace?, deletes, writes"
-      },
+      {"cmd": "dialog_expect", "args": {"seconds": 900}, "note": "keep the autopilot (it cancels the name dialog) off; only the two keyed answers below click"},
+      {"cmd": "save_game", "args": {"name": "Repro-JoinA-1229", "save_as": true}, "note": "Save As over the existing name A: EA asks for the name (prefilled A), then replace?, then writes"},
+      {"cmd": "pending_dialogs", "waitS": 5, "until": {"cmd": "pending_dialogs", "all": [{"path": "open", "equals": true}], "everyS": 2, "maxS": 120}},
+      {"cmd": "auto_dialog", "args": {"key": "Ui/Caption/GameEntry/MainMenu:NewTownTitle", "accept": true, "rules": false}, "mustMatch": "\"clicked\":\"#", "note": "OK on the name dialog; fails on any other dialog"},
+      {"cmd": "pending_dialogs", "waitS": 5, "until": {"cmd": "pending_dialogs", "all": [{"path": "open", "equals": true}], "everyS": 2, "maxS": 120}},
+      {"cmd": "auto_dialog", "args": {"key": "Ui/Caption/Options:SaveConfirm", "accept": true, "rules": false}, "mustMatch": "\"clicked\":\"#", "note": "replace? accept, as a player click; fails on any other dialog"},
+      {"cmd": "game_state", "until": {"cmd": "game_state", "all": [{"path": "save_in_progress", "equals": false}], "everyS": 2, "maxS": 600}},
+      {"cmd": "dialog_expect", "args": {"seconds": 0}, "note": "autopilot answers dialogs again"},
       {
         "cmd": "save_result",
         "mustMatch": "\"state\":\"ok\""

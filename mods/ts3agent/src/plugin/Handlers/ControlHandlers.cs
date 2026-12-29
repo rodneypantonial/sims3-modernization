@@ -910,6 +910,7 @@ namespace Ts3Agent
                 throw new McpException("this game has no save name yet; pass name=\"...\"");
             // forceUseSaveName: without it the game ignores SaveName and overwrites the currently loaded file.
             bool asNew = a.Has("name");
+            bool saveAs = a.Bool("save_as", false); // test only: EA's Save As, its name and "replace?" dialogs are answered by the caller
             string name = asNew ? a.Str("name") : om.SaveName;
             if (string.IsNullOrEmpty(name))
                 throw new McpException("this game has no save name yet; pass name=\"...\"");
@@ -924,7 +925,7 @@ namespace Ts3Agent
             Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(delegate
             {
                 string error = "the save task was reset";
-                try { RunSave(om, name, asNew); error = null; }
+                try { RunSave(om, name, asNew, saveAs); error = null; }
                 catch (ResetException) { throw; }
                 catch (Exception e) { error = DescribeError(e); }
                 finally
@@ -939,7 +940,7 @@ namespace Ts3Agent
             return r;
         }
 
-        static void RunSave(IOptionsModel om, string name, bool asNew)
+        static void RunSave(IOptionsModel om, string name, bool asNew, bool saveAs)
         {
             for (WindowBase modal; (modal = UIManager.GetModalWindow()) != null; Simulator.Sleep(0))
             {
@@ -955,7 +956,7 @@ namespace Ts3Agent
             sAgentSaveAt = System.Environment.TickCount;
             sSaveState = "saving";
             // synchronous: a popup or the error dialog of a refused save keeps this call (and SaveGameInProgress) open until it is closed
-            if (!om.SaveGame(true, asNew, false)) throw new McpException("the game refused the save (popup open or saving disabled)");
+            if (!om.SaveGame(true, asNew, saveAs)) throw new McpException("the game refused the save (popup open or saving disabled)");
             if (!SaveFileListed(name)) throw new McpException("the game lists no save '" + name + "' after saving");
         }
 
