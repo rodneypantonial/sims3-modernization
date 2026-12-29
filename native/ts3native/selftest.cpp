@@ -15169,7 +15169,6 @@ int main(int argc, char** argv) {
     static DWORD noSimTid;  // the game global 0x11D8A8C does not exist here
     g_rtSimTidSlot = &noSimTid;
     if (argc > 1 && !strcmp(argv[1], "--snapskip")) return QueryPerformanceFrequency(&g_qpf), TestSnapSkipDead(), 0;  // docs/94 §25 alone (mutation runs)
-    if (argc > 1 && !strcmp(argv[1], "--p5b")) return QueryPerformanceFrequency(&g_qpf), g_p4ObsOn = false, TestP4(), TestP5b(), 0;  // TestP5b alone (load repeats, mutants)
     // PatchImm32: all sites match -> written; one differs -> nothing written.
     // 16-aligned: never across a page boundary (Readable takes one region; the pages of .data split by write history)
     alignas(16) static u8 buf[16] = {0x3D, 0x00, 0x08, 0x00, 0x00, 0x76, 0x2C, 0xB8, 0x00, 0x08, 0x00, 0x00, 0x50};
