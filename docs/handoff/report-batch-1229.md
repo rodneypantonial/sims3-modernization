@@ -92,3 +92,9 @@ Saving: about $2 a day (measured: $14 in 7 days).
 1. Switch A on in one session and check the three unverified points.
 2. Build B after question-batch-1229 is pushed (about 1 to 2 h: stats row, formula, guard, self-checks for missing data and bounds).
 3. Rodney or an agent with access applies C option 1 in `~/.claude/local-plugins` and runs the plugin update.
+
+## Follow-ups (recorded at the merge, 12-29; no code change yet)
+- `report-batch.ts:127-134`: adoption runs only at session start.
+- `report-batch.ts:43` should also match "Last lines: VERDICT" and "Answer with one word".
+- `no-switch-off.ts:72` sees only "Reported".
+- The "Go live" lines above name the wrong settings file: auto-clear is also enabled in the committed `.claude/settings.json`, not only in `settings.local.json`. Settle the file at go-live.

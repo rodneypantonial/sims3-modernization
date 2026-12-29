@@ -33,3 +33,7 @@ With the merge to master in the main checkout: hooks and settings are read from 
 ## Mod tests
 `claude plugin test .claude/mods/auto-clear` needs about 510 s. Under `timeout 110` two test files are killed ("the file did not load", exit code 143) and count as 2 failures; with 580 s the unchanged code gave 81 pass, 0 fail.
 Full run at 9b29e97bbe (0.3.3): 84 pass, 0 fail, 487 s.
+
+## Follow-ups (recorded at the merge, 12-29; no code change yet)
+- `questions.ts:66-69` ignores mid-turn messages stored as `queued_command`, so an answer typed mid-turn is not accepted as a record.
+- `questions.ts:200`: a numbered list in the same message as the batch keeps "1a" valid.
