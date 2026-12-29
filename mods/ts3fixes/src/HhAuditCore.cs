@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 
 namespace Ts3Fixes
 {
@@ -72,26 +71,6 @@ namespace Ts3Fixes
             if (!string.IsNullOrEmpty(forced) || !string.IsNullOrEmpty(liveForced)) return "forcedname";
             if (upload) return "upload";
             return null;
-        }
-
-        // Sims the skip left unplaced. A save must not store them like that: it places them first (HiddenRoomSpawn.cs).
-        public delegate void QsrPlace(object sim, bool sendHome);
-        static readonly List<object> sQsrLeft = new List<object>();
-        static readonly List<bool> sQsrHome = new List<bool>();
-        public static void QsrRemember(object sim, bool sendHome) { sQsrLeft.Add(sim); sQsrHome.Add(sendHome); }
-        public static void QsrForget() { sQsrLeft.Clear(); sQsrHome.Clear(); }
-        // Each Sim once; one that throws does not stop the others or the save.
-        public static int QsrPlaceLeft(QsrPlace place, out int failed)
-        {
-            object[] sims = sQsrLeft.ToArray();
-            bool[] home = sQsrHome.ToArray();
-            QsrForget();
-            int placed = 0;
-            failed = 0;
-            for (int i = 0; i < sims.Length; i++)
-                try { place(sims[i], home[i]); placed++; }
-                catch (Exception) { failed++; }
-            return placed;
         }
 
         // Log only around a world quit or move (5 to 13): live play (4) must not print a line a second.

@@ -1,5 +1,5 @@
 {
-  "note": "quit-reload-join-1229 save guard (docs/12389): save-and-quit with quitsimreset on, then load that save. Hook install lines required, why=noguard forbidden. EA 1.69.",
+  "note": "quit-reload-join-1229 save guard (docs/12389): save-and-quit with quitsimreset on, then load that save. The reset hook install line required; no save may start with unplaced Sims. EA 1.69.",
   "gateBranch": "bugfix/quit-reload-join-1229",
   "agentPackage": "game-copy/ts3agent.package.quit-reload-join-1229b-ea169",
   "edition": "ea",
@@ -190,46 +190,30 @@
         "ts3fixes: quitsimreset: hook Sim.AttemptToPutInSafeLocation NOT installed: already compiled"
       ]
     },
-    "^ts3fixes: quitsimreset: hook LoadSaveManager[.]SaveGame installed$": {
+    "quitsimreset: save started after a skip": {
       "match": [
-        "ts3fixes: quitsimreset: hook LoadSaveManager.SaveGame installed"
+        "ts3fixes: quitsimreset: save started after a skip, unplaced=3"
       ],
       "noMatch": [
-        "ts3fixes: quitsimreset: hook LoadSaveManager.SaveGame NOT installed: already compiled"
-      ]
-    },
-    "^ts3fixes: quitsimreset: hook LoadSaveManager[.]SaveTravel installed$": {
-      "match": [
-        "ts3fixes: quitsimreset: hook LoadSaveManager.SaveTravel installed"
-      ],
-      "noMatch": [
-        "ts3fixes: quitsimreset: hook LoadSaveManager.SaveTravel NOT installed: already compiled"
+        "ts3fixes: quitsimreset: state=6 sims=12 skipped=3 ms=4 final"
       ]
     },
     "quitsimreset: hook .* NOT installed": {
       "match": [
-        "ts3fixes: quitsimreset: hook LoadSaveManager.SaveTravel NOT installed: already compiled"
+        "ts3fixes: quitsimreset: hook Sim.AttemptToPutInSafeLocation NOT installed: already compiled"
       ],
       "noMatch": [
-        "ts3fixes: quitsimreset: hook LoadSaveManager.SaveTravel installed"
-      ]
-    },
-    "quitsimreset: .*why=noguard": {
-      "match": [
-        "ts3fixes: quitsimreset: state=5 sims=3 skipped=0 ms=1 final why=noguard"
-      ],
-      "noMatch": [
-        "ts3fixes: quitsimreset: state=5 sims=3 skipped=0 ms=1 final why=state"
+        "ts3fixes: quitsimreset: hook Sim.AttemptToPutInSafeLocation installed"
       ]
     }
   },
   "jobs": [
     {
       "id": "quit-reload-join-saveguard-savequit-ea",
-      "note": "[est 12 min] quit-reload-join-saveguard-savequit-ea: EA, save and quit to desktop (state 6), quitsimreset on; the agent resets one Sim in state 6.; save guard build: the three quitsimreset hook lines say installed, no why=noguard",
+      "note": "[est 12 min] quit-reload-join-saveguard-savequit-ea: EA, save and quit to desktop (state 6), quitsimreset on; the agent resets one Sim in state 6.; save guard build: the quitsimreset hook line says installed, no save after a skip",
       "asi": "game-copy/ts3native.asi.quit-reload-join-1229-ea169",
       "iniBase": "game-copy/ts3native.ini.v037-ea-smoke-1228-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.quit-reload-join-1229c-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.quit-reload-join-1229d-ea169",
       "releaseDefaults": true,
       "save": "Baseline-BP-Spring",
       "gameArgs": [
@@ -260,9 +244,7 @@
         "^ts3fixes: quitsimreset: state=6 sims=\\d+ skipped=[1-9]\\d* ms=\\d+( first| final)?$": 1,
         "quit_game reset_sim: state 6 sims [1-9]": 1,
         "quit_game reset_sim: done (True|False)": 1,
-        "^ts3fixes: quitsimreset: hook Sim[.]AttemptToPutInSafeLocation installed$": 1,
-        "^ts3fixes: quitsimreset: hook LoadSaveManager[.]SaveGame installed$": 1,
-        "^ts3fixes: quitsimreset: hook LoadSaveManager[.]SaveTravel installed$": 1
+        "^ts3fixes: quitsimreset: hook Sim[.]AttemptToPutInSafeLocation installed$": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -279,7 +261,7 @@
         "^ts3fixes: settings on: (.*, )?kOverwatchIgnoreSpawnProbes(, |$)": 0,
         "^ts3fixes: settings on: (.*, )?kGhosthomeback(, |$)": 0,
         "quitsimreset: hook .* NOT installed": 0,
-        "quitsimreset: .*why=noguard": 0
+        "quitsimreset: save started after a skip": 0
       },
       "ini": {
         "RouteAsync.LogFallbackCaller": 8,
@@ -299,10 +281,10 @@
     },
     {
       "id": "quit-reload-join-saveguard-load-ea",
-      "note": "[est 6 min] quit-reload-join-saveguard-load-ea: load the save the on arm wrote before its quit.; save guard build: the three quitsimreset hook lines say installed, no why=noguard",
+      "note": "[est 6 min] quit-reload-join-saveguard-load-ea: load the save the on arm wrote before its quit.; save guard build: the quitsimreset hook line says installed, no save after a skip",
       "asi": "game-copy/ts3native.asi.quit-reload-join-1229-ea169",
       "iniBase": "game-copy/ts3native.ini.v037-ea-smoke-1228-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.quit-reload-join-1229c-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.quit-reload-join-1229d-ea169",
       "releaseDefaults": true,
       "save": "QrjGuard1229On",
       "gameArgs": [
@@ -327,9 +309,7 @@
       "logRequire": {
         "^ts3native 0[.]36[.]379-clrel1228 ": 1,
         "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
-        "^ts3fixes: quitsimreset: hook Sim[.]AttemptToPutInSafeLocation installed$": 1,
-        "^ts3fixes: quitsimreset: hook LoadSaveManager[.]SaveGame installed$": 1,
-        "^ts3fixes: quitsimreset: hook LoadSaveManager[.]SaveTravel installed$": 1
+        "^ts3fixes: quitsimreset: hook Sim[.]AttemptToPutInSafeLocation installed$": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -346,7 +326,7 @@
         "^ts3fixes: settings on: (.*, )?kOverwatchIgnoreSpawnProbes(, |$)": 0,
         "^ts3fixes: settings on: (.*, )?kGhosthomeback(, |$)": 0,
         "quitsimreset: hook .* NOT installed": 0,
-        "quitsimreset: .*why=noguard": 0
+        "quitsimreset: save started after a skip": 0
       },
       "ini": {
         "RouteAsync.LogFallbackCaller": 8,
