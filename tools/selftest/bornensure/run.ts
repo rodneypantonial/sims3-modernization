@@ -20,7 +20,8 @@ function cut(f: string, a: string, b: string): string {
 const body = cut('CloudedBorn.cs', '        static int CbStarted(', '        static void CbRunChecks()')
   + '        static readonly Dictionary<ulong, int> sCslNoReader = new Dictionary<ulong, int>();\n'
   + '        class CbCheck { public int LateLooks; }\n        static readonly Dictionary<ulong, CbCheck> sCbJudgeLate = new Dictionary<ulong, CbCheck>();\n        static void CbJudgeLateRun(CbCheck k, Lot lot) { }\n'   // rc1219 C2: the late judge itself is outside the gate block
-  + cut('CloudedBorn.cs', '        // ---- docs/370 sec. 233: the ensure gate', '        // ---- end of the ensure gate ----');
+  + cut('CloudedBorn.cs', '        // ---- docs/370 sec. 233: the ensure gate', '        // ---- end of the ensure gate ----')
+  + cut('CloudedSaveLoad.cs', '        static void CslStageEnsure(', '        static void CslStage()');
 const libs = ['CloudedCore.cs', 'CloudedSaveGuardCore.cs', 'UnloadDesimCore.cs', 'CloudedSpawnGateCore.cs', 'RecloudCore.cs', 'CloudedIdentityCore.cs'].map(f => join(SRC, f));
 
 function run(code: string, tag: string): 'pass' | 'fail' | 'no-compile' {
@@ -51,7 +52,8 @@ need(/bool blind = !spi && k\.Defer && sCslReader == null;/.test(born) && /SgPag
 need(/bool refuse = SgOutRefuse\(ids, ignored, why\);(?:\s+if \(CloudedSaveGuardCore\.GoneTold[^\n]*)?\s+if \(ids != null\) left = ids\.Count;/.test(src('CloudedSaveLoad.cs')), 'the refusal names the lots without scripts');
 need(/ClSavePost\(r, SwMarkFile\(g_swTravel, |const wchar_t\* const done = SwMarkFile\(g_swTravel, g_swNhd\);\s+ClSavePost\(r, done\);/.test(readFileSync(join(ROOT, 'native', 'ts3native', 'savewrite.cpp'), 'utf8')), 'a travel save writes a list without a mark');
 need(born.split('sCbEnsureBase.Clear();').length === 3, 'both world resets clear the re-cloud bases');
-need(/List<ulong> nativeOnly = RcNativeOnly\(id, vector\);\s+int rcEnsure = CbEnsureCount\(nativeOnly\);/.test(src('CloudedRecloud.cs')) && /sl\.FxSlots = fxSlots;[^\n]*[\s\S]{0,200}?try \{ CloudedIc\.PagedExt\(Lo\(id\), Hi\(id\), CloudedCore\.EnsurePack\(CloudedIc\.Expect\(Lo\(id\), Hi\(id\), 5\), rcEnsure\)\); \}[^\n]*\n\s+catch \(Exception x\)[^\n]*\n\s+sCbEnsureBase\[id\] = rcEnsure;/.test(src('CloudedRecloud.cs')), 'the re-cloud page-out records the gate base after its last refusal, before the keep drop');
+need(/List<ulong> nativeOnly = RcNativeOnly\(id, vector\);\s+int rcEnsure = CbEnsureCount\(nativeOnly\);/.test(src('CloudedRecloud.cs')) && /sl\.FxSlots = fxSlots;[^\n]*\s+CbEnsureStore\(id, rcEnsure\);\s+string dropFail = null;/.test(src('CloudedRecloud.cs')), 'the re-cloud keeps its page-out count, before the drop');
+need(born.includes('sCbMarkGate[lot.LotId] = st.Gate;') && src('CloudedHouseboats.cs').includes('sCbMarkGate[id] = r.St.Gate;') && born.includes('sCbMarkGate.Clear();'), 'the marks keep the gate\'s count in the session too');
 // rc1219 C2: the check holds an unbound lot before its replay (in the check loop), and the late judge runs from CbEnsureLate
 need(/if \(lot != null && !k\.Replayed && CloudedCore\.CheckHoldUnbound\(k\.Replayed, k\.Passes, CbEnsureState\(lot, k\.Id, out ens\)\)\) continue;/.test(born), 'the check loop holds an unbound lot before the replay');
 need(/CloudedCore\.JudgeDue\(ready, now, \+\+jk\.LateLooks\)\) \{ sCbJudgeLate\.Remove\(id\); CbJudgeLateRun\(jk, lot\); \}/.test(born), 'CbEnsureLate judges a deferred lot when due');
@@ -66,15 +68,15 @@ if (fails.length) { fails.forEach(f => console.log('FAIL wiring: ' + f)); proces
 const mutants: [string, string, string][] = [
   ['the old code: EA\'s step whatever the state (the reported failure)', 'if (st != CloudedCore.kEnsureReady)', 'if (false)'],
   ['queued start-ups taken for ready', 'int nat, n, vis = CbStarted(lot, id, out nat);\n            ns = 0;', 'int nat, n, vis = CbStarted(lot, id, out nat); vis = nat;\n            ns = 0;'],
-  ['script-less objects not counted', 'if (CbEnsureNoScript(o)) ns++;', 'if (CbEnsureNoScript(o)) { }'],
+  ['script-less objects not counted', 'if (CbEnsureNoScript(o)) ns++;\n            string via;', 'if (CbEnsureNoScript(o)) { }\n            string via;'],
   ['effects hold the lot', 'return !CloudedCore.NativeOnlyOut(kt) && !CbTransientNative(o);', 'return !CbTransientNative(o);'],
   ['transients hold the lot', 'return !CloudedCore.NativeOnlyOut(kt) && !CbTransientNative(o);', 'return !CloudedCore.NativeOnlyOut(kt);'],
   ['a queued start-up counted as script-less', ' || Simulator.GetProxyPreInit(g) != null) return false;', ') return false;'],
-  ['the mark\'s script-less objects ignored', '{ via = "mark"; return mark.Count; }', '{ via = "mark"; return -1; }'],
+  ['the mark\'s script-less objects ignored', '{ via = "mark"; return b; }', '{ via = "mark"; return -1; }'],
   ['no mark allows any', 'via = "none"; return -1;', 'via = "none"; return 99;'],
   ['re-cloud base ignored (AW27: the NPC home held all session)', 'if (sCbEnsureBase.TryGetValue(id, out b)) { via', 'if (sCbEnsureBase.TryGetValue(id, out b) && false) { via'],
   ['re-cloud base allows any', '{ via = "recloud"; return b; }', '{ via = "recloud"; return 99; }'],
-  ['the mark wins over the newer re-cloud base', '            if (sCbEnsureBase.TryGetValue(id, out b)) { via = "recloud"; return b; }\n            if (sCbEnsureList.TryGetValue(id, out b)) { via = "list"; return b; }\n            if (sCbMarkNoScript.TryGetValue(id, out mark) && mark != null) { via = "mark"; return mark.Count; }', '            if (sCbMarkNoScript.TryGetValue(id, out mark) && mark != null) { via = "mark"; return mark.Count; }\n            if (sCbEnsureBase.TryGetValue(id, out b)) { via = "recloud"; return b; }\n            if (sCbEnsureList.TryGetValue(id, out b)) { via = "list"; return b; }'],
+  ['the mark wins over the newer re-cloud base', 'int b;\n', 'int b;\n            if (sCbMarkGate.TryGetValue(id, out b)) { via = "mark"; return b; }\n'],
   ['page-out count by another rule', 'foreach (ulong o in ids) if (CbEnsureNoScript(o)) n++;', 'foreach (ulong o in ids) n++;'],
   ['hold line without its base', ' + " base=" + bse + " via=" + via);', ');'],
   ['not held', '                sCbEnsureHeld[id] = st;\n', ''],
@@ -97,6 +99,12 @@ const mutants: [string, string, string][] = [
   ['pure: over 253 stored', 'noScript > 253', 'noScript > 999'],
   ['pure: old count kept under the new', '(ext & ~kExtEnsureMask) |', 'ext |'],
   ['pure: count stored without the +1', '(uint)(noScript + 1)', '(uint)noScript'],
+  ['a held lot gets a count at a save load', 'if (sCbEnsureHeld.ContainsKey(id)) return;', ''],
+  ['deferred row: every object counted', 'if (CbEnsureNoScript(o)) ns++;\n                CloudedIc', 'ns++;\n                CloudedIc'],
+  ['deferred row: no count staged', 'CloudedIc.DeferStage(6,', 'CloudedIc.DeferStage(1,'],
+  ['a PagedExt throw skips the drop', 'catch (Exception x) { DiagLine("recloud: script-less count', 'catch (InvalidCastException x) { DiagLine("recloud: script-less count'],
+  ['re-cloud count not kept for this session', 'sCbEnsureBase[id] = n;   //', '//'],
+  ['re-cloud row without its count', 'CloudedCore.EnsurePack(CloudedIc.Expect(Lo(id), Hi(id), 5), n)', 'CloudedIc.Expect(Lo(id), Hi(id), 5)'],
   ['pure: unbound is ready', '? kEnsureUnbound : kEnsureReady;', '? kEnsureReady : kEnsureReady;'],
 ];
 if (process.argv.includes('--self-check')) { console.log(`bornensure self-check ok (${mutants.length} mutants listed)`); process.exit(0); }

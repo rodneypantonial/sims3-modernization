@@ -654,7 +654,7 @@ namespace Ts3Fixes
 
         static ulong sCbMarkGuid;   // the game the mark lists below belong to; refreshed at each save
         static ulong CbGameGuid() { try { return LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { return 0; } }
-        static void CbMarkDataClear() { sCbMarkClasses.Clear(); sCbMarkIds.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); CiMarkClear(); }
+        static void CbMarkDataClear() { sCbMarkClasses.Clear(); sCbMarkIds.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); sCbMarkGate.Clear(); CiMarkClear(); }
         static string sCbMarkWorld;   // the world file the mark lists were read from
         // The lists describe the world file's lots, so a new game on the same world keeps them: native keeps its skip list there and no
         // second mark runs. A load of another game's save must not be judged by them, nor another world (a reload of the same game keeps them)
@@ -807,7 +807,7 @@ namespace Ts3Fixes
                             CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " census-count=" + st.Count + " wbd=" + sCbKeepWbd);   // §56.5: no kept count here (census count and cloud list are two object sets); native logs it at the born load
                             CbDiag(CloudedCore.KeepKindLine(lot.LotId, sCbKeepKinds, st.Count - ok, ok));   // docs/990: once per keep row
                         }
-                        sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; sCbMarkIds[lot.LotId] = st.Ids; CiMark(lot.LotId, st.Ids); CbStationsMark(lot); CbMovieSetMark(lot.LotId, st.Ids, st.Classes);
+                        sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; sCbMarkGate[lot.LotId] = st.Gate; sCbMarkIds[lot.LotId] = st.Ids; CiMark(lot.LotId, st.Ids); CbStationsMark(lot); CbMovieSetMark(lot.LotId, st.Ids, st.Classes);
                         CbSpecialMarkKeys(lot.LotId);   // §70.5 the row's adventure keys
                         CbSpecialState(lot, "mark");  
                         added++;
@@ -2416,6 +2416,9 @@ namespace Ts3Fixes
         static int sCbEnsureTick;
         static bool CbEnsureHeld(ulong id) { return sCbEnsureHeld.ContainsKey(id) || sCslNoReader.ContainsKey(id); }
 
+        // the same marks' script-less count by the gate's rule (CbState.Gate: no queued start-ups); NoScript keeps the keys for the diff
+        static readonly Dictionary<ulong, int> sCbMarkGate = new Dictionary<ulong, int>();
+
         // docs/handoff/ensure-unbound-1214: the script-less objects a lot may hold when it comes back. A born row: what its mark read. A lot
         // the re-cloud sent out (an inhabited NPC home has no born row, sec. 216, and leaves by the live re-cloud, sec. 217.5): what its
         // last page-out read by this gate's rule, kept objects included (newer than any mark). -1 = neither, none allowed. Session only.
@@ -2425,11 +2428,19 @@ namespace Ts3Fixes
         static void CbEnsureFromRow(ulong id, uint ext) { int n = CloudedCore.EnsureRead(ext); if (n >= 0) sCbEnsureList[id] = n; else sCbEnsureList.Remove(id); }
         static int CbEnsureBase(ulong id, out string via)
         {
-            int b; List<string> mark;
+            int b;
             if (sCbEnsureBase.TryGetValue(id, out b)) { via = "recloud"; return b; }
             if (sCbEnsureList.TryGetValue(id, out b)) { via = "list"; return b; }
-            if (sCbMarkNoScript.TryGetValue(id, out mark) && mark != null) { via = "mark"; return mark.Count; }
+            if (sCbMarkGate.TryGetValue(id, out b)) { via = "mark"; return b; }
             via = "none"; return -1;
+        }
+
+        // after a re-cloud page-out. Own try: the row is written and the lot still loaded, so a throw must not skip the caller's drop (count = unknown)
+        static void CbEnsureStore(ulong id, int n)
+        {
+            try { CloudedIc.PagedExt(Lo(id), Hi(id), CloudedCore.EnsurePack(CloudedIc.Expect(Lo(id), Hi(id), 5), n)); }   // kept beside the page for a later session
+            catch (Exception x) { DiagLine("recloud: script-less count lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name + " (unknown)"); }
+            sCbEnsureBase[id] = n;   // the row is written from here on: its page-in brings these back without script, as they left
         }
 
         // one entry of a lot's own list the gate counts: no started and no queued script, no effect, no recorded transient

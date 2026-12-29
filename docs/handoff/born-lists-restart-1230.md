@@ -74,3 +74,10 @@ Open:
 - Op 6 contract [verified, code read]: older asi falls to `op != 1 && op != 4` = -3, nothing written; older package never calls it, staged ext stays 0 = unknown.
 - Test results: see the commit body / agent report.
 - Open: check B (skip-list reuse with other mods/packs, not looked at); replace the injected-ext BornEnsureTest case (~168); test "held lot stays unknown" and "PagedExt throw leaves no row beside a loaded lot"; run all mutants incl. the three older ClExtDeferred lines; Steam build.
+
+## Known limit (decided 2026-12-30, no guard built)
+The stored script-less count is reused in later sessions without comparing mods or packs. If the old count is higher than the real one for the new content, a truly lost script can stay hidden and EA's step can then make a second mailbox or trash can. A digest guard is not built: it would make the counts unknown, and hold lots, after every package change, which is far more common. Verified by code read, not measured.
+
+## 2026-12-30 (finish agent)
+- The session-only `mark` base now uses the gate's count (`sCbMarkGate`, set by the born and houseboat marks), like the stored count; `sCbMarkNoScript` keeps the keys for the diff.
+- The re-cloud's store moved into `CbEnsureStore` (same try, same order) so bornensure runs it; the injected-ext case now goes through `CslStageEnsure`; added: held lot stays unknown, PagedExt throw.
