@@ -1,5 +1,5 @@
 {
-  "note": "hhnull-early-1230: null member entries are removed at ObjectGroupsPostLoad, before NRaas's world-loaded handlers. Smoke, then the recorded null-member save reloaded WITH NRaas (errortrap + overwatch), script errors 0. The old build failed this arm in hhcleanup-keep rerun2 (4 NRaas NREs), so no old-build job. NOT RUN.",
+  "note": "hhnull-early-1230: null member entries are removed at ObjectGroupsPostLoad, before NRaas's world-loaded handlers. Smoke, then the recorded null-member save reloaded WITH NRaas (Overwatch; ErrorTrap is in a disabled mods folder), its assembly required in the log, script errors 0. The old build failed this arm in hhcleanup-keep rerun2 (4 NRaas NREs), so no old-build job. NOT RUN.",
   "independentJobs": false,
   "gateBranch": "bugfix/hhnull-early-1230",
   "agentPackage": "game-copy/ts3agent.package.hhcleanup-keep2-1229-ea169",
@@ -49,6 +49,14 @@
       ],
       "noMatch": [
         "hhcleanup: at cleanup saveId=yes played=known n=1"
+      ]
+    },
+    "^ts3fixes: script assemblies \\(\\d+\\): .*\\bNRaasOverwatch\\b": {
+      "match": [
+        "ts3fixes: script assemblies (2): NRaasOverwatch, Sims3GameplaySystems"
+      ],
+      "noMatch": [
+        "ts3fixes: script assemblies (1): NRaasErrorTrap"
       ]
     },
     "removed null member entries \\(\\d+, at post-load\\)": {
@@ -107,7 +115,8 @@
       "scriptErrorsMax": 0,
       "logRequire": {
         "^ts3native 0\\.36\\.379-clrel1228 ": 1,
-        "removed null member entries \\(\\d+, at post-load\\)": 1
+        "removed null member entries \\(\\d+, at post-load\\)": 1,
+        "^ts3fixes: script assemblies \\(\\d+\\): .*\\bNRaasOverwatch\\b": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,

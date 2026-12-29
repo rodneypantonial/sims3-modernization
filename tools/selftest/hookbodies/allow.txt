@@ -569,5 +569,9 @@ BuRouteHook.UseStart#locals@v0.3.7  released frame is refused at save while it h
 BuRouteHook.UnStart#locals@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
 BuRouteHook.UnEnd#locals@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
 # bugfix/hhcleanup-keep-1229, unchanged by hhnull-early (reviewed 2026-12-30):
-BHhCleanupHook.CleanupHook  replaces Household.Cleanup, reached through Household.FixHouseholdsInWorld during world load only; no save is written while a world loads, so no save holds this frame [inferred]
-BHhCleanupHook.CleanupHook#locals  as BHhCleanupHook.CleanupHook: no save holds this frame, so the other local types are never restored [inferred]
+BHhCleanupHook.CleanupHook@v0.3.5  replaces Household.Cleanup, reached through Household.FixHouseholdsInWorld, which InWorldState.Startup calls by reflection (PostWorldInitializers) during world load only; no save is written while a world loads, so no save holds this frame [inferred]
+BHhCleanupHook.CleanupHook#locals@v0.3.5  as BHhCleanupHook.CleanupHook (caller InWorldState.Startup, PostWorldInitializers): no save holds this frame, so the other local types are never restored [inferred]
+BHhCleanupHook.CleanupHook@v0.3.6  replaces Household.Cleanup, reached through Household.FixHouseholdsInWorld, which InWorldState.Startup calls by reflection (PostWorldInitializers) during world load only; no save is written while a world loads, so no save holds this frame [inferred]
+BHhCleanupHook.CleanupHook#locals@v0.3.6  as BHhCleanupHook.CleanupHook (caller InWorldState.Startup, PostWorldInitializers): no save holds this frame, so the other local types are never restored [inferred]
+BHhCleanupHook.CleanupHook@v0.3.7  replaces Household.Cleanup, reached through Household.FixHouseholdsInWorld, which InWorldState.Startup calls by reflection (PostWorldInitializers) during world load only; no save is written while a world loads, so no save holds this frame [inferred]
+BHhCleanupHook.CleanupHook#locals@v0.3.7  as BHhCleanupHook.CleanupHook (caller InWorldState.Startup, PostWorldInitializers): no save holds this frame, so the other local types are never restored [inferred]
