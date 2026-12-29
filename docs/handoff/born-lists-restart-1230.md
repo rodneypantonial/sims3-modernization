@@ -24,3 +24,23 @@ EnsureBits / EnsureBaseOfExt (CloudedCore.cs); written at mark (born, houseboat)
 ## Not covered
 - Rows written by older builds stay unknown (held as before) until re-marked or re-clouded.
 - Save-load deferred rows: native zeroes `ext` (clouded.cpp:2088) and staged rows write 0 (~4798); those lots still fall back to memory / none. Needs a native change.
+
+## STOP 2026-12-30: ext bits 23-30 are NOT free [verified, code read]
+**Do not build, fold or queue 6b06ac4341.** Its code is left in place unchanged; it was never compiled.
+
+Bits 23-30 are bits 15-22 of the lever 3c pick cost on future-world rows (`kRowCwt` set):
+- Layout: `native/ts3native/clouded.cpp:135-142` (`CL_EXT_COST = 0x7FFFFF00`, bits 8-30), disjointness test `clouded-test.h:2320`; managed `CloudedWorldTypesCore.cs:63`.
+- Writer: `CloudedWorldTypesCore.cs:68` (`cost << 8`), from `CloudedWorldTypes.cs:264-270` with `cost = lot.Cost` (:254). A cost of 32768 or more sets bit 23 or higher.
+- Reader: `CloudedWorldTypesCore.cs:71` `RowCost`, served to EA's pick at `CloudedWorldTypes.cs:441`.
+
+So the WIP (a) ORs the count into the cost at `CloudedBorn.cs:796`, `CloudedHouseboats.cs:365`, `CloudedRecloud.cs:2044` (wrong lot cost), and (b) reads cost bits as a count at `CloudedBorn.cs` `CbEnsureFromRow`, which can LOOSEN the ensure gate.
+The whole word is otherwise used too: 0-3 unit, 4-7 lever 3c, 8-30 cost, 31 adventure keys. The flags word has no free bit either (bit 23 is `CL_PAGED`).
+
+Other ext users (none reads 23-30 except `RowCost`): `CloudedHouseboatsCore.cs:13` (unit), `CloudedCore.cs:235` (bit 31), `:299-300` (penthouse bit 8), `CloudedTimeStatueCore.cs:24-25` (bits 5, 8-12). Native copies or prints the whole word (`clouded.cpp:320, 349, 1616, 3963, 3973, 4004, 4014, 4178, 4190`) and zeroes it at `:2088` (save-load deferred) and `:4798` (staged).
+
+### Options (needs a decision; none started)
+1. Same word, bits 23-30 only on rows WITHOUT `kRowCwt`: write and read nothing when `ext & 0x10`. No native or file-format change for this; future-world rows with the lever stay unknown (held as today). No reader uses 23-30 on such rows; older builds left 0 there = unknown. Recommended.
+2. A new manifest/skip-list column: covers every row, but changes the file format and needs native work.
+
+### Native deferred lots (question 2), not changed
+`:2088` and `:4798` would have to keep the count bits instead of writing 0 (under option 1: keep them only when `kRowCwt` is clear). Whether the deferred row's source still holds them, and the file-format effect, were not checked.
