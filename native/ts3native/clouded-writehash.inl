@@ -8,15 +8,24 @@ enum { kRwhFmtNone = 0, kRwhFmtString = 1, kRwhFmtChecked = 2 };  // anything el
 enum { kRwhOk = 0, kRwhFormatter = 1, kRwhType = 2, kRwhUnreadable = 3, kRwhTooBig = 4 };
 static const unsigned kRwhMaxArrays = 1024, kRwhMaxBytes = 16u << 20, kRwhMaxInstance = 1u << 20;
 struct ClRwhOut { ClRwhU64 hash; unsigned bytes; int status; int arrlen; };  // arrlen: the record itself read as an array, else -1
-struct ClRwhPages { uintptr_t lo, hi; };  // last readable region seen, so the array test raises no first-chance faults
+// Readable regions seen, one cache per hashing thread and per call: VirtualQuery costs as much as the pages left in the region
+// (about 1 ms in a 256 MB one, measured offline), so each region is asked from its allocation base and only once.
+static const unsigned kRwhRegions = 64;
+struct ClRwhPages { uintptr_t lo[kRwhRegions], hi[kRwhRegions]; unsigned next; };
 
+static bool ClRwhCommitted(const MEMORY_BASIC_INFORMATION& m) { return m.State == MEM_COMMIT && !(m.Protect & (PAGE_NOACCESS | PAGE_GUARD)); }
 static bool ClRwhReadable(ClRwhPages& c, const void* p, size_t n) {
     const uintptr_t a = (uintptr_t)p;
-    if (a >= c.lo && a + n <= c.hi) return true;
-    MEMORY_BASIC_INFORMATION m;
-    if (!VirtualQuery(p, &m, sizeof(m)) || m.State != MEM_COMMIT || (m.Protect & (PAGE_NOACCESS | PAGE_GUARD))) return false;
-    c.lo = (uintptr_t)m.BaseAddress, c.hi = c.lo + m.RegionSize;
-    return a + n <= c.hi;
+    for (unsigned i = 0; i < kRwhRegions; i++)
+        if (a >= c.lo[i] && a + n <= c.hi[i]) return true;
+    MEMORY_BASIC_INFORMATION m, b;
+    if (!VirtualQuery(p, &m, sizeof(m)) || !ClRwhCommitted(m)) return false;
+    if (m.AllocationBase != m.BaseAddress && VirtualQuery(m.AllocationBase, &b, sizeof(b)) && ClRwhCommitted(b) &&
+        (uintptr_t)b.BaseAddress + b.RegionSize >= (uintptr_t)m.BaseAddress + m.RegionSize)
+        m = b;
+    const unsigned i = c.next++ % kRwhRegions;
+    c.lo[i] = (uintptr_t)m.BaseAddress, c.hi[i] = c.lo[i] + m.RegionSize;
+    return a + n <= c.hi[i];
 }
 // Exact end of the GC block around p (set by the asi; NULL in a test without it): bytes from p to the end, 0 = no GC block.
 static unsigned (*g_clRwhRoom)(const void*) = NULL;
@@ -41,8 +50,7 @@ static ClRwhU64 ClRwhMix(ClRwhU64 h, const u8* p, unsigned n) {
     for (; n; n--, p++) h = (h ^ *p) * 0x100000001B3ull;
     return h;
 }
-static int ClRwhHashBody(const u8* obj, int fmt, ClRwhOut& o) {
-    ClRwhPages pages = {0, 0};
+static int ClRwhHashBody(const u8* obj, int fmt, ClRwhOut& o, ClRwhPages& pages) {
     const u8* seen[kRwhMaxArrays];
     unsigned count = 0, next = 0;
     if (fmt < kRwhFmtNone || fmt > kRwhFmtChecked) return kRwhFormatter;
@@ -94,10 +102,10 @@ static int ClRwhHashBody(const u8* obj, int fmt, ClRwhOut& o) {
     }
     return kRwhOk;
 }
-static void ClRwhHashOne(const u8* obj, int fmt, ClRwhOut& o) {
+static void ClRwhHashOne(const u8* obj, int fmt, ClRwhOut& o, ClRwhPages& pages) {
     o.hash = 0xCBF29CE484222325ull, o.bytes = 0, o.arrlen = -1;
     __try {
-        o.status = ClRwhHashBody(obj, fmt, o);
+        o.status = ClRwhHashBody(obj, fmt, o, pages);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         o.status = kRwhUnreadable;
     }
@@ -122,7 +130,8 @@ static void ClRwhTypeName(const u8* obj, char* out, size_t cap) {
 struct ClRwhJob { const u8* const* objs; const int* fmts; ClRwhOut* out; long n; volatile long next; };
 static DWORD WINAPI ClRwhWorker(void* p) {
     ClRwhJob& j = *(ClRwhJob*)p;
-    for (long i; (i = InterlockedIncrement(&j.next) - 1) < j.n;) ClRwhHashOne(j.objs[i], j.fmts[i], j.out[i]);
+    ClRwhPages pages = {};
+    for (long i; (i = InterlockedIncrement(&j.next) - 1) < j.n;) ClRwhHashOne(j.objs[i], j.fmts[i], j.out[i], pages);
     return 0;
 }
 static void ClRwhHashAll(const u8* const* objs, const int* fmts, int n, ClRwhOut* out, int threads) {

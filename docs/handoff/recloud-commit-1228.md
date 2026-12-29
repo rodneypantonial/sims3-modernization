@@ -147,3 +147,11 @@ Next (both repros, `recloud-commit-sizes-smoke-sv` and `-sv`), not done:
 - Next: run tools/harness/queues/recloud-commit-sizes-rerun2-1230-ea.json (release pins, stamp off, about 30 min, quiet machine). Not run.
 - clouded-writehash.inl pre-filter: not compiled, not tested. Build the asi and run the writehash native test before any stamp arm.
 - Untracked scratch build-steam167-recloud-commit-edit.mjs in the worktree can be deleted.
+
+## 2026-12-30: walk cost measured offline, region cache (not built, queues not prepared)
+- The VirtualQuery cost grows with the pages left in the region. Fake heap, 256 MB committed, 2000 records, 14000 words: code before 10bcfe729 11.3 s, with the 10bcfe729 pre-filter alone 11.7 s (first timing run, cold: 19.6 against 17.0 s), with the region cache 5-7 ms; same hashes [measured offline]. That this is the in-game 4-5 s stays [inferred].
+- Pre-filter safety [verified, code]: it reads only the GC tables inside `__try`; every read of the word itself still follows `ClRwhReadable`. A real array base always has room >= 16, so no real array is skipped.
+- Shipped settings never reach the walk: `RecHash` is called only from `CiWalk.Hash` (CloudedIdentity.cs:578), behind `Stamped` and the stamp switches (CloudedIdentity.cs:541, 562; both default false, Instantiator.cs:1311-1312).
+- Checked: native `selftest --clouded` PASS (new TestClRwh). Not run: full native selftest, selftest-all.
+- Next: bump TS3NATIVE_VERSION (rcm1230); build and register EA and Steam asi; new queue recloud-commit-stamp-1230-ea.json (smoke, shadow, new-1, new-2 from rerun1-1229, new asi, run after rerun2); in rerun2 add logRequire for `recloud-seed: lot=<lot> ... objs=` per lot and forbid `settings on: ... kCloudedRecloudStamp`; dry runs, test-audit gate mode, PLAN.md, fix-ledger row, docs/12391 pre-mortem and static review, preconditions rows.
+- Untracked scratch left (a hook refused deleting): build-steam167-recloud-commit-edit.mjs, recloud-commit-{old.inl,time.cpp,time.cmd,unit.cpp,selftest.cmd,selftest.log}, recloud-commit-out/.

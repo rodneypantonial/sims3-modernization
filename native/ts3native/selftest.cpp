@@ -13627,6 +13627,7 @@ static void TestP5() {
 #include "unseenanim-test.h"  // TestUnseenAnim ([UnseenAnim], docs/144 §3.4)
 #include "stallwatch-test.h"  // TestStallWatch ([StallWatch], docs/67 §25)
 #include "clouded-sliced-test.h"  // TestClSliced (docs/384 §13 fiber core, docs/370 §113 stubs), run by TestClouded
+#include "clouded-writehash-test.h"  // TestClRwh (docs/12391), run by TestClouded
 #include "clouded-test.h"  // TestClouded ([Clouded] Born, docs/370 P2)
 #include "modtime-test.h"  // TestModTime ([Diag] ModTime, docs/298)
 #include "watergrid-test.h"  // TestWaterGrid ([WaterGrid] Prof, docs/100 §13)

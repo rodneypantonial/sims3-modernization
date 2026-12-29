@@ -1734,6 +1734,7 @@ static void TestClPageCopyMore() {
     printf("clouded page copy more ok\n");
 }
 static void TestClouded() {
+    TestClRwh();
     TestClSource();
     TestClSliced();  // docs/384 §13, docs/370 §113
     {  // a temp page not read back is a retry, not a bad package
