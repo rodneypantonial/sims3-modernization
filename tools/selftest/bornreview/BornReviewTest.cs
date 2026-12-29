@@ -1,0 +1,121 @@
+// Model world for the functions run.ts cuts out of the mod sources.
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using Sims3.SimIFace;
+
+namespace Sims3.SimIFace
+{
+    public class ResetException : Exception { }
+    public struct ObjectGuid { public ulong Value; public ObjectGuid(ulong v) { Value = v; } }
+    public struct AlarmHandle
+    {
+        public int V; public static readonly AlarmHandle kInvalidHandle = new AlarmHandle();
+        public static bool operator ==(AlarmHandle a, AlarmHandle b) { return a.V == b.V; }
+        public static bool operator !=(AlarmHandle a, AlarmHandle b) { return a.V != b.V; }
+        public override bool Equals(object o) { return false; } public override int GetHashCode() { return V; }
+    }
+}
+
+namespace Sims3.Gameplay { static class Queries { public static T[] GetObjects<T>() { return new T[0]; } } }
+
+namespace Ts3Fixes
+{
+    class Inventory { public bool IsEmpty = true; }
+    class GameObject
+    {
+        public static Dictionary<ulong, GameObject> All = new Dictionary<ulong, GameObject>();
+        public static T GetObject<T>(ObjectGuid g) where T : class { GameObject o; All.TryGetValue(g.Value, out o); return o as T; }
+        public ObjectGuid ObjectId; public bool HasBeenDestroyed, InInventory; public Lot LotCurrent; public List<object> ActorsUsingMe; public Inventory Inventory;
+        public void Destroy() { HasBeenDestroyed = true; }
+    }
+    class Lot { public object Household; public List<GameObject> Objects = new List<GameObject>(); public List<T> GetObjects<T>() { return (List<T>)(object)Objects; } }
+    static class LotManager { public delegate bool LotPredicate(Lot l); public static Lot GetLot(ulong id) { return null; } }
+    static class LoadSaveManager { public static ulong Game; public static ulong GetCurrentGameGuid() { return Game; } }
+    static class CloudedIc
+    {
+        public static List<ulong> Lots = new List<ulong>(); public static List<ulong[]> Pairs = new List<ulong[]>();
+        public static int Count() { return Lots.Count; } public static ulong Id(int i) { return Lots[i]; }
+        public static uint Expect(uint lo, uint hi, int op) { return 0; }
+        public static int ScriptPairs() { return Pairs.Count; } public static uint ScriptPair(int i, int c) { return (uint)Pairs[i][c]; }
+    }
+    static class CloudedHouseboatsCore { public static int UnitOf(uint v) { return 0; } }
+    static class CloudedIdentityCore
+    {
+        public static string BornHold(bool held, bool live) { return null; }
+        public static bool ScriptBind(bool held, bool refill, bool paged) { return held; }
+    }
+    static class Simulator
+    {
+        public static Exception DestroyThrows, AddThrows;
+        public static void DestroyObject(ObjectGuid g) { if (DestroyThrows != null) throw DestroyThrows; }
+        public static ObjectGuid AddObjectPostLoad(GameObject logic, ObjectGuid id) { if (AddThrows != null) throw AddThrows; return id; }
+    }
+    class AlarmManager { public static AlarmManager Global = new AlarmManager(); public void RemoveAlarm(AlarmHandle a) { } }
+    class SimDescription { public ulong SimDescriptionId; }
+    class Urnstone : GameObject { public SimDescription DeadSimsDescription; public AlarmHandle mGhostAlarm; }
+    class Group { public void DetachObject(object o) { } }
+    class BuPark { public ulong Guid; public Urnstone Logic; public Group Group; public SimDescription Desc; public bool Served, HadAlarm; }
+    class WorldBuilderDeathComponent { public ObjectGuid ClaimedGrave; }
+    class Sim { public WorldBuilderDeathComponent WorldBuilderDeath; }
+
+    public static partial class Fixes
+    {
+        // twins
+        static readonly Dictionary<ulong, Dictionary<ulong, bool>> sCbKeepLive = new Dictionary<ulong, Dictionary<ulong, bool>>();
+        static readonly Dictionary<ulong, bool> sCiTwinDropped = new Dictionary<ulong, bool>();
+        static int sCbKeepTwinDrops, sGated;
+        static int CbSpotPair(List<GameObject> w, List<ulong> lotIds, ulong[] pair) { pair[0] = 2; return 1; }
+        static void CbDestroyGated(GameObject g) { sGated++; g.HasBeenDestroyed = true; }
+        static string CbKeyOf(ulong o) { return ""; }
+        static void CbDiag(string s) { } static void DiagLine(string s) { } static void ShortcutLog(string s) { }
+        // mark lists
+        static readonly List<int> sCbMarkClasses = new List<int>(), sCbMarkIds = new List<int>(), sCbMarkLv = new List<int>(), sCbMarkOut = new List<int>(), sCbMarkNoScript = new List<int>();
+        static void CiMarkClear() { } static void FpClear() { }
+        // page all
+        static int sCbEpoch; static List<ulong> sPaged = new List<ulong>(); static Exception sPageThrows; static readonly int[] sCounters = new int[6008];
+        static int CbCount() { return CloudedIc.Lots.Count; }
+        static uint Lo(ulong v) { return (uint)v; } static uint Hi(ulong v) { return (uint)(v >> 32); }
+        static bool CbBackedOff(ulong id) { return false; } static int CbIndex(ulong id) { return 0; }
+        static bool CbPageIn(ulong id, string why) { if (id == 1 && sPageThrows != null) throw sPageThrows; sPaged.Add(id); return true; }
+        static int[] PatchCounters() { return sCounters; }
+        // urns
+        static readonly Dictionary<ulong, SimDescription> sCiHeld = new Dictionary<ulong, SimDescription>();
+        static readonly Dictionary<ulong, BuPark> sBuParked = new Dictionary<ulong, BuPark>();
+        static int sBuDup, sBuFail, sBuPark;
+        static readonly FieldInfo sCiGhostAlarm = typeof(Urnstone).GetField("mGhostAlarm");
+        // script binds
+        static readonly Dictionary<int, GameObject> sBsHeld = new Dictionary<int, GameObject>();
+        static readonly Dictionary<object, List<object>> sBsAlarms = new Dictionary<object, List<object>>();
+        static readonly Dictionary<object, ulong> sBsServed = new Dictionary<object, ulong>();
+        static readonly List<ulong> sBsBound = new List<ulong>();
+        static readonly MethodInfo sBsAddM = null;
+        static int sBsFail, sBsAlarmBack;
+        static bool BsOn() { return true; }
+
+        static int sBad;
+        static void Check(bool ok, string what) { if (!ok) { Console.WriteLine("FAIL " + what); sBad++; } }
+        static bool Resets(Action a) { try { a(); } catch (ResetException) { return true; } return false; }
+
+        static GameObject Twin(out Lot lot)
+        {
+            lot = new Lot(); sCiTwinDropped.Clear(); sGated = 0; GameObject.All.Clear();
+            GameObject kept = new GameObject(), tw = new GameObject(); kept.ObjectId = new ObjectGuid(1); tw.ObjectId = new ObjectGuid(2);
+            kept.LotCurrent = tw.LotCurrent = lot; GameObject.All[1] = kept; GameObject.All[2] = tw;
+            sCbKeepLive[7] = new Dictionary<ulong, bool>(); sCbKeepLive[7][1] = true;
+            return tw;
+        }
+
+        public static int Main()
+        {
+            CloudedIc.Pairs.Add(new ulong[] { 9, 0, 0 }); GameObject.All.Clear(); sBsHeld[0] = new GameObject();
+            Simulator.AddThrows = new InvalidOperationException(); BsBind(7);
+            Check(sBsHeld.ContainsKey(0), "a failed bind stays held");
+            Simulator.AddThrows = new ResetException(); Check(Resets(delegate { BsBind(7); }) && sBsHeld.ContainsKey(0), "a reset goes through the bind");
+            Simulator.AddThrows = null; BsBind(7);
+            Check(!sBsHeld.ContainsKey(0) && sBsBound.Count == 1, "the next page-in binds it");
+
+            return sBad == 0 ? 0 : 1;
+        }
+    }
+}
