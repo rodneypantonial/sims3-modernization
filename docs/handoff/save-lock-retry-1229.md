@@ -44,3 +44,15 @@ g_clKeepAll on an unreadable list. Kept: the held-wait window cap (10 x 25 ms pe
    call CloudedIc.Carry(32,0,0) every 2 s and at save start; on r != -3 run CiResWorld(r > 0), CbAdvKeysLoad(r), tell once.
 6. Full build.cmd (Steam), EA (build-retail.cmd via C:\ts3wt\save-lock-retry-1229-build.ps1), ts3fixes; builds.json; PLAN.
 7. Damaged list: that save never re-clouds again (by the rule).
+
+## WIP after debacad65: points 1 and 2 written, selftest FAILS (4 checks, selftest.exe --clouded)
+- Code: ClStaleLost (clouded-stale.inl). No list, or only later clocks have one, and a lot short of its page (same game and
+  world, page clock and write time not after the save): -3, no list owed, nothing loaded, written over or pruned.
+- Test b FAILS: at the new fresh-unnamed-page prune g_clKeepAll is 1 although quit() reset it, so the second load set it
+  (or the first prune did). Who sets it is not found.
+- Test f1 FAILS: k 0 load returns 0, not -3. Not diagnosed. Check first: the blocking directory born.*.pending.tmp is still
+  there at the load, and ClPruneRun may bail inside ClStaleScan (ClNamedRows), so nothing is scanned. If so, RemoveDirectoryW
+  before quit(), and consider the same bail in game (one unparsable born.* list stops the whole page scan).
+- Points 3 (newline in v0.3.7 writers), 4 (cut at a line end), 5 (hold time: 297-344 ms, where it runs), 6 (builds) not done.
+- Note: selftest prints are buffered; DBG lines cannot be matched to test cases without a marker of their own.
+

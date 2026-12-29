@@ -3480,6 +3480,9 @@ static int ClOpenImpl() {
     if (owed) any = exact = true;
     if (!any) {
         ClStaleScan(dir, 0, saveT, true);
+        // the first list write failed: a lot is empty behind a page of this game. No list proves which save the page is of
+        // mutant: ["a first list that was never written loses its lots silently", "if (ClStaleLost(saveT)) return", "if (false) return"]
+        if (ClStaleLost(saveT)) return g_clOwed = g_clKeepAll = true, g_clOwedList = 0, -3;
         DWORD err = 0;
         if (!ClLedger(false, &err)) return g_clSetN;  // never had born lots, or their list was never written: the scan's rows
         if (err) Log("clouded: born pages-missing: ledger not readable (error %lu) and the manifest folder is empty: lots of this save may be missing", err);
@@ -3506,6 +3509,7 @@ static int ClOpenImpl() {
         // mutant: ["a list that cannot be opened counts as no lots", "if (use && k < 0)", "if (false)"]
         if (use && k < 0) return g_clOwed = g_clKeepAll = true, g_clOwedList = use, -3;
         ClStaleScan(dir, 0, saveT, true);
+        if (!use && ClStaleLost(saveT)) return g_clOwed = g_clKeepAll = true, g_clOwedList = 0, -3;  // only later clocks have a list
         return -2;
     }
     bool born = false;  // paged rows read their page files: the world file's plan matters only when a born row is listed

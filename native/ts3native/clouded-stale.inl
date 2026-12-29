@@ -166,6 +166,18 @@ static void ClStaleApply(const wchar_t* dir, ClStaleLot& s) {  // restore, keep 
     }
     if (s.found) Log("clouded: stale list: lot=0x%016I64X gen=%lu %s (objects=%d)", s.id, s.gen, s.found == 1 ? "restored from its page" : s.found == 3 ? "restored from an older page, the newest is damaged" : "page kept, not restored", c);
 }
+// with no list: does a lot of this load stand short behind a page this save could own? Never loaded (another branch of the game
+// may have written it), only owed. A page of a later clock, a later write or another game or world is not this save's
+static bool ClStaleLost(ULONGLONG saveT) {
+    for (int i = 0; i < g_clStaleN; i++) {
+        const ClStaleLot& s = g_clStale[i];
+        if (s.damaged || !s.gen || (saveT && s.t > saveT) || ClFind(g_clSet, g_clSetN, s.id) >= 0) continue;
+        const int c = g_clStaleObjs(s.id);
+        // mutant: ["a later clock's page is owed", "s.h.simTicks <= g_clTicks && ", ""]
+        if (s.wait ? c == 0 : s.h.gameGuid == g_clGuid && s.h.simTicks <= g_clTicks && c >= 0 && (DWORD)c < s.h.objectCount) return true;
+    }
+    return false;
+}
 // listT: write time of the list read (0 = none); saveT: of the loaded save (0 = not known); stale: the list may not be this save's
 static void ClStaleScan(const wchar_t* dir, ULONGLONG listT, ULONGLONG saveT, bool stale) {
     g_clStaleN = 0, g_clStaleList = listT, g_clStaleSave = saveT, g_clStaleAll = stale, g_clStaleWait = 250;

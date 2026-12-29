@@ -480,8 +480,18 @@ static void TestClPend() {
         CK("b", load() == 1 && has(L2) && g_clSet[0].gen == 3);
         ClPruneRun(dir, g_clSet, g_clSetN, true, &hash);
         CK("b", there(p3) && rows(txt) == 1 && id == L2);
-        // OPEN: a page nobody names is not deleted by this prune either, so "p3 is there" does not show what kept it
-        printf("clouded-test lost-lots OPEN b: unnamed page %s\n", there(p9) ? "kept" : "pruned");
+        // the list alone protects p3: no live rows, no .keep mark, another list present that does not name it. The load's scan
+        // marked p9 (.keep), so a fresh unnamed page shows that this prune does delete
+        {
+            wchar_t k3[MAX_PATH], p4[MAX_PATH];
+            _snwprintf_s(k3, MAX_PATH, _TRUNCATE, L"%s.keep", p3);
+            ClPageName(pn, 64, L1, 7), _snwprintf_s(p4, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, pn);
+            manifest(t78, L1, 0x78), DeleteFileW(k3), assert(ClWriteAll(p4, "p", 1));
+            ClPruneRun(dir, NULL, 0, true, &hash);
+            CK("b", !there(p4) && there(p3) && !there(k3));
+            DeleteFileW(txt), ClPruneRun(dir, NULL, 0, true, &hash);
+            CK("b", !there(p3));
+        }
 
         // c) an older save loaded while a newer list is there: its own list held, then not there at all
         start(), manifest(txt, L2, 0x77), manifest(t78, L1, 0x78);
@@ -548,29 +558,35 @@ static void TestClPend() {
         }
 #endif
 
-        // f1) no list yet and it cannot be written: the save goes through, says so, and the page brings the paged lot back
-        start(), DeleteFileW(lf), assert(CreateDirectoryW(block, NULL));
-        {
-            ClPageHdr ph = {};
-            ph.lotId = L2, ph.generation = 3, ph.worldHash = ClWorldHash(), ph.gameGuid = g_clGuid, ph.simTicks = g_clTicks, ph.linkStamp = ClStamp();
-            ph.pkgLength = 1, ph.pkgCrc = ClCrc32((const u8*)"p", 1), ph.objectCount = 5, ph.censusHash = 9;
-            ClHdrSeal(&ph);
-            assert(ClWriteAll(p3, "p", 1) && ClWriteAll(h3, &ph, sizeof ph));
-        }
-        lots(1), g_clSet[0].id = L2, g_clSet[0].flags = CL_PAGED, g_clSet[0].gen = 3, g_clSet[0].count = 5;
-        CK("f1", save(0) == 0 && !there(txt) && ClCarryImpl(16, 0) == -2 && there(p3));
-        quit();
+        // f1) no list yet and it cannot be written: the save goes through and says so; the next load owes the lot (-3), writes
+        // nothing over, prunes nothing. A page of another game, a later clock or a later write is not this save's
         {
             int (*const was)(ClU64) = g_clStaleObjs;
             g_clStaleObjs = [](ClU64) { return 0; };
-            age(p3, 11), age(nhd, 12), wcscpy_s(g_clOpenNhd, nhd);
-            const int r = load();
-            // OPEN (not asserted): the page scan did not bring the lot back here; cause not looked at
-            printf("clouded-test lost-lots OPEN f1: load %d, lot %d, page %d\n", r, has(L2), there(p3));
-            CK("f1", there(p3));
+            for (int k = 0; k < 4; k++) {  // 0 this save's page, 1 another game, 2 a later clock, 3 written after the save
+                start(), DeleteFileW(lf), assert(CreateDirectoryW(block, NULL));
+                ClPageHdr ph = {};
+                ph.lotId = L2, ph.generation = 3, ph.worldHash = ClWorldHash(), ph.gameGuid = g_clGuid + (k == 1), ph.simTicks = g_clTicks + (k == 2), ph.linkStamp = ClStamp();
+                ph.pkgLength = 1, ph.pkgCrc = ClCrc32((const u8*)"p", 1), ph.objectCount = 5, ph.censusHash = 9;
+                ClHdrSeal(&ph);
+                assert(ClWriteAll(p3, "p", 1) && ClWriteAll(h3, &ph, sizeof ph));
+                lots(1), g_clSet[0].id = L2, g_clSet[0].flags = CL_PAGED, g_clSet[0].gen = 3, g_clSet[0].count = 5;
+                CK("f1", save(0) == 0 && !there(txt) && ClCarryImpl(16, 0) == -2 && there(p3));
+                quit();
+                age(p3, k == 3 ? 13 : 11), age(nhd, 12), wcscpy_s(g_clOpenNhd, nhd);
+                const int r = load();
+                if (!has(L2) && (k ? r != -3 : r == -3)) {
+                } else printf("clouded-test lost-lots f1 k %d load %d\n", k, r), CK("f1", false);
+                if (!k) {
+                    CK("f1", save(0) == 0 && !there(txt) && there(p3));
+                    ClPruneRun(dir, g_clSet, g_clSetN, true, &hash);
+                    quit(), wcscpy_s(g_clOpenNhd, nhd);
+                    CK("f1", there(p3) && load() == -3);
+                }
+                RemoveDirectoryW(block);
+            }
             g_clStaleObjs = was;
         }
-        RemoveDirectoryW(block);
 
         // f2) a .pending that can be neither read nor renamed: -3, kept, taken by the next load
         start(), manifest(pend, L2, 0x77), age(pend, 10), age(nhd, 11);
