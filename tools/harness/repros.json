@@ -6419,7 +6419,8 @@
         "cmd": "load_save",
         "args": {
           "file": "Baseline-IP.sims3",
-          "reload": true
+          "reload": true,
+          "inWorld": true
         },
         "waitS": 10,
         "until": {
@@ -6587,7 +6588,8 @@
         "cmd": "load_save",
         "args": {
           "file": "Baseline-SV.sims3",
-          "reload": true
+          "reload": true,
+          "inWorld": true
         },
         "waitS": 10,
         "until": {
@@ -28467,7 +28469,8 @@
         "cmd": "load_save",
         "args": {
           "file": "Baseline-BP-Spring.sims3",
-          "reload": true
+          "reload": true,
+          "inWorld": true
         },
         "waitS": 10,
         "until": {
@@ -28507,7 +28510,8 @@
         "cmd": "load_save",
         "args": {
           "file": "Baseline-BP-Spring.sims3",
-          "reload": true
+          "reload": true,
+          "inWorld": true
         },
         "waitS": 10,
         "until": {
@@ -49230,7 +49234,8 @@
         "cmd": "load_save",
         "args": {
           "file": "GoLive-Reload-Scratch.sims3",
-          "reload": true
+          "reload": true,
+          "inWorld": true
         },
         "waitS": 10,
         "until": {
@@ -65740,7 +65745,8 @@
         "cmd": "load_save",
         "args": {
           "file": "FootprintGhost-A.sims3",
-          "reload": true
+          "reload": true,
+          "inWorld": true
         },
         "waitS": 10,
         "until": {
@@ -65805,7 +65811,8 @@
         "cmd": "load_save",
         "args": {
           "file": "FootprintGhost-B.sims3",
-          "reload": true
+          "reload": true,
+          "inWorld": true
         },
         "waitS": 10,
         "until": {
@@ -65860,7 +65867,8 @@
         "cmd": "load_save",
         "args": {
           "file": "FootprintGhost-C.sims3",
-          "reload": true
+          "reload": true,
+          "inWorld": true
         },
         "waitS": 10,
         "until": {
@@ -126606,7 +126614,8 @@
         "cmd": "load_save",
         "args": {
           "file": "LC6A-PinSave.sims3",
-          "reload": true
+          "reload": true,
+          "inWorld": true
         },
         "waitS": 10,
         "until": {
@@ -142689,7 +142698,8 @@
         "cmd": "load_save",
         "args": {
           "file": "AtlasRebaseP3-T6.sims3",
-          "reload": true
+          "reload": true,
+          "inWorld": true
         },
         "waitS": 10,
         "until": {
@@ -156602,7 +156612,8 @@
         "cmd": "load_save",
         "args": {
           "file": "Atlas-HB-IP-1127.sims3",
-          "reload": true
+          "reload": true,
+          "inWorld": true
         },
         "waitS": 10,
         "timeoutS": 900,
@@ -240661,7 +240672,8 @@
         "cmd": "load_save",
         "args": {
           "file": "FS10-RT-On.sims3",
-          "reload": true
+          "reload": true,
+          "inWorld": true
         },
         "waitS": 10,
         "until": {
@@ -284362,7 +284374,8 @@
         "cmd": "load_save",
         "args": {
           "file": "MasterPush-SS.sims3",
-          "reload": true
+          "reload": true,
+          "inWorld": true
         },
         "waitS": 10,
         "until": {
@@ -453939,7 +453952,8 @@
         "cmd": "load_save",
         "args": {
           "file": "h1222-gsweep.sims3",
-          "reload": true
+          "reload": true,
+          "inWorld": true
         },
         "waitS": 10,
         "until": {
@@ -454013,7 +454027,8 @@
         "cmd": "load_save",
         "args": {
           "file": "h1222-gsweep.sims3",
-          "reload": true
+          "reload": true,
+          "inWorld": true
         },
         "waitS": 10,
         "until": {
@@ -506790,7 +506805,7 @@
       },
       {
         "cmd": "travel_state",
-        "mustMatch": "\"world_file\":\"[^\"]*Bridgeport[^}]*\"away\":false",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
         "note": "home world before the trip"
       },
       {
@@ -506853,7 +506868,7 @@
       },
       {
         "cmd": "travel_state",
-        "mustMatch": "\"world_file\":\"[^\"]*Bridgeport[^}]*\"away\":false",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
         "note": "home again"
       },
       {
@@ -506904,10 +506919,142 @@
       },
       {
         "cmd": "travel_state",
-        "mustMatch": "\"world_file\":\"[^\"]*Bridgeport[^}]*\"away\":false",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
         "note": "the reload opened the home world"
       }
     ],
     "expect": "log line 'load_save reload: leaving to the main menu first'; all three travel_state checks Bridgeport and away false"
+  },
+  {
+    "id": "bp-reload-world-inworld-1229",
+    "bug": "control for bp-reload-world-1229: the same trip and save, then EA's in-world reload; PASS = the fault shows (holiday world opens)",
+    "fix": "none (control arm)",
+    "save": "Baseline-BP-Spring",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
+        "note": "home world before the trip"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household"
+        },
+        "waitS": 2,
+        "note": "a tired Sim drops the queued trip"
+      },
+      {
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "world quit + load: every table reset"
+      },
+      {
+        "cmd": "travel_home",
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "back to Bridgeport: tables as after the first load, not the sum"
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
+        "note": "home again"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-ReloadWorld1229"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "a scratch save, never the baseline"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-ReloadWorld1229.sims3",
+          "reload": true,
+          "inWorld": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "\"world_file\":\"[^\"]*France",
+        "note": "the in-world reload opened the holiday world (the fault)"
+      }
+    ],
+    "expect": "travel_state after the in-world reload names France; a Bridgeport answer = fault not reproduced"
   }
 ]

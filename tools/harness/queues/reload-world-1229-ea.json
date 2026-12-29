@@ -1,23 +1,40 @@
 {
- "note": "reload-world-1229 (WRITTEN, NOT RUN): EA, trip to France, home, save, reload through the harness step (main menu), home world must open. About 12 min. Correctness only.",
+ "note": "reload-world-1229 (WRITTEN, NOT RUN): EA, trip to France, home, save, reload. Job 1 reloads through the main menu (home world must open); job 2 keeps the in-world reload and passes only when the fault shows (holiday world opens). About 24 min. Correctness only. The opened world is in the travel_state reply, the opened .nhd in the ts3native.log copy (\"saveload source open\").",
  "gateBranch": "bugfix/reload-world-1229",
  "rewind": "off",
- "rewindReason": "one job; the step under test is the reload itself",
+ "rewindReason": "two jobs that each start from the baseline save",
  "regexCases": {
-  "\"world_file\":\"[^\"]*Bridgeport[^}]*\"away\":false": {
+  "saveload source open Bridgeport_0x[0-9a-f]+\\.nhd \\(read, no world up\\)": {
    "match": [
-    "{\"world\":\"Bridgeport\",\"world_type\":\"Base\",\"world_file\":\"Bridgeport.world\",\"away\":false}"
+    "clouded: saveload source open Bridgeport_0x0859db3c.nhd (read, no world up): the page-in source of this load's deferred lots"
    ],
    "noMatch": [
-    "{\"world\":\"Bridgeport\",\"world_type\":\"Base\",\"world_file\":\"China.world\",\"away\":false}",
-    "{\"world\":\"Bridgeport\",\"world_type\":\"Base\",\"world_file\":\"Bridgeport.world\",\"away\":true}"
+    "clouded: saveload source open France_0x0859db3c.nhd (read, no world up): the page-in source of this load's deferred lots"
+   ]
+  },
+  "\"world_file\":\"[^\"]*France": {
+   "match": [
+    "{\"world_file\":\"France.world\",\"away\":false}"
+   ],
+   "noMatch": [
+    "{\"world_file\":\"Bridgeport.world\",\"away\":false}"
+   ]
+  },
+  "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)": {
+   "match": [
+    "{\"away\":false,\"world_file\":\"Bridgeport.world\"}",
+    "{\"world_file\":\"Bridgeport.world\",\"away\":false}"
+   ],
+   "noMatch": [
+    "{\"world_file\":\"China.world\",\"away\":false}",
+    "{\"world_file\":\"Bridgeport.world\",\"away\":true}"
    ]
   }
  },
  "jobs": [
   {
    "id": "bp-reload-world-1229",
-   "note": "[est 12 min] repro bp-reload-world-1229. Pass: exit 0, the three travel_state checks, no script errors.",
+   "note": "[est 12 min] repro bp-reload-world-1229. Pass: exit 0, the three travel_state checks, no script errors, .nhd open lines logged.",
    "asi": "tested",
    "releaseDefaults": true,
    "noiseCheck": false,
@@ -33,6 +50,30 @@
      "seed": 12345,
      "noSamplers": true,
      "repro": "bp-reload-world-1229"
+    }
+   },
+   "timeoutMin": 25,
+   "logRequire": {
+    "saveload source open Bridgeport_0x[0-9a-f]+\\.nhd \\(read, no world up\\)": 2
+   }
+  },
+  {
+   "id": "bp-reload-world-inworld-1229",
+   "note": "[est 12 min] control: repro bp-reload-world-inworld-1229. PASS = the fault reproduces (in-world reload after a trip opens France). A Bridgeport answer = not reproduced, job 1 then proves nothing.",
+   "asi": "tested",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "callSites": false,
+   "save": "Baseline-BP-Spring",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "run": {
+    "profile": {
+     "minutes": 8,
+     "seed": 12345,
+     "noSamplers": true,
+     "repro": "bp-reload-world-inworld-1229"
     }
    },
    "timeoutMin": 25
