@@ -234,6 +234,7 @@ static void TestPlayed() {
             lka = locked ? lock(qa) : INVALID_HANDLE_VALUE;
             PlLine("open P w"), PlLine("add 6"), PlLine("saveas N w");
             CloseHandle(lk);
+            if (locked) PlLine("open N w"), assert(!strcmp(g_plFrom, "P"));  // the pending debt is loaded
             if (locked) CloseHandle(lka), PlLine("open unsaved_3 1");
             g_plOpen = false, g_plN = 0, g_plFrom[0] = 0;  // quit
             PlLine("open N w"), PlLine("ask 1");
@@ -265,6 +266,10 @@ static void TestPlayed() {
         assert(has("ask 9") && !has("whole"));
         PlLine("saveas N w"), PlLine("open N w");
         assert(!has("whole"));
+        DeleteFileW(q), put(qa, "5\r\n");  // no file, only what it could not take
+        PlLine("open N w");
+        assert(has("ask 5") && !has("whole"));
+        DeleteFileW(qa);
         put(q, "# header only\r\n");
         PlLine("open N w");
         assert(!has("whole"));

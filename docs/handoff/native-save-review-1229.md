@@ -81,5 +81,6 @@ All four confirmed in the code and fixed, `--played` covers each:
 3. Failed Save As: the `.add` carries `# from <old>` and `# partial`; the owed old key's `.add` is read too.
 4. A saved game with no file or no id is unknown: `whole` = 0, kept as a `# partial` line, for good. A town first run with the mod after it was saved gets the same (aggressive cleanup stays off there).
 
-Open: WIP commit. Finish the mutant run (C:/ts3wt/nsr-tmp/mut.py, log mut.log; runs `--played` per `// mutant:` line), full build.cmd, full selftest with own TEMP, ts3-rule-reviewer on c1ca0a4beb..HEAD.
+Mutant run stopped at 16 of 34 (context limit). Survivors seen: "no path is an empty set" (known equivalent); "a full union passes as whole", "a pending debt is not loaded", "no file is whole" (a test was added for each afterwards, `--played` passes, mutants not rerun). "a file over the buffer is read cut" did not compile (older mutant line).
 
+Open: rerun the mutants (`C:/ts3wt/nsr-tmp/mut.py`, `--played` per `// mutant:` line, about 45 s each), full build.cmd, full native selftest with own TEMP, `node tools/selftest-all.ts`, ts3-rule-reviewer on c1ca0a4beb..HEAD. clouded.cpp not touched (bugfix/save-lock-retry-1229 owns ClOpenImpl, ClManifestPrepare, ClWriteAll).
