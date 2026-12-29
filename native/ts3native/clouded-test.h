@@ -275,7 +275,7 @@ static void TestClPend() {
     static ClLot set0[CL_MAX];
     static u8* const pg = (u8*)VirtualAlloc(NULL, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     static wchar_t to[MAX_PATH], pend[MAX_PATH], txt[MAX_PATH], block[MAX_PATH];
-    static DWORD infoR, gameR;
+    static DWORD infoR, gameR, gap;  // gap: ms around the .nhd write, so that file times show the order
     static const char* put;   // bytes the copy step leaves in `to` (NULL = the save stops before it)
     static bool heal, sawPend, sawTxt;  // heal: the disk error is gone when the game writes; saw*: files there before the game's first write
     wchar_t root0[MAX_PATH], src0[MAX_PATH], tmp[MAX_PATH], dir[MAX_PATH], lf[MAX_PATH], sv[MAX_PATH], nhd[MAX_PATH], gone[MAX_PATH], plain[MAX_PATH];
@@ -344,11 +344,13 @@ static void TestClPend() {
         if (ir) return ir;  // the game writes nothing after a failed info step
         sawPend = GetFileAttributesW(pend) != INVALID_FILE_ATTRIBUTES, sawTxt = GetFileAttributesW(txt) != INVALID_FILE_ATTRIBUTES;
         if (heal) RemoveDirectoryW(block);
+        if (gap) Sleep(gap);
         if (put) {
             wchar_t d[MAX_PATH];
             wcscpy_s(d, to), CutLast(d), CreateDirectoryW(d, NULL);
             assert(ClWriteAll(to, put, (DWORD)strlen(put)));
         }
+        if (gap) Sleep(gap);
         return gameR;
     };
     auto save = [&](int travel) { sawPend = sawTxt = false; const DWORD r = SaveGameHook(NULL, NULL, pg + 0x1000, travel, 0); assert(!g_clPend && !g_clPendStrict); return r; };
@@ -588,6 +590,41 @@ static void TestClPend() {
             }
             wcscpy_s(g_clOpenNhd, nhd);
             CK("f1 next load", load() == 1 && has(L2) && g_clSet[0].gen == 3);
+        }
+
+        // k, l, m) which source speaks for a clock, with the real write order and real file times (no aged file)
+        {
+            wchar_t t76[MAX_PATH];
+            _snwprintf_s(t76, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, (ClU64)0x76);
+            auto one = [&](ClU64 lot) { lots(1), g_clSet[0].id = lot, g_clSet[0].flags = CL_PAGED, g_clSet[0].gen = 3, g_clSet[0].count = 5; };
+            auto kill = [&] { CLT_NOLATE; quit(); };  // no retry is made: only the files are left
+            auto loadSave = [&] { kill(), wcscpy_s(g_clOpenNhd, nhd); return load(); };
+            auto failList = [&](ClU64 lot) {  // this save reaches the disk, its list does not
+                assert(CreateDirectoryW(block, NULL)), one(lot);
+                CK("k", save(0) == 0 && ClCarryImpl(16, 0) == -2);
+                RemoveDirectoryW(block);
+            };
+            gap = 40;
+            start(), DeleteFileW(lf), failList(L2);
+            CK("k record only", loadSave() == 1 && has(L2));
+            start(), one(L1), CK("k", save(0) == 0 && rows(txt) == 1), failList(L2);
+            CK("k older own list", loadSave() == 1 && has(L2) && !has(L1));
+            // l) save A's list fails; save B at the same clock: .pending written, rename fails, killed
+            start(), DeleteFileW(lf), failList(L2), kill();
+            assert(CreateDirectoryW(txt, NULL)), one(L1);
+            CK("l", save(0) == 0 && there(pend));
+            RemoveDirectoryW(txt);
+            CK("l rows", loadSave() == 1 && has(L1) && !has(L2));
+            // ... and B has no born lot left, the ledger does not list the game
+            start(), DeleteFileW(lf), failList(L2), kill(), DeleteFileW(lf);
+            CK("l", save(0) == 0);
+            CK("l no rows", loadSave() == 0 && !has(L2));
+            // m) an older owed mark, then a save whose list fails
+            start(), manifest(t76, L1, 0x76), g_clOwed = true, g_clOwedList = 0x76, g_clOweClock = 0x77, g_clOweAt = 0, g_clOweExact = false;
+            CK("m", save(0) == 0);
+            kill(), failList(L2);
+            CK("m newer record", loadSave() == 1 && has(L2) && !has(L1));
+            gap = 0;
         }
 
         // g to j) page headers as a page-out writes them
