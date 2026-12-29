@@ -506,6 +506,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFarRebuildUnseen value="True" />
     <kCloudedDesimWake value="True" />
     <kCloudedRecloudRouteWait value="True" />
+    <kCloudedRecloudStampShadow value="False" />
+    <kCloudedRecloudStampDecide value="False" />
     <kCloudedRecloudIdsSlice value="True" />
     <kCloudedResortStaff value="True" />
     <kCloudedRecloudFarRoute value="True" />
