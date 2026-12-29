@@ -592,12 +592,13 @@ namespace Ts3Fixes
             if (res != -2 && res != -3) return false;
             sCbListLate = true;
             if (!sCbListOwed) return false;
-            CbListNotStoredNotice();
+            CbListNotStoredNotice(res == -3);
             return true;
         }
-        static void CbListNotStoredNotice()
+        static void CbListNotStoredNotice(bool copied)
         {
-            SgNotice("Your game was saved, but the list of clouded lots could not be stored. Keep a copy of this save, and do not build on lots that look empty.");
+            SgNotice("Your game was saved, but the list of clouded lots could not be stored. "
+                + (copied ? "A full copy of your earlier save was made first. " : "") + "Keep a copy of this save, and do not build on lots that look empty.");
         }
         // ---- end of the owed lot list ----
 

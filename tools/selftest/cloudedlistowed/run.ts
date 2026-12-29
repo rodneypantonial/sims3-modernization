@@ -37,7 +37,7 @@ const code = `using System;
 using System.Collections.Generic;
 static class P
 {
-    static int sSgManifest, sLate, sLateCalls, sListTold, sAnswer, sCalls, sNotices, sRes, sKeys, sStale, sUrns, sVenue, sTags;
+    static int sSgManifest, sLate, sLateCalls, sListTold, sCopyTold, sAnswer, sCalls, sNotices, sRes, sKeys, sStale, sUrns, sVenue, sTags;
     static bool sSaveBarrier, sSaving;
     static long sCbBornT0;
     static int[] sCounters = new int[7000];
@@ -53,7 +53,7 @@ static class P
     static void MtListLate() { sTags++; }
     static void CiResWorld(bool b) { sRes++; }
     static void CbAdvKeysLoad(int n) { sKeys++; }
-    static void SgNotice(string s) { sNotices++; if (s.Contains("could not be stored")) sListTold++; }
+    static void SgNotice(string s) { sNotices++; if (s.Contains("could not be stored")) sListTold++; if (s.Contains("A full copy of your earlier save was made first.")) sCopyTold++; }
     static string SgLotNames(List<ulong> l) { return ""; }
     static void SgThrew(int a, string b, Exception x) { throw x; }
     static class CloudedSaveManifestCore { public static string Notice(int r, string lots) { return "manifest"; } }
@@ -103,6 +103,10 @@ ${tell}    static void Need(bool ok, string what) { if (!ok) { Console.WriteLine
         Need(sLateCalls == 1 && sCalls == 0, "nothing waits: stop, no list read");
         Load(false, 0); sSgManifest = -1; SgManifestTell();
         Need(sNotices == 1 && !sCbListLate, "refused save: nothing pending");
+        Load(true, -3); sCopyTold = sListTold = 0; sSgManifest = -2; SgManifestTell();
+        Need(sListTold == 1 && sCopyTold == 0, "owed, no copy made: none claimed");
+        Load(true, -3); sListTold = 0; sSgManifest = -3; SgManifestTell();
+        Need(sNotices == 1 && sListTold == 1 && sCopyTold == 1, "owed and a full copy made: the marker notice says so");
         Console.WriteLine("PASS cloudedlistowed");
     }
 }
