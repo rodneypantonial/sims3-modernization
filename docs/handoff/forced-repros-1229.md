@@ -18,3 +18,10 @@ Base 20f51184e. Merge after merge/clouding-final-1229. Repros sit in one block a
 
 ## Not checked
 No game run, no repro or queue dry run, no selftest-all or gate. Compile (build-fixes, low priority) and the recloudtrigger selftest only. Queue drafts in tools/harness/queues/drafts need pins.
+
+## Same clock (`save-same-clock-forced-1229`)
+- Draft: `drafts/save-same-clock-forced-1229-ea.json.draft`. Dry run ok with borrowed pins. About 20 min [inferred].
+- A save pages every clouded lot in first (`ScPageInAll`, save-complete on by default), so without a stuck lot X is in before A and no list is logged. X is held out with `saveguard-keepout` (test only). B's 0-lot list logs no line; the `.prev` name in the load line proves the same clock [verified in code].
+- `log_match` reads `ts3native.log` from its size at repro start (`repro.ts`).
+- VOID: X paged in before A, mark 0, no rc=0 before B, save refused or renamed, load of A read a `.txt` list. The harness answers N/A only for the last; the others show as a failed step.
+- No control job: the registered 1224 build predates `saveguard-keepout`. A newer native without b03131cbe paired with the current fixes package was not looked for.
