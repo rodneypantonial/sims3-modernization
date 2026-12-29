@@ -147,6 +147,10 @@ static class ClearNpcTest
         try { C.ShortRepair(() => false, () => true, () => true, () => true, () => { }, () => { }, () => { throw new ResetException(); }, re); }
         catch (ResetException) { srThrown = true; }
         if (!srThrown) { Console.WriteLine("FAIL " + "short repair: a reset in the rebuild goes on up"); return 1; }
+        bool skUndone = false, skThrown = false;
+        try { C.ShortRepair(() => false, () => true, () => true, () => { throw new ResetException(); }, () => { skUndone = true; }, () => { }, () => true, re); }
+        catch (ResetException) { skThrown = true; }
+        if (!skThrown || !skUndone) { Console.WriteLine("FAIL short repair: a reset in keep goes on up after the undo"); return 1; }
         bool rcUndone = false, rcThrown = false;
         try { new C().Recreate(true, () => true, new C.RePart[] { new C.RePart { Name = "p", Read = () => false, Aside = () => true, Back = () => { } } }, delegate { throw new ResetException(); }, () => { rcUndone = true; }, re, new System.Collections.Generic.List<string>()); }
         catch (ResetException) { rcThrown = true; }

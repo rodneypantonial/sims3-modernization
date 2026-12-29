@@ -74,7 +74,7 @@ namespace Ts3Fixes
         public static int OnLot; public static bool IdsThrow, LineThrows;
         public static void Gone(ulong id) { Alive.Remove(id); Live.RemoveAll(s => s.StartsWith(id.ToString("X16"))); }
         static Dictionary<ulong, bool> sCbHhBorn = new Dictionary<ulong, bool>();
-        static bool Complete, On, Throws, StationNull; static int PageInAfter, Count;
+        static bool Complete, On, Throws, StationNull; static int PageInAfter, Count; static bool ResetPage, ResetLast;
 
         // ---- stubs ----
         class CbCheck { public int Rc, RowLost, RowExtra; public ulong Id; public long N; public uint C, Flags; public string Why = "test"; public bool Defer, Older; }
@@ -128,7 +128,7 @@ namespace Ts3Fixes
         static void RcSavePageInLot(ulong id) { In("rc", id); }
         static bool WaitOnly, Homes, SimPending; // Homes: the lots out are NPC homes and no household is active (CbClearEnsure's rule)
         static bool HomeLoads() { return CloudedCore.BornHouseholdPageIn(true, CloudedCore.PageInScopeKnown(false, false, true, false, SimPending), false, false); }
-        static bool CbPageIn(ulong id, string why) { if (Homes && !HomeLoads()) { How.Add("wait"); if (!WaitOnly) { int f; sCbFails.TryGetValue(id, out f); sCbFails[id] = f + 1; } return false; } /* WaitOnly: deferred; else the settle wait ran out, a counted failure */ if (sSgLastTry != 0) { How.Add("last" + (sSgLastTry == id ? id : 0)); Rows.Remove(id); return true; } In("cb", id); return true; }
+        static bool CbPageIn(ulong id, string why) { if (sSgLastTry != 0 ? ResetLast : ResetPage) throw new Sims3.SimIFace.ResetException(); if (Homes && !HomeLoads()) { How.Add("wait"); if (!WaitOnly) { int f; sCbFails.TryGetValue(id, out f); sCbFails[id] = f + 1; } return false; } /* WaitOnly: deferred; else the settle wait ran out, a counted failure */ if (sSgLastTry != 0) { How.Add("last" + (sSgLastTry == id ? id : 0)); Rows.Remove(id); return true; } In("cb", id); return true; }
         static List<string> RcCensus(ulong id, List<ulong> ids)
         {
             if (Throws) throw new InvalidOperationException();
@@ -165,7 +165,7 @@ namespace Ts3Fixes
         static void Reset()
         { sSgNoRun = false; sSgNoCopy.Clear(); sCbFails.Clear();
             Alive.Clear(); Kept.Clear(); Rows.Clear(); Paged.Clear(); Live = new List<string>(); Log.Clear(); Diag.Clear(); Classes = 1; How.Clear(); Def.Clear(); Merged.Clear(); Drop.Clear(); Exempt.Clear();
-            Release = false; Complete = On = sSaveBarrier = true; Throws = StationNull = sCarryRedo = sSgOff = sSgFailIn = false; PageInAfter = 0; Count = Delta = TreeN = LeftN = 0; Sail = null; sSgSaved = null;
+            Release = false; Complete = On = sSaveBarrier = true; Throws = StationNull = sCarryRedo = sSgOff = sSgFailIn = false; PageInAfter = 0; ResetPage = ResetLast = false; Count = Delta = TreeN = LeftN = 0; Sail = null; sSgSaved = null;
             CloudedIc.All = CloudedIc.OnSaved = uint.MaxValue; CloudedIc.DefN = 3; CloudedIc.V = 19;
             sCarry.Clear(); sCbChecks.Clear(); sRcLots.Clear(); sCbMarkIds.Clear(); sCbMarkClasses.Clear(); sCbKept.Clear();
             CloudedIc.CountThrows = Instantiator.kCloudedSavePageInFirst = false; SgTarget("town", true);   // every write has a save name (CnSave)
@@ -360,6 +360,12 @@ namespace Ts3Fixes
             try { SgRetry(false, paged); } catch (Sims3.SimIFace.ResetException) { up = true; }
             Simulator.OnSleep = null;
             Ok(up, "SgRetry: a destroyed save task is passed on");
+            Reset(); Rows.Add(10); ResetPage = true; sSgT0 = 0; up = false;
+            try { SgRetry(false, paged); } catch (Sims3.SimIFace.ResetException) { up = true; }
+            Ok(up, "SgRetry: a destroyed task in a page-in is passed on");
+            Reset(); Rows.Add(10); Def.Add(10); ResetLast = true; up = false;
+            try { SgLastTry(paged); } catch (Sims3.SimIFace.ResetException) { up = true; }
+            Ok(up && sSgLastTry == 0, "SgLastTry: a destroyed task in a page-in is passed on");
             // a save with no household left: the NPC homes load in its retry, nothing is out, the write goes ahead; a Sim about to be selected waits
             Reset(); Rows.AddRange(Us(10, 11)); Def.AddRange(Us(10, 11)); Homes = true;
             Ok(SgRetry(false, paged) == 2 && SgOut().Count == 0 && !SgRefuse(false, "save"), "no household: the homes load and the save goes ahead, not refused");

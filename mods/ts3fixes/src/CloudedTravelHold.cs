@@ -160,8 +160,9 @@ namespace Ts3Fixes
             catch (Exception x) { ThLog("STUCK " + why + " threw " + x.GetType().Name + ": " + x.Message); return true; }
         }
 
-        // the hold's own task was reset: its waiter goes on as from a stuck hold (no urn without its data; the trip's own save pages in)
-        static void ThCut() { sThOk = true; BuUnmark(); ThLog("STUCK: the hold task was reset, goes anyway"); ThLotNotice(); SgTripLoss(); }
+        // the hold's own task was reset: its waiter goes on as from a stuck hold (no urn without its data; the trip's own save pages in,
+        // with a fresh quiet window: the stale progress state would give it 0-1 passes)
+        static void ThCut() { sThOk = true; if (CloudedCore.TripWait) CloudedCore.TripStart(); BuUnmark(); ThLog("STUCK: the hold task was reset, goes anyway"); ThLotNotice(); SgTripLoss(); }
 
         static void ThTask()
         {

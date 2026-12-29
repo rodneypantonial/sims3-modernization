@@ -30,7 +30,7 @@ static class UnloadDesimTest
             try
             {
                 if (k == 0) UnloadDesimCore.HouseholdMake(new ulong[] { 1 }, delegate { return UnloadDesimCore.kHhMake; }, die);
-                else UnloadDesimCore.HouseholdFix(1, delegate { return UnloadDesimCore.kHhMake; }, k == 1 ? die : delegate { }, die, delegate { return true; });
+                else UnloadDesimCore.HouseholdFix(1, delegate { return UnloadDesimCore.kHhMake; }, k == 1 ? die : delegate { }, k == 2 ? die : delegate { }, delegate { return true; });
             }
             catch (ResetException) { passed = true; }
             if (!passed) { Console.WriteLine("FAIL reset swallowed " + k); return 1; }

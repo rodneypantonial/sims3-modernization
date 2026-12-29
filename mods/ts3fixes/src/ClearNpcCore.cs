@@ -252,12 +252,13 @@ namespace Ts3Fixes
             if (!copy()) return kShWait;
             if (!free()) return kShBusy;
             bool kept = false;
-            try { kept = keep(); } catch (Exception x) { threw("keep", x); }
-            if (!kept)
+            try
             {
-                try { undo(); } catch (Exception x) { threw("undo", x); }
-                return kShKept;
+                try { kept = keep(); } catch (Exception x) { threw("keep", x); }
             }
+            // finally: threw rethrows a destroyed save task, and the items and car still come back
+            finally { if (kept == false) try { undo(); } catch (Exception x) { threw("undo", x); } }
+            if (!kept) return kShKept;
             try
             {
                 drop();

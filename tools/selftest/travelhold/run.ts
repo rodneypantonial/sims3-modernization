@@ -30,6 +30,7 @@ const parts = join(out, 'travelhold-parts.cs'), trav = join(out, 'travelhold-tra
 writeFileSync(parts, `using System; using Sims3.Gameplay.CAS; using Sims3.Gameplay.Actors; using Sims3.SimIFace; using Sims3.UI; namespace Ts3Fixes { public static partial class Fixes {
 ${cut('static void ThHomeTask()', 'static void ThDaysApply(')}
 ${cut('static bool ThOnce(string why)', '// The hold runs in a task')}
+${cut('static void ThCut()', '// No frames to wait in')}
 static class ThHooks { ${cut('public static void ThHomeAsk(bool traveler)', 'public static void HomeOrig()')} static void HomeOrig() { } } } }`);
 let model = tr;
 for (const [stub, body] of [
