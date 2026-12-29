@@ -35,6 +35,7 @@ namespace Ts3Fixes
         static string sRtLast = "none";
         static readonly Dictionary<ulong, long> sRtBusyAt = new Dictionary<ulong, long>();     // lot -> last scan it was busy / skipped (us)
         static readonly Dictionary<ulong, long> sRtCoolUntil = new Dictionary<ulong, long>();  // lot -> not asked again before (us)
+        static readonly Dictionary<ulong, int> sRtPhTries = new Dictionary<ulong, int>();   // lot -> placeholder retries in a row
 
         // one trigger round (scan -> walks -> facts -> one pre-check per step); null between rounds
         // per lot, this world: triggered outs (Outs: the last kMaxOutsHour, us), page-ins after them, time of the last page-in of any cause
@@ -93,7 +94,7 @@ namespace Ts3Fixes
         static string RtDistText() { return " out-m=" + (int)RtOutM() + " cam-m=" + (int)RtCamM(); }
 
         // RcWorldLoaded: a new world forgets every clock (a re-entered lot starts idle from its first scan)
-        static void RtReset() { sRtSum.Clear(); sRtSkip.Clear(); sRtSumAt = 0; sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtLots.Clear(); sRtDist[0] = sRtDist[1] = 0; sRtPending = 0; sRtFresh = null; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; RvReset(); }
+        static void RtReset() { sRtSum.Clear(); sRtSkip.Clear(); sRtSumAt = 0; sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtPhTries.Clear(); sRtLots.Clear(); sRtDist[0] = sRtDist[1] = 0; sRtPending = 0; sRtFresh = null; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; RvReset(); }
 
         static void RtMax(int slot, long us)
         {
@@ -199,6 +200,7 @@ namespace Ts3Fixes
             p.Next++;
             if (why != null)
             {
+                why = RecloudCore.PlaceholderCap(why, sRtPhTries, id);
                 c[kRt2 + 2]++;
                 sRtCoolUntil[id] = now + (long)(RecloudTriggerCore.CooldownS(why.EndsWith("(retry)") ? 2 : 1) * 1e6);
                 sRtLast = "pre-refused lot=0x" + id.ToString("X16") + " " + why;
@@ -688,6 +690,7 @@ namespace Ts3Fixes
             ulong id = sRtPending; bool unit = sRtPendingHb != 0; sRtPending = sRtPendingHb = 0; sRtFresh = null;
             long now = CbNowUs();
             string own = RcAnswerOf(RtOp(id, unit));
+            if (own != null) own = RecloudCore.PlaceholderCap(own, sRtPhTries, id);
             int a = SaveAllCore.After(own, sRtFirst, now);
             int[] c = PatchCounters();
             string outs = "";

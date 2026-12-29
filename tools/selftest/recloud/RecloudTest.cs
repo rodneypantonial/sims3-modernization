@@ -368,6 +368,14 @@ static class RecloudTest
         Chk(phBase == " sim=0x000000000000001F household=npc pos=1,2,3 (retry)", "placeholder: EA's short-lived one names Sim, household kind, position and retries");
         Chk(phChild.Contains("household=household") && !phChild.Contains("(retry)"), "placeholder: a child placeholder stays a final refusal");
         Chk(RecloudCore.PlaceholderTail(false, false, false, 0UL, 0f, 0f, 0f).Contains("household=unknown"), "placeholder: unknown household said so");
+        Chk(RecloudCore.LotRefusal(true, true) == "a placeholder Sim" && RecloudCore.LotRefusal(true, false) == "a placeholder Sim", "placeholder: refused with the right current lot too");
+        Chk(RecloudCore.LotRefusal(false, true) == null && RecloudCore.LotRefusal(false, false) == "its current lot is another lot", "placeholder: other objects judged by their lot");
+        Chk(RecloudCore.PlaceholderShort(typeof(Exception), typeof(Exception)) && !RecloudCore.PlaceholderShort(typeof(InvalidOperationException), typeof(Exception)), "placeholder: only the exact base type is short-lived");
+        Dictionary<ulong, int> phN = new Dictionary<ulong, int>(); string phW = "a placeholder Sim (retry)";
+        for (int i = 0; i < RecloudCore.kPhTries; i++) Chk(RecloudCore.PlaceholderCap(phW, phN, 5) == phW, "placeholder: retries under the cap");
+        Chk(RecloudCore.PlaceholderCap(phW, phN, 5) == "a placeholder Sim" && RecloudCore.PlaceholderCap(phW, phN, 5) == "a placeholder Sim", "placeholder: over the cap the normal refusal");
+        Chk(RecloudCore.PlaceholderCap(phW, phN, 6) == phW, "placeholder: the count is per lot");
+        Chk(RecloudCore.PlaceholderCap("lot on fire (retry)", phN, 5) == "lot on fire (retry)" && RecloudCore.PlaceholderCap(phW, phN, 5) == phW, "placeholder: another answer resets");
         // script-task objects: the save ends their task (docs/handoff/recloud-scripttask-refuse-1222.md); the contained one is id 2 after its container 1
         Chk(RecloudCore.TaskRefusal(new ulong[] { 7 }, o => o == 7, null) == "object 0000000000000007 (id 7) runs a script task the save would end", "task: a threaded object refuses, not a (retry)");
         Chk(RecloudCore.TaskRefusal(new ulong[] { 1, 2 }, o => o == 2, null) == "object 0000000000000002 (id 2) runs a script task the save would end", "task: a contained threaded object refuses");

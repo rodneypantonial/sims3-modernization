@@ -204,6 +204,8 @@ Pre-mortem: a save in the middle of an age-up can lose the one-shot dematerialis
 
 Static review: one new string tail on one refusal; `IsPlayerDesc` is used for the label only. No repro job: the fix is wording and retry.
 
+Review follow-up (2026-12-30). [verified, code and EA IL] A placeholder with the right current lot passed every object check. `AgeUpNpcSituation.Lot` is the Sim's home lot, so `ScriptRefers` holds only that lot, not another lot where the Sim stood. v0.3.7 has the same test. [inferred] After a drop the situation keeps the old object: rematerialise runs on a destroyed one and the page-in leaves an orphan copy (the description stays with its household). Now any `Sim.Placeholder` refuses ("a placeholder Sim"); this replaces "Only what reads (retry) changes" and the wrong-lot wording above. The base class retries 8 times per lot, then gets the normal 600 s refusal. The exact type decides base or subclass. Cost: a lot with a `ChildPlaceholder` now stays loaded, so a re-cloud no longer uses the alarm carry of 4.4 for it (load-time clouding and page-in repair unchanged, not checked). Far-Sim placeholders of ours are still destroyed by `ClearArea` first.
+
 ## 5. Next
 
 1. Run `clouded-alarmcarry-1209.json` once exact page-in/out testing allows a game run. Rerun with kCloudedAlarmCarry off as the
