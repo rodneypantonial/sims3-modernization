@@ -2,7 +2,7 @@
  "note": "Byte stamp arms left out of rerun2, on the rebuilt asi (region cache, docs/12391): smoke (decide), shadow, new-1, new-2. Compare with rerun2 release arms, run it first. In rerun1 the stamped walk slices took 4-5 s (frozen-timeout forbidden here). About 40 min. Timing: needs quiet machine. Not run.",
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
- "gateBranch": "feature/recloud-commit-1228",
+ "gateBranch": "feature/recloud-stamp-1230",
  "edition": "ea",
  "rewind": "off",
  "regexCases": {
