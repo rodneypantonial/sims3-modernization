@@ -1361,7 +1361,7 @@ namespace Ts3Fixes
                 ShortcutLog(bl); DiagLine(bl);
             }
             // mutant: ["a failed urn copy is told as made", "armed == 1 && res == 1 ?", "armed == 1 ?"]
-            if (w == 0 && urnOnly) SgSayUrn(name, urns, armed == 1 && res == 1 ? CloudedSaveGuardCore.kUrnCopied : armed == 1 && res == 2 ? CloudedSaveGuardCore.kUrnNoOld : kept ? CloudedSaveGuardCore.kUrnKeptBackup : copyFailed ? CloudedSaveGuardCore.kUrnNoCopy : CloudedSaveGuardCore.kUrnNotTried, urnSave, travel, res == 1 && late ? " " + CloudedSaveGuardCore.kEarlierNoCopy : "");
+            if (w == 0 && urnOnly) SgSayUrn(name, urns, armed == 1 && res == 1 ? CloudedSaveGuardCore.kUrnCopied : armed == 1 && res == 2 ? CloudedSaveGuardCore.kUrnNoOld : kept || sSgBackupKept.ContainsKey(name) ? CloudedSaveGuardCore.kUrnKeptBackup : copyFailed ? CloudedSaveGuardCore.kUrnNoCopy : CloudedSaveGuardCore.kUrnNotTried, urnSave, travel, res == 1 && late ? " " + CloudedSaveGuardCore.kEarlierNoCopy : "");
             // only a real copy counts (res 1): none made, or no old file of this name (2), and the next save of the name copies
             if (res == 1 && name != "||")
             {
