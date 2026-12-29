@@ -43,3 +43,22 @@ Shortcut used (not committed): in `main`, `if (!strcmp(argv[1], "--p5b")) return
 - [inferred] Old failure state (job running, window 1, owner 0, waiters 0) = worker inside the clone run; the P5c fake plan
   has no wait there, so CPU starvation is likely. No printed CPU time from a real hit yet.
 - Next hit decides: step 11 with near-zero CPU gain and unchanged EIP = waiting (race); CPU growing or late finish = starvation.
+
+## Second pass (2026-12-30, read only; stopped on the context cap, no runs, no code change)
+Shipped state [verified, clouding-final-1229 native/ts3native/ts3native.ini:2026-2107]: `[RouteSnap]` Mode=0, ReleaseLock=0,
+ReleaseGates=0, FreeLock=0, so P5, P5b and P5c are off for players. Opt-in only: tools/release-features.ts `routesnap` turns
+them on; its comment says CI keeps [RouteSnap] out of the release defaults (release workflow itself not read).
+
+P5c hang state (job running, window 1, owner 0, waiters 0): window 1 = worker between `P5bOpen` (p5b.cpp:181) and `P5bRetake`.
+- [verified] `P5bOpen` wait on g_p5bIn: bounded (kP5bInWaitUs). `P4Arm` in P5: waitNr false, no loop. `P5bSpin`: QPC bound.
+  `P5bFakeDoor`: no wait; `g_p4PoolsEnterJob` = NULL in the P5b fake setup (p5b-test.h:198), so no SRW there.
+- [inferred] `P5bRetake` loop and a door ask: with owner 0 the try succeeds, and the ask retakes first (window 0).
+- Not read: `P4CloneAcquire` for the test provider and the rest of `P4RunClone`, `k.auMode` (AskLent keeps window 1 in an ask),
+  whether p5c-test.h changes the pool hooks. So proof by exclusion is NOT complete.
+
+p5fault-test.h:120 / :130 [inferred, test weakness]: `P5fJob` holds the lent lock only if the test thread happens to see
+`g_p5bWin && g_p5bBody` during the 20 ms clone run; starved, it never holds, so watchdog (:120) / escalation (:130) is not
+counted. A holder preempted past 4000 ms would also break :120-121. Proposed fix: repeat the job until `held` (bounded, 20
+tries) and keep the asserts; mutants: watchdog increment p5b.cpp:231, escalation p5b.cpp:237. Not done.
+
+Next: finish the three unread points, then the load repro (step 3 of the brief). Chains 157 and 162 were running at 07:51 PHT.
