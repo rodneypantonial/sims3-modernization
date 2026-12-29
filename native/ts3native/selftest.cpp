@@ -15127,7 +15127,17 @@ static void TestCombasePattern() {
     assert(PatScan(text, len, want, &at) == 1);
     puts("combase keepalive: applied in this process (both 30000 -> 0xFFFFFFFF), file untouched");
 }
+// Fake game objects are static arrays. Readable() takes one region, and an image page is its own region until first written
+// (copy-on-write), so a fake that crosses a page end read as unreadable in some builds only. Write every data page once.
+static void SettleImagePages() {
+    MEMORY_BASIC_INFORMATION m;
+    for (u8* p = (u8*)GetModuleHandleW(NULL); VirtualQuery(p, &m, sizeof m) && m.Type == MEM_IMAGE; p = (u8*)m.BaseAddress + m.RegionSize)
+        if (m.State == MEM_COMMIT && m.Protect == PAGE_WRITECOPY)
+            for (SIZE_T o = 0; o < m.RegionSize; o += 0x1000) InterlockedExchangeAdd((volatile LONG*)((u8*)m.BaseAddress + o), 0);
+}
+
 int main(int argc, char** argv) {
+    SettleImagePages();
     setvbuf(stdout, NULL, _IONBF, 0);  // a crash keeps what was printed
     if (argc > 1 && !strcmp(argv[1], "--jitnorm")) return JnCli(argc, argv);
     if (argc > 1 && !strcmp(argv[1], "--monojit")) return TestMonoJit(), 0;  // docs/396: the [MonoJit] checks alone (tools/selftest/cloudwarm/covmut.ts)
