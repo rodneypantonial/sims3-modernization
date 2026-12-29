@@ -25,6 +25,31 @@ State requests are deferred (`SetNextState`).
 - `AttemptToPutInSafeLocation` returning true only skips EA's second `sendHome` try (`Sim` reset, `Urnstone`).
 - The state may still be 4 when the resets run: the log shows it, and the fix then does nothing.
 
+## Measuring run `quit-freeze-measure-ea` (branch `test/quit-freeze-repro-1228`, 2026-12-29, NOT RUN)
+Five save and reload cycles in one process on EA 1.69 with `quitsimreset` off. It measures how often the freeze happens and whether it follows the reset Sims. It does not judge the fix.
+
+EA evidence so far (queue `quit-sim-reset-ea-1228`, 2026-12-28): the off arm logged `sims=1 skipped=0 ms=0 final why=off`, the on arm `sims=5 skipped=4 ms=0 final` (its first Sim kept EA's reset, `why=tasks:1`). Neither log has a `sync burst frame` line, so neither arm shows that the switch stops a freeze [verified in the logs].
+
+### Pre-mortem
+| What can go wrong | How it shows |
+|---|---|
+| No freeze in 5 quits. The one EA off run had none; the freeze run used the released ts3fixes and had compiles running, this job pins the branch build on a quiet machine. | PASS with 5 `final` lines and no `sync burst frame` line. That is "not reproduced with these pins", not "fixed" and not a rate of 0. |
+| The burst does not come from the placement search. The link is inferred. | `ms=` in the `final` line is the time inside the placement call. A long burst with a small `ms=` means `quitsimreset` cannot cure it. Compare both numbers, not only `sims=`. |
+| A quit resets no Sim, so it logs no line (`QsrFlush` prints only above 0 Sims). | Fewer than 5 `final` lines, so the job is reported as failed or hollow. It can still be a valid quit with 0 Sims: read the reload times first. |
+| The freeze passes the 60 s heartbeat limit while the probe still reports the world as loaded. | FAIL "game died ... (heartbeat frozen)" with a hang capture. The burst line is written at the end of the frame and is then missing, and the later cycles are lost. Count it as a freeze over 60 s, not as a crash. The EA freeze run did pass its reload step (111 s), so the limit is not always hit. |
+| A reload counts as finished before the quit starts: `load_file` already has the new name after the save. | "until met after 0 s" on a `load_save` step. That cycle's reload time is void; its log lines stay valid. |
+| The five cycles are not independent: each loads the save of the cycle before, about 2 minutes of ultra speed further on, in an older process. | A trend over cycles 1 to 5. Report per cycle, no average only. |
+| The stall watch (1024 KB stacks, every 10 s from 4 s on) lengthens a freeze. | `stall watch` lines inside the quit. Compare freezes only between runs with the same keys. |
+| Other work uses the CPU. | `machine.jsonl` of the job. Times are then void, Sim and plan counts are not. |
+| Harm: the job writes five saves, `Qfm1228a` to `Qfm1228e`. | None of the names existed on 2026-12-29. A rerun needs new names, or it overwrites them. |
+
+### Static review (diff from 4d036ac19, read 2026-12-29)
+- `PatchHandlers.cs:153`: the only code change adds `quitsimreset` to the names list. The switch reached ts3fixes before this too, through the unlisted-name loop below it; new are the listed read-back and the offline check of the repro step. No game behaviour changes, no Sim scope and no save path is touched.
+- `PatchHandlers.cs:158`, minor, not fixed: the fallback for a listed name is "on" unless the name is in the exception list, and `quitsimreset` (default off, `Instantiator.cs:756`) is not in it. With ts3fixes loaded, `ModOn` answers first and the value is right. Without ts3fixes, `patches` would report it as on although nothing runs. The job pins ts3fixes and sets the switch, so the measurement is not affected. A fix needs a new agent build.
+- `HiddenRoomSpawn.cs` `PutHook` and `QsrFlush`: with the switch off `QsrSkip` returns `why=off` before it reads any save state, so the off arm runs the normal placement path (`Place`, with our `hiddenroomspawn` and `safelocunhide` handling, not EA's bare code). `final` comes once per run of a state.
+- `plandeadline.cpp:695` and `:722`: a burst line needs more than 1 s of plans or 2 over-cap plans in one frame, at most 20 lines a minute. A slow quit without route plans leaves no burst line; the reload time of the step still shows it.
+- Queue: `logRequire` asks for 5 state-7 `final why=off` lines, so a wrong arm, a skipped Sim or a missing quit cannot pass. `mods/` has no change after 5606396dd, the commit in the agent package's `builds.json` row, and the package on disk has that row's sha256.
+
 ## Open follow-ups
 - A failed or unreadable state read keeps EA's reset but is never logged: `state` stays -1 and `QsrLogs` drops the line (`HrResetHook.PutHook` in `HiddenRoomSpawn.cs`).
 - `UIManager.TaskCount > 0` also counts EA's own quit tasks, so the skip may never happen on the quit path (`QsrSaving`). Not measured for state 6.

@@ -1,6 +1,12 @@
 # quit-freeze-repro-1228: what triggers the world-quit freeze (not found)
 
-No repro or queue written. No game run, no build.
+State 2026-12-29 10:40 PHT: repro and queue `quit-freeze-measure-ea` written, EA agent built (5606396dd), NOT RUN in game. Pre-mortem and static review: docs/12389.
+
+Gate slot quitfreeze94 (base 4d036ac19, head 8bd81a3b99): selftest and build+queues PASS, only `docs` failed (design doc, PLAN.md, fix-ledger.jsonl untouched). This commit adds all three.
+Left to do, nothing of it started:
+1. Push the branch to `dev` (fast-forward); the gate checks that the head is on dev.
+2. New slot quitfreeze95: copy of quitfreeze94.json with the new name and `sha`, same base.
+3. After gate exit 0 and with a quiet machine: `arm70.sh quitfreeze95 quit-freeze-repro-1228 chain93-quitfreeze - quit-freeze-measure-ea.json`.
 
 ## Freeze runs
 - EA, released v0.3.7, `v037-plain-smoke-bp-ea` (Baseline-BP-Spring), worktree `dryrun-memo-sig-1228`, ts3native.log: `sync burst frame: t=156414953, 3787 plans 42860 ms`, 3695 of the plans in `Route_PlanFromPoint` under `RouteBackoffHook` (STATUS.md says 63 s frame).
