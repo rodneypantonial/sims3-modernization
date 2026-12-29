@@ -1,8 +1,8 @@
 {
-  "note": "quit-sim-reset-ea-safety-rerun3-1229 (docs/12389): state-6 reset forced before the teardown; travel reload via main menu (docs/204 §12). NOT READY: needs a new agent package and row.",
+  "note": "quit-sim-reset-ea-safety-rerun3-1229 (docs/12389): state-6 reset forced before the teardown; travel reload via main menu (docs/204 §12). Agent package 1229b.",
   "independentJobs": true,
   "gateBranch": "bugfix/quit-travel-reload-control-1229",
-  "agentPackage": "game-copy/ts3agent.package.quit-sim-reset-1229-ea169",
+  "agentPackage": "game-copy/ts3agent.package.quit-sim-reset-1229b-ea169",
   "edition": "ea",
   "rewind": "off",
   "rewindReason": "one save and reload per arm",
@@ -306,7 +306,7 @@
       },
       "quitsGame": true,
       "rerunOf": "quit-sim-reset-savequit-off-ea",
-      "agentPackage": "game-copy/ts3agent.package.quit-sim-reset-1229-ea169"
+      "agentPackage": "game-copy/ts3agent.package.quit-sim-reset-1229b-ea169"
     },
     {
       "id": "quit-sim-reset-savequit-on-ea-rerun3",
@@ -375,7 +375,7 @@
       },
       "quitsGame": true,
       "rerunOf": "quit-sim-reset-savequit-on-ea",
-      "agentPackage": "game-copy/ts3agent.package.quit-sim-reset-1229-ea169"
+      "agentPackage": "game-copy/ts3agent.package.quit-sim-reset-1229b-ea169"
     },
     {
       "id": "quit-sim-reset-savequit-load-ea",
@@ -436,7 +436,7 @@
         "StallWatch.KeepNoSim": 1,
         "StallWatch.StackKB": 1024
       },
-      "agentPackage": "game-copy/ts3agent.package.quit-sim-reset-1229-ea169",
+      "agentPackage": "game-copy/ts3agent.package.quit-sim-reset-1229b-ea169",
       "quitsGame": true
     },
     {
@@ -490,7 +490,7 @@
         "StallWatch.KeepNoSim": 1,
         "StallWatch.StackKB": 1024
       },
-      "agentPackage": "game-copy/ts3agent.package.quit-sim-reset-1229-ea169",
+      "agentPackage": "game-copy/ts3agent.package.quit-sim-reset-1229b-ea169",
       "rerunOf": "quit-sim-reset-travel-ea-rerun1"
     }
   ],
