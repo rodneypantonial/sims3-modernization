@@ -2955,6 +2955,27 @@
         "note": "force one walk route before the pause: the [RouteAsync] self check voids a job with 0 async route jobs"
       },
       {
+        "cmd": "clock_state",
+        "waitS": 1,
+        "note": "a minimized window pauses the sim, so the walk never runs (hhcleanup-keep smoke 2026-12-29: minimized at load, 0 async route jobs): fail here with that reason",
+        "until": {
+          "cmd": "clock_state",
+          "all": [
+            {
+              "path": "window.iconic",
+              "equals": false
+            },
+            {
+              "path": "minutes_moved",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 3,
+          "maxS": 30,
+          "hollow": "sim clock not moving or game window minimized: the walk never ran"
+        }
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "pause"
@@ -2997,6 +3018,27 @@
         "note": "force one walk route before the pause: the [RouteAsync] self check voids a job with 0 async route jobs"
       },
       {
+        "cmd": "clock_state",
+        "waitS": 1,
+        "note": "a minimized window pauses the sim, so the walk never runs (hhcleanup-keep smoke 2026-12-29: minimized at load, 0 async route jobs): fail here with that reason",
+        "until": {
+          "cmd": "clock_state",
+          "all": [
+            {
+              "path": "window.iconic",
+              "equals": false
+            },
+            {
+              "path": "minutes_moved",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 3,
+          "maxS": 30,
+          "hollow": "sim clock not moving or game window minimized: the walk never ran"
+        }
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "pause"
@@ -3034,6 +3076,27 @@
         },
         "waitS": 10,
         "note": "force one walk route before the pause: the [RouteAsync] self check voids a job with 0 async route jobs"
+      },
+      {
+        "cmd": "clock_state",
+        "waitS": 1,
+        "note": "a minimized window pauses the sim, so the walk never runs (hhcleanup-keep smoke 2026-12-29: minimized at load, 0 async route jobs): fail here with that reason",
+        "until": {
+          "cmd": "clock_state",
+          "all": [
+            {
+              "path": "window.iconic",
+              "equals": false
+            },
+            {
+              "path": "minutes_moved",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 3,
+          "maxS": 30,
+          "hollow": "sim clock not moving or game window minimized: the walk never ran"
+        }
       },
       {
         "cmd": "set_speed",
@@ -3171,6 +3234,27 @@
         },
         "waitS": 10,
         "note": "force one walk route before the pause: the [RouteAsync] self check voids a job with 0 async route jobs"
+      },
+      {
+        "cmd": "clock_state",
+        "waitS": 1,
+        "note": "a minimized window pauses the sim, so the walk never runs (hhcleanup-keep smoke 2026-12-29: minimized at load, 0 async route jobs): fail here with that reason",
+        "until": {
+          "cmd": "clock_state",
+          "all": [
+            {
+              "path": "window.iconic",
+              "equals": false
+            },
+            {
+              "path": "minutes_moved",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 3,
+          "maxS": 30,
+          "hollow": "sim clock not moving or game window minimized: the walk never ran"
+        }
       },
       {
         "cmd": "set_speed",
