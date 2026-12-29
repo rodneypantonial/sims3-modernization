@@ -930,6 +930,7 @@ static void TestClSource() {
         wchar_t d[MAX_PATH], n[40], e[MAX_PATH];
         assert(ClDir(d)), ClPageName(n, 40, 0x61, 2), _snwprintf_s(e, MAX_PATH, _TRUNCATE, L"%s\\%s%s", d, n, hdr ? L".hdr" : L"");
         const HANDLE z = CreateFileW(e, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        if (z == INVALID_HANDLE_VALUE) DiagHolders(e, GetLastError(), g_clCopyPending);
         assert(z != INVALID_HANDLE_VALUE);
         assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_UNREADABLE && !g_clSwap.id);
         assert(ClMarkImpl(26, 0x61, CL_ASK_OLDER, 2, 0, 0) == CL_SRC_OLDER && g_clSwap.gen == 1);
