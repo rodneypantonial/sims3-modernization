@@ -12,3 +12,7 @@ Save [verified in code]: a queued retry is a live loaded lot, saved as such; Sec
 Done since: 10 s wait per requeued lot (other candidates first), build `ts3fixes.package.frozen-requeue-contract-1230`, doc 416, gate and chain. State: docs/416 last section.
 
 Open: queue not run. Born-lot mark-list bug untouched (bugfix/stereo-keep-1229).
+
+## r2 (2026-12-30, branch `bugfix/frozen-requeue-contract-r2-1230`)
+
+Master 6465db8bd5 merged in (road-ask fix f29f7f5d00, SimNoTexture e33f6c2e92). Builds `*.frozen-requeue-contract-r2-1230` and queue `clouded-frozen-requeue-contract-r2-1230` replace the 1230 ones above. NOT RUN, needs fold.
