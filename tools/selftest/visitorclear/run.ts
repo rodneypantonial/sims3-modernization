@@ -32,7 +32,7 @@ const SHAPES: [string, string][] = [
   ['CloudedVisitorClear.cs', 'if (lot == null || !ShortcutOn("cloudedvisitorclear") || !HpClouded(lot.LotId)) return false;'],
   ['CloudedVisitorClear.cs', 'catch (Exception) { return false; }\n        }\n        static string VcCounts()'],
   ['EpBatch4bLogic.cs', 'if (VcRefusePick(pick, "wildhorse")) return null;\n                return pick;'],
-  ['StrayCap.cs', 'if (VcRefusePick(lot, "stray")) { visitLength = 0f; return null; }\n                SimDescription d = StrayOrig('],
+  ['StrayCap.cs', 'if (VcRefusePick(lot, "stray")) { visitLength = 0f; return null; }\n                SimDescription d = SepPick('],
   // fade path
   ['CloudedVisitorClear.cs', 'if (!sCbSaveHooked) return false;\n                UdStart(s, lot);\n                return s.HasBeenDestroyed || sUdFading.ContainsKey(s);'],
   ['CloudedVisitorClear.cs', 'if (why == Core.kFade) { why = Core.kMay; return sVcFade; }'],

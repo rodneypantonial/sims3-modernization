@@ -487781,6 +487781,2768 @@
     "cleanup": []
   },
   {
+    "id": "visitor-count-ap",
+    "memory": true,
+    "save": "menu",
+    "bug": "docs/12387: how many lots stay loaded only because of strays, wild animals, service or role Sims",
+    "fix": "none: measurement only (ts3fixes switch cloudedvisitorcount, test only, off)",
+    "note": "NOT RUN. New AppaloosaPlains.world game twice (the second one is born clouded), then 32 min idle with the counter on.",
+    "expect": "one visitor-count: line about each minute; at least 15 with clouded lots, else HOLLOW",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AppaloosaPlains.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AppaloosaPlains.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 2400,
+          "accept_all": true,
+          "all_seconds": 2400
+        },
+        "note": "dialogs during the idle time must not pause the game"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedvisitorcount": true
+        },
+        "mustMatch": "\"cloudedvisitorcount\":true",
+        "note": "switch on, read back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1920,
+        "note": "the counter and re-cloud run on unpaused frames only"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "sample="
+            }
+          ],
+          "everyS": 30,
+          "maxS": 60,
+          "hollow": "fewer than 15 visitor-count samples with clouded lots"
+        }
+      }
+    ],
+    "regexCases": {
+      "\"cloudedvisitorcount\":true": {
+        "match": [
+          "{\"unlisted\":{\"cloudedvisitorcount\":true}}"
+        ],
+        "noMatch": [
+          "{\"cloudedvisitorcount\":false}"
+        ]
+      },
+      "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* ": {
+        "match": [
+          "ts3fixes: visitor-count: sample=15 clouded=40 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900",
+          "ts3fixes: visitor-count: sample=29 clouded=3 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
+        ],
+        "noMatch": [
+          "ts3fixes: visitor-count: sample=14 clouded=40 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900",
+          "ts3fixes: visitor-count: sample=29 clouded=0 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
+        ]
+      },
+      "sample=": {
+        "match": [
+          "log_match: ts3fixes: visitor-count: sample=15 clouded=4 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      }
+    }
+  },
+  {
+    "id": "visitor-count-bp",
+    "memory": true,
+    "save": "menu",
+    "bug": "docs/12387: how many lots stay loaded only because of strays, wild animals, service or role Sims",
+    "fix": "none: measurement only (ts3fixes switch cloudedvisitorcount, test only, off)",
+    "note": "NOT RUN. New Bridgeport.world game twice (the second one is born clouded), then 32 min idle with the counter on.",
+    "expect": "one visitor-count: line about each minute; at least 15 with clouded lots, else HOLLOW",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 2400,
+          "accept_all": true,
+          "all_seconds": 2400
+        },
+        "note": "dialogs during the idle time must not pause the game"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedvisitorcount": true
+        },
+        "mustMatch": "\"cloudedvisitorcount\":true",
+        "note": "switch on, read back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1920,
+        "note": "the counter and re-cloud run on unpaused frames only"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "sample="
+            }
+          ],
+          "everyS": 30,
+          "maxS": 60,
+          "hollow": "fewer than 15 visitor-count samples with clouded lots"
+        }
+      }
+    ],
+    "regexCases": {
+      "\"cloudedvisitorcount\":true": {
+        "match": [
+          "{\"unlisted\":{\"cloudedvisitorcount\":true}}"
+        ],
+        "noMatch": [
+          "{\"cloudedvisitorcount\":false}"
+        ]
+      },
+      "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* ": {
+        "match": [
+          "ts3fixes: visitor-count: sample=15 clouded=40 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900",
+          "ts3fixes: visitor-count: sample=29 clouded=3 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
+        ],
+        "noMatch": [
+          "ts3fixes: visitor-count: sample=14 clouded=40 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900",
+          "ts3fixes: visitor-count: sample=29 clouded=0 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
+        ]
+      },
+      "sample=": {
+        "match": [
+          "log_match: ts3fixes: visitor-count: sample=15 clouded=4 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      }
+    }
+  },
+  {
+  "id": "visited-lots-townie-sv",
+  "memory": true,
+  "save": "menu",
+  "bug": "docs/12387: far lots stayed loaded only because of visitors on them",
+  "fix": "ts3fixes switch cloudedvisitorclear",
+  "note": "NOT RUN. Sunset Valley, first game.",
+  "expect": "the visited lot clouds, both lots return, check OK",
+  "steps": [
+   {
+    "cmd": "game_state",
+    "until": {
+     "cmd": "auto_dialog",
+     "args": {
+      "accept": true
+     },
+     "all": [
+      {
+       "path": "title"
+      }
+     ],
+     "everyS": 2,
+     "maxS": 330,
+     "sameMaxS": 330
+    },
+    "note": "accept Mod Scripts Found at the main menu"
+   },
+   {
+    "cmd": "dialog_expect",
+    "args": {
+     "seconds": 1800,
+     "accept_all": true,
+     "all_seconds": 1800
+    },
+    "note": "the autopilot accepts new-game dialogs"
+   },
+   {
+    "cmd": "load_world",
+    "timeoutS": 900,
+    "args": {
+     "file": "Sunset Valley.world",
+     "state": "PlayFlow"
+    },
+    "waitS": 10,
+    "until": {
+     "cmd": "picker_state",
+     "all": [
+      {
+       "path": "controller",
+       "equals": true
+      },
+      {
+       "path": "model_ready",
+       "equals": true
+      }
+     ],
+     "everyS": 10,
+     "maxS": 900
+    },
+    "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+   },
+   {
+    "cmd": "picker_play",
+    "args": {},
+    "until": {
+     "cmd": "picker_state",
+     "all": [
+      {
+       "path": "live",
+       "equals": true
+      },
+      {
+       "path": "target_active",
+       "equals": true
+      }
+     ],
+     "everyS": 5,
+     "maxS": 300
+    },
+    "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "normal"
+    },
+    "waitS": 10
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RtOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: re-cloud trigger"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RtHomesOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: NPC homes"
+   },
+   {
+    "cmd": "patches",
+    "args": {
+     "cloudedvisitorclear": true
+    },
+    "mustMatch": "\"cloudedvisitorclear\":true",
+    "note": "switch on"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.VcOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: visitor clear"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "pause"
+    },
+    "waitS": 1,
+    "note": "the put Sim keeps autonomy until it is switched off after mark"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear put townie"
+     ]
+    },
+    "mustMatch": "^visitorclear put: townie sim=.+ lot=0x[0-9A-F]{16}$",
+    "hollow": "no NPC with a loaded home, a bed and a relationship",
+    "note": "first game of the world: every lot is loaded, so no home needs a page-in before this step"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear mark"
+     ]
+    },
+    "mustMatch": "^visitorclear mark: sim=.+ id=[0-9]+ beds=[1-9][0-9]* relationships=[1-9][0-9]* moodlets=[1-9]"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.sVcPut[0].Key.ToString",
+     "args": []
+    },
+    "mustMatch": "^[0-9]{10,20}$",
+    "keep": {
+     "lot": ""
+    },
+    "note": "the visited lot, as text (a JSON number loses digits)"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.sVcMarks[0].Key.ToString",
+     "args": []
+    },
+    "mustMatch": "^[1-9][0-9]{0,19}$",
+    "keep": {
+     "sim": ""
+    }
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.sVcMarks[0].Value.Home.ToString",
+     "args": []
+    },
+    "mustMatch": "^[0-9]{10,20}$",
+    "keep": {
+     "home": ""
+    },
+    "note": "the home lot of the Sim"
+   },
+   {
+    "cmd": "autonomy",
+    "args": {
+     "sim": "{{sim}}",
+     "enabled": false
+    },
+    "waitS": 1,
+    "note": "the visitor must not walk off before the trigger takes the lot"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "normal"
+    },
+    "waitS": 1,
+    "note": "the trigger and the waits need the clock"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "recloud-auto:now"
+     ]
+    },
+    "mustMatch": "^recloud-auto: now asked$",
+    "note": "one scan now, later scans run on their own"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RcIsOut",
+     "args": [
+      "{{lot}}"
+     ]
+    },
+    "until": {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{lot}}"
+      ]
+     },
+     "all": [
+      {
+       "path": "",
+       "equals": true
+      }
+     ],
+     "everyS": 10,
+     "maxS": 1500,
+     "progress": {
+      "cmd": "native_log",
+      "args": {
+       "match": "^ts3fixes: recloud"
+      },
+      "maxS": 600
+     },
+     "hollow": "the visited lot never went out (its last answer is in the recloud-auto lines)"
+    },
+    "note": "the visited lot clouds"
+   },
+   {
+    "cmd": "log_match",
+    "args": {
+     "match": "visitorclear put: townie sim=([^\\n]+) lot=(0x[0-9A-F]{16})[^]*visitor-clear: leave lot=\\2 sim=\\1 via=[a-z-]+[^]*visitor-clear: lot-out lot=\\2 [^\\n]*"
+    },
+    "mustMatch": "^log_match: (?!none)",
+    "note": "this Sim left this lot (via=[a-z-]+) and then this lot went out; without it the job fails"
+   },
+   {
+    "cmd": "camera",
+    "args": {
+     "lot": "lot:{{lot}}"
+    },
+    "waitS": 5,
+    "note": "the player looks at the clouded lot"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RcIsOut",
+     "args": [
+      "{{lot}}"
+     ]
+    },
+    "until": {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{lot}}"
+      ]
+     },
+     "all": [
+      {
+       "path": "",
+       "equals": false
+      }
+     ],
+     "everyS": 10,
+     "maxS": 300,
+     "progress": {
+      "cmd": "time",
+      "path": "minutes_total",
+      "maxS": 120
+     }
+    },
+    "note": "the visited lot is back"
+   },
+   {
+    "cmd": "camera",
+    "args": {
+     "lot": "lot:{{home}}"
+    },
+    "waitS": 5,
+    "note": "the home must be loaded: a faded Sim returns there and its bed is read there"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RcIsOut",
+     "args": [
+      "{{home}}"
+     ]
+    },
+    "until": {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{home}}"
+      ]
+     },
+     "all": [
+      {
+       "path": "",
+       "equals": false
+      }
+     ],
+     "everyS": 10,
+     "maxS": 300,
+     "progress": {
+      "cmd": "time",
+      "path": "minutes_total",
+      "maxS": 120
+     }
+    },
+    "note": "the home is loaded"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear check"
+     ]
+    },
+    "until": {
+     "cmd": "reflect_call",
+     "timeoutS": 120,
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "visitorclear check"
+      ]
+     },
+     "all": [
+      {
+       "path": "",
+       "matches": "^visitorclear check: OK marks=1 loads-since-mark=0 "
+      }
+     ],
+     "everyS": 15,
+     "maxS": 600,
+     "progress": {
+      "cmd": "time",
+      "path": "minutes_total",
+      "maxS": 120
+     }
+    },
+    "note": "same Sim, new body, bed, relationships and moodlets equal"
+   }
+  ],
+  "regexCases": {
+   "\"cloudedvisitorclear\":true": {"match":["{\"unlisted\":{\"cloudedvisitorclear\":true}}"],"noMatch":["{\"unlisted\":{\"cloudedvisitorclear\":false}}"]},
+   "^true$": {
+    "match": [
+     "true"
+    ],
+    "noMatch": [
+     "false"
+    ]
+   },
+   "^visitorclear put: townie sim=.+ lot=0x[0-9A-F]{16}$": {
+    "match": [
+     "visitorclear put: townie sim=A B lot=0x0908001F397A8970"
+    ],
+    "noMatch": [
+     "visitorclear put: REFUSED no NPC of kind townie skipped none"
+    ]
+   },
+   "^visitorclear mark: sim=.+ id=[0-9]+ beds=[1-9][0-9]* relationships=[1-9][0-9]* moodlets=[1-9]": {
+    "match": [
+     "visitorclear mark: sim=A B id=12 beds=1 relationships=4 moodlets=2 (memory only)"
+    ],
+    "noMatch": [
+     "visitorclear mark: REFUSED the put Sim is household scope now",
+     "visitorclear mark: sim=A B id=12 beds=0 relationships=4 moodlets=2 (memory only)"
+    ]
+   },
+   "^[1-9][0-9]{0,19}$": {
+    "match": [
+     "306",
+     "7787005354166349920"
+    ],
+    "noMatch": [
+     "0",
+     ""
+    ]
+   },
+   "^[0-9]{10,20}$": {
+    "match": [
+     "7787005354166349920"
+    ],
+    "noMatch": [
+     "0",
+     ""
+    ]
+   },
+   "^recloud-auto: now asked$": {
+    "match": [
+     "recloud-auto: now asked"
+    ],
+    "noMatch": [
+     "recloud-auto: off"
+    ]
+   },
+   "^ts3fixes: recloud": {
+    "match": [
+     "ts3fixes: recloud-auto: start lot=0x0908001F397A8970 d-m=812"
+    ],
+    "noMatch": [
+     "ts3fixes: cloudedborn: pagein ok"
+    ]
+   },
+   "visitorclear put: townie sim=([^\\n]+) lot=(0x[0-9A-F]{16})[^]*visitor-clear: leave lot=\\2 sim=\\1 via=[a-z-]+[^]*visitor-clear: lot-out lot=\\2 [^\\n]*": {
+    "match": [
+     "ts3fixes: visitorclear put: townie sim=A B lot=0x0908001F397A8970\nts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade\nts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
+    ],
+    "noMatch": [
+     "ts3fixes: visitorclear put: townie sim=A B lot=0x0908001F397A8970\nts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade\nts3fixes: visitor-clear: lot-out lot=0x0908001F397A8971 sims=1"
+    ]
+   },
+   "^log_match: (?!none)": {
+    "match": [
+     "log_match: ts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
+    ],
+    "noMatch": [
+     "log_match: none"
+    ]
+   },
+   "^visitorclear check: OK marks=1 loads-since-mark=0 ": {
+    "match": [
+     "visitorclear check: OK marks=1 loads-since-mark=0 identities=1 beds=1 relationships=4 moodlets=2 bad=0"
+    ],
+    "noMatch": [
+     "visitorclear check: FAIL marks=1 loads-since-mark=0 identities=1 beds=1 relationships=4 moodlets=2 bad=1"
+    ]
+   }
+  }
+ },
+  {
+  "id": "visited-lots-child-sv",
+  "memory": true,
+  "save": "menu",
+  "bug": "docs/12387: far lots stayed loaded only because of visitors on them",
+  "fix": "ts3fixes switch cloudedvisitorclear",
+  "note": "NOT RUN. Sunset Valley, first game. A child must leave by the fade [inferred: the far take refuses the age].",
+  "expect": "via=fade, the visited lot clouds, both lots return, check OK",
+  "steps": [
+   {
+    "cmd": "game_state",
+    "until": {
+     "cmd": "auto_dialog",
+     "args": {
+      "accept": true
+     },
+     "all": [
+      {
+       "path": "title"
+      }
+     ],
+     "everyS": 2,
+     "maxS": 330,
+     "sameMaxS": 330
+    },
+    "note": "accept Mod Scripts Found at the main menu"
+   },
+   {
+    "cmd": "dialog_expect",
+    "args": {
+     "seconds": 1800,
+     "accept_all": true,
+     "all_seconds": 1800
+    },
+    "note": "the autopilot accepts new-game dialogs"
+   },
+   {
+    "cmd": "load_world",
+    "timeoutS": 900,
+    "args": {
+     "file": "Sunset Valley.world",
+     "state": "PlayFlow"
+    },
+    "waitS": 10,
+    "until": {
+     "cmd": "picker_state",
+     "all": [
+      {
+       "path": "controller",
+       "equals": true
+      },
+      {
+       "path": "model_ready",
+       "equals": true
+      }
+     ],
+     "everyS": 10,
+     "maxS": 900
+    },
+    "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+   },
+   {
+    "cmd": "picker_play",
+    "args": {},
+    "until": {
+     "cmd": "picker_state",
+     "all": [
+      {
+       "path": "live",
+       "equals": true
+      },
+      {
+       "path": "target_active",
+       "equals": true
+      }
+     ],
+     "everyS": 5,
+     "maxS": 300
+    },
+    "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "normal"
+    },
+    "waitS": 10
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RtOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: re-cloud trigger"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RtHomesOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: NPC homes"
+   },
+   {
+    "cmd": "patches",
+    "args": {
+     "cloudedvisitorclear": true
+    },
+    "mustMatch": "\"cloudedvisitorclear\":true",
+    "note": "switch on"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.VcOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: visitor clear"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "pause"
+    },
+    "waitS": 1,
+    "note": "the put Sim keeps autonomy until it is switched off after mark"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear put child"
+     ]
+    },
+    "mustMatch": "^visitorclear put: child sim=.+ lot=0x[0-9A-F]{16}$",
+    "hollow": "no NPC with a loaded home, a bed and a relationship",
+    "note": "first game of the world: every lot is loaded, so no home needs a page-in before this step"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear mark"
+     ]
+    },
+    "mustMatch": "^visitorclear mark: sim=.+ id=[0-9]+ beds=[1-9][0-9]* relationships=[1-9][0-9]* moodlets=[1-9]"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.sVcPut[0].Key.ToString",
+     "args": []
+    },
+    "mustMatch": "^[0-9]{10,20}$",
+    "keep": {
+     "lot": ""
+    },
+    "note": "the visited lot, as text (a JSON number loses digits)"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.sVcMarks[0].Key.ToString",
+     "args": []
+    },
+    "mustMatch": "^[1-9][0-9]{0,19}$",
+    "keep": {
+     "sim": ""
+    }
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.sVcMarks[0].Value.Home.ToString",
+     "args": []
+    },
+    "mustMatch": "^[0-9]{10,20}$",
+    "keep": {
+     "home": ""
+    },
+    "note": "the home lot of the Sim"
+   },
+   {
+    "cmd": "autonomy",
+    "args": {
+     "sim": "{{sim}}",
+     "enabled": false
+    },
+    "waitS": 1,
+    "note": "the visitor must not walk off before the trigger takes the lot"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "normal"
+    },
+    "waitS": 1,
+    "note": "the trigger and the waits need the clock"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "recloud-auto:now"
+     ]
+    },
+    "mustMatch": "^recloud-auto: now asked$",
+    "note": "one scan now, later scans run on their own"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RcIsOut",
+     "args": [
+      "{{lot}}"
+     ]
+    },
+    "until": {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{lot}}"
+      ]
+     },
+     "all": [
+      {
+       "path": "",
+       "equals": true
+      }
+     ],
+     "everyS": 10,
+     "maxS": 1500,
+     "progress": {
+      "cmd": "native_log",
+      "args": {
+       "match": "^ts3fixes: recloud"
+      },
+      "maxS": 600
+     },
+     "hollow": "the visited lot never went out (its last answer is in the recloud-auto lines)"
+    },
+    "note": "the visited lot clouds"
+   },
+   {
+    "cmd": "log_match",
+    "args": {
+     "match": "visitorclear put: child sim=([^\\n]+) lot=(0x[0-9A-F]{16})[^]*visitor-clear: leave lot=\\2 sim=\\1 via=fade[^]*visitor-clear: lot-out lot=\\2 [^\\n]*"
+    },
+    "mustMatch": "^log_match: (?!none)",
+    "note": "this Sim left this lot (via=fade) and then this lot went out; without it the job fails"
+   },
+   {
+    "cmd": "camera",
+    "args": {
+     "lot": "lot:{{lot}}"
+    },
+    "waitS": 5,
+    "note": "the player looks at the clouded lot"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RcIsOut",
+     "args": [
+      "{{lot}}"
+     ]
+    },
+    "until": {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{lot}}"
+      ]
+     },
+     "all": [
+      {
+       "path": "",
+       "equals": false
+      }
+     ],
+     "everyS": 10,
+     "maxS": 300,
+     "progress": {
+      "cmd": "time",
+      "path": "minutes_total",
+      "maxS": 120
+     }
+    },
+    "note": "the visited lot is back"
+   },
+   {
+    "cmd": "camera",
+    "args": {
+     "lot": "lot:{{home}}"
+    },
+    "waitS": 5,
+    "note": "the home must be loaded: a faded Sim returns there and its bed is read there"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RcIsOut",
+     "args": [
+      "{{home}}"
+     ]
+    },
+    "until": {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{home}}"
+      ]
+     },
+     "all": [
+      {
+       "path": "",
+       "equals": false
+      }
+     ],
+     "everyS": 10,
+     "maxS": 300,
+     "progress": {
+      "cmd": "time",
+      "path": "minutes_total",
+      "maxS": 120
+     }
+    },
+    "note": "the home is loaded"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear check"
+     ]
+    },
+    "until": {
+     "cmd": "reflect_call",
+     "timeoutS": 120,
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "visitorclear check"
+      ]
+     },
+     "all": [
+      {
+       "path": "",
+       "matches": "^visitorclear check: OK marks=1 loads-since-mark=0 "
+      }
+     ],
+     "everyS": 15,
+     "maxS": 600,
+     "progress": {
+      "cmd": "time",
+      "path": "minutes_total",
+      "maxS": 120
+     }
+    },
+    "note": "same Sim, new body, bed, relationships and moodlets equal"
+   }
+  ],
+  "regexCases": {
+   "\"cloudedvisitorclear\":true": {"match":["{\"unlisted\":{\"cloudedvisitorclear\":true}}"],"noMatch":["{\"unlisted\":{\"cloudedvisitorclear\":false}}"]},
+   "^true$": {
+    "match": [
+     "true"
+    ],
+    "noMatch": [
+     "false"
+    ]
+   },
+   "^visitorclear put: child sim=.+ lot=0x[0-9A-F]{16}$": {
+    "match": [
+     "visitorclear put: child sim=A B lot=0x0908001F397A8970"
+    ],
+    "noMatch": [
+     "visitorclear put: REFUSED no NPC of kind child skipped none"
+    ]
+   },
+   "^visitorclear mark: sim=.+ id=[0-9]+ beds=[1-9][0-9]* relationships=[1-9][0-9]* moodlets=[1-9]": {
+    "match": [
+     "visitorclear mark: sim=A B id=12 beds=1 relationships=4 moodlets=2 (memory only)"
+    ],
+    "noMatch": [
+     "visitorclear mark: REFUSED the put Sim is household scope now",
+     "visitorclear mark: sim=A B id=12 beds=0 relationships=4 moodlets=2 (memory only)"
+    ]
+   },
+   "^[1-9][0-9]{0,19}$": {
+    "match": [
+     "306",
+     "7787005354166349920"
+    ],
+    "noMatch": [
+     "0",
+     ""
+    ]
+   },
+   "^[0-9]{10,20}$": {
+    "match": [
+     "7787005354166349920"
+    ],
+    "noMatch": [
+     "0",
+     ""
+    ]
+   },
+   "^recloud-auto: now asked$": {
+    "match": [
+     "recloud-auto: now asked"
+    ],
+    "noMatch": [
+     "recloud-auto: off"
+    ]
+   },
+   "^ts3fixes: recloud": {
+    "match": [
+     "ts3fixes: recloud-auto: start lot=0x0908001F397A8970 d-m=812"
+    ],
+    "noMatch": [
+     "ts3fixes: cloudedborn: pagein ok"
+    ]
+   },
+   "visitorclear put: child sim=([^\\n]+) lot=(0x[0-9A-F]{16})[^]*visitor-clear: leave lot=\\2 sim=\\1 via=fade[^]*visitor-clear: lot-out lot=\\2 [^\\n]*": {
+    "match": [
+     "ts3fixes: visitorclear put: child sim=A B lot=0x0908001F397A8970\nts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade\nts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
+    ],
+    "noMatch": [
+     "ts3fixes: visitorclear put: child sim=A B lot=0x0908001F397A8970\nts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade\nts3fixes: visitor-clear: lot-out lot=0x0908001F397A8971 sims=1",
+     "ts3fixes: visitorclear put: child sim=A B lot=0x0908001F397A8970\nts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=far\nts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
+    ]
+   },
+   "^log_match: (?!none)": {
+    "match": [
+     "log_match: ts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
+    ],
+    "noMatch": [
+     "log_match: none"
+    ]
+   },
+   "^visitorclear check: OK marks=1 loads-since-mark=0 ": {
+    "match": [
+     "visitorclear check: OK marks=1 loads-since-mark=0 identities=1 beds=1 relationships=4 moodlets=2 bad=0"
+    ],
+    "noMatch": [
+     "visitorclear check: FAIL marks=1 loads-since-mark=0 identities=1 beds=1 relationships=4 moodlets=2 bad=1"
+    ]
+   }
+  }
+ },
+  {
+  "id": "visited-lots-census-bp",
+  "memory": true,
+  "save": "menu",
+  "bug": "docs/12387: far lots stayed loaded only because of visitors on them",
+  "fix": "ts3fixes switch cloudedvisitorclear",
+  "note": "NOT RUN. Bridgeport, second game (born clouded), 32 min idle.",
+  "expect": "every kept lot has a reason; the numbers are the result, no limit on them",
+  "steps": [
+   {
+    "cmd": "game_state",
+    "until": {
+     "cmd": "auto_dialog",
+     "args": {
+      "accept": true
+     },
+     "all": [
+      {
+       "path": "title"
+      }
+     ],
+     "everyS": 2,
+     "maxS": 330,
+     "progress": {
+      "cmd": "game_state",
+      "path": "sub_state",
+      "maxS": 150
+     }
+    },
+    "note": "accept Mod Scripts Found at the main menu"
+   },
+   {
+    "cmd": "dialog_expect",
+    "args": {
+     "seconds": 1800,
+     "accept_all": true,
+     "all_seconds": 1800
+    },
+    "note": "the autopilot accepts new-game dialogs"
+   },
+   {
+    "cmd": "load_world",
+    "timeoutS": 900,
+    "args": {
+     "file": "Bridgeport.world",
+     "state": "PlayFlow"
+    },
+    "waitS": 10,
+    "until": {
+     "cmd": "picker_state",
+     "all": [
+      {
+       "path": "controller",
+       "equals": true
+      },
+      {
+       "path": "model_ready",
+       "equals": true
+      }
+     ],
+     "everyS": 10,
+     "maxS": 900
+    },
+    "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+   },
+   {
+    "cmd": "picker_play",
+    "args": {},
+    "until": {
+     "cmd": "picker_state",
+     "all": [
+      {
+       "path": "live",
+       "equals": true
+      },
+      {
+       "path": "target_active",
+       "equals": true
+      }
+     ],
+     "everyS": 5,
+     "maxS": 300
+    },
+    "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+   },
+   {
+    "cmd": "main_menu",
+    "waitS": 5,
+    "until": {
+     "cmd": "game_state",
+     "all": [
+      {
+       "path": "in_world",
+       "equals": false
+      }
+     ],
+     "everyS": 3,
+     "maxS": 600
+    },
+    "note": "quit to the main menu"
+   },
+   {
+    "cmd": "load_world",
+    "timeoutS": 900,
+    "args": {
+     "file": "Bridgeport.world",
+     "state": "PlayFlow"
+    },
+    "waitS": 10,
+    "until": {
+     "cmd": "picker_state",
+     "all": [
+      {
+       "path": "controller",
+       "equals": true
+      },
+      {
+       "path": "model_ready",
+       "equals": true
+      }
+     ],
+     "everyS": 10,
+     "maxS": 900
+    },
+    "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+   },
+   {
+    "cmd": "picker_play",
+    "args": {},
+    "until": {
+     "cmd": "picker_state",
+     "all": [
+      {
+       "path": "live",
+       "equals": true
+      },
+      {
+       "path": "target_active",
+       "equals": true
+      }
+     ],
+     "everyS": 5,
+     "maxS": 300
+    },
+    "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+   },
+   {
+    "cmd": "dialog_expect",
+    "args": {
+     "seconds": 2400,
+     "accept_all": true,
+     "all_seconds": 2400
+    },
+    "note": "dialogs during the idle time must not pause the game"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "normal"
+    },
+    "waitS": 10
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.RtOn",
+     "args": []
+    },
+    "until": {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.RtOn", "args": []}, "all": [{"path": "", "equals": true}], "everyS": 10, "maxS": 600, "timeoutS": 120, "progress": {"cmd": "time", "path": "minutes_total", "maxS": 300}},
+    "mustMatch": "^true$",
+    "note": "switch read back: re-cloud trigger"
+   },
+   {
+    "cmd": "reflect_call",
+    "until": {"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.RtHomesOn","args":[]},"all":[{"path":"","equals":true}],"everyS":10,"maxS":600,"timeoutS":120,"progress":{"cmd":"time","path":"minutes_total","maxS":300}},
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.RtHomesOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: NPC homes"
+   },
+   {
+    "cmd": "patches",
+    "until": {"cmd":"patches","args":{"cloudedvisitorclear":true},"all":[{"path":"unlisted.cloudedvisitorclear","equals":true}],"everyS":10,"maxS":600,"timeoutS":120,"progress":{"cmd":"time","path":"minutes_total","maxS":300}},
+    "timeoutS": 120,
+    "args": {
+     "cloudedvisitorclear": true
+    },
+    "mustMatch": "\"cloudedvisitorclear\":true",
+    "note": "switch on"
+   },
+   {
+    "cmd": "reflect_call",
+    "until": {"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.VcOn","args":[]},"all":[{"path":"","equals":true}],"everyS":10,"maxS":600,"timeoutS":120,"progress":{"cmd":"time","path":"minutes_total","maxS":300}},
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.VcOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: visitor clear"
+   },
+   {
+    "cmd": "set_speed",
+    "until": {"cmd":"set_speed","args":{"speed":"normal"},"all":[{"path":"speed","equals":"Normal"}],"everyS":10,"maxS":600,"timeoutS":120,"progress":{"cmd":"time","path":"minutes_total","maxS":300}},
+    "args": {
+     "speed": "normal"
+    },
+    "waitS": 1920,
+    "note": "32 min idle: the trigger runs on unpaused frames only"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "recloud-auto:sum"
+     ]
+    },
+    "max": 1500,
+    "note": "answers of the trigger, information only"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear census"
+     ]
+    },
+    "max": 1500,
+    "mustMatch": "^visitor-census: OK lots=[1-9][0-9]* clouded=[1-9][0-9]* born=[0-9]+ kept=[0-9]+ no-reason=0$",
+    "note": "the totals; the table is one visitor-census: line per lot in ts3native.log"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "recloud-auto:status"
+     ]
+    },
+    "max": 1500,
+    "mustMatch": "^recloud-auto: on=1 scans=[1-9][0-9]* .* outs=[1-9].* hh-out=0 ",
+    "note": "the trigger scanned, took a lot out in play (born lots do not count) and holds no household lot out"
+   }
+  ],
+  "regexCases": {
+   "\"cloudedvisitorclear\":true": {"match":["{\"unlisted\":{\"cloudedvisitorclear\":true}}"],"noMatch":["{\"unlisted\":{\"cloudedvisitorclear\":false}}"]},
+   "^true$": {
+    "match": [
+     "true"
+    ],
+    "noMatch": [
+     "false"
+    ]
+   },
+   "^visitor-census: OK lots=[1-9][0-9]* clouded=[1-9][0-9]* born=[0-9]+ kept=[0-9]+ no-reason=0$": {
+    "match": [
+     "visitor-census: OK lots=90 clouded=60 born=55 kept=30 no-reason=0"
+    ],
+    "noMatch": [
+     "visitor-census: FAIL lots=90 clouded=60 born=55 kept=30 no-reason=2"
+    ]
+   },
+   "^recloud-auto: on=1 scans=[1-9][0-9]* .* outs=[1-9].* hh-out=0 ": {
+    "match": [
+     "recloud-auto: on=1 scans=90 starts=9 outs=7 refused=2 hh-out=0 last x"
+    ],
+    "noMatch": [
+     "recloud-auto: on=1 scans=90 starts=0 outs=0 refused=2 hh-out=0 last x"
+    ]
+   }
+  }
+ },
+  {
+  "id": "visited-lots-household-sv",
+  "memory": true,
+  "save": "menu",
+  "bug": "docs/12387: far lots stayed loaded only because of visitors on them",
+  "fix": "ts3fixes switch cloudedvisitorclear",
+  "note": "NOT RUN. Sunset Valley, first game. The selected Sim visits the suburban park, a townie is put on another far lot.",
+  "expect": "the lot of the townie clouds, the park stays loaded with reason=household",
+  "steps": [
+   {
+    "cmd": "game_state",
+    "until": {
+     "cmd": "auto_dialog",
+     "args": {
+      "accept": true
+     },
+     "all": [
+      {
+       "path": "title"
+      }
+     ],
+     "everyS": 2,
+     "maxS": 330,
+     "sameMaxS": 330
+    },
+    "note": "accept Mod Scripts Found at the main menu"
+   },
+   {
+    "cmd": "dialog_expect",
+    "args": {
+     "seconds": 1800,
+     "accept_all": true,
+     "all_seconds": 1800
+    },
+    "note": "the autopilot accepts new-game dialogs"
+   },
+   {
+    "cmd": "load_world",
+    "timeoutS": 900,
+    "args": {
+     "file": "Sunset Valley.world",
+     "state": "PlayFlow"
+    },
+    "waitS": 10,
+    "until": {
+     "cmd": "picker_state",
+     "all": [
+      {
+       "path": "controller",
+       "equals": true
+      },
+      {
+       "path": "model_ready",
+       "equals": true
+      }
+     ],
+     "everyS": 10,
+     "maxS": 900
+    },
+    "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+   },
+   {
+    "cmd": "picker_play",
+    "args": {},
+    "until": {
+     "cmd": "picker_state",
+     "all": [
+      {
+       "path": "live",
+       "equals": true
+      },
+      {
+       "path": "target_active",
+       "equals": true
+      }
+     ],
+     "everyS": 5,
+     "maxS": 300
+    },
+    "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "normal"
+    },
+    "waitS": 10
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RtOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: re-cloud trigger"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RtHomesOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: NPC homes"
+   },
+   {
+    "cmd": "patches",
+    "args": {
+     "cloudedvisitorclear": true
+    },
+    "mustMatch": "\"cloudedvisitorclear\":true",
+    "note": "switch on"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.VcOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: visitor clear"
+   },
+   {
+    "cmd": "autonomy",
+    "args": {
+     "sim": "household",
+     "enabled": false
+    },
+    "waitS": 1,
+    "note": "the visitor stays where it is sent"
+   },
+   {
+    "cmd": "sim_visit_lot",
+    "args": {
+     "sim": "active",
+     "lot": "lot:650770290212191728",
+     "autonomous": false
+    },
+    "mustMatch": "\"queued\":true",
+    "waitS": 5,
+    "until": {
+     "cmd": "reflect_get",
+     "args": {
+      "path": "@sim.LotCurrent.LotId"
+     },
+     "all": [
+      {
+       "path": "",
+       "equals": 650770290212191700
+      }
+     ],
+     "everyS": 5,
+     "maxS": 420,
+     "progress": {
+      "cmd": "sim_where",
+      "args": {
+       "sim": "active"
+      },
+      "maxS": 180
+     }
+    },
+    "note": "the selected Sim travels to the park by the game's own visit, no teleport"
+   },
+   {
+    "cmd": "camera",
+    "args": {
+     "lot": "home"
+    },
+    "waitS": 5,
+    "note": "the camera must not be what holds the park"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "pause"
+    },
+    "waitS": 1,
+    "note": "the put Sim keeps autonomy until it is switched off after mark"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear put townie"
+     ]
+    },
+    "mustMatch": "^visitorclear put: townie sim=.+ lot=0x[0-9A-F]{16}$",
+    "hollow": "no NPC with a loaded home, a bed and a relationship",
+    "note": "first game of the world: every lot is loaded, so no home needs a page-in before this step"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear mark"
+     ]
+    },
+    "mustMatch": "^visitorclear mark: sim=.+ id=[0-9]+ beds=[1-9][0-9]* relationships=[1-9][0-9]* moodlets=[1-9]"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.sVcPut[0].Key.ToString",
+     "args": []
+    },
+    "mustMatch": "^[0-9]{10,20}$",
+    "keep": {
+     "lot": ""
+    },
+    "note": "the visited lot, as text (a JSON number loses digits)"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.sVcMarks[0].Key.ToString",
+     "args": []
+    },
+    "mustMatch": "^[1-9][0-9]{0,19}$",
+    "keep": {
+     "sim": ""
+    }
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.sVcMarks[0].Value.Home.ToString",
+     "args": []
+    },
+    "mustMatch": "^[0-9]{10,20}$",
+    "keep": {
+     "home": ""
+    },
+    "note": "the home lot of the Sim"
+   },
+   {
+    "cmd": "autonomy",
+    "args": {
+     "sim": "{{sim}}",
+     "enabled": false
+    },
+    "waitS": 1,
+    "note": "the visitor must not walk off before the trigger takes the lot"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "normal"
+    },
+    "waitS": 1,
+    "note": "the trigger and the waits need the clock"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "recloud-auto:now"
+     ]
+    },
+    "mustMatch": "^recloud-auto: now asked$",
+    "note": "one scan now, later scans run on their own"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RcIsOut",
+     "args": [
+      "{{lot}}"
+     ]
+    },
+    "until": {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{lot}}"
+      ]
+     },
+     "all": [
+      {
+       "path": "",
+       "equals": true
+      }
+     ],
+     "everyS": 10,
+     "maxS": 1500,
+     "progress": {
+      "cmd": "native_log",
+      "args": {
+       "match": "^ts3fixes: recloud"
+      },
+      "maxS": 600
+     },
+     "hollow": "the visited lot never went out (its last answer is in the recloud-auto lines)"
+    },
+    "note": "the visited lot clouds"
+   },
+   {
+    "cmd": "log_match",
+    "args": {
+     "match": "visitorclear put: townie sim=([^\\n]+) lot=(0x[0-9A-F]{16})[^]*visitor-clear: leave lot=\\2 sim=\\1 via=[a-z-]+[^]*visitor-clear: lot-out lot=\\2 [^\\n]*"
+    },
+    "mustMatch": "^log_match: (?!none)",
+    "note": "this Sim left this lot (via=[a-z-]+) and then this lot went out; without it the job fails"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "normal"
+    },
+    "waitS": 30,
+    "note": "a few more scans, so the reason of the park is fresh"
+   },
+   {
+    "cmd": "reflect_get",
+    "args": {
+     "path": "@sim.LotCurrent.LotId"
+    },
+    "until": {
+     "cmd": "reflect_get",
+     "args": {
+      "path": "@sim.LotCurrent.LotId"
+     },
+     "all": [
+      {
+       "path": "",
+       "equals": 650770290212191700
+      }
+     ],
+     "everyS": 2,
+     "maxS": 6
+    },
+    "note": "the household Sim is on the park when the census starts"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RcIsOut",
+     "args": [
+      "650770290212191728"
+     ]
+    },
+    "mustMatch": "^false$",
+    "note": "the park is loaded"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear census"
+     ]
+    },
+    "max": 1500,
+    "waitS": 3,
+    "mustMatch": "^visitor-census: OK lots=[1-9][0-9]* clouded=[1-9][0-9]* born=[0-9]+ kept=[0-9]+ no-reason=0$"
+   },
+   {
+    "cmd": "log_match",
+    "args": {
+     "match": "^ts3fixes: visitor-census: lot=0x090800218A79BDF0 name=\"[^\"\\n]*\" state=kept reason=household\\s*$"
+    },
+    "mustMatch": "^log_match: (?!none)",
+    "note": "the park is kept, and the reason is the household"
+   },
+   {
+    "cmd": "reflect_get",
+    "args": {
+     "path": "@sim.LotCurrent.LotId"
+    },
+    "until": {
+     "cmd": "reflect_get",
+     "args": {
+      "path": "@sim.LotCurrent.LotId"
+     },
+     "all": [
+      {
+       "path": "",
+       "equals": 650770290212191700
+      }
+     ],
+     "everyS": 2,
+     "maxS": 6
+    },
+    "note": "the household Sim is still on the park after the census"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RcIsOut",
+     "args": [
+      "{{lot}}"
+     ]
+    },
+    "mustMatch": "^true$",
+    "note": "at the same time the lot of the townie is out"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RtHhOut",
+     "args": []
+    },
+    "mustMatch": "^0$",
+    "note": "no household lot is out"
+   }
+  ],
+  "regexCases": {
+   "\"cloudedvisitorclear\":true": {"match":["{\"unlisted\":{\"cloudedvisitorclear\":true}}"],"noMatch":["{\"unlisted\":{\"cloudedvisitorclear\":false}}"]},
+   "^true$": {
+    "match": [
+     "true"
+    ],
+    "noMatch": [
+     "false"
+    ]
+   },
+   "\"queued\":true": {
+    "match": [
+     "{\"queued\":true,\"lot\":\"Park\"}"
+    ],
+    "noMatch": [
+     "{\"queued\":false,\"test\":\"Def_TestFailed\"}"
+    ]
+   },
+   "^visitorclear put: townie sim=.+ lot=0x[0-9A-F]{16}$": {
+    "match": [
+     "visitorclear put: townie sim=A B lot=0x0908001F397A8970"
+    ],
+    "noMatch": [
+     "visitorclear put: REFUSED no NPC of kind townie skipped none"
+    ]
+   },
+   "^visitorclear mark: sim=.+ id=[0-9]+ beds=[1-9][0-9]* relationships=[1-9][0-9]* moodlets=[1-9]": {
+    "match": [
+     "visitorclear mark: sim=A B id=12 beds=1 relationships=4 moodlets=2 (memory only)"
+    ],
+    "noMatch": [
+     "visitorclear mark: REFUSED the put Sim is household scope now",
+     "visitorclear mark: sim=A B id=12 beds=0 relationships=4 moodlets=2 (memory only)"
+    ]
+   },
+   "^[1-9][0-9]{0,19}$": {
+    "match": [
+     "306",
+     "7787005354166349920"
+    ],
+    "noMatch": [
+     "0",
+     ""
+    ]
+   },
+   "^[0-9]{10,20}$": {
+    "match": [
+     "7787005354166349920"
+    ],
+    "noMatch": [
+     "0",
+     ""
+    ]
+   },
+   "^recloud-auto: now asked$": {
+    "match": [
+     "recloud-auto: now asked"
+    ],
+    "noMatch": [
+     "recloud-auto: off"
+    ]
+   },
+   "^ts3fixes: recloud": {
+    "match": [
+     "ts3fixes: recloud-auto: start lot=0x0908001F397A8970 d-m=812"
+    ],
+    "noMatch": [
+     "ts3fixes: cloudedborn: pagein ok"
+    ]
+   },
+   "visitorclear put: townie sim=([^\\n]+) lot=(0x[0-9A-F]{16})[^]*visitor-clear: leave lot=\\2 sim=\\1 via=[a-z-]+[^]*visitor-clear: lot-out lot=\\2 [^\\n]*": {
+    "match": [
+     "ts3fixes: visitorclear put: townie sim=A B lot=0x0908001F397A8970\nts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade\nts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
+    ],
+    "noMatch": [
+     "ts3fixes: visitorclear put: townie sim=A B lot=0x0908001F397A8970\nts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade\nts3fixes: visitor-clear: lot-out lot=0x0908001F397A8971 sims=1"
+    ]
+   },
+   "^log_match: (?!none)": {
+    "match": [
+     "log_match: ts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
+    ],
+    "noMatch": [
+     "log_match: none"
+    ]
+   },
+   "^false$": {
+    "match": [
+     "false"
+    ],
+    "noMatch": [
+     "true"
+    ]
+   },
+   "^visitor-census: OK lots=[1-9][0-9]* clouded=[1-9][0-9]* born=[0-9]+ kept=[0-9]+ no-reason=0$": {
+    "match": [
+     "visitor-census: OK lots=90 clouded=60 born=55 kept=30 no-reason=0"
+    ],
+    "noMatch": [
+     "visitor-census: FAIL lots=90 clouded=60 born=55 kept=30 no-reason=2"
+    ]
+   },
+   "^ts3fixes: visitor-census: lot=0x090800218A79BDF0 name=\"[^\"\\n]*\" state=kept reason=household\\s*$": {
+    "match": [
+     "ts3fixes: visitor-census: lot=0x090800218A79BDF0 name=\"Park\" state=kept reason=household"
+    ],
+    "noMatch": [
+     "ts3fixes: visitor-census: lot=0x090800218A79BDF0 name=\"Park\" state=kept reason=near",
+     "ts3fixes: visitor-census: lot=0x090800218A79BDF0 name=\"Park\" state=clouded",
+     "ts3fixes: visitor-census: lot=0x0908001F397A8970 name=\"Park\" state=kept reason=household"
+    ]
+   },
+   "^0$": {
+    "match": [
+     "0"
+    ],
+    "noMatch": [
+     "1",
+     "10"
+    ]
+   }
+  }
+ },
+  {
+  "id": "visited-lots-reload-sv",
+  "memory": true,
+  "save": "menu",
+  "bug": "docs/12387: far lots stayed loaded only because of visitors on them",
+  "fix": "ts3fixes switch cloudedvisitorclear",
+  "note": "NOT RUN. Sunset Valley, first game. A townie with a home; the lost-Sim list is not read.",
+  "expect": "the visited lot is out, the save is written, after the reload check OK with loads-since-mark=1",
+  "steps": [
+   {
+    "cmd": "delete_scratch",
+    "args": {
+     "saves": [
+      "Repro-VLots"
+     ]
+    },
+    "note": "an old file must not be what loads"
+   },
+   {
+    "cmd": "game_state",
+    "until": {
+     "cmd": "auto_dialog",
+     "args": {
+      "accept": true
+     },
+     "all": [
+      {
+       "path": "title"
+      }
+     ],
+     "everyS": 2,
+     "maxS": 330,
+     "sameMaxS": 330
+    },
+    "note": "accept Mod Scripts Found at the main menu"
+   },
+   {
+    "cmd": "dialog_expect",
+    "args": {
+     "seconds": 1800,
+     "accept_all": true,
+     "all_seconds": 1800
+    },
+    "note": "the autopilot accepts new-game dialogs"
+   },
+   {
+    "cmd": "load_world",
+    "timeoutS": 900,
+    "args": {
+     "file": "Sunset Valley.world",
+     "state": "PlayFlow"
+    },
+    "waitS": 10,
+    "until": {
+     "cmd": "picker_state",
+     "all": [
+      {
+       "path": "controller",
+       "equals": true
+      },
+      {
+       "path": "model_ready",
+       "equals": true
+      }
+     ],
+     "everyS": 10,
+     "maxS": 900
+    },
+    "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+   },
+   {
+    "cmd": "picker_play",
+    "args": {},
+    "until": {
+     "cmd": "picker_state",
+     "all": [
+      {
+       "path": "live",
+       "equals": true
+      },
+      {
+       "path": "target_active",
+       "equals": true
+      }
+     ],
+     "everyS": 5,
+     "maxS": 300
+    },
+    "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "normal"
+    },
+    "waitS": 10
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RtOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: re-cloud trigger"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RtHomesOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: NPC homes"
+   },
+   {
+    "cmd": "patches",
+    "args": {
+     "cloudedvisitorclear": true
+    },
+    "mustMatch": "\"cloudedvisitorclear\":true",
+    "note": "switch on"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.VcOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: visitor clear"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "pause"
+    },
+    "waitS": 1,
+    "note": "the put Sim keeps autonomy until it is switched off after mark"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear put townie"
+     ]
+    },
+    "mustMatch": "^visitorclear put: townie sim=.+ lot=0x[0-9A-F]{16}$",
+    "hollow": "no NPC with a loaded home, a bed and a relationship",
+    "note": "first game of the world: every lot is loaded, so no home needs a page-in before this step"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear mark"
+     ]
+    },
+    "mustMatch": "^visitorclear mark: sim=.+ id=[0-9]+ beds=[1-9][0-9]* relationships=[1-9][0-9]* moodlets=[1-9]"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.sVcPut[0].Key.ToString",
+     "args": []
+    },
+    "mustMatch": "^[0-9]{10,20}$",
+    "keep": {
+     "lot": ""
+    },
+    "note": "the visited lot, as text (a JSON number loses digits)"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.sVcMarks[0].Key.ToString",
+     "args": []
+    },
+    "mustMatch": "^[1-9][0-9]{0,19}$",
+    "keep": {
+     "sim": ""
+    }
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.sVcMarks[0].Value.Home.ToString",
+     "args": []
+    },
+    "mustMatch": "^[0-9]{10,20}$",
+    "keep": {
+     "home": ""
+    },
+    "note": "the home lot of the Sim"
+   },
+   {
+    "cmd": "autonomy",
+    "args": {
+     "sim": "{{sim}}",
+     "enabled": false
+    },
+    "waitS": 1,
+    "note": "the visitor must not walk off before the trigger takes the lot"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "normal"
+    },
+    "waitS": 1,
+    "note": "the trigger and the waits need the clock"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "recloud-auto:now"
+     ]
+    },
+    "mustMatch": "^recloud-auto: now asked$",
+    "note": "one scan now, later scans run on their own"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RcIsOut",
+     "args": [
+      "{{lot}}"
+     ]
+    },
+    "until": {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.RcIsOut",
+      "args": [
+       "{{lot}}"
+      ]
+     },
+     "all": [
+      {
+       "path": "",
+       "equals": true
+      }
+     ],
+     "everyS": 10,
+     "maxS": 1500,
+     "progress": {
+      "cmd": "native_log",
+      "args": {
+       "match": "^ts3fixes: recloud"
+      },
+      "maxS": 600
+     },
+     "hollow": "the visited lot never went out (its last answer is in the recloud-auto lines)"
+    },
+    "note": "the visited lot clouds"
+   },
+   {
+    "cmd": "log_match",
+    "args": {
+     "match": "visitorclear put: townie sim=([^\\n]+) lot=(0x[0-9A-F]{16})[^]*visitor-clear: leave lot=\\2 sim=\\1 via=[a-z-]+[^]*visitor-clear: lot-out lot=\\2 [^\\n]*"
+    },
+    "mustMatch": "^log_match: (?!none)",
+    "note": "this Sim left this lot (via=[a-z-]+) and then this lot went out; without it the job fails"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "pause"
+    },
+    "waitS": 2
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RcIsOut",
+     "args": [
+      "{{lot}}"
+     ]
+    },
+    "mustMatch": "^true$",
+    "note": "the lot is out before the save"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "npc-digest-mark"
+     ]
+    },
+    "mustMatch": "cloudedsaveload: npc-digest marked homes [1-9][0-9]*$",
+    "note": "household data of every NPC home, paused"
+   },
+   {
+    "cmd": "save_game",
+    "args": {
+     "name": "Repro-VLots"
+    },
+    "waitS": 5,
+    "until": {
+     "cmd": "save_result",
+     "all": [
+      {
+       "path": "state",
+       "equals": "ok"
+      }
+     ],
+     "everyS": 3,
+     "maxS": 600
+    },
+    "note": "a refused save also fails the job by its log line"
+   },
+   {
+    "cmd": "dialog_expect",
+    "args": {
+     "seconds": 1800,
+     "accept_all": true,
+     "all_seconds": 1800
+    },
+    "note": "the first 1800 s can be over by now"
+   },
+   {
+    "cmd": "main_menu",
+    "waitS": 5,
+    "until": {
+     "cmd": "game_state",
+     "all": [
+      {
+       "path": "in_world",
+       "equals": false
+      }
+     ],
+     "everyS": 3,
+     "maxS": 600
+    }
+   },
+   {
+    "cmd": "load_save",
+    "args": {
+     "file": "Repro-VLots.sims3"
+    },
+    "waitS": 10,
+    "until": {
+     "cmd": "game_state",
+     "all": [
+      {
+       "path": "in_world",
+       "equals": true
+      },
+      {
+       "path": "sub_state",
+       "equals": "LiveModeState"
+      }
+     ],
+     "everyS": 5,
+     "maxS": 600
+    }
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "pause"
+    },
+    "waitS": 2
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.VcOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: visitor clear"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear check"
+     ]
+    },
+    "mustMatch": "^visitorclear check: (OK|FAIL) marks=1 loads-since-mark=1 ",
+    "note": "only: the mark outlived one reload. \"FAIL no marks\" fails here; the items are judged below"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "npc-digest-check"
+     ]
+    },
+    "mustMatch": "cloudedsaveload: npc-digest homes ([1-9][0-9]*) equal \\1 differs 0$",
+    "note": "paused since the mark"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "normal"
+    },
+    "waitS": 5
+   },
+   {
+    "cmd": "camera",
+    "args": {
+     "lot": "lot:{{home}}"
+    },
+    "waitS": 5,
+    "note": "the bed is read in the loaded home; until then the check says that the home is out"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear check"
+     ]
+    },
+    "until": {
+     "cmd": "reflect_call",
+     "timeoutS": 120,
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "visitorclear check"
+      ]
+     },
+     "all": [
+      {
+       "path": "",
+       "matches": "^visitorclear check: OK marks=1 loads-since-mark=1 "
+      }
+     ],
+     "everyS": 15,
+     "maxS": 600,
+     "progress": {
+      "cmd": "time",
+      "path": "minutes_total",
+      "maxS": 120
+     }
+    },
+    "note": "same Sim, one body, bed, relationships and moodlets equal after the reload"
+   }
+  ],
+  "regexCases": {
+   "\"cloudedvisitorclear\":true": {"match":["{\"unlisted\":{\"cloudedvisitorclear\":true}}"],"noMatch":["{\"unlisted\":{\"cloudedvisitorclear\":false}}"]},
+   "^true$": {
+    "match": [
+     "true"
+    ],
+    "noMatch": [
+     "false"
+    ]
+   },
+   "^visitorclear put: townie sim=.+ lot=0x[0-9A-F]{16}$": {
+    "match": [
+     "visitorclear put: townie sim=A B lot=0x0908001F397A8970"
+    ],
+    "noMatch": [
+     "visitorclear put: REFUSED no NPC of kind townie skipped none"
+    ]
+   },
+   "^visitorclear mark: sim=.+ id=[0-9]+ beds=[1-9][0-9]* relationships=[1-9][0-9]* moodlets=[1-9]": {
+    "match": [
+     "visitorclear mark: sim=A B id=12 beds=1 relationships=4 moodlets=2 (memory only)"
+    ],
+    "noMatch": [
+     "visitorclear mark: REFUSED the put Sim is household scope now",
+     "visitorclear mark: sim=A B id=12 beds=0 relationships=4 moodlets=2 (memory only)"
+    ]
+   },
+   "^[1-9][0-9]{0,19}$": {
+    "match": [
+     "306",
+     "7787005354166349920"
+    ],
+    "noMatch": [
+     "0",
+     ""
+    ]
+   },
+   "^[0-9]{10,20}$": {
+    "match": [
+     "7787005354166349920"
+    ],
+    "noMatch": [
+     "0",
+     ""
+    ]
+   },
+   "^recloud-auto: now asked$": {
+    "match": [
+     "recloud-auto: now asked"
+    ],
+    "noMatch": [
+     "recloud-auto: off"
+    ]
+   },
+   "^ts3fixes: recloud": {
+    "match": [
+     "ts3fixes: recloud-auto: start lot=0x0908001F397A8970 d-m=812"
+    ],
+    "noMatch": [
+     "ts3fixes: cloudedborn: pagein ok"
+    ]
+   },
+   "visitorclear put: townie sim=([^\\n]+) lot=(0x[0-9A-F]{16})[^]*visitor-clear: leave lot=\\2 sim=\\1 via=[a-z-]+[^]*visitor-clear: lot-out lot=\\2 [^\\n]*": {
+    "match": [
+     "ts3fixes: visitorclear put: townie sim=A B lot=0x0908001F397A8970\nts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade\nts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
+    ],
+    "noMatch": [
+     "ts3fixes: visitorclear put: townie sim=A B lot=0x0908001F397A8970\nts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade\nts3fixes: visitor-clear: lot-out lot=0x0908001F397A8971 sims=1"
+    ]
+   },
+   "^log_match: (?!none)": {
+    "match": [
+     "log_match: ts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
+    ],
+    "noMatch": [
+     "log_match: none"
+    ]
+   },
+   "cloudedsaveload: npc-digest marked homes [1-9][0-9]*$": {
+    "match": [
+     "cloudedsaveload: npc-digest marked homes 12"
+    ],
+    "noMatch": [
+     "cloudedsaveload: npc-digest marked homes 0"
+    ]
+   },
+   "^visitorclear check: (OK|FAIL) marks=1 loads-since-mark=1 ": {
+    "match": [
+     "visitorclear check: OK marks=1 loads-since-mark=1 identities=1 beds=1 relationships=4 moodlets=2 bad=0",
+     "visitorclear check: FAIL marks=1 loads-since-mark=1 identities=1 beds=1 relationships=4 moodlets=2 bad=0"
+    ],
+    "noMatch": [
+     "visitorclear check: FAIL no marks (memory only: none made, or lost with the process)",
+     "visitorclear check: OK marks=1 loads-since-mark=0 identities=1 beds=1 relationships=4 moodlets=2 bad=0"
+    ]
+   },
+   "cloudedsaveload: npc-digest homes ([1-9][0-9]*) equal \\1 differs 0$": {
+    "match": [
+     "cloudedsaveload: npc-digest homes 12 equal 12 differs 0"
+    ],
+    "noMatch": [
+     "cloudedsaveload: npc-digest homes 12 equal 11 differs 1"
+    ]
+   },
+   "^visitorclear check: OK marks=1 loads-since-mark=1 ": {
+    "match": [
+     "visitorclear check: OK marks=1 loads-since-mark=1 identities=1 beds=1 relationships=4 moodlets=2 bad=0"
+    ],
+    "noMatch": [
+     "visitorclear check: FAIL no marks (memory only: none made, or lost with the process)",
+     "visitorclear check: OK marks=1 loads-since-mark=0 identities=1 beds=1 relationships=4 moodlets=2 bad=0",
+     "visitorclear check: FAIL marks=1 loads-since-mark=1 identities=1 beds=1 relationships=4 moodlets=2 bad=0"
+    ]
+   }
+  }
+ },
+  {"memory":true,"save":"menu","bug":"docs/12387: far lots stayed loaded only because of visitors on them","fix":"ts3fixes switch cloudedvisitorclear","expect":"every kept lot has a reason; the numbers are the result, no limit on them","regexCases":{"^.*cloudedborn: mark world .* lots [1-9]":{"match":["ts3fixes: cloudedborn: mark world Bridgeport lots 14 keep-lots 3 proxy-lots 2 vacant-later False no-count 0 ensure-only 0 refused: none"],"noMatch":["ts3fixes: cloudedborn: mark world Bridgeport lots 0 keep-lots 3 proxy-lots 2 vacant-later False no-count 0 ensure-only 0 refused: none"]}},"id":"census-bp-mark","note":"first Bridgeport new game: writes the clouded skip list (the mark) and the type of every lot, then the census of this played town","steps":[{"cmd":"game_state","until":{"cmd":"auto_dialog","args":{"accept":true},"all":[{"path":"title"}],"everyS":2,"maxS":330,"progress":{"cmd":"game_state","path":"sub_state","maxS":150}},"note":"accept Mod Scripts Found at the main menu"},{"cmd":"dialog_expect","timeoutS": 120,"args":{"seconds":1800,"accept_all":true,"all_seconds":1800},"note":"the autopilot accepts new-game dialogs"},{"cmd":"load_world","timeoutS":900,"args":{"file":"Bridgeport.world","state":"PlayFlow"},"waitS":10,"until":{"cmd":"picker_state","all":[{"path":"controller","equals":true},{"path":"model_ready","equals":true}],"everyS":10,"maxS":900,"diag":true},"note":"the only new game of this process"},{"cmd":"picker_play","args":{},"until":{"cmd":"picker_state","all":[{"path":"live","equals":true},{"path":"target_active","equals":true}],"everyS":5,"maxS":600,"diag":true},"note":"Play on the first family"},{"cmd":"log_match","args":{"match":"^.*cloudedborn: mark world .* lots [1-9]"},"until":{"cmd":"log_match","args":{"match":"^.*cloudedborn: mark world .* lots [1-9]"},"all":[{"path":"","matches":"mark world"}],"everyS":5,"maxS":600,"diag":true,"progress":{"cmd":"time","path":"minutes_total","maxS":300}}},{"cmd":"lot_types"},{"cmd":"dialog_expect","timeoutS": 120,"args":{"seconds":2400,"accept_all":true,"all_seconds":2400},"note":"dialogs during the idle time must not pause the game"},{"cmd":"patches","until":{"cmd":"patches","args":{"cloudedvisitorclear":true},"all":[{"path":"unlisted.cloudedvisitorclear","equals":true}],"everyS":10,"maxS":600,"timeoutS":120,"progress":{"cmd":"time","path":"minutes_total","maxS":300}},"timeoutS":120,"args":{"cloudedvisitorclear":true},"mustMatch":"\"cloudedvisitorclear\":true","note":"switch on"},{"cmd":"cloud_census","args":{"playMin":10,"settleMaxMin":80,"born":false,"minClouded":17},"note":"the played town: no lot is born clouded here"},{"cmd":"reflect_call","timeoutS":120,"args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["recloud-auto:status"]},"max":1500,"mustMatch":"^recloud-auto: on=1 ","note":"switch read-back: the re-cloud trigger was on"}]},
+  {"memory":true,"save":"menu","bug":"docs/12387: far lots stayed loaded only because of visitors on them","fix":"ts3fixes switch cloudedvisitorclear","expect":"every kept lot has a reason; the numbers are the result, no limit on them","regexCases":{},"id":"census-bp-born","note":"second job, new process: the born-clouded Bridgeport, census once settled and after 10 min of play","steps":[{"cmd":"game_state","until":{"cmd":"auto_dialog","args":{"accept":true},"all":[{"path":"title"}],"everyS":2,"maxS":330,"progress":{"cmd":"game_state","path":"sub_state","maxS":150}},"note":"accept Mod Scripts Found at the main menu"},{"cmd":"dialog_expect","timeoutS": 120,"args":{"seconds":1800,"accept_all":true,"all_seconds":1800},"note":"the autopilot accepts new-game dialogs"},{"cmd":"load_world","timeoutS":900,"args":{"file":"Bridgeport.world","state":"PlayFlow"},"waitS":10,"until":{"cmd":"picker_state","all":[{"path":"controller","equals":true},{"path":"model_ready","equals":true}],"everyS":10,"maxS":900,"diag":true},"note":"the only new game of this process"},{"cmd":"picker_play","args":{},"until":{"cmd":"picker_state","all":[{"path":"live","equals":true},{"path":"target_active","equals":true}],"everyS":5,"maxS":600,"diag":true},"note":"Play on the first family"},{"cmd":"dialog_expect","timeoutS": 120,"args":{"seconds":2400,"accept_all":true,"all_seconds":2400},"note":"dialogs during the idle time must not pause the game"},{"cmd":"patches","until":{"cmd":"patches","args":{"cloudedvisitorclear":true},"all":[{"path":"unlisted.cloudedvisitorclear","equals":true}],"everyS":10,"maxS":600,"timeoutS":120,"progress":{"cmd":"time","path":"minutes_total","maxS":300}},"timeoutS":120,"args":{"cloudedvisitorclear":true},"mustMatch":"\"cloudedvisitorclear\":true","note":"switch on"},{"cmd":"cloud_census","args":{"playMin":10,"settleMaxMin":20}},{"cmd":"reflect_call","timeoutS":120,"args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["recloud-auto:status"]},"max":1500,"mustMatch":"^recloud-auto: on=1 ","note":"switch read-back: the re-cloud trigger was on"}]},
+  {"id":"clouded-frozen-requeue-bp","bug":"born second pass: a frozen re-cloud that timed out must be requeued and the lot still cloud","fix":"ts3fixes SecondRequeue (kCloudedSliceSaveComplete)","save":"Baseline-BP-Spring","expect":"lot 0xF59000345CBEAE40: cancel (frozen-timeout), requeue, then recloud out within the requeue cap; a drop FAILs with its reason; no timeout on it = HOLLOW","regexCases":{"born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: REFUSED frozen lot cancelled \\(frozen-timeout\\)":{"match":["ts3fixes: cloudedborn: born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: REFUSED frozen lot cancelled (frozen-timeout)"],"noMatch":["ts3fixes: cloudedborn: born-second-pass recloud lot=0x6C11001BA64BDAF0 answer recloud: REFUSED frozen lot cancelled (frozen-timeout)","log_match: none","ts3fixes: cloudedborn: born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: REFUSED frozen lot cancelled (save)"]},"recloud-tmo: requeued lot=0xF59000345CBEAE40 tries=1":{"match":["ts3fixes: recloud-tmo: requeued lot=0xF59000345CBEAE40 tries=1"],"noMatch":["ts3fixes: recloud-tmo: requeued lot=0x6C11001BA64BDAF0 tries=1","log_match: none"]},"^recloud-tmo: armed lot=0xF59000345CBEAE40$":{"match":["recloud-tmo: armed lot=0xF59000345CBEAE40"],"noMatch":["recloud-tmo: armed lot=0x6C11001BA64BDAF0"]},"^recloud: recloud out lot=0xF59000345CBEAE40 objects=[1-9][0-9]* ":{"match":["recloud: recloud out lot=0xF59000345CBEAE40 objects=9 x"],"noMatch":["recloud: recloud out lot=0xF59000345CBEAE40 objects=0 x"]},"recloud: in asked [0-9]+ started [0-9]+":{"match":["recloud: in asked 1 started 1 pending 1"],"noMatch":["recloud: idle"]},"recloud-tmo: npc lot=0xF59000345CBEAE40 route-cancels=[0-9]+ faded=[0-9]+":{"match":["recloud-tmo: npc lot=0xF59000345CBEAE40 route-cancels=0 faded=0"],"noMatch":["log_match: none"]},"born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: recloud out lot=0xF59000345CBEAE40 ": {"match": ["ts3fixes: cloudedborn: born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: recloud out lot=0xF59000345CBEAE40 objects=97"], "noMatch": ["ts3fixes: cloudedborn: born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: recloud refused lot=0xF59000345CBEAE40: the Sim check ran out of time (retry)", "ts3fixes: cloudedborn: born-second-pass recloud lot=0x6C11001BA64BDAF0 answer recloud: recloud out lot=0x6C11001BA64BDAF0 objects=9", "log_match: none"]}, "born-second-pass (recloud lot=0xF59000345CBEAE40 answer recloud: recloud out|drop) lot=0xF59000345CBEAE40 ": {"match": ["ts3fixes: cloudedborn: born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: recloud out lot=0xF59000345CBEAE40 objects=97", "ts3fixes: cloudedborn: born-second-pass drop lot=0xF59000345CBEAE40 tries=3 why=recloud: recloud refused lot=0xF59000345CBEAE40: the Sim check ran out of time (retry)"], "noMatch": ["ts3fixes: cloudedborn: born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: recloud refused lot=0xF59000345CBEAE40: the Sim check ran out of time (retry)", "ts3fixes: cloudedborn: born-second-pass recloud lot=0x6C11001BA64BDAF0 answer recloud: recloud out lot=0x6C11001BA64BDAF0 objects=9", "log_match: none"]}, "born-second-pass drop lot=0xF59000345CBEAE40 ": {"match": ["ts3fixes: cloudedborn: born-second-pass drop lot=0xF59000345CBEAE40 tries=3 why=recloud: recloud refused lot=0xF59000345CBEAE40: the Sim check ran out of time (retry)"], "noMatch": ["ts3fixes: cloudedborn: born-second-pass drop lot=0x6C11001BA64BDAF0 tries=3 why=recloud: recloud refused lot=0x6C11001BA64BDAF0: the Sim check ran out of time (retry)", "ts3fixes: cloudedborn: born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: recloud out lot=0xF59000345CBEAE40 objects=97", "log_match: none"]}},"steps":[{"cmd":"set_speed","args":{"speed":"normal"},"waitS":20,"note":"world settles; re-cloud steps run on unpaused frames only"},{"cmd":"recloud_free","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","op":"recloud:0xF59000345CBEAE40","accept":"^recloud: recloud out lot=0xF59000345CBEAE40 objects=[1-9][0-9]* ","maxS":240},"note":"the named lot can go out at all (non-household visitors ended first), else hollow"},{"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["recloud-in"]},"mustMatch":"recloud: in asked [0-9]+ started [0-9]+","note":"the lot is live again"},{"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.RecloudPending"},"until":{"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.RecloudPending"},"all":[{"path":"","equals":0}],"everyS":5,"maxS":300,"sameMaxS":240},"note":"page-in done"},{"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["recloud-tmo:0xF59000345CBEAE40"]},"mustMatch":"^recloud-tmo: armed lot=0xF59000345CBEAE40$","preNeed":"tmoArmed"},{"cmd":"game_state","args":{},"until":{"cmd":"log_match","args":{"match":"born-second-pass (recloud lot=0xF59000345CBEAE40 answer recloud: recloud out|drop) lot=0xF59000345CBEAE40 "},"all":[{"path":"","matches":"born-second-pass (recloud lot=0xF59000345CBEAE40 answer recloud: recloud out|drop) lot=0xF59000345CBEAE40 "}],"everyS":5,"maxS":300,"sameMaxS":300},"note":"feed: freeze past its cap, cancel, requeue, later freezes until out or dropped"},{"cmd":"log_match","args":{"match":"born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: REFUSED frozen lot cancelled \\(frozen-timeout\\)"},"mustMatch":"born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: REFUSED frozen lot cancelled \\(frozen-timeout\\)","preNeed":"frozenTimeout","note":"no timeout on this lot: HOLLOW"},{"cmd":"log_match","args":{"match":"recloud-tmo: requeued lot=0xF59000345CBEAE40 tries=1"},"mustMatch":"recloud-tmo: requeued lot=0xF59000345CBEAE40 tries=1"},{"cmd":"log_match","args":{"match":"born-second-pass (recloud lot=0xF59000345CBEAE40 answer recloud: recloud out|drop) lot=0xF59000345CBEAE40 "},"mustMatch":"born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: recloud out lot=0xF59000345CBEAE40 ","note":"the lot goes out within the requeue cap; a drop after the last try FAILs and its line carries the reason"},{"cmd":"log_match","args":{"match":"recloud-tmo: npc lot=0xF59000345CBEAE40 route-cancels=[0-9]+ faded=[0-9]+"},"note":"report only: NPC route cancels and fades of the last attempt; every attempt has its own line in ts3native.log"}]},
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
@@ -490965,2767 +493727,5 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
-  },
-  {
-    "id": "visitor-count-ap",
-    "memory": true,
-    "save": "menu",
-    "bug": "docs/12387: how many lots stay loaded only because of strays, wild animals, service or role Sims",
-    "fix": "none: measurement only (ts3fixes switch cloudedvisitorcount, test only, off)",
-    "note": "NOT RUN. New AppaloosaPlains.world game twice (the second one is born clouded), then 32 min idle with the counter on.",
-    "expect": "one visitor-count: line about each minute; at least 15 with clouded lots, else HOLLOW",
-    "steps": [
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330,
-          "progress": {
-            "cmd": "game_state",
-            "path": "sub_state",
-            "maxS": 150
-          }
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 1800,
-          "accept_all": true,
-          "all_seconds": 1800
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "AppaloosaPlains.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "main_menu",
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600
-        },
-        "note": "quit to the main menu"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "AppaloosaPlains.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 2400,
-          "accept_all": true,
-          "all_seconds": 2400
-        },
-        "note": "dialogs during the idle time must not pause the game"
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "cloudedvisitorcount": true
-        },
-        "mustMatch": "\"cloudedvisitorcount\":true",
-        "note": "switch on, read back"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 1920,
-        "note": "the counter and re-cloud run on unpaused frames only"
-      },
-      {
-        "cmd": "log_match",
-        "args": {
-          "match": "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* "
-        },
-        "until": {
-          "cmd": "log_match",
-          "args": {
-            "match": "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* "
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "sample="
-            }
-          ],
-          "everyS": 30,
-          "maxS": 60,
-          "hollow": "fewer than 15 visitor-count samples with clouded lots"
-        }
-      }
-    ],
-    "regexCases": {
-      "\"cloudedvisitorcount\":true": {
-        "match": [
-          "{\"unlisted\":{\"cloudedvisitorcount\":true}}"
-        ],
-        "noMatch": [
-          "{\"cloudedvisitorcount\":false}"
-        ]
-      },
-      "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* ": {
-        "match": [
-          "ts3fixes: visitor-count: sample=15 clouded=40 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900",
-          "ts3fixes: visitor-count: sample=29 clouded=3 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
-        ],
-        "noMatch": [
-          "ts3fixes: visitor-count: sample=14 clouded=40 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900",
-          "ts3fixes: visitor-count: sample=29 clouded=0 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
-        ]
-      },
-      "sample=": {
-        "match": [
-          "log_match: ts3fixes: visitor-count: sample=15 clouded=4 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
-        ],
-        "noMatch": [
-          "log_match: none"
-        ]
-      }
-    }
-  },
-  {
-    "id": "visitor-count-bp",
-    "memory": true,
-    "save": "menu",
-    "bug": "docs/12387: how many lots stay loaded only because of strays, wild animals, service or role Sims",
-    "fix": "none: measurement only (ts3fixes switch cloudedvisitorcount, test only, off)",
-    "note": "NOT RUN. New Bridgeport.world game twice (the second one is born clouded), then 32 min idle with the counter on.",
-    "expect": "one visitor-count: line about each minute; at least 15 with clouded lots, else HOLLOW",
-    "steps": [
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330,
-          "progress": {
-            "cmd": "game_state",
-            "path": "sub_state",
-            "maxS": 150
-          }
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 1800,
-          "accept_all": true,
-          "all_seconds": 1800
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Bridgeport.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "main_menu",
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600
-        },
-        "note": "quit to the main menu"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Bridgeport.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 2400,
-          "accept_all": true,
-          "all_seconds": 2400
-        },
-        "note": "dialogs during the idle time must not pause the game"
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "cloudedvisitorcount": true
-        },
-        "mustMatch": "\"cloudedvisitorcount\":true",
-        "note": "switch on, read back"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 1920,
-        "note": "the counter and re-cloud run on unpaused frames only"
-      },
-      {
-        "cmd": "log_match",
-        "args": {
-          "match": "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* "
-        },
-        "until": {
-          "cmd": "log_match",
-          "args": {
-            "match": "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* "
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "sample="
-            }
-          ],
-          "everyS": 30,
-          "maxS": 60,
-          "hollow": "fewer than 15 visitor-count samples with clouded lots"
-        }
-      }
-    ],
-    "regexCases": {
-      "\"cloudedvisitorcount\":true": {
-        "match": [
-          "{\"unlisted\":{\"cloudedvisitorcount\":true}}"
-        ],
-        "noMatch": [
-          "{\"cloudedvisitorcount\":false}"
-        ]
-      },
-      "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* ": {
-        "match": [
-          "ts3fixes: visitor-count: sample=15 clouded=40 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900",
-          "ts3fixes: visitor-count: sample=29 clouded=3 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
-        ],
-        "noMatch": [
-          "ts3fixes: visitor-count: sample=14 clouded=40 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900",
-          "ts3fixes: visitor-count: sample=29 clouded=0 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
-        ]
-      },
-      "sample=": {
-        "match": [
-          "log_match: ts3fixes: visitor-count: sample=15 clouded=4 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
-        ],
-        "noMatch": [
-          "log_match: none"
-        ]
-      }
-    }
-  },
-  {
-  "id": "visited-lots-townie-sv",
-  "memory": true,
-  "save": "menu",
-  "bug": "docs/12387: far lots stayed loaded only because of visitors on them",
-  "fix": "ts3fixes switch cloudedvisitorclear",
-  "note": "NOT RUN. Sunset Valley, first game.",
-  "expect": "the visited lot clouds, both lots return, check OK",
-  "steps": [
-   {
-    "cmd": "game_state",
-    "until": {
-     "cmd": "auto_dialog",
-     "args": {
-      "accept": true
-     },
-     "all": [
-      {
-       "path": "title"
-      }
-     ],
-     "everyS": 2,
-     "maxS": 330,
-     "sameMaxS": 330
-    },
-    "note": "accept Mod Scripts Found at the main menu"
-   },
-   {
-    "cmd": "dialog_expect",
-    "args": {
-     "seconds": 1800,
-     "accept_all": true,
-     "all_seconds": 1800
-    },
-    "note": "the autopilot accepts new-game dialogs"
-   },
-   {
-    "cmd": "load_world",
-    "timeoutS": 900,
-    "args": {
-     "file": "Sunset Valley.world",
-     "state": "PlayFlow"
-    },
-    "waitS": 10,
-    "until": {
-     "cmd": "picker_state",
-     "all": [
-      {
-       "path": "controller",
-       "equals": true
-      },
-      {
-       "path": "model_ready",
-       "equals": true
-      }
-     ],
-     "everyS": 10,
-     "maxS": 900
-    },
-    "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-   },
-   {
-    "cmd": "picker_play",
-    "args": {},
-    "until": {
-     "cmd": "picker_state",
-     "all": [
-      {
-       "path": "live",
-       "equals": true
-      },
-      {
-       "path": "target_active",
-       "equals": true
-      }
-     ],
-     "everyS": 5,
-     "maxS": 300
-    },
-    "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-   },
-   {
-    "cmd": "set_speed",
-    "args": {
-     "speed": "normal"
-    },
-    "waitS": 10
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.RtOn",
-     "args": []
-    },
-    "mustMatch": "^true$",
-    "note": "switch read back: re-cloud trigger"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.RtHomesOn",
-     "args": []
-    },
-    "mustMatch": "^true$",
-    "note": "switch read back: NPC homes"
-   },
-   {
-    "cmd": "patches",
-    "args": {
-     "cloudedvisitorclear": true
-    },
-    "mustMatch": "\"cloudedvisitorclear\":true",
-    "note": "switch on"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.VcOn",
-     "args": []
-    },
-    "mustMatch": "^true$",
-    "note": "switch read back: visitor clear"
-   },
-   {
-    "cmd": "set_speed",
-    "args": {
-     "speed": "pause"
-    },
-    "waitS": 1,
-    "note": "the put Sim keeps autonomy until it is switched off after mark"
-   },
-   {
-    "cmd": "reflect_call",
-    "timeoutS": 120,
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "visitorclear put townie"
-     ]
-    },
-    "mustMatch": "^visitorclear put: townie sim=.+ lot=0x[0-9A-F]{16}$",
-    "hollow": "no NPC with a loaded home, a bed and a relationship",
-    "note": "first game of the world: every lot is loaded, so no home needs a page-in before this step"
-   },
-   {
-    "cmd": "reflect_call",
-    "timeoutS": 120,
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "visitorclear mark"
-     ]
-    },
-    "mustMatch": "^visitorclear mark: sim=.+ id=[0-9]+ beds=[1-9][0-9]* relationships=[1-9][0-9]* moodlets=[1-9]"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.sVcPut[0].Key.ToString",
-     "args": []
-    },
-    "mustMatch": "^[0-9]{10,20}$",
-    "keep": {
-     "lot": ""
-    },
-    "note": "the visited lot, as text (a JSON number loses digits)"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.sVcMarks[0].Key.ToString",
-     "args": []
-    },
-    "mustMatch": "^[1-9][0-9]{0,19}$",
-    "keep": {
-     "sim": ""
-    }
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.sVcMarks[0].Value.Home.ToString",
-     "args": []
-    },
-    "mustMatch": "^[0-9]{10,20}$",
-    "keep": {
-     "home": ""
-    },
-    "note": "the home lot of the Sim"
-   },
-   {
-    "cmd": "autonomy",
-    "args": {
-     "sim": "{{sim}}",
-     "enabled": false
-    },
-    "waitS": 1,
-    "note": "the visitor must not walk off before the trigger takes the lot"
-   },
-   {
-    "cmd": "set_speed",
-    "args": {
-     "speed": "normal"
-    },
-    "waitS": 1,
-    "note": "the trigger and the waits need the clock"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "recloud-auto:now"
-     ]
-    },
-    "mustMatch": "^recloud-auto: now asked$",
-    "note": "one scan now, later scans run on their own"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.RcIsOut",
-     "args": [
-      "{{lot}}"
-     ]
-    },
-    "until": {
-     "cmd": "reflect_call",
-     "args": {
-      "path": "Ts3Fixes.Fixes.RcIsOut",
-      "args": [
-       "{{lot}}"
-      ]
-     },
-     "all": [
-      {
-       "path": "",
-       "equals": true
-      }
-     ],
-     "everyS": 10,
-     "maxS": 1500,
-     "progress": {
-      "cmd": "native_log",
-      "args": {
-       "match": "^ts3fixes: recloud"
-      },
-      "maxS": 600
-     },
-     "hollow": "the visited lot never went out (its last answer is in the recloud-auto lines)"
-    },
-    "note": "the visited lot clouds"
-   },
-   {
-    "cmd": "log_match",
-    "args": {
-     "match": "visitorclear put: townie sim=([^\\n]+) lot=(0x[0-9A-F]{16})[^]*visitor-clear: leave lot=\\2 sim=\\1 via=[a-z-]+[^]*visitor-clear: lot-out lot=\\2 [^\\n]*"
-    },
-    "mustMatch": "^log_match: (?!none)",
-    "note": "this Sim left this lot (via=[a-z-]+) and then this lot went out; without it the job fails"
-   },
-   {
-    "cmd": "camera",
-    "args": {
-     "lot": "lot:{{lot}}"
-    },
-    "waitS": 5,
-    "note": "the player looks at the clouded lot"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.RcIsOut",
-     "args": [
-      "{{lot}}"
-     ]
-    },
-    "until": {
-     "cmd": "reflect_call",
-     "args": {
-      "path": "Ts3Fixes.Fixes.RcIsOut",
-      "args": [
-       "{{lot}}"
-      ]
-     },
-     "all": [
-      {
-       "path": "",
-       "equals": false
-      }
-     ],
-     "everyS": 10,
-     "maxS": 300,
-     "progress": {
-      "cmd": "time",
-      "path": "minutes_total",
-      "maxS": 120
-     }
-    },
-    "note": "the visited lot is back"
-   },
-   {
-    "cmd": "camera",
-    "args": {
-     "lot": "lot:{{home}}"
-    },
-    "waitS": 5,
-    "note": "the home must be loaded: a faded Sim returns there and its bed is read there"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.RcIsOut",
-     "args": [
-      "{{home}}"
-     ]
-    },
-    "until": {
-     "cmd": "reflect_call",
-     "args": {
-      "path": "Ts3Fixes.Fixes.RcIsOut",
-      "args": [
-       "{{home}}"
-      ]
-     },
-     "all": [
-      {
-       "path": "",
-       "equals": false
-      }
-     ],
-     "everyS": 10,
-     "maxS": 300,
-     "progress": {
-      "cmd": "time",
-      "path": "minutes_total",
-      "maxS": 120
-     }
-    },
-    "note": "the home is loaded"
-   },
-   {
-    "cmd": "reflect_call",
-    "timeoutS": 120,
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "visitorclear check"
-     ]
-    },
-    "until": {
-     "cmd": "reflect_call",
-     "timeoutS": 120,
-     "args": {
-      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-      "args": [
-       "visitorclear check"
-      ]
-     },
-     "all": [
-      {
-       "path": "",
-       "matches": "^visitorclear check: OK marks=1 loads-since-mark=0 "
-      }
-     ],
-     "everyS": 15,
-     "maxS": 600,
-     "progress": {
-      "cmd": "time",
-      "path": "minutes_total",
-      "maxS": 120
-     }
-    },
-    "note": "same Sim, new body, bed, relationships and moodlets equal"
-   }
-  ],
-  "regexCases": {
-   "\"cloudedvisitorclear\":true": {"match":["{\"unlisted\":{\"cloudedvisitorclear\":true}}"],"noMatch":["{\"unlisted\":{\"cloudedvisitorclear\":false}}"]},
-   "^true$": {
-    "match": [
-     "true"
-    ],
-    "noMatch": [
-     "false"
-    ]
-   },
-   "^visitorclear put: townie sim=.+ lot=0x[0-9A-F]{16}$": {
-    "match": [
-     "visitorclear put: townie sim=A B lot=0x0908001F397A8970"
-    ],
-    "noMatch": [
-     "visitorclear put: REFUSED no NPC of kind townie skipped none"
-    ]
-   },
-   "^visitorclear mark: sim=.+ id=[0-9]+ beds=[1-9][0-9]* relationships=[1-9][0-9]* moodlets=[1-9]": {
-    "match": [
-     "visitorclear mark: sim=A B id=12 beds=1 relationships=4 moodlets=2 (memory only)"
-    ],
-    "noMatch": [
-     "visitorclear mark: REFUSED the put Sim is household scope now",
-     "visitorclear mark: sim=A B id=12 beds=0 relationships=4 moodlets=2 (memory only)"
-    ]
-   },
-   "^[1-9][0-9]{0,19}$": {
-    "match": [
-     "306",
-     "7787005354166349920"
-    ],
-    "noMatch": [
-     "0",
-     ""
-    ]
-   },
-   "^[0-9]{10,20}$": {
-    "match": [
-     "7787005354166349920"
-    ],
-    "noMatch": [
-     "0",
-     ""
-    ]
-   },
-   "^recloud-auto: now asked$": {
-    "match": [
-     "recloud-auto: now asked"
-    ],
-    "noMatch": [
-     "recloud-auto: off"
-    ]
-   },
-   "^ts3fixes: recloud": {
-    "match": [
-     "ts3fixes: recloud-auto: start lot=0x0908001F397A8970 d-m=812"
-    ],
-    "noMatch": [
-     "ts3fixes: cloudedborn: pagein ok"
-    ]
-   },
-   "visitorclear put: townie sim=([^\\n]+) lot=(0x[0-9A-F]{16})[^]*visitor-clear: leave lot=\\2 sim=\\1 via=[a-z-]+[^]*visitor-clear: lot-out lot=\\2 [^\\n]*": {
-    "match": [
-     "ts3fixes: visitorclear put: townie sim=A B lot=0x0908001F397A8970\nts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade\nts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
-    ],
-    "noMatch": [
-     "ts3fixes: visitorclear put: townie sim=A B lot=0x0908001F397A8970\nts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade\nts3fixes: visitor-clear: lot-out lot=0x0908001F397A8971 sims=1"
-    ]
-   },
-   "^log_match: (?!none)": {
-    "match": [
-     "log_match: ts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
-    ],
-    "noMatch": [
-     "log_match: none"
-    ]
-   },
-   "^visitorclear check: OK marks=1 loads-since-mark=0 ": {
-    "match": [
-     "visitorclear check: OK marks=1 loads-since-mark=0 identities=1 beds=1 relationships=4 moodlets=2 bad=0"
-    ],
-    "noMatch": [
-     "visitorclear check: FAIL marks=1 loads-since-mark=0 identities=1 beds=1 relationships=4 moodlets=2 bad=1"
-    ]
-   }
   }
- },
-  {
-  "id": "visited-lots-child-sv",
-  "memory": true,
-  "save": "menu",
-  "bug": "docs/12387: far lots stayed loaded only because of visitors on them",
-  "fix": "ts3fixes switch cloudedvisitorclear",
-  "note": "NOT RUN. Sunset Valley, first game. A child must leave by the fade [inferred: the far take refuses the age].",
-  "expect": "via=fade, the visited lot clouds, both lots return, check OK",
-  "steps": [
-   {
-    "cmd": "game_state",
-    "until": {
-     "cmd": "auto_dialog",
-     "args": {
-      "accept": true
-     },
-     "all": [
-      {
-       "path": "title"
-      }
-     ],
-     "everyS": 2,
-     "maxS": 330,
-     "sameMaxS": 330
-    },
-    "note": "accept Mod Scripts Found at the main menu"
-   },
-   {
-    "cmd": "dialog_expect",
-    "args": {
-     "seconds": 1800,
-     "accept_all": true,
-     "all_seconds": 1800
-    },
-    "note": "the autopilot accepts new-game dialogs"
-   },
-   {
-    "cmd": "load_world",
-    "timeoutS": 900,
-    "args": {
-     "file": "Sunset Valley.world",
-     "state": "PlayFlow"
-    },
-    "waitS": 10,
-    "until": {
-     "cmd": "picker_state",
-     "all": [
-      {
-       "path": "controller",
-       "equals": true
-      },
-      {
-       "path": "model_ready",
-       "equals": true
-      }
-     ],
-     "everyS": 10,
-     "maxS": 900
-    },
-    "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-   },
-   {
-    "cmd": "picker_play",
-    "args": {},
-    "until": {
-     "cmd": "picker_state",
-     "all": [
-      {
-       "path": "live",
-       "equals": true
-      },
-      {
-       "path": "target_active",
-       "equals": true
-      }
-     ],
-     "everyS": 5,
-     "maxS": 300
-    },
-    "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-   },
-   {
-    "cmd": "set_speed",
-    "args": {
-     "speed": "normal"
-    },
-    "waitS": 10
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.RtOn",
-     "args": []
-    },
-    "mustMatch": "^true$",
-    "note": "switch read back: re-cloud trigger"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.RtHomesOn",
-     "args": []
-    },
-    "mustMatch": "^true$",
-    "note": "switch read back: NPC homes"
-   },
-   {
-    "cmd": "patches",
-    "args": {
-     "cloudedvisitorclear": true
-    },
-    "mustMatch": "\"cloudedvisitorclear\":true",
-    "note": "switch on"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.VcOn",
-     "args": []
-    },
-    "mustMatch": "^true$",
-    "note": "switch read back: visitor clear"
-   },
-   {
-    "cmd": "set_speed",
-    "args": {
-     "speed": "pause"
-    },
-    "waitS": 1,
-    "note": "the put Sim keeps autonomy until it is switched off after mark"
-   },
-   {
-    "cmd": "reflect_call",
-    "timeoutS": 120,
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "visitorclear put child"
-     ]
-    },
-    "mustMatch": "^visitorclear put: child sim=.+ lot=0x[0-9A-F]{16}$",
-    "hollow": "no NPC with a loaded home, a bed and a relationship",
-    "note": "first game of the world: every lot is loaded, so no home needs a page-in before this step"
-   },
-   {
-    "cmd": "reflect_call",
-    "timeoutS": 120,
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "visitorclear mark"
-     ]
-    },
-    "mustMatch": "^visitorclear mark: sim=.+ id=[0-9]+ beds=[1-9][0-9]* relationships=[1-9][0-9]* moodlets=[1-9]"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.sVcPut[0].Key.ToString",
-     "args": []
-    },
-    "mustMatch": "^[0-9]{10,20}$",
-    "keep": {
-     "lot": ""
-    },
-    "note": "the visited lot, as text (a JSON number loses digits)"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.sVcMarks[0].Key.ToString",
-     "args": []
-    },
-    "mustMatch": "^[1-9][0-9]{0,19}$",
-    "keep": {
-     "sim": ""
-    }
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.sVcMarks[0].Value.Home.ToString",
-     "args": []
-    },
-    "mustMatch": "^[0-9]{10,20}$",
-    "keep": {
-     "home": ""
-    },
-    "note": "the home lot of the Sim"
-   },
-   {
-    "cmd": "autonomy",
-    "args": {
-     "sim": "{{sim}}",
-     "enabled": false
-    },
-    "waitS": 1,
-    "note": "the visitor must not walk off before the trigger takes the lot"
-   },
-   {
-    "cmd": "set_speed",
-    "args": {
-     "speed": "normal"
-    },
-    "waitS": 1,
-    "note": "the trigger and the waits need the clock"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "recloud-auto:now"
-     ]
-    },
-    "mustMatch": "^recloud-auto: now asked$",
-    "note": "one scan now, later scans run on their own"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.RcIsOut",
-     "args": [
-      "{{lot}}"
-     ]
-    },
-    "until": {
-     "cmd": "reflect_call",
-     "args": {
-      "path": "Ts3Fixes.Fixes.RcIsOut",
-      "args": [
-       "{{lot}}"
-      ]
-     },
-     "all": [
-      {
-       "path": "",
-       "equals": true
-      }
-     ],
-     "everyS": 10,
-     "maxS": 1500,
-     "progress": {
-      "cmd": "native_log",
-      "args": {
-       "match": "^ts3fixes: recloud"
-      },
-      "maxS": 600
-     },
-     "hollow": "the visited lot never went out (its last answer is in the recloud-auto lines)"
-    },
-    "note": "the visited lot clouds"
-   },
-   {
-    "cmd": "log_match",
-    "args": {
-     "match": "visitorclear put: child sim=([^\\n]+) lot=(0x[0-9A-F]{16})[^]*visitor-clear: leave lot=\\2 sim=\\1 via=fade[^]*visitor-clear: lot-out lot=\\2 [^\\n]*"
-    },
-    "mustMatch": "^log_match: (?!none)",
-    "note": "this Sim left this lot (via=fade) and then this lot went out; without it the job fails"
-   },
-   {
-    "cmd": "camera",
-    "args": {
-     "lot": "lot:{{lot}}"
-    },
-    "waitS": 5,
-    "note": "the player looks at the clouded lot"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.RcIsOut",
-     "args": [
-      "{{lot}}"
-     ]
-    },
-    "until": {
-     "cmd": "reflect_call",
-     "args": {
-      "path": "Ts3Fixes.Fixes.RcIsOut",
-      "args": [
-       "{{lot}}"
-      ]
-     },
-     "all": [
-      {
-       "path": "",
-       "equals": false
-      }
-     ],
-     "everyS": 10,
-     "maxS": 300,
-     "progress": {
-      "cmd": "time",
-      "path": "minutes_total",
-      "maxS": 120
-     }
-    },
-    "note": "the visited lot is back"
-   },
-   {
-    "cmd": "camera",
-    "args": {
-     "lot": "lot:{{home}}"
-    },
-    "waitS": 5,
-    "note": "the home must be loaded: a faded Sim returns there and its bed is read there"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.RcIsOut",
-     "args": [
-      "{{home}}"
-     ]
-    },
-    "until": {
-     "cmd": "reflect_call",
-     "args": {
-      "path": "Ts3Fixes.Fixes.RcIsOut",
-      "args": [
-       "{{home}}"
-      ]
-     },
-     "all": [
-      {
-       "path": "",
-       "equals": false
-      }
-     ],
-     "everyS": 10,
-     "maxS": 300,
-     "progress": {
-      "cmd": "time",
-      "path": "minutes_total",
-      "maxS": 120
-     }
-    },
-    "note": "the home is loaded"
-   },
-   {
-    "cmd": "reflect_call",
-    "timeoutS": 120,
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "visitorclear check"
-     ]
-    },
-    "until": {
-     "cmd": "reflect_call",
-     "timeoutS": 120,
-     "args": {
-      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-      "args": [
-       "visitorclear check"
-      ]
-     },
-     "all": [
-      {
-       "path": "",
-       "matches": "^visitorclear check: OK marks=1 loads-since-mark=0 "
-      }
-     ],
-     "everyS": 15,
-     "maxS": 600,
-     "progress": {
-      "cmd": "time",
-      "path": "minutes_total",
-      "maxS": 120
-     }
-    },
-    "note": "same Sim, new body, bed, relationships and moodlets equal"
-   }
-  ],
-  "regexCases": {
-   "\"cloudedvisitorclear\":true": {"match":["{\"unlisted\":{\"cloudedvisitorclear\":true}}"],"noMatch":["{\"unlisted\":{\"cloudedvisitorclear\":false}}"]},
-   "^true$": {
-    "match": [
-     "true"
-    ],
-    "noMatch": [
-     "false"
-    ]
-   },
-   "^visitorclear put: child sim=.+ lot=0x[0-9A-F]{16}$": {
-    "match": [
-     "visitorclear put: child sim=A B lot=0x0908001F397A8970"
-    ],
-    "noMatch": [
-     "visitorclear put: REFUSED no NPC of kind child skipped none"
-    ]
-   },
-   "^visitorclear mark: sim=.+ id=[0-9]+ beds=[1-9][0-9]* relationships=[1-9][0-9]* moodlets=[1-9]": {
-    "match": [
-     "visitorclear mark: sim=A B id=12 beds=1 relationships=4 moodlets=2 (memory only)"
-    ],
-    "noMatch": [
-     "visitorclear mark: REFUSED the put Sim is household scope now",
-     "visitorclear mark: sim=A B id=12 beds=0 relationships=4 moodlets=2 (memory only)"
-    ]
-   },
-   "^[1-9][0-9]{0,19}$": {
-    "match": [
-     "306",
-     "7787005354166349920"
-    ],
-    "noMatch": [
-     "0",
-     ""
-    ]
-   },
-   "^[0-9]{10,20}$": {
-    "match": [
-     "7787005354166349920"
-    ],
-    "noMatch": [
-     "0",
-     ""
-    ]
-   },
-   "^recloud-auto: now asked$": {
-    "match": [
-     "recloud-auto: now asked"
-    ],
-    "noMatch": [
-     "recloud-auto: off"
-    ]
-   },
-   "^ts3fixes: recloud": {
-    "match": [
-     "ts3fixes: recloud-auto: start lot=0x0908001F397A8970 d-m=812"
-    ],
-    "noMatch": [
-     "ts3fixes: cloudedborn: pagein ok"
-    ]
-   },
-   "visitorclear put: child sim=([^\\n]+) lot=(0x[0-9A-F]{16})[^]*visitor-clear: leave lot=\\2 sim=\\1 via=fade[^]*visitor-clear: lot-out lot=\\2 [^\\n]*": {
-    "match": [
-     "ts3fixes: visitorclear put: child sim=A B lot=0x0908001F397A8970\nts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade\nts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
-    ],
-    "noMatch": [
-     "ts3fixes: visitorclear put: child sim=A B lot=0x0908001F397A8970\nts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade\nts3fixes: visitor-clear: lot-out lot=0x0908001F397A8971 sims=1",
-     "ts3fixes: visitorclear put: child sim=A B lot=0x0908001F397A8970\nts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=far\nts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
-    ]
-   },
-   "^log_match: (?!none)": {
-    "match": [
-     "log_match: ts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
-    ],
-    "noMatch": [
-     "log_match: none"
-    ]
-   },
-   "^visitorclear check: OK marks=1 loads-since-mark=0 ": {
-    "match": [
-     "visitorclear check: OK marks=1 loads-since-mark=0 identities=1 beds=1 relationships=4 moodlets=2 bad=0"
-    ],
-    "noMatch": [
-     "visitorclear check: FAIL marks=1 loads-since-mark=0 identities=1 beds=1 relationships=4 moodlets=2 bad=1"
-    ]
-   }
-  }
- },
-  {
-  "id": "visited-lots-census-bp",
-  "memory": true,
-  "save": "menu",
-  "bug": "docs/12387: far lots stayed loaded only because of visitors on them",
-  "fix": "ts3fixes switch cloudedvisitorclear",
-  "note": "NOT RUN. Bridgeport, second game (born clouded), 32 min idle.",
-  "expect": "every kept lot has a reason; the numbers are the result, no limit on them",
-  "steps": [
-   {
-    "cmd": "game_state",
-    "until": {
-     "cmd": "auto_dialog",
-     "args": {
-      "accept": true
-     },
-     "all": [
-      {
-       "path": "title"
-      }
-     ],
-     "everyS": 2,
-     "maxS": 330,
-     "progress": {
-      "cmd": "game_state",
-      "path": "sub_state",
-      "maxS": 150
-     }
-    },
-    "note": "accept Mod Scripts Found at the main menu"
-   },
-   {
-    "cmd": "dialog_expect",
-    "args": {
-     "seconds": 1800,
-     "accept_all": true,
-     "all_seconds": 1800
-    },
-    "note": "the autopilot accepts new-game dialogs"
-   },
-   {
-    "cmd": "load_world",
-    "timeoutS": 900,
-    "args": {
-     "file": "Bridgeport.world",
-     "state": "PlayFlow"
-    },
-    "waitS": 10,
-    "until": {
-     "cmd": "picker_state",
-     "all": [
-      {
-       "path": "controller",
-       "equals": true
-      },
-      {
-       "path": "model_ready",
-       "equals": true
-      }
-     ],
-     "everyS": 10,
-     "maxS": 900
-    },
-    "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-   },
-   {
-    "cmd": "picker_play",
-    "args": {},
-    "until": {
-     "cmd": "picker_state",
-     "all": [
-      {
-       "path": "live",
-       "equals": true
-      },
-      {
-       "path": "target_active",
-       "equals": true
-      }
-     ],
-     "everyS": 5,
-     "maxS": 300
-    },
-    "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-   },
-   {
-    "cmd": "main_menu",
-    "waitS": 5,
-    "until": {
-     "cmd": "game_state",
-     "all": [
-      {
-       "path": "in_world",
-       "equals": false
-      }
-     ],
-     "everyS": 3,
-     "maxS": 600
-    },
-    "note": "quit to the main menu"
-   },
-   {
-    "cmd": "load_world",
-    "timeoutS": 900,
-    "args": {
-     "file": "Bridgeport.world",
-     "state": "PlayFlow"
-    },
-    "waitS": 10,
-    "until": {
-     "cmd": "picker_state",
-     "all": [
-      {
-       "path": "controller",
-       "equals": true
-      },
-      {
-       "path": "model_ready",
-       "equals": true
-      }
-     ],
-     "everyS": 10,
-     "maxS": 900
-    },
-    "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
-   },
-   {
-    "cmd": "picker_play",
-    "args": {},
-    "until": {
-     "cmd": "picker_state",
-     "all": [
-      {
-       "path": "live",
-       "equals": true
-      },
-      {
-       "path": "target_active",
-       "equals": true
-      }
-     ],
-     "everyS": 5,
-     "maxS": 300
-    },
-    "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-   },
-   {
-    "cmd": "dialog_expect",
-    "args": {
-     "seconds": 2400,
-     "accept_all": true,
-     "all_seconds": 2400
-    },
-    "note": "dialogs during the idle time must not pause the game"
-   },
-   {
-    "cmd": "set_speed",
-    "args": {
-     "speed": "normal"
-    },
-    "waitS": 10
-   },
-   {
-    "cmd": "reflect_call",
-    "timeoutS": 120,
-    "args": {
-     "path": "Ts3Fixes.Fixes.RtOn",
-     "args": []
-    },
-    "until": {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.RtOn", "args": []}, "all": [{"path": "", "equals": true}], "everyS": 10, "maxS": 600, "timeoutS": 120, "progress": {"cmd": "time", "path": "minutes_total", "maxS": 300}},
-    "mustMatch": "^true$",
-    "note": "switch read back: re-cloud trigger"
-   },
-   {
-    "cmd": "reflect_call",
-    "until": {"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.RtHomesOn","args":[]},"all":[{"path":"","equals":true}],"everyS":10,"maxS":600,"timeoutS":120,"progress":{"cmd":"time","path":"minutes_total","maxS":300}},
-    "timeoutS": 120,
-    "args": {
-     "path": "Ts3Fixes.Fixes.RtHomesOn",
-     "args": []
-    },
-    "mustMatch": "^true$",
-    "note": "switch read back: NPC homes"
-   },
-   {
-    "cmd": "patches",
-    "until": {"cmd":"patches","args":{"cloudedvisitorclear":true},"all":[{"path":"unlisted.cloudedvisitorclear","equals":true}],"everyS":10,"maxS":600,"timeoutS":120,"progress":{"cmd":"time","path":"minutes_total","maxS":300}},
-    "timeoutS": 120,
-    "args": {
-     "cloudedvisitorclear": true
-    },
-    "mustMatch": "\"cloudedvisitorclear\":true",
-    "note": "switch on"
-   },
-   {
-    "cmd": "reflect_call",
-    "until": {"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.VcOn","args":[]},"all":[{"path":"","equals":true}],"everyS":10,"maxS":600,"timeoutS":120,"progress":{"cmd":"time","path":"minutes_total","maxS":300}},
-    "timeoutS": 120,
-    "args": {
-     "path": "Ts3Fixes.Fixes.VcOn",
-     "args": []
-    },
-    "mustMatch": "^true$",
-    "note": "switch read back: visitor clear"
-   },
-   {
-    "cmd": "set_speed",
-    "until": {"cmd":"set_speed","args":{"speed":"normal"},"all":[{"path":"speed","equals":"Normal"}],"everyS":10,"maxS":600,"timeoutS":120,"progress":{"cmd":"time","path":"minutes_total","maxS":300}},
-    "args": {
-     "speed": "normal"
-    },
-    "waitS": 1920,
-    "note": "32 min idle: the trigger runs on unpaused frames only"
-   },
-   {
-    "cmd": "reflect_call",
-    "timeoutS": 120,
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "recloud-auto:sum"
-     ]
-    },
-    "max": 1500,
-    "note": "answers of the trigger, information only"
-   },
-   {
-    "cmd": "reflect_call",
-    "timeoutS": 120,
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "visitorclear census"
-     ]
-    },
-    "max": 1500,
-    "mustMatch": "^visitor-census: OK lots=[1-9][0-9]* clouded=[1-9][0-9]* born=[0-9]+ kept=[0-9]+ no-reason=0$",
-    "note": "the totals; the table is one visitor-census: line per lot in ts3native.log"
-   },
-   {
-    "cmd": "reflect_call",
-    "timeoutS": 120,
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "recloud-auto:status"
-     ]
-    },
-    "max": 1500,
-    "mustMatch": "^recloud-auto: on=1 scans=[1-9][0-9]* .* outs=[1-9].* hh-out=0 ",
-    "note": "the trigger scanned, took a lot out in play (born lots do not count) and holds no household lot out"
-   }
-  ],
-  "regexCases": {
-   "\"cloudedvisitorclear\":true": {"match":["{\"unlisted\":{\"cloudedvisitorclear\":true}}"],"noMatch":["{\"unlisted\":{\"cloudedvisitorclear\":false}}"]},
-   "^true$": {
-    "match": [
-     "true"
-    ],
-    "noMatch": [
-     "false"
-    ]
-   },
-   "^visitor-census: OK lots=[1-9][0-9]* clouded=[1-9][0-9]* born=[0-9]+ kept=[0-9]+ no-reason=0$": {
-    "match": [
-     "visitor-census: OK lots=90 clouded=60 born=55 kept=30 no-reason=0"
-    ],
-    "noMatch": [
-     "visitor-census: FAIL lots=90 clouded=60 born=55 kept=30 no-reason=2"
-    ]
-   },
-   "^recloud-auto: on=1 scans=[1-9][0-9]* .* outs=[1-9].* hh-out=0 ": {
-    "match": [
-     "recloud-auto: on=1 scans=90 starts=9 outs=7 refused=2 hh-out=0 last x"
-    ],
-    "noMatch": [
-     "recloud-auto: on=1 scans=90 starts=0 outs=0 refused=2 hh-out=0 last x"
-    ]
-   }
-  }
- },
-  {
-  "id": "visited-lots-household-sv",
-  "memory": true,
-  "save": "menu",
-  "bug": "docs/12387: far lots stayed loaded only because of visitors on them",
-  "fix": "ts3fixes switch cloudedvisitorclear",
-  "note": "NOT RUN. Sunset Valley, first game. The selected Sim visits the suburban park, a townie is put on another far lot.",
-  "expect": "the lot of the townie clouds, the park stays loaded with reason=household",
-  "steps": [
-   {
-    "cmd": "game_state",
-    "until": {
-     "cmd": "auto_dialog",
-     "args": {
-      "accept": true
-     },
-     "all": [
-      {
-       "path": "title"
-      }
-     ],
-     "everyS": 2,
-     "maxS": 330,
-     "sameMaxS": 330
-    },
-    "note": "accept Mod Scripts Found at the main menu"
-   },
-   {
-    "cmd": "dialog_expect",
-    "args": {
-     "seconds": 1800,
-     "accept_all": true,
-     "all_seconds": 1800
-    },
-    "note": "the autopilot accepts new-game dialogs"
-   },
-   {
-    "cmd": "load_world",
-    "timeoutS": 900,
-    "args": {
-     "file": "Sunset Valley.world",
-     "state": "PlayFlow"
-    },
-    "waitS": 10,
-    "until": {
-     "cmd": "picker_state",
-     "all": [
-      {
-       "path": "controller",
-       "equals": true
-      },
-      {
-       "path": "model_ready",
-       "equals": true
-      }
-     ],
-     "everyS": 10,
-     "maxS": 900
-    },
-    "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-   },
-   {
-    "cmd": "picker_play",
-    "args": {},
-    "until": {
-     "cmd": "picker_state",
-     "all": [
-      {
-       "path": "live",
-       "equals": true
-      },
-      {
-       "path": "target_active",
-       "equals": true
-      }
-     ],
-     "everyS": 5,
-     "maxS": 300
-    },
-    "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-   },
-   {
-    "cmd": "set_speed",
-    "args": {
-     "speed": "normal"
-    },
-    "waitS": 10
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.RtOn",
-     "args": []
-    },
-    "mustMatch": "^true$",
-    "note": "switch read back: re-cloud trigger"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.RtHomesOn",
-     "args": []
-    },
-    "mustMatch": "^true$",
-    "note": "switch read back: NPC homes"
-   },
-   {
-    "cmd": "patches",
-    "args": {
-     "cloudedvisitorclear": true
-    },
-    "mustMatch": "\"cloudedvisitorclear\":true",
-    "note": "switch on"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.VcOn",
-     "args": []
-    },
-    "mustMatch": "^true$",
-    "note": "switch read back: visitor clear"
-   },
-   {
-    "cmd": "autonomy",
-    "args": {
-     "sim": "household",
-     "enabled": false
-    },
-    "waitS": 1,
-    "note": "the visitor stays where it is sent"
-   },
-   {
-    "cmd": "sim_visit_lot",
-    "args": {
-     "sim": "active",
-     "lot": "lot:650770290212191728",
-     "autonomous": false
-    },
-    "mustMatch": "\"queued\":true",
-    "waitS": 5,
-    "until": {
-     "cmd": "reflect_get",
-     "args": {
-      "path": "@sim.LotCurrent.LotId"
-     },
-     "all": [
-      {
-       "path": "",
-       "equals": 650770290212191700
-      }
-     ],
-     "everyS": 5,
-     "maxS": 420,
-     "progress": {
-      "cmd": "sim_where",
-      "args": {
-       "sim": "active"
-      },
-      "maxS": 180
-     }
-    },
-    "note": "the selected Sim travels to the park by the game's own visit, no teleport"
-   },
-   {
-    "cmd": "camera",
-    "args": {
-     "lot": "home"
-    },
-    "waitS": 5,
-    "note": "the camera must not be what holds the park"
-   },
-   {
-    "cmd": "set_speed",
-    "args": {
-     "speed": "pause"
-    },
-    "waitS": 1,
-    "note": "the put Sim keeps autonomy until it is switched off after mark"
-   },
-   {
-    "cmd": "reflect_call",
-    "timeoutS": 120,
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "visitorclear put townie"
-     ]
-    },
-    "mustMatch": "^visitorclear put: townie sim=.+ lot=0x[0-9A-F]{16}$",
-    "hollow": "no NPC with a loaded home, a bed and a relationship",
-    "note": "first game of the world: every lot is loaded, so no home needs a page-in before this step"
-   },
-   {
-    "cmd": "reflect_call",
-    "timeoutS": 120,
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "visitorclear mark"
-     ]
-    },
-    "mustMatch": "^visitorclear mark: sim=.+ id=[0-9]+ beds=[1-9][0-9]* relationships=[1-9][0-9]* moodlets=[1-9]"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.sVcPut[0].Key.ToString",
-     "args": []
-    },
-    "mustMatch": "^[0-9]{10,20}$",
-    "keep": {
-     "lot": ""
-    },
-    "note": "the visited lot, as text (a JSON number loses digits)"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.sVcMarks[0].Key.ToString",
-     "args": []
-    },
-    "mustMatch": "^[1-9][0-9]{0,19}$",
-    "keep": {
-     "sim": ""
-    }
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.sVcMarks[0].Value.Home.ToString",
-     "args": []
-    },
-    "mustMatch": "^[0-9]{10,20}$",
-    "keep": {
-     "home": ""
-    },
-    "note": "the home lot of the Sim"
-   },
-   {
-    "cmd": "autonomy",
-    "args": {
-     "sim": "{{sim}}",
-     "enabled": false
-    },
-    "waitS": 1,
-    "note": "the visitor must not walk off before the trigger takes the lot"
-   },
-   {
-    "cmd": "set_speed",
-    "args": {
-     "speed": "normal"
-    },
-    "waitS": 1,
-    "note": "the trigger and the waits need the clock"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "recloud-auto:now"
-     ]
-    },
-    "mustMatch": "^recloud-auto: now asked$",
-    "note": "one scan now, later scans run on their own"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.RcIsOut",
-     "args": [
-      "{{lot}}"
-     ]
-    },
-    "until": {
-     "cmd": "reflect_call",
-     "args": {
-      "path": "Ts3Fixes.Fixes.RcIsOut",
-      "args": [
-       "{{lot}}"
-      ]
-     },
-     "all": [
-      {
-       "path": "",
-       "equals": true
-      }
-     ],
-     "everyS": 10,
-     "maxS": 1500,
-     "progress": {
-      "cmd": "native_log",
-      "args": {
-       "match": "^ts3fixes: recloud"
-      },
-      "maxS": 600
-     },
-     "hollow": "the visited lot never went out (its last answer is in the recloud-auto lines)"
-    },
-    "note": "the visited lot clouds"
-   },
-   {
-    "cmd": "log_match",
-    "args": {
-     "match": "visitorclear put: townie sim=([^\\n]+) lot=(0x[0-9A-F]{16})[^]*visitor-clear: leave lot=\\2 sim=\\1 via=[a-z-]+[^]*visitor-clear: lot-out lot=\\2 [^\\n]*"
-    },
-    "mustMatch": "^log_match: (?!none)",
-    "note": "this Sim left this lot (via=[a-z-]+) and then this lot went out; without it the job fails"
-   },
-   {
-    "cmd": "set_speed",
-    "args": {
-     "speed": "normal"
-    },
-    "waitS": 30,
-    "note": "a few more scans, so the reason of the park is fresh"
-   },
-   {
-    "cmd": "reflect_get",
-    "args": {
-     "path": "@sim.LotCurrent.LotId"
-    },
-    "until": {
-     "cmd": "reflect_get",
-     "args": {
-      "path": "@sim.LotCurrent.LotId"
-     },
-     "all": [
-      {
-       "path": "",
-       "equals": 650770290212191700
-      }
-     ],
-     "everyS": 2,
-     "maxS": 6
-    },
-    "note": "the household Sim is on the park when the census starts"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.RcIsOut",
-     "args": [
-      "650770290212191728"
-     ]
-    },
-    "mustMatch": "^false$",
-    "note": "the park is loaded"
-   },
-   {
-    "cmd": "reflect_call",
-    "timeoutS": 120,
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "visitorclear census"
-     ]
-    },
-    "max": 1500,
-    "waitS": 3,
-    "mustMatch": "^visitor-census: OK lots=[1-9][0-9]* clouded=[1-9][0-9]* born=[0-9]+ kept=[0-9]+ no-reason=0$"
-   },
-   {
-    "cmd": "log_match",
-    "args": {
-     "match": "^ts3fixes: visitor-census: lot=0x090800218A79BDF0 name=\"[^\"\\n]*\" state=kept reason=household\\s*$"
-    },
-    "mustMatch": "^log_match: (?!none)",
-    "note": "the park is kept, and the reason is the household"
-   },
-   {
-    "cmd": "reflect_get",
-    "args": {
-     "path": "@sim.LotCurrent.LotId"
-    },
-    "until": {
-     "cmd": "reflect_get",
-     "args": {
-      "path": "@sim.LotCurrent.LotId"
-     },
-     "all": [
-      {
-       "path": "",
-       "equals": 650770290212191700
-      }
-     ],
-     "everyS": 2,
-     "maxS": 6
-    },
-    "note": "the household Sim is still on the park after the census"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.RcIsOut",
-     "args": [
-      "{{lot}}"
-     ]
-    },
-    "mustMatch": "^true$",
-    "note": "at the same time the lot of the townie is out"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.RtHhOut",
-     "args": []
-    },
-    "mustMatch": "^0$",
-    "note": "no household lot is out"
-   }
-  ],
-  "regexCases": {
-   "\"cloudedvisitorclear\":true": {"match":["{\"unlisted\":{\"cloudedvisitorclear\":true}}"],"noMatch":["{\"unlisted\":{\"cloudedvisitorclear\":false}}"]},
-   "^true$": {
-    "match": [
-     "true"
-    ],
-    "noMatch": [
-     "false"
-    ]
-   },
-   "\"queued\":true": {
-    "match": [
-     "{\"queued\":true,\"lot\":\"Park\"}"
-    ],
-    "noMatch": [
-     "{\"queued\":false,\"test\":\"Def_TestFailed\"}"
-    ]
-   },
-   "^visitorclear put: townie sim=.+ lot=0x[0-9A-F]{16}$": {
-    "match": [
-     "visitorclear put: townie sim=A B lot=0x0908001F397A8970"
-    ],
-    "noMatch": [
-     "visitorclear put: REFUSED no NPC of kind townie skipped none"
-    ]
-   },
-   "^visitorclear mark: sim=.+ id=[0-9]+ beds=[1-9][0-9]* relationships=[1-9][0-9]* moodlets=[1-9]": {
-    "match": [
-     "visitorclear mark: sim=A B id=12 beds=1 relationships=4 moodlets=2 (memory only)"
-    ],
-    "noMatch": [
-     "visitorclear mark: REFUSED the put Sim is household scope now",
-     "visitorclear mark: sim=A B id=12 beds=0 relationships=4 moodlets=2 (memory only)"
-    ]
-   },
-   "^[1-9][0-9]{0,19}$": {
-    "match": [
-     "306",
-     "7787005354166349920"
-    ],
-    "noMatch": [
-     "0",
-     ""
-    ]
-   },
-   "^[0-9]{10,20}$": {
-    "match": [
-     "7787005354166349920"
-    ],
-    "noMatch": [
-     "0",
-     ""
-    ]
-   },
-   "^recloud-auto: now asked$": {
-    "match": [
-     "recloud-auto: now asked"
-    ],
-    "noMatch": [
-     "recloud-auto: off"
-    ]
-   },
-   "^ts3fixes: recloud": {
-    "match": [
-     "ts3fixes: recloud-auto: start lot=0x0908001F397A8970 d-m=812"
-    ],
-    "noMatch": [
-     "ts3fixes: cloudedborn: pagein ok"
-    ]
-   },
-   "visitorclear put: townie sim=([^\\n]+) lot=(0x[0-9A-F]{16})[^]*visitor-clear: leave lot=\\2 sim=\\1 via=[a-z-]+[^]*visitor-clear: lot-out lot=\\2 [^\\n]*": {
-    "match": [
-     "ts3fixes: visitorclear put: townie sim=A B lot=0x0908001F397A8970\nts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade\nts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
-    ],
-    "noMatch": [
-     "ts3fixes: visitorclear put: townie sim=A B lot=0x0908001F397A8970\nts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade\nts3fixes: visitor-clear: lot-out lot=0x0908001F397A8971 sims=1"
-    ]
-   },
-   "^log_match: (?!none)": {
-    "match": [
-     "log_match: ts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
-    ],
-    "noMatch": [
-     "log_match: none"
-    ]
-   },
-   "^false$": {
-    "match": [
-     "false"
-    ],
-    "noMatch": [
-     "true"
-    ]
-   },
-   "^visitor-census: OK lots=[1-9][0-9]* clouded=[1-9][0-9]* born=[0-9]+ kept=[0-9]+ no-reason=0$": {
-    "match": [
-     "visitor-census: OK lots=90 clouded=60 born=55 kept=30 no-reason=0"
-    ],
-    "noMatch": [
-     "visitor-census: FAIL lots=90 clouded=60 born=55 kept=30 no-reason=2"
-    ]
-   },
-   "^ts3fixes: visitor-census: lot=0x090800218A79BDF0 name=\"[^\"\\n]*\" state=kept reason=household\\s*$": {
-    "match": [
-     "ts3fixes: visitor-census: lot=0x090800218A79BDF0 name=\"Park\" state=kept reason=household"
-    ],
-    "noMatch": [
-     "ts3fixes: visitor-census: lot=0x090800218A79BDF0 name=\"Park\" state=kept reason=near",
-     "ts3fixes: visitor-census: lot=0x090800218A79BDF0 name=\"Park\" state=clouded",
-     "ts3fixes: visitor-census: lot=0x0908001F397A8970 name=\"Park\" state=kept reason=household"
-    ]
-   },
-   "^0$": {
-    "match": [
-     "0"
-    ],
-    "noMatch": [
-     "1",
-     "10"
-    ]
-   }
-  }
- },
-  {
-  "id": "visited-lots-reload-sv",
-  "memory": true,
-  "save": "menu",
-  "bug": "docs/12387: far lots stayed loaded only because of visitors on them",
-  "fix": "ts3fixes switch cloudedvisitorclear",
-  "note": "NOT RUN. Sunset Valley, first game. A townie with a home; the lost-Sim list is not read.",
-  "expect": "the visited lot is out, the save is written, after the reload check OK with loads-since-mark=1",
-  "steps": [
-   {
-    "cmd": "delete_scratch",
-    "args": {
-     "saves": [
-      "Repro-VLots"
-     ]
-    },
-    "note": "an old file must not be what loads"
-   },
-   {
-    "cmd": "game_state",
-    "until": {
-     "cmd": "auto_dialog",
-     "args": {
-      "accept": true
-     },
-     "all": [
-      {
-       "path": "title"
-      }
-     ],
-     "everyS": 2,
-     "maxS": 330,
-     "sameMaxS": 330
-    },
-    "note": "accept Mod Scripts Found at the main menu"
-   },
-   {
-    "cmd": "dialog_expect",
-    "args": {
-     "seconds": 1800,
-     "accept_all": true,
-     "all_seconds": 1800
-    },
-    "note": "the autopilot accepts new-game dialogs"
-   },
-   {
-    "cmd": "load_world",
-    "timeoutS": 900,
-    "args": {
-     "file": "Sunset Valley.world",
-     "state": "PlayFlow"
-    },
-    "waitS": 10,
-    "until": {
-     "cmd": "picker_state",
-     "all": [
-      {
-       "path": "controller",
-       "equals": true
-      },
-      {
-       "path": "model_ready",
-       "equals": true
-      }
-     ],
-     "everyS": 10,
-     "maxS": 900
-    },
-    "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-   },
-   {
-    "cmd": "picker_play",
-    "args": {},
-    "until": {
-     "cmd": "picker_state",
-     "all": [
-      {
-       "path": "live",
-       "equals": true
-      },
-      {
-       "path": "target_active",
-       "equals": true
-      }
-     ],
-     "everyS": 5,
-     "maxS": 300
-    },
-    "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-   },
-   {
-    "cmd": "set_speed",
-    "args": {
-     "speed": "normal"
-    },
-    "waitS": 10
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.RtOn",
-     "args": []
-    },
-    "mustMatch": "^true$",
-    "note": "switch read back: re-cloud trigger"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.RtHomesOn",
-     "args": []
-    },
-    "mustMatch": "^true$",
-    "note": "switch read back: NPC homes"
-   },
-   {
-    "cmd": "patches",
-    "args": {
-     "cloudedvisitorclear": true
-    },
-    "mustMatch": "\"cloudedvisitorclear\":true",
-    "note": "switch on"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.VcOn",
-     "args": []
-    },
-    "mustMatch": "^true$",
-    "note": "switch read back: visitor clear"
-   },
-   {
-    "cmd": "set_speed",
-    "args": {
-     "speed": "pause"
-    },
-    "waitS": 1,
-    "note": "the put Sim keeps autonomy until it is switched off after mark"
-   },
-   {
-    "cmd": "reflect_call",
-    "timeoutS": 120,
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "visitorclear put townie"
-     ]
-    },
-    "mustMatch": "^visitorclear put: townie sim=.+ lot=0x[0-9A-F]{16}$",
-    "hollow": "no NPC with a loaded home, a bed and a relationship",
-    "note": "first game of the world: every lot is loaded, so no home needs a page-in before this step"
-   },
-   {
-    "cmd": "reflect_call",
-    "timeoutS": 120,
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "visitorclear mark"
-     ]
-    },
-    "mustMatch": "^visitorclear mark: sim=.+ id=[0-9]+ beds=[1-9][0-9]* relationships=[1-9][0-9]* moodlets=[1-9]"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.sVcPut[0].Key.ToString",
-     "args": []
-    },
-    "mustMatch": "^[0-9]{10,20}$",
-    "keep": {
-     "lot": ""
-    },
-    "note": "the visited lot, as text (a JSON number loses digits)"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.sVcMarks[0].Key.ToString",
-     "args": []
-    },
-    "mustMatch": "^[1-9][0-9]{0,19}$",
-    "keep": {
-     "sim": ""
-    }
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.sVcMarks[0].Value.Home.ToString",
-     "args": []
-    },
-    "mustMatch": "^[0-9]{10,20}$",
-    "keep": {
-     "home": ""
-    },
-    "note": "the home lot of the Sim"
-   },
-   {
-    "cmd": "autonomy",
-    "args": {
-     "sim": "{{sim}}",
-     "enabled": false
-    },
-    "waitS": 1,
-    "note": "the visitor must not walk off before the trigger takes the lot"
-   },
-   {
-    "cmd": "set_speed",
-    "args": {
-     "speed": "normal"
-    },
-    "waitS": 1,
-    "note": "the trigger and the waits need the clock"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "recloud-auto:now"
-     ]
-    },
-    "mustMatch": "^recloud-auto: now asked$",
-    "note": "one scan now, later scans run on their own"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.RcIsOut",
-     "args": [
-      "{{lot}}"
-     ]
-    },
-    "until": {
-     "cmd": "reflect_call",
-     "args": {
-      "path": "Ts3Fixes.Fixes.RcIsOut",
-      "args": [
-       "{{lot}}"
-      ]
-     },
-     "all": [
-      {
-       "path": "",
-       "equals": true
-      }
-     ],
-     "everyS": 10,
-     "maxS": 1500,
-     "progress": {
-      "cmd": "native_log",
-      "args": {
-       "match": "^ts3fixes: recloud"
-      },
-      "maxS": 600
-     },
-     "hollow": "the visited lot never went out (its last answer is in the recloud-auto lines)"
-    },
-    "note": "the visited lot clouds"
-   },
-   {
-    "cmd": "log_match",
-    "args": {
-     "match": "visitorclear put: townie sim=([^\\n]+) lot=(0x[0-9A-F]{16})[^]*visitor-clear: leave lot=\\2 sim=\\1 via=[a-z-]+[^]*visitor-clear: lot-out lot=\\2 [^\\n]*"
-    },
-    "mustMatch": "^log_match: (?!none)",
-    "note": "this Sim left this lot (via=[a-z-]+) and then this lot went out; without it the job fails"
-   },
-   {
-    "cmd": "set_speed",
-    "args": {
-     "speed": "pause"
-    },
-    "waitS": 2
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.RcIsOut",
-     "args": [
-      "{{lot}}"
-     ]
-    },
-    "mustMatch": "^true$",
-    "note": "the lot is out before the save"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "npc-digest-mark"
-     ]
-    },
-    "mustMatch": "cloudedsaveload: npc-digest marked homes [1-9][0-9]*$",
-    "note": "household data of every NPC home, paused"
-   },
-   {
-    "cmd": "save_game",
-    "args": {
-     "name": "Repro-VLots"
-    },
-    "waitS": 5,
-    "until": {
-     "cmd": "save_result",
-     "all": [
-      {
-       "path": "state",
-       "equals": "ok"
-      }
-     ],
-     "everyS": 3,
-     "maxS": 600
-    },
-    "note": "a refused save also fails the job by its log line"
-   },
-   {
-    "cmd": "dialog_expect",
-    "args": {
-     "seconds": 1800,
-     "accept_all": true,
-     "all_seconds": 1800
-    },
-    "note": "the first 1800 s can be over by now"
-   },
-   {
-    "cmd": "main_menu",
-    "waitS": 5,
-    "until": {
-     "cmd": "game_state",
-     "all": [
-      {
-       "path": "in_world",
-       "equals": false
-      }
-     ],
-     "everyS": 3,
-     "maxS": 600
-    }
-   },
-   {
-    "cmd": "load_save",
-    "args": {
-     "file": "Repro-VLots.sims3"
-    },
-    "waitS": 10,
-    "until": {
-     "cmd": "game_state",
-     "all": [
-      {
-       "path": "in_world",
-       "equals": true
-      },
-      {
-       "path": "sub_state",
-       "equals": "LiveModeState"
-      }
-     ],
-     "everyS": 5,
-     "maxS": 600
-    }
-   },
-   {
-    "cmd": "set_speed",
-    "args": {
-     "speed": "pause"
-    },
-    "waitS": 2
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.VcOn",
-     "args": []
-    },
-    "mustMatch": "^true$",
-    "note": "switch read back: visitor clear"
-   },
-   {
-    "cmd": "reflect_call",
-    "timeoutS": 120,
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "visitorclear check"
-     ]
-    },
-    "mustMatch": "^visitorclear check: (OK|FAIL) marks=1 loads-since-mark=1 ",
-    "note": "only: the mark outlived one reload. \"FAIL no marks\" fails here; the items are judged below"
-   },
-   {
-    "cmd": "reflect_call",
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "npc-digest-check"
-     ]
-    },
-    "mustMatch": "cloudedsaveload: npc-digest homes ([1-9][0-9]*) equal \\1 differs 0$",
-    "note": "paused since the mark"
-   },
-   {
-    "cmd": "set_speed",
-    "args": {
-     "speed": "normal"
-    },
-    "waitS": 5
-   },
-   {
-    "cmd": "camera",
-    "args": {
-     "lot": "lot:{{home}}"
-    },
-    "waitS": 5,
-    "note": "the bed is read in the loaded home; until then the check says that the home is out"
-   },
-   {
-    "cmd": "reflect_call",
-    "timeoutS": 120,
-    "args": {
-     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-     "args": [
-      "visitorclear check"
-     ]
-    },
-    "until": {
-     "cmd": "reflect_call",
-     "timeoutS": 120,
-     "args": {
-      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-      "args": [
-       "visitorclear check"
-      ]
-     },
-     "all": [
-      {
-       "path": "",
-       "matches": "^visitorclear check: OK marks=1 loads-since-mark=1 "
-      }
-     ],
-     "everyS": 15,
-     "maxS": 600,
-     "progress": {
-      "cmd": "time",
-      "path": "minutes_total",
-      "maxS": 120
-     }
-    },
-    "note": "same Sim, one body, bed, relationships and moodlets equal after the reload"
-   }
-  ],
-  "regexCases": {
-   "\"cloudedvisitorclear\":true": {"match":["{\"unlisted\":{\"cloudedvisitorclear\":true}}"],"noMatch":["{\"unlisted\":{\"cloudedvisitorclear\":false}}"]},
-   "^true$": {
-    "match": [
-     "true"
-    ],
-    "noMatch": [
-     "false"
-    ]
-   },
-   "^visitorclear put: townie sim=.+ lot=0x[0-9A-F]{16}$": {
-    "match": [
-     "visitorclear put: townie sim=A B lot=0x0908001F397A8970"
-    ],
-    "noMatch": [
-     "visitorclear put: REFUSED no NPC of kind townie skipped none"
-    ]
-   },
-   "^visitorclear mark: sim=.+ id=[0-9]+ beds=[1-9][0-9]* relationships=[1-9][0-9]* moodlets=[1-9]": {
-    "match": [
-     "visitorclear mark: sim=A B id=12 beds=1 relationships=4 moodlets=2 (memory only)"
-    ],
-    "noMatch": [
-     "visitorclear mark: REFUSED the put Sim is household scope now",
-     "visitorclear mark: sim=A B id=12 beds=0 relationships=4 moodlets=2 (memory only)"
-    ]
-   },
-   "^[1-9][0-9]{0,19}$": {
-    "match": [
-     "306",
-     "7787005354166349920"
-    ],
-    "noMatch": [
-     "0",
-     ""
-    ]
-   },
-   "^[0-9]{10,20}$": {
-    "match": [
-     "7787005354166349920"
-    ],
-    "noMatch": [
-     "0",
-     ""
-    ]
-   },
-   "^recloud-auto: now asked$": {
-    "match": [
-     "recloud-auto: now asked"
-    ],
-    "noMatch": [
-     "recloud-auto: off"
-    ]
-   },
-   "^ts3fixes: recloud": {
-    "match": [
-     "ts3fixes: recloud-auto: start lot=0x0908001F397A8970 d-m=812"
-    ],
-    "noMatch": [
-     "ts3fixes: cloudedborn: pagein ok"
-    ]
-   },
-   "visitorclear put: townie sim=([^\\n]+) lot=(0x[0-9A-F]{16})[^]*visitor-clear: leave lot=\\2 sim=\\1 via=[a-z-]+[^]*visitor-clear: lot-out lot=\\2 [^\\n]*": {
-    "match": [
-     "ts3fixes: visitorclear put: townie sim=A B lot=0x0908001F397A8970\nts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade\nts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
-    ],
-    "noMatch": [
-     "ts3fixes: visitorclear put: townie sim=A B lot=0x0908001F397A8970\nts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade\nts3fixes: visitor-clear: lot-out lot=0x0908001F397A8971 sims=1"
-    ]
-   },
-   "^log_match: (?!none)": {
-    "match": [
-     "log_match: ts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
-    ],
-    "noMatch": [
-     "log_match: none"
-    ]
-   },
-   "cloudedsaveload: npc-digest marked homes [1-9][0-9]*$": {
-    "match": [
-     "cloudedsaveload: npc-digest marked homes 12"
-    ],
-    "noMatch": [
-     "cloudedsaveload: npc-digest marked homes 0"
-    ]
-   },
-   "^visitorclear check: (OK|FAIL) marks=1 loads-since-mark=1 ": {
-    "match": [
-     "visitorclear check: OK marks=1 loads-since-mark=1 identities=1 beds=1 relationships=4 moodlets=2 bad=0",
-     "visitorclear check: FAIL marks=1 loads-since-mark=1 identities=1 beds=1 relationships=4 moodlets=2 bad=0"
-    ],
-    "noMatch": [
-     "visitorclear check: FAIL no marks (memory only: none made, or lost with the process)",
-     "visitorclear check: OK marks=1 loads-since-mark=0 identities=1 beds=1 relationships=4 moodlets=2 bad=0"
-    ]
-   },
-   "cloudedsaveload: npc-digest homes ([1-9][0-9]*) equal \\1 differs 0$": {
-    "match": [
-     "cloudedsaveload: npc-digest homes 12 equal 12 differs 0"
-    ],
-    "noMatch": [
-     "cloudedsaveload: npc-digest homes 12 equal 11 differs 1"
-    ]
-   },
-   "^visitorclear check: OK marks=1 loads-since-mark=1 ": {
-    "match": [
-     "visitorclear check: OK marks=1 loads-since-mark=1 identities=1 beds=1 relationships=4 moodlets=2 bad=0"
-    ],
-    "noMatch": [
-     "visitorclear check: FAIL no marks (memory only: none made, or lost with the process)",
-     "visitorclear check: OK marks=1 loads-since-mark=0 identities=1 beds=1 relationships=4 moodlets=2 bad=0",
-     "visitorclear check: FAIL marks=1 loads-since-mark=1 identities=1 beds=1 relationships=4 moodlets=2 bad=0"
-    ]
-   }
-  }
- },
-  {"memory":true,"save":"menu","bug":"docs/12387: far lots stayed loaded only because of visitors on them","fix":"ts3fixes switch cloudedvisitorclear","expect":"every kept lot has a reason; the numbers are the result, no limit on them","regexCases":{"^.*cloudedborn: mark world .* lots [1-9]":{"match":["ts3fixes: cloudedborn: mark world Bridgeport lots 14 keep-lots 3 proxy-lots 2 vacant-later False no-count 0 ensure-only 0 refused: none"],"noMatch":["ts3fixes: cloudedborn: mark world Bridgeport lots 0 keep-lots 3 proxy-lots 2 vacant-later False no-count 0 ensure-only 0 refused: none"]}},"id":"census-bp-mark","note":"first Bridgeport new game: writes the clouded skip list (the mark) and the type of every lot, then the census of this played town","steps":[{"cmd":"game_state","until":{"cmd":"auto_dialog","args":{"accept":true},"all":[{"path":"title"}],"everyS":2,"maxS":330,"progress":{"cmd":"game_state","path":"sub_state","maxS":150}},"note":"accept Mod Scripts Found at the main menu"},{"cmd":"dialog_expect","timeoutS": 120,"args":{"seconds":1800,"accept_all":true,"all_seconds":1800},"note":"the autopilot accepts new-game dialogs"},{"cmd":"load_world","timeoutS":900,"args":{"file":"Bridgeport.world","state":"PlayFlow"},"waitS":10,"until":{"cmd":"picker_state","all":[{"path":"controller","equals":true},{"path":"model_ready","equals":true}],"everyS":10,"maxS":900,"diag":true},"note":"the only new game of this process"},{"cmd":"picker_play","args":{},"until":{"cmd":"picker_state","all":[{"path":"live","equals":true},{"path":"target_active","equals":true}],"everyS":5,"maxS":600,"diag":true},"note":"Play on the first family"},{"cmd":"log_match","args":{"match":"^.*cloudedborn: mark world .* lots [1-9]"},"until":{"cmd":"log_match","args":{"match":"^.*cloudedborn: mark world .* lots [1-9]"},"all":[{"path":"","matches":"mark world"}],"everyS":5,"maxS":600,"diag":true,"progress":{"cmd":"time","path":"minutes_total","maxS":300}}},{"cmd":"lot_types"},{"cmd":"dialog_expect","timeoutS": 120,"args":{"seconds":2400,"accept_all":true,"all_seconds":2400},"note":"dialogs during the idle time must not pause the game"},{"cmd":"patches","until":{"cmd":"patches","args":{"cloudedvisitorclear":true},"all":[{"path":"unlisted.cloudedvisitorclear","equals":true}],"everyS":10,"maxS":600,"timeoutS":120,"progress":{"cmd":"time","path":"minutes_total","maxS":300}},"timeoutS":120,"args":{"cloudedvisitorclear":true},"mustMatch":"\"cloudedvisitorclear\":true","note":"switch on"},{"cmd":"cloud_census","args":{"playMin":10,"settleMaxMin":80,"born":false,"minClouded":17},"note":"the played town: no lot is born clouded here"},{"cmd":"reflect_call","timeoutS":120,"args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["recloud-auto:status"]},"max":1500,"mustMatch":"^recloud-auto: on=1 ","note":"switch read-back: the re-cloud trigger was on"}]},
-  {"memory":true,"save":"menu","bug":"docs/12387: far lots stayed loaded only because of visitors on them","fix":"ts3fixes switch cloudedvisitorclear","expect":"every kept lot has a reason; the numbers are the result, no limit on them","regexCases":{},"id":"census-bp-born","note":"second job, new process: the born-clouded Bridgeport, census once settled and after 10 min of play","steps":[{"cmd":"game_state","until":{"cmd":"auto_dialog","args":{"accept":true},"all":[{"path":"title"}],"everyS":2,"maxS":330,"progress":{"cmd":"game_state","path":"sub_state","maxS":150}},"note":"accept Mod Scripts Found at the main menu"},{"cmd":"dialog_expect","timeoutS": 120,"args":{"seconds":1800,"accept_all":true,"all_seconds":1800},"note":"the autopilot accepts new-game dialogs"},{"cmd":"load_world","timeoutS":900,"args":{"file":"Bridgeport.world","state":"PlayFlow"},"waitS":10,"until":{"cmd":"picker_state","all":[{"path":"controller","equals":true},{"path":"model_ready","equals":true}],"everyS":10,"maxS":900,"diag":true},"note":"the only new game of this process"},{"cmd":"picker_play","args":{},"until":{"cmd":"picker_state","all":[{"path":"live","equals":true},{"path":"target_active","equals":true}],"everyS":5,"maxS":600,"diag":true},"note":"Play on the first family"},{"cmd":"dialog_expect","timeoutS": 120,"args":{"seconds":2400,"accept_all":true,"all_seconds":2400},"note":"dialogs during the idle time must not pause the game"},{"cmd":"patches","until":{"cmd":"patches","args":{"cloudedvisitorclear":true},"all":[{"path":"unlisted.cloudedvisitorclear","equals":true}],"everyS":10,"maxS":600,"timeoutS":120,"progress":{"cmd":"time","path":"minutes_total","maxS":300}},"timeoutS":120,"args":{"cloudedvisitorclear":true},"mustMatch":"\"cloudedvisitorclear\":true","note":"switch on"},{"cmd":"cloud_census","args":{"playMin":10,"settleMaxMin":20}},{"cmd":"reflect_call","timeoutS":120,"args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["recloud-auto:status"]},"max":1500,"mustMatch":"^recloud-auto: on=1 ","note":"switch read-back: the re-cloud trigger was on"}]},
-  {"id":"clouded-frozen-requeue-bp","bug":"born second pass: a frozen re-cloud that timed out must be requeued and the lot still cloud","fix":"ts3fixes SecondRequeue (kCloudedSliceSaveComplete)","save":"Baseline-BP-Spring","expect":"lot 0xF59000345CBEAE40: cancel (frozen-timeout), requeue, then recloud out within the requeue cap; a drop FAILs with its reason; no timeout on it = HOLLOW","regexCases":{"born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: REFUSED frozen lot cancelled \\(frozen-timeout\\)":{"match":["ts3fixes: cloudedborn: born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: REFUSED frozen lot cancelled (frozen-timeout)"],"noMatch":["ts3fixes: cloudedborn: born-second-pass recloud lot=0x6C11001BA64BDAF0 answer recloud: REFUSED frozen lot cancelled (frozen-timeout)","log_match: none","ts3fixes: cloudedborn: born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: REFUSED frozen lot cancelled (save)"]},"recloud-tmo: requeued lot=0xF59000345CBEAE40 tries=1":{"match":["ts3fixes: recloud-tmo: requeued lot=0xF59000345CBEAE40 tries=1"],"noMatch":["ts3fixes: recloud-tmo: requeued lot=0x6C11001BA64BDAF0 tries=1","log_match: none"]},"^recloud-tmo: armed lot=0xF59000345CBEAE40$":{"match":["recloud-tmo: armed lot=0xF59000345CBEAE40"],"noMatch":["recloud-tmo: armed lot=0x6C11001BA64BDAF0"]},"^recloud: recloud out lot=0xF59000345CBEAE40 objects=[1-9][0-9]* ":{"match":["recloud: recloud out lot=0xF59000345CBEAE40 objects=9 x"],"noMatch":["recloud: recloud out lot=0xF59000345CBEAE40 objects=0 x"]},"recloud: in asked [0-9]+ started [0-9]+":{"match":["recloud: in asked 1 started 1 pending 1"],"noMatch":["recloud: idle"]},"recloud-tmo: npc lot=0xF59000345CBEAE40 route-cancels=[0-9]+ faded=[0-9]+":{"match":["recloud-tmo: npc lot=0xF59000345CBEAE40 route-cancels=0 faded=0"],"noMatch":["log_match: none"]},"born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: recloud out lot=0xF59000345CBEAE40 ": {"match": ["ts3fixes: cloudedborn: born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: recloud out lot=0xF59000345CBEAE40 objects=97"], "noMatch": ["ts3fixes: cloudedborn: born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: recloud refused lot=0xF59000345CBEAE40: the Sim check ran out of time (retry)", "ts3fixes: cloudedborn: born-second-pass recloud lot=0x6C11001BA64BDAF0 answer recloud: recloud out lot=0x6C11001BA64BDAF0 objects=9", "log_match: none"]}, "born-second-pass (recloud lot=0xF59000345CBEAE40 answer recloud: recloud out|drop) lot=0xF59000345CBEAE40 ": {"match": ["ts3fixes: cloudedborn: born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: recloud out lot=0xF59000345CBEAE40 objects=97", "ts3fixes: cloudedborn: born-second-pass drop lot=0xF59000345CBEAE40 tries=3 why=recloud: recloud refused lot=0xF59000345CBEAE40: the Sim check ran out of time (retry)"], "noMatch": ["ts3fixes: cloudedborn: born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: recloud refused lot=0xF59000345CBEAE40: the Sim check ran out of time (retry)", "ts3fixes: cloudedborn: born-second-pass recloud lot=0x6C11001BA64BDAF0 answer recloud: recloud out lot=0x6C11001BA64BDAF0 objects=9", "log_match: none"]}, "born-second-pass drop lot=0xF59000345CBEAE40 ": {"match": ["ts3fixes: cloudedborn: born-second-pass drop lot=0xF59000345CBEAE40 tries=3 why=recloud: recloud refused lot=0xF59000345CBEAE40: the Sim check ran out of time (retry)"], "noMatch": ["ts3fixes: cloudedborn: born-second-pass drop lot=0x6C11001BA64BDAF0 tries=3 why=recloud: recloud refused lot=0x6C11001BA64BDAF0: the Sim check ran out of time (retry)", "ts3fixes: cloudedborn: born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: recloud out lot=0xF59000345CBEAE40 objects=97", "log_match: none"]}},"steps":[{"cmd":"set_speed","args":{"speed":"normal"},"waitS":20,"note":"world settles; re-cloud steps run on unpaused frames only"},{"cmd":"recloud_free","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","op":"recloud:0xF59000345CBEAE40","accept":"^recloud: recloud out lot=0xF59000345CBEAE40 objects=[1-9][0-9]* ","maxS":240},"note":"the named lot can go out at all (non-household visitors ended first), else hollow"},{"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["recloud-in"]},"mustMatch":"recloud: in asked [0-9]+ started [0-9]+","note":"the lot is live again"},{"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.RecloudPending"},"until":{"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.RecloudPending"},"all":[{"path":"","equals":0}],"everyS":5,"maxS":300,"sameMaxS":240},"note":"page-in done"},{"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["recloud-tmo:0xF59000345CBEAE40"]},"mustMatch":"^recloud-tmo: armed lot=0xF59000345CBEAE40$","preNeed":"tmoArmed"},{"cmd":"game_state","args":{},"until":{"cmd":"log_match","args":{"match":"born-second-pass (recloud lot=0xF59000345CBEAE40 answer recloud: recloud out|drop) lot=0xF59000345CBEAE40 "},"all":[{"path":"","matches":"born-second-pass (recloud lot=0xF59000345CBEAE40 answer recloud: recloud out|drop) lot=0xF59000345CBEAE40 "}],"everyS":5,"maxS":300,"sameMaxS":300},"note":"feed: freeze past its cap, cancel, requeue, later freezes until out or dropped"},{"cmd":"log_match","args":{"match":"born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: REFUSED frozen lot cancelled \\(frozen-timeout\\)"},"mustMatch":"born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: REFUSED frozen lot cancelled \\(frozen-timeout\\)","preNeed":"frozenTimeout","note":"no timeout on this lot: HOLLOW"},{"cmd":"log_match","args":{"match":"recloud-tmo: requeued lot=0xF59000345CBEAE40 tries=1"},"mustMatch":"recloud-tmo: requeued lot=0xF59000345CBEAE40 tries=1"},{"cmd":"log_match","args":{"match":"born-second-pass (recloud lot=0xF59000345CBEAE40 answer recloud: recloud out|drop) lot=0xF59000345CBEAE40 "},"mustMatch":"born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: recloud out lot=0xF59000345CBEAE40 ","note":"the lot goes out within the requeue cap; a drop after the last try FAILs and its line carries the reason"},{"cmd":"log_match","args":{"match":"recloud-tmo: npc lot=0xF59000345CBEAE40 route-cancels=[0-9]+ faded=[0-9]+"},"note":"report only: NPC route cancels and fades of the last attempt; every attempt has its own line in ts3native.log"}]}
 ]
