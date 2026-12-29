@@ -162,3 +162,11 @@ Next (both repros, `recloud-commit-sizes-smoke-sv` and `-sv`), not done:
 - Stamp queue `recloud-commit-stamp-1230-ea.json` written, NOT dry-run: its asi `ts3native.asi.recloud-commit-1230-ea169` is not built.
 - Next: build EA (`set CL=/DTS3A_TABLE&& native\ts3native\build.cmd out\rcm1230-ea169`) and Steam (`out\rcm1230`), copy to game-copy, register both (lineage recloud-commit), dry run + test-audit the stamp queue, gate.
 - Gate open: test-audit `save-matrix` V (branch diff touches the save path, no queue has a saveMatrix job). `queueGate` for rerun2 not confirmed.
+
+## 2026-12-30 (third agent, branch feature/recloud-stamp-1230)
+
+- Cause of the assert at clouded-test.h:1025 class: two selftest runs sharing fixed %TEMP% names. Same unfixed `--clouded` binary: shared TMP, one of two concurrent runs failed 3 of 3 times (a different line each time); private TMP, 6 of 6 passed [verified]. Fix: selftest sets a per-process TMP.
+- The region cache is not involved: `ClRwhPages` is a local of one `ClRwhWorker` call, no static or thread-local state [verified, code]; the private-TMP runs include `TestClRwh`.
+- The earlier hang was not reproduced; the same sharing is the likely cause [inferred].
+- A TMP path containing `\ts3native\` breaks the `SwKeepNow` check (test-only artifact): keep test TMP outside the repo.
+- New queue `recloud-commit-savematrix-1230-ea.json` (saveMatrix, about 35 min); run it before the stamp queue.
