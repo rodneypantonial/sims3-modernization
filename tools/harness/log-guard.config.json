@@ -1,5 +1,5 @@
 {
-  "_doc": "CI tool logs (probe-out/ci/tick.log, poller.log): small, reading them saves tokens (Rodney 12-16). 2026-12-14: allowScripts = every own tool script (tools/, tools/harness/, audit/): naming a log path as its argument is fine. Patterns for .claude/hooks/log-read-guard.ts (AGENTS.md Token discipline (7)). Paths are normalized to forward slashes; a '*' in a token is replaced by 'x' before testing. Off switch per machine: create .claude/log-guard-off (gitignored; the Lenovo does).",
+  "_doc": "CI tool logs (probe-out/ci/tick.log, poller.log): small, reading them saves tokens (Rodney 12-16). 2026-12-14: allowScripts = every own tool script (tools/, tools/harness/, audit/): naming a log path as its argument is fine. Patterns for .claude/hooks/log-read-guard.ts (AGENTS.md Token discipline (7)). Paths are normalized to forward slashes; a '*' in a token is replaced by 'x' before testing.",
   "logPatterns": [
     "(^|/)[^/]*ts3native[^/]*\\.(log|txt)$",
     "(^|/)[^/]*ts3fixes[^/]*\\.(log|txt)$",
@@ -46,7 +46,7 @@
   "logLinesPerHour": 30,
   "shortPieceLines": 50,
   "shortPiecesPerFile": 6,
-  "nightStartPht": 20,
+  "nightStartPht": 21,
   "nightEndPht": 8,
   "usageCapPercent": 95
 }

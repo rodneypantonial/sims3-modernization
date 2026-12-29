@@ -1,4 +1,5 @@
 using System;
+using Sims3.Gameplay.Visa;
 using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay;
@@ -112,6 +113,13 @@ namespace Ts3Fixes
         // harness baselines have it, every save of theirs was refused on 2026-11-02); IsOnVacation / university / future
         // cover the worlds that reload differently, IsTravelling the transition itself.
         // The first gate that refuses, for the native log (the 2026-11-02 harness saves were refused without a trace), or null.
+        // compaction's own reload is not held by the quit hooks: it would destroy a queued save
+        static bool CpSaveWaiting() { return SbBusy() || SbPending(); }
+
+        // asked for and not started yet: the reload would drop the trip (the van sets the first, a town move the second)
+        // mutant: ["compaction reloads over an asked trip", "return TravelUtil.PlayerMadeTravelRequest || GameStates.WorldMoveRequested;", "return false;"]
+        static bool CpTripAsked() { return TravelUtil.PlayerMadeTravelRequest || GameStates.WorldMoveRequested; }
+
         static string CpStateWhy()
         {
             if (!GameStates.IsInWorld()) return "not in a world";
@@ -122,6 +130,8 @@ namespace Ts3Fixes
             if (GameStates.MovingWorldName != null) return "moving to " + GameStates.MovingWorldName;
             if (Sims3.SimIFace.GameUtils.IsUniversityWorld()) return "a university world";
             if (Sims3.SimIFace.GameUtils.IsFutureWorld()) return "a future world";
+            if (CpTripAsked()) return "a trip asked for";
+            if (CpSaveWaiting()) return "a save running or queued";
             WindowBase modal = UIManager.GetModalWindow();
             if (modal != null) return "a modal window (" + modal.GetType().Name + ")";
             string emergency = null;
@@ -187,10 +197,18 @@ namespace Ts3Fixes
             CompactGo();
         }
 
+        // Out of CompactGo's frame: it sleeps, and a CpRecord of ours must not be a local there (waitinglocals).
+        static void CpArm(string file)
+        {
+            CpRecord r = CpRecordNow(file);
+            CpAsk(4);
+            PatchCounters()[428]++;
+            sCpPending = r;
+        }
+
         static void CompactGo()
         {
-            int[] c = PatchCounters();
-            string file = GameStates.LoadFileName;
+            string file = GameStates.LoadFileName == null ? null : GameStates.LoadFileName.Split(':')[0];  // "X.sims3:World" after a trip home / Edit Town
             SaveGameMetadata meta = new SaveGameMetadata();
             meta.mSaveFile = file;
             if (string.IsNullOrEmpty(file) || !Sims3.Gameplay.UI.Responder.Instance.MainMenuModel.GetSaveFileDetails(ref meta)) { CpFail(kCpWhyNoDetails); return; }
@@ -201,10 +219,7 @@ namespace Ts3Fixes
                 DiagLine("compaction: main menu route wanted but the MainMenuState hook is missing: direct route");
                 menu = false;
             }
-            CpRecord r = CpRecordNow(file);
-            CpAsk(4);
-            c[428]++;
-            sCpPending = r;
+            CpArm(file);
             bool screen = false;
             try
             {
@@ -213,12 +228,19 @@ namespace Ts3Fixes
                 screen = true;
                 Simulator.Sleep(0);
                 if (ShortcutOn("compactionfail")) throw new InvalidOperationException("compactionfail test switch");  // repro compaction-abort
-                if (menu)
+                if (CpTripAsked()) throw new InvalidOperationException("a trip was asked behind the loading screen");
+                if (CpSaveWaiting()) throw new InvalidOperationException("a save was asked behind the loading screen");   // no yield until the reload
+                sSbOwnLoad = true;
+                try
                 {
-                    sCpMenuMeta = meta;
-                    GameStates.TransitionToLeaveInWorld();
+                    if (menu)
+                    {
+                        sCpMenuMeta = meta;
+                        GameStates.TransitionToLeaveInWorld();
+                    }
+                    else GameStates.TransitionToGameStateReloadWorld(file, meta, InWorldState.SubState.LiveMode, true);
                 }
-                else GameStates.TransitionToGameStateReloadWorld(file, meta, InWorldState.SubState.LiveMode, true);
+                finally { sSbOwnLoad = false; }
             }
             catch (Exception)
             {

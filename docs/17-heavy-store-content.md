@@ -231,7 +231,7 @@ Candidate 2 now exists as a separate read-only script, `node tools/setup/content
 |---|---|---|
 | DCCache | 1 `.ebc` file, ~0 MB, no `dcc.ent` | 1 `.dbc` (11 KB), no `dcc.ent`; far under `DBCacheMaxSizeMB` 200 |
 | `.sims3pack` in Downloads | none | 6 `dynamicchallenge_*.Sims3Pack` files (0.3 MB) |
-| Sync conflict copies | none | 18 (`*-<pc>`, `*-LAPTOP-G3`), 415 MB, mostly `simCompositorCache-` (251 MB) and `compositorCache-<pc>` (99 MB) |
+| Sync conflict copies | none | 18 (`*-<pc>`, `*-<pc2>`), 415 MB, mostly `simCompositorCache-` (251 MB) and `compositorCache-<pc>` (99 MB) |
 | `DCCache` line in `Mods/Resource.cfg` | no | **yes** (`PackedFile DCCache/*.dbc`) |
 | Caches at their cap | none | none (the live names are tiny; the big files are the conflict copies) |
 | Mods | 172 packages, 5.2 GB; 5.1 GB of that is the 4 store repacks | same set |

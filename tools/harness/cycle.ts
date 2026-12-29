@@ -15,9 +15,11 @@ import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { focusGame, giveFocusBack } from './focus-game.ts';
 import { captureHang, hangDir, launchGuard, stallGuard } from './game-alive.ts';
+import { agentRebuild } from '../builds.ts';
 import { BIN, GAME_EXE, killLeftovers } from './game-exe.ts';
 import { defaultSpec, problems, vanilla } from './vanilla.ts';
 import { atMenu, directLoadLine, loadSplitLine, peakPrivateMB, sameSave } from './load-split.ts';
+import { missingSave } from './save-written.ts';
 
 const { values } = parseArgs({ options: { save: { type: 'string' }, restart: { type: 'boolean' }, direct: { type: 'boolean' }, port: { type: 'string', default: '47891' } } });
 const direct = !!values.direct;
@@ -70,6 +72,7 @@ if (values.restart) {
     await until('game closed', 60, async () => !gameRunning(), 1000, null);
   }
   if (vanilla()) { // TS3_VANILLA=1 (docs/236): no asi, ts3fixes or main-tree agent install; vanilla.ts install owns the Mods set
+    if (process.env.TS3_AGENT_PIN) throw new Error(`agentPackage pin ${process.env.TS3_AGENT_PIN.slice(0, 12)} on a vanilla start, which installs no agent (refused before touching the game)`);
     const p = problems(defaultSpec());
     if (p.length) throw new Error(`vanilla state check failed: ${p.join('; ')}`);
     log('vanilla: state read back OK, nothing installed, script cache kept; now start: python tools/probe/ts3probe.py serve --launch');
@@ -86,8 +89,9 @@ if (values.restart) {
   // but keep an agent a chain or queue installed over the last build (build-agent.ts records its own package's sha256): the
   // rebuild from this checkout's source replaced chain-1116d's pinned b87 agent with master's (ilpatch-b87-rerun4, 2026-11-16)
   const agentPkg = join(ROOT, 'build', 'ts3agent.package'), agentBuilt = `${agentPkg}.built`;
-  if (existsSync(agentPkg) && existsSync(agentBuilt) && sha(agentPkg) !== readFileSync(agentBuilt, 'utf8').trim())
-    log(`build/ts3agent.package ${sha(agentPkg).slice(0, 12)} is not this checkout's last agent build: installed as is, not rebuilt`);
+  const agentPin = process.env.TS3_AGENT_PIN ?? ''; // queue.ts: sha256 of the job's agentPackage
+  if (!agentRebuild(agentPin, existsSync(agentPkg) ? sha(agentPkg) : undefined, existsSync(agentBuilt) ? readFileSync(agentBuilt, 'utf8').trim() : undefined))
+    log(`build/ts3agent.package ${sha(agentPkg).slice(0, 12)} is ${agentPin ? "the job's pinned agentPackage" : "not this checkout's last agent build"}: installed as is, not rebuilt`);
   else execFileSync(process.execPath, [join(ROOT, 'tools', 'harness', 'build-agent.ts')], { windowsHide: true, stdio: ['ignore', 'ignore', 'inherit'] });
   // the player mod with the fixes (mods/ts3fixes); the agent only reads and switches it
   execFileSync(process.execPath, [join(ROOT, 'tools', 'setup', 'build-fixes.ts')], { windowsHide: true, stdio: ['ignore', 'ignore', 'inherit'] });
@@ -114,6 +118,7 @@ if (values.restart) {
     mkdirSync(dirname(stampFile), { recursive: true });
     writeFileSync(stampFile, stamp);
   }
+  if (agentPin) { agentRebuild(agentPin, sha(join(pkgs, 'ts3agent.package')), undefined); log(`Mods/Packages/ts3agent.package ${agentPin.slice(0, 12)} = the pinned agentPackage (read back)`); }
   log(`game closed, ${unchanged ? 'agent and mods unchanged, script cache kept' : 'packages installed, script cache cleared'}; now start: python tools/probe/ts3probe.py serve --launch`);
   }
 }
@@ -176,6 +181,9 @@ if (values.save) {
       log(`agentArm ${arm}: ${st?.reads} of ${st?.want} done`);
     }
   }
+  // mutant: ["missing save file not looked for", "direct ? '' : missingSave(values.save!)", "''"]
+  const gone = direct ? '' : missingSave(values.save!);
+  if (gone) throw new Error(`load_save: ${gone}`);
   const tLoad = direct ? tStart : Date.now(); // direct: the load starts with the game
   let r = direct ? { ok: true } : await agent('load_save', { file: values.save });
   const loadGuard = stallGuard('world load', { port: Number(values.port) }); // the agent is silent while loading: heartbeat, flag, commit, log

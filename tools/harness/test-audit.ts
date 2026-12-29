@@ -26,6 +26,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { AuditCtx, AuditQueue, Finding, Moment } from './audit/types.ts';
+import { cleanGitEnv } from '../git-env.ts';
 
 // mutant: ["gate runs every plugin","if (ctx.moment === 'gate') ps = ps.filter(","if (false) ps = ps.filter("]
 // mutant: ["gate needs a queue","(!positionals.length && m !== 'gate')","!positionals.length"]
@@ -128,6 +129,26 @@ async function selfCheck(mutants: boolean) {
       const old = { rewind: 'auto', jobs: [J('a', { asi: 'game-copy/ts3native.asi.s1', logRequire: { '^ts3native 0.36.1-s1 ': 1 } })] };
       assert.ok(ids(pins.check(ctx('write', Q('q', old)), E())).includes('v:superseded'));
       assert.ok(!ids(pins.check(ctx('write', Q('q', { ...old, jobs: [{ ...old.jobs[0], pinReason: 'baseline' }] })), E())).includes('v:superseded')); }],
+    ['7 a tuning variant is not superseded by its own set, but by a newer set or a rebuild', () => {
+      const P = 'ts3fixes.package.', S = { lineage: 'int', srcDigest: 'd2' }, on = B(`${P}s2-on`, { ...S, created: '2026-12-02T05:40:51' }), plain = B(`${P}s2`, { ...S, created: '2026-12-02T05:41:03' });
+      const hit = (pin: string, ...builds: any[]) => pins.check(ctx('write', Q('q', { rewind: 'auto', jobs: [{ id: 'a', fixesPackage: `game-copy/${P}${pin}` }] })), E({ builds, base: null })).filter(f => f.rule === 'superseded').map(f => f.msg);
+      assert.deepEqual(hit('s2-on', on, plain), []);
+      assert.deepEqual(hit('s2', { ...on, created: '2026-12-02T06:00:00' }, plain), []);
+      assert.match(hit('s2-on', on, plain, B(`${P}s4`, { ...S, srcDigest: 'd3', created: '2026-12-03' }))[0], /has s4 /);
+      assert.equal(hit('s2', plain, B(`${P}s2-fix`, { ...S, srcDigest: 'd4', created: '2026-12-03' })).length, 1, 'a fix build named after the set has another source');
+      assert.equal(hit('s2b', { ...on, name: `${P}s2b` }, B(`${P}s2c`, { ...S, created: '2026-12-03' })).length, 1, 'same source, another set');
+      const fam = B(`${P}s2-fam`, { ...S, created: '2026-12-02T06:52:00' }), age = B(`${P}s2-age`, { ...S, created: '2026-12-02T06:52:26' });
+      assert.deepEqual(hit('s2-fam', plain, fam, age), [], 'two variants of one registered set');
+      assert.equal(hit('s2-fam', fam, age).length, 1, 'no registered set behind them: not siblings');
+      assert.equal(hit('s2-fam', plain, fam, age, B(`${P}s4`, { ...S, srcDigest: 'd3', created: '2026-12-03' })).length, 1, 'a variant pin is superseded by a newer set');
+      assert.equal(hit('s2-fam', plain, fam, { ...age, srcDigest: 'd5' }).length, 1, 'a sibling rebuilt from other source supersedes');
+      const later = { ...S, srcDigest: 'd6', created: '2026-12-02T07:00:00' }, [on2, off2] = ['on', 'off'].map(v => B(`${P}s2-${v}`, { ...later, tuningDigest: v }));
+      assert.equal(hit('s2', plain, on2, off2).length, 1, 'an unmarked -on/-off pair from newer source supersedes');
+      const [p1, p2] = [on2, off2].map(b => ({ ...b, proofOf: 's2' }));
+      assert.deepEqual(hit('s2', plain, p1, p2), [], 'marked proof builds leave the base set');
+      assert.equal(hit('s2', plain, { ...p1, kind: 'asi' }).length, 1, 'a mark of another kind does not exempt');
+      assert.equal(hit('s2', plain, { ...p1, proofOf: 's1' }).length, 1, 'a mark for another set does not exempt');
+      assert.equal(hit('s2', plain, p1, p2, B(`${P}s4`, { ...S, srcDigest: 'd7', created: '2026-12-03' })).length, 1, 'a newer set still supersedes'); }],
     ['3 stale version read-back (escaped dots too)', () => {
       const f = pins.check(ctx('write', Q('q', { rewind: 'auto', jobs: [J('a', { logRequire: { '^ts3native 0\\.36\\.1-s1 ': 1 } })] })), E());
       assert.deepEqual(ids(f), ['v:stale-version']); assert.match(f[0].msg, /names 0\.36\.1-s1, the pinned ts3native\.asi\.s2 is 0\.36\.2-s2/); }],
@@ -139,6 +160,11 @@ async function selfCheck(mutants: boolean) {
       assert.deepEqual(pins.check(ctx('write', q), E({ ancestor: () => undefined })).filter(f => f.rule === 'fix-missing'), [], 'unknown commit: no finding');
       { const setup = { at: '', branch: 'bugfix/s', commit: 'aaaaaaa5', kind: 'setup', scope: 'all' }; // a setup fix is in no build: never owed to a pin
         assert.deepEqual(pins.check(ctx('write', q), E({ ledger: [setup], ancestor: (c: string, of: string) => c === 'aaaaaaa5' ? of === 'master' : undefined })).filter(f => f.rule === 'fix-missing'), [], 'setup ledger rows are exempt'); }
+      { const pend = { at: '2026-12-15T00:00:00Z', branch: 'bugfix/p', commit: 'pending', kind: 'harness', scope: 'all; tools only' }, fresh = { ...pend, at: '2026-12-15T23:30:00Z' };
+        assert.deepEqual(ids(pins.check(ctx('write', q), E({ ledger: [pend] }))).filter(x => x.endsWith('pending-ledger')), ['p:pending-ledger'], 'pending row older than 2 h is a warning, not a violation');
+        assert.deepEqual(pins.check(ctx('write', q), E({ ledger: [{ ...pend, dead: true }] })).filter(f => f.rule === 'pending-ledger'), [], 'a dead row is skipped');
+        assert.deepEqual(pins.check(ctx('write', q), E({ ledger: [fresh] })).filter(f => f.rule === 'pending-ledger'), [], 'a fresh pending row is not yet a violation');
+        assert.deepEqual(ids(pins.check(ctx('write', q), E({ ledger: [{ ...pend, commit: 'fffffff9', kind: 'game', branch: 'bugfix/x2' }] }))).filter(x => x.endsWith('fix-missing')), ['v:fix-missing'], 'free-text scope "all; ..." counts as all'); }
       const two = { ...q, json: { ...q.json, jobs: [{ ...q.json.jobs[0], fixesPackage: 'game-copy/ts3fixes.package.s2' }] } };
       assert.deepEqual(pins.check(ctx('write', two), E()).filter(f => f.rule === 'fix-missing'), [], 'in one of the pinned builds (fixes package) is enough');
       const pinned = { ...q, json: { ...q.json, jobs: [{ ...q.json.jobs[0], pinReason: 'baseline' }] } };
@@ -233,6 +259,7 @@ async function selfCheck(mutants: boolean) {
 // must give a finding, so a dead or stubbed audit() fails here; each plugin carries an "audit() dead" run-mutants marker.
 let wired = 0;
 async function wiring() {
+  cleanGitEnv();
   const { mkdtempSync, mkdirSync } = await import('node:fs'), { tmpdir } = await import('node:os');
   const d = mkdtempSync(join(tmpdir(), 'ta-wire-'));
   const g = (...a: string[]) => execFileSync('git', a, { cwd: d, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim();

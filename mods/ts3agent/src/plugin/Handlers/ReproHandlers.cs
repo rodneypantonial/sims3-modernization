@@ -23,6 +23,7 @@ namespace Ts3Agent
             Dispatcher.Register("place_sim", PlaceSim);
             Dispatcher.Register("setup_sims", SetupSims);
             Dispatcher.Register("sim_go_home", SimGoHome);
+            Dispatcher.Register("npc_home_recloud", NpcHomeRecloud);   // docs/405 §5 native-defer repro (test-only)
             Dispatcher.Register("sim_strand", SimStrand);
             Dispatcher.Register("sim_where", SimWhere);
             Dispatcher.Register("strand_box", StrandBox);          // TEST-ONLY STRESS: counter ring room (bp-idle-unroutable v8)
@@ -786,6 +787,90 @@ namespace Ts3Agent
         }
 
         // sim_go_home {sim}: the game's own Sim.MakeSimGoHome (GoHome, or the virtual-home trip for homeless townies)
+        // npc_home_recloud {phase: "choose" | "recloud" | "recloud-here", sim?} (docs/405 §5, test-only): the native-event-defer repro needs a visitor NPC whose home is
+        // clouded while it walks off another lot. choose: of the pick_sims picks, the first NPC (not in the active household, not selectable,
+        // with its own home lot that is not the household's) becomes picked:1. recloud: asks the harness op "recloud:0x<its home>" (every
+        // re-cloud gate applies; household / selected / unknown-scope Sims are refused here, never forced); poll the answer with
+        // CloudedBornCheck "recloud-poll".
+        static object NpcHomeRecloud(Args a)
+        {
+            string phase = a.Str("phase", "recloud");
+            Household hh = Household.ActiveHousehold;
+            Dictionary<string, object> r = Util.Obj();
+            if (phase == "choose")
+            {
+                // gap2-rerun4: ask the mod (recloud-would:<home>) per candidate and skip homes it would refuse (a pregnant or kept
+                // housemate ties the whole home). Old mod (op unknown) = old behaviour; none accepted = first candidate + its reason.
+                int first = -1; string firstWhy = null;
+                for (int i = 0; i < Util.Picked.Count; i++)
+                {
+                    SimDescription sd = SimDescription.Find(Util.Picked[i]);
+                    if (!NpcHomeOk(sd, hh) || sd.IsPregnant) continue;   // pregnant = tied: farrebuild keeps her, recloud-here is refused (gap2-destroy-gate 1219)
+                    string would = CbOp("recloud-would:0x" + sd.LotHome.LotId.ToString("X16"));
+                    bool known = would != null && would.StartsWith("recloud: would ");
+                    if (known && would.IndexOf(" refuse ", StringComparison.Ordinal) >= 0)
+                    {
+                        if (first < 0) { first = i; firstWhy = would; }
+                        continue;
+                    }
+                    return NpcChoose(r, i, sd, known ? would : null);
+                }
+                if (first >= 0) return NpcChoose(r, first, SimDescription.Find(Util.Picked[first]), firstWhy);
+                throw new McpException("npc_home_recloud: none of " + Util.Picked.Count + " picks is an NPC with its own home lot");
+            }
+            // gap2-rerun5: the Sim `choose` kept, by id. "picked:1" through FindSimDescription swaps in another pick once the chosen
+            // Sim leaves the world (its home clouded), so recloud-here hit a household Sim (gap2-destroy-gate rerun4, Artie Page).
+            SimDescription d = sNpcChosen != 0 && a.Str("sim", "").Trim() == "picked:1" ? SimDescription.Find(sNpcChosen) : Util.FindSimDescription(a, "sim");
+            if (d == null) throw new McpException("npc_home_recloud: the chosen Sim 0x" + sNpcChosen.ToString("X16") + " no longer exists");
+            if (!NpcHomeOk(d, hh)) throw new McpException("npc_home_recloud: " + d.FullName + " refused (household, selectable or no own home lot)");
+            Lot target = d.LotHome;
+            if (phase == "recloud-here")   // docs/405 §9 destroy-gate repro: the lot the visitor stands on is dropped under it
+            {
+                if (!Util.InWorldNow(d)) throw new McpException("npc_home_recloud: chosen " + d.FullName + " left the world (recloud-here has no lot under it: hollow, not a defect)");
+                target = d.CreatedSim.LotCurrent;
+                if (target == null || target.IsWorldLot || (hh != null && (target == hh.LotHome || target.Household == hh)))
+                    throw new McpException("npc_home_recloud: " + d.FullName + " stands on no lot outside the household (recloud-here refused)");
+            }
+            string op = "recloud:0x" + target.LotId.ToString("X16");
+            string ans = CbOp(op);
+            if (ans == null) throw new McpException("npc_home_recloud: Ts3Fixes.Fixes.CloudedBornCheck not found");
+            r["sim"] = d.FullName; r["homeId"] = "0x" + d.LotHome.LotId.ToString("X16"); r["lotId"] = "0x" + target.LotId.ToString("X16"); r["op"] = op; r["answer"] = ans;
+            return r;
+        }
+
+        static ulong sNpcChosen;   // SimDescriptionId `choose` kept (0 = none yet)
+
+        static Dictionary<string, object> NpcChoose(Dictionary<string, object> r, int i, SimDescription sd, string would)
+        {
+            ulong id = Util.Picked[i]; Util.Picked.RemoveAt(i); Util.Picked.Insert(0, id); sNpcChosen = id;
+            r["chosen"] = sd.FullName; r["home"] = Util.LotName(sd.LotHome); r["homeId"] = "0x" + sd.LotHome.LotId.ToString("X16");
+            if (would != null) r["would"] = would;
+            return r;
+        }
+
+        // Ts3Fixes.Fixes.CloudedBornCheck(op) by reflection; null = the mod is not loaded.
+        static string CbOp(string op)
+        {
+            foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type t = asm.GetType("Ts3Fixes.Fixes", false);
+                MethodInfo m = t != null ? t.GetMethod("CloudedBornCheck", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static) : null;
+                if (m != null) return (string)m.Invoke(null, new object[] { op });
+            }
+            return null;
+        }
+
+        static bool NpcHomeOk(SimDescription sd, Household hh)
+        {
+            try
+            {
+                if (sd == null || sd.Household == null || sd.Household == hh || sd.CreatedSim == null || sd.CreatedSim.IsSelectable) return false;
+                Lot home = sd.LotHome;
+                return home != null && !home.IsWorldLot && (hh == null || home != hh.LotHome) && home.Household == sd.Household;
+            }
+            catch (Exception) { return false; }   // unreadable = unknown scope: refused
+        }
+
         static object SimGoHome(Args a)
         {
             Sim s = Util.FindSim(a, "sim");

@@ -331,7 +331,7 @@ export function save(inp: any, env: Env = process.env, now = Date.now()): string
 }
 
 function git(cwd: string, args: string[]): string {
-  try { return execFileSync('git', args, { cwd, encoding: 'utf8', timeout: 4000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; }
+  try { return execFileSync('git', args, { windowsHide: true, cwd, encoding: 'utf8', timeout: 4000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; }
 }
 function gitFacts(lists: boolean): string[] {
   const L = [`- branch ${git(ROOT, ['rev-parse', '--abbrev-ref', 'HEAD']) || '?'} @ ${git(ROOT, ['rev-parse', '--short', 'HEAD']) || '?'}`];

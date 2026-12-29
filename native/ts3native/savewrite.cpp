@@ -1,7 +1,8 @@
 // Phase 7: save timing and the save backup copy off the sim thread (docs/15 phase 7). Included by ts3native.cpp.
 //
 // Native save = FUN_00AB1030 (thiscall, 3 args), called from IC_LoadSaveManager_SaveGame_Impl at 0x742A95. In order:
-//   0xAB10F6 FUN_00AAE950  fill the save info (paths; info+0x430 = "<Saves>\<name>.sims3\<world>.nhd")
+//   0xAB10F6 FUN_00AAE950  fill the save info (paths; info+0x430 = "<Saves>\<name>.sims3\<world>.nhd"). The info is a local of
+//                          FUN_00AB1030, gone when it returns; its first argument is another struct (or NULL) without this path
 //   0xAB12AF FUN_00AAC110  write the game into the working copy package (CurrentGame.sims3), Mono callbacks: sim thread only
 //   0xAB134E FUN_00AB0F80  if <world>.nhd exists: back up the old save, i.e. delete <name>.sims3.backup, copy
 //                          <name>.sims3 -> <name>.sims3.backup with CopyFileW, FlushFileBuffers every file
@@ -23,7 +24,7 @@ static const DWORD SAVE_FINAL_SITE = TS3A(0x00AB1410), SAVE_FINAL = TS3A(0x00AAF
 static const size_t kInfoNhdPath = 0x430;  // inline wchar_t[520] path buffer in the save info
 
 // thiscall as __fastcall with a dummy edx: same stack layout and callee cleanup. DWORD returns keep eax whole.
-typedef DWORD(__fastcall* SaveGameFn)(void* lsm, void* edx, void* info, int travelSave, int traveling);  // ret 0Ch
+typedef DWORD(__fastcall* SaveGameFn)(void* lsm, void* edx, void* desc, int travelSave, int traveling);  // ret 0Ch
 typedef DWORD(__fastcall* SaveInfoFn)(void* lsm, void* edx, u8* info, int keepId, int travelSave);      // ret 0Ch
 typedef DWORD(__fastcall* SaveWriteFn)(void* lsm, void* edx, void* pkg, int flag);                     // ret 8
 typedef DWORD(__fastcall* SaveBackupFn)(void* lsm, void* edx, const wchar_t* name);                    // ret 4
@@ -96,6 +97,12 @@ static bool FlushPath(const wchar_t* path) {  // as the game's FUN_00AAF4B0 does
 
 static volatile LONG g_sjFiles, g_sjKb;  // the backup worker's copy so far (read by the [UserDiag] save watchdog)
 
+static bool SameSize(const wchar_t* a, const wchar_t* b) {
+    WIN32_FILE_ATTRIBUTE_DATA x, y;
+    return GetFileAttributesExW(a, GetFileExInfoStandard, &x) && GetFileAttributesExW(b, GetFileExInfoStandard, &y) &&
+           x.nFileSizeLow == y.nFileSizeLow && x.nFileSizeHigh == y.nFileSizeHigh;
+}
+
 // CopyFileW keeps the write time, so a good copy hashes like its source.
 static bool CopyTree(const wchar_t* src, const wchar_t* dst) {
     wchar_t pat[MAX_PATH], s[MAX_PATH], d[MAX_PATH];
@@ -109,11 +116,12 @@ static bool CopyTree(const wchar_t* src, const wchar_t* dst) {
         if (!Join(s, src, fd.cFileName) || !Join(d, dst, fd.cFileName)) { ok = false; break; }
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ok = CopyTree(s, d);
         else {
-            ok = CopyFileW(s, d, TRUE) && FlushPath(d);
+            ok = CopyFileW(s, d, TRUE) && FlushPath(d) && SameSize(s, d);
             InterlockedIncrement(&g_sjFiles);  // [UserDiag] watchdog progress
             InterlockedExchangeAdd(&g_sjKb, (LONG)((((u64)fd.nFileSizeHigh << 32) | fd.nFileSizeLow) >> 10));
         }
     } while (ok && FindNextFileW(h, &fd));
+    if (ok) ok = GetLastError() == ERROR_NO_MORE_FILES;  // a listing that broke off is not a whole copy
     FindClose(h);
     return ok;
 }
@@ -153,6 +161,10 @@ static void SaveGateEnter(DWORD tid) {
 static void SaveSpanEnd() {  // entry of backup, copy or final: the package write is over
     if (g_st.spanEnd < 0) g_st.spanEnd = UsSince(g_st.t0);
 }
+
+// 1 = the last save through our hooks entered neither backup, copy nor final, so the save folder and .backup are as before
+// (those steps delete before they copy). 0 = entered, or the hooks are not in and nobody knows. ic PageInCost(101).
+static inline int SaveNotReplaced() { return ts3native_counters.saveReady && g_st.spanEnd < 0; }
 
 // Fills write/writeHow when the call hook did not time it: gate entry (else end of the info step) to the next step's entry.
 // The info span also holds what runs before the call (Apex Room to Save's preparation when it owns 0xAB12AF).
@@ -390,14 +402,296 @@ static DWORD __fastcall LoadCopyHook(void* lsm, void*, const wchar_t* name, int 
 }
 
 // --- call-site hooks (sim thread) ---
+static void ClSavePost(DWORD result, const wchar_t* nhd);  // clouded.cpp: born manifest sidecar after a save that worked (result 0); nhd = the saved world file or NULL
+static bool ClSaveInfo(const wchar_t* nhd, bool travel);  // clouded.cpp: this save's born manifest, before the save writes; true = refuse the save
+static int RkSaveBackstop(bool travel);  // clouded-recskip-ops.inl
 static void ClSavePre();          // clouded.cpp: born lots hold their imposter-dirty byte for the save
-static void ClSavePost(DWORD r);  // clouded.cpp: born manifest sidecar after a save that worked (r 0)
-static DWORD __fastcall SaveGameHook(void* lsm, void*, void* info, int travelSave, int traveling) {
+// The file whose mark the defer list gets (docs/370 sec. 233). A travel save only writes the working copy (docs/15 "Where a save goes",
+// step 7) and leaves the old save file: no mark, so its list never matches a load.
+// mutant: ["a travel save marks the old file", "return ((travel & 1) || !nhd || !nhd[0]) ? NULL : nhd;", "return (!nhd || !nhd[0]) ? NULL : nhd;"]
+// mutant: ["no save marks its file", "return ((travel & 1) || !nhd || !nhd[0]) ? NULL : nhd;", "return NULL;"]
+// travel = g_swTravel: bit 1 = the call's travelSave argument (a real travel save, the same flag SaveInfoHook uses); bit 2 = the `traveling`
+// argument, which is GameStates.HasTravelData, a persisted static that stays set in any save after a trip (docs/204): ordinary saves
+// carry it, so it must never decide the mark (Dalexlol, public PR 1084: no save got its mark, "mark-us=0", the reload deferred 0).
+// mutant: ["the traveling word blocks the mark", "return ((travel & 1) || !nhd || !nhd[0]) ? NULL : nhd;", "return (travel || !nhd || !nhd[0]) ? NULL : nhd;"]
+static const wchar_t* SwMarkFile(int travel, const wchar_t* nhd) { return ((travel & 1) || !nhd || !nhd[0]) ? NULL : nhd; }
+// The running save's world file: copied at the info step, the only hook that sees it. Never a file of an earlier save.
+// mutant: ["the path of an earlier save stays at the start", "g_swNhd[0] = 0;  // no path yet", ""]
+// mutant: ["the path stays after the save", "g_swNhd[0] = 0;  // used", ""]
+// mutant: ["the path is not noted", "if (r == 0) SwNoteNhd(info);", ""]
+// mutant: ["the path of a failed info step is used", "if (r == 0) SwNoteNhd(info);", "SwNoteNhd(info);"]
+// mutant: ["any file is marked", " && EndsWithI(nhd, L\".nhd\")) WCpy(g_swNhd, nhd);", ") WCpy(g_swNhd, nhd);"]
+// mutant: ["the noted path is not passed on", "SwMarkFile(g_swTravel, g_swNhd)", "SwMarkFile(g_swTravel, NULL)"]
+// mutant: ["an empty path counts as a path", "return ((travel & 1) || !nhd || !nhd[0]) ? NULL : nhd;", "return ((travel & 1) || !nhd) ? NULL : nhd;"]
+// mutant: ["the path is read from the caller's struct", "SwMarkFile(g_swTravel, g_swNhd)", "SwMarkFile(g_swTravel, (const wchar_t*)((const u8*)desc + kInfoNhdPath))"]
+static wchar_t g_swNhd[MAX_PATH];
+// docs/2016: the file the last save wrote, for the mark of the household things list (clouded.cpp ClSavedMark). A save that
+// runs, failed or was a travel save leaves none.
+// mutant: ["a failed save counts as written", "if (r == 0 && done) WCpy(g_swDone, done);", "if (done) WCpy(g_swDone, done);"]
+// mutant: ["the file of an earlier save stays", "g_swDone[0] = 0;  // none yet", ""]
+static wchar_t g_swDone[MAX_PATH];
+static void SwNoteNhd(const u8* info) {
+    const wchar_t* nhd = (const wchar_t*)(info + kInfoNhdPath);
+    if (Readable(nhd, 520 * sizeof(wchar_t)) && wcsnlen(nhd, 520) < MAX_PATH && EndsWithI(nhd, L".nhd")) WCpy(g_swNhd, nhd);
+}
+// Review F1 of bugfix/saveload-resave (Rodney: warn, make a full copy of the save, then save). Before a save writes a lot as it is (a
+// short lot refused once, a lot without its saved scripts after its last try), ts3fixes arms this for that one save (ClIcCarry op 12):
+// the info step copies the old save <name>.sims3 whole to <name>.sims3.keep-<UTC time>, next to it, before anything is written. The
+// copy is never deleted or rotated. Result (op 13): 1 copied, 2 no old save of that name (Save As: the file loaded stays as it was),
+// -1 failed, 0 not reached (no info step, or the info step failed and nothing is written). A travel save copies too: it writes only
+// the working copy, which the next save after the trip writes over the save file (review F4). A travel save's info step does NOT hold
+// the save's path: with travelSave set, 0xAB10F6 -> 0xAAE950 skips the Saves-path helper 0xAAB430 and takes the user folder plus a fixed
+// name from [0x1182DDC] (CurrentGame.sims3 [inferred]). ts3fixes names the save first (CloudedNative.KeepFrom); the copy takes
+// Saves\<that name> in the first folder above the working file that has it. No name, a bad one or no such save: -1, never "copied".
+// mutant: ["the armed copy is not made", "if (g_swKeepArm) {", "if (false) {"]
+// mutant: ["a failed info step copies", "g_swKeepRes = r == 0 ?", "g_swKeepRes = true ?"]
+// mutant: ["the arm stays for the next save", "g_swKeepArm = 0, g_swKeepStrict = 0;  // this save only", "g_swKeepStrict = 0;  // this save only"]
+// mutant: ["a copy over an earlier one", "if (GetFileAttributesW(dst) == INVALID_FILE_ATTRIBUTES) break;", "break;"]
+// mutant: ["an earlier copy counts unread", "if (SwSame(src, dst)) return 1;", "return 1;"]
+// mutant: ["a travel save copies the working folder", "if (travel) {", "if (travel && !nhd) {"]
+// mutant: ["a travel name may leave Saves", "&& !wcspbrk(n, L\"\\\\/:*?\\\"<>|\")", ""]
+// mutant: ["the trip's name stays for the next save", "g_swKeepName[0] = 0;  // and its name", "// and its name"]
+// mutant: ["a size mismatch logs a stale error", "if (sizeBad) Log(", "if (false) Log("]
+// mutant: ["a half copy stays", "if (!ok && dir) RemoveTree(part);", "if (false) RemoveTree(part);"]
+// mutant: ["a copy cut off by a crash has the final name", "if (!PathFmt(part, L\"%s.part\", dst)) return -1;", "WCpy(part, dst);"]
+// mutant: ["no old save counts as copied", "if (a == INVALID_FILE_ATTRIBUTES) return 2;", "if (a == INVALID_FILE_ATTRIBUTES) return 1;"]
+// mutant: ["armed with the info call taken over", "if (!SwInfoHookLive()) return 0;", ""]
+// mutant: ["armed with the info call gone", "p[0] == 0xE8 &&", ""]
+// mutant: ["armed without the save hooks", "if (!ts3native_counters.saveReady) return 0;", ""]
+// Strict (docs/370 sec. 57.10, docs/51): ts3fixes arms with strict = 1 for every save EA can refuse. A copy that FAILS (-1) then fails the info
+// step (SW_KEEP_REFUSED). EA's 0xAB10FF jumps to 0xAB1150 on any non-zero answer: both save infos are destroyed and the code is returned,
+// before the package write, the backup and the copy into place. Nothing is written, the old save stays whole, the next save tries again.
+// Strict 0 (a travel save, a town move that cannot be stopped): the save is written and the player is told.
+// Armed with result 0: nothing was written in stock code (every exit before the info call returns non-zero); a write with 0 needs another mod displacing our 0xAB10F6 hook.
+// mutant: ["a failed strict copy is written", "if (g_swKeepStrict && g_swKeepRes == -1) {", "if (false) {"]
+// mutant: ["a failed copy refuses with strict off", "g_swKeepStrict = strict;", "g_swKeepStrict = strict ? strict : 1;"]
+// mutant: ["the refusal is not counted", "g_swKeepRefused++;", ""]
+// Strict 2 = copy only: the info step is refused after the copy, whatever its result, so this save writes nothing. Op 12 answers 2 for it (an
+// older native answers 1 and would write), op 13 also ends a copy-only request that no save has used. It has no time limit: a request
+// that ran out would let the save be written.
+// mutant: ["a copy-only save is written", "if (r == 0 && g_swKeepStrict == 2) {", "if (false) {"]
+// mutant: ["copy only answers as the plain arm", "return strict == 2 ? 2 : 1;", "return 1;"]
+// mutant: ["an unused copy-only request stays", "if (strict == 1 || g_swKeepStrict == 2)", "if (strict == 1)"]
+// mutant: ["a disarm keeps the arm", "if (strict == 1 || g_swKeepStrict == 2)", "if (g_swKeepStrict == 2)"]
+// mutant: ["a disarm keeps the trip's name", "if (strict == 1) g_swKeepName[0] = 0;", ""]
+// mutant: ["an unreadable old save counts as none", "if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;", ""]
+static int g_swKeepArm, g_swKeepRes, g_swKeepStrict, g_swKeepRefused;
+static wchar_t g_swKeepDst[MAX_PATH], g_swKeepOnly[MAX_PATH];  // the last copy's path; the last copy-only one (ClIcCarry op 17)
+// mutant: ["a deleted copy still counts", "return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2;", "return 1;"]
+// mutant: ["a plain copy counts as the copy-only one", "if (g_swKeepStrict == 2 && g_swKeepRes == 1) WCpy(g_swKeepOnly, g_swKeepDst);", "WCpy(g_swKeepOnly, g_swKeepDst);"]
+#define SW_KEEP_REFUSED 11  // the code ts3fixes' save guard returns for a refused save
+// a scanner that holds a file in .part fails the rename for a moment: the rename alone is tried again, for 2 s at most
+// mutant: ["the rename is tried once", "if (i == 20 ||", "if (true ||"]
+static bool SwRename(const wchar_t* part, const wchar_t* dst) {
+    for (int i = 0;; i++) {
+        if (MoveFileExW(part, dst, MOVEFILE_WRITE_THROUGH)) return true;
+        const DWORD e = GetLastError();
+        if (i == 20 || (e != ERROR_SHARING_VIOLATION && e != ERROR_ACCESS_DENIED && e != ERROR_LOCK_VIOLATION)) return false;
+        Sleep(100);
+    }
+}
+static wchar_t g_swKeepName[MAX_PATH];  // "<name>.sims3" for a travel save's copy, from ts3fixes; cleared with the arm
+static bool SwKeepNameOk(const wchar_t* n) {  // one file name, inside Saves
+    return wcslen(n) > 6 && EndsWithI(n, L".sims3") && !wcspbrk(n, L"\\/:*?\"<>|");
+}
+static bool SwTripSource(const wchar_t* nhd, wchar_t (&src)[MAX_PATH]) {
+    const wchar_t* n = g_swKeepName;
+    if (!SwKeepNameOk(n)) return false;
+    wchar_t up[MAX_PATH];
+    WCpy(up, nhd);
+    for (int i = 0; i < 3 && wcschr(up, L'\\'); i++) {
+        CutLast(up);
+        if (PathFmt(src, L"%s\\Saves\\%s", up, n) && GetFileAttributesW(src) != INVALID_FILE_ATTRIBUTES) return true;
+    }
+    return false;
+}
+// Is b a whole copy of a (file or folder)? Every file of a with the same bytes in b; anything unreadable is "no"
+static bool SwSame(const wchar_t* a, const wchar_t* b) {
+    const DWORD at = GetFileAttributesW(a), bt = GetFileAttributesW(b);
+    if (at == INVALID_FILE_ATTRIBUTES || bt == INVALID_FILE_ATTRIBUTES || (at & FILE_ATTRIBUTE_DIRECTORY) != (bt & FILE_ATTRIBUTE_DIRECTORY)) return false;
+    if (at & FILE_ATTRIBUTE_DIRECTORY) {
+        wchar_t p[MAX_PATH], x[MAX_PATH], y[MAX_PATH];
+        WIN32_FIND_DATAW d;
+        if (!PathFmt(p, L"%s\\*", a)) return false;
+        HANDLE h = FindFirstFileW(p, &d);
+        if (h == INVALID_HANDLE_VALUE) return false;
+        bool ok = true;
+        do {
+            if (!wcscmp(d.cFileName, L".") || !wcscmp(d.cFileName, L"..")) continue;
+            ok = PathFmt(x, L"%s\\%s", a, d.cFileName) && PathFmt(y, L"%s\\%s", b, d.cFileName) && SwSame(x, y);
+        } while (ok && FindNextFileW(h, &d));
+        ok = ok && GetLastError() == ERROR_NO_MORE_FILES;
+        FindClose(h);
+        return ok;
+    }
+    HANDLE fa = CreateFileW(a, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    HANDLE fb = CreateFileW(b, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    u8* m = (u8*)malloc(0x20000);
+    bool ok = fa != INVALID_HANDLE_VALUE && fb != INVALID_HANDLE_VALUE && m;
+    for (DWORD na = 1, nb = 0; ok && na;)
+        ok = ReadFile(fa, m, 0x10000, &na, NULL) && ReadFile(fb, m + 0x10000, 0x10000, &nb, NULL) && na == nb && !memcmp(m, m + 0x10000, na);
+    free(m);
+    if (fa != INVALID_HANDLE_VALUE) CloseHandle(fa);
+    if (fb != INVALID_HANDLE_VALUE) CloseHandle(fb);
+    return ok;
+}
+// bytes of every file that matches pat, folders included
+static unsigned long long SwBytes(const wchar_t* pat) {
+    wchar_t dir[MAX_PATH], sub[MAX_PATH];
+    WCpy(dir, pat);
+    wchar_t* cut = wcsrchr(dir, L'\\');
+    if (!cut) return 0;
+    *cut = 0;
+    WIN32_FIND_DATAW d;
+    HANDLE h = FindFirstFileW(pat, &d);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    unsigned long long n = 0;
+    do {
+        if (!wcscmp(d.cFileName, L".") || !wcscmp(d.cFileName, L"..")) continue;
+        if (!(d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) n += ((unsigned long long)d.nFileSizeHigh << 32) | d.nFileSizeLow;
+        else if (PathFmt(sub, L"%s\\%s\\*", dir, d.cFileName)) n += SwBytes(sub);
+    } while (FindNextFileW(h, &d));
+    FindClose(h);
+    return n;
+}
+
+static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = false, bool move = false) {
+    wchar_t src[MAX_PATH], dst[MAX_PATH];
+    if (!nhd || !nhd[0] || wcsnlen(nhd, MAX_PATH) >= MAX_PATH || !EndsWithI(nhd, L".nhd")) return -1;
+    if (travel) {
+        if (!SwTripSource(nhd, src)) return -1;
+    } else {
+        WCpy(src, nhd);
+        CutLast(src);  // <Saves>\<name>.sims3
+        if (!EndsWithI(src, L".sims3")) return -1;
+    }
+    const DWORD a = GetFileAttributesW(src);
+    if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;
+    if (a == INVALID_FILE_ATTRIBUTES) return 2;
+    // a copy of this second is never written over or removed; it counts only when it holds what the save holds now
+    for (int i = 1;; i++) {
+        wchar_t n[4] = L"";
+        if (i > 1) _snwprintf_s(n, 4, _TRUNCATE, L"-%d", i);
+        if (i > 9 || !PathFmt(dst, L"%s.keep-%04u%02u%02u-%02u%02u%02u%s", src, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, n)) return -1;
+        WCpy(g_swKeepDst, dst);
+        if (GetFileAttributesW(dst) == INVALID_FILE_ATTRIBUTES) break;
+        if (!move) if (SwSame(src, dst)) return 1;  // a move needs a free name
+    }
+    if (move) {
+        const bool moved = SwRename(src, dst);
+        Log("save keep: the replaced save %s %ls -> %ls (err %lu)", moved ? "renamed" : "NOT renamed", Tail(src), Tail(dst), moved ? 0 : GetLastError());
+        return moved ? 1 : -1;
+    }
+    const bool dir = (a & FILE_ATTRIBUTE_DIRECTORY) != 0;
+    // copied under another name and renamed when whole: a crash mid-copy leaves no folder that looks like a copy
+    wchar_t part[MAX_PATH];
+    if (!PathFmt(part, L"%s.part", dst)) return -1;
+    if (dir) RemoveTree(part); else DeleteFileW(part);
+    bool ok = dir ? CopyTree(src, part) : CopyFileW(src, part, TRUE) && FlushPath(part);
+    const bool sizeBad = ok && !dir && !SameSize(src, part);  // no API failed: the last error would be stale
+    ok = ok && !sizeBad && SwRename(part, dst);
+    const DWORD err = ok || sizeBad ? 0 : GetLastError();  // before the clean up overwrites it
+    if (!ok && dir) RemoveTree(part);  // a half copy is no copy
+    else if (!ok) DeleteFileW(part);
+    if (sizeBad) Log("save keep: full copy of the old save FAILED %ls -> %ls (size mismatch)", Tail(src), Tail(dst));
+    else Log("save keep: full copy of the old save %s %ls -> %ls (err %lu)", ok ? "made" : "FAILED", Tail(src), Tail(dst), err);
+    static bool sized = false;  // once per session: old copies are never removed, the log says what they take
+    wchar_t pat[MAX_PATH];
+    if (ok && !sized && PathFmt(pat, L"%s.keep-*", src)) {
+        sized = true;
+        Log("save keep: all copies of %ls take %llu MB", Tail(src), SwBytes(pat) >> 20);
+    }
+    return ok ? 1 : -1;
+}
+#ifndef TS3A_RETAIL  // only clouded.cpp ClIcCarry calls it, and clouding is not built for retail 1.67 (C4505 there)
+// Op 19: the full copy of Saves\<the name KeepFrom gave> at once, outside a save (root = our folder under the game's user folder).
+// 1 = copied, 2 = no such save, -1 = no name or the copy failed.
+// mutant: ["a trip's name is not checked", "if (!SwKeepNameOk(n)) return false;", ""]
+// mutant: ["a rename's name is not checked", ": SwKeepNameOk(g_swKeepName) && ", ": "]
+// mutant: ["a rename is looked for outside Saves", "L\"%.*s\\\\Saves\\\\%s\\\\now.nhd\"", "L\"%.*s\\\\%s\\\\now.nhd\""]
+// mutant: ["a copy now moves the save", "SwKeepCopy(nhd, t, true) : -1)", "SwKeepCopy(nhd, t, false, true) : -1)"]
+// mutant: ["a rename looks above the user folder", ": SwKeepNameOk(g_swKeepName) && PathFmt(", ": false && PathFmt("]
+// Op 25: the same, but the save is renamed to the copy's name (Save As over an existing name, docs/1071): no second copy on disk.
+// mutant: ["a replaced save is copied, not renamed", "if (move) {", "if (false) {"]
+// mutant: ["a rename takes an earlier copy for itself", "if (!move) if (SwSame", "if (SwSame"]
+// mutant: ["a failed rename counts as kept", "return moved ? 1 : -1;", "return 1;"]
+// mutant: ["a copy now without a user folder counts", "if (!end) return -1;", "if (!end) return 1;"]
+static int SwKeepNow(const wchar_t* root, bool move = false) {
+    const wchar_t* const end = wcsstr(root, L"\\ts3native\\");
+    wchar_t nhd[MAX_PATH];
+    SYSTEMTIME t;
+    GetSystemTime(&t);
+    if (!end) return -1;
+    SlimWait();  // [SaveSlim]: the worker may still rewrite the save being copied; a save itself runs on this thread, never beside us
+    // a rename is of <user>\Saves\<name> only, 2 when it is not there; a copy finds its source as a travel save does
+    const int u = (int)(end - root);
+    const int r = !move ? (PathFmt(nhd, L"%.*s\\now.nhd", u, root) ? SwKeepCopy(nhd, t, true) : -1)
+                : SwKeepNameOk(g_swKeepName) && PathFmt(nhd, L"%.*s\\Saves\\%s\\now.nhd", u, root, g_swKeepName) ? SwKeepCopy(nhd, t, false, true) : -1;
+    g_swKeepName[0] = 0;
+    return r;
+}
+// Op 24: saves that did not happen, told in the next world (ts3native\save-lost.txt, UTF-16, one name per line). what: 0 = char x of a
+// name (a newline appends the line), 1 = load (its length, 0 none or unreadable), 2 = loaded char x, 3 = delete. Script thread only.
+// mutant: ["a second lost name overwrites the first", "add ? FILE_APPEND_DATA : GENERIC_READ", "add ? GENERIC_WRITE : GENERIC_READ"]
+// mutant: ["the note's folder is not made", "if (add) CreateDirectoryW(dir, NULL);", ""]
+// mutant: ["delete leaves the note", "if (what == 3) return DeleteFileW(path) ? 1 : 0;", "if (what == 3) return 1;"]
+// mutant: ["a failed load keeps the earlier one", "    outN = 0;", ""]
+// mutant: ["names run together", "in[n] = L'\\n';", "in[n] = L' ';"]
+static int SwLost(const wchar_t* root, int what, int x) {
+    static wchar_t in[MAX_PATH + 1], out[1024];
+    static int inN = 0, outN = 0;
+    const wchar_t* const end = wcsstr(root, L"\\ts3native\\");
+    wchar_t dir[MAX_PATH], path[MAX_PATH];
+    if (what == 2) return x >= 0 && x < outN ? out[x] : 0;
+    if (what == 0 && x != L'\n') { if (inN < MAX_PATH) in[inN++] = (wchar_t)x; return 1; }
+    const int n = inN;
+    inN = 0;
+    if (!end || !PathFmt(dir, L"%.*s\\ts3native", (int)(end - root), root) || !PathFmt(path, L"%s\\save-lost.txt", dir)) return 0;
+    if (what == 3) return DeleteFileW(path) ? 1 : 0;
+    const bool add = what == 0;
+    if (add) CreateDirectoryW(dir, NULL);
+    const HANDLE f = CreateFileW(path, add ? FILE_APPEND_DATA : GENERIC_READ, FILE_SHARE_READ, NULL, add ? OPEN_ALWAYS : OPEN_EXISTING, 0, NULL);
+    DWORD done = 0;
+    outN = 0;
+    if (f == INVALID_HANDLE_VALUE) return 0;
+    in[n] = L'\n';
+    const bool ok = add ? WriteFile(f, in, (n + 1) * 2, &done, NULL) != 0 : ReadFile(f, out, sizeof out, &done, NULL) != 0;
+    CloseHandle(f);
+    if (add) return ok ? 1 : 0;
+    return outN = ok ? (int)(done / 2) : 0;
+}
+static int SwKeepThere() { return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2; }
+// A copy is made only if the info call still goes to our hook: else the write would take no copy, so nothing is armed (strict 2 too: the
+// clear-NPC copy run would write). shortcut: a mod that chains over this call and still calls ours is refused too; none known does
+// (Apex, S3SS and S3PP sources do not patch 0xAB10F6); follow the chain if one appears.
+static DWORD (__fastcall SaveInfoHook)(void*, void*, u8*, int, int);  // parens: saveaudit finds the body by the plain spelling
+static DWORD g_swInfoSite = SAVE_INFO_SITE;  // selftest: a fake call
+static bool SwInfoHookLive() {
+    const u8* p = (const u8*)(uintptr_t)g_swInfoSite;
+    return Readable(p, 5) && p[0] == 0xE8 && g_swInfoSite + 5 + *(const DWORD*)(p + 1) == (DWORD)(uintptr_t)SaveInfoHook;
+}
+static int SwKeep(bool arm, int strict = 0) {  // ClIcCarry op 12 (arm the next save; id 1 = strict, 2 = copy only) / op 13 (its result; id 1 = disarm; op 14 = refusals so far)
+    if (!arm) {
+        if (strict == 1) g_swKeepName[0] = 0;  // op 13 id 1: a save run begins, what an earlier one armed is stale
+        if (strict == 1 || g_swKeepStrict == 2) g_swKeepArm = g_swKeepStrict = 0;
+        return g_swKeepRes;
+    }
+    if (!ts3native_counters.saveReady) return 0;  // the save hooks are not in: no info step sees the path
+    if (!SwInfoHookLive()) return 0;
+    g_swKeepArm = 1, g_swKeepRes = 0;
+    g_swKeepStrict = strict;
+    return strict == 2 ? 2 : 1;
+}
+#endif
+
+static DWORD __fastcall SaveGameHook(void* lsm, void*, void* desc, int travelSave, int traveling) {
     g_swTravel = ((travelSave & 0xFF) ? 1 : 0) | ((traveling & 0xFF) ? 2 : 0);
     UdSaveStart(travelSave, traveling);  // [UserDiag] "save: start" + watchdog, before anything here can wait
     FlushWait();  // the previous save's flushes, before this save touches any save folder
     SlimWait();   // [SaveSlim]: the previous save's rewrite, likewise
     SaveTimesReset();
+    g_swNhd[0] = 0;  // no path yet
+    g_swDone[0] = 0;  // none yet
     g_fj.n = 0;
     g_fj.tid = GetCurrentThreadId();
     QueryPerformanceCounter(&g_st.t0);
@@ -406,8 +700,13 @@ static DWORD __fastcall SaveGameHook(void* lsm, void*, void* info, int travelSav
     const LONG dc0 = k.compressDirectCalls, dms0 = k.compressDirectMs, dmb0 = k.compressDirectMB, cm0 = k.compressCommits;
     const LONG ch0 = k.cacheHits, cmi0 = k.cacheMisses, chm0 = k.cacheHitMB, cx0 = k.cacheMismatches, chs0 = k.cacheHashMs;
     ClSavePre();
-    const DWORD r = g_saveGameOrig(lsm, NULL, info, travelSave, traveling);
-    ClSavePost(r);
+    const DWORD r = g_saveGameOrig(lsm, NULL, desc, travelSave, traveling);
+    const wchar_t* const done = SwMarkFile(g_swTravel, g_swNhd);
+    ClSavePost(r, done);  // the file is complete after step 9 (0xAB1363)
+    if (r == 0 && done) WCpy(g_swDone, done);
+    g_swKeepArm = 0, g_swKeepStrict = 0;  // this save only
+    g_swKeepName[0] = 0;  // and its name
+    g_swNhd[0] = 0;  // used
     UdPhase("after the game's save (our flush and log)");
     InterlockedExchange(&g_saveTid, outerTid);
     SaveWriteResolve(g_st);
@@ -441,10 +740,36 @@ static DWORD __fastcall SaveGameHook(void* lsm, void*, void* info, int travelSav
 
 static bool FlushDeferOn() { return ts3native_counters.flushReady && ts3native_counters.flushMode == 1; }
 
+// mutant: ["the manifest is not written before the save", "if (r == 0 && ClSaveInfo(g_swNhd, (travelSave & 0xFF) != 0)) return SW_KEEP_REFUSED;", ""]
+// mutant: ["the info step hides a trip", "ClSaveInfo(g_swNhd, (travelSave & 0xFF) != 0)", "ClSaveInfo(g_swNhd, false)"]
 static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int travelSave) {
     UdPhase("info (save paths)");
     const DWORD r = g_saveInfoOrig(lsm, NULL, info, keepId, travelSave);
     g_st.infoEnd = UsSince(g_st.t0);
+    if (r == 0) SwNoteNhd(info);
+    const int rk = r == 0 && g_swKeepStrict != 2 ? RkSaveBackstop((travelSave & 0xFF) != 0) : 0;  // copy only writes nothing anyway
+    if (rk && !g_swKeepArm) g_swKeepArm = 1, g_swKeepStrict = 0;  // an arm of ts3fixes stays as it is
+    if (g_swKeepArm) {  // before the package write and before the game's own backup touches the old save
+        g_swKeepArm = 0;
+        UdPhase("keep (full copy of the old save)");
+        SYSTEMTIME t;
+        GetSystemTime(&t);
+        g_swKeepRes = r == 0 ? SwKeepCopy(g_swNhd, t, (travelSave & 0xFF) != 0) : 0;
+        if (g_swKeepStrict == 2 && g_swKeepRes == 1) WCpy(g_swKeepOnly, g_swKeepDst);
+        if (rk && g_swKeepRes == -1) Log("save keep: WARNING, records are missing and no full copy could be made");
+        if (g_swKeepStrict && g_swKeepRes == -1) {
+            g_swKeepRefused++;
+            Log("save keep: REFUSED, the full copy failed: nothing is written, the old save stays (refusal %d)", g_swKeepRefused);
+            g_swKeepStrict = 0;
+            return SW_KEEP_REFUSED;
+        }
+        if (r == 0 && g_swKeepStrict == 2) {
+            Log("save keep: copy only (result %d): nothing is written, the old save stays", g_swKeepRes);
+            g_swKeepStrict = 0;
+            return SW_KEEP_REFUSED;
+        }
+    }
+    if (r == 0 && ClSaveInfo(g_swNhd, (travelSave & 0xFF) != 0)) return SW_KEEP_REFUSED;
     UdInfoDir(info);
     if (r == 0 && !(travelSave & 0xFF)) SlimNote(info);
     UdPhase("write (package)");

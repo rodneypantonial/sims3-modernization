@@ -310,3 +310,17 @@ Measured (probe, 63 TIMING checks, before = 43 docs-only / 41 code-only): docs-o
 - A data file that lists paths can shift the read set without making the entry stale; bounded by CARRY_DEPTH 3, `--stale` after folds and `--full-timing`.
 - A check that reads a file only on some runs traces one path.
 - 4 checks stay untraced (broad), so they rerun on most diffs.
+
+## 13. Limits of two checks that timed out under load (2026-12-27, branch `bugfix/selftest-limits-1227`, harness tooling only, no game run)
+
+`tools/pr-preflight.ts` (60.5 s) and `tools/selftest/cloudedhouseboats/run.ts` (62.6 s) passed the 60 s default on a machine at 85 to 100% CPU, also in the retry alone. Both now have 180 s in `TIMEOUT_S`. A PURE line may not have a `TIMEOUT_S` entry, so both moved to SLOW (`pr-preflight` keeps the runtime clock trap as SLOW-TRAP). SLOW checks still run on lanes and take no exclusive lock.
+The pr-preflight self-check gathered the same two refs four times; it now does so once: 217 to 160 git calls, 23.7 s to 19.3 s at 100% CPU. The self-check of `selftest-all.ts` took 221 s under load, so its limit went from 240 to 420 s.
+
+### Static review (§13)
+- The reused gather result is read only: each case spreads it and overrides one field, and neither ref moves between the cases.
+- PURE checks run below normal priority, also in the retry alone. SLOW checks run at normal priority.
+
+### Pre-mortem (§13)
+- A real hang in one of the two checks now costs up to 180 s, twice with the retry, instead of 60 s.
+- Branches cut before this change keep the 60 s limit until they take it.
+- The csc run per mutant in cloudedhouseboats is unchanged, so its time grows with each new mutant.

@@ -132,7 +132,8 @@ function issueUrl(r: Report, repo = REPO): string {
 }
 
 function gh(args: string[]): string {
-  return execFileSync('gh', args, { windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60000 }).trim();
+  return execFileSync('gh', args, // gh-token-ok: contributor-facing, uses the player's own gh login
+    { windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60000 }).trim();
 }
 
 function ghReady(): boolean {
@@ -142,7 +143,7 @@ function ghReady(): boolean {
 function openUrl(url: string) {
   const [cmd, args] = process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
     : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
-  try { execFileSync(cmd, args, { stdio: 'ignore', timeout: 15000 }); } catch { /* the URL is printed anyway */ } // visible: opens the user's browser
+  try { execFileSync(cmd, args, { stdio: 'ignore', timeout: 15000, windowsHide: false }); } catch { /* the URL is printed anyway */ } // visible: opens the user's browser
 }
 
 function sendWithGh(r: Report, repo: string): string {

@@ -1,0 +1,64 @@
+# 12391 Re-cloud commit freeze: sliced catalogue walk
+
+Measured (EA, lot 0x7D6F001A00D62480, 734 objects): one commit step 2023.9 ms = walk 679, seed 284, native write 824, detach 83, rest about 150 [verified, job log].
+
+## Design
+| Step | Where | Why |
+|---|---|---|
+| Catalogue walk (`CiWalk`) | slices of 5 ms, before the commit; switch `cloudedrecloudidsslice`, ON; stepped (frozen) take-outs only | read only; keeps only holder keys; careers and urns are read again at release |
+| Census, change stamps, owner test, gates, `CiRelease`, `OutBegin`, seed, native write, detach | one step | the lot and what the row records must not change between them |
+| Drop | sliced already (docs/370 sec. 114) | |
+| Worker | none | the walk reads managed objects: sim thread only |
+
+Change detection at the commit, lot untouched on abort: object ids (existing census check), `RcGen` (household-scope Sims, Sims on the lot, camera band, objects in use), the set of Sim descriptions. The freeze also ends on a household insert or a save. The trigger retries later; the player waits for nothing.
+
+## Pre-mortem
+- An offline NPC description gains a reference mid-slice: not re-read (see Late references).
+- A busy lot changes a stamp in every attempt and never clouds. Watch `ids walk stale` counts.
+- About 136 slices for 679 ms: the take-out lasts longer; the 30 s freeze cap counts it.
+- One description with a huge graph is no longer a problem (pause after any node); one `GetSimDescriptionsInWorld` plus seed list at the start is unsliced.
+- `CiSimStamp` and `RcGen` add a small cost to the commit [inferred, not measured].
+
+## Static review
+- `CiRelease` uses `walkHits` only to refuse (`CloudedIdentityCore.Refuse`) [verified, code].
+- Unsliced callers run the same `CiWalk` to the end, so order and hits match by construction.
+- `RkKeptRef` reads the static `sRkKeep`: captured by the walk and restored around each slice.
+
+## Seed and native write
+1. Seed warm-up (done): `sRcScan.Get` (static field list, same assembly list and filter as the seed) runs in its own step before the commit; values are still read at the commit; a changed assembly count rescans [verified, code]. The `recloud-seed` line has `statics=` and `scan=` ms. Why: the session's first take spends 385-767 ms cycle-free in the seed, later ones 45-118 [inferred that the scan is the difference].
+2. Do not merge `ef1c05173`.
+3. The native write stays whole. Serialising in slices with EA's cycle open is unsafe: one pass with back-patched offsets, no resume point, script save begin 0x94ED90 has no re-entry guard (docs/399 sec. 18.2).
+
+## Late references (mid-slice)
+The sim runs between slices, and only careers and urns are read again at release, so another reference gained after its Sim's visit was in no check: real [verified, code; never seen in a run]. At the commit the walk now runs again, in the same step, for household / selected / unknown-scope Sims and every instantiated Sim (`RecloudCore.Recheck`); a new hit goes to `CiRelease` / the refusal, so the lot stays in.
+- Not covered: a reference gained by an offline NPC description other than a career or urn [inferred: nothing runs for it that would take a lot object]. Closing it needs the whole walk again, the 679 ms frame.
+- Cost: not measured. Estimate is the re-walked share of 679 ms, roughly 50-300 ms for 20 to 150 such Sims of a few hundred [inferred]. The `clouded-ids: walk` line with `steps=1` after the sliced one gives it.
+
+## Destroy slice
+The slow destroy repeats at list position 91-109 (394-1275 ms in 9 of 9 readable takes). The `recloud: slow destroy` line prints id, type, position, ms and GC count.
+
+## Season and event markers last (`cloudedrecloudmarkerlast`, default ON; NOT RUN in game)
+
+A marker's `Destroy` runs `Clear`: a pass over every object on the lot, then `AddToWorld` for every id in its lists (up to 1.3 s). The marker now goes last in the drop, and the dropped ids leave its lists just before (`RecloudCore.PurgeLists`). Log: `recloud: marker destroy lot= i= of= ms= purged=`.
+
+Queue `recloud-marker-last-1228-ea` (builds `ts3fixes.package.recloud-marker-last-1228` / `-ea169` at 92ada0a0d, NOT RUN): the festival venue lot out twice; marker destroy at most 50 ms, `left=0`, `census=equal`, `vis=` on `festival-out` (read only) equal to `festival-in`.
+
+### A player or EA action on a half-dropped lot
+| Action | What happens |
+|---|---|
+| Edit Town | `CbPageAll("edit town")` (CloudedBorn.cs:2810, 2852); page-in runs `RcSliceFlush` first (CloudedBorn.cs:1697): the drop ends, then the lot comes back |
+| Arrive, save, travel, venue use | `RcSliceFlushLot` / `RcSliceFlushAny` (CloudedArrive.cs:63, CloudedSaveBarrier.cs:656, CloudedVenues.cs:313) |
+| EA season change (`SetSeason`) | goes through: EA checks every `GetObject` for null [verified, IL]; ids destroyed in earlier slices are disposed and gone [inferred]. Page-in compares the season taken at page-out and replays (`FlMarkerReplay`, CloudedFestivalLots.cs:197-231; no log: `UpdateSeason`, CloudedSeasonMutations.cs:197, 207) |
+| Build/buy | works on the active or home lot, which is never being dropped [inferred] |
+
+Marker slots: neither marker class declares slot fields or slot interfaces [verified, IL: `SeasonalLotMarker` implements `IBuildBuyListener`, `IHasWorldBuilderData`; one dictionary of id lists each]. Model slot data not read; a child in the drop list now goes before its parent, which the drop already handles.
+
+### Pre-mortem
+- The first pass of `Clear` (all lot objects) is still one step; after the drop only kept objects remain.
+- A season change in mid-drop can hide or show objects still waiting to be dropped; they are dropped anyway and the page holds the earlier state.
+- The purge throwing: logged, the drop goes on with the old cost.
+- Ids disposed only at the next tick could still be in the lists in the same slice: the purge removes them.
+
+### Static review
+- Lists are edited after the page is written, so no save data changes; kept ids stay. Switch OFF = old order, no purge.
+- Own mid-drop callers skip the slicing lot (`FlKickTask`, `SeasonKick`, `SeasonImposter`); EA callers are not hooked.

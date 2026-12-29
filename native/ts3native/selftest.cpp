@@ -377,6 +377,7 @@ static void TestRouteBudget() {
 // --- async route plan: START/READY/CANCEL handshake, collect, drop, refuse, lock pump, plans queued behind a job ---
 static CRITICAL_SECTION g_fakeLock;  // stands in for the routing lock world+0x918
 static volatile LONG g_icHoldLock, g_icLockTaken, g_icInvoke, g_icSleepMs, g_icEntered;  // g_icEntered: FakeIc bodies started (after the worker's claim and epoch check)
+static volatile LONG g_icGate;  // test thread id while set: FakeIc bodies on any other thread park until the test clears it (a deterministic stand-in for a long body, no sleep length to race)
 static volatile LONG g_icInClose;  // CE-1 (docs/154): IC bodies run while rtClosing is set (a world close already drained)
 static LONG __fastcall FakeLockAcquire(void* lock, void*, const DWORD* deadline) {
     if (*deadline == 0xFFFFFFFF) { EnterCriticalSection((CRITICAL_SECTION*)lock); return 1; }
@@ -390,6 +391,7 @@ static u8* __cdecl FakeIc(u8* out, DWORD handle) {
     *(DWORD*)(out + 4) = handle;
     *(DWORD*)(out + 0x40) = GetCurrentThreadId();
     InterlockedIncrement(&g_icEntered);
+    while (g_icGate && (DWORD)g_icGate != GetCurrentThreadId()) Sleep(0);
     if (ts3native_counters.rtClosing) InterlockedIncrement(&g_icInClose);
     if (g_icHoldLock) { EnterCriticalSection(&g_fakeLock); g_icLockTaken = 1; }
     if (g_icInvoke) {  // the portal-lock query: runs on the owner even though it is not waiting for us
@@ -665,7 +667,7 @@ static void __fastcall TpPassChecked(void* self, void* edx, float dt) {
 }
 static void TestH2Threaded() {
     static_assert(offsetof(Ts3nCounters, h2Released) == 0x364C && offsetof(Ts3nCounters, h2PassLockN) == 0x3650 &&
-                  offsetof(Ts3nCounters, h2PassLockUs) == 0x3658 && offsetof(Ts3nCounters, h2ReleaseMaxUs) == 0x3660 && sizeof(Ts3nCounters) == 6902 * 4, "v85 layout after v84 (docs/registry.md)");
+                  offsetof(Ts3nCounters, h2PassLockUs) == 0x3658 && offsetof(Ts3nCounters, h2ReleaseMaxUs) == 0x3660 && sizeof(Ts3nCounters) == 6981 * 4, "v85 layout after v84 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     const LONG wd0 = k.watchdogs;
     QueryPerformanceFrequency(&g_qpf);
@@ -1773,7 +1775,7 @@ static void TestFallback() {
         Cancel(kH1);
         assert(GetOptionHook(kH1, 0x20000 | 0x100, kProbeHi, 1) == 0 && g_scTagH == 0);  // other optLo forms: not this channel
         // docs/250 §7.1 bit 10: the watchdog's idle check; a label only (no probe even with the cut bit, no sync mark), job time in v179
-        static_assert(offsetof(Ts3nCounters, wdJobN) == 0x5F18 && offsetof(Ts3nCounters, wdJobLong) == 0x5F24 && sizeof(Ts3nCounters) == 6902 * 4,
+        static_assert(offsetof(Ts3nCounters, wdJobN) == 0x5F18 && offsetof(Ts3nCounters, wdJobLong) == 0x5F24 && sizeof(Ts3nCounters) == 6981 * 4,
                       "counters v179 after the v913 gap (docs/registry.md)");
         const LONG wdN0 = k.wdJobN;
         assert(GetOptionHook(kH1, 0x10000 | 0x400 | 0x100, kProbeHi, 1) == 0);
@@ -1800,7 +1802,7 @@ static void TestFallback() {
     // docs/202 [UnseenFallback]: a MARK makes the route's next START a job under ufUs (worker deadline slot open); one START
     // per mark, a mark on another route or with ufMode 0 marks nothing; CUT? answers once; sync deadline choice; job end
     {
-        static_assert(offsetof(Ts3nCounters, ufMode) == 0x5360 && offsetof(Ts3nCounters, ufCutAsks) == 0x538C && sizeof(Ts3nCounters) == 6902 * 4,
+        static_assert(offsetof(Ts3nCounters, ufMode) == 0x5360 && offsetof(Ts3nCounters, ufCutAsks) == 0x538C && sizeof(Ts3nCounters) == 6981 * 4,
                       "counters v138 layout after v137 (docs/registry.md)");
         const LONG um0 = k.ufMode, uu0 = k.ufUs, ur0 = k.ufReady, pr0 = k.pdReady;
         // the 0.36.91 miss (sv-ufb-farcrowd-loop: a marked 402 ms sync plan, "world A* capped 0"): [UnseenFallback] alone,
@@ -1881,7 +1883,7 @@ static void TestFallback() {
     // 4c. docs/134 §11: the job cap is a deadline from the job's start, read every 4th cost call of either kind
     {
         static_assert(offsetof(Ts3nCounters, fbjcCapAtMaxUs) == 0x3604 && offsetof(Ts3nCounters, fbjcWaitHist) == 0x3634 &&
-                          sizeof(Ts3nCounters) == 6902 * 4, "counters v84 layout after v83 (docs/registry.md)");
+                          sizeof(Ts3nCounters) == 6981 * 4, "counters v84 layout after v83 (docs/registry.md)");
         const PlanLockedFn planSave = g_planOrig;
         const LONG readySave = k.budgetReady;
         g_planOrig = FbSlowSearch;
@@ -1939,7 +1941,15 @@ static void TestFallback() {
         Cancel(kH1);
         LONG jobs = 0;
         for (int i = 0; i < 6; i++) jobs += k.fbjcJobHist[i];
-        assert(jobs == 4 && k.fbjcJobHist[0] >= 1 && k.fbjcJobHist[0] + k.fbjcJobHist[1] + k.fbjcJobHist[2] + k.fbjcJobHist[3] == 4);
+        // 4 jobs counted. Which bucket each landed in depends on wall time (a job past 100 ms or 1 s under CPU load), so the
+        // bucket edges are checked on synthetic lengths instead
+        assert(jobs == 4);
+        {
+            LONG h[6] = {};
+            const LONG us[] = {0, 99999, 100000, 299999, 300000, 499999, 500000, 999999, 1000000, 1999999, 2000000, 9000000};
+            for (LONG u : us) FbjcHist(h, u);
+            assert(h[0] == 2 && h[1] == 2 && h[2] == 2 && h[3] == 2 && h[4] == 2 && h[5] == 2);
+        }
         // sim waits behind a foreign job: buckets and max; other waits are not counted
         FbjcSimWait(50000, true), FbjcSimWait(2500000, true), FbjcSimWait(9000000, false);
         assert(k.fbjcWaitHist[0] == 1 && k.fbjcWaitHist[5] == 1 && k.fbjcSimWaitMaxUs == 2500000);
@@ -2001,11 +2011,11 @@ static void TestFallback() {
     g_lgCtx = savedCtx;
 
     k.fbMode = 0;
-    g_fbAcq = (LockAcquireFn)(uintptr_t)0x004E16F0;
-    g_fbRel = (FbRelFn)(uintptr_t)0x004E17B0;
-    g_fbApply = (FbApplyFn)(uintptr_t)0x0082C420;
-    g_fbLots = (FbLotsFn)(uintptr_t)0x00C68960, g_fbLotPend = (FbLotPendFn)(uintptr_t)0x00631A60;
-    g_fbLotApply = (FbLotApplyFn)(uintptr_t)0x0082B590;
+    g_fbAcq = (LockAcquireFn)(uintptr_t)TS3A(0x004E16F0);
+    g_fbRel = (FbRelFn)(uintptr_t)TS3A(0x004E17B0);
+    g_fbApply = (FbApplyFn)(uintptr_t)TS3A(0x0082C420);
+    g_fbLots = (FbLotsFn)(uintptr_t)TS3A(0x00C68960), g_fbLotPend = (FbLotPendFn)(uintptr_t)TS3A(0x00631A60);
+    g_fbLotApply = (FbLotApplyFn)(uintptr_t)TS3A(0x0082B590);
     g_routeIsActive = savedActive;
     g_rfbHandle = 0;
     memset(&k.rfbLogMs, 0, sizeof(LONG) * 8);
@@ -2067,16 +2077,18 @@ static void TestRouteAsync() {
 
     // 0.11.3 queue: another route's START while a job runs is queued behind it; a plain plan of the running route waits
     // for it, drops the result and plans itself; the queued one runs next on the worker and is collected
-    g_icSleepMs = 50;
+    g_icGate = (LONG)me;  // kH1's body parks while kH2 queues behind it (a 50 ms body ended early under CPU load)
     assert(Start(kH1));
     assert(Start(kH2) && c.asyncRefused == 1 && c.asyncQueueMax >= 2);  // 1 = the M1 refusal above
+    g_icGate = 0;
     assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me && c.asyncDropped == 2);
     WaitReady(kH2);
     assert(IcPlanHook(out, kH2) == out && *(DWORD*)(out + 0x40) == g_workerTid && c.asyncCollected == 2 && !AsyncBusy());
     // a queued job that has not started yet is taken back by its route's own plan and planned on this thread
-    g_icSleepMs = 50;
+    g_icGate = (LONG)me;  // kH1 stays running, so kH2 cannot have started when its own plan takes it back
     assert(Start(kH1) && Start(kH2));
     assert(IcPlanHook(out, kH2) == out && *(DWORD*)(out + 0x40) == me && c.asyncDropped == 3);
+    g_icGate = 0;
     WaitReady(kH1);
     assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == g_workerTid && c.asyncCollected == 3 && !AsyncBusy());
     // the same route started again drops its older request; a result whose Sim vanished is reclaimed when the queue is full
@@ -2110,12 +2122,13 @@ static void TestRouteAsync() {
         WaitReady(kH1);
         RtEpochBump();
         assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me && c.pgEpochStale == st0 + 1 && c.asyncCollected == coll0 && !JobFor(kH1));
-        g_icSleepMs = 50;
+        g_icGate = (LONG)me;  // kH1's body parks until the bump has landed (a 50 ms timed body raced the bump under CPU load)
         const LONG in0 = g_icEntered;
         assert(Start(kH1) && Start(kH2));  // kH1 runs, kH2 waits in the queue
         // the worker sets J_RUNNING before it checks the epoch, so state alone races the bump: wait until kH1's body has started
-        while (g_icEntered == in0) Sleep(0);  // the bump lands after the worker claimed kH1 in the old epoch (its 50 ms body is running)
+        while (g_icEntered == in0) Sleep(0);  // the bump lands after the worker claimed kH1 in the old epoch (its body is parked)
         RtEpochBump();
+        g_icGate = 0;
         WaitReady(kH1);
         WaitReady(kH2);
         assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == me && c.pgEpochStale == st0 + 3 && c.asyncSkipped == skip0 + 1);
@@ -2288,8 +2301,19 @@ static void SvFlush() {  // steps 9 and 11 flush the new save folder
 static DWORD __fastcall FakeCopy(void*, void*, const wchar_t*, int) { SvFlush(); return 1; }
 static DWORD __fastcall FakeFinal(void*, void*) { SvFlush(); return 1; }
 static DWORD __fastcall FakeLoadCopy(void*, void*, const wchar_t*, int) { g_svLoadCopies++; return 1; }
-static DWORD __fastcall FakeGame(void*, void*, void* info, int travel, int) {  // FUN_00AB1030's order of steps
-    if (SaveInfoHook(NULL, NULL, (u8*)info, 0, travel)) return 2;
+// As in the game: the caller's struct (g_svDesc) and the save info, a local of FUN_00AB1030 (g_svInfo), are two structs. Own
+// pages: a static buffer can end at a section edge, where Readable() over the 520-char path fails.
+static u8 *g_svInfo, *g_svDesc;
+static void SvInfo() {
+    if (!g_svInfo) {
+        g_svInfo = (u8*)VirtualAlloc(NULL, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        g_svDesc = g_svInfo + 0x1000;
+    }
+    swprintf_s((wchar_t*)(g_svInfo + kInfoNhdPath), 520, L"%s\\Saves\\Foo.sims3\\World_0x1.nhd", g_sv);
+}
+static DWORD __fastcall FakeGame(void*, void*, void* desc, int travel, int) {  // FUN_00AB1030's order of steps
+    assert(desc == g_svDesc);
+    if (SaveInfoHook(NULL, NULL, g_svInfo, 0, travel)) return 2;
     if (!g_svWritePath) SaveWriteHook(NULL, NULL, NULL, 1);
     else {  // docs/148 §7a: the game's call; the [RouteGate] stub at 0xAAC110 reports the entry
         Sleep(10);  // Apex's preparation before its call: in the info span, not in the gate span
@@ -2297,7 +2321,7 @@ static DWORD __fastcall FakeGame(void*, void*, void* info, int travel, int) {  /
         g_saveWriteOrig(NULL, NULL, NULL, 1);
     }
     if (!travel && g_svReachBackup && SaveBackupHook(NULL, NULL, g_svName)) SaveCopyHook(NULL, NULL, g_svName, 0);
-    SaveFinalHook(info, NULL);
+    SaveFinalHook(g_svInfo, NULL);
     return 0;
 }
 
@@ -2351,72 +2375,70 @@ static void TestSaveWrite() {
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
     swprintf_s(g_sv, L"%sts3n-selftest-%lu", tmp, GetCurrentProcessId());
-    // own page: a static buffer can end at a section edge, where Readable() over the 520-char path fails
-    static u8* const info = (u8*)VirtualAlloc(NULL, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-    swprintf_s((wchar_t*)(info + kInfoNhdPath), 520, L"%s\\Saves\\Foo.sims3\\World_0x1.nhd", g_sv);
+    SvInfo();
     Ts3nCounters& c = ts3native_counters;
 
     // 1. mode 1: the worker copy becomes the backup, the game's backup copy is skipped, no temp copy left.
     SvReset();
     const u64 old = SvHash(L"Saves\\Foo.sims3");
     c.saveMode = 1; g_svName = L"Foo"; g_svTouch = false; g_svReachBackup = true; g_svOrigBackups = 0;
-    assert(SaveGameHook(NULL, NULL, info, 0, 0) == 0);
+    assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0);
     assert(g_svOrigBackups == 0 && c.saveJobs == 1 && c.savePromoted == 1 && c.saveFallbacks == 0 && c.saveCount == 1);
     assert(SvHash(L"Saves\\Foo.sims3.backup") == old && !SvExists(L"Saves\\Foo.sims3.backup\\Old.nhd"));
     assert(!SvExists(L"ts3native-backup.tmp") && c.saveLastWriteUs >= 20000);
 
     // 2. the name with ".sims3" is the same folder.
     SvReset(); g_svName = L"Foo.sims3";
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(g_svOrigBackups == 0 && c.savePromoted == 2);
 
     // 3. old save changed during the write -> copy dropped, the game backs up.
     SvReset(); g_svName = L"Foo"; g_svTouch = true;
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(g_svOrigBackups == 1 && c.saveFallbacks == 1 && c.savePromoted == 2);
     assert(SvExists(L"Saves\\Foo.sims3.backup\\Old.nhd") && !SvExists(L"ts3native-backup.tmp"));  // ours never touched it
     g_svTouch = false;
 
     // 4. another folder name at the backup step -> fallback.
     SvReset(); g_svName = L"Bar";
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(g_svOrigBackups == 2 && c.saveFallbacks == 2 && SvExists(L"Saves\\Foo.sims3.backup\\Old.nhd"));
 
     // 5. save fails before the backup step: the job is waited for and its copy removed; backup untouched.
     SvReset(); g_svName = L"Foo"; g_svReachBackup = false;
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(c.saveJobs == 5 && !SvExists(L"ts3native-backup.tmp") && SvExists(L"Saves\\Foo.sims3.backup\\Old.nhd"));
     g_svReachBackup = true;
 
     // 6. travel save, mode 0 and a new save (no world package yet) start no job.
     SvReset();
-    SaveGameHook(NULL, NULL, info, 1, 1);
+    SaveGameHook(NULL, NULL, g_svDesc, 1, 1);
     c.saveMode = 0;
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(c.saveJobs == 5 && g_svOrigBackups == 3);
     c.saveMode = 1;
     SvReset();
     wchar_t p[MAX_PATH];
     swprintf_s(p, L"%s\\Saves\\Foo.sims3\\World_0x1.nhd", g_sv);
     DeleteFileW(p);
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(c.saveJobs == 5 && g_svOrigBackups == 4 && c.saveCount == 8);
 
     // 7. write timing without the 0xAB12AF hook (Apex owns it): gate span, else info span, else not measured.
     char b[48];
     assert(g_st.writeHow == SW_CALL && strstr(SaveWriteText(b, sizeof(b), g_st), " (call)"));
     SvReset(); g_svWritePath = 1;
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(g_st.writeHow == SW_GATE && g_st.gateIn >= 0 && g_st.write >= 20000 && g_st.write < g_st.spanEnd - g_st.infoEnd);
     assert(c.saveLastWriteUs == g_st.write && SaveWriteText(b, sizeof(b), g_st)[0] == '~' && strstr(b, " (gate span)"));
     SvReset(); g_svWritePath = 2;
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(g_st.writeHow == SW_INFO && g_st.gateIn < 0 && g_st.write >= 30000 && strstr(SaveWriteText(b, sizeof(b), g_st), " (info span)"));
     SaveGateEnter(GetCurrentThreadId());  // outside a save: ignored
     assert(g_st.gateIn < 0 && !g_saveTid);
     g_svReachBackup = false;  // fails before the next step: the final hook still ends the span
     SvReset();
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(g_st.writeHow == SW_INFO && g_st.backup < 0 && g_st.copy < 0 && g_st.final >= 0);
     assert(!strcmp(SavePhaseText(b, sizeof(b), g_st.backup), "not measured") && !strcmp(SavePhaseText(b, sizeof(b), 0), "0"));
     SaveTimes t = {};
@@ -2430,28 +2452,26 @@ static void TestSaveWrite() {
 // --- save flush (phase 10): steps 9 and 11 flushes recorded during the save, replayed by a worker after it ---
 static void TestSaveFlush() {
     Ts3nCounters& c = ts3native_counters;
-    // own page: a static buffer can end at a section edge, where Readable() over the 520-char path fails
-    static u8* const info = (u8*)VirtualAlloc(NULL, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-    swprintf_s((wchar_t*)(info + kInfoNhdPath), 520, L"%s\\Saves\\Foo.sims3\\World_0x1.nhd", g_sv);
+    SvInfo();
     c.saveMode = 0;
     g_svName = L"Foo"; g_svTouch = false; g_svReachBackup = true;
 
     // 1. not ready (no [SaveFlush]): the game flushes during the save, as before.
     SvReset();
     g_svFlushes = 0;
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(g_svFlushes == 2 && c.flushDeferred == 0 && c.flushJobs == 0 && !g_fj.thread);
 
     // 2. mode 1: both flushes recorded, none by the game during the save; the worker flushes the 3 files twice.
     c.flushReady = 1; c.flushMode = 1;
     g_svFlushes = 0;
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(g_svFlushes == 0 && c.flushDeferred == 2 && c.flushJobs == 1 && g_fj.thread);
     WaitForSingleObject(g_fj.thread, INFINITE);
     assert(g_fj.files == 6 && g_fj.fails == 0 && c.flushFails == 0);
 
     // 3. the next save waits for the worker first (here already done: no wait counted), then defers again.
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(c.flushDeferred == 4 && c.flushJobs == 2 && c.flushWaits == 0);
 
     // 4. the load copy waits for the worker before it runs.
@@ -2459,7 +2479,7 @@ static void TestSaveFlush() {
     assert(LoadCopyHook(NULL, NULL, L"Foo", 1) == 1 && g_svLoadCopies == 1 && !g_fj.thread);
 
     // 5. a flushed folder that is gone by then counts as a fail; mode 0 lets the game flush again.
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     WaitForSingleObject(g_fj.thread, INFINITE);
     assert(g_fj.fails == 0);
     g_fj.n = 1;
@@ -2468,7 +2488,7 @@ static void TestSaveFlush() {
     assert(g_fj.fails == 1 && c.flushFails == 1);
     c.flushMode = 0;
     g_svFlushes = 0;
-    SaveGameHook(NULL, NULL, info, 0, 0);
+    SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
     assert(g_svFlushes == 2 && c.flushDeferred == 6 && !g_fj.thread);
     c.flushReady = 0; c.saveMode = 1;
     assert(RemoveTree(g_sv));
@@ -3357,6 +3377,26 @@ static DWORD WINAPI MtVictim(void*) {
     return marker == 0xC0FFEE11 ? 0 : 1;
 }
 static DWORD WINAPI MtOtherRegister(void*) { return MtRegisterCurrentThread() ? 1 : 0; }
+// docs/384 §14.2 with [MonoThread] Mode>=1: the victim runs on a fiber (as the sim thread inside a sliced page-in)
+static volatile DWORD g_mtFiberMarkerAt;
+static void* g_mtVictimMain;
+static void WINAPI MtVictimFiber(void*) {
+    volatile DWORD marker = 0xF1BE11;
+    g_mtFiberMarkerAt = (DWORD)(uintptr_t)&marker;
+    SetEvent(g_mtReady);
+    WaitForSingleObject(g_mtQuit, INFINITE);
+    SwitchToFiber(g_mtVictimMain);
+}
+static DWORD WINAPI MtVictimOnFiber(void*) {
+    g_mtBase = (DWORD)(uintptr_t)((NT_TIB*)NtCurrentTeb())->StackBase;
+    g_mtTid = GetCurrentThreadId();
+    g_mtVictimMain = ConvertThreadToFiber(NULL);
+    void* f = CreateFiberEx(64 << 10, 1 << 20, 0, MtVictimFiber, NULL);
+    if (!g_mtVictimMain || !f) return 1;
+    SwitchToFiber(f);
+    DeleteFiber(f);
+    return 0;
+}
 
 static void TestMonoThread() {
     g_mtOrigPush = MtFakeOrig; g_mtPushOne = MtFakeOne; g_mtPushStack = MtFakeStack; g_mtNewThread = MtFakeNewThread;
@@ -3407,6 +3447,39 @@ static void TestMonoThread() {
     GetExitCodeThread(t, &code);
     assert(code == 0);
     CloseHandle(t);
+    // ESP on the registered stack or not (another reservation: heap, a fiber's stack)
+    {
+        volatile DWORD here = 0;
+        const DWORD myBase = (DWORD)(uintptr_t)((NT_TIB*)NtCurrentTeb())->StackBase;
+        assert(MtEspOnStack((DWORD)(uintptr_t)&here, myBase));
+        assert(!MtEspOnStack(myBase, myBase) && !MtEspOnStack(0, myBase));
+        void* heap = VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        assert(heap && !MtEspOnStack((DWORD)(uintptr_t)heap + 16, myBase));
+        VirtualFree(heap, 0, MEM_RELEASE);
+    }
+    // the victim on a fiber: its 7 registers, and its registered stack whole (ESP is in the fiber's reservation: never
+    // [fiber ESP, base)); counted as a context fail
+    {
+        ResetEvent(g_mtReady); ResetEvent(g_mtQuit);
+        HANDLE tf = CreateThread(NULL, 0, MtVictimOnFiber, NULL, 0, NULL);
+        WaitForSingleObject(g_mtReady, INFINITE);
+        assert(SuspendThread(tf) != (DWORD)-1);
+        e[6] = g_mtTid; e[7] = (DWORD)(uintptr_t)tf; e[8] = g_mtBase; e[9] = 1;
+        const int ones = g_mtOnes, stacks = g_mtStacks;
+        const LONG fails = k.mtCtxFails;
+        MtPushOtherRoots();
+        assert(g_mtOnes == ones + 7 && g_mtStacks == stacks + 1 && k.mtCtxFails == fails + 1);
+        const int s = stacks < 4 ? stacks : 3;
+        if (stacks < 4) assert(g_mtHi[s] == g_mtBase && (g_mtLo[s] & 0xFFF) == 0 && g_mtLo[s] < g_mtBase);
+        assert(!(g_mtFiberMarkerAt >= g_mtLo[s] && g_mtFiberMarkerAt < g_mtHi[s]));  // the fiber is ClSlGcPush's part
+        ResumeThread(tf);
+        SetEvent(g_mtQuit);
+        WaitForSingleObject(tf, INFINITE);
+        code = 1;
+        GetExitCodeThread(tf, &code);
+        assert(code == 0);
+        CloseHandle(tf);
+    }
     // P1: only the sim thread registers, once
     g_mtSimTid = me;
     e[1] = me + 7;  // the collector entry is someone else now: "me" is missing
@@ -3495,12 +3568,12 @@ static void TestSimPump() {
     const SiteFn site = (SiteFn)(void*)p;
     // refused: the slot holds something that is neither RunJobs nor code of ours; nothing written
     slot = 0x00001000;  // no module there
-    assert(!SimPumpAdd(SppFake, "selftest", &slot, 0x0059A430) && g_sppState == -1 && slot == 0x00001000);
+    assert(!SimPumpAdd(SppFake, "selftest", &slot, TS3A(0x0059A430)) && g_sppState == -1 && slot == 0x00001000);
     g_sppState = 0;
     // a stub of ours in the slot (stands for [JobQueue]'s): chained; callbacks after the pump site's return only
     slot = (DWORD)(uintptr_t)SppFakeRun;
     g_sppRet = (DWORD)(uintptr_t)back;
-    assert(SimPumpAdd(SppFake, "selftest", &slot, 0x0059A430) && g_sppState == 1 && slot == (DWORD)(uintptr_t)SppHook);
+    assert(SimPumpAdd(SppFake, "selftest", &slot, TS3A(0x0059A430)) && g_sppState == 1 && slot == (DWORD)(uintptr_t)SppHook);
     assert(site() == 0x55 && g_sppFakeRuns == 1 && g_sppCalls == 1);
     assert(((SppRunFn)(uintptr_t)slot)((void*)0x1234, NULL, (void*)0x77, 0, 1) == 0x55 && g_sppFakeRuns == 2 && g_sppCalls == 1);  // other caller
     assert(SimPumpAdd(SppFake, "selftest 2") && g_sppN == 2 && slot == (DWORD)(uintptr_t)SppHook);  // second owner: no second patch
@@ -4141,11 +4214,11 @@ static void TestVerify() {
     static DWORD cache[0x30], anim[0x30], otherCache[4] = {0x12345678}, arr[6], mgr[0x30];
     *(LONG*)(dc + 0x238) = 2048;
     svc[0x139] = 1;
-    cache[0] = 0xFFDD94; cache[0x94 / 4] = 3 << 20; cache[0x98 / 4] = 1 << 20; cache[0x8C / 4] = 200 << 20;
-    anim[0] = 0xFFDD94; anim[0x94 / 4] = 7 << 20; anim[0x98 / 4] = 5 << 20; anim[0x8C / 4] = 15 << 20;
+    cache[0] = TS3A(0xFFDD94); cache[0x94 / 4] = 3 << 20; cache[0x98 / 4] = 1 << 20; cache[0x8C / 4] = 200 << 20;
+    anim[0] = TS3A(0xFFDD94); anim[0x94 / 4] = 7 << 20; anim[0x98 / 4] = 5 << 20; anim[0x8C / 4] = 15 << 20;
     // as in game: the AnimationCache (priority 1000) comes first, then another class, then the ResourceCache (priority 0)
     arr[0] = (DWORD)(uintptr_t)anim; arr[1] = 1000; arr[2] = (DWORD)(uintptr_t)otherCache; arr[4] = (DWORD)(uintptr_t)cache;
-    mgr[0] = 0xFFE250; mgr[0xA0 / 4] = (DWORD)(uintptr_t)arr; mgr[0xA4 / 4] = (DWORD)(uintptr_t)(arr + 6);
+    mgr[0] = TS3A(0xFFE250); mgr[0xA0 / 4] = (DWORD)(uintptr_t)arr; mgr[0xA4 / 4] = (DWORD)(uintptr_t)(arr + 6);
     static u8 *dcp = dc, *svcp = svc, *mgrp = (u8*)mgr, *nul = NULL, *bad = (u8*)(uintptr_t)16;
     g_vfDevCfgSlot = &dcp; g_vfSimSvcSlot = &svcp; g_vfResMgrSlot = &mgrp;
     static LONG nest = 3;
@@ -4452,8 +4525,8 @@ static void TestRouteSites() {
     reset();
     // gate site 16 (index 15, IC_World_FindPlacesOnShoreline, crash K) counts in v108, not in the v25 arrays
     static_assert(offsetof(Ts3nCounters, rgUnlocked3) == 0x45C4 && offsetof(Ts3nCounters, rgJob3) == 0x45C8 &&
-                  sizeof(Ts3nCounters) == 6902 * 4, "counters v108 layout after v107 (docs/registry.md)");
-    assert(kRgSites[15].addr == 0x0078C440 && kRgSites[15].len == 6);
+                  sizeof(Ts3nCounters) == 6981 * 4, "counters v108 layout after v107 (docs/registry.md)");
+    assert(kRgSites[15].addr == TS3A(0x0078C440) && kRgSites[15].len == 6);
     k.rgUnlocked3 = k.rgJob3 = 0;
     RgEnter(15, &stack[20]);
     assert(k.rgUnlocked3 == 1 && k.rgJob3 == 0 && t_rg.n == 1 && k.rgUnlocked2[2] == 1);
@@ -4568,13 +4641,13 @@ static void TestRouteSites() {
     }
 
     // Verify counted inside the owner stub (docs/68 §6 rule 3): the owner table, then a timed thread probe through RtEnter
-    assert(!VfOwnerSlot(0x00939420) && !VfOwnerSlot(0x00628A90));
+    assert(!VfOwnerSlot(TS3A(0x00939420)) && !VfOwnerSlot(TS3A(0x00628A90)));
     g_rtTramp[7] = (void*)1;
     g_rgTramp[12] = (void*)1;
-    assert(VfOwnerSlot(0x00939420) == &g_rtVf[7] && VfOwnerSlot(0x00628A90) == &g_rgVf[12] && !VfOwnerSlot(0x00939421));
+    assert(VfOwnerSlot(TS3A(0x00939420)) == &g_rtVf[7] && VfOwnerSlot(TS3A(0x00628A90)) == &g_rgVf[12] && !VfOwnerSlot(TS3A(0x00939420) + 1));
     g_rtTramp[7] = g_rgTramp[12] = NULL;
     int probe = -1;
-    for (int i = 0; i < VF_N; i++) if (kVf[i].at == 0x00939420) probe = i;
+    for (int i = 0; i < VF_N; i++) if (kVf[i].at == TS3A(0x00939420)) probe = i;
     assert(probe >= 0 && kVf[probe].thr != VF_NONE);
     k.vfMode = 1;
     k.rtReady = 1;
@@ -4835,13 +4908,13 @@ static void TestSeedWaitKeys() {
     memset(k.blockKey, 0, sizeof(k.blockKey)), memset(k.blockN, 0, sizeof(k.blockN)), memset(k.blockUs, 0, sizeof(k.blockUs));
     SeedWaitKeys();
     for (int i = 16; i < 32; i++) WaitNote(0x00700000 + i, 1);  // 16 other keys fill the table
-    assert(k.blockKey[14] == 0x00755990 && k.blockKey[15] == 0x0075A64C);
-    WaitNote(0x00833593, 7);  // first hit after the table is full: still timed
-    assert(k.blockKey[3] == 0x00833593 && k.blockN[3] == 1 && k.blockUs[3] == 7 && k.blockOther == other);
-    ts3native_blockmax[3] = 0, WaitNote(0x00833593, 7), WaitNote(0x00833593, 3);  // per-key maximum: the longer wait stays
+    assert(k.blockKey[14] == TS3A(0x00755990) && k.blockKey[15] == TS3A(0x0075A64C));
+    WaitNote(TS3A(0x00833593), 7);  // first hit after the table is full: still timed
+    assert(k.blockKey[3] == TS3A(0x00833593) && k.blockN[3] == 1 && k.blockUs[3] == 7 && k.blockOther == other);
+    ts3native_blockmax[3] = 0, WaitNote(TS3A(0x00833593), 7), WaitNote(TS3A(0x00833593), 3);  // per-key maximum: the longer wait stays
     assert(ts3native_blockmax[3] == 7 && k.blockUs[3] == 17);
-    WaitNote(0x00846D21, 5);
-    assert(k.blockKey[5] == 0x00846D21 && k.blockUs[5] == 5);
+    WaitNote(TS3A(0x00846D21), 5);
+    assert(k.blockKey[5] == TS3A(0x00846D21) && k.blockUs[5] == 5);
     WaitNote(0x00999999, 5);  // an unseeded key: count only
     assert(k.blockOther == other + 1);
     memcpy(k.blockKey, key, sizeof(key)), memcpy(k.blockN, n, sizeof(n)), memcpy(k.blockUs, us, sizeof(us));
@@ -4880,26 +4953,26 @@ static void TestG11CloseBy() {
     G11PlanBegin();
     Sleep(1);
     G11PlanEnd(true);
-    stack[20] = 0x0085FE10;
+    stack[20] = TS3A(0x0085FE10);
     RtEnter(23, &stack[20]);
-    assert(t_steerRet == 0x0085FE10 && t_rg.n == 1);
+    assert(t_steerRet == TS3A(0x0085FE10) && t_rg.n == 1);
     RtEnter(24, &stack[16]);  // nested gather: keeps the outer caller
-    assert(t_steerRet == 0x0085FE10 && t_rg.n == 1);
+    assert(t_steerRet == TS3A(0x0085FE10) && t_rg.n == 1);
     assert(LockAcquireHook(g_rgLockObj, NULL, &inf) == 1);
-    assert(k.g11CloseKey[0] == 0x0085FE10 && k.g11CloseN[0] == 1 && k.g11CloseLostUs[0] >= 0);
+    assert(k.g11CloseKey[0] == TS3A(0x0085FE10) && k.g11CloseN[0] == 1 && k.g11CloseLostUs[0] >= 0);
     LockReleaseHook(g_rgLockObj, NULL);
-    assert(RgLeave() == 0x0085FE10 && t_steerRet == 0 && t_rg.n == 0);
+    assert(RgLeave() == TS3A(0x0085FE10) && t_steerRet == 0 && t_rg.n == 0);
     // AvSite (avoidro.cpp) runs the query for the retargeted call at 0x846D1C: keyed 0x846D21, not by AvSite's own return
     t_avSite = true;
     RtEnter(23, &stack[20]);
-    assert(t_steerRet == 0x00846D21 && t_rg.n == 1);
+    assert(t_steerRet == TS3A(0x00846D21) && t_rg.n == 1);
     RgLeave();
     assert(t_steerRet == 0 && t_rg.n == 0);
     t_avSite = false;
     {  // a call-site stub (IcStub, GvStub) calls the query for the game: keyed by its game site, then the stub's key goes
-        const StubKey sk(0x00755990);
+        const StubKey sk(TS3A(0x00755990));
         RtEnter(23, &stack[20]);
-        assert(t_steerRet == 0x00755990 && t_rg.n == 1);
+        assert(t_steerRet == TS3A(0x00755990) && t_rg.n == 1);
         RgLeave();
     }
     assert(t_stubKey == 0 && t_steerRet == 0 && t_rg.n == 0);
@@ -4908,7 +4981,7 @@ static void TestG11CloseBy() {
     G11PlanEnd(true);
     LockAcquireHook(g_rgLockObj, NULL, &inf);
     LockReleaseHook(g_rgLockObj, NULL);
-    assert(k.g11CloseKey[1] != 0 && k.g11CloseKey[1] != 0x0085FE10 && k.g11CloseN[1] == 1);
+    assert(k.g11CloseKey[1] != 0 && k.g11CloseKey[1] != TS3A(0x0085FE10) && k.g11CloseN[1] == 1);
     // a gate entry and a repeat of the first key
     G11PlanBegin();
     G11PlanEnd(true);
@@ -4918,7 +4991,7 @@ static void TestG11CloseBy() {
     assert(k.g11CloseKey[2] == 0x01000000 && k.g11CloseN[2] == 1);
     G11PlanBegin();
     G11PlanEnd(true);
-    G11Touch(G11_LOCK, 0x0085FE10);
+    G11Touch(G11_LOCK, TS3A(0x0085FE10));
     assert(k.g11CloseN[0] == 2 && k.g11CloseKey[3] == 0);
     // a full table: the 33rd key counts as other
     for (DWORD i = 0; i < 40; i++) {
@@ -5290,7 +5363,7 @@ static u8 __fastcall FakeUsfShould(void*, void*, void* obj) { assert(obj); retur
 static void TestFootprintDefer() {
     static_assert(offsetof(Ts3nCounters, usfReady) == 0x3174 && offsetof(Ts3nCounters, usfMode) == 0x3178 &&
                   offsetof(Ts3nCounters, usfApplied) == 0x31A4 && offsetof(Ts3nCounters, usfApplyInJob) == 0x31C4 &&
-                  sizeof(Ts3nCounters) == 6902 * 4, "v74 layout (without v52, v58)");
+                  sizeof(Ts3nCounters) == 6981 * 4, "v74 layout (without v52, v58)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -5526,7 +5599,7 @@ static DWORD WINAPI F2JobEnd(void*) {  // the running job ends a little later (a
 static void TestFootprintDefer2() {
     static_assert(offsetof(Ts3nCounters, fp2Mode) == 0x3FB4 && offsetof(Ts3nCounters, fp2Deferred) == 0x3FBC &&
                   offsetof(Ts3nCounters, fp2Forced) == 0x3FDC && offsetof(Ts3nCounters, fp2ApplyInJob) == 0x3FE8 &&
-                  sizeof(Ts3nCounters) == 6902 * 4, "counters v94 layout after v92 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 6981 * 4, "counters v94 layout after v92 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -5807,7 +5880,7 @@ static DWORD WINAPI LrHoldThread(void*) { FpgHoldPoint(); return 0; }
 static void TestUolCalls() {
     u8* const page = (u8*)VirtualAlloc(NULL, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     assert(page);
-    const DWORD fn = (DWORD)(uintptr_t)page, site = fn + 0x30, target = 0x8297C0;
+    const DWORD fn = (DWORD)(uintptr_t)page, site = fn + 0x30, target = TS3A(0x8297C0);
     u8* const p = (u8*)(uintptr_t)site;
     p[0] = 0xE8;
     *(LONG*)(p + 1) = (LONG)(target - (site + 5));
@@ -5823,7 +5896,7 @@ static void TestUolCalls() {
 static void TestFp2LostRemoval() {
     static_assert(offsetof(Ts3nCounters, fp2lrMode) == 0x5DE8 && offsetof(Ts3nCounters, fp2lrOrderMiss) == 0x5E08 &&
                   offsetof(Ts3nCounters, fpgMode) == 0x5E0C && offsetof(Ts3nCounters, fpgHeld) == 0x5E34 &&
-                  sizeof(Ts3nCounters) == 6902 * 4, "counters v172 layout (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 6981 * 4, "counters v172 layout (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -6043,11 +6116,11 @@ static void TestFp2LostRemoval() {
     LrEntry(G, GH, kFpgFpClass, 1);
     LrEntry(L, GH, kFpgFpClass, 1);           // a live object: never
     LrEntry(0xA620D05, 0x9D1, kFpgFpClass, 1);        // 0x7CFA30 key
-    LrEntry(0x2E31605, 0, 0x00FEBA98, 1);            // a clean Baseline's non-object ids (diag2 run)
-    LrEntry(0x38B0C05, 0x1179, 0x00FEBF90, 1);
-    LrEntry(0x7780C05, 0x11451, 0x00FEBF90, 1);
-    LrEntry(0x1D328000, GH, 0x00FEBA98, 1);          // object-shaped, no object, other class: kept, in the class line
-    LrEntry(0x1D328010, GH, 0x00FEBF90, 1);
+    LrEntry(0x2E31605, 0, TS3A(0x00FEBA98), 1);            // a clean Baseline's non-object ids (diag2 run)
+    LrEntry(0x38B0C05, 0x1179, TS3A(0x00FEBF90), 1);
+    LrEntry(0x7780C05, 0x11451, TS3A(0x00FEBF90), 1);
+    LrEntry(0x1D328000, GH, TS3A(0x00FEBA98), 1);          // object-shaped, no object, other class: kept, in the class line
+    LrEntry(0x1D328010, GH, TS3A(0x00FEBF90), 1);
     LrEntry(0x1D328020, GH, kFpgFpClass, 0xC);        // other type
     LrEntry(0x1D328030, GH, kFpgFpClass, 1, true, false);  // the footprint names another id
     LrEntry(0x1D328040, GH, kFpgFpClass, 1, false);   // on its way out
@@ -6113,9 +6186,9 @@ static void TestFp2LostRemoval() {
     assert(k.fpgHeld == 2);
     g_fpgTest = false;
 
-    g_fpgWorldSlot = (u8* const*)(uintptr_t)0x011D9128;
-    g_uolCore = (UolCoreFn)(uintptr_t)0x0082C120;
-    g_objLot = (ObjLotFn)(uintptr_t)0x008297C0;
+    g_fpgWorldSlot = (u8* const*)(uintptr_t)TS3A(0x011D9128);
+    g_uolCore = (UolCoreFn)(uintptr_t)TS3A(0x0082C120);
+    g_objLot = (ObjLotFn)(uintptr_t)TS3A(0x008297C0);
     g_uof = (UofFn)(uintptr_t)UOF_FN;
     g_pfKey = savedKey;
     g_keyFind = XKeyFind;
@@ -6145,7 +6218,7 @@ static unsigned __int64 __cdecl FakePfKey(int kind, int type, DWORD idLo, DWORD 
 
 static void TestPrivateFpDefer() {
     static_assert(offsetof(Ts3nCounters, pfReady) == 0x473C && offsetof(Ts3nCounters, pfMode) == 0x4740 &&
-                  offsetof(Ts3nCounters, pfApplyInJob) == 0x476C && sizeof(Ts3nCounters) == 6902 * 4,
+                  offsetof(Ts3nCounters, pfApplyInJob) == 0x476C && sizeof(Ts3nCounters) == 6981 * 4,
                   "counters v113 layout after v112 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
@@ -6336,7 +6409,7 @@ static void TestPrivateFpDefer() {
     g_lockOrig = savedLock;
     g_pfRemove = (PfRemoveFn)(uintptr_t)PFR_FN;
     g_pfAdd = (PfAddFn)(uintptr_t)PFA_FN;
-    g_pfKey = (PfKeyFn)(uintptr_t)0x007CFA30;
+    g_pfKey = (PfKeyFn)(uintptr_t)TS3A(0x007CFA30);
     CloseHandle(g_asyncDone);
     CloseHandle(g_invReady);
     g_asyncDone = savedDone;
@@ -6366,7 +6439,7 @@ static u8 __fastcall PdFakePlan(void* world, void*, int*, int*, int*, DWORD, DWO
 static void TestPlanDrain() {
     static_assert(offsetof(Ts3nCounters, sdReady) == 0x4588 && offsetof(Ts3nCounters, sdMode) == 0x458C &&
                   offsetof(Ts3nCounters, sdSkip) == 0x45A8 && offsetof(Ts3nCounters, sdFail) == 0x45BC &&
-                  sizeof(Ts3nCounters) == 6902 * 4, "counters v107 layout after v106 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 6981 * 4, "counters v107 layout after v106 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -6590,7 +6663,7 @@ static DWORD WINAPI GFlushOther(void*) { P5cFlush(); return 0; }
 static void* __fastcall XgDummy(u8*, void*, void* out) { return out; }
 static void TestXformGuard() {
     g_xgOrig = XgDummy;
-    alignas(16) DWORD parent[16] = {0x01042CA8, 2, 0x11, 0x22, 0, 0, 0xABCD, 0, 0, 0, 0};
+    alignas(16) DWORD parent[16] = {TS3A(0x01042CA8), 2, 0x11, 0x22, 0, 0, 0xABCD, 0, 0, 0, 0};
     alignas(16) u8 self[0x40] = {};
     *(DWORD*)(self + 0x30) = (DWORD)(uintptr_t)parent;
     int out = 0;
@@ -6618,7 +6691,7 @@ static void TestXformGuard() {
 static void TestDestroyPark() {
     static_assert(offsetof(Ts3nCounters, dpReady) == 0x31DC && offsetof(Ts3nCounters, dpMode) == 0x31E0 &&
                   offsetof(Ts3nCounters, dpParked) == 0x31E4 && offsetof(Ts3nCounters, dpKeptWait) == 0x31E8 &&
-                  sizeof(Ts3nCounters) == 6902 * 4, "v76 layout after v75 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 6981 * 4, "v76 layout after v75 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     k.dpReady = k.dpMode = k.dpParked = k.dpKeptWait = 0;
     k.vfRtDestroyWaitUs = 0;
@@ -6861,7 +6934,7 @@ static void TestDestroyPark() {
 static int g_srLocoCalls;
 static void __fastcall FkLoco(u8*, void*, u8*, const void*, DWORD, const void*, DWORD) { g_srLocoCalls++; }
 // docs/250 §8: the game's call waits 7 ms for the job at the EditPath gather key
-static void __fastcall FkLocoWait(u8*, void*, u8*, const void*, DWORD, const void*, DWORD) { g_srLocoCalls++; g_w918Us += 7000; g_w918Key = 0x0085F6CB; }
+static void __fastcall FkLocoWait(u8*, void*, u8*, const void*, DWORD, const void*, DWORD) { g_srLocoCalls++; g_w918Us += 7000; g_w918Key = TS3A(0x0085F6CB); }
 static u8 __fastcall FkS60(const u8*, void*, DWORD) { return 1; }
 static u8 __fastcall FkSFalse(const u8*, void*) { return 0; }
 static u8 __fastcall FkSTrue(const u8*, void*) { return 1; }
@@ -7005,7 +7078,7 @@ static void TestSteerRO() {
         // valid level, other class, other level index: nothing
         fr[4] = 0x444;
         QlEnter(QL_W6A, &fr[4]);
-        *(DWORD*)caFp = 0x00FEBBC0;
+        *(DWORD*)caFp = TS3A(0x00FEBBC0);
         caCache[0x24 + 0x20] = 0;
         QlEnter(QL_W6A, &fr[4]);
         assert(count == 0 && t_rg.n == 0 && k.caSimInJob[1] == 2 && k.caSimInJob[0] + k.caSimInJob[2] + k.caSimInJob[3] == 0);
@@ -7299,7 +7372,7 @@ static void TestSteerRO() {
         runs = 0, g_async.state = A_IDLE;  // the job ended: no rerun
         assert(SrRetry(SR_FB_TRY, [&]() { runs++; return SR_OK; }) == SR_FB_TRY && runs == 0);
         g_async.state = A_RUNNING;
-        assert(SrWaitSite(0x0085FE10) == 0 && SrWaitSite(0x0085F6CB) == 1 && SrWaitSite(0x0075A64C) == -1);
+        assert(SrWaitSite(TS3A(0x0085FE10)) == 0 && SrWaitSite(TS3A(0x0085F6CB)) == 1 && SrWaitSite(TS3A(0x0075A64C)) == -1);
         // the fallback's game call waited 7 ms at the gather key: booked on site 1
         const LocoFn savedLoco = g_locoOrig;
         g_locoOrig = FkLocoWait;
@@ -7756,32 +7829,32 @@ static void TestLotFd() {
     // P1b: second frames at the fixed offsets of the four gate-12 keys, the ebp frame of the gate-0 key
     DWORD st[48] = {};
     st[37] = 0x0080CF36;  // slot[7]
-    P1bNote(12, 0x0062F782, &st[30], 100);
-    P1bNote(12, 0x0062F782, &st[30], 50);
+    P1bNote(12, TS3A(0x0062F782), &st[30], 100);
+    P1bNote(12, TS3A(0x0062F782), &st[30], 50);
     assert(k.p1bKey[0] == (LONG)(1u << 24 | 0x80CF36) && k.p1bN[0] == 2 && k.p1bUs[0] == 150);
-    st[34] = 0x0076F15D;  // slot[4]
-    P1bNote(12, 0x0062FB74, &st[30], 1);
+    st[34] = TS3A(0x0076F15D);  // slot[4]
+    P1bNote(12, TS3A(0x0062FB74), &st[30], 1);
     st[34] = 0x00788373;
-    P1bNote(12, 0x00631814, &st[30], 1);
+    P1bNote(12, TS3A(0x00631814), &st[30], 1);
     st[39] = 0x00634F15;  // slot[9]
-    P1bNote(12, 0x00631F40, &st[30], 1);
-    assert(k.p1bKey[1] == (LONG)(2u << 24 | 0x76F15D) && k.p1bKey[2] == (LONG)(3u << 24 | 0x788373) &&
+    P1bNote(12, TS3A(0x00631F40), &st[30], 1);
+    assert(k.p1bKey[1] == (LONG)(2u << 24 | TS3A(0x76F15D)) && k.p1bKey[2] == (LONG)(3u << 24 | 0x788373) &&
            k.p1bKey[3] == (LONG)(4u << 24 | 0x634F15));
     st[24] = (DWORD)(uintptr_t)&st[40];  // slot[-6] = ebp of 0x62EF30; [ebp + 4] = its return address
     st[41] = 0x0062F3D0;
-    P1bNote(0, 0x0062EF7A, &st[30], 1);
+    P1bNote(0, TS3A(0x0062EF7A), &st[30], 1);
     assert(k.p1bKey[4] == (LONG)(5u << 24 | 0x62F3D0) && k.p1bN[4] == 1);
     st[24] = (DWORD)(uintptr_t)&st[10];  // ebp below the slot: no frame
-    P1bNote(0, 0x0062EF7A, &st[30], 1);
+    P1bNote(0, TS3A(0x0062EF7A), &st[30], 1);
     assert(k.p1bNoFrame == 1);
-    P1bNote(0, 0x0062F782, &st[30], 1);  // a gate-12 key seen at another gate, an unknown key: nothing
+    P1bNote(0, TS3A(0x0062F782), &st[30], 1);  // a gate-12 key seen at another gate, an unknown key: nothing
     P1bNote(12, 0x00123456, &st[30], 1);
     st[37] = 0x10001000;  // a return address outside the exe
-    P1bNote(12, 0x0062F782, &st[30], 1);
+    P1bNote(12, TS3A(0x0062F782), &st[30], 1);
     assert(k.p1bKey[5] == (LONG)(1u << 24 | 0xFFFFFF) && !k.p1bKey[6] && k.p1bNoFrame == 1);
     for (DWORD i = 0; i < 32; i++) {  // the table fills, then p1bOther
         st[37] = 0x00500000 + i;
-        P1bNote(12, 0x0062F782, &st[30], 1);
+        P1bNote(12, TS3A(0x0062F782), &st[30], 1);
     }
     assert(k.p1bOther == 6 && k.p1bKey[31] == (LONG)(1u << 24 | 0x500019));
     // through the gate stub's entry: an enforced gate-12 wait during a job is keyed by its second frame too
@@ -7799,12 +7872,12 @@ static void TestLotFd() {
         g_async.lock = g_rgLockObj;
         g_rgLock = g_rgLockObj;
         g_p1bOn = 1;
-        st[30] = 0x0062FB74;
+        st[30] = TS3A(0x0062FB74);
         st[34] = 0x0080D798;
         HANDLE w = EnfStartWorker();
         RgEnter(12, &st[30]);
         assert(k.p1bKey[0] == (LONG)(2u << 24 | 0x80D798) && k.p1bN[0] == 1 && k.p1bUs[0] >= 10000 && t_rg.n == 1);
-        assert(RgLeave() == 0x0062FB74 && *(LONG*)(g_rgLockObj + 0x20) == 0 && g_rgOffSimOpen == 0);
+        assert(RgLeave() == TS3A(0x0062FB74) && *(LONG*)(g_rgLockObj + 0x20) == 0 && g_rgOffSimOpen == 0);
         EnfJoin(w);
         g_p1bOn = 0;
         g_async.state = A_IDLE;
@@ -7947,7 +8020,7 @@ static void TestSlotRo() {
         return SlGate(0, slot);
     };
     hold();
-    assert(g12(0x12, SL_PFO_RET, 0x5000) && g12(0x12, 0x0062FB74, 0x5000) && g12(0x44, SL_PFO_RET, 0x5000));  // hit, other caller, miss
+    assert(g12(0x12, SL_PFO_RET, 0x5000) && g12(0x12, TS3A(0x0062FB74), 0x5000) && g12(0x44, SL_PFO_RET, 0x5000));  // hit, other caller, miss
     assert(g0(0x12) && t_slHold == 1 && k.slPass12 == 3 && k.slPass0 == 1);
     *(LONG*)(prt[1] + 0x70) = 0;  // its Release would delete
     assert(!g12(0x12, SL_PFO_RET, 0x5000) && t_slHold == 2 && t_qlShared == 0 && k.slDrop[SLD_PORTAL] == 1);
@@ -8115,12 +8188,12 @@ static void TestP10() {
     // gate site 10 reached inside PlanFromPoint, no plan: an early return of that IC at its leave
     k.rgReady = 7;
     const LONG unl10 = k.rgUnlocked[10];
-    st[20] = 0x00760BFF;
+    st[20] = TS3A(0x00760BFF);
     RgEnter(10, &st[20]);
     assert(t_p10 == (3 | P10_REACHED) && k.rgUnlocked[10] == unl10 + 1 && t_rg.n == 3);
-    assert(RgLeave() == 0x00760BFF && RgLeave() == 0x222 && t_p10 == 2 && k.p10EarlyRet[2] == 1);
+    assert(RgLeave() == TS3A(0x00760BFF) && RgLeave() == 0x222 && t_p10 == 2 && k.p10EarlyRet[2] == 1);
     // a plan inside Replan: timed and charged to Replan; reached + planned is no early return
-    st[20] = 0x00760BFF;
+    st[20] = TS3A(0x00760BFF);
     RgEnter(10, &st[20]);
     RgLeave();
     k.rgReady = 0;  // PlanLockedHook would learn a lock from the NULL world otherwise
@@ -8136,7 +8209,7 @@ static void TestP10() {
     k.rgReady = 7;
     st[40] = 0x333;
     P10Enter(3, &st[40]);
-    st[30] = 0x00760BFF;
+    st[30] = TS3A(0x00760BFF);
     RgEnter(10, &st[30]);
     assert(t_p10 == (4 | P10_REACHED) && t_rg.n == 2);
     st[44] = 0x444;
@@ -8168,17 +8241,17 @@ static void TestP10() {
     g_async.lock = g_rgLockObj;
     st[40] = 0x555;
     P10Enter(1, &st[40]);
-    st[30] = 0x00760BFF;
+    st[30] = TS3A(0x00760BFF);
     HANDLE w = EnfStartWorker();
     RgEnter(10, &st[30]);
-    assert(k.p1bKey[0] == (LONG)(6u << 24 | 0x765490) && k.p1bN[0] == 1 && k.p1bUs[0] >= 10000);
-    assert(RgLeave() == 0x00760BFF && RgLeave() == 0x555 && *(LONG*)(g_rgLockObj + 0x20) == 0 && g_rgOffSimOpen == 0);
+    assert(k.p1bKey[0] == (LONG)(6u << 24 | TS3A(0x765490)) && k.p1bN[0] == 1 && k.p1bUs[0] >= 10000);
+    assert(RgLeave() == TS3A(0x00760BFF) && RgLeave() == 0x555 && *(LONG*)(g_rgLockObj + 0x20) == 0 && g_rgOffSimOpen == 0);
     EnfJoin(w);
     // without P10 (P1b alone) the row keys by Route_PlanCommon's caller through the ebp frame
     g_p10On = 0;
     st[24] = (DWORD)(uintptr_t)&st[40];
     st[41] = 0x0076429D;
-    P1bNote(10, 0x00760BFF, &st[30], 1);
+    P1bNote(10, TS3A(0x00760BFF), &st[30], 1);
     assert(k.p1bKey[1] == (LONG)(6u << 24 | 0x76429D));
     g_p10On = 1;
 
@@ -8187,7 +8260,7 @@ static void TestP10() {
     static const u8 badPro[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x10};
     static const u8 goodPro[6] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0};
     const RgSite saved10 = kRgSites[10];
-    assert(!RgUseG10Common(badPro) && !g_g10c && kRgSites[10].addr == 0x0075C2D0);
+    assert(!RgUseG10Common(badPro) && !g_g10c && kRgSites[10].addr == TS3A(0x0075C2D0));
     assert(RgUseG10Common(goodPro) && g_g10c && kRgSites[10].addr == (DWORD)(uintptr_t)goodPro);
     g_async.state = A_IDLE;
     st[30] = 0x0076429D;
@@ -8580,7 +8653,7 @@ static void TestAvoidRO() {
                       offsetof(Ts3nCounters, avShadow) == 0x31F4 && offsetof(Ts3nCounters, avSiteSkip) == 0x3204 &&
                       offsetof(Ts3nCounters, avFb) == 0x3208 && offsetof(Ts3nCounters, avUs) == 0x3230 &&
                       offsetof(Ts3nCounters, avTwSite) == 0x323C && offsetof(Ts3nCounters, avShadowRuns) == 0x3244 &&
-                      offsetof(Ts3nCounters, avSimWriteInRo) == 0x325C && sizeof(Ts3nCounters) == 6902 * 4,
+                      offsetof(Ts3nCounters, avSimWriteInRo) == 0x325C && sizeof(Ts3nCounters) == 6981 * 4,
                   "counters v74 layout (docs/registry.md)");
     using namespace av;
     Ts3nCounters& k = ts3native_counters;
@@ -8597,13 +8670,13 @@ static void TestAvoidRO() {
     // S2's child footprint class 0xFEBF90 (0.37): vtables as DWORD tables (compared, never called)
     {
         static DWORD pvt[0x40], psv[4], cvt[0x40], csv[4];
-        pvt[0] = 0x00619EF0, pvt[2] = 0x00807090, pvt[3] = 0x00624450, pvt[0x28 / 4] = 0x00620D60, pvt[0x60 / 4] = 0x009C1B00;
-        pvt[0x7C / 4] = 0x00806FE0, pvt[0x84 / 4] = 0x00620CC0, pvt[0xB8 / 4] = 0x0080E8A0, pvt[0xC0 / 4] = 0x007EAEA0;
-        pvt[0xE8 / 4] = 0x0080E690;
-        psv[1] = 0x00620E60, psv[2] = 0x00624ED0;
-        cvt[0] = 0x00626210, cvt[2] = 0x00806BF0, cvt[3] = 0x00626220, cvt[0x28 / 4] = 0x00620D60, cvt[0x60 / 4] = 0x00806F00;
-        cvt[0x84 / 4] = 0x006262D0, cvt[0xB8 / 4] = 0x00BFB320, cvt[0xC0 / 4] = 0x00620D60;
-        csv[1] = 0x006262E0, csv[2] = 0x00626300;
+        pvt[0] = TS3A(0x00619EF0), pvt[2] = TS3A(0x00807090), pvt[3] = TS3A(0x00624450), pvt[0x28 / 4] = TS3A(0x00620D60), pvt[0x60 / 4] = TS3A(0x009C1B00);
+        pvt[0x7C / 4] = TS3A(0x00806FE0), pvt[0x84 / 4] = TS3A(0x00620CC0), pvt[0xB8 / 4] = TS3A(0x0080E8A0), pvt[0xC0 / 4] = TS3A(0x007EAEA0);
+        pvt[0xE8 / 4] = TS3A(0x0080E690);
+        psv[1] = TS3A(0x00620E60), psv[2] = TS3A(0x00624ED0);
+        cvt[0] = TS3A(0x00626210), cvt[2] = TS3A(0x00806BF0), cvt[3] = TS3A(0x00626220), cvt[0x28 / 4] = TS3A(0x00620D60), cvt[0x60 / 4] = TS3A(0x00806F00);
+        cvt[0x84 / 4] = TS3A(0x006262D0), cvt[0xB8 / 4] = TS3A(0x00BFB320), cvt[0xC0 / 4] = TS3A(0x00620D60);
+        csv[1] = TS3A(0x006262E0), csv[2] = TS3A(0x00626300);
         static u8 parent[0x40], child[0x28];
         *(DWORD**)parent = pvt, *(DWORD**)(parent + 4) = psv;
         *(DWORD**)child = cvt, *(DWORD**)(child + 4) = csv, *(u8**)(child + 0xC) = parent;
@@ -8613,18 +8686,18 @@ static void TestAvoidRO() {
         *(u8**)(child + 0xC) = child;
         assert(!SrSlotsOk(child));  // a child's parent must be one of the parent classes
         *(u8**)(child + 0xC) = parent;
-        csv[1] = 0x00620E60;
+        csv[1] = TS3A(0x00620E60);
         assert(!SrSlotsOk(child));
-        csv[1] = 0x006262E0;
-        cvt[0xB8 / 4] = 0x0080E8A0;
+        csv[1] = TS3A(0x006262E0);
+        cvt[0xB8 / 4] = TS3A(0x0080E8A0);
         assert(!SrSlotsOk(child));  // the child's +0xB8 is 0xBFB320 (every footprint the clone sees passed SrSlotsOk)
-        cvt[0xB8 / 4] = 0x00BFB320;
+        cvt[0xB8 / 4] = TS3A(0x00BFB320);
         pvt[0] = 0x00401000;
         assert(!AvSlotsOk(parent) && !AvSlotsOk(child));  // slot 0 (levels) unknown, also through the child
-        pvt[0] = 0x0083F5F0;
+        pvt[0] = TS3A(0x0083F5F0);
         pvt[0xB8 / 4] = 0x00401000;
         assert(!AvSlotsOk(parent) && AvSlotsOk(child));
-        pvt[0xB8 / 4] = 0x00BFB320;
+        pvt[0xB8 / 4] = TS3A(0x00BFB320);
         assert(AvSlotsOk(parent));
     }
 
@@ -9004,10 +9077,10 @@ static void TestAvoidRO() {
     g_srOne = savedOne;
     g_srCheckSlots = true;
     g_avQuery = AvQueryGame;
-    g_avLevel = (AvLevelFn)(uintptr_t)0x008468C0;
-    g_avPosture = (AvPostureFn)(uintptr_t)0x00953690;
-    g_avOpt38 = (AvOptIdFn)(uintptr_t)0x0081C970;
-    g_avOpt58 = (AvOptIdFn)(uintptr_t)0x0081C930;
+    g_avLevel = (AvLevelFn)(uintptr_t)TS3A(0x008468C0);
+    g_avPosture = (AvPostureFn)(uintptr_t)TS3A(0x00953690);
+    g_avOpt38 = (AvOptIdFn)(uintptr_t)TS3A(0x0081C970);
+    g_avOpt58 = (AvOptIdFn)(uintptr_t)TS3A(0x0081C930);
     g_workerTid = savedWorker;
     g_async.owner = 0;
     g_async.state = A_IDLE;
@@ -9147,7 +9220,7 @@ static void TestProbeSnap() {
 static void TestCallSites() {
     static_assert(offsetof(Ts3nCounters, cpOn) == 0x517C && offsetof(Ts3nCounters, cpTrapUs) == 0x518C &&
                   offsetof(Ts3nCounters, cpLateMin) == 0x51A4 && offsetof(Ts3nCounters, plChunkMB) == 0x51CC &&
-                  offsetof(Ts3nCounters, rpSlimSpare) == 0x51F8 && sizeof(Ts3nCounters) == 0x6BD8 && offsetof(Ts3nCounters, luOn) == 0x51FC, "v130 + v131 + v132 + v133 layout");
+                  offsetof(Ts3nCounters, rpSlimSpare) == 0x51F8 && sizeof(Ts3nCounters) == 0x6D14 && offsetof(Ts3nCounters, luOn) == 0x51FC, "v130 + v131 + v132 + v133 layout");
     static_assert(sizeof(kVcCovSites) / sizeof(kVcCovSites[0]) == 2115, "coverage table = vcallsites5.h");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.vcReady, 0, 10 * sizeof(LONG));
@@ -9753,8 +9826,8 @@ static void TestRouteSnap() {
     }
 
     *sim = savedSim;
-    g_snObjReg = (SnObjRegFn)(uintptr_t)0x00936BC0;
-    g_snObjHeads = (DWORD*)(uintptr_t)0x011DC2A8;
+    g_snObjReg = (SnObjRegFn)(uintptr_t)TS3A(0x00936BC0);
+    g_snObjHeads = (DWORD*)(uintptr_t)TS3A(0x011DC2A8);
     memcpy(g_snIc, kSnIcDef, sizeof(g_snIc));
     t_sn.n = 0;
     t_sn.objDepth = 0;
@@ -9903,6 +9976,98 @@ static void TestBnmShare() {
     }
 }
 
+// [RouteSnap] SkipDeadCuts (docs/66 §8.2): with no image reader SpStart takes no +0x918 hold and builds no version, but the
+// dirty set, key records, world / epoch move, door tables and g_spKeysDirty end exactly as after a real cut; a reader turning
+// on gets a full build, equal to live
+static LONG g_tsAcqN;
+static LONG __fastcall TsAcqCount(void* l, void* e, const DWORD* t) { g_tsAcqN++; return SfAcq(l, e, t); }
+static SpKeyBox g_tsKeys[2][2][kSpKeys];
+static void TestSnapSkipDead() {
+    Ts3nCounters& k = ts3native_counters;
+    const LONG skip0 = g_spSkipDead, mode0 = k.spMode, p40 = k.snP4Mode;
+    struct Obs { LONG epochD, epochsD, invD, keysDirty, valid[2][3], cutsD, skippedD, acq; DWORD flags[2]; };
+    auto run = [&](LONG skip) {
+        Obs o;
+        memset(&o, 0, sizeof(o));
+        SfSetup(11);
+        g_spLot = &kSpLotNone, g_spAuditEvery = 0, k.spMode = 0, k.snP4Mode = 0, g_spSkipDead = skip;
+        g_spAcq = TsAcqCount, g_tsAcqN = 0;
+        g_spDoorN = 0;
+        auto doors = [&] { for (u64 l = 1; l <= 3; l++) { SpDoorLot* d = SpDoorLotFor(l, true); d->n = 0, d->valid = 1, d->epoch = g_spEpoch; } };
+        doors();
+        const LONG e0 = g_spEpoch, n0 = k.spEpochs, i0 = k.spDoor[3], c0 = k.spCuts, s0 = g_spSkipped;
+        g_spKeysDirty = 0;
+        SpStart();  // a new routing world: epoch move in both arms
+        doors();
+        g_spKeysDirty = 0;
+        for (int i = 0; i < 30; i++) { SfStep(); if (i % 3 == 0) SpStart(); }  // ordinary marks: no epoch, key records kept
+        o.flags[0] = g_spD.flags;
+        memcpy(g_tsKeys[skip][0], g_spKeys, sizeof(g_spKeys));
+        for (int l = 0; l < 3; l++) o.valid[0][l] = SpDoorLotFor(l + 1, false)->valid;
+        SpLockD();
+        g_spD.flags |= SPD_EPOCH;  // a world event 7 seen between cuts (SpNote's own door invalidation is not this test)
+        SpUnlockD();
+        SfStep();
+        SpStart();
+        o.flags[1] = g_spD.flags;
+        memcpy(g_tsKeys[skip][1], g_spKeys, sizeof(g_spKeys));
+        for (int l = 0; l < 3; l++) o.valid[1][l] = SpDoorLotFor(l + 1, false)->valid;
+        o.epochD = g_spEpoch - e0, o.epochsD = k.spEpochs - n0, o.invD = k.spDoor[3] - i0, o.keysDirty = g_spKeysDirty;
+        o.cutsD = k.spCuts - c0, o.skippedD = g_spSkipped - s0, o.acq = g_tsAcqN;
+        return o;
+    };
+    const Obs off = run(0);
+    SfTeardown();
+    const Obs on = run(1);
+    // invariants equal with skip on and off
+    assert(off.epochD == 2 && on.epochD == 2 && off.epochsD == on.epochsD && off.invD == on.invD && off.invD == 6);
+    assert(off.keysDirty == 1 && on.keysDirty == 1 && off.flags[0] == on.flags[0] && !off.flags[1] && !on.flags[1]);
+    assert(!memcmp(off.valid, on.valid, sizeof(on.valid)) && !on.valid[1][0] && !on.valid[1][2]);
+    assert(!memcmp(g_tsKeys[0][0], g_tsKeys[1][0], sizeof(g_spKeys)) && !memcmp(g_tsKeys[0][1], g_tsKeys[1][1], sizeof(g_spKeys)));
+    // off builds 12 versions under the lock; on builds none, takes no lock, keeps no version
+    assert(off.cutsD == 12 && off.acq == 12 && on.cutsD == 0 && on.skippedD == 12 && on.acq == 0 && !g_spCur);
+    // each reader alone turns the build back on; the first cut after skips is a full build equal to live
+    assert(!SpHasReader());
+    k.spMode = 1; assert(SpHasReader()); k.spMode = 0;
+    k.snP4Mode = 2; assert(SpHasReader()); k.snP4Mode = 0;
+    g_spLot = &kSpLotCopyRef; assert(SpHasReader());
+    const LONG fb0 = k.spFullBuilds, m0 = SfMisSum();
+    SfStep();
+    SpStart();
+    assert(g_spCur && k.spFullBuilds == fb0 + 1);
+    SpAudit(g_spCur, g_sf.world);  // fills the lazy tiles, then every image against live
+    assert(SfMisSum() == m0);
+    g_spLot = &kSpLotNone, g_spAuditEvery = 1;
+    const LONG c1 = k.spCuts, a1 = k.spAudits[SP_R];
+    SfStep();
+    SpStart();  // the audit is a reader: incremental cut and its audit
+    assert(k.spCuts == c1 + 1 && k.spFullBuilds == fb0 + 1 && k.spAudits[SP_R] == a1 + 1 && SfMisSum() == m0);
+    // reader off again: the version and its images are freed at the next START
+    g_spAuditEvery = 0;
+    const LONG v0 = k.spVersionsLive, f0 = g_spSkipFreed, kb0 = k.spKB;
+    SpStart();
+    assert(!g_spCur && k.spVersionsLive == v0 - 1 && g_spSkipFreed == f0 + 1 && k.spKB < kb0 && !g_spB.p && !g_spBnmRaw.p);
+    // SkipDeadCuts=0: the old path (a version built with no reader)
+    g_spSkipDead = 0;
+    SpStart();
+    assert(g_spCur && k.spCuts == c1 + 2);
+    {  // the ini default (ApplySnapImages): no key = on; 0 = off; any other value = on
+        wchar_t tmp[MAX_PATH], ini[MAX_PATH];
+        GetTempPathW(MAX_PATH, tmp), GetTempFileNameW(tmp, L"sds", 0, ini);
+        assert(SpSkipDeadIni(ini) == 1);
+        WritePrivateProfileStringW(L"RouteSnap", L"Mode", L"0", ini);
+        assert(SpSkipDeadIni(ini) == 1);
+        WritePrivateProfileStringW(L"RouteSnap", L"SkipDeadCuts", L"0", ini);
+        assert(SpSkipDeadIni(ini) == 0);
+        WritePrivateProfileStringW(L"RouteSnap", L"SkipDeadCuts", L"1", ini);
+        assert(SpSkipDeadIni(ini) == 1);
+        DeleteFileW(ini);
+    }
+    g_spAcq = SfAcq;
+    SfTeardown();
+    g_spSkipDead = skip0, k.spMode = mode0, k.snP4Mode = p40, g_spDoorN = 0;
+}
+
 static void TestSnapImages() {
     Ts3nCounters& k = ts3native_counters;
     static DWORD simTid;
@@ -9972,6 +10137,7 @@ static void TestSnapImages() {
     g_async.state = st;
     assert(k.spCutSkip[0] == 1 && k.spCuts == c0 + 1 && *(LONG*)(g_sf.world + 0x918 + 0x20) == 0);
     SfTeardown();
+    TestSnapSkipDead();
     // door channel (GetOption2, optHi = 0x84000000 | code << 16): lot 0x300000123, two doors, the second with an owner list
     auto msg = [](DWORD code, DWORD v) { return SpDoorMsg(v, 0x84000000 | code << 16); };
     g_spEpoch = 5;
@@ -10038,10 +10204,10 @@ static void TestSnapImages() {
            "found; K2 lazy state not imaged; K5 held version kept its images, references back to 0; lazy Gtiles (built only for a reader, carried == live); lot strategy none: world audit only; door channel ok\n", cuts, writes);
     g_spEpoch = 0;
     g_spDoorN = 0;
-    g_spWorldSlot = (const u8* const*)(uintptr_t)0x011D9128;
-    g_spWmSlot = (const u8* const*)(uintptr_t)0x011ECBC4;
-    g_spAcq = (LockAcquireFn)(uintptr_t)0x004E16F0;
-    g_spRel = (SpRelFn)(uintptr_t)0x004E17B0;
+    g_spWorldSlot = (const u8* const*)(uintptr_t)TS3A(0x011D9128);
+    g_spWmSlot = (const u8* const*)(uintptr_t)TS3A(0x011ECBC4);
+    g_spAcq = (LockAcquireFn)(uintptr_t)TS3A(0x004E16F0);
+    g_spRel = (SpRelFn)(uintptr_t)TS3A(0x004E17B0);
     g_rtSimTidSlot = savedSim;
     memset(&k.spReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, spReady));
 }
@@ -10111,7 +10277,7 @@ static void TestRouteSnapP1b() {
     g_snRecSec = 0;
     g_snFakeMs = 5000;
     static u8 fp[0x44], lv[0x24], poly[2][16], verts[2][24];
-    *(DWORD*)fp = 0xFEBA98;  // a class with a polygon cache (replay.cpp kRpClsGame)
+    *(DWORD*)fp = TS3A(0xFEBA98);  // a class with a polygon cache (replay.cpp kRpClsGame)
     lv[0x20] = 1;            // level valid
     *(u8**)(fp + 0x38) = lv;
     *(u8**)lv = poly[0];
@@ -10152,14 +10318,14 @@ static void TestRouteSnapP1b() {
     assert(k.snCloneFault == 1 && k.snCloneN == 1 && k.snRecUs >= 0);
     {  // 0.31.4: the box class 0xFEAE08 keeps floats at +0x38 (-0.5f): not a cache pointer, no fault (0.31.2 faulted 11x a load)
         static u8 box[0x4C];
-        *(DWORD*)box = 0xFEAE08;
+        *(DWORD*)box = TS3A(0xFEAE08);
         *(DWORD*)(box + 0x38) = 0xBF000000;
         static u8 kid[0x44];      // the 0x28-byte child class: +0x38 lies past the object
-        *(DWORD*)kid = 0xFEBF90;
+        *(DWORD*)kid = TS3A(0xFEBF90);
         *(DWORD*)(kid + 0x38) = 0xBF000000;
         static u8 stale[0x44];    // a cache class whose level 0 is invalid: its arrays are not read
         static u8 slv[0x24];
-        *(DWORD*)stale = 0xFEBA98;
+        *(DWORD*)stale = TS3A(0xFEBA98);
         *(u8**)(stale + 0x38) = slv;
         *(DWORD*)slv = 0xBF000000, *(DWORD*)(slv + 4) = 0xBF000100;
         const LONG n0 = k.snCloneN;
@@ -10204,10 +10370,10 @@ static void TestRouteSnapP1b() {
 
     printf("routesnap P1b: %d frames, drain, cache fill, 64-key caller table, %d record kinds with 1-s buckets and suppression, "
            "clone-equivalent copy, rebase lot copy ok\n", SN_N - SN_F0, (int)RK_N);
-    g_spWorldSlot = (const u8* const*)(uintptr_t)0x011D9128;
-    g_spWmSlot = (const u8* const*)(uintptr_t)0x011ECBC4;
-    g_spAcq = (LockAcquireFn)(uintptr_t)0x004E16F0;
-    g_spRel = (SpRelFn)(uintptr_t)0x004E17B0;
+    g_spWorldSlot = (const u8* const*)(uintptr_t)TS3A(0x011D9128);
+    g_spWmSlot = (const u8* const*)(uintptr_t)TS3A(0x011ECBC4);
+    g_spAcq = (LockAcquireFn)(uintptr_t)TS3A(0x004E16F0);
+    g_spRel = (SpRelFn)(uintptr_t)TS3A(0x004E17B0);
     g_rtSimTidSlot = savedSim;
     g_snRecSec = 0;
     t_sn.n = 0;
@@ -10525,13 +10691,13 @@ static void TestSnapReplay() {
     SpNote(SN_WEV, s);
     assert(k.rpEpochs == e0 + 1 && g_rpPub == g_rpHead && g_rpHead == 1);
     assert(k.rpPrebuilt == pb0 + 3 && g_rf.lots[0][0x10 + 0x8C] == 1 && g_rf.lots[1][0x10 + 0x8C] == 1);  // 0x101 was built already
-    g_rpPrebuild = false, g_rpFirstUse = (RpFirstUseFn)(uintptr_t)0x0063D2F0, g_rpContains = (RpContainsFn)(uintptr_t)0x00628A90;
+    g_rpPrebuild = false, g_rpFirstUse = (RpFirstUseFn)(uintptr_t)TS3A(0x0063D2F0), g_rpContains = (RpContainsFn)(uintptr_t)TS3A(0x00628A90);
     RpDrain(false);
     assert(g_rpClone && g_rpTail == 1);
     // W1's own child recursion (return 0x665F87) is not recorded: the replayed parent inserts its children
     const LONG ins0 = k.rpRec[RP_INS];
     s = RfSlot();
-    s[-2] = (DWORD)(uintptr_t)RfQOf(0, 0), s[1] = (DWORD)(uintptr_t)g_rf.fps[1], s[0] = 0x00665F87;
+    s[-2] = (DWORD)(uintptr_t)RfQOf(0, 0), s[1] = (DWORD)(uintptr_t)g_rf.fps[1], s[0] = TS3A(0x00665F87);
     SnEnter(0, s);
     assert(k.rpRec[RP_INS] == ins0);
     RfTeardown();
@@ -10963,7 +11129,7 @@ static void TestSnapReplay() {
                "0 divergences, %ld rebuilds\n", adds, rems, k.rpApplied[0] - nq0, rebuilt);
     }
     {  // the middle class 0x1020AE8 (LotEdgeFootprint, PolygonFootprint; 0.29.0 left it out): 0x40 bytes with a polygon cache
-        const RpCls* m = RpClass(0x1020AE8);
+        const RpCls* m = RpClass(TS3A(0x1020AE8));
         assert(g_rpCls == kRpClsGame && m && m->size == 0x40 && m->cache && !m->child);
     }
     printf("snap replay: child footprint class copied in its parent's block; an unknown class leaves its lot out (rpExclLots), "
@@ -10971,9 +11137,9 @@ static void TestSnapReplay() {
     printf("snap replay:%ld cuts over %ld writes on 4 seeds (random allocation addresses): clone == live at every cut (%ld lot audits, "
            "%ld rebased lots, %ld syncs, %ld rebuilds after divergence), unrecorded insert found, consumer thread ok, event 7 prebuild + clone ok, memory back to 0\n", cuts, steps,
            k.rpAudits, k.rpRebaseLots, k.rpSyncs, k.rpDiverge);
-    g_spWorldSlot = (const u8* const*)(uintptr_t)0x011D9128;
-    g_spAcq = (LockAcquireFn)(uintptr_t)0x004E16F0;
-    g_spRel = (SpRelFn)(uintptr_t)0x004E17B0;
+    g_spWorldSlot = (const u8* const*)(uintptr_t)TS3A(0x011D9128);
+    g_spAcq = (LockAcquireFn)(uintptr_t)TS3A(0x004E16F0);
+    g_spRel = (SpRelFn)(uintptr_t)TS3A(0x004E17B0);
     g_rtSimTidSlot = savedSim;
 }
 
@@ -11278,9 +11444,9 @@ static void TestPools() {
     assert(RfPoolCheck() > 50);
     RfTeardown();
     g_rtSimTidSlot = savedSim;
-    g_spWorldSlot = (const u8* const*)(uintptr_t)0x011D9128;
-    g_spAcq = (LockAcquireFn)(uintptr_t)0x004E16F0;
-    g_spRel = (SpRelFn)(uintptr_t)0x004E17B0;
+    g_spWorldSlot = (const u8* const*)(uintptr_t)TS3A(0x011D9128);
+    g_spAcq = (LockAcquireFn)(uintptr_t)TS3A(0x004E16F0);
+    g_spRel = (SpRelFn)(uintptr_t)TS3A(0x004E17B0);
     printf("private pools: 12 site stubs (byte check all-or-none; pops private on the replay op thread (tree) and in a P4 job (all), pushes "
            "by address; rpLivePool / plForeign / plOverlap count misuse), map pool, pool-object change = epoch (clone dropped and rebuilt, "
            "audits equal), race 2 x 200k ops game vs private pool: 0 corruption (free lists %d / %d)\n", liveFree, privFree);
@@ -12316,7 +12482,7 @@ static void TestP4DoorDump() {
 // the same ids is bit 2 only; a clone leaf without the entry is "only live"; box mode dumps a matched plan, outside it not
 static void TestP4LotDump() {
     static_assert(offsetof(Ts3nCounters, ldDumps) == 0x4B3C && offsetof(Ts3nCounters, ldObL) == 0x4B60 &&
-                      offsetof(Ts3nCounters, ldSpare) == 0x4B64 && sizeof(Ts3nCounters) == 6902 * 4,
+                      offsetof(Ts3nCounters, ldSpare) == 0x4B64 && sizeof(Ts3nCounters) == 6981 * 4,
                   "counters v121 layout after v120 (docs/registry.md)");
     assert(ts3native_counters.version == 912);
     struct Side {
@@ -13111,7 +13277,7 @@ static void TestP4() {
         TestPcLazyKeep();
         RfTeardown();
         g_p4Variant = 0;
-        g_spWmSlot = (const u8* const*)(uintptr_t)0x011ECBC4;
+        g_spWmSlot = (const u8* const*)(uintptr_t)TS3A(0x011ECBC4);
         g_pcApplyPending = savedPending, g_pcFlushDeferred = savedFlush, g_pcAstarCtor = savedCtor;
         g_pcFcInit = savedFc, g_pcClosedInit = savedClosed, g_pcFcReset = savedFcReset, g_pcCtrClear = savedCtrClear;
         g_pcClrC0 = savedC0, g_pcClrFC = savedFC, g_pcGameFree = savedFree;
@@ -13211,10 +13377,10 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 6902 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 6981 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4QCut) == 0x30EC && offsetof(Ts3nCounters, p4QCutMiss) == 0x30F0 &&
                   offsetof(Ts3nCounters, p4WaitExt) == 0x30F4 && offsetof(Ts3nCounters, oiClone) == 0x30F8 &&
-                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 6902 * 4,
+                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 6981 * 4,
                   "counters v67 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpOldAsk) == 0x310C && offsetof(Ts3nCounters, p4AcqBad) == 0x3110, "counters v68 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4Obst) == 0x3114 && offsetof(Ts3nCounters, p4ObstBusy) == 0x3118,
@@ -13437,6 +13603,7 @@ static void TestP5() {
 #include "outfitfirst-test.h"  // TestOutfitFirstCore ([OutfitFirst], docs/684 §9)
 #include "unseenanim-test.h"  // TestUnseenAnim ([UnseenAnim], docs/144 §3.4)
 #include "stallwatch-test.h"  // TestStallWatch ([StallWatch], docs/67 §25)
+#include "clouded-sliced-test.h"  // TestClSliced (docs/384 §13 fiber core, docs/370 §113 stubs), run by TestClouded
 #include "clouded-test.h"  // TestClouded ([Clouded] Born, docs/370 P2)
 #include "modtime-test.h"  // TestModTime ([Diag] ModTime, docs/298)
 #include "watergrid-test.h"  // TestWaterGrid ([WaterGrid] Prof, docs/100 §13)
@@ -13463,6 +13630,7 @@ static void TestP5() {
 #include "swarmguard-test.h"   // TestSwarmGuardCore, TestSwarmGuardStub ([SwarmGuard], docs/678)
 #include "dirwatch-test.h"   // TestDirWatchGuard ([DirWatchGuard], docs/890)
 #include "played-test.h"    // TestPlayed (played.cpp, docs/14 section 8.6)
+#include "farsidecar-test.h"  // TestFarSidecar (farsidecar.cpp, docs/343 §12)
 #include "memdiag-test.h"   // TestMemDiag ([MemDiag], docs/190 phase 1, docs/191)
 #include "memaccess-test.h"  // TestMemAccess ([MemDiag] Access, docs/190 phase 2)
 #include "dxdiagcache-test.h"  // TestDxDiagCache ([Startup] DxDiagCache, docs/284)
@@ -13491,6 +13659,7 @@ static void TestP5() {
 #include "f5watch-test.h"  // TestFloat5Watch ([Float5Sticky], [Float5Watch], [UafCheck] TravelHold, docs/539 §21)
 #include "c2diag-test.h"      // TestCrash2Diag ([Crash2Diag], docs/259 §9)
 #include "yieldrefuse-test.h"  // TestYieldRefuseDiag ([YieldRefuseDiag], docs/537 §40)
+#include "treedrop-test.h"  // TestTreeDropDiag ([Clouded] TreeDropDiag, docs/370 §108)
 #include "monosig-test.h"     // TestMonoSigGuard ([MonoSigGuard], docs/539 §20)
 #include "hostmapiter-test.h"  // TestHostMapIterFix ([HostMapIterFix], docs/67 §43)
 #include "exithooks-test.h"  // TestExitHooks ([Fixes] ExitStaleHooks / ExitHookDiag, docs/67 §47)
@@ -13502,7 +13671,10 @@ static void TestP5() {
 #include "pkgprobe-test.h"  // TestPkgProbe ([PkgProbe], docs/549 §4)
 #include "audiodup-test.h"  // TestAudioStateDup ([AudioStateDup], docs/549 §5)
 #include "cullrace-test.h"  // TestCullRace ([CrashForensics] CullRaceWatch + [EaCrashFixes] CullDrainWait, docs/338)
+#include "devlist-test.h"   // TestDevList ([EaCrashFixes] DeviceListLock, docs/51 §847)
+#include "pagein-threads-test.h"   // TestPageInThreads (docs/399 §19, AW21)
 #include "keepopts-test.h"  // TestKeepOptions ([EaCrashFixes] KeepOptionsOnGpuChange, docs/37 §12)
+#include "far-test.h"  // TestFar ([Far] Surface: the ts3native_far mirror key, docs/900 FX-1)
 #include "eafix-test.h"   // TestEaCrashFixes ([EaCrashFixes] ConformActor + ThumbPose, docs/67 §26.4 / §27.5)
 #include "imgguard-test.h"  // TestImageGuard ([ImageGuard], docs/232 Run 8d, EA port)
 #include "wastar-test.h"  // TestWorldAStarRefs ([EaCrashFixes] WorldAStarRefs, docs/67 §30)
@@ -13522,6 +13694,7 @@ static void TestP5() {
 #include "taskserve-test.h"  // TestTaskServe ([RouteAsync] TaskServe, docs/637)
 #include "taskseam-test.h"  // TestTaskSeam ([Diag] TaskSeam, docs/308)
 #include "nonsim-test.h"    // TestNonSimSplit ([Diag] NonSimSplit, docs/329)
+#include "createsplit-test.h"  // TestCreateSplit ([CreateSplit], ME-7 of docs/340)
 #include "routespeed-test.h"  // TestRouteSpeed ([RouteSpeed] NeighbourMemo, docs/663)
 #include "workerhold-test.h"  // TestWorkerHold ([RouteJobPhases] HoldProbe, docs/673)
 #include "worldpre-test.h"    // TestWorldPre ([WorldPrecompute], docs/676)
@@ -13600,7 +13773,7 @@ static void P6eUseFree() {  // nothing keeps g_rpUse: the consumer can drain
 static void TestP6Early(int* list, int* s, int* g, u8* opts, DWORD& seq) {
     static_assert(offsetof(Ts3nCounters, p6Early) == 0x4B7C && offsetof(Ts3nCounters, p6eRel) == 0x4B8C &&
                   offsetof(Ts3nCounters, p6eSkip) == 0x4B98 && offsetof(Ts3nCounters, p6eCopyUs) == 0x4BA8 &&
-                  offsetof(Ts3nCounters, p6eSpare) == 0x4BAC && sizeof(Ts3nCounters) == 6902 * 4,
+                  offsetof(Ts3nCounters, p6eSpare) == 0x4BAC && sizeof(Ts3nCounters) == 6981 * 4,
                   "counters v122 layout after v121 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     k.p6Plan = 1, k.p6Share = 1, k.p6Early = 1;
@@ -13707,7 +13880,7 @@ static void TestP6Kinds(int* list, int* s, int* g, u8* opts, DWORD& seq) {
     static_assert(offsetof(Ts3nCounters, p6All) == 0x503C && offsetof(Ts3nCounters, pkArmed) == 0x5040 &&
                   offsetof(Ts3nCounters, pkVerify) == 0x5080 && offsetof(Ts3nCounters, pkUntaken) == 0x50C0 &&
                   offsetof(Ts3nCounters, pkAfSkip) == 0x50D0 && offsetof(Ts3nCounters, pkSpare) == 0x50D8 &&
-                  sizeof(Ts3nCounters) == 6902 * 4, "counters v127 layout after the v123-v126 reservations (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 6981 * 4, "counters v127 layout after the v123-v126 reservations (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     const LONG early = k.p6Early, share = k.p6Share;
     k.p6Early = 0, k.p6Share = 1;
@@ -13772,7 +13945,7 @@ static void TestP6Kinds(int* list, int* s, int* g, u8* opts, DWORD& seq) {
 // a deadline; past the deadline BudgetStep walls the edges and the job counts as capped
 static void TestP6Foreign(int* list, int* s, int* g, u8* opts, DWORD& seq) {
     static_assert(offsetof(Ts3nCounters, p6fbOn) == 0x50DC && offsetof(Ts3nCounters, p6fbCloneCapped) == 0x50F0 &&
-                  offsetof(Ts3nCounters, p6fbSpare) == 0x50F4 && sizeof(Ts3nCounters) == 6902 * 4,
+                  offsetof(Ts3nCounters, p6fbSpare) == 0x50F4 && sizeof(Ts3nCounters) == 6981 * 4,
                   "counters v128 layout after the v123-v127 pad (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     const LONG verify0 = g_p5Verify, ready0 = k.budgetReady, n0 = (LONG)g_p5N;
@@ -13848,7 +14021,7 @@ static void TestP6(int* list, int* s, int* g, u8* opts, DWORD& seq) {
                   offsetof(Ts3nCounters, p6BorrowMiss) == 0x4688 && offsetof(Ts3nCounters, p6ReAcqUs) == 0x46AC &&
                   offsetof(Ts3nCounters, p6jN) == 0x46B0 && offsetof(Ts3nCounters, p6jOut) == 0x4728 &&
                   offsetof(Ts3nCounters, p6jLines) == 0x4738 &&
-                  sizeof(Ts3nCounters) == 6902 * 4, "counters v112 layout after v111 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 6981 * 4, "counters v112 layout after v111 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     assert(k.version == 912);
     // (f1) TakeKinds 8 (default): a Route.Plan START is not armed; 9: it is, and its answer is the clone's
@@ -14341,7 +14514,7 @@ static void TestInsFreeInPlace() {
 static void TestRecsUnlocked() {
     Ts3nCounters& k = ts3native_counters;
     static_assert(offsetof(Ts3nCounters, ulMode) == 0x4548 && offsetof(Ts3nCounters, ulFaults) == 0x4564 &&
-                  sizeof(Ts3nCounters) == 6902 * 4, "counters v105 layout after v104 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 6981 * 4, "counters v105 layout after v104 (docs/registry.md)");
     static DWORD simTid;
     const DWORD* savedSim = g_rtSimTidSlot;
     simTid = GetCurrentThreadId();
@@ -14553,13 +14726,13 @@ static void TestDetourCallRel() {
     *(LONG*)(live + 1) = 64 - 5;  // call b+64 (ret 7)
     *(LONG*)(lit + 1) = 64 - 5;
     memcpy(b, live, 6);
-#ifdef TS3N_TEST_EXPECTED
+#if defined(TS3N_TEST_EXPECTED) && !defined(TS3A_TABLE)  // a table build has real rows instead of the fake one
     *(LONG*)(lit + 1) = 96 - 5;  // the literal's call goes to b+96 (ret 9)
     g_testExpAt = (DWORD)(uintptr_t)b, g_testExpBytes = live;
 #endif
     void* tr = NULL;
     assert(InstallDetour("call rel32 site", (DWORD)(uintptr_t)b, lit, 5, (void*)DcHook, &tr) == tr && tr);
-#ifdef TS3N_TEST_EXPECTED
+#if defined(TS3N_TEST_EXPECTED) && !defined(TS3A_TABLE)  // a table build has real rows instead of the fake one
     g_testExpBytes = NULL;
 #endif
     const int r = ((int(__cdecl*)())tr)();
@@ -14682,7 +14855,7 @@ static void TestRemPatch() {
 // TestRemPatch's level-box / child stand-ins
 static void TestP5Covers() {
     static_assert(offsetof(Ts3nCounters, rpLockKeyForce) == 0x4568 && offsetof(Ts3nCounters, p5bWdEscalate) == 0x4578 &&
-                  offsetof(Ts3nCounters, p5StormRunMax) == 0x4584 && sizeof(Ts3nCounters) == 6902 * 4,
+                  offsetof(Ts3nCounters, p5StormRunMax) == 0x4584 && sizeof(Ts3nCounters) == 6981 * 4,
                   "counters v106 layout after v105 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     // the fake replay worlds above (TestSnapReplay .. TestInsFreeInPlace) ran with InsCheck 1: their inserts' differences
@@ -14690,7 +14863,7 @@ static void TestP5Covers() {
     static DWORD parVt[0x80 / 4], kidVt[0x80 / 4];
     parVt[0] = kidVt[0] = (DWORD)(uintptr_t)RfLevels1;
     parVt[0x2C / 4] = (DWORD)(uintptr_t)StLevelBox, kidVt[0x2C / 4] = (DWORD)(uintptr_t)StChildBox;
-    parVt[0x7C / 4] = 0x00806FE0, kidVt[0x7C / 4] = 0x006262B0;  // RpFpKey: id slot / the child's ~parent id
+    parVt[0x7C / 4] = TS3A(0x00806FE0), kidVt[0x7C / 4] = TS3A(0x006262B0);  // RpFpKey: id slot / the child's ~parent id
     RpCls cls[2] = {{(DWORD)(uintptr_t)parVt, 0x44, 1, 0}, {(DWORD)(uintptr_t)kidVt, 0x28, 0, 1}};
     const RpCls* savedCls = g_rpCls;
     const int savedN = g_rpNCls;
@@ -14915,6 +15088,8 @@ static void TestCombasePattern() {
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IONBF, 0);  // a crash keeps what was printed
     if (argc > 1 && !strcmp(argv[1], "--jitnorm")) return JnCli(argc, argv);
+    if (argc > 1 && !strcmp(argv[1], "--monojit")) return TestMonoJit(), 0;  // docs/396: the [MonoJit] checks alone (tools/selftest/cloudwarm/covmut.ts)
+    if (argc > 1 && !strcmp(argv[1], "--played")) return TestPlayed(), puts("played ok"), 0;  // the played file and lost-Sim list checks alone
     if (argc > 1 && !strcmp(argv[1], "--clouded")) return TestClouded(), 0;  // docs/370 P2: the clouded checks alone (no timing asserts)  // docs/537 §34: the CoreModMatch rows (tools/jit-hot.ts)
     SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* e) -> LONG {
         char at[160];
@@ -14923,8 +15098,18 @@ int main(int argc, char** argv) {
                e->ExceptionRecord->ExceptionAddress, at, GetCurrentThreadId());
         return EXCEPTION_EXECUTE_HANDLER;
     });
+    // [UserDiag] cap key = prefix + first word (r1f 12-08: chatty cloudedborn kinds dropped "cloudedborn: hold left")
+    assert(UdKeyLen("cloudedborn: hold left 12") == 17);   // "cloudedborn: hold"
+    assert(UdKeyLen("cloudedborn: spawngate cleared 3") == 22);
+    assert(UdKeyLen("recloud: slice over-budget lot=0x1") == 14);   // "recloud: slice"
+    assert(UdKeyLen("recloud stage=census lot=0x1") == 24);   // no ':' in 24 chars: the first 24 as before
+    assert(UdKeyLen("clouded: 0x08F3003DA1F653B0 x") == 7);   // an id is no kind: prefix only
+    assert(UdKeyLen("far: x=1") == 6 && UdKeyLen("nocolon") == 7 && UdKeyLen("a:") == 2);
+    assert(UdKeyLen("0123456789012345678901234567890123456789: tail") == kUdPrefixLen);
+    assert(UdKeyLen("01234567890123456789: longwordpastthekeylength") == kUdKeyLen);   // never past the key buffer
     static DWORD noSimTid;  // the game global 0x11D8A8C does not exist here
     g_rtSimTidSlot = &noSimTid;
+    if (argc > 1 && !strcmp(argv[1], "--snapskip")) return QueryPerformanceFrequency(&g_qpf), TestSnapSkipDead(), 0;  // docs/94 §25 alone (mutation runs)
     // PatchImm32: all sites match -> written; one differs -> nothing written.
     // 16-aligned: never across a page boundary (Readable takes one region; the pages of .data split by write history)
     alignas(16) static u8 buf[16] = {0x3D, 0x00, 0x08, 0x00, 0x00, 0x76, 0x2C, 0xB8, 0x00, 0x08, 0x00, 0x00, 0x50};
@@ -15069,6 +15254,7 @@ int main(int argc, char** argv) {
     TestSwarmGuardStub();
     TestDirWatchGuard();    // docs/890
     TestPlayed();
+    TestFarSidecar();
     TestMemDiag();
     TestMemAccess();
     TestMemExp();
@@ -15107,6 +15293,7 @@ int main(int argc, char** argv) {
     TestFloat5Watch();  // docs/539 §21
     TestCrash2Diag();  // docs/259 §9
     TestYieldRefuseDiag();  // docs/537 §40
+    TestTreeDropDiag();  // docs/370 §108
     TestMonoSigGuard();  // docs/539 §20
     TestHostMapIterFix();  // docs/67 §43
     TestExitHooks();  // docs/67 §47
@@ -15121,7 +15308,10 @@ int main(int argc, char** argv) {
     TestPkgProbe();  // docs/549 §4
     TestAudioStateDup();  // docs/549 §5
     TestCullRace();  // docs/338
+    TestDevList();  // docs/51 §847
+    assert(TestPageInThreads() == 0);  // docs/399 §19 (AW21): two real threads, the F gate
     TestKeepOptions();  // docs/37 §12
+    TestFar();  // docs/900 FX-1
     TestWorldAStarRefs();
     TestIlPatch();
     TestMonoJit();
@@ -15145,6 +15335,7 @@ int main(int argc, char** argv) {
     TestTaskServe();  // docs/637
     TestTaskSeam();   // docs/308
     TestNonSimSplit();  // docs/329
+    TestCreateSplit();  // ME-7 (docs/340): the split sums to the native row
     TestRouteSpeed();  // docs/663
     TestWorkerHold();  // docs/673
     TestWorldPre();    // docs/676
@@ -15174,6 +15365,9 @@ int main(int argc, char** argv) {
     TestMovedWaits();
     TestP6Waits();
     TestInterpDepth();
+#ifndef TS3A_RETAIL
+    TestInterpStackGuard();  // docs/873 §9
+#endif
     TestLauncherFix();
     TestHostBuild();
     TestThumbLod();

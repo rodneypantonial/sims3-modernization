@@ -116,7 +116,7 @@ Sources: A = AGENTS.md "Rules"; M = session memory rule (name in brackets); D = 
 | 49 | Lane runs defer TIMING; folds, merges, releases and timing queues need the full set | A | CODE | stamp `timing: deferred`, `gate-check --full-timing` |
 | 50 | `--changed` and every subset run write a partial stamp, which no master merge accepts | incident | PENDING | `bugfix/gate-changed-partial-1212` |
 | 51 | One machine-wide lock for TIMING checks, FIFO | A | CODE | `selftest-lock.ts` |
-| 52 | After a failure, rerun the failed checks and what changed, not the full set | new | CODIFY | `selftest-all.ts --failed` reads the failed names of this worktree's last stamp and adds `--changed`; the stamp is partial, the one full run before handoff stays. 34 of 63 full runs failed on 12-12 |
+| 52 | After a failure, rerun the failed checks and what changed, not the full set | new | CODIFY | `selftest-all.ts --failed` reads the failed names of this worktree's last stamp and adds `--changed`; the stamp is partial, the one full run before handoff stays. A clean `--failed` rerun on the same commit that covers every failed/timed-out id of the tree stamp (full or incremental) rewrites that stamp green (`supersededBy`, 2026-12-21). 34 of 63 full runs failed on 12-12 |
 | 53 | A mutation record comes from a run of the mutants | A (gate 1), incident | CODIFY | `gate-check.ts --run-mutants <file>`: runs the file's `MUTANTS` list itself (edit, self-check, restore) and writes the record. Hand-entered `--killed N` records get `selfReported: true`, which fails `--full-timing` gates |
 | 54 | A mutation record belongs to the file's content | D 407 | CODE | record keyed by blob sha; a merged file needs a new record |
 | 55 | Changed docs carry a pre-mortem and a static review; code changes touch PLAN.md and the fix ledger | A | CODE | gate-check check 3 (presence only; quality is rule 87) |
@@ -364,3 +364,11 @@ see the chain-start wiring refuse and pass on the real machine. Nothing else.
 - **Parallel game runs on one machine, or rewind snapshots kept on disk between game starts.** The first breaks timing and the
   chain lock; the second is not possible (a snapshot lives in the running process, `snapshot-worlds.ts` header).
 - **Natural-play world selection by hitch history (rule 42)** until natural A/Bs are run again.
+
+## Preflight: joined search on seed strings first (2026-12-28, `bugfix/preflight-joined-search-slow-1228`)
+
+`preflight.ts` `matchRule` first runs the joined search on the few build strings holding most of a rule's words (`seedFrags`); only a strict result ends there, everything else runs the full search. `regex-intersect.ts` walks a cost layer depth first and line NFAs are built once per string. Author's measurement (commit message): v037-ea-smoke-1228 preflight over 700 s before, about 140 s after; no verdict difference on its rules and three v036 queues.
+
+Pre-mortem: a seed result that is wrongly strict would let a dead log rule pass preflight (fewer pieces can only raise the cover, so this should not happen); a different walk order can reach the search budget on another input, giving `unsupported` where a verdict came before; the run time depends on which strings the seeds pick.
+
+Static review (diff read by the gate starter, 2026-12-28): the prefilter returns only `strict`, under the same cover limit as the full search and behind the same anchor test (`mayJoin`); `Unsupported` from the seed search falls through to the full search, other errors are thrown. The self-check compares verdicts with and without the prefilter. No game, save or build file is touched.
