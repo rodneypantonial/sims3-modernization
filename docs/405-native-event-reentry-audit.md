@@ -665,7 +665,7 @@ Not fixed: the two never-allowed `lot-limit` lines of the sv job; the lot-limit 
 
 Package `ts3fixes.package.far-child-beeper-census-rerun1-1222-ea169` (0 unresolved on assemblies-ea169). Not run in game.
 
-## 35. Sliced take-out hits the 15 s cap: the pinned ini left the destroy ring off (2026-12-29, `bugfix/slice-absorb-1229`, queue `slice-absorb-1229-ea.draft`, NOT RUN)
+## 35. Sliced take-out hits the 15 s cap: the pinned ini left the destroy ring off (2026-12-29, `bugfix/slice-absorb-1229`, queue `drafts/slice-absorb-1229-ea.json.draft`, NOT RUN)
 
 [verified, logs of chain121-stereo, EA 1.69, lot 0x08F3005501B73BF0] The job ini (`ts3native.ini.v037rc3-1226-ea169`) has no
 `[Clouded] DestroyRecord` row and the native default was 0. `RcSliceAbsorb` then asked the engine about every live outside object
