@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12293-done-only.md` (2026-12-23, decompiled, built, NOT RUN): a cancelled clean of a toilet or sink fulfils the wish to clean it, a visitor who leaves a building switches off the WooHoo effect of a couple inside, a cancelled scratch wears the scratching post: `cleanwishdone` (116323-116325, ON), `rabbitwoohoofx` (116326-116328, ON), `scratchwear` (116329-116331, ON). Repros `<switch>-force`, queues `force-<switch>-1223`. Lead: a cancelled clean still fulfils the general wishes.
