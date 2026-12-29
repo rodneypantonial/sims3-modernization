@@ -120,10 +120,11 @@ export const BRIEF_AGENTS = ['ts3-lean', 'ts3-fail-triage', 'ts3-lane-builder', 
 export const brief = () => [
   'Main session = orchestrator. Hooks refuse the rest; a refusal means "hand it to an agent", never "try another command".',
   `- Bash/PowerShell: git ${alts(GIT_SUB)}, branch (list only); node tools/harness/<${alts(HARNESS)}>.ts; chain.ts or track.ts status|list; chain.ts start. At most ${BUDGET} Bash/PowerShell/Read calls per turn.`,
-  `- Everything else (edits, searches, builds, other commands): Agent. ${BRIEF_AGENTS[0]} = small job with known files, ${BRIEF_AGENTS[1]} = FAIL or HOLLOW job, ${BRIEF_AGENTS[2]} = build, ${BRIEF_AGENTS[3]} = merge.`,
+  '- Also allowed: Edit of a doc file up to 4000 chars and its commit, STATUS.md (handoff only), scratchpad files, project gh calls with the personal token.',
+  `- Everything else (other edits, searches, builds, other commands): Agent. ${BRIEF_AGENTS[0]} = small job with known files, ${BRIEF_AGENTS[1]} = FAIL or HOLLOW job, ${BRIEF_AGENTS[2]} = build, ${BRIEF_AGENTS[3]} = merge.`,
   // shortcut: the memory list is written by hand (memory-guard.ts ALLOWED), update both when that list changes
-  '- memory/: only MEMORY.md, handoff-live*.md, auto-handoff* and inbox.md. Rules go to repo docs, AGENTS.md or a hook (through an agent); state goes to the handoff, written only at auto-clear or when Rodney asks.',
-  `- Context: note from ${MAIN_WARN / 1000}k, no Agent or SendMessage from ${MAIN_DENY / 1000}k.`,
+  '- memory/: only MEMORY.md, handoff-live.md, handoff-live-prev.md, auto-handoff.md, auto-handoff/ and inbox.md. Rules go to repo docs, AGENTS.md or a hook (through an agent); state goes to the handoff, written only at auto-clear or when Rodney asks.',
+  `- Context: note from ${MAIN_WARN / 1000}k, no Agent or SendMessage from ${MAIN_DENY / 1000}k by day (warning only at night).`,
 ].join('\n');
 const REPO_DIR = /^([^\s$]*\/)?(sims-?3-modernization[\w.-]*|\.claude\/worktrees\/[\w.-]+|ts3wt\/[\w.-]+)\/?$/i;
 const ENV_VAL = `(?:"[^"$]*"|'[^']*'|[^\\s"'$;&|]*)`;
