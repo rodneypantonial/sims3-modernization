@@ -377,6 +377,22 @@ static void TestRouteBudget() {
 
 // --- async route plan: START/READY/CANCEL handshake, collect, drop, refuse, lock pump, plans queued behind a job ---
 static CRITICAL_SECTION g_fakeLock;  // stands in for the routing lock world+0x918
+// A test wait has a limit: a miss is a named FAIL, never a hang. Wait on something that stays true once it
+// happened (a flag nobody clears, a counter, J_DONE): a late thread must not miss it.
+static void WaitFail(const char* what, const char* file, int line) {
+    printf("FAIL: wait passed 60 s at %s:%d: %s\n", file, line, what);
+    ExitProcess(3);
+}
+#define WAIT_WHILE(cond, ms) \
+    do { \
+        const DWORD ww0_ = GetTickCount(); \
+        while (cond) { \
+            if (GetTickCount() - ww0_ > 60000) WaitFail(#cond, __FILE__, __LINE__); \
+            Sleep(ms); \
+        } \
+    } while (0)
+// the worker has the job of route h: running now, or already done (J_DONE stays until it is collected)
+#define WAIT_CLAIMED(h) WAIT_WHILE(g_async.state != A_RUNNING && !(JobFor(h) && JobFor(h)->state == J_DONE), 0)
 static volatile LONG g_icHoldLock, g_icLockTaken, g_icInvoke, g_icSleepMs, g_icEntered;  // g_icEntered: FakeIc bodies started (after the worker's claim and epoch check)
 static volatile LONG g_icGate;  // test thread id while set: FakeIc bodies on any other thread park until the test clears it (a deterministic stand-in for a long body, no sleep length to race)
 static volatile LONG g_icInClose;  // CE-1 (docs/154): IC bodies run while rtClosing is set (a world close already drained)
@@ -392,7 +408,7 @@ static u8* __cdecl FakeIc(u8* out, DWORD handle) {
     *(DWORD*)(out + 4) = handle;
     *(DWORD*)(out + 0x40) = GetCurrentThreadId();
     InterlockedIncrement(&g_icEntered);
-    while (g_icGate && (DWORD)g_icGate != GetCurrentThreadId()) Sleep(0);
+    WAIT_WHILE(g_icGate && (DWORD)g_icGate != GetCurrentThreadId(), 0);
     if (ts3native_counters.rtClosing) InterlockedIncrement(&g_icInClose);
     if (g_icHoldLock) { EnterCriticalSection(&g_fakeLock); g_icLockTaken = 1; }
     if (g_icInvoke) {  // the portal-lock query: runs on the owner even though it is not waiting for us
@@ -401,14 +417,14 @@ static u8* __cdecl FakeIc(u8* out, DWORD handle) {
         assert(r == (void*)0x101 && g_invokeTid != GetCurrentThreadId());
     }
     if (g_icSleepMs) Sleep(g_icSleepMs);
-    if (g_icHoldLock) { g_icHoldLock = g_icLockTaken = 0; LeaveCriticalSection(&g_fakeLock); }
+    if (g_icHoldLock) { g_icHoldLock = 0; LeaveCriticalSection(&g_fakeLock); }
     return out;
 }
 static const DWORD kH1 = 0x25000001, kH2 = 0x25000002;
 static u8 Start(DWORD h) { return GetOptionHook(h, 0, kAsyncOptHi, 0); }
 static u8 Ready(DWORD h) { return GetOptionHook(h, 0, kAsyncOptHi, 1); }
 static void Cancel(DWORD h) { assert(GetOptionHook(h, 0, kAsyncOptHi | kAsyncCancelHi, 1) == 1); }
-static void WaitReady(DWORD h) { while (!Ready(h)) Sleep(1); }
+#define WaitReady(h) WAIT_WHILE(!Ready(h), 1)  // a macro: the FAIL line is the caller's
 static u8 NoYield(DWORD h) { return GetOptionHook(h, 0, kAsyncOptHi | kNoYieldHi, 1); }
 
 // --- H2 locomotion window (locowin.cpp): thunk convention, hold, running at entry, drop before a wait, watchdog, nesting ---
@@ -425,22 +441,25 @@ static void __fastcall FakePass(void* self, void*, float dt) {
     const int which = g_lpCase;
     g_lpCase = 0;  // a nested pass runs case 0
     switch (which) {
-        case 1:  // Mode 1: a job queued inside the pass is not started before it returns (claimed at most, held)
+        case 1: {  // Mode 1: a job queued inside the pass is not started before it returns (claimed at most, held)
             assert(g_g0Win == 1 && g_g0wIn == 1 && t_g0wDepth == 1);
+            const LONG held1 = c.g0wJobsHeld;
             assert(Start(kH1));
+            WAIT_WHILE(c.g0wJobsHeld == held1, 0);  // the worker held it: a late worker is not a failure
             Sleep(60);
             assert(g_async.state != A_RUNNING && JobFor(kH1)->state != J_DONE && c.g0wJobsHeld >= 1);
             break;
+        }
         case 2:  // a job running at entry finishes inside; the one queued meanwhile is held
             assert(JobFor(kH1)->state == J_RUNNING || JobFor(kH1)->state == J_DONE);
             assert(Start(kH2));
-            while (JobFor(kH1)->state != J_DONE) Sleep(1);  // waits only for the running job: allowed
+            WAIT_WHILE(JobFor(kH1)->state != J_DONE, 1);  // waits only for the running job: allowed
             Sleep(40);
-            assert(JobFor(kH2)->state != J_DONE && g_async.state != A_RUNNING);
+            assert(JobFor(kH2)->state != J_DONE && !(g_async.state == A_RUNNING && g_async.handle == kH2));  // kH1 is J_DONE before the worker goes idle
             break;
         case 3: {  // a sim wait for a held job drops the window first and completes (no 250 ms watchdog)
             assert(Start(kH1));
-            while (JobFor(kH1)->state != J_RUNNING) Sleep(0);  // claimed by the worker, start held
+            WAIT_WHILE(JobFor(kH1)->state != J_RUNNING, 0);  // claimed by the worker, start held
             Sleep(10);
             assert(g_async.state != A_RUNNING);
             const DWORD t0 = GetTickCount();
@@ -451,7 +470,7 @@ static void __fastcall FakePass(void* self, void*, float dt) {
         }
         case 4: {  // [RouteWorker] Mode 1 sync plan while a start is held: dropped, the worker runs the job then the plan
             assert(Start(kH1));
-            while (JobFor(kH1)->state != J_RUNNING) Sleep(0);
+            WAIT_WHILE(JobFor(kH1)->state != J_RUNNING, 0);
             u8 opts[0x38] = {0};
             int s[2] = {1, 2}, g[2] = {3, 4}, list[2];
             assert(PlanLockedHook(NULL, NULL, list, s, g, 0x100, 1, opts, NULL, NULL, 1, 0) == 1 && g_planTid == g_workerTid);
@@ -461,7 +480,7 @@ static void __fastcall FakePass(void* self, void*, float dt) {
         case 5: {  // a wait no G0wDrop covers: the worker lets go after 250 ms (watchdog), no deadlock
             assert(Start(kH1));
             const DWORD t0 = GetTickCount();
-            while (JobFor(kH1)->state != J_DONE) Sleep(1);
+            WAIT_WHILE(JobFor(kH1)->state != J_DONE, 1);
             g_lpMs = GetTickCount() - t0;
             break;
         }
@@ -474,7 +493,7 @@ static void __fastcall FakePass(void* self, void*, float dt) {
         case 7:  // Mode 0: count only, the job starts inside
             assert(g_g0Win == 0 && g_g0wIn == 1);
             assert(Start(kH1));
-            while (JobFor(kH1)->state != J_DONE) Sleep(1);
+            WAIT_WHILE(JobFor(kH1)->state != J_DONE, 1);
             break;
         case 8:  // an exception leaves the pass: the window must not stay open
             RaiseException(0xE0000001, 0, 0, NULL);
@@ -482,7 +501,7 @@ static void __fastcall FakePass(void* self, void*, float dt) {
                    // before A_RUNNING); RT_CLOSING's body (rtsites.cpp): DiscDrain, rtClosing = 1, RtWaitJob (A_IDLE: no wait)
             const LONG held0 = c.g0wJobsHeld;
             assert(Start(kH1));
-            while (c.g0wJobsHeld == held0) Sleep(0);  // the worker passed the world check (rtClosing 0) and spins in G0wHolds
+            WAIT_WHILE(c.g0wJobsHeld == held0, 0);  // the worker passed the world check (rtClosing 0) and spins in G0wHolds
             assert(g_async.state != A_RUNNING && JobFor(kH1)->state == J_RUNNING);
             LONG us = 0;
             InterlockedExchange(&ts3native_counters.rtClosing, 1);
@@ -532,7 +551,7 @@ static void TestLocoWindow() {
     // 2. running at entry
     g_icSleepMs = 50;
     assert(Start(kH1));
-    while (g_async.state != A_RUNNING) Sleep(0);
+    WAIT_CLAIMED(kH1);
     g_lpCase = 2;
     CallThunk((void*)0x55, 1.0f);
     assert(k.g0wRunningAtEntry == 1 && k.g0wJobStartInPass == 0 && k.g0wJobsHeld == 2);
@@ -582,7 +601,7 @@ static void TestLocoWindow() {
     g_icInClose = 0;
     g_lpCase = 9;
     CallThunk((void*)0x55, 1.0f);
-    while (JobFor(kH1)->state == J_RUNNING) Sleep(0);
+    WAIT_WHILE(JobFor(kH1)->state == J_RUNNING, 0);
     if (g_icInClose || JobFor(kH1)->state != J_SKIPPED)
         printf("CE-1 FAIL: job state %ld, IC ran %ld time(s) after the closing drain\n", JobFor(kH1)->state, g_icInClose);
     assert(g_icInClose == 0 && JobFor(kH1)->state == J_SKIPPED && k.asyncSkipped == skip0 + 1 && g_async.state == A_IDLE);
@@ -648,17 +667,17 @@ static LONG TpRun(LONG mode, int passes) {
     Ts3nCounters& k = ts3native_counters;
     k.g0wMode = mode;
     g_tpViolations = 0;
-    const DWORD t0 = GetTickCount();
     for (int p = 0; p < passes; p++) {
+        const DWORD p0 = GetTickCount();
         g_tpQueueInPass = p % 2 == 0;
         CallThunk((void*)0x55, 1.0f);  // the game's convention (TpPassChecked feeds CallThunk's esp/argument check)
         if (p % 3 == 0) TpQueue();     // between passes too
         TpCollect(false);
         Sleep(p % 4 == 0 ? 1 : 0);
-        assert(GetTickCount() - t0 < 20000);  // a deadlock ends the test here, not in a hang
+        assert(GetTickCount() - p0 < 20000);  // per pass: a stall fails, a loaded PC does not add up
     }
     TpCollect(true);
-    assert(GetTickCount() - t0 < 20000 && !AsyncBusy());
+    assert(!AsyncBusy());
     return g_tpViolations;
 }
 static void __fastcall TpPassChecked(void* self, void* edx, float dt) {
@@ -708,13 +727,13 @@ static void TestH2Threaded() {
         }
     };
     HANDLE th = CreateThread(NULL, 0, Holder::Run, NULL, 0, NULL);
-    while (!s_held) Sleep(0);
+    WAIT_WHILE(!s_held, 0);
     const LONG none = k.h2PassLockN[1], noneUs = k.h2PassLockUs[1];
     g_tpQueueInPass = 0;
     CallThunk((void*)0x55, 1.0f);
     WaitForSingleObject(th, INFINITE);
     CloseHandle(th);
-    assert(k.h2PassLockN[1] == none + 1 && k.h2PassLockUs[1] - noneUs >= 20000);
+    TIMING_ASSERT("h2pass-lock-wait", k.h2PassLockN[1] == none + 1 && k.h2PassLockUs[1] - noneUs >= 20000);  // needs the pass to reach the lock within the holder's 40 ms
     // nothing left
     assert(!AsyncBusy() && g_rgOffSimOpen == 0 && g_g0Win == 0 && g_g0wIn == 0 && t_g0wDepth == 0 && k.watchdogs == wd0);
     g_icSleepMs = 0;
@@ -889,7 +908,7 @@ static void TestA10() {
         k.rtReady = RT_ALL;
         g_icSleepMs = 40;
         assert(ArStart(kH3, kind, pt));
-        while (g_async.state != A_RUNNING) Sleep(0);
+        WAIT_CLAIMED(kH3);
         DWORD stack[24] = {};
         stack[20] = 0x999;
         stack[21] = 0x77;
@@ -922,9 +941,9 @@ static void TestA10() {
         k.discMode = 1;
         g_icSleepMs = 30;
         assert(ArStart(kH1, 3, p1));
-        while (g_async.state != A_RUNNING) Sleep(0);
+        WAIT_CLAIMED(kH1);
         assert(DiscRemoveHook(world, NULL, g_arDObj) == 1 && g_discCount == 1 && g_arDLogN == 0);  // deferred
-        while (JobFor(kH1)->state != J_DONE) Sleep(1);  // no READY in between (READY is a drain point too)
+        WAIT_WHILE(JobFor(kH1)->state != J_DONE, 1);  // no READY in between (READY is a drain point too)
         g_arOrig[3] = (void*)ArFakePt3D;
         g_arDAtJob = -1;
         assert(ArStart(kH2, 3, p1) && g_discCount == 0 && g_arDLogN == 1);  // drained by the START, then queued
@@ -1400,7 +1419,7 @@ static u8 __fastcall FbSlowSearch(void*, void*, int*, int*, int*, DWORD, DWORD, 
     for (g_fbNodes = 0; g_fbNodes < 1000; g_fbNodes++) {
         if (FbCost(1) >= 1e8f) break;
         FbCost(0);
-        Sleep(g_fbStepMs);
+        if (g_fbStepMs) Sleep(g_fbStepMs);  // no Sleep(0): 1000 of them on a busy core take minutes
     }
     QueryPerformanceCounter(&t);
     Sleep(g_fbPostMs);
@@ -2127,7 +2146,7 @@ static void TestRouteAsync() {
         const LONG in0 = g_icEntered;
         assert(Start(kH1) && Start(kH2));  // kH1 runs, kH2 waits in the queue
         // the worker sets J_RUNNING before it checks the epoch, so state alone races the bump: wait until kH1's body has started
-        while (g_icEntered == in0) Sleep(0);  // the bump lands after the worker claimed kH1 in the old epoch (its body is parked)
+        WAIT_WHILE(g_icEntered == in0, 0);  // the bump lands after the worker claimed kH1 in the old epoch (its body is parked)
         RtEpochBump();
         g_icGate = 0;
         WaitReady(kH1);
@@ -2147,8 +2166,9 @@ static void TestRouteAsync() {
     g_icHoldLock = g_icInvoke = 1;
     g_icSleepMs = 20;
     const LONG inv0 = c.invokes;
+    g_icLockTaken = 0;
     assert(Start(kH1));
-    while (!g_icLockTaken) Sleep(1);
+    WAIT_WHILE(!g_icLockTaken, 1);
     g_invokeTid = 0;
     assert(LockAcquireHook(&g_fakeLock, NULL, &inf) == 1 && g_invokeTid == me && c.invokes == inv0 + 1 && c.asyncPumpWaits == 1);
     LeaveCriticalSection(&g_fakeLock);
@@ -2166,7 +2186,7 @@ static void TestRouteAsync() {
     u8 opts[0x38] = {0};
     int s[2] = {1, 2}, g[2] = {3, 4}, list[2];
     assert(Start(kH1));
-    while (g_async.state != A_RUNNING) Sleep(0);  // the worker has claimed it (queued jobs start a moment later)
+    WAIT_CLAIMED(kH1);  // the worker has claimed it (queued jobs start a moment later)
     assert(PlanLockedHook(NULL, NULL, list, s, g, 0x100, 1, opts, NULL, NULL, 1, 0) == 1 && g_planTid == me);
     assert(JobFor(kH1) && JobFor(kH1)->state == J_DONE && g_invokeTid == me && c.invokes == inv0 + 2);
     Cancel(kH1);  // drops the done kH1 result nobody collected
@@ -2201,8 +2221,9 @@ static void TestRouteAsync() {
     g_icHoldLock = g_icInvoke = 1;
     g_icSleepMs = 20;
     const LONG inv1 = c.invokes, waits1 = c.asyncPumpWaits;
+    g_icLockTaken = 0;
     assert(Start(kH1));
-    while (!g_icLockTaken) Sleep(1);
+    WAIT_WHILE(!g_icLockTaken, 1);
     g_invokeTid = 0;
     const DWORD later = GetTickCount() + 5000;
     assert(LockAcquireHook(&g_fakeLock, NULL, &later) == 1 && g_invokeTid == me && c.invokes == inv1 + 1 && c.asyncPumpWaits == waits1 + 1);
@@ -2211,8 +2232,9 @@ static void TestRouteAsync() {
     assert(IcPlanHook(out, kH1) == out);
     g_icHoldLock = 1;
     g_icSleepMs = 300;
+    g_icLockTaken = 0;
     assert(Start(kH1));
-    while (!g_icLockTaken) Sleep(1);
+    WAIT_WHILE(!g_icLockTaken, 1);
     const DWORD soon = GetTickCount() + 30, t0 = GetTickCount();
     assert(LockAcquireHook(&g_fakeLock, NULL, &soon) == -2 && g_async.state == A_RUNNING);
     TIMING_ASSERT("lock deadline 30 ms returns < 250 ms", GetTickCount() - t0 < 250);
@@ -2252,6 +2274,7 @@ static void TestRouteAsync() {
     WaitReady(kH1);
     assert(IcPlanHook(out, kH1) == out);  // async: collected, not counted
     assert(w.rfbN[0] == 1 && w.rfbN[1] == 0 && w.rfbN[2] == 1);
+    w.rfbMax = 0;  // a loaded PC can make an earlier plan the longest
     for (int i = 0; i < 30; i++) RfbNote(RFB_QFULL, 300, "nojob", kH1, NULL);
     assert(w.rfbN[1] == 30 && w.rfbMs[1] == 9000 && (w.rfbMax >> 8) == 300 && (w.rfbMax & 0xFF) == RFB_QFULL);
     assert(g_rfbLines == (DWORD)kRfbLinesPerMin && g_rfbDropped == 30 - (kRfbLinesPerMin - 2));  // rate limit: 20 lines/min
@@ -6182,7 +6205,7 @@ static void TestFp2LostRemoval() {
 #endif
     assert(FpgOp(20, 2000) == 1 && FpgOp(21, 0) == 0);
     const HANDLE hold = CreateThread(NULL, 0, LrHoldThread, NULL, 0, NULL);
-    while (!FpgOp(21, 0)) Sleep(1);
+    WAIT_WHILE(!FpgOp(21, 0), 1);
     assert(WaitForSingleObject(hold, 20) == WAIT_TIMEOUT && k.fpgHeld == 1);
     assert(FpgOp(22, 0) == 1 && WaitForSingleObject(hold, 1000) == WAIT_OBJECT_0 && FpgOp(21, 0) == 0);
     CloseHandle(hold);
@@ -12924,7 +12947,7 @@ static void TestP4() {
     const LONG nrWaits = k.snNrWaits;
     g_nrStarted = 0;
     th = CreateThread(NULL, 0, P4NrWriter, NULL, 0, NULL);
-    while (!g_nrStarted) Sleep(1);
+    WAIT_WHILE(!g_nrStarted, 1);
     Sleep(50);
     assert(!g_nrDone && g_snNrIn == 0);  // stepped back and waits
     P4Disarm();

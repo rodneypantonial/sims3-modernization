@@ -216,6 +216,7 @@ namespace Ts3Fixes
         {
             HmLoad();
             int n = 0, lots = 0;
+            DiagLine("played: ownbegin");   // drops what a save that threw midway had sent
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (!HmForeign(lot) || HpClouded(lot.LotId)) continue;   // a lot that is out holds none

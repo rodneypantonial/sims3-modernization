@@ -146,7 +146,7 @@ namespace Ts3Fixes
             if (h == null) return "no household";
             bool trace = false;
             foreach (SimDescription m in h.AllSimDescriptions) trace |= CnTrace(m);
-            return CN.History(sPlayedStoreReady, sPlayedComplete, HouseholdPlayed(h), trace || CnTrace(d));
+            return CN.History(sPlayedKnown, sPlayedComplete, HouseholdPlayed(h), trace || CnTrace(d));
         }
 
         // EA adds both only to a Sim the player could select (IncrementLifetimeHappiness, ProcessLifeEvent). A throw refuses (Blocked)

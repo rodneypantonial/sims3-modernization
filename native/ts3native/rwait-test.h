@@ -86,7 +86,7 @@ static void TestRouteWorkerWait() {
         const LONG waits1 = k.rwWaits, held0 = k.g0wJobsHeld;
         HANDLE w = CreateThread(NULL, 0, W::Run, NULL, 0, NULL);
         assert(w);
-        while (!g_rwParked) Sleep(0);
+        WAIT_WHILE(!g_rwParked, 0);
         Sleep(5);
         InterlockedExchange(&g_g0Win, 0), RwWake();
         assert(WaitForSingleObject(w, 1000) == WAIT_OBJECT_0);
@@ -102,7 +102,7 @@ static void TestRouteWorkerWait() {
         struct W { static DWORD WINAPI Run(LPVOID) { G0wHold h = {}; RwStartWait(h); return 0; } };
         HANDLE w = CreateThread(NULL, 0, W::Run, NULL, 0, NULL);
         assert(w);
-        Sleep(20);
+        WAIT_WHILE(!k.rwTimeouts, 1);  // latched: a late worker parks and times out all the same
         InterlockedDecrement(&g_rgOffSimOpen);  // no RwWake
         assert(WaitForSingleObject(w, 1000) == WAIT_OBJECT_0);
         CloseHandle(w);
