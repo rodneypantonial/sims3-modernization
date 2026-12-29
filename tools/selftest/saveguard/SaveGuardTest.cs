@@ -184,6 +184,7 @@ namespace Ts3Fixes
             int pg = (int)CloudedCore.kFlagPaged;
             Ok(!CloudedSaveGuardCore.Out(true, true, pg, true), "carried is not out");
             Ok(CloudedSaveGuardCore.Out(false, true, 0, false), "deferred is out");
+        Ok(CloudedSaveGuardCore.RepairRetry(-30) && !CloudedSaveGuardCore.RepairRetry(-25), "a lot gone mid-load (-30) keeps the repair try");
             Ok(CloudedSaveGuardCore.Out(false, false, pg, false), "paged is out");
             Ok(CloudedSaveGuardCore.Out(false, false, 0, true) && !CloudedSaveGuardCore.Out(false, false, 0, false), "born row only in complete mode");
             Ok(CloudedSaveGuardCore.Lower(4, 5) && CloudedSaveGuardCore.Lower(-1, 5) && !CloudedSaveGuardCore.Lower(5, 5) && !CloudedSaveGuardCore.Lower(6, 5), "lower");

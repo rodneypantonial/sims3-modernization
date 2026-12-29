@@ -339,6 +339,13 @@ static void TestClPend() {
     // a good save: the manifest is on disk before the game's first write, .txt only after the save
     lots(1), wcscpy_s(to, nhd), put = "new save";
     assert(save(0) == 0 && sawPend && !sawTxt && rows(txt) == 1 && id == L1 && !there(pend) && ClCarryImpl(16, 0) == 1);
+    {  // a fault in the record-skip count: the manifest is still renamed and no rows stay staged
+        void (*const was)() = g_clRkSavePost;
+        g_clRkSavePost = [] { g_clStageN = 1, *(volatile int*)0 = 0; };
+        wipe(), lots(1), wcscpy_s(to, nhd), put = "new save";
+        assert(save(0) == 0 && rows(txt) == 1 && id == L1 && !there(pend) && g_clPendRes == 1 && g_clStageN == -1);
+        g_clRkSavePost = was;
+    }
     // the first write fails, the one after the save works
     wipe(), assert(CreateDirectoryW(block, NULL)), heal = true;
     assert(save(0) == 0 && !sawPend && rows(txt) == 1 && id == L1 && !there(pend) && ClCarryImpl(16, 0) == 1), heal = false;
@@ -437,6 +444,12 @@ static void TestClPend() {
     ClBadProve(L1), ClBadSet(L1, false), assert(!ClBadAsk(L1));  // a load from the older page clears it
     // a result from before the source was read says nothing about it
     for (int rc : {-1, -2, -3, -5, -8, -13}) lots(1), ClDoneImpl(L1, rc, 0), assert(!ClBad(dir, L1));
+    {  // lot gone mid-load (an id no world has): no mark, the row stays; the next ask finds no lot and ends it
+        const ClU64 G = 0x5E5E5E;
+        lots(1), g_clSet[0].id = G;
+        assert(!ClFindLot(G) && CL_PI_LOTGONE == -30), ClDoneImpl(G, CL_PI_LOTGONE, 1), assert(!ClBad(dir, G) && g_clSetN == 1);
+        ClDoneImpl(G, -5, 0), assert(!ClBad(dir, G) && g_clSetN == 0);
+    }
     lots(1), ClDoneImpl(L1, -4, 0), assert(ClBad(dir, L1));
     ClBadProve(L1), ClBadSet(L1, false), assert(!ClBad(dir, L1));
     const ClU64 guid = g_clGuid;  // no folder to write the mark to: everything is kept until quit
@@ -1517,6 +1530,11 @@ static void TestClPageCopyMore() {
 static void TestClouded() {
     TestClSource();
     TestClSliced();  // docs/384 §13, docs/370 §113
+    {  // a temp page not read back is a retry, not a bad package
+        wchar_t self[MAX_PATH];
+        GetModuleFileNameW(NULL, self, MAX_PATH);
+        assert(ClOutReadRc(NULL, ERROR_READ_FAULT, self) == -29 && !ClOutReadRc(NULL, 0, self) && !ClOutReadRc((const u8*)"", ERROR_READ_FAULT, self));
+    }
     TestClOffload();  // docs/395 [Clouded] Offload
     TestClCarry();  // docs/1001 [Clouded] CarrySave pure part
     if (!GetEnvironmentVariableA("TS3_CL_NO_RANDOM", NULL, 0)) TestClCacheRandom(NULL, NULL);  // docs/389 N1 (c) / (d), S2 I-718-1 (env: the mutation runner's old-suite run)

@@ -1091,8 +1091,9 @@ static DWORD ClFindLotWalk(ClU64 id) {  // every lot node, a VirtualQuery each (
 // Any difference, a miss or an id the memo lacks walks again. Cost of a hit: plain reads of the records before the node (SEH
 // page probes, no VirtualQuery) plus one VirtualQuery on the node; only memory the fill saw Readable() is probed, the rest is
 // asked with VirtualQuery again. Not replayed: a page whose protection changes while its contents and the tree stay the same
-// (docs/51 I-722-3). The one caller that asks "did the lot leave the tree" (ClOutWriteImpl) walks every time. Id 0 and clouding
-// off ([Clouded] Born not live) walk as before. Dropped at quit and whenever the world manager moves. Sim thread only.
+// (docs/51 I-722-3). "Did the lot leave the tree": ClOutWriteImpl and ClSlCancel walk every time; the per-slice check of a sliced page-in uses
+// the memo (walks on a mismatch). Id 0 and clouding off ([Clouded] Born not live) walk as before. Dropped at quit and whenever the
+// world manager moves. Sim thread only.
 static const DWORD CL_LM_CAP = 8192;  // power of two, 2 x ClFindIn's 4096 lots
 static const DWORD CL_LR_CAP = 32768;  // walk records; a bigger tree is not memoized (walks every time)
 struct ClLm { ClU64 id; DWORD node, rec; };
@@ -2426,6 +2427,12 @@ static const char* ClPageFile(ClU64 id, DWORD gen, DWORD seal, wchar_t* page) {
     return bad && (hb || pb) ? CL_COPY_BUSY : bad;  // locked and no copy used: not damaged, not missing
 }
 // 0 = the lot holds the source's objects; -1..-8 refused (nothing loaded); -20 / -21 the load ran and did not give them.
+// Every page-in code (page-out's -20..-29 are another set): -1 not live / no row, -2 busy, -3 no world or save being written,
+// -4 source or page not readable, -5 lot not found (the row ends), -6 / -7 / -8 / -13 not ready, ask again, -20 load failed,
+// -21 count differs, -24 saved script unbound, -30 CL_PI_LOTGONE: the lot left the world mid-load (row and page kept, no
+// mark; a later ask that finds no lot gets -5), -50 another lot in flight (PageInSlice), -99 fault. ts3fixes adds -22, -23.
+// Readers: ClRowEnds / ClDoneImpl / ClExportRc here; CloudedBorn.CbPageIn, CloudedSliced, CloudedSaveGuard (SgRepairEnd,
+// SgPageInEnd, SgLoaded), CloudedSaveGuardCore (Partial, RepairRetry, the reason text).
 // The source: the world file of the set, or for a CL_PAGED row its page file (docs/370 §75), checked by its header instead of
 // the world file's size and time.
 static int ClPageInImpl(ClU64 id);
@@ -2718,7 +2725,8 @@ static int ClFault(const EXCEPTION_POINTERS* x) {
 // -7: stays born, flagged foreign. ClRowEnds says which other end takes it out of the set.
 // Does the row end with this result? Only for a page-in that is in (0, or -21 with objects: the check decides) and a lot that is gone.
 // -20 / -99 with objects on the lot is a partial load: the row stays, else ClPrunePages drops the page that still holds the rest.
-static bool ClRowEnds(int rc, int objects) { return rc == 0 || objects < 0 || (rc == -21 && objects > 0); }
+static const int CL_PI_LOTGONE = -30;
+static bool ClRowEnds(int rc, int objects) { return rc != CL_PI_LOTGONE && (rc == 0 || objects < 0 || (rc == -21 && objects > 0)); }
 static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
     if (ClSlInFlight() == id) {  // its slices are not through: the row and the busy mark stay
         Log("clouded: ERROR done refused lot=0x%016I64X rc=%d: it still loads in slices", id, rc);
@@ -2745,7 +2753,7 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
     // lot-source-keep-1227: these come before the source is read and never mark: -1 (clouding not live), -2 / -8 (busy, not ready),
     // -3 (save being written, no world), -5 (lot not found), -13 (load gates not ready). -7 does too, but the lot then holds
     // objects of another source: marked. -21 with objects is in (ts3fixes' short check decides)
-    if (rc != 0 && rc != -1 && rc != -2 && rc != -3 && rc != -5 && rc != -8 && rc != -13 && !(rc == -21 && now > 0)) ClBadSet(id, true);
+    if (rc != 0 && rc != -1 && rc != -2 && rc != -3 && rc != -5 && rc != -8 && rc != -13 && rc != CL_PI_LOTGONE && !(rc == -21 && now > 0)) ClBadSet(id, true);
     const bool refill = (g_clSet[k].flags & CL_REFILL) != 0;
     // in from its own page, not from a save's content: a whole verdict on this load is proof, so it may clear an earlier mark
     // mutant: ["an older page clears the damaged mark", "!refill && g_clOlderIn != id) ClBadProve(id);", "!refill) ClBadProve(id);"]
@@ -2948,6 +2956,11 @@ static int ClOutCtx(u8 ctxOk, ClU64 id, const wchar_t* temp, DWORD r) {
     DeleteFileW(temp);
     return -21;
 }
+// -29 the temp page was not read back (no memory, read error): try again. 16 MB and more stays -21 (no CRC streaming).
+static int ClOutReadRc(const u8* p, DWORD err, const wchar_t* path) {
+    ClU64 sz = 0, t = 0;
+    return !p && err && ClStat(path, &sz, &t) && sz < 0x1000000 ? -29 : 0;
+}
 // 0 ok; -1 no page-out open; -20 EA's script save cycle did not end; -99 fault; other < 0 failed (page file deleted, row untouched)
 static int ClOutWriteImpl(int count, DWORD census, int same) {
     const bool rhKeeps = ClRhArmTake(g_clOut.id);  // docs/1003: armed for this lot (op 16); taken before any return
@@ -3006,8 +3019,13 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
         DeleteFileW(g_clOut.temp);
         return -28;
     }
-    DWORD len = 0, objs = 0, script = 0;
-    u8* p = ClReadAll(g_clOut.temp, &len);
+    DWORD len = 0, objs = 0, script = 0, err = 0;
+    u8* p = ClReadAll(g_clOut.temp, &len, &err);
+    if (const int rr = ClOutReadRc(p, err, g_clOut.temp)) {
+        Log("clouded: recloud out-fail lot=0x%016I64X page not read back (error %lu), try again", id, err);
+        DeleteFileW(g_clOut.temp);
+        return rr;
+    }
     const int entries = p ? ClDbpf(p, len, CL_T_OBJECTS, id, &objs) : -1;
     if (p) ClDbpf(p, len, CL_T_SCRIPT, 1, &script);
     const DWORD crc = p ? ClCrc32(p, len) : 0;
@@ -3275,6 +3293,7 @@ static void ClDeferWrite(const wchar_t* nhd) {
     Log("clouded: saveload defer-list-%s lots=%d ids-lots=%d ids=%d clock=%016I64x nhd=%016I64x mark-us=%lu %S%s", ok ? "written" : "fail", g_clStageN, lots, n, g_clTicks, mark, markUs, ClRel(f), ClNoMarkText(nhd, mark, err, why, sizeof why));
     g_clStageN = -1;
 }
+static void (*g_clRkSavePost)() = RkSavePost;  // selftest: a fault here
 static void ClSavePost(DWORD result, const wchar_t* nhd) {
     if (result) g_clStageN = -1;  // sec. 233: rows staged for a save that failed must not be written by the next one
     g_clPendStrict = 0;  // this save only
@@ -3294,7 +3313,11 @@ static void ClSavePost(DWORD result, const wchar_t* nhd) {
             if (lot && !CL_RB(lot + 0xBA)) CL_RB(lot + 0xBA) = 1;
         }
         g_clHeldN = 0;
-        RkSavePost();  // recskip: counts after the write
+        __try {
+            g_clRkSavePost();  // recskip: counts after the write; its fault must not skip the manifest rename
+        } __except (ClFault(GetExceptionInformation())) {
+            g_rkSaveLotN = 0;
+        }
         n = commit && g_clGuid ? ClManifestWrite() : 0;
         if (commit) g_clPendRes = n < 0 ? -2 : 1;
         if (result == 0 && g_clSaveLoad) ClDeferWrite(nhd);
@@ -3302,6 +3325,7 @@ static void ClSavePost(DWORD result, const wchar_t* nhd) {
         n = -99;
     }
     g_clPend = 0;
+    g_clStageN = -1;  // this save's rows only, also after a fault
     if (n || g_clSetN) Log("clouded: born manifest-%s lots=%d result=%lu clock=%016I64x", n < 0 ? "fail" : !commit ? "skip" : "written", n, result, g_clTicks);
 }
 

@@ -10912,3 +10912,7 @@ Nothing of the cancel has run in the game. Verified offline only: the cause in c
 - [inferred] far-recover-body-1226 (docs/386 §13): the far Sim's loss was our `recover-refused-return` making NRaas Overwatch destroy its new body (log order refused then bodies 0). Test: queue `far-recover-body-1226-ea`.
 - [inferred] far-recover-body-1226: allowing Overwatch for a Sim that has a body cannot make its RecoverMissingSims rebuild it. Test: same queue (bodies 1).
 - [inferred] recloud-walk-stale-1229 (docs/416 sec. 8d): re-clouds after a save cancel as "walk stale" mostly because household-scope Sims elsewhere start or end far routes. Test: queue `recloud-walk-stale-1229-ea`, off arm, `recloud: stale lot=... changed:` lines.
+
+## Sliced page-in dropped mid-session (2026-12-29)
+- [inferred] A sliced page-in dropped after `BeginLoadObjects` without `EndLoadObjects` is safe while play goes on: `mObjectGroupReader` / `sTaskStates` stay until the next begin overwrites them [verified decompiled ScriptCore `LoadSaveManager`], no post loads run, ctx / set / reader are destroyed by the teardown.
+- [inferred] A lot back in the world under the same id is the same lot; a replaced lot gets a new id.
