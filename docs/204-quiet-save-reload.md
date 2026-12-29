@@ -325,3 +325,19 @@ not tag `compaction=1` yet (§6; not built).
 - Compaction now reloads only through the main menu; no menu hook: no reload, log line. `Compaction.Route` is removed.
 - EA's `InWorldState.ReloadLastWorld` has no caller in the script assemblies' IL. [verified: IL grep of il-steam167 and
   il-ea169; native callers by name not searched beyond that]
+
+Static review (2026-12-29, diff against fedbcae0c): no fault found in the Compaction change or in the harness menu route
+[verified: read]. The route asked at op 4 is gone from native and `ts3native.ini`; no other reader of `Compaction.Route`
+left. No teleport, fake or new save-data path, so no household exemption site.
+
+Pre-mortem:
+- The main menu never appears after the save: the save is already written; queue job 3 fails on its 600 s
+  `compaction_restored` wait (and the missing log lines), harness `load_save` fails after 600 s in the world.
+- The menu hook is not installed (MonoPatcher refuses it): no reload, one log line; job 3 fails on `begin #1`.
+- The flag is not cleared by the menu on EA 1.69 [inferred from the 1.67 code and the IL]: job 3 and job 1 open France.
+- The added menu leave (up to 600 s per reload step) hides a slow menu inside `timeoutMin`: the step fails by name, not
+  by job timeout.
+- The control job does not reproduce (Bridgeport): jobs 1 and 3 then prove the route, not the fix.
+
+Queue `tools/harness/queues/reload-world-1229-ea.json`: job 1 menu reload, job 2 in-world control, job 3 Compaction on
+in its own ini (off in the product).

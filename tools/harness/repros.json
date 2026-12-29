@@ -148758,7 +148758,8 @@
         "cmd": "load_save",
         "args": {
           "file": "AtlasWinRestore.sims3",
-          "reload": true
+          "reload": true,
+          "inWorld": true
         },
         "waitS": 10,
         "until": {
@@ -157628,7 +157629,8 @@
         "cmd": "load_save",
         "args": {
           "file": "AtlasPondRestore.sims3",
-          "reload": true
+          "reload": true,
+          "inWorld": true
         },
         "waitS": 10,
         "until": {
@@ -506923,7 +506925,7 @@
         "note": "the reload opened the home world"
       }
     ],
-    "expect": "log line 'load_save reload: leaving to the main menu first'; all three travel_state checks Bridgeport and away false"
+    "expect": "log line 'load_save reload: route main menu, leaving to the main menu first'; all three travel_state checks Bridgeport and away false"
   },
   {
     "id": "bp-reload-world-inworld-1229",
