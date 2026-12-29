@@ -912,12 +912,15 @@ namespace Ts3Fixes
             int n0 = SgRetryLeft(), left = n0, tries = 0;
             if (n0 == 0) return 0;
             if (sSgT0 == 0) sSgT0 = System.Environment.TickCount | 1;
+            int noSleep = 0;   // since when Sleep throws: not in a task, or a destroyed one
             while (CloudedCore.SaveRetry(left, travel || sSgMove || Instantiator.kCloudedSavePageInFirst, unchecked(System.Environment.TickCount - sSgT0)))
             {
                 if (CloudedCore.TripStop(sSgTrip, left, System.Environment.TickCount)) break;   // a trip does not wait for a stuck lot
+                // no frames: the game is frozen while we spin, so no longer than the flush settle
+                if (noSleep != 0 && unchecked(System.Environment.TickCount - noSleep) > CloudedCore.kTripStuckMs) break;
                 SbAlive();   // the retry can take 30 s, the gate must not look left
                 long w0 = CbNowUs();
-                while (CbNowUs() - w0 < 50000) { try { SaveSleep(0); } catch (Sims3.SimIFace.ResetException) { throw; } catch (Exception) { } }   // not in a task: wall time only
+                while (CbNowUs() - w0 < 50000) { try { SaveSleep(0); noSleep = 0; } catch (Sims3.SimIFace.ResetException) { throw; } catch (Exception) { if (noSleep == 0) noSleep = System.Environment.TickCount | 1; } }   // not in a task: wall time only
                 foreach (ulong id in SgOut())
                 {
                     int was, now; sCbFails.TryGetValue(id, out was);

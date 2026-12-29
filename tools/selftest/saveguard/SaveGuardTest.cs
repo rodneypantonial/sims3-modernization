@@ -9,7 +9,7 @@ namespace Sims3.SimIFace
 {
     public class ResetException : System.Exception {}
     public struct ObjectGuid { public ulong Value; public ObjectGuid(ulong v) { Value = v; } }
-    public static class Simulator { public struct Id { public ulong Value; } public static Id CurrentTask = new Id { Value = 1 }; public static void Sleep(uint n) { } public static void DestroyObject(ObjectGuid g) { Ts3Fixes.Fixes.Gone(g.Value); } }
+    public static class Simulator { public struct Id { public ulong Value; } public static Id CurrentTask = new Id { Value = 1 }; public static System.Action OnSleep; public static void Sleep(uint n) { if (OnSleep != null) OnSleep(); } public static void DestroyObject(ObjectGuid g) { Ts3Fixes.Fixes.Gone(g.Value); } }
     public static class Objects { public static bool IsValid(ObjectGuid g) { if (Ts3Fixes.Fixes.IdsThrow) throw new InvalidOperationException(); return Ts3Fixes.Fixes.Alive.ContainsKey(g.Value); } }
 }
 namespace Sims3.Gameplay.Abstracts
@@ -348,6 +348,18 @@ namespace Ts3Fixes
             Ok(SgRetry(false, paged) == 1 && Rows.Count == 0 && string.Join(",", How.ToArray()) == "rc,cb" && paged.Contains(10) && Logged("save retry tries=2 left=0 "), "SgRetry: " + string.Join(",", How.ToArray()));
             Reset(); Rows.Add(10); PageInAfter = 1000; sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs + 200;
             Ok(SgRetry(false, paged) == 0 && How.Count >= 1 && SgOut().Count == 1, "SgRetry: ceiling, at least one attempt");
+            // a task that cannot sleep any more (after a reset): the loop must not freeze the game up to its ceiling
+            Reset(); Rows.Add(10); PageInAfter = 1000000000; sSgT0 = 0;
+            Simulator.OnSleep = delegate { throw new NotSupportedException(); };
+            int f0 = Environment.TickCount;
+            SgRetry(false, paged);
+            Ok(Environment.TickCount - f0 < 3000, "SgRetry: a Sleep that keeps throwing ends the loop, ms=" + (Environment.TickCount - f0));
+            Reset(); Rows.Add(10); PageInAfter = 1000000000; sSgT0 = 0;
+            Simulator.OnSleep = delegate { throw new Sims3.SimIFace.ResetException(); };
+            bool up = false;
+            try { SgRetry(false, paged); } catch (Sims3.SimIFace.ResetException) { up = true; }
+            Simulator.OnSleep = null;
+            Ok(up, "SgRetry: a destroyed save task is passed on");
             // a save with no household left: the NPC homes load in its retry, nothing is out, the write goes ahead; a Sim about to be selected waits
             Reset(); Rows.AddRange(Us(10, 11)); Def.AddRange(Us(10, 11)); Homes = true;
             Ok(SgRetry(false, paged) == 2 && SgOut().Count == 0 && !SgRefuse(false, "save"), "no household: the homes load and the save goes ahead, not refused");

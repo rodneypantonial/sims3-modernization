@@ -161,7 +161,7 @@ namespace Ts3Fixes
         }
 
         // the hold's own task was reset: its waiter goes on as from a stuck hold (no urn without its data; the trip's own save pages in)
-        static void ThCut() { sThOk = true; BuUnmark(); ThLog("STUCK: the hold task was reset, goes anyway"); ThLotNotice(); }
+        static void ThCut() { sThOk = true; BuUnmark(); ThLog("STUCK: the hold task was reset, goes anyway"); ThLotNotice(); SgTripLoss(); }
 
         static void ThTask()
         {

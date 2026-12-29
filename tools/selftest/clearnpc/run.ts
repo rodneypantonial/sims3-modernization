@@ -15,6 +15,13 @@ const lf = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f),
 const shapes = (over: Record<string, string> = {}): [string, boolean][] => {
 const src = (f: string) => over[f] ?? lf(f);
 const sb = src('CloudedSaveBarrier.cs'), ps = src('PetStock.cs'), ds = src('DesimSave.cs'), cn = src('ClearNpc.cs'), hr = src('HeldRefs.cs'), ph = src('PlayedHouseholds.cs');
+// a destroyed save task passes up (too deep in the household save to run offline)
+for (const [name, re] of [
+  ['switched-to save step', /DsHhClaim\(r, act\) == UD\.kHhEnd[^\n]*\r?\n\s*catch \(Sims3\.SimIFace\.ResetException\) \{ throw; \}/],
+  ['switched-to repair', /DsRepair\(r\.D, at, haveAt\)\) && DsHhClaim[^\n]*\r?\n\s*\}\r?\n\s*catch \(Sims3\.SimIFace\.ResetException\) \{ throw; \}/],
+  ['repair steps', /ClearNpcCore\.ThrewFn threw = ClearNpcCore\.Rethrowing\(/],
+  ['save pass wait', /SaveSleep\(0\); \} catch \(Sims3\.SimIFace\.ResetException\) \{ throw; \} catch \(Exception\) \{ break; \}/],
+] as [string, RegExp][]) if (!re.test(ds)) throw new Error('clearnpc: a destroyed save task is swallowed: ' + name);
 const repair = ds.slice(ds.indexOf('static bool DsRepair('), ds.indexOf('static void DsCareer('));
 // every text is there exactly once, each after the one before
 const inOrder = (t: string, ...parts: string[]) => parts.every((p, i) => t.split(p).length === 2 && (i === 0 || t.indexOf(p) > t.indexOf(parts[i - 1])));
