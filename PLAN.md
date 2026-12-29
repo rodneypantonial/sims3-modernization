@@ -1481,6 +1481,10 @@ bugfix/save-own-interactions-1228: a queued `RhHhWaitWork` / `HsHelmHandOff` is 
 
 Switch `lostsimkeep` (ON): a Sim the save still has no body for is noted (sidecar file, nothing in the save) and rebuilt on a later load. Builds `*.bodiless-sim-keep-1224-steam167`, queue `lostsim-census-smoke-1224` (reload, travel, save matrix) not armed. Open: rebuild has no clouded-lot test, no game run. Details: `docs/1057-lost-sim-list.md`.
 
+## Lane hhcleanup-keep-1229: damaged-households test written, not run (2026-12-29)
+
+Queue `tools/harness/queues/hhcleanup-keep-ea-1229.json` (smoke + recorded + not recorded, about 30 min of game [estimate]). Waits for the registered fixes package of `bugfix/hhcleanup-review-1229` (placeholder pin) and its `hhcleanup: at cleanup` log line. docs/handoff/hhcleanup-keep-1229.md.
+
 ## Lane movein-switch-go-1228 (2026-12-28): move-in and family switch always go through, not run
 
 For the 12-31 clouding release. Replaces the 12-27 move refusal. EA 1.69 queue `clouded-movein-1227-ea169` written, not pinned, not run. Merger steps (native op 20 clash, `SgOutRefuse`, `SgMarkBad`), open points: `docs/handoff/movein-switch-go-1228.md`.
@@ -2568,7 +2572,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 - Triage every crash against the change ledger; never enter credentials; never commit EA files, decompiled code, saves or captures (the repo is published on GitHub).
 
 ## Where things stand
-- 2026-12-29 hhcleanup-keep (`bugfix/hhcleanup-keep-1229`, `docs/handoff/hhcleanup-keep-1229.md`): `hhcleanupdup` never disposes a household with Sims (approved 12-29); selftest and Steam + EA compiles ok, NOT RUN in game. Release needs the damaged-save queue first (not written); not folded.
+- 2026-12-29 hhcleanup-keep (`bugfix/hhcleanup-keep-1229`, `docs/handoff/hhcleanup-keep-1229.md`): `hhcleanupdup` never disposes a household with Sims (approved 12-29); selftest and Steam + EA compiles ok, NOT RUN in game. Release needs the damaged-save queue first (`hhcleanup-keep-ea-1229`, written, not run; waits for the reviewed fixes package); not folded.
 - 2026-12-29 recloud-walk-stale (`bugfix/recloud-walk-stale-1229`, docs/416 sec. 8d, `cloudedrecloudfarroute` default ON, built, NOT RUN, needs fold): queue `recloud-walk-stale-1229-ea` pins `ts3native.asi.clouding-final-1229-ea169` (e883aacab3dd, 8cb94ce3c): dry run and test audit ok (1 WARN per job: pagein regex not checkable), not gated.
 - 12-29 bugfix/managed-save-review-1229: save code passes a destroyed save task on up instead of swallowing it; the save retry leaves its loop after 1.1 s without a working Sleep; not folded.
 - 2026-12-29 native sliced review (branch `bugfix/native-sliced-review-1229`): a lot gone mid-load returns -30, keeps its row and page, no damage mark; review findings 1-5 done, record-skip test assert and 6c left (`docs/handoff/native-sliced-review-1229.md`). No game run.

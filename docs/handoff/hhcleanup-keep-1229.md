@@ -30,19 +30,13 @@ Branch `bugfix/hhcleanup-keep-1229` (from fedbcae0c), worktree `C:\ts3wt\hhclean
 ## Damage test, WIP (second agent, 2026-12-29)
 Review of decad3ab7 failed: product code is being changed on `bugfix/hhcleanup-review-1229`. Not touched here.
 
-Done (not compiled, not run in game):
-- `mods/ts3agent/src/plugin/Handlers/HhDamageHandlers.cs`: `damage_households`, registered in `HouseholdHandlers.cs`. Test package only; refuses saves other than `Baseline-SV` and `Repro-hhcleanup-keep-*`. Makes: shared Sim (played + largest other), played Sim whose home pointer names another household, duplicate entry, null entry, a no-Proxy household (bare `Household(true)` without `Simulator.AddObject` [inferred that it survives save and load]) that also has a duplicate, empty control. Needs a played household of 2+ and 4 other households with Sims.
-- `list_households` gives `sims`, `strays`, `home_lot_id`, `kinds` (as `test/household-loss-1229`, plus `strays`; expect a small merge conflict).
-- `tools/harness/hhcleanup-check.ts` (self-check ok): steps `hh_damage`, `hh_check {shared: once|both}`, `hh_forget {name}`. Two `// mutant:` lines, not yet run.
+Third agent (2026-12-29): wiring, repros and queue written; nothing run in game.
 
-Left:
-1. `repro.ts` dispatch (`hh_*` to `hhStep(cmd, args, ag, userDir, out)`), the three names in `LOCAL_OPS` (`reach-check.ts`), self-check in the selftest list, build the EA agent package.
-2. Repros in `repros.json` (before the sweep block; save names `Repro-hhcleanup-keep-*`, check none exists), pause the clock first:
-   - recorded: load Baseline-SV, `hh_damage`, save A, `load_save reload`, `hh_check once`, save B, reload, `hh_check once`.
-   - not recorded (first load with the mod): `hh_damage`, save C, `hh_forget C`, reload, `hh_check both` (nothing moved, played household complete), save D, reload, `hh_check once`.
-   - both: a `log_match` step on `played: |hhcleanup: ` after each reload.
-3. Was the record and save ID there at Household.Cleanup: ts3native logs `played: <key>: N households read`, `... no file yet, empty set`, or `unsaved_<world>` when there was no save ID. `PlayedWorldLoad` logs the same text, so ask the fix agent for one explicit product line (save ID, store ready, households read) and put it in `logRequire`.
-4. Queue `tools/harness/queues/hhcleanup-keep-ea-1229.json` (not written): job shape (asi, ini, settings, `scriptErrorsMax: 0`) from `household-loss-ea-1229.json` on `test/household-loss-1229`: smoke, recorded, not recorded, old-code arm (`ts3fixes.package.quit-sim-reset-1228d-ea169`, predates the fix, `expectFail` + `expectFailSeen`), about 45 min [estimate]. `fixesPackage` of the new arms: placeholder `game-copy/PLACEHOLDER-ts3fixes.package.hhcleanup-review-1229-ea169` until the reviewed fix is built and registered. One log regex per change (`removed null member entries`, `removed a duplicate member entry`, `made its missing link object again`, `removed a member also listed`), checked against the new product strings, with `regexCases`.
-5. `gameplay-preconditions.csv` row for `damage_households`, `test-audit.ts`, dry run, PLAN.md line, selftest-all, gate. No builds registered.
+- Agent compiles against Steam and EA 1.69, no fixes. EA package registered as `ts3agent.package.hhcleanup-keep-1229-ea169`.
+- `hh_damage` / `hh_check` / `hh_forget` wired in `repro.ts`; repros `hhcleanup-keep-smoke`, `-recorded`, `-unrecorded`. Self-check ok (mutants not run).
+- `hh_check` reads `hhcleanup: at cleanup saveId=yes|no played=known|unknown n=<count>` (pattern only in `hhcleanup-check.ts`; the line comes from `bugfix/hhcleanup-review-1229`, check its text before the run). `first: true` also requires one repair line per damaged household, so damage lost by save and load fails. It does not prove that the stray home pointer survived [inferred gap].
+- Queue `tools/harness/queues/hhcleanup-keep-ea-1229.json` (30 min [estimate]). test-audit: no findings but old pending-ledger rows. Dry run: fails only on the placeholder fixes pin.
 
-Leftovers not deleted (hook refuses deletes): `C:\ts3wt\hhcleanup-keep-1229-edit.cjs`, `-docs.cjs`, `-loss.json`, and an IL dump in the main checkout's git-ignored `game-copy/hhk-il/` (178 MB, never commit).
+Left: build and register the reviewed fixes package, put it in place of `game-copy/PLACEHOLDER-...`, dry run, selftest-all, gate, run. Not written: the old-code arm and the undamaged control. `repro.ts list` crashes on an older entry without `save` (not from this branch).
+
+Leftovers not deleted: `C:\\ts3wt\\hhcleanup-keep-1229-wire.cjs`, `-q.cjs`, `-audit.txt`, `C:\ts3wt\hhcleanup-keep-1229-edit.cjs`, `-docs.cjs`, `-loss.json`, and an IL dump in the main checkout's git-ignored `game-copy/hhk-il/` (178 MB, never commit).

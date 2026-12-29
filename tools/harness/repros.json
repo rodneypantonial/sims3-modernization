@@ -2933,6 +2933,32 @@
     "expect": "lotAdds and lotSetActive > 0 during the pan; per-second lotAddMaxMs / pumpMaxMs tell whether lot streaming is a stutter source (a few ms: no, N16/E8 close; tens of ms: time-budgeted pump candidate); no script errors, the game window is never moved or focused"
   },
   {
+    "id": "hhcleanup-keep-smoke",
+    "bug": "Smoke of the hhcleanup-keep damage step: the save can be damaged (played household of 2+, 4 others with Sims); nothing saved",
+    "fix": "none (test proof, docs/handoff/hhcleanup-keep-1229.md)",
+    "save": "Baseline-SV",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "hh_damage"
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "hh_damage answers with the damaged household ids",
+    "switches": [
+      "hhcleanupdup"
+    ]
+  },
+  {
     "id": "hhcleanup-keep-recorded",
     "bug": "Household cleanup at load loses households or Sims when household data is damaged; played household recorded",
     "fix": "ts3fixes hhcleanupdup keeps every household with Sims (docs/handoff/hhcleanup-keep-1229.md)",
