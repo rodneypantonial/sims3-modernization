@@ -927,6 +927,10 @@ namespace Ts3Fixes
             hooked(); CloudedSaveGuardCore.Separate = false; written("list d: no SaveHook and no copy"); CloudedSaveGuardCore.Separate = true;
             hooked(); SaveRun.MoveReset(); SaveRun.Cur = new SaveRun(); Ok(SgManifestWrite(false, "save", disk) == 0 && Order.Contains("write"), "list e: direct SaveGame, no name: written"); SgManifestTell(); Ok(Told("No full copy of your earlier save could be made"), "list e: warned");
             hooked(); Late = true; written("list f: late owner"); Late = false;
+            // a late owner has no SaveHook retry to come: the old save may be set aside, then it is written
+            hooked(); Late = true; CloudedIc.CopyNow = -1; CloudedIc.AsideNow = 1; CloudedIc.Asides = 0;
+            Ok(SgManifestWrite(false, "save", disk) == 0 && Order.Contains("write") && CloudedIc.Asides == 1, "list f2: late owner, no copy: the old save is set aside, then written");
+            Late = false; CloudedIc.AsideNow = -1; SgManifestTell();
             hooked(); Sims3.Gameplay.GameStates.MovingWorldName = "x"; Sims3.Gameplay.GameStates.WorldMoveRequested = true; written("list g: world change"); Sims3.Gameplay.GameStates.MovingWorldName = null; Sims3.Gameplay.GameStates.WorldMoveRequested = false;
             // one full copy per save: a later try reuses it, a later failed copy changes nothing
             hooked(); CloudedIc.Copies = 0; CloudedIc.CopyNow = 1;
