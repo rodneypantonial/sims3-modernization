@@ -181,6 +181,26 @@
         "ts3fixes: recloud tolerated lot=0x7D6F001A00D62480 ponds-liquid=0 extreme-cold=1 fx=24 [FishingSpawner6x12]",
         "ts3fixes: recloud tolerated lot=0x7D6F001A00D62480 ponds-liquid=1 extreme-cold=0 fx=0 []"
       ]
+    },
+    "recloud: FAIL refs-lost lot=0x\\w+ lost=[1-9]": {
+      "match": [
+        "ts3fixes: recloud: FAIL refs-lost lot=0x08F3005501B73BF0 lost=3 [28590055179217A0:Stereo.mSoundHandle, 28590055179217A0:Stereo.mPlayingStationsData, 28590055179217A0:Stereo.mSoundBroadcaster]"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud: FAIL refs-lost lot=0x08F3005501B73BF0 lost=0 []"
+      ]
+    },
+    "^ts3fixes: recloud.* (FAIL|fail) (?!refs-lost lot=0x[0-9A-F]{16} lost=3 \\[([0-9A-F]{16}):Stereo\\.mSoundHandle, \\2:Stereo\\.mPlayingStationsData, \\2:Stereo\\.mSoundBroadcaster\\]$)": {
+      "match": [
+        "ts3fixes: recloud: FAIL refs-lost lot=0x08F3005501B73BF0 lost=1 [48EE0030CDBF8AE0:Urnstone.DeadSimsDescription]",
+        "ts3fixes: recloud: FAIL refs-lost lot=0x08F3005501B73BF0 lost=4 [28590055179217A0:Stereo.mSoundHandle, 28590055179217A0:Stereo.mPlayingStationsData, 28590055179217A0:Stereo.mSoundBroadcaster, 48EE0030CDBF8AE0:Urnstone.DeadSimsDescription]",
+        "ts3fixes: recloud: FAIL refs-lost lot=0x08F3005501B73BF0 lost=2 [28590055179217A0:Stereo.mSoundHandle, 28590055179217A0:Stereo.mSoundBroadcaster]",
+        "ts3fixes: recloud: FAIL refs-lost lot=0x08F3005501B73BF0 lost=3 [28590055179217A0:Stereo.mSoundHandle, 28590055179217A0:Stereo.mPlayingStationsData, 28590055179217A1:Stereo.mSoundBroadcaster]",
+        "ts3fixes: recloud: FAIL catch-up lot=0x7D6F001A00D62480 (x)"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud: FAIL refs-lost lot=0x08F3005501B73BF0 lost=3 [28590055179217A0:Stereo.mSoundHandle, 28590055179217A0:Stereo.mPlayingStationsData, 28590055179217A0:Stereo.mSoundBroadcaster]"
+      ]
     }
   },
   "jobs": [
@@ -317,7 +337,8 @@
       "scriptErrorsMax": 0,
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
-        "^ts3native 0\\.36\\.379-clrel1228 ": 1
+        "^ts3native 0\\.36\\.379-clrel1228 ": 1,
+        "recloud: FAIL refs-lost lot=0x\\w+ lost=[1-9]": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -326,7 +347,7 @@
         "clouded: fault in": 0,
         "census=differs": 0,
         "^ts3fixes: cloudedborn: differs lot=": 0,
-        "^ts3fixes: recloud.* (FAIL|fail) ": 0,
+        "^ts3fixes: recloud.* (FAIL|fail) (?!refs-lost lot=0x[0-9A-F]{16} lost=3 \\[([0-9A-F]{16}):Stereo\\.mSoundHandle, \\2:Stereo\\.mPlayingStationsData, \\2:Stereo\\.mSoundBroadcaster\\]$)": 0,
         "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: (active lot|household|unknown fact)": 0,
         "clouded-desim: household-touched": 0,
         "[/]Users[/][^<]": 0,
@@ -339,6 +360,9 @@
         "festival deferred kick threw": 0,
         "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0,
         "recloud tolerated lot=0x[0-9A-F]{16} ponds-liquid=1 extreme-cold=0 fx=[1-9]": 0
+      },
+      "neverLogControl": {
+        "recloud: FAIL refs-lost lot=0x\\w+ lost=[1-9]": "control, fix OFF: the stereo sound refs are expected to be lost (no StereoOffMark)"
       }
     },
     {
