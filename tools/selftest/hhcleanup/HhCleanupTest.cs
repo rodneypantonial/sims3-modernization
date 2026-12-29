@@ -7,7 +7,7 @@ using Ts3Fixes;
 class Sim { public Hh Home; }
 class Hh
 {
-    public string Name; public bool Special, Link = true, Played, Throws, Disposed, ThrowHome;
+    public string Name; public bool Special, Link = true, Played, Throws, Disposed, ThrowHome, ThrowDispose;
     public List<Sim> M = new List<Sim>();
 }
 
@@ -21,7 +21,7 @@ class Town : IHhTown<Hh, Sim>
     public bool Played(Hh h) { return h.Played; }
     public Hh HomeOf(Sim s) { return s.Home; }
     public void SetHome(Sim s, Hh h) { if (h.ThrowHome) throw new Exception("m"); s.Home = h; }
-    public void Dispose(Hh h, Hh heir) { h.Disposed = true; }
+    public void Dispose(Hh h, Hh heir) { if (h.ThrowDispose) throw new Exception("d"); h.Disposed = true; }
     public void Note(Hh h, string what) { Log.Add(h.Name + ": " + what); }
     public void Error(Hh h, Exception e) { Log.Add(h.Name + ": error"); }
 }
@@ -167,6 +167,29 @@ static class HhCleanupTest
         try { HhCleanupCore.HandOver(delegate { owner = null; }, delegate { }, delegate { return owner == "heir"; }, delegate { owner = "old"; }); }
         catch (Exception) { threwOut = true; }
         Check(owner == "old" && threwOut, "silently refused move-in: old owner restored, error passed on");
+
+        // shared Sim with a stray pointer: a played household that lists it wins, else the first
+        for (int order = 0; order < 3; order++)
+        {
+            Hh one = H("one", a), two = H("two", a); two.Played = order == 1; a.Home = H("gone");
+            Run(null, one, two);
+            Check(a.Home == (order == 1 ? two : one) && one.M.Contains(a) && two.M.Contains(a), "shared Sim, stray pointer, order " + order);
+        }
+        // shared by a special and two normal households: a home that lists the Sim is never changed
+        Hh n1 = H("n1", a, b), n2 = H("n2", a), sp2 = H("sp", a, c); sp2.Special = true; a.Home = n2;
+        Run(null, n1, sp2, n2);
+        Check(a.Home == n2 && !sp2.M.Contains(a), "special gives the Sim up: listing home kept");
+
+        // a failed dispose logs only "kept"
+        Hh stuck = H("stuck"); stuck.ThrowDispose = true; Town f = new Town();
+        HhCleanupCore.Run(new List<Hh> { stuck }, null, f);
+        Check(f.Log.Count == 1 && f.Log[0] == "stuck: error", "failed dispose not logged as disposed");
+
+        // the undo fails too: the error still reaches the caller, so the old household is not disposed
+        threwOut = false;
+        try { HhCleanupCore.HandOver(delegate { }, delegate { }, delegate { return false; }, delegate { throw new Exception("undo"); }); }
+        catch (Exception) { threwOut = true; }
+        Check(threwOut, "failed undo: error passed on");
 
         Town t = new Town();
         HhCleanupCore.Run(new List<Hh> { H("dup", a, a), H("empty") }, null, t);

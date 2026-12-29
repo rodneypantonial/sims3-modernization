@@ -991,9 +991,9 @@ namespace Ts3Fixes
         // members of the smaller one that the larger does not have are cleared and left pointing at a disposed household.
         // The passes also scan with List.Contains, O(H^2 n m). Fix (switch on, HhCleanupCore.cs; Rodney
         // 2026-12-29): a normal household with Sims is never disposed. Duplicate and null entries are removed, a missing
-        // Proxy is made again, a Sim listed in two households stays in one (played first) with no whole-household fold,
-        // and only empty households (and the tourist one without EP1) go. A household that throws is kept. No household
-        // exemption: all households alike. Counters: [2965] cleanups run fixed, [2966] loads with a member in two
+        // Proxy is made again, a Sim listed in two normal households stays in both (only a special or tourist household
+        // gives it up), and only empty households (and the tourist one without EP1) go. A household that throws is kept.
+        // No household exemption: all households alike. Counters: [2965] cleanups run fixed, [2966] loads with a member in two
         // households seen with the switch off, [2967] errors.
         static readonly FieldInfo sHdLotHome = typeof(Household).GetField("mLotHome", kInstAll);
         static readonly FieldInfo sHdNpc = typeof(Household).GetField("sNpcHousehold", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
@@ -1033,7 +1033,7 @@ namespace Ts3Fixes
             void Line(Household h, string what)
             {
                 try { DiagLine("hhcleanup: hh=" + h.HouseholdId + " \"" + h.Name + "\" members=" + h.AllSimDescriptions.Count + ": " + what); }
-                catch (Exception) { try { DiagLine("hhcleanup: hh=" + h.HouseholdId + ": " + what); } catch (Exception) { } }
+                catch (Exception) { try { DiagLine("hhcleanup: hh=" + h.HouseholdId + " (gone): " + what); } catch (Exception) { } }
             }
 
             public void Note(Household h, string what) { Line(h, what); }

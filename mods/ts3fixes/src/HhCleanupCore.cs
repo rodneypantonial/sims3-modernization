@@ -55,6 +55,12 @@ namespace Ts3Fixes
             return bHome && !aHome;
         }
 
+        // A home outside this town lists nothing; one that could not be read counts as listing, so its pointer stays.
+        static bool Lists<H, S>(IHhTown<H, S> town, H home, S s, Dictionary<H, bool> known, Dictionary<H, bool> broken) where H : class where S : class
+        {
+            return home != null && known.ContainsKey(home) && (broken.ContainsKey(home) || town.Members(home).Contains(s));
+        }
+
         // tourist: the household to drop (no World Adventures), else null. True when it was dropped.
         internal static bool Run<H, S>(List<H> all, H tourist, IHhTown<H, S> town) where H : class where S : class
         {
@@ -99,6 +105,8 @@ namespace Ts3Fixes
                 }
                 catch (Exception e) { broken[h] = true; town.Error(h, e); }
             }
+            Dictionary<H, bool> known = new Dictionary<H, bool>();
+            foreach (H h in hh) known[h] = true;
             // one household per Sim: who keeps each. The tourist household never does.
             foreach (H h in hh)
             {
@@ -134,31 +142,30 @@ namespace Ts3Fixes
                         m.RemoveAt(i--);
                         heir[h] = k;
                         Repair(town, ref lines, h, "removed a member also listed in another household, which keeps it");
-                        town.SetHome(s, k);
+                        if (!Lists(town, town.HomeOf(s), s, known, broken)) town.SetHome(s, k);
                     }
                 }
                 catch (Exception e) { broken[h] = true; town.Error(h, e); }
             }
-            // EA's re-home pass: a Sim that points elsewhere
-            Dictionary<H, bool> known = new Dictionary<H, bool>();
-            foreach (H h in hh) known[h] = true;
+            // EA's re-home pass, only for a stray pointer (the home does not list the Sim): the first household recorded
+            // as played that lists the Sim, else the first that lists it
             foreach (H h in hh)
             {
                 if (broken.ContainsKey(h)) continue;
                 try
                 {
                     if (town.Special(h)) continue;
-                    List<S> m = town.Members(h);
-                    for (int i = 0; i < m.Count; )
+                    foreach (S s in town.Members(h))
                     {
-                        S s = m[i];
-                        H other = town.HomeOf(s);
-                        if (other == null || (other != h && (!known.ContainsKey(other) || broken.ContainsKey(other) || other == tourist))) town.SetHome(s, h);
-                        else if (other != h)
+                        if (Lists(town, town.HomeOf(s), s, known, broken)) continue;
+                        H best = h;
+                        foreach (H o in hh)
                         {
-                            if (!town.Members(other).Contains(s)) town.SetHome(s, h);   // never moved out of here
+                            if (broken.ContainsKey(o) || town.Special(o) || !town.Played(o) || !town.Members(o).Contains(s)) continue;
+                            best = o;
+                            break;
                         }
-                        i++;
+                        town.SetHome(s, best);
                     }
                 }
                 catch (Exception e) { broken[h] = true; town.Error(h, e); }
@@ -178,8 +185,8 @@ namespace Ts3Fixes
                     }
                     H k;
                     heir.TryGetValue(h, out k);
+                    town.Dispose(h, k);      // a throw is logged as "kept" only
                     town.Note(h, drop ? "disposed: tourist household without World Adventures" : "disposed: no members");
-                    town.Dispose(h, k);
                     if (drop) dropped = true;
                 }
                 catch (Exception e) { town.Error(h, e); }

@@ -88470,8 +88470,8 @@
   },
   {
     "id": "hhcleanupdup-check",
-    "bug": "Household.Cleanup folds a duplicate household only into a valid one and re-homes its unshared members (household-visible: possibly) (docs/588 B10 §13)",
-    "fix": "ts3fixes Batch588Logic.cs: hhcleanupdup (default off), docs/588 B10 §13",
+    "bug": "Household.Cleanup disposes or folds households with Sims when household data is damaged; fixed: repaired and kept (docs/588 B10 §13)",
+    "fix": "ts3fixes HhCleanupCore.cs: hhcleanupdup (default on), docs/588 B10 §13",
     "save": "any world (pure check)",
     "note": "HhCleanupDupCheck 'run' evaluates the fix's decision with controls (read-only); 'result' shows the counters and members found.",
     "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'.",
