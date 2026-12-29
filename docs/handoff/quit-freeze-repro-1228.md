@@ -1,6 +1,6 @@
 # quit-freeze-repro-1228: what triggers the world-quit freeze (not found)
 
-State 2026-12-29 14:30 PHT: second A/B run done (section "Second A/B run" below): by the plan set before it, the fix is shown to stop the quit freeze. Not ready to hand over yet (list in that section). Older text is from before it.
+State 2026-12-29 14:15 PHT: second A/B run done (section "Second A/B run" below): by the plan set before it, the fix is shown to stop the quit freeze. Not ready to hand over yet (list in that section). Older text is from before it.
 
 Gate slot quitfreeze94 (base 4d036ac19, head 8bd81a3b99): selftest and build+queues PASS, only `docs` failed (design doc, PLAN.md, fix-ledger.jsonl untouched). This commit adds all three.
 Left to do, nothing of it started:
