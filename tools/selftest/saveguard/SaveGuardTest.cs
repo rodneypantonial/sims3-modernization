@@ -1053,7 +1053,7 @@ namespace Ts3Fixes
             CloudedIc.Disk.New(1); Session("town"); CloudedIc.Disk.NoCopy = CloudedIc.Disk.NoRename = true; Rows.Add(10); Def.Add(10); sSgKeepOut.Add(10); DiskSave(CloudedSaveGuardCore.kMove, 1);
             Ok(CloudedIc.Disk.Has(1), "urn rule (e): missing urn and damaged lot, town move, no copy and no rename");
             CloudedIc.Disk.New(1); Session("town"); CloudedIc.Disk.NoCopy = true; DiskSave(CloudedSaveGuardCore.kMove, 1);
-            Ok(CloudedIc.Disk.Has(1) && !CloudedIc.Disk.Files.ContainsKey("town.sims3"), "urn rule: town move, no copy, the old save is renamed");
+            Ok(CloudedIc.Disk.Has(1) && CloudedIc.Disk.Keeps.Count == 1 && !SaveRun.Cur.sSgKeepOld, "urn rule: town move, no copy, the old save is renamed");
             CloudedIc.Disk.New(1); Session("town"); CloudedIc.Disk.Displaced = true; DiskSave("save", 1);
             Ok(CloudedIc.Disk.Has(1), "urn rule (f): save hook displaced");
             CloudedIc.Disk.New(1); Session("town"); DiskSave("save", 1); int n = CloudedIc.Disk.Keeps.Count; DiskSave("save", 1);
