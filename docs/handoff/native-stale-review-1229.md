@@ -11,3 +11,18 @@ Behaviour to know:
 Left: join with the other four save branches, then selftest-all, gate, builds.json. Game run needed: clouding correctness queue (save, load of an older list, recskip short save).
 
 Overlap with `bugfix/native-save-review-1229`: both edit `clouded-test.h`. `bugfix/native-sliced-review-1229` edits `clouded.cpp` and `clouded-test.h` in other hunks.
+
+## Second review round (2026-12-29)
+
+Done, built with `build.cmd out`, full native selftest PASS on the first run (no rerun), `clouded: PASS`:
+
+- Denial clock restarts on every `.retry` / `.older` read (`ClMarkErr`).
+- Mark unreadable for good = taken as there. `.older`: page loads filtered, damaged mark stays. `.retry`: page kept and told (existing "may be missing" notice), never restored, older row loads filtered. ERROR logged. The lot is not held.
+- Stale log no longer says "page kept, not restored" when the row took an older page (log text only, no test).
+- Safety copy once per save and missing set (`RkCopyHolds`); existing copies never deleted.
+
+Left:
+
+- Finding 5: not done. The new tests, and the earlier tests for findings 3 to 8, were not run against reverted code (incl. hold moved before refill / paged, -8 on a busy `.older`, `g_rkSkipped` reset; those three have no dedicated assert that was checked).
+- Join with the other branches, selftest-all, gate, builds.json. Game run: clouding correctness queue (save, load of an older list, recskip short save).
+- Expected conflicts: `clouded-test.h` (both other review branches), `clouded.cpp` (one stub line `RkCopied`), `savewrite.cpp` (two lines, forward decl and `RkCopied()` call).

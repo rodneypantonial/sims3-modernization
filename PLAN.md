@@ -1462,6 +1462,10 @@ Merged into `merge/clouding-release-1228` after set `clouding-release-1228`, so 
 
 Next: build registration, repin of `resort-staff-1228-ea.json`, rule review, push, big gate.
 
+## Lane native-stale-review-1229 (2026-12-29): stale-list and save-check review fixes, built, not merged, not run in game
+
+Stale-list load and record-skip save check (`docs/handoff/native-stale-review-1229.md`). Second review: the 30 s denial clock restarts on every good read [verified, selftest]; a mark unreadable for good is taken as there (page kept, loaded filtered, damaged mark stays) [verified, selftest; that the filtered load loses nothing is inferred]; a save with records missing makes one full copy per save and missing set, not one per save [verified, selftest]. Needs the clouding correctness queue (save, load of an older list, recskip short save).
+
 ## Lane trip-hold-port-1228 (2026-12-28): trips with clouded lots always go through, built, not run
 
 NRaas Traveler trips page clouded lots in too; warnings only, no refusal (docs/1001 section 11). A town move is never cancelled either: it waits for another save, then goes on unsaved with a notice (11.1). Builds `ts3fixes.package.trip-hold-port-1228[-ea169]`, queue `trip-hold-port-1228` (unpinned asi, ini, agent). 2026-12-28: selftests and both builds pass on the review fixes; newer builds `-1228b[-ea169]`, repin the queue before a run. Next: pin and run; a Traveler trip job is missing.
