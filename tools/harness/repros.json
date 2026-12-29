@@ -45965,7 +45965,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 400
         },
         "note": "the opt-in compaction saves, unloads and reloads at once (no offer): no agent reply until the world is back, so the time call itself may fail (optional) and the until poll waits; the refused-state counters show in the compaction_ step below",
         "optional": true
@@ -45982,7 +45983,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 600
         },
         "note": "save + unload + load + restore done"
       },
@@ -46001,7 +46003,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 240
         },
         "note": "back in live mode on the compacted file"
       },
@@ -46036,7 +46039,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 400
         },
         "note": "Save over the current file"
       },
@@ -46482,7 +46486,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 400
         },
         "note": "the opt-in compaction saves, unloads and reloads at once (no offer): no agent reply until the world is back, so the time call itself may fail (optional) and the until poll waits; the refused-state counters show in the compaction_ step below",
         "optional": true
@@ -46499,7 +46504,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 600
         },
         "note": "save + unload + load + restore done"
       },
@@ -46518,7 +46524,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 240
         },
         "note": "back in live mode on the compacted file"
       },
@@ -46553,7 +46560,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 400
         },
         "note": "Save over the current file"
       },
@@ -503607,6 +503615,421 @@
     }
   },
   {
+    "id": "bp-reload-world-1229",
+    "bug": "docs/204 §12: after a travel save the in-world reload opens the holiday world",
+    "fix": "harness load_save reload goes through the main menu (repro-loop.ts menuReload)",
+    "save": "Baseline-BP-Spring",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
+        "note": "home world before the trip"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household"
+        },
+        "waitS": 2,
+        "note": "a tired Sim drops the queued trip"
+      },
+      {
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "world quit + load: every table reset"
+      },
+      {
+        "cmd": "travel_home",
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "back to Bridgeport: tables as after the first load, not the sum"
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
+        "note": "home again"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-ReloadWorld1229"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "a scratch save, never the baseline"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-ReloadWorld1229.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-ReloadWorld1229.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
+        "note": "the reload opened the home world"
+      }
+    ],
+    "expect": "log line 'load_save reload: route main menu, leaving to the main menu first'; all three travel_state checks Bridgeport and away false"
+  },
+  {
+    "id": "bp-reload-world-inworld-1229",
+    "bug": "control for bp-reload-world-1229: the same trip and save, then EA's in-world reload; PASS = the fault shows (holiday world opens)",
+    "fix": "none (control arm)",
+    "save": "Baseline-BP-Spring",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
+        "note": "home world before the trip"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household"
+        },
+        "waitS": 2,
+        "note": "a tired Sim drops the queued trip"
+      },
+      {
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "world quit + load: every table reset"
+      },
+      {
+        "cmd": "travel_home",
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "back to Bridgeport: tables as after the first load, not the sum"
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
+        "note": "home again"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-ReloadWorld1229"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "a scratch save, never the baseline"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-ReloadWorld1229.sims3",
+          "reload": true,
+          "inWorld": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "\"world_file\":\"[^\"]*France",
+        "note": "the in-world reload opened the holiday world (the fault)"
+      }
+    ],
+    "expect": "travel_state after the in-world reload names France; a Bridgeport answer = fault not reproduced"
+  },
+  {
+    "id": "bp-reload-world-compaction-1229",
+    "bug": "docs/204 §12: Compaction after a trip and a save at home must reload through the main menu and open the home world",
+    "fix": "ts3fixes Compaction.cs: reload only through the main menu",
+    "save": "Baseline-BP-Spring",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
+        "note": "home world before the trip"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household"
+        },
+        "waitS": 2,
+        "note": "a tired Sim drops the queued trip"
+      },
+      {
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "world quit + load: every table reset"
+      },
+      {
+        "cmd": "travel_home",
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "back to Bridgeport: tables as after the first load, not the sum"
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
+        "note": "home again"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "note": "welcome dialogs after a world load would block the save"
+      },
+      {
+        "cmd": "time",
+        "waitS": 75,
+        "note": "the welcome dialog has come and gone"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-Compaction1229"
+        },
+        "waitS": 15,
+        "note": "a scratch save at home; ThresholdMB 4000 makes it compact at once"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "patches",
+          "show": "compaction_",
+          "all": [
+            {
+              "path": "compaction_restored",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 600,
+          "sameMaxS": 450
+        },
+        "note": "save + main menu + load + restore; no menu = FAIL after maxS",
+        "optional": true
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-Compaction1229.sims3"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        },
+        "note": "back in live mode on the compacted file"
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
+        "note": "the compaction reload opened the home world"
+      }
+    ],
+    "expect": "log 'compaction: begin #1 (main menu route)', done #1, restored; travel_state after it names Bridgeport"
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
@@ -506791,420 +507214,5 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
-  },
-  {
-    "id": "bp-reload-world-1229",
-    "bug": "docs/204 §12: after a travel save the in-world reload opens the holiday world",
-    "fix": "harness load_save reload goes through the main menu (repro-loop.ts menuReload)",
-    "save": "Baseline-BP-Spring",
-    "steps": [
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "ultra"
-        },
-        "waitS": 2
-      },
-      {
-        "cmd": "travel_state",
-        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
-        "note": "home world before the trip"
-      },
-      {
-        "cmd": "set_motive",
-        "args": {
-          "sim": "household"
-        },
-        "waitS": 2,
-        "note": "a tired Sim drops the queued trip"
-      },
-      {
-        "cmd": "travel_vacation",
-        "args": {
-          "world": "france",
-          "days": 2
-        },
-        "waitS": 5,
-        "until": {
-          "cmd": "travel_state",
-          "all": [
-            {
-              "path": "on_vacation",
-              "equals": true
-            },
-            {
-              "path": "in_travel",
-              "equals": false
-            },
-            {
-              "path": "household"
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "world quit + load: every table reset"
-      },
-      {
-        "cmd": "travel_home",
-        "waitS": 5,
-        "until": {
-          "cmd": "travel_state",
-          "all": [
-            {
-              "path": "on_vacation",
-              "equals": false
-            },
-            {
-              "path": "in_travel",
-              "equals": false
-            },
-            {
-              "path": "household"
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "back to Bridgeport: tables as after the first load, not the sum"
-      },
-      {
-        "cmd": "travel_state",
-        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
-        "note": "home again"
-      },
-      {
-        "cmd": "save_game",
-        "args": {
-          "name": "Repro-ReloadWorld1229"
-        },
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "save_in_progress",
-              "equals": false
-            }
-          ],
-          "everyS": 2,
-          "maxS": 180
-        },
-        "note": "a scratch save, never the baseline"
-      },
-      {
-        "cmd": "load_save",
-        "args": {
-          "file": "Repro-ReloadWorld1229.sims3",
-          "reload": true
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": true
-            },
-            {
-              "path": "load_file",
-              "equals": "Repro-ReloadWorld1229.sims3"
-            },
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 600
-        }
-      },
-      {
-        "cmd": "travel_state",
-        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
-        "note": "the reload opened the home world"
-      }
-    ],
-    "expect": "log line 'load_save reload: route main menu, leaving to the main menu first'; all three travel_state checks Bridgeport and away false"
-  },
-  {
-    "id": "bp-reload-world-inworld-1229",
-    "bug": "control for bp-reload-world-1229: the same trip and save, then EA's in-world reload; PASS = the fault shows (holiday world opens)",
-    "fix": "none (control arm)",
-    "save": "Baseline-BP-Spring",
-    "steps": [
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "ultra"
-        },
-        "waitS": 2
-      },
-      {
-        "cmd": "travel_state",
-        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
-        "note": "home world before the trip"
-      },
-      {
-        "cmd": "set_motive",
-        "args": {
-          "sim": "household"
-        },
-        "waitS": 2,
-        "note": "a tired Sim drops the queued trip"
-      },
-      {
-        "cmd": "travel_vacation",
-        "args": {
-          "world": "france",
-          "days": 2
-        },
-        "waitS": 5,
-        "until": {
-          "cmd": "travel_state",
-          "all": [
-            {
-              "path": "on_vacation",
-              "equals": true
-            },
-            {
-              "path": "in_travel",
-              "equals": false
-            },
-            {
-              "path": "household"
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "world quit + load: every table reset"
-      },
-      {
-        "cmd": "travel_home",
-        "waitS": 5,
-        "until": {
-          "cmd": "travel_state",
-          "all": [
-            {
-              "path": "on_vacation",
-              "equals": false
-            },
-            {
-              "path": "in_travel",
-              "equals": false
-            },
-            {
-              "path": "household"
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "back to Bridgeport: tables as after the first load, not the sum"
-      },
-      {
-        "cmd": "travel_state",
-        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
-        "note": "home again"
-      },
-      {
-        "cmd": "save_game",
-        "args": {
-          "name": "Repro-ReloadWorld1229"
-        },
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "save_in_progress",
-              "equals": false
-            }
-          ],
-          "everyS": 2,
-          "maxS": 180
-        },
-        "note": "a scratch save, never the baseline"
-      },
-      {
-        "cmd": "load_save",
-        "args": {
-          "file": "Repro-ReloadWorld1229.sims3",
-          "reload": true,
-          "inWorld": true
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": true
-            },
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 600
-        }
-      },
-      {
-        "cmd": "travel_state",
-        "mustMatch": "\"world_file\":\"[^\"]*France",
-        "note": "the in-world reload opened the holiday world (the fault)"
-      }
-    ],
-    "expect": "travel_state after the in-world reload names France; a Bridgeport answer = fault not reproduced"
-  },
-  {
-    "id": "bp-reload-world-compaction-1229",
-    "bug": "docs/204 §12: Compaction after a trip and a save at home must reload through the main menu and open the home world",
-    "fix": "ts3fixes Compaction.cs: reload only through the main menu",
-    "save": "Baseline-BP-Spring",
-    "steps": [
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "ultra"
-        },
-        "waitS": 2
-      },
-      {
-        "cmd": "travel_state",
-        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
-        "note": "home world before the trip"
-      },
-      {
-        "cmd": "set_motive",
-        "args": {
-          "sim": "household"
-        },
-        "waitS": 2,
-        "note": "a tired Sim drops the queued trip"
-      },
-      {
-        "cmd": "travel_vacation",
-        "args": {
-          "world": "france",
-          "days": 2
-        },
-        "waitS": 5,
-        "until": {
-          "cmd": "travel_state",
-          "all": [
-            {
-              "path": "on_vacation",
-              "equals": true
-            },
-            {
-              "path": "in_travel",
-              "equals": false
-            },
-            {
-              "path": "household"
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "world quit + load: every table reset"
-      },
-      {
-        "cmd": "travel_home",
-        "waitS": 5,
-        "until": {
-          "cmd": "travel_state",
-          "all": [
-            {
-              "path": "on_vacation",
-              "equals": false
-            },
-            {
-              "path": "in_travel",
-              "equals": false
-            },
-            {
-              "path": "household"
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "back to Bridgeport: tables as after the first load, not the sum"
-      },
-      {
-        "cmd": "travel_state",
-        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
-        "note": "home again"
-      },
-      {
-        "cmd": "autopilot",
-        "args": {
-          "enabled": true,
-          "speed": "ultra",
-          "dialogs": true
-        },
-        "note": "welcome dialogs after a world load would block the save"
-      },
-      {
-        "cmd": "time",
-        "waitS": 75,
-        "note": "the welcome dialog has come and gone"
-      },
-      {
-        "cmd": "save_game",
-        "args": {
-          "name": "Repro-Compaction1229"
-        },
-        "waitS": 15,
-        "note": "a scratch save at home; ThresholdMB 4000 makes it compact at once"
-      },
-      {
-        "cmd": "time",
-        "until": {
-          "cmd": "patches",
-          "show": "compaction_",
-          "all": [
-            {
-              "path": "compaction_restored",
-              "atLeast": 1
-            }
-          ],
-          "everyS": 10,
-          "maxS": 600,
-          "sameMaxS": 450
-        },
-        "note": "save + main menu + load + restore; no menu = FAIL after maxS",
-        "optional": true
-      },
-      {
-        "cmd": "time",
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            },
-            {
-              "path": "load_file",
-              "equals": "Repro-Compaction1229.sims3"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 60
-        },
-        "note": "back in live mode on the compacted file"
-      },
-      {
-        "cmd": "travel_state",
-        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
-        "note": "the compaction reload opened the home world"
-      }
-    ],
-    "expect": "log 'compaction: begin #1 (main menu route)', done #1, restored; travel_state after it names Bridgeport"
   }
 ]
