@@ -73,6 +73,24 @@ def window_back_wanted(elapsed, at_bottom, foreground):
 
 
 
+def top_right(monitors, width):
+    """(x, y) putting a window of this width at the top right of the first 4K monitor in (left, top, right, bottom) rects,
+    None when there is none (Rodney 2026-12-28: the default place for test runs)."""
+    return next(((r - width, t) for l, t, r, b in monitors if r - l >= 3840 and b - t >= 2160), None)
+
+
+def monitor_rects():
+    import ctypes
+    from ctypes import wintypes
+    out = []
+    def cb(_m, _dc, r, _l):
+        out.append((r[0].left, r[0].top, r[0].right, r[0].bottom))
+        return True
+    proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HANDLE, wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.LPARAM)
+    ctypes.windll.user32.EnumDisplayMonitors(None, None, proc(cb), 0)
+    return out
+
+
 CRT_WAIT_S = float(os.environ.get('TS3_CRT_WAIT_S', '10'))
 
 
@@ -551,9 +569,12 @@ class Probe:
     def keep_window_place(self):
         """Records where Rodney puts the game window (probe-out/window.json) whenever he moves it, and moves a newly started
         game window there once, without focusing it (Rodney 2026-10-16 evening: runs go unattended; still never focus).
+        With a 4K monitor attached a new window goes to its top right instead (Rodney 2026-12-28); the saved place is the fallback.
         Also logs every minimize and restore (a minimized window pauses the sim clock, docs/85 §3)."""
         import ctypes
+        from ctypes import wintypes
         u = ctypes.windll.user32
+        u.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))  # this thread only: physical pixels on scaled monitors
         place = ROOT / 'probe-out' / 'window.json'
         saved = json.loads(place.read_text()) if place.exists() else None
         game_window = self.game_window
@@ -579,12 +600,16 @@ class Probe:
                 _, h, x, y, _ = w
                 if first is None:
                     first, t0 = (x, y), time.time()
-                    print(f'[ts3probe] game window at {first}; saved place {saved}', flush=True)
-                    if saved and first != (saved['x'], saved['y']):
+                    r = wintypes.RECT()
+                    u.GetWindowRect(h, ctypes.byref(r))
+                    corner = top_right(monitor_rects(), r.right - r.left)
+                    target = corner or (saved and (saved['x'], saved['y']))
+                    print(f'[ts3probe] game window at {first}; 4K top right {corner}; saved place {saved}', flush=True)
+                    if target and first != target:
                         # SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE: position only, no focus, no z-order change
-                        if u.SetWindowPos(h, None, saved['x'], saved['y'], 0, 0, 0x0001 | 0x0004 | 0x0010):
-                            first = (saved['x'], saved['y'])
-                            print(f'[ts3probe] moved game window to saved place {saved}', flush=True)
+                        if u.SetWindowPos(h, None, target[0], target[1], 0, 0, 0x0001 | 0x0004 | 0x0010):
+                            first = target
+                            print(f'[ts3probe] moved game window to {target}', flush=True)
                 if (x, y) != first and (not saved or (x, y) != (saved['x'], saved['y'])):
                     saved = {'x': x, 'y': y}  # moved by Rodney: remember it
                     place.parent.mkdir(exist_ok=True)
@@ -1009,6 +1034,8 @@ def main():
         assert not any(STATE_CMD.match(c) for c in ('auto_dialog', 'autopilot', 'time', 'game_state', 'pending_dialogs', 'do_interaction'))
         assert [console_holder(*a) for a in ((2, 2), (2, 1), (2, 0xFFFFFFFF))] == ['our session', 'another user', 'nobody']
         assert [session_verdict(*a) for a in ((2, 1, 'Disconnected'), (1, 1, 'Active'), (1, 1, 'Active'), (2, 1, 'Active'), (2, 1, 'Idle'))] == [NO_DISPLAY, None, None, None, NO_DISPLAY]
+        assert top_right([(-1080, 240, 0, 2160), (0, 0, 3840, 2160)], 1930) == (1910, 0)
+        assert top_right([(0, 0, 2560, 1440)], 1930) is None  # no 4K: saved place
         assert [window_back_wanted(*a) for a in ((0.1, False, True), (30, False, True), (30, False, False), (30, True, False), (181, False, False), (20, False, True))] == [True, False, True, False, False, True]
         assert check_session()[0].startswith('console session state:')
         # -worldFile as Apex's launcher writes it (installer Launch.Args) and the Steam URL as its restart host does (restart_host_test.cpp)

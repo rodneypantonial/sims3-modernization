@@ -23,7 +23,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { QUEUE_DIR, readOwners } from './hold.ts';
 import { readUsageFile, usageCap } from '../usage-latest.ts';
 import { makeSig, type FailSig } from './skip-fixed.ts';
@@ -69,6 +69,9 @@ const loadState = (pdir: string): PState => { try { return JSON.parse(readFileSy
 const saveState = (pdir: string, s: PState) => { mkdirSync(pdir, { recursive: true }); writeFileSync(join(pdir, 'state.json'), JSON.stringify(s, null, 1)); };
 const lineState = (s: PState, key: string) => (s.lines[key] ??= { fails: {}, blocked: {} });
 
+// a line's queue is relative to its worktree (git paths, join): a chain spec may give it as a full path
+const relQueue = (cwd: string, queue: string) => relative(cwd, resolve(cwd, queue)).replace(/\\/g, '/');
+
 // waiting queues of live chains; a line sharing a worktree with a running queue, or living in the main checkout, is never touched
 export function listLines(queueDir: string, mainRoot: string, isAlive = alive, owners = readOwners(queueDir)): { lines: Line[]; skipped: string[]; running: Set<string> } {
   const lines = new Map<string, Line>(), running = new Set<string>(), skipped: string[] = [];
@@ -78,10 +81,10 @@ export function listLines(queueDir: string, mainRoot: string, isAlive = alive, o
   for (const [pid, owner] of owners) if (isAlive(pid)) running.add(resolve(owner).toLowerCase()); // queue.ts outside any chain too
   for (const s of states) for (const q of s.queues) {
     if (q.status !== 'wait') continue;
-    const cwd = resolve(q.cwd), name = basename(q.queue).replace(/\.json$/i, ''), key = `${cwd}|${q.queue}`;
+    const cwd = resolve(q.cwd), queue = relQueue(cwd, q.queue), name = basename(queue).replace(/\.json$/i, ''), key = `${cwd}|${queue}`;
     if (cwd.toLowerCase() === resolve(mainRoot).toLowerCase()) { skipped.push(`${name}: runs from the main checkout (propagate by hand)`); continue; }
     if (running.has(cwd.toLowerCase())) { skipped.push(`${name}: a queue runs in ${cwd} now`); continue; }
-    lines.set(key, { key, name, cwd, queue: q.queue, spec: q.spec, chain: s.name });
+    lines.set(key, { key, name, cwd, queue, spec: q.spec, chain: s.name });
   }
   return { lines: [...lines.values()], skipped, running };
 }
@@ -90,7 +93,7 @@ export function listLines(queueDir: string, mainRoot: string, isAlive = alive, o
 export function standaloneLine(spec: string, mainRoot: string, running: Set<string>): Line | string {
   const m = /^(.+):([^:]+\.json)$/i.exec(spec);
   if (!m) return 'not a <worktree>:<queue.json> spec';
-  const cwd = resolve(m[1]), queue = m[2], name = basename(queue).replace(/\.json$/i, '');
+  const cwd = resolve(m[1]), queue = relQueue(cwd, m[2]), name = basename(queue).replace(/\.json$/i, '');
   if (cwd.toLowerCase() === resolve(mainRoot).toLowerCase()) return `${name}: runs from the main checkout (propagate by hand)`;
   if (running.has(cwd.toLowerCase())) return `${name}: a queue runs in ${cwd} now`;
   if (!existsSync(join(cwd, queue))) return `${name}: no ${queue} in ${cwd}`;
@@ -665,6 +668,8 @@ function selfTest() {
     const ls = listLines(qd, main, pid => pid !== 4);
     assert.deepEqual(ls.lines.map(x => x.name), ['b-wait']); assert.equal(ls.skipped.length, 2, ls.skipped.join(' | '));
     assert.ok(ls.skipped.some(x => /a queue runs in/.test(x)) && ls.skipped.some(x => /main checkout/.test(x)));
+    ch('f', 6, [[join(d, 'F'), 'wait']]); { const p = join(qd, 'chain-f.json'), s = JSON.parse(readFileSync(p, 'utf8')); s.queues[0].queue = join(d, 'F', 'q', 'f.json'); writeFileSync(p, JSON.stringify(s)); }
+    assert.equal(listLines(qd, main, pid => pid === 6).lines[0].queue, 'q/f.json', 'full queue path: relative, not joined twice onto the worktree');
     // --line of a stopped / never-armed chain: taken by spec; refused while a queue.ts (chain or owner registry) runs there
     mkdirSync(join(d, 'S', 'q'), { recursive: true }); writeFileSync(join(d, 'S', 'q', 's.json'), '{}');
     const sl = standaloneLine(`${join(d, 'S')}:q/s.json`, main, listLines(qd, main, pid => pid !== 4, new Map()).running);

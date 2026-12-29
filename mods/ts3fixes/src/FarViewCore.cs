@@ -45,12 +45,12 @@ namespace Ts3Fixes
         // a place (lot centre, road point) within 80 m of the view centre
         public static bool Near(int dxCm, int dzCm) { return (long)dxCm * dxCm + (long)dzCm * dzCm <= (long)kPlaceCm * kPlaceCm; }
 
-        // road probes [guess: no EA road query in the repo]: the view centre and two rings (30 m, 60 m) of 8 points; probe i -> offset cm
-        public const int kRoadProbes = 17;
+        // road probes: the view centre and 8 rings of 16 points (8 to 64 m); probe i -> offset cm
+        public const int kRoadProbes = 129;
         public static void Probe(int i, out int dxCm, out int dzCm)
         {
             if (i <= 0) { dxCm = 0; dzCm = 0; return; }
-            double a = (i - 1) % 8 * Math.PI / 4, r = (i <= 8 ? 3000 : 6000);
+            double a = (i - 1) % 16 * Math.PI / 8, r = ((i - 1) / 16 + 1) * 800;   // rings 8 m apart to 64 m: a road is about that wide [inferred]
             dxCm = (int)Math.Round(Math.Cos(a) * r); dzCm = (int)Math.Round(Math.Sin(a) * r);
         }
 

@@ -2074,6 +2074,7 @@ if (values['self-check']) {
       assert.equal(why, ': agentPackage pin 878787878787, but the ts3agent.package to run is fefefefefefe (refused before touching the game)', 'pinWhy on real uncaught output, not the source line');
       assert.equal(pinWhy(uncaught(`throw new Error('no agentPackage pin here')`)), '', 'another uncaught error is not a pin refusal');
       for (const l of [false, true]) assert.ok(harnessSetupError(`reload: cycle.ts --restart exit 1${why}`, l), 'pin refusal = VOID + stop, also at a reload'); }
+    assert.ok(closeGame.toString().includes('jobGuard = null'), 'a deliberate close drops the fail-fast guard: a restart over 60 s was killed as "probe server exited"');
     { // heal: build/ created, dangling link relinked, real dir / foreign link refused
       const ex = new Set(['/main/game-copy', '/main/game-copy/ts3native.asi.ok', '/main/wt/game-copy', '/main/wt/game-copy/ts3native.asi.ok']), dirs: string[] = [], logs: string[] = [];
       const h = (kind: 'none' | 'link' | 'other', real = '/main/game-copy') => ({ ...o('/main/wt', ex), kind: () => kind, real: (p: string) => norm(p) === '/main/game-copy' ? '/main/game-copy' : real, unlink: () => {}, mkdir: (p: string) => { dirs.push(norm(p)); }, log: (m: string) => logs.push(m) });
@@ -3557,7 +3558,7 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     assert.match(code, /\nconst pinsOptional = !!values\['dry-run'\] && !!values\['no-preflight'\];/, 'pins optional only for --dry-run --no-preflight');
     assert.match(code, /if \(!pinsOptional\) process\.exit\(2\); \}/, 'missing pins refuse the queue unless waived');
     // the dry-run's test-audit pass gets the --only/--from slice and its exit 2 stays exit 2 unless TS3_AUDIT_EXIT=0
-    assert.match(code, /\[H\('test-audit\.ts'\), '--at', 'write', resolve\(file\) \+ \(values\.only \|\| values\.from \? `\?\$\{\[values\.only && `--only=\$\{values\.only\}`, values\.from && `--from=\$\{values\.from\}`\]\.filter\(Boolean\)\.join\('&'\)\}` : ''\)\]/, 'dry-run audit sees the --only/--from slice');
+    assert.match(code, /\[H\('test-audit\.ts'\), '--at', 'write', \.\.\.\(process\.env\.TS3_AUDIT_BASE \? \['--base', process\.env\.TS3_AUDIT_BASE\] : \[\]\), resolve\(file\) \+ \(values\.only \|\| values\.from \? `\?\$\{\[values\.only && `--only=\$\{values\.only\}`, values\.from && `--from=\$\{values\.from\}`\]\.filter\(Boolean\)\.join\('&'\)\}` : ''\)\]/, 'dry-run audit sees the --only/--from slice');
     assert.match(code, /\n\s*process\.exit\(audit\.status === 2 && process\.env\.TS3_AUDIT_EXIT !== '0' \? 2 : 0\);/, 'audit failure exits 2 unless TS3_AUDIT_EXIT=0');
     // the job's and each window's events line go through eventsLine with hollowWhy; logForbid keeps its own FAIL line
     assert.match(code, /\n\s*row\.verdict\.push\(eventsLine\(fails, fails\.length \? hollowWhy\(row\.verdict, row\.repros\) : ''\)\);[^\n]*\n\s*if \(fails\.length\) row\.pass = false;/, 'job events line: eventsLine + hollowWhy, row not passed');
@@ -4044,7 +4045,7 @@ if (values['dry-run']) {
   console.log(`backup: node tools/harness/backup-docs.ts${backupFull ? ' --full' : ''} --tag ${queueName} at the start (skipped when identical); end: cleanup.ts saves --apply --harness-only, backups --apply`);
   // test-audit.ts (docs/1011 §3.2): queue-write rules; a V line fails the dry-run (exit 2) unless TS3_AUDIT_EXIT=0 (repin.ts checks its
   // own rewrite, queue-wiring-selftest checks wiring: both print the lines but do not fail on rules about other keys)
-  const audit = spawnSync(process.execPath, [H('test-audit.ts'), '--at', 'write', resolve(file) + (values.only || values.from ? `?${[values.only && `--only=${values.only}`, values.from && `--from=${values.from}`].filter(Boolean).join('&')}` : '')], { stdio: 'inherit', windowsHide: true, timeout: 300000 });
+  const audit = spawnSync(process.execPath, [H('test-audit.ts'), '--at', 'write', ...(process.env.TS3_AUDIT_BASE ? ['--base', process.env.TS3_AUDIT_BASE] : []), resolve(file) + (values.only || values.from ? `?${[values.only && `--only=${values.only}`, values.from && `--from=${values.from}`].filter(Boolean).join('&')}` : '')], { stdio: 'inherit', windowsHide: true, timeout: 300000 });
   process.exit(audit.status === 2 && process.env.TS3_AUDIT_EXIT !== '0' ? 2 : 0);
 }
 
@@ -4258,6 +4259,8 @@ const noGameDeadline = (deadline: number) => Math.min(deadline, Date.now() + 15 
 const node = (args: string[], logFile: string, deadline: number, onLine?: (l: string) => void, plannedEnd = false) => run(process.execPath, args, logFile, deadline, onLine, plannedEnd);
 
 async function closeGame(probePid?: number) {
+  // the game and probe go away on purpose: a guard still watching them fail-fasts the restart after 60 s (2026-12-25 bp/ip reload, cycle.ts --restart took 66 s); startProbe re-arms it
+  jobGuard = null;
   await get('detach', 10000); // detach first: killing a host mid-call can take the game down
   killTree(probePid);
   // the kill is retried every 10 s: one kill did not take (2026-11-17), the game ran on for 2 min with the asi locked,

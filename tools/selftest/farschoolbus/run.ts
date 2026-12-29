@@ -80,4 +80,5 @@ assert.ok(!known.includes('IsPlayerSim') && known.includes('Sim.ActiveActor') &&
 assert.ok(empty.indexOf('if (FsbHeld(r, car)) return false;') > 0 && empty.indexOf('if (FsbHeld(r, car)) return false;') < empty.indexOf('SB.EmptyPass('), 'nobody is moved while one is aboard');
 assert.ok(drop.indexOf('if (car != null && FsbHeld(r, car)) return false;') > 0 && drop.indexOf('if (car != null && FsbHeld(r, car)) return false;') < drop.indexOf('car.Destroy();'), 'boarded between the check and the drop: still kept');
 assert.equal(bus.split('FsbDropObjects(').length - 1, 2, 'one caller: FsbDrop');
+assert.ok(drop.includes('catch (Exception) { sFsb.K[SB.Errors]++; return false; } // unreadable: not destroyed FsbDriverGone(drv);'), 'an unreadable bus is not destroyed');
 console.log('farschoolbus: source pins ok');
