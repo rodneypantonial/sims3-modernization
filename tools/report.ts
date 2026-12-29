@@ -59,7 +59,7 @@ async function selfCheck(): Promise<void> {
   const big = 'x'.repeat(2000)
   const kids = Array.from({ length: 12 }, (_, k) => new Promise<number>(done => {
     const code = `import('${import.meta.url}').then(async m => { for (let i = 0; i < 25; i++) m.append(process.env.F, m.build({ task: 'k${k} ' + i, status: 'ok', result: '${big}', next: '${big}', decisions: '' }, 'agent${k}', Date.now())) })` // selftest-slow-ok: stamps a record, nothing is timed
-    spawn(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, F: file }, stdio: 'inherit' }).on('exit', c => done(c ?? 1))
+    spawn(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, F: file }, stdio: 'inherit', windowsHide: true }).on('exit', c => done(c ?? 1))
   }))
   assert((await Promise.all(kids)).every(c => c === 0), 'parallel writers exit 0')
   const lines = readFileSync(file, 'utf8').split('\n').filter(Boolean)
@@ -70,7 +70,7 @@ async function selfCheck(): Promise<void> {
   assert(build({ status: 'fail' }, 'a', 1).urgent === 'fail' && build({ status: 'ok', decisions: 'merge now?' }, 'a', 1).urgent === 'question', 'urgent: failure and open decision')
   assert(build({ status: 'ok', decisions: 'none' }, 'a', 1).urgent === '' && build({ status: 'ok', urgent: 'slot' }, 'a', 1).urgent === 'slot', 'urgent: none, and a free slot')
   const f2 = join(dir, 'reports', 's2.jsonl')
-  const add = (...a: string[]) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'add', '--task', 't', ...a], { encoding: 'utf8' })
+  const add = (...a: string[]) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'add', '--task', 't', ...a], { encoding: 'utf8', windowsHide: true })
   const long = `line one\n${'finding '.repeat(200)}\nthe very last finding`
   const out = add('--status', 'ok', '--result', long, '--file', f2, '--agent', 'a1')
   const r2 = JSON.parse(readFileSync(f2, 'utf8')) as Report
