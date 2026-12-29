@@ -967,7 +967,7 @@ namespace Ts3Agent
                         {
                             Household h = s.Household;
                             if (h == null || h == sQuitActive || s.IsSelectable) continue;
-                            DiagLine("quit_game reset_sim: done " + s.AttemptToPutInSafeLocation(false));
+                            DiagLine("quit_game reset_sim: done " + s.AttemptToPutInSafeLocation(false) + " id " + (s.SimDescription == null ? 0UL : s.SimDescription.SimDescriptionId));
                             break;
                         }
                 }

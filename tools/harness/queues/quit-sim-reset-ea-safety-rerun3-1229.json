@@ -327,6 +327,8 @@
           "2",
           "--save-name",
           "QsrQuit1229Onc",
+          "--record",
+          "probe-out/quit-sim-reset/onc-census.json",
           "--exit-s",
           "300",
           "--patches",
@@ -394,6 +396,8 @@
           "1",
           "--save-name",
           "QsrQuit1229Load",
+          "--expect",
+          "probe-out/quit-sim-reset/onc-census.json",
           "--exit-s",
           "300"
         ]
