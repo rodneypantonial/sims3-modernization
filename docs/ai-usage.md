@@ -3087,3 +3087,12 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-29 | 16:54 | 5h 29%, 7d 76% | G | quit-sim-reset-savequit-on-ea-rerun1 | |
 | 2026-12-29 | 17:00 | 5h -, 7d 70% | G | quit-sim-reset-savequit-load-ea | |
 | 2026-12-29 | 17:08 | 5h 0%, 7d 76% | G | quit-sim-reset-travel-ea-rerun1 | |
+| 2026-12-29 | 22:57 | 5h 7%, 7d 81% | G | quit-sim-reset-savequit-off-ea-rerun3 | |
+| 2026-12-29 | 23:04 | 5h 8%, 7d 81% | G | quit-sim-reset-savequit-on-ea-rerun3 | |
+| 2026-12-29 | 23:09 | 5h 8%, 7d 81% | G | quit-sim-reset-savequit-load-ea | |
+| 2026-12-29 | 23:18 | 5h 9%, 7d 81% | G | quit-sim-reset-travel-ea-rerun3 | |
+| 2026-12-29 | 23:34 | 5h 11%, 7d 81% | G | quit-reload-join-world | |
+| 2026-12-29 | 23:46 | 5h 12%, 7d 82% | G | quit-reload-join-world-inworld | |
+| 2026-12-30 | 00:01 | 5h 13%, 7d 82% | G | quit-reload-join-world-compaction | |
+| 2026-12-30 | 01:05 | 5h 20%, 7d 83% | G | quit-reload-join-world | |
+| 2026-12-30 | 01:25 | 5h 22%, 7d 83% | G | quit-reload-join-world-compaction | |
