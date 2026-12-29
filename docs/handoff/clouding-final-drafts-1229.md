@@ -33,3 +33,8 @@ Open self-check failures after the merge (fix before the gate):
 - Merge commit a9aa2fc85e; 243bd4e2b7 then sets `quitsimreset` ON (the lane head had the tuning False). Queue pins above are still unfilled.
 - `quitsimreset` on Steam 1.67: NOT RUN.
 - Still owed: one household-cleanup load job in game on the final build (19004f0f23 changed the load path).
+
+### Left after that merge
+- NOT RUN: source mutants of `tools/selftest/hookbodies/run.ts`, `tools/selftest/oldframes/run.ts`, `tools/old-frames.ts`, `tools/waiting-hook-locals.ts`, `tools/waiting-hook-sleep.ts` (`node tools/harness/run-mutants.ts <file>`).
+- `tools/harness/fix-repro-check.ts` FAILED (2), fix before the gate: `cloudedrecloudfarroute` is exempt but covered by `recloud-walk-stale-forced-fix-sv` (drop the exemption); `clouded-save-refused-sv` log_match example does not match its own pattern. Both repro rows are the same as at 49f7bceb36.
+- `ts3native` selftest: run 1 failed one timing assert (`p5b-test.h:471`) with a game chain running; run 2 ok.
