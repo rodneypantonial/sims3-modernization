@@ -406,10 +406,11 @@ namespace Ts3Fixes
         }
 
         // a hung save whose claim was dropped writes no file any more: the worker writes the game under a new name.
-        // Not when this task listed it already, nor when the trip recheck owes it
-        static void SbLateRetry(bool travel, string kind, string asked, bool off0)
+        // Not when this task listed it already. With saving off by now (a trip came during the hung write) it waits in the list
+        // mutant: ["a late save that fails into a trip is silent", "|| sSbRelisted == Simulator.CurrentTask.Value) return;\n            SbBusyTell", "|| sSbRelisted == Simulator.CurrentTask.Value || SbSaveOff()) return;\n            SbBusyTell"]
+        static void SbLateRetry(bool travel, string kind, string asked)
         {
-            if (!SbLate() || CloudedSaveGuardCore.Ignored(travel, kind) || sSbRelisted == Simulator.CurrentTask.Value || !off0 && SbSaveOff()) return;
+            if (!SbLate() || CloudedSaveGuardCore.Ignored(travel, kind) || sSbRelisted == Simulator.CurrentTask.Value) return;
             SbBusyTell(kind, asked, false, true);   // late
         }
 
@@ -544,7 +545,7 @@ namespace Ts3Fixes
                 done = true;
                 if (over && r == 11) r = SbOver(travel, kind, write, own, ref over, ref token, name ?? last, asked);
                 // mutant: ["a late save is not tried again", "SbBusyTell(kind, asked, false, true);   // late", ";"]
-                if (r != 0 && !over) SbLateRetry(travel, kind, asked, off0);
+                if (r != 0 && !over) SbLateRetry(travel, kind, asked);
                 // the move's first write failed: the separate save's one redo runs (a new name). Not after MoveRedo: that was the one
                 // mutant: ["a failed move write gets no second try", "if (move && r != 0 && !run.sSgKeepOld && sSgMoveRedo != Simulator.CurrentTask.Value)", "if (false)"]
                 // mutant: ["a move is tried a third time", "&& !run.sSgKeepOld && sSgMoveRedo != Simulator.CurrentTask.Value)", "&& !run.sSgKeepOld)"]
@@ -556,8 +557,8 @@ namespace Ts3Fixes
             finally
             {
                 SaveGate.Leave(token);
-                // mutant: ["a late save that throws is not tried again", "if (!done) SbLateRetry(travel, kind, asked, off0);", ""]
-                if (!done) SbLateRetry(travel, kind, asked, off0);
+                // mutant: ["a late save that throws is not tried again", "if (!done) SbLateRetry(travel, kind, asked);", ""]
+                if (!done) SbLateRetry(travel, kind, asked);
                 // audit F2: a travel save that threw or was destroyed writes nothing more, and nothing else ever thaws its freeze
                 if (travel && !done) { if (!keepTravel) sSbTravel = false; if (!SbBusy()) SaveThaw(); }
             }

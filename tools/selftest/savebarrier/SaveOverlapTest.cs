@@ -40,7 +40,7 @@ namespace Ts3Fixes
         static readonly List<string> sWritten = new List<string>(), sNotices = new List<string>(), sFiles = new List<string>(), sCopied = new List<string>();
         static readonly Dictionary<string, string> sSaw = new Dictionary<string, string>(), sReport = new Dictionary<string, string>();
         [ThreadStatic] static string sRunning;                           // the save whose own code runs now (info is its own in EA too)
-        static string sThrowAt, sThrowArmed, sHoldStuck, sFailAt;
+        static string sThrowAt, sThrowArmed, sHoldStuck, sFailAt; static Action sInWrite;
         static readonly List<string> sWantCopy = new List<string>(), sWantGo = new List<string>(), sWantCarry = new List<string>(), sDrain = new List<string>();
         static string sArm;                                              // the native's one-shot order for the next write
         delegate void Act();
@@ -201,6 +201,7 @@ namespace Ts3Fixes
                         sWritten.Add(name);
                         sSaw[name] = sCnName + (CloudedSaveGuardCore.TargetGone ? " gone" : "") + (CloudedSaveGuardCore.MoveCancels ? " cancels" : "") + (sSgMove ? " move" : "") + (sArm != null ? " ARMED " + sArm : "") + " carried=" + sCarry.Count;
                         sSaw[name + " alarms"] = sDvList.Count.ToString();
+                        if (sInWrite != null) sInWrite();
                         return name == sFailAt ? 11u : 0u;
                     });
                 }
@@ -222,7 +223,7 @@ namespace Ts3Fixes
             SaveGate.Reset(); sWritten.Clear(); sNotices.Clear(); sFiles.Clear(); sCopied.Clear(); sRcSaved.Clear(); sSaw.Clear(); sReport.Clear();
             sLater.Clear(); sWantCopy.Clear(); sWantGo.Clear(); sWantCarry.Clear(); sDrain.Clear(); sCarry.Clear(); sDvList.Clear(); sWantDv.Clear(); sWantRefuse.Clear(); SaveRun.Cur = new SaveRun();
             sWantUnmade.Clear(); sFollows = false; CloudedIc.sCopy = 1; CloudedIc.sAside = -1; CloudedIc.sMoved = 0; sNoNative = sNoName = false; SepKept.Agreed("A"); SepKept.Agreed("B");
-            sIsLate = false; sFiles.Add("A"); sFiles.Add("B"); sFiles.Add("C"); sLotOut = false; sThrowAt = sThrowArmed = sArm = sHoldStuck = sFailAt = null; sSgMoveRedo = 0; SaveRun.MoveReset();
+            sIsLate = false; sFiles.Add("A"); sFiles.Add("B"); sFiles.Add("C"); sLotOut = false; sThrowAt = sThrowArmed = sArm = sHoldStuck = sFailAt = null; sInWrite = null; sSgMoveRedo = 0; SaveRun.MoveReset();
             // a waiting save cannot sleep here (as outside a task), so its wait is over at once and the 30 s are not spent
             Simulator.OnSleep = delegate { throw new InvalidOperationException(); };
             sSaveBarrier = sSbTravel = false;
@@ -363,6 +364,11 @@ namespace Ts3Fixes
             a = Start("A", false, g); sIsLate = true; Resume(a); sIsLate = false;
             Check("late: nothing written by it", a.Result == 11 && sWritten.Count == 0);
             Is("late: tried again under a new name", string.Join(",", sLater.ToArray()), "new:A.sims3");
+            // hung inside EA's write, which then fails with a trip on by then: listed for a new name, one notice
+            World("late in EA's write, saving off by then"); sFailAt = "A"; sInWrite = delegate { sIsLate = sOff = true; };
+            a = Start("A", false, g); Resume(a); sIsLate = sOff = false;
+            Is("tried again under a new name", string.Join(",", sLater.ToArray()), "new:A.sims3");
+            Is("told once", sNotices.Count.ToString(), "1");
             foreach (bool trip in new bool[] { false, true })
             {   // the other side: a move or trip is told, never tried again
                 World("a hung " + (trip ? "trip" : "move") + " whose claim was dropped"); sTold.Clear();

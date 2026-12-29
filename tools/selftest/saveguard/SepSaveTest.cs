@@ -489,6 +489,12 @@ namespace Ts3Fixes
             Action<string> old = delegate(string why) { New(why); sOut.Add(9); Sims3.Gameplay.GameStates.LoadFileName = "Old.sims3"; M.SaveName = "Old.sims3"; };
             old(""); late("hung in the copy", false, delegate { CloudedIc.Fail = true; CloudedIc.OnCarry = delegate { CloudedIc.OnCarry = null; mover(); }; });
             old(""); late("failed write", false, delegate { CloudedIc.Fail = true; SepWorld.InSync = delegate { mover(); SepWorld.WriteFails = true; }; });
+            // SbRun listed the late save again (SbLateRetry): the hook adds no failure to that notice
+            foreach (bool listed in new[] { true, false })
+            {
+                old(""); late("failed write, listed " + listed, false, delegate { CloudedIc.Fail = true; SepWorld.InSync = delegate { mover(); SepWorld.WriteFails = true; if (listed) sSbRelisted = 41; }; });
+                Ok((sNotice == CloudedSaveGuardCore.kSepFailed) == !listed, "late, listed " + listed + ": got " + sNotice); sSbRelisted = 0;
+            }
             New("lot"); late("kept file", true, delegate { SepWorld.InSync = delegate { mover(); SepWorld.WriteFails = true; }; });
             New("lot"); late("hung in the second write", true, delegate { SepWorld.InSync = delegate { SepWorld.InSync = delegate { mover(); SepWorld.WriteFails = true; }; }; });
             CopyFirst();

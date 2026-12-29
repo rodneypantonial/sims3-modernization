@@ -349,7 +349,9 @@ namespace Ts3Fixes
                 // the copy and then the write both failed (disk full): the retry below is not reached, so told here
                 // mutant: ["a failed copy and write say nothing", "SgNotice(SaveRun.MoveTake(task) ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(over), run != null && run.sSgCopied) : CloudedSaveGuardCore.kSepFailed);", "SaveRun.MoveTake(task);"]
                 // mutant: ["a failed copy and write stop the town move", "SgNotice(SaveRun.MoveTake(task) ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(over), run != null && run.sSgCopied) :", "SgNotice("]
-                if (!saved && failed && (run == null || !run.sSgKeepOld)) SgNotice(SaveRun.MoveTake(task) ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(over), run != null && run.sSgCopied) : CloudedSaveGuardCore.kSepFailed);   // a town move goes ahead unsaved
+                // a late save SbRun already listed again is told: no failure beside it
+                // mutant: ["a late save listed again is also told as failed", "&& !(SbLate() && sSbRelisted == task)", ""]
+                if (!saved && failed && !(SbLate() && sSbRelisted == task) && (run == null || !run.sSgKeepOld)) SgNotice(SaveRun.MoveTake(task) ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(over), run != null && run.sSgCopied) : CloudedSaveGuardCore.kSepFailed);   // a town move goes ahead unsaved
                 // the write itself failed (disk full, the copy may stand): the move takes the household from memory (docs/handoff/save-separate-1228.md)
                 // mutant: ["a failed write stops the town move", "&& SaveRun.MoveTake(task)) SgNotice", "&& false) SgNotice"]
                 // mutant: ["a refused write under a kept name reads as final", "else if (!saved && (run == null || !run.sSgKeepOld) &&", "else if (!saved &&"]

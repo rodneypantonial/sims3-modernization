@@ -437,3 +437,20 @@ Open, in order:
   (.keep-... is not a .sims3 name; inferred, not checked in game). Auto rename back is small and safe if native renames
   only when `<name>.sims3` does not exist at all (MoveFile without replace fails on an existing target); anything there,
   partial included, stays and the .keep stays with today's notice.
+
+## Twenty-sixth pass (2026-12-29): late return traced and fixed, stopped at the context cap
+
+- `CloudedSeparateSave.cs` late return (`saved || SbLate()`): the player is told by SbRun before SaveHook returns
+  (`SbLateRetry` at the two sites in `CloudedSaveBarrier.cs` SbRun, then `SbBusyTell`, new name). Move: `MoveHook`
+  (`CloudedTravelHold.cs:511-513`) redoes the save, else tells kMoveUnsaved. Late before SaveOrig: `SbTellLate`.
+- Fixed two faults there. (a) SbLateRetry returned silently when saving had gone off (trip during the hung write):
+  condition removed, the listed save waits until saving is allowed. (b) copy failed + late failed write told twice
+  ("saved under a new name" and kSepFailed): SaveHook stays quiet when SbRun already listed it.
+- Tests: overlap row "late in EA's write, saving off by then", sepsave "late, listed True/False". Both fail with
+  the fix reverted (checked by hand), pass with it. saveguard 594/594, sepsave 1312, source shape 43, savebarrier
+  overlap rows ok. EA 1.69 build ok (build/save-join-1228-ea169); its refs-resolve-check line names
+  game-copy\assemblies, so the check itself ran against 1.67.
+- Not checked: whether the two new `// mutant:` lines are picked up and killed; a late move's texts ("This save
+  was not made" then a successful redo) left as before.
+- NOT DONE: tasks 2 (sblater.cs "public public", 2 stale anchors), 3 (3 overlap survivors, still 43/46), 4 (other
+  mutant runners), 5 (savecomplete, directsave, savekept not rerun; savebarrier still red for the reasons above).
