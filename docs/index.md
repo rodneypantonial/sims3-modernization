@@ -392,7 +392,7 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/01-existing-fixes-comparison.md`: every known fix compared, with what each actually changes
 - `docs/02-baseline-install-guide.md`: layer-by-layer install and the measurement table (tests A to E)
 - `docs/03-prior-art-re.md`: prior reverse-engineering work, S3SS anchors on the Steam exe, routing and GC background
-- `docs/04-re-findings.md`: our verified findings (routing, sim loop, GC) and the ranked big wins
+- `docs/04-re-findings.md`: our verified findings (routing, sim loop, GC) and the ranked big wins; F22: in-world reload vs trip (save manager byte +0x1C, 0xAB14C9 / 0xAB16ED, ResetSaveLocation 0xAAF450, "load old town")
 - `docs/04a-script-layer-stutter.md`: script (C#) side of stutter: scheduler, autonomy and routing retry loops
 - `docs/05-baseline-results.md` (measurements), `docs/06` (harness prior art), `docs/07` (known fixes), `docs/08-resource-offload-design.md` (offload design)
 - `docs/28-sim-thread-map.md` (§5.5 + `[LotStream] Thumb=1` 0xD5D910 thumbnail texture timer, counters v212, 2026-11-18): every known chunk of sim-thread work by owner, cost and offload blocker, ranked (docs/23 #17 step 1)

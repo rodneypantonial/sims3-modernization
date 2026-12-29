@@ -10916,3 +10916,14 @@ Nothing of the cancel has run in the game. Verified offline only: the cause in c
 ## Sliced page-in dropped mid-session (2026-12-29)
 - [inferred] A sliced page-in dropped after `BeginLoadObjects` without `EndLoadObjects` is safe while play goes on: `mObjectGroupReader` / `sTaskStates` stay until the next begin overwrites them [verified decompiled ScriptCore `LoadSaveManager`], no post loads run, ctx / set / reader are destroyed by the teardown.
 - [inferred] A lot back in the world under the same id is the same lot; a replaced lot gets a new id.
+
+## In-world reload and save byte +0x1C (2026-12-29, docs/04 F22; static, not run in game)
+- [inferred] No reflection or other-mod caller reaches the in-world reload. Test: log entries into `ReloadWorldState` with the mod set loaded.
+- [inferred] No code outside 0xAAA000-0xAB4000 writes save manager +0x1C. Test: write watch on the byte over a trip, a move and a save.
+- [inferred] An in-world reload on a trip opens the holiday world because the working copy's world marker names it. Test: read the marker of `CurrentGame.sims3` after the travel save.
+- [inferred] A normal save after that reload overwrites the good `Saves\<name>` with the damaged state; the old one stays as `.backup` until the next save. Test: throwaway save copy, trip, reload, save.
+- [inferred] `ResetSaveLocation` before the load is not enough alone (`ClearTravelStatics` and `MiniSimDescription.Clear` are skipped). Test: static only, compare with the main-menu route.
+- [inferred] 0xAAEFA0 empties the `CurrentGame.sims3` folder. Test: read 0x4DCC00 / 0x4DCD40.
+- [inferred] After a move with a save, `CurrentGame.sims3` holds the old town as saved, equals `Saves\<name>`, and that save is the newest. Test: hash both after the move-dialog save and before "load old town"; read 0xC6D970.
+- [inferred] "Load old town" can still go wrong if `SaveGame` returns true after a failed copy, or another save has a future mTime (wrong loading screen). Test: trace the return value; static for the mTime pick.
+- [inferred] `TravelDepartureState` wants the working copy, so the set byte is right there. Test: static only.
