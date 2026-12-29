@@ -367,7 +367,7 @@
     {
       "id": "recloud-stale-on-ea169",
       "note": "switch on (default)",
-      "asi": "game-copy/ts3native.asi.clouding-final-1229",
+      "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
       "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.recloud-walk-stale-1229-ea169",
       "pinReason": "the two arms differ only in kCloudedRecloudFarRoute",
@@ -416,7 +416,7 @@
     {
       "id": "recloud-stale-off-ea169",
       "note": "switch off (old stamp)",
-      "asi": "game-copy/ts3native.asi.clouding-final-1229",
+      "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
       "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.recloud-walk-stale-off-1229-ea169",
       "pinReason": "the two arms differ only in kCloudedRecloudFarRoute",
