@@ -40,7 +40,8 @@ import { isNight } from './night-window.ts';
 import { readUsageFile, usageCap } from '../../tools/usage-latest.ts';
 
 const BUDGET = 8;
-const REASON = 'orchestrator: delegate to an agent (AGENTS.md: Main agent orchestrates)';
+// The text names the next step: a bare "delegate" was retried in other words (session audit 12-29: 180 such refusals in 7 days, 70 in the first 20 requests after a clear).
+const REASON = 'orchestrator: delegate to an agent (AGENTS.md: Main agent orchestrates). Next step: do not retry or reword this call; start an Agent with it in the brief (ts3-lean for a small job with known files). Main runs only read-only git and the harness status tools';
 const BUDGET_REASON = `orchestrator: turn budget of ${BUDGET} Bash/PowerShell/Read calls reached; delegate to an agent (AGENTS.md: Main agent orchestrates)`;
 
 // mutant: ["Fable cap for every model", "/^claude-fable\\b/.test(model)", "true"]
@@ -113,6 +114,17 @@ const HARNESS_SUB = /^node (\.\/)?tools\/(harness\/)?(chain|track)\.ts (status|l
 // chain.ts start: the orchestrator's own job (queues run outside the session); never a queue from a temp folder
 // mutant: ["chain start from temp","(?!.*[\\\\/](temp|tmp)[\\\\/])",""]
 const CHAIN_START = /^node (\.\/)?tools\/harness\/chain\.ts start (?!.*[\\/](temp|tmp)[\\/])/i;
+// SessionStart text (`--brief`): what main may run, read from the rules above, so a session after a clear does not learn it from refusals.
+const alts = (re: RegExp) => (/\(\(?([a-z][a-z| -]+)\)/.exec(re.source)?.[1] ?? '').split('|').join(', ');
+export const BRIEF_AGENTS = ['ts3-lean', 'ts3-fail-triage', 'ts3-lane-builder', 'ts3-merger'];
+export const brief = () => [
+  'Main session = orchestrator. Hooks refuse the rest; a refusal means "hand it to an agent", never "try another command".',
+  `- Bash/PowerShell: git ${alts(GIT_SUB)}, branch (list only); node tools/harness/<${alts(HARNESS)}>.ts; chain.ts or track.ts status|list; chain.ts start. At most ${BUDGET} Bash/PowerShell/Read calls per turn.`,
+  `- Everything else (edits, searches, builds, other commands): Agent. ${BRIEF_AGENTS[0]} = small job with known files, ${BRIEF_AGENTS[1]} = FAIL or HOLLOW job, ${BRIEF_AGENTS[2]} = build, ${BRIEF_AGENTS[3]} = merge.`,
+  // shortcut: the memory list is written by hand (memory-guard.ts ALLOWED), update both when that list changes
+  '- memory/: only MEMORY.md, handoff-live*.md, auto-handoff* and inbox.md. Rules go to repo docs, AGENTS.md or a hook (through an agent); state goes to the handoff, written only at auto-clear or when Rodney asks.',
+  `- Context: note from ${MAIN_WARN / 1000}k, no Agent or SendMessage from ${MAIN_DENY / 1000}k.`,
+].join('\n');
 const REPO_DIR = /^([^\s$]*\/)?(sims-?3-modernization[\w.-]*|\.claude\/worktrees\/[\w.-]+|ts3wt\/[\w.-]+)\/?$/i;
 const ENV_VAL = `(?:"[^"$]*"|'[^']*'|[^\\s"'$;&|]*)`;
 const TS3_ENV = new RegExp(`^(?:export\\s+(?:TS3_(?:LAUNCH|EXE|REF_DIR|REPO)=${ENV_VAL}\\s*)+(?:&&|;|\\n)\\s*|(?:TS3_(?:LAUNCH|EXE|REF_DIR|REPO)=${ENV_VAL}\\s+)+)`);
@@ -1170,10 +1182,17 @@ function selfCheck(): number {
   t('bridge wait: exact background command allowed', bg(bw, true));
   t('bridge wait: foreground or appended refused', !bg(bw) && !bg(bw, false) && !bg(bw + ' && msbuild x.sln', true) && !bg(bw + '; rm x', true) && !bg(bw + ' extra', true));
   console.log(fail ? `orchestrator-guard self-check: ${fail} FAIL` : `orchestrator-guard self-check: ok (${sh.length + wr.length + st.length + capSh.length + hy.length + ch.length + ed.length + dl.length * 2 + 75 + sr.length + 33} cases)`);
+  { // brief: built from the live rules, short, and every agent it names exists
+    const b = brief(), root = resolve(import.meta.dirname, '..', '..');
+    const bad = [!/git status, log, show/.test(b) && 'git list', !/<triage-diff, run-verdict, verdict, status/.test(b) && 'harness list', !b.includes(`At most ${BUDGET} `) && 'budget', b.length > 1200 && 'over 1200 chars',
+      ...BRIEF_AGENTS.map(a => !existsSync(resolve(root, '.claude', 'agents', a + '.md')) && `agent ${a} missing`), !/Next step: do not retry/.test(REASON) && 'reason names no next step', !REASON.startsWith('orchestrator: delegate to an agent') && 'reason prefix'].filter(Boolean);
+    if (bad.length) { fail++; console.log('FAIL brief: ' + bad.join(', ')); }
+  }
   return fail ? 1 : 0;
 }
 
-if (process.argv.includes('--self-check')) process.exit(selfCheck());
+if (process.argv.includes('--brief')) { try { process.stdout.write(brief() + '\n'); } catch { /* SessionStart: never blocks */ } }
+else if (process.argv.includes('--self-check')) process.exit(selfCheck());
 else if (process.argv.slice(2).some(x => x.startsWith('-'))) { process.stderr.write(`orchestrator-guard: unknown flag ${process.argv.slice(2).join(' ')} (only --self-check; the hook itself takes JSON on stdin)\n`); process.exit(2); }
 else if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
   try {
