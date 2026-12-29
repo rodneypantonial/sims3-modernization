@@ -341894,11 +341894,11 @@
   },
   {
     "id": "clouded-save-refused-sv",
-    "bug": "a save that cannot page a lot in must be refused and leave the old save as it was",
-    "fix": "save guard refusal (CloudedSaveLoad.cs CslSaveRefuse, SgRetry 30 s ceiling)",
+    "bug": "a save with a clouded lot that cannot come back waits for it; the wait must end by itself and the save must be written under the asked name, never refused (Rodney 12-27)",
+    "fix": "save retry ceiling (CloudedCore.kSaveRetryTravelMs 30 s per settle, SgRetry); a lot never refuses a write (SgWriteJudge)",
     "save": "menu",
-    "note": "saveguard-fail refuses every page-in of the save; the refused save uses the name of the good one. Needs the second pass and kCloudedRecloud on. NOT RUN (2026-12-12).",
-    "expect": "save refused, old file byte-equal, game goes on, the next save holds the lot",
+    "note": "Id is historical: nothing is refused. saveguard-fail refuses every page-in of a save. Two settles per save (copy first, then the write), so up to 2 x 30 s. Needs the second pass and kCloudedRecloud on. No retry line = void. NOT RUN.",
+    "expect": "retry line at the ceiling, save written under the new name, loaded save byte-equal, lot whole after a load",
     "regexCases": {
       "\"moved\":[1-9]\\d*[,}]": {
         "match": [
@@ -341943,34 +341943,6 @@
           "recloud: running recloud:0x7D6F001A00D62480 (waits: paused)"
         ]
       },
-      "^recloud: quithold on$": {
-        "match": [
-          "recloud: quithold on"
-        ],
-        "noMatch": [
-          "recloud: REFUSED unknown op recloud-quithold"
-        ]
-      },
-      "^recloud: quitstate lot=0x6C11001CBF267060 at=[1-9][0-9]* hold=1$": {
-        "match": [
-          "recloud: quitstate lot=0x6C11001CBF267060 at=1 hold=1",
-          "recloud: quitstate lot=0x6C11001CBF267060 at=27 hold=1"
-        ],
-        "noMatch": [
-          "recloud: quitstate lot=0x6C11001CBF267060 at=0 hold=1",
-          "recloud: quitstate lot=0x7D6F001A00D62480 at=1 hold=1",
-          "recloud: quitstate lot=0x6C11001CBF267060 at=1 hold=0"
-        ]
-      },
-      "^recloud: quitstate lot=0x0{16} at=0 hold=1$": {
-        "match": [
-          "recloud: quitstate lot=0x0000000000000000 at=0 hold=1"
-        ],
-        "noMatch": [
-          "recloud: quitstate lot=0x6C11001CBF267060 at=0 hold=1",
-          "recloud: quitstate lot=0x0000000000000000 at=0 hold=0"
-        ]
-      },
       "^save-guard: off=0 fail=1$": {
         "match": [
           "save-guard: off=0 fail=1"
@@ -341985,6 +341957,38 @@
         ],
         "noMatch": [
           "save-guard: off=0 fail=1"
+        ]
+      },
+      "cloudedsaveload: save retry tries=[0-9]+ left=[1-9][0-9]* ms=[0-9]+": {
+        "match": [
+          "ts3fixes: cloudedsaveload: save retry tries=570 left=1 ms=30012"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedsaveload: save retry tries=3 left=0 ms=1012"
+        ]
+      },
+      "^log_match: ts3fixes: cloudedsaveload: save retry ": {
+        "match": [
+          "log_match: ts3fixes: cloudedsaveload: save retry tries=570 left=1 ms=30012"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "^log_match: none$": {
+        "match": [
+          "log_match: none"
+        ],
+        "noMatch": [
+          "log_match: ts3fixes: cloudedsaveload: save retry tries=570 left=1 ms=30012"
+        ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
         ]
       }
     },
@@ -342016,6 +342020,7 @@
         "args": {
           "saves": [
             "Repro-SaveLotRef",
+            "Repro-SaveLotCeil",
             "Repro-SaveLotTest"
           ]
         },
@@ -342225,43 +342230,37 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud-quithold"
+            "recloud:0x6C11001CBF267060"
           ]
         },
-        "mustMatch": "^recloud: quithold on$",
-        "note": "the drop stops after its first slice; a save still flushes it"
+        "waitS": 1,
+        "note": "the lot goes back to the cloud"
       },
       {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud:0x6C11001CBF267060"
+            "recloud-poll"
           ]
         },
-        "waitS": 1,
         "until": {
           "cmd": "reflect_call",
           "args": {
             "path": "Ts3Fixes.Fixes.CloudedBornCheck",
             "args": [
-              "recloud-quitstate"
+              "recloud-poll"
             ]
           },
           "all": [
             {
               "path": "",
-              "matches": "^recloud: quitstate lot=0x6C11001CBF267060 at=[1-9][0-9]* hold=1$"
+              "matches": "^recloud: (?!running )"
             }
           ],
-          "retryOn": {
-            "path": "",
-            "matches": "^recloud: quitstate lot=0x0{16} at=0 hold=1$",
-            "maxS": 120
-          },
-          "everyS": 5,
+          "everyS": 2,
           "maxS": 180,
-          "hollow": "the sliced drop of 0x6C11001CBF267060 never began",
+          "hollow": "the re-cloud job slot never got free",
           "progress": {
             "cmd": "native_log",
             "args": {
@@ -342270,7 +342269,19 @@
             "maxS": 150
           }
         },
-        "note": "sent again while no drop is open (a busy or refused begin); the save below then comes in the middle of the drop"
+        "note": "one job slot for the whole game"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "mustMatch": "^true$",
+        "preNeed": "targetLotIn",
+        "note": "the lot is out"
       },
       {
         "cmd": "save_hash",
@@ -342294,7 +342305,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "Repro-SaveLotRef"
+          "name": "Repro-SaveLotCeil"
         },
         "waitS": 5,
         "until": {
@@ -342306,10 +342317,33 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 120
         },
-        "expectRefused": true,
-        "note": "must be refused: the lot cannot come in (the retry waits its full 10 s)"
+        "note": "a new name; the retry holds it for the ceiling (up to twice), then it is written"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedsaveload: save retry tries=[0-9]+ left=[1-9][0-9]* ms=[0-9]+"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedsaveload: save retry tries=[0-9]+ left=[1-9][0-9]* ms=[0-9]+"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: ts3fixes: cloudedsaveload: save retry "
+            }
+          ],
+          "naOn": {
+            "matches": "^log_match: none$",
+            "why": "the save never waited for the lot"
+          },
+          "everyS": 2,
+          "maxS": 10
+        }
       },
       {
         "cmd": "save_check",
@@ -342317,30 +342351,7 @@
           "name": "Repro-SaveLotRef",
           "same": "good"
         },
-        "note": "the old save is untouched"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": true
-            },
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 60
-        },
-        "note": "the game goes on after the refusal"
+        "note": "the loaded save is untouched"
       },
       {
         "cmd": "reflect_call",
@@ -342351,6 +342362,48 @@
           ]
         },
         "mustMatch": "^save-guard: off=0 fail=0$"
+      },
+      {
+        "cmd": "load_save",
+        "timeoutS": 600,
+        "args": {
+          "file": "Repro-SaveLotCeil.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-SaveLotCeil.sims3"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "savecomplete-hold"
+          ]
+        },
+        "mustMatch": "^clouded-savecomplete: hold$",
+        "note": "lots a save pages in stay in afterwards: nothing else takes the job slot"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
       },
       {
         "cmd": "save_game",
@@ -342402,6 +342455,7 @@
         "args": {
           "saves": [
             "Repro-SaveLotRef",
+            "Repro-SaveLotCeil",
             "Repro-SaveLotTest"
           ]
         }
