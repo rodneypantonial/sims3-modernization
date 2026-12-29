@@ -3080,6 +3080,8 @@ namespace Ts3Fixes
         public static string CloudedBornCheck(string op)
         {
             if (op == "catchuprecloud") op = "recloud:0x" + sCxPick.ToString("X16");   // docs/clouded-mutations-objtime.md §4 repro: re-cloud the catch-up pick
+            if (op.StartsWith("walk-")) return WsCheck(op);
+            if (op == "fading") return UdFadingCheck();
             if (op == "careers" || op == "careers-base") return CbCareersCheck(op == "careers-base");
             if (op == "rhsettle") return RhSettleCheck();   // docs/370 sec. 201 (CloudedCareersSettle.cs)
             if (op == "careers-picks") { CkNotePicks(sCbPickSeen); return "cloudedborn: careers picks seen " + sCbPickSeen.Count; }   // before a repro step changes a household job
