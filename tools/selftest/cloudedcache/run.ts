@@ -8,6 +8,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -41,11 +42,10 @@ function run(p: Parts, tag: string): boolean {
   writeFileSync(c, `using System;\nusing System.Collections.Generic;\nusing System.Reflection;\nnamespace Ts3Fixes {\n    static partial class Host {\n${Object.values(p).join('\n')}\n    }\n}\n`);
   for (const shape of ['', 'BOOLSHAPE']) {
     const exe = join(out, `cloudedcache-test${tag}${shape ? '-b' : ''}.exe`);
-    try {
-      execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', '/nowarn:0649,0169,0414', ...(shape ? [`/define:${shape}`] : []), `/out:${exe}`,
-        join(import.meta.dirname, 'CacheTest.cs'), c, ...cores], { stdio: tag ? 'ignore' : 'inherit' });
-      execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' });
-    } catch { return false; }
+    // a compile error, start failure, crash or hang throws: never a kill (tools/selftest/mutant.ts)
+    execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', '/nowarn:0649,0169,0414', ...(shape ? [`/define:${shape}`] : []), `/out:${exe}`,
+      join(import.meta.dirname, 'CacheTest.cs'), c, ...cores], { stdio: tag ? 'ignore' : 'inherit' });
+    if (!testPasses(exe, tag, 60000)) return false;
   }
   return true;
 }
@@ -55,8 +55,7 @@ if (!run(P, '')) bad++;
 
 if (process.argv.includes('--mutate')) {
   const m = (k: keyof Parts, from: string, to: string): Parts => {
-    if (!P[k].includes(from)) throw new Error(`mutation text not in ${k}: ${from}`);
-    return { ...P, [k]: P[k].replace(from, to) };
+    return { ...P, [k]: once(P[k], from, to) };
   };
   // left out as equivalent: the by-key lookup never taken (walk only, same answers) and the BCL verdict without arrays (an
   // array type has no instance fields, so its keys are never used)
@@ -83,7 +82,7 @@ if (process.argv.includes('--mutate')) {
   muts.forEach(([lane, n, p], i) => {
     const t = (tally[lane] ??= [0, 0]);
     t[1]++;
-    if (run(p, `-m${i}`)) { survived++; console.log(`mutation survived: ${lane} ${n}`); } else t[0]++;
+    if (isKilled(`${lane} ${n}`, () => run(p, `-m${i}`))) t[0]++; else survived++;
   });
   for (const [lane, [k, n]] of Object.entries(tally)) console.log(`cloudedcache: ${lane} mutations killed ${k}/${n}`);
   if (survived) bad++;

@@ -5,6 +5,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -16,7 +17,7 @@ function run(core: string, tag: string): boolean {
   writeFileSync(c, core);
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
     join(import.meta.dirname, 'PreloadTest.cs'), c], { stdio: tag ? 'ignore' : 'inherit' });
-  try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+  return testPasses(exe, tag, 60000);   // a compile error, start failure, crash or hang throws: never a kill
 }
 
 const core = readFileSync(join(SRC, 'CloudedPreloadCore.cs'), 'utf8');
@@ -86,11 +87,7 @@ if (process.argv.includes('--mutate')) {
   ];
   let survived = 0;
   muts.forEach(([n, a, b], i) => {
-    const c2 = core.replace(a, b);
-    if (c2 === core) { console.log(`FAIL mutation anchor missing: ${n}`); survived++; return; }
-    const ok = run(c2, `-m${i}`);
-    console.log(`${ok ? 'SURVIVED' : 'killed'} mutation: ${n}`);
-    if (ok) survived++;
+    if (isKilled(n, () => run(once(core, a, b), `-m${i}`))) console.log(`killed mutation: ${n}`); else survived++;
   });
   process.exit(survived ? 1 : 0);
 }

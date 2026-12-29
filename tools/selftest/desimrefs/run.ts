@@ -6,6 +6,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 import { parseMutants } from '../../harness/run-mutants.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
@@ -16,10 +17,9 @@ mkdirSync(out, { recursive: true });
 function run(core: string, tag: string): boolean {
   const c = join(out, `desimrefs-core${tag}.cs`), exe = join(out, `desimrefs-test${tag}.exe`);
   writeFileSync(c, core);
-  try {
-    execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'DesimRefsTest.cs'), c], { stdio: tag ? 'ignore' : 'inherit' });
-    execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true;
-  } catch { return false; }
+  // a compile error, start failure, crash or hang throws: never a kill (tools/selftest/mutant.ts)
+  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'DesimRefsTest.cs'), c], { stdio: tag ? 'ignore' : 'inherit' });
+  return testPasses(exe, tag, 60000);
 }
 
 const core = readFileSync(join(SRC, 'DesimRefsCore.cs'), 'utf8');
@@ -85,8 +85,7 @@ const lf = core.replace(/\r\n/g, '\n').split('\n').filter(l => !/^\s*\/\/ mutant
 if (process.argv.includes('--mutate')) {
   let survived = 0;
   for (const [name, from, to] of mutants) {
-    if (lf.split(from).length !== 2) { survived++; console.log(`mutant not applicable (text not unique): ${name}`); continue; }
-    if (run(lf.replace(from, () => to), '-mut')) { survived++; console.log(`SURVIVED: ${name}`); }
+    if (!isKilled(name, () => run(once(lf, from, to), '-mut'))) survived++;
   }
   console.log(`desimrefs mutants: ${mutants.length - survived}/${mutants.length} killed`);
   process.exit(survived ? 1 : 0);

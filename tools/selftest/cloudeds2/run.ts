@@ -6,6 +6,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -29,7 +30,7 @@ function run(a: string, b: string, tag: string): boolean {
   writeFileSync(c, `using System;\nusing System.Collections.Generic;\nnamespace Ts3Fixes {\n    static partial class Host {\n${a}\n${b}\n    }\n}\n`);
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'S2Test.cs'), c],
     { stdio: tag ? 'ignore' : 'inherit' });
-  try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+  return testPasses(exe, tag, 60000);   // a compile error, start failure, crash or hang throws: never a kill
 }
 
 const count = (s: string, re: RegExp) => (s.match(re) || []).length;
@@ -63,14 +64,14 @@ if (!run(sweep, lotIds, '')) bad++;
 
 if (process.argv.includes('--mutate')) {
   const muts: [string, string, string][] = [
-    ['sweep gate ignores adds', sweep.replace('&& adds == sMtSwAdds', ''), lotIds],
-    ['sweep gate ignores Gen', sweep.replace('gen == sMtSwGen && ', ''), lotIds],
-    ['sweep add count taken after the sweep', sweep.replace('sMtSwAdds = adds;', 'sMtSwAdds = sMtAdds;'), lotIds],
-    ['lotids trusts a moved count', sweep, lotIds.replace('CloudedIc.LotObjects(Lo(id), Hi(id), a) == n', 'CloudedIc.LotObjects(Lo(id), Hi(id), a) >= 0')],
-    ['lotids skips the fallback', sweep, lotIds.replace('for (int i = 0; i < n; i++) a[i] = CloudedIc.LotObject(Lo(id), Hi(id), i);', '')],
+    ['sweep gate ignores adds', once(sweep, '&& adds == sMtSwAdds', ''), lotIds],
+    ['sweep gate ignores Gen', once(sweep, 'gen == sMtSwGen && ', ''), lotIds],
+    ['sweep add count taken after the sweep', once(sweep, 'sMtSwAdds = adds;', 'sMtSwAdds = sMtAdds;'), lotIds],
+    ['lotids trusts a moved count', sweep, once(lotIds, 'CloudedIc.LotObjects(Lo(id), Hi(id), a) == n', 'CloudedIc.LotObjects(Lo(id), Hi(id), a) >= 0')],
+    ['lotids skips the fallback', sweep, once(lotIds, 'for (int i = 0; i < n; i++) a[i] = CloudedIc.LotObject(Lo(id), Hi(id), i);', '')],
   ];
   let survived = 0;
-  muts.forEach(([n, a, b], i) => { if (run(a, b, `-m${i}`)) { survived++; console.log(`mutation survived: ${n}`); } });
+  muts.forEach(([n, a, b], i) => { if (!isKilled(n, () => run(a, b, `-m${i}`))) survived++; });
   if (survived) bad++;
   else console.log(`cloudeds2: ${muts.length} mutations killed`);
 }

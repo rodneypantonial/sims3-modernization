@@ -3,12 +3,12 @@
 // Windows (.NET Framework csc). Exit 1 when the instrumented test fails, a condition outcome is missed or a mutant survives
 // unless it is listed in EQUIVALENT with its reason.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+import { execFileSync, CSC } from '../csc-shim.ts';   // node's own on Windows; Roslyn + dotnet on Linux with TS3_CSC
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 const ROOT = process.argv[2] ?? join(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedFestivalCore.cs'), TEST = join(import.meta.dirname, 'FestivalCloudTest.cs');
 const OUT = join(ROOT, 'build', 'selftest', 'covmut-festival'); mkdirSync(OUT, { recursive: true });
-const CSC = 'C:/Windows/Microsoft.NET/Framework/v4.0.30319/csc.exe';
 const core0 = readFileSync(SRC, 'utf8').replace(/\r\n/g, '\n');
 const COV = `namespace Ts3Fixes { public static class Cov {
   static readonly System.Collections.Generic.Dictionary<string, int> s = new System.Collections.Generic.Dictionary<string, int>();
@@ -120,12 +120,13 @@ const miss: string[] = []; let hit = 0;
 for (const i of ids) for (const o of ['T', 'F']) { if (seen.has(`${i}:${o}`)) hit++; else miss.push(`${i}:${o}`); }
 console.log(`coverage festivalcloud: ${hit}/${ids.length * 2} condition outcomes (${ids.length} conditions)${miss.length ? ' missed ' + miss.join(',') : ''}`);
 
-let killed = 0; const survivors: string[] = [];
+let killed = 0; const survivors: string[] = [], errors: string[] = [];
 MUT.forEach(([n, a, b], i) => {
-  let exe: string;
-  try { exe = build(`-m${i}`, sub(core0, a, b, n), false); } catch (e) { if (String(e).startsWith('Error: anchor')) throw e; console.log(`compile error (counts killed): ${n}`); killed++; return; }
-  if (!runs(exe)) killed++; else survivors.push(n);
+  // only the test's own FAIL kills; an anchor not found once, a compile error, start failure, crash or hang is an error (tools/selftest/mutant.ts)
+  let err = false;
+  if (isKilled(n, () => { try { return testPasses(build(`-m${i}`, once(core0, a, b), false), `-m${i}`, 60000); } catch (e) { err = true; throw e; } })) killed++;
+  else if (err) errors.push(n); else survivors.push(n);
 });
 const unexplained = survivors.filter(n => !EQUIVALENT[n]);
-console.log(`mutation festivalcloud: ${killed}/${MUT.length} killed${survivors.length ? ' survivors: ' + survivors.map(n => n + (EQUIVALENT[n] ? ' (equivalent: ' + EQUIVALENT[n] + ')' : '')).join('; ') : ''}`);
-process.exit(miss.length || unexplained.length ? 1 : 0);
+console.log(`mutation festivalcloud: ${killed}/${MUT.length} killed${survivors.length ? ' survivors: ' + survivors.map(n => n + (EQUIVALENT[n] ? ' (equivalent: ' + EQUIVALENT[n] + ')' : '')).join('; ') : ''}${errors.length ? ' errors: ' + errors.join('; ') : ''}`);
+process.exit(miss.length || unexplained.length || errors.length ? 1 : 0);

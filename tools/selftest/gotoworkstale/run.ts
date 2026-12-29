@@ -5,6 +5,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const out = join(ROOT, 'build', 'selftest', 'gotoworkstale');
@@ -40,10 +41,10 @@ ${take(/\n( +static bool GwOwners\([\s\S]*?\n {8}\}\n)/)}
 function passes(name: string, text: string, quiet: boolean): boolean {
   const cs = join(out, `${name}.cs`), exe = join(out, `${name}.exe`);
   writeFileSync(cs, text);
-  // a mutant that does not compile must throw, not count as killed
+  // a mutant that does not compile, fails to start, crashes or hangs must throw, not count as killed (tools/selftest/mutant.ts)
   execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'GoToWorkStaleTest.cs'), cs],
     { stdio: 'inherit' });
-  try { execFileSync(exe, [], { stdio: quiet ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+  return testPasses(exe, quiet ? name : '', 60000);
 }
 
 if (!passes('real', code, false)) process.exit(1);
@@ -62,8 +63,7 @@ const MUTANTS: [string, string, string][] = [
 ];
 let left = 0;
 MUTANTS.forEach(([what, from, to], i) => {
-  if (code.split(from).length !== 2) throw new Error(`mutant "${what}": text not found once`);
-  if (passes(`m${i}`, code.replace(from, () => to), true)) { left++; console.log(`SURVIVED ${what}`); }
+  if (!isKilled(what, () => passes(`m${i}`, once(code, from, to), true))) left++;
 });
 console.log(`mutants: ${MUTANTS.length - left} of ${MUTANTS.length} killed`);
 if (left) process.exit(1);

@@ -6,6 +6,7 @@ import { execFileSync, CSC } from '../csc-shim.ts';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -24,9 +25,11 @@ function retrying<T>(f: () => T, tries = 4): T {
 }
 const test = join(import.meta.dirname, 'KeepKindsTest.cs');
 const deps = ['UnloadDesimCore.cs', 'CloudedHouseboatsCore.cs', 'CloudedWorldTypesCore.cs', 'CloudedSlicedCore.cs'].map(f => join(SRC, f));
+// true = every case passed, false = the test's own FAIL; a compile error, start failure (after the retries), crash or hang throws
+// and is never a kill (tools/selftest/mutant.ts)
 const run = (core: string, exe: string, quiet: boolean): boolean => {
   retrying(() => execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, test, core, ...deps], { stdio: quiet ? 'pipe' : 'inherit' }));
-  try { retrying(() => execFileSync(exe, [], { stdio: quiet ? 'pipe' : 'inherit' })); return true; } catch { return false; }
+  return retrying(() => testPasses(exe, quiet ? '-mut' : '', 60000));
 };
 
 let fails = 0;
@@ -96,10 +99,8 @@ const mutants: [string, string, string][] = [
 if (shard) {
   mutants.forEach(([name, from, to], i) => {
     if (i % shard[1] !== shard[0]) return;
-    must(coreSrc.includes(from), `mutant anchor present: ${name}`);
     const f = join(out, `keepkinds-mutant-${i}.cs`);
-    writeFileSync(f, coreSrc.replace(from, to));
-    must(!run(f, join(out, `keepkinds-mutant-${i}.exe`), true), `mutant survives: ${name}`);
+    if (!isKilled(name, () => { writeFileSync(f, once(coreSrc, from, to)); return run(f, join(out, `keepkinds-mutant-${i}.exe`), true); })) fails++;
   });
   process.exit(fails === 0 ? 0 : 1);
 }

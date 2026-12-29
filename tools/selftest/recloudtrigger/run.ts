@@ -5,6 +5,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -16,10 +17,10 @@ function run(core: string, tag: string): boolean {
   writeFileSync(c, core);
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
     join(import.meta.dirname, 'TriggerTest.cs'), c, join(SRC, 'CloudedPreloadCore.cs'), join(SRC, 'CloudedHouseholdCore.cs')], { stdio: tag ? 'ignore' : 'inherit' });
-  try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+  return testPasses(exe, tag, 60000);   // a compile error, start failure, crash or hang throws: never a kill
 }
 
-const core = readFileSync(join(SRC, 'RecloudTriggerCore.cs'), 'utf8').replace(/\r\n/g, '\n');
+const core = readFileSync(join(SRC, 'RecloudTriggerCore.cs'), 'utf8').replace(/\r\n/g, '\n').replace(/^[ \t]*\/\/ mutant:.*\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors
 const rt = readFileSync(join(SRC, 'CloudedRecloudTrigger.cs'), 'utf8').replace(/\r\n/g, '\n');
 const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'utf8').replace(/\r\n/g, '\n');
 const nc = readFileSync(join(SRC, 'CloudedRecloudNpcCancel.cs'), 'utf8').replace(/\r\n/g, '\n');
@@ -126,6 +127,7 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, nc
   ['stamp: refusal inputs, not positions (camera band, in-use set, Sim bands, lot stamp at start and at the check)', /h = RecloudTriggerCore\.Mix\(h, RecloudTriggerCore\.CamNear\(CldDist\(CameraController\.GetTarget\(\), lot\), CldDist\(CameraController\.GetPosition\(\), lot\), RtCamM\(\)\)/.test(rcl) && /g\.InUse \|\| \(g\.ActorsUsingMe != null && g\.ActorsUsingMe\.Count > 0\)\)\) unchecked \{ used \+= /.test(rcl) && /h = RecloudTriggerCore\.Mix\(h, used\);/.test(rcl) && /bool near = RecloudTriggerCore\.Near\(CldDist\(s\.Position, lot\), RtOutM\(\)\);/.test(rcl) && /RecloudTriggerCore\.Near\(CldDist\(e, lot\), RtOutM\(\)\) \? RecloudTriggerCore\.kEndNear/.test(rcl) && /swGen = RcGen\(id\);/.test(rcl) && /\bg = RcGen\(id\);/.test(rcl) && !/RecloudTriggerCore\.Cell\(/.test(rcl)],
   ['stamp: route end unreadable or no routing component = its own band', /if \(rc == null\) end = RecloudTriggerCore\.kEndUnknown;/.test(rcl) && /: RecloudTriggerCore\.kEndUnknown;/.test(rcl)],
   ['stamp: far route = no route (cloudedrecloudfarroute, default on), folded before the log text and the word', rcl.includes('end = RecloudTriggerCore.StampEnd(end, ShortcutOn("cloudedrecloudfarroute"));') && rcl.indexOf('RecloudTriggerCore.StampEnd(') < rcl.indexOf('RecloudTriggerCore.SimText(') && /kCloudedRecloudFarRoute = true;/.test(inst) && /<kCloudedRecloudFarRoute value="True" \/>/.test(xml) && /case "cloudedrecloudfarroute": return Instantiator\.kCloudedRecloudFarRoute;/.test(fx)],
+  ['a game op asks RtStay before its route clear (cancel and fade of a router)', rcl.includes('else why = RtStay(id, RcRouteClear(lot)) ??')],
   ['stamp: the commit after a sliced walk asks every Sim again (what the far fold rests on)', rcl.includes('why = RtStay(id, RtNpcHold(lot));   // an NPC that set off') && rt.includes('bool crosses = r == null && !far && (RtCrossOn() || x.Hh) && RtCrosses(x, m.Box);') && rcl.includes('return "queued interaction";') && rcl.includes('return "posture container";') && rcl.includes('return "exit slot";')],
   ['stamp: the commit reads the references of a household far route (the far fold rests on it)', rt.includes('if (x.HasEnd ? !(x.Hh && ShortcutOn("cloudedrecloudfarroute")) : RtCrossOn()) return false;') && rt.includes('return !read || lots.ContainsKey(lot);')],
   ['stamp: a stale cancel names the changed part', rcl.includes('if (g == 0 || g != gen) RcStaleLog(id, gen, g);') && rcl.includes('RcStaleLog(id, ci.Gen, ciNow);')],
@@ -150,7 +152,7 @@ for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); 
 
 if (process.argv.includes('--mutate')) {
   const muts: [string, string, string][] = [
-    ['stamp end: every end folded', 'routeEnd == kEndFar ?', 'routeEnd != kEndNone ?'],
+    ['stamp end: every end folded', 'farAsNone && routeEnd == kEndFar ?', 'farAsNone && routeEnd != kEndNone ?'],   // StampEnd; the log text has the same test
     ['stamp end: switch ignored', 'farAsNone && ', ''],
     ['stamp end: no fold', '? kEndNone : routeEnd', '? routeEnd : routeEnd'],
     ['stale parts: absent not listed', 'foreach (string k in now.Keys) if (!then.ContainsKey(k)) keys.Add(k);', ''],
@@ -236,11 +238,7 @@ if (process.argv.includes('--mutate')) {
   ];
   let survived = 0;
   muts.forEach(([n, a, b], i) => {
-    const c2 = core.replace(a, b);
-    if (c2 === core) { console.log(`FAIL mutation anchor missing: ${n}`); survived++; return; }
-    const ok = run(c2, `-m${i}`);
-    console.log(`${ok ? 'SURVIVED' : 'killed'} mutation: ${n}`);
-    if (ok) survived++;
+    if (isKilled(n, () => run(once(core, a, b), `-m${i}`))) console.log(`killed mutation: ${n}`); else survived++;
   });
   // wiring mutants (docs/416 §5 slicing + stale abort): each must break a source-shape check
   const wire: [string, string, string, string][] = [

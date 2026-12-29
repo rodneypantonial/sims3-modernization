@@ -5,6 +5,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -12,14 +13,14 @@ const NAT = join(ROOT, 'native', 'ts3native');
 const OUT = join(ROOT, 'build', 'selftest');
 mkdirSync(OUT, { recursive: true });
 const nl = (t: string) => t.replace(/\r\n/g, '\n');
-const core = nl(readFileSync(join(SRC, 'CloudedRhCloudCore.cs'), 'utf8'));
+const core = nl(readFileSync(join(SRC, 'CloudedRhCloudCore.cs'), 'utf8')).replace(/^[ \t]*\/\/ mutant:.*\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors
 
 function run(src: string, tag: string): boolean {
   const c = join(OUT, `rhcloud-core${tag}.cs`), exe = join(OUT, `rhcloud-test${tag}.exe`);
   writeFileSync(c, src);
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
     join(import.meta.dirname, 'RhCloudTest.cs'), c, join(SRC, 'CloudedCore.cs'), join(SRC, 'UnloadDesimCore.cs')], { stdio: tag ? 'ignore' : 'inherit' });
-  try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+  return testPasses(exe, tag, 60000);   // a compile error, start failure, crash or hang throws: never a kill (tools/selftest/mutant.ts)
 }
 
 // mutants: each one alone must make RhCloudTest fail
@@ -105,8 +106,7 @@ const args = process.argv.slice(2);
 if (args.includes('--mutate')) {
   const survivors: string[] = [];
   for (const [i, [name, a, b]] of MUT.entries()) {
-    if (!core.includes(a)) { console.log(`MUTANT ANCHOR MISSING: ${name}`); survivors.push(name); continue; }
-    if (run(core.replace(a, b), `-m${i}`)) survivors.push(name);
+    if (!isKilled(name, () => run(once(core, a, b), `-m${i}`))) survivors.push(name);
   }
   console.log(`rhcloud mutation: ${MUT.length - survivors.length}/${MUT.length} killed` + (survivors.length ? '; SURVIVED: ' + survivors.join(', ') : ''));
   process.exit(survivors.length ? 1 : 0);

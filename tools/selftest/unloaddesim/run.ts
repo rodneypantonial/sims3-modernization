@@ -5,6 +5,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -16,7 +17,7 @@ function run(core: string, cloud: string, tag: string): boolean {
   writeFileSync(c, core); writeFileSync(k, cloud);
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
     join(import.meta.dirname, 'UnloadDesimTest.cs'), c, k], { stdio: tag ? 'ignore' : 'inherit' });
-  try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+  return testPasses(exe, tag, 60000);   // a compile error, start failure, crash or hang throws: never a kill
 }
 
 const rdn = (p: string, enc: BufferEncoding) => readFileSync(p, enc).replace(/\r\n/g, '\n');   // pins are written LF; the tree is CRLF on Windows
@@ -425,15 +426,13 @@ if (process.argv.includes('--mutate')) {
     ['recover-return: household refused too', 'return stubOn && returnOn && !player && !(overwatch && hasSim) && now < until;', 'return stubOn && returnOn && !(overwatch && hasSim) && now < until;', 'core'],
     ['recover-return: deadline still refused', 'return stubOn && returnOn && !player && !(overwatch && hasSim) && now < until;', 'return stubOn && returnOn && !player && !(overwatch && hasSim) && now <= until;', 'core'],
     ['recover-return: never ends', 'return stubOn && returnOn && !player && !(overwatch && hasSim) && now < until;', 'return stubOn && returnOn && !player;', 'core'],
-    ['lift gated by DesimClear', 'if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;   // docs', 'if (UnloadDesimCore.Lifts(rule[i])) continue;   // docs', 'cloud'],
+    ['lift gated by DesimClear', 'venue: page-in on destination\n                if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;', 'venue: page-in on destination\n                if (UnloadDesimCore.Lifts(rule[i])) continue;', 'cloud'],   // Decide; RecloudDecide has the same line
+    ['re-cloud: lift gated by DesimClear', '{\n                if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;', '{\n                if (UnloadDesimCore.Lifts(rule[i])) continue;', 'cloud'],
   ];
   let survived = 0;
   muts.forEach(([n, a, b, where], i) => {
-    const c2 = where === 'core' ? core.replace(a, b) : core, k2 = where === 'cloud' ? cloud.replace(a, b) : cloud;
-    if (c2 === core && k2 === cloud) { console.log(`FAIL mutation anchor missing: ${n}`); survived++; return; }
-    const ok = run(c2, k2, `-m${i}`);
-    console.log(`${ok ? 'SURVIVED' : 'killed'} mutation: ${n}`);
-    if (ok) survived++;
+    const ok = isKilled(n, () => run(where === 'core' ? once(core, a, b) : core, where === 'cloud' ? once(cloud, a, b) : cloud, `-m${i}`));
+    if (ok) console.log(`killed mutation: ${n}`); else survived++;
   });
   process.exit(survived ? 1 : 0);
 }

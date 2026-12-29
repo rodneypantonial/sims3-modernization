@@ -5,6 +5,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -48,7 +49,7 @@ const cases = (s: Src, tag: string): boolean | 'nocompile' => {
   try {
     execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${p('test.exe')}`, join(import.meta.dirname, 'NamedWarpHoldTest.cs'), p('glue.cs'), p('CloudedSpecialCore.cs'), p('CloudedCore.cs'), join(SRC, 'UnloadDesimCore.cs')], { stdio: quiet ? 'ignore' : 'inherit' });
   } catch { return 'nocompile'; }
-  try { execFileSync(p('test.exe'), [], { stdio: quiet ? 'ignore' : 'inherit', timeout: 60000 }); return true; } catch { return false; }
+  return testPasses(p('test.exe'), tag, 60000);   // a start failure, crash or hang throws: never a kill (tools/selftest/mutant.ts)
 };
 
 for (const m of wired(real)) fail('not wired: ' + m);
@@ -90,12 +91,11 @@ const MUTS: [string, string, string, string][] = [
 ];
 let killed = 0, n = 0;
 for (const [name, file, from, to] of MUTS) {
-  if (!real[file].includes(from)) { fail(`mutant anchor missing: ${name}`); continue; }
-  const s = { ...real, [file]: real[file].replace(from, () => to) };
   n++;
+  let s: Src;
+  try { s = { ...real, [file]: once(real[file], from, to) }; } catch (e: any) { fail(`mutant not proven: ${name}: ${e.message}`); continue; }
   if (wired(s).length > 0) { killed++; continue; }
-  const r = cases(s, '-mut');
-  if (r === false) killed++; else fail(`mutant ${r === true ? 'survives' : 'does not compile'}: ${name}`);
+  if (isKilled(name, () => { const r = cases(s, '-mut'); if (r === 'nocompile') throw new Error('mutant does not compile'); return r; })) killed++; else bad++;
 }
 console.log(`namedwarphold: mutants killed ${killed}/${n}`);
 console.log(bad === 0 ? 'namedwarphold: OK' : `namedwarphold: ${bad} FAIL`);

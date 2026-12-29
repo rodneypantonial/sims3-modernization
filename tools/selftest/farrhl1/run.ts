@@ -5,6 +5,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -18,18 +19,20 @@ function run(src: string, tag: string): boolean {
   writeFileSync(c, src);
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
     join(import.meta.dirname, 'FarRhL1Test.cs'), c, join(SRC, 'FarCareerCore.cs')], { stdio: tag ? 'ignore' : 'inherit' });
-  try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+  return testPasses(exe, tag, 60000);   // a compile error, start failure, crash or hang throws: never a kill (tools/selftest/mutant.ts)
 }
 
 // mutants: each one alone must make FarRhL1Test fail
 const MUT: [string, string, string][] = [
-  ['player stripped', '            if (playerOrUnknown) return 0;\n', ''],
+  ['player stripped', 'bool carpool)\n        {\n            if (playerOrUnknown) return 0;\n', 'bool carpool)\n        {\n'],   // StripMask; RepairMask has the same line
+  ['player repaired', 'int demotionTimers)\n        {\n            if (playerOrUnknown) return 0;\n', 'int demotionTimers)\n        {\n'],
   ['game days not recorded', 'if (gameDayArmed) m |= KGameDay;', ''],
   ['demotion not recorded', 'if (demotionArmed) m |= KDemotion;', ''],
   ['carpool not recorded', 'if (carpool) m |= KCarpool;', ''],
   ['game days re-armed when armed (double)', 'winLoss && !endArmed && hasSim', 'winLoss && hasSim'],
   ['game days without a Sim', 'winLoss && !endArmed && hasSim', 'winLoss && !endArmed'],
-  ['game days without win-loss', '(mask & KGameDay) != 0 && winLoss', '(mask & KGameDay) != 0'],
+  ['game days without win-loss', '(mask & KGameDay) != 0 && winLoss && !endArmed', '(mask & KGameDay) != 0 && !endArmed'],   // GameDayRearm; SaveMask has the same test
+  ['save: game days without win-loss', '(mask & KGameDay) != 0 && winLoss && !gameDayArmed', '(mask & KGameDay) != 0 && !gameDayArmed'],
   ['game days not stripped re-armed', 'return (mask & KGameDay) != 0 && winLoss', 'return winLoss'],
   ['demotion after a level change', 'return (mask & KDemotion) != 0 && imminentNow;', 'return (mask & KDemotion) != 0;'],
   ['demotion not stripped re-armed', 'return (mask & KDemotion) != 0 && imminentNow;', 'return imminentNow;'],
@@ -99,8 +102,7 @@ const args = process.argv.slice(2);
 if (args.includes('--mutate')) {
   const survivors: string[] = [];
   for (const [i, [name, a, b]] of MUT.entries()) {
-    if (!core.includes(a)) { console.log(`MUTANT ANCHOR MISSING: ${name}`); survivors.push(name); continue; }
-    if (run(core.replace(a, b), `-m${i}`)) survivors.push(name);
+    if (!isKilled(name, () => run(once(core, a, b), `-m${i}`))) survivors.push(name);
   }
   console.log(`farrhl1 mutation: ${MUT.length - survivors.length}/${MUT.length} killed` + (survivors.length ? '; SURVIVED: ' + survivors.join(', ') : ''));
   process.exit(survivors.length ? 1 : 0);

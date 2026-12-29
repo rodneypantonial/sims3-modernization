@@ -14,6 +14,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 import { sweep, norm, SRC } from './sweep.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
@@ -36,7 +37,8 @@ if (process.argv.includes('--list')) {
 let bad = 0;
 const fail = (m: string) => { console.log('FAIL ' + m); bad++; };
 
-// compile HhTest with the cores (one replaced by mutated text) and run it; true = every case passed
+// compile HhTest with the cores (one replaced by mutated text) and run it; true = every case passed, false = the test's own FAIL;
+// a compile error, start failure, crash or hang throws and is never a kill (tools/selftest/mutant.ts)
 function run(tag: string, swap?: [string, string]): boolean {
   const files = CORES.map((f) => {
     if (!swap || swap[0] !== f) return join(SRC, f);
@@ -47,7 +49,7 @@ function run(tag: string, swap?: [string, string]): boolean {
   const exe = join(out, `householdexempt${tag ? '-' + tag : ''}.exe`);
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'HhTest.cs'), ...files],
     { stdio: swap ? 'ignore' : 'inherit' });
-  try { execFileSync(exe, [], { stdio: swap ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+  return testPasses(exe, swap ? tag : '', 60000);
 }
 if (!run('')) fail('behaviour cases');
 
@@ -326,8 +328,7 @@ let killed = 0;
 MUTS.forEach(([f, name, a, b], i) => {
   // a "// mutant:" line repeats real code (records.ts); it is neither an anchor nor a mutation target
   const s = rd(f).replace(/^[ \t]*\/\/ mutant:.*$/gm, '');
-  if (s.split(a).length !== 2) { fail(`mutation anchor not unique / missing: ${name}`); return; }
-  if (run('m' + i, [f, s.replace(a, b)])) fail(`mutation survived: ${name}`); else killed++;
+  if (isKilled(name, () => run('m' + i, [f, once(s, a, b)]))) killed++; else bad++;
 });
 // Decide and RecloudDecide carry the same household line (CloudedCore.cs): drop each occurrence on its own
 const DEC = 'if (f.HouseholdKnown != kYes) return f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact;';
@@ -336,8 +337,8 @@ let total = MUTS.length;
   const parts = rd('CloudedCore.cs').split(DEC);
   if (parts.length !== 3) fail(`Decide / RecloudDecide household line: want 2, found ${parts.length - 1}`);
   else for (let i = 1; i < parts.length; i++, total++) {
-    if (run('mdec' + i, ['CloudedCore.cs', parts.slice(0, i).join(DEC) + parts.slice(i).join(DEC)])) fail(`mutation survived: lot: household line ${i} of Decide / RecloudDecide dropped`);
-    else killed++;
+    if (isKilled(`lot: household line ${i} of Decide / RecloudDecide dropped`, () => run('mdec' + i, ['CloudedCore.cs', parts.slice(0, i).join(DEC) + parts.slice(i).join(DEC)]))) killed++;
+    else bad++;
   }
 }
 // VacantRow: each household fact of the occupied-row rule dropped
@@ -345,8 +346,7 @@ for (const [a, b] of [['f.DesimClear == kYes && f.HouseholdKnown == kYes && ', '
   ['&& f.HouseholdProperty == kNo && f.ActiveLot == kNo;', '&& f.ActiveLot == kNo;'], ['&& f.HouseholdProperty == kNo && f.ActiveLot == kNo;', '&& f.HouseholdProperty == kNo;']]) {
   total++;
   const s = rd('CloudedCore.cs');
-  if (s.split(a).length !== 2) { fail(`VacantRow anchor: ${a}`); continue; }
-  if (run('mvr', ['CloudedCore.cs', s.replace(a, b)])) fail(`mutation survived: vacant row: ${a} -> ${b}`); else killed++;
+  if (isKilled(`vacant row: ${a} -> ${b}`, () => run('mvr', ['CloudedCore.cs', once(s, a, b)]))) killed++; else bad++;
 }
 // docs/2016 wiring: [file, name, exact text, replacement]; each must turn ownedWiring red
 const OWN: [string, string, string, string][] = [

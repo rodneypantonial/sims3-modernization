@@ -4,6 +4,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src'), OUT = join(ROOT, 'build', 'selftest');
@@ -16,7 +17,7 @@ function run(src: string, tag: string): boolean {
   writeFileSync(c, src);
   // a mutant that does not compile throws here: it must not count as killed
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'ResortStaffTest.cs'), c], { stdio: tag ? 'ignore' : 'inherit' });
-  try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+  return testPasses(exe, tag, 60000);   // a compile error, start failure, crash or hang throws: never a kill (tools/selftest/mutant.ts)
 }
 
 const files = ['CloudedResortStaff.cs', 'CloudedIdentity.cs', 'CloudedIdentityUrn.cs', 'CloudedRecloud.cs', 'CloudedBorn.cs'];
@@ -97,8 +98,7 @@ for (const [n, ok] of wiring(real)) if (!ok) { bad++; console.log(`FAIL wiring: 
 if (process.argv.includes('--mutate')) {
   let killed = 0;
   MUT.forEach(([n, a, b], i) => {
-    if (core.split(a).length !== 2) { bad++; console.log(`FAIL mutant text not unique: ${n}`); return; }
-    if (run(core.replace(a, () => b), `-m${i}`)) { bad++; console.log(`SURVIVED ${n}`); } else killed++;
+    if (isKilled(n, () => run(once(core, a, b), `-m${i}`))) killed++; else bad++;
   });
   for (const [n, f, a, b] of WMUT) {
     if (real[f].split(a).length !== 2) { bad++; console.log(`FAIL mutant text not unique: ${n}`); continue; }
