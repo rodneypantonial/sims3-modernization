@@ -1464,6 +1464,14 @@ static void TestClPageCopyMore() {
 static void TestClouded() {
     TestClSource();
     TestClSliced();  // docs/384 §13, docs/370 §113
+    {  // a fault in the record-skip count leaves no rows staged
+        void (*const was)() = g_clRkSavePost;
+        const bool live = g_clLive;
+        g_clRkSavePost = [] { *(volatile int*)0 = 0; }, g_clLive = true, g_clStageN = 1;
+        ClSavePost(0, NULL);
+        assert(g_clStageN == -1);
+        g_clRkSavePost = was, g_clLive = live;
+    }
     TestClOffload();  // docs/395 [Clouded] Offload
     TestClCarry();  // docs/1001 [Clouded] CarrySave pure part
     if (!GetEnvironmentVariableA("TS3_CL_NO_RANDOM", NULL, 0)) TestClCacheRandom(NULL, NULL);  // docs/389 N1 (c) / (d), S2 I-718-1 (env: the mutation runner's old-suite run)

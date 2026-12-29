@@ -3275,6 +3275,7 @@ static void ClDeferWrite(const wchar_t* nhd) {
     Log("clouded: saveload defer-list-%s lots=%d ids-lots=%d ids=%d clock=%016I64x nhd=%016I64x mark-us=%lu %S%s", ok ? "written" : "fail", g_clStageN, lots, n, g_clTicks, mark, markUs, ClRel(f), ClNoMarkText(nhd, mark, err, why, sizeof why));
     g_clStageN = -1;
 }
+static void (*g_clRkSavePost)() = RkSavePost;  // selftest: a fault here
 static void ClSavePost(DWORD result, const wchar_t* nhd) {
     if (result) g_clStageN = -1;  // sec. 233: rows staged for a save that failed must not be written by the next one
     g_clPendStrict = 0;  // this save only
@@ -3294,7 +3295,11 @@ static void ClSavePost(DWORD result, const wchar_t* nhd) {
             if (lot && !CL_RB(lot + 0xBA)) CL_RB(lot + 0xBA) = 1;
         }
         g_clHeldN = 0;
-        RkSavePost();  // recskip: counts after the write
+        __try {
+            g_clRkSavePost();  // recskip: counts after the write; its fault must not skip the manifest rename
+        } __except (ClFault(GetExceptionInformation())) {
+            g_rkSaveLotN = 0;
+        }
         n = commit && g_clGuid ? ClManifestWrite() : 0;
         if (commit) g_clPendRes = n < 0 ? -2 : 1;
         if (result == 0 && g_clSaveLoad) ClDeferWrite(nhd);
@@ -3302,6 +3307,7 @@ static void ClSavePost(DWORD result, const wchar_t* nhd) {
         n = -99;
     }
     g_clPend = 0;
+    g_clStageN = -1;  // this save's rows only, also after a fault
     if (n || g_clSetN) Log("clouded: born manifest-%s lots=%d result=%lu clock=%016I64x", n < 0 ? "fail" : !commit ? "skip" : "written", n, result, g_clTicks);
 }
 
