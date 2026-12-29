@@ -97,6 +97,9 @@ So the fix alone will likely not give 20 clean runs.
 - Product: `FpoFCancel` / `FpoFirst` (CloudedFrozenPageOut.cs) are managed, on the sim thread, with no lock or timeout
   (read). No product race of this shape.
 - Run 6's rename error 5 lines are TestSaveSlim case 7, printed by every run: not the trigger.
-- Run 22 (SIGTERM 600 s): last line is TestStallWatch's and stdout is unbuffered, so it was in TestModTime or in
-  TestClouded before the "clouded cache random" line (read). Hang or slow: unknown, no line prints between (inferred:
-  slow walk or a wait in that span). Next step: stamp each line with seconds, or loop `selftest.exe --clouded`.
+- Run 22 (SIGTERM 600 s): the run of this branch's build sat in the same span for over 9 min. Stack samples of its busy
+  thread: `TestClCacheRandom` in `TestClouded`, in `ClCollect` / `ClFindLotIn` -> `ClLmRec`, EIP in ntdll (verified). The
+  loops are bounded (3 x 300 x 40 steps), so slow, not hung (read); the time is the `VirtualQuery` calls (inferred, the
+  comment there says the same). Not fixed. Next: time `selftest.exe --clouded`, then cut the walk's cost or the rounds.
+- Full selftest on 9974a78b4: still in that span at 17:32 PHT, so TestPageInThreads in the full build was not reached.
+  Log `C:/ts3wt/pagein-threads-flake-1229-tmp/selftest.log` (node wrapper kills it at 17:51, last line `rc`).
