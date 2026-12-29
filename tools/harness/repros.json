@@ -46113,7 +46113,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 400
         },
         "note": "the offer is up"
       },
@@ -46135,7 +46136,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 400
         },
         "note": "the compaction saves and reloads (~20 s plus the load): no agent reply until the world is back"
       },
@@ -46158,7 +46160,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 600
         },
         "note": "reload + restore done"
       },
@@ -46177,7 +46180,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 240
         },
         "note": "back in live mode on the compacted file"
       },
@@ -46256,7 +46260,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 400
         }
       },
       {
@@ -46285,7 +46290,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 120
+          "maxS": 120,
+          "sameMaxS": 90
         },
         "note": "declined counted"
       },
@@ -46391,7 +46397,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 400
         },
         "note": "abort counted"
       },
@@ -46410,7 +46417,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 240
         },
         "note": "back in live mode on the compacted file"
       },
@@ -46647,7 +46655,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 400
         },
         "note": "the offer is up"
       },
@@ -46669,7 +46678,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 400
         },
         "note": "the compaction saves and reloads (~20 s plus the load): no agent reply until the world is back"
       },
@@ -46692,7 +46702,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 600
         },
         "note": "reload + restore done"
       },
@@ -46711,7 +46722,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 240
         },
         "note": "back in live mode on the compacted file"
       },
@@ -46790,7 +46802,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 400
         }
       },
       {
@@ -46819,7 +46832,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 120
+          "maxS": 120,
+          "sameMaxS": 90
         },
         "note": "declined counted"
       },
@@ -46925,7 +46939,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 400
         },
         "note": "abort counted"
       },
@@ -46944,7 +46959,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 240
         },
         "note": "back in live mode on the compacted file"
       },
@@ -47044,7 +47060,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 600
         },
         "note": "unload to the menu + load + restore"
       },
@@ -47063,7 +47080,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 240
         },
         "note": "back in live mode on the compacted file"
       },
@@ -507461,6 +507479,329 @@
           ],
           "everyS": 5,
           "maxS": 180
+        },
+        "note": "fail fast: compaction saw the save and began. saves 0 = EA SaveGameTask never ran the hook; saves 1, started 0 = see the compaction: lines in ts3native.log (not considered / verdict)"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "patches",
+          "show": "compaction_",
+          "all": [
+            {
+              "path": "compaction_restored",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 600,
+          "sameMaxS": 450
+        },
+        "note": "save + main menu + load + restore; no menu = FAIL after maxS",
+        "optional": true
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            },
+            {
+              "path": "load_file",
+              "equals": "QrjCompaction1229.sims3"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        },
+        "note": "back in live mode on the compacted file"
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
+        "note": "the compaction reload opened the home world"
+      }
+    ],
+    "expect": "log 'compaction: begin #1 (main menu route)', done #1, restored; travel_state after it names Bridgeport"
+  },
+  {
+    "id": "quit-reload-join-world-qsr",
+    "bug": "docs/204 §12: after a travel save the in-world reload opens the holiday world",
+    "fix": "harness load_save reload goes through the main menu (repro-loop.ts menuReload); quitsimreset on for the quits it makes (docs/12389)",
+    "save": "Baseline-BP-Spring",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "quitsimreset": true
+        },
+        "mustMatch": "\"quitsimreset\":true",
+        "waitS": 1,
+        "note": "arm the world-quit freeze fix (default off), read back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
+        "note": "home world before the trip"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household"
+        },
+        "waitS": 2,
+        "note": "a tired Sim drops the queued trip"
+      },
+      {
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "world quit + load: every table reset"
+      },
+      {
+        "cmd": "travel_home",
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "back to Bridgeport: tables as after the first load, not the sum"
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
+        "note": "home again"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "QrjWorld1229"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "a scratch save, never the baseline"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "QrjWorld1229.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "QrjWorld1229.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
+        "note": "the reload opened the home world"
+      }
+    ],
+    "expect": "log line 'load_save reload: route main menu, leaving to the main menu first'; all three travel_state checks Bridgeport and away false"
+  },
+  {
+    "id": "quit-reload-join-world-compaction-qsr",
+    "bug": "docs/204 §12: Compaction after a trip and a save at home must reload through the main menu and open the home world",
+    "fix": "ts3fixes Compaction.cs: reload only through the main menu; quitsimreset on for the quit it makes (docs/12389)",
+    "save": "Baseline-BP-Spring",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "quitsimreset": true
+        },
+        "mustMatch": "\"quitsimreset\":true",
+        "waitS": 1,
+        "note": "arm the world-quit freeze fix (default off), read back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
+        "note": "home world before the trip"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household"
+        },
+        "waitS": 2,
+        "note": "a tired Sim drops the queued trip"
+      },
+      {
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "world quit + load: every table reset"
+      },
+      {
+        "cmd": "travel_home",
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "back to Bridgeport: tables as after the first load, not the sum"
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
+        "note": "home again"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "note": "welcome dialogs after a world load would block the save"
+      },
+      {
+        "cmd": "time",
+        "waitS": 75,
+        "note": "the welcome dialog has come and gone"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "task": true,
+          "name": "QrjCompaction1229"
+        },
+        "waitS": 15,
+        "note": "a scratch save at home; ThresholdMB 4000 makes it compact at once"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "patches",
+          "show": "compaction_",
+          "all": [
+            {
+              "path": "compaction_saves",
+              "atLeast": 1
+            },
+            {
+              "path": "compaction_started",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "sameMaxS": 150
         },
         "note": "fail fast: compaction saw the save and began. saves 0 = EA SaveGameTask never ran the hook; saves 1, started 0 = see the compaction: lines in ts3native.log (not considered / verdict)"
       },
