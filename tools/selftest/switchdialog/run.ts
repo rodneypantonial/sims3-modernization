@@ -38,7 +38,7 @@ const body = (t: string): string[] => [
   /static bool FsDying\(Lot lot\)\s*\{\s*foreach \(SimDescription d in lot\.Household\.CurrentMembers\.SimDescriptionList\)\s*if \(DsDoomed\(d\)\) return true;\s*return false;/.test(t) ? '' : 'a dying Sim does not hold the wait',
   /if \(!DsFades\(d\)\) continue;\s*Sim s = d\.CreatedSim;\s*s\.Destroy\(\);\s*AlarmManager\.Global\.OnDispose\(s\);/.test(t) ? '' : 'the fade is not ended, or a Sim that does not fade is destroyed',
   t.includes('catch (Exception x) { ShortcutLog("cloudedborn: family switch fade threw "') ? '' : 'a throw while a fade is ended stops the switch',
-  t.includes('Lot home = household.LotHome;') && t.includes('if (home != null) FsBodyThere(home);') && t.includes('catch (Exception x) { ShortcutLog("cloudedborn: family switch body before activate threw "') ? '' : 'the check before ActivateSim is not the members\' home, or throws into EA',
+  /Lot home = household\.LotHome;[^\n]*\n\s*if \(home != null\) FsBodyThere\(home\);/.test(t) && t.includes('catch (Exception x) { ShortcutLog("cloudedborn: family switch body before activate threw "') ? '' : 'the check before ActivateSim is not the members\' home, or throws into EA',
   /sFsGoing = 0;\s*FsBeforeActivate\(household\);/.test(t) && /finally\s*\{\s*sFsHousehold = 0;\s*sFsGoing = 0;/.test(t) ? '' : 'the going mark is not cleared once used, or after the click',
   t.includes('d.IsNeverSelectable) && (baby || !d.Baby)) return true;') && t.includes('if (FsHasBody(lot, false) || FsPlaceOne(lot, false) || FsHasBody(lot, true) || FsPlaceOne(lot, true)) return true;') ? '' : 'a baby counts before the last resort',
   t.includes('!d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost)') ? '' : 'a dead member is placed, or a playable ghost is not',
@@ -66,7 +66,7 @@ for (const [from, to] of [
   ['sFsGoing = 0;\n                    FsBeforeActivate', 'FsBeforeActivate'], // mutant: ActivateSim: the body is checked at every call
   ['catch (Exception x) { ShortcutLog("cloudedborn: family switch fade threw " + x.GetType().Name); }', 'finally { }'], // mutant: a fade throw stops the switch
   ['catch (Exception x) { ShortcutLog("cloudedborn: family switch body before activate threw " + x.GetType().Name); }', 'finally { }'], // mutant: ActivateSim: the body check throws into EA
-  ['Lot home = household.LotHome;', 'Lot home = null;'], // mutant: ActivateSim: the lot EA activates is checked
+  ['Lot home = household.LotHome;   // where the members are', 'Lot home = null;   // where the members are'], // mutant: ActivateSim: the lot EA activates is checked
   ['sFsHousehold = 0;\n                    sFsGoing = 0;', 'sFsHousehold = 0;'], // mutant: the click leaves the going mark
   ['(baby || !d.Baby)) return true;', '(true)) return true;'], // mutant: a baby is a body at once
   ['s.AttemptToPutInSafeLocation(false);', ''], // mutant: a placed Sim stays at the raw spot
