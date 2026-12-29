@@ -537,6 +537,13 @@ namespace Ts3Fixes
             }
             return s;
         }
+        // an owed list opened: the clouded tags are added inside MapTagManager.Reset
+        static void MtListLate()
+        {
+            MapTagManager m = MapTagManager.ActiveMapTagManager;
+            if (MtLive() && m != null) m.Reset();
+        }
+
         static string MtCheck(string op)
         {
             if (op == "maptagreset")

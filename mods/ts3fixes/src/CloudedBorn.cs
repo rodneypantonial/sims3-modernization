@@ -513,12 +513,8 @@ namespace Ts3Fixes
                 bool trip = GameStates.IsTravelling;
                 CloudedIc.Mark(26, 0, 0, 5, trip ? 1u : 0u, 0, 0);
                 DiagLine("cloudedborn: world load travelling=" + (trip ? "yes" : "no"));
-                SgStaleTell();
                 if (n == -3) SgNotice("The list of clouded lots could not be opened, so those lots show empty for now. Their saved contents are kept. Do not build on them until this save is loaded again.");
-                CiResWorld(n > 0);   // docs/370 §65.8: native id reserve starts empty, born lots' mark ids go in
-                if (n > 0 && !GameStates.IsNewGame) PatchCounters()[6008]++;
-                if (n > 0 && GameStates.IsNewGame) sCbBornT0 = t;
-                CbAdvKeysLoad(n);   // §70.5 the mark's adventure keys, seeded before any opportunity runs   // §54: a new game's born lots are born from this load (a save's: since its day 0)
+                CbListOpened(n, t);
                 // docs/370 §28: this event runs before InWorldState.Startup's PostWorldInitializers (EA's ToInWorldState queues the
                 // state change from it), so HasData is not known yet; the mark runs at the end of WorldBuilderData.StartupComplete
                 // a travel load of a world this save already holds (home after the future, new-game False) comes from the travel
@@ -530,7 +526,6 @@ namespace Ts3Fixes
                 sCbMarkPending = n == 0 && !savedLoad && ShortcutOn("cloudedborn");
                 if (n == 0 && savedLoad) DiagLine("cloudedborn: mark skipped world " + GameUtils.GetCurrentWorld() + (savedTravel ? " (travel load of a saved world, no .world source)" : " (save load, no .world source)"));
                 BsWorldLoaded(n);   // docs/370 §64.5: held world-file script state kept (new game) or dropped; orphan alarms parked
-                BuWorldLoaded(n);   // docs/370 §71.4: world-file urns stranded on born lots parked (kCloudedBornUrns)
             }
             catch (Exception x) { ShortcutLog("cloudedborn: world load threw " + x.GetType().Name + ": " + x.Message); }
             EtcWorldLoaded(n);   // docs/370 sec. 229
@@ -547,9 +542,21 @@ namespace Ts3Fixes
         static bool sCbListOwed;
         static long sCbListNextUs;
 
+        // every step of a world load that reads the list: at the load, and once more when an owed list opens
+        static void CbListOpened(int n, long t)
+        {
+            SgStaleTell();
+            CiResWorld(n > 0);   // docs/370 §65.8: native id reserve starts empty, born lots' mark ids go in
+            if (n > 0 && !GameStates.IsNewGame) PatchCounters()[6008]++;
+            if (n > 0 && GameStates.IsNewGame) sCbBornT0 = t;   // §54: a new game's born lots are born from this load (a save's: since its day 0)
+            CbAdvKeysLoad(n);   // §70.5 the mark's adventure keys, seeded before any opportunity runs
+            BuWorldLoaded(n);   // docs/370 §71.4: world-file urns stranded on born lots parked (kCloudedBornUrns)
+        }
+
         static void CbListStep(long nowUs)
         {
-            if (!sCbListOwed || nowUs < sCbListNextUs) return;
+            // not while a save is being written; the save itself tries at its start (SbRunOnce)
+            if (!sCbListOwed || nowUs < sCbListNextUs || sSaveBarrier || SaveInProgress()) return;
             sCbListNextUs = nowUs + 2000000;
             CbListRetry();
         }
@@ -562,9 +569,11 @@ namespace Ts3Fixes
                 int r = CloudedIc.Carry(32, 0, 0);   // native ClReread: one try, no wait
                 if (r == -3) return;
                 sCbListOwed = false;
-                CiResWorld(r > 0);
-                CbAdvKeysLoad(r);
-                if (r > 0) SgNotice("The list of clouded lots was opened, so those lots are back.");
+                CbListOpened(r, SimClock.CurrentTicks);
+                if (r <= 0) return;
+                CbVenueLate();   // at a load EA asks these two itself, through our hooks
+                MtListLate();
+                SgNotice("The list of clouded lots was opened, so those lots are back.");
             }
             catch (Exception x) { ShortcutLog("cloudedborn: list retry threw " + x.GetType().Name + ": " + x.Message); }
         }

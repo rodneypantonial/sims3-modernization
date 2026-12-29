@@ -17,11 +17,14 @@ const from = born.indexOf('        // ---- the owed lot list'), to = born.indexO
 if (from < 0 || to < 0) fail('the owed list block is not in CloudedBorn.cs');
 const wired: [string, string][] = [
   ['the load notes an owed list', 'sCbListOwed = n == -3;'],
+  ['the load runs the list steps', 'CbListOpened(n, t);'],
   ['the task tries it', 'CbListStep(now);'],
   ['world quit ends it', 'sCbHold = false; sCbListOwed = false;'],
   ['the -3 notice', 'Do not build on them until this save is loaded again.'],
 ];
 for (const [what, s] of wired) if (!born.includes(s)) fail(what);
+for (const s of ['SgStaleTell();', 'CiResWorld(n > 0);', 'CbAdvKeysLoad(n);', 'BuWorldLoaded(n);', 'PatchCounters()[6008]++'])
+  if (born.split(s).length !== 2 || born.indexOf(s) < from || born.indexOf(s) > to) fail('one call, in CbListOpened: ' + s);
 if (born.includes('n == -4')) fail('native no longer answers -4');
 const bar = src('CloudedSaveBarrier.cs'), retry = bar.indexOf('CbListRetry();');
 if (retry < 0 || retry > bar.indexOf('SaveFreeze(kind);')) fail('a save tries the owed list first');
@@ -29,15 +32,27 @@ if (retry < 0 || retry > bar.indexOf('SaveFreeze(kind);')) fail('a save tries th
 const code = `using System;
 static class P
 {
-    static int sAnswer, sCalls, sNotices, sRes, sKeys;
+    static int sAnswer, sCalls, sNotices, sRes, sKeys, sStale, sUrns, sVenue, sTags;
+    static bool sSaveBarrier, sSaving;
+    static long sCbBornT0;
+    static int[] sCounters = new int[7000];
     static class CloudedIc { public static int Carry(int op, uint a, uint b) { if (op != 32) throw new Exception("op " + op); sCalls++; return sAnswer; } }
+    static class GameStates { public static bool IsNewGame; }
+    static class SimClock { public static long CurrentTicks = 77; }
+    static bool SaveInProgress() { return sSaving; }
+    static int[] PatchCounters() { return sCounters; }
+    static void SgStaleTell() { sStale++; }
+    static void BuWorldLoaded(int n) { if (n > 0) sUrns++; }
+    static void CbVenueLate() { sVenue++; }
+    static void MtListLate() { sTags++; }
     static void CiResWorld(bool b) { sRes++; }
     static void CbAdvKeysLoad(int n) { sKeys++; }
     static void SgNotice(string s) { sNotices++; }
     static void ShortcutLog(string s) { throw new Exception(s); }
 ${born.slice(from, to)}
     static void Need(bool ok, string what) { if (!ok) { Console.WriteLine("FAIL cloudedlistowed: " + what); Environment.Exit(1); } }
-    static void Load(bool owed, int answer) { sCbListOwed = owed; sCbListNextUs = 0; sAnswer = answer; sCalls = sNotices = sRes = sKeys = 0; }
+    static void Load(bool owed, int answer) { sCbListOwed = owed; sCbListNextUs = 0; sAnswer = answer; sCalls = sNotices = sRes = sKeys = sStale = sUrns = sVenue = sTags = 0; sCounters[6008] = 0; }
+    static bool Ran(int k) { return sStale == k && sRes == k && sKeys == k && sUrns == k && sVenue == k && sTags == k && sCounters[6008] == k; }
     static void Main()
     {
         Load(false, 3); CbListStep(1); CbListRetry();
@@ -56,6 +71,15 @@ ${born.slice(from, to)}
         Need(sCalls == 2 && sNotices == 1, "read at a save: not asked or told again");
         Load(true, 0); CbListRetry();
         Need(!sCbListOwed && sRes == 1 && sNotices == 0, "no lots came back: no notice");
+        Need(sUrns + sVenue + sTags + sCounters[6008] == 0, "no lots came back: no lot step");
+        Load(true, 4); CbListStep(1); CbListStep(9000000); CbListRetry();
+        Need(Ran(1) && sNotices == 1, "late read: every step once, and no other notice");
+        Load(true, 4); sSaveBarrier = true; CbListStep(1); sSaveBarrier = false; sSaving = true; CbListStep(9000000);
+        Need(sCalls == 0 && Ran(0), "no read while a save is written");
+        sSaving = false; CbListStep(9000001);
+        Need(Ran(1), "read after the save");
+        Load(true, 4); sSaveBarrier = true; CbListRetry(); sSaveBarrier = false;
+        Need(Ran(1), "the save's own try reads at its start");
         sNotices = 0; CbListNotStoredNotice();
         Need(sNotices == 1, "the not-stored notice is shown");
         Console.WriteLine("PASS cloudedlistowed");

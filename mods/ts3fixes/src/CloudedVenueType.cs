@@ -87,6 +87,16 @@ namespace Ts3Fixes
             return CloudedCore.StoredVenue(CloudedIc.Expect(lo, hi, 3));
         }
 
+        // an owed list opened: EA typed these lots empty; its own update asks the hook again
+        static void CbVenueLate()
+        {
+            for (int i = 0; i < CloudedIc.Count(); i++)
+            {
+                Lot lot = LotManager.GetLot(CloudedIc.Id(i));
+                if (lot != null && CbStoredVenue(lot) > 0) lot.UpdateCommercialMetaAutonomyType();
+            }
+        }
+
         // page-in: EA's count on the real objects (hook bypassed) against the stored type; the queue's B3 equality line
         static void CbVenueRecount(Lot lot, uint flags)
         {
