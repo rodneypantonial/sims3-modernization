@@ -185,6 +185,22 @@
       "noMatch": [
         "ts3fixes: visitorclear watch: end id=1 last x"
       ]
+    },
+    "^ts3fixes: clouded-desim: recover-allowed-return sim=Gunther Goth by=NRaasOverwatch has-sim=1 n=": {
+      "match": [
+        "ts3fixes: clouded-desim: recover-allowed-return sim=Gunther Goth by=NRaasOverwatch has-sim=1 n=1"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-desim: recover-refused-return sim=Gunther Goth by=NRaasOverwatch has-sim=1 n=1"
+      ]
+    },
+    "^ts3fixes: clouded-desim: recover-refused-return sim=Gunther Goth by=NRaasOverwatch has-sim=1 ": {
+      "match": [
+        "ts3fixes: clouded-desim: recover-refused-return sim=Gunther Goth by=NRaasOverwatch has-sim=1 n=1"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-desim: recover-refused-return sim=Gunther Goth by=NRaasErrorTrap has-sim=1 n=1"
+      ]
     }
   },
   "jobs": [
@@ -225,13 +241,15 @@
         "^ts3fixes: visitorclear make: ready sim=Gunther Goth$": 1,
         "^ts3fixes: visitorclear put: townie sim=Gunther Goth lot=": 1,
         "^ts3fixes: visitorclear hold: taken ": 1,
-        "^ts3fixes: visitorclear watch: start sim=Gunther Goth id=[0-9]+ marked=True$": 1
+        "^ts3fixes: visitorclear watch: start sim=Gunther Goth id=[0-9]+ marked=True$": 1,
+        "^ts3fixes: clouded-desim: recover-allowed-return sim=Gunther Goth by=NRaasOverwatch has-sim=1 n=": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
         "cloudedborn: .* threw": 0,
         "recloud-auto: round threw": 0,
-        "clouded-desim: household-touched": 0
+        "clouded-desim: household-touched": 0,
+        "^ts3fixes: clouded-desim: recover-refused-return sim=Gunther Goth by=NRaasOverwatch has-sim=1 ": 0
       }
     },
     {

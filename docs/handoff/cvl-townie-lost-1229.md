@@ -80,3 +80,4 @@ Second review (FAIL at 5f5772d2de).
 - ErrorTrap is NOT tested in the game: no arm makes it ask. Selftest only.
 - Log line renamed to theirs: `recover-allowed-return ... has-sim=1 n=N`. Old comparison rule stays on `visitorclear oldwindow` (Overwatch refused with a body).
 - Build `ts3fixes.package.cvl-townie-lost-1229c` (sha256 ee37183837a9), rerun5 pinned on it, dry run exit 0 (2 WARN "not checkable" on the recover-line requires). Not run. No gate: review first.
+- Review finding fixed: `cvl-townie-1228` now requires the `recover-allowed-return` line for Gunther Goth and forbids the refused one (its `visitorclear make` is the same desim-return make as the child jobs). Queue only.
