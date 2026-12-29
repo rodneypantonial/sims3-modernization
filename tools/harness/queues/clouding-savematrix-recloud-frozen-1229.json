@@ -66,6 +66,7 @@
    },
    "scriptErrorsMax": 0,
    "logRequire": {
+    "^ts3fixes: desimsave: held [1-9][0-9]* made [1-9][0-9]* refused 0 simless-by-us 0 kind=save ": 1,
     "recloud save keep lot=0x[0-9A-F]{16} ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3native 0[.]36[.]376-followfold1224b ": 1
@@ -83,6 +84,7 @@
   }
  ],
  "regexCases": {
+  "^ts3fixes: desimsave: held [1-9][0-9]* made [1-9][0-9]* refused 0 simless-by-us 0 kind=save ": {"match":["ts3fixes: desimsave: held 1 made 1 refused 0 simless-by-us 0 kind=save placeholders-left=0 not-ours scope=0"],"noMatch":["ts3fixes: desimsave: held 0 made 0 refused 0 simless-by-us 0 kind=save placeholders-left=0","ts3fixes: desimsave: held 2 made 1 refused 1 simless-by-us 0 kind=save placeholders-left=0"]},
   "recloud save keep lot=0x[0-9A-F]{16} ": {
    "match": [
     "ts3fixes: recloud save keep lot=0x6C11001BA64BDAF0 state=1 same=1"

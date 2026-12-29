@@ -18,3 +18,8 @@
 - Earlier cvl-census gate rc=1 (cvl-census-1229/probe-out/gate.json): only git warnings and slow dry-run lines, no exception text. Likely killed from outside [inferred].
 - Start both: `node tools/harness/chain.ts start cvl-census-r4-1229 --stop-on-fail C:/ts3wt/recloud-frozen-timeout:tools/harness/queues/clouded-census-rerun4-1229.json C:/ts3wt/recloud-frozen-timeout:tools/harness/queues/clouding-savematrix-recloud-frozen-1229.json`
 - Open: gate-check; game runs.
+
+## Save matrix: de-sim check (2026-12-29)
+- Full matrix job now requires at least 1 `ts3fixes: desimsave: held N made N refused 0 simless-by-us 0 kind=save ` with N >= 1 (a save that had de-simmed Sims to write). Seen on Baseline-BP-Spring with shipped defaults: bp-savematrix-fevon (far-events-core-live-1227) and bp-savematrix-held-job-port-1226-recloud-first, each `held 1 made 1`. Not added to the smoke (reload case only, no proof there).
+- Second-pass requeue (`SaveAllCore.SecondRequeue`): report only. No line of its own; it shows as `cloudedborn: born-second-pass recloud lot=0x... answer ...walk stale|cancelled (save)|cancelled (frozen-timeout)` followed by the same lot again. No job forces a deferred lot in the second pass.
+- NOT covered: the visitor clear (`kCloudedVisitorClear` false here, as shipped), incl. the household-less `NoHh` lines in DesimSave.cs. A matrix with the switch on is needed on bugfix/cvl-review-fixes-1229 or the fold. That branch (1e5828144a) has one: job `cvl-savematrix-on-bp-1228` in `clouded-visited-lots-1228b.json` (`--script-on cloudedvisitorclear --visitor-first`); it does not run this branch's frozen-timeout code.
