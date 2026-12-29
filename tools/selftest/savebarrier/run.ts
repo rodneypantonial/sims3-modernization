@@ -106,7 +106,9 @@ shape.push(['SaveRun hands frames a number, no struct', !/\bstruct\b/.test(rd('C
 // so a sleeping or loaded Sim frame's number never meets a later trip's fare.
 // sSbNoteSeen: per world, not per save; SbReset clears it (the note file is read once in each world).
 // sSgMoveRedo: the task whose write is MoveRedo's; sSgRedone: the task whose save had its redo; both read only against the current task.
-const PROCESS_WIDE = 'sThEdit sCnAttempt sCnKill sCnKillAsked sCnAsked sSbTravel sSbWhy sSbPassN sSbIdle sSbIdleAt sSbSwept sSbUpload sSbNoteSeen sSbDead sSbWrote sSgMoveRedo sSgRedone sSgOff sSgFailIn sSgThrow sSgHalf sSgAskShort sSgAskNoScript sSgAskUrn sSgAskThrew sSgRefused sSgTripTold sSgNoRun sThLast sSgLastTry sThIn sThBusy sThOk sThTask sThHome sThOut sThBack sThWhy sThNow sThFareNo sThHomeHolding sThTrGap sThTrDone sThAsked sThBoarded sThBoardAt sThFall sRpTest sRpTestId sRpTestSkips sRpNoRepair sRpNoCopy sRpOldTold sLsTravel sLsMoving sLsEpoch sLsTest'.split(' ');
+// sSbRelisted: the task whose unwritten save is listed again, same current-task read; overwritten by a second failing save = told or
+// written once more, never less.
+const PROCESS_WIDE = 'sThEdit sCnAttempt sCnKill sCnKillAsked sCnAsked sSbTravel sSbWhy sSbPassN sSbIdle sSbIdleAt sSbSwept sSbUpload sSbNoteSeen sSbDead sSbWrote sSgMoveRedo sSgRedone sSbRelisted sSgOff sSgFailIn sSgThrow sSgHalf sSgAskShort sSgAskNoScript sSgAskUrn sSgAskThrew sSgRefused sSgTripTold sSgNoRun sThLast sSgLastTry sThIn sThBusy sThOk sThTask sThHome sThOut sThBack sThWhy sThNow sThFareNo sThHomeHolding sThTrGap sThTrDone sThAsked sThBoarded sThBoardAt sThFall sRpTest sRpTestId sRpTestSkips sRpNoRepair sRpNoCopy sRpOldTold sLsTravel sLsMoving sLsEpoch sLsTest'.split(' ');
 const statics = [...(saveText + '\n' + rd('LostSim.cs')).matchAll(/^\s*(?:(?:internal|public|private) )?static (?!readonly|const)[^=(\n{]*?\bs(?:Sg|Cn|Sb|Hhb|Rp|Th|Ls)[A-Z][^(\n{]*;/gm)]
   .flatMap(m => [...m[0].replace(/=[^,;]*/g, '').matchAll(/\b(s(?:Sg|Cn|Sb|Hhb|Rp|Th|Ls)[A-Z]\w*)\s*[,;]/g)].map(x => x[1]));
 const fresh = statics.filter(n => !PROCESS_WIDE.includes(n));

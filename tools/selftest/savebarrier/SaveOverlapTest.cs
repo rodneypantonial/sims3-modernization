@@ -274,12 +274,15 @@ namespace Ts3Fixes
                 Is("redo armed", (run.sSgKeepOld && run.sSgMoveFailed).ToString(), (row == "move fails").ToString());
             }
 
-            // the old-save copy fails on a go-on save: a move gets no refusal text (it goes on under a new name), a game save does
+            // the old-save copy fails on a go-on save, move or game save: not written over, no refusal text, handed to SaveHook with
+            // the Sim (rule 12-27; SepSaveTest "a Sim and the new name: one notice" holds what the player then reads)
             foreach (string row in new[] { "move", "save" })
             {
-                World("go-on copy fails, " + row); sWantGo.Add("A"); ClearNpcCore.NoCopy = true; sRefusedTexts = 0;
+                World("go-on copy fails, " + row); sFollows = true; sWantGo.Add("A"); ClearNpcCore.NoCopy = true; sRefusedTexts = 0;
                 a = Start("A", false, row == "move" ? m : g); Resume(a); SaveRun.MoveTake('A');
-                Is("refusal texts", sRefusedTexts.ToString(), row == "move" ? "0" : "1");
+                Is("refusal texts", sRefusedTexts.ToString(), "0");
+                Check("old save untouched: " + a.Result, a.Result != 0 && !sWritten.Contains("A"));
+                Check("new name asked, Sim handed on: " + SaveRun.Cur.sSgSimOut, SaveRun.Cur.sSgKeepOld && SaveRun.Cur.sSgSimOut == "a Sim");
                 sWantGo.Remove("A"); ClearNpcCore.NoCopy = false;
             }
 
@@ -434,9 +437,10 @@ namespace Ts3Fixes
                         Check("told " + Fixes.sToldN, how == "kept name" || !follows && copy == -1 ? Fixes.sToldN == 0 : Fixes.sToldN > 0);
                         string said = string.Join(" | ", sNotices.ToArray());
                         if (follows) Check("SaveHook is asked to write this same save under a new name", SaveRun.Cur.sSgKeepOld);
-                        if (follows && how == "before") Check("SaveHook is told who stayed out: " + SaveRun.Cur.sSgSimOut, SaveRun.Cur.sSgSimOut == "a Sim");
+                        if (follows && how != "kept name") Check("SaveHook is told who stayed out: " + SaveRun.Cur.sSgSimOut, SaveRun.Cur.sSgSimOut == (how == "alarm" ? "Ann" : "a Sim"));
                         Check("the warning is marked only when told: " + said, SaveRun.Cur.sSgWarned == said.Contains("may be missing"));
-                        if (follows) Check("old save untouched, told: " + a.Result + " " + said, a.Result != 0 && !sWritten.Contains("A") && (how == "kept name" || said.Contains("under a new name")) && !said.Contains("was saved"));
+                        // the notice with the new name is SaveHook's (SepSaveTest "a Sim and the new name: one notice")
+                        if (follows) Check("old save untouched, nothing called saved: " + a.Result + " " + said, a.Result != 0 && !sWritten.Contains("A") && !said.Contains("was saved"));
                         else if (copy == -1)
                         {
                             // finding 2: no copy and no setting aside: never written over, the player is told

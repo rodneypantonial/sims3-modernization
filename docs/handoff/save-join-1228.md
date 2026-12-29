@@ -412,3 +412,28 @@ Open, in order:
   .keep back automatically when no .sims3 exists (native). (b) "was not replaced ... not deleted" stays true when the
   later write fails; no change.
 - Not run: gate, full selftest.
+
+## Twenty-fifth pass (2026-12-29): the 13 savebarrier rows, test faults; more red behind them
+
+- 12 "new name" rows: stale. SbNewName sets sSgKeepOld and sSgSimOut (CloudedSaveBarrier.cs:825-826), SaveHook tells the
+  Sim and the new name in one notice (CloudedSeparateSave.cs:421; written over 461; nowhere to go 436; world change 365).
+  Text checked by exact equality in SepSaveTest "a Sim and the new name: one notice"; with line 421's notice removed the
+  sepsave test fails (crash on a null notice).
+- 13th "go-on copy fails, save": stale. It ran with sFollows false (no go-on, written over, rule 12-27) and wanted a
+  refusal text. Now both rows run with a new name possible: old save untouched, Sim handed to SaveHook, 0 refusal texts.
+- sSbRelisted added to PROCESS_WIDE (read against the current task; a mismatch tells or writes once more; read only).
+- Late owner (CloudedSeparateSave.cs:360 returns on SbLate with no text): read only, not traced.
+- **savebarrier still red**, hidden before by the overlap rows (run.ts exits early):
+  1. build/selftest/sblater.cs line 31 does not compile ("public public", stub template near run.ts:266 prefixes a
+     `public` the matched core text already has), so "queued save: a throw is told" fails and its 88/90 kills are hollow.
+  2. Stale anchors `if (!sSbList.Remove(r) || ok) continue;` (DisposeSpread.cs:333 gained `|| sSbRelisted == ...`) and
+     `if (!listed.NewName) tell` (CloudedSaveBarrier.cs:397 is in the SbListLost text: belongs in oweMut).
+  3. 3 overlap mutants survive (43/46): "move answer is read twice", "refused save underneath clears the other save's
+     alarms", "first save with a lost Sim is refused, no new name asked". The last one's anchor
+     `SaveRun.Cur.sSgKeepOld = true;` now hits an earlier line than SbNewName (read); check the other two the same way.
+- savecomplete (16/16, 30 checks), directsave (41/41), savekept (29/29, 20/20), saveguard 594/594, sepsave 1306 green.
+  No product change, so no 1.69 compile. No gate, selftest-all, game run or push.
+- Copy kept + EA write fails (recommend, not built): the save list shows nothing under the name if the write left nothing
+  (.keep-... is not a .sims3 name; inferred, not checked in game). Auto rename back is small and safe if native renames
+  only when `<name>.sims3` does not exist at all (MoveFile without replace fails on an existing target); anything there,
+  partial included, stays and the .keep stays with today's notice.
