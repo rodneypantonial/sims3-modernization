@@ -5,6 +5,7 @@ struct ClStaleLot { ClU64 id; int found; DWORD gen; ClPageHdr h; bool proven; UL
 static ClStaleLot g_clStale[CL_MAX];
 static int g_clStaleN;
 static ULONGLONG g_clStaleList, g_clStaleSave;
+static ClU64 g_clStaleClock;  // the clock of the save that bounds the scan (0: g_clTicks)
 static const DWORD CL_STALE_HOLD_MS = 30000;  // the longest a lot waits for its locked newest page before the older one loads
 static int g_clStaleWait;  // ms a whole scan may still wait for locked files
 // "<page>.retry" (a load found the page locked): that load's list time and save time, then the clock of every later save written
@@ -137,7 +138,7 @@ static void ClStaleSeen(const wchar_t* page, ClU64 id, DWORD gen) {
         s.gen = gen, s.t = t, s.damaged = damaged, s.proven = false, s.wait = why == CL_COPY_BUSY;
         if (!why) {
             memcpy(&s.h, h, sizeof s.h);
-            s.proven = lo && g_clStaleSave && in(t) && s.h.simTicks <= g_clTicks;  // no list: no lower bound, never restored
+            s.proven = lo && g_clStaleSave && in(t) && s.h.simTicks <= (g_clStaleClock ? g_clStaleClock : g_clTicks);  // no list: no lower bound, never restored
         }
     }
     free(h), free(p);
@@ -165,18 +166,6 @@ static void ClStaleApply(const wchar_t* dir, ClStaleLot& s) {  // restore, keep 
         s.found = 3;
     }
     if (s.found) Log("clouded: stale list: lot=0x%016I64X gen=%lu %s (objects=%d)", s.id, s.gen, s.found == 1 ? "restored from its page" : s.found == 3 ? "restored from an older page, the newest is damaged" : "page kept, not restored", c);
-}
-// with no list: does a lot of this load stand short behind a page this save could own? Never loaded (another branch of the game
-// may have written it), only owed. A page of a later clock, a later write or another game or world is not this save's
-static bool ClStaleLost(ULONGLONG saveT) {
-    for (int i = 0; i < g_clStaleN; i++) {
-        const ClStaleLot& s = g_clStale[i];
-        if (s.damaged || !s.gen || (saveT && s.t > saveT) || ClFind(g_clSet, g_clSetN, s.id) >= 0) continue;
-        const int c = g_clStaleObjs(s.id);
-        // mutant: ["a later clock's page is owed", "s.h.simTicks <= g_clTicks && ", ""]
-        if (s.wait ? c == 0 : s.h.gameGuid == g_clGuid && s.h.simTicks <= g_clTicks && c >= 0 && (DWORD)c < s.h.objectCount) return true;
-    }
-    return false;
 }
 // listT: write time of the list read (0 = none); saveT: of the loaded save (0 = not known); stale: the list may not be this save's
 static void ClStaleScan(const wchar_t* dir, ULONGLONG listT, ULONGLONG saveT, bool stale) {
