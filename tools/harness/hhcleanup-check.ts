@@ -1,7 +1,9 @@
 // Repro steps of hhcleanup-keep (docs/handoff/hhcleanup-keep-1229.md):
 //   hh_damage {}                     list the households, then agent damage_households
-//   hh_check {shared: once|both}     every normal household keeps its Sims; `once`: the shared Sim is in the played one
-//                                    only; `both`: the played record is unknown, so it stays listed in both
+//   hh_check {shared: once|both,     every normal household keeps its Sims; `once`: the shared Sim is in the played one
+//             first?: true}          only; `both`: the played record is unknown, so it stays listed in both. Also reads the
+//                                    cleanup's log line of this load; `first` (first load of the damage): one repair line per
+//                                    damaged household, else the damage did not survive save and load
 //   hh_forget {name}                 delete the played-household sidecar of our own test save (first load with the mod)
 // Self-check: node tools/harness/hhcleanup-check.ts --self-check
 import assert from 'node:assert/strict';
@@ -42,9 +44,29 @@ export function checkHouseholds(before: Hh[], now: Hh[], d: Damage, shared: 'onc
   return fail;
 }
 
-let before: Hh[] | undefined, damage: Damage | undefined;
+// The product line of each cleanup run (bugfix/hhcleanup-review-1229). Its one place here.
+const AT_CLEANUP = /hhcleanup: at cleanup saveId=(yes|no) played=(known|unknown) n=\d+/g;
 
-export async function hhStep(cmd: string, args: any, ag: (c: string, a?: object) => Promise<any>, user: string, out: (l: string) => void): Promise<Res> {
+export function checkLog(log: string, seen: number, d: Damage, shared: 'once' | 'both', first: boolean): string[] {
+  const fail: string[] = [];
+  const at = [...log.matchAll(AT_CLEANUP)];
+  if (at.length <= seen) fail.push('no new "hhcleanup: at cleanup" line for this load');
+  else {
+    const [, id, played] = at.at(-1)!;
+    if (shared === 'once' ? id !== 'yes' || played !== 'known' : played !== 'unknown') fail.push(`at cleanup saveId=${id} played=${played}, wrong for shared ${shared}`);
+  }
+  if (!first) return fail;
+  const need: [string, string][] = [[d.null, 'removed null member entries'], [d.dup, 'removed a duplicate member entry'],
+    [d.noproxy, 'made its missing link object again'], [d.noproxy, 'removed a duplicate member entry']];
+  if (shared === 'once') need.push([d.both, 'removed a member also listed']);
+  for (const [hh, what] of need)
+    if (!new RegExp(`hhcleanup: hh=${hh} [^\r\n]*: ${what}`).test(log)) fail.push(`damage not there after save and load: hh=${hh} has no "${what}" line`);
+  return fail;
+}
+
+let before: Hh[] | undefined, damage: Damage | undefined, seen = 0;
+
+export async function hhStep(cmd: string, args: any, ag: (c: string, a?: object) => Promise<any>, user: string, out: (l: string) => void, log: () => string): Promise<Res> {
   if (cmd === 'hh_forget') {
     if (!/^Repro-hhcleanup-keep-[\w-]+$/.test(args.name ?? '')) return { ok: false, error: 'hh_forget: only Repro-hhcleanup-keep- saves' };
     const dir = join(user, 'ts3native', 'played');
@@ -59,18 +81,22 @@ export async function hhStep(cmd: string, args: any, ag: (c: string, a?: object)
   if (cmd === 'hh_damage') {
     const r = await ag('damage_households');
     if (!r.ok) return r;
-    before = l.result; damage = r.result;
+    before = l.result; damage = r.result; seen = [...log().matchAll(AT_CLEANUP)].length;
     return { ok: true, result: `damaged ${JSON.stringify(damage)}` };
   }
   if (!before || !damage) return { ok: false, error: 'hh_check: no hh_damage before it' };
   if (args.shared !== 'once' && args.shared !== 'both') return { ok: false, error: 'hh_check: shared is once or both' };
-  const fail = checkHouseholds(before, l.result, damage, args.shared);
+  const text = log();
+  const fail = [...checkLog(text, seen, damage, args.shared, args.first === true), ...checkHouseholds(before, l.result, damage, args.shared)];
+  seen = [...text.matchAll(AT_CLEANUP)].length;
   for (const f of fail) out(`  ${f}`);
   return fail.length ? { ok: false, error: `hh_check FAIL (${fail.length}): ${fail.join(' | ').slice(0, 1500)}` }
     : { ok: true, result: `households ${l.result.length}, all ${args.shared === 'both' ? 'untouched (record unknown)' : 'repaired'}` };
 }
 
 // mutant: ["a lost household passes", "fail.push(`GONE household", "void (`GONE household"]
+// mutant: ["a stale cleanup line passes", "at.length <= seen", "at.length < seen"]
+// mutant: ["damage that did not survive passes", "fail.push(`damage not there", "void (`damage not there"]
 // mutant: ["a moved shared Sim passes when unknown", "s === d.shared_sim ? 2 : 1", "s === d.shared_sim ? 1 : 1"]
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename && process.argv.includes('--self-check')) {
   const hh = (id: string, sims: string[], extra: Partial<Hh> = {}): Hh => ({ id, name: `n${id}`, sims, strays: [], kinds: sims.length ? [] : ['empty'], ...extra });
@@ -89,5 +115,17 @@ if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename && proc
   bad([good[0], hh('b', ['b1', 'null']), good[2]], /duplicate or null/);
   bad([hh('p', ['p1', 'p2'], { strays: ['p2'] }), good[1], good[2]], /pointing elsewhere \{p2\}/);
   bad([...good, hh('e', [])], /empty control/);
+  const line = (p: string) => `hhcleanup: at cleanup saveId=yes played=${p} n=3\n`;
+  const rep = (h: string, w: string) => `hhcleanup: hh=${h} "x" members=1: ${w}\n`;
+  const all = line('known') + rep('n', 'removed null member entries') + rep('d', 'removed a duplicate member entry')
+    + rep('x', 'made its missing link object again') + rep('x', 'removed a duplicate member entry')
+    + rep('b', 'removed a member also listed in another household, which keeps it');
+  assert.deepEqual(checkLog(all, 0, d, 'once', true), []);
+  assert.match(checkLog(all, 1, d, 'once', false).join(), /no new/);
+  assert.match(checkLog(line('unknown'), 0, d, 'once', false).join(), /wrong for shared once/);
+  assert.match(checkLog(line('known'), 0, d, 'both', false).join(), /wrong for shared both/);
+  assert.deepEqual(checkLog(line('unknown'), 0, d, 'both', false), []);
+  assert.equal(checkLog(line('known'), 0, d, 'once', true).length, 5);
+  assert.match(checkLog(all.replace('hh=x "x" members=1: made', 'hh=xx "x" members=1: made'), 0, d, 'once', true).join(), /hh=x has no "made/);
   console.log('hhcleanup-check self-check ok');
 }

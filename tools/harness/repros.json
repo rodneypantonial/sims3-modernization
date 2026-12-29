@@ -2933,6 +2933,254 @@
     "expect": "lotAdds and lotSetActive > 0 during the pan; per-second lotAddMaxMs / pumpMaxMs tell whether lot streaming is a stutter source (a few ms: no, N16/E8 close; tens of ms: time-budgeted pump candidate); no script errors, the game window is never moved or focused"
   },
   {
+    "id": "hhcleanup-keep-recorded",
+    "bug": "Household cleanup at load loses households or Sims when household data is damaged; played household recorded",
+    "fix": "ts3fixes hhcleanupdup keeps every household with Sims (docs/handoff/hhcleanup-keep-1229.md)",
+    "save": "Baseline-SV",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "hh_damage"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-hhcleanup-keep-a"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-hhcleanup-keep-a.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-hhcleanup-keep-a.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "hh_check",
+        "args": {
+          "shared": "once",
+          "first": true
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-hhcleanup-keep-b"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-hhcleanup-keep-b.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-hhcleanup-keep-b.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "hh_check",
+        "args": {
+          "shared": "once"
+        },
+        "waitS": 2
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "after each load every household keeps its Sims, the shared Sim is in the played household only; the first load logs one repair per damaged household",
+    "switches": [
+      "hhcleanupdup"
+    ]
+  },
+  {
+    "id": "hhcleanup-keep-unrecorded",
+    "bug": "Same damage at the first load with the mod (no played-household record): nothing may be moved",
+    "fix": "ts3fixes hhcleanupdup keeps every household with Sims (docs/handoff/hhcleanup-keep-1229.md)",
+    "save": "Baseline-SV",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "hh_damage"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-hhcleanup-keep-c"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "hh_forget",
+        "args": {
+          "name": "Repro-hhcleanup-keep-c"
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-hhcleanup-keep-c.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-hhcleanup-keep-c.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "hh_check",
+        "args": {
+          "shared": "both",
+          "first": true
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-hhcleanup-keep-d"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-hhcleanup-keep-d.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-hhcleanup-keep-d.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "hh_check",
+        "args": {
+          "shared": "once"
+        },
+        "waitS": 2
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "first load: the shared Sim stays listed in both, played household complete; after save and reload the record is known and it is in the played household only",
+    "switches": [
+      "hhcleanupdup"
+    ]
+  },
+  {
     "id": "camera-sweep",
     "bug": "Camera-movement stutter (docs/278): frame times while the camera zooms, rotates and pans over a busy area, split per motion type; Apex camera-pan profile: lot room solve 0x006A8BA0 (CALL 0x00ADB9AD) leads 81% of moving hitches on a pan",
     "fix": "measurement only: agent camera_sweep (fixed 180 s script, segment markers in epochMs + tickMs); profile-world.ts splits <tag>-<secs>-frames.csv per segment into <tag>-camsweep.json (camera-sweep-report.ts), plus Apex FrameTimeline.csv when the queue job sets apexProfiler (Developer Apex build)",
