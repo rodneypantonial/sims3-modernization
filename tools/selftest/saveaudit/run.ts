@@ -335,7 +335,7 @@ static class T {
     boom = false; drop = true; SaveGate.Reset(); SaveGate.Enter(Environment.TickCount); sSbTravel = false;
     if (Threw(true) || !sSbTravel || !sSaveBarrier) return 9;
     // a late save that throws is listed once
-    drop = false; late = true; boom = true; SaveGate.Reset(); told = 0; try { SbRun(false, "save", null); } catch (Exception) { } if (told != 1) return 10;
+    drop = false; late = true; boom = true; SaveGate.Reset(); told = 0; sSbRelisted = 1; try { SbRun(false, "save", null); } catch (Exception) { } if (told != 1) return 10;
     // saving switched off during a late save: not listed
     boom = false; offLater = true; SaveGate.Reset(); told = 0; SbRun(false, "save", null); if (told != 0) return 11;
     return 0;
@@ -616,7 +616,7 @@ class SaveRun { public static SaveRun Cur = new SaveRun(); public bool sSgCopied
 static class CloudedSaveGuardCore { public static bool TargetGone; public static string UrnGoneNotice(int n) { return "gone " + n; } public const string kHold = "hold"; public static bool Written(bool t, string k) { return t; } public const string kCheckThrewAgain = ""; public static bool Separate = true; public static bool RefuseAllowed(string k) { return Separate && (k == "game" || k == "background" || k == "forced"); } public static string NoCopyNotice(bool o, int a, int b, int u, int t) { return ""; } public static string KeepNotice(int a, int b, bool c, int d, int e, int f = 0) { return c ? "" : "U"; } public static string KeepResult(int a, int r) { return ""; }
   ${method(fix('CloudedSaveGuardCore.cs'), 'public static bool KeepWarned(')} public static bool KeepRefused(bool s, int a, int r, uint w) { return s && a == 1 && r == -1 && w != 0; } public const int kOutCopied = 0, kOutEarlier = 1, kOutNoOld = 2, kOutNone = 3, kOutCopiedLate = 4; public const string kEarlierNoCopy = "", kKeepRefused = "", kKeepFailed = "F", kKeepFailedTrip = "T", kOutNoCopy = "", kBackground = "background save", kMove = "move save"; public static bool Quiet(string kind) { return kind == kBackground; } public static string UnarmedNotice(int a, int b, int c, int d) { return ""; }
   ${method(fix('CloudedSaveGuardCore.cs'), 'public static bool UnarmedRefuses(')} }
-static class CloudedIc { public static int Arm, Res, Arms, Back; public static int KeepFrom(string s) { return 1; } public static int Carry(int op, uint a, int b) { if (op == 25) return Back; if (op == 12) Arms++; return op == 12 ? Arm : Res; } }
+static class CloudedIc { public static int Arm, Res, Arms, Back; public static int KeepFrom(string s) { return 1; } public static int Carry(int op, uint a, int b) { if (op == 28) return Back; if (op == 12) Arms++; return op == 12 ? Arm : Res; } }
 static class T {
   static Dictionary<ulong, string> sSgNoScript = new Dictionary<ulong, string>();
   static int SgCopyDeferred(bool travel) { return 0; } static List<SgEntry> sSgShort = new List<SgEntry>();
@@ -703,7 +703,8 @@ wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite(
     // the info step: path of a step that worked; the armed copy once, only after a step that worked; strict refuses a failed copy (counted);
     // copy only refuses after the copy; the manifest before the write, with the trip flag
     ...inOrder('SaveInfoHook', method(s, 'static DWORD __fastcall SaveInfoHook('), ['const DWORD r = g_saveInfoOrig(lsm, NULL, info, keepId, travelSave);',
-      'if (r == 0) SwNoteNhd(info);', 'if (g_swKeepArm) {', 'g_swKeepArm = 0;', 'g_swKeepRes = r == 0 ? SwKeepCopy(g_swNhd, t, (travelSave & 0xFF) != 0) : 0;',
+      'if (r == 0) SwNoteNhd(info);', 'const bool mustBeNew = g_swMustBeNew;', 'g_swMustBeNew = false;',
+      'if (r == 0 && mustBeNew && !(travelSave & 0xFF) && g_swNhd[0] && SwTargetThere()) {', 'g_swTaken = true;', 'return SW_KEEP_REFUSED;', 'if (g_swKeepArm) {', 'g_swKeepArm = 0;', 'g_swKeepRes = r == 0 ? SwKeepCopy(g_swNhd, t, (travelSave & 0xFF) != 0) : 0;',
       'if (g_swKeepStrict == 2 && g_swKeepRes == 1) WCpy(g_swKeepOnly, g_swKeepDst);', 'if (g_swKeepStrict && g_swKeepRes == -1) {', 'g_swKeepRefused++;',
       'g_swKeepStrict = 0;', 'return SW_KEEP_REFUSED;', 'if (!g_swKeepStrict && g_swKeepRes == -1 && !(travelSave & 0xFF)) {', 'if (GetFileAttributesW(g_swNhd) != INVALID_FILE_ATTRIBUTES) g_swAsidePending = true, g_swAsideOwn = own;', 'else if (!SwAsideNow(own)) return SW_KEEP_REFUSED;', 'if (r == 0 && g_swKeepStrict == 2) {', 'g_swKeepStrict = 0;', 'return SW_KEEP_REFUSED;',
       'if (r == 0 && ClSaveInfo(g_swNhd, (travelSave & 0xFF) != 0)) return SW_KEEP_REFUSED;',

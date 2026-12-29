@@ -527,3 +527,8 @@ Not run: `--clouded` / `--savekeep` after the preview merge and on this version 
 - New ini `ts3native.ini.save-join-1229-ea169` 8fdb20da (queue repinned). Old ini 4ef42623 had all of `[EaCrashFixes]` at 0: the two devlist.cpp rows (0x610500, 0x610550, no EA 1.69 address) had no key in
   `tools/ea-ini.ts`, so they flagged the whole section (since a2104cfe6). Fixed with the hunk of c5dbe7ae9 (only `DeviceListLock` is 0 on EA,
   self-check guards whole-section zeroing). build-fixes.ts now passes `TS3_REF_DIR` to refs-resolve-check (`--game`).
+
+## 12-29 last test work
+- Merged redemptor/save-join-tests2-1229 (ff3515a474). saveaudit f2-travel, keep-travel, savewrite new-name mutant and clearnpc "warned only after..." were stale test models, fixed. Product src differs from 574171017 in markers only.
+- Open (inferred): a late save (SbLate) in SeparateSave returns without the SimStays notice although DsTold already marked it warned.
+- cmd start /low /b /wait reports rc=0 on FAIL: read the log, not rc.
