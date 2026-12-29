@@ -38,6 +38,7 @@ function run(code: string, tag: string): 'pass' | 'fail' | 'no-compile' {
 if (run(body, '') !== 'pass') { console.log('FAIL bornreview'); process.exit(1); }
 
 const mutants: [string, string, string][] = [
+  ['5b a bind under another id is not held', 'if (got.Value == 0) continue;', 'continue;'],
   ['4 a failed detach keeps the alarm', 'p.Group.DetachObject(u);\n', 'AlarmManager.Global.RemoveAlarm(a);\np.Group.DetachObject(u);\n'],
   ['3 lists of a never saved game are dropped', '(sCbMarkGuid == 0 && sCbMarkClasses.Count == 0)', 'sCbMarkGuid == 0'],
   ['3 the first save names the lists', 'if (g != 0) sCbMarkGuid = g;', ''],

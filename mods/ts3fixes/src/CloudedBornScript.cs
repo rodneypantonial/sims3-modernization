@@ -183,7 +183,7 @@ namespace Ts3Fixes
                 {
                     if (GameObject.GetObject<GameObject>(new ObjectGuid(id)) != null) { sBsHeld.Remove(index); sBsFail++; DiagLine("bornscript: obj=0x" + id.ToString("X16") + " already has a logic"); continue; }
                     ObjectGuid got = Simulator.AddObjectPostLoad(logic, new ObjectGuid(id));   // new proxy, SetLogic(postLoad: true) -> Init(true)
-                    if (got.Value != id) { sBsFail++; DiagLine("bornscript: obj=0x" + id.ToString("X16") + " add returned 0x" + got.Value.ToString("X16")); continue; }
+                    if (got.Value != id) { sBsFail++; DiagLine("bornscript: obj=0x" + id.ToString("X16") + " add returned 0x" + got.Value.ToString("X16")); if (got.Value == 0) continue; }   // attached under another id: never attach it twice
                     sBsHeld.Remove(index);
                     List<object> al;
                     if (sBsAlarms.TryGetValue(logic, out al))
@@ -193,7 +193,7 @@ namespace Ts3Fixes
                     }
                     ulong desc;
                     if (sBsServed.TryGetValue(logic, out desc)) { sCiHeld.Remove(desc); sBsServed.Remove(logic); }
-                    sBsBound.Add(id); bound++;
+                    sBsBound.Add(got.Value); bound++;
                 }
                 catch (Sims3.SimIFace.ResetException) { throw; }
                 catch (Exception x) { sBsFail++; DiagLine("bornscript: bind threw " + x.GetType().Name + " obj=0x" + id.ToString("X16")); }

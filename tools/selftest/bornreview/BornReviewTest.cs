@@ -49,9 +49,9 @@ namespace Ts3Fixes
     }
     static class Simulator
     {
-        public static Exception DestroyThrows, AddThrows;
+        public static Exception DestroyThrows, AddThrows; public static ulong AddReturns;
         public static void DestroyObject(ObjectGuid g) { if (DestroyThrows != null) throw DestroyThrows; }
-        public static ObjectGuid AddObjectPostLoad(GameObject logic, ObjectGuid id) { if (AddThrows != null) throw AddThrows; return id; }
+        public static ObjectGuid AddObjectPostLoad(GameObject logic, ObjectGuid id) { if (AddThrows != null) throw AddThrows; return AddReturns != 0 ? new ObjectGuid(AddReturns) : id; }
     }
     class AlarmManager { public static AlarmManager Global = new AlarmManager(); public static int Removed; public void RemoveAlarm(AlarmHandle a) { Removed++; } }
     class SimDescription { public ulong SimDescriptionId; }
@@ -149,6 +149,9 @@ namespace Ts3Fixes
             Simulator.AddThrows = new ResetException(); Check(Resets(delegate { BsBind(7); }) && sBsHeld.ContainsKey(0), "a reset goes through the bind");
             Simulator.AddThrows = null; BsBind(7);
             Check(!sBsHeld.ContainsKey(0) && sBsBound.Count == 1, "the next page-in binds it");
+
+            sBsHeld[0] = new GameObject(); Simulator.AddReturns = 11; BsBind(7); Simulator.AddReturns = 0;
+            Check(!sBsHeld.ContainsKey(0) && sBsBound.Contains(11), "a logic bound under another id is no longer held");
 
             BuPark p = new BuPark(); p.Guid = 3; p.Logic = new Urnstone(); p.Group = new Group(); p.Desc = new SimDescription(); p.Desc.SimDescriptionId = 4;
             p.Logic.DeadSimsDescription = p.Desc; Simulator.DestroyThrows = new InvalidOperationException();
