@@ -85,12 +85,14 @@ namespace Ts3Fixes
         static int CslDeferCount() { return 0; }
         static long CbNowUs() { return 0; }
         static void SgDisarm() { sArm = null; }
+        // the steps around the write, in order, per save: the barrier's flushes, the de-sim pass, EA's write
+        static void Step(string w) { string k = sRunning + " steps"; sSaw[k] = (sSaw.ContainsKey(k) ? sSaw[k] + " " : "") + w; }
         static void SoOut() { }
         static void SoBack() { }
         // as DesimSave.cs: the flags are cleared, the drain yields, then only what this save needs is set
         static string DsBeforeSave(bool travel, string kind)
         {
-            sCnCopy = sCnGo = false; sCnGoRes = 0; sCnWarn = null;
+            sCnCopy = sCnGo = false; sCnGoRes = 0; sCnWarn = null; Step("ds");
             if (sDrain.Contains(sRunning)) Park();
             if (sWantDv.Contains(sRunning)) sDvList.Add(sRunning);
             if (sWantRefuse.Contains(sRunning)) return "a Sim";
@@ -108,13 +110,14 @@ namespace Ts3Fixes
         static bool SgNewNameFollows(string kind) { return sFollows; }
         static readonly List<string> sDvList = new List<string>(), sWantDv = new List<string>(), sWantRefuse = new List<string>();   // the shared direct-save list
         static void DvClear() { sDvList.Clear(); }
-        // not under test here: urn destroy at the write, the scene/bus/parked flushes, and the cleanup after a throwing DsBeforeSave
+        // not under test here: urn destroy at the write and the cleanup after a throwing DsBeforeSave; the scene, bus and parked flushes
+        // only as steps (each runs once, before DsBeforeSave)
         static bool BuDestroyDoomed() { return false; }
         static void BuSaveAttach() { }
         static void ScnTravelShow() { }
-        static void ScnSaveFlush() { }
-        static void FsbSaveFlush() { }
-        static void FpSaveFlush() { }
+        static void ScnSaveFlush() { Step("scene"); }
+        static void FsbSaveFlush() { Step("bus"); }
+        static void FpSaveFlush() { Step("parked"); }
         static bool DsCheckThrew(string what, Exception x, bool household) { Console.WriteLine("FAIL [" + sRow + "] " + what + " threw " + x); sBad++; return true; }
         static void LsRecordThrown() { }
         static void DsThrowCleanup() { }
@@ -133,7 +136,15 @@ namespace Ts3Fixes
         static bool CbLive() { return !sNoNative; }
         static void RsSaveCheck() { }
         static int sSgAskShort, sSgAskNoScript, sSgAskUrn, sSgAskThrew;
-        static bool CslSaveRefuse(bool travel, string kind, bool notSettled) { return sLotOut && !CloudedSaveGuardCore.Written(travel, kind); }
+        // as CloudedSaveGuard.cs SgOutRefuse: judged as a write (sSgWrite), a lot out refuses nothing and goes to the copy list; else it
+        // refuses and the player is told the save was not made (rule 12-27: never at the write)
+        const string kLotRefused = "Not saved: these lots could not be loaded back";
+        static bool CslSaveRefuse(bool travel, string kind, bool notSettled)
+        {
+            bool r = sLotOut && !CloudedSaveGuardCore.Written(travel, kind) && !SaveRun.Cur.sSgWrite;
+            if (r) SgNotice(kLotRefused); else if (sLotOut) sSaw[sRunning + " lot"] = "kept for the copy";
+            return r;
+        }
         static bool SgRefuse(bool travel, string kind) { return false; }
         static bool BuSaveRefuse(bool travel, string kind) { return false; }
         static uint SgManifestWrite(bool travel, string kind, SaveBarrierCore.Write w) { return w(); }
@@ -198,7 +209,7 @@ namespace Ts3Fixes
                 {
                     k.Result = SbRun(travel, kind, delegate
                     {
-                        sWritten.Add(name);
+                        sWritten.Add(name); Step("write");
                         sSaw[name] = sCnName + (CloudedSaveGuardCore.TargetGone ? " gone" : "") + (CloudedSaveGuardCore.MoveCancels ? " cancels" : "") + (sSgMove ? " move" : "") + (sArm != null ? " ARMED " + sArm : "") + " carried=" + sCarry.Count;
                         sSaw[name + " alarms"] = sDvList.Count.ToString();
                         if (sInWrite != null) sInWrite();
@@ -247,6 +258,41 @@ namespace Ts3Fixes
             // gone = not listed; a list that cannot be read is never "gone"
             World("first save of a new name"); a = Start("N", false, g); Resume(a); Check("new name is gone: " + Saw("N"), Saw("N").Contains(" gone"));
             World("unreadable save list"); sListBroken = true; a = Start("A", false, g); Resume(a); sListBroken = false; Check("the file counts as there: " + Saw("A"), Saw("A").StartsWith("A") && !Saw("A").Contains(" gone"));
+
+            // a direct SaveGame skips OptionsModel's flushes: the barrier runs the scene, bus and parked flushes before the de-sim pass, and
+            // all three before EA writes (a parked Sim, a scene or a bus not written back is lost from the save)
+            foreach (bool travel in new[] { false, true })
+            {
+                World("steps around the write, " + (travel ? "travel" : "game") + " save"); a = Start("A", travel, travel ? t : g); Resume(a);
+                Is("steps", Saw("A steps"), "scene bus parked ds write");
+            }
+
+            // rule 12-27: a lot that stays out never refuses the save at its write; it goes to the copy list (SgWriteJudge)
+            World("a lot out at the write"); sLotOut = true;
+            a = Start("A", false, g); Resume(a);
+            Check("written: " + a.Result, a.Result == 0 && sWritten.Contains("A"));
+            Check("no refusal told: " + string.Join(" | ", sNotices.ToArray()), !sNotices.Contains(kLotRefused));
+            Is("the lot goes to the copy list", Saw("A lot"), "kept for the copy");
+
+            // a kept name (docs/1061) refuses a town move's save with a new name to follow: the move reads as refused, else MoveHook
+            // finds no refusal and the move goes on with the town unsaved
+            foreach (string row in new[] { "save", "move" })
+            {
+                World("kept name, new name follows, " + row); sFollows = true; SepKept.Keep("A", "a0");
+                SaveRun.SepBegin('A'); a = Start("A", false, row == "move" ? m : g); Resume(a);
+                SaveRun run = SaveRun.SepTake('A');
+                Check("refused, nothing written: " + a.Result, a.Result == 11 && !sWritten.Contains("A"));
+                Check("written under a new name", run != null && run.sSgKeepOld);
+                Is("the move reads as refused", SaveRun.MoveTake('A').ToString(), (row == "move").ToString());
+                SepKept.Agreed("A");
+            }
+
+            // a hung save whose claim was dropped and that then throws: tried again under a new name all the same, once
+            World("a late save that throws"); sThrowAt = "A";
+            a = Start("A", false, g); sIsLate = true; Resume(a); sIsLate = false;
+            Check("thrown, nothing written: " + a.Result, a.Result == 1 && sWritten.Count == 0);
+            Is("tried again under a new name", string.Join(",", sLater.ToArray()), "new:A.sims3");
+            Is("told once", sNotices.Count.ToString(), "1");
 
             // the move hook reads its own save's answer: a second town move, refused by the hold while the first runs
             foreach (bool aFails in new[] { false, true })

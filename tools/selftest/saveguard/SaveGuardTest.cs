@@ -1099,6 +1099,9 @@ namespace Ts3Fixes
 
             // an older native ignores strict: refused before the write
             OutLot(); WriteTried("save"); CloudedIc.Refusals = -1; CloudedIc.CopyNow = 1; Order.Clear(); Notices.Clear(); Ok(!WriteTried("save") && Went(SgKeepWrite(false, "save", W0)) && Notices.Count > 0, "older native, out lot: written, copy armed, told");
+            // with the separate-save hook a lot out is refused at the write when no copy can be relied on: an older native (op 14 -1) arms the
+            // copy but ignores strict, so its armed copy counts as none and the old file is kept for a new name, never written over
+            RuleReset(); CloudedIc.Refusals = -1; CloudedSaveGuardCore.Separate = true; SgBegin(); sSgKeepOut.Add(10); Log.Clear(); Order.Clear(); Ok(KeptOld(SgKeepWrite(false, "save", W0)) && !Did().Contains("write") && Logged("no full copy could be armed kind=save arm=1 out=1"), "separate, older native, lot out: the old file is kept"); CloudedSaveGuardCore.Separate = false;
 
             // a displaced save hook is seen after one write; that one says no copy was made, the next is refused
             OutLot(); WriteTried("save"); CloudedIc.KeepRes = 0; Ok(!WriteTried("save") && SgKeepWrite(false, "save", W0) == 0 && Told("No safety copy could be made") && sSgOutKept.Count == 0, "hook displaced: written once, said so, no mark");
