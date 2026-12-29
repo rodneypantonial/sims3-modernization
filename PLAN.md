@@ -2568,6 +2568,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 - Triage every crash against the change ledger; never enter credentials; never commit EA files, decompiled code, saves or captures (the repo is published on GitHub).
 
 ## Where things stand
+- 2026-12-29 re-cloud commit step (`feature/recloud-commit-1228`, docs/12391, NOT RUN, needs gate and fold): timers per part and a byte stamp for the Sim recheck (`cloudedrecloudstampdecide` off until a clean shadow run). Does NOT fix the stall: about 0.7 s plus the hash stays on the 278-object lot. Queue `recloud-commit-sizes-1229-ea` (about 48 min, quiet machine); verdict `node tools/harness/recloud-frames.ts <job logs>`.
 - 2026-12-29 recloud-walk-stale (`bugfix/recloud-walk-stale-1229`, docs/416 sec. 8d, `cloudedrecloudfarroute` default ON, built, NOT RUN, needs fold): queue `recloud-walk-stale-1229-ea` pins `ts3native.asi.clouding-final-1229-ea169` (e883aacab3dd, 8cb94ce3c): dry run and test audit ok (1 WARN per job: pagein regex not checkable), not gated.
 - 12-29 bugfix/managed-save-review-1229: save code passes a destroyed save task on up instead of swallowing it; the save retry leaves its loop after 1.1 s without a working Sleep; not folded.
 - 2026-12-29 native sliced review (branch `bugfix/native-sliced-review-1229`): a lot gone mid-load returns -30, keeps its row and page, no damage mark; review findings 1-5 done, record-skip test assert and 6c left (`docs/handoff/native-sliced-review-1229.md`). No game run.

@@ -62,3 +62,29 @@ Marker slots: neither marker class declares slot fields or slot interfaces [veri
 ### Static review
 - Lists are edited after the page is written, so no save data changes; kept ids stay. Switch OFF = old order, no purge.
 - Own mid-drop callers skip the slicing lot (`FlKickTask`, `SeasonKick`, `SeasonImposter`); EA callers are not hooked.
+
+## Commit step timers and byte stamp (branch `feature/recloud-commit-1228`, NOT RUN in game)
+
+This lane does NOT fix the stall. About 0.7 s plus the hash stays in one step on the 278-object lot (release figure 1067 ms).
+
+- `recloud-commit:` line: one time per part of the commit step (the part before the recheck was 36-244 ms, unexplained).
+- Byte stamp in place of the Sim recheck walk (165-361 ms): `cloudedrecloudstampshadow` and `cloudedrecloudstampdecide`,
+  both off. Decide stays at its default until a clean shadow run: every compared commit with missed=0, stamp-ms under 40.
+- Native `clouded: recloud-write` line splits the write into lotsave, tablesave, teardown, readcrc, publish, rest. The fixed
+  world share (seed, statics, scan) is not split from the object loop without `kRecloudWriteProbe` (off, not in this queue).
+- Queue `recloud-commit-sizes-1229-ea` (about 48 min, quiet machine): smoke, shadow, release, new, new, release. Result:
+  `node tools/harness/recloud-frames.ts <the job logs>` (verdict per arm, laps, write split, longest frame release/new).
+
+### Pre-mortem (commit step timers and byte stamp)
+
+- The hash misses a change the walk would see: shadow arm fails on one miss; decide still walks the 1st, 9th, 17th commit,
+  and between those it trusts the stamp. A miss turns the stamp off for the session.
+- The hash is as slow as the walk on some lot: stamp-ms limit 40 in the shadow job and in the script.
+- Too few commits compared (all doubt): the script fails the shadow arm with no compared commit.
+- The timers cost time themselves: up to 20 short string concats per commit, in both release and new arms.
+
+### Static review (commit step timers and byte stamp)
+
+- Switches off: the old walk decides and no stamp line is written; the queue's release arms require no `recloud-stamp:` line.
+- No new slice boundary and no new way to leave a half lot; no save format change; no teleport or faked result.
+- Not reviewed by a second reader: the stamp glue (`CiWalk`, `CiLate`, `RecHash`) is covered by the pure-rule selftests only.
