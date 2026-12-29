@@ -43,14 +43,15 @@ static int ClOlderRead(const wchar_t* f, DWORD seal, ClU64* v) {  // values read
     return e ? e : k;
 }
 // whether the save with clock `ticks` holds this older row; `add`: from now on the save with that clock does too
-static int ClOlderAt(const wchar_t* dir, const ClLot& r, ClU64 ticks, ClU64 add) {  // 1 / 0; -1: the mark is busy. Unreadable: nothing is written
+// quiet: the caller tries again, so a busy mark is not logged yet
+static int ClOlderAt(const wchar_t* dir, const ClLot& r, ClU64 ticks, ClU64 add, bool quiet = false) {  // 1 / 0; -1: the mark is busy. Unreadable: nothing is written
     wchar_t f[MAX_PATH];
     ClOlderName(dir, r.id, r.gen, f);
     ClU64 v[CL_OLDER_N] = {r.seal};
     int k = ClOlderRead(f, r.seal, v), i = 1;
     if (k < 0) {
-        if (add) Log("clouded: ERROR older mark %s, not written lot=0x%016I64X", k == -1 ? "busy" : "unreadable", r.id);
-        else if (k == -2) Log("clouded: ERROR older mark unreadable lot=0x%016I64X: taken as there, the page loads filtered and a damaged mark stays", r.id);
+        if (add && !(quiet && k == -1)) Log("clouded: ERROR older mark %s, not written lot=0x%016I64X", k == -1 ? "busy" : "unreadable", r.id);
+        else if (!add && k == -2) Log("clouded: ERROR older mark unreadable lot=0x%016I64X: taken as there, the page loads filtered and a damaged mark stays", r.id);
         // unreadable for good = held: the duplicate filter and a kept damaged mark lose nothing, and the lot is not held for ever
         return k == -2 ? 1 : -1;
     }
@@ -77,7 +78,7 @@ static void ClOlderCarry(const wchar_t* dir, const ClLot* rows, int n) {  // a s
     if (!g_clStaleTicks) return;  // no loaded save: nothing is known to be older
     int wait = 40;  // a busy mark at save time never gets this save's clock: up to 2 s for all rows together. The save is never refused
     for (int i = 0; i < n; i++)
-        while ((rows[i].flags & CL_PAGED) && ClOlderAt(dir, rows[i], g_clStaleTicks, g_clTicks) == -1 && wait-- > 0) Sleep(50);
+        while ((rows[i].flags & CL_PAGED) && ClOlderAt(dir, rows[i], g_clStaleTicks, g_clTicks, wait > 0) == -1 && wait-- > 0) Sleep(50);
 }
 // g_clStaleAll: clouded.cpp, beside g_clKeepAll
 static int ClStaleObjsReal(ClU64 id) {

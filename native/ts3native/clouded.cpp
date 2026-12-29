@@ -561,12 +561,14 @@ static u8* ClReadAll(const wchar_t* path, DWORD* len, DWORD* err = NULL) {
 // another process holds the file for now (a scanner or a pending delete answers "denied"): it says nothing about what is in it
 static bool ClLocked(DWORD err) { return err == ERROR_NOT_ENOUGH_MEMORY || err == ERROR_SHARING_VIOLATION || err == ERROR_LOCK_VIOLATION || err == ERROR_ACCESS_DENIED; }
 // A denial can be for good (unlike a lock): after 30 s per file it stops reading as "busy" and the damaged path takes over (warn,
-// older copy, repair; nothing deleted). A read that is not denied restarts the clock.
-static const DWORD CL_DENIED_MS = 30000;
-struct ClDeniedFile { DWORD hash; ULONGLONG since, last; };
+// older copy, repair; nothing deleted). A read that is not denied restarts the clock. Reads more than 30 s apart (the page-in backoff
+// grows to 5 min) take a third denial; more than 10 min apart they start over.
+static const DWORD CL_DENIED_MS = 30000, CL_DENIED_GONE_MS = 600000;
+struct ClDeniedFile { DWORD hash; ULONGLONG since, last; DWORD n; bool slow; };
 static ClDeniedFile g_clDenied[64];  // shortcut: with more denied files at once the oldest slot is reused and its clock restarts
 static int g_clDeniedAt;
 // mutant: ["a file denied for good is busy for ever", "return GetTickCount64() - d->since < CL_DENIED_MS;", "return true;"]
+// mutant: ["a slowly polled denied file is busy for ever", "> CL_DENIED_GONE_MS) *d", "> CL_DENIED_MS) *d"]
 // mutant: ["a readable file keeps its old denial clock", "if (d) d->hash = 0;", ""]
 static bool ClBusy(DWORD err, const wchar_t* file) {
     DWORD h = 2166136261u;
@@ -580,9 +582,10 @@ static bool ClBusy(DWORD err, const wchar_t* file) {
     }
     const ULONGLONG now = GetTickCount64();
     if (!d) d = &g_clDenied[g_clDeniedAt++ % 64], *d = ClDeniedFile{h, now, now};
-    if (now - d->last > CL_DENIED_MS) d->since = now;  // momentary denials far apart are not one lasting one
-    d->last = now;
-    return GetTickCount64() - d->since < CL_DENIED_MS;
+    if (now - d->last > CL_DENIED_GONE_MS) *d = ClDeniedFile{h, now, now};
+    else if (now - d->last > CL_DENIED_MS) d->slow = true;  // two momentary denials far apart are not one lasting one
+    d->last = now, d->n++;
+    return now - d->since < CL_DENIED_MS || (d->slow && d->n < 3);
 }
 // temp, flush, rename over. docs/395 [Clouded] Offload flush: the flush and the write-through move to the worker (CoPostFlush);
 // the bytes, the rename and the result are the sim thread's as before. sync: on disk when this returns, whatever the offload switch

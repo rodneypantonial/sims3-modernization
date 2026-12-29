@@ -37,3 +37,11 @@ Known limits:
 Finding 2 claim (`.older` through the duplicate filter loses nothing): verified for what is dropped, with one limit. A record is dropped only if another copy exists: the object is live off the lot (`clouded.cpp` `ClBesideSkip`, `away`), or listed in a re-clouded lot's newer page or a deferred lot's id line (`ClElseSkip`). Limit: the second kind is on disk only; if that lot's page later fails to load, the object is only in the older page file. Records past the skip cap stay (`ClElseAdd`).
 
 Left: join with the other branches, selftest-all, gate, builds.json. Game run: clouding correctness queue (save, load of an older list, recskip short save). Expected conflicts: `clouded-test.h`, `clouded.cpp`, `savewrite.cpp`.
+
+## Fourth round (delta review of fb6b3bfca7)
+
+- The red build at fb6b3bfca7 was C4456 (`/WX`): test locals shadowed outer ones in `clouded-test.h`. Renamed (`marks`, `closer`).
+- Older mark busy at save time is logged once per row, after the wait ends.
+- A denied file polled slowly never reached the 30 s ceiling: the page-in backoff (`CloudedBorn.cs:1816`, 5 s doubling to 5 min) exceeds the 30 s restart gap once a lot has earlier counted failures [verified, read]. Now: reads over 30 s apart need a third denial; over 10 min apart they start over (`ClBusy`).
+- `build.cmd out` and the native selftest PASS on the final tree. Mutants killed: "denial gap", "slow poll", "retry busy not rewritten"; control PASS.
+- Mutant runs need a fresh TEMP each: an aborted mutant leaves files that fail later runs.

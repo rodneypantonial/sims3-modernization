@@ -681,7 +681,7 @@ static void TestClPend() {
                 assert(open(12) == 1);  // writes the mark
                 unlock();
                 ULONGLONG m0[CL_RETRY_N], m1[CL_RETRY_N];
-                const int n0 = ClRetryRead(r1, m0);
+                const int marks = ClRetryRead(r1, m0);
                 // a failed allocation reads as busy while the file stays writable, so a rewrite would really land
                 g_clReadAlloc = [](size_t n) -> void* { return n == 16 ? NULL : malloc(n); };  // 16 = the mark
                 age(txt, 8), age(nhd, 6), lots(0), wcscpy_s(g_clOpenNhd, nhd);  // list and save newer than the page
@@ -689,7 +689,7 @@ static void TestClPend() {
                 g_clSet[g_clSetN++] = ClLot{L1, 5, 9, 0, ClPageRowFlags(false), 0, 0, 2};
                 assert(ClStaleHold(L1));
                 g_clReadAlloc = malloc;
-                assert(n0 > 0 && ClRetryRead(r1, m1) == n0 && !memcmp(m0, m1, n0 * sizeof *m0));
+                assert(marks > 0 && ClRetryRead(r1, m1) == marks && !memcmp(m0, m1, marks * sizeof *m0));
                 assert(!ClStaleHold(L1) && g_clSet[g_clSetN - 1].gen == 2 && !g_clStale[0].wait), idle();  // readable: it names another load, no wait
                 DeleteFileW(r1);
             }
@@ -719,9 +719,9 @@ static void TestClPend() {
                 for (int i = 0; i < 2; i++) {
                     x = CreateFileW(i ? rm : m, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
                     assert(x != INVALID_HANDLE_VALUE);
-                    const HANDLE th = CreateThread(NULL, 0, [](void*) -> DWORD { Sleep(200), CloseHandle(x); return 0; }, NULL, 0, NULL);
+                    const HANDLE closer = CreateThread(NULL, 0, [](void*) -> DWORD { Sleep(200), CloseHandle(x); return 0; }, NULL, 0, NULL);
                     i ? ClStaleCarry(dir, &r, 0) : ClOlderCarry(dir, &r, 1);
-                    WaitForSingleObject(th, INFINITE), CloseHandle(th);
+                    WaitForSingleObject(closer, INFINITE), CloseHandle(closer);
                 }
                 ULONGLONG v[CL_RETRY_N];
                 assert(ClOlderAt(dir, r, 0x55, 0) == 1 && ClRetryRead(rm, v) == 3 && v[2] == 0x55);
@@ -741,8 +741,15 @@ static void TestClPend() {
                     assert(CreateDirectoryW(f, NULL) && read() == -1);
                     wait();
                     assert(read() == (f == m ? 1 : -2));  // denied for good: taken as there
-                    for (ClDeniedFile& e : g_clDenied) if (e.hash) e.last -= CL_DENIED_MS + 1;
-                    assert(read() == -1);  // nothing seen in between: a new denial, not a lasting one
+                    for (ClDeniedFile& e : g_clDenied) if (e.hash) e.last -= CL_DENIED_GONE_MS + 1;
+                    assert(read() == -1);  // nothing seen for 10 min: a new denial, not a lasting one
+                    assert(RemoveDirectoryW(f) && read() == 0);
+                    auto slow = [] { for (ClDeniedFile& e : g_clDenied) if (e.hash) e.since -= CL_DENIED_MS + 1, e.last -= CL_DENIED_MS + 1; };
+                    assert(CreateDirectoryW(f, NULL) && read() == -1);
+                    slow();
+                    assert(read() == -1);  // two denials far apart
+                    slow();
+                    assert(read() == (f == m ? 1 : -2));  // a third: lasting, however slowly it is polled
                     assert(RemoveDirectoryW(f) && read() == 0);
                 }
             }
