@@ -148,7 +148,7 @@ static void RkQuit() {
     wchar_t busy[MAX_PATH];
     if (g_rkPlayer && !g_rkPageFail && g_rkFor[0] && RkBusyPath(g_rkFor, busy)) DeleteFileW(busy);
     g_rkPlayer = g_rkMeasuredNow = g_rkPageFail = false, g_rkSkipLotN = 0;
-    g_rkRecLotN = 0, g_rkDeadN = 0, g_rkDeadOk = false, g_rkSaveLotN = 0, g_rkChecked = false, g_rkUnsafe = false, g_rkAsked = false, g_rkFor[0] = 0, g_rkOutN = 0, g_rkPickN = 0, g_rkCensusN = 0, g_rkRowN = 0, g_rkGen++, ClPairFree(g_rkIx); }
+    g_rkRecLotN = 0, g_rkDeadN = 0, g_rkDeadOk = false, g_rkSaveLotN = 0, g_rkChecked = false, g_rkUnsafe = false, g_rkAsked = false, g_rkFor[0] = 0, g_rkOutN = 0, g_rkSkipped = 0, g_rkPickN = 0, g_rkCensusN = 0, g_rkRowN = 0, g_rkGen++, ClPairFree(g_rkIx); }
 
 // rec2 1220: the page-in mark recskip may take. ~0 = busy; 0 = free; else the lot of a sliced page-in a native flush finished:
 // its load is over, g_clReq only waits for its managed Done (ClDoneImpl), so the mark is borrowed and given back
@@ -279,8 +279,9 @@ static int RkSaveCheckImpl() {
     if (!g_rkOn || !g_rkFor[0]) return -1;
     RkReconcileList();
     RkPageAllOut();
-    g_rkChecked = true;
-    return RkSaveCheckAll(RkLiveNow);
+    const int n = RkSaveCheckAll(RkLiveNow);
+    g_rkChecked = true;  // only after it returned: a faulted check leaves RkSavePre to do it
+    return n;
 }
 static void RkSavePre() {
     g_rkUnsafe = false;
