@@ -2948,6 +2948,11 @@ static int ClOutCtx(u8 ctxOk, ClU64 id, const wchar_t* temp, DWORD r) {
     DeleteFileW(temp);
     return -21;
 }
+// -29 the temp page was not read back (no memory, read error): try again. 16 MB and more stays -21 (no CRC streaming).
+static int ClOutReadRc(const u8* p, DWORD err, const wchar_t* path) {
+    ClU64 sz = 0, t = 0;
+    return !p && err && ClStat(path, &sz, &t) && sz < 0x1000000 ? -29 : 0;
+}
 // 0 ok; -1 no page-out open; -20 EA's script save cycle did not end; -99 fault; other < 0 failed (page file deleted, row untouched)
 static int ClOutWriteImpl(int count, DWORD census, int same) {
     const bool rhKeeps = ClRhArmTake(g_clOut.id);  // docs/1003: armed for this lot (op 16); taken before any return
@@ -3006,8 +3011,13 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
         DeleteFileW(g_clOut.temp);
         return -28;
     }
-    DWORD len = 0, objs = 0, script = 0;
-    u8* p = ClReadAll(g_clOut.temp, &len);
+    DWORD len = 0, objs = 0, script = 0, err = 0;
+    u8* p = ClReadAll(g_clOut.temp, &len, &err);
+    if (const int rr = ClOutReadRc(p, err, g_clOut.temp)) {
+        Log("clouded: recloud out-fail lot=0x%016I64X page not read back (error %lu), try again", id, err);
+        DeleteFileW(g_clOut.temp);
+        return rr;
+    }
     const int entries = p ? ClDbpf(p, len, CL_T_OBJECTS, id, &objs) : -1;
     if (p) ClDbpf(p, len, CL_T_SCRIPT, 1, &script);
     const DWORD crc = p ? ClCrc32(p, len) : 0;

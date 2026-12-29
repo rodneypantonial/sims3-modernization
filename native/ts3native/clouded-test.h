@@ -1464,6 +1464,11 @@ static void TestClPageCopyMore() {
 static void TestClouded() {
     TestClSource();
     TestClSliced();  // docs/384 §13, docs/370 §113
+    {  // a temp page not read back is a retry, not a bad package
+        wchar_t self[MAX_PATH];
+        GetModuleFileNameW(NULL, self, MAX_PATH);
+        assert(ClOutReadRc(NULL, ERROR_READ_FAULT, self) == -29 && !ClOutReadRc(NULL, 0, self) && !ClOutReadRc((const u8*)"", ERROR_READ_FAULT, self));
+    }
     {  // a fault in the record-skip count leaves no rows staged
         void (*const was)() = g_clRkSavePost;
         const bool live = g_clLive;
