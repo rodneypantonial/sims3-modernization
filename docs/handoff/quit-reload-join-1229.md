@@ -1,14 +1,14 @@
 # Handoff: quit-reload-join-1229 (2026-12-30)
 
-Done: save guard (docs/12389) plus one log line per quitsimreset hook ("installed" / "NOT installed: <reason>"). Packages from a4300144bc, rows in builds.json:
-- `ts3fixes.package.quit-reload-join-1229c-ea169` (076883109c1a)
-- `ts3fixes.package.quit-reload-join-1229c-steam167` (0fad27762672)
+Done: no EA path saves after a quit skip (docs/12389), so the save-path placement and its two hooks are removed (commit 11ed733160); one log line `quitsimreset: save started after a skip, unplaced=N` stays. `quitsimreset` stays ON. Packages with rows in builds.json:
+- `ts3fixes.package.quit-reload-join-1229d-ea169` (5d3942f66173)
+- `ts3fixes.package.quit-reload-join-1229d-steam167` (50bbeb7048cb)
 
-EA queue `tools/harness/queues/quit-reload-join-1229-saveguard-ea.json` (save and quit, then load that save): dry run and write audit passed, no slot or chain start.
+EA queue `tools/harness/queues/quit-reload-join-1229-saveguard-ea.json`: dry run passed, no slot or chain start.
+
+Steam runs (savequit-on, travel-off, travel-on) on 1229d-steam167 must log `quitsimreset: hook Sim.AttemptToPutInSafeLocation installed`, no `NOT installed`, no `save started after a skip`; savequit-on also `quitsimreset: state=6 ... skipped=N` with N above 0.
 
 Open:
-- Gate: selftest-all incremental is not green on this head. The earlier run had one FAIL, tools/swap-stack-audit.ts (missing rows for the two save hooks), fixed and its self-check run alone. The full rerun was stopped on request; the gate slot runs its own.
-- `builds.ts register` refused to repin a Steam queue (its pins are not reachable from this worktree); the Alienware pins 1229c-steam167 itself.
-- No harness step forces a Sim reset in quit state 5 (`quit_game reset_sim` is state 6 only).
-- That the placement before a save does not yield is [inferred] (delegate, not in the call graph).
-- Merge into `merge/clouding-final-1229` is still to do by the merger.
+- Gate: selftest-all not run on this head.
+- Merge into `merge/clouding-final-1229` is for the merger; 1229c must not be merged.
+- No harness step forces a Sim reset in quit state 5.
