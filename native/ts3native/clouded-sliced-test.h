@@ -231,7 +231,7 @@ static void TestClSliced() {
         assert(g_tslCollects == 1 && ts3native_counters.spGcStress == st + 1);  // TslServe is not ClSlServeEa: only the on-fiber one
         g_clSlGcStress = false, g_clSlCollect = coll;
     }
-    // Model hide: hidden once per object not hidden already, restored only where the flags still read old | Model
+    // Model hide: hidden once per object not hidden already, Model cleared where still set, other bits kept
     {
         DWORD(__cdecl* const get)(DWORD, DWORD) = g_clSlHidGet;
         void(__cdecl* const set)(DWORD, DWORD, DWORD) = g_clSlHidSet;
@@ -240,9 +240,9 @@ static void TestClSliced() {
         const LONG h = ts3native_counters.spHidden, u = ts3native_counters.spUnhidden;
         ClSlHide(1, 0), ClSlHide(2, 0), ClSlHide(3, 0), ClSlHide(4, 0);
         assert(g_tslHid[1] == 1 && g_tslHid[2] == 1 && g_tslHid[3] == 3 && g_tslHid[4] == 1 && g_clSlHidN == 3 && ts3native_counters.spHidden == h + 3);
-        g_tslHid[4] = 2;  // a script set it meanwhile
+        g_tslHid[4] = 2, g_tslHid[1] = 5;  // a script set them meanwhile
         ClSlUnhideAll();
-        assert(g_tslHid[1] == 0 && g_tslHid[2] == 1 && g_tslHid[3] == 2 && g_tslHid[4] == 2 && g_clSlHidN == 0 && ts3native_counters.spUnhidden == u + 2);
+        assert(g_tslHid[1] == 4 && g_tslHid[2] == 1 && g_tslHid[3] == 2 && g_tslHid[4] == 2 && g_clSlHidN == 0 && ts3native_counters.spUnhidden == u + 2);
         g_clSlHidGet = get, g_clSlHidSet = set;
     }
     // the lot vtable copy: RTTI word and every slot EA's, +0x30 a proxy that passes straight through off our fiber; removal restores

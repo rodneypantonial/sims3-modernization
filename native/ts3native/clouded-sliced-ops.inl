@@ -38,8 +38,8 @@ static void ClSlRefused(ClU64 id, const char* why) {
     if (ClSlLogOk(CL_SLL_REFUSED)) Log("sliced-pagein: refused why=%s lot=0x%016I64X (one-call page-in)", why, id);
 }
 // docs/384 §14.2: each object a served create makes gets Model hidden (Lot::SetActive between slices can add the objects made
-// so far to the scene); restored before the scene add at the end when the flags still read old | Model (a script that set
-// them meanwhile keeps its value). Footprint is not touched (NPCs route around the lot through HpClouded). Pure native
+// so far to the scene); restored before the scene add at the end when Model is still set (other bits a script set
+// meanwhile stay). Footprint is not touched (NPCs route around the lot through HpClouded). Pure native
 // [verified capstone 1.67]: World_ObjectGetHiddenFlags 0x78D400 (cdecl lo, hi), World_ObjectSetHiddenFlags 0x78D360 (cdecl lo,
 // hi, flags), both find the object by id and null-check its components.
 static const DWORD CL_HID_GET = TS3A(0x0078D400), CL_HID_SET = TS3A(0x0078D360), CL_HID_MODEL = 1;
@@ -65,8 +65,9 @@ static DWORD ClSlUnhideAll() {  // restored count
     DWORD n = 0;
     for (DWORD i = 0; i < g_clSlHidN; i++) {
         const ClSlHid& h = g_clSlHid[i];
-        if (g_clSlHidGet(h.lo, h.hi) != (h.old | CL_HID_MODEL)) continue;  // gone, or set since by a script: left as it is
-        g_clSlHidSet(h.lo, h.hi, h.old);
+        const DWORD now = g_clSlHidGet(h.lo, h.hi);
+        if (!(now & CL_HID_MODEL)) continue;  // gone, or unhidden since
+        g_clSlHidSet(h.lo, h.hi, now & ~CL_HID_MODEL);  // bits a script set meanwhile stay; its own Model hide is undone
         InterlockedIncrement(&ts3native_counters.spUnhidden);
         n++;
     }
