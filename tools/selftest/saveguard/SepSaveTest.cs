@@ -57,9 +57,9 @@ namespace Ts3Fixes
             if (saveAs || m.SaveName == "") { string n = Typed; if (n.ToLower().EndsWith(".sims3")) n = n.Substring(0, n.Length - 6); Ask(Fixes.SaveExistsHook.ExistsHook(n), n); m.SaveName = n; }
             m.SaveName = Ext(m.SaveName);
             if (InSync != null) { Action a = InSync; InSync = null; a(); }
-            if (WriteFails || NewFails && m.SaveName.Contains(" - separate")) return false;
+            if (WriteFails) return false;
             if (PreThrow) throw new InvalidOperationException();
-            if (Fixes.Write(m.SaveName) != 0) return false;
+            if (Fixes.Write(m.SaveName) != 0 || NewFails && m.SaveName.Contains(" - separate")) return false;   // the new name fails in the write, after SbRun
             Files[Bare(m.SaveName)] = "new"; if (AfterWrite != null) AfterWrite(); return true;
         }
         public static void Wizard() { Sims3.Gameplay.Passport.Passport.Set(null); Ask(Fixes.PassportExistsHook.ExistsHook(Typed), Typed); Forced = Typed; if (Upload) Sims3.Gameplay.Passport.Passport.Set("sim"); }
@@ -297,10 +297,10 @@ namespace Ts3Fixes
             sCanList = true; sListed = 0;
             Ok(!SepWorld.Save(true) && Kept && sListed == 1 && !sNotice.Contains(CloudedSaveGuardCore.kSepFailed) && M.SaveName == "mine.sims3", "no new name, no copy, no setting aside: listed for a new name, no failure beside it");
             sCanList = false;
-            run(true, false); CloudedIc.Fail = false; SepWorld.WriteFails = true; sCanList = true; sListed = 0; sListTell = null; sNotice = null;
-            Ok(!SepWorld.Save(true) && sListed == 1 && sNotice == null && sListTell != null && sListTell.Contains("new name as soon"), "the write over fails: owed under a new name, one notice, got " + sNotice);
+            run(false, false); SepWorld.InSync = delegate { CloudedIc.Fail = false; SepWorld.InSync = delegate { SepWorld.WriteFails = true; }; }; sCanList = true; sListed = 0; sListTell = null; sNotice = null;
+            Ok(!SepWorld.Save(true) && sListed == 1 && sNotice == CloudedSaveGuardCore.SepKeptNotice("Old", "Lot9") && sListTell != null && sListTell.Contains("new name as soon") && sListTell.Contains(".keep-"), "the write over fails: owed under a new name, the failure told once, by the queue, got " + sNotice);
             ulong was = Simulator.CurrentTask.Value; Simulator.CurrentTask.Value = sSbTask.Value = 5;
-            run(true, false); CloudedIc.Fail = false; SepWorld.WriteFails = true; sCanList = true; sNotice = null;
+            SepWorld.WriteFails = false; run(false, false); SepWorld.InSync = delegate { CloudedIc.Fail = false; SepWorld.InSync = delegate { SepWorld.WriteFails = true; }; }; sCanList = true; sNotice = null;
             Ok(!SepWorld.Save(true) && sNotice != null && sNotice.Contains("Old"), "the worker's write over fails: told, got " + sNotice);
             Simulator.CurrentTask.Value = was; sSbTask.Value = 0;
             sCanList = false; SepWorld.WriteFails = false;
