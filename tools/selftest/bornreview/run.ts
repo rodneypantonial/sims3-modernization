@@ -18,6 +18,7 @@ const born = 'CloudedBorn.cs';
 const body = [
   cut(born, '        static ulong sCbMarkGuid;', '        static void CbMark()'),
   cut(born, '        static ulong sCbSaveGuid;', '        static void CbSaveSnapTake()'),
+  cut('CloudedRecloud.cs', '        static long sRcSavedTicks;', '        static bool sRcDamaged;'),
   cut(born, '        static void CbDropKeepTwins(', '        static string CbKeyOf('),
   cut(born, '        static void CbPageAll(', '        // docs/370 §60 B4'),
   cut('CloudedBornUrn.cs', '        static void BuParkOne(', '        // ---- page-in (CiUrnsReattach)'),
@@ -36,6 +37,7 @@ function run(code: string, tag: string): 'pass' | 'fail' | 'no-compile' {
 if (run(body, '') !== 'pass') { console.log('FAIL bornreview'); process.exit(1); }
 
 const mutants: [string, string, string][] = [
+  ['8b an older save drops the re-cloud census', 'ticks == sRcSavedTicks', 'true'],
   ['8 an older save drops the snapshot', ' || ticks != sCbSaveTicks) CbSnapClear();', ') CbSnapClear();'],
   ['P1 a dropped twin is recorded', 'sCiTwinDropped[pair[i]] = true;', ''],
   ['P2 a held or filled twin is kept', 'if (tw.InInventory || (tw.Inventory != null && !tw.Inventory.IsEmpty)) continue;', ''],
@@ -59,6 +61,9 @@ const t = src(born);
 const need = (ok: boolean, what: string) => { if (!ok) { console.log('FAIL ' + what); bad++; } };
 need(t.includes('CbSnapFor(g, t);\n'), '8 world load checks the save of the snapshot');
 need(t.includes('sCbSaveTicks = SimClock.CurrentTicks;'), '8 the snapshot is stamped with the save clock');
+const bar = src('CloudedSaveBarrier.cs');
+need(src('CloudedRecloud.cs').includes('if (!RcSavedFor(g, t, trip))'), '8b world load checks the save of the census');
+need(bar.includes('sRcSavedTicks = SimClock.CurrentTicks;') && bar.includes('sRcSavedGuid = rcGuid; sRcSavedTicks = rcTicks;'), '8b the census is stamped, and kept by the rollback');
 need(/sCbKept\.Clear\(\); sCbKeepLive\.Clear\(\);/.test(t), 'P3 keep rows cleared at world quit');
 need(/sCbKeepLive\.Remove\(id\);\s*\n\s*if \(!spi\) rc = CloudedIc\.PageIn/.test(t), 'P3 keep row dropped before each page-in');
 need(t.includes('CbMarkDataFor(g);\n'), 'P4 world load checks the game');

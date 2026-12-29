@@ -71,6 +71,8 @@ namespace Ts3Fixes
         static void CbDiag(string s) { } static void DiagLine(string s) { } static void ShortcutLog(string s) { }
         // save snapshot
         static readonly List<int> sCbSaveLedger = new List<int>(), sCbSaveSnap = new List<int>(), sCbLoadSnap = new List<int>(), sCbSaveBorn = new List<int>(), sCbReloadIn = new List<int>();
+        // re-cloud census
+        static ulong sRcSavedGuid;
         // mark lists
         static readonly List<int> sCbMarkClasses = new List<int>(), sCbMarkIds = new List<int>(), sCbMarkLv = new List<int>(), sCbMarkOut = new List<int>(), sCbMarkNoScript = new List<int>();
         static void CiMarkClear() { } static void FpClear() { }
@@ -124,6 +126,10 @@ namespace Ts3Fixes
             sCbSaveGuid = 5; sCbSaveTicks = 100; sCbSaveBorn.Add(1); CbSnapFor(5, 100);
             Check(sCbSaveBorn.Count == 1, "the snapshot's own save keeps it");
             CbSnapFor(5, 90); Check(sCbSaveBorn.Count == 0, "an older save of the same game drops the snapshot");
+
+            sRcSavedGuid = 5; sRcSavedTicks = 100;
+            Check(RcSavedFor(5, 100, false) && RcSavedFor(5, 130, true) && !RcSavedFor(6, 100, true), "re-cloud census: its own save and a trip keep it");
+            Check(!RcSavedFor(5, 90, false), "re-cloud census: an older save of the same game drops it");
 
             CloudedIc.Lots.Add(1); CloudedIc.Lots.Add(2); sPageThrows = new InvalidOperationException();
             try { CbPageAll("t", false, null); } catch (InvalidOperationException) { }

@@ -106,6 +106,9 @@ namespace Ts3Fixes
         // §83: page-ins that created objects (RecloudCore.Grown), kept across the reload for the round trip answer
         static readonly List<string> sRcGrew = new List<string>();
         static ulong sRcSavedGuid;
+        static long sRcSavedTicks;
+        // a return trip loads the travel save on a later clock, so a trip goes by the game alone
+        static bool RcSavedFor(ulong game, long ticks, bool trip) { return game == sRcSavedGuid && (trip || ticks == sRcSavedTicks); }
         static bool sRcDamaged;   // sticky: a step left the world in an unknown state; every later out is refused
         static bool sRcNativeFault;   // a native -99 / -20: native state is unchecked, sRcDamaged stays until the game restarts
         static int sRcNative = -1;
@@ -131,8 +134,9 @@ namespace Ts3Fixes
             CbWarpWorldReset();   // docs/370 §234: every link is unknown again
             RtReset();   // docs/416
             sSpMadeBy.Clear(); sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcAnswers.Clear(); sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); sRcDropEnd.Clear(); sRcKeepWant.Clear(); sRcKeptCancel.Clear(); sRtNc.Clear(); Array.Clear(sRtNcN, 0, sRtNcN.Length); AcWorldReset(); MrpWorldReset(); FlWorldReset();
-            ulong g = 0; try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
-            if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
+            ulong g = 0; long t = 0; bool trip = false;
+            try { g = LoadSaveManager.GetCurrentGameGuid(); t = SimClock.CurrentTicks; trip = GameStates.IsTravelling; } catch (Exception) { }
+            if (!RcSavedFor(g, t, trip)) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
         }
 
         static bool sRcQuitHold;   // harness recloud-quithold only, cleared at world quit

@@ -626,7 +626,7 @@ namespace Ts3Fixes
             List<ulong> paged = new List<ulong>();
             // rollback data: an EA write that failed keeps the last good save's re-cloud keep data
             Dictionary<ulong, List<string>> rcSaved = new Dictionary<ulong, List<string>>(sRcSaved), rcPose = new Dictionary<ulong, List<string>>(sRcSavedPose);
-            ulong rcGuid = sRcSavedGuid;
+            ulong rcGuid = sRcSavedGuid; long rcTicks = sRcSavedTicks;
             sSgSaved = rcSaved;   // RcSaveBegin clears the live one before the guard needs it
             bool settled = true;
             int passes = 0, net0 = 0, sims0 = SbSims(), sims1 = -1;
@@ -685,7 +685,7 @@ namespace Ts3Fixes
                         sRcSaved.Clear(); sRcSavedPose.Clear();
                         foreach (KeyValuePair<ulong, List<string>> e in rcSaved) sRcSaved[e.Key] = e.Value;
                         foreach (KeyValuePair<ulong, List<string>> e in rcPose) sRcSavedPose[e.Key] = e.Value;
-                        sRcSavedGuid = rcGuid;
+                        sRcSavedGuid = rcGuid; sRcSavedTicks = rcTicks;
                     },
                     SaveThaw, out passes, out settled);
             }
@@ -770,6 +770,7 @@ namespace Ts3Fixes
         {
             try { RhHhSaveIds(); } catch (Exception) { }   // docs/1016 sec. 20: here, not in CbSaveFlush, because the settle passes sleep
             try { CslAlarmBackRaw(true, travel ? "travel save" : "save"); } catch (Exception) { }   // docs/418 §4.1: never written parked
+            try { sRcSavedTicks = SimClock.CurrentTicks; } catch (Exception) { sRcSavedTicks = 0; }   // the re-cloud census of this save
             try { if (CbLive()) CbClock(); } catch (Exception) { }   // b2 1208: the manifest is named by the clock of this write
             if (!travel) { try { if (CbLive()) CbSaveSnapTake(); } catch (Exception) { } }   // §82 snapshot (travel keeps the row path)
             CslStageStep(kind);   // §212: the defer list after every page-in
