@@ -114,3 +114,15 @@ Then: bornreview, savebarrier, saveaudit, cloudedcensusflags, every other self-c
 ## Needs a game run
 Save As then plain Save (safety copy taken again); travel / town switch then save; born new game urns and script-state
 binds after page-in; keep-twin drop.
+
+## Fifth agent (the traced fixes, made)
+- Done, each with a case and a mutant in `tools/selftest/bornreview`: finding 8 (snapshot), re-cloud census by save clock, guid 0 mark
+  lists, born urn alarm after the detach, script bind under another id.
+- CbPageAll's per-lot catch: checked by reading, no fix. CbPageIn catches its own load errors (`Thrown`: an unjudged page-in is
+  -99 and the row stays). What can reach the CbPageAll catch is thrown before the load (lot untouched) or after `CloudedIc.Done`
+  (verdict already given), so the catch adds no half-paged lot to a save.
+
+## Open
+- A travel save with no name (`sCnName` null) is written with a notice but gets no safety copy. Not refused, not fixed.
+- The town move path (`SbMoveLost`) for the same case is not traced.
+- The BeginLoadObjects question above (item 3 of the third agent).
