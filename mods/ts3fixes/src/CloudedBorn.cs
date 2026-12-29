@@ -482,6 +482,7 @@ namespace Ts3Fixes
             ulong g = 0; long t = 0;
             try { g = LoadSaveManager.GetCurrentGameGuid(); t = SimClock.CurrentTicks; } catch (Exception) { }
             CloudedIc.Clock(Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t));
+            if (g != 0) sCbMarkGuid = g;   // a new game's guid at its first save names the mark lists
         }
 
         static void CbWorldLoaded(object sender, EventArgs e)
@@ -587,7 +588,8 @@ namespace Ts3Fixes
         // a load of another game's save must not be judged by this session's mark lists (a reload of the same game keeps them)
         static void CbMarkDataFor(ulong game)
         {
-            if (game == 0 || sCbMarkGuid == 0 || game == sCbMarkGuid) return;
+            // guid 0 lists (a never saved new game) are dropped too; an empty set keeps CiEpReset off a session's first load
+            if (game == 0 || game == sCbMarkGuid || (sCbMarkGuid == 0 && sCbMarkClasses.Count == 0)) return;
             sCbMarkGuid = 0; CbMarkDataClear(); FpClear();
         }
 
@@ -3258,7 +3260,6 @@ namespace Ts3Fixes
             CbSnapClear();
             sCbSaveGuid = CbGameGuid();
             try { sCbSaveTicks = SimClock.CurrentTicks; } catch (Exception) { sCbSaveTicks = 0; }
-            if (sCbSaveGuid != 0) sCbMarkGuid = sCbSaveGuid;   // a new game's guid at its first save
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (lot == null || lot.IsWorldLot || CloudedIc.ListRow(Lo(lot.LotId), Hi(lot.LotId), 0) == uint.MaxValue) continue;

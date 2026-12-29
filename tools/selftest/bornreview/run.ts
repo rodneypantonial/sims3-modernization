@@ -16,6 +16,7 @@ function cut(f: string, a: string, b: string): string {
 }
 const born = 'CloudedBorn.cs';
 const body = [
+  cut(born, '        static void CbClock()', '        static void CbWorldLoaded('),
   cut(born, '        static ulong sCbMarkGuid;', '        static void CbMark()'),
   cut(born, '        static ulong sCbSaveGuid;', '        static void CbSaveSnapTake()'),
   cut('CloudedRecloud.cs', '        static long sRcSavedTicks;', '        static bool sRcDamaged;'),
@@ -37,6 +38,8 @@ function run(code: string, tag: string): 'pass' | 'fail' | 'no-compile' {
 if (run(body, '') !== 'pass') { console.log('FAIL bornreview'); process.exit(1); }
 
 const mutants: [string, string, string][] = [
+  ['3 lists of a never saved game are dropped', '(sCbMarkGuid == 0 && sCbMarkClasses.Count == 0)', 'sCbMarkGuid == 0'],
+  ['3 the first save names the lists', 'if (g != 0) sCbMarkGuid = g;', ''],
   ['8b an older save drops the re-cloud census', 'ticks == sRcSavedTicks', 'true'],
   ['8 an older save drops the snapshot', ' || ticks != sCbSaveTicks) CbSnapClear();', ') CbSnapClear();'],
   ['P1 a dropped twin is recorded', 'sCiTwinDropped[pair[i]] = true;', ''],

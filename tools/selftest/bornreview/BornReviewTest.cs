@@ -32,8 +32,10 @@ namespace Ts3Fixes
     class Lot { public object Household; public List<GameObject> Objects = new List<GameObject>(); public List<T> GetObjects<T>() { return (List<T>)(object)Objects; } }
     static class LotManager { public delegate bool LotPredicate(Lot l); public static Lot GetLot(ulong id) { return null; } }
     static class LoadSaveManager { public static ulong Game; public static ulong GetCurrentGameGuid() { return Game; } }
+    static class SimClock { public static long CurrentTicks; }
     static class CloudedIc
     {
+        public static void Clock(uint a, uint b, uint c, uint d) { }
         public static List<ulong> Lots = new List<ulong>(); public static List<ulong[]> Pairs = new List<ulong[]>();
         public static int Count() { return Lots.Count; } public static ulong Id(int i) { return Lots[i]; }
         public static uint Expect(uint lo, uint hi, int op) { return 0; }
@@ -122,6 +124,11 @@ namespace Ts3Fixes
             sCbMarkGuid = 5; sCbMarkIds.Add(1); CbMarkDataFor(5); CbMarkDataFor(0);
             Check(sCbMarkIds.Count == 1, "the same or an unknown game keeps the lists");
             CbMarkDataFor(6); Check(sCbMarkIds.Count == 0, "another game drops the lists");
+
+            sCbMarkGuid = 0; sCbMarkClasses.Add(1); CbMarkDataFor(6);
+            Check(sCbMarkClasses.Count == 0, "a load drops the lists of a never saved game");
+            sCbMarkClasses.Add(1); LoadSaveManager.Game = 7; CbClock(); CbMarkDataFor(7);
+            Check(sCbMarkClasses.Count == 1, "lists survive a reload after the first save");
 
             sCbSaveGuid = 5; sCbSaveTicks = 100; sCbSaveBorn.Add(1); CbSnapFor(5, 100);
             Check(sCbSaveBorn.Count == 1, "the snapshot's own save keeps it");
