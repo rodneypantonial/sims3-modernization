@@ -494405,9 +494405,9 @@
     },
     "bug": "docs/512 §6: after a deferred age-up done at instantiation the aging alarm stays armed and ages the Sim again; a new Elder dies",
     "fix": "ts3fixes AgeUpAbort.cs: ageupabort (default on) cancels the alarm, counters 9875 cancelled / 9876 failed",
-    "save": "AgeUpAlarm-BP-v037",
+    "save": "Baseline-SV",
     "keepFrom": "ageup-alarm-1226",
-    "note": "New game process on the save of ageup-alarm-save; hollow without its kept ids. Reads the same two Sims right after the load and again after one game day (past the 00:06 day pass). A just-aged Sim is not due, so EA arms no alarm then: none is expected. A Sim no household holds any more stops the read (no Sim for id). Membership in AgingManager's list is not readable.",
+    "note": "quitsimreset on: trip to France and back, save, reload; no Sim id lost or doubled after the return and after the reload (sim_census). EA, 2026-12-29: Sunset Valley, because EA BP stalled after travel home (2026-11-24). PASS = home, live mode, clock at Normal.",
     "expect": "same age, handle=invalid alarms=0 after the reload; after a day the same, and not old enough",
     "steps": [
       {
@@ -494523,6 +494523,32 @@
         "note": "young: after the day pass"
       },
       {
+        "cmd": "sim_census",
+        "args": {
+          "mark": true
+        },
+        "mustMatch": "^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]",
+        "note": "remember every Sim id before the trip"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "mustMatch": "\"quitsimreset\": ?[Tt]rue",
+        "note": "switch read back"
+      },
+      {
+        "cmd": "sim_census",
+        "args": {},
+        "mustMatch": "^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]",
+        "note": "after the return"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "mustMatch": "\"quitsimreset\": ?[Tt]rue",
+        "note": "switch read back"
+      },
+      {
         "cmd": "aging_alarm",
         "max": 400,
         "args": {
@@ -494531,6 +494557,18 @@
         "waitS": 1,
         "mustMatch": "\"age\":\"{{adultAge}}\",\"state\":\"handle=invalid alarms=0 (?!.*unreadable)oldEnough=False ",
         "note": "adult: after the day pass"
+      },
+      {
+        "cmd": "sim_census",
+        "args": {},
+        "mustMatch": "^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]",
+        "note": "after the reload"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "mustMatch": "\"quitsimreset\": ?[Tt]rue",
+        "note": "switch read back"
       }
     ],
     "cleanup": []
@@ -504028,6 +504066,1692 @@
       }
     ],
     "expect": "log 'compaction: begin #1 (main menu route)', done #1, restored; travel_state after it names Bridgeport"
+  },
+  {
+  "id": "quit-sim-reset-off",
+  "bug": "docs/12389-quit-sim-reset.md: a world quit froze up to 73.7 s placing Sims in a discarded world",
+  "fix": "none: quitsimreset off (logs the state only)",
+  "save": "Baseline-BP-Spring",
+  "note": "save then reload in one process",
+  "expect": "state logged, skipped=0, save and reload finish, 0 script errors",
+  "steps": [
+    {
+      "cmd": "patches",
+      "args": {
+        "quitsimreset": false
+      },
+      "waitS": 1,
+      "note": "arm"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 120,
+      "note": "fast play"
+    },
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "V035Final3-smoke"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      },
+      "note": "scratch name, never a Baseline save"
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "V035Final3-smoke.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "V035Final3-smoke.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      },
+      "note": "the save loads again"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 60,
+      "note": "fast play after the load"
+    }
+  ]
+},
+  {
+  "id": "quit-sim-reset-ea-on",
+  "bug": "docs/12389-quit-sim-reset.md: a world quit froze up to 73.7 s placing Sims in a discarded world",
+  "fix": "quitsimreset on",
+  "save": "Baseline-BP-Spring",
+  "note": "EA 1.69: save then reload in one process",
+  "expect": "state 5, 6 or 7 logged with skipped > 0, save and reload finish, 0 script errors; by hand: no sync burst frame between save end and the load line",
+  "steps": [
+    {
+      "cmd": "patches",
+      "args": {
+        "quitsimreset": true
+      },
+      "waitS": 1,
+      "note": "arm"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 120,
+      "note": "fast play"
+    },
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "QsrEa1228"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      },
+      "note": "scratch name, never a Baseline save"
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "QsrEa1228.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "QsrEa1228.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      },
+      "note": "the save loads again"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 60,
+      "note": "fast play after the load"
+    }
+  ]
+},
+  {
+  "id": "quit-sim-reset-ea-off",
+  "bug": "docs/12389-quit-sim-reset.md: a world quit froze up to 73.7 s placing Sims in a discarded world",
+  "fix": "none: quitsimreset off (logs the state only)",
+  "save": "Baseline-BP-Spring",
+  "note": "EA 1.69: save then reload in one process",
+  "expect": "state logged, skipped=0, save and reload finish, 0 script errors",
+  "steps": [
+    {
+      "cmd": "patches",
+      "args": {
+        "quitsimreset": false
+      },
+      "waitS": 1,
+      "note": "arm"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 120,
+      "note": "fast play"
+    },
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "QsrEa1228"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      },
+      "note": "scratch name, never a Baseline save"
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "QsrEa1228.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "QsrEa1228.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      },
+      "note": "the save loads again"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 60,
+      "note": "fast play after the load"
+    }
+  ]
+},
+  {
+  "id": "quit-sim-reset-on",
+  "bug": "docs/12389-quit-sim-reset.md: a world quit froze up to 73.7 s placing Sims in a discarded world",
+  "fix": "quitsimreset on",
+  "save": "Baseline-BP-Spring",
+  "note": "save then reload in one process",
+  "expect": "state 5, 6 or 7 logged with skipped > 0, save and reload finish, 0 script errors; by hand: no sync burst frame between save end and the load line",
+  "steps": [
+    {
+      "cmd": "patches",
+      "args": {
+        "quitsimreset": true
+      },
+      "waitS": 1,
+      "note": "arm"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 120,
+      "note": "fast play"
+    },
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "V035Final3-smoke"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      },
+      "note": "scratch name, never a Baseline save"
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "V035Final3-smoke.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "V035Final3-smoke.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      },
+      "note": "the save loads again"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 60,
+      "note": "fast play after the load"
+    }
+  ]
+},
+  {
+  "id": "quit-sim-reset-travel",
+  "bug": "docs/12389-quit-sim-reset.md: travel resets Sims before it saves",
+  "fix": "quitsimreset on: must not skip during travel",
+  "save": "Baseline-BP",
+  "note": "UNVERIFIED (static only, 2026-11-24). Agent commands only (ourMods false OK). PASS = home, live mode, clock at Normal. Travel saves go to the travel slot, Baseline-BP is hash-checked by queue.ts.",
+  "steps": [
+    {
+      "cmd": "patches",
+      "args": {
+        "quitsimreset": true
+      },
+      "waitS": 1
+    },
+    {
+      "cmd": "autopilot",
+      "args": {
+        "enabled": true,
+        "speed": "none",
+        "dialogs": true
+      },
+      "waitS": 2,
+      "note": "popups answered as in profile-world (speed none: never touches the clock)"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "normal"
+      },
+      "waitS": 2
+    },
+    {
+      "cmd": "set_motive",
+      "args": {
+        "sim": "household"
+      },
+      "waitS": 2,
+      "note": "needs at max (a tired Sim drops the queued trip)"
+    },
+    {"cmd":"sim_census","args":{"mark":true},"mustMatch":"^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]","note":"remember every Sim id before the trip"},
+    {
+      "cmd": "travel_vacation",
+      "args": {
+        "world": "france",
+        "days": 2
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "travel_state",
+        "all": [
+          {
+            "path": "on_vacation",
+            "equals": true
+          },
+          {
+            "path": "in_travel",
+            "equals": false
+          },
+          {
+            "path": "household"
+          }
+        ],
+        "everyS": 10,
+        "maxS": 600
+      },
+      "note": "out: queued car on the world lot"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "normal"
+      },
+      "waitS": 2,
+      "note": "as bp-lc7-travel: the trip home 2 s after arrival"
+    },
+    {
+      "cmd": "travel_home",
+      "waitS": 5,
+      "until": {
+        "cmd": "travel_state",
+        "all": [
+          {
+            "path": "on_vacation",
+            "equals": false
+          },
+          {
+            "path": "in_travel",
+            "equals": false
+          },
+          {
+            "path": "household"
+          }
+        ],
+        "everyS": 10,
+        "maxS": 300
+      },
+      "note": "back to Bridgeport: the step that stalled (Pause, no sub-state, in_travel true); travel_state then shows travel_phase and inworld_post_init"
+    },
+    {
+      "cmd": "game_state",
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 60
+      },
+      "note": "live mode entered (InWorldState.Startup finished)"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "normal"
+      },
+      "waitS": 20,
+      "note": "the clock runs at home"
+    },
+    {
+      "cmd": "time",
+      "until": {
+        "cmd": "time",
+        "all": [
+          {
+            "path": "speed",
+            "equals": "Normal"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 30
+      }
+    },
+    {"cmd":"sim_census","args":{},"mustMatch":"^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]","note":"no Sim gone or doubled after the return"},
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "quit-sim-reset-travel-r2"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      }
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "quit-sim-reset-travel-r2.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "quit-sim-reset-travel-r2.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      }
+    },
+    {"cmd":"travel_state","mustMatch":"\"world\": ?\"SunsetValley\"","note":"the reload must load the home world, not the vacation world (rerun1: France.world)"},
+    {"cmd":"sim_census","args":{},"mustMatch":"^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]","note":"no Sim gone or doubled after the reload"}
+  ],
+  "expect": "state 9 logged with skipped=0, travel both ways, the save reloads, 0 script errors"
+},
+  {
+  "id": "quit-sim-reset-travel-off",
+  "bug": "docs/12389-quit-sim-reset.md: travel resets Sims before it saves",
+  "fix": "control arm, quitsimreset off: does the same reload load the home world",
+  "save": "Baseline-BP",
+  "note": "UNVERIFIED (static only, 2026-11-24). Agent commands only (ourMods false OK). PASS = home, live mode, clock at Normal. Travel saves go to the travel slot, Baseline-BP is hash-checked by queue.ts.",
+  "steps": [
+    {
+      "cmd": "patches",
+      "args": {
+        "quitsimreset": false
+      },
+      "waitS": 1
+    },
+    {
+      "cmd": "autopilot",
+      "args": {
+        "enabled": true,
+        "speed": "none",
+        "dialogs": true
+      },
+      "waitS": 2,
+      "note": "popups answered as in profile-world (speed none: never touches the clock)"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "normal"
+      },
+      "waitS": 2
+    },
+    {
+      "cmd": "set_motive",
+      "args": {
+        "sim": "household"
+      },
+      "waitS": 2,
+      "note": "needs at max (a tired Sim drops the queued trip)"
+    },
+    {"cmd":"sim_census","args":{"mark":true},"mustMatch":"^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]","note":"remember every Sim id before the trip"},
+    {
+      "cmd": "travel_vacation",
+      "args": {
+        "world": "france",
+        "days": 2
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "travel_state",
+        "all": [
+          {
+            "path": "on_vacation",
+            "equals": true
+          },
+          {
+            "path": "in_travel",
+            "equals": false
+          },
+          {
+            "path": "household"
+          }
+        ],
+        "everyS": 10,
+        "maxS": 600
+      },
+      "note": "out: queued car on the world lot"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "normal"
+      },
+      "waitS": 2,
+      "note": "as bp-lc7-travel: the trip home 2 s after arrival"
+    },
+    {
+      "cmd": "travel_home",
+      "waitS": 5,
+      "until": {
+        "cmd": "travel_state",
+        "all": [
+          {
+            "path": "on_vacation",
+            "equals": false
+          },
+          {
+            "path": "in_travel",
+            "equals": false
+          },
+          {
+            "path": "household"
+          }
+        ],
+        "everyS": 10,
+        "maxS": 300
+      },
+      "note": "back to Bridgeport: the step that stalled (Pause, no sub-state, in_travel true); travel_state then shows travel_phase and inworld_post_init"
+    },
+    {
+      "cmd": "game_state",
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 60
+      },
+      "note": "live mode entered (InWorldState.Startup finished)"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "normal"
+      },
+      "waitS": 20,
+      "note": "the clock runs at home"
+    },
+    {
+      "cmd": "time",
+      "until": {
+        "cmd": "time",
+        "all": [
+          {
+            "path": "speed",
+            "equals": "Normal"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 30
+      }
+    },
+    {"cmd":"sim_census","args":{},"mustMatch":"^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]","note":"no Sim gone or doubled after the return"},
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "quit-sim-reset-travel-off-r2"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      }
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "quit-sim-reset-travel-off-r2.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "quit-sim-reset-travel-off-r2.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      }
+    },
+    {"cmd":"travel_state","mustMatch":"\"world\": ?\"SunsetValley\"","note":"the reload must load the home world, not the vacation world (rerun1: France.world)"},
+    {"cmd":"sim_census","args":{},"mustMatch":"^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]","note":"no Sim gone or doubled after the reload"}
+  ],
+  "expect": "state 9 logged with why=off, travel both ways, the save reloads into Sunset Valley, 0 script errors"
+},
+  {
+    "id": "quit-sim-reset-menu-off",
+    "bug": "docs/12389-quit-sim-reset.md: a world quit froze up to 73.7 s placing Sims in a discarded world",
+    "fix": "none: quitsimreset off (logs the state only)",
+    "save": "Baseline-BP-Spring",
+    "note": "save, quit to main menu, load",
+    "expect": "state 5 final line with skipped=0, save loads again, 0 script errors",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "quitsimreset": false
+        },
+        "waitS": 1,
+        "note": "arm"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 120,
+        "note": "fast play"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "V035Final3-smoke"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "scratch name, never a Baseline save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "state 5: world unload to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "V035Final3-smoke.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "V035Final3-smoke.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "the save loads again"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "fast play after the load"
+      }
+    ]
+  },
+  {
+    "id": "quit-sim-reset-menu-on",
+    "bug": "docs/12389-quit-sim-reset.md: a world quit froze up to 73.7 s placing Sims in a discarded world",
+    "fix": "quitsimreset on",
+    "save": "Baseline-BP-Spring",
+    "note": "save, quit to main menu, load",
+    "expect": "state 5 final line with skipped > 0, save loads again, 0 script errors",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "quitsimreset": true
+        },
+        "waitS": 1,
+        "note": "arm"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 120,
+        "note": "fast play"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "V035Final3-smoke"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "scratch name, never a Baseline save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "state 5: world unload to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "V035Final3-smoke.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "V035Final3-smoke.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "the save loads again"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "fast play after the load"
+      }
+    ]
+  },
+  {
+  "id": "quit-freeze-measure-ea",
+  "bug": "docs/12389-quit-sim-reset.md: a world quit froze up to 73.7 s placing Sims in a discarded world",
+  "fix": "none: measurement, quitsimreset off",
+  "save": "Baseline-BP-Spring",
+  "note": "EA 1.69: 5 save+reload cycles in one process",
+  "expect": "5 cycles finish, one final quitsimreset line per quit that resets a Sim (a quit with none logs no line), 0 script errors; sync burst frame lines are recorded, not judged",
+  "steps": [
+    {
+      "cmd": "patches",
+      "args": {
+        "quitsimreset": false
+      },
+      "waitS": 1,
+      "note": "arm"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 120,
+      "note": "fast play"
+    },
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "Qfm1228a"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      },
+      "note": "cycle 1: scratch save, new name"
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "Qfm1228a.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "Qfm1228a.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      },
+      "note": "cycle 1: quit and reload"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 120,
+      "note": "fast play"
+    },
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "Qfm1228b"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      },
+      "note": "cycle 2: scratch save, new name"
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "Qfm1228b.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "Qfm1228b.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      },
+      "note": "cycle 2: quit and reload"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 120,
+      "note": "fast play"
+    },
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "Qfm1228c"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      },
+      "note": "cycle 3: scratch save, new name"
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "Qfm1228c.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "Qfm1228c.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      },
+      "note": "cycle 3: quit and reload"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 120,
+      "note": "fast play"
+    },
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "Qfm1228d"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      },
+      "note": "cycle 4: scratch save, new name"
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "Qfm1228d.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "Qfm1228d.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      },
+      "note": "cycle 4: quit and reload"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 120,
+      "note": "fast play"
+    },
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "Qfm1228e"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      },
+      "note": "cycle 5: scratch save, new name"
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "Qfm1228e.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "Qfm1228e.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      },
+      "note": "cycle 5: quit and reload"
+    }
+  ]
+},
+  {
+  "id": "quit-freeze-fix-ea",
+  "bug": "docs/12389-quit-sim-reset.md: a world quit froze up to 73.7 s placing Sims in a discarded world",
+  "fix": "quitsimreset on (2f4ea7d70d)",
+  "save": "Baseline-BP-Spring",
+  "note": "EA 1.69: 5 save+reload cycles in one process",
+  "expect": "5 cycles finish, a quitsimreset line with skipped>=1, no sync burst frame of 5 s or more, 0 script errors",
+  "steps": [
+    {
+      "cmd": "patches",
+      "args": {
+        "quitsimreset": true
+      },
+      "waitS": 1,
+      "note": "arm"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 120,
+      "note": "fast play"
+    },
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "Qfm1229a"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      },
+      "note": "cycle 1: scratch save, new name"
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "Qfm1229a.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "Qfm1229a.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      },
+      "note": "cycle 1: quit and reload"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 120,
+      "note": "fast play"
+    },
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "Qfm1229b"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      },
+      "note": "cycle 2: scratch save, new name"
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "Qfm1229b.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "Qfm1229b.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      },
+      "note": "cycle 2: quit and reload"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 120,
+      "note": "fast play"
+    },
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "Qfm1229c"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      },
+      "note": "cycle 3: scratch save, new name"
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "Qfm1229c.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "Qfm1229c.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      },
+      "note": "cycle 3: quit and reload"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 120,
+      "note": "fast play"
+    },
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "Qfm1229d"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      },
+      "note": "cycle 4: scratch save, new name"
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "Qfm1229d.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "Qfm1229d.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      },
+      "note": "cycle 4: quit and reload"
+    },
+    {
+      "cmd": "set_speed",
+      "args": {
+        "speed": "ultra"
+      },
+      "waitS": 120,
+      "note": "fast play"
+    },
+    {
+      "cmd": "save_game",
+      "args": {
+        "name": "Qfm1229e"
+      },
+      "waitS": 5,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "save_in_progress",
+            "equals": false
+          }
+        ],
+        "everyS": 2,
+        "maxS": 180
+      },
+      "note": "cycle 5: scratch save, new name"
+    },
+    {
+      "cmd": "load_save",
+      "args": {
+        "file": "Qfm1229e.sims3",
+        "reload": true
+      },
+      "waitS": 10,
+      "until": {
+        "cmd": "game_state",
+        "all": [
+          {
+            "path": "in_world",
+            "equals": true
+          },
+          {
+            "path": "load_file",
+            "equals": "Qfm1229e.sims3"
+          },
+          {
+            "path": "sub_state",
+            "equals": "LiveModeState"
+          }
+        ],
+        "everyS": 5,
+        "maxS": 300
+      },
+      "note": "cycle 5: quit and reload"
+    }
+  ]
+},
+  {
+    "id": "quit-sim-reset-travel-sv",
+    "bug": "docs/12389-quit-sim-reset.md: travel resets Sims before it saves",
+    "fix": "quitsimreset on: must not skip during travel",
+    "save": "Baseline-SV",
+    "note": "UNVERIFIED (static only, 2026-11-24). Agent commands only (ourMods false OK). PASS = home, live mode, clock at Normal. Travel saves go to the travel slot, Baseline-BP is hash-checked by queue.ts.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "quitsimreset": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups answered as in profile-world (speed none: never touches the clock)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household"
+        },
+        "waitS": 2,
+        "note": "needs at max (a tired Sim drops the queued trip)"
+      },
+      {
+        "cmd": "sim_census",
+        "args": {
+          "mark": true
+        },
+        "mustMatch": "^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]",
+        "note": "remember every Sim id before the trip"
+      },
+      {
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 600
+        },
+        "note": "out: queued car on the world lot"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "as bp-lc7-travel: the trip home 2 s after arrival"
+      },
+      {
+        "cmd": "travel_home",
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300
+        },
+        "note": "back to Bridgeport: the step that stalled (Pause, no sub-state, in_travel true); travel_state then shows travel_phase and inworld_post_init"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        },
+        "note": "live mode entered (InWorldState.Startup finished)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "the clock runs at home"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "time",
+          "all": [
+            {
+              "path": "speed",
+              "equals": "Normal"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        }
+      },
+      {
+        "cmd": "sim_census",
+        "args": {},
+        "mustMatch": "^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]",
+        "note": "no Sim gone or doubled after the return"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "quit-sim-reset-travel-r2"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "quit-sim-reset-travel-r2.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "quit-sim-reset-travel-r2.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "game_state",
+        "mustMatch": "\"world\": ?\"SunsetValley\"",
+        "note": "the reload (through the main menu) opened the home world, not France"
+      },
+      {
+        "cmd": "travel_state",
+        "mustMatch": "\"world\": ?\"SunsetValley\"",
+        "note": "the reload must load the home world, not the vacation world (rerun1: France.world)"
+      },
+      {
+        "cmd": "sim_census",
+        "args": {},
+        "mustMatch": "^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]",
+        "note": "no Sim gone or doubled after the reload"
+      }
+    ],
+    "expect": "state 9 logged with skipped=0, travel both ways, the save reloads, 0 script errors Sunset Valley loaded after the reload."
   },
   {
     "id": "sweep-ep1",

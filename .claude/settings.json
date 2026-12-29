@@ -12,7 +12,7 @@
         ]
       },
       {
-        "matcher": "Bash|PowerShell|Read|Grep|Write|Edit|mcp__plugin_context-mode_context-mode__ctx_execute|mcp__plugin_context-mode_context-mode__ctx_execute_file|mcp__plugin_context-mode_context-mode__ctx_batch_execute|mcp__plugin_context-mode_context-mode__ctx_index",
+        "matcher": "Bash|PowerShell|Read|Grep|Write|Edit|mcp__plugin_context-mode_context-mode__ctx_execute|mcp__plugin_context-mode_context-mode__ctx_execute_file|mcp__plugin_context-mode_context-mode__ctx_batch_execute|mcp__plugin_context-mode_context-mode__ctx_batch|mcp__plugin_context-mode_context-mode__ctx_index",
         "hooks": [
           {
             "type": "command",

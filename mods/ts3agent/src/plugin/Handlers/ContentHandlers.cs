@@ -318,6 +318,13 @@ namespace Ts3Agent
             r["noBody"] = noBody;
             r["missing"] = missing;
             r["dupes"] = dupes;
+            // the ids themselves, for a check that has to outlive the game process (quit-cycle.ts --record / --expect)
+            if (a.Bool("list", false))
+            {
+                List<object> list = new List<object>();
+                foreach (ulong id in ids.Keys) list.Add(id.ToString());
+                r["list"] = list;
+            }
             return r;
         }
 

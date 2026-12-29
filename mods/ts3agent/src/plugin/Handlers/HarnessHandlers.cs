@@ -782,6 +782,7 @@ namespace Ts3Agent
         {
             Dictionary<string, object> r = Util.Obj();
             r["in_world"] = GameStates.IsInWorld();
+            if (GameStates.IsInWorld()) r["world"] = GameUtils.GetCurrentWorld().ToString(); // after a travel save an in-world reload opened the holiday world
             r["sub_state"] = SubState();
             r["shutting_down"] = GameStates.IsGameShuttingDown;
             Household active = Household.ActiveHousehold;
@@ -961,8 +962,50 @@ namespace Ts3Agent
             return r;
         }
 
+        // reset_sim (quit-sim-reset savequit jobs, docs/12389): quit to desktop resets no Sim by itself, so reset one in
+        // InWorldToQuit (6). The world-quit callback runs after the teardown (0 Sims) and a task added before the quit never ran
+        // (chain98, 12-29), so this state replaces EA's and resets in Startup, before EA's Startup starts the teardown.
+        // Never a household or selectable Sim; no active household = unknown scope = none. The save is already written.
+        static Household sQuitActive;
+        class QuitResetState : Sims3.Gameplay.InWorldToQuitState
+        {
+            public override void Startup()
+            {
+                try
+                {
+                    Sim[] sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
+                    DiagLine("quit_game reset_sim: state " + StateMachine.CurStateId + " sims " + sims.Length);
+                    if (StateMachine.CurStateId == 6 && sQuitActive != null)
+                        foreach (Sim s in sims)
+                        {
+                            Household h = s.Household;
+                            if (h == null || h == sQuitActive || s.IsSelectable) continue;
+                            DiagLine("quit_game reset_sim: done " + s.AttemptToPutInSafeLocation(false) + " id " + (s.SimDescription == null ? 0UL : s.SimDescription.SimDescriptionId));
+                            break;
+                        }
+                }
+                catch (Exception x) { DiagLine("quit_game reset_sim: error: " + DescribeError(x)); }
+                base.Startup();
+            }
+        }
+
+        static void SwapQuitState()
+        {
+            BindingFlags f = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+            object game = typeof(GameStates).GetField("sSingleton", f).GetValue(null);
+            StateMachine m = (StateMachine)typeof(GameStates).GetField("mStateMachine", f).GetValue(game);
+            System.Collections.IList states = (System.Collections.IList)typeof(StateMachine).GetField("mStateList", f).GetValue(m);
+            QuitResetState w = new QuitResetState();
+            m.AddState(w); // sets the state's back reference; then it takes EA's place in the list
+            states.Remove(w);
+            for (int i = 0; i < states.Count; i++)
+                if (((StateMachineState)states[i]).StateId == 6) { states[i] = w; sQuitActive = Household.ActiveHousehold; return; }
+            throw new McpException("no quit state (6) in the state machine");
+        }
+
         static object QuitGame(Args a)
         {
+            if (a.Bool("reset_sim", false)) SwapQuitState();
             RunAsync("quit_game", delegate { GameStates.TransitionToGameStateQuitNoCheck(); });
             Dictionary<string, object> r = Util.Obj();
             r["quitting"] = true;
