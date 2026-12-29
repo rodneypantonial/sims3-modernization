@@ -1493,6 +1493,10 @@ bugfix/save-own-interactions-1228: a queued `RhHhWaitWork` / `HsHelmHandOff` is 
 
 Switch `lostsimkeep` (ON): a Sim the save still has no body for is noted (sidecar file, nothing in the save) and rebuilt on a later load. Builds `*.bodiless-sim-keep-1224-steam167`, queue `lostsim-census-smoke-1224` (reload, travel, save matrix) not armed. Open: rebuild has no clouded-lot test, no game run. Details: `docs/1057-lost-sim-list.md`.
 
+## Lane hhcleanup-keep-1229: damaged-households test written, not run (2026-12-29)
+
+Queue `tools/harness/queues/hhcleanup-keep-ea-1229.json` (smoke + control + recorded + not recorded, about 35 min of game [estimate]). Uses the registered fixes package of this branch (review findings fixed 2026-12-29) and its `hhcleanup: at cleanup` log line. docs/handoff/hhcleanup-keep-1229.md.
+
 ## Lane movein-switch-go-1228 (2026-12-28): move-in and family switch always go through, not run
 
 For the 12-31 clouding release. Replaces the 12-27 move refusal. EA 1.69 queue `clouded-movein-1227-ea169` written, not pinned, not run. Merger steps (native op 20 clash, `SgOutRefuse`, `SgMarkBad`), open points: `docs/handoff/movein-switch-go-1228.md`.
@@ -2580,6 +2584,10 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 - Triage every crash against the change ledger; never enter credentials; never commit EA files, decompiled code, saves or captures (the repo is published on GitHub).
 
 ## Where things stand
+
+**2026-12-30 hhnull-early (`bugfix/hhnull-early-1230`):** null household member entries are removed at `ObjectGroupsPostLoad`, before NRaas walks the lists (switch `hhcleanupdup`, ON). Fixes packages built and registered (EA 1.69, Steam 1.67), dry run of `hhnull-early-1230-ea` ok; gate and game run still to do (docs/handoff/hhcleanup-keep-1229.md).
+- 2026-12-29 hhcleanup-keep (`bugfix/hhcleanup-keep-1229`, `docs/handoff/hhcleanup-keep-1229.md`): `hhcleanupdup` never disposes a household with Sims (approved 12-29); selftest and Steam + EA compiles ok, NOT RUN in game. Release needs the damaged-save queue first (`hhcleanup-keep-ea-1229`, written, not run; waits for the reviewed fixes package); not folded.
+- 2026-12-29 hhcleanup review fixes (`bugfix/hhcleanup-review-1229`, merged into `bugfix/hhcleanup-keep-1229`): the third review passed with small findings, fixed on `bugfix/hhcleanup-keep-1229` (stray home pointer, disposal log order, docs/588 section 8); ready for its gate slot. Test expects: no Sim leaves a normal household (a Sim in two stays in both and exists once), stray home pointer repaired; queue has an undamaged control job; NOT RUN in game, not folded.
 - 2026-12-29 save-lock-retry (`bugfix/save-lock-retry-1229`, docs/handoff/save-lock-retry-1229.md, selftest only, NOT RUN, needs fold): a list of clouded lots that will not open is never written over, and ts3fixes retries it every 2 s and at each save until the lots are back. No switch, no queue. Native half merged (bugfix/save-lock-native-1229): a list or owed mark a save could not write is retried every 2 s (carry op 36; 33 and 34 belong to urn graves), and a failed owed mark gets its own notice.
 - 2026-12-29 urn save-through (`bugfix/urn-save-through-1229`): a save left without a grave urn keeps the last file that had it (`.backup` renamed `.keep-<UTC>`), says so once per save name, and on a full disk writes under a new name; carry ops 33/34; Steam and EA build, saveguard/saveaudit/savecomplete pass, NOT RUN in game, waits for the second review
 - 2026-12-29 recloud-walk-stale (`bugfix/recloud-walk-stale-1229`, docs/416 sec. 8d, `cloudedrecloudfarroute` default ON, built, NOT RUN, needs fold): queue `recloud-walk-stale-1229-ea` pins `ts3native.asi.clouding-final-1229-ea169` (e883aacab3dd, 8cb94ce3c): dry run and test audit ok (1 WARN per job: pagein regex not checkable), not gated.

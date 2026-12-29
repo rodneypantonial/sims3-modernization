@@ -10927,3 +10927,6 @@ Nothing of the cancel has run in the game. Verified offline only: the cause in c
 - [inferred] After a move with a save, `CurrentGame.sims3` holds the old town as saved, equals `Saves\<name>`, and that save is the newest. Test: hash both after the move-dialog save and before "load old town"; read 0xC6D970.
 - [inferred] "Load old town" can still go wrong if `SaveGame` returns true after a failed copy, or another save has a future mTime (wrong loading screen). Test: trace the return value; static for the mTime pick.
 - [inferred] `TravelDepartureState` wants the working copy, so the set byte is right there. Test: static only.
+
+## Null household entries at post-load (2026-12-30)
+- [inferred] The native loader raises `LoadSaveManager.ObjectGroupsPostLoad` after the household member lists are deserialized and before `World.OnWorldLoadFinished`; `hhnull-early-1230-ea` proves or refutes it (docs/handoff/hhcleanup-keep-1229.md).

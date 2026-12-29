@@ -219,6 +219,7 @@ tools/selftest/rhlive/run.ts SLOW
 tools/selftest/rhquery/run.ts SLOW
 tools/selftest/routerelax/run.ts
 tools/selftest/savecleanup/run.ts
+tools/selftest/hhcleanup/run.ts
 tools/selftest/saveguard/run.ts TIMING
 tools/selftest/travelhold/run.ts SLOW
 tools/selftest/savercount/run.ts
@@ -850,6 +851,7 @@ tools/waiting-hook-locals.ts PURE
 tools/harness/detach.ts PURE
 tools/gh-token-lint.ts PURE
 tools/harness/gh-dev.ts PURE
+tools/harness/hhcleanup-check.ts PURE
 tools/harness/hide-spawns.ts PURE
 tools/githooks/hook.ts PURE
 tools/githooks/install.ts PURE

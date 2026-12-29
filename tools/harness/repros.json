@@ -2933,6 +2933,451 @@
     "expect": "lotAdds and lotSetActive > 0 during the pan; per-second lotAddMaxMs / pumpMaxMs tell whether lot streaming is a stutter source (a few ms: no, N16/E8 close; tens of ms: time-budgeted pump candidate); no script errors, the game window is never moved or focused"
   },
   {
+    "id": "hhcleanup-keep-smoke",
+    "bug": "Smoke of the hhcleanup-keep damage step: the save can be damaged (played household of 2+, 4 others with Sims); nothing saved",
+    "fix": "none (test proof, docs/handoff/hhcleanup-keep-1229.md)",
+    "save": "Baseline-SV",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "go_at",
+        "args": {
+          "near": "home",
+          "forward": 30,
+          "exact": true
+        },
+        "waitS": 10,
+        "note": "force one walk route before the pause: the [RouteAsync] self check voids a job with 0 async route jobs"
+      },
+      {
+        "cmd": "clock_state",
+        "waitS": 1,
+        "note": "a minimized window pauses the sim, so the walk never runs (hhcleanup-keep smoke 2026-12-29: minimized at load, 0 async route jobs): fail here with that reason",
+        "until": {
+          "cmd": "clock_state",
+          "all": [
+            {
+              "path": "window.iconic",
+              "equals": false
+            },
+            {
+              "path": "minutes_moved",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 3,
+          "maxS": 30,
+          "hollow": "sim clock not moving or game window minimized: the walk never ran"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "hh_damage"
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "hh_damage answers with the damaged household ids",
+    "switches": [
+      "hhcleanupdup"
+    ]
+  },
+  {
+    "id": "hhcleanup-keep-control",
+    "bug": "Control of hhcleanup-keep: the cleanup does nothing to the undamaged town; nothing saved",
+    "fix": "none (test proof, docs/handoff/hhcleanup-keep-1229.md)",
+    "save": "Baseline-SV",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "go_at",
+        "args": {
+          "near": "home",
+          "forward": 30,
+          "exact": true
+        },
+        "waitS": 10,
+        "note": "force one walk route before the pause: the [RouteAsync] self check voids a job with 0 async route jobs"
+      },
+      {
+        "cmd": "clock_state",
+        "waitS": 1,
+        "note": "a minimized window pauses the sim, so the walk never runs (hhcleanup-keep smoke 2026-12-29: minimized at load, 0 async route jobs): fail here with that reason",
+        "until": {
+          "cmd": "clock_state",
+          "all": [
+            {
+              "path": "window.iconic",
+              "equals": false
+            },
+            {
+              "path": "minutes_moved",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 3,
+          "maxS": 30,
+          "hollow": "sim clock not moving or game window minimized: the walk never ran"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "the queue job sees one at-cleanup line and no repair or disposal line",
+    "switches": [
+      "hhcleanupdup"
+    ]
+  },
+  {
+    "id": "hhcleanup-keep-recorded",
+    "bug": "Household cleanup at load loses households or Sims when household data is damaged; played household recorded",
+    "fix": "ts3fixes hhcleanupdup keeps every household with Sims (docs/handoff/hhcleanup-keep-1229.md)",
+    "save": "Baseline-SV",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "go_at",
+        "args": {
+          "near": "home",
+          "forward": 30,
+          "exact": true
+        },
+        "waitS": 10,
+        "note": "force one walk route before the pause: the [RouteAsync] self check voids a job with 0 async route jobs"
+      },
+      {
+        "cmd": "clock_state",
+        "waitS": 1,
+        "note": "a minimized window pauses the sim, so the walk never runs (hhcleanup-keep smoke 2026-12-29: minimized at load, 0 async route jobs): fail here with that reason",
+        "until": {
+          "cmd": "clock_state",
+          "all": [
+            {
+              "path": "window.iconic",
+              "equals": false
+            },
+            {
+              "path": "minutes_moved",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 3,
+          "maxS": 30,
+          "hollow": "sim clock not moving or game window minimized: the walk never ran"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "hh_damage"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-hhcleanup-keep-a"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-hhcleanup-keep-a.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-hhcleanup-keep-a.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "hh_check",
+        "args": {
+          "record": "known",
+          "first": true
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-hhcleanup-keep-b"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-hhcleanup-keep-b.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-hhcleanup-keep-b.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "hh_check",
+        "args": {
+          "record": "known"
+        },
+        "waitS": 2
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "after each load every household keeps its Sims, the shared Sim stays listed in both and exists once; the first load logs each damaged household",
+    "switches": [
+      "hhcleanupdup"
+    ]
+  },
+  {
+    "id": "hhcleanup-keep-unrecorded",
+    "bug": "Same damage at the first load with the mod (no played-household record): nothing may be moved",
+    "fix": "ts3fixes hhcleanupdup keeps every household with Sims (docs/handoff/hhcleanup-keep-1229.md)",
+    "save": "Baseline-SV",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "go_at",
+        "args": {
+          "near": "home",
+          "forward": 30,
+          "exact": true
+        },
+        "waitS": 10,
+        "note": "force one walk route before the pause: the [RouteAsync] self check voids a job with 0 async route jobs"
+      },
+      {
+        "cmd": "clock_state",
+        "waitS": 1,
+        "note": "a minimized window pauses the sim, so the walk never runs (hhcleanup-keep smoke 2026-12-29: minimized at load, 0 async route jobs): fail here with that reason",
+        "until": {
+          "cmd": "clock_state",
+          "all": [
+            {
+              "path": "window.iconic",
+              "equals": false
+            },
+            {
+              "path": "minutes_moved",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 3,
+          "maxS": 30,
+          "hollow": "sim clock not moving or game window minimized: the walk never ran"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "hh_damage"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-hhcleanup-keep-c"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "hh_forget",
+        "args": {
+          "name": "Repro-hhcleanup-keep-c"
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-hhcleanup-keep-c.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-hhcleanup-keep-c.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "hh_check",
+        "args": {
+          "record": "unknown",
+          "first": true
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-hhcleanup-keep-d"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-hhcleanup-keep-d.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-hhcleanup-keep-d.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "hh_check",
+        "args": {
+          "record": "known"
+        },
+        "waitS": 2
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "first load: record unknown; after save and reload it is known; both times the shared Sim stays listed in both and exists once",
+    "switches": [
+      "hhcleanupdup"
+    ]
+  },
+  {
     "id": "camera-sweep",
     "bug": "Camera-movement stutter (docs/278): frame times while the camera zooms, rotates and pans over a busy area, split per motion type; Apex camera-pan profile: lot room solve 0x006A8BA0 (CALL 0x00ADB9AD) leads 81% of moving hitches on a pan",
     "fix": "measurement only: agent camera_sweep (fixed 180 s script, segment markers in epochMs + tickMs); profile-world.ts splits <tag>-<secs>-frames.csv per segment into <tag>-camsweep.json (camera-sweep-report.ts), plus Apex FrameTimeline.csv when the queue job sets apexProfiler (Developer Apex build)",
@@ -88173,8 +88618,8 @@
   },
   {
     "id": "hhcleanupdup-check",
-    "bug": "Household.Cleanup folds a duplicate household only into a valid one and re-homes its unshared members (household-visible: possibly) (docs/588 B10 §13)",
-    "fix": "ts3fixes Batch588Logic.cs: hhcleanupdup (default off), docs/588 B10 §13",
+    "bug": "Household.Cleanup disposes or folds households with Sims when household data is damaged; fixed: repaired and kept (docs/588 B10 §13)",
+    "fix": "ts3fixes HhCleanupCore.cs: hhcleanupdup (default on), docs/588 B10 §13",
     "save": "any world (pure check)",
     "note": "HhCleanupDupCheck 'run' evaluates the fix's decision with controls (read-only); 'result' shows the counters and members found.",
     "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'.",

@@ -34,6 +34,7 @@ import { routeSave, saveHashStep } from './save-hash.ts';
 import { carryDiffStep } from './carry-diff.ts';
 import { lotCensusStep, saveLotStep, type LotStore } from './lot-check.ts';
 import { missingSave, startSave } from './save-written.ts';
+import { hhStep } from './hhcleanup-check.ts';
 import { pageFilesBack, pageFilesStep, type PageMark } from './page-files.ts';
 const saveHashes = new Map<string, string>(); // save_hash labels (clouded carry-save queue e)
 import { homedir } from 'node:os';
@@ -277,6 +278,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
     ? await routeSave(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), args ?? {}, { ag, sleep, now: Date.now, log: l => console.log(`${stamp()} ${l}`) })
     : s.cmd === 'lot_census' ? await lotCensusStep(args, lotCounts, { ag, sleep, now: Date.now }) // test-only, read-only (lot-check.ts)
     : s.cmd === 'save_lot' ? saveLotStep(USER, args, lotCounts)
+    : s.cmd.startsWith('hh_') ? await hhStep(s.cmd, args, ag, USER, l => console.log(`${stamp()} ${l}`), () => logTail(1 << 24, logStart)) // test-only (hhcleanup-check.ts)
     : s.cmd === 'page_files' // test-only (page-files.ts): our page files away for one load; the game must not be in a world then
     ? (args?.op === 'away' || args?.op === 'defer-guid') && (await ag('game_state')).result?.in_world !== false ? { ok: false, error: 'page_files away / defer-guid: the game is in a world (or does not answer)' } : pageFilesStep(USER, args, pageMark, startedAt, () => logTail(1 << 24, logStart))
     : s.cmd === 'delete_scratch'
