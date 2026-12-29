@@ -73,3 +73,13 @@ Supersedes the open points above.
 - Test edits: selftest.cpp h2pass lock wait is now `TIMING_ASSERT`; rwait-test.h case 5 waits for the timeout, not `Sleep(20)`.
 - Pinned run (one core, 4 busy loops, CI=1) stopped as agreed, not a merge condition. Still open: h2ic-test.h:33 `g_g0Win == 0` after `IcPlanHook` (case 3). Inferred, not confirmed: the 250 ms watchdog lets the held job finish first, so `WaitJobDone` sees no wait and drops nothing. That does not explain why the plan ran on the sim thread (line 32 passed), so it was not relaxed.
 - nsr-nt.cmd, nsr-st.cmd and out-hang/ moved to C:/ts3wt/nsr-tmp/moved (a hook blocks deleting). `.merge_file_*` files in the repo root are untracked and left alone.
+
+## Fifth pass: the four played.cpp faults (2026-12-29)
+All four confirmed in the code and fixed, `--played` covers each:
+1. An add that neither `<key>.txt` nor `.add` takes is pending in memory (`g_plPend`, one node per key, freed when written), retried at every `played:` line. Quitting while both are locked still loses it.
+2. Every append to `.add` starts with CRLF.
+3. Failed Save As: the `.add` carries `# from <old>` and `# partial`; the owed old key's `.add` is read too.
+4. A saved game with no file or no id is unknown: `whole` = 0, kept as a `# partial` line, for good. A town first run with the mod after it was saved gets the same (aggressive cleanup stays off there).
+
+Open: WIP commit. Finish the mutant run (C:/ts3wt/nsr-tmp/mut.py, log mut.log; runs `--played` per `// mutant:` line), full build.cmd, full selftest with own TEMP, ts3-rule-reviewer on c1ca0a4beb..HEAD.
+
