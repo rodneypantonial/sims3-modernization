@@ -1081,7 +1081,12 @@ static void TestClSource() {
     p.swapGen = 1, p.swapCount = 0;
     assert(ClPageInEnd(0x61, p, 1, 1, 0) == 0);
     {   // a page-in asks again while the older mark is busy, before it opens the page
-        static DWORD lot[0xC0], wl[1];
+        static DWORD wl[1];
+        // a whole fake lot (ClCollect wants 0x410 readable bytes) that ends on a no-access page: nothing past it is readable
+        u8* pg = (u8*)VirtualAlloc(NULL, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        DWORD old = 0;
+        assert(pg && VirtualProtect(pg + 0x1000, 0x1000, PAGE_NOACCESS, &old));
+        DWORD* const lot = (DWORD*)(pg + 0x1000 - 0x410);
         lot[0] = CL_LOT_VT, lot[0x48 / 4] = 0x61, lot[0x2D0 / 4] = 1, wl[0] = (DWORD)(uintptr_t)lot;
         const DWORD W = (DWORD)(uintptr_t)wm;
         CL_RD(W + 0x9C) = (DWORD)(uintptr_t)wl, CL_RD(W + 0xA0) = (DWORD)(uintptr_t)(wl + 1), ClLmDrop();
@@ -1096,6 +1101,7 @@ static void TestClSource() {
         assert(ClPageInPrep(0x61, q) == -8);
         CloseHandle(x), DeleteFileW(m), page(3, 5, true, ClStamp());
         CL_RD(W + 0x9C) = CL_RD(W + 0xA0) = 0, ClLmDrop(), g_clSet[0] = row;
+        VirtualFree(pg, 0, MEM_RELEASE);
     }
     // docs/1074: a newer older page that will not open is waited for; census 2 (retries used up) takes the readable one
     page(1, 12, false, ClStamp()), page(2, 9, false, ClStamp());
