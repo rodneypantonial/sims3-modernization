@@ -161,22 +161,31 @@ static bool PlPath(const char* key, wchar_t* out) {
     return PlPathIn(base, key, out);
 }
 
+static bool g_plBlind;  // the open key's file is there but could not be read: never written over
+static const wchar_t* g_plTestBase;  // selftest only
+// mutant: ["any open error is no file yet", "g_plBlind = e != ERROR_FILE_NOT_FOUND;", "g_plBlind = false;"]
 static void PlLoad(const char* key) {
+    g_plBlind = false;
     g_plN = 0;
     g_plStone = 0;
     g_plSeal = g_plSealNhd = 0;
     g_plOwnN = 0;
     g_plOwnNhd = 0;
     wchar_t path[MAX_PATH];
-    if (!PlPath(key, path)) { Log("played: %s: no path, empty set", key); return; }
+    if (g_plTestBase ? !PlPathIn(g_plTestBase, key, path) : !PlPath(key, path)) { Log("played: %s: no path, empty set", key); return; }
     HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
-    if (h == INVALID_HANDLE_VALUE) { Log("played: %s: no file yet, empty set", key); return; }
+    if (h == INVALID_HANDLE_VALUE) {
+        const DWORD e = GetLastError();
+        g_plBlind = e != ERROR_FILE_NOT_FOUND;
+        Log("played: %s: %s (%lu), empty set", key, g_plBlind ? "cannot open, the file is kept" : "no file yet", e);
+        return;
+    }
     static char buf[256 * 1024];
     DWORD got = 0;
     const BOOL ok = ReadFile(h, buf, sizeof(buf), &got, NULL);
     const DWORD size = GetFileSize(h, NULL);
     CloseHandle(h);
-    if (!ok || size > sizeof(buf) || got != size) { Log("played: %s: unreadable or over 256 KB, empty set", key); return; }
+    if (!ok || size > sizeof(buf) || got != size) { g_plBlind = true; Log("played: %s: unreadable or over 256 KB, empty set, the file is kept", key); return; }
     int bad = 0;
     g_plN = PlParse(buf, got, g_plIds, kPlMax, &bad);
     g_plStone = PlStoneOf(buf, got);
@@ -190,9 +199,11 @@ static void PlLoad(const char* key) {
     if (bad) Log("played: %s: %d lines were not household ids", key, bad);
 }
 
+// mutant: ["an unread file is written over", "if (g_plBlind) { Log(", "if (false) { Log("]
 static void PlSave() {
     wchar_t path[MAX_PATH], tmp[MAX_PATH];
-    if (!PlPath(g_plKey, path) || !PathFmt(tmp, L"%s.tmp", path)) { Log("played: %s: no path, not written", g_plKey); return; }
+    if (g_plBlind) { Log("played: %s: not written, the file could not be read", g_plKey); return; }
+    if ((g_plTestBase ? !PlPathIn(g_plTestBase, g_plKey, path) : !PlPath(g_plKey, path)) || !PathFmt(tmp, L"%s.tmp", path)) { Log("played: %s: no path, not written", g_plKey); return; }
     HANDLE h = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
     if (h == INVALID_HANDLE_VALUE) { Log("played: %s: cannot write (%lu)", g_plKey, GetLastError()); return; }
     SYSTEMTIME st;
@@ -229,8 +240,29 @@ static void PlSave() {
         n = SFmt(line, "# seal %llu\r\n", g_plSeal);
         ok = n > 0 && WriteFile(h, line, (DWORD)n, &w, NULL);
     }
+    ok = ok && FlushFileBuffers(h);  // on disk before it replaces the old file
     CloseHandle(h);
     if (!ok || !MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING)) { Log("played: %s: write failed (%lu)", g_plKey, GetLastError()); DeleteFileW(tmp); }
+}
+
+// Read the unread file again; what memory got meanwhile is added to it.
+// mutant: ["a late read drops the new ids", "g_plIds[g_plN++] = ids[i];", ";"]
+static void PlRetry() {
+    static u64 ids[kPlMax], own[kPlOwnMax];
+    const int n = g_plN, ownN = g_plOwnN;
+    const u64 stone = g_plStone, seal = g_plSeal, sealNhd = g_plSealNhd, ownNhd = g_plOwnNhd;
+    memcpy(ids, g_plIds, sizeof(u64) * n);
+    memcpy(own, g_plOwn, sizeof(u64) * ownN);
+    PlLoad(g_plKey);
+    for (int i = 0; i < n; i++) {
+        if (PlHas(g_plIds, g_plN, ids[i])) continue;
+        if (g_plN < kPlMax) g_plIds[g_plN++] = ids[i];
+        else PlDrop(kPlSinceNew);
+    }
+    if (stone) g_plStone = stone;
+    if (seal) g_plSeal = seal, g_plSealNhd = sealNhd;
+    if (ownN || ownNhd) memcpy(g_plOwn, own, sizeof(u64) * ownN), g_plOwnN = ownN, g_plOwnNhd = ownNhd;
+    if (!g_plBlind && (n || stone || seal || ownN || ownNhd)) PlSave();
 }
 
 // "<key> <world>" -> g_plKey / g_plWorld; false for a bad key.
@@ -280,6 +312,8 @@ static u8 PlLostLine(const char* s, const wchar_t* base) {
 // mutant: ["a rejected line keeps the last answer", "g_plAnswer = 0;  // unknown", "(void)0;"]
 // mutant: ["the stamp is the clock alone", "g_plSealNhd && PlLoadedMark(kPlForSeal) == g_plSealNhd", "true"]
 // mutant: ["a missing mark matches a missing mark", "g_plSeal == id && g_plSealNhd &&", "g_plSeal == id &&"]
+// mutant: ["a new send keeps the cut one", "g_plOwnNewN = 0, g_plOwnOver = false;\n    } else if (!strncmp(s, \"ownput", ";\n    } else if (!strncmp(s, \"ownput"]
+// mutant: ["an open keeps the cut list", "g_plOwnNewN = 0, g_plOwnOver = false;  // a list", ";  // a list"]
 static void PlLine(const char* s) {
     u64 id;
     g_plAnswer = 0;  // unknown or rejected: never the answer to the line before
@@ -290,21 +324,23 @@ static void PlLine(const char* s) {
         g_plAnswer = PlLostLine(s, base);
         return;
     }
+    if (g_plBlind && g_plOpen) PlRetry();  // a brief lock is usually gone by the next line
     if (!strncmp(s, "open ", 5)) {
         char old[104];
         SCpy(old, g_plKey);
         if (!PlKeyWorld(s + 5)) { g_plOpen = false; g_plAnswer = 0; Log("played: bad key in '%s'", s); return; }
         if (PlUnsaved(g_plKey) || strcmp(old, g_plKey)) g_plLoadMark[0] = g_plLoadMark[1] = g_plLoadMark[2] = 0;  // left from another load
-        if (PlUnsaved(g_plKey)) { g_plN = 0; g_plStone = 0; g_plSeal = g_plSealNhd = 0; g_plOwnN = 0; g_plOwnNhd = 0; Log("played: %s: game not saved yet, set kept in memory until the first save", g_plKey); }
+        if (PlUnsaved(g_plKey)) { g_plBlind = false; g_plN = 0; g_plStone = 0; g_plSeal = g_plSealNhd = 0; g_plOwnN = 0; g_plOwnNhd = 0; Log("played: %s: game not saved yet, set kept in memory until the first save", g_plKey); }
         else PlLoad(g_plKey);
         g_plOpen = true;
         g_plAnswer = 1;
+        g_plOwnNewN = 0, g_plOwnOver = false;  // a list cut off in the game before
     } else if (!strncmp(s, "saveas ", 7)) {
         char old[104];
         SCpy(old, g_plKey);
         if (!PlKeyWorld(s + 7)) { Log("played: bad key in '%s'", s); return; }
         if (!g_plOpen) { PlLoad(g_plKey); g_plOpen = true; }  // nothing open yet: read what the new key already holds
-        else { PlSave(); Log("played: %d households copied from %s to %s", g_plN, old, g_plKey); }
+        else { if (strcmp(old, g_plKey)) g_plBlind = false; PlSave(); Log("played: %d households copied from %s to %s", g_plN, old, g_plKey); }
         g_plAnswer = 1;
     } else if (!strncmp(s, "add ", 4) && PlParseId(s + 4, s + strlen(s), &id)) {
         if (!g_plOpen || PlHas(g_plIds, g_plN, id)) return;
@@ -332,6 +368,8 @@ static void PlLine(const char* s) {
         Log("played: stone lot 0x%016llX recorded for %s", id, g_plKey);
     } else if (!strncmp(s, "stoneis ", 8) && PlParseId(s + 8, s + strlen(s), &id)) {
         g_plAnswer = g_plOpen && g_plStone == id ? 1 : 0;
+    } else if (!strcmp(s, "ownbegin")) {  // a half-sent list from an earlier save is dropped
+        g_plOwnNewN = 0, g_plOwnOver = false;
     } else if (!strncmp(s, "ownput ", 7) && PlParseId(s + 7, s + strlen(s), &id)) {
         if (g_plOwnNewN < kPlOwnMax) g_plOwnNew[g_plOwnNewN++] = id;
         else g_plOwnOver = true;

@@ -2346,6 +2346,14 @@ static void TestClouded() {
                             assert(lk != INVALID_HANDLE_VALUE && SwKeepNow(root, true) == -1 && holds(ksrc) && !there(g_swKeepDst));
                             wcscpy_s(g_swKeepName, L"busy.sims3");
                             assert(SwKeepNow(root) == 1 && holds(ksrc) && holds(g_swKeepDst)), CloseHandle(lk), RemoveTree(g_swKeepDst), RemoveTree(ksrc);
+                            {   // a flush worker still holds a file of the save just written: the rename waits for it
+                                make(L"flushing.sims3");
+                                static HANDLE held;
+                                held = CreateFileW(w, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+                                assert(held != INVALID_HANDLE_VALUE && !g_fj.thread);
+                                g_fj.thread = CreateThread(NULL, 0, [](void*) -> DWORD { Sleep(200); CloseHandle(held); return 0; }, NULL, 0, NULL);
+                                assert(g_fj.thread && SwKeepNow(root, true) == 1 && !g_fj.thread && !there(ksrc) && holds(g_swKeepDst)), RemoveTree(g_swKeepDst);
+                            }
                             const SYSTEMTIME mt = {2026, 12, 2, 23, 4, 5, 6, 0};
                             make(L"twice.sims3");  // the .keep name is taken, even by a whole copy: the next one
                             assert(SwKeepCopy(kn, mt, true) == 1), wcscpy_s(kept, g_swKeepDst);
@@ -2371,7 +2379,7 @@ static void TestClouded() {
                             _snwprintf_s(user, MAX_PATH, _TRUNCATE, L"%slost", tmp), _snwprintf_s(root, MAX_PATH, _TRUNCATE, L"%s\\ts3native\\lw\\clouded\\", user);
                             _snwprintf_s(dir, MAX_PATH, _TRUNCATE, L"%s\\ts3native", user), _snwprintf_s(note, MAX_PATH, _TRUNCATE, L"%s\\save-lost.txt", dir);
                             auto name = [&](const wchar_t* s) { for (; *s; ++s) assert(SwLost(root, 0, *s) == 1); return SwLost(root, 0, L'\n'); };
-                            static wchar_t lostBuf[1100];  // the loaded note
+                            static wchar_t lostBuf[1400];  // the loaded note
                             int lostN = 0;
                             auto lostLoad = [&]() { lostN = SwLost(root, 1, 0); for (int i = 0; i < lostN; i++) lostBuf[i] = (wchar_t)SwLost(root, 2, i); lostBuf[lostN] = 0; return (const wchar_t*)lostBuf; };
                             RemoveTree(user);
@@ -2390,7 +2398,7 @@ static void TestClouded() {
                             memcpy(cut, longName, MAX_PATH * sizeof(wchar_t)), cut[MAX_PATH] = L'\n';
                             assert(name(longName) == 1 && !wcscmp(lostLoad(), cut));
                             for (int i = 0; i < 4; i++) assert(name(longName) == 1);
-                            lostLoad(), assert(lostN == 1024);  // bigger than the read buffer: the first 1024 characters, no overrun
+                            lostLoad(), assert(lostN == 5 * (MAX_PATH + 1) && lostBuf[lostN - 1] == L'\n');  // over 1024 characters: all of it
                             assert(SwLost(root, 3, 0) == 1), RemoveTree(user);
                         }
                         wcscpy_s(g_swKeepName, L"t\x00e9.sims3");

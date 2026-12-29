@@ -106,6 +106,29 @@ static void TestPlayed() {
     PlLine("ownput 9"), wcscpy_s(g_swDone, a), PlLine("ownend");
     assert(same(a));  // the cut does not stick
 
+    // a half-sent list is dropped at the next send and at the next open
+    PlLine("ownput 5"), PlLine("ownbegin"), PlLine("ownput 6"), wcscpy_s(g_swDone, a), PlLine("ownend");
+    assert(!has("ownhas 5") && has("ownhas 6"));
+    PlLine("ownput 5"), PlLine("open unsaved_2 1"), PlLine("ownput 6"), PlLine("ownend");
+    assert(!has("ownhas 5") && has("ownhas 6"));
+    {   // a file that cannot be read is kept, and merged once it can
+        wchar_t tb[MAX_PATH], file[MAX_PATH];
+        GetTempPathW(MAX_PATH, file), swprintf_s(tb, L"%sts3plblind-%lu", file, GetCurrentProcessId()), CreateDirectoryW(tb, NULL);
+        g_plTestBase = tb;
+        assert(PlPathIn(tb, "K", file));
+        put(file, "5\r\n");
+        HANDLE lk = CreateFileW(file, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        assert(lk != INVALID_HANDLE_VALUE);
+        PlLine("open K w"), PlLine("add 6");
+        assert(g_plBlind && has("ask 6"));
+        CloseHandle(lk);
+        PlLine("add 7");
+        assert(!g_plBlind && has("ask 5") && has("ask 6") && has("ask 7"));
+        PlLine("open K w");
+        assert(has("ask 5") && has("ask 6") && has("ask 7"));
+        DeleteFileW(file), g_plTestBase = NULL;
+    }
+
     // the save stamp: the clock and the bytes of the save. "ownend" / "ownsame" need the same mark and still get it, in either order
     auto note = [](const wchar_t* f) { wcscpy_s(g_clLoadNhd, f); };
     PlLine("open unsaved_1 1"), PlLine("add 1");
