@@ -1,6 +1,6 @@
 {
  "note": "RERUN 2 of cvl-townie-1228 only (rerun1: cloudedrecloudauto read-back cut off at the 8 s agent timeout at the menu, nothing run; queue.ts now waits 60 s). FORCED: put and hold teleport the visitor and cancel their actions; PASS is no evidence of natural clearing.",
- "gateBranch": "bugfix/cvl-townie-readback-1229",
+ "gateBranch": "bugfix/cvl-townie-lost-1229",
  "rewind": "off",
  "rewindReason": "each job starts a new game",
  "independentJobs": true,
@@ -79,7 +79,7 @@
    "note": "FORCED: put and hold teleport the visitor and cancel their actions; PASS is no evidence of natural clearing. CORRECTNESS: townie put on a far lot, the lot clouds, both lots return, check OK",
    "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229b",
    "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229b",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1229c",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1229d",
    "releaseDefaults": true,
    "noiseCheck": false,
    "rewind": false,

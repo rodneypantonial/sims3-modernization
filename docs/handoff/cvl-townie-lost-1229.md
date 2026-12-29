@@ -14,3 +14,8 @@ Scope: general gameplay only (Rodney 12-29); no work on rare faults.
 
 ## Next
 Lane gate, then rerun4.
+
+## Lane gate, 2026-12-29
+- First run on dedaf762f5 failed on two rows: no builds.json row under the lane name; 8 older queues pinned the superseded 1229c.
+- Fixed: `ts3fixes.package.cvl-townie-lost-1229` registered (same file and commit as 1229e; no mods/native change since a1508692b5). The 8 queues repinned to 1229d with repin.ts and gated on this branch, the one that contains that build's commit.
+- The merger takes these queue files over the copies on bugfix/cvl-review-fixes-1229.

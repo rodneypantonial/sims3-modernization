@@ -1,6 +1,6 @@
 {
  "note": "RERUN 2 of cvl-child-1228 only (in-play trigger never scanned: the born second pass held the job slot for the whole 900 s wait; the repro now waits for secondpass done=True first). FORCED: put and hold teleport the visitor and cancel their actions; PASS is no evidence of natural clearing. docs/12387 queue A, NOT RUN: a visited far lot clouds and its visitor returns whole (2 jobs). The census runs from its own queue (branch bugfix/cvl-census-1229). A job without a visitor leave and a lot-out line fails.",
- "gateBranch": "bugfix/cvl-child-secondpass-1229",
+ "gateBranch": "bugfix/cvl-townie-lost-1229",
  "rewind": "off",
  "rewindReason": "each job starts a new game",
  "independentJobs": true,
@@ -79,7 +79,7 @@
    "note": "FORCED: put and hold teleport the visitor and cancel their actions; PASS is no evidence of natural clearing. CORRECTNESS: the same with a child, which must leave by the fade (via=fade)",
    "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229b",
    "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229b",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1229c",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1229d",
    "releaseDefaults": true,
    "noiseCheck": false,
    "rewind": false,
