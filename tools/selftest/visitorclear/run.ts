@@ -21,7 +21,16 @@ function rules(core: string, name: string, quiet: boolean, check = read(CHECK)):
 
 const SHAPES: [string, string][] = [
   ['Instantiator.cs', 'kCloudedVisitorClear = false;'],
-  ['CloudedVisitorClear.cs', 'if (VcPlayer(s) ||'], ['CloudedVisitorClear.cs', 'return CqHousehold(s, out why); }'],
+  ['CloudedVisitorClear.cs', 'if (VcPlayer(s) ||'], ['CloudedVisitorClear.cs', 'bool fresh = VcHhFresh(s); string why; return CqHousehold(s, out why) || fresh;'],
+  // review fixes: a household-less Sim keeps no lot once it has stayed one; bed list sent only when read; one failed remove
+  ['CloudedRecloudTrigger.cs', 'return nodes[o] = g.Add(s != null && RtKeepsLot(s));'],
+  ['CloudedRecloudTrigger.cs', 'try { return s.SimDescription.Household != null || !VcOn() || VcPlayer(s); }'],
+  ['CloudedVisitorClear.cs', 'if (d.Household != null) { sVcNoHhSince.Remove(d.SimDescriptionId); return false; }'],
+  ['CloudedVisitorClear.cs', 'return Core.NoHhFresh(since, now);'],
+  ['CloudedVisitorClear.cs', 'sVcNoHhSince.Clear(); sVcGone.Clear();'],
+  ['CloudedVisitorClear.cs', 'if (!sDsBedsWhole) return;'],
+  ['CloudedVisitorClear.cs', 'sDsBedsWhole = true;\n                if (read.Count > 0)'],
+  ['CloudedVisitorClear.cs', 'try { gone = ways[i].Remove(s, lot); }'],
   ['CloudedVisitorClear.cs', 'if (OsLeavingHolds(lot) != null) { why = Core.kLeaving; return null; }'],
   ['CloudedVisitorClear.cs', 'why = UdPlayer(s) ? Core.kNoHh : VcOwn(s, lot, carriers);'],
   ['CloudedVisitorClear.cs', 'tied = OsTiedAsk(s, lot).Act != OtherSimsCore.kPass;'],
@@ -111,7 +120,8 @@ const MUTANTS: [string, string][] = [
   ['"Firefighter" }', '"Firefighter", "Butler" }'], ['cleared && sinceS < kAgainS', 'cleared'],
   ['n > kMaxSims', 'false'], ['if (whys[i] != kMay) return false;', ';'], ['removedThere && isOut', 'removedThere'],
   ['return !player;', 'return true;'],
-  ['odd ? kOdd :', ''], ['tied ? kTied :', ''], ['seen ? kSeen :', ''], ['holds ? kItems : needed', 'needed'], ['needed ? kNeeded :', ''], [': again ? kAgain : kFade;\n        }\n\n        // off-duty', ': kFade;\n        }\n\n        // off-duty'],
+  ['!(now - since >= kNoHhMin)', 'false'], ['kNoHhMin = 60', 'kNoHhMin = 0'],
+  ['odd ? kOdd :', ''], ['tied ? kTied :', ''], ['seen ? kSeen :', ''], ['holds ? kItems : needed', 'needed'], ['needed ? kNeeded :', ''], [': again ? kAgain : kFade;\n        }\n\n        // a household', ': kFade;\n        }\n\n        // a household'],
 ];
 let survived = 0;
 MUTANTS.forEach(([a, b], n) => {

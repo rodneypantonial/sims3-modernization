@@ -34,6 +34,10 @@ namespace Ts3Fixes
             return odd ? kOdd : tied ? kTied : seen ? kSeen : holds ? kItems : needed ? kNeeded : again ? kAgain : kFade;
         }
 
+        // a household that just went null may come back (move); game minutes
+        public const float kNoHhMin = 60;
+        public static bool NoHhFresh(float since, float now) { return !(now - since >= kNoHhMin); }
+
         // off-duty service Sims that may leave, by ServiceType name
         static readonly string[] sServices = { "Maid", "PizzaDelivery", "Babysitter", "Repairman", "Burglar", "Police", "Repoman", "Firefighter" };
         // bed records in the per-save file, and the test op: never a household, selected or unknown-scope Sim (player = one of those)

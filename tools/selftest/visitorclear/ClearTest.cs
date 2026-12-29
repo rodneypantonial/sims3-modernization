@@ -36,6 +36,7 @@ class ClearTest
         Is("nohh seen", C.AskNoHh(false, false, true, false, false, false) == C.kSeen);
         Is("nohh carrying", C.AskNoHh(false, false, false, true, false, false) == C.kItems);
         Is("nohh pool holds it", C.AskNoHh(false, false, false, false, true, false) == C.kNeeded);
+        Is("nohh just now", C.NoHhFresh(10, 10) && C.NoHhFresh(10, 69.9f) && !C.NoHhFresh(10, 70) && C.NoHhFresh(float.NaN, 0));
         Is("nohh again", C.AskNoHh(false, false, false, false, false, true) == C.kAgain);
         // who is not ours (gone, live, activeNull, selected, descNull, hhNull, sameHh, wasHh, kin, linked, record): selected and record-linked stay
         Is("nohh not ours", !S.Household(S.Decide(false, true, false, false, false, true, false, false, false, false, false)));

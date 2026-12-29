@@ -149,6 +149,9 @@ static void TestPlayed() {
     put(b, "other"), note(b), assert(!has("bedsame"));
     for (int i = 0; i <= kPlBedMax; i++) PlLine("bedput 5 9 2");
     wcscpy_s(g_swDone, a), PlLine("bedend"), note(a), assert(!has("bedsame"));  // a cut list is never whole
+    // a half-sent list (the save threw before "bedend") is dropped by the next "bedbegin"
+    PlLine("bedput 8 9 2"), PlLine("bedbegin"), PlLine("bedput 9 9 2");
+    wcscpy_s(g_swDone, a), PlLine("bedend"), assert(g_plBedN == 1 && g_plBed[0][0] == 9);
     g_swDone[0] = 0;
     PlLine("open unsaved_1 1"), assert(!has("bedbit 0"));
     DeleteFileW(a), DeleteFileW(b);

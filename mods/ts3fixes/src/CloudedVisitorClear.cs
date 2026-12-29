@@ -94,7 +94,7 @@ namespace Ts3Fixes
         static int sVcLines, sVcKeyLines, sVcTaken, sVcLotsCleared, sVcLotsOut, sVcCapHits, sVcRefused;
         // Sims we removed, until they have a body again (the log's proof of the way back); dropped with sVcCleared
         static readonly Dictionary<ulong, KeyValuePair<SimDescription, Sim>> sVcGone = new Dictionary<ulong, KeyValuePair<SimDescription, Sim>>();
-        static void VcReset() { sVcLoads++; sVcWhy.Clear(); sVcGone.Clear(); sVcSwitch = -1; sVcCleared.Clear(); sVcLot.Clear(); sVcBlocked.Clear(); Array.Clear(sVcKept, 0, sVcKept.Length); sVcLines = sVcKeyLines = sVcTaken = sVcLotsCleared = sVcLotsOut = sVcCapHits = sVcRefused = 0; }
+        static void VcReset() { sVcLoads++; sVcWhy.Clear(); sVcNoHhSince.Clear(); sVcGone.Clear(); sVcSwitch = -1; sVcCleared.Clear(); sVcLot.Clear(); sVcBlocked.Clear(); Array.Clear(sVcKept, 0, sVcKept.Length); sVcLines = sVcKeyLines = sVcTaken = sVcLotsCleared = sVcLotsOut = sVcCapHits = sVcRefused = 0; }
         static void VcLog(string s) { if (sVcLines++ < 200) DiagLine("visitor-clear: " + s); }
         // leave and lot-out: the queues require them, so blocked / back lines must not use up their room
         static void VcKey(string s) { if (sVcKeyLines++ < 400) DiagLine("visitor-clear: " + s); }
@@ -111,7 +111,7 @@ namespace Ts3Fixes
         }
         static string VcCounts()
         {
-            string s = " taken=" + sVcTaken + " lots-cleared=" + sVcLotsCleared + " lots-out=" + sVcLotsOut + " cap=" + sVcCapHits + " kept";
+            string s = " taken=" + sVcTaken + " lots-cleared=" + sVcLotsCleared + " lots-out=" + sVcLotsOut + " cap=" + sVcCapHits + " nohh=" + sVcNoHhSince.Count + " kept";
             for (int i = 1; i < Core.kN; i++) if (sVcKept[i] > 0) s += " " + Core.Name(i) + "=" + sVcKept[i];
             return s;
         }
@@ -341,7 +341,28 @@ namespace Ts3Fixes
         }
 
         // The household test of this feature: CqHousehold (CloudedScope.cs, docs/12392 1.2).
-        static bool VcPlayer(Sim s) { string why; return CqHousehold(s, out why); }
+        static bool VcPlayer(Sim s) { bool fresh = VcHhFresh(s); string why; return CqHousehold(s, out why) || fresh; }
+
+        // A household that is only now null (a move between households) still counts as household until it has stayed null
+        // for Core.kNoHhMin game minutes. Game time: a pause does not count. Unreadable = fresh.
+        // shortcut: a household gained and lost again between two asks is not seen; reset from a household-change hook if one is added
+        static readonly Dictionary<ulong, float> sVcNoHhSince = new Dictionary<ulong, float>();
+        static bool VcHhFresh(Sim s)
+        {
+            try
+            {
+                SimDescription d = s.SimDescription;
+                if (d.Household != null) { sVcNoHhSince.Remove(d.SimDescriptionId); return false; }
+                float now = SimClock.ElapsedTime(TimeUnit.Minutes), since;
+                if (!sVcNoHhSince.TryGetValue(d.SimDescriptionId, out since))
+                {
+                    if (sVcNoHhSince.Count >= 256) sVcNoHhSince.Clear();   // forgetting only makes them wait again
+                    sVcNoHhSince[d.SimDescriptionId] = since = now;
+                }
+                return Core.NoHhFresh(since, now);
+            }
+            catch (Exception) { return true; }
+        }
 
         // null = the lot stays; why says why. Household, selected and unknown scope never reach a method.
         static VcMethod VcAsk(Sim s, Lot lot, Dictionary<Sim, bool> carriers, out int why)
