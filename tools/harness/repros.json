@@ -507701,6 +507701,194 @@
    ]
   },
   {
+    "id": "born-lists-restart-smoke",
+    "bug": "born rows lose the script-less count of a lot across a game restart (docs/handoff/born-lists-restart-1230.md)",
+    "fix": "none (smoke)",
+    "save": "menu",
+    "note": "Smoke: boot, new game Isla Paradiso, Play, and the two read-backs the later jobs use answer.",
+    "expect": "born status and CslDeferred answer",
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 12 marks 88"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 0"
+        ]
+      },
+      "cloudedborn: status left [1-9][0-9]* marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 12 marks 88"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 88",
+          "cloudedborn: status left 12 marks 0"
+        ]
+      },
+      "^recloud: in asked 1 ": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0",
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id",
+          "recloud: in asked 12 started 1 pending 1 deferred 0"
+        ]
+      },
+      "^[Tt]rue$": {
+        "match": [
+          "True",
+          "true"
+        ],
+        "noMatch": [
+          "False"
+        ]
+      },
+      "^[1-9][0-9]*$": {
+        "match": [
+          "27",
+          "1"
+        ],
+        "noMatch": [
+          "0",
+          "-1"
+        ]
+      },
+      "^recloud: recloud out lot=0x08F3005501B73BF0 objects=[1-9][0-9]* ": {
+        "match": [
+          "recloud: recloud out lot=0x08F3005501B73BF0 objects=412 ms=3"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x08F3005501B73BF0 objects=0 ms=3",
+          "recloud: recloud out lot=0x0908001F397A8970 objects=412 ms=3"
+        ]
+      },
+      "^([Tt]rue|[Ff]alse)$": {
+        "match": [
+          "True",
+          "False"
+        ],
+        "noMatch": [
+          "1"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CslDeferred",
+          "args": [
+            "644859536745118704"
+          ]
+        },
+        "mustMatch": "^([Tt]rue|[Ff]alse)$"
+      }
+    ]
+  },
+  {
     "id": "born-lists-restart-save-fix",
     "bug": "born rows lose the script-less count of a lot across a game restart (docs/handoff/born-lists-restart-1230.md)",
     "fix": "count kept in bits 23-30 of the row ext word",
@@ -507756,7 +507944,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -507776,7 +507965,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -507824,7 +508014,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "quit to the main menu"
       },
@@ -507849,7 +508040,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
       },
@@ -507869,7 +508061,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -507966,7 +508159,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "second game process: the save from job 1"
       },
@@ -508142,7 +508336,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -508162,7 +508357,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -508210,7 +508406,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "quit to the main menu"
       },
@@ -508235,7 +508432,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
       },
@@ -508255,7 +508453,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -508352,7 +508551,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "second game process: the save from job 1"
       },
@@ -508415,7 +508615,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "not reproduced if this never shows"
       }
@@ -508448,6 +508649,773 @@
         ]
       }
     }
+  },
+  {
+    "id": "born-lists-restart-defsave-fix",
+    "bug": "born rows lose the script-less count of a lot across a game restart (docs/handoff/born-lists-restart-1230.md)",
+    "fix": "count kept in the deferred row of a save load",
+    "save": "menu",
+    "note": "Deferred path, job 1 of 2 (fix): load the born save, page the lot in, save again (the save stages the save-load deferred rows), quit.",
+    "expect": "a new save whose defer list holds the lot",
+    "regexCases": {
+      "^recloud: in asked 1 ": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0",
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id",
+          "recloud: in asked 12 started 1 pending 1 deferred 0"
+        ]
+      },
+      "^[Tt]rue$": {
+        "match": [
+          "True",
+          "true"
+        ],
+        "noMatch": [
+          "False"
+        ]
+      },
+      "^[1-9][0-9]*$": {
+        "match": [
+          "27",
+          "1"
+        ],
+        "noMatch": [
+          "0",
+          "-1"
+        ]
+      },
+      "^recloud: recloud out lot=0x08F3005501B73BF0 objects=[1-9][0-9]* ": {
+        "match": [
+          "recloud: recloud out lot=0x08F3005501B73BF0 objects=412 ms=3"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x08F3005501B73BF0 objects=0 ms=3",
+          "recloud: recloud out lot=0x0908001F397A8970 objects=412 ms=3"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "BornListsFix1230.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "new game process: load BornListsFix1230.sims3"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "page-in runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x08F3005501B73BF0"
+          ]
+        },
+        "waitS": 2,
+        "mustMatch": "^recloud: in asked 1 ",
+        "note": "page in the marked lot with script-less objects (started 0 = the fill already did)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCbEnsureList.ContainsKey",
+          "args": [
+            "644859536745118704"
+          ]
+        },
+        "mustMatch": "^[Tt]rue$",
+        "note": "read-back: the count of 0x08F3005501B73BF0 came from its row"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCbEnsureList.get_Item",
+          "args": [
+            "644859536745118704"
+          ]
+        },
+        "note": "read-back: the count itself (noscript=27 in the stereo-due run)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.sCbEnsureList.get_Item",
+            "args": [
+              "644859536745118704"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^[1-9][0-9]*$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20,
+          "hollow": "no script-less object counted on lot 0x08F3005501B73BF0"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "paused save"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "BornListsDefFix1230"
+        },
+        "waitS": 60,
+        "note": "new save name; the deferred rows are staged by this save"
+      }
+    ]
+  },
+  {
+    "id": "born-lists-restart-defload-fix",
+    "bug": "born rows lose the script-less count of a lot across a game restart (docs/handoff/born-lists-restart-1230.md)",
+    "fix": "count kept in the deferred row of a save load",
+    "save": "menu",
+    "note": "Deferred path, job 2 of 2 (fix): a new process loads the save, the lot is deferred, page it in.",
+    "expect": "count read from the deferred row, no ensure hold, the lot clouds again",
+    "regexCases": {
+      "^recloud: in asked 1 ": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0",
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id",
+          "recloud: in asked 12 started 1 pending 1 deferred 0"
+        ]
+      },
+      "^[Tt]rue$": {
+        "match": [
+          "True",
+          "true"
+        ],
+        "noMatch": [
+          "False"
+        ]
+      },
+      "^[1-9][0-9]*$": {
+        "match": [
+          "27",
+          "1"
+        ],
+        "noMatch": [
+          "0",
+          "-1"
+        ]
+      },
+      "^recloud: recloud out lot=0x08F3005501B73BF0 objects=[1-9][0-9]* ": {
+        "match": [
+          "recloud: recloud out lot=0x08F3005501B73BF0 objects=412 ms=3"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x08F3005501B73BF0 objects=0 ms=3",
+          "recloud: recloud out lot=0x0908001F397A8970 objects=412 ms=3"
+        ]
+      },
+      "cloudedborn: ensure-held lot=0x08F3005501B73BF0 .*via=none": {
+        "match": [
+          "ts3fixes: cloudedborn: ensure-held lot=0x08F3005501B73BF0 at=recloud-in state=unbound noscript=27 base=-1 via=none"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: ensure-held lot=0x08F3005501B73BF0 at=recloud-in state=unbound noscript=27 base=20 via=list"
+        ]
+      },
+      "^log_match: .*ensure-held": {
+        "match": [
+          "log_match: ts3fixes: cloudedborn: ensure-held lot=0x08F3005501B73BF0"
+        ],
+        "noMatch": [
+          "log_match: no match"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "BornListsDefFix1230.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "new game process: load BornListsDefFix1230.sims3"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CslDeferred",
+          "args": [
+            "644859536745118704"
+          ]
+        },
+        "note": "the lot is save-load deferred, else the job proves nothing",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CslDeferred",
+            "args": [
+              "644859536745118704"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^[Tt]rue$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "hollow": "lot 0x08F3005501B73BF0 is not save-load deferred after the load"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "page-in runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x08F3005501B73BF0"
+          ]
+        },
+        "waitS": 2,
+        "mustMatch": "^recloud: in asked 1 ",
+        "note": "page in the marked lot with script-less objects (started 0 = the fill already did)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCbEnsureList.ContainsKey",
+          "args": [
+            "644859536745118704"
+          ]
+        },
+        "mustMatch": "^[Tt]rue$",
+        "note": "read-back: the count of 0x08F3005501B73BF0 came from its row"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCbEnsureList.get_Item",
+          "args": [
+            "644859536745118704"
+          ]
+        },
+        "note": "read-back: the count itself (noscript=27 in the stereo-due run)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.sCbEnsureList.get_Item",
+            "args": [
+              "644859536745118704"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^[1-9][0-9]*$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20,
+          "hollow": "no script-less object counted on lot 0x08F3005501B73BF0"
+        }
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x08F3005501B73BF0",
+          "accept": "^recloud: recloud out lot=0x08F3005501B73BF0 objects=[1-9][0-9]* ",
+          "maxS": 600
+        },
+        "note": "the lot clouds again"
+      }
+    ]
+  },
+  {
+    "id": "born-lists-restart-defsave-ctl",
+    "bug": "born rows lose the script-less count of a lot across a game restart (docs/handoff/born-lists-restart-1230.md)",
+    "fix": "none (control)",
+    "save": "menu",
+    "note": "Deferred path, job 1 of 2 (ctl): load the born save, page the lot in, save again (the save stages the save-load deferred rows), quit.",
+    "expect": "a new save whose defer list holds the lot",
+    "regexCases": {
+      "^recloud: in asked 1 ": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0",
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id",
+          "recloud: in asked 12 started 1 pending 1 deferred 0"
+        ]
+      },
+      "^[Tt]rue$": {
+        "match": [
+          "True",
+          "true"
+        ],
+        "noMatch": [
+          "False"
+        ]
+      },
+      "^[1-9][0-9]*$": {
+        "match": [
+          "27",
+          "1"
+        ],
+        "noMatch": [
+          "0",
+          "-1"
+        ]
+      },
+      "^recloud: recloud out lot=0x08F3005501B73BF0 objects=[1-9][0-9]* ": {
+        "match": [
+          "recloud: recloud out lot=0x08F3005501B73BF0 objects=412 ms=3"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x08F3005501B73BF0 objects=0 ms=3",
+          "recloud: recloud out lot=0x0908001F397A8970 objects=412 ms=3"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "BornListsCtl1230.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "new game process: load BornListsCtl1230.sims3"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "page-in runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x08F3005501B73BF0"
+          ]
+        },
+        "waitS": 2,
+        "mustMatch": "^recloud: in asked 1 ",
+        "note": "page in the marked lot with script-less objects (started 0 = the fill already did)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "paused save"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "BornListsDefCtl1230"
+        },
+        "waitS": 60,
+        "note": "new save name; the deferred rows are staged by this save"
+      }
+    ]
+  },
+  {
+    "id": "born-lists-restart-defload-ctl",
+    "bug": "born rows lose the script-less count of a lot across a game restart (docs/handoff/born-lists-restart-1230.md)",
+    "fix": "none (control)",
+    "save": "menu",
+    "note": "Deferred path, job 2 of 2 (ctl): a new process loads the save, the lot is deferred, page it in.",
+    "expect": "the lot is held: ensure-held via=none",
+    "regexCases": {
+      "^recloud: in asked 1 ": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0",
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id",
+          "recloud: in asked 12 started 1 pending 1 deferred 0"
+        ]
+      },
+      "^[Tt]rue$": {
+        "match": [
+          "True",
+          "true"
+        ],
+        "noMatch": [
+          "False"
+        ]
+      },
+      "^[1-9][0-9]*$": {
+        "match": [
+          "27",
+          "1"
+        ],
+        "noMatch": [
+          "0",
+          "-1"
+        ]
+      },
+      "^recloud: recloud out lot=0x08F3005501B73BF0 objects=[1-9][0-9]* ": {
+        "match": [
+          "recloud: recloud out lot=0x08F3005501B73BF0 objects=412 ms=3"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x08F3005501B73BF0 objects=0 ms=3",
+          "recloud: recloud out lot=0x0908001F397A8970 objects=412 ms=3"
+        ]
+      },
+      "cloudedborn: ensure-held lot=0x08F3005501B73BF0 .*via=none": {
+        "match": [
+          "ts3fixes: cloudedborn: ensure-held lot=0x08F3005501B73BF0 at=recloud-in state=unbound noscript=27 base=-1 via=none"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: ensure-held lot=0x08F3005501B73BF0 at=recloud-in state=unbound noscript=27 base=20 via=list"
+        ]
+      },
+      "^log_match: .*ensure-held": {
+        "match": [
+          "log_match: ts3fixes: cloudedborn: ensure-held lot=0x08F3005501B73BF0"
+        ],
+        "noMatch": [
+          "log_match: no match"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "BornListsDefCtl1230.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "new game process: load BornListsDefCtl1230.sims3"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CslDeferred",
+          "args": [
+            "644859536745118704"
+          ]
+        },
+        "note": "the lot is save-load deferred, else the job proves nothing",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CslDeferred",
+            "args": [
+              "644859536745118704"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^[Tt]rue$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "hollow": "lot 0x08F3005501B73BF0 is not save-load deferred after the load"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "page-in runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x08F3005501B73BF0"
+          ]
+        },
+        "waitS": 2,
+        "mustMatch": "^recloud: in asked 1 ",
+        "note": "page in the marked lot with script-less objects (started 0 = the fill already did)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedborn: ensure-held lot=0x08F3005501B73BF0 .*via=none"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: ensure-held lot=0x08F3005501B73BF0 .*via=none"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: .*ensure-held"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "sameMaxS": 300,
+          "hollow": "no ensure hold on lot 0x08F3005501B73BF0 (NOT REPRODUCED, or no script-less object there)"
+        },
+        "note": "not reproduced if this never shows"
+      }
+    ]
   },
   {
     "id": "sweep-ep1",
