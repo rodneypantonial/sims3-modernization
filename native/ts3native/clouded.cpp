@@ -877,7 +877,7 @@ static bool ClKeepMarked(const wchar_t* page) {
     return GetFileAttributesW(k) != INVALID_FILE_ATTRIBUTES;
 }
 static int ClStaleOf(ClU64 id);
-static bool ClOlderRow(const ClLot& r);
+static int ClOlderRow(const ClLot& r);
 static bool ClStaleHold(ClU64 id);
 static void ClOlderCarry(const wchar_t* dir, const ClLot* rows, int n);
 static void ClStaleRelease(const wchar_t* dir, const ClLot* rows, int n);
@@ -2633,6 +2633,8 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
         if (ClB7First(id)) Log("clouded: born before-objects lot=0x%016I64X before=%d kept=%d hint=%lu foreign=%d: -7", id, before, kept, pre, (g_clSet[k].flags & CL_FOREIGN) ? 1 : 0);
         return -7;
     }
+    const int older = !sw.id && paged ? ClOlderRow(g_clSet[k]) : 0;
+    if (older < 0) return -8;  // the older mark is busy: asked again, never loaded unfiltered
     const DWORD pkg = ClOpen(paged ? page : from);
     if (pkg && paged) InterlockedIncrement(&g_clPagesR), ClOpenOk(page);
     if (!pkg) return ClOpenFail(paged ? page : NULL);
@@ -2640,7 +2642,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     p.openUs = ClUs(ClQpc() - tOpen);
     p.lot = lot, p.pkg = pkg, p.refill = refill, p.paged = paged, p.keeps = keeps, p.def = def;
     p.swapGen = sw.id ? sw.gen : 0, p.swapCount = sw.count;
-    const bool behind = !sw.id && paged && ClOlderRow(g_clSet[k]);  // stale restore of a page behind the newest
+    const bool behind = older > 0;  // stale restore of a page behind the newest
     g_clOlderIn = sw.id || behind ? id : 0, g_clElseN = 0;
     ClNewerBuild(id, behind ? g_clSet[k].gen : p.swapGen);
     ClQtBegin(id);
@@ -3388,8 +3390,10 @@ static int ClOpenImpl() {
     g_clUse = use;
     if (readPend) wcscpy_s(f, pend);
     else _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, use);
-    DWORD n = 0;
-    u8* p = use ? ClReadAll(f, &n) : NULL;
+    DWORD n = 0, err = 0;
+    u8* p = use ? ClReadAll(f, &n, &err) : NULL;
+    // a locked list is not an unreadable one: -2 loses every born mark and the id reserve. Up to 2 s.
+    for (int i = 0; !p && ClLocked(err) && i < 40; i++) Sleep(50), p = ClReadAll(f, &n, &err);
     static ClLot lots[CL_MAX];
     ClU64 gid = 0, tk = 0, size = 0, time = 0, cs = 0, ct = 0;
     wchar_t src[MAX_PATH];

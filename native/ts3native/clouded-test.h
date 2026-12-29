@@ -639,6 +639,67 @@ static void TestClPend() {
                 assert(!ClStaleHold(L1) && ClStaleOf(L1) == 3 && ClOlderRow(g_clSet[g_clSetN - 1]) && !ClStaleHold(L1) && there(k) && there(r1));
                 unlock(), idle();
             }
+            {   // a born row waits for the locked newest page too, and a save keeps the mark for it
+                twin(), age(p1, 11), age(c1, 11), lock();
+                assert(open(12) == 1);
+                g_clSet[g_clSetN++] = ClLot{L1, 5, 9, 0, 0, 0, 0, 0};
+                assert(ClStaleHold(L1));
+                const ClU64 t0 = g_clTicks;
+                ULONGLONG m[CL_RETRY_N];
+                g_clTicks = t0 + 5, ClStaleCarry(dir, g_clSet, g_clSetN);
+                assert(ClRetryRead(r1, m) == 3 && m[2] == t0 + 5);
+                g_clTicks = t0 + 6, ClStaleCarry(dir, g_clSet, 0);  // no row at all: carried too
+                assert(ClRetryRead(r1, m) == 4 && m[3] == t0 + 6);
+                g_clTicks = t0, unlock(), idle();
+                DeleteFileW(r1);
+            }
+            {   // locked newest page, lot without a row: the readable older page gets the row, the hold then retries the newest
+                twin(), age(p1, 11), age(c1, 11);
+                u8* hb = ClPageHdrRead(p1);
+                assert(hb);
+                ClPageHdr o = *(const ClPageHdr*)hb;
+                free(hb), o.generation = 2, ClHdrSeal(&o);
+                assert(CopyFileW(p1, p2, FALSE) && ClWriteAll(h2, &o, sizeof o)), age(p2, 11);
+                lock();
+                assert(open(12) == 2 && g_clSet[1].id == L1 && g_clSet[1].gen == 2 && ClStaleHold(L1));
+                unlock();
+                assert(!ClStaleHold(L1) && g_clSet[1].gen == 3 && ClStaleOf(L1) == 1), idle();
+                DeleteFileW(p2), DeleteFileW(h2), DeleteFileW(r1);
+            }
+            {   // a busy retry mark is not "no mark": the page it may name waits, and the mark is not rewritten
+                twin(), age(p1, 11), age(c1, 11), lock();
+                assert(open(12) == 1);  // writes the mark
+                unlock();
+                const HANDLE x = CreateFileW(r1, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+                assert(x != INVALID_HANDLE_VALUE);
+                age(txt, 8), age(nhd, 6), lots(0), wcscpy_s(g_clOpenNhd, nhd);  // list and save newer than the page
+                assert(ClOpenImpl() == 1 && g_clStaleN == 1 && g_clStale[0].wait && g_clStale[0].unknown);
+                g_clSet[g_clSetN++] = ClLot{L1, 5, 9, 0, ClPageRowFlags(false), 0, 0, 2};
+                assert(ClStaleHold(L1));
+                CloseHandle(x);
+                assert(!ClStaleHold(L1) && g_clSet[g_clSetN - 1].gen == 2 && !g_clStale[0].wait), idle();  // readable: it names another load, no wait
+                DeleteFileW(r1);
+            }
+            {   // a busy older mark: not "no mark", and not overwritten
+                const ClLot r = {L1, 5, 9, 0, ClPageRowFlags(false), 0, 0, 2};
+                wchar_t m[MAX_PATH];
+                ClOlderName(dir, r.id, r.gen, m);
+                ClOlderAt(dir, r, 0, 0x99);
+                const HANDLE x = CreateFileW(m, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+                assert(x != INVALID_HANDLE_VALUE && ClOlderRow(r) == -1 && ClOlderAt(dir, r, 0, 0x55) == -1);
+                CloseHandle(x);
+                assert(ClOlderAt(dir, r, 0x99, 0) == 1), DeleteFileW(m);
+            }
+            {   // a manifest locked for a moment is read, not reported as -2 (no born-mark, no id reserve)
+                twin();
+                age(txt, 20), age(nhd, 12), lots(0), wcscpy_s(g_clOpenNhd, nhd);
+                static HANDLE x;
+                x = CreateFileW(txt, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+                assert(x != INVALID_HANDLE_VALUE);
+                const HANDLE t6 = CreateThread(NULL, 0, [](void*) -> DWORD { Sleep(200), CloseHandle(x); return 0; }, NULL, 0, NULL);
+                assert(ClOpenImpl() > 0), idle();
+                WaitForSingleObject(t6, INFINITE), CloseHandle(t6);
+            }
             {   // a newer page of another game is not damaged: it keeps its place, the older one is not restored
                 wipe(), manifest(txt, L2, 0x77), page(11);
                 u8* hb = ClPageHdrRead(p1);
