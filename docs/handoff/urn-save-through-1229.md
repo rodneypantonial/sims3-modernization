@@ -128,5 +128,5 @@ Green: saveaudit, saveguard 576/576 (includes SepSaveTest, 1165 checks), savebar
 
 Known issues (two faults or an exact kill needed; not fixed):
 - Hold note cannot be written (native log line) and the next save over the old file has no missing urn: no copy.
-- Town move when the old save can be neither copied nor renamed: the write is refused; where the move's redo keeps the same name (CloudedSeparateSave.cs, the `sSgMoveRedo` / `WorldChange` test) it is refused again [inferred].
-- The kUrnNoRoom notice names only low disk space; a file held by another program ends there too.
+- Town move when the old save can be neither copied nor renamed: settled, left as is (docs/1061 §10). The move goes on; the redo takes an unused name, so no second refusal from the urn rule.
+- The kUrnNoRoom notice now names both causes (disk full, file in use).

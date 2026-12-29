@@ -660,6 +660,9 @@ static unsigned long long SwSig(const wchar_t* dir) {
 // 33: id = a urn this write lacks, 0 empties the set. 34 before a write over <user>\Saves\<the name KeepFrom gave> (how 0 copy only,
 // 1 copy or rename, 2 only note hold): 0 = nothing to do, 1 copied, 2 renamed, 3 no such file, -1 not kept (hold noted).
 // 35 after a completed write of that name: the note says what the new file lacks, none = no note.
+// mutant: ["a second missing urn replaces the first", "g_swMiss[g_swMissN++] = id", "g_swMiss[g_swMissN = 0, g_swMissN++] = id"]
+// mutant: ["a written file with no missing urn keeps its note", "if (!g_swMissN) DeleteFileW(path);", "if (!g_swMissN) ;"]
+// mutant: ["a failed urn copy leaves no hold note", "if (r == -1) SwNoteWrite(path, 0, false);", "if (r == -1) ;"]
 // mutant: ["a full list drops ids", "g_swMissOver = true;", ""]
 // mutant: ["a hold note is passed over", "sig && !g_swMissOver", "!g_swMissOver"]
 // mutant: ["no missing urn still copies", "if (!g_swMissN) return 0;", ""]

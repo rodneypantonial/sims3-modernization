@@ -1228,6 +1228,7 @@ namespace Ts3Fixes
             int urnCopy = 0;
             if (rule)
             {
+                // mutant: ["missing urns are not told to native", "                SgUrnMiss(all);", ";"]
                 SgUrnMiss(all);
                 string loaded = SgTripSave();
                 // a trip, Save As or a new name: the loaded save is noted, so the next write over it copies first
@@ -1376,6 +1377,7 @@ namespace Ts3Fixes
                 foreach (ulong id in ns) { sSgNoScriptKept.TryGetValue(id, out m); sSgNoScriptKept[id] = m + name; }
                 foreach (ulong id in ou) { sSgOutKept.TryGetValue(id, out m); sSgOutKept[id] = m + name; }
             }
+            // mutant: ["a written file is not noted", "if (w == 0 && rule && !travel) SgUrnOp(35, target, 0, urns);", ";"]
             if (w == 0 && rule && !travel) SgUrnOp(35, target, 0, urns);
             return w;
         }
@@ -1400,6 +1402,7 @@ namespace Ts3Fixes
             foreach (string k in new List<string>(sSgUrnTold.Keys)) if (k.EndsWith(end)) sSgUrnTold.Remove(k);
         }
         // native's answer to op 34 as a notice; a trip writes only the working copy, so no copy of the save is made then
+        // mutant: ["a renamed move is told as no copy", "copy == 2 ? CloudedSaveGuardCore.kUrnKeptBackup", "copy == 2 ? CloudedSaveGuardCore.kUrnNoCopy"]
         static int SgUrnState(bool travel, int copy) { return travel ? CloudedSaveGuardCore.kUrnNotTried : copy == 0 ? CloudedSaveGuardCore.kUrnEarlier : copy == 3 ? CloudedSaveGuardCore.kUrnNoOld : copy == 2 ? CloudedSaveGuardCore.kUrnKeptBackup : copy; }   // 2 = renamed
         // the urn notice: once per urn and save name, again only when it gets worse (a copy, then none)
         static void SgSayUrn(string name, List<ulong> ids, int state, string save, bool travel, string tail)
