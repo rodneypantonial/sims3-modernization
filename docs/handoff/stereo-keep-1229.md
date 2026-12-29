@@ -14,6 +14,6 @@ Open, for the next agent (do this before the gate, so there is one build and one
    in the fixed build; else a ring-off (`Clouded.DestroyRecord=0`) control job carries that check. Queue under about 50 min.
 5. Dry run, commit, push to dev.
 
-Suites on the e80c134db tree: cloudedini, cloudedsliced, slicequeue green; recloud, recloudtrigger, lostsim: see the agent report.
+Suites on the e80c134db tree: cloudedini, cloudedsliced, slicequeue, recloud, recloudtrigger, lostsim all green.
 Also open: the queue lint P line (estimate drift, 85 vs 17 min) and the dry-run WARN (a forbid on
 `recloud tolerated ... ponds-liquid` matches no format in the build).
