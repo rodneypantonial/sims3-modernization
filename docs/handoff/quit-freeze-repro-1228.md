@@ -98,3 +98,24 @@ Not shown: that the fix removes it (no on arm yet). Next: `quit-freeze-measure-e
 ## The run that did not freeze
 `quit-sim-reset-ea-off` has the same save, `-disablestoryprogression`, 120 s ultra, save, reload as the EA smoke. No `sync burst frame` line; `quitsimreset: state=7 sims=1 skipped=0 ... why=off`. The ON arm had `sims=5`. So the number of Sims reset at teardown differed (1 vs 5) [observed]; that this or the placement search of one of them decides the freeze is [inferred].
 Differences left (none shown to matter): fixes package (branch build vs released), StallWatch ini keys, machine load (the freeze run had compiles running).
+
+## Safety queue result 2026-12-29 (chain98-quitfreeze, `quit-sim-reset-ea-safety-1229`, EA 1.69)
+
+All 3 jobs ran; all FAIL.
+
+| job | result | what happened |
+|---|---|---|
+| savequit-off-ea | harness fault | no `quitsimreset: state=6` line, so the skip path never ran. Save `QsrQuit1229Off` passed the written check (32.0 MB) before `quit_game` (measured); "PASS: quit to desktop, no crash line"; 0 script errors. |
+| savequit-on-ea | harness fault | same, save `QsrQuit1229On` (32.0 MB). |
+| travel-ea | FAIL `savefail_ours` 1 line | trip to France and back, save (33.3 MB), reload reached live mode; 0 script errors (measured). |
+
+- Longest frame at the state-6 quits: not read (no `quit timeline` lines; log-lines hourly limit reached).
+- `savefail_ours`: the line itself was not read, not attributed. `quitsimreset` never skips in states 9 to 13 and the job forbids such a skip (inferred: not the cause). The travel job of 12-28 failed on it too.
+- Households 37 before the travel save, 25 after its reload (measured, ready and until lines). Not explained. Check in the rerun.
+- The travel repro never ran `sim_census` although the queue note and docs/12389 said it did: "all Sims there once" is NOT measured. Fixed (3 census steps in repros.json).
+- The forced state-6 reset was a Task added before the quit; it left no line. Now it runs from `World.OnWorldQuitEventHandler` and logs the state it saw (b1ef2d02c; package `ts3agent.package.quit-sim-reset-1229-ea169`, registered). That the callback fires in state 6 is inferred; the log line will show it.
+- Save-and-quit saves: the save ends before the quit is requested (measured order here; decompiled: saves are synchronous and before state 6). The measuring runs cover reload (state 7), not desktop quit. The rerun's `savequit-load-ea` job loads the on arm's save.
+
+Next: `quit-sim-reset-ea-safety-rerun1-1229` (4 jobs, about 50 min; dry-run ok, not started), on a quiet machine (selftest was at 10% CPU in two jobs). If travel fails on `savefail_ours` again: read the `savefail:` line, then run a travel arm with the switch off to attribute. `node tools/selftest-all.ts` was NOT run on b1ef2d02c and this commit (agent token limit).
+
+Still missing before default ON in the clouding release: a state-6 result, a travel pass with census, the Steam proof (Alienware, bugfix/quit-sim-reset-1228 @db28910b3d), `kQuitSimReset = true` and release listing, gate pass and merge, triage of the `refs-lost` line.

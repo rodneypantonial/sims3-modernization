@@ -488181,6 +488181,7 @@
       "waitS": 2,
       "note": "needs at max (a tired Sim drops the queued trip)"
     },
+    {"cmd":"sim_census","args":{"mark":true},"mustMatch":"^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]","note":"remember every Sim id before the trip"},
     {
       "cmd": "travel_vacation",
       "args": {
@@ -488276,6 +488277,7 @@
         "maxS": 30
       }
     },
+    {"cmd":"sim_census","args":{},"mustMatch":"^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]","note":"no Sim gone or doubled after the return"},
     {
       "cmd": "save_game",
       "args": {
@@ -488320,7 +488322,8 @@
         "everyS": 5,
         "maxS": 300
       }
-    }
+    },
+    {"cmd":"sim_census","args":{},"mustMatch":"^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]","note":"no Sim gone or doubled after the reload"}
   ],
   "expect": "state 9 logged with skipped=0, travel both ways, the save reloads, 0 script errors"
 },
