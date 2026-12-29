@@ -1455,6 +1455,7 @@ Downloads: public pages directly; MTS downloads that need login only through Rod
 ## Save join (2026-12-29): forced game test drafted, not built, not run
 
 Branch `bugfix/save-join-1228`. Draft queue `tools/harness/queues/drafts/save-join-1229.json.draft` (3 jobs: Save over a save, Save As over a name, travel), build list `save-join-1229.BUILD.txt`, repro `save-join-saveas-sv`. Gate not run; missing: native build of the head, builds.json rows, fix-ledger row for the join, join design doc with pre-mortem and static review (docs/handoff/save-join-1228.md, last section).
+Gate papers 12-29: docs/12394-save-join.md and a fix-ledger row. Still not run in game.
 
 ## Clouding release build (2026-12-28): merged, built, not run in game
 

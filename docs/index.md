@@ -1334,3 +1334,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/lot-copy-minors-1228.md` (2026-12-28/29): two lot page copy review findings: locked newest page, lost older page ids.
 - `docs/handoff/unproven-lot-copy-1228.md` (2026-12-28/29): unproven short page-in: full copy and soft notice, never a refusal.
 - `docs/handoff/save-queue-frames-1228.md` (2026-12-28/29): save callers checked in IL: all run on tasks that are never saved.
+- [12394-save-join.md](12394-save-join.md): save join design, save order, switches, pre-mortem, static review against "never refused", mutant list; not run in game (`bugfix/save-join-1228`).

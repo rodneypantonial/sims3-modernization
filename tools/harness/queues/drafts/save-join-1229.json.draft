@@ -36,7 +36,7 @@
    "scriptErrorsMax": 0,
    "logRequire": {
     "save-barrier: GetTask\\(current\\) ok=1": 1,
-    "diag: ts3native [^ ]*clrel1228 \\(built": 1
+    "diag: ts3native [^ ]*savejoin1229 \\(built": 1
    },
    "logForbid": {
     "save-barrier: GetTask\\(current\\) ok=0": 0
@@ -64,7 +64,7 @@
    "timeoutMin": 45,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "diag: ts3native [^ ]*clrel1228 \\(built": 1,
+    "diag: ts3native [^ ]*savejoin1229 \\(built": 1,
     "save keep: the replaced save renamed": 1
    },
    "logForbid": {
@@ -102,7 +102,7 @@
    "scriptErrorsMax": 0,
    "logRequire": {
     "save-barrier: GetTask\\(current\\) ok=1": 1,
-    "diag: ts3native [^ ]*clrel1228 \\(built": 1
+    "diag: ts3native [^ ]*savejoin1229 \\(built": 1
    },
    "logForbid": {
     "save-barrier: GetTask\\(current\\) ok=0": 0
@@ -126,9 +126,9 @@
     "ts3fixes: save-barrier: GetTask(current) ok=1"
    ]
   },
-  "diag: ts3native [^ ]*clrel1228 \\(built": {
+  "diag: ts3native [^ ]*savejoin1229 \\(built": {
    "match": [
-    "diag: ts3native 0.36.379-clrel1228 (built x)"
+    "diag: ts3native 0.36.380-savejoin1229 (built x)"
    ],
    "noMatch": [
     "diag: ts3native 0.36.376-pagecopy1228 (built x)"

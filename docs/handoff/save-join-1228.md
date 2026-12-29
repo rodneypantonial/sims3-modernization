@@ -511,3 +511,8 @@ Not run: `--clouded` / `--savekeep` after the preview merge and on this version 
   stop: log C:\ts3wt\save-join-1228-st.log, per case save-join-1228-st-sk<n>.log. Result not read here.
 - Left: ini + ts3fixes (`tools/setup/build-fixes.ts`, EA 1.69 assemblies; see save-join-1228-build.sh) + agent builds, builds.json rows,
   queue pins (agentPackage becomes the new one, diag regex clrel1228 -> savejoin1229), rename draft to queues/save-join-1229.json, dry run.
+
+## Eighth pass (2026-12-29, gate papers)
+- docs/12394-save-join.md (design, pre-mortem, static review, mutant list), index, PLAN.md and fix-ledger lines. Draft queue diag regex -> savejoin1229
+  (no dry run after the edit). Still missing: ini + ts3fixes + agent builds, builds.json rows, queue pins and rename, selftest-all stamp, mutation record,
+  `--clouded` / `--savekeep` result (selftest.exe was still running; st.log showed only "built").
