@@ -568,12 +568,7 @@ const laterMut: [string, string][] = [['SbSet(m, want);\n', '\n'], ['SbBack(m, b
   ['(!SbHold(delegate { GameStates.TransitionToGameStateReloadWorld(file, meta, state, flag); })) ', ''], ['ok = SbRetry(r);', '{ }'], ['sSbThen = null;   // EA stays', ''],
   ['if (then != null) then();', ''], ['sSbTask = ObjectGuid.InvalidObjectGuid;   // the quit', '// the quit'], ['SgNotice(kSbLaterLost);\n', '\n'],
   ['saveAs) || sSbCancelledBy == Simulator.CurrentTask.Value;', 'saveAs);'], ['== Simulator.CurrentTask.Value;', '!= 0;'], ['sSbOwnLoad || ', ''], ['finally { if (name != null && !SbLate()) m.SaveName = now; ', 'finally { '], ['sSbCancelledBy = 0;\n', '\n'],
-  // '!Instantiator.kCloudedSaveQueue || ' (SbLater) is equivalent, so it stays reported as surviving: with the queue off, the rest of the
-  // test only reads (SbBusy, CheckYieldingContext(false), SbTarget: the loaded save's ID and SbAsked's SaveName) and SbQueueLater says
-  // false at once. The one write is SbLent's SbRestore of a dead owner, idempotent; SaveHook's next lines, the same in both, reach it
-  // before anything reads SaveName or the claim: SbTarget -> SbAsked -> SbLent, or for a Save As SbOptionsRefused's !SbBusy() && !SbLent(),
-  // with no yield between, and SbBusy can only go from true to false meanwhile (no Enter). Same result, same state after
-  ['!Instantiator.kCloudedSaveQueue || ', ''], ['&& unchecked(now - sSbHeldAt) < kSbHeldMs', ''], ['SbPending() && ', ''], ['SgNotice(kSbQuitHeld); ', ''], ['SbNoteWrite(r.Name);', '']];
+  ['&& unchecked(now - sSbHeldAt) < kSbHeldMs', ''], ['SbPending() && ', ''], ['SgNotice(kSbQuitHeld); ', ''], ['SbNoteWrite(r.Name);', '']];
 for (const [from, to] of [['if (name != null) SbSet(m, name);', ''], ['m.SaveGame(true,', 'm.SaveGame(false,'], ['forceSaveAs ? null : ', ''], ['null, saveAs)', 'null, false)'], ['&& !SbLent() ||', '||'],
   ['sSbList.RemoveAll(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));', ''], ['StringComparison.OrdinalIgnoreCase', 'StringComparison.Ordinal'], ['!x.Owed || !SbSaveOff()', '!SbSaveOff()'], ['!x.Owed || !SbSaveOff() &&', '!x.Owed ||'],
   ['while ((SbBusy() || SbLent()) && !SbTurn("save", ref last, ref waited, ref by)) Simulator.Sleep(0);', ''], ['if (sSbNow != r) return;\n', '\n'], ['if (sSbNow != r) return;   //', '//'], ['if (!sSbList.Contains(r)) continue;', ''], ['&& sSbList.Contains(r) && sSbRelisted', '&& sSbRelisted'], ['r.NewName ? SbRetry(r) : ', ''], ['&& sSbRelisted != Simulator.CurrentTask.Value) ok', ') ok'], ['SbQueueLater(SbAsked(), false, true)', 'false'],
@@ -596,5 +591,12 @@ for (const [from, to] of oweMut) {
   if (!owed.includes(from)) console.log('FAIL mutant anchor missing: ' + from);
   else verdict(laterRun(counted, '-mut', owed.replace(from, to)), from, () => laterKilled++);
 }
+// Equivalent mutant (SbLater without '!Instantiator.kCloudedSaveQueue || '), expected to survive: with the queue off, the rest of the test
+// only reads (SbBusy, CheckYieldingContext(false), SbTarget) and SbQueueLater says false at once. The one write is SbLent's SbRestore of a
+// dead owner: idempotent, and SaveHook's next lines, the same in both, reach it (SbTarget -> SbAsked, or SbOptionsRefused's
+// !SbBusy() && !SbLent()) before anything reads SaveName or the claim, with no yield between and no Enter. Same result, same state after
+const same = '!Instantiator.kCloudedSaveQueue || ';
+const sameRun = counted.split(same).length === 2 ? laterRun(counted.replace(same, ''), '-mut') : null;
+if (sameRun !== true) console.log(`FAIL mutant marked equivalent ${sameRun === false ? 'is killed, unmark it' : 'has no single anchor or does not compile'}: ${same}`);
 console.log(`queued save: ${laterOk ? 'ok' : 'FAIL'}, mutations killed ${laterKilled}/${laterMut.length + oweMut.length}`);
-process.exit(killed === mutants.length && okOver === over.length && laterOk && laterKilled === laterMut.length + oweMut.length && cpOk && oweOk ? 0 : 1);
+process.exit(killed === mutants.length && okOver === over.length && laterOk && laterKilled === laterMut.length + oweMut.length && sameRun === true && cpOk && oweOk ? 0 : 1);
