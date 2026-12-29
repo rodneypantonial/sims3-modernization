@@ -24,3 +24,11 @@ Review and gate prep (2026-12-29, second agent)
   (commit 40592f09e, lineage `clouding-release`) pinned in all 3 jobs, agent clouding-final-1229b-ea169. Job 3 (Compaction
   on in its ini) added. Dry run exit 0, test-audit exit 0, compaction and repro-wiring selftests ok. No gate, selftest-all
   or game run yet; EA native selftest not run (Steam build.cmd rc 0).
+
+## Gate queue step (2026-12-29)
+
+- dc6b68c4a: compaction-verify dry run rc=0 (rewind off with reason, regexCases, save lines now require result 0 = native success).
+- rc=0 also: clouded-lot-visitors-ea-1228-ea169, family-switch-1227-ea169, trip-hold-port-1228, trip-short-wait-1228, reload-world-1229-ea (pins are this lane's builds, commit 40592f09e).
+- trip-short-wait-1228 prints `preflight: FAIL` with rc=0: the gate passes it (gate-check `dryRunner` reads only the exit code); a live run is a different matter. No build of its own lane found in builds.json.
+- The gate picks 44 EA-edition queues, not 5. Five fail so far on deleted `atlas.asi` pins (in no checkout): atlas-pond-world-1127, atlas-window-restore-1127, atlas-houseboat-ip-1127, atlas-rebase-p3-1126, boatroutenull-ip-1127. They are picked because 259ccfd35 added `inWorld` to four atlas repros. The run had not finished when this was written.
+- Open decision: restore those atlas.asi builds into game-copy, or move the five finished queues to `tools/harness/queues/archive/` (the gate does not read it). Do not drop the `inWorld` flags: they keep the repros on EA's in-game load path.
