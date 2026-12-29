@@ -61,3 +61,15 @@ Write order in SgKeepWrite, every kind but the hold: 33 ids; if urns are missing
 | exit, reload, save again | note on disk | kept |
 
 Residual: the note is lost AND the copy failed (disk full) and the player later loads the new name and saves over the old one: that file is not protected. Clouding switched off: notes are not read.
+
+## WIP handoff (context limit), the exact rest
+Done: design above. Native code written, NOT compiled, not tested: `savewrite.cpp` ops 33-35 (`SwUrnMiss`, `SwUrnKeep`), `clouded-carry.inl` dispatch; `g_swOldSig`, `g_swHeld`, `g_swFreeTest` removed.
+
+1. `clouded-test.h` ~2666-2700: replace the old "ops 33/34" block (uses the removed `g_swFreeTest`, so the selftest does not compile now). Cases: no note + missing id copies; second write covered; new id copies; hold note with no id copies; unreadable note copies; copy fails how 0 = -1 and hold note; how 1 renames = 2; op 35 none removes note.
+2. `tools/selftest/saveguard`: stub `Carry` 33/34/35 (SaveGuardTest.cs line 54, fields UrnRoom/UrnKeep/Urn), rewrite urn cases; sequences with restarts and failed copies for findings 1-6.
+3. `CloudedSaveGuard.cs` SgKeepWrite: delete late34/op35 block (~1222-1242), op 33/`urnRisk`/`last` block (~1295-1310), the urn clause at ~1313, op 34 block (~1375-1389), `sSgUrnOut`, `sSgBackupKept`, `sSgUrnPending`, `SgUrnGone`, `SgUrnKept`; `SgUrnBack` keeps only `sSgUrnTold`. `SgUrnOp(op, name, how)`: KeepFrom(name), Carry(op, how, 0); -1 on a throw when urns are missing. Before the first early return, when kind != kHold && CbLive(): Carry(33,0,0), then Carry(33, Lo, Hi) per id of `all`; loaded = SgTripSave(); if urns and (travel or loaded != sSgName + ".sims3") then 34 how 2 on loaded; if !travel: how = (refusable && allowed) ? 0 : 1; r = 34 on target; r == -1 && how == 0: SgDisarm, PatchCounters()[9581]++, notice, sSgKeepOld = true, return 11. After ea() == 0 && !travel: 35. Both exits (early and late) need it. Early return also when urnOnly: `sh+ns+ouNew == 0`. Notice from r: 1 kUrnCopied, 2 kUrnKeptBackup, 3 kUrnNoOld, 0 kUrnEarlier, -1 kUrnNoCopy; reword kUrnNoRoom ("could not be copied, written under a new name"), drop kUrnNotTried/kUrnLost.
+4. `CloudedBornUrn.cs:354` unchanged call, but no pending state behind it. `tools/selftest/saveaudit/run.ts` follows the removed names.
+5. saveguard, savecomplete, native selftest (background, 1800 s), ts3fixes Steam then EA.
+6. PLAN.md line, index, fix ledger, "What can still be lost" (replace by the design table), docs/registry.md:1252 (slot 9581 also counts a new name after a failed urn copy).
+
+Findings 1-6: all read as real from the code, none fixed yet (C# unchanged). Design covers 1-3 (no retry state), 4 (check is for every target), 5 (no `urnOnly` condition), 6 (no armed copy needed).
