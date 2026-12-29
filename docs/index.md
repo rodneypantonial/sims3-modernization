@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/6705-full-moon-small-fixes.md` (2026-12-22, decompiled, built, NOT RUN): three small full-moon bugs, all ON: `lunacywitness` (56100-56102, others react to a lunacy freak-out), `moondiallight` (56103-56105, a placed or reset moon dial has tonight's brightness), `harvestmoonwish` (56106-56108, "Harvest a Plant During a Full Moon" is fulfilled by harvesting, not by picking up a rock). Repros `<switch>-force`, queues `force-<switch>-1222`.

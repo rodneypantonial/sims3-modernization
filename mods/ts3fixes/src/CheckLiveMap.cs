@@ -478,6 +478,7 @@ namespace Ts3Fixes
                 case "handsetreset": return EpLive(typeof(HandsetResetHook), 1, "sOuSetState", sOuSetState, 1);
                 case "harpcomp": return EpLive(typeof(HcHook1493), 1);
                 case "harvestextras": return EpLive(typeof(B13HeHook), 2, "sHeHarvest", sHeHarvest, 3, "sHeManip", sHeManip, 2);
+                case "harvestmoonwish": return EpJoin(EpJoin(EpLive(typeof(SmDialResetHook), 0), EpLive(typeof(SmDialStartHook), 0)), EpLive(typeof(SmLunacyHook), 0, "sSmParams", sSmParams, null, "sSmParams", sSmParams, "static"));
                 case "harvestregion": return EpLive(typeof(B13HrHook), 1);
                 case "haswandfast": return EpLive(typeof(HwfHook), 0);
                 case "hauntedbothsides": return EpLive(typeof(LtuHook), 0);
@@ -629,6 +630,7 @@ namespace Ts3Fixes
                 case "ltwretest": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LtwBsHook), 3), EpLive(typeof(LtwCashHook), 1)), EpLive(typeof(LtwCountHook), 2)), EpLive(typeof(LtwRecurseHook), 1)), EpLive(typeof(LtwRetestHook), 0, "sLtwRetestFlag", sLtwRetestFlag, typeof(bool)));
                 case "ltwretesthh": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LtwBsHook), 3), EpLive(typeof(LtwCashHook), 1)), EpLive(typeof(LtwCountHook), 2)), EpLive(typeof(LtwRecurseHook), 1)), EpLive(typeof(LtwRetestHook), 0, "sLtwRetestFlag", sLtwRetestFlag, typeof(bool)));
                 case "lunacysocials": return EpLive(typeof(LunacyHook), 0);
+                case "lunacywitness": return EpJoin(EpJoin(EpLive(typeof(SmDialResetHook), 0), EpLive(typeof(SmDialStartHook), 0)), EpLive(typeof(SmLunacyHook), 0, "sSmParams", sSmParams, null, "sSmParams", sSmParams, "static"));
                 case "magicideal": return EpLive(typeof(MgiHook), 0);
                 case "magnetroof": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(M4dBoltHook), 0), EpLive(typeof(M4dFightHook), 0)), EpLive(typeof(M4dMirrorHook), 0)), EpLive(typeof(M4dRoutineHook), 0)), EpLive(typeof(M4dSonicHook), 0)), EpLive(typeof(M4dSwagHook), 0, "sM4dSwagSoh", sM4dSwagSoh, null)), EpLive(typeof(M4dWolfHook), 0));
                 case "maidactiveonly": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SvfBurglarHook), 0), EpLive(typeof(SvfCleanHook), 0)), EpLive(typeof(SvfLectureHook), 1)), EpLive(typeof(SvfMaidHook), 1)), EpLive(typeof(SvfQuitHook), 1)), EpLive(typeof(SvfRepoHook), 0));
@@ -672,6 +674,7 @@ namespace Ts3Fixes
                 case "moodpending": return EpLive(typeof(MpHook), 1);
                 case "moodtankreset": return EpLive(typeof(BMtHook), 1, "sMtPrev", sMtPrev, null);
                 case "moonbuffsunrise": return EpJoin(EpLive(typeof(GrcHook), 0), EpLive(typeof(MbsHook), 0));
+                case "moondiallight": return EpJoin(EpJoin(EpLive(typeof(SmDialResetHook), 0), EpLive(typeof(SmDialStartHook), 0)), EpLive(typeof(SmLunacyHook), 0, "sSmParams", sSmParams, null, "sSmParams", sSmParams, "static"));
                 case "moondiallistener": return EpLive(typeof(BMdlHook), 1, "sMdlListener", sMdlListener, null);
                 case "moonendclean": return EpJoin(EpJoin(EpLive(typeof(FnBiteHook), 0), EpLive(typeof(FnEndHook), 0, "sFnAlarm", sFnAlarm, null, "sFnAlarm", sFnAlarm, "static", "sFnZombies", sFnZombies, null, "sFnZombies", sFnZombies, "static")), EpLive(typeof(FnStartHook), 0, "sFnAlarm", sFnAlarm, null, "sFnAlarm", sFnAlarm, "static", "sFnLightDelay", sFnLightDelay, typeof(float), "sFnLightDelay", sFnLightDelay, "static"));
                 case "moonlockapply": return EpJoin(EpJoin(EpLive(typeof(MoApplyHook), 0, "sMoNew", sMoNew, null, "sMoOld", sMoOld, null, "sMoPhase", sMoPhase, typeof(int), "sMoFixed", sMoFixed, typeof(bool)), EpLive(typeof(MoTipHook), 0, "sMoLast", sMoLast, typeof(uint), "sMoIcon", sMoIcon, null)), EpLive(typeof(MoWeatherHook), 0));
