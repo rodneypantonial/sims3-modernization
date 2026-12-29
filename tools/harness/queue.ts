@@ -1872,6 +1872,12 @@ export function reloadFinal(first: string[], firstCode: number | null, reloads: 
   if (!bad) for (let i = verdict.length - 1; i >= 0; i--) if (/^reload (?!off)\w+: (reload: PENDING|summary: .*pending: reload)/.test(verdict[i])) verdict.splice(i, 1);
   return { verdict, exitCode: bad || verdict.some(isFail) ? (firstCode || 1) : 0 };
 }
+// the loads after a pending reload case: ON, OFF, then each further save path's save (save-matrix.ts --recloud-first)
+// mutant: ["further saves are not loaded","(pend.extra ?? []).map(","([] as any[]).map("]
+export function reloadSides(pend: any): { side: string; name: string; args: string[] }[] {
+  return [...(['on', 'off'] as const).map(side => ({ side: side as string, name: String(pend[side]?.save ?? ''), args: side === 'off' ? ['--off'] : [] })),
+    ...(pend.extra ?? []).map((x: any, i: number) => ({ side: `x${i}`, name: String(x?.save ?? ''), args: ['--extra', String(i)] }))];
+}
 // a child that failed with no verdict line gets one naming that (2026-10-16 bp-travel-future: stopped from outside, the md said "-")
 export function silentFail(code: number | null, out: string, timedOut: boolean): string[] {
   const v = verdicts(out);
@@ -2933,6 +2939,9 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
   assert.ok(isFail('identical: FAIL') && isFail('reload on: FAIL: x') && isFail('FAIL: x') && isFail('bp-x: UNKNOWN: sims_activity answered 1 times (expected: no stuck)'));
   assert.deepEqual(verdicts('12:00:00 bp-x: UNKNOWN: counters missing from /native: a (expected: b)'), ['bp-x: UNKNOWN: counters missing from /native: a (expected: b)']);
   assert.ok(!isFail('summary: 3 PASS, 0 FAIL') && !isFail('control: PASS') && !isFail('PASS: no FAIL lines'));
+  { const two = { on: { save: 'a' }, off: { save: 'b' } };
+    assert.deepEqual(reloadSides(two).map(x => [x.side, x.name, x.args.join(' ')]), [['on', 'a', ''], ['off', 'b', '--off']]);
+    assert.deepEqual(reloadSides({ ...two, extra: [{ save: 'c' }] })[2], { side: 'x0', name: 'c', args: ['--extra', '0'] }); }
   { // bp-rel-reload-1111 04:24-04:30: PENDING from the matrix run, then PASS from both --reload-check runs = PASS
     const pend = '04:24:32 reload: PENDING (reload commands above)\n04:24:33 summary: 0 cases, 0 passed, 0 failed, pending: reload', pass = '04:30:34 reload: PASS';
     const first = silentFail(1, pend, false), ok = (side: string) => ({ side, code: 0, timedOut: false, out: pass });
@@ -5193,8 +5202,7 @@ for (const [n, j] of jobs.entries()) {
         if (existsSync(LOG)) { const f = join(OUT, `${queueName}-${date}-${j.id}-${t0.slice(11, 16).replace(':', '')}-matrix-ts3native.log`); copyFileSync(LOG, f); row.phaseLogs = [...(row.phaseLogs ?? []), f]; }
         const pend = JSON.parse(readFileSync(join(ROOT, 'probe-out', 'save-matrix', 'reload-pending.json'), 'utf8'));
         const rcs: { side: string; code: number | null; timedOut: boolean; out: string }[] = [];
-        for (const side of ['on', 'off'] as const) {
-          const name = String(pend[side]?.save ?? '');
+        for (const { side, name, args } of reloadSides(pend)) {
           if (!name) throw new Error(`reload: no ${side} save in reload-pending.json`);
           log(`${j.id}: reload ${side.toUpperCase()}: restart, load ${name}, save-matrix.ts --reload-check`);
           await closeGame(probe?.pid);
@@ -5207,7 +5215,7 @@ for (const [n, j] of jobs.entries()) {
           const ls = await node([H('cycle.ts'), '--save', saveFile(name)], logFile, deadline);
           if (ls.code !== 0) throw new Error(`reload ${side}: cycle.ts --save exit ${ls.code}${ls.timedOut ? ' (timeout)' : ''}`);
           logVersionGate();
-          const rc = await node([H('save-matrix.ts'), ...reloadCheckArgs(side, j.run.matrix)], logFile, deadline);
+          const rc = await node([H('save-matrix.ts'), ...reloadCheckArgs(side === 'off' ? 'off' : 'on', j.run.matrix), ...(side.startsWith('x') ? args : [])], logFile, deadline);
           rcs.push({ side, code: rc.code, timedOut: rc.timedOut, out: rc.out });
           if (rc.code !== 0 || rc.timedOut) { row.timedOut ||= rc.timedOut; break; }
         }

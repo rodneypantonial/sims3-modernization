@@ -19,7 +19,7 @@
 //   node tools/harness/save-matrix.ts --self-check      log parsing and diff filtering, no game
 //   --recloud-first: before the first case, one re-cloud through recloud-free.ts (NPC visits and tied queues that refuse it are
 //     cleared first, non-household Sims only; household and unknown scope never touched) until a lot is out (objects>=1), so the
-//     cases save with a lot out (save-matrix-recloud-slot 2026-12-19: no lot out, every save-report carried=0). None out = "FAIL:
+//     cases save with a lot out (save-matrix-recloud-slot 2026-12-19: no lot was out). None out = "FAIL:
 //     hollow repro: ..." and exit 1 before any case, never a PASS.
 //   --fixes shipped: release mode (queue job key "saveMatrix": {"fixes": "shipped"}). The save fixes stay as the shipped ini and
 //     ts3fixes defaults set them (never switched); "fixes" in every case = the shipped routing features [RouteAsync]
@@ -48,6 +48,7 @@ import { vanilla } from './vanilla.ts';
 import { recloudFree, type FreeIO } from './recloud-free.ts';
 
 const { values } = parseArgs({ options: {
+  extra: { type: 'string' },
   cases: { type: 'string' }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, travel: { type: 'boolean' },
   to: { type: 'string', default: 'france' }, direct: { type: 'boolean' }, stay: { type: 'boolean' }, 'reload-check': { type: 'boolean' }, 'visitor-first': { type: 'boolean' }, off: { type: 'boolean' }, 'case-timeout': { type: 'string', default: '900' },
   trips: { type: 'string', default: '1' }, 'mem-marks': { type: 'boolean' }, port: { type: 'string', default: '47891' }, 'clear-recovery': { type: 'boolean' }, fixes: { type: 'string', default: 'all' }, 'script-on': { type: 'string', default: '' },
@@ -291,6 +292,109 @@ export function censusChecks(before: Census, after: Census, c: { resets_armed?: 
   out.push({ name: 'missing objects', status: objs.length ? 'fail' : 'pass', why: objs.length ? `${objs.length} of ${before.objects.length} stable objects gone: ${objs.slice(0, 8).join(', ')}` : `${before.objects.length} stable objects all present` });
   return out;
 }
+// The re-clouded lot's own census (--recloud-first): taken live, directly before the clouding that a save holds (on every lot at
+// the first re-cloud: the lot is not known yet), kept while the lot stays out, compared after a load once it is paged in again.
+// Compared: object ids of the stable classes, resident id:name. Legitimately change, so not judged: new objects, MOVING_OBJECT
+// classes (also dropped from the census), position and state. residents null = no household; an agent without the field throws.
+export type LotCensus = { lot: string; hex: string; objects: { id: string; type: string }[]; residents: string[] | null };
+export const missingObjects = (b: LotCensus, a: LotCensus) => { const have = new Set(a.objects.map(o => o.id)); return b.objects.filter(o => !have.has(o.id)); };
+// mutant: ["a lost object passes","gone.length ? 'fail' : 'pass'","false ? 'fail' : 'pass'"]
+// mutant: ["a lost resident passes","left.length ? 'fail' : 'pass'","false ? 'fail' : 'pass'"]
+export function lotChecks(before: LotCensus, after: LotCensus): Check[] {
+  const gone = missingObjects(before, after), added = after.objects.length - (before.objects.length - gone.length);
+  const left = (before.residents ?? []).filter(r => !(after.residents ?? []).includes(r));
+  return [
+    { name: 'clouded lot objects', status: gone.length ? 'fail' : 'pass', why: gone.length ? `${gone.length} of ${before.objects.length} gone from lot ${before.hex}: ${gone.slice(0, 8).map(o => `${o.type} ${o.id}`).join(', ')}` : `lot ${before.hex}: ${before.objects.length} objects all present, ${added} new` },
+    { name: 'clouded lot residents', status: before.residents === null ? 'info' : left.length ? 'fail' : 'pass', why: before.residents === null ? `lot ${before.hex}: residents not compared (no household, or the agent lists no residents)` : left.length ? `gone: ${left.join(', ')}` : `${before.residents.length} residents all present` },
+  ];
+}
+// --recloud-first: a case proves something about the censused (re-clouded) lot only if the save held it clouded, else hollow, never
+// PASS. save-report carried= counts save-load deferred lots only, so it is not read. Ordinary save: out before and after, the save
+// barrier's `recloud save keep` line, and no page-in (save-report lot list, clouded carry refusal; a list cut at "..." cannot show
+// that). Travel save (after = null: another world is loaded then): out before, then the keep line or a page-in.
+// mutant: ["a live lot passes","after && keep && !listed && !cut","true"]
+// mutant: ["a save without a keep line passes","after && keep &&","after &&"]
+// mutant: ["a paged-in lot passes","!listed && !cut","!cut"]
+// mutant: ["a cut list passes","!listed && !cut","!listed"]
+// mutant: ["a travel save of a live lot passes","before && (keep || listed)","(keep || listed)"]
+// mutant: ["a travel save without a trace passes","before && (keep || listed)","before"]
+// mutant: ["a travel page-in is hollow","(keep || listed)","keep"]
+export function lotInSave(what: string, hex: string, before: boolean, after: boolean | null, text: string): Check {
+  const listed = new RegExp(`save-report: [^\\n]* ${hex}:|clouded carry: page in lot=${hex} `).test(text);
+  const cut = /save-report: [^\n]* \.\.\./.test(text), keep = text.includes(`recloud save keep lot=${hex} `);
+  const ok = after === null ? before && (keep || listed) : before && after && keep && !listed && !cut;
+  return { name: `${what} held the censused lot clouded`, status: ok ? 'pass' : 'fail',
+    why: ok ? `lot ${hex} ${listed ? 'paged in by the save' : 'kept out through the save'}` : `hollow repro: ${what}: censused lot ${hex} not proven clouded in this save (out before ${before}, after ${after}, keep line ${keep}, paged in ${listed}, list cut ${cut})` };
+}
+// the mod's own page-in verdict: a loss on a page-in between saves must not vanish into the next census
+// mutant: ["a lossy page-in passes","census=differs","census=never"]
+export const pageInLosses = (text: string, hex: string): string[] => text.match(new RegExp(`recloud in lot=${hex} census=differs[^\r\n]*`, 'g')) ?? [];
+// the census of the save's own clouding: a lot still out keeps it; a live lot is censused right before it is clouded again
+// mutant: ["a clouded lot is censused again","if (await io.out()) return prev;","if (false) return prev;"]
+// mutant: ["a re-clouded lot keeps the old census","(await io.recloud()) ? now : prev","(await io.recloud()) ? prev : prev"]
+export async function cloudingCensus(prev: LotCensus, io: { out: () => Promise<boolean>; live: () => Promise<LotCensus>; recloud: () => Promise<boolean> }): Promise<LotCensus> {
+  if (await io.out()) return prev;
+  const now = await io.live();
+  return (await io.recloud()) ? now : prev;
+}
+const freeIO = (): FreeIO => ({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) });
+async function lotOut(hex: string): Promise<boolean> {
+  const r = await ag('reflect_call', { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: [`recloud-instate:${hex}`] });
+  return String(r.result).includes(`lot=${hex} clouded=1 `);
+}
+// before a save: the censused lot out again if something paged it in. The clock must run for the re-cloud; speed restored.
+async function ensureClouded(): Promise<void> {
+  if (!clouded) return;
+  const prev = clouded, speed = (await ag('time')).result?.speed;
+  clouded = await cloudingCensus(prev, { out: () => lotOut(prev.hex),
+    live: async () => {
+      pageInLost.push(...pageInLosses(logFrom(cloudedOff), prev.hex));
+      const l = ((await ag('list_lots')).result as any[]).find(x => String(x.id) === prev.lot);
+      return l ? lotCensus(ag, l) : prev;
+    },
+    recloud: async () => {
+      await ag('set_speed', { speed: 'normal' });
+      const off = logSize(), r = await recloudFree({ path: 'Ts3Fixes.Fixes.CloudedBornCheck', op: `recloud:${prev.hex}`, accept: RECLOUD_ACCEPT, maxS: 180 }, freeIO());
+      log(`re-cloud ${prev.hex} before a save: ${r.result ?? r.error}`);
+      const sp: Record<string, string> = { Normal: 'normal', Double: 'fast', Triple: 'ultra' };
+      await ag('set_speed', { speed: sp[speed] ?? 'pause' });
+      if (r.ok) cloudedOff = off;
+      return r.ok;
+    } });
+}
+async function lotCensus(agent: (cmd: string, args?: object) => Promise<any>, l: { id: string; household?: string; residents?: string[] }): Promise<LotCensus> {
+  // an agent build without residents (mods/ts3agent older than 0bb9ed6cca) gives null: the resident check is then info, not compared
+  const r = await agent('list_objects', { lot: String(l.id), limit: 100000, include_sims: false });
+  if (!r.ok) throw new Error(`list_objects lot ${l.id}: ${r.error}`);
+  return { lot: String(l.id), hex: `0x${BigInt(l.id).toString(16).toUpperCase().padStart(16, '0')}`, residents: l.residents ? [...l.residents].sort() : null,
+    objects: (r.result as any[]).map(o => ({ id: String(o.id), type: String(o.type) })).filter(o => !MOVING_OBJECT.test(o.type)) };
+}
+// page the lot in, then give the sliced page-in up to 120 s of game time; what is still missing then is the verdict's to report
+async function cloudedAfter(before: LotCensus): Promise<LotCensus> {
+  const l = ((await ag('list_lots')).result as any[]).find(x => String(x.id) === before.lot);
+  if (!l) return { ...before, objects: [], residents: [] };
+  const r = await ag('reflect_call', { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: [`recloud-in:${before.hex}`] });
+  log(`recloud-in ${before.hex}: ${r.result ?? r.error}`);
+  await ag('set_speed', { speed: 'normal' });
+  let now = await lotCensus(ag, l);
+  await until('clouded lot paged in', 120, async () => !missingObjects(before, now = await lotCensus(ag, l)).length, 5000).catch(() => {});
+  await pause();
+  return now;
+}
+let clouded: LotCensus | undefined, cloudedOff = 0; // cloudedOff: log size at that census' clouding
+const pageInLost: string[] = [];
+// --recloud-first: every other save path's save, loaded after the ON/OFF pair (queue.ts, --reload-check --extra N). No clouded =
+// nothing to compare: a save made in another world (the lot is not there), or one whose own check already failed
+type Extra = { save: string; clouded?: LotCensus; households: string[]; sims_in_world: number | null; census: Awaited<ReturnType<typeof takeCensus>>; files?: string[] };
+const extras = new Map<string, Extra>(); // by save path: the latest one
+let pendingWritten = false;
+async function queueLoad(path: string, s: SaveRec, away = false): Promise<void> {
+  if (!values['recloud-first'] || !s.ok) return;
+  let name = s.name;
+  // the trip home writes into the save that is current away (the travel-away one): load a copy taken before it
+  if (away) { name = nextName('away-copy'); cpSync(dirOf(s.name), dirOf(name), { recursive: true }); }
+  extras.set(path, { save: name, clouded: s.clouded, ...await householdsNow(), census: await takeCensus(ag) });
+}
 // reads the census through the agent: list_lots, list_objects on the lot given (or the selected Sim's), sims_activity
 async function takeCensus(agent: (cmd: string, args?: object) => Promise<any>, lot?: string): Promise<Census & { lot: string }> {
   const lots: any[] = (await agent('list_lots')).result ?? [];
@@ -433,6 +537,28 @@ if (values['self-check']) {
     assert.match(await visitorFirst(io(put, `visitor-clear: leave ${L} sim=A B via=far`), 20), /^FAIL: hollow repro: visitor-first: .*never went out/);
     assert.match(await visitorFirst(io('visitorclear put: REFUSED no loaded far lot', ''), 20), /^FAIL: hollow repro: visitor-first: visitorclear put: REFUSED/); }
   assert.deepEqual(reloadSwitches(false, ['a']), ['a']); assert.deepEqual(reloadSwitches(true, ['a']), []);
+  { // the censused lot in the save, and whose census is compared
+    const H = '0x00000000000000AB', rep = (lots: string) => `ts3fixes: save-report: kind=save as carried=0 pagedin=0 sims=1>1 r=0${lots}`;
+    const K = `ts3fixes: recloud save keep lot=${H} state=1 same=1\n`, other = rep(' 0x00000000000000CD:travel');
+    assert.equal(lotInSave('s', H, true, true, K + other).status, 'pass');
+    for (const [b, a, t] of [[false, true, K + rep('')], [true, false, K + rep('')], [true, true, rep('')], [true, true, K.replace('AB ', 'CD ') + rep('')], [true, true, K + rep(` ${H}:touched`)], [true, true, K + rep(' ...')], [true, true, `${K}clouded carry: page in lot=${H} why=touched try=1`]] as [boolean, boolean, string][])
+      assert.match(lotInSave('s', H, b, a, t).why, /^hollow repro: /);
+    for (const t of [K + rep(''), rep(` ${H}:travel-save`)]) assert.equal(lotInSave('t', H, true, null, t).status, 'pass');
+    for (const [b, t] of [[false, K], [true, other], [true, rep(' ...')]] as [boolean, string][]) assert.match(lotInSave('t', H, b, null, t).why, /^hollow repro: /);
+    assert.equal(pageInLosses(`recloud in lot=${H} census=differs objects=1/2`, H).length, 1);
+    assert.equal(pageInLosses(`recloud in lot=${H} census=equal objects=2/2`, H).length, 0);
+    const prev: LotCensus = { lot: '1', hex: H, objects: [{ id: '5', type: 'Sofa' }], residents: null }, now = { ...prev, objects: [] };
+    const run = async (out: boolean, ok: boolean) => { const calls: string[] = []; const got = await cloudingCensus(prev, { out: async () => out, live: async () => (calls.push('live'), now), recloud: async () => (calls.push('recloud'), ok) }); return [got === now, calls.join()]; };
+    assert.deepEqual(await run(true, true), [false, ''], 'still out: census of that clouding');
+    assert.deepEqual(await run(false, true), [true, 'live,recloud'], 'censused live, then clouded');
+    assert.deepEqual(await run(false, false), [false, 'live,recloud'], 'refused: no new census');
+  }
+  { // clouded lot census
+    const c: LotCensus = { lot: '1', hex: '0x1', objects: [{ id: '5', type: 'Sofa' }], residents: ['9:Ann Bo'] };
+    assert.deepEqual(lotChecks(c, c).map(x => x.status), ['pass', 'pass']);
+    assert.deepEqual(lotChecks(c, { ...c, objects: [{ id: '6', type: 'Sofa' }], residents: [] }).map(x => x.status), ['fail', 'fail']);
+    assert.equal(lotChecks({ ...c, residents: null }, c)[1].status, 'info');
+  }
   assert.deepEqual(scriptNotOn(['a', 'b', 'c'], { a: true, b: false }), ['b', 'c']); assert.deepEqual(scriptNotOn(['a'], undefined), ['a']); assert.deepEqual(scriptNotOn(['a'], { a: true }), []);
   assert.deepEqual(scriptNotOn(['a', 'b'], { unlisted: { a: true, b: false } }), ['b'], 'a switch under unlisted');
   { // keepSaves copies the folder where save-diff.ts looks under TS3_USER; a missing save is skipped
@@ -544,7 +670,7 @@ const allOn = Object.fromEntries(FIXES.map(f => [f, true])) as Record<Fix, boole
 
 // ---------------------------------------------------------------- saves
 
-type SaveRec = { name: string; ok: boolean; error?: string; wallMs: number; ev?: SaveEv; before: Counters; after: Counters; off: number };
+type SaveRec = { name: string; ok: boolean; error?: string; wallMs: number; ev?: SaveEv; before: Counters; after: Counters; off: number; lot?: Check[]; clouded?: LotCensus };
 let world = '';
 function nextName(label: string): string {
   let n = 1;
@@ -561,11 +687,14 @@ async function pause() { await ag('set_speed', { speed: 'pause' }); }
 
 // label: new save Matrix-<world>-<label>-<n>; overwrite: that existing Matrix-* name again. Always by name: a nameless
 // save goes to the game's current file, which may still be the save you loaded.
-async function save(label: string, o: { overwrite?: string; keepSpeed?: boolean; flushWait?: boolean } = {}): Promise<SaveRec> {
+async function save(label: string, o: { overwrite?: string; keepSpeed?: boolean; flushWait?: boolean; away?: boolean } = {}): Promise<SaveRec> {
   const name = o.overwrite ?? nextName(label);
   assertSafeName(name);
+  const censused = values['recloud-first'] && !o.away; // away: another world, the lot is not there
+  if (censused) await ensureClouded();
   if (!o.keepSpeed) await pause();
   await dialogs();
+  const held = censused && clouded ? await lotOut(clouded.hex) : false;
   const before = await counters(), off = logSize(), t0 = Date.now();
   let r: any;
   try {
@@ -591,10 +720,18 @@ async function save(label: string, o: { overwrite?: string; keepSpeed?: boolean;
     }, 500, async () => idle >= 2 ? `save ${name}: not in progress and no save line in ts3native.log for ~${2 * GUARD_MS / 1000} s (fail-fast guard)` : '');
     if (ev && ev.deferred > 0 && o.flushWait !== false)
       await until(`save flush ${name}`, 60, async () => !!(ev = parseLog(logFrom(off))[0])?.flush).catch(() => {});
+    if (values['recloud-first'] && ev) await until(`save report ${name}`, 10, async () => /save-report: kind=/.test(logFrom(off))).catch(() => {});
   } catch (e) { log(`save ${name}: ${e}`); }
+  let lot: Check[] | undefined, census: LotCensus | undefined;
+  if (censused && clouded) {
+    const inSave = lotInSave(name, clouded.hex, held, await lotOut(clouded.hex), logFrom(off));
+    const lost = [...pageInLost.splice(0), ...pageInLosses(logFrom(cloudedOff), clouded.hex)];
+    lot = [inSave, ...(lost.length ? [{ name: `${name} clouded lot page-in`, status: 'fail' as const, why: lost.join('; ').slice(0, 300) }] : [])];
+    if (inSave.status === 'pass') census = clouded;
+  }
   const wallMs = Date.now() - t0, after = await counters();
   log(`saved ${name}: ${ev ? `result ${ev.result} travel ${ev.travel} total ${ev.totalMs} ms, backup ${ev.backup}, flush ${ev.flush ? `${ev.flush.fails} fails` : ev.deferred ? 'pending' : 'none'}` : fileDone ? 'save folder written, no save line ([SaveWrite] off), result not logged' : 'NO save line in ts3native.log'} (${(wallMs / 1000).toFixed(1)} s)`);
-  return { name, ok: ev ? ev.result === 0 : fileDone, ev, wallMs, before, after, off };
+  return { name, ok: ev ? ev.result === 0 : fileDone, ev, wallMs, before, after, off, lot, clouded: census };
 }
 
 // checks every save gets; strict also fails fallbacks (backup copied by the game, footprint index not used)
@@ -602,6 +739,7 @@ function saveChecks(s: SaveRec, strict = false): Check[] {
   const c: Check[] = [];
   const ev = s.ev;
   c.push({ name: `${s.name} result 0`, status: s.ok ? 'pass' : 'fail', why: s.error ?? (ev ? `result ${ev.result}` : s.ok ? (vanilla() ? 'save folder written, agent save_in_progress went false (vanilla: no ts3native save line, no result code)' : 'save folder written; [SaveWrite] off, so no save line and no result code') : 'no save line in ts3native.log') });
+  if (values['recloud-first'] && s.ok) c.push(...s.lot ?? []); // lines of this save were read in save()
   // vanilla (docs/236): compress, flush, footprint and the save fallback counters are ts3native's; N/A, never PASS
   if (vanilla()) { c.push({ name: `${s.name} compress/flush/footprint/fallback checks`, status: 'skip', why: 'N/A: vanilla (no ts3native log or counters)' }); return c; }
   const cm = delta(s.before, s.after, 'compressMismatches') + (ev?.compressMismatches ?? 0) + (ev?.mismatchLines ?? 0);
@@ -990,6 +1128,7 @@ const CASES: Case[] = [
       checks.push({ name: `overwrite ${i - 1} backup = previous save`, status: same ? 'pass' : 'fail', why });
       prev = fileHashes(dirOf(s.name));
     }
+    await queueLoad('overwrite', saves.at(-1)!);
     return { fixes, saves, checks };
   } },
   { id: 'back-to-back', desc: 'fixes on: second save right after the first returns (flush worker wait path); result 0 both, no fails', run: async () => {
@@ -997,6 +1136,7 @@ const CASES: Case[] = [
     const a = await save('b2b', { flushWait: false }), b = await save('b2b');
     a.ev = parseLog(logFrom(a.off))[0] ?? a.ev; // the first save's flush line came while the second waited
     const fw = delta(a.before, b.after, 'flushWaits');
+    await queueLoad('back-to-back', b);
     return { fixes, saves: [a, b], checks: [...availableCheck(fixes), ...saveChecks(a), ...saveChecks(b),
       { name: 'flush waits', status: vanilla() ? 'skip' : 'info', why: vanilla() ? 'N/A: vanilla (no ts3native counters)' : `+${fw} (0 means the worker had finished before the second save)` }] };
   } },
@@ -1007,10 +1147,12 @@ const CASES: Case[] = [
     const sp = (await ag('time')).result?.speed;
     const s = await save('run', { keepSpeed: true });
     await pause();
+    await queueLoad('unpaused', s);
     return { fixes, saves: [s], checks: [...availableCheck(fixes), { name: 'running at save', status: sp === 'Triple' ? 'pass' : 'fail', why: `speed ${sp}` }, ...saveChecks(s)] };
   } },
   { id: 'build-mode', desc: 'fixes on: save in build mode (agent build_mode)', run: async () => {
     const fixes = await setFixes(allOn);
+    if (values['recloud-first']) await ensureClouded(); // the re-cloud needs the clock, build mode stops it
     await pause();
     const r = await ag('build_mode', { on: true });
     if (!r.ok) return { fixes, saves: [], checks: [{ name: 'enter build mode', status: 'fail', why: String(r.error) }] };
@@ -1025,6 +1167,7 @@ const CASES: Case[] = [
     // the game itself refuses saves in build mode (CanSaveGame false): nothing of ours to test there
     if (!s.ok && /cannot save/.test(s.error ?? ''))
       return { fixes, saves: [s], checks: [{ name: 'save in build mode', status: 'skip', why: `game refuses: ${s.error}` }] };
+    await queueLoad('build-mode', s);
     return { fixes, saves: [s], checks: [...availableCheck(fixes), { name: 'in build mode at save', status: 'pass', why: st }, ...saveChecks(s)] };
   } },
   { id: 'verify-counters', desc: 'fixes on with compress Verify (+0x154, runtime) on: game compressor runs too, mismatches 0; footprint verify if the ini has it', run: async () => {
@@ -1052,7 +1195,8 @@ const CASES: Case[] = [
     const fixes = await setFixes(allOn);
     const s = await save('reload-on');
     const exp = await householdsNow();
-    writeFileSync(PENDING, JSON.stringify({ world, save: s.name, t: Date.now(), expected: exp, census: await takeCensus(ag), on: { save: s.name }, off: { save: a.name } }, null, 1));
+    writeFileSync(PENDING, JSON.stringify({ world, save: s.name, t: Date.now(), expected: exp, census: await takeCensus(ag), on: { save: s.name, clouded: s.clouded }, off: { save: a.name, clouded: a.clouded } }, null, 1));
+    pendingWritten = true;
     printReload(s.name, '');
     return { fixes, saves: [a, s], checks: [...availableCheck(fixes), ...ROUTEGATE_NA, ...saveChecks(a), ...saveChecks(s)], pending: true };
   } },
@@ -1100,17 +1244,26 @@ const CASES: Case[] = [
         // clear_recovery drops that buff (STRESS shortcut, not a player flow; alloc-sites 2026-10-26 trip 2 failed on it)
         const again = (t > 1 || values['clear-recovery']) && trip[0] === 'travel_vacation';
         if (again && (t === 2 || (t === 1 && values['clear-recovery']))) checks.push({ name: 'vacation cooldown', status: 'info', why: 'trips 2+ clear the WentToLocation buff (stress shortcut)' });
+        if (values['recloud-first']) await ensureClouded();
+        const gone = values['recloud-first'] ? clouded : undefined, held = gone ? await lotOut(gone.hex) : false;
+        const outOff = logSize();
         const out = await enterWorld(trip[0], again ? { ...trip[1], clear_recovery: true } : trip[1], home, uni || fut ? 'active' : 'household');
         checks.push(...travelSaveChecks(leg, out.travelEvs));
+        // the censused lot is a home lot: judged here, its census compared once home is loaded again
+        const outLot = gone && lotInSave(`${leg} travel save`, gone.hex, held, null, logFrom(outOff));
+        if (outLot) checks.push(outLot);
         if (values.stay) { checks.push({ name: 'stay', status: 'info', why: `staying in ${out.world} (--stay)` }); return { fixes, saves, checks }; }
         if (values['mem-marks']) await mark('away');
-        const s1 = await save('travel-away'); saves.push(s1); checks.push(...saveChecks(s1));
+        const s1 = await save('travel-away', { away: true }); saves.push(s1); checks.push(...saveChecks(s1));
+        await queueLoad('travel-away', s1, true);
         leg = `trip back${nth}`;
         // away, the household is the travellers; --direct future also returns without the portal interaction (agent direct: true)
         const back = await enterWorld('travel_home', fut && direct ? { direct } : {}, out.world, 'household');
         checks.push(...travelSaveChecks(leg, back.travelEvs), { name: `back home${nth}`, status: sameWorld(back.world, home) ? 'pass' : 'fail', why: `${back.world} (home ${home})` });
+        if (gone && outLot?.status === 'pass') checks.push(...lotChecks(gone, await cloudedAfter(gone)));
         if (values['mem-marks']) await mark('home');
         const s2 = await save('travel-home'); saves.push(s2); checks.push(...saveChecks(s2));
+        await queueLoad('travel-home', s2);
         if (values['mem-marks']) { leg = `mem gc${nth}`; await memGc(); } // gc-before / gc-after marks (agent)
       }
     } catch (e) {
@@ -1180,18 +1333,22 @@ if (values['reload-check']) {
   const alive = watchGame(() => { record({ id: 'reload', desc: 'reload check' }, null, 'game died', null, null); writeMd(`${new Date().toISOString().slice(0, 16)} ${world} reload check, build ${build}`); });
   const side = values.off ? 'off' : 'on', other = values.off ? 'on' : 'off';
   p.on ??= { save: p.save }; // pending file from before the OFF save existed
-  const target: string = p[side]?.save;
+  const extra: Extra | undefined = values.extra === undefined ? undefined : p.extra?.[Number(values.extra)];
+  if (values.extra !== undefined && !extra) { console.error(`no extra save ${values.extra} in ${PENDING}`); process.exit(2); }
+  const want0 = extra ?? { households: p.expected.households, sims_in_world: p.expected.sims_in_world, census: p.census, clouded: p[side]?.clouded };
+  const target: string = extra?.save ?? p[side]?.save;
   if (!target) { console.error(`no ${side} save in ${PENDING}: run case reload again`); process.exit(2); }
   const checks: Check[] = [];
   // save_name stays null after load_save until the first save; load_file is the loaded path
   const name = st.result.save_name ?? String(st.result.load_file ?? '').split(/[\\/]/).pop()?.replace(/\.sims3$/, '');
   checks.push({ name: 'loaded the reload save', status: name === target ? 'pass' : 'fail', why: `loaded ${name}, expected ${target}` });
   const now = await householdsNow();
-  const miss = p.expected.households.filter((h: string) => !now.households.includes(h)), extra = now.households.filter((h: string) => !p.expected.households.includes(h));
-  checks.push({ name: 'households and members', status: miss.length || extra.length ? 'fail' : 'pass', why: miss.length || extra.length ? `missing ${miss.join(', ') || '-'}; new ${extra.join(', ') || '-'}` : `${now.households.length} households match` });
-  checks.push({ name: 'sims in world', status: 'info', why: `${p.expected.sims_in_world} before save, ${now.sims_in_world} after load (NPCs come and go)` });
+  const miss = want0.households.filter((h: string) => !now.households.includes(h)), more = now.households.filter((h: string) => !want0.households.includes(h));
+  checks.push({ name: 'households and members', status: miss.length || more.length ? 'fail' : 'pass', why: miss.length || more.length ? `missing ${miss.join(', ') || '-'}; new ${more.join(', ') || '-'}` : `${now.households.length} households match` });
+  checks.push({ name: 'sims in world', status: 'info', why: `${want0.sims_in_world} before save, ${now.sims_in_world} after load (NPCs come and go)` });
   { const c = (await ag('save_census')).result; // right after the load, before the 60 s play
-    if (p.census) checks.push(...censusChecks(p.census, await takeCensus(ag, p.census.lot), c)); else checks.push({ name: 'reload census', status: 'fail', why: 'pending file has no census (saved by an older tool): run case reload again' }); }
+    if (want0.census) checks.push(...censusChecks(want0.census, await takeCensus(ag, want0.census.lot), c)); else checks.push({ name: 'reload census', status: 'fail', why: 'pending file has no census (saved by an older tool): run case reload again' }); }
+    if (want0.clouded) checks.push(...lotChecks(want0.clouded, await cloudedAfter(want0.clouded)));
   const reloadOn = reloadSwitches(side === 'off', SCRIPT_ON);
   await scriptOn('at start', true, reloadOn);
   const before = await counters();
@@ -1203,11 +1360,19 @@ if (values['reload-check']) {
   await scriptOn('at the end', false, reloadOn);
   checks.push({ name: 'sim clock runs', status: t?.minutes_total ? 'pass' : 'fail', why: t ? `day ${t.day_number} ${t.clock}` : 'time: no answer' });
   // files since the save, minus those the other load already counted (both loads come after the save)
-  const errs = await settledList(() => readdirSync(USER_DIR).filter(f => /^ScriptError_.*\.xml$/i.test(f) && statSync(join(USER_DIR, f)).mtimeMs > p.t && !(p[other]?.files ?? []).includes(f)).sort());
+  const errs = await settledList(() => readdirSync(USER_DIR).filter(f => /^ScriptError_.*\.xml$/i.test(f) && statSync(join(USER_DIR, f)).mtimeMs > p.t && !(extra ? [p.on, p.off, ...p.extra] : [p[other]]).some(x => x?.files?.includes(f))).sort());
   checks.push({ name: `ScriptError files (${side.toUpperCase()})`, status: 'info', why: errs.length ? errs.join(', ') : `none since the save at ${new Date(p.t).toISOString().slice(11, 19)}` });
   await alive.check();
   checks.push({ name: 'game alive', status: (await ag('game_state')).ok ? 'pass' : 'fail', why: 'agent answers' });
-  p[side] = { save: target, households: now.households, files: errs, ...reloadErrors(errs.map(f => readFileSync(join(USER_DIR, f), 'utf8'))) };
+  if (extra) {
+    extra.files = errs;
+    writeFileSync(PENDING, JSON.stringify(p, null, 1));
+    const fresh = reloadErrors(errs.map(f => readFileSync(join(USER_DIR, f), 'utf8'))).sigs.filter(x => !p.off.sigs?.includes(x));
+    checks.push({ name: 'new errors vs the OFF load', status: fresh.length ? 'fail' : 'pass', why: fresh.length ? fresh.map(x => x.slice(0, 150)).join('; ') : '0' });
+    record({ id: 'reload', desc: `reload check of ${target}` }, { fixes: {}, saves: [], checks }, null, before, await counters());
+    process.exit(writeMd(`${new Date().toISOString().slice(0, 16)} ${world} reload check of ${target} (extra ${values.extra}), build ${build}`) ? 1 : 0);
+  }
+  p[side] = { save: target, clouded: p[side].clouded, households: now.households, files: errs, ...reloadErrors(errs.map(f => readFileSync(join(USER_DIR, f), 'utf8'))) };
   writeFileSync(PENDING, JSON.stringify(p, null, 1));
   const done = !!p[other]?.sigs;
   if (done) checks.push(...compareReload(p.on, p.off));
@@ -1237,9 +1402,15 @@ await until('sim_gone_load watch over', 120, async () => simWatchOver((await ag(
 await ag('autopilot', { enabled: true, speed: 'none', dialogs: true });
 if (values['recloud-first']) {
   await ag('set_speed', { speed: 'normal' }); // the visits that refuse it end and their Sims route away only while the clock runs
-  const v = await recloudFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) });
+  const lots = new Map<string, LotCensus>(); // before the re-cloud: a clouded lot lists nothing
+  for (const l of (await ag('list_lots')).result as any[]) lots.set(String(l.id), await lotCensus(ag, l));
+  cloudedOff = logSize();
+  const v = await recloudFirst(freeIO());
   log(v);
   // no case runs: the job is hollow, a FAIL row (writeMd exit 1), never a PASS; the restore block below still runs (--script-on off, autopilot, speed)
+  const hex = /lot=(0x[0-9A-F]{16})/.exec(v)?.[1];
+  clouded = hex ? lots.get(BigInt(hex).toString()) : undefined;
+  if (v.startsWith('recloud-first: PASS') && !clouded?.objects.length) { record({ id: 'recloud-first', desc: 'census of the clouded lot' }, null, `hollow repro: no objects censused on ${hex} before clouding`, null, null); want = []; }
   if (!v.startsWith('recloud-first: PASS')) { record({ id: 'recloud-first', desc: 'a lot out before the first case' }, null, v, null, null); want = []; }
 }
 if (values['visitor-first'] && want.length) {
@@ -1264,6 +1435,12 @@ for (const id of want) {
   if (err && /case timeout/.test(err)) { log('case timed out: stopping, game state unknown'); break; }
 }
 
+if (extras.size) {
+  if (pendingWritten) { // t: a ScriptError of the cases after `reload` is not a load error
+    writeFileSync(PENDING, JSON.stringify({ ...JSON.parse(readFileSync(PENDING, 'utf8')), t: Date.now(), extra: [...extras.values()] }, null, 1));
+    log(`reload: ${extras.size} more saves to load: ${[...extras].map(([k, v]) => `${k} ${v.save}`).join(', ')}`);
+  } else log(`not loaded back (the reload case did not run): ${[...extras.keys()].join(', ')}`);
+}
 await scriptOn('at the end', false);
 // leave the game as found: fixes, build mode, speed, autopilot
 try {
