@@ -378,3 +378,20 @@ Open, in order:
 - cloudedcensus limit 240 to 420 s (the later duplicate key was the one in force).
 - Not run: sepsave fix, savecomplete, savebarrier, directsave, savekept, cloudedcensus, householdexempt, tpgate,
   travelhold.
+
+## Twenty-third pass (2026-12-29): sepsave green, short step before a restart
+
+- Both sepsave rows were test faults, proven by trace. "nowhere to go with a Sim": the new name failed before the write
+  stub, so no SbRun ran that could set the Sim not put back; it now fails inside the write. "write over fails: owed":
+  `CloudedIc.Fail = false` let copy-first succeed, so there was no write over at all (and the worker row passed hollow);
+  both now use the "every write fails" setup. The only direct notice is the delete step's kept-file one; the failure is
+  listed once. The SbRun head regex and sSbTask were not at fault. Two save queue shape rows were stale regexes.
+- saveguard 594/594, sepsave 1306, source shape 43: all ok.
+- EA 1.69 compile ok (TS3_REF_DIR = game-copy/assemblies-ea169, out build/save-join-1228-ea169); refs-resolve-check ran
+  against 1.67 assemblies only.
+- Report only, not fixed: savecomplete FAIL "barrier: page-ins and flush in the settle pass, snapshot after the settle,
+  EA write last"; directsave FAIL "recheck right before the write"; savekept does not compile (SaveKeptTest.cs:73-77
+  duplicates sCdOwn, SaveSleep, CbDropArchTwins, CbWorldStartReplay, CwtReplay of lines 46-51).
+- For review: when the copy succeeds and the write then fails, the save is told (rename the .keep file) but not listed
+  for a new name. When the failed write over is listed, the earlier "was not replaced ... not deleted" notice stays.
+- Not run: savebarrier, cloudedcensus, householdexempt, tpgate, travelhold, gate, full selftest.
