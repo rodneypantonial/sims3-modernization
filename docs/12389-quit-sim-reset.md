@@ -70,7 +70,7 @@ EA evidence so far (queue `quit-sim-reset-ea-1228`, 2026-12-28): the off arm log
 Static review: test and queue files only, no product code changes.
 
 ## Safety queue rerun3 (`bugfix/quit-travel-reload-control-1229`, 2026-12-29, NOT RUN)
-Test code only; no product change. `quit_game reset_sim` puts `QuitResetState` in state 6, the load job checks Sim ids of the on arm's save (`quit-cycle.ts --record` / `--expect`), agent `ts3agent.package.quit-sim-reset-1229b-ea169`. Queue `quit-sim-reset-ea-safety-rerun3-1229`, dry run rc 0, 1 WARN (runtime-joined log line), about 64 min by the job notes (12, 12, 6, 15 plus loads).
+Test code only; no product change. `quit_game reset_sim` puts `QuitResetState` in state 6, the load job checks Sim ids of the on arm's save (`quit-cycle.ts --record` / `--expect`), agent `ts3agent.package.quit-sim-reset-1229b-ea169`. Queue `quit-sim-reset-ea-safety-rerun3-1229`, dry run rc 0, 1 WARN (runtime-joined log line), about 45 min by the job notes (12, 12, 6, 15).
 
 Static review [verified, EA 1.69 IL]: `QuitResetState` derives from `InWorldToQuitState` (same ctor, id 6, name). `Startup` resets one Sim, then calls EA's `Startup` non-virtually; `Shutdown` and `OnEnterNotInWorld` are inherited. `GameStates` adds its states and keeps no reference, and tests this one with `isinst`, which a subclass passes. `StateMachine` finds states by list and id and sets the current state before `Startup`. Household, selectable and no-active-household cases reset nothing; an exception is logged and EA's `Startup` still runs.
 
