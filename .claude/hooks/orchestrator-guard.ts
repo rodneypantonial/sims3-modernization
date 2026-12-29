@@ -54,7 +54,7 @@ const CAP_REASON = 'context cap reached (150k, Fable 400k): commit WIP + write d
 
 type Input = { transcript_path?: string; session_id?: string; prompt_id?: string; agent_id?: string; agent_type?: string; tool_name?: string; cwd?: string; tool_input?: Record<string, any> };
 export type Sub = { n: number; model: string };
-type Ctx = { subCtx: (input: Input) => Sub | null; off: boolean; home: string; tmp: string; env: Record<string, string | undefined>; lines: (file: string) => number | null; bump: (session: string, prompt: string) => number; override?: (line: string) => void; now?: () => Date; owners?: (cwd: string) => { cwd: string[]; proj: string[] }; userPrompt?: (input: Input) => string | null; st?: HState };
+type Ctx = { subCtx: (input: Input) => Sub | null; off: boolean; home: string; tmp: string; env: Record<string, string | undefined>; lines: (file: string) => number | null; bump: (session: string, prompt: string) => number; override?: (line: string) => void; now?: () => Date; owners?: (cwd: string) => { cwd: string[]; proj: string[] }; userPrompt?: (input: Input) => string | null; st?: HState; questions?: (input: Input) => string | null };
 type Verdict = { allow: true; note?: string } | { allow: false; reason: string };
 const ALLOW: Verdict = { allow: true };
 const deny = (reason = REASON): Verdict => ({ allow: false, reason });
@@ -604,6 +604,9 @@ export function decide(input: Input, ctx: Ctx): Verdict {
 }
 function decideCore(input: Input, ctx: Ctx): Verdict {
   if (ctx.off) return ALLOW;
+  // questions.ts guard(): null = not a questions file, '' = the main session writes its own one, else the refusal
+  // mutant: ["any questions file", "if (qv) return deny(qv);", ""]
+  const qv = ctx.questions?.(input) ?? null; if (qv) return deny(qv); if (qv === '') return ALLOW;
   if ((input.tool_name === 'Bash' || input.tool_name === 'PowerShell') && ctx.env.PERSONAL_GITHUB_TOKEN) { try { const c = String(input.tool_input?.command ?? ''); if (/\bgh\b/.test(c) && ctx.owners && ghPersonalHit(c, ctx.owners(input.cwd ?? process.cwd()))) return deny(GH_REASON); } catch (e) { process.stderr.write(`orchestrator-guard: gh token check failed, allowing: ${(e as Error).message}\n`); } }
   if (input.tool_name === 'Bash' || input.tool_name === 'PowerShell') { try { const r = deleteVerdict(String(input.tool_input?.command ?? ''), ctx.now?.() ?? new Date(), ctx); if (r) return deny(r); } catch (e) { process.stderr.write(`orchestrator-guard: delete check failed, allowing: ${(e as Error).message}\n`); } }
   if (input.agent_id || input.agent_type) {
@@ -884,6 +887,13 @@ function selfCheck(): number {
   t('main STATUS.md refused when the prompt is unknown', !decide(main('Write', { file_path: 'C:/Users/Default/repo/STATUS.md', content: 'x' }), ask(null)).allow && !decide(main('Edit', { file_path: 'C:/Users/Default/repo/STATUS.md', new_string: 'x' }), mk()).allow);
   t('main STATUS.md: 12 KB ok, over 12 KB refused even when asked', decide(main('Write', { file_path: 'C:/r/STATUS.md', content: 'x'.repeat(STATUS_MAX) }), ask('handoff')).allow && !decide(main('Write', { file_path: 'C:/r/STATUS.md', content: 'x'.repeat(STATUS_MAX + 1) }), ask('handoff')).allow);
   t('STATUS guard: sub-agent edits and other files unaffected', statusVerdict({ tool_input: { file_path: 'C:/r/docs/a.md', content: 'x' } }, ask(null)) === null && decide(main('Write', { file_path: 'C:/Users/Default/.claude/projects/p/memory/a.md' }), ask(null)).allow);
+  { // the questions file of a terminal: the verdicts themselves are tested in questions.ts
+    const p = 'C:/r/.claude/questions/1-1.json', q = (v: string | null) => mk({ questions: () => v }), w = main('Write', { file_path: p, content: '[]' });
+    t('own questions file: written', decide(w, q('')).allow);
+    t('questions file refused with its reason', (() => { const v = decide(w, q('questions: x')) as any; return !v.allow && v.reason === 'questions: x'; })());
+    t('a sub-agent is refused too', !decide({ ...w, agent_id: 'a' }, q('questions: x')).allow);
+    t('without a verdict the old rules hold', !decide(w, q(null)).allow && !decide(w, mk()).allow && !decide(main('Write', { file_path: 'C:/r/.claude/settings.json', content: 'x' }), q(null)).allow);
+  }
   t('main docs/STATUS.md edit denied', !decide(main('Edit', { file_path: 'C:/Users/Default/repo/docs/STATUS.md' }), mk()).allow);
   const edit = (tool: string, file_path: string, new_string = 'x') => main(tool, { file_path, new_string, old_string: 'y' });
   t('main Edit doc allowed', decide(edit('Edit', 'C:/ts3wt/w/docs/a.md'), mk()).allow);
@@ -1196,7 +1206,10 @@ else if (process.argv.includes('--self-check')) process.exit(selfCheck());
 else if (process.argv.slice(2).some(x => x.startsWith('-'))) { process.stderr.write(`orchestrator-guard: unknown flag ${process.argv.slice(2).join(' ')} (only --self-check; the hook itself takes JSON on stdin)\n`); process.exit(2); }
 else if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
   try {
-    out(decide(JSON.parse(readFileSync(0, 'utf8')), realCtx()));
+    const input = JSON.parse(readFileSync(0, 'utf8')), ti = input.tool_input ?? {};
+    // loaded only for a path with "questions": this hook runs before every tool call
+    const questions = /questions/i.test(String(ti.file_path ?? ti.notebook_path ?? ti.path ?? '')) ? (await import('./questions.ts')).guard : undefined;
+    out(decide(input, { ...realCtx(), questions }));
   } catch (e) {
     process.stderr.write(`orchestrator-guard: hook error, allowing: ${(e as Error).message}\n`);
   }
