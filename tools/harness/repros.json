@@ -277494,6 +277494,14 @@
           "cloudedhouseboats: household boats owned=0 home=boat"
         ]
       },
+      "done=False": {
+        "match": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ]
+      },
       "done=True": {
         "match": [
           "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
@@ -343652,6 +343660,14 @@
           "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
         ]
       },
+      "done=False": {
+        "match": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ]
+      },
       "done=True": {
         "match": [
           "cloudedborn: secondpass done=True marked=12"
@@ -344159,6 +344175,14 @@
           "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
         ]
       },
+      "done=False": {
+        "match": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ]
+      },
       "done=True": {
         "match": [
           "cloudedborn: secondpass done=True marked=12"
@@ -344544,6 +344568,14 @@
         "noMatch": [
           "desimreturn: state on=1 keep=1 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0",
           "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ]
+      },
+      "done=False": {
+        "match": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
         ]
       },
       "done=True": {
@@ -344939,6 +344971,14 @@
         "noMatch": [
           "desimreturn: state on=1 keep=1 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0",
           "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ]
+      },
+      "done=False": {
+        "match": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
         ]
       },
       "done=True": {
@@ -345764,6 +345804,14 @@
         "noMatch": [
           "desimreturn: state on=1 keep=1 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0",
           "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ]
+      },
+      "done=False": {
+        "match": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
         ]
       },
       "done=True": {
@@ -413904,6 +413952,14 @@
           "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=1 household=2"
         ]
       },
+      "done=False": {
+        "match": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ]
+      },
       "done=True": {
         "match": [
           "cloudedborn: secondpass feed=39 answered=39 running=0 done=True"
@@ -416087,6 +416143,14 @@
           "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
         ]
       },
+      "done=False": {
+        "match": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ]
+      },
       "done=True": {
         "match": [
           "cloudedborn: secondpass done=True marked=12"
@@ -416774,6 +416838,14 @@
         "noMatch": [
           "desimreturn: state on=1 keep=1 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0",
           "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ]
+      },
+      "done=False": {
+        "match": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
         ]
       },
       "done=True": {
@@ -417614,6 +417686,14 @@
           "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
         ]
       },
+      "done=False": {
+        "match": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ]
+      },
       "done=True": {
         "match": [
           "cloudedborn: secondpass done=True marked=12"
@@ -417648,6 +417728,14 @@
     "note": "NOT RUN (2026-12-18, built without a game run). Prefix of far-away-sv up to the far state gate. Off arm: farview on, farscene off (nothing cast). On arm: farscene on, then the tour: street at 11 h, park at 11 h and 16 h, gym, library, fishing pond, beach, each stop visited twice over Monday to Thursday. Lot ids from tools/harness/repros.json (street, park, gym) and docs/data/clouded-holders-matrix-integ-1205b.csv (library, pond, beach) [inferred: venue types are not in that record version]. No save in this repro (farsim-live-view-scene-save-sv has it).",
     "expect": "off: nothing cast; on: farview lines with settled=1 close=1, at least one scene cast and shown; sceneShownEarly 0, player 0, farsimLateOnScreen unchanged, live at most 4; census twice=0",
     "regexCases": {
+      "done=False": {
+        "match": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ]
+      },
       "done=True": {
         "match": [
           "cloudedborn: secondpass done=True marked=12"
@@ -418187,6 +418275,14 @@
     "note": "NOT RUN (2026-12-18). Same prefix as farsim-live-view-scene-sv, one park stop at 11 h, then waits for a live scene Sim and saves under a Repro-* name. The load half (look for an invisible Sim after the load) is not built: no agent command reads opacity; look by eye.",
     "expect": "the save flush line (farscene: flush) with saveShown or saveTaken; after the save live=0, lost 0, errors 0; census twice=0",
     "regexCases": {
+      "done=False": {
+        "match": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ]
+      },
       "done=True": {
         "match": [
           "cloudedborn: secondpass done=True marked=12"
@@ -419222,6 +419318,14 @@
     "note": "NOT RUN, [not compiled] (2026-12-18). Prefix of farsim-live-view-scene-sv up to the farview read-back, then farscene on and the table off (nothing placed), then farsceneact on (farscenepacks off) and the same two-visit tour: street, gym, library, fishing pond, park at 11 h and 16 h, beach. Row stops: fishing pond (fishing), gym (workout), library (reading, chess). Grill and picnic are read from the status line only (a park grill and a picnic group are not known on these lots); pool stop at 15 h on both visits: no fixed lot id, the lot is picked when the tour starts (visit pick:community:kpool, the community lot with a public pool with the lowest id; PR #3 question 3, Rodney 2026-12-18: the tester picks), and when the world has none the stop is left out (a livetour: skip line) and the pool row is read from the status line only; the swing (EA's ages since PR #3 question 2: child to elder) is read from the status line only; the ocean row is a stub. farscene casts only when a lot in view shows fewer than 2 NPC Sims.",
     "expect": "off: nothing placed; on: rows shown on their own fade test, fishing, workout, reading and chess each at least once over the two visits; farsimForgedPush 0, sceneShownEarly 0, player 0, farsimLateOnScreen unchanged; ln-bar never asked (farscenepacks off); census twice=0",
     "regexCases": {
+      "done=False": {
+        "match": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ]
+      },
       "done=True": {
         "match": [
           "cloudedborn: secondpass done=True marked=12"
@@ -420417,6 +420521,14 @@
       }
     ],
     "regexCases": {
+      "done=False": {
+        "match": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ]
+      },
       "done=True": {
         "match": [
           "cloudedborn: secondpass done=True marked=12"
@@ -420675,6 +420787,14 @@
         ],
         "noMatch": [
           "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ]
+      },
+      "done=False": {
+        "match": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
         ]
       },
       "done=True": {
@@ -421454,6 +421574,14 @@
         ],
         "noMatch": [
           "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ]
+      },
+      "done=False": {
+        "match": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
         ]
       },
       "done=True": {
@@ -428959,6 +429087,40 @@
     "note": "switch read back: visitor clear"
    },
    {
+     "cmd": "reflect_call",
+     "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+         "secondpass"
+       ]
+     },
+     "timeoutS": 60,
+     "until": {
+       "cmd": "reflect_call",
+       "args": {
+         "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+         "args": [
+           "secondpass"
+         ]
+       },
+       "all": [
+         {
+           "path": "",
+           "matches": "done=True"
+         }
+       ],
+       "everyS": 10,
+       "maxS": 1800,
+       "sameMaxS": 300,
+       "retryOn": {
+         "path": "",
+         "matches": "done=False",
+         "maxS": 1800
+       }
+     },
+     "note": "cvl-rerun1b-1229: the born second pass re-clouds 41 lots one by one and holds the job slot and the harness quiet for over 900 s; the in-play trigger (visitor clear) cannot start a round until it is done"
+   },
+   {
     "cmd": "set_speed",
     "args": {
      "speed": "pause"
@@ -429296,6 +429458,23 @@
    }
   ],
   "regexCases": {
+      "done=False": {
+        "match": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ]
+      },
+      "done=True": {
+        "match": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False",
+          "secondpass pending=True feed=0 running=0x0000000000000000 done=False"
+        ]
+      },
    "\"cloudedvisitorclear\":true": {
     "match": [
      "{\"unlisted\":{\"cloudedvisitorclear\":true}}"
@@ -429577,7 +429756,12 @@
        ],
        "everyS": 10,
        "maxS": 1800,
-       "sameMaxS": 300
+       "sameMaxS": 300,
+       "retryOn": {
+         "path": "",
+         "matches": "done=False",
+         "maxS": 1800
+       }
      },
      "note": "cvl-rerun1b-1229: the born second pass re-clouds 41 lots one by one and holds the job slot and the harness quiet for over 900 s; the in-play trigger (visitor clear) cannot start a round until it is done"
    },
@@ -429919,6 +430103,14 @@
    }
   ],
   "regexCases": {
+    "done=False": {
+      "match": [
+        "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+      ],
+      "noMatch": [
+        "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+      ]
+    },
     "done=True": {
       "match": [
         "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
@@ -430517,6 +430709,40 @@
     "note": "the camera must not be what holds the park"
    },
    {
+     "cmd": "reflect_call",
+     "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+         "secondpass"
+       ]
+     },
+     "timeoutS": 60,
+     "until": {
+       "cmd": "reflect_call",
+       "args": {
+         "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+         "args": [
+           "secondpass"
+         ]
+       },
+       "all": [
+         {
+           "path": "",
+           "matches": "done=True"
+         }
+       ],
+       "everyS": 10,
+       "maxS": 1800,
+       "sameMaxS": 300,
+       "retryOn": {
+         "path": "",
+         "matches": "done=False",
+         "maxS": 1800
+       }
+     },
+     "note": "cvl-rerun1b-1229: the born second pass re-clouds 41 lots one by one and holds the job slot and the harness quiet for over 900 s; the in-play trigger (visitor clear) cannot start a round until it is done"
+   },
+   {
     "cmd": "set_speed",
     "args": {
      "speed": "pause"
@@ -430826,6 +431052,23 @@
    }
   ],
   "regexCases": {
+      "done=False": {
+        "match": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ]
+      },
+      "done=True": {
+        "match": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False",
+          "secondpass pending=True feed=0 running=0x0000000000000000 done=False"
+        ]
+      },
    "\"cloudedvisitorclear\":true": {
     "match": [
      "{\"unlisted\":{\"cloudedvisitorclear\":true}}"
@@ -431125,6 +431368,40 @@
     },
     "mustMatch": "^true$",
     "note": "switch read back: visitor clear"
+   },
+   {
+     "cmd": "reflect_call",
+     "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+         "secondpass"
+       ]
+     },
+     "timeoutS": 60,
+     "until": {
+       "cmd": "reflect_call",
+       "args": {
+         "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+         "args": [
+           "secondpass"
+         ]
+       },
+       "all": [
+         {
+           "path": "",
+           "matches": "done=True"
+         }
+       ],
+       "everyS": 10,
+       "maxS": 1800,
+       "sameMaxS": 300,
+       "retryOn": {
+         "path": "",
+         "matches": "done=False",
+         "maxS": 1800
+       }
+     },
+     "note": "cvl-rerun1b-1229: the born second pass re-clouds 41 lots one by one and holds the job slot and the harness quiet for over 900 s; the in-play trigger (visitor clear) cannot start a round until it is done"
    },
    {
     "cmd": "set_speed",
@@ -431567,6 +431844,23 @@
    }
   ],
   "regexCases": {
+      "done=False": {
+        "match": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ]
+      },
+      "done=True": {
+        "match": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False",
+          "secondpass pending=True feed=0 running=0x0000000000000000 done=False"
+        ]
+      },
    "\"cloudedvisitorclear\":true": {
     "match": [
      "{\"unlisted\":{\"cloudedvisitorclear\":true}}"
