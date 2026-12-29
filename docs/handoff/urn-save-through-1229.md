@@ -40,3 +40,15 @@ Left to do:
 2. Managed tests: three saves in a row give one notice; copy then no copy gives a second; move text says no copy was made; no room returns 11 with `sSgKeepOld`; op 28 only for a failed copy. Each must fail on 17493b023. Fake `CloudedIc` stubs must answer ops 27/28. Harnesses that lift `SgKeepWrite` need `SgSayUrn`, `SgUrnOp`, the two dictionaries. `SbRun`/urn tests: tools/selftest/saveaudit/run.ts ~394-545; saveguard/SaveGuardTest.cs.
 3. Run saveguard, saveaudit, savecomplete, native selftest; compile ts3fixes and native (Steam, EA).
 4. PLAN.md line, docs/index.md line, fix-ledger row, builds.json if needed.
+
+## Stopped 2026-12-29 (context limit)
+Done: ts3fixes compiles for Steam (0 unresolved refs; before the one-line fix below). `saveguard` passes with the new urn cases (16 of them fail on 17493b023 sources). Fix: once `.backup` was kept, a later failed copy of that name no longer says no copy exists (72f8ba348).
+Written, NOT compiled or run: native ops 27/28 test in `clouded-test.h` (before the op 24 block).
+
+Left:
+1. Native build for Steam with the selftest (`native/ts3native/build.cmd`; the earlier run was stopped during the selftest, its log had no error), then retail and EA.
+2. Recompile ts3fixes Steam and EA (`TS3_REF_DIR=game-copy/assemblies-ea169`).
+3. Run saveaudit and savecomplete; check each mutant line near the changes matches exactly once; check ops 27/28 are free in `save-join-1228` and `save-lock-retry-1229`.
+4. PLAN.md line, docs/index.md line, fix-ledger row, builds.json if needed.
+
+Open point: on a town move where the copy cannot be armed (arm 0), op 28 does not run (no failed copy), so `.backup` holds the urn only until the next save; the notice says to copy it.

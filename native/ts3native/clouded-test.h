@@ -2664,6 +2664,32 @@ static void TestClouded() {
                             make(longName), g_swKeepDst[0] = 0;
                             assert(SwKeepNow(root, true) == -1 && holds(ksrc) && !g_swKeepDst[0]), RemoveTree(ksrc);
                         }
+                        {   // ops 27/28: room before a write without a grave urn, then .backup kept; temporary folders only
+                            wchar_t root[MAX_PATH], src[MAX_PATH], w[MAX_PATH], bak[MAX_PATH], bw[MAX_PATH], was[MAX_PATH], pat[MAX_PATH];
+                            _snwprintf_s(root, MAX_PATH, _TRUNCATE, L"%sts3native\\lw\\clouded\\", tmp);
+                            _snwprintf_s(src, MAX_PATH, _TRUNCATE, L"%s\\urn.sims3", sd), _snwprintf_s(w, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", src);
+                            _snwprintf_s(bak, MAX_PATH, _TRUNCATE, L"%s.backup", src), _snwprintf_s(bw, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", bak);
+                            _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s.keep-*", src);
+                            auto there = [](const wchar_t* p) { return GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES; };
+                            auto kept = [&] { WIN32_FIND_DATAW d; HANDLE h = FindFirstFileW(pat, &d); if (h == INVALID_HANDLE_VALUE) return false; FindClose(h); return true; };
+                            auto op = [&](int n) { wcscpy_s(g_swKeepName, L"urn.sims3"); return ClCarryImpl(n, 0); };
+                            assert(CreateDirectoryW(src, NULL) && ClWriteAll(w, "old save", 8));
+                            wcscpy_s(was, g_clRoot), wcscpy_s(g_clRoot, root);
+                            g_swFreeTest = 0, assert(op(27) == 2);                       // no room
+                            g_swFreeTest = ~0ull - 1, assert(op(27) == 1);               // room
+                            assert(op(28) == 0 && !kept());                              // no .backup
+                            assert(op(27) == 1 && CreateDirectoryW(bak, NULL) && ClWriteAll(bw, "stale", 5) && op(28) == 0 && there(bw) && !kept());
+                            assert(CopyFileW(w, bw, FALSE) && op(28) == 0 && !kept());   // no op 27 since the last op 28
+                            assert(op(27) == 1);
+                            HANDLE lk = CreateFileW(bw, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+                            assert(lk != INVALID_HANDLE_VALUE && op(28) == -1 && there(bw) && !kept());   // the rename fails: only said
+                            CloseHandle(lk);
+                            assert(op(27) == 1 && op(28) == 1 && !there(bak) && kept() && there(w));       // kept, the save untouched
+                            RemoveTree(src);
+                            assert(op(27) == 1 && op(28) == 0);                          // no save of the name: as before
+                            g_swFreeTest = ~0ull;
+                            wcscpy_s(g_clRoot, was);
+                        }
                         {   // op 24, the lost-save note: two names, read back after, delete; the folder missing, the file locked or too big
                             wchar_t user[MAX_PATH], root[MAX_PATH], dir[MAX_PATH], note[MAX_PATH];
                             _snwprintf_s(user, MAX_PATH, _TRUNCATE, L"%slost", tmp), _snwprintf_s(root, MAX_PATH, _TRUNCATE, L"%s\\ts3native\\lw\\clouded\\", user);
