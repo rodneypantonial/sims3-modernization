@@ -125,3 +125,9 @@ Follow-up of a rule review. A skipped Sim is remembered (with `sendHome`). `QsrS
 
 ### Static review
 Read the diff: the guard only acts with a non-empty list, which only a skip fills; the replay cannot skip again (`sQsrPlacing`); no own-class local in `QsrSaveHook`. Mutants in `tools/selftest/hhaudit/run.ts`.
+
+## Hook install lines (2026-12-30)
+
+A run with no `quitsimreset: state=` line could not tell "no Sim was reset" from "hook not installed". The first world event now logs one line per hook (`Sim.AttemptToPutInSafeLocation`, `LoadSaveManager.SaveGame`, `LoadSaveManager.SaveTravel`): `quitsimreset: hook <method> installed`, or `NOT installed: <Patch reason>`. Queue `quit-reload-join-1229-saveguard-ea` requires all three and forbids `why=noguard`.
+No harness step forces a Sim reset in quit state 5: `quit_game reset_sim` swaps only state 6 (`HarnessHandlers.cs`). The `state=5` lines of the join-world jobs come from EA's own main-menu quit.
+`docs/data/swap-stack-audit.csv`: the two save hooks are listed as "no path to a yield"; the placement runs through a delegate the call graph cannot follow, so that they do not yield is [inferred].

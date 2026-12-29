@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay;
 using Sims3.Gameplay.Actors;
@@ -34,6 +35,7 @@ namespace Ts3Fixes
             if (!sQsrHooked)
             {
                 sQsrHooked = true;
+                QsrInstall("Sim.AttemptToPutInSafeLocation", sStubs.Contains(typeof(Sim).GetMethod("AttemptToPutInSafeLocation")));
                 World.OnWorldQuitEventHandler += QsrWorldEvent;
                 World.OnWorldLoadFinishedEventHandler += QsrWorldEvent;
                 World.OnEnterNotInWorldEventHandler += QsrWorldEvent;  // after the teardown: totals on a quit with no next load
@@ -42,7 +44,10 @@ namespace Ts3Fixes
                 World.OnEnterNotInWorldEventHandler += QsrForgetEvent;
                 // every save passes one of EA's two static calls (CloudedBorn.cs hooks the same pair); no guard, no skip
                 sQsrGuarded = Patch(typeof(LoadSaveManager), "SaveGame", new Type[] { typeof(LoadSaveFileInfo), typeof(bool) }, typeof(QsrSaveHook), "SaveGameHook", "SaveGameOrig");
-                sQsrGuarded &= Patch(typeof(LoadSaveManager), "SaveTravel", Type.EmptyTypes, typeof(QsrSaveHook), "SaveTravelHook", "SaveTravelOrig");
+                QsrInstall("LoadSaveManager.SaveGame", sQsrGuarded);
+                bool travel = Patch(typeof(LoadSaveManager), "SaveTravel", Type.EmptyTypes, typeof(QsrSaveHook), "SaveTravelHook", "SaveTravelOrig");
+                QsrInstall("LoadSaveManager.SaveTravel", travel);
+                sQsrGuarded &= travel;
             }
             Patch(typeof(Service), "GetPositionNearLotCorners", typeof(HrCornersHook), "CornersHook", "CornersOrig");
             Patch(typeof(Service), "CreateSim", typeof(HrCreateHook), "CreateHook", "CreateOrig");
@@ -149,8 +154,17 @@ namespace Ts3Fixes
             DiagLine("quitsimreset: state=" + sQsrState + " sims=" + sQsrSims + " skipped=" + sQsrSkipped + " ms=" + sQsrMs + tail
                 + (sQsrSkipped == 0 ? " why=" + sQsrWhy : ""));  // why the last Sim kept EA's reset
         }
+        // Kept until the first world event: a run without any "state=" line must still say whether the hooks went in.
+        static readonly List<string> sQsrInstall = new List<string>();
+        static void QsrInstall(string method, bool ok)
+        {
+            List<object> log = AppliedLog();  // a refused Patch leaves its reason as the last entry
+            sQsrInstall.Add("quitsimreset: hook " + method + (ok ? " installed" : " NOT installed: " + (log.Count > 0 ? log[log.Count - 1] : "no reason logged")));
+        }
         static void QsrWorldEvent(object sender, EventArgs e)
         {
+            try { while (sQsrInstall.Count > 0 && DiagLine(sQsrInstall[0])) sQsrInstall.RemoveAt(0); }
+            catch (Exception) { }
             try { QsrFlush(); }
             catch (Exception) { }
         }
