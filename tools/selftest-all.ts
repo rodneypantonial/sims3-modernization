@@ -289,6 +289,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/ageupabort/run.ts': CSC,
   'tools/selftest/cloudedcensus/run.ts': CSC,
   'tools/selftest/bornensure/run.ts': CSC,
+  'tools/selftest/bornreview/run.ts': CSC,
   'tools/selftest/belongings/run.ts': CSC,
   'tools/selftest/cloudedalarmcarry/run.ts': CSC,
   'tools/selftest/cloudedcarry/run.ts': CSC,
