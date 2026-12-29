@@ -140,6 +140,8 @@ static const DWORD CL_PROXY_KINDS = 0x000001C0u, CL_PROXY_WSTART = 0x0000FE00u, 
 static const DWORD CL_PAGED = 0x00800000u, CL_VTYPE = 0xFF000000u;  // §55; CL_PAGED: re-cloud page row (§75); CL_VTYPE: docs/370 §60 B3 stored venue type (managed reads it back)
 static const DWORD CL_EXT_UNIT = 0x0000000Fu, CL_EXT_CWT = 0x10, CL_EXT_PICK = 0x20, CL_EXT_NOTEMPTY = 0x40, CL_EXT_CESPAWNER = 0x80,
                    CL_EXT_COST = 0x7FFFFF00u, CL_EXT_ADVKEYS = 0x80000000u;  // §55 ext word: §44 unit, §47 lever 3c, §70.4 adventure keys
+// bits 23-30 of a row without CL_EXT_CWT: ts3fixes' script-less count (born-lists-restart-1230); all a deferred row keeps
+static DWORD ClExtDeferred(DWORD ext) { return (ext & CL_EXT_CWT) ? 0 : ext & 0x7F800000u; }
 static const DWORD CL_FOREIGN = 1, CL_VACANT = 2, CL_REFILL = 4, CL_WBDATA = 8;  // row flags: objects of another source; vacant home; refill from the current file; the mark load ran EA's world-builder step with data (docs/370 §27: page-in replays it)
 static const DWORD CL_NATIVE_ONLY = CL_FOREIGN | CL_REFILL;  // set by native only; every other bit is ts3fixes' own row data, stored as given (docs/370 §47: descendant pick record, cause-effect spawner)
 // CL_PAGED (bit 23): re-clouded (docs/370 §21): the source is the page file <guid dir>page.<id>.<gen>.pkg, not the world file;
@@ -2085,7 +2087,7 @@ static DWORD __fastcall ClThunk(ClP lot, ClP, DWORD ctx, DWORD table, DWORD set,
         }
         g_clSet[g_clSetN] = g_clDefList[ClFind(g_clDefList, g_clDefListN, id)];
         ClLot& d = g_clSet[g_clSetN++];
-        d.flags &= CL_VACANT, d.defer = CL_SLDEF, d.ext = 0, d.gen = 0, g_clDefN++, g_clGen++;  // N1 index: a deferred row is a set change too; no keep / proxy / page / refill path: the save's own lot
+        d.flags &= CL_VACANT, d.defer = CL_SLDEF, d.ext = ClExtDeferred(d.ext), d.gen = 0, g_clDefN++, g_clGen++;  // N1 index: a deferred row is a set change too; no keep / proxy / page / refill path: the save's own lot
         ClLqPub(g_clSet, g_clSetN);  // ts3native_lot_clouded answers 1 for it from here
         InterlockedIncrement(&ts3native_clouded.skipped);
         if (flag) *flag = 0;
@@ -4795,7 +4797,7 @@ static int ClCarryStage(ClU64 id, ClU64 t0) {
     const int k = ClFind(g_clDefList, g_clDefListN, id), s = ClFind(g_clSet, g_clSetN, id);
     if (k < 0 || s < 0 || !(g_clSet[s].defer & CL_SLDEF)) return -4;
     g_clStage[g_clStageN] = g_clDefList[k];
-    g_clStage[g_clStageN].defer = 0, g_clStage[g_clStageN].ext = 0, g_clStage[g_clStageN].gen = 0, g_clStage[g_clStageN].seal = 0, g_clStage[g_clStageN].t0 = ClCarryRowT0(true, t0);
+    g_clStage[g_clStageN].defer = 0, g_clStage[g_clStageN].ext = ClExtDeferred(g_clDefList[k].ext), g_clStage[g_clStageN].gen = 0, g_clStage[g_clStageN].seal = 0, g_clStage[g_clStageN].t0 = ClCarryRowT0(true, t0);
     return ++g_clStageN;
 }
 // save-load defer ICs: op 0 begin staging (source of lot id), 1 add row, 4 add a vacant-home row, 2 drop the staging, 3 arm (lo 1) / disarm the deferral,

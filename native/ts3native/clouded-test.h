@@ -3694,6 +3694,18 @@ static void TestClouded() {
         wcscpy_s(g_clRoot, root0), strcpy_s(g_clWorld, world0);
         g_clGuid = guid0, g_clTicks = ticks0, g_clLive = live0, g_clDrWorld = dr0, g_clSetN = set0, g_clDefN = def0;
     }
+    {  // born-lists-restart-1230: a deferred row keeps only the script-less count, and nothing of a lever 3c cost
+        // mutant: ["deferred row drops the count","ext & 0x7F800000u; }","0; }"]
+        // mutant: ["deferred row keeps cost bits as a count","(ext & CL_EXT_CWT) ? 0 : ","false ? 0 : "]
+        // mutant: ["carried row drops the count",".ext = ClExtDeferred(g_clDefList[k].ext),",".ext = 0,"]
+        assert(ClExtDeferred(0x81800121u) == 0x01800000u && ClExtDeferred(0x01800010u) == 0 && ClExtDeferred(0) == 0);
+        const ClLot s0 = g_clSet[0], d0 = g_clDefList[0];
+        const int sn = g_clSetN, dn = g_clDefListN, st = g_clStageN;
+        g_clSet[0] = g_clDefList[0] = ClLot{}, g_clSet[0].id = g_clDefList[0].id = 0x1230, g_clSet[0].defer = CL_SLDEF;
+        g_clDefList[0].ext = 0x81800121u, g_clSetN = g_clDefListN = 1, g_clStageN = 0;
+        assert(ClCarryStage(0x1230, 0) == 1 && g_clStage[0].ext == 0x01800000u);
+        g_clSet[0] = s0, g_clDefList[0] = d0, g_clSetN = sn, g_clDefListN = dn, g_clStageN = st;
+    }
     {  // §78.2 PagedExt: only a page row of the live set takes an ext word (houseboat unit through re-cloud)
         const ClLot keep0 = g_clSet[0], keep1 = g_clSet[1];
         g_clSet[1].flags |= CL_PAGED, g_clSet[1].ext = 0;
