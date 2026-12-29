@@ -68,7 +68,7 @@ static DWORD ClSlUnhideAll() {  // restored count
         const ClSlHid& h = g_clSlHid[i];
         const DWORD now = g_clSlHidGet(h.lo, h.hi);
         if (!(now & CL_HID_MODEL)) continue;  // gone, or unhidden since
-        g_clSlHidSet(h.lo, h.hi, now & ~CL_HID_MODEL);  // bits a script set meanwhile stay; its own Model hide is undone
+        g_clSlHidSet(h.lo, h.hi, now & ~CL_HID_MODEL);  // bits a script set meanwhile stay; its own Model hide is undone too: accepted, one bit cannot tell whose it is and a visible lot matters more
         InterlockedIncrement(&ts3native_counters.spUnhidden);
         n++;
     }
@@ -132,6 +132,10 @@ static void ClSlFrameNote() {
 }
 static void (*g_clSlTeardown)(ClLayerState&) = ClLayerTeardown;  // of a drop; the selftest swaps it
 // drop without writing to the lot: it left the world tree between slices (Edit Town), or the quit cancel was refused
+// Mid-session: no EndRun (it binds to the lot). The teardown restores the context vtables and destroys ctx / set / reader;
+// ScriptCore's mObjectGroupReader / sTaskStates stay until the next BeginLoadObjects overwrites them, no post loads (docs/51).
+// The row stays (CL_PI_LOTGONE). A lot back under this id counts as the same lot; one that stays gone ends the row at the
+// next ask (-5), so its old page is never loaded into a later lot.
 static void ClSlDrop(const char* why) {
     ClSlLoad& L = g_clSlL;
     ClSlLeaveSlice();  // only when a slice holds lot+0xD0, entered while the lot was there
@@ -143,7 +147,7 @@ static void ClSlDrop(const char* why) {
     } __except (ClFault(GetExceptionInformation())) {
     }
     g_clSlHidN = 0, g_clInPageIn = 0;
-    L.on = false, L.rc = -25, L.rcReady = !L.quit;
+    L.on = false, L.rc = CL_PI_LOTGONE, L.rcReady = !L.quit;
     Log("sliced-pagein: dropped lot=0x%016I64X why=%s (lot not touched)", L.id, why);
 }
 static void ClSlFinish(bool fault) {  // main fiber: the fiber ended (or faulted); post, teardown, end as the one-call page-in
@@ -203,7 +207,7 @@ static bool ClSlSlice(DWORD budgetUs) {
     if (g_clSlc.inSlice || GetCurrentThreadId() != g_clSlc.tid || GetCurrentFiber() != g_clSlc.main) return false;
     const LONGLONG t = ClQpc();
     if (L.quit) return ClSlDrop("quit pending"), true;
-    if (ClFindLotWalk(L.id) != L.ls.lot) return ClSlDrop("lot left the world tree"), true;
+    if (ClFindLot(L.id) != L.ls.lot) return ClSlDrop("lot left the world tree"), true;
     ClSlEnterSlice();
     bool done = false, fault = false;
     __try {

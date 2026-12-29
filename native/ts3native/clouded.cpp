@@ -2426,6 +2426,12 @@ static const char* ClPageFile(ClU64 id, DWORD gen, DWORD seal, wchar_t* page) {
     return bad && (hb || pb) ? CL_COPY_BUSY : bad;  // locked and no copy used: not damaged, not missing
 }
 // 0 = the lot holds the source's objects; -1..-8 refused (nothing loaded); -20 / -21 the load ran and did not give them.
+// Every page-in code (page-out's -20..-29 are another set): -1 not live / no row, -2 busy, -3 no world or save being written,
+// -4 source or page not readable, -5 lot not found (the row ends), -6 / -7 / -8 / -13 not ready, ask again, -20 load failed,
+// -21 count differs, -24 saved script unbound, -30 CL_PI_LOTGONE: the lot left the world mid-load (row and page kept, no
+// mark; a later ask that finds no lot gets -5), -50 another lot in flight (PageInSlice), -99 fault. ts3fixes adds -22, -23.
+// Readers: ClRowEnds / ClDoneImpl / ClExportRc here; CloudedBorn.CbPageIn, CloudedSliced, CloudedSaveGuard (SgRepairEnd,
+// SgPageInEnd, SgLoaded), CloudedSaveGuardCore (Partial, RepairRetry, the reason text).
 // The source: the world file of the set, or for a CL_PAGED row its page file (docs/370 §75), checked by its header instead of
 // the world file's size and time.
 static int ClPageInImpl(ClU64 id);
@@ -2718,7 +2724,8 @@ static int ClFault(const EXCEPTION_POINTERS* x) {
 // -7: stays born, flagged foreign. ClRowEnds says which other end takes it out of the set.
 // Does the row end with this result? Only for a page-in that is in (0, or -21 with objects: the check decides) and a lot that is gone.
 // -20 / -99 with objects on the lot is a partial load: the row stays, else ClPrunePages drops the page that still holds the rest.
-static bool ClRowEnds(int rc, int objects) { return rc == 0 || objects < 0 || (rc == -21 && objects > 0); }
+static const int CL_PI_LOTGONE = -30;
+static bool ClRowEnds(int rc, int objects) { return rc != CL_PI_LOTGONE && (rc == 0 || objects < 0 || (rc == -21 && objects > 0)); }
 static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
     if (ClSlInFlight() == id) {  // its slices are not through: the row and the busy mark stay
         Log("clouded: ERROR done refused lot=0x%016I64X rc=%d: it still loads in slices", id, rc);
@@ -2745,7 +2752,7 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
     // lot-source-keep-1227: these come before the source is read and never mark: -1 (clouding not live), -2 / -8 (busy, not ready),
     // -3 (save being written, no world), -5 (lot not found), -13 (load gates not ready). -7 does too, but the lot then holds
     // objects of another source: marked. -21 with objects is in (ts3fixes' short check decides)
-    if (rc != 0 && rc != -1 && rc != -2 && rc != -3 && rc != -5 && rc != -8 && rc != -13 && !(rc == -21 && now > 0)) ClBadSet(id, true);
+    if (rc != 0 && rc != -1 && rc != -2 && rc != -3 && rc != -5 && rc != -8 && rc != -13 && rc != CL_PI_LOTGONE && !(rc == -21 && now > 0)) ClBadSet(id, true);
     const bool refill = (g_clSet[k].flags & CL_REFILL) != 0;
     // in from its own page, not from a save's content: a whole verdict on this load is proof, so it may clear an earlier mark
     // mutant: ["an older page clears the damaged mark", "!refill && g_clOlderIn != id) ClBadProve(id);", "!refill) ClBadProve(id);"]

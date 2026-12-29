@@ -12,3 +12,11 @@ Left:
 - A quit drop that happens after the quit still restores the old script context vtable word (ClLayerTeardown).
 
 Needs a game run: a sliced page-in with the lot check on (slice times; the walk is once per slice).
+
+## Review fixes (2026-12-29)
+- Sliced drop rc is now -30 (CL_PI_LOTGONE): no damage mark, row and page kept; a later ask that finds no lot gets -5 and ends the row, so an old page never goes into a later lot. A lot back under the same id counts as the same lot. Codes and readers: comment above ClPageInPrep's helpers in clouded.cpp. RepairRetry takes -30.
+- Per-slice lot check uses the ClFindLot memo (plain reads, walks on a mismatch).
+- Tests added: Done after the drop (clouded-test.h), quit refused inside a slice (clouded-sliced-test.h pass 2). Neither run against the unfixed code.
+- Not done: record-skip test still asserts g_clStageN only (needs commit true: pending file plus nhd in a fake world folder, then g_clPendRes == 1); 6c.
+- Expected conflicts: CloudedSaveGuardCore.cs RepairRetry line (managed-save-review); clouded.cpp ClRowEnds / ClDoneImpl mark line (native-stale-review).
+- Needs a game run: sliced page-in slice times; leave the world or Edit Town mid-load.

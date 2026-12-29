@@ -406,7 +406,7 @@ namespace Ts3Fixes
             return household || urnsHeld ? kRepairKeep : exemptSim ? kRepairWait : kRepairGo;
         }
         // temporary refusals (busy, not ready, no world, lot not found, a -7 wait, package not opened): the one try is not used up
-        public static bool RepairRetry(int rc) { return rc == -2 || rc == -3 || (rc <= -5 && rc >= -8) || rc == -13; }
+        public static bool RepairRetry(int rc) { return rc == -2 || rc == -3 || (rc <= -5 && rc >= -8) || rc == -13 || rc == -30; }
         public const string kRepairTwice = " Some objects may appear twice: check this lot and the lots you changed since.";
         public static string RepairedNotice(string lots) { return "A damaged lot was restored from an older copy: " + lots + ". Recent changes on it may be missing, and things sold, destroyed or taken from it since may be back, some of them twice. The damaged copy is kept."; }
         public static string RepairedShortNotice(string lots) { return "A damaged lot was restored from an older copy, but not everything on it: " + lots + ". Check the lot: things sold, destroyed or taken from it since may also be back, some of them twice. The damaged copy is kept."; }
