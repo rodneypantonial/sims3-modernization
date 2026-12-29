@@ -928,6 +928,7 @@ namespace Ts3Fixes
                         else CbPageIn(id, "savecomplete");   // last-try rules (CbClearEnsure)
                         if (CbIndex(id) < 0 && ScOn() && !paged.Contains(id)) paged.Add(id);
                     }
+                    catch (Sims3.SimIFace.ResetException) { throw; }
                     catch (Exception x) { failed = true; ShortcutLog("save-guard: retry lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
                     if (failed || sCbFails.TryGetValue(id, out now) && now > was) { if (id != sSpiFlight) sSgTried[id] = true; }
                     else if (CbIndex(id) >= 0 && id != sSpiFlight) SgWaited(id);
@@ -958,6 +959,7 @@ namespace Ts3Fixes
                     if (inNow && ScOn() && !paged.Contains(id)) paged.Add(id);
                     ShortcutLog("save-guard: last try beside lot=0x" + id.ToString("X16") + " in=" + (inNow ? 1 : 0));
                 }
+                catch (Sims3.SimIFace.ResetException) { throw; }
                 catch (Exception x) { ShortcutLog("save-guard: last try lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
                 finally { sSgLastTry = 0; }
             }

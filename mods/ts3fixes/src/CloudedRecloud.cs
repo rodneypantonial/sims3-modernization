@@ -2925,11 +2925,12 @@ namespace Ts3Fixes
                 RcLot r;
                 if (!sRcLots.TryGetValue(id, out r)) { DiagLine("recloud save skip lot=0x" + id.ToString("X16") + " (paged in meanwhile)"); continue; }
                 try { RcSaveIn s = RcSaveLoad(id, r); if (s != null) ins.Add(s); }
+                catch (Sims3.SimIFace.ResetException) { throw; }
                 catch (Exception x) { RcSaveThrew(id, x); }
             }
-            try { RcSaveWait(ins); } catch (Exception x) { DiagLine("recloud save wait threw " + x.GetType().Name + ": " + x.Message); }
+            try { RcSaveWait(ins); } catch (Sims3.SimIFace.ResetException) { throw; } catch (Exception x) { DiagLine("recloud save wait threw " + x.GetType().Name + ": " + x.Message); }
             foreach (RcSaveIn s in ins)
-                try { RcSaveFinish(s); } catch (Exception x) { RcSaveThrew(s.Id, x); }
+                try { RcSaveFinish(s); } catch (Sims3.SimIFace.ResetException) { throw; } catch (Exception x) { RcSaveThrew(s.Id, x); }
         }
         static void RcSaveThrew(ulong id, Exception x) { DiagLine("recloud save page-in lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name + ": " + x.Message); }
 
@@ -2966,7 +2967,7 @@ namespace Ts3Fixes
                     if (vis < nat) unready++;   // log: finished with objects that have not started (the cap)
                 }
                 if (wait == 0 || frames >= cap) break;
-                try { SaveSleep(0); } catch (Exception) { break; } // not in a task: check what is there
+                try { SaveSleep(0); } catch (Sims3.SimIFace.ResetException) { throw; } catch (Exception) { break; } // not in a task: check what is there
             }
             sRcSaveWaited += frames;
             if (lots > 0 || frames > 0) DiagLine("recloud save wait lots=" + lots + " frames=" + frames + " ms=" + ((CbNowUs() - t0) / 1000.0).ToString("F1") + " unready=" + unready + " save-frames=" + sRcSaveWaited);
