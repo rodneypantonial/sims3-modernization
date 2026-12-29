@@ -55,3 +55,11 @@ Hang, cause in the test code only (selftest.cpp), not yet fixed:
 - Open: which wait the pinned run sits in is not named yet. TestFallback after its last printf has no `while`, so look at its WaitReady / Cancel calls with stderr markers. Repro script: %TEMP%\nsr-hang-1229\go.ps1 (needs out-hang\selftest.exe).
 - Full build.cmd not run on this commit.
 - Untracked, safe to delete: native/ts3native/nsr-nt.cmd, nsr-st.cmd, out-hang/.
+
+## Selftest hang answered (2026-12-29, third agent)
+- Not a hang, not shipped code. Pinned + 4 busy loops: the fake FbSlowSearch ran 1000 nodes with Sleep(0), about 10 nodes/s on the shared core, so one job takes about 100 s [verified: g_fbNodes sampled from the running process rose to 1000 and the run went on]. Waiter: `WaitReady(kH1)` after the `k.fbjcMode = 0` `assert(Foreign(kH1))` in the 4c block (main thread stack, out-hang map). The earlier "2 of 2 hangs" were a 60 s no-output criterion.
+- Latent test races (g_icLockTaken cleared by FakeIc; transient A_RUNNING) latched; waits fail by name after 60 s. Spin loops (SwitchToThread / YieldProcessor) not converted.
+- Pinned runs need `CI=1` (TIMING_ASSERT off) and expose load-only test assumptions one at a time; fixed: TpRun 20 s guard per pass, held-job waits (selftest.cpp case 1, h2ic case 1), rfbMax reset, kH2 not-started check (kH1 is J_DONE before the worker goes A_IDLE; P4Shadow runs between, by design).
+- Script: %TEMP%\nsr-hang-1229\go3.ps1 (3 pinned runs, stops at first failure; build first with native/ts3native/nsr-st.cmd into out-hang/).
+- Open: 3 of 3 pinned PASS (see below); full build.cmd + full selftest on the final commit with own TEMP; run the played.cpp `// mutant:` lines; rerun alone the load-sensitive ones (gcmark-test.h:472, p5fault-test.h:130, pagein-threads C5); delete nsr-nt.cmd, nsr-st.cmd, out-hang/ in native/ts3native (.merge_file_* at repo root are not from this task).
+- Shipped lines changed since 6ce55bf7b9 by this agent: none (tests only). 54258b52c9 (previous agent) still needs the delta review.

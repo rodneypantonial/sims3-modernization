@@ -454,7 +454,7 @@ static void __fastcall FakePass(void* self, void*, float dt) {
             assert(Start(kH2));
             WAIT_WHILE(JobFor(kH1)->state != J_DONE, 1);  // waits only for the running job: allowed
             Sleep(40);
-            assert(JobFor(kH2)->state != J_DONE && g_async.state != A_RUNNING);
+            assert(JobFor(kH2)->state != J_DONE && !(g_async.state == A_RUNNING && g_async.handle == kH2));  // kH1 is J_DONE before the worker goes idle
             break;
         case 3: {  // a sim wait for a held job drops the window first and completes (no 250 ms watchdog)
             assert(Start(kH1));
