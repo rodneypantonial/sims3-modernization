@@ -66,6 +66,7 @@ namespace Ts3Fixes
         static ulong VcHhId(SimDescription d) { return d.Household == null ? 0 : d.Household.HouseholdId; }
         static string VcPutSkip(Sim s, Lot target)
         {
+            foreach (ScnRec r in sScnL) if (r.S == s) return "never-taken:far-scene-cast";   // a scene cast moved off its scene is clouded again by FarScene before visitor clear
             int why = VcWhyNow(s, target);   // first: the lines below give the Sim a bed and a relationship
             if (why != Core.kMay && why != Core.kSeen) return "never-taken:" + Core.Name(why);
             Lot home = s.LotHome;
