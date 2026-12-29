@@ -1295,7 +1295,8 @@ export function expectedFail(j: { expectFail?: boolean; expectFailSeen?: string 
   if (row.pass) { row.verdict.push('FAIL: expectFail job passed (the repro does not separate this arm)'); row.pass = false; return; }
   const old = [...row.verdict.filter(isFail), ...(row.error ? [`error: ${row.error}`] : []), ...(row.selfCheckFail ? [`self-check: ${row.selfCheckFail}`] : [])];
   // expectFailSeen: the control's FAIL counts only when the proof line was seen; its logRequire miss means the arms never competed = HOLLOW
-  if (j.expectFailSeen && old.some(v => v.includes(`log /${j.expectFailSeen}/ `))) { row.verdict.push(`FAIL: HOLLOW control: expectFail needs log /${j.expectFailSeen}/ and it was not seen (the old bug never showed, the fixed arm proves nothing)`); row.pass = false; return; }
+  // only the logRequire miss ("(want >= "): the same regex may sit in logForbid, whose FAIL line proves the bug showed
+  if (j.expectFailSeen && old.some(v => v.split(`log /${j.expectFailSeen}/ `).slice(1).some(t => /^\d+ lines \(want >= /.test(t)))) { row.verdict.push(`FAIL: HOLLOW control: expectFail needs log /${j.expectFailSeen}/ and it was not seen (the old bug never showed, the fixed arm proves nothing)`); row.pass = false; return; }
   // mutant: ["a HOLLOW-only row fails as expected", "if (!old.length && row.verdict.some(l => /^HOLLOW: /.test(l))) return;", ""]
   if (!old.length && row.verdict.some(l => /^HOLLOW: /.test(l))) return; // nothing failed, nothing proven (eventsLine): stays not passed
   row.verdict = [`PASS: failed as expected (expectFail): ${(old[0] ?? '').slice(0, 160)}`, ...row.verdict.filter(v => !isFail(v)), ...old.map(v => `(failed as expected) ${v}`)];
@@ -3467,6 +3468,7 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     const h1 = rs(['FAIL: x', 'FAIL: log rules: log /a b/ 0 lines (want >= 1)']); expectedFail(seen, h1); assert.ok(!h1.pass && h1.verdict.some(v => /HOLLOW control/.test(v)), 'proof line unseen = HOLLOW, not expected-fail');
     const h2 = rs(['FAIL: x', 'FAIL: log rules: log /other/ 0 lines (want >= 1)']); expectedFail(seen, h2); assert.ok(h2.pass, 'another rule missing: still expected-fail');
     const h3 = rs(['FAIL: x']); expectedFail(seen, h3); assert.ok(h3.pass, 'proof line seen: expected-fail');
+    const h4 = rs(['FAIL: forbidden log lines: log /a b/ 2 lines (want <= 0)']); expectedFail(seen, h4); assert.ok(h4.pass, 'same regex in logForbid: the proof line was seen');
     const r4 = f(); expectedFail({}, r4); assert.ok(!r4.pass, 'no key: untouched');
     // hollow run (hollowWhy / eventsLine): a logRequire miss of a run that reported its own non-event reads HOLLOW, a real miss FAIL
     const miss = ['log /^ts3fixes: x done/ 0 lines (want >= 1)'], hr = 'FAIL: hollow repro: no Sim left the lot; go_here until [] not met in 60 s';
