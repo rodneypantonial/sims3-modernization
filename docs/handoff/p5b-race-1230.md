@@ -31,3 +31,15 @@ Fix: TestP5b sets all of it (p5b-test.h).
 Shortcut used (not committed): in `main`, `if (!strcmp(argv[1], "--p5b")) return TestP5b(), 0;` plus an unhandled-exception filter with dbghelp
 (`/DELAYLOAD:dbghelp.dll`, else the heapcall test's "dbghelp not loaded" assert fails). Scratch files `native/ts3native/p5b-race-1230-*` and
 `out-p5b*` in the worktree are untracked.
+
+## P5c job hang at p5c-test.h:195 under load: NOT settled
+- Watchdog now prints worker step, two EIP samples, worker and sim CPU time, reports every 5 s, fails at 60 s, logs a
+  late finish. Symbolize EIPs with `selftest.map` (build with `/MAP`). Worker steps: 1 lock, 2 PlanLockedHook, 10-13 the
+  P5c clone run (11 = door ask), 3 tail, 4 done.
+- [verified] Mutant (job 7005 never set J_DONE): 12 reports, assert at 60 s (worker step 4, window 0).
+- Load runs (6 below-normal loaders, test below normal, 8 CPUs, other work on the PC): 25 finished, 19 pass, 0 watchdog
+  hits, no job over 5 s. 3 failures at the FreeLock TIMING_ASSERT (now prints its numbers), 3 at p5fault-test.h:120 (twice)
+  and :130 (2 s escalation checks, plain asserts).
+- [inferred] Old failure state (job running, window 1, owner 0, waiters 0) = worker inside the clone run; the P5c fake plan
+  has no wait there, so CPU starvation is likely. No printed CPU time from a real hit yet.
+- Next hit decides: step 11 with near-zero CPU gain and unchanged EIP = waiting (race); CPU growing or late finish = starvation.
