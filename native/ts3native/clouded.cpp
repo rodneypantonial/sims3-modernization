@@ -3213,7 +3213,7 @@ static bool ClOweMark() {
     }
     return true;
 }
-// a list or mark that a save that reached the disk could not write: written again at the next save, at quit and on carry op 33
+// a list or mark that a save that reached the disk could not write: written again at the next save, at quit and on carry op 36
 static wchar_t g_clLatePath[MAX_PATH], g_clLateRec[MAX_PATH];
 static char g_clPendBuf[CL_MAX * 112 + MAX_PATH * 3 + 200], g_clLateBuf[sizeof g_clPendBuf];
 static DWORD g_clPendLen, g_clLateLen;

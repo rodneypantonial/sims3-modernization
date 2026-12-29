@@ -29,14 +29,20 @@ if (born.includes('n == -4')) fail('native no longer answers -4');
 const bar = src('CloudedSaveBarrier.cs'), retry = bar.indexOf('CbListRetry();');
 if (retry < 0 || retry > bar.indexOf('SaveFreeze(kind);')) fail('a save tries the owed list first');
 
+const man = src('CloudedSaveManifest.cs'), tf = man.indexOf('        static void SgManifestTell()');
+const tell = man.slice(tf, man.indexOf('\n        }\n', tf) + 11);
+if (tf < 0 || !tell.includes('CbListSaveFailed(res)')) fail('the save tells through CbListSaveFailed');
+
 const code = `using System;
+using System.Collections.Generic;
 static class P
 {
-    static int sAnswer, sCalls, sNotices, sRes, sKeys, sStale, sUrns, sVenue, sTags;
+    static int sSgManifest, sLate, sLateCalls, sListTold, sAnswer, sCalls, sNotices, sRes, sKeys, sStale, sUrns, sVenue, sTags;
     static bool sSaveBarrier, sSaving;
     static long sCbBornT0;
     static int[] sCounters = new int[7000];
-    static class CloudedIc { public static int Carry(int op, uint a, uint b) { if (op != 32) throw new Exception("op " + op); sCalls++; return sAnswer; } }
+    static class CloudedIc { public static int Count() { return 0; } public static ulong Id(int i) { return 0; }
+        public static int Carry(int op, uint a, uint b) { if (op == 36) { sLateCalls++; return sLate; } if (op != 32) throw new Exception("op " + op); sCalls++; return sAnswer; } }
     static class GameStates { public static bool IsNewGame; }
     static class SimClock { public static long CurrentTicks = 77; }
     static bool SaveInProgress() { return sSaving; }
@@ -47,10 +53,13 @@ static class P
     static void MtListLate() { sTags++; }
     static void CiResWorld(bool b) { sRes++; }
     static void CbAdvKeysLoad(int n) { sKeys++; }
-    static void SgNotice(string s) { sNotices++; }
+    static void SgNotice(string s) { sNotices++; if (s.Contains("could not be stored")) sListTold++; }
+    static string SgLotNames(List<ulong> l) { return ""; }
+    static void SgThrew(int a, string b, Exception x) { throw x; }
+    static class CloudedSaveManifestCore { public static string Notice(int r, string lots) { return "manifest"; } }
     static void ShortcutLog(string s) { throw new Exception(s); }
 ${born.slice(from, to)}
-    static void Need(bool ok, string what) { if (!ok) { Console.WriteLine("FAIL cloudedlistowed: " + what); Environment.Exit(1); } }
+${tell}    static void Need(bool ok, string what) { if (!ok) { Console.WriteLine("FAIL cloudedlistowed: " + what); Environment.Exit(1); } }
     static void Load(bool owed, int answer) { sCbListOwed = owed; sCbListNextUs = 0; sAnswer = answer; sCalls = sNotices = sRes = sKeys = sStale = sUrns = sVenue = sTags = 0; sCounters[6008] = 0; }
     static bool Ran(int k) { return sStale == k && sRes == k && sKeys == k && sUrns == k && sVenue == k && sTags == k && sCounters[6008] == k; }
     static void Main()
@@ -80,8 +89,20 @@ ${born.slice(from, to)}
         Need(Ran(1), "read after the save");
         Load(true, 4); sSaveBarrier = true; CbListRetry(); sSaveBarrier = false;
         Need(Ran(1), "the save's own try reads at its start");
-        sNotices = 0; CbListNotStoredNotice();
-        Need(sNotices == 1, "the not-stored notice is shown");
+        Load(true, -3); sCbListLate = false; sListTold = 0; sSgManifest = -2; sLate = -1; SgManifestTell(); SgManifestTell();
+        Need(sNotices == 1 && sListTold == 1, "owed and mark not written: one notice, the marker one");
+        sLateCalls = 0; CbListStep(1); CbListStep(1000000);
+        Need(sLateCalls == 1, "a pending write is tried once in 2 s");
+        CbListStep(2000001);
+        Need(sLateCalls == 2 && sCbListLate, "still failing: tried again");
+        sLate = 1; CbListStep(4000001); CbListStep(9000000);
+        Need(sLateCalls == 3 && !sCbListLate && sNotices == 1, "written: no more tries, nothing more said");
+        Load(false, 0); sListTold = 0; sSgManifest = -3; sLate = 0; SgManifestTell();
+        Need(sNotices == 1 && sListTold == 0, "list not written: the manifest notice alone");
+        sLateCalls = 0; CbListStep(1); CbListStep(9000000);
+        Need(sLateCalls == 1 && sCalls == 0, "nothing waits: stop, no list read");
+        Load(false, 0); sSgManifest = -1; SgManifestTell();
+        Need(sNotices == 1 && !sCbListLate, "refused save: nothing pending");
         Console.WriteLine("PASS cloudedlistowed");
     }
 }

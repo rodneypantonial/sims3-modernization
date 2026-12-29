@@ -574,7 +574,7 @@ static void TestClPend() {
                 CK("f1", save(0) == 0 && !there(txt) && ClCarryImpl(16, 0) == -2);
             };
             fail();
-            CK("f1 session", ClCarryImpl(33, 0) == 1 && rows(txt) == 1 && id == L2 && !there(rec) && ClCarryImpl(33, 0) == 0);
+            CK("f1 session", ClCarryImpl(36, 0) == 1 && rows(txt) == 1 && id == L2 && !there(rec) && ClCarryImpl(36, 0) == 0);
             RemoveDirectoryW(block);
             fail();
             RemoveDirectoryW(block);

@@ -65,6 +65,7 @@ namespace Ts3Fixes
 
     public static partial class Fixes
     {
+        static bool CbListSaveFailed(int res) { return false; }   // cloudedlistowed covers it
         // ---- the model ----
         public static Dictionary<ulong, bool> Alive = new Dictionary<ulong, bool>();
         public static Dictionary<ulong, GameObject> Kept = new Dictionary<ulong, GameObject>();

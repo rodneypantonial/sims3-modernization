@@ -541,6 +541,7 @@ namespace Ts3Fixes
         // ---- the owed lot list (native -3: it would not open at load) ----
         static bool sCbListOwed;
         static long sCbListNextUs;
+        static bool sCbListLate;   // a save could not write its list or owed mark: native keeps it (op 36)
 
         // every step of a world load that reads the list: at the load, and once more when an owed list opens
         static void CbListOpened(int n, long t)
@@ -556,9 +557,17 @@ namespace Ts3Fixes
         static void CbListStep(long nowUs)
         {
             // not while a save is being written; the save itself tries at its start (SbRunOnce)
-            if (!sCbListOwed || nowUs < sCbListNextUs || sSaveBarrier || SaveInProgress()) return;
+            if ((!sCbListOwed && !sCbListLate) || nowUs < sCbListNextUs || sSaveBarrier || SaveInProgress()) return;
             sCbListNextUs = nowUs + 2000000;
+            CbListWriteLate();
             CbListRetry();
+        }
+
+        static void CbListWriteLate()
+        {
+            if (!sCbListLate) return;
+            try { sCbListLate = CloudedIc.Carry(36, 0, 0) == -1; }   // 0 nothing waits, 1 written, -1 still failing: one try, no wait
+            catch (Exception x) { ShortcutLog("cloudedborn: list write retry threw " + x.GetType().Name + ": " + x.Message); }
         }
 
         static void CbListRetry()
@@ -577,7 +586,15 @@ namespace Ts3Fixes
             }
             catch (Exception x) { ShortcutLog("cloudedborn: list retry threw " + x.GetType().Name + ": " + x.Message); }
         }
-        // for a save whose list marker native could not write: no caller until native returns that result (handoff)
+        // the end of a save, res -2 / -3: its write is retried. While the list is owed it was the marker (true = told here)
+        static bool CbListSaveFailed(int res)
+        {
+            if (res != -2 && res != -3) return false;
+            sCbListLate = true;
+            if (!sCbListOwed) return false;
+            CbListNotStoredNotice();
+            return true;
+        }
         static void CbListNotStoredNotice()
         {
             SgNotice("Your game was saved, but the list of clouded lots could not be stored. Keep a copy of this save, and do not build on lots that look empty.");
@@ -598,7 +615,7 @@ namespace Ts3Fixes
             EtcWorldQuit();
             if (sSmPend.Count > 0) DiagLine("cloudedborn: world quit cleared lot-type pending n=" + sSmPend.Count);   // repro clouded-lottype-nextsave-sv requires it
             sSmPend.Clear();
-            sCbEpoch++; RecSkipEnsureCore.Clear(); sCbHold = false; sCbListOwed = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
+            sCbEpoch++; RecSkipEnsureCore.Clear(); sCbHold = false; sCbListOwed = false; sCbListLate = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
             TkpWorldQuit();   // docs/370 §242 (cloudedtokenprune; off: only its own state): before RcWorldQuit drops the token maps
             RcWorldQuit(); VgReset(); ScReset(); EvrReset(); SgShortReset(); SgSepReset(); LrReset(); /* only here: load-now fills the lists before CbWorldLoaded */ sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit(); CiEpReset();
             sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCslNoReader.Clear(); sCbKept.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbSitPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
