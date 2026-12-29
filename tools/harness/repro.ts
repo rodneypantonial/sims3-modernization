@@ -53,7 +53,7 @@ let logStart = 0; try { logStart = statSync(join(BIN, 'ts3native.log')).size; } 
 // mutant: ["log_match reads lines from before the run", "logTail(1 << 24, logStart)", "logTail(1 << 24, 0)"]
 const logMatch = (match: string) => ({ ok: true, result: logMatchAnswer(logTail(1 << 24, logStart), match) });
 const valueMarks = new Map<string, number>(); // value_mark / value_check windows (fixes-require.ts valueWindowStep)
-const ag = async (c: string, args?: object, timeoutS = 8): Promise<any> => { // timeoutS: a step's own reply timeout, as profile-world.ts
+const ag = async (c: string, args?: object, timeoutS = c === 'set_speed' ? 60 : 8): Promise<any> => { // timeoutS: a step's own reply timeout, as profile-world.ts
   if (c === 'log_match') return logMatch((args as { match: string }).match);
   const q = new URLSearchParams({ cmd: c, timeout: String(timeoutS * 1000) });
   if (args) q.set('args', JSON.stringify(args));
