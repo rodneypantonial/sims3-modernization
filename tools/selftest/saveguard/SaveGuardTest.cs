@@ -944,13 +944,13 @@ namespace Ts3Fixes
         {
             RuleReset(); sSgName = "town";
             Ok(UrnWrite(1) == 0 && Ran("carry33") && !Ran("carry34") && Notices.Count == 1, "urn: written and told once, a made copy keeps no backup");
-            Ok(UrnWrite(2) == 0 && UrnWrite(3) == 0 && Notices.Count == 1, "urn: three saves, one notice");
+            Ok(UrnWrite(1) == 0 && UrnWrite(1) == 0 && Notices.Count == 1, "urn: three saves, one notice");
             RuleReset(); sSgName = "town"; UrnWrite(1); CloudedIc.KeepRes = -1; CloudedIc.UrnKeep = 0; sSgNoCopy.Clear(); Notices.Clear();
-            Ok(UrnWrite(2) == 0 && Ran("carry34") && Notices.Count == 1 && Notices[0].Contains("No copy could be made"), "urn: a copy and then none is told again");
-            Ok(UrnWrite(3) == 0 && Notices.Count == 1, "urn: the worse state is told once");
+            sSgKeepUrn.Add(1); Ok(UrnWrite(2) == 0 && Ran("carry34") && Notices.Count == 1 && Notices[0].Contains("No copy could be made"), "urn: a copy and then none is told again");
+            Ok(UrnWrite(2) == 0 && Notices.Count == 1, "urn: the worse state is told once");
             RuleReset(); sSgName = "town"; CloudedIc.KeepRes = -1; CloudedIc.UrnKeep = 1;
             Ok(UrnWrite(1) == 0 && Ran("carry34") && Told("the save from before was kept"), "urn: a failed copy keeps the backup");
-            Ok(UrnWrite(2) == 0 && !Ran("carry34") && Notices.Count == 1, "urn: the backup is kept once per save name");
+            Ok(UrnWrite(1) == 0 && !Ran("carry34") && Notices.Count == 1, "urn: the backup is kept once per save name");
             RuleReset(); sSgName = "town"; CloudedSaveGuardCore.Separate = true; CloudedIc.UrnRoom = 2;
             Ok(KeptOld(UrnWrite(1)) && !Ran("write") && Told("too little free disk space"), "urn: no room, the save goes to a new name");
             CloudedIc.UrnRoom = 0; RuleReset(); sSgName = "town";
@@ -958,7 +958,20 @@ namespace Ts3Fixes
             CloudedIc.UrnRoom = 2; RuleReset(); sSgName = "town"; Rows.Add(10); Def.Add(10); sSgKeepOut.Add(10); CloudedIc.Armed = 1; CloudedIc.KeepRes = -1; sSgKeepUrn.Add(1); Order.Clear(); CloudedIc.Urn.Clear();
             uint r = SgKeepWrite(false, "save", W0);
             Ok(!Ran("carry33") && !Ran("carry34") && !Told("grave may be missing") && CloudedIc.Strict == 1, "urn: with a lot out the urn rules stay out, refusal armed");
-            CloudedIc.UrnRoom = CloudedIc.UrnKeep = 1; RuleReset();
+            CloudedIc.UrnRoom = CloudedIc.UrnKeep = 1;
+            // a second urn, both copies failing: its own .keep and its own notice
+            RuleReset(); sSgName = "town"; CloudedIc.KeepRes = -1; UrnWrite(1); Notices.Clear(); sSgKeepUrn.Add(1);
+            Ok(UrnWrite(2) == 0 && Ran("carry34") && Told("the save from before was kept"), "urn: a second urn gets the backup kept and told");
+            Notices.Clear(); sSgKeepUrn.Add(1);
+            Ok(UrnWrite(2) == 0 && !Ran("carry34") && Notices.Count == 0, "urn: the same two urns again, silent");
+            CloudedIc.UrnKeep = 0; sSgKeepUrn.Add(1); sSgKeepUrn.Add(2); Notices.Clear();
+            Ok(UrnWrite(3) == 0 && Told("No copy could be made"), "urn: a third urn without a copy is told");
+            // .backup held: tried again before the next write
+            RuleReset(); sSgName = "held"; CloudedIc.KeepRes = -1; CloudedIc.UrnKeep = -1; UrnWrite(1); CloudedIc.UrnKeep = 1; Notices.Clear();
+            Ok(UrnWrite(1) == 0 && CloudedIc.Urn.Count > 0 && CloudedIc.Urn[0] == 34 && Told("the save from before was kept"), "urn: a held backup is kept at the next save");
+            RuleReset(); sSgName = "town"; CloudedIc.Armed = 0; CloudedIc.CopyNow = 1; CloudedIc.Copies = 0; sSgKeepUrn.Add(1);
+            Ok(SgKeepWrite(false, CloudedSaveGuardCore.kMove, W0) == 0 && CloudedIc.Copies == 1 && Told("A full copy"), "urn: a town move with no armed copy copies now");
+            RuleReset();
         }
         static void RuleReset() { Reset(); SgShortReset(); sSgBackupKept.Clear(); CloudedIc.Urn.Clear(); sBuKept.Clear(); sSgKeepUrn.Clear(); sSgKeepShort.Clear(); Instantiator.kCloudedSaveRefuseShort = false; CloudedIc.Armed = CloudedIc.KeepRes = 1; CloudedIc.Refusals = 0; sSgNoRun = false; sSgNoCopy.Clear(); Homes = SimPending = WaitOnly = false; Notices.Clear(); Order.Clear(); PageInAfter = 1000; }
         static void ShortLot() { RuleReset(); Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), Ls(L(1, "A"), L(2, "B"), L(3, "C")), null, 0); }
@@ -1025,7 +1038,7 @@ namespace Ts3Fixes
             RuleReset(); CloudedIc.Refusals = -1; SgNoScript(12, "t"); Write("save"); Order.Clear(); Notices.Clear(); Ok(!Write("save") && Went(SgKeepWrite(false, "save", W0)) && Told("A full copy of your save is made first"), "older native, no scripts: written, copy armed, told");
             // only out lots and no copy: never told that the next save goes without one
             OutLot(); CloudedIc.Armed = 0; WriteTried("save"); Order.Clear(); Notices.Clear(); Ok(!WriteTried("save") && Went(SgKeepWrite(false, "save", W0)) && Warned(), "no copy, out lot: written, warned"); Order.Clear(); Notices.Clear(); Ok(!WriteTried("save") && Went(SgKeepWrite(false, "save", W0)) && Warned(), "no copy, out lot: and at every try");
-            RuleReset(); CloudedIc.Armed = 0; sSgKeepUrn.Add(77); Ok(SgKeepWrite(false, move, W0) == 0 && Did() == "carry12,write,notice" && Told("No copy of the save was made") && sBuKept.Count == 0, "no copy, urn: the move goes, warned");
+            RuleReset(); CloudedIc.Armed = 0; sSgKeepUrn.Add(77); Ok(SgKeepWrite(false, move, W0) == 0 && Did() == "carry12,write,notice" && Told("the save from before was kept") && sBuKept.Count == 0, "no copy, urn: the move goes, warned");
             sSgKeepUrn.Add(77); Order.Clear(); Notices.Clear(); Ok(Went(SgKeepWrite(false, "save", W0)) && Notices.Count == 0, "no copy, urn: the save after the move goes, warned");
             CloudedSaveGuardCore.Separate = true; Notices.Clear(); SgBegin(); sSgKeepUrn.Add(77); Ok(Went(SgKeepWrite(false, "save", W0)) && Notices.Count == 0, "no copy, urn, separate save on: written, warned"); CloudedSaveGuardCore.Separate = false;
 

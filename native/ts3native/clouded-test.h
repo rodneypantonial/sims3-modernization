@@ -2678,13 +2678,16 @@ static void TestClouded() {
                             g_swFreeTest = 0, assert(op(33) == 2);                       // no room
                             g_swFreeTest = ~0ull - 1, assert(op(33) == 1);               // room
                             assert(op(34) == 0 && !kept());                              // no .backup
+                            static int missed;
+                            missed = 0, g_logTap = [](const char* s) { if (strstr(s, "NOT kept")) missed++; };
                             assert(op(33) == 1 && CreateDirectoryW(bak, NULL) && ClWriteAll(bw, "stale", 5) && op(34) == 0 && there(bw) && !kept());
+                            g_logTap = NULL, assert(missed == 1);                        // a 0 is said
                             assert(CopyFileW(w, bw, FALSE) && op(34) == 0 && !kept());   // no op 33 since the last op 34
                             assert(op(33) == 1);
                             HANDLE lk = CreateFileW(bw, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
                             assert(lk != INVALID_HANDLE_VALUE && op(34) == -1 && there(bw) && !kept());   // the rename fails: only said
                             CloseHandle(lk);
-                            assert(op(33) == 1 && op(34) == 1 && !there(bak) && kept() && there(w));       // kept, the save untouched
+                            assert(op(34) == 1 && !there(bak) && kept() && there(w));    // second try: kept, the save untouched
                             RemoveTree(usrc);
                             assert(op(33) == 1 && op(34) == 0);                          // no save of the name: as before
                             g_swFreeTest = ~0ull;

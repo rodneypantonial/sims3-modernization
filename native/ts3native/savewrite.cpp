@@ -659,7 +659,7 @@ static unsigned long long SwSig(const wchar_t* dir) {
 // 33 (keep false), before the write: 2 = too little room, else 1 and the old save is noted. EA deletes .backup, copies the old save to it,
 // deletes the old save and copies the new one: with twice the old size (and 64 MB) free no step can run out.
 // 34 (keep true), after a written save with no copy: <name>.sims3.backup -> <name>.sims3.keep-<UTC>, only when it is the save op 33 saw.
-// 1 = renamed, 0 = not that save (or none), -1 = the rename failed. <name>.sims3 is never touched.
+// 1 = renamed, 0 = not that save (or none; logged), -1 = the rename failed (the note stays for a second try). <name>.sims3 is never touched.
 // mutant: ["a full disk has room", "return need && free < need * 2 + (64ull << 20) ? 2 : 1;", "return 1;"]
 // mutant: ["any backup is kept as the old save", "SwSig(bak) != sig", "!SwSig(bak)"]
 static int SwUrnSave(const wchar_t* root, bool keep) {
@@ -678,7 +678,10 @@ static int SwUrnSave(const wchar_t* root, bool keep) {
         if (free == ~0ull) free = need && GetDiskFreeSpaceExW(src, &got, NULL, NULL) ? got.QuadPart : ~0ull;
         return need && free < need * 2 + (64ull << 20) ? 2 : 1;
     }
-    if (!sig || !PathFmt(bak, L"%s.backup", src) || SwSig(bak) != sig) return 0;
+    if (!sig || !PathFmt(bak, L"%s.backup", src) || SwSig(bak) != sig) {
+        Log("save keep: the .backup from before an urn went missing NOT kept: it is not the save noted before the write");
+        return 0;
+    }
     SYSTEMTIME t;
     GetSystemTime(&t);
     for (int i = 1; i <= 9; i++) {
@@ -688,8 +691,10 @@ static int SwUrnSave(const wchar_t* root, bool keep) {
         if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) continue;
         const bool moved = SwRename(bak, dst);
         Log("save keep: the .backup from before an urn went missing %s %ls -> %ls (err %lu)", moved ? "kept" : "NOT kept", Tail(bak), Tail(dst), moved ? 0 : GetLastError());
+        if (!moved) g_swOldSig = sig;  // tried again before the next write
         return moved ? 1 : -1;
     }
+    g_swOldSig = sig;
     return -1;
 }
 // Op 24: saves that did not happen, told in the next world (ts3native\save-lost.txt, UTF-16, one name per line). what: 0 = char x of a
