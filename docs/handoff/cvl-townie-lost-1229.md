@@ -44,7 +44,7 @@ Lane gate, then rerun4.
 
 ## Built 2026-12-29: lost body fixed, forced queue ready for the gate (supersedes the lists above)
 - Build `ts3fixes.package.cvl-townie-lost-1229b` (sha256 6389dde783a0, commit ab47291220), compiles clean.
-- Fix (docs/handoff/child-body-force-1229.md path 1, on branch child-body-force-1229): the desim-return window refuses NRaas only while the Sim has no body. No user switch (bug fix inside desim-return); test op `visitorclear oldwindow` runs the old rule. An allowed ask with a body logs `recover-return-allowed ... has-sim=1`.
+- Fix (path 1 of docs/handoff/child-body-force-1229.md, which is on branch docs/child-body-force-1229, not on this one): the desim-return window refuses NRaas only while the Sim has no body. No user switch (bug fix inside desim-return); test op `visitorclear oldwindow` runs the old rule. An allowed ask with a body logs `recover-return-allowed ... has-sim=1`.
 - Forced ops: `visitorclear make <First Last>`, `put`, `oldwindow`, `body` (the made Sim's watch, 120 s). Household, selected and unknown scope refused.
 - Goths as NPCs born clouded: [inferred] the played household is Vita Alto; docs/handoff/clouded-visited-lots-1228.md saw Goth Manor re-clouded and Mortimer faded by the unload de-sim.
 - Queue rerun5 is now 3 jobs: townie, child old rule (body must go), child new rule (body stays, then the visitor-clear flow). `desimreturn: made` and the child put line are not log requirements (the preflight cannot check them); step checks cover them.
@@ -62,3 +62,14 @@ Lane gate, then rerun4.
 - Trade: NRaas ErrorTrap's queued CheckRecovery asking after the make is now allowed again and may log "recovered" and reset the Sim (triage oldsave-third-rerun2-1224). [inferred] Unproven: no arm forces it. After rerun5, grep the logs for `recover-return-allowed sim=... by=` with a mod other than `NRaasOverwatch` (the line is capped at 32 per load).
 - Not seen in a log yet: the Overwatch destroy itself, and that rerun3 had the same cause. [inferred]
 - Rerun5 old-rule arm ends on `visitorclear body` = gone or replaced for Mortimer Goth (watched 120 s); the new-rule arm requires `same`.
+
+## Review findings, 2026-12-29
+First review (FAIL at 3239ac71ef). Its text was not saved; this list is read back from the two commits that answered it [inferred].
+- The old-rule child arm's logRequire named no Sim, so another NPC's lost body could pass it. Fixed in 37be9c4cfd.
+- The return-window trade was not stated, and the code comment cited another lane's doc. Fixed in 06339d9ad0.
+
+Second review (FAIL at 5f5772d2de).
+- MAJOR: householdexempt failed (12 unlisted, 4 gone pins). Each site judged: none lost its exemption; sites.json re-pinned, no code or build change. Selftest-all did not show it because the check is classed TIMING and lane mode defers TIMING (the stamp lists it): run `node tools/selftest/householdexempt/run.ts` alone after touching a scope site, as for unloaddesim.
+- MINOR: branch of child-body-force-1229.md named above.
+- The comment edit in UnloadDesimCore.cs after build commit ab47291220 needs no new package pin: comment lines only, and a package is identified by sha256 and tuning digest; srcDigest is provenance (tools/builds.ts).
+- Owed: selftest-all on the new head, lane gate, review, rerun5.
