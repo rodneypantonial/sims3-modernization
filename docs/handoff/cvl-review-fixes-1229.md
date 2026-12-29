@@ -34,3 +34,7 @@ Left: rule review, selftest-all, gate-check, game runs (not run).
 - New build ts3fixes.package.clouded-visited-lots-1229c (asi, ini unchanged: 1229b). Three queues repinned.
 - loaded=True after reload is [inferred] until the nohh queue runs (docs/51).
 Left: rule review, selftest-all, gate-check, game runs.
+
+## Gate build (cvl-child-secondpass-1229)
+
+`ts3fixes.package.cvl-child-secondpass-1229`: lane head build, same source digest as `clouded-visited-lots-1229c`, registered for the gate. Rerun3 keeps its 1229b/1229c pins.
