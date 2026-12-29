@@ -41,7 +41,7 @@ function checks(f: F): [string, boolean][] {
     ['§219.7: on-lot or off-lot-standing-here rule', /public static bool KeepCloudWbd\(bool onThisLot, bool offAnyLot, bool standsHere\)\s*\{\s*return onThisLot \|\| \(offAnyLot && standsHere\);/.test(f.core)],
     // §219.9: France r2 A170 door twin `tail=kept` (EA's tail skipped it): the spot rule on the live W originals drops the twin
     ['§219.9: keep rows drop the twin EA\'s tail kept', f.born.includes('else CbDropKeepTwins(lot, id, dropped);')],
-    ['§219.9: the paired lot object (twin) is destroyed, not the original', f.born.includes('tw = GameObject.GetObject<GameObject>(new ObjectGuid(pair[i]));') && f.born.includes('try { tw.Destroy(); }')],
+    ['§219.9: the paired lot object (twin) is destroyed, not the original', f.born.includes('tw = GameObject.GetObject<GameObject>(new ObjectGuid(pair[i]));') && f.born.includes('try { CbDestroyGated(tw); }') && /static void CbDestroyGated\(GameObject g\) \{[^\n]*try \{ g\.Destroy\(\); \}/.test(f.born)],
     ['§219.9: household or unknown-scope lot never touched', f.born.includes('if (lot == null || lot.Household != null || !sCbKeepLive.TryGetValue(id, out live) || live.Count == 0) return;')],
     ['§224: both marks hand the lot\'s pin keys to the keep plan', f.born.includes('cloudIds = CbKeepCloud(lot, wbKnown, spawnerQuiet, f.Pins);') && f.second.includes('CbKeepCloud(lot, wbKnown, spawnerQuiet, f.Pins);')],
     ['§224: an uncovered hold refuses before the keep plan', /if \(!CloudedCore\.KeepPinsCovered\(lotPins, checkedKeys\)\) return null;\r?\n\s*bool\[\] keep = CloudedCore\.KeepPlan\(/.test(f.born)],

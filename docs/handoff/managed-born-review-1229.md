@@ -127,8 +127,10 @@ binds after page-in; keep-twin drop.
 - The town move path (`SbMoveLost`) for the same case is not traced.
 - The BeginLoadObjects question above (item 3 of the third agent).
 
-## Open: self-checks red on this branch (run 2026-12-29)
-- `saveguard`, `cloudeds2`, `cloudedtwinslot`, `identitykeep`: pass at 8cb94ce3cb, fail at 39e93a9e8a (the first three: same FAIL
-  text as at the head; twinslot and identitykeep: seen at 39e93a9e8a and the head). Caused by the branch's commits before
-  39e93a9e8a. Not looked into (context cap): shape checks or real regressions, unknown. Must be settled before a merge.
-- `savecomplete`: red at 8cb94ce3cb too (at 39e93a9e8a and head: "mutant survived: no-empty-lot switch ignored").
+## Self-checks that were red on this branch (settled 2026-12-29)
+All four were shape checks pinning old source text; the new behaviour is right, no shipped line changed.
+- `saveguard`, `cloudedtwinslot`: `sCbKeepLive.Remove(id)` now stands before the native page-in (finding P3). saveguard
+  requires the line, twinslot allows it (its subject is the baseline).
+- `cloudeds2`: the unbound replay is a multi-line block with a catch; the data-object note still comes before it.
+- `identitykeep`: the twin goes through `CbDestroyGated` (which calls `Destroy`); the check pins both.
+- `savecomplete`: red at 8cb94ce3cb too, same text ("mutant survived: no-empty-lot switch ignored"), not ours.

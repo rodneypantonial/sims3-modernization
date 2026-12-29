@@ -44,7 +44,7 @@ const shape: [string, boolean][] = [
     && /long bo; if \(\(sCbBackoff\.TryGetValue\(id, out bo\) && fillNow < bo\) \|\| RcIsOut\(id\) \|\| RcSlicing\(id\) \|\| Ga2Held\(id\)\) continue;/.test(born)],
   ['checks: no per-frame data-object note; noted before a replay and before an unreplayed check leaves',
     !/if \(sCbChecks\.Exists\(c => !c\.Replayed\)\) \{ if \(!GameStates\.IsEditTownState\) CbWbdNote/.test(born)   // N2 renamed the call to CbWbdNoteJ; CbWbdNote prefixes both
-    && /if \(lot != null && !k\.Replayed && wbdNote\) \{ wbdNote = false; wbdNotes\+\+; CbWbdNoteJ\(\); \}[^\n]*\n\s*if \(lot != null && !k\.Replayed\) \{ k\.Replayed = true;/.test(born)
+    && /if \(lot != null && !k\.Replayed && wbdNote\) \{ wbdNote = false; wbdNotes\+\+; CbWbdNoteJ\(\); \}[^\n]*\n\s*if \(lot != null && !k\.Replayed\)\n\s*\{\n\s*k\.Replayed = true;/.test(born)
     && /if \(!k\.Replayed && wbdNote\) \{[^\n]*CbWbdNoteJ\(\); \}[^\n]*\n\s*sCbChecks\.RemoveAt\(i\);/.test(born)
     && /else if \(GameStates\.IsEditTownState\) wbdNote = false;/.test(born)],
   ['services: verdict per type = ServiceCounts with explicit true, answer false; both reads kept in order',
