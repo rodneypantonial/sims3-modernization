@@ -80,7 +80,7 @@ export const scriptNotOn = (names: string[], p: any) => names.filter(n => p?.[n]
 export const RECLOUD_ACCEPT = '^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ';
 export const RECLOUD_MORE = 4; // further lots asked after the pick is refused
 export async function recloudFirst(io: FreeIO): Promise<string> {
-  const path = 'Ts3Fixes.Fixes.CloudedBornCheck', ask = (op: string) => recloudFree({ path, op, accept: RECLOUD_ACCEPT, maxS: 180 }, io);
+  const path = 'Ts3Fixes.Fixes.CloudedBornCheck', ask = (op: string) => recloudFree({ path, op, accept: RECLOUD_ACCEPT, maxS: 600 }, io);
   let r = await ask('recloud');
   const refused: string[] = [], picked = [...io.log().matchAll(/recloud pick lot=(0x[0-9A-F]{16})/g)].at(-1)?.[1];
   let lots: any[] | null = null;
@@ -96,6 +96,9 @@ export async function recloudFirst(io: FreeIO): Promise<string> {
     }
   };
   while (!r.ok) {
+    // a job still running is no refusal: one job slot, and asking another lot would lose its late success
+    // mutant: ["a running job counts as refused","if (/running recloud/.test(String(r.error)))","if (false)"]
+    if (/running recloud/.test(String(r.error))) return `FAIL: recloud-first: job still running after 600 s: ${[...refused, String(r.error).replace(/^hollow: /, '')].join('; ')}`;
     refused.push(String(r.error).replace(/^hollow: /, ''));
     io.out(`recloud-first: refused (${refused.length}): ${refused.at(-1)}`);
     // mutant: ["a refused re-cloud ends the case", "refused.length > RECLOUD_MORE", "true"]
@@ -434,6 +437,14 @@ if (values['self-check']) {
       return { ok: true, result: op === good ? `recloud: recloud out lot=${Q} objects=4 ` : 'recloud: REFUSED frozen lot cancelled (household)' }; } });
     assert.match(await recloudFirst(io(`recloud:${Q}`)), /^recloud-first: PASS /); assert.deepEqual(ops, ['recloud', `recloud:${Q}`]); assert.match(out.join(), /refused \(1\): .*household/);
     ops.length = 0; assert.match(await recloudFirst(io('none')), /^FAIL: hollow repro: recloud-first: .*household.*; .*household/); assert.equal(ops.length, 2, 'each lot once'); }
+  { // a job still running is waited for past 180 s; one that never ends fails and no other lot is asked
+    const io = (doneMs: number, ops: string[]): FreeIO => { let t = 0; return { now: () => t, sleep: async ms => { t += ms; }, out: () => {}, log: () => '', ag: async (_c, a: any) => {
+      if (a.args[0] !== 'recloud-poll') { ops.push(a.args[0]); return { ok: true, result: 'recloud: begun recloud' }; }
+      return { ok: true, result: t > doneMs ? 'recloud: recloud out lot=0x6C11001BA64BDAF0 objects=179 ' : 'recloud: running recloud' }; } }; };
+    const ops: string[] = [];
+    assert.match(await recloudFirst(io(200_000, ops)), /^recloud-first: PASS /);
+    assert.match(await recloudFirst(io(Infinity, ops)), /^FAIL: recloud-first: job still running after 600 s: /);
+    assert.deepEqual(ops, ['recloud', 'recloud']); }
   assert.deepEqual(scriptNotOn(['a', 'b', 'c'], { a: true, b: false }), ['b', 'c']); assert.deepEqual(scriptNotOn(['a'], undefined), ['a']); assert.deepEqual(scriptNotOn(['a'], { a: true }), []);
   { // keepSaves copies the folder where save-diff.ts looks under TS3_USER; a missing save is skipped
     const d = join(tmpdir(), `sm-keep-${process.pid}`), src = join(d, 'src');
