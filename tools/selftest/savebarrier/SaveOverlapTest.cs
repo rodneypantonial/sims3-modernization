@@ -63,7 +63,7 @@ namespace Ts3Fixes
         static bool HhbOn() { return false; }
         static bool ShortcutOn(string s) { return s == "cloudedcarrysave"; }
         static bool CslNative() { return true; }
-        static bool ThOn() { return true; }
+        static bool sThOff; static bool ThOn() { return !sThOff; }   // sThOff: the travel hold is off (kCloudedTravelHold, no native)
         static bool ThTry(string kind) { return sHoldStuck != sRunning; }   // the real one never fails: a false here proves no move is stopped on it
         static void ShortcutLog(string s) { }
         static void DiagLine(string s) { if (s.StartsWith("save-report:")) sReport[sRunning] = s; }
@@ -222,7 +222,7 @@ namespace Ts3Fixes
             sRow = row;
             SaveGate.Reset(); sWritten.Clear(); sNotices.Clear(); sFiles.Clear(); sCopied.Clear(); sRcSaved.Clear(); sSaw.Clear(); sReport.Clear();
             sLater.Clear(); sWantCopy.Clear(); sWantGo.Clear(); sWantCarry.Clear(); sDrain.Clear(); sCarry.Clear(); sDvList.Clear(); sWantDv.Clear(); sWantRefuse.Clear(); SaveRun.Cur = new SaveRun();
-            sWantUnmade.Clear(); sFollows = false; CloudedIc.sCopy = 1; CloudedIc.sAside = -1; CloudedIc.sMoved = 0; sNoNative = sNoName = false; SepKept.Agreed("A"); SepKept.Agreed("B");
+            sWantUnmade.Clear(); sFollows = false; CloudedIc.sCopy = 1; CloudedIc.sAside = -1; CloudedIc.sMoved = 0; sNoNative = sNoName = sThOff = false; SepKept.Agreed("A"); SepKept.Agreed("B");
             sIsLate = false; sFiles.Add("A"); sFiles.Add("B"); sFiles.Add("C"); sLotOut = false; sThrowAt = sThrowArmed = sArm = sHoldStuck = sFailAt = null; sInWrite = null; sSgMoveRedo = 0; SaveRun.MoveReset();
             // a waiting save cannot sleep here (as outside a task), so its wait is over at once and the 30 s are not spent
             Simulator.OnSleep = delegate { throw new InvalidOperationException(); };
@@ -259,6 +259,7 @@ namespace Ts3Fixes
                 Check("B's move goes on", !SaveRun.MoveTake('B'));
                 Is("A's move is stopped", SaveRun.MoveTake('A').ToString(), aFails.ToString());
                 Check("read once", !SaveRun.MoveTake('B'));
+                Check("A's answer is read once", !SaveRun.MoveTake('A'));   // a stopped move taken twice would stop the next move too
             }
             World("a move running, then a normal save");
             a = Start("A", false, m); b = Start("B", false, g); Resume(b);
@@ -415,6 +416,22 @@ namespace Ts3Fixes
             World("refused A under move B"); sDrain.Add("A"); sWantRefuse.Add("A"); sWantDv.Add("B"); sFollows = true;
             a = Start("A", false, CloudedSaveGuardCore.kGame); b = Start("B", false, CloudedSaveGuardCore.kMove);
             Resume(a); Check("A refused", a.Result == 11); Resume(b); Is("B's alarms", Saw("B alarms"), "1");
+
+            // the same guard for a town move refused for a Sim that cannot be put back (SbMoveLost) under another save
+            World("refused move A under move B"); sDrain.Add("A"); sWantRefuse.Add("A"); sWantDv.Add("B");
+            a = Start("A", false, CloudedSaveGuardCore.kMove); b = Start("B", false, CloudedSaveGuardCore.kMove);
+            Resume(a); Check("A refused, not written: " + a.Result, a.Result == 1 && !sWritten.Contains("A")); Resume(b); Is("B's alarms", Saw("B alarms"), "1");
+
+            // a town move with a Sim that cannot be put back: refused, the old save not written over, and its redo writes under a new
+            // name, with the travel hold on or off (off, no MoveBegin: only SbMoveLost asks for the new name)
+            foreach (bool hold in new[] { true, false })
+            {
+                World("move with a lost Sim, hold " + (hold ? "on" : "off")); sThOff = !hold; sWantRefuse.Add("A");
+                SaveRun.SepBegin('A'); a = Start("A", false, m); Resume(a);
+                SaveRun run = SaveRun.SepTake('A'); SaveRun.MoveTake('A');
+                Check("refused, not written: " + a.Result, a.Result == 1 && !sWritten.Contains("A"));
+                Check("the redo writes under a new name", run != null && run.sSgKeepOld && run.sSgMoveFailed);
+            }
 
             // three deep: the first is not forgotten when the two above it leave
             World("three stacked, first still in"); sWantCarry.Add("A");

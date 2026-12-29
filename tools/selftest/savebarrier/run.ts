@@ -181,7 +181,9 @@ const over: [string, string, string, string][] = [
   ['the options save does not wait', 'sb', 'SbQueue(kind, asked);\n            if (!SbBusy()) return false;', 'if (!SbBusy()) return false;'],
   ['the options refusal is not told', 'sb', 'SbBusyTell(kind, asked, forceSaveAs, false);\n            return true;', 'return true;'],
   ['a save on top clears the running save\'s alarms', 'sb', 'try { if (!SaveGate.Shared()) DvClear(); }', 'try { DvClear(); }'],
-  ['a refused save underneath clears the other save\'s alarms', 'sb', ' && !SaveGate.Shared()) DvClear(); SaveThaw();', ') DvClear(); SaveThaw();'],
+  // SbNewName's refusal (the anchor names it: the moveLost line above it has the same tail)
+  ['a refused save underneath clears the other save\'s alarms', 'sb', 'SbNewName(kind, noSim); if (saves == SaveRun.Saves && !SaveGate.Shared()) DvClear(); SaveThaw();', 'SbNewName(kind, noSim); if (saves == SaveRun.Saves) DvClear(); SaveThaw();'],
+  ['a refused town move underneath clears the other save\'s alarms', 'sb', 'if (moveLost) { if (saves == SaveRun.Saves && !SaveGate.Shared()) DvClear(); SaveThaw();', 'if (moveLost) { if (saves == SaveRun.Saves) DvClear(); SaveThaw();'],
   ['the gate forgets the third save down', 'sb', 'sAt = now; In i = new In();', 'if (sIn.Count > 1) sIn.RemoveAt(0); sAt = now; In i = new In();'],
   ['a request is named late, by SaveName', 'sb', 'name != null ? CloudedSaveGuardCore.File(name) : SbAsked();', 'SbAsked();'],
   ['the owed file name keeps no one form', 'core', 'Bare(save) + ".sims3"', 'save'],
@@ -193,7 +195,9 @@ over.push(
   ['the first save with a lost Sim is refused', 'sb', 'else if (!SbNameFree(kind)) { warn = noSim; copy = go = false; }', ''],
   ['SaveHook is not told who stayed out', 'sb', 'SaveRun.Cur.sSgSimOut = SbWho(names);', ''],
   ['the warning is not marked', 'sb', 'SaveRun.Cur.sSgWarned = true;', ''],
-  ['the first save with a lost Sim is refused, no new name asked', 'sb', 'SaveRun.Cur.sSgKeepOld = true;', ''],
+  // SbNewName's (the bare line is first met in SbMoveLost, the next row)
+  ['the first save with a lost Sim is refused, no new name asked', 'sb', 'SaveRun.Cur.sSgKeepOld = true;   // SaveHook writes under a new name', ''],
+  ['a town move with a lost Sim asks for no new name', 'sb', 'SaveRun.Cur.sSgKeepOld = true;\n            return true;', 'return true;'],
   ['a failed copy is told as made', 'sb', 'return c == 1 ? " A safety', 'return c != 2 ? " A safety'],
   ['no older save is told as a failed copy', 'sb', 'c == 2 ? "" :', 'c == 3 ? "" :'],
 );
@@ -366,6 +370,11 @@ static partial class Fixes {
     s.SaveName = "mine.sims3"; busy = true; s.All.Clear(); SbQueueLater("a.sims3", false, true); Simulator.Run(); ok &= string.Join(",", s.All.ToArray()) == "new.sims3"; s.All.Clear(); Simulator.Q.Clear(); said.Clear();
     s.SaveName = "mine.sims3"; busy = true; s.Fails = 1; SbQueueLater("a.sims3", false, false); Simulator.Run(); ok &= string.Join(",", s.All.ToArray()) == "a.sims3,new.sims3" && !said.Contains(kSbLaterLost) && !Owed(); s.All.Clear(); Simulator.Q.Clear(); said.Clear();
     s.SaveName = "mine.sims3"; busy = true; s.Fails = 1; CloudedSaveGuardCore.sTold = true; s.During = delegate { SbBusyTell("save", "a.sims3", false, true); }; SbQueueLater("a.sims3", false, false); Simulator.Run(); CloudedSaveGuardCore.sTold = false; ok &= string.Join(",", s.All.ToArray()) == "a.sims3,new.sims3"; s.All.Clear(); Simulator.Q.Clear(); said.Clear();
+    // the worker's claim is dropped under its write (a waiter's ceiling) and the late write lists the game again under a new name: SbWork
+    // tries it no second time, the listed one is written once
+    s.SaveName = "mine.sims3"; busy = true; s.Fails = 1; s.During = delegate { SbDrop(); SbTellLate(); }; SbQueueLater("a.sims3", false, false); Simulator.Run();
+    ok &= string.Join(",", s.All.ToArray()) == "a.sims3,new.sims3" && said.FindAll(x => x.StartsWith("Your save did not work")).Count == 1 && !said.Contains(kSbLaterLost) && !Owed();
+    s.All.Clear(); Simulator.Q.Clear(); said.Clear(); sSbToldLate = sSbRelisted = 0; s.SaveName = "mine.sims3";
     s.SaveName = "mine.sims3"; busy = true; sSbToldLate = sSbRelisted = 0; SbTellLate(); SbTellLate(); ok &= said.Count == 1 && sSbList.Count == 1 && sSbList[0].NewName; sSbList.Clear(); Simulator.Q.Clear(); said.Clear(); sSbToldLate = sSbRelisted = 0; busy = false; s.SaveName = "mine.sims3";
     // a direct save not written: listed once as owed with a new name, one notice, a late retry adds none; the worker's own write is not listed
     Simulator.CurrentTask.Value = 7; sSbRelisted = 0; ok &= SbListLost() && SbListLost() && said.Count == 1 && sSbList.Count == 1 && sSbList[0].Owed && sSbList[0].NewName; SbTellLate(); ok &= said.Count == 1 && sSbList.Count == 1; sSbList.Clear(); said.Clear();
@@ -559,6 +568,11 @@ const laterMut: [string, string][] = [['SbSet(m, want);\n', '\n'], ['SbBack(m, b
   ['(!SbHold(delegate { GameStates.TransitionToGameStateReloadWorld(file, meta, state, flag); })) ', ''], ['ok = SbRetry(r);', '{ }'], ['sSbThen = null;   // EA stays', ''],
   ['if (then != null) then();', ''], ['sSbTask = ObjectGuid.InvalidObjectGuid;   // the quit', '// the quit'], ['SgNotice(kSbLaterLost);\n', '\n'],
   ['saveAs) || sSbCancelledBy == Simulator.CurrentTask.Value;', 'saveAs);'], ['== Simulator.CurrentTask.Value;', '!= 0;'], ['sSbOwnLoad || ', ''], ['finally { if (name != null && !SbLate()) m.SaveName = now; ', 'finally { '], ['sSbCancelledBy = 0;\n', '\n'],
+  // '!Instantiator.kCloudedSaveQueue || ' (SbLater) is equivalent, so it stays reported as surviving: with the queue off, the rest of the
+  // test only reads (SbBusy, CheckYieldingContext(false), SbTarget: the loaded save's ID and SbAsked's SaveName) and SbQueueLater says
+  // false at once. The one write is SbLent's SbRestore of a dead owner, idempotent; SaveHook's next lines, the same in both, reach it
+  // before anything reads SaveName or the claim: SbTarget -> SbAsked -> SbLent, or for a Save As SbOptionsRefused's !SbBusy() && !SbLent(),
+  // with no yield between, and SbBusy can only go from true to false meanwhile (no Enter). Same result, same state after
   ['!Instantiator.kCloudedSaveQueue || ', ''], ['&& unchecked(now - sSbHeldAt) < kSbHeldMs', ''], ['SbPending() && ', ''], ['SgNotice(kSbQuitHeld); ', ''], ['SbNoteWrite(r.Name);', '']];
 for (const [from, to] of [['if (name != null) SbSet(m, name);', ''], ['m.SaveGame(true,', 'm.SaveGame(false,'], ['forceSaveAs ? null : ', ''], ['null, saveAs)', 'null, false)'], ['&& !SbLent() ||', '||'],
   ['sSbList.RemoveAll(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));', ''], ['StringComparison.OrdinalIgnoreCase', 'StringComparison.Ordinal'], ['!x.Owed || !SbSaveOff()', '!SbSaveOff()'], ['!x.Owed || !SbSaveOff() &&', '!x.Owed ||'],
