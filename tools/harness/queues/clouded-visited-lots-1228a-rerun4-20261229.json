@@ -1,6 +1,6 @@
 {
- "note": "rerun of cvl-townie-1228 only (7 min). NOT runnable as pinned: build ts3fixes from bugfix/cvl-townie-lost-1229 and repin fixesPackage first. RERUN 3: cvl-townie-1228 then cvl-child-1228. townie: rerun1 cut the cloudedrecloudauto read-back at the 8 s agent timeout (queue.ts now waits 60 s). child: the born second pass held the job slot for the whole 900 s wait. Both repros now wait for secondpass done=True before the visitor is placed. FORCED: put and hold teleport the visitor and cancel their actions; PASS is no evidence of natural clearing. docs/12387 queue A. The census runs from its own queue (branch bugfix/cvl-census-1229). A job without a visitor leave and a lot-out line fails.",
- "gateBranch": "bugfix/cvl-child-secondpass-1229",
+ "note": "rerun of cvl-townie-1228 only (7 min). fixesPackage 1229d built from bugfix/cvl-townie-lost-1229. RERUN 3: cvl-townie-1228 then cvl-child-1228. townie: rerun1 cut the cloudedrecloudauto read-back at the 8 s agent timeout (queue.ts now waits 60 s). child: the born second pass held the job slot for the whole 900 s wait. Both repros now wait for secondpass done=True before the visitor is placed. FORCED: put and hold teleport the visitor and cancel their actions; PASS is no evidence of natural clearing. docs/12387 queue A. The census runs from its own queue (branch bugfix/cvl-census-1229). A job without a visitor leave and a lot-out line fails.",
+ "gateBranch": "bugfix/cvl-townie-lost-1229",
  "rewind": "off",
  "rewindReason": "each job starts a new game",
  "independentJobs": true,
@@ -79,7 +79,7 @@
    "note": "FORCED: put and hold teleport the visitor and cancel their actions; PASS is no evidence of natural clearing. CORRECTNESS: townie put on a far lot, the lot clouds, both lots return, check OK",
    "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229b",
    "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229b",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1229c",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1229d",
    "releaseDefaults": true,
    "noiseCheck": false,
    "rewind": false,
