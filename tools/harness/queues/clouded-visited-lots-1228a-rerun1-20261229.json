@@ -1,5 +1,5 @@
 {
- "note": "RERUN 1 of cvl-townie-1228 only (no mailbox reply 12 s after go-live; repros now wait 60 s). FORCED: put and hold teleport the visitor and cancel their actions; PASS is no evidence of natural clearing. docs/12387 queue A, NOT RUN: a visited far lot clouds and its visitor returns whole (2 jobs). The census runs from its own queue (branch bugfix/cvl-census-1229). A job without a visitor leave and a lot-out line fails.",
+ "note": "RERUN 1 of cvl-townie-1228 and cvl-child-1228 (no mailbox reply 12 s after go-live; repros now wait 60 s). FORCED: put and hold teleport the visitor and cancel their actions; PASS is no evidence of natural clearing. docs/12387 queue A, NOT RUN: a visited far lot clouds and its visitor returns whole (2 jobs). The census runs from its own queue (branch bugfix/cvl-census-1229). A job without a visitor leave and a lot-out line fails.",
  "gateBranch": "bugfix/cvl-r3-1229",
  "rewind": "off",
  "rewindReason": "each job starts a new game",
@@ -99,6 +99,48 @@
    },
    "run": {
     "repro": "visited-lots-townie-sv"
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "logRequire": {
+    "^ts3fixes: visitor-clear: switch=True": 1,
+    "^ts3fixes: visitor-clear: leave lot=0x[0-9A-F]{16} ": 1,
+    "^ts3fixes: visitor-clear: lot-out lot=0x[0-9A-F]{16} ": 1,
+    "^ts3native 0[.]36[.]376-followfold1224b ": 1
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "cloudedborn: .* threw": 0,
+    "recloud-auto: round threw": 0,
+    "clouded-desim: household-touched": 0
+   }
+  },
+  {
+   "id": "cvl-child-1228",
+   "note": "FORCED: put and hold teleport the visitor and cancel their actions; PASS is no evidence of natural clearing. CORRECTNESS: the same with a child, which must leave by the fade (via=fade)",
+   "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229b",
+   "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229b",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1229c",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "rewind": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 60,
+   "recloudAuto": true,
+   "ini": {
+    "Clouded.Born": 1,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000,
+    "Far.Surface": 1
+   },
+   "run": {
+    "repro": "visited-lots-child-sv"
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
