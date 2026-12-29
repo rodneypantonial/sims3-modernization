@@ -43,3 +43,15 @@ Mutant results (each line applied to a scratch copy, then `--clouded` or `--play
 - Full `selftest.exe` (no args) exceeds 420 s (first run 37 min, 978 CPU s, killed). Log stops after "unseen fallback (docs/202)", i.e. in TestA10..TestRouteWorkerWait or later. `--played` and `--clouded` PASS. Cause unproven: diff touches no routing code [inferred not ours]; HEAD A/B not done (git archive copy needs CRLF on build.cmd).
 - `node tools/selftest-all.ts` not run on this commit.
 - Untracked, safe to delete: native/ts3native/nsr-nt.cmd.
+
+## Follow-up (2026-12-29 13:05), review FAIL findings and the selftest hang
+
+Done: review 1, 2, 3, 5, 6 and 4 (adds kept in `<key>.txt.add`). `selftest.exe --played` ok, `tools/selftest/saveaudit/run.ts` rc=0 (new `played-whole-first`, mutant killed). The new `// mutant:` lines in played.cpp were not run.
+
+Hang, cause in the test code only (selftest.cpp), not yet fixed:
+- Old full run (no args): rc=0 in 128 s unpinned on the committed 6ce55bf7b9 build, 163 s with /Zi. Pinned to one core with 4 busy loops it stops at output line 7 (2 of 2 runs), both threads blocked with about 0 CPU, stack in TestRouteAsync with TestFallback inlined.
+- Proven race: selftest.cpp:2214 `while (!g_icLockTaken) Sleep(1);`. FakeIc (line ~403) clears g_icLockTaken after g_icSleepMs, so a main thread that is late spins forever (a 300 ms sleep before the loop: state 0, taken 0, hang). Same shape: lines 2150 and 2204 (their job waits on a pumped call, so they held in the check), and `while (g_async.state != A_RUNNING) Sleep(0)` at 534, 891, 924, 2168, h2ic-test.h:80, jobyield-test.h:17,40,75,78,96.
+- Proposed fix: FakeIc never clears g_icLockTaken (each test zeroes it before Start); the A_RUNNING waits use a counter like g_icEntered (monotonic) instead of the transient state.
+- Open: which wait the pinned run sits in is not named yet. TestFallback after its last printf has no `while`, so look at its WaitReady / Cancel calls with stderr markers. Repro script: %TEMP%\nsr-hang-1229\go.ps1 (needs out-hang\selftest.exe).
+- Full build.cmd not run on this commit.
+- Untracked, safe to delete: native/ts3native/nsr-nt.cmd, nsr-st.cmd, out-hang/.

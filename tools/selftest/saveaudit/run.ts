@@ -544,6 +544,45 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
   ['member-goes', swap(bu, 'm.SimDescriptionId == d.SimDescriptionId', 'false')], ['out-blocked', swap(bu, 'if (p.Doomed) doomed++;', 'if (p.Doomed) {}')], ['mark-stays', swap(bu, 'if (kind != CloudedSaveGuardCore.kHold) BuUnmark();', '')]]);
 
 
+// ---- the played file clears while the households are asked: the load stays unknown and the aggressive tier stands down
+const plw = method(fix('PlayedHouseholds.cs'), 'static void PlayedWorldLoad()');
+const gateText = fix('SaveCleanupSpread.cs');
+const gateAt = gateText.indexOf('if (aggr && !sPlayedKnown)');
+const aggrGate = gateText.slice(gateAt, gateText.indexOf('int cap =', gateAt));
+behaviour('played-whole-first', (body) => `using System; using System.Collections.Generic;
+class Household { public ulong HouseholdId; public static List<Household> sHouseholdList = new List<Household>(); public static Household ActiveHousehold; }
+class Event {} enum ListenerAction { Keep } enum EventTypeId { kHouseholdSelected } delegate ListenerAction Cb(Event e);
+static class EventTracker { public static object AddListener(EventTypeId i, Cb c) { return null; } public static void RemoveListener(object o) {} }
+delegate void Quit();
+static class World { public static event Quit OnWorldQuitEventHandler; }
+static class GameStates { public static bool IsNewGame, IsTravelling; }
+static class GameUtils { public static int GetCurrentWorld() { return 1; } }
+static class SimClock { public static long CurrentTicks; }
+static class ClearNpcCore { public static bool Stamped(bool a, bool b) { return a && !b; } public static bool Complete(bool a, bool b, bool c, bool d) { return a && d; } }
+static class T {
+  static Quit sPlayedQuit; static Dictionary<ulong, bool> sPlayed = new Dictionary<ulong, bool>(); static bool sPlayedStoreReady, sPlayedComplete, sPlayedKnown;
+  static string sPlayedKey; static object sPlayedNear, sPlayedListener; const ulong kPlayedSinceNew = 1;
+  static string PlayedSaveKey() { return "K"; } static void MarkPlayed(Household h) {} static int[] PatchCounters() { return new int[512]; }
+  static void DiagLine0() {}
+  // the file holds household 5 and 6; it is locked until line number clearAt
+  static int lines, clearAt; static string last;
+  static bool DiagLine(string s) { last = s; lines++; return true; }
+  static bool DiagSend(int a, int b) { bool read = lines >= clearAt; if (last == "played: whole") return read; if (last == "played: ask 5" || last == "played: ask 6") return read; return !last.StartsWith("played: ask") && !last.StartsWith("played: sealis"); }
+  ${body}
+  static bool Gate() { bool aggr = true; int[] c = PatchCounters(); ${aggrGate} return aggr; }
+  static int Main() {
+    Household.sHouseholdList.Add(new Household { HouseholdId = 5 }); Household.sHouseholdList.Add(new Household { HouseholdId = 6 });
+    bool stood = false, ran = false;
+    for (clearAt = 0; clearAt < 12; clearAt++) {
+      lines = 0; PlayedWorldLoad();
+      bool all = sPlayed.ContainsKey(5) && sPlayed.ContainsKey(6);
+      if (Gate() && !all) return 1;
+      if (Gate()) ran = true; else stood = true;
+    }
+    return ran && stood ? 0 : 2;
+  }
+}`, plw, [['whole-after-asks', ((s) => { const w = 'sPlayedKnown = sPlayedStoreReady && DiagLine("played: whole") && DiagSend(6, 0);'; return swap(swap(s, w, ''), 'if (sPlayedListener != null)', w + ' if (sPlayedListener != null)'); })(plw)]]);
+
 // ---- the outbound boarding check: a lost urn cancels with one notice of ours, a healthy one goes, no parked urn = no hold ----
 const th = fix('CloudedTravelHold.cs');
 const board = [method(th, 'static bool ThWork()'), method(th, 'static void ThNotice()'), method(th, 'public static bool BoardHook('), method(th, 'static int ThFareStart('), method(th, 'static void ThFareEnd('), method(th, 'static void ThFlagDrop()')].join('\n');

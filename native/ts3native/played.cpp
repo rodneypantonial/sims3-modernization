@@ -169,10 +169,12 @@ static const wchar_t* g_plTestBase;  // selftest only
 static char g_plFrom[104];
 static char g_plBuf[256 * 1024];
 // The whole played file of a key -> g_plBuf. 0 = read, else the error (ERROR_FILE_TOO_LARGE: over the buffer, or read short).
-static DWORD PlRead(const char* key, DWORD* got) {
+static DWORD PlRead(const char* key, DWORD* got, const wchar_t* suffix = L"") {
     wchar_t path[MAX_PATH];
     *got = 0;
     if (g_plTestBase ? !PlPathIn(g_plTestBase, key, path) : !PlPath(key, path)) return ERROR_BAD_PATHNAME;
+    if (wcslen(path) + wcslen(suffix) >= MAX_PATH) return ERROR_BAD_PATHNAME;
+    wcscat_s(path, suffix);
     HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     if (h == INVALID_HANDLE_VALUE) return GetLastError();
     const BOOL ok = ReadFile(h, g_plBuf, sizeof(g_plBuf), got, NULL);
@@ -198,8 +200,10 @@ static void PlFromOf(const char* txt, size_t len, char (&out)[104]) {
     }
 }
 // mutant: ["any open error is no file yet", "g_plBlind = e != ERROR_FILE_NOT_FOUND", "g_plBlind = false && e"]
+// mutant: ["no path is an empty set", "g_plBlind = e != ERROR_FILE_NOT_FOUND;", "g_plBlind = e != ERROR_FILE_NOT_FOUND && e != ERROR_BAD_PATHNAME;"]
+// mutant: ["the kept adds are not read", "PlMergeAdds(key);", ";"]
 // mutant: ["a file over the buffer is read cut", "return ok && size <= sizeof(g_plBuf) && *got == size ? 0 :", "return ok ? 0 :"]
-static void PlLoad(const char* key) {
+static void PlLoadFile(const char* key) {
     g_plBlind = false;
     g_plFrom[0] = 0;
     g_plN = 0;
@@ -210,7 +214,7 @@ static void PlLoad(const char* key) {
     DWORD got = 0;
     const DWORD e = PlRead(key, &got);
     if (e) {
-        g_plBlind = e != ERROR_FILE_NOT_FOUND && e != ERROR_BAD_PATHNAME;
+        g_plBlind = e != ERROR_FILE_NOT_FOUND;  // no path (no user folder) is unknown, not an empty set
         Log("played: %s: %s (%lu), empty set", key, g_plBlind ? "cannot read, the file is kept" : "no file yet", e);
         return;
     }
@@ -229,13 +233,53 @@ static void PlLoad(const char* key) {
     if (bad) Log("played: %s: %d lines were not household ids", key, bad);
 }
 
+// <key>.txt.add: households the played file could not take (unread or not writable). Only ever appended to, so no read is needed
+// to keep them; every load adds them to the set. An unread .add leaves the set unknown.
+static void PlMergeAdds(const char* key) {
+    DWORD got = 0;
+    const DWORD e = PlRead(key, &got, L".add");
+    if (e) {
+        if (e != ERROR_FILE_NOT_FOUND) g_plBlind = true;
+        return;
+    }
+    static u64 ids[kPlMax];
+    int bad = 0;
+    const int n = PlParse(g_plBuf, got, ids, kPlMax, &bad);
+    for (int i = 0; i < n; i++) {
+        if (PlHas(g_plIds, g_plN, ids[i])) continue;
+        if (g_plN < kPlMax) g_plIds[g_plN++] = ids[i];
+        else PlDrop(kPlSinceNew);
+    }
+    if (bad) PlDrop(kPlSinceNew);
+}
+static void PlLoad(const char* key) {
+    PlLoadFile(key);
+    PlMergeAdds(key);
+}
+static void PlKeepAdds(const u64* ids, int n) {
+    wchar_t path[MAX_PATH];
+    if (g_plTestBase ? !PlPathIn(g_plTestBase, g_plKey, path) : !PlPath(g_plKey, path)) return;
+    if (wcslen(path) + 4 >= MAX_PATH) return;
+    wcscat_s(path, L".add");
+    HANDLE h = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) { Log("played: %s: households not kept (%lu)", g_plKey, GetLastError()); return; }
+    char line[32];
+    DWORD w;
+    for (int i = 0; i < n; i++) {
+        const int len = SFmt(line, "%llu\r\n", ids[i]);
+        if (len <= 0 || !WriteFile(h, line, (DWORD)len, &w, NULL)) { Log("played: %s: households not kept (%lu)", g_plKey, GetLastError()); break; }
+    }
+    FlushFileBuffers(h);
+    CloseHandle(h);
+}
+
 // mutant: ["an unread file is written over", "if (g_plBlind) { Log(", "if (false) { Log("]
-static void PlSave() {
+static bool PlSave() {
     wchar_t path[MAX_PATH], tmp[MAX_PATH];
-    if (g_plBlind) { Log("played: %s: not written, the file could not be read", g_plKey); return; }
-    if ((g_plTestBase ? !PlPathIn(g_plTestBase, g_plKey, path) : !PlPath(g_plKey, path)) || !PathFmt(tmp, L"%s.tmp", path)) { Log("played: %s: no path, not written", g_plKey); return; }
+    if (g_plBlind) { Log("played: %s: not written, the file could not be read", g_plKey); return false; }
+    if ((g_plTestBase ? !PlPathIn(g_plTestBase, g_plKey, path) : !PlPath(g_plKey, path)) || !PathFmt(tmp, L"%s.tmp", path)) { Log("played: %s: no path, not written", g_plKey); return false; }
     HANDLE h = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
-    if (h == INVALID_HANDLE_VALUE) { Log("played: %s: cannot write (%lu)", g_plKey, GetLastError()); return; }
+    if (h == INVALID_HANDLE_VALUE) { Log("played: %s: cannot write (%lu)", g_plKey, GetLastError()); return false; }
     SYSTEMTIME st;
     GetSystemTime(&st);
     char line[256];
@@ -276,7 +320,8 @@ static void PlSave() {
     }
     ok = ok && FlushFileBuffers(h);  // on disk before it replaces the old file
     CloseHandle(h);
-    if (!ok || !MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING)) { Log("played: %s: write failed (%lu)", g_plKey, GetLastError()); DeleteFileW(tmp); }
+    if (!ok || !MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING)) { Log("played: %s: write failed (%lu)", g_plKey, GetLastError()); DeleteFileW(tmp); return false; }
+    return true;
 }
 
 // Read the unread file again; what memory got meanwhile is added to it.
@@ -402,7 +447,7 @@ static void PlLine(const char* s) {
                 if (g_plBlind) SCpy(g_plFrom, old), Log("played: %s: could not be read, %s gets its households once it can be", old, g_plKey);
                 g_plBlind = false;
             }
-            PlSave();
+            if (!PlSave()) PlKeepAdds(g_plIds, g_plN);
             Log("played: %d households copied from %s to %s", g_plN, old, g_plKey);
         }
         g_plAnswer = 1;
@@ -415,7 +460,7 @@ static void PlLine(const char* s) {
             return;
         }
         g_plIds[g_plN++] = id;
-        if (!PlUnsaved(g_plKey)) PlSave();
+        if (!PlUnsaved(g_plKey) && !PlSave()) PlKeepAdds(&id, 1);
         Log("played: added hh=%llu to %s (%d played)", id, g_plKey, g_plN);
     } else if (!strcmp(s, "whole")) {  // 1 = the set lacks no file's households: a cleanup may trust a "no"
         g_plAnswer = g_plOpen && !g_plBlind && !g_plFrom[0];

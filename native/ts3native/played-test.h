@@ -166,6 +166,32 @@ static void TestPlayed() {
         put(file, "5\r\n"), put(fileL, "6\r\n# from K\r\n"), put(fileM, "7\r\n# from L\r\n");
         PlLine("open M w"), PlLine("ask 1");
         assert(has("ask 5") && has("ask 6") && has("ask 7") && has("whole"));
+        // locked for the whole session: the add is kept beside the file and the next load has it
+        put(file, "5\r\n");
+        wchar_t kept[MAX_PATH];
+        swprintf_s(kept, L"%s.add", file);
+        lk = CreateFileW(file, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        PlLine("open K w"), PlLine("add 8");
+        assert(g_plBlind && !has("whole"));
+        CloseHandle(lk);
+        g_plOpen = false, g_plN = 0;  // quit
+        PlLine("open K w");
+        assert(has("ask 5") && has("ask 8") && has("whole"));
+        lk = CreateFileW(kept, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        PlLine("open K w");
+        assert(!has("whole"));  // the kept adds cannot be read: unknown
+        CloseHandle(lk);
+        DeleteFileW(kept);
+        // a lock that starts after a good load changes no answer
+        PlLine("open K w");
+        lk = CreateFileW(file, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        assert(has("ask 5") && has("whole"));
+        CloseHandle(lk);
+        g_plTestBase = L"";  // no user folder: unknown, not an empty set
+        PlLine("open K w");
+        assert(!has("whole"));
+        g_plTestBase = tb;
+        g_plBlind = false, g_plN = 0;
         DeleteFileW(file), DeleteFileW(fileL), DeleteFileW(fileM), g_plTestBase = NULL;
     }
 
