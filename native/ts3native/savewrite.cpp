@@ -693,7 +693,11 @@ static void SwNoteWrite(const wchar_t* path, unsigned long long sig, bool miss) 
     wchar_t part[MAX_PATH], dir[MAX_PATH];
     if (!PathFmt(part, L"%s.part", path)) return;
     WCpy(dir, path);
-    CutLast(dir);
+    CutLast(dir);  // ...\ts3native\urnkeep; either folder may be missing (first run, deleted by hand)
+    wchar_t up[MAX_PATH];
+    WCpy(up, dir);
+    CutLast(up);
+    CreateDirectoryW(up, NULL);
     CreateDirectoryW(dir, NULL);
     unsigned long long b[65] = {sig};
     const unsigned n = miss ? g_swMissN : 0;
