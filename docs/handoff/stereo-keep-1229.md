@@ -1,19 +1,6 @@
 # Handoff: stereo-keep-1229 (2026-12-29 PHT, not run in game)
 
-Done: `bugfix/slice-absorb-1229` merged (e80c134db). Builds `ts3native.asi.stereo-keep-1229b-ea169` and
-`ts3fixes.package.stereo-keep-1229b-ea169` (lineage clouding-release, commit e80c134db, copied to game-copy).
-Queue `stereo-keep-rerun2-1229-ea` repinned, stereo-due first with the take-out time check; dry run exit 0.
-Native build.cmd (Steam) passed its self-test; EA native self-test not run.
-
-Open, for the next agent (do this before the gate, so there is one build and one gate):
-1. Merge `bugfix/takeout-endframe-1229` @ b618d150f (switch `cloudedtakeoutenddefer`, ON; its handoff is
-   `docs/handoff/takeout-endframe-1229.md` on that branch).
-2. Check its recloud selftest ended green (`C:\ts3wt\_selftest-logs\takeout-endframe-1229-recloud.log`); else rerun after the merge.
-3. Rebuild both packages under a new tag, register, repin the queue.
-4. Add the jobs of `tools/harness/queues/drafts/takeout-endframe-1229-ea.json.draft` only if they really reach the 15 s cap
-   in the fixed build; else a ring-off (`Clouded.DestroyRecord=0`) control job carries that check. Queue under about 50 min.
-5. Dry run, commit, push to dev.
-
-Suites on the e80c134db tree: cloudedini, cloudedsliced, slicequeue, recloud, recloudtrigger, lostsim all green.
-Also open: the queue lint P line (estimate drift, 85 vs 17 min) and the dry-run WARN (a forbid on
-`recloud tolerated ... ponds-liquid` matches no format in the build).
+Done: slice-absorb and takeout-endframe merged; builds stereo-keep-1229c-ea169 (asi, fixes, agent); queue
+`stereo-keep-rerun2-1229-ea` repinned with the ring-off job; dry run exit 0 (docs/405 §36.1).
+Next: gate slot, then run. Mutants for the two `// mutant:` markers at `DeferEndScan` not run (lanes are refused by
+hook); the merger runs them at the fold.

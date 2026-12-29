@@ -689,14 +689,18 @@ Static review: one native default, one log field. Pre-mortem: the detour 0xD745A
 
 ### 36.1 Rerun 2 prepared (2026-12-29, built, not run)
 
-`bugfix/slice-absorb-1229` (section 35) is merged in. Builds: `ts3native.asi.stereo-keep-1229b-ea169`,
-`ts3fixes.package.stereo-keep-1229b-ea169`. Queue `stereo-keep-rerun2-1229-ea`: `stereo-due` first, it also requires the
-destroy ring line and a sliced take-out of lot 0x08F3005501B73BF0 under 10 s (not cut by the limit or the frozen timeout);
-`stereo-kept-off` is the control. No ring-off arm: the 15 s cut is already shown by the chain121 logs.
+`bugfix/slice-absorb-1229` (section 35) and `bugfix/takeout-endframe-1229` (section 37) are merged in. Builds:
+`ts3native.asi.stereo-keep-1229c-ea169` (EA native self-test passed), `ts3fixes.package.stereo-keep-1229c-ea169`,
+`ts3agent.package.stereo-keep-1229c-ea169`. Queue `stereo-keep-rerun2-1229-ea`: `stereo-due` first (destroy ring line, sliced
+take-out of lot 0x08F3005501B73BF0 under 10 s), `stereo-kept-off` as the control, then `stereo-takeout-capped-ringoff`
+(`Clouded.DestroyRecord=0`: cap reached, scan deferred, no `static=sync` end frame; only this job allows the lot-limit
+line). No control arm with the defer off: the chain121 logs already show the 168-240 ms frames. The forbid on
+`recloud tolerated ... ponds-liquid` is removed: that line is not written by this build.
 
-Static review: the merge changes no stereo code; the only hand-merged managed line keeps `sRcStereoOff.Clear()` beside
-section 34's saved-record test. Pre-mortem: the take-out can still be slow on a loaded machine (10 s bound, ring runs
-were 0.7-1.0 s); the EA native self-test is not run; hollow when no stereo is playing before the page-out.
+Static review: the merges change no stereo code; the only hand-merged managed line keeps `sRcStereoOff.Clear()` beside
+section 34's saved-record test; the section 37 switch needed its row in the package tuning XML (added). Pre-mortem: the
+take-out can still be slow on a loaded machine (10 s bound, ring runs were 0.7-1.0 s); the ring-off job is hollow if the
+machine finishes the take-out under the cap (its require then fails); hollow when no stereo is playing before the page-out.
 
 ## 37. End frame of a time-capped take-out: the static-holder scan ran at once (2026-12-29, `bugfix/takeout-endframe-1229`, draft queue `takeout-endframe-1229-ea`, NOT RUN)
 
