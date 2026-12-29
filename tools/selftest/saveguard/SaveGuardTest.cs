@@ -1037,7 +1037,7 @@ namespace Ts3Fixes
         }
         // the rule: grave 1 is in town.sims3 and no longer in the world; whatever happens, a file on disk keeps it
         static uint DiskSave(string kind, ulong missing) { if (missing != 0) sSgKeepUrn.Add(missing); return SgKeepWrite(false, kind, delegate { return CloudedIc.Disk.Write(sSgName + ".sims3", new List<ulong>(missing == 0 ? new ulong[] { 1 } : new ulong[0])); }); }
-        static void Session(string name) { RuleReset(); sSgName = name; Sims3.Gameplay.GameStates.LoadFileName = name + ".sims3"; CloudedSaveGuardCore.Separate = true; CloudedIc.Disk.Displaced = false; }
+        static void Session(string name) { RuleReset(); SaveRun.Cur.sSgKeepOld = false; sSgName = name; Sims3.Gameplay.GameStates.LoadFileName = name + ".sims3"; CloudedSaveGuardCore.Separate = true; CloudedIc.Disk.Displaced = false; }
         static void UrnRule()
         {
             string was = Sims3.Gameplay.GameStates.LoadFileName; bool sep = CloudedSaveGuardCore.Separate;
