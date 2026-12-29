@@ -319,6 +319,9 @@ namespace Ts3Fixes
                 // the copy and then the write both failed (disk full): the retry below is not reached, so told here
                 // mutant: ["a failed copy and write say nothing", "if (!saved && failed && (run == null || !run.sSgKeepOld)) SgNotice(CloudedSaveGuardCore.kSepFailed);", ""]
                 if (!saved && failed && (run == null || !run.sSgKeepOld)) SgNotice(CloudedSaveGuardCore.kSepFailed);
+                // refused, and this owner was given up on (SbLate): no retry below, so told here
+                // mutant: ["a late refused save says nothing", "if (!saved && run != null && run.sSgKeepOld && SbLate())", "if (false)"]
+                if (!saved && run != null && run.sSgKeepOld && SbLate()) SgNotice(CloudedSaveGuardCore.kSepFailed);
                 // the old file has to stay (kept name, no copy, a failed copy): written under a new name, without asking
                 // mutant: ["a kept file refuses the save", "SbLate() || run == null || !run.sSgKeepOld", "SbLate() || run == null || true"]
                 // mutant: ["a late owner writes again", "saved || SbLate() ||", "saved ||"]

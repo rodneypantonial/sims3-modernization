@@ -350,6 +350,7 @@ namespace Ts3Fixes
             old(""); late("failed write", false, delegate { CloudedIc.Fail = true; SepWorld.InSync = delegate { mover(); SepWorld.WriteFails = true; }; });
             New("lot"); late("kept file", true, delegate { SepWorld.InSync = delegate { mover(); SepWorld.WriteFails = true; }; });
             New("lot"); late("hung in the second write", true, delegate { SepWorld.InSync = delegate { SepWorld.InSync = delegate { mover(); SepWorld.WriteFails = true; }; }; });
+            old(""); sNotice = null; late("refused and late", false, delegate { SepWorld.InSync = delegate { SaveRun.SepKeepOld(41); mover(); SepWorld.WriteFails = true; }; }); Ok(sNotice == CloudedSaveGuardCore.kSepFailed, "a refused save of a late owner is told");
             CopyFirst();
             Instantiator.kCloudedSeparateSave = false; CloudedSaveGuardCore.Separate = false; ApplySeparateSave();
             Ok(CloudedSaveGuardCore.Separate, "switch off, save guard armed: a new name is still possible");

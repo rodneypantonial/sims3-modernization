@@ -438,6 +438,16 @@ namespace Ts3Fixes
                 ? " A full copy of your save is made first, next to it in the Saves folder (the copy's name ends in .keep- and the time); a save name that has no file yet has nothing to copy."
                 : " No copy of your save could be made; the game's own .backup of your save holds the save before this one until you save again.");
         }
+        public const int kUrnCopied = 1, kUrnNoOld = 2, kUrnNoCopy = -1, kUrnEarlier = 3;
+        // after a save written without a grave urn. save = "<name>.sims3"; native names a copy "<save>.keep-<UTC time>"
+        public static string UrnNotice(int urns, int copy, string save, bool travel)
+        {
+            string s = (urns == 1 ? "A grave may be missing in this save: 1 urn or grave" : "Graves may be missing in this save: " + urns + " urns or graves") + " could not be put into it.";
+            if (copy == kUrnCopied) return s + " A full copy of the save from before was made in the Saves folder: " + save + ".keep- followed by the time.";
+            if (copy == kUrnNoOld) return s + " No copy was made, as " + save + " had no file yet; the save you loaded stays as it was.";
+            if (copy == kUrnEarlier) return s + " No new copy was made this time; an earlier " + save + ".keep- copy or your older save stays in the Saves folder.";
+            return s + " No copy could be made." + (travel ? " Keep a copy of " + save + " before you save after the trip." : " The game's own " + save + ".backup holds the save before this one, only until you save again: copy it now to keep it.");
+        }
         public static string UnsureNotice(string lots, bool copy)
         {
             return lots + " did not load exactly as stored, and it cannot be told whether anything is missing. " + (copy
