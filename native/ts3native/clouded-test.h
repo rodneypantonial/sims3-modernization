@@ -2687,7 +2687,13 @@ static void TestClouded() {
                             HANDLE lk = CreateFileW(bw, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
                             assert(lk != INVALID_HANDLE_VALUE && op(34) == -1 && there(bw) && !kept());   // the rename fails: only said
                             CloseHandle(lk);
-                            assert(op(34) == 1 && !there(bak) && kept() && there(w));    // second try: kept, the save untouched
+                            assert(op(33) == 1);                                          // the next write's note
+                            wcscpy_s(g_swKeepName, L"other.sims3"), assert(ClCarryImpl(33, 0) == 1);   // and another name's
+                            lk = CreateFileW(bw, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+                            assert(lk != INVALID_HANDLE_VALUE && op(35) == -1 && !kept());   // held still
+                            CloseHandle(lk);
+                            assert(op(35) == 1 && !there(bak) && kept() && there(w));    // kept, the save untouched
+                            assert(op(35) == 0);                                          // nothing held
                             RemoveTree(usrc);
                             assert(op(33) == 1 && op(34) == 0);                          // no save of the name: as before
                             g_swFreeTest = ~0ull;

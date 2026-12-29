@@ -634,6 +634,18 @@ static int SwKeepNow(const wchar_t* root, bool move = false) {
 // Ops 33/34: a save written without a grave urn (ts3fixes SgKeepWrite), over <user>\Saves\<the name KeepFrom gave>.
 static unsigned long long g_swOldSig;             // the old save as op 33 saw it, 0 = none
 static unsigned long long g_swFreeTest = ~0ull;  // selftest: the free space op 33 sees
+// the note of a rename that failed, per save name, so a later op 33 does not replace it
+// shortcut: 4 names, the oldest is reused (its second try then answers 0 and the player is told)
+static struct { wchar_t name[MAX_PATH]; unsigned long long sig; } g_swHeld[4];
+static unsigned g_swHeldNext;
+static unsigned long long* SwHeld(const wchar_t* name, bool add) {
+    for (auto& h : g_swHeld)
+        if (!_wcsicmp(h.name, name)) return &h.sig;
+    if (!add) return NULL;
+    auto& h = g_swHeld[g_swHeldNext++ & 3];
+    wcscpy_s(h.name, name), h.sig = 0;
+    return &h.sig;
+}
 // names, sizes and write times of every file (CopyFileW keeps the time, so a copy of a folder has the folder's sum)
 static unsigned long long SwSig(const wchar_t* dir) {
     wchar_t pat[MAX_PATH], sub[MAX_PATH];
@@ -659,19 +671,25 @@ static unsigned long long SwSig(const wchar_t* dir) {
 // 33 (keep false), before the write: 2 = too little room, else 1 and the old save is noted. EA deletes .backup, copies the old save to it,
 // deletes the old save and copies the new one: with twice the old size (and 64 MB) free no step can run out.
 // 34 (keep true), after a written save with no copy: <name>.sims3.backup -> <name>.sims3.keep-<UTC>, only when it is the save op 33 saw.
-// 1 = renamed, 0 = not that save (or none; logged), -1 = the rename failed (the note stays for a second try). <name>.sims3 is never touched.
+// 1 = renamed, 0 = not that save (or none; logged), -1 = the rename failed (the note is held for the name). <name>.sims3 is never touched.
+// 35: a later try of a failed 34, against the held note only: the same three answers, -1 holds it on.
 // mutant: ["a full disk has room", "return need && free < need * 2 + (64ull << 20) ? 2 : 1;", "return 1;"]
 // mutant: ["any backup is kept as the old save", "SwSig(bak) != sig", "!SwSig(bak)"]
-static int SwUrnSave(const wchar_t* root, bool keep) {
+// mutant: ["a later try takes any note", "if (op == 35) sig = held ? *held : 0;", "if (op == 35) sig = held ? *held : g_swOldSig;"]
+static int SwUrnSave(const wchar_t* root, int op) {
     const wchar_t* const end = wcsstr(root, L"\\ts3native\\");
     wchar_t src[MAX_PATH], bak[MAX_PATH], dst[MAX_PATH], pat[MAX_PATH];
-    const unsigned long long sig = g_swOldSig;
-    g_swOldSig = 0;
+    unsigned long long sig = 0;
+    if (op != 35) sig = g_swOldSig, g_swOldSig = 0;
     const bool named = end && SwKeepNameOk(g_swKeepName) && PathFmt(src, L"%.*s\\Saves\\%s", (int)(end - root), root, g_swKeepName);
+    unsigned long long* held = named ? SwHeld(g_swKeepName, false) : NULL;
+    if (op == 35) sig = held ? *held : 0;
+    wchar_t name[MAX_PATH];
+    wcscpy_s(name, g_swKeepName);
     g_swKeepName[0] = 0;
     if (!named) return 0;
     SlimWait();  // [SaveSlim]: the worker may still rewrite the old save
-    if (!keep) {
+    if (op == 33) {
         g_swOldSig = SwSig(src);
         ULARGE_INTEGER got;
         unsigned long long free = g_swFreeTest, need = PathFmt(pat, L"%s\\*", src) ? SwBytes(pat) : 0;
@@ -691,10 +709,11 @@ static int SwUrnSave(const wchar_t* root, bool keep) {
         if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) continue;
         const bool moved = SwRename(bak, dst);
         Log("save keep: the .backup from before an urn went missing %s %ls -> %ls (err %lu)", moved ? "kept" : "NOT kept", Tail(bak), Tail(dst), moved ? 0 : GetLastError());
-        if (!moved) g_swOldSig = sig;  // tried again before the next write
+        if (!moved) *SwHeld(name, true) = sig;
+        else if (op == 35) *held = 0;
         return moved ? 1 : -1;
     }
-    g_swOldSig = sig;
+    *SwHeld(name, true) = sig;
     return -1;
 }
 // Op 24: saves that did not happen, told in the next world (ts3native\save-lost.txt, UTF-16, one name per line). what: 0 = char x of a
