@@ -286,6 +286,17 @@ static void TestDropOwed(const wchar_t* txt) {
     while (FindNextFileW(h, &fd));
     FindClose(h);
 }
+static void TestDropPrev(const wchar_t* txt) {  // the kept lists (ClKeepPrev) of earlier cases: a load and the prune read them
+    wchar_t d[MAX_PATH], f[MAX_PATH];
+    wcscpy_s(d, txt), *wcsrchr(d, L'\\') = 0;
+    _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.*.prev", d);
+    WIN32_FIND_DATAW fd;
+    const HANDLE h = FindFirstFileW(f, &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", d, fd.cFileName), wcslen(fd.cFileName) == 43 && DeleteFileW(f);
+    while (FindNextFileW(h, &fd));
+    FindClose(h);
+}
 static void TestClPend() {
     static ClLot set0[CL_MAX];
     static u8* const pg = (u8*)VirtualAlloc(NULL, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
@@ -351,7 +362,7 @@ static void TestClPend() {
 #else
 #define CLT_NOLATE (void)0
 #endif
-    auto wipe = [&] { CLT_NOLATE; RemoveDirectoryW(block), DeleteFileW(pend), DeleteFileW(txt), DeleteFileW(lf), TestDropOwed(txt); };
+    auto wipe = [&] { CLT_NOLATE; RemoveDirectoryW(block), DeleteFileW(pend), DeleteFileW(txt), DeleteFileW(lf), TestDropOwed(txt), TestDropPrev(txt); };
     g_saveInfoOrig = [](void*, void*, u8* info, int, int) -> DWORD { if (to[0]) wcscpy_s((wchar_t*)(info + kInfoNhdPath), 520, to); return infoR; };
     g_saveGameOrig = [](void*, void*, void*, int travelSave, int) -> DWORD {
         memset(pg, 0, 0x1000);
