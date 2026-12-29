@@ -629,7 +629,9 @@ static class T {
   static bool sSgNoRun; static Dictionary<string, bool> sSgNoCopy = new Dictionary<string, bool>(); static bool SgStrictNative() { return true; } static void SgDisarm() {} static void SgCopyLoaded(string k) {}
   static bool CbLive() { return true; } static string SgTripSave() { return "a.sims3"; } static void SgThrew(int a, string b, Exception x) {} static void SgNotice(string s) {} static string said = ""; static void SgSay(string s) { said += s; } static Dictionary<ulong, bool> sSgCopyTold = new Dictionary<ulong, bool>(); static void ShortcutLog(string s) {} static void DiagLine(string s) {} static int[] PatchCounters() { return new int[10000]; }
   static string order = ""; static void BuDestroyAtWrite() { order += "D"; } static void SgUnsureCopy(bool travel) { }
-  static int SgUrnOp(int op) { return 0; } static Dictionary<string, bool> sSgBackupKept = new Dictionary<string, bool>(), sSgUrnTold = new Dictionary<string, bool>();
+  static int SgUrnOp(int op) { return 0; } static Dictionary<string, bool> sSgBackupKept = new Dictionary<string, bool>(), sSgUrnTold = new Dictionary<string, bool>(), sSgUrnOut = new Dictionary<string, bool>(); static Dictionary<string, List<ulong>> sSgUrnPending = new Dictionary<string, List<ulong>>();
+  static void SgUrnGone(string name, List<ulong> ids) { foreach (ulong id in ids) sSgUrnOut[name + id] = true; }
+  static bool SgUrnKept(string name, List<ulong> ids) { return ids.Count > 0 && ids.TrueForAll(o => sSgBackupKept.ContainsKey(name + o)); }
   ${method(fix('CloudedSaveGuard.cs'), 'static void SgSayUrn(')}
   ${body}
   static string Write(bool travel, string kind, bool listed) { CloudedIc.Arm = 1; CloudedIc.Res = -1; sSgKeepShort.Clear(); if (listed) sSgKeepShort.Add(new SgEntry()); order = ""; SgKeepWrite(travel, kind, delegate { order += "W"; return 5; }); return order; }
