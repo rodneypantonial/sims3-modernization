@@ -1,6 +1,6 @@
 {
  "note": "docs/12387 natural visited-lots run, NOT RUN: do visited lots cloud with the switch ON and nobody moved by the test, and why do the others stay. Numbers only, no share limit.",
- "gateBranch": "bugfix/cvl-r3-1229",
+ "gateBranch": "bugfix/cvl-review-fixes-1229",
  "rewind": "off",
  "rewindReason": "each job starts a new game",
  "independentJobs": true,
@@ -74,6 +74,10 @@
     "ts3fixes: visitor-clear: switch=False"
    ]
   },
+  "^ts3fixes: visitor-clear: lot-out lot=0x[0-9A-F]{16} ": {
+   "match": ["ts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"],
+   "noMatch": ["ts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade"]
+  },
   "visitor-clear: switch-lost": {
    "match": [
     "ts3fixes: visitor-clear: switch-lost"
@@ -86,10 +90,10 @@
  "jobs": [
   {
    "id": "clv-natural-bp-1229",
-   "note": "MEASUREMENT + CORRECTNESS (~40 min, not measured), NATURAL: no put, no hold, visitor autonomy on. Bridgeport born clouded, 32 min idle, cloudedvisitorclear ON (read back). Result: last visitor-count: line (lots still held by visitors; hh, tied, other, scripted, reason = not counted) and the last visitor-clear: lot-out or blocked line (taken, lots-cleared, lots-out, kept reasons). No sample, clouded=0 or under 15 samples = HOLLOW. No lot-out line = no visited lot clouded. Compare with clv-bp-1227 (switch off).",
-   "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229a",
-   "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229a",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1229a",
+   "note": "MEASUREMENT + CORRECTNESS (~40 min, not measured), NATURAL: no put, no hold, visitor autonomy on. Bridgeport born clouded, 32 min idle, cloudedvisitorclear ON (read back). Result: last visitor-count: line (lots still held by visitors; hh, tied, other, scripted, reason = not counted) and the last visitor-clear: lot-out or blocked line (taken, lots-cleared, lots-out, kept reasons). No sample, clouded=0 or under 15 samples = HOLLOW. No lot-out line = no visited lot clouded: FAIL. Compare with clv-bp-1227 (switch off).",
+   "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229b",
+   "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229b",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1229b",
    "releaseDefaults": true,
    "noiseCheck": false,
    "rewind": false,
@@ -116,7 +120,8 @@
    "logRequire": {
     "^ts3fixes: visitor-count: sample=[0-9]+ clouded=[1-9][0-9]* ": 15,
     "^ts3native 0[.]36[.]376-followfold1224b ": 1,
-    "^ts3fixes: visitor-clear: switch=True": 1
+    "^ts3fixes: visitor-clear: switch=True": 1,
+    "^ts3fixes: visitor-clear: lot-out lot=0x[0-9A-F]{16} ": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
