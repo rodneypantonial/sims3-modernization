@@ -214,8 +214,11 @@ namespace Ts3Fixes
         // world quit and load: the open requests stay through a trip and our own reload, they never reach another town
         static void SbOweDrop()
         {
-            if (sSbList.Count == 0 || sSbOwnLoad || GameStates.IsTravelling) return;
-            SbDropAll();
+            if (sSbOwnLoad || GameStates.IsTravelling) return;
+            // another save must not get this one's words; the lost-save ones name no save and stay, as does the note file
+            // mutant: ["queued words reach another save", "sSgUnshown.RemoveAll(t => t != kSbLaterLost);", ""]
+            sSgUnshown.RemoveAll(t => t != kSbLaterLost);
+            if (sSbList.Count > 0) SbDropAll();
         }
         // mutant: ["an owed save reaches the next town", "if (!SbNoteWrite(r.Name)) sSbLost = true;", ""]
         static void SbDropAll()
@@ -223,13 +226,6 @@ namespace Ts3Fixes
             foreach (SbReq r in sSbList) if (!SbNoteWrite(r.Name)) sSbLost = true;   // told in the next world: a closed one shows nothing
             sSbList.Clear(); sSbNow = null; sSbTask = ObjectGuid.InvalidObjectGuid;
         }
-
-        // a warning drawn over a closing world is not seen: the save's name waits in ts3native\save-lost.txt (native Carry op 24:
-        // lo 0 = one char, a newline adds the line; 1 = load, its length; 2 = char hi; 3 = delete) and is told once in the next world
-        const int kSbNoteOp = 24;
-        const int kSbNoteLong = 1024;   // a note file this long is rewritten, not added to
-        const string kSbNoted = "A save did not happen before the game closed: ";
-        static bool sSbNoteSeen;   // looked in this world, or written by it: a closing world never takes its own note
 
         // a notice the game did not show waits here, so no caller's "told" flag loses it; asked again every kSgRetryMs, also after a world change
         const int kSgRetryMs = 5000;
@@ -250,6 +246,13 @@ namespace Ts3Fixes
             if (!SgShow(text)) return SgFailed();
             sSbNoteShown.Add(text); return true;
         }
+
+        // a warning drawn over a closing world is not seen: the save's name waits in ts3native\save-lost.txt (native Carry op 24:
+        // lo 0 = one char, a newline adds the line; 1 = load, its length; 2 = char hi; 3 = delete) and is told once in the next world
+        const int kSbNoteOp = 24;
+        const int kSbNoteLong = 1024;   // a note file this long is rewritten, not added to
+        const string kSbNoted = "A save did not happen before the game closed: ";
+        static bool sSbNoteSeen;   // looked in this world, or written by it: a closing world never takes its own note
 
         // mutant: ["the closing world takes its own note", "sSbNoteSeen = true;   // ours", ""]
         static bool SbNoteWrite(string name)
@@ -301,7 +304,7 @@ namespace Ts3Fixes
             catch (Exception) { }   // older asi
         }
 
-        // mutant: ["a note is told again in every world", "CloudedIc.Carry(kSbNoteOp, 3, 0);   // not shown", ";   // not shown"]
+        // mutant: ["a note is told again in every world", "CloudedIc.Carry(kSbNoteOp, 3, 0); }", "}"]
         // mutant: ["the note does not name the save", "told += (told.Length == 0 ? \"\" : \", \") + one;", "told = \"a game\";"]
         static void SbNoteShow()
         {

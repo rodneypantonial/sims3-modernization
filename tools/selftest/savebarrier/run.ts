@@ -416,6 +416,9 @@ static partial class Fixes {
     // any other notice not shown waits, once, and is shown once
     said.Clear(); noShow = true; ok &= !SgNotice("x") && !SgNotice("x"); noShow = false; SbOweStep(); ok &= said.Count == 2;
     sSgFailedAt -= kSgRetryMs; SbOweStep(); SbOweStep(); ok &= said.Count == 3 && said[2] == "x" && sSgUnshown.Count == 0;
+    // a world quit or load drops queued words, our own reload keeps them
+    noShow = true; SgNotice("y"); SgNotice(kSbLaterLost); sSbOwnLoad = true; SbOweDrop(); sSbOwnLoad = false; ok &= sSgUnshown.Count == 2;
+    SbOweDrop(); ok &= sSgUnshown.Count == 1 && sSgUnshown[0] == kSbLaterLost; sSgUnshown.Clear(); noShow = false; sSgFailed = false;
     // the lost-save words too
     said.Clear(); noShow = true; sSbLost = true; SbOweStep(); noShow = false; sSgFailedAt -= kSgRetryMs; SbOweStep(); SbOweStep(); ok &= said.Count == 2 && said[1] == kSbLaterLost && !sSbLost;
     // a long note (review 1229: native loads the whole file): every name is told, then the file is dropped
@@ -538,7 +541,7 @@ for (const [from, to] of laterMut) {
 const oweMut: [string, string][] = [['return SbHung(kind, waited);', 'return false;'], ['if (SbBusy()) waited = 0;', ''], [' || SbLate()) return false;', ') return false;'], ['Math.Min(unchecked(now - last), 1000)', 'unchecked(now - last)'], ['SbBusy() || SbLent()', 'SbBusy()'], ['&& !SbLent()', ''], ['if (!SbNoteWrite(want)) sSbLost = true;', ''], ['if (name == null) { sSbLost = true; return; }', ''], ['(SbLent() ? sSbReal : null) ?? Sims3', 'Sims3'], ['if (!useSaveName)', 'if (false)'],
   ['if (!SbSaveOff()) return ea(); SbOwe', 'return ea(); SbOwe'], ['|| SbSaveOff()) return;', ') return;'], ['foreach (SbReq r in sSbList) r.Owed = false;', ''], ['if (SbPending()) return;', ''], ['if (sSbList.RemoveAll(r => r.Name == null) > 0) SgNotice(kSbLaterLost);', ''], ['if (read.EndsWith("\\n"))', 'if (false)'],
   ['forceSaveAs ? null : SbTarget', 'SbTarget'],
-  ['SbOwe(kind, want);', ''], ['|| SbLent())', '|| !SbBusy() && SbLent())'], ['if (!SbNoteWrite(r.Name)) sSbLost = true;', ''], ['sSbNoteSeen = true;   // ours', ''], ['CloudedIc.Carry(kSbNoteOp, 3, 0); }', '}'], ['if (shown) {', 'if (true) {'], ['shown &= SbNoteSay(', 'SbNoteSay('], ['< kSgRetryMs))', '< 0))'], ['if (!sSgUnshown.Contains(text)) sSgUnshown.Add(text);', ''], ['if (sSbNoteShown.Contains(text)) return true;', ''], ['else sSbNoteSeen = false;', ''],
+  ['SbOwe(kind, want);', ''], ['|| SbLent())', '|| !SbBusy() && SbLent())'], ['if (!SbNoteWrite(r.Name)) sSbLost = true;', ''], ['sSbNoteSeen = true;   // ours', ''], ['CloudedIc.Carry(kSbNoteOp, 3, 0); }', '}'], ['if (shown) {', 'if (true) {'], ['shown &= SbNoteSay(', 'SbNoteSay('], ['< kSgRetryMs))', '< 0))'], ['if (!sSgUnshown.Contains(text)) sSgUnshown.Add(text);', ''], ['if (sSbNoteShown.Contains(text)) return true;', ''], ['else sSbNoteSeen = false;', ''], ['sSgUnshown.RemoveAll(t => t != kSbLaterLost);', ''],
   ['told += (told.Length == 0 ? "" : ", ") + one;', 'told = "a game";'], ['SbNoteShow();   /* once per world */', ''], ['if (SgSaveRefused((Sims3.Gameplay.UI.OptionsModel)(object)Sims3.UI.Responder.Instance.OptionsModel)) return;', '']];
 for (const [from, to] of oweMut) if (isKilled(from, () => laterRun(counted, '-mut', once(owed, from, to)))) laterKilled++;
 console.log(`queued save: ${laterOk ? 'ok' : 'FAIL'}, mutations killed ${laterKilled}/${laterMut.length + oweMut.length}`);
