@@ -422,7 +422,6 @@
     "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0,
     "recloud tolerated lot=0x[0-9A-F]{16} ponds-liquid=1 extreme-cold=0 fx=[1-9]": 0
    },
-   "keepPin": true
   },
   {
    "id": "control-load",
@@ -472,7 +471,6 @@
     "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0,
     "recloud tolerated lot=0x[0-9A-F]{16} ponds-liquid=1 extreme-cold=0 fx=[1-9]": 0
    },
-   "keepPin": true
   }
  ]
 }
