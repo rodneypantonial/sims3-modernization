@@ -163,3 +163,17 @@ Pre-mortem:
 - Each retry can freeze up to 30 s again and redo route cancel and fade on lot NPCs (up to 4 freezes) [inferred]. The forced timeout hits the first freeze step, so the queue does not prove the repeat.
 - A save during the freeze and the keep set across a retry have no job.
 - A lot that always times out stays loaded after 3 retries: same memory as before the change.
+
+## Born second pass: every (retry) refusal goes out (2026-12-30, bugfix/frozen-requeue-contract-1230)
+
+A retry after a frozen-timeout was refused by the commit check ("the Sim check ran out of time") and the lot was dropped [verified in code]. Now every `(retry)` answer is requeued, one cap of `kWalkRetries` = 3 per lot over all reasons, and a drop logs `born-second-pass drop lot= tries= why=`. The 8 ms Sim-check budget starts after `RtScan` (commit check, route-cancel check, visitor clear); the commit check logs `recloud: sim-check over lot= asked= of= scan-ms=`. A requeued lot waits `kSecondRetryGapUs` = 10 s before its next try, other candidates go first: the only candidate could use all 3 tries in seconds with a Sim on it. No new switch. Build `ts3fixes.frozen-requeue-contract-1230`, queue `clouded-frozen-requeue-contract-1230` (requires `recloud out`, FAILs on a drop). NOT RUN.
+
+Static review (diff c219f75893..head, read, not run in game):
+- The wait is one time stamp per requeued lot, cleared with the feed and the try counts; bounded by the candidates. A waiting feed only compares times, once per step.
+- A queued retry is a live loaded lot, saved as such; the feed waits while a save runs [verified in code].
+- No teleport, faked result or save-data change; the household gates of the re-cloud are unchanged.
+
+Pre-mortem:
+- A walk alone over 8 ms: the Sim check still fails on every try [inferred]; the `scan-ms=` line shows it.
+- A Sim that stays on the lot longer than the 3 tries: the lot stays loaded, the drop line names it.
+- Born-lot mark-list bug not touched (bugfix/stereo-keep-1229).
