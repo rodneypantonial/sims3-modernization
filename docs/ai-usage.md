@@ -3077,3 +3077,5 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-29 | 11:53 | 5h 7%, 7d 70% | G | quit-freeze-measure-ea | |
 | 2026-12-29 | 12:52 | 5h -, 7d 70% | G | quit-freeze-on-ea | |
 | 2026-12-29 | 13:09 | 5h 3%, 7d 72% | G | quit-freeze-off-ea | |
+| 2026-12-29 | 13:53 | 5h -, 7d 70% | G | quit-freeze-on-ea | |
+| 2026-12-29 | 14:12 | 5h -, 7d 70% | G | quit-freeze-off-ea | |

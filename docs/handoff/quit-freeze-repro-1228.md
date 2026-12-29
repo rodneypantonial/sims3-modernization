@@ -1,12 +1,51 @@
 # quit-freeze-repro-1228: what triggers the world-quit freeze (not found)
 
-State 2026-12-29 13:30 PHT: A/B run done (section "A/B result" below): fix supported, not proven. The older text below the result is from before it.
+State 2026-12-29 14:30 PHT: second A/B run done (section "Second A/B run" below): by the plan set before it, the fix is shown to stop the quit freeze. Not ready to hand over yet (list in that section). Older text is from before it.
 
 Gate slot quitfreeze94 (base 4d036ac19, head 8bd81a3b99): selftest and build+queues PASS, only `docs` failed (design doc, PLAN.md, fix-ledger.jsonl untouched). This commit adds all three.
 Left to do, nothing of it started:
 1. Push the branch to `dev` (fast-forward); the gate checks that the head is on dev.
 2. New slot quitfreeze95: copy of quitfreeze94.json with the new name and `sha`, same base.
 3. After gate exit 0 and with a quiet machine: `arm70.sh quitfreeze95 quit-freeze-repro-1228 chain93-quitfreeze - quit-freeze-measure-ea.json`.
+
+## Second A/B run 2026-12-29 (chain97-quitfreeze, queue quit-freeze-measure-ea-rerun2-1229, EA 1.69)
+
+On arm: FAIL (one `recloud: FAIL refs-lost` line, see below; repro steps and burst rule passed). Off arm: PASS, failed as expected (2 burst frames of 5 s or more). Both arms 5/5 loads, 0 new script errors, machine check ok. Switch read-back (measured): on arm 4 of 4 reset lines have `skipped>=1`, no `why=off`; off arm 3 of 3 lines `skipped=0 ... why=off`.
+
+Saves are this run's (measured): on arm wrote `Qfm1229a..e`, off arm `Qfm1228a..e`; each save passed the harness written check before its load, and the folder times (13:40 to 14:11 PHT) match the save steps.
+
+| arm, quit | reset final (sims, skipped, ms) | burst (plans, ms) | quit frame |
+|---|---|---|---|
+| on 1 | 3, 3, 0 | none | < 4 s |
+| on 2 | 1, 1, 0 | none | < 4 s |
+| on 3 | 23, 23, 0 | none | < 4 s |
+| on 4 | 5, 4, 16 | none | < 4 s |
+| on 5 | no line | none | < 4 s |
+| off 1 | 4, 0, 7657 | 1484, 5495 | 9.4 s |
+| off 2 | no line | none | < 4 s |
+| off 3 | 5, 0, 9641 | 2616, 6856 | 11.9 s |
+| off 4 | 2, 0, 62 | none | < 4 s |
+| off 5 | no line | none | 4.05 s (inferred to be the quit: between the save frame and the load frame) |
+
+Quit frames are placed by log order (save end, reset line, hitch lines, world line): inferred.
+
+### Pooled (chain93 off, rerun1, rerun2)
+Quits with a frozen frame (over 4 s with reset and burst): on 0 of 10, off 7 of 15. Fisher p one-sided 0.013, two-sided 0.020. Counting the 4.05 s frame too (8 of 15): 0.006 and 0.008. The plan before this run (another 0 of 5 on with 2 or more off freezes) is met: shown.
+
+Unproven: that the on arm held a Sim whose search would have been expensive (a skipped search costs nothing; the one Sim not skipped cost 16 ms); the five cycles of an arm are not independent; only EA 1.69, this save, the reload path (state 7); not the 63 s size; not Steam.
+
+### Harm in the on arm
+- Measured: 0 script errors, 5/5 loads. Households 55 on all 6 world lines, Sims 265, 265, 265, 264, 264, 271. Off arm: households 55, 55, 56, 56, 56, 56, Sims 265, 262, 265, 265, 258, 275.
+- The first run's 57 households / 272 Sims did not come back. The count also rises with the fix off, so the extra household is read as normal game drift (inferred). Not named; unexplained.
+- `recloud: FAIL refs-lost lot=0xF5900033BA9E8C60 lost=1 [...:Fountain.mSoundHandle]` (Marina Field), in live play after the third on-arm load. `quitsimreset` acts only in states 5 to 7, so it cannot have caused it (inferred). Open for the clouding lane: a fountain sound that EA restarts (false FAIL of our check) or a real loss; not checked.
+- Can a skipped reset change a save? Not in the normal path. `QsrSkip` skips only in states 5 to 7 with no save running, no forced save name, no pending one-shot UI task and no upload (`HhAuditCore.cs`); the save is written before those states are requested (see "Saves after these states" in docs/12389), and in this run every `save: end` line comes before its quit's reset line (measured). The skipped Sim stays unplaced in a world that is thrown away. Left open: a mod that saves from a world-quit handler, or an unknown engine save during teardown (inferred, none seen).
+
+### Before hand-over to the clouding release
+1. Switch is still default OFF (`Instantiator.kQuitSimReset = false`); turning it on and listing it for the release is not done.
+2. Not merged: branch needs a gate pass (quitfreeze94 failed only `docs`; new slot quitfreeze95) and the merger.
+3. `quit-sim-reset-1228-rerun1-1228.json` (save-and-quit pair, state 6) not run per docs/12389; the travel job there failed on `savefail_ours` (not from this switch) and has no pass with the switch on.
+4. Triage of the `refs-lost` line.
+5. No Steam run (the 73.4 s case was Steam).
 
 ## A/B result 2026-12-29 (chain94-quitfreeze, queue quit-freeze-measure-ea-rerun1-1229, 59bd65b4a)
 
