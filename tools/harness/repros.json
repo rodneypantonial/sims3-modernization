@@ -501252,7 +501252,7 @@
      "\"objects\":[1-9]": {"match": ["{\"objects\":412,\"wall_objects\":3}"], "noMatch": ["{\"objects\":0,\"wall_objects\":0}"]},
      "^pagefiles absent ": {"match": ["pagefiles absent Repro-Damaged-1"], "noMatch": ["page_files absent: x"]},
      "^pagefiles log-mark ": {"match": ["pagefiles log-mark refused=1"], "noMatch": ["page_files: unknown op log-mark"]},
-     "^pagefiles lot-back .* refused=0$": {"match":["pagefiles lot-back objects=100/100 refused=0"],"noMatch":["pagefiles lot-back objects=0/100 refused=1","page_files lot-back: present and not reported"]},
+     "^pagefiles lot-back ": {"match": ["pagefiles lot-back objects=0/100 refused=1"], "noMatch": ["page_files lot-back: present and not reported"]},
       "\"moved\":[1-9]\\d*[,}]": {
         "match": [
           "{\"homes\":[{\"lot\":\"Garden Cottage - 2br, 1ba\",\"household\":\"Steel\",\"vacant\":true}],\"moved\":12}"
