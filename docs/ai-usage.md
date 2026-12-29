@@ -3074,3 +3074,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-28 | 18:17 | 5h -, 7d 71% | G | quit-sim-reset-savequit-off | |
 | 2026-12-28 | 18:17 | 5h -, 7d 71% | G | quit-sim-reset-savequit-on | |
 | 2026-12-28 | 18:17 | 5h -, 7d 71% | G | quit-sim-reset-travel | |
+| 2026-12-29 | 11:53 | 5h 7%, 7d 70% | G | quit-freeze-measure-ea | |
