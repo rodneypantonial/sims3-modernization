@@ -26,3 +26,27 @@ Branch bugfix/save-selftest-flake-1229 from 09f280733. This commit holds diagnos
    ExportDB ~400 ms that fails without it (case 7, read-only target, must still fail). Test-side lock at 933: retry
    only on error 32.
 4. 20+ full runs with and without load; selftest-all. Not done yet, and no selftest-all before this WIP commit.
+
+## Second pass (WIP: fix written, NOT built, NOT run; no selftest-all)
+Measuring: `node C:/ts3wt/save-selftest-flake-1229-loop.cjs plain 40 5 0` (old exe, diagnostics only) was still running
+at hand-over; results in C:/ts3wt/save-selftest-flake-1229-runs/plain/results.txt (run 0: pass, 109 s, CPU 63% from other
+builds). Do not build until it ends: it uses native/ts3native/out/selftest.exe. Loop args:
+`label runs maxFail loadProcs [exe] [holdMs] [arg]`; holdMs starts save-selftest-flake-1229-hold.py on the run's TEMP
+(checked: read-only open of files under its own folder, stops on a `stop` file).
+
+Fix in this commit (read in code, not measured): HeldWait/MoveHeld (saveslim.cpp, 8 x 25 ms on errors 32, 33, 5) used by
+ClWriteAll (tmp open and rename), the re-cloud page rename, both .pending renames and the save-slim rename; ClReadHeld for
+the two load reads with no "ask again" (born manifest, page history). Test TestClHeld and the lock at clouded-test.h:933.
+
+Read in code, the effect before the fix:
+- born manifest write fails: tried twice back to back, then copy/warn path (CloudedSaveManifest.cs); at a trip the save is
+  written and the player warned: those lots can come up empty (data loss possible, told).
+- born manifest READ fails once at a load (ClOpen, clouded.cpp): "pages-missing", no retry; lots empty for the session.
+- page/header write, ids, re-cloud rename, defer list, born mark, recskip files: safe fallback, lot stays loaded.
+- .pending rename: left in place, the load takes it. bad.txt write: logged, mark lost after a restart. ledger line
+  (ClFileLine): result ignored. older/retry mark: logged only.
+- unreadable manifest in a prune scan or bad.txt: prune aborted, nothing deleted. page reads: -8, asked again.
+
+Left: read results; build; loop with holdMs on old and new exe; loop with load (e.g. 8 procs); check what ts3fixes does
+with ClOpen -2 and how often it asks again after -8; 20 passing runs, 10 loaded; native build + selftest-all; docs/PLAN;
+register the build.

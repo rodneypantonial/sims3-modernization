@@ -580,19 +580,39 @@ static bool ClBusy(DWORD err, const wchar_t* file) {
     if (!d) d = &g_clDenied[g_clDeniedAt++ % 64], *d = ClDeniedFile{h, GetTickCount64()};
     return GetTickCount64() - d->since < CL_DENIED_MS;
 }
+static const wchar_t* ClRel(const wchar_t* p);
+// for a read with no "ask again" after it (a load): a file held for a moment is waited for (HeldWait)
+// mutant: ["a held list at a load is not waited for", "if (!err || !HeldWait(&n)) break;", "break;"]
+static u8* ClReadHeld(const wchar_t* path, DWORD* len) {
+    int n = 0;
+    DWORD err = 0;
+    u8* p;
+    while (!(p = ClReadAll(path, len, &err))) {
+        SetLastError(err);
+        if (!err || !HeldWait(&n)) break;
+    }
+    if (n) Log("clouded: %S held by another process: %s after %d tries (error %lu)", ClRel(path), p ? "read" : "not read", n, err);
+    return p;
+}
 // temp, flush, rename over. docs/395 [Clouded] Offload flush: the flush and the write-through move to the worker (CoPostFlush);
 // the bytes, the rename and the result are the sim thread's as before. sync: on disk when this returns, whatever the offload switch
 static bool ClWriteAll(const wchar_t* path, const void* data, DWORD n, bool sync = false) {  // a failed write leaves no .tmp
     wchar_t tmp[MAX_PATH];
     if (_snwprintf_s(tmp, MAX_PATH, _TRUNCATE, L"%s.tmp", path) < 0) return false;
-    HANDLE f = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    int held = 0, heldMove = 0;
+    HANDLE f;
+    do f = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    while (f == INVALID_HANDLE_VALUE && HeldWait(&held));
     if (f == INVALID_HANDLE_VALUE) return false;
     DWORD put = 0;
     const bool co = !sync && CoFlushOn();
     if (co) CoBeforeRewrite(path);  // docs/395: a flush of this path still holding it
     const bool ok = WriteFile(f, data, n, &put, NULL) && put == n && (co || FlushFileBuffers(f));
     CloseHandle(f);
-    if (!ok || !MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING | (co ? 0 : MOVEFILE_WRITE_THROUGH))) return DeleteFileW(tmp), false;
+    const bool moved = ok && MoveHeld(tmp, path, MOVEFILE_REPLACE_EXISTING | (co ? 0 : MOVEFILE_WRITE_THROUGH), &heldMove);
+    const DWORD err = moved ? 0 : GetLastError();
+    if (held || heldMove) Log("clouded: %S held by another process: %s after %d tries (error %lu)", ClRel(path), moved ? "written" : "not written", held + heldMove, err);
+    if (!moved) return DeleteFileW(tmp), SetLastError(err), false;
     if (co) CoPostFlush(path, data, n);
     return true;
 }
@@ -855,7 +875,7 @@ static int ClHistRead(const wchar_t* dir, ClU64 ticks, const void* man, DWORD le
     wchar_t f[MAX_PATH];
     ClHistPath(f, dir, ticks, man, len);
     DWORD n = 0, k = 0, magic = 0, crc = 0;
-    u8* p = ClReadAll(f, &n);
+    u8* p = ClReadHeld(f, &n);
     if (p && n >= 12) memcpy(&magic, p, 4), memcpy(&k, p + 4, 4), memcpy(&crc, p + n - 4, 4);
     if (magic == CL_HIST_MAGIC && k <= CL_HIST && n == 12 + k * sizeof(ClHist) && crc == ClCrc32(p, n - 4)) {
         for (DWORD i = 0; i < k; i++) {
@@ -3036,7 +3056,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
         DeleteFileW(g_clOut.temp);
         return -21;
     }
-    if (!MoveFileExW(g_clOut.temp, g_clOut.page, CoFlushOn() ? 0 : MOVEFILE_WRITE_THROUGH)) {  // docs/395: the worker flushes it (below)
+    if (!MoveHeld(g_clOut.temp, g_clOut.page, CoFlushOn() ? 0 : MOVEFILE_WRITE_THROUGH)) {  // docs/395: the worker flushes it (below)
         Log("clouded: recloud out-fail lot=0x%016I64X rename error %lu", id, GetLastError());
         DeleteFileW(g_clOut.temp);
         return -22;
@@ -3202,7 +3222,7 @@ static int ClManifestWrite() {
     if (!ClDir(dir)) return -1;
     ClPendPath(dir, pend, txt);
     if (CoFlushOn()) CoBeforeRewrite(txt);  // docs/395: a flush of this path still holding it
-    if (!MoveFileExW(pend, txt, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+    if (!MoveHeld(pend, txt, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
         // shortcut: the .pending stays and the load takes it, but a second save at the same clock writes over it: a crash in that save
         // loses the first save's manifest. Number the .pending files if that is ever seen.
         Log("clouded: ERROR born manifest %S not renamed (error %lu): left for the load", ClRel(pend), GetLastError());
@@ -3359,7 +3379,7 @@ static bool ClPendTake(const wchar_t* dir, wchar_t* pend) {
         Log("clouded: born pending not used %S: %s", ClRel(pend), tn ? "the loaded save is older" : "the loaded save file is not known");
         return false;
     }
-    const bool ok = MoveFileExW(pend, txt, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    const bool ok = MoveHeld(pend, txt, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
     Log("clouded: born pending taken %S renamed=%d (error %lu)", ClRel(pend), ok ? 1 : 0, ok ? 0 : GetLastError());
     ClLedger(true);  // the commit that did not run would have added it
     return !ok;
@@ -3411,7 +3431,7 @@ static int ClOpenImpl() {
     if (readPend) wcscpy_s(f, pend);
     else _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, use);
     DWORD n = 0;
-    u8* p = use ? ClReadAll(f, &n) : NULL;
+    u8* p = use ? ClReadHeld(f, &n) : NULL;
     static ClLot lots[CL_MAX];
     ClU64 gid = 0, tk = 0, size = 0, time = 0, cs = 0, ct = 0;
     wchar_t src[MAX_PATH];

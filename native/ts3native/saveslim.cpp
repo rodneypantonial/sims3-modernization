@@ -24,6 +24,24 @@
 // that save (references unknown). The next save (also travel) and the load copy wait for the worker. A game exit while
 // it runs leaves at most the temp file: the rename is the only step that changes the save, and it is atomic.
 
+// A virus scanner, indexer or sync client holds a fresh file for a moment. A file call that failed for that is made again,
+// 8 x 25 ms at most, then the caller's own failure path runs. GetLastError stays the failed call's on false.
+static const int kHeldTries = 8;
+static bool HeldWait(int* n) {
+    const DWORD e = GetLastError();
+    if ((e != ERROR_SHARING_VIOLATION && e != ERROR_LOCK_VIOLATION && e != ERROR_ACCESS_DENIED) || *n >= kHeldTries) return false;
+    Sleep(25), ++*n;
+    return true;
+}
+// mutant: ["a held file is not waited for", "if (!HeldWait(&n)) break;", "break;"]
+static bool MoveHeld(const wchar_t* from, const wchar_t* to, DWORD flags, int* tries = NULL) {
+    int n = 0;
+    BOOL ok;
+    while (!(ok = MoveFileExW(from, to, flags)))
+        if (!HeldWait(&n)) break;
+    if (tries) *tries = n;
+    return ok != 0;
+}
 static const DWORD kSlimSimo = 0x025ED6F4, kSlimTxtc = 0x033A1435, kSlimTxtf = 0x0341ACC9;
 static DWORD g_slimWin = 8u << 20;            // read window per file (the selftest makes it small)
 static const DWORD kSlimMaxBody = 256u << 20;  // larger bodies count as unreadable
@@ -433,7 +451,7 @@ static const char* SlimRewrite(SlimJob& j, SlimFile& f, const u8* keep, DWORD nk
     SvClose(t);
     SvClose(f.v);  // the source stays unwritable up to here
     if (!why) why = SlimBackup(j, f.path);
-    if (!why && !MoveFileExW(tmp, f.path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) why = "rename failed";
+    if (!why && !MoveHeld(tmp, f.path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) why = "rename failed";
     if (why) g_svErr = GetLastError();
     if (why) DeleteFileW(tmp);
     return why ? why : "rewritten";
