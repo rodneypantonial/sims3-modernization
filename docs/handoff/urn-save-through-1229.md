@@ -34,3 +34,8 @@ saveguard, saveaudit, savecomplete pass; the five new or updated urn checks fail
 
 ## Not done
 builds.json registration, queue, gate, game run.
+
+## Third review fixes (12-29)
+- Done: returned urn drops out/kept/told/pending keys (SgUrnBack); pending backup retried with op 35 until kept or gone (told); native holds the note per save name (4 slots); "gone" only marked for urn-only writes or a kept copy; e254b9374 cherry-picked.
+- Tests: saveguard 576/576, shape 43, saveaudit exit 0; on f2bdd98ec sources 570/576 (6 new fail). Trip case passes on old code too: the trip name ("x.sims3") never equals the urn key ("x"), so that part of the finding had no effect (read).
+- Left: ts3fixes Steam and EA compile, savecomplete suite, native build/selftest result of 4804da98c, register, push.
