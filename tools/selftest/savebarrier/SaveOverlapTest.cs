@@ -52,6 +52,7 @@ namespace Ts3Fixes
         static readonly ClearNpcCore sCn = new ClearNpcCore();
         static Dictionary<ulong, List<string>> sRcSaved = new Dictionary<ulong, List<string>>(), sRcSavedPose = new Dictionary<ulong, List<string>>();
         static ulong sRcSavedGuid;
+        static long sRcSavedTicks;
         static readonly List<ulong> sCarry = new List<ulong>();
         static ulong Id(string s) { return (ulong)s[0]; }
         public static void GoLost(List<ulong> lost) { sSaw[sRunning + " lost"] = lost == null ? "none" : ((char)lost[0]).ToString(); }
@@ -178,12 +179,12 @@ namespace Ts3Fixes
             finally { SaveRun.Back(y); }
         }
         // runs the save until its yield (or its end, when it is refused before one)
-        static Task Start(string name, bool travel, string kind)
+        static Task Start(string name, bool travel, string kind, bool unnamed = false)
         {
             Task k = new Task { Name = name };
             k.T = new Thread(delegate()
             {
-                sTask = k; sRunning = name; sCnAsked = name; sSaveName = sLate ?? name; Simulator.Id = name[0];
+                sTask = k; sRunning = name; sCnAsked = unnamed ? null : name; sSaveName = sLate ?? name; Simulator.Id = name[0];
                 try
                 {
                     k.Result = SbRun(travel, kind, delegate
@@ -235,6 +236,10 @@ namespace Ts3Fixes
             // gone = not listed; a list that cannot be read is never "gone"
             World("first save of a new name"); a = Start("N", false, g); Resume(a); Check("new name is gone: " + Saw("N"), Saw("N").Contains(" gone"));
             World("unreadable save list"); sListBroken = true; a = Start("A", false, g); Resume(a); sListBroken = false; Check("the file counts as there: " + Saw("A"), Saw("A").StartsWith("A") && !Saw("A").Contains(" gone"));
+
+            // an unnamed save asks about the last named file itself, never the previous save's "gone"
+            World("unnamed save after a first save of a new name"); a = Start("N", false, g); Resume(a); sFiles.Add("N"); b = Start("A", false, g, true); Resume(b); Check("the written file is not gone: " + Saw("A"), Saw("A").StartsWith("N") && !Saw("A").Contains(" gone"));
+            World("world quit"); a = Start("N", false, g); Resume(a); SaveRun.MoveReset(); Check("no name reaches another town", SaveRun.Cur.sCnName == null && !CloudedSaveGuardCore.TargetGone);
 
             // the move hook reads its own save's answer: a second town move, refused by the hold while the first runs
             foreach (bool aFails in new[] { false, true })

@@ -131,7 +131,7 @@ namespace Ts3Fixes
         public static void SepCopy(ulong task, bool held, bool newName) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { r.sSgCopyHeld = held; r.sSgNewName = newName; } }
         public static void SepSaid(ulong task, List<string> said) { SaveRun r; if (sSeps.TryGetValue(task, out r)) r.sSgSaid = said; }
         public static SaveRun SepTake(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) sSeps.Remove(task); return r; }
-        public static void MoveReset() { sMoves.Clear(); sSeps.Clear(); sParked.Clear(); }   // world quit: a frame torn down without Dispose leaves nothing
+        public static void MoveReset() { sMoves.Clear(); sSeps.Clear(); sParked.Clear(); Cur = new SaveRun(); }   // world quit: a frame torn down without Dispose leaves nothing, no file name reaches another town
     }
 
     // mutant: ["a kept name is matched as typed only", "return n.EndsWith(\".sims3\") ? n.Substring(0, n.Length - 6) : n;", "return n;"]

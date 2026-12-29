@@ -52,7 +52,7 @@ const ROWS: Row[] = [
     anchors: [['CloudedReadSlice.cs', 'try { ReadObjectsOrig(); } finally { EtcReadEnd(etc, true); }']] },
   // our page-in checks: CbPageIn appends; the save flush walks a copy, so a page-in from a replay cannot break it
   { id: 'cbchecks-saveflush', kind: 'list', reader: 'copy', change: 'add', expect: 'ok',
-    anchors: [['CloudedBorn.cs', 'sCbFails.Remove(id); sCbBackoff.Remove(id); sCbChecks.Add(k);'], ['CloudedBorn.cs', /foreach \(CbCheck k in new List<CbCheck>\(sCbChecks\)\)\s*\{[^{}]*SaveForceReplay/], ['CloudedBorn.cs', 'try { k.Dropped = CbDropArchTwins(lot, k.Id); k.ReplayFail = CbWorldStartReplay(lot, k.Flags); if (!k.PreStart) CwtReplay(lot); }']] },
+    anchors: [['CloudedBorn.cs', 'sCbFails.Remove(id); sCbBackoff.Remove(id); sCbChecks.Add(k);'], ['CloudedBorn.cs', /foreach \(CbCheck k in new List<CbCheck>\(sCbChecks\)\)\s*\{[^{}]*SaveForceReplay/], ['CloudedBorn.cs', 'try { k.Dropped = CbDropArchTwins(lot, k.Id); if (!k.PreStart) { k.ReplayFail = CbWorldStartReplay(lot, k.Flags); CwtReplay(lot); } }']] },
   // held post-load lots: walked over a copy of the keys
   { id: 'ensureheld', kind: 'dict', reader: 'copy', change: 'remove', expect: 'ok',
     anchors: [['CloudedBorn.cs', 'foreach (ulong id in new List<ulong>(sCbEnsureHeld.Keys))']] },

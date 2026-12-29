@@ -428,8 +428,9 @@ namespace Ts3Fixes
             int t0 = System.Environment.TickCount;
             bool off0 = SbSaveOff();   // our own saves under a held trip start this way and are not stopped
             string name = sCnAsked; sCnAsked = null;   // CnSave, the line before: this request's own, kept across every wait below
-            bool gone = name == null ? CloudedSaveGuardCore.TargetGone : !CnThere(name);
             string last = sCnName;
+            // an unnamed save asks about the last named file now: the previous save's answer is from before it was written
+            bool gone = name == null ? last != null && !CnThere(last) : !CnThere(name);
             SaveRun run = SaveRun.Cur = new SaveRun();   // this save's own, until it returns; a yield of any other hands it back
             string asked = name != null ? CloudedSaveGuardCore.File(name) : SbAsked();   // ours: no yield yet, a newer save renames SaveName later
             run.SepJoin(Simulator.CurrentTask.Value);
@@ -627,7 +628,7 @@ namespace Ts3Fixes
             List<ulong> paged = new List<ulong>();
             // rollback data: an EA write that failed keeps the last good save's re-cloud keep data
             Dictionary<ulong, List<string>> rcSaved = new Dictionary<ulong, List<string>>(sRcSaved), rcPose = new Dictionary<ulong, List<string>>(sRcSavedPose);
-            ulong rcGuid = sRcSavedGuid;
+            ulong rcGuid = sRcSavedGuid; long rcTicks = sRcSavedTicks;
             sSgSaved = rcSaved;   // RcSaveBegin clears the live one before the guard needs it
             bool settled = true;
             int passes = 0, net0 = 0, sims0 = SbSims(), sims1 = -1;
@@ -686,7 +687,7 @@ namespace Ts3Fixes
                         sRcSaved.Clear(); sRcSavedPose.Clear();
                         foreach (KeyValuePair<ulong, List<string>> e in rcSaved) sRcSaved[e.Key] = e.Value;
                         foreach (KeyValuePair<ulong, List<string>> e in rcPose) sRcSavedPose[e.Key] = e.Value;
-                        sRcSavedGuid = rcGuid;
+                        sRcSavedGuid = rcGuid; sRcSavedTicks = rcTicks;
                     },
                     SaveThaw, out passes, out settled);
             }

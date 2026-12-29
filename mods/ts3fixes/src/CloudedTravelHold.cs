@@ -567,7 +567,7 @@ namespace Ts3Fixes
                     bool work, was = sThOut;   // asked again while a hold sleeps: that hold keeps checking its urns
                     sThOut = true;
                     try { work = ThWork(); } finally { sThOut = was; }
-                    if (work)
+                    if (work || Simulator.GetTask(sThHome) != null)   // a trip home already on its way: never a second one, lots out or not
                     {
                         if (Simulator.GetTask(sThHome) == null)
                         {
