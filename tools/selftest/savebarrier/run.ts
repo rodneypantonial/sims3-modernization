@@ -172,7 +172,7 @@ for (const [name, where, from, to] of over) {
 }
 console.log(`save overlap mutations killed ${okOver}/${over.length}`);
 const compaction = readFileSync(join(SRC, 'Compaction.cs'), 'utf8');
-if (!/sSbOwnLoad = true;\s+try\s+\{[\s\S]{0,300}TransitionToLeaveInWorld\(\);[\s\S]{0,200}TransitionToGameStateReloadWorld\([^\n]*\s+\}\s+finally \{ sSbOwnLoad = false; \}/.test(compaction)) { console.log('FAIL compaction reloads outside sSbOwnLoad'); process.exit(1); }
+if (!/sSbOwnLoad = true;\s+try\s+\{[\s\S]{0,300}TransitionToLeaveInWorld\(\);\s+\}\s+finally \{ sSbOwnLoad = false; \}/.test(compaction)) { console.log('FAIL compaction reloads outside sSbOwnLoad'); process.exit(1); }
 // the queued save and EA's quits (DisposeSpread.cs, the real text): a save that throws is told and the next one runs; a quit waits for it
 const later = readFileSync(join(SRC, 'DisposeSpread.cs'), 'utf8').replace(/\r\n/g, '\n').replace(/^ *\/\/ mutant:.*\n/gm, '').split('// rule 12-27: a save asked outside a task')[1].split('        public class DisposeSaveHook')[0].replace(/^[^\n]*\n/, '');
 // the owed save (CloudedSaveBarrier.cs, the real text): the recheck at the write, and the write once saving is allowed
@@ -499,7 +499,7 @@ const cpShape = (s: string) => s.includes('if (CpSaveWaiting()) return "') && /i
 const tripShape = (s: string) => s.includes('return TravelUtil.PlayerMadeTravelRequest || GameStates.WorldMoveRequested;') && s.includes('if (CpTripAsked()) return "') && s.includes('if (CpTripAsked()) throw');
 const cpOk = tripShape(cpSrc) && !tripShape(cpSrc.replace('if (CpTripAsked()) throw', 'throw')) && cpShape(cpSrc) && !cpShape(cpSrc.replace('if (CpSaveWaiting()) return "', 'return "')) && !cpShape(cpSrc.replace('if (CpSaveWaiting()) throw', 'throw'));
 if (!cpOk) console.log('FAIL compaction: a queued save is not waited for');
-const sbSrc = readFileSync('mods/ts3fixes/src/CloudedSaveBarrier.cs', 'utf8');
+const sbSrc = readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8');
 const oweShape = (s: string) => /!mustWrite && !off0 && kind != CloudedSaveGuardCore\.kMove[\s\S]{0,200}if \(!SbSaveOff\(\)\) return ea\(\); SbOwe\(kind, asked\); return 11;/.test(s)
   && /if \(sSbList\.Count == 0 \|\| SbBusy\(\) \|\| GameStates\.IsTravelling \|\| SbSaveOff\(\)\) return;/.test(s);
 const oweOk = oweShape(sbSrc) && !oweShape(sbSrc.replaceAll('if (!SbSaveOff()) return ea();', 'return ea();'));

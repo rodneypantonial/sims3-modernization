@@ -14,3 +14,14 @@ Branch `bugfix/quit-reload-join-steam-1229`, from `bugfix/quit-reload-join-1229`
 - selftest-all and gate-check were not run on this head.
 - The "no lost-lots or missing-grave feature commits" check was by commit subjects and file names only.
 - Temp folders `C:\ts3wt\_qrj-rel` and `C:\ts3wt\_tmp-qrj` can be deleted.
+
+## Duet's selftest failures (comment 8183460457, on 6ac8f7acc)
+Test files only; `mods/`, `native/`, builds and queue pins unchanged. Lenovo's c87b02ca4 (docs, queues, repros) fixes none of them.
+- `hide-spawns --self-check` and EACCES for savebarrier, savecomplete, lostsim: `tools/selftest/mutant.ts` used `child_process` directly. It now imports `execFileSync` from `csc-shim.ts`.
+- `selftest-all --self-check`: `bornreview` added to `LOCAL_ONLY` (as in d1439b045e).
+- `desimrefs`: stale source pin; 4c79de256 added the `ResetException` rethrow. Pin taken from 48e1c20872.
+- `hookbodies`: not a branch fault. `dev` has no `v0.3.7` tag.
+- Linux and macOS not run here.
+- `merge/clouding-final-1229` already has the bornreview line and both pins; it needs only the mutant.ts import line.
+- `savebarrier` (hidden on Duet by EACCES): stale pin, `FAIL compaction reloads outside sSbOwnLoad`. de514cc7e3 (here, not on merge/clouding-final-1229) reloads only through the main menu; the pin now expects that. Take this pin only together with de514cc7e3.
+- Run here, Windows: desimrefs, savebarrier, savecomplete, lostsim, bornreview, `hide-spawns --self-check`, `selftest-all --self-check`, all pass.
