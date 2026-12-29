@@ -633,6 +633,144 @@ static int SwKeepNow(const wchar_t* root, bool move = false) {
     g_swKeepName[0] = 0;
     return r;
 }
+// Ops 33/34: a save written without a grave urn (ts3fixes SgKeepWrite), over <user>\Saves\<the name KeepFrom gave>.
+// names, sizes and write times of every file (CopyFileW keeps the time, so a copy of a folder has the folder's sum)
+static unsigned long long SwSig(const wchar_t* dir) {
+    wchar_t pat[MAX_PATH], sub[MAX_PATH];
+    if (!PathFmt(pat, L"%s\\*", dir)) return 0;
+    WIN32_FIND_DATAW d;
+    HANDLE h = FindFirstFileW(pat, &d);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    unsigned long long n = 0;
+    do {
+        if (!wcscmp(d.cFileName, L".") || !wcscmp(d.cFileName, L"..")) continue;
+        unsigned long long x = 1469598103934665603ull;
+        for (const wchar_t* c = d.cFileName; *c; c++) x = (x ^ towlower(*c)) * 1099511628211ull;
+        if (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) x ^= PathFmt(sub, L"%s\\%s", dir, d.cFileName) ? SwSig(sub) : 0;
+        else {
+            x = (x ^ (((unsigned long long)d.nFileSizeHigh << 32) | d.nFileSizeLow)) * 1099511628211ull;
+            x = (x ^ (((unsigned long long)d.ftLastWriteTime.dwHighDateTime << 32) | d.ftLastWriteTime.dwLowDateTime)) * 1099511628211ull;
+        }
+        n += x;
+    } while (FindNextFileW(h, &d));
+    FindClose(h);
+    return n;
+}
+// Ops 33-35 (docs/handoff/urn-save-through-1229.md, "one rule from disk"): a file that may hold a grave the game no longer has is
+// copied to .keep- before it is written over. Only the note ts3native\urnkeep\<name>.txt says it need not be: 8 bytes SwSig of the
+// save, then the urn ids the file needs no copy for. Signature 0 = hold. No note, an unreadable one or another file: keep.
+// 33: id = a urn this write lacks, 0 empties the set. 34 before a write over <user>\Saves\<the name KeepFrom gave> (how 0 copy only,
+// 1 copy or rename, 2 only note hold): 0 = nothing to do, 1 copied, 2 renamed, 3 no such file, -1 not kept (hold noted).
+// 35 after a completed write of that name: the note says what the new file lacks, none = no note.
+// mutant: ["a second missing urn replaces the first", "g_swMiss[g_swMissN++] = id", "g_swMiss[g_swMissN = 0, g_swMissN++] = id"]
+// mutant: ["a written file with no missing urn keeps its note", "if (!g_swMissN) DeleteFileW(path);", "if (!g_swMissN) ;"]
+// mutant: ["a failed urn copy leaves no hold note", "if (r == -1) SwNoteWrite(path, 0, false);", "if (r == -1) ;"]
+// mutant: ["a full list drops ids", "g_swMissOver = true;", ""]
+// mutant: ["a hold note is passed over", "sig && !g_swMissOver", "!g_swMissOver"]
+// mutant: ["no missing urn still copies", "if (!g_swMissN) return 0;", ""]
+// mutant: ["another file takes the note", "sig == SwSig(src)", "true"]
+// mutant: ["a new urn takes the note", "if (!found) return false;", ""]
+// mutant: ["a town move is not renamed", "if (how == 1 &&", "if (how == 9 &&"]
+static unsigned long long g_swMiss[64];
+static unsigned g_swMissN;
+static bool g_swMissOver;  // more than the list holds: no note covers them
+static int SwUrnMiss(unsigned long long id) {
+    if (!id) g_swMissN = 0, g_swMissOver = false;
+    else if (g_swMissN < _countof(g_swMiss)) g_swMiss[g_swMissN++] = id;
+    else g_swMissOver = true;
+    return 1;
+}
+// ids read, -1 = no note or an unreadable one
+static int SwNoteRead(const wchar_t* path, unsigned long long& sig, unsigned long long (&ids)[64]) {
+    HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    unsigned long long b[66];
+    DWORD got = 0;
+    const BOOL ok = ReadFile(h, b, sizeof(b), &got, NULL);
+    CloseHandle(h);
+    if (!ok || got < 8 || got % 8 || got > 65 * 8) return -1;
+    sig = b[0];
+    memcpy(ids, b + 1, got - 8);
+    return (int)(got / 8 - 1);
+}
+// flushed, then renamed over the old note: never a half note
+static void SwNoteWrite(const wchar_t* path, unsigned long long sig, bool miss) {
+    wchar_t part[MAX_PATH], dir[MAX_PATH];
+    if (!PathFmt(part, L"%s.part", path)) return;
+    WCpy(dir, path);
+    CutLast(dir);  // ...\ts3native\urnkeep; either folder may be missing (first run, deleted by hand)
+    wchar_t up[MAX_PATH];
+    WCpy(up, dir);
+    CutLast(up);
+    CreateDirectoryW(up, NULL);
+    CreateDirectoryW(dir, NULL);
+    unsigned long long b[65] = {sig};
+    const unsigned n = miss ? g_swMissN : 0;
+    memcpy(b + 1, g_swMiss, n * 8);
+    HANDLE h = CreateFileW(part, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    bool ok = h != INVALID_HANDLE_VALUE;
+    DWORD put = 0;
+    if (ok) ok = WriteFile(h, b, (n + 1) * 8, &put, NULL) && put == (n + 1) * 8 && FlushFileBuffers(h), CloseHandle(h);
+    if (!ok || !MoveFileExW(part, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        Log("save keep: the urn note was NOT written %ls (err %lu)", Tail(path), GetLastError());
+        DeleteFileW(path);  // no note keeps the file; an older one might not
+    }
+}
+// the note lets the file of this signature be written over
+static bool SwNoteCovers(const wchar_t* src, int note, unsigned long long sig, const unsigned long long (&ids)[64]) {
+    if (!(note >= 0 && sig && !g_swMissOver && sig == SwSig(src))) return false;
+    for (unsigned i = 0; i < g_swMissN; i++) {
+        bool found = false;
+        for (int k = 0; k < note; k++) found |= ids[k] == g_swMiss[i];
+        if (!found) return false;
+    }
+    return true;
+}
+static int SwUrnKeep(const wchar_t* root, int op, int how) {
+    const wchar_t* const end = wcsstr(root, L"\\ts3native\\");
+    wchar_t src[MAX_PATH], path[MAX_PATH], nhd[MAX_PATH];
+    const int u = end ? (int)(end - root) : 0;
+    const bool named = end && SwKeepNameOk(g_swKeepName) && PathFmt(src, L"%.*s\\Saves\\%s", u, root, g_swKeepName) &&
+                       PathFmt(path, L"%.*s\\ts3native\\urnkeep\\%s.txt", u, root, g_swKeepName) && PathFmt(nhd, L"%s\\now.nhd", src);
+    g_swKeepName[0] = 0;
+    if (!named) return g_swMissN ? -1 : 0;
+    unsigned long long sig = 0, ids[64];
+    const bool there = GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES;
+    const int note = there ? SwNoteRead(path, sig, ids) : -1;
+    if (there && note < 0) sig = 0;  // unreadable: hold
+    const bool hold = there && (note < 0 || !sig);
+    if (op == 35) {
+        if (!g_swMissN) DeleteFileW(path);
+        else {
+            SlimWait();  // [SaveSlim]: the worker may still rewrite the new save
+            SwNoteWrite(path, g_swMissOver ? 0 : SwSig(src), true);
+        }
+        return 1;
+    }
+    if (GetFileAttributesW(src) == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_FILE_NOT_FOUND) {
+        DeleteFileW(path);
+        return 3;
+    }
+    if (!hold) {
+        if (!g_swMissN) return 0;
+        SlimWait();
+        if (SwNoteCovers(src, note, sig, ids)) return 0;
+    }
+    if (how == 2) {
+        SwNoteWrite(path, 0, false);
+        return 0;
+    }
+    FlushWait();  // as SwKeepNow: the flush worker may hold a file, the rename below would fail
+    SlimWait();
+    SYSTEMTIME t;
+    GetSystemTime(&t);
+    int r = SwKeepCopy(nhd, t);
+    if (how == 1 && r == -1 && SwKeepCopy(nhd, t, false, true) == 1) r = 2;
+    if (r == -1) SwNoteWrite(path, 0, false);
+    else if (r == 1) SwNoteWrite(path, g_swMissOver ? 0 : SwSig(src), true);  // copied: a retried write needs no second copy
+    else DeleteFileW(path);
+    return r == 2 && how != 1 ? 3 : r;
+}
 // Op 24: saves that did not happen, told in the next world (ts3native\save-lost.txt, UTF-16, one name per line). what: 0 = char x of a
 // name (a newline appends the line), 1 = load (its length, 0 none or unreadable), 2 = loaded char x, 3 = delete. Script thread only.
 // mutant: ["a long note is cut", "size.QuadPart < (1 << 22)", "size.QuadPart < 2048"]

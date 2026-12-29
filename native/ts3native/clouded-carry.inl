@@ -446,6 +446,8 @@ static int ClCarryImpl(int op, ClU64 id) {
     if (op == 24) return SwLost(ClRoot() ? g_clRoot : L"", (int)(DWORD)id, (int)(id >> 32));  // the lost-save note
     // mutant: ["op 25 copies", "SwKeepNow(ClRoot() ? g_clRoot : L\"\", true)", "SwKeepNow(ClRoot() ? g_clRoot : L\"\")"]
     if (op == 25) return SwKeepNow(ClRoot() ? g_clRoot : L"", true);  // the replaced save kept under a .keep name, docs/1071
+    if (op == 33) return SwUrnMiss(id);  // a save without a grave urn: keep the file it is written over
+    if (op == 34 || op == 35) return SwUrnKeep(ClRoot() ? g_clRoot : L"", op, (int)id);
     if (op == 19) return SwKeepNow(ClRoot() ? g_clRoot : L"");  // the named save's full copy now, before a trip destroys an urn
     if (!g_clCarryOn || !g_clSaveLoad) return -1;
     switch (op) {

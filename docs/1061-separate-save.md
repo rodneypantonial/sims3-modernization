@@ -283,3 +283,28 @@ damaged, both damaged, wrong lot, half-written copy, renewal, orphan prune.
   then keeps all pages.
 - The generations the manifests name are cached and parsed again only when the `born.*` listing changes.
 - Review findings and their commits: `docs/handoff/lot-page-copy-followup-1228.md`.
+
+## 10. Missing grave: one rule from disk (2026-12-29, branch `bugfix/urn-keep-managed-1229`, NOT RUN in game)
+
+A write over a save that may hold a grave the game no longer has happens only after that file is copied (town move: copied, else renamed) to `.keep-<time>`; if neither works the save takes a new name. Note per save: `<user folder>\ts3native\urnkeep\<name>.sims3.txt`; a missing, unreadable or stale note with a missing urn means copy. Native ops 33-35 (`savewrite.cpp`), managed `SgKeepWrite`. Counter 9581 (shared). On by default. Values and history: `docs/handoff/urn-save-through-1229.md`.
+
+| Case | State left | Grave |
+|---|---|---|
+| copy fails (disk full, lock) | hold note, old file untouched, new name | kept in old file |
+| copy and rename fail (town move) | old file not written; new name; if that write fails too the move goes on unsaved | kept in old file |
+| note cannot be written | next write with the urn missing copies again | kept |
+| crash after copy | keep file | kept |
+| crash after write, before op 35 | stale note, one more copy | kept |
+
+A town move is never blocked: `CloudedTravelHold.cs` `MoveHook` always calls `MoveOrig`; a refused write of the old name is retried under an unused name (`MoveRedo`), where op 34 answers 3 (no old file), so a missing grave alone cannot refuse twice [verified by reading]. That EA's own move save reports a world change, so that the separate save does not use the one redo on an old name, is [inferred].
+
+### Pre-mortem
+- A file of the old save held by another program and a full disk: new name fails too, move goes on unsaved with a notice, old save whole.
+- Hold note cannot be written and no urn missing at the next save over that file: no copy, grave lost. Two faults; native logs the first.
+- Save folder changed after op 35: one more copy per save (disk use), nothing lost [inferred].
+- Keep files are never deleted: disk use grows with distinct missing graves.
+
+### Static review
+- Every `Written`/trip/move path runs the rule before any early return; op 35 only after a completed non-trip write [verified by reading].
+- Refusal (return 11) only with native -1, and only where SaveHook or the move can write a new name; otherwise how=1 [verified by reading].
+- No household or selected-Sim test needed: the rule only adds copies and notices, it changes no save data.

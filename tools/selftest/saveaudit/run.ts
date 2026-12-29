@@ -391,7 +391,7 @@ static class T {
   static bool IsPlayerDesc(SimDescription d) { if (d.Throws) throw new Exception(); return d.Player || d.Household == null; }   // the real rule: no household = unknown = household
   static ulong sBuTestBreak; static string SgTripSave() { return "a.sims3"; }
   static System.Reflection.FieldInfo sBuGenealogy = typeof(SimDescription).GetField("mGenealogy", BindingFlags.Instance | BindingFlags.NonPublic); static int[] counters = new int[10000]; static int[] PatchCounters() { return counters; }
-  static Dictionary<ulong, string> sBuKept = new Dictionary<ulong, string>(); static List<ulong> sSgKeepUrn = new List<ulong>();
+  static Dictionary<ulong, string> sBuKept = new Dictionary<ulong, string>(); static List<ulong> sSgKeepUrn = new List<ulong>(); static void SgUrnBack(ulong id) { sBuKept.Remove(id); }
   ${body}`;
 behaviour('bu-attach', (body) => buStubs(body) + `
   static int Main() {
@@ -431,7 +431,7 @@ behaviour('bu-attach', (body) => buStubs(body) + `
     b.Logic.Proxy = new IScriptProxy(); sThWhy = null; if (BuSaveRefuse(false, "hold") || sThWhy != null || b.In || b.Group.On != 0) return 23;   // healthy: goes, left as it was
     sThOut = false; b.Logic.Proxy = null; check = ""; return !BuSaveRefuse(false, "hold") && check == "" ? 0 : 24;   // not an outbound trip: no urn check
   }
-}`, bu, [['link-after-copy', swap(bu, 'f.DeadSimsDescription = p.Desc;\n                    foreach', 'foreach')], ['holds-warned', swap(bu, 'if (p.Doomed || !p.Failed && BuUrnHolds(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)))) continue;', 'if (p.Doomed) continue;')], ['no-copy', swap(bu, 'sSgKeepUrn.Add(p.Guid);', ';')],
+}`, bu, [['link-after-copy', swap(bu, 'f.DeadSimsDescription = p.Desc;\n                    foreach', 'foreach')], ['holds-warned', swap(bu, 'if (p.Doomed || !p.Failed && BuUrnHolds(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)))) { if (!p.Doomed) SgUrnBack(p.Guid); continue; }', 'if (p.Doomed) continue;')], ['no-copy', swap(bu, 'sSgKeepUrn.Add(p.Guid);', ';')],
   ['detach-forgets', swap(bu, 'return;\n            }\n            p.In = p.Stuck = false;', '}\n            p.In = p.Stuck = false;')], ['no-undo', swap(bu, '                        BuUnattach(p);\n', '')], ['no-retry', swap(bu, 'i < 2', 'i < 1')],
   ['log-every-frame', swap(bu, 'if (!p.Logged) {', '{')], ['reattach-forgets', swap(bu, 'if (p.Stuck) continue; }', '}')], ['freed-not-moved', swap(bu, 'if (freed) BuReattach();', '')], ['refused', swap(bu, 'if (left == 0) return false;', 'if (left == 0) return false; else if (left > 0) return true;')],
   ['twice', swap(bu, 'if (p.In || p.Back) continue;', 'if (p.Back) continue;').replace('i < 2 && !p.In &&', 'i < 2 &&')],
@@ -653,7 +653,7 @@ behaviour('keep-travel', (body) => `using System; using System.Collections.Gener
 delegate uint SgWriteFn();
 class SgEntry { public string Kept; public ulong Id; public bool Whole; }
 class SaveRun { public static SaveRun Cur = new SaveRun(); public bool sSgCopyHeld, sSgNewName, sSgKeepOld, sSgWrite; public System.Collections.Generic.List<string> sSgSaid = new System.Collections.Generic.List<string>(); }
-static class CloudedSaveGuardCore { public static bool TargetGone; public static string UrnGoneNotice(int n) { return "gone " + n; } public const string kHold = "hold"; public static bool Written(bool t, string k) { return t; } public const string kCheckThrewAgain = ""; public static bool Separate = true; public static bool RefuseAllowed(string k) { return Separate && (k == "game" || k == "background" || k == "forced"); } public static string NoCopyNotice(bool o, int a, int b, int u, int t) { return ""; } public static string KeepNotice(int a, int b, bool c, int d, int e, int f = 0) { return c ? "" : "U"; } public static string KeepResult(int a, int r) { return ""; }
+static class CloudedSaveGuardCore { public const int kUrnCopied = 1, kUrnNoOld = 2, kUrnNoCopy = -1, kUrnEarlier = 3, kUrnKeptBackup = 4, kUrnNotTried = 5, kUrnNoRoom = 6, kUrnLost = 7; public static string UrnNotice(int u, int c, string s, bool t) { return "urn " + c; } public static bool TargetGone; public static string UrnGoneNotice(int n) { return "gone " + n; } public const string kHold = "hold"; public static bool Written(bool t, string k) { return t; } public const string kCheckThrewAgain = ""; public static bool Separate = true; public static bool RefuseAllowed(string k) { return Separate && (k == "game" || k == "background" || k == "forced"); } public static string NoCopyNotice(bool o, int a, int b, int u, int t) { return ""; } public static string KeepNotice(int a, int b, bool c, int d, int e, int f = 0) { return c ? "" : "U"; } public static string KeepResult(int a, int r) { return ""; }
   ${method(fix('CloudedSaveGuardCore.cs'), 'public static bool KeepWarned(')} public static bool KeepRefused(bool s, int a, int r, uint w) { return s && a == 1 && r == -1 && w != 0; } public const int kOutCopied = 0, kOutEarlier = 1, kOutNoOld = 2, kOutNone = 3, kOutCopiedLate = 4; public const string kEarlierNoCopy = "", kKeepRefused = "", kKeepFailed = "F", kKeepFailedTrip = "T", kOutNoCopy = "", kBackground = "background save", kMove = "move save"; public static bool Quiet(string kind) { return kind == kBackground; } public static string UnarmedNotice(int a, int b, int c, int d) { return ""; }
   ${method(fix('CloudedSaveGuardCore.cs'), 'public static bool UnarmedRefuses(')} }
 static class CloudedIc { public static int Arm, Res, Arms; public static int KeepFrom(string s) { return 1; } public static int Carry(int op, uint a, int b) { if (op == 12) Arms++; return op == 12 ? Arm : Res; } }
@@ -668,9 +668,12 @@ static class T {
   static bool sSgNoRun; static Dictionary<string, bool> sSgNoCopy = new Dictionary<string, bool>(); static bool SgStrictNative() { return true; } static void SgDisarm() {} static void SgCopyLoaded(string k) {}
   static bool CbLive() { return true; } static string SgTripSave() { return "a.sims3"; } static void SgThrew(int a, string b, Exception x) {} static void SgNotice(string s) {} static string said = ""; static void SgSay(string s) { said += s; } static Dictionary<ulong, bool> sSgCopyTold = new Dictionary<ulong, bool>(); static void ShortcutLog(string s) {} static void DiagLine(string s) {} static int[] PatchCounters() { return new int[10000]; }
   static string order = ""; static void BuDestroyAtWrite() { order += "D"; } static void SgUnsureCopy(bool travel) { }
+  static Dictionary<string, bool> sSgUrnTold = new Dictionary<string, bool>(); static void SgUrnMiss(List<ulong> ids) { } static int SgUrnOp(int op, string file, int how, int urns) { return urns > 0 && op == 34 && how != 2 ? CloudedIc.Res : 0; }
+  ${method(fix('CloudedSaveGuard.cs'), 'static int SgUrnState(')}
+  ${method(fix('CloudedSaveGuard.cs'), 'static void SgSayUrn(')}
   ${body}
   static string Write(bool travel, string kind, bool listed) { CloudedIc.Arm = 1; CloudedIc.Res = -1; sSgKeepShort.Clear(); if (listed) sSgKeepShort.Add(new SgEntry()); order = ""; SgKeepWrite(travel, kind, delegate { order += "W"; return 5; }); return order; }
-  static bool Marked(bool travel, int arm, int res, uint w) { CloudedIc.Arm = arm; CloudedIc.Res = res; sBuKept.Clear(); sSgKeepUrn.Add(1); SgKeepWrite(travel, "x", delegate { return w; }); return sBuKept.ContainsKey(1); }
+  static bool Marked(bool travel, int arm, int res, uint w) { CloudedIc.Arm = arm; CloudedIc.Res = res; sSgNoScriptKept.Clear(); sSgKeepNoScript.Add(1); SgKeepWrite(travel, "x", delegate { return w; }); return sSgNoScriptKept.ContainsKey(1); }
   static int Main() {
     if (Marked(true, 1, -1, 0) || Marked(true, 1, -1, 5) || Marked(true, -1, 0, 0) || Marked(true, 1, 2, 0)) return 1;   // no copy made, or none to make
     if (!Marked(true, 1, 1, 0)) return 2;
@@ -678,22 +681,24 @@ static class T {
     sSgSave++;
     if (Marked(false, -1, 0, 0) || Marked(false, 1, -1, 0) || Marked(false, 1, -1, 5) || Marked(false, 1, 2, 0)) return 3;
     if (!Marked(false, 1, 1, 0)) return 5;
-    sSgKeepUrn.Clear();
+    sSgKeepNoScript.Clear();
     // broken NPC urns: destroyed before the write; not on a hold, not before a game save native can refuse (copy to make)
     if (Write(false, "game", false) != "DW" || Write(true, "travel", false) != "DW" || Write(true, "travel", true) != "DW") return 4;
     if (Write(false, "game", true) != "W" || Write(false, "hold", false) != "W") return 7;
-    CloudedIc.Arms = 0; sSgKeepUrn.Add(1); SgKeepWrite(false, "x", delegate { return 0; });
+    CloudedIc.Arms = 0; sSgKeepNoScript.Add(1); SgKeepWrite(false, "x", delegate { return 0; });
     if (CloudedIc.Arms != 0) return 6;   // one copy per save name
     // a copy that fails at the write is told (save, trip), a made one is not; with no SaveHook and no copy the notice before the write says so
     sSgSave++;
-    said = ""; Marked(false, 1, -1, 0); if (!said.Contains("F")) return 8;
-    said = ""; Marked(true, 1, -1, 0); if (!said.Contains("T")) return 9;
-    sBuKept.Clear(); said = ""; Marked(false, 1, 1, 0); if (said.Contains("F")) return 10;
-    CloudedSaveGuardCore.Separate = false; sBuKept.Clear(); said = ""; Marked(false, -1, 0, 0); return said.Contains("U") ? 0 : 11;
+    said = ""; sSgKeepUrn.Add(1); SgKeepWrite(true, "x", delegate { return 0; }); if (!said.Contains("urn 5")) return 8;   // a trip makes no urn copy, told
+    said = ""; sSgKeepNoScript.Add(5); Write(false, "x", false); CloudedIc.Res = -1; sSgKeepNoScript.Add(6); SgKeepWrite(false, "x", delegate { return 0; }); if (!said.Contains("F")) return 8;
+    said = ""; sSgKeepNoScript.Add(7); SgKeepWrite(true, "x", delegate { return 0; }); if (!said.Contains("T")) return 9;
+    said = ""; Marked(false, 1, 1, 0); if (said.Contains("F")) return 10;
+    // no separate save, neither the armed copy nor the copy tried at once works: written, and told there is no copy (a made copy is not "no copy")
+    CloudedSaveGuardCore.Separate = false; SaveRun.Cur = new SaveRun(); said = ""; sSgKeepNoScript.Add(8); CloudedIc.Arm = -1; CloudedIc.Res = -1; SgKeepWrite(false, "x", delegate { return 0; }); return said.Contains("U") ? 0 : 11;
   }
 }`, keep, [['unarmed-marked', swap(keep, 'res == 1 && name', '(res == 1 || armed != 1) && name')], ['failed-marked', swap(keep, 'res == 1 && name', 'res != 0 && name')], ['no-file-marked', swap(keep, 'res == 1 && name', '(res == 1 || res == 2) && name')],
-  ['refusable-destroys', swap(keep, '(sh.Count + ns.Count + us.Count + ouNew.Count == 0 || CloudedSaveGuardCore.Written(travel, kind))', 'true')], ['never-destroys', swap(keep, 'BuDestroyAtWrite();', ';')],
-  ['after-write', swap(swap(keep, 'BuDestroyAtWrite();', ';'), 'uint w = ea();', 'uint w = ea(); BuDestroyAtWrite();')], ['copied-twice', swap(keep, 'sBuKept.TryGetValue(o, out m) && m.Contains(name)', 'false')],
+  ['refusable-destroys', swap(keep, '(sh.Count + ns.Count + ouNew.Count == 0 || CloudedSaveGuardCore.Written(travel, kind))', 'true')], ['never-destroys', swap(keep, 'BuDestroyAtWrite();', ';')],
+  ['after-write', swap(swap(keep, 'BuDestroyAtWrite();', ';'), 'uint w = ea();', 'uint w = ea(); BuDestroyAtWrite();')], ['copied-twice', swap(keep, 'sSgNoScriptKept.TryGetValue(o, out m) && m.Contains(name)', 'false')],
   ['failed-copy-silent', swap(keep, 'SgSay(travel ? CloudedSaveGuardCore.kKeepFailedTrip : CloudedSaveGuardCore.kKeepFailed);', ';')]]);
 
 // ---- a new freeze clears the mark of a destroyed waiting save ----
@@ -702,9 +707,10 @@ behaviour('freeze-new', (body) => `static class T { static bool sSaveBarrier = t
   ${body}
   static int Main() { SaveFreeze("options"); return sSbDead ? 1 : 0; } }`, sf, [['stays-dead', swap(sf, 'sSbDead = false;', '')]]);
 
-// ---- the copy before the write covers the urns ----
-wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite('); return ['sh.Count + ns.Count + us.Count + ouNew.Count == 0', 'armed == 1, us.Count, t, restored)', 'sBuKept[id] = m + name;'].filter((x) => !m.includes(x)); }, sg,
-  [['urns-not-copied', swap(swap(sg, ' + us.Count + ouNew.Count == 0', ' + ouNew.Count == 0'), ' + us.Count + ouNew.Count == 0', ' + ouNew.Count == 0')], ['not-kept', swap(sg, 'sBuKept[id] = m + name;', ';')]]);
+// ---- a missing urn: the file is copied before the write and noted after it ----
+const urnCalls = ['SgUrnMiss(all);', 'urnCopy = SgUrnOp(34, target,', 'SgUrnOp(35, target, 0, urns);'];
+wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite('); return urnCalls.filter((x) => !m.includes(x)); }, sg,
+  [['urns-not-copied', swap(sg, urnCalls[1], 'urnCopy = 0 * (')], ['not-noted', swap(swap(sg, urnCalls[2], ';'), urnCalls[2], ';')]]);
 
 // ---- savewrite.cpp (native, no Win32 run here): the save's mark, the keep copy, the strict and copy-only refusals ----
 // Ordered source rules per function (comments dropped, spaces folded). Their mutants are the file's own `// mutant:` lines, applied
@@ -768,6 +774,13 @@ wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite(
       'if (!ok && dir) RemoveTree(part);', 'else if (!ok) DeleteFileW(part);', 'if (sizeBad) Log(', '(size mismatch)', 'return ok ? 1 : -1;']),
     ...inOrder('SwLost', method(s, 'static int SwLost('), ['if (what == 3) return DeleteFileW(path) ? 1 : 0;', 'if (add) CreateDirectoryW(dir, NULL);',
       'add ? FILE_APPEND_DATA : GENERIC_READ', 'DWORD done = 0; outN = 0;', "in[n] = L'\\n';", 'size.QuadPart < (1 << 22)']),
+    // docs/handoff/urn-save-through-1229, the note ops: nothing missing and no hold = no copy; a covering note = no copy; how 2 only notes hold;
+    // rename only for how 1; a failed keep notes hold, a copy notes the source
+    ...inOrder('SwUrnMiss', method(s, 'static int SwUrnMiss('), ['if (!id)', 'else g_swMissOver = true;']),
+    ...inOrder('SwNoteCovers', method(s, 'static bool SwNoteCovers('), ['sig && !g_swMissOver && sig == SwSig(src)', 'if (!found) return false;']),
+    ...inOrder('SwUrnKeep', method(s, 'static int SwUrnKeep('), ['if (op == 35) {', 'if (!hold) {', 'if (!g_swMissN) return 0;', 'if (SwNoteCovers(src, note, sig, ids)) return 0;',
+      'if (how == 2) {', 'SwNoteWrite(path, 0, false);', 'int r = SwKeepCopy(nhd, t);', 'if (how == 1 && r == -1 && SwKeepCopy(nhd, t, false, true) == 1) r = 2;',
+      'if (r == -1) SwNoteWrite(path, 0, false);', 'else if (r == 1) SwNoteWrite(']),
   ];
   const MARK = /^\s*\/\/ mutant: /, marks: string[] = [];
   const masked = sw.split('\n').map(l => MARK.test(l) ? `\u0000M${marks.push(l) - 1}\u0000` : l).join('\n');
