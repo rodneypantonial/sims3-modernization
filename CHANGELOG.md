@@ -22,6 +22,7 @@ Lot clouding is on by default in this release. Status: release candidate. The in
 - **Stuck Sims and your household (`kNpcStallEnd`).** The fix that ends an activity a Sim has been stuck in for 3 sim-hours no longer cuts your own Sims' work from home or painting. An activity you ordered is never ended; one your Sim started alone ends only after 12 sim-hours in one spot. Other Sims stay at 3 sim-hours.
 
 - **Five more game bug fixes by Dalexlol are on (PRs #1110, #1111, #1113).** A Lazy horse can gain the Racing skill, a zombie stays a zombie when one zombie moodlet replaces the other, a werewolf's voice goes back to normal, a Sim brought back to life can marry again, and life fruit past the elder minimum counts. Proven by the contributor in the game with the fix off and on, for Sims outside your household; the same fixes for your own Sims are on but have no such test (`kLazyRacing`, `kZombieFlagSwap`, `kWerewolfVoice`, `kResurrectMarryable`, `kLifeFruitExtend`, and the same names with `Hh`).
+- **Known issue: a task can rarely fail to save.** It was seen again in one test run after v0.3.7. The cause is unknown; the save itself completes.
 
 ## v0.3.7 (2026-12-26, contributor release)
 
