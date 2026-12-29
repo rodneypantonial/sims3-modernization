@@ -101,12 +101,15 @@ static u8 __fastcall P5bFakePlan(void* world, void*, int* outList, int*, int*, D
     return 1;
 }
 
+// the threaded tests' job worker: its last step (printed when a job hangs, p5c-test.h)
+static volatile LONG g_p5bStep;
 static DWORD WINAPI P5bWorker(LPVOID) {
     for (;;) {
         WaitForSingleObject(g_p5bGo, INFINITE);
         if (g_p5bTStop) return 0;
         AsyncJob& j = g_jobs[0];
         InterlockedExchange(&j.state, J_RUNNING);
+        g_p5bStep = 1;  // waits for the lock
         void* lock = g_p5bW + 0x918;
         for (;;) {  // ServeAsync: no start while a guarded sim call is open (Dekker on g_rgOffSimOpen), then the job's hold
             WAIT_WHILE(g_rgOffSimOpen, 0);
@@ -120,6 +123,7 @@ static DWORD WINAPI P5bWorker(LPVOID) {
             SetEvent(g_asyncDone);
         }
         InterlockedExchange(&g_p5bBody, 1);
+        g_p5bStep = 2;  // in PlanLockedHook
         LARGE_INTEGER t0;
         QueryPerformanceCounter(&t0);
         DWORD* fo = g_p5bFrame;  // the IC frame holds the object across Route_PlanLocked
@@ -130,6 +134,7 @@ static DWORD WINAPI P5bWorker(LPVOID) {
         g_p5bO2 = -1;
         g_p5bR = PlanLockedHook(g_p5bW, NULL, list, g_p5bArgs[1], g_p5bArgs[2], 0xA6E, 1, (u8*)g_p5bArgs[3], &o1, &g_p5bO2, 5, 0);
         P4LiveEnd(&j);
+        g_p5bStep = 3;  // the IC's tail
         // the IC's tail, under the job's hold again: the frame's object alive (a freed page faults here), no steering hold open
         if (fo[0] != 0x0B1EC7 || g_p5bLive != 0 || !P5bMine() || g_p5bWin) InterlockedIncrement(&g_p5bBad);
         g_p5bTailW = g_spWrites;
@@ -138,6 +143,7 @@ static DWORD WINAPI P5bWorker(LPVOID) {
         LockReleaseHook(lock, NULL);
         InterlockedExchange(&g_async.state, A_IDLE);
         InterlockedExchange(&j.state, J_DONE);
+        g_p5bStep = 4;
         SetEvent(g_asyncDone);
     }
 }

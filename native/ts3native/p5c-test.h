@@ -42,10 +42,14 @@ static u8 __fastcall P5cFakePlan(void* world, void*, int* outList, int*, int*, D
     float v;
     if (t_snapRun) {  // the clone run: the cut's world, without the lock while it is lent
         if (g_p5bWin && P5bMine()) P5cBadAt(3);
+        g_p5bStep = 10;  // clone run: spin before the door ask
         P5bSpin(g_p5bSpinUs);
+        g_p5bStep = 11;  // in the door ask
         const DWORD door = ((P4DoorFn)P4DoorStub)(3, 0, 0, 0, 0, 0, 0, 0, 2);
         assert(door == 32 && t_snapRun);
+        g_p5bStep = 12;  // spin after the door ask
         P5bSpin(g_p5bSpinUs);
+        g_p5bStep = 13;  // clone run returns
         v = (float)g_p5cCutW;
     } else if (GetCurrentThreadId() == g_p5cSimTid) {  // a sync plan the sim makes holding the lent lock (RunPlan, no job wait)
         if (!P5bMine() || world != g_p5bW) P5cBadAt(4);
@@ -71,6 +75,22 @@ static void P5cGameDestroy(DWORD* o) {  // DestroyById's own part: out of the ha
     g_p5cObj = NULL;
     void* p = o;
     P5cRelease(&p, NULL);
+}
+
+static unsigned long long P5cCpuUs(HANDLE t) {  // kernel + user time of a thread
+    FILETIME cr, ex, kt, ut;
+    if (!GetThreadTimes(t, &cr, &ex, &kt, &ut)) return 0;
+    return (((unsigned long long)kt.dwHighDateTime + ut.dwHighDateTime) << 32 | ((unsigned long long)kt.dwLowDateTime + ut.dwLowDateTime)) / 10;
+}
+static DWORD P5cEip(HANDLE t) {  // where a thread is (look it up in selftest.map)
+    CONTEXT cx = {};
+    cx.ContextFlags = CONTEXT_CONTROL;
+    DWORD eip = 0;
+    if (SuspendThread(t) != (DWORD)-1) {
+        if (GetThreadContext(t, &cx)) eip = cx.Eip;
+        ResumeThread(t);
+    }
+    return eip;
 }
 
 static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int* list) {
@@ -188,11 +208,22 @@ static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int
         SetEvent(g_p5bGo);
         bool destroyed = false, handDone = false;
         const ULONGLONG t0 = GetTickCount64();
+        ULONGLONG report = 5000, spins = 0;
+        unsigned long long wCpu0 = P5cCpuUs(work), sCpu0 = P5cCpuUs(GetCurrentThread());
         while (j.state != J_DONE) {
-            if (GetTickCount64() - t0 > 5000) {
-                printf("P5c threaded HANG at job %d: job state %ld, async %ld, window %ld, P5c %ld, waiters %ld, lock owner %ld (sim %lu)\n",
-                       i, j.state, g_async.state, g_p5bWin, g_p5cJob, g_p5bIn, P5bOwner(lock), me);
-                assert(false);
+            spins++;
+            if (GetTickCount64() - t0 > report) {  // diagnosis: keeps going up to 60 s to see whether the job ends by itself
+                const unsigned long long w = P5cCpuUs(work), s = P5cCpuUs(GetCurrentThread());
+                const DWORD e1 = P5cEip(work);
+                Sleep(2);
+                const DWORD e2 = P5cEip(work);
+                printf("P5c threaded HANG at job %d after %llu ms: job state %ld, async %ld, window %ld, P5c %ld, waiters %ld, "
+                       "lock owner %ld (sim %lu), worker step %ld eip %08lx %08lx cpu %llu us since job start, sim loops %llu cpu "
+                       "%llu us, body %ld, offsim %ld\n", i, report, j.state, g_async.state, g_p5bWin, g_p5cJob, g_p5bIn,
+                       P5bOwner(lock), me, g_p5bStep, e1, e2, w - wCpu0, spins, s - sCpu0, g_p5bBody, g_rgOffSimOpen);
+                fflush(stdout);
+                if (report >= 60000) assert(false);
+                report += 5000;
             }
             if (i >= kHand && handAt < 0 && !handDone && g_p5bWin && g_p5bBody) {  // the tripwire: a wait for the job holding the lent lock
                 if (LockAcquireHook(lock, NULL, &kP5bInf) > 0 && g_p5bBody && g_p5bWin && P5bMine()) {
@@ -309,6 +340,7 @@ static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int
             }
             Sleep(0);
         }
+        if (report > 5000) printf("P5c threaded job %d finished LATE after %llu ms\n", i, GetTickCount64() - t0), fflush(stdout);
         if (!destroyed) P5cGameDestroy(fo);
         P5cFlush();  // the next START / READY poll: no job runs
         assert(g_p5cGyN == 0 && g_p5cObj == NULL);
@@ -377,6 +409,9 @@ static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int
         for (int c = C_STEER; c <= C_PLAN; c++) a += all[p][c], in += inJ[p][c];
         return a ? 100.0 * in / a : 0.0;
     };
+    if (!(share(2) > share(1) && mean(2, C_WR) < mean(1, C_WR) && mean(2, C_DES) < mean(1, C_DES)))
+        printf("P5c FreeLock FAIL: share %.1f vs %.1f %%, writer wait %.3f vs %.3f ms, destroy wait %.3f vs %.3f ms (phase 2 vs 1)\n",
+               share(2), share(1), mean(2, C_WR), mean(1, C_WR), mean(2, C_DES), mean(1, C_DES)), fflush(stdout);
     TIMING_ASSERT("P5c FreeLock share and mean waits",
                   share(2) > share(1) && mean(2, C_WR) < mean(1, C_WR) && mean(2, C_DES) < mean(1, C_DES));
     printf("P5c HoldKeyed (docs/189 phase 1): %ld jobs, re-keyed gates (3, 4) in a job %ld/%ld (mean wait %.2f ms, FreeLock "
