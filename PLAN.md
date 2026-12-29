@@ -2568,6 +2568,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 - Triage every crash against the change ledger; never enter credentials; never commit EA files, decompiled code, saves or captures (the repo is published on GitHub).
 
 ## Where things stand
+- 2026-12-29 hhcleanup-keep (`bugfix/hhcleanup-keep-1229`, `docs/handoff/hhcleanup-keep-1229.md`): `hhcleanupdup` never disposes a household with Sims (approved 12-29); selftest and Steam + EA compiles ok, NOT RUN in game. Release needs the damaged-save queue first (not written); not folded.
 - 2026-12-29 recloud-walk-stale (`bugfix/recloud-walk-stale-1229`, docs/416 sec. 8d, `cloudedrecloudfarroute` default ON, built, NOT RUN, needs fold): queue `recloud-walk-stale-1229-ea` pins `ts3native.asi.clouding-final-1229-ea169` (e883aacab3dd, 8cb94ce3c): dry run and test audit ok (1 WARN per job: pagein regex not checkable), not gated.
 - 12-29 bugfix/managed-save-review-1229: save code passes a destroyed save task on up instead of swallowing it; the save retry leaves its loop after 1.1 s without a working Sleep; not folded.
 - 2026-12-29 native sliced review (branch `bugfix/native-sliced-review-1229`): a lot gone mid-load returns -30, keeps its row and page, no damage mark; review findings 1-5 done, record-skip test assert and 6c left (`docs/handoff/native-sliced-review-1229.md`). No game run.
