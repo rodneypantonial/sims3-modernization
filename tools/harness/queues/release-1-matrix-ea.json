@@ -1,0 +1,184 @@
+{
+ "note": "Release group 1: Bridgeport save matrix with lot compare. MERGE bugfix/matrix-lot-compare-1230 first (save-matrix.ts, save-hash.ts).",
+ "gateBranch": "feature/release-queues-1230",
+ "edition": "ea",
+ "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
+ "rewind": "off",
+ "rewindReason": "each job runs save-matrix.ts from a fresh load of its baseline save",
+ "stopQueueOnFail": true,
+ "jobs": [
+  {
+   "id": "release-matrix-bp-smoke-ea",
+   "note": "[est 10 min] case reload only: save off and on, load each, compare the clouded lot.",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
+   "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
+   "pinReason": "placeholder pin: clouding-final-1229 EA builds; repin to the final build (docs/handoff/release-queues-1230.md)",
+   "releaseDefaults": true,
+   "save": "Baseline-BP-Spring",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "rewind": false,
+   "ini": {
+    "Clouded.Born": 1,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "saveMatrix": {
+    "fixes": "shipped"
+   },
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "recloud save page-in lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ms=[0-9.]+$": 2,
+    "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+    "^ts3fixes: clouded-ids: walk lot=0x[0-9A-F]{16} steps=": 1
+   },
+   "logForbid": {
+    "^FAIL\\b": 0,
+    "clouded: native fault": 0,
+    "clouded: fault in": 0,
+    "[/]Users[/][^<]": 0,
+    "recloud save page-in lot=0x[0-9A-F]{16} .*(threw|rc-fail)": 0
+   },
+   "run": {
+    "matrix": [
+     "--recloud-first",
+     "--cases",
+     "reload"
+    ]
+   },
+   "timeoutMin": 40,
+   "agentArm": "sim_gone_load"
+  },
+  {
+   "id": "release-matrix-bp-trip-ea",
+   "note": "[est 25 min] control and identical, then the full trip: travel save, save away, travel home, save at home.",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
+   "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
+   "pinReason": "placeholder pin: clouding-final-1229 EA builds; repin to the final build (docs/handoff/release-queues-1230.md)",
+   "releaseDefaults": true,
+   "save": "Baseline-BP-Spring",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "rewind": false,
+   "ini": {
+    "Clouded.Born": 1,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "saveMatrix": {
+    "fixes": "shipped"
+   },
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "recloud save page-in lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ms=[0-9.]+$": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+    "^ts3fixes: clouded-ids: walk lot=0x[0-9A-F]{16} steps=": 1
+   },
+   "logForbid": {
+    "^FAIL\\b": 0,
+    "clouded: native fault": 0,
+    "clouded: fault in": 0,
+    "[/]Users[/][^<]": 0,
+    "recloud save page-in lot=0x[0-9A-F]{16} .*(threw|rc-fail)": 0
+   },
+   "run": {
+    "matrix": [
+     "--recloud-first",
+     "--travel",
+     "--cases",
+     "control,identical,travel"
+    ]
+   },
+   "timeoutMin": 90,
+   "agentArm": "sim_gone_load"
+  }
+ ],
+ "regexCases": {
+  "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kA, kCloudedBorn, kZ"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedBornUrns",
+    "ts3fixes: settings off: kCloudedBorn"
+   ]
+  },
+  "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kCloudedBorn, kCloudedRecloud, kCloudedVacant",
+    "ts3fixes: settings on: kCloudedRecloud"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedBorn, kCloudedRecloudUnits, kCloudedVacant",
+    "ts3fixes: settings on: kCloudedBorn, kCloudedVacant"
+   ]
+  },
+  "^FAIL\\b": {
+   "match": [
+    "FAIL cas trim: WriteTrap=1 needs Detect=1 (the save's inventory pass picks the cells): off",
+    "FAIL uaf check: ring (err 8)"
+   ],
+   "noMatch": [
+    "OK   cas trim realm shape sites: 5 call sites",
+    "FAILED to open x",
+    "SKIP uaf check: EA heap Free not as expected"
+   ]
+  },
+  "clouded: native fault": {
+   "match": [
+    "clouded: native fault 0xC0000005 at 0x00000000, step 'x'."
+   ],
+   "noMatch": [
+    "clouded: born list x lots=1"
+   ]
+  },
+  "clouded: fault in": {
+   "match": [
+    "clouded: fault in teardown (0x00AB5130)"
+   ],
+   "noMatch": [
+    "clouded: born list x lots=1"
+   ]
+  },
+  "[/]Users[/][^<]": {
+   "match": [
+    "path C:/Users/someone/x",
+    "path C:/Users/someone/Documents"
+   ],
+   "noMatch": [
+    "no path here",
+    "path <user>/Documents"
+   ]
+  },
+  "recloud save page-in lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ms=[0-9.]+$": {
+   "match": [
+    "ts3fixes: recloud save page-in lot=0xF59000345CBEAE40 objects=97 ms=1359.7"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud save page-in lot=0xF5900033BA9E8C60 objects=1 ms=2.0 rc-fail"
+   ]
+  },
+  "recloud save page-in lot=0x[0-9A-F]{16} .*(threw|rc-fail)": {
+   "match": [
+    "ts3fixes: recloud save page-in lot=0xF5900033BA9E8C60 objects=1 ms=2.0 rc-fail"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud save page-in lot=0xF59000345CBEAE40 objects=97 ms=1359.7"
+   ]
+  },
+  "^ts3fixes: clouded-ids: walk lot=0x[0-9A-F]{16} steps=": {
+   "match": [
+    "ts3fixes: clouded-ids: walk lot=0x7D6F0014C9E07310 steps=3 max-step-ms=1.2"
+   ],
+   "noMatch": [
+    "ts3fixes: clouded-ids: first lot=0x7D6F0014C9E07310 when=pagein"
+   ]
+  }
+ }
+}
