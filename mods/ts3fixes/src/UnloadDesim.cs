@@ -220,6 +220,8 @@ namespace Ts3Fixes
 
         // R2: the Sims UdFade is fading, all callers (sim-minutes, UnloadDesimCore.FadePass). A far take is not in it.
         static readonly Dictionary<Sim, double> sUdFading = new Dictionary<Sim, double>();
+        // test only (CloudedBornCheck "fading"): NPCs whose fade is still running
+        static string UdFadingCheck() { int n = 0; foreach (Sim x in sUdFading.Keys) if (!x.HasBeenDestroyed) n++; return "fading " + n; }
         // R2: a Sim we began to remove stays: what the removal took goes back. For any living Sim whose fade, take or demote threw; never
         // throws. Not given back: bed ownership and the references DhScrub cleared (neither is remembered).
         static void UdUndo(Sim s, string why)

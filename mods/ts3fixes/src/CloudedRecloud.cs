@@ -820,6 +820,21 @@ namespace Ts3Fixes
             catch (Exception) { return 0; }
         }
 
+        static bool sWsHold; static ulong sWsLot; static int sWsStale, sWsRawEnd;
+        // test only (CloudedBornCheck): walk-hold, walk-status, walk-release. route= is the selected Sim's route end as read, before StampEnd
+        static string WsCheck(string op)
+        {
+            if (op == "walk-hold") { sWsHold = true; sWsLot = 0; sWsStale = 0; return "walk: armed"; }
+            if (op == "walk-release") { sWsHold = false; return "walk: released"; }
+            if (op != "walk-status") return "walk: REFUSED unknown op " + op;
+            Lot lot = sWsLot == 0 ? null : LotManager.GetLot(sWsLot);
+            if (lot == null || Sim.ActiveActor == null) return "walk: waiting";
+            if (!sWsHold) return "walk: done lot=0x" + sWsLot.ToString("X16") + " stale=" + sWsStale + " out=" + (RcIsOut(sWsLot) ? 1 : 0);
+            RcGenSim(Sim.ActiveActor, lot, new Dictionary<string, string>());
+            string end = sWsRawEnd == RecloudTriggerCore.kEndFar ? "far" : sWsRawEnd == RecloudTriggerCore.kEndNone ? "none" : "near-or-unknown";
+            return "walk: held lot=0x" + sWsLot.ToString("X16") + " route=" + end;
+        }
+
         static long RcGenSim(Sim s, Lot lot, Dictionary<string, string> parts)
         {
             bool near = RecloudTriggerCore.Near(CldDist(s.Position, lot), RtOutM());
@@ -835,6 +850,7 @@ namespace Ts3Fixes
             }
             // the commit's RtNpcHold reads every household-scope Sim again (on lot, exit slot, posture, queued target, route end,
             // route across the lot's box), so a far route starting or ending decides nothing here
+            sWsRawEnd = end;
             end = RecloudTriggerCore.StampEnd(end, ShortcutOn("cloudedrecloudfarroute"));
             bool targets = false;
             InteractionQueue q = s.InteractionQueue;
@@ -859,6 +875,7 @@ namespace Ts3Fixes
             if (what == null) return null;
             int[] c = PatchCounters();
             c[kRcRefused]++; c[kRt2 + 5]++;
+            if (id == sWsLot) sWsStale++;
             string l = "recloud refused lot=0x" + id.ToString("X16") + ": walk stale, " + what + " changed since the walk began (retry)";
             DiagLine(l);
             return "recloud: " + l;
@@ -1699,6 +1716,13 @@ namespace Ts3Fixes
                 while ((ws = sw.Step(CbNowUs() + RecloudTriggerCore.kSliceUs)) < 0) yield return false;
                 RcStage("walk-sliced-end us=" + sw.Us + " house-complete=" + sw.W.HouseComplete + " route-complete=" + sw.W.RouteComplete);
                 if (ws != 1) { c[kRcRefused]++; string tl = "recloud refused lot=0x" + id.ToString("X16") + ": sliced walk threw (unknown scope)"; DiagLine(tl); ans[0] = "recloud: " + tl; yield break; }
+                // test only: hold the after-save walk of a lot far from the selected Sim until "walk-release", so a route can start inside it
+                if (sWsHold && id == sScRunning && Sim.ActiveActor != null && !RecloudTriggerCore.Near(CldDist(Sim.ActiveActor.Position, lot), RtOutM()))
+                {
+                    sWsLot = id; long h0 = CbNowUs();
+                    while (RecloudTriggerCore.WalkHeld(sWsHold, CbNowUs() - h0)) yield return false;
+                    sWsHold = false;
+                }
                 yield return false;   // the census and the pre-decide start a fresh step
             }
             RcStage("census lot=0x" + id.ToString("X16"));

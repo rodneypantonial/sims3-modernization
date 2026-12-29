@@ -241,6 +241,8 @@ namespace Ts3Fixes
             return dCam < c || dEye < c;
         }
         public const int kEndNone = 0, kEndFar = 1, kEndNear = 2, kEndUnknown = 3;   // routeEnd: not routing / band / unreadable
+        // test only (CloudedBornCheck "walk-hold"): a held walk goes on by itself after 60 s
+        public static bool WalkHeld(bool hold, long heldUs) { return hold && heldUs < 60000000L; }
         // cloudedrecloudfarroute: a route that ends far from the lot stamps as no route. Near and unreadable ends stay.
         public static int StampEnd(int routeEnd, bool farAsNone) { return farAsNone && routeEnd == kEndFar ? kEndNone : routeEnd; }
         public static long SimWord(long simId, bool near, int routeEnd, bool onLot, bool targetsLot, bool postureOnLot)
