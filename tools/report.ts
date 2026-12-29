@@ -58,7 +58,7 @@ async function selfCheck(): Promise<void> {
   // parallel appends: 12 processes, 25 reports each, every field at its cap
   const big = 'x'.repeat(2000)
   const kids = Array.from({ length: 12 }, (_, k) => new Promise<number>(done => {
-    const code = `import('${import.meta.url}').then(async m => { for (let i = 0; i < 25; i++) m.append(process.env.F, m.build({ task: 'k${k} ' + i, status: 'ok', result: '${big}', next: '${big}', decisions: '' }, 'agent${k}', Date.now())) })`
+    const code = `import('${import.meta.url}').then(async m => { for (let i = 0; i < 25; i++) m.append(process.env.F, m.build({ task: 'k${k} ' + i, status: 'ok', result: '${big}', next: '${big}', decisions: '' }, 'agent${k}', Date.now())) })` // selftest-slow-ok: stamps a record, nothing is timed
     spawn(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, F: file }, stdio: 'inherit' }).on('exit', c => done(c ?? 1))
   }))
   assert((await Promise.all(kids)).every(c => c === 0), 'parallel writers exit 0')
@@ -89,7 +89,7 @@ if (process.argv[1]?.replace(/\\/g, '/').endsWith('tools/report.ts')) {
     try {
       const flags = flagsOf(rest)
       const { file, agent } = flags
-      const r = build(flags, agent ?? '', Date.now())
+      const r = build(flags, agent ?? '', Date.now()) // selftest-slow-ok: stamps a record, nothing is timed
       if (!file || !agent) console.log('report: batching is off here. Nothing was stored: give this report as your final message.')
       else { append(file, r, flags); console.log(`report: stored${r.urgent ? ` (urgent: ${r.urgent})` : ''}. End with this one line and do not repeat the report:\nReported: ${file}`) }
     } catch (err) {
