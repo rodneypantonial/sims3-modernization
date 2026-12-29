@@ -498,7 +498,7 @@ const cpShape = (s: string) => s.includes('if (CpSaveWaiting()) return "') && /i
 const tripShape = (s: string) => s.includes('return TravelUtil.PlayerMadeTravelRequest || GameStates.WorldMoveRequested;') && s.includes('if (CpTripAsked()) return "') && s.includes('if (CpTripAsked()) throw');
 const cpOk = tripShape(cpSrc) && !tripShape(cpSrc.replace('if (CpTripAsked()) throw', 'throw')) && cpShape(cpSrc) && !cpShape(cpSrc.replace('if (CpSaveWaiting()) return "', 'return "')) && !cpShape(cpSrc.replace('if (CpSaveWaiting()) throw', 'throw'));
 if (!cpOk) console.log('FAIL compaction: a queued save is not waited for');
-const sbSrc = readFileSync('mods/ts3fixes/src/CloudedSaveBarrier.cs', 'utf8');
+const sbSrc = readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8');
 const oweShape = (s: string) => /!mustWrite && !off0 && kind != CloudedSaveGuardCore\.kMove[\s\S]{0,200}if \(!SbSaveOff\(\)\) return ea\(\); SbOwe\(kind, asked\); return 11;/.test(s)
   && /if \(sSbList\.Count == 0 \|\| SbBusy\(\) \|\| GameStates\.IsTravelling \|\| SbSaveOff\(\)\) return;/.test(s);
 const oweOk = oweShape(sbSrc) && !oweShape(sbSrc.replaceAll('if (!SbSaveOff()) return ea();', 'return ea();'));
