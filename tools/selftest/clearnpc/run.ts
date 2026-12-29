@@ -205,3 +205,25 @@ for (const [n, f, a, b] of mutants) {
 }
 console.log(`clearnpc wiring mutations killed ${killed}/${mutants.length}`);
 if (bad.length || killed < mutants.length) process.exit(1);
+
+// bugfix/managed-save-review-1229: game-side rethrows and resets, checked in the source (these files do not compile offline)
+{
+  const { readFileSync } = await import('node:fs');
+  const want: [string, RegExp][] = [
+    ['DesimSave', /SaveSleep\(0\); \} catch \(Sims3\.SimIFace\.ResetException\) \{ throw; \} catch \(Exception x\)/],
+    ['DesimSave', /SaveSleep\(0\); \} catch \(Sims3\.SimIFace\.ResetException\) \{ throw; \} catch \(Exception\) \{ break; \}/],
+    ['DesimSave', /return true; \}\s+catch \(Sims3\.SimIFace\.ResetException\) \{ throw; \}/],
+    ['DesimSave', /if \(x is Sims3\.SimIFace\.ResetException\) return false;/],
+    ['DesimSave', /sDsDeselected = null; sDsReselect = null; return; \}/],
+    ['CloudedSaveBarrier', /catch \(Sims3\.SimIFace\.ResetException\) \{ try \{ DsThrowCleanup\(\);.*SaveThaw\(\); \} throw; \}/],
+    ['CloudedSaveBarrier', /SbReset\(\) \{[^\n]*sFsDeferred = false;/],
+    ['CloudedRecloud', /SaveSleep\(0\); \} catch \(Sims3\.SimIFace\.ResetException\) \{ throw; \}/],
+    ['CloudedRecloud', /RcSaveWait\(ins\); \} catch \(Sims3\.SimIFace\.ResetException\) \{ throw; \}/],
+    ['CloudedSaveGuard', /ResetException\) \{ throw; \}\s+catch \(Exception x\) \{ failed = true;/],
+    ['CloudedTravelHold', /ResetException\) \{ throw; \}\s+catch \(Exception x\) \{ ThLog\("attempt threw/],
+  ];
+  for (const [file, re] of want) {
+    const src = readFileSync(new URL(`../../../mods/ts3fixes/src/${file}.cs`, import.meta.url), 'utf8');
+    if (!re.test(src)) { console.log(`FAIL save-review source check ${file} ${re}`); process.exitCode = 1; }
+  }
+}
