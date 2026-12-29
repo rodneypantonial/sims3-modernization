@@ -78,10 +78,33 @@ type Fix = typeof SAVE_FIXES[number] | typeof ROUTE_FIXES[number];
 export const scriptNotOn = (names: string[], p: any) => names.filter(n => p?.[n] !== true);
 // --recloud-first: the verdict line; a lot out with objects>=1 is the only PASS
 export const RECLOUD_ACCEPT = '^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ';
+export const RECLOUD_MORE = 4; // further lots asked after the pick is refused
 export async function recloudFirst(io: FreeIO): Promise<string> {
-  const r = await recloudFree({ path: 'Ts3Fixes.Fixes.CloudedBornCheck', op: 'recloud', accept: RECLOUD_ACCEPT, maxS: 180 }, io);
+  const path = 'Ts3Fixes.Fixes.CloudedBornCheck', ask = (op: string) => recloudFree({ path, op, accept: RECLOUD_ACCEPT, maxS: 180 }, io);
+  let r = await ask('recloud');
+  const refused: string[] = [], picked = [...io.log().matchAll(/recloud pick lot=(0x[0-9A-F]{16})/g)].at(-1)?.[1];
+  let lots: any[] | null = null;
+  // the next lot the product may let out: homes recloud-would accepts first, then community lots (RcOut's own refusals still apply)
+  const next = async (): Promise<string | undefined> => {
+    if (!lots) { const l = (await io.ag('list_lots', { args: [] }))?.result; lots = Array.isArray(l) ? [...l.filter(x => x.household), ...l.filter(x => !x.household && String(x.type).startsWith('community'))] : []; }
+    for (let x = lots.shift(); x; x = lots.shift()) {
+      const id = '0x' + BigInt(x.id).toString(16).toUpperCase().padStart(16, '0');
+      // mutant: ["the refused pick is asked again", "if (id === picked) continue;", ""]
+      if (id === picked) continue;
+      if (x.household && !/ accept$/.test(String((await io.ag('reflect_call', { path, args: [`recloud-would:${id}`] }))?.result))) continue;
+      return id;
+    }
+  };
+  while (!r.ok) {
+    refused.push(String(r.error).replace(/^hollow: /, ''));
+    io.out(`recloud-first: refused (${refused.length}): ${refused.at(-1)}`);
+    // mutant: ["a refused re-cloud ends the case", "refused.length > RECLOUD_MORE", "true"]
+    const id = refused.length > RECLOUD_MORE ? undefined : await next();
+    if (!id) break;
+    r = await ask(`recloud:${id}`);
+  }
   // mutant: ["a refused re-cloud passes", "r.ok ?", "true ?"]
-  return r.ok ? `recloud-first: PASS ${r.result}` : `FAIL: hollow repro: recloud-first: ${String(r.error).replace(/^hollow: /, '')}`;
+  return r.ok ? `recloud-first: PASS ${r.result}` : `FAIL: hollow repro: recloud-first: ${refused.join('; ')}`;
 }
 // mutant: ["a switch that stayed off passes","names.filter(n => p?.[n] !== true)","names.filter(n => false)"]
 export function fixSet(shipped: boolean): readonly Fix[] { return shipped ? ROUTE_FIXES : SAVE_FIXES; }
@@ -403,6 +426,14 @@ if (values['self-check']) {
     assert.match(await recloudFirst(io(`recloud: recloud refused ${L}: household`)), /^FAIL: hollow repro: /);
     const tied = `recloud: recloud refused ${L}: a tied Sim routes to the lot: sim=Ann Bo route=near (retry)`;
     for (const m of [[{ name: 'Ann Bo' }], []]) assert.match(await recloudFirst(io(tied, m)), /^FAIL: hollow repro: .*not cancelled/, 'household or unknown scope: hollow, untouched'); }
+  { // a household cancel on the pick: the next lot that may go out is asked, the refusal is logged
+    let op = ''; const out: string[] = [], ops: string[] = [], P = '0x6C11001BA64BDAF0', Q = '0x6C11001BA64BDAF1';
+    const io = (good: string): FreeIO => ({ now: () => 0, sleep: async () => {}, out: l => out.push(l), log: () => `recloud pick lot=${P} `, ag: async (cmd, a: any) => {
+      if (cmd === 'list_lots') return { ok: true, result: [P, Q].map(id => ({ id: BigInt(id).toString(), type: 'community:x' })) };
+      if (a.args[0] !== 'recloud-poll') { op = a.args[0]; ops.push(op); return { ok: true, result: 'recloud: begun recloud' }; }
+      return { ok: true, result: op === good ? `recloud: recloud out lot=${Q} objects=4 ` : 'recloud: REFUSED frozen lot cancelled (household)' }; } });
+    assert.match(await recloudFirst(io(`recloud:${Q}`)), /^recloud-first: PASS /); assert.deepEqual(ops, ['recloud', `recloud:${Q}`]); assert.match(out.join(), /refused \(1\): .*household/);
+    ops.length = 0; assert.match(await recloudFirst(io('none')), /^FAIL: hollow repro: recloud-first: .*household.*; .*household/); assert.equal(ops.length, 2, 'each lot once'); }
   assert.deepEqual(scriptNotOn(['a', 'b', 'c'], { a: true, b: false }), ['b', 'c']); assert.deepEqual(scriptNotOn(['a'], undefined), ['a']); assert.deepEqual(scriptNotOn(['a'], { a: true }), []);
   { // keepSaves copies the folder where save-diff.ts looks under TS3_USER; a missing save is skipped
     const d = join(tmpdir(), `sm-keep-${process.pid}`), src = join(d, 'src');
