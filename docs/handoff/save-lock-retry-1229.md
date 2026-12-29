@@ -15,7 +15,7 @@ Branch bugfix/save-lock-retry-1229. No registry, PLAN, gate, EA or ts3fixes buil
 g_clKeepAll on an unreadable list. Kept: the held-wait window cap (10 x 25 ms per 10 s).
 
 ## Open
-1. Selftest: see the last run; TestDropOwed and a reset in clouded-offload-test.h were added for leftover state.
+1. Selftest GREEN (build.cmd Steam rc 0, one run) on this code; leftover state reset by TestDropOwed and in clouded-offload-test.h.
 2. Tests a to f in clouded-test.h TestClPend (lambdas manifest/save/lots/rows), each also run against 09f280733:
    held during load + later save (the old loop covers it), same clock + quit + prune + later session, older save with newer
    list present, damaged (-3, never 0 rows), ClReread after a hold (and lot with objects: CL_FOREIGN), list write fails with
