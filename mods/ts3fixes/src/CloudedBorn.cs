@@ -631,7 +631,7 @@ namespace Ts3Fixes
             sCbEpoch++; RecSkipEnsureCore.Clear(); sCbHold = false; sCbListOwed = false; sCbListLate = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
             TkpWorldQuit();   // docs/370 §242 (cloudedtokenprune; off: only its own state): before RcWorldQuit drops the token maps
             RcWorldQuit(); VgReset(); ScReset(); EvrReset(); SgShortReset(); SgSepReset(); LrReset(); /* only here: load-now fills the lists before CbWorldLoaded */ sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit(); CiEpReset();
-            sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCslNoReader.Clear(); sCbKept.Clear(); sCbKeepLive.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbSitPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
+            sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCbEnsureList.Clear(); sCslNoReader.Clear(); sCbKept.Clear(); sCbKeepLive.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbSitPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
             CbWbdJReset();   // docs/389 N2
             sCbPlaced.Clear();   // §104 R2b
             MpReset();   // docs/376 §11.12 GC-11
@@ -649,7 +649,7 @@ namespace Ts3Fixes
             CdQuit();
             CiResWorld(false);   // docs/370 §65.8
             try { CloudedIc.Quit(); } catch (Exception) { }
-            sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCslNoReader.Clear();
+            sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCbEnsureList.Clear(); sCslNoReader.Clear();
         }
 
         static ulong sCbMarkGuid;   // the game the mark lists below belong to; refreshed at each save
@@ -792,7 +792,8 @@ namespace Ts3Fixes
                     uint rowFlags = (vacant ? 2u : 0u) | wbFlag | ((uint)venueType << CloudedCore.kFlagVenueShift)
                         | (cloudIds != null ? CloudedCore.kFlagKeeps : 0u) | (pxRec != 0 ? CloudedReaderProxyCore.kFlagProxy | pxRec : 0u);   // §56 keeps, §52 proxy record (§55 layout)
                     uint rowExt = CwtRow(future, lot.LotId)   // docs/370 §55: lever 3c bits ride in the ext word
-                        | (sSpKeyLots.ContainsKey(lot.LotId) ? CloudedCore.kExtAdvKeys : 0u);   // §70.4 adventure-key tomb lot (ext bit 31)
+                        | (sSpKeyLots.ContainsKey(lot.LotId) ? CloudedCore.kExtAdvKeys : 0u)
+                        | CloudedCore.EnsureBits(st.NoScript.Count);   // §70.4 adventure-key tomb lot (ext bit 31)
                     if (!CbShellExt(lot, ref rowExt)) { CbDiag("cloudedborn: penthouse lot=0x" + lot.LotId.ToString("X16") + " kept (no ext room for the shell record)"); continue; }   // §63
                     if (hbUnit > 0) { HbDefer(hbUnit, lot, st, rowFlags, rowExt); continue; }   // marked after the loop, only whole units
                     if (CloudedIc.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, rowFlags) > 0)
@@ -1823,7 +1824,7 @@ namespace Ts3Fixes
             else try { k.WbdPre = CbWbdIds(); } catch (Exception) { k.WbdPre = null; }
             if (spi) { if (sCbSitPreAt.TryGetValue(id, out k.SitPre)) sCbSitPreAt.Remove(id); }   // docs/handoff/gapa2-protest-lights2-1219: the protest's props at check start
             else k.SitPre = CbSitOwned(LotManager.GetLot(id));
-            k.N = CloudedIc.Expect(Lo(id), Hi(id), 0); k.C = CloudedIc.Expect(Lo(id), Hi(id), 1);
+            k.N = CloudedIc.Expect(Lo(id), Hi(id), 0); k.C = CloudedIc.Expect(Lo(id), Hi(id), 1); CbEnsureFromRow(id, CloudedIc.Expect(Lo(id), Hi(id), 5));
             k.W = CloudedIc.Expect(Lo(id), Hi(id), 2); k.Flags = CloudedIc.Expect(Lo(id), Hi(id), 3); k.Defer = CslDeferred(id);
             bool blind = !spi && k.Defer && sCslReader == null;   // before the load: the last page-in drops the reader
             int rc = -40, lag = 0;
@@ -2418,10 +2419,14 @@ namespace Ts3Fixes
         // the re-cloud sent out (an inhabited NPC home has no born row, sec. 216, and leaves by the live re-cloud, sec. 217.5): what its
         // last page-out read by this gate's rule, kept objects included (newer than any mark). -1 = neither, none allowed. Session only.
         static readonly Dictionary<ulong, int> sCbEnsureBase = new Dictionary<ulong, int>();
+        // the count its row carried when the page-in read it (native drops the row after the page-in)
+        static readonly Dictionary<ulong, int> sCbEnsureList = new Dictionary<ulong, int>();
+        static void CbEnsureFromRow(ulong id, uint ext) { int n = CloudedCore.EnsureBaseOfExt(ext); if (n >= 0) sCbEnsureList[id] = n; }
         static int CbEnsureBase(ulong id, out string via)
         {
             int b; List<string> mark;
             if (sCbEnsureBase.TryGetValue(id, out b)) { via = "recloud"; return b; }
+            if (sCbEnsureList.TryGetValue(id, out b)) { via = "list"; return b; }
             if (sCbMarkNoScript.TryGetValue(id, out mark) && mark != null) { via = "mark"; return mark.Count; }
             via = "none"; return -1;
         }
