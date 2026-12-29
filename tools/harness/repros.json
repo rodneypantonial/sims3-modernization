@@ -434830,8 +434830,8 @@
   "save": "menu",
   "bug": "docs/12387: far lots stayed loaded only because of visitors on them",
   "fix": "ts3fixes switch cloudedvisitorclear",
-  "note": "FORCED (put). A household-less visitor leaves by nohh-fade after 60 game minutes, its lot goes out, then save and reload. No mark/check: a household-less Sim has no bed or home, so visitorclear mark refuses it; the Sim itself is not verified after the reload.",
-  "expect": "nohh-fade leave and lot-out of the put lot, the save is written, household data of the NPC homes equal after the reload",
+  "note": "FORCED (put). A household-less visitor leaves by nohh-fade after 60 game minutes, its lot goes out, then save and reload. visitorclear id follows the Sim by id. It is gone after the reload, as in the control visited-lots-nohh-ea-sv: EA disposes every household-less living description at world load (docs/12387).",
+  "expect": "nohh-fade leave and lot-out of the put lot, the save is written, household data of the NPC homes equal after the reload, visitorclear id as in the control",
   "steps": [
    {
     "cmd": "delete_scratch",
@@ -434988,6 +434988,17 @@
    {
     "cmd": "reflect_call",
     "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear id"
+     ]
+    },
+    "mustMatch": "^visitorclear id: id=[1-9][0-9]* described=False bodies=1$",
+    "note": "one body, in no household"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
      "path": "Ts3Fixes.Fixes.sVcPut[0].Key.ToString",
      "args": []
     },
@@ -435102,6 +435113,17 @@
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
+      "visitorclear id"
+     ]
+    },
+    "mustMatch": "^visitorclear id: id=[1-9][0-9]* described=False bodies=0$",
+    "note": "the nohh-fade took the body"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
       "npc-digest-mark"
      ]
     },
@@ -435199,6 +435221,17 @@
     },
     "mustMatch": "cloudedsaveload: npc-digest homes ([1-9][0-9]*) equal \\1 differs 0$",
     "note": "paused since the mark"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear id"
+     ]
+    },
+    "mustMatch": "^visitorclear id: id=[1-9][0-9]* described=False bodies=0$",
+    "note": "after the reload, by id: same as the control visited-lots-nohh-ea-sv"
    }
   ],
   "regexCases": {
@@ -435300,6 +435333,290 @@
     ],
     "noMatch": [
      "visitorclear put: nohh sim=A B lot=0x0908001F397A8970\nts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade\nts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
+    ]
+   },
+   "^visitorclear id: id=[1-9][0-9]* described=False bodies=1$": {
+    "match": [
+     "visitorclear id: id=306 described=False bodies=1"
+    ],
+    "noMatch": [
+     "visitorclear id: id=306 described=True bodies=1",
+     "visitorclear id: id=306 described=False bodies=0"
+    ]
+   },
+   "^visitorclear id: id=[1-9][0-9]* described=False bodies=0$": {
+    "match": [
+     "visitorclear id: id=306 described=False bodies=0"
+    ],
+    "noMatch": [
+     "visitorclear id: id=306 described=False bodies=1",
+     "visitorclear id: REFUSED no put Sim (run put first)"
+    ]
+   }
+  }
+ },
+{
+  "id": "visited-lots-nohh-ea-sv",
+  "memory": true,
+  "save": "menu",
+  "bug": "docs/12387: far lots stayed loaded only because of visitors on them",
+  "fix": "none (control: the game's own behaviour)",
+  "note": "CONTROL, visitor clear off: a household-less living Sim has a body before the save and none after the reload, because SimDescription.OnWorldLoadFinished disposes it.",
+  "expect": "one body before the save, none after the reload",
+  "steps": [
+   {
+    "cmd": "delete_scratch",
+    "args": {
+     "saves": [
+      "Repro-VLots"
+     ]
+    },
+    "note": "an old file must not be what loads"
+   },
+   {
+    "cmd": "game_state",
+    "until": {
+     "cmd": "auto_dialog",
+     "args": {
+      "accept": true
+     },
+     "all": [
+      {
+       "path": "title"
+      }
+     ],
+     "everyS": 2,
+     "maxS": 330,
+     "sameMaxS": 330
+    },
+    "note": "accept Mod Scripts Found at the main menu"
+   },
+   {
+    "cmd": "dialog_expect",
+    "args": {
+     "seconds": 1800,
+     "accept_all": true,
+     "all_seconds": 1800
+    },
+    "note": "the autopilot accepts new-game dialogs"
+   },
+   {
+    "cmd": "load_world",
+    "timeoutS": 900,
+    "args": {
+     "file": "Sunset Valley.world",
+     "state": "PlayFlow"
+    },
+    "waitS": 10,
+    "until": {
+     "cmd": "picker_state",
+     "all": [
+      {
+       "path": "controller",
+       "equals": true
+      },
+      {
+       "path": "model_ready",
+       "equals": true
+      }
+     ],
+     "everyS": 10,
+     "maxS": 900
+    },
+    "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+   },
+   {
+    "cmd": "picker_play",
+    "args": {},
+    "until": {
+     "cmd": "picker_state",
+     "all": [
+      {
+       "path": "live",
+       "equals": true
+      },
+      {
+       "path": "target_active",
+       "equals": true
+      }
+     ],
+     "everyS": 5,
+     "maxS": 300
+    },
+    "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "normal"
+    },
+    "waitS": 10
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RtOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: re-cloud trigger"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.RtHomesOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: NPC homes"
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "pause"
+    },
+    "waitS": 1
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear put nohh"
+     ]
+    },
+    "mustMatch": "^visitorclear put: nohh sim=.+ lot=0x[0-9A-F]{16}( .*)?$",
+    "note": "one townie onto a far lot, then taken out of its household"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear id"
+     ]
+    },
+    "mustMatch": "^visitorclear id: id=[1-9][0-9]* described=False bodies=1$",
+    "note": "one body, in no household"
+   },
+   {
+    "cmd": "save_game",
+    "args": {
+     "name": "Repro-VLots"
+    },
+    "waitS": 5,
+    "until": {
+     "cmd": "save_result",
+     "all": [
+      {
+       "path": "state",
+       "equals": "ok"
+      }
+     ],
+     "everyS": 3,
+     "maxS": 600
+    },
+    "note": "a refused save also fails the job by its log line"
+   },
+   {
+    "cmd": "dialog_expect",
+    "args": {
+     "seconds": 1800,
+     "accept_all": true,
+     "all_seconds": 1800
+    },
+    "note": "the first 1800 s can be over by now"
+   },
+   {
+    "cmd": "main_menu",
+    "waitS": 5,
+    "until": {
+     "cmd": "game_state",
+     "all": [
+      {
+       "path": "in_world",
+       "equals": false
+      }
+     ],
+     "everyS": 3,
+     "maxS": 600
+    }
+   },
+   {
+    "cmd": "load_save",
+    "args": {
+     "file": "Repro-VLots.sims3"
+    },
+    "waitS": 10,
+    "until": {
+     "cmd": "game_state",
+     "all": [
+      {
+       "path": "in_world",
+       "equals": true
+      },
+      {
+       "path": "sub_state",
+       "equals": "LiveModeState"
+      }
+     ],
+     "everyS": 5,
+     "maxS": 600
+    }
+   },
+   {
+    "cmd": "set_speed",
+    "args": {
+     "speed": "pause"
+    },
+    "waitS": 2
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear id"
+     ]
+    },
+    "mustMatch": "^visitorclear id: id=[1-9][0-9]* described=False bodies=0$",
+    "note": "the unmodded game dropped the Sim at the load"
+   }
+  ],
+  "regexCases": {
+   "^true$": {
+    "match": [
+     "true"
+    ],
+    "noMatch": [
+     "false"
+    ]
+   },
+   "^visitorclear put: nohh sim=.+ lot=0x[0-9A-F]{16}( .*)?$": {
+    "match": [
+     "visitorclear put: nohh sim=A B lot=0x0908001F397A8970"
+    ],
+    "noMatch": [
+     "visitorclear put: townie sim=A B lot=0x0908001F397A8970"
+    ]
+   },
+   "^visitorclear id: id=[1-9][0-9]* described=False bodies=1$": {
+    "match": [
+     "visitorclear id: id=306 described=False bodies=1"
+    ],
+    "noMatch": [
+     "visitorclear id: id=306 described=True bodies=1",
+     "visitorclear id: id=306 described=False bodies=0"
+    ]
+   },
+   "^visitorclear id: id=[1-9][0-9]* described=False bodies=0$": {
+    "match": [
+     "visitorclear id: id=306 described=False bodies=0"
+    ],
+    "noMatch": [
+     "visitorclear id: id=306 described=False bodies=1",
+     "visitorclear id: REFUSED no put Sim (run put first)"
     ]
    }
   }

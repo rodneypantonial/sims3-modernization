@@ -2964,6 +2964,7 @@ namespace Ts3Fixes
         {
             if (op == "catchuprecloud") op = "recloud:0x" + sCxPick.ToString("X16");   // docs/clouded-mutations-objtime.md §4 repro: re-cloud the catch-up pick
             if (op != null && op.StartsWith("visitorclear put ")) return VcPut(op.Substring(17));   // docs/12387 (test only)
+            if (op == "visitorclear id") return VcIdNow();
             if (op == "visitorclear mark") return VcMarkNow();
             if (op == "visitorclear hold") return VcHoldStart();
             if (op == "visitorclear held") return VcHeld();

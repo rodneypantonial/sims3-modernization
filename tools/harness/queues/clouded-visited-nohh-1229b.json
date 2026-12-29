@@ -154,12 +154,67 @@
    "noMatch": [
     "desimsave: held 1 made 1 refused 0 "
    ]
+  },
+  "visitorclear id: id=[1-9][0-9]* described=False bodies=0": {
+   "match": [
+    "visitorclear id: id=306 described=False bodies=0"
+   ],
+   "noMatch": [
+    "visitorclear id: id=306 described=False bodies=1"
+   ]
+  },
+  "visitor-clear: leave ": {
+   "match": [
+    "ts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade"
+   ],
+   "noMatch": [
+    "ts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970"
+   ]
   }
  },
  "jobs": [
   {
+   "id": "cvl-nohh-ea-1229b",
+   "note": "[est 10-20 min, not measured] CONTROL, visitor clear off: the same household-less Sim has no body after a plain save and reload.",
+   "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229b",
+   "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229b",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1229b",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "rewind": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 75,
+   "recloudAuto": true,
+   "ini": {
+    "Clouded.Born": 1,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000,
+    "Far.Surface": 1
+   },
+   "run": {
+    "repro": "visited-lots-nohh-ea-sv"
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "logRequire": {
+    "visitorclear put: nohh sim=": 1,
+    "visitorclear id: id=[1-9][0-9]* described=False bodies=0": 1
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "[Ss]ave (refused|REFUSED)": 0,
+    "visitor-clear: leave ": 0
+   }
+  },
+  {
    "id": "cvl-nohh-bp-1229b",
-   "note": "[est 15-30 min, not measured] FORCED (put). A household-less visitor leaves by nohh-fade after 60 game minutes, its lot goes out, then save and reload. No mark/check: a household-less Sim has no bed or home, so visitorclear mark refuses it; the Sim itself is not verified after the reload.",
+   "note": "[est 15-30 min, not measured] FORCED (put). A household-less visitor leaves by nohh-fade after 60 game minutes, its lot goes out, then save and reload; visitorclear id follows it by id. Gone after the reload, as in the control job: EA's own load sweep drops it.",
    "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229b",
    "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229b",
    "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1229b",
@@ -192,7 +247,8 @@
     "desimsave: held [0-9]+ made [0-9]+ refused 0 ": 1,
     "^ts3fixes: visitor-clear: switch=True": 1,
     "^ts3fixes: visitor-clear: lot-out lot=0x[0-9A-F]{16} ": 1,
-    "^ts3native 0[.]36[.]376-followfold1224b ": 1
+    "^ts3native 0[.]36[.]376-followfold1224b ": 1,
+    "visitorclear id: id=[1-9][0-9]* described=False bodies=0": 2
    },
    "logForbid": {
     "clouded: native fault": 0,

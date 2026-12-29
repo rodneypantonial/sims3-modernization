@@ -101,6 +101,19 @@ namespace Ts3Fixes
 
         static string VcSay(string s) { DiagLine(s); return s; }
 
+        // the put Sim by id, bed or not, read only. described = SimDescription.Find (households and urns), bodies = Sim objects with the id
+        static string VcIdNow()
+        {
+            try
+            {
+                if (sVcPutSim == 0) return VcSay("visitorclear id: REFUSED no put Sim (run put first)");
+                int bodies = 0;
+                foreach (Sim o in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (o != null && !o.HasBeenDestroyed && o.SimDescription != null && o.SimDescription.SimDescriptionId == sVcPutSim) bodies++;
+                return VcSay("visitorclear id: id=" + sVcPutSim + " described=" + (SimDescription.Find(sVcPutSim) != null) + " bodies=" + bodies);
+            }
+            catch (Exception x) { return VcSay("visitorclear id: REFUSED threw " + x.GetType().Name); }
+        }
+
         static string VcMarkNow()
         {
             try

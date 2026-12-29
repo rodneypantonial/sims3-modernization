@@ -256,3 +256,11 @@ Run the census (0.6) first. If it shows held lots: build A, then B. Never C. Als
 - The save's fade end asks household again for a household-less Sim (`DsNoHhOurs`: scope rules, and kin when not live).
 - Untimed moodlets are NOT carried over a fade [verified: `FbTake` skips `TimeoutCount <= 0`, FarBuff.cs:97; that `Sim.Dispose`
   drops them is the FarBuff.cs header's claim, not re-read]. "Moodlets done" means the plain timed ones only.
+
+## Household-less visitors: can the fade lose a Sim (2026-12-29)
+No loss compared with the unmodded game.
+- [verified, decompiled] `SimDescription.OnWorldLoadFinished` disposes every loaded description with no household, `DeathStyle` None and not travelling; `Dispose` destroys its body, and keeps a family-tree entry (`MiniSimDescription`) when there are genealogy relations. `PostLoadFixUp` takes household members out of that list first.
+- [inferred] The loader builds descriptions through the parameterless constructor, which is what fills that list. Control job `cvl-nohh-ea-1229b` settles it in game (not run).
+- [verified, read] Only `via=nohh-fade` removes a Sim that nothing can make again. `VcNeeded` keeps the dead, ghosts, service, role and pooled Sims; pool and far-rule fades keep the description in its household; a homed-less resident with a household is not faded (`no-home`).
+- [inferred] Between the fade and the next load the body is gone, where the unmodded game would keep it until that load. A save in between loses nothing that the load would have kept.
+- Test op `visitorclear id` follows the put Sim by id, bed or not: `described`, `bodies`.
