@@ -331,7 +331,12 @@ static void TestClPend() {
         return h;
     };
     auto lots = [&](int n) { memset(g_clSet, 0, sizeof g_clSet), g_clSetN = n, g_clDefN = 0, g_clSet[0].id = L1, g_clSet[1].id = L2; };
-    auto wipe = [&] { RemoveDirectoryW(block), DeleteFileW(pend), DeleteFileW(txt), DeleteFileW(lf), TestDropOwed(txt); };
+#ifndef CLT_OLD
+#define CLT_NOLATE g_clLatePath[0] = 0
+#else
+#define CLT_NOLATE (void)0
+#endif
+    auto wipe = [&] { CLT_NOLATE; RemoveDirectoryW(block), DeleteFileW(pend), DeleteFileW(txt), DeleteFileW(lf), TestDropOwed(txt); };
     g_saveInfoOrig = [](void*, void*, u8* info, int, int) -> DWORD { if (to[0]) wcscpy_s((wchar_t*)(info + kInfoNhdPath), 520, to); return infoR; };
     g_saveGameOrig = [](void*, void*, void*, int travelSave, int) -> DWORD {
         memset(pg, 0, 0x1000);
@@ -364,6 +369,7 @@ static void TestClPend() {
     // both fail: written without its manifest; an older .pending of this clock goes, it is not this save's
     wipe(), manifest(pend, L2, 0x77), assert(CreateDirectoryW(block, NULL));
     assert(save(0) == 0 && is(nhd, "new save") && !there(txt) && !there(pend) && ClCarryImpl(16, 0) == -2);
+    CLT_NOLATE;  // that list would be written at the next save, into the checks below
 
     // op 15 / 16, with CarrySave off (g_clCarryOn is 0 here): strict = the save is refused, the old file stays byte for byte
     assert(ClWriteAll(nhd, "old save", 8) && ClCarryImpl(14, 0) >= 0 && ClCarryImpl(0, L1) == -1);
@@ -558,35 +564,114 @@ static void TestClPend() {
         }
 #endif
 
-        // f1) no list yet and it cannot be written: the save goes through and says so; the next load owes the lot (-3), writes
-        // nothing over, prunes nothing. A page of another game, a later clock or a later write is not this save's
+        // f1) the first list write fails: its record is what the next load reads; the write is made again in the session
+        {
+            wchar_t rec[MAX_PATH];
+            _snwprintf_s(rec, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.unwritten", dir, (ClU64)0x77);
+            auto fail = [&] {
+                start(), DeleteFileW(lf), assert(CreateDirectoryW(block, NULL));
+                lots(1), g_clSet[0].id = L2, g_clSet[0].flags = CL_PAGED, g_clSet[0].gen = 3, g_clSet[0].count = 5;
+                CK("f1", save(0) == 0 && !there(txt) && ClCarryImpl(16, 0) == -2);
+            };
+            fail();
+            CK("f1 session", ClCarryImpl(33, 0) == 1 && rows(txt) == 1 && id == L2 && !there(rec) && ClCarryImpl(33, 0) == 0);
+            RemoveDirectoryW(block);
+            fail();
+            RemoveDirectoryW(block);
+            // the process dies before any retry: only the record is left
+            g_clOwed = false, g_clKeepAll = g_clStaleAll = false, lots(0), DeleteFileW(txt);
+            age(nhd, 0), SetFileAttributesW(nhd, FILE_ATTRIBUTE_NORMAL);
+            {
+                HANDLE y = CreateFileW(nhd, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+                FILETIME ft;
+                GetSystemTimeAsFileTime(&ft), SetFileTime(y, NULL, NULL, &ft), CloseHandle(y);
+            }
+            wcscpy_s(g_clOpenNhd, nhd);
+            CK("f1 next load", load() == 1 && has(L2) && g_clSet[0].gen == 3);
+        }
+
+        // g to j) page headers as a page-out writes them
         {
             int (*const was)(ClU64) = g_clStaleObjs;
-            g_clStaleObjs = [](ClU64) { return 0; };
-            for (int k = 0; k < 4; k++) {  // 0 this save's page, 1 another game, 2 a later clock, 3 written after the save
-                start(), DeleteFileW(lf), assert(CreateDirectoryW(block, NULL));
+            static int objs;
+            g_clStaleObjs = [](ClU64) { return objs; };
+            auto page = [&](DWORD gen, ClU64 clock, int sec) {
+                wchar_t p[MAX_PATH], h[MAX_PATH];
+                ClPageName(pn, 64, L2, gen), _snwprintf_s(p, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, pn), _snwprintf_s(h, MAX_PATH, _TRUNCATE, L"%s.hdr", p);
                 ClPageHdr ph = {};
-                ph.lotId = L2, ph.generation = 3, ph.worldHash = ClWorldHash(), ph.gameGuid = g_clGuid + (k == 1), ph.simTicks = g_clTicks + (k == 2), ph.linkStamp = ClStamp();
+                ph.lotId = L2, ph.generation = gen, ph.worldHash = ClWorldHash(), ph.gameGuid = g_clGuid, ph.simTicks = clock, ph.linkStamp = ClStamp();
                 ph.pkgLength = 1, ph.pkgCrc = ClCrc32((const u8*)"p", 1), ph.objectCount = 5, ph.censusHash = 9;
                 ClHdrSeal(&ph);
-                assert(ClWriteAll(p3, "p", 1) && ClWriteAll(h3, &ph, sizeof ph));
-                lots(1), g_clSet[0].id = L2, g_clSet[0].flags = CL_PAGED, g_clSet[0].gen = 3, g_clSet[0].count = 5;
-                CK("f1", save(0) == 0 && !there(txt) && ClCarryImpl(16, 0) == -2 && there(p3));
-                quit();
-                age(p3, k == 3 ? 13 : 11), age(nhd, 12), wcscpy_s(g_clOpenNhd, nhd);
-                const int r = load();
-                if (!has(L2) && (k ? r != -3 : r == -3)) {
-                } else printf("clouded-test lost-lots f1 k %d load %d\n", k, r), CK("f1", false);
-                if (!k) {
-                    CK("f1", save(0) == 0 && !there(txt) && there(p3));
-                    ClPruneRun(dir, g_clSet, g_clSetN, true, &hash);
-                    quit(), wcscpy_s(g_clOpenNhd, nhd);
-                    CK("f1", there(p3) && load() == -3);
-                }
-                RemoveDirectoryW(block);
+                assert(ClWriteAll(p, "p", 1) && ClWriteAll(h, &ph, sizeof ph));
+                age(p, sec);
+            };
+            auto paged = [&](const wchar_t* f, ClU64 clock, DWORD gen) {
+                ClLot r = {};
+                char t[600];
+                r.id = L2, r.count = 5, r.flags = CL_PAGED, r.gen = gen;
+                const int len = ClFormat(t, sizeof t, g_clGuid, clock, 1, 1, L"C:\\none\\Pend Test.world", &r, 1);
+                assert(len > 0 && ClWriteAll(f, t, (DWORD)len));
+            };
+
+            // g) a lot paged in again before the first save lost one object: nothing failed, nothing is owed
+            start(), DeleteFileW(lf), objs = 4, page(3, 0x77, 11), age(nhd, 12), wcscpy_s(g_clOpenNhd, nhd);
+            CK("g", load() != -3);
+
+            // h) owed, then saved: a page of a session quit without saving, later than the loaded save, is not this save's
+            start(), objs = 0, paged(txt, 0x77, 3), age(txt, 5), age(nhd, 10), page(3, 0x77, 8), page(4, 0x77, 11);
+            x = holdAll(txt), wcscpy_s(g_clOpenNhd, nhd);
+            CK("h", load() == -3);
+            CloseHandle(x), g_clTicks = 0x78;
+            CK("h", save(0) == 0);
+            quit(), age(nhd, 20), wcscpy_s(g_clOpenNhd, nhd);
+            CK("h", load() == 1 && has(L2) && g_clSet[0].gen == 3);
+
+            // j) the mark cannot be written: the save says so. k) it is on disk before the game writes the save
+            start(), manifest(txt, L2, 0x77), age(nhd, 10);
+            wchar_t m1[MAX_PATH], m2[MAX_PATH];
+            _snwprintf_s(m1, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.%016I64x.owed.tmp", dir, (ClU64)0x78, (ClU64)0x77);
+            _snwprintf_s(m2, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.%016I64x.%016I64x.%016I64x.1.owed.tmp", dir, (ClU64)0x78, (ClU64)0x77, (ClU64)0x77, ClPageTime(nhd));
+            x = holdAll(txt), wcscpy_s(g_clOpenNhd, nhd);
+            CK("j", load() == -3);
+            g_clTicks = 0x78, assert(CreateDirectoryW(m1, NULL) && CreateDirectoryW(m2, NULL));
+            CK("j", save(0) == 0 && ClCarryImpl(16, 0) == -2);
+            RemoveDirectoryW(m1), RemoveDirectoryW(m2);
+            CK("k", ClManifestPrepare() == 0);
+            {
+                wchar_t p[MAX_PATH];
+                _snwprintf_s(p, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.*.owed", dir, (ClU64)0x78);
+                WIN32_FIND_DATAW fd;
+                const HANDLE fh = FindFirstFileW(p, &fd);
+                CK("k", fh != INVALID_HANDLE_VALUE);
+                if (fh != INVALID_HANDLE_VALUE) FindClose(fh);
             }
+            CloseHandle(x);
             g_clStaleObjs = was;
         }
+#if 1
+        // i) a list of an earlier clock that could not be read stays a fallback: a lot saved whole does not load twice
+        {
+            static u8 wm[0x100], node[0x410];
+            static DWORD wpp, vec[1], obj[2];
+            const DWORD pp = CL_WM_PP;
+            vec[0] = (DWORD)(uintptr_t)node;
+            CL_RD((DWORD)(uintptr_t)wm + 0x9C) = (DWORD)(uintptr_t)vec, CL_RD((DWORD)(uintptr_t)wm + 0xA0) = (DWORD)(uintptr_t)(vec + 1);
+            CL_RD((DWORD)(uintptr_t)node) = CL_LOT_VT, CL_RD((DWORD)(uintptr_t)node + 0x48) = (DWORD)L2, CL_RD((DWORD)(uintptr_t)node + 0x4C) = (DWORD)(L2 >> 32);
+            CL_RD((DWORD)(uintptr_t)node + 0x14) = (DWORD)(uintptr_t)obj, CL_RD((DWORD)(uintptr_t)node + 0x18) = (DWORD)(uintptr_t)(obj + 2);
+            wchar_t t76[MAX_PATH];
+            _snwprintf_s(t76, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, (ClU64)0x76);
+            start(), manifest(t76, L2, 0x76);
+            HANDLE y = holdAll(t76);
+            CK("i", load() == -3);
+            CloseHandle(y), g_clTicks = 0x78;
+            CK("i", save(0) == 0);
+            quit(), g_clTicks = 0x78, lots(0);
+            wpp = (DWORD)(uintptr_t)wm, CL_WM_PP = (DWORD)(uintptr_t)&wpp, ClLmDrop();
+            ClOpenImpl();
+            CK("i", !has(L2));
+            CL_WM_PP = pp, ClLmDrop();
+        }
+#endif
 
         // f2) a .pending that can be neither read nor renamed: -3, kept, taken by the next load
         start(), manifest(pend, L2, 0x77), age(pend, 10), age(nhd, 11);

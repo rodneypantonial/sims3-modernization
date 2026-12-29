@@ -34,9 +34,13 @@ static bool HeldWait(int* n) {
     const DWORD e = GetLastError();
     if ((e != ERROR_SHARING_VIOLATION && e != ERROR_LOCK_VIOLATION && e != ERROR_ACCESS_DENIED) || *n >= kHeldTries) return false;
     const ULONGLONG now = GetTickCount64();
+    static SRWLOCK lock = SRWLOCK_INIT;  // the save-slim worker and the sim thread share the budget
+    AcquireSRWLockExclusive(&lock);
     if (now - g_heldFrom >= kHeldWindowMs) g_heldFrom = now, g_heldSpent = 0;
+    const LONG spent = ++g_heldSpent;
+    ReleaseSRWLockExclusive(&lock);
     // mutant: ["the held waits have no total cap", "> kHeldWindowTries", "> 100000"]
-    if (InterlockedIncrement(&g_heldSpent) > kHeldWindowTries) return SetLastError(e), false;
+    if (spent > kHeldWindowTries) return SetLastError(e), false;
     Sleep(25), ++*n;
     return true;
 }
