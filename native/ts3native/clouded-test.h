@@ -2665,15 +2665,15 @@ static void TestClouded() {
                             assert(SwKeepNow(root, true) == -1 && holds(ksrc) && !g_swKeepDst[0]), RemoveTree(ksrc);
                         }
                         {   // ops 33/34: room before a write without a grave urn, then .backup kept; temporary folders only
-                            wchar_t root[MAX_PATH], src[MAX_PATH], w[MAX_PATH], bak[MAX_PATH], bw[MAX_PATH], was[MAX_PATH], pat[MAX_PATH];
+                            wchar_t root[MAX_PATH], usrc[MAX_PATH], w[MAX_PATH], bak[MAX_PATH], bw[MAX_PATH], was[MAX_PATH], upat[MAX_PATH];
                             _snwprintf_s(root, MAX_PATH, _TRUNCATE, L"%sts3native\\lw\\clouded\\", tmp);
-                            _snwprintf_s(src, MAX_PATH, _TRUNCATE, L"%s\\urn.sims3", sd), _snwprintf_s(w, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", src);
-                            _snwprintf_s(bak, MAX_PATH, _TRUNCATE, L"%s.backup", src), _snwprintf_s(bw, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", bak);
-                            _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s.keep-*", src);
+                            _snwprintf_s(usrc, MAX_PATH, _TRUNCATE, L"%s\\urn.sims3", sd), _snwprintf_s(w, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", usrc);
+                            _snwprintf_s(bak, MAX_PATH, _TRUNCATE, L"%s.backup", usrc), _snwprintf_s(bw, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", bak);
+                            _snwprintf_s(upat, MAX_PATH, _TRUNCATE, L"%s.keep-*", usrc);
                             auto there = [](const wchar_t* p) { return GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES; };
-                            auto kept = [&] { WIN32_FIND_DATAW d; HANDLE h = FindFirstFileW(pat, &d); if (h == INVALID_HANDLE_VALUE) return false; FindClose(h); return true; };
+                            auto kept = [&] { WIN32_FIND_DATAW d; HANDLE h = FindFirstFileW(upat, &d); if (h == INVALID_HANDLE_VALUE) return false; FindClose(h); return true; };
                             auto op = [&](int n) { wcscpy_s(g_swKeepName, L"urn.sims3"); return ClCarryImpl(n, 0); };
-                            assert(CreateDirectoryW(src, NULL) && ClWriteAll(w, "old save", 8));
+                            assert(CreateDirectoryW(usrc, NULL) && ClWriteAll(w, "old save", 8));
                             wcscpy_s(was, g_clRoot), wcscpy_s(g_clRoot, root);
                             g_swFreeTest = 0, assert(op(33) == 2);                       // no room
                             g_swFreeTest = ~0ull - 1, assert(op(33) == 1);               // room
@@ -2685,7 +2685,7 @@ static void TestClouded() {
                             assert(lk != INVALID_HANDLE_VALUE && op(34) == -1 && there(bw) && !kept());   // the rename fails: only said
                             CloseHandle(lk);
                             assert(op(33) == 1 && op(34) == 1 && !there(bak) && kept() && there(w));       // kept, the save untouched
-                            RemoveTree(src);
+                            RemoveTree(usrc);
                             assert(op(33) == 1 && op(34) == 0);                          // no save of the name: as before
                             g_swFreeTest = ~0ull;
                             wcscpy_s(g_clRoot, was);
