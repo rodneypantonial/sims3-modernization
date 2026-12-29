@@ -496772,6 +496772,18 @@
           "maxS": 10
         },
         "note": "after the save: still waiting behind the sleep, else N/A"
+      },
+      {
+        "cmd": "save_classes",
+        "args": {
+          "name": "SvOwnQ-1228",
+          "forbid": [
+            "RhHhWaitWork",
+            "RhHhCarDef",
+            "HsHelmHandOff"
+          ]
+        },
+        "note": "none of our wait classes is in the save"
       }
     ],
     "regexCases": {
@@ -497137,6 +497149,19 @@
       {
         "cmd": "save_result",
         "mustMatch": "\"state\":\"ok\""
+      },
+      {
+        "cmd": "save_classes",
+        "args": {
+          "name": "SvOwnR-1228",
+          "forbid": [
+            "RhHhWaitWork",
+            "RhHhCarDef",
+            "HsHelmHandOff"
+          ],
+          "present": true
+        },
+        "note": "the class scan can find our wait: one of them is in this save"
       }
     ],
     "regexCases": {
@@ -497572,6 +497597,19 @@
           "maxS": 10
         },
         "note": "after the save: still waiting behind the sleep, else N/A"
+      },
+      {
+        "cmd": "save_classes",
+        "args": {
+          "name": "SvOwnC-1228",
+          "forbid": [
+            "RhHhWaitWork",
+            "RhHhCarDef",
+            "HsHelmHandOff"
+          ],
+          "present": true
+        },
+        "note": "the class scan can find our wait: one of them is in this save"
       }
     ],
     "regexCases": {

@@ -8,7 +8,7 @@ Nothing was run in the game.
   reference stays). No such save: N/A. One forbidden name in any save: FAIL. Draft
   `tools/harness/queues/drafts/release-forced-repros-1229.json.draft` (timeout 18 min). Dry run with 1224/1228 pins: green.
   Checked: `save-hash.ts --self-test`, `repro-wiring-selftest.ts`, `reach-check.ts --self-check`. Not checked: how often a save catches a hook.
-- `tools/harness/queues/drafts/save-own-release-1229.json.draft`: pins FILL. By-hand class scans not turned into `save_classes` steps.
+- `tools/harness/queues/drafts/save-own-release-1229.json.draft`: pins FILL. The class scans are `save_classes` steps in `save-own-make-q` (none), `-r` and `-c` (`present`: one must be there).
 
 Fill: every FILL, then rename to `tools/harness/queues/<name>.json` and dry-run.
 

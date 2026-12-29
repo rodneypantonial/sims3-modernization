@@ -58,7 +58,7 @@ export async function routeSave(user: string, a: { prefix?: string; walks?: { cm
   return { ok: false, na: `no save held a plan hook frame (${i} saves in ${maxS} s, ours=0 in each)`, error: 'route_save: not triggered' };
 }
 
-export function saveHashStep(user: string, cmd: string, args: { name?: string; label?: string; same?: string; bad?: boolean; keep?: string; forbid?: string[] } | undefined, store: Map<string, string>, read = saveClassNames): { ok: boolean; result?: string; error?: string } {
+export function saveHashStep(user: string, cmd: string, args: { name?: string; label?: string; same?: string; bad?: boolean; keep?: string; forbid?: string[]; present?: boolean } | undefined, store: Map<string, string>, read = saveClassNames): { ok: boolean; result?: string; error?: string } {
   const a = args ?? {};
   if (!a.name || !SAVE_NAME.test(a.name)) return { ok: false, error: `${cmd}: bad save name ${JSON.stringify(a.name)}` };
   const dir = join(user, 'Saves', `${a.name}.sims3`);
@@ -69,7 +69,8 @@ export function saveHashStep(user: string, cmd: string, args: { name?: string; l
     if (!names.length) return { ok: false, error: `save_classes ${a.name}: no classes read` };
     const hit = found(names, a.forbid);
     const line = `saveclasses ${a.name} classes=${names.length} ours=${found(names, ['RouteBackoffHook']).length} found=${hit.join(' ') || 'none'}`;
-    return hit.length ? { ok: false, error: line } : { ok: true, result: line };
+    // present: the control direction, the save must hold one of them
+    return !hit.length === !a.present ? { ok: true, result: line } : { ok: false, error: line };
   }
   if (cmd === 'save_hash') {
     if (!a.label) return { ok: false, error: 'save_hash: label missing' };
@@ -130,6 +131,9 @@ if (process.argv[2] === '--self-test') {
     assert.equal(cls(['Sims3.X']).ok, true);
     assert.match(cls(['Ts3Fixes.UfLast']).error!, /found=Ts3Fixes\.UfLast$/);
     assert.equal(cls([]).ok, false, 'an empty class table proves nothing');
+    const has = (names: string[]) => saveHashStep(u, 'save_classes', { name: 'Foo', forbid: ['UfLast'], present: true }, st, () => names);
+    assert.equal(has(['Ts3Fixes.UfLast']).ok, true);
+    assert.equal(has(['Sims3.X']).ok, false, 'present: none found fails');
     assert.equal(saveHashStep(u, 'save_classes', { name: 'Foo', forbid: ['UfLast'] }, st).ok, false, 'no .nhd in the folder');
     writeFileSync(join(d, 'sub', 'b.bin'), 'BBB'); rmSync(join(d, 'sub', 'c.bin'));
     assert.equal(saveHashStep(u, 'save_check', { name: 'Foo', keep: 'prev' }, st).ok, false, 'no copy');
