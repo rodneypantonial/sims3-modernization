@@ -503594,7 +503594,7 @@
     "bug": "a community stereo that was on lost its state or its sound over a re-cloud with no alarm due (docs/405 §33)",
     "fix": "CbReplayEpB replays EA's on and off alarms only when they came due while the lot was out (docs/405 §33)",
     "save": "menu",
-    "note": "Smoke: one load of Isla Paradiso, the switch reads back True, a community stereo is turned on and reads on=1 ref=1 playing=1.",
+    "note": "Smoke: the born game of recloud-stereo-kept-ip up to the stereo: the switch reads back True, a community stereo is turned on and reads on=1 ref=1 playing=1.",
     "expect": "on=1 ref=1 playing=1 before any page-out",
     "steps": [
       {
@@ -503668,6 +503668,140 @@
           "maxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Sims3.Gameplay.Objects.Electronics.StereoCommunity.kCommunityStereoTimeOfDayStop"
+        },
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Sims3.Gameplay.Objects.Electronics.StereoCommunity.kCommunityStereoTimeOfDayStop"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 24
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10
+        },
+        "note": "precondition: stereo off hour 24, else the 1:00 clock below proves nothing"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
       },
       {
         "cmd": "clock_hour",

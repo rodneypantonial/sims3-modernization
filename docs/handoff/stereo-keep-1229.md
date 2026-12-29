@@ -11,3 +11,10 @@ The queue reads on, sound ref, `Sound.IsPlaying()` for one community stereo. Not
 ## Open
 - Suites recloud, recloudtrigger, saveguard, householdexempt: all rc=0 after the ops port. Full `selftest-all` not run.
 - `test-audit.ts` suggests `fold-queue.ts` (saves about 16 min); not applied, each arm keeps its own job.
+
+## stereo-smoke FAIL in chain118-stereo, fixed in the test (2026-12-29)
+- Verdict: hollow repro (verified from the results row). `cloudedborn: REFUSED native born not live`; native log `SKIP clouded: ... Born=0`.
+- Cause 1 (verified): the queue jobs did not set `Clouded.Born` (iniBase has `Born=0`).
+- Cause 2 (read from the steps, not run): `recloud-stereo-smoke-ip` stopped in game 1, which has no born lots. It is now the first 16 steps of `recloud-stereo-kept-ip`.
+- Product not judged: the stereo code never ran. stereo-kept, stereo-kept-off and stereo-due were skipped (stopQueueOnFail).
+- Next: run `tools/harness/queues/stereo-keep-rerun1-1229-ea.json` (dry run exit 0, not started). No rebuild needed. `selftest-all` not run (chain119 was measuring).
