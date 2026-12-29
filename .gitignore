@@ -102,3 +102,4 @@ private-words.txt
 # auto-clear subagent handoff stats (local state; normally under ~/.claude/projects/<project>/auto-clear/)
 handoff-stats.json
 handoff-history.log
+.claude/reports/
