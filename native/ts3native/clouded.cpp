@@ -536,6 +536,7 @@ static DWORD CoNameHash(DWORD h, const wchar_t* s) {  // FNV-1a over a file name
     return (h ^ '|') * 16777619u;
 }
 // err: 0 = read, empty or no such file (a caller may write it anew); else why the content is unknown
+static void* (*g_clReadAlloc)(size_t) = malloc;  // selftest: a failed allocation
 static u8* ClReadAll(const wchar_t* path, DWORD* len, DWORD* err = NULL) {
     *len = 0;
     if (err) *err = 0;
@@ -547,8 +548,8 @@ static u8* ClReadAll(const wchar_t* path, DWORD* len, DWORD* err = NULL) {
     }
     const DWORD n = GetFileSize(f, NULL);
     DWORD got = 0;
-    u8* p = n && n < 0x1000000 ? (u8*)malloc(n) : NULL;
-    DWORD bad = ERROR_READ_FAULT;  // a byte-range lock keeps its own code (ClLocked)
+    u8* p = n && n < 0x1000000 ? (u8*)g_clReadAlloc(n) : NULL;
+    DWORD bad = !p && n && n < 0x1000000 ? ERROR_NOT_ENOUGH_MEMORY : ERROR_READ_FAULT;  // a byte-range lock keeps its own code (ClLocked)
     if (p && !ReadFile(f, p, n, &got, NULL)) bad = GetLastError(), free(p), p = NULL;
     if (p && got != n) free(p), p = NULL;
     CloseHandle(f);
@@ -558,14 +559,16 @@ static u8* ClReadAll(const wchar_t* path, DWORD* len, DWORD* err = NULL) {
 }
 // mutant: ["a denied file reads as damaged", "|| err == ERROR_ACCESS_DENIED; }", "; }"]
 // another process holds the file for now (a scanner or a pending delete answers "denied"): it says nothing about what is in it
-static bool ClLocked(DWORD err) { return err == ERROR_SHARING_VIOLATION || err == ERROR_LOCK_VIOLATION || err == ERROR_ACCESS_DENIED; }
+static bool ClLocked(DWORD err) { return err == ERROR_NOT_ENOUGH_MEMORY || err == ERROR_SHARING_VIOLATION || err == ERROR_LOCK_VIOLATION || err == ERROR_ACCESS_DENIED; }
 // A denial can be for good (unlike a lock): after 30 s per file it stops reading as "busy" and the damaged path takes over (warn,
-// older copy, repair; nothing deleted). A read that is not denied restarts the clock.
-static const DWORD CL_DENIED_MS = 30000;
-struct ClDeniedFile { DWORD hash; ULONGLONG since; };
+// older copy, repair; nothing deleted). A read that is not denied restarts the clock. Reads more than 30 s apart (the page-in backoff
+// grows to 5 min) take a third denial; more than 10 min apart they start over.
+static const DWORD CL_DENIED_MS = 30000, CL_DENIED_GONE_MS = 600000;
+struct ClDeniedFile { DWORD hash; ULONGLONG since, last; DWORD n; bool slow; };
 static ClDeniedFile g_clDenied[64];  // shortcut: with more denied files at once the oldest slot is reused and its clock restarts
 static int g_clDeniedAt;
 // mutant: ["a file denied for good is busy for ever", "return GetTickCount64() - d->since < CL_DENIED_MS;", "return true;"]
+// mutant: ["a slowly polled denied file is busy for ever", "> CL_DENIED_GONE_MS) *d", "> CL_DENIED_MS) *d"]
 // mutant: ["a readable file keeps its old denial clock", "if (d) d->hash = 0;", ""]
 static bool ClBusy(DWORD err, const wchar_t* file) {
     DWORD h = 2166136261u;
@@ -577,8 +580,12 @@ static bool ClBusy(DWORD err, const wchar_t* file) {
         if (d) d->hash = 0;
         return ClLocked(err);
     }
-    if (!d) d = &g_clDenied[g_clDeniedAt++ % 64], *d = ClDeniedFile{h, GetTickCount64()};
-    return GetTickCount64() - d->since < CL_DENIED_MS;
+    const ULONGLONG now = GetTickCount64();
+    if (!d) d = &g_clDenied[g_clDeniedAt++ % 64], *d = ClDeniedFile{h, now, now};
+    if (now - d->last > CL_DENIED_GONE_MS) *d = ClDeniedFile{h, now, now};
+    else if (now - d->last > CL_DENIED_MS) d->slow = true;  // two momentary denials far apart are not one lasting one
+    d->last = now, d->n++;
+    return now - d->since < CL_DENIED_MS || (d->slow && d->n < 3);
 }
 // temp, flush, rename over. docs/395 [Clouded] Offload flush: the flush and the write-through move to the worker (CoPostFlush);
 // the bytes, the rename and the result are the sim thread's as before. sync: on disk when this returns, whatever the offload switch
@@ -876,7 +883,7 @@ static bool ClKeepMarked(const wchar_t* page) {
     return GetFileAttributesW(k) != INVALID_FILE_ATTRIBUTES;
 }
 static int ClStaleOf(ClU64 id);
-static bool ClOlderRow(const ClLot& r);
+static int ClOlderRow(const ClLot& r);
 static bool ClStaleHold(ClU64 id);
 static void ClOlderCarry(const wchar_t* dir, const ClLot* rows, int n);
 static void ClStaleRelease(const wchar_t* dir, const ClLot* rows, int n);
@@ -2584,6 +2591,8 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     const bool def = (g_clSet[k].defer & CL_SLDEF) != 0;  // docs/370 §10.1: deferred on a save load
     if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || (!CL_RB(wm + 0x41) && !(def && g_clInLoad))) return -3;
     if (CL_RB(wm + 0x45)) return -3;  // a save is being written
+    // before refill / paged: the hold may swap a born row for the newest page's, or must keep its world-file load waiting
+    if (!def && !sw.id && ClStaleHold(id)) return -8;  // the newest page is locked: only this lot waits, ts3fixes asks again
     const bool refill = !def && (g_clSet[k].flags & CL_REFILL) != 0, paged = !def && (g_clSet[k].flags & CL_PAGED) != 0;
     // docs/395: a deferred row reads the snapshot (wait for its copy); a page file may still be held for its flush (EA's open
     // must not meet the worker's write handle)
@@ -2591,7 +2600,6 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
         if (!CoDrain("deferred page-in", true) && g_coSnapLeft > 0 && !g_clInLoad) return -8;  // load-now: its reader is gone after the load
     } else if (def) CoPoll();  // a finished copy not applied yet sets g_clDefFrom now
     if (paged && !CoPageReady(id)) return -8;
-    if (paged && !sw.id && ClStaleHold(id)) return -8;  // the newest page is locked: only this lot waits, ts3fixes asks again
     const wchar_t* from = ClPageFrom(def);
     wchar_t page[MAX_PATH];
     const LONGLONG tOpen = ClQpc();  // docs/384 §7: page check (read, CRC) + package open
@@ -2638,6 +2646,8 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
         if (ClB7First(id)) Log("clouded: born before-objects lot=0x%016I64X before=%d kept=%d hint=%lu foreign=%d: -7", id, before, kept, pre, (g_clSet[k].flags & CL_FOREIGN) ? 1 : 0);
         return -7;
     }
+    const int older = !sw.id && paged ? ClOlderRow(g_clSet[k]) : 0;
+    if (older < 0) return -8;  // the older mark is busy: asked again, never loaded unfiltered
     const DWORD pkg = ClOpen(paged ? page : from);
     if (pkg && paged) InterlockedIncrement(&g_clPagesR), ClOpenOk(page);
     if (!pkg) return ClOpenFail(paged ? page : NULL);
@@ -2645,7 +2655,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     p.openUs = ClUs(ClQpc() - tOpen);
     p.lot = lot, p.pkg = pkg, p.refill = refill, p.paged = paged, p.keeps = keeps, p.def = def;
     p.swapGen = sw.id ? sw.gen : 0, p.swapCount = sw.count;
-    const bool behind = !sw.id && paged && ClOlderRow(g_clSet[k]);  // stale restore of a page behind the newest
+    const bool behind = older > 0;  // stale restore of a page behind the newest
     g_clOlderIn = sw.id || behind ? id : 0, g_clElseN = 0;
     ClNewerBuild(id, behind ? g_clSet[k].gen : p.swapGen);
     ClQtBegin(id);
@@ -3410,8 +3420,10 @@ static int ClOpenImpl() {
     g_clUse = use;
     if (readPend) wcscpy_s(f, pend);
     else _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, use);
-    DWORD n = 0;
-    u8* p = use ? ClReadAll(f, &n) : NULL;
+    DWORD n = 0, err = 0;
+    u8* p = use ? ClReadAll(f, &n, &err) : NULL;
+    // a locked list is not an unreadable one: -2 loses every born mark and the id reserve. Up to 2 s.
+    for (int i = 0; !p && ClLocked(err) && i < 40; i++) Sleep(50), p = ClReadAll(f, &n, &err);
     static ClLot lots[CL_MAX];
     ClU64 gid = 0, tk = 0, size = 0, time = 0, cs = 0, ct = 0;
     wchar_t src[MAX_PATH];
@@ -4910,6 +4922,7 @@ extern "C" __declspec(dllexport) int __cdecl ts3native_lot_clouded(unsigned __in
 extern "C" __declspec(dllexport) int __cdecl ts3native_lot_pagein_request(unsigned __int64) { return -1; }
 static void ClSavePre() {}
 static int RkSaveBackstop(bool) { return 0; }
+static void RkCopied() {}
 static bool ClSaveInfo(const wchar_t*, bool) { return false; }
 static void ClSavePost(DWORD, const wchar_t*) {}
 static unsigned __int64 ClSavedMark() { return 0; }   // no mark: the household things list never counts as whole
