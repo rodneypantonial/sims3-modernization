@@ -1909,6 +1909,22 @@ static void TestClouded() {
             assert(RkSaveCheckImpl() >= 0 && !g_rkChecked);
             g_rkOn = on0, g_rkFor[0] = c0, g_rkOutN = 0, g_rkShortN = 0, g_rkPageFail = false, g_rkPageInFn = RkPageInImpl;
         }
+        {   // one safety copy per save and missing set
+            g_rkOutN = 1, g_rkOut[0].lot = 7, g_rkOut[0].obj = 0xA1, g_rkShortN = 0, RkAddShort(7, 1);
+            auto save = [] { g_rkUnsafe = true; return RkSaveBackstop(false); };
+            assert(save() == 1 && save() == 1);  // no copy made yet (it may fail): asked again
+            RkCopied();
+            assert(save() == 0 && !g_rkUnsafe);
+            g_rkOut[0].obj = 0xA2;
+            assert(save() == 1);
+            g_rkOut[0].obj = 0xA1, g_rkShortMiss[0] = 2;
+            assert(save() == 1);
+            g_rkShortMiss[0] = 1, g_swNhd[0] = L'y';
+            assert(save() == 1);
+            g_swNhd[0] = 0, g_rkOutN = 0;
+            assert(save() == 0);  // less missing is nothing new
+            g_rkCopied.made = false, g_rkShortN = 0;
+        }
         {   // a failed read does not delete the index
             wchar_t ix[MAX_PATH];
             assert(RkPath(L"Z:\\w.world", L"index", 1, ix) && ClWriteAll(ix, "x", 1));
