@@ -69,6 +69,8 @@ namespace Ts3Fixes
         static void CbDestroyGated(GameObject g) { sGated++; g.HasBeenDestroyed = true; }
         static string CbKeyOf(ulong o) { return ""; }
         static void CbDiag(string s) { } static void DiagLine(string s) { } static void ShortcutLog(string s) { }
+        // save snapshot
+        static readonly List<int> sCbSaveLedger = new List<int>(), sCbSaveSnap = new List<int>(), sCbLoadSnap = new List<int>(), sCbSaveBorn = new List<int>(), sCbReloadIn = new List<int>();
         // mark lists
         static readonly List<int> sCbMarkClasses = new List<int>(), sCbMarkIds = new List<int>(), sCbMarkLv = new List<int>(), sCbMarkOut = new List<int>(), sCbMarkNoScript = new List<int>();
         static void CiMarkClear() { } static void FpClear() { }
@@ -118,6 +120,10 @@ namespace Ts3Fixes
             sCbMarkGuid = 5; sCbMarkIds.Add(1); CbMarkDataFor(5); CbMarkDataFor(0);
             Check(sCbMarkIds.Count == 1, "the same or an unknown game keeps the lists");
             CbMarkDataFor(6); Check(sCbMarkIds.Count == 0, "another game drops the lists");
+
+            sCbSaveGuid = 5; sCbSaveTicks = 100; sCbSaveBorn.Add(1); CbSnapFor(5, 100);
+            Check(sCbSaveBorn.Count == 1, "the snapshot's own save keeps it");
+            CbSnapFor(5, 90); Check(sCbSaveBorn.Count == 0, "an older save of the same game drops the snapshot");
 
             CloudedIc.Lots.Add(1); CloudedIc.Lots.Add(2); sPageThrows = new InvalidOperationException();
             try { CbPageAll("t", false, null); } catch (InvalidOperationException) { }

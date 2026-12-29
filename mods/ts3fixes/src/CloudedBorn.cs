@@ -514,6 +514,7 @@ namespace Ts3Fixes
                 DiagLine("cloudedborn: world load travelling=" + (trip ? "yes" : "no"));
                 SgStaleTell();
                 CbMarkDataFor(g);
+                CbSnapFor(g, t);
                 CiResWorld(n > 0);   // docs/370 §65.8: native id reserve starts empty, born lots' mark ids go in
                 if (n > 0 && !GameStates.IsNewGame) PatchCounters()[6008]++;
                 if (n > 0 && GameStates.IsNewGame) sCbBornT0 = t;
@@ -3244,14 +3245,19 @@ namespace Ts3Fixes
         // check (same row: count, census, worth), not the row after live play (OL c1205c: 10 of 28 lots HoloPet / car / caregiver churn)
         static readonly Dictionary<ulong, bool> sCbPageIn = new Dictionary<ulong, bool>();
         static ulong sCbSaveGuid;
+        static long sCbSaveTicks;   // Save As and later saves keep the guid: the clock names the save
         static bool sCbReloaded;
 
         static void CbSnapClear() { sCbSaveLedger.Clear(); sCbSaveSnap.Clear(); sCbLoadSnap.Clear(); sCbSaveBorn.Clear(); sCbReloadIn.Clear(); sCbReloaded = false; sCbSaveGuid = 0; }
+
+        // a load of another save (another game, or an older save of this one) must not be checked against this snapshot
+        static void CbSnapFor(ulong game, long ticks) { if (game == 0 || game != sCbSaveGuid || ticks != sCbSaveTicks) CbSnapClear(); }
 
         static void CbSaveSnapTake()
         {
             CbSnapClear();
             sCbSaveGuid = CbGameGuid();
+            try { sCbSaveTicks = SimClock.CurrentTicks; } catch (Exception) { sCbSaveTicks = 0; }
             if (sCbSaveGuid != 0) sCbMarkGuid = sCbSaveGuid;   // a new game's guid at its first save
             foreach (Lot lot in LotManager.AllLots)
             {
