@@ -6,7 +6,7 @@ namespace Ts3Fixes
     // The rules of the fixed Household.Cleanup (docs/588 B10 §13), free of game types so they can be tested offline.
     // A household with Sims in it is never disposed (Rodney 2026-12-29): damage is repaired and the household kept.
     // Disposed are only empty normal households and, without World Adventures, the tourist one (as EA).
-    // No Sim leaves a played household, and none leaves any household while the played status is unknown.
+    // No Sim ever leaves a normal household; only special and tourist ones lose a Sim another household lists too.
     internal interface IHhTown<H, S> where H : class where S : class
     {
         bool Special(H h);
@@ -14,26 +14,29 @@ namespace Ts3Fixes
         bool HasLink(H h);                      // the ScriptObject proxy
         void MakeLink(H h);
         bool Played(H h);                       // active or recorded as played
-        bool PlayedKnown();                     // a played set is recorded; else "not Played" means nothing
         H HomeOf(S s);                          // the household the Sim points to
         void SetHome(S s, H h);
-        void Move(S s, H from, H to);           // must leave the Sim in one of the two, whatever throws
         void Dispose(H h, H heir);              // heir: took the Sims of a household emptied here, else null
         void Note(H h, string what);
         void Error(H h, Exception e);
     }
 
     internal delegate void HhStep();
+    internal delegate bool HhTest();
 
     internal static class HhCleanupCore
     {
         const int kRepairLines = 40;            // per load; disposals are never capped
 
-        // The lot changes owner; a failed move-in puts the old owner back and rethrows.
-        internal static void HandOver(HhStep moveOut, HhStep moveIn, HhStep undo)
+        // The lot changes owner; a failed or silently refused move-in puts the old owner back and throws.
+        internal static void HandOver(HhStep moveOut, HhStep moveIn, HhTest movedIn, HhStep undo)
         {
             moveOut();
-            try { moveIn(); }
+            try
+            {
+                moveIn();
+                if (!movedIn()) throw new InvalidOperationException("move-in refused");
+            }
             catch (Exception) { undo(); throw; }
         }
 
@@ -42,12 +45,12 @@ namespace Ts3Fixes
             if (lines++ < kRepairLines) town.Note(h, what);
         }
 
-        // Which of two households keeps a Sim listed in both: played, then normal, then more members, then the one the
-        // Sim points to, then the first. Returns true when b beats a.
+        // Which of two households keeps a Sim listed in both: normal, then played, then more members, then the one the
+        // Sim points to, then the first. Returns true when b beats a. Only a special household gives the Sim up.
         internal static bool Beats(bool bPlayed, bool bSpecial, int bCount, bool bHome, bool aPlayed, bool aSpecial, int aCount, bool aHome)
         {
-            if (bPlayed != aPlayed) return bPlayed;
             if (bSpecial != aSpecial) return aSpecial;
+            if (bPlayed != aPlayed) return bPlayed;
             if (bCount != aCount) return bCount > aCount;
             return bHome && !aHome;
         }
@@ -123,9 +126,9 @@ namespace Ts3Fixes
                         S s = m[i];
                         H k;
                         if (!keeper.TryGetValue(s, out k) || k == h) continue;
-                        if (h != tourist && (!town.PlayedKnown() || town.Played(h)))
+                        if (h != tourist && !town.Special(h))
                         {
-                            Repair(town, ref lines, h, "left a member listed here and in another household (played status)");
+                            Repair(town, ref lines, h, "left a member listed here and in another household");
                             continue;
                         }
                         m.RemoveAt(i--);
@@ -151,15 +154,9 @@ namespace Ts3Fixes
                         S s = m[i];
                         H other = town.HomeOf(s);
                         if (other == null || (other != h && (!known.ContainsKey(other) || broken.ContainsKey(other) || other == tourist))) town.SetHome(s, h);
-                        else if (other != h && (!town.PlayedKnown() || town.Played(h)))
-                        {
-                            if (!town.Members(other).Contains(s)) town.SetHome(s, h);   // never moved out of here
-                        }
                         else if (other != h)
                         {
-                            int before = m.Count;
-                            town.Move(s, h, other);
-                            if (m.Count < before) continue;
+                            if (!town.Members(other).Contains(s)) town.SetHome(s, h);   // never moved out of here
                         }
                         i++;
                     }
