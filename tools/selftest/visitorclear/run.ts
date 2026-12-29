@@ -90,7 +90,7 @@ const SHAPES: [string, string][] = [
   ['CloudedVisitorClear.cs', 'string skip = VcPutSkip(s, far);\n                    if (skip == CloudedVisitorCheckCore.kIdentityOnly)'],
   ['CloudedVisitorClear.cs', 'sVcPutSim = s.SimDescription.SimDescriptionId;'],
   ['CloudedVisitorClear.cs', 'if (skip == CloudedVisitorCheckCore.kIdentityOnly) { if (spare == null) spare = s; continue; }'],
-  ['CloudedVisitorClear.cs', 'if (spare != null) return VcMove(spare, far, kind, " " + CloudedVisitorCheckCore.kIdentityOnly);'],
+  ['CloudedVisitorClear.cs', 'if (spare != null) return VcMove(spare, far, kind, " " + CloudedVisitorCheckCore.kIdentityOnly, noHh);'],
   ['CloudedVisitorCheck.cs', 'if (VK.Hollow(m.Pet, beds - beds0, rels - rels0, moods - moods0)) hollow++;'],
   ['CloudedVisitorCheck.cs', 'DiagLine("visitorclear check: compared id=" + m.Id'],
   ['CloudedVisitorClear.cs', 'sVcLoads++; sVcWhy.Clear();'], ['CloudedRecloud.cs', 'HmWorldQuit(); sVcWhy.Clear();'],

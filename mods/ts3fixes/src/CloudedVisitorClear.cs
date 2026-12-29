@@ -268,7 +268,7 @@ namespace Ts3Fixes
             catch (Exception x) { ShortcutLog("desimsave: beds read threw " + x.GetType().Name); }
         }
 
-        // ---- test op "visitorclear put <townie|child|horse|stray|role>": one NPC of that kind onto a loaded far lot (queues only) ----
+        // ---- test op "visitorclear put <townie|child|horse|stray|role|nohh>": one NPC of that kind onto a loaded far lot (queues only) ----
         // No "hh": the harness never moves a household, selectable or unknown-scope Sim.
         static readonly Dictionary<ulong, bool> sVcPut = new Dictionary<ulong, bool>();   // lots used; another world has other lot ids
 
@@ -291,6 +291,8 @@ namespace Ts3Fixes
         {
             try
             {
+                bool noHh = kind == "nohh";   // picked as a townie, then taken out of its household (harness saves only)
+                if (noHh) kind = "townie";
                 Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>();
                 Dictionary<Sim, bool> carriers = VcCarriers(all);
                 Dictionary<ulong, bool> used = new Dictionary<ulong, bool>();
@@ -321,9 +323,9 @@ namespace Ts3Fixes
                         if (had < 10) DiagLine("visitorclear put: skip sim=" + RcSimName(s) + " why=" + skip);
                         continue;
                     }
-                    return VcMove(s, far, kind, "");
+                    return VcMove(s, far, kind, "", noHh);
                 }
-                if (spare != null) return VcMove(spare, far, kind, " " + CloudedVisitorCheckCore.kIdentityOnly);
+                if (spare != null) return VcMove(spare, far, kind, " " + CloudedVisitorCheckCore.kIdentityOnly, noHh);
                 string left = "";
                 foreach (KeyValuePair<string, int> k in skips) left += " " + k.Key + "=" + k.Value;
                 return VcSay("visitorclear put: REFUSED no NPC of kind " + kind + " skipped" + (left.Length == 0 ? " none" : left));
@@ -331,13 +333,14 @@ namespace Ts3Fixes
             catch (Exception x) { return "visitorclear put: REFUSED threw " + x.GetType().Name; }
         }
 
-        static string VcMove(Sim s, Lot far, string kind, string note)
+        static string VcMove(Sim s, Lot far, string kind, string note, bool noHh)
         {
             if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions();
             s.SetPosition(far.EntryPoint());
             if (s.LotCurrent != far) return "visitorclear put: REFUSED the Sim did not arrive lot=0x" + far.LotId.ToString("X16");
+            if (noHh && s.SimDescription.Household != null) s.SimDescription.Household.Remove(s.SimDescription);
             sVcPut[far.LotId] = true; sVcPutSim = s.SimDescription.SimDescriptionId;
-            return VcSay("visitorclear put: " + kind + " sim=" + RcSimName(s) + " lot=0x" + far.LotId.ToString("X16") + note);
+            return VcSay("visitorclear put: " + (noHh ? "nohh" : kind) + " sim=" + RcSimName(s) + " lot=0x" + far.LotId.ToString("X16") + note);
         }
 
         // The household test of this feature: CqHousehold (CloudedScope.cs, docs/12392 1.2).

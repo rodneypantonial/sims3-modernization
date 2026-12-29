@@ -84,6 +84,13 @@ export async function recloudFirst(io: FreeIO): Promise<string> {
   // mutant: ["a refused re-cloud passes", "r.ok ?", "true ?"]
   return r.ok ? `recloud-first: PASS ${r.result}` : `FAIL: hollow repro: recloud-first: ${String(r.error).replace(/^hollow: /, '')}`;
 }
+// after the cases of a --visitor-first run: the visitor marked before the saves must still be whole. null = OK
+export async function visitorCheck(io: Pick<FreeIO, 'ag'>): Promise<string | null> {
+  const v = String((await io.ag('reflect_call', { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: ['visitorclear check'] })).result ?? '');
+  // mutant: ["a failed check passes", "v.startsWith('visitorclear check: OK') ? null", "true ? null"]
+  return v.startsWith('visitorclear check: OK') ? null : v || 'visitorclear check: no answer';
+}
+
 // --visitor-first (docs/12387): one townie onto a far lot and that lot out before the first case, so every save is made with a visitor away
 export async function visitorFirst(io: FreeIO, maxS = 1500): Promise<string> {
   const bad = (why: string) => `FAIL: hollow repro: visitor-first: ${why}`;
@@ -442,6 +449,9 @@ if (values['self-check']) {
     assert.match(await visitorFirst(io(put, `visitor-clear: leave ${L} sim=A B via=far`), 20), /^FAIL: hollow repro: visitor-first: .*never went out/);
     assert.match(await visitorFirst(io(put, '', 'LOST the Sim keeps leaving'), 20), /^FAIL: hollow repro: visitor-first: visitorclear held: LOST the Sim/);
     assert.match(await visitorFirst(io('visitorclear put: REFUSED no loaded far lot', ''), 20), /^FAIL: hollow repro: visitor-first: visitorclear put: REFUSED/); }
+  assert.equal(await visitorCheck({ ag: async () => ({ result: 'visitorclear check: OK marks=1' }) as any }), null);
+  assert.match((await visitorCheck({ ag: async () => ({ result: 'visitorclear check: FAIL marks=1' }) as any }))!, /FAIL/);
+  assert.match((await visitorCheck({ ag: async () => ({}) as any }))!, /no answer/);
   assert.deepEqual(reloadSwitches(false, ['a']), ['a']); assert.deepEqual(reloadSwitches(true, ['a']), []);
   assert.deepEqual(scriptNotOn(['a', 'b', 'c'], { a: true, b: false }), ['b', 'c']); assert.deepEqual(scriptNotOn(['a'], undefined), ['a']); assert.deepEqual(scriptNotOn(['a'], { a: true }), []);
   assert.deepEqual(scriptNotOn(['a', 'b'], { unlisted: { a: true, b: false } }), ['b'], 'a switch under unlisted');
@@ -1272,6 +1282,12 @@ for (const id of want) {
   deadline = Infinity;
   record(c, r, err, before, await counters());
   if (err && /case timeout/.test(err)) { log('case timed out: stopping, game state unknown'); break; }
+}
+
+if (values['visitor-first'] && want.length) {
+  let err: string | null;
+  try { err = await visitorCheck({ ag: (c, a) => ag(c, a, 120) }); } catch (e) { err = String(e); }
+  record({ id: 'visitor-check', desc: 'the visitor after the cases' }, null, err, null, null);
 }
 
 await scriptOn('at the end', false);
