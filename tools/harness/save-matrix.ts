@@ -268,6 +268,28 @@ export function censusChecks(before: Census, after: Census, c: { resets_armed?: 
   out.push({ name: 'missing objects', status: objs.length ? 'fail' : 'pass', why: objs.length ? `${objs.length} of ${before.objects.length} stable objects gone: ${objs.slice(0, 8).join(', ')}` : `${before.objects.length} stable objects all present` });
   return out;
 }
+// the clouded lot, object by object (the lot census above reads the selected Sim's lot). before: taken with the lot in, before it
+// was put out; after: right after loading the ON save. Same tolerance as above: MOVING_OBJECT types may go, come or double (a new
+// id of any other class is a FAIL, EA-spawned ones too). Ids as list_objects gives them: InWorld objects only, no inventories.
+export type LotObj = { id: string; type: string };
+export const lotRecloudOut = (log: string, lot: string): boolean =>
+  [...log.matchAll(new RegExp(`recloud (out|in) lot=${lot} `, 'g'))].at(-1)?.[1] === 'out';
+export const lotHex = (id: string): string => '0x' + BigInt(id).toString(16).toUpperCase().padStart(16, '0');
+export function lotObjectCheck(lot: string, before: LotObj[] | undefined, after: LotObj[] | undefined, out = false): Check {
+  const name = 'clouded lot objects', kept = (rows: LotObj[] = []) => rows.filter(r => !MOVING_OBJECT.test(r.type));
+  const b = kept(before), a = kept(after);
+  // mutant: ["an empty census passes","!b.length || !a.length || out","false"]
+  if (!b.length || !a.length || out) return { name, status: 'fail', why: `not compared: lot ${lot || '-'} ${out ? 'is still out at the second census' : `has ${b.length} objects before, ${a.length} after`}` };
+  const count = (rows: LotObj[]) => rows.reduce((m, r) => m.set(r.id, (m.get(r.id) ?? 0) + 1), new Map<string, number>());
+  const bn = count(b), an = count(a), type = new Map([...b, ...a].map(r => [r.id, r.type]));
+  // mutant: ["a doubled object passes","n > was","false"]
+  const diffs = [...new Set([...bn.keys(), ...an.keys()])].flatMap(id => {
+    const was = bn.get(id) ?? 0, n = an.get(id) ?? 0;
+    const what = !n ? 'missing' : !was ? 'extra' : n > was ? 'doubled' : '';
+    return what ? [`${what} ${type.get(id)} ${id}`] : [];
+  });
+  return { name, status: diffs.length ? 'fail' : 'pass', why: diffs.length ? `lot ${lot}: ${diffs.length} differences: ${diffs.slice(0, 10).join(', ')}` : `lot ${lot}: ${b.length} stable objects equal` };
+}
 // reads the census through the agent: list_lots, list_objects on the lot given (or the selected Sim's), sims_activity
 async function takeCensus(agent: (cmd: string, args?: object) => Promise<any>, lot?: string): Promise<Census & { lot: string }> {
   const lots: any[] = (await agent('list_lots')).result ?? [];
@@ -276,6 +298,13 @@ async function takeCensus(agent: (cmd: string, args?: object) => Promise<any>, l
   const sims: any[] = (await agent('sims_activity')).result ?? [];
   return { lot: where, lots: lots.map(l => String(l.id)).sort(), objects: stableObjects(objs.map(o => ({ id: String(o.id), type: String(o.type) }))),
     simsHh: sims.filter(s => s.active_household).map(s => String(s.name)).sort(), simsOther: sims.filter(s => !s.active_household).map(s => String(s.name)).sort() };
+}
+
+// every lot's objects: which lot goes out is known only after the pick
+async function takeLotCensus(agent: (cmd: string, args?: object) => Promise<any>): Promise<Record<string, LotObj[]>> {
+  const all: Record<string, LotObj[]> = {};
+  for (const l of (await agent('list_lots')).result ?? []) all[lotHex(l.id)] = ((await agent('list_objects', { lot: String(l.id), limit: 100000, include_sims: false })).result ?? []).map((o: any) => ({ id: String(o.id), type: String(o.type) }));
+  return all;
 }
 
 const probeDone = (r: any) => r?.sim_gone_load_done === true;
@@ -431,6 +460,19 @@ if (values['self-check']) {
     assert.equal(readFileSync(join(d, 'out', 'Saves', 'Matrix-X-off-1.sims3', 'w.nhd'), 'utf8'), 'x');
     rmSync(d, { recursive: true, force: true });
   }
+  { const L = '0x08F3005501B73BF0', o = (id: string, type = 'Chair') => ({ id, type }), b = [o('1'), o('2', 'Bed'), o('3', 'Plate')];
+    const run = (after?: LotObj[], out = false, before: LotObj[] | undefined = b) => lotObjectCheck(L, before, after, out);
+    assert.equal(run(b).status, 'pass', 'equal');
+    assert.match(run([o('1'), o('3', 'Plate')]).why, /0x08F3005501B73BF0: 1 differences: missing Bed 2$/);
+    assert.match(run([...b, o('4', 'Sink')]).why, /extra Sink 4/);
+    assert.match(run([...b, o('2', 'Bed')]).why, /doubled Bed 2/);
+    assert.equal(run([o('1'), o('2', 'Bed'), o('9', 'Plate'), o('9', 'Plate')]).status, 'pass', 'moving types come, go and double');
+    const many = run([...b, ...Array.from({ length: 12 }, (_, i) => o(String(100 + i)))]);
+    assert.ok(many.why.includes('12 differences') && many.why.split('extra ').length === 11, 'at most 10 named');
+    for (const c of [run(undefined), run([]), run(b, true), run(b, false, []), lotObjectCheck(L, undefined, b)]) { assert.equal(c.status, 'fail'); assert.match(c.why, /^not compared/); }
+    assert.equal(lotHex('644859536745118704'), L);
+    assert.ok(lotRecloudOut(`recloud in lot=${L} x\nrecloud out lot=${L} objects=4 `, L));
+    assert.ok(!lotRecloudOut(`recloud out lot=${L} objects=4 \nrecloud in lot=${L} census=equal `, L)); }
   console.log('self-check ok');
   process.exit(0);
 }
@@ -1060,9 +1102,17 @@ const CASES: Case[] = [
     await setFixes({});
     const a = await save('reload-off');
     const fixes = await setFixes(allOn);
+    // the save before paged the re-clouded lot in: put one out again, or this save holds no clouded lot
+    let cloud: { lot: string; objects?: LotObj[] } | undefined;
+    if (values['recloud-first']) {
+      const lots = await takeLotCensus(ag); // the save before left every lot in
+      const v = await putOut(); log(v); if (!v.startsWith('recloud-first: PASS')) throw new Error(v);
+      const lot = /recloud out lot=(0x[0-9A-F]{16}) /.exec(v)![1];
+      cloud = { lot, objects: lots[lot] };
+    }
     const s = await save('reload-on');
     const exp = await householdsNow();
-    writeFileSync(PENDING, JSON.stringify({ world, save: s.name, t: Date.now(), expected: exp, census: await takeCensus(ag), on: { save: s.name }, off: { save: a.name } }, null, 1));
+    writeFileSync(PENDING, JSON.stringify({ world, save: s.name, t: Date.now(), expected: exp, census: await takeCensus(ag), cloud, on: { save: s.name }, off: { save: a.name } }, null, 1));
     printReload(s.name, '');
     return { fixes, saves: [a, s], checks: [...availableCheck(fixes), ...ROUTEGATE_NA, ...saveChecks(a), ...saveChecks(s)], pending: true };
   } },
@@ -1194,6 +1244,13 @@ if (values['reload-check']) {
   checks.push({ name: 'sims in world', status: 'info', why: `${p.expected.sims_in_world} before save, ${now.sims_in_world} after load (NPCs come and go)` });
   { const c = (await ag('save_census')).result; // right after the load, before the 60 s play
     if (p.census) checks.push(...censusChecks(p.census, await takeCensus(ag, p.census.lot), c)); else checks.push({ name: 'reload census', status: 'fail', why: 'pending file has no census (saved by an older tool): run case reload again' }); }
+  if (!values.off) {
+    if (!p.cloud) checks.push({ name: 'clouded lot objects', status: 'skip', why: 'not compared: the reload case ran without --recloud-first, no lot put out' });
+    else {
+      const after = (await ag('list_objects', { lot: String(BigInt(p.cloud.lot)), limit: 100000, include_sims: false })).result;
+      checks.push(lotObjectCheck(p.cloud.lot, p.cloud.objects, after?.map((o: any) => ({ id: String(o.id), type: String(o.type) })), lotRecloudOut(logFrom(Math.max(0, logSize() - (1 << 24))), p.cloud.lot)));
+    }
+  }
   const before = await counters();
   log('running 60 s at speed 3');
   await ag('autopilot', { enabled: true, speed: 'ultra', dialogs: true });
@@ -1241,9 +1298,12 @@ await restoreAutonomy(true);
 await until('sim_gone_load watch over', 120, async () => simWatchOver((await ag('sim_gone_load')).result));
 // autopilot clears dialogs (a modal blocks save_game) but must not hold a speed
 await ag('autopilot', { enabled: true, speed: 'none', dialogs: true });
-if (values['recloud-first']) {
+async function putOut(): Promise<string> {
   await ag('set_speed', { speed: 'normal' }); // the visits that refuse it end and their Sims route away only while the clock runs
-  const v = await recloudFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) });
+  return recloudFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) });
+}
+if (values['recloud-first']) {
+  const v = await putOut();
   log(v);
   // no case runs: the job is hollow, a FAIL row (writeMd exit 1), never a PASS; the restore block below still runs (--script-on off, autopilot, speed)
   if (!v.startsWith('recloud-first: PASS')) { record({ id: 'recloud-first', desc: 'a lot out before the first case' }, null, v, null, null); want = []; }
