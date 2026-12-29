@@ -222,7 +222,23 @@ namespace Ts3Fixes
             if (sVcHoldEnd != null) return "visitorclear held: " + sVcHoldEnd;
             if (sVcHoldLot == 0) return "visitorclear held: LOST no hold";
             if (sVcHoldLoads != sVcLoads) return "visitorclear held: LOST the world was loaded again";
-            return "visitorclear held: on-lot why=" + Core.Name(VcWhyNow(sVcMarks[sVcPutSim].Body, LotManager.GetLot(sVcHoldLot))) + " moves=" + sVcHoldMoves;
+            Sim body = sVcMarks[sVcPutSim].Body;
+            int why = VcWhyNow(body, LotManager.GetLot(sVcHoldLot));
+            return "visitorclear held: on-lot why=" + Core.Name(why) + (why == Core.kSeen ? " seen-by=" + VcSeenBy(body) : "") + " moves=" + sVcHoldMoves;
+        }
+
+        // which line of TownieUnseenBody (Fixes.cs) said seen, in its order; test only, keep in step with it
+        static string VcSeenBy(Sim s)
+        {
+            try
+            {
+                if (s.Posture != s.Standing) return "posture:" + (s.Posture == null ? "none" : s.Posture.GetType().Name);
+                if (s.IsInRidingPosture || s.IsInBeingRiddenPosture) return "riding";
+                if (Sims3.Gameplay.Controllers.TombRoomManager.IsObjectInATombOrHiddenRoom(s, true)) return "hidden-room";
+                if (ShortcutOn("unseenhouseboatview")) { int hv = UfHbvTownie(s); if (hv >= 0) return hv == 1 ? "none" : "houseboat"; }
+                return CsTownieCamera(s, UtbBits(s)) ? "none" : "camera";
+            }
+            catch (Exception x) { return "unread " + x.GetType().Name; }
         }
 
         static int VcItem(string what, string verdict, string detail)
@@ -305,7 +321,12 @@ namespace Ts3Fixes
         const long kVcWatchUs = 600000000L;   // the check's own wait
 
         // desim-return just made this Sim
-        static void VcWatch(SimDescription d) { if (sVcMarks.ContainsKey(d.SimDescriptionId)) Simulator.AddObject(new VcWatchTask { D = d, Loads = sVcLoads }); }
+        static bool sVcHarness;
+        static int sVcWatches;   // per load
+        static void VcWatch(SimDescription d)
+        {
+            if (sVcMarks.ContainsKey(d.SimDescriptionId) || (sVcHarness && sVcWatches++ < 24)) Simulator.AddObject(new VcWatchTask { D = d, Loads = sVcLoads });
+        }
 
         sealed class VcWatchTask : Task
         {

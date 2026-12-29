@@ -9,7 +9,7 @@ Scope: general gameplay only (Rodney 12-29); no work on rare faults.
 - `unloaddesim` "G2: the save asks SaveScope" failed on this branch and passes on merge base 955fc05bdd [verified]. Cause: stale source-shape string, `DsNoHhOurs(s)` was added to the save-fade line and only `visitorclear/run.ts` was updated. Test string fixed; no code or build change. The suite is classed TIMING, so lane-mode selftest-all defers it: run `node tools/selftest/unloaddesim/run.ts` alone after touching DesimSave.cs.
 - selftest-all incremental: 229 PASS, 0 FAIL, 75 TIMING deferred. Run alone, all pass: clearnpc, cloudedcensus, desimrefs, rhhousehold, savebarrier, savekept, unloaddesim, waitinglocals, visitorclear.
 - Queue `clouded-visited-lots-1228a-rerun4-20261229`: dry run 2 of 2, 0 errors (asi/ini 1229b, fixes 1229e). Not run.
-- Queues `clouded-visited-natural-1229` and `clouded-visited-nohh-1229b` are gated on bugfix/cvl-review-fixes-1229 and identical there; not repinned from here (they still pin fixes 1229c).
+- Queues `clouded-visited-natural-1229` and `clouded-visited-nohh-1229b` are also on bugfix/cvl-review-fixes-1229; here they are repinned to 1229d and gated on this branch (see Lane gate).
 - Chain flag cvl-rerun3b-1229 acknowledged.
 
 ## Next
@@ -19,3 +19,13 @@ Lane gate, then rerun4.
 - First run on dedaf762f5 failed on two rows: no builds.json row under the lane name; 8 older queues pinned the superseded 1229c.
 - Fixed: `ts3fixes.package.cvl-townie-lost-1229` registered (same file and commit as 1229e; no mods/native change since a1508692b5). The 8 queues repinned to 1229d with repin.ts and gated on this branch, the one that contains that build's commit.
 - The merger takes these queue files over the copies on bugfix/cvl-review-fixes-1229.
+
+## rerun4 follow-up, 2026-12-29 (WIP: NOT compiled, NOT selftested, no build, no rerun5 queue)
+- rerun4 townie HOLLOW: `skipped none`, so every Sim fell to the first filters. [inferred] the born second-pass wait (a0d36634cd) re-clouds the homes and the NPC bodies go (`desimreturn: removed=` reaches 15 before put); rerun3 then had only a FarScene cast Sim (Victoria Andrews), excluded since 6eb6cb5bb3. 1228a, without the wait, listed 8+ townie candidates. Why no cast Sim passed in rerun4 is unknown; the new counts show it.
+- Changed (test only): `visitorclear wake townie|child` pages in one clouded NPC home so desim-return makes a resident (new step before pause in both repros); REFUSED counts drops per first filter; `held why=seen` adds `seen-by=`; every desim-return make of a harness run gets a body watch (max 24 per load).
+- child "seen": not proven (posture is a guess); the pick was not changed. `seen-by=` answers it.
+
+### Left to do
+1. Wait until no selftest-all / gate-check of quit-reload-join-1229 runs, then build ts3fixes.package, register `ts3fixes.package.cvl-townie-lost-1229b` (or next free) with the commit.
+2. `node tools/selftest-all.ts`; `node tools/selftest/visitorclear/run.ts` (and unloaddesim/run.ts).
+3. Queue `tools/harness/queues/clouded-visited-lots-1228a-rerun5-*.json`: copy of rerun4 (2 jobs), fixesPackage pins on the new build, gateBranch this branch; logRequire add `^ts3fixes: visitorclear put: (townie|child) sim=` and `^ts3fixes: visitorclear hold: taken ` with regexCases (check the real line prefix) so an unanswered run is HOLLOW; dry run.

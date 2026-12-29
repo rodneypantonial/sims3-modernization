@@ -94,7 +94,7 @@ namespace Ts3Fixes
         static int sVcLines, sVcKeyLines, sVcTaken, sVcLotsCleared, sVcLotsOut, sVcCapHits, sVcRefused;
         // Sims we removed, until they have a body again (the log's proof of the way back); dropped with sVcCleared
         static readonly Dictionary<ulong, KeyValuePair<SimDescription, Sim>> sVcGone = new Dictionary<ulong, KeyValuePair<SimDescription, Sim>>();
-        static void VcReset() { sVcLoads++; sVcWhy.Clear(); sVcNoHhSince.Clear(); sVcGone.Clear(); sVcSwitch = -1; sVcCleared.Clear(); sVcLot.Clear(); sVcBlocked.Clear(); Array.Clear(sVcKept, 0, sVcKept.Length); sVcLines = sVcKeyLines = sVcTaken = sVcLotsCleared = sVcLotsOut = sVcCapHits = sVcRefused = 0; }
+        static void VcReset() { sVcLoads++; sVcWhy.Clear(); sVcNoHhSince.Clear(); sVcGone.Clear(); sVcSwitch = -1; sVcCleared.Clear(); sVcWatches = sVcWakes = 0; sVcLot.Clear(); sVcBlocked.Clear(); Array.Clear(sVcKept, 0, sVcKept.Length); sVcLines = sVcKeyLines = sVcTaken = sVcLotsCleared = sVcLotsOut = sVcCapHits = sVcRefused = 0; }
         static void VcLog(string s) { if (sVcLines++ < 200) DiagLine("visitor-clear: " + s); }
         // leave and lot-out: the queues require them, so blocked / back lines must not use up their room
         static void VcKey(string s) { if (sVcKeyLines++ < 400) DiagLine("visitor-clear: " + s); }
@@ -287,6 +287,46 @@ namespace Ts3Fixes
             }
         }
 
+        // the first filters of "put" in order: -1 = a candidate, else which one dropped it (counted in the refusal)
+        static readonly string[] sVcDropNames = { "destroyed", "on-far-lot", "household", "kind", "odd" };
+        static int VcDrop(Sim s, Lot far, string kind, Dictionary<Sim, bool> carriers)
+        {
+            if (s == null || s.HasBeenDestroyed || s.SimDescription == null) return 0;
+            if (far != null && s.LotCurrent == far) return 1;
+            if (VcPlayer(s) || !Core.BedKeep(DsPlayer(s.SimDescription))) return 2;
+            if (!VcKindIs(s, kind)) return 3;
+            return kind != "role" && UdOdd(s, carriers) ? 4 : -1;
+        }
+
+        // ---- test op "visitorclear wake <townie|child>" (queues only, game running): after the born second pass few NPCs have a
+        // body. With no candidate for "put", one clouded NPC home is paged in and desim-return makes the resident itself.
+        // Household, selected and unknown scope homes are never asked for.
+        static int sVcWakes;
+        static string VcWake(string kind)
+        {
+            try
+            {
+                bool child = kind == "child";
+                if (!child && kind != "townie") return VcSay("visitorclear wake: REFUSED kind " + kind);
+                Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>();
+                Dictionary<Sim, bool> carriers = VcCarriers(all);
+                foreach (Sim s in all) if (VcDrop(s, null, kind, carriers) < 0) return VcSay("visitorclear wake: ready sim=" + RcSimName(s));
+                if (sVcWakes >= 5) return "visitorclear wake: waiting pageins=" + sVcWakes;
+                foreach (DsRec r in sDs.Values)
+                {
+                    SimDescription d = r.D;
+                    if (d.CreatedSim != null || !Core.BedKeep(DsPlayer(d)) || !DrReturnable(d) || DrFar(r) || DrGaveUp(d.SimDescriptionId)) continue;
+                    if (d.HasActiveRole || d.IsServicePerson || !d.IsHuman || (child ? !d.Child : !d.TeenOrAbove)) continue;
+                    Lot home = DsHome(d);
+                    if (home == null || CbIndex(home.LotId) < 0 || !CbPageIn(home.LotId, "harness wake")) continue;
+                    sVcWakes++;
+                    return VcSay("visitorclear wake: paged sim=" + d.FullName + " lot=0x" + home.LotId.ToString("X16"));
+                }
+                return VcSay("visitorclear wake: waiting nobody to wake pageins=" + sVcWakes + " records=" + sDs.Count);
+            }
+            catch (Exception x) { return VcSay("visitorclear wake: REFUSED threw " + x.GetType().Name); }
+        }
+
         static string VcPut(string kind)
         {
             try
@@ -310,11 +350,11 @@ namespace Ts3Fixes
                 if (far == null) return "visitorclear put: REFUSED no loaded far lot";
                 Sim spare = null;   // a pet with no relationship: taken only if no pet has one
                 SortedDictionary<string, int> skips = new SortedDictionary<string, int>(StringComparer.Ordinal);
+                int[] drop = new int[sVcDropNames.Length];
                 foreach (Sim s in all)
                 {
-                    if (s == null || s.HasBeenDestroyed || s.SimDescription == null || s.LotCurrent == far) continue;
-                    if (VcPlayer(s) || !Core.BedKeep(DsPlayer(s.SimDescription))) continue;
-                    if (!VcKindIs(s, kind) || (kind != "role" && UdOdd(s, carriers))) continue;
+                    int first = VcDrop(s, far, kind, carriers);
+                    if (first >= 0) { drop[first]++; continue; }
                     string skip = VcPutSkip(s, far);
                     if (skip == CloudedVisitorCheckCore.kIdentityOnly) { if (spare == null) spare = s; continue; }
                     if (skip != null)
@@ -328,7 +368,10 @@ namespace Ts3Fixes
                 if (spare != null) return VcMove(spare, far, kind, " " + CloudedVisitorCheckCore.kIdentityOnly, noHh);
                 string left = "";
                 foreach (KeyValuePair<string, int> k in skips) left += " " + k.Key + "=" + k.Value;
-                return VcSay("visitorclear put: REFUSED no NPC of kind " + kind + " skipped" + (left.Length == 0 ? " none" : left));
+                if (left.Length == 0) left = " none";
+                left += " bodies=" + all.Length;
+                for (int i = 0; i < drop.Length; i++) left += " " + sVcDropNames[i] + "=" + drop[i];
+                return VcSay("visitorclear put: REFUSED no NPC of kind " + kind + " skipped" + left);
             }
             catch (Exception x) { return "visitorclear put: REFUSED threw " + x.GetType().Name; }
         }

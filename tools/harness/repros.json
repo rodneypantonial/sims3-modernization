@@ -429121,6 +429121,36 @@
      "note": "cvl-rerun1b-1229: the born second pass re-clouds 41 lots one by one and holds the job slot and the harness quiet for over 900 s; the in-play trigger (visitor clear) cannot start a round until it is done"
    },
    {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear wake townie"
+     ]
+    },
+    "timeoutS": 120,
+    "until": {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "visitorclear wake townie"
+      ]
+     },
+     "all": [
+      {
+       "path": "",
+       "matches": "^visitorclear wake: ready "
+      }
+     ],
+     "everyS": 20,
+     "maxS": 300,
+     "sameMaxS": 300
+    },
+    "hollow": "no NPC of this kind got a body to put",
+    "note": "rerun4: the second pass leaves few bodies; a clouded NPC home is paged in and desim-return makes the resident"
+   },
+   {
     "cmd": "set_speed",
     "args": {
      "speed": "pause"
@@ -429764,6 +429794,36 @@
        }
      },
      "note": "cvl-rerun1b-1229: the born second pass re-clouds 41 lots one by one and holds the job slot and the harness quiet for over 900 s; the in-play trigger (visitor clear) cannot start a round until it is done"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear wake child"
+     ]
+    },
+    "timeoutS": 120,
+    "until": {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "visitorclear wake child"
+      ]
+     },
+     "all": [
+      {
+       "path": "",
+       "matches": "^visitorclear wake: ready "
+      }
+     ],
+     "everyS": 20,
+     "maxS": 300,
+     "sameMaxS": 300
+    },
+    "hollow": "no NPC of this kind got a body to put",
+    "note": "rerun4: the second pass leaves few bodies; a clouded NPC home is paged in and desim-return makes the resident"
    },
    {
     "cmd": "set_speed",
