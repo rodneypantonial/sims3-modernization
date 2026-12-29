@@ -3,7 +3,9 @@
 //   hh_check {record: known|unknown, no Sim leaves a normal household: the shared Sim stays listed in both, and the Sim
 //             first?: true}          exists once (one description, one Sim object; count_sim). `record` is what the
 //                                    cleanup's log line of this load must say; `first` (first load of the damage): one
-//                                    log line per damaged household, else the damage did not survive save and load
+//                                    log line per damaged household, else the damage did not survive save and load.
+//                                    'unknown' = this load found no sidecar. The load then records the active household
+//                                    before the cleanup runs, so the line may also say known n=1: only that household
 //   hh_forget {name}                 delete the played-household sidecar of our own test save (first load with the mod)
 // Self-check: node tools/harness/hhcleanup-check.ts --self-check
 import assert from 'node:assert/strict';
@@ -46,15 +48,19 @@ export function checkHouseholds(before: Hh[], now: Hh[], d: Damage): string[] {
 }
 
 // The product line of each cleanup run (bugfix/hhcleanup-review-1229). Its one place here.
-const AT_CLEANUP = /hhcleanup: at cleanup saveId=(yes|no) played=(known|unknown) n=\d+/g;
+const AT_CLEANUP = /hhcleanup: at cleanup saveId=(yes|no) played=(known|unknown) n=(\d+)/g;
 
 export function checkLog(log: string, seen: number, d: Damage, record: 'known' | 'unknown', first: boolean): string[] {
   const fail: string[] = [];
   const at = [...log.matchAll(AT_CLEANUP)];
   if (at.length <= seen) fail.push('no new "hhcleanup: at cleanup" line for this load');
   else {
-    const [, id, played] = at.at(-1)!;
-    if (played !== record || (record === 'known' && id !== 'yes')) fail.push(`at cleanup saveId=${id} played=${played}, wrong for record ${record}`);
+    const [, id, played, n] = at.at(-1)!;
+    const load = log.slice(seen ? at[seen - 1].index : 0, at.at(-1)!.index);
+    const noFile = /played: Repro-hhcleanup-keep-[\w-]+\.sims3: no file yet, empty set/.test(load);
+    const onlyActive = n === '1' && new RegExp(`played: added hh=${d.played} to Repro-hhcleanup-keep-`).test(load);
+    const ok = record === 'known' ? played === 'known' && id === 'yes' : noFile && (played === 'unknown' || onlyActive);
+    if (!ok) fail.push(`at cleanup saveId=${id} played=${played} n=${n} noFile=${noFile}, wrong for record ${record}`);
   }
   if (!first) return fail;
   const need: [string, string][] = [[d.null, 'removed null member entries'], [d.dup, 'removed a duplicate member entry'],
@@ -107,6 +113,7 @@ export async function hhStep(cmd: string, args: any, ag: (c: string, a?: object)
 
 // mutant: ["a lost household passes", "fail.push(`GONE household", "void (`GONE household"]
 // mutant: ["a stale cleanup line passes", "at.length <= seen", "at.length < seen"]
+// mutant: ["a record from a file passes", "noFile && (played", "(played"]
 // mutant: ["damage that did not survive passes", "fail.push(`damage not there", "void (`damage not there"]
 // mutant: ["a moved shared Sim passes", "s === d.shared_sim ? 2 : 1", "s === d.shared_sim ? 1 : 1"]
 // mutant: ["a second Sim object passes", "c.bodies === 1 ?", "c.bodies >= 1 ?"]
@@ -135,7 +142,14 @@ if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename && proc
   assert.match(checkLog(all, 1, d, 'known', false).join(), /no new/);
   assert.match(checkLog(line('unknown'), 0, d, 'known', false).join(), /wrong for record known/);
   assert.match(checkLog(line('known'), 0, d, 'unknown', false).join(), /wrong for record unknown/);
-  assert.deepEqual(checkLog(line('unknown'), 0, d, 'unknown', false), []);
+  const none = 'played: Repro-hhcleanup-keep-c.sims3: no file yet, empty set\n';
+  const add = (h: string) => `played: added hh=${h} to Repro-hhcleanup-keep-c.sims3 (1 played)\n`;
+  const one = 'hhcleanup: at cleanup saveId=yes played=known n=1\n';
+  assert.deepEqual(checkLog(none + add('p') + one, 0, d, 'unknown', false), []);
+  assert.deepEqual(checkLog(none + line('unknown'), 0, d, 'unknown', false), []);
+  for (const log of [add('p') + one, none + one, none + add('b') + one, none + add('p') + line('known')])
+    assert.match(checkLog(log, 0, d, 'unknown', false).join(), /wrong for record unknown/);
+  assert.match(checkLog(none + add('p') + one + one, 1, d, 'unknown', false).join(), /wrong for record unknown/); // the file of an earlier load
   assert.equal(checkLog(line('known'), 0, d, 'known', true).length, 5);
   assert.match(checkLog(all.replace('hh=x "x" members=1: made', 'hh=xx "x" members=1: made'), 0, d, 'known', true).join(), /hh=x has no "made/);
   assert.deepEqual(checkCount({ lists: 2, descriptions: 1, bodies: 1 }), []);
