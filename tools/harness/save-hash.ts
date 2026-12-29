@@ -46,14 +46,14 @@ export async function routeSave(user: string, a: { prefix?: string; walks?: { cm
     await d.ag('set_speed', { speed: 'normal' });
     const went = await d.ag(w.cmd, w.args);
     if (!went?.ok) return fail(`${w.cmd}: ${went?.error}`);
-    await d.sleep(PLAN_DELAYS_MS[i % PLAN_DELAYS_MS.length]);
+    await d.sleep(PLAN_DELAYS_MS[i % PLAN_DELAYS_MS.length]); // selftest-pure-ok: sleep is injected, the self-check passes a fake
     const v = await (d.save ?? saveAndCheck)({ ag: d.ag, sleep: d.sleep, now: d.now, log: d.log, dir: join(user, 'Saves') }, name);
     if (v.error) return fail(v.error);
     const c = saveHashStep(user, 'save_classes', { name, forbid: a.forbid }, new Map(), read);
     if (!c.ok) return fail(c.error!);
     d.log(c.result!);
     if (!/ ours=0 /.test(c.result!)) return { ok: true, result: { name, attempts: i + 1, line: c.result } };
-    await d.sleep(3000);
+    await d.sleep(3000); // selftest-pure-ok: sleep is injected, the self-check passes a fake
   }
   return { ok: false, na: `no save held a plan hook frame (${i} saves in ${maxS} s, ours=0 in each)`, error: 'route_save: not triggered' };
 }
