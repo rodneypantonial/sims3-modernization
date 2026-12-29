@@ -93,6 +93,9 @@ static void TestFloat5Watch() {
     assert(strstr(t, "last OK never"));
     F5wEvText(0, true, GetTickCount(), t, sizeof(t));
     assert(strstr(t, "save start #1"));
+    // one sweep = one full table pass: on a loaded machine the real time budget ran out before this entry's index
+    const LONG budget0 = g_f5wBudgetUs;
+    g_f5wBudgetUs = 0x7FFFFFFF;
     g_f5wCur = 0;
     F5wSweep(GetTickCount());
     assert(g_f5w[oi].okSite && !strcmp(g_f5w[oi].okSite, "sweep"));
@@ -114,6 +117,7 @@ static void TestFloat5Watch() {
         assert(g_f5wFinds == fd0 + 4);  // slot component +0x14
         comp[0x14 / 4] = 0;
     }
+    g_f5wBudgetUs = budget0;
     // --- DR rotation: a travel save start opens the window; the newest candidate of each kind is watched
     g_f5wRotAt = 0;
     F5wEvent("travel save start", 2);
