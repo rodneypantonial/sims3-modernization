@@ -148,6 +148,42 @@
    "noMatch": [
     "ts3fixes: settings on: kCloudedRecloud, kCloudedRecloudStampDecide"
    ]
+  },
+  "^ts3fixes: settings on: (.*, )?kCloudedRecloudStamp(Shadow|Decide)(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kCloudedRecloud, kCloudedRecloudStampShadow, kX",
+    "ts3fixes: settings on: kCloudedRecloudStampDecide"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedRecloud, kCloudedRecloudAuto"
+   ]
+  },
+  "recloud-seed: lot=0x6C11001BA64BDBA0 ms=.* objs=[1-9]": {
+   "match": [
+    "ts3fixes: recloud-seed: lot=0x6C11001BA64BDBA0 ms=120.0 sliceable=80.0 open=40.0 write=150.0 objs=55 statics=1.0 scan=2.0"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud-seed: lot=0x6C11001BA64BDBA0 ms=1.0 sliceable=1.0 open=0.0 write=1.0 objs=0 statics=0.0 scan=0.0",
+    "ts3fixes: recloud-commit: lot=0x6C11001BA64BDBA0 ms census=1.0"
+   ]
+  },
+  "recloud-seed: lot=0x6C11001B93EA3970 ms=.* objs=[1-9]": {
+   "match": [
+    "ts3fixes: recloud-seed: lot=0x6C11001B93EA3970 ms=120.0 sliceable=80.0 open=40.0 write=150.0 objs=55 statics=1.0 scan=2.0"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud-seed: lot=0x6C11001B93EA3970 ms=1.0 sliceable=1.0 open=0.0 write=1.0 objs=0 statics=0.0 scan=0.0",
+    "ts3fixes: recloud-commit: lot=0x6C11001B93EA3970 ms census=1.0"
+   ]
+  },
+  "recloud-seed: lot=0x6C11001FE4606BD0 ms=.* objs=[1-9]": {
+   "match": [
+    "ts3fixes: recloud-seed: lot=0x6C11001FE4606BD0 ms=120.0 sliceable=80.0 open=40.0 write=150.0 objs=55 statics=1.0 scan=2.0"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud-seed: lot=0x6C11001FE4606BD0 ms=1.0 sliceable=1.0 open=0.0 write=1.0 objs=0 statics=0.0 scan=0.0",
+    "ts3fixes: recloud-commit: lot=0x6C11001FE4606BD0 ms census=1.0"
+   ]
   }
  },
  "jobs": [
@@ -180,7 +216,8 @@
    },
    "logRequire": {
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
-    "recloud-commit: lot=0x6C11001BA64BDBA0 ms ": 2
+    "recloud-commit: lot=0x6C11001BA64BDBA0 ms ": 2,
+    "recloud-seed: lot=0x6C11001BA64BDBA0 ms=.* objs=[1-9]": 2
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -188,7 +225,8 @@
     "clouded: fault in": 0,
     "[/]Users[/][^<]": 0,
     "recloud: out lot=0x[0-9A-F]+ (refused|fail|FAIL)": 0,
-    "recloud-stamp: (lot=0x[0-9A-F]+ result=ok .* missed=[1-9]|disagreement)": 0
+    "recloud-stamp: (lot=0x[0-9A-F]+ result=ok .* missed=[1-9]|disagreement)": 0,
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudStamp(Shadow|Decide)(, |$)": 0
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
@@ -226,7 +264,10 @@
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "recloud-commit: lot=0x6C11001BA64BDBA0 ms ": 2,
     "recloud-commit: lot=0x6C11001B93EA3970 ms ": 2,
-    "recloud-commit: lot=0x6C11001FE4606BD0 ms ": 2
+    "recloud-commit: lot=0x6C11001FE4606BD0 ms ": 2,
+    "recloud-seed: lot=0x6C11001BA64BDBA0 ms=.* objs=[1-9]": 2,
+    "recloud-seed: lot=0x6C11001B93EA3970 ms=.* objs=[1-9]": 2,
+    "recloud-seed: lot=0x6C11001FE4606BD0 ms=.* objs=[1-9]": 2
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -235,7 +276,8 @@
     "[/]Users[/][^<]": 0,
     "recloud: out lot=0x[0-9A-F]+ (refused|fail|FAIL)": 0,
     "recloud-stamp: (lot=0x[0-9A-F]+ result=ok .* missed=[1-9]|disagreement)": 0,
-    "recloud-stamp: ": 0
+    "recloud-stamp: ": 0,
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudStamp(Shadow|Decide)(, |$)": 0
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
@@ -273,7 +315,10 @@
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "recloud-commit: lot=0x6C11001BA64BDBA0 ms ": 2,
     "recloud-commit: lot=0x6C11001B93EA3970 ms ": 2,
-    "recloud-commit: lot=0x6C11001FE4606BD0 ms ": 2
+    "recloud-commit: lot=0x6C11001FE4606BD0 ms ": 2,
+    "recloud-seed: lot=0x6C11001BA64BDBA0 ms=.* objs=[1-9]": 2,
+    "recloud-seed: lot=0x6C11001B93EA3970 ms=.* objs=[1-9]": 2,
+    "recloud-seed: lot=0x6C11001FE4606BD0 ms=.* objs=[1-9]": 2
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -282,7 +327,8 @@
     "[/]Users[/][^<]": 0,
     "recloud: out lot=0x[0-9A-F]+ (refused|fail|FAIL)": 0,
     "recloud-stamp: (lot=0x[0-9A-F]+ result=ok .* missed=[1-9]|disagreement)": 0,
-    "recloud-stamp: ": 0
+    "recloud-stamp: ": 0,
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudStamp(Shadow|Decide)(, |$)": 0
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
