@@ -2295,6 +2295,7 @@ static void TestClouded() {
                     aim((DWORD)(uintptr_t)SaveInfoHook), call[0] = 0xE9;  // no call there any more
                     assert(SwKeep(true) == 0 && !g_swKeepArm);
                     call[0] = 0xE8;
+                    g_swKeepRes = 0;  // earlier tests of this run leave theirs
                     save(0, 0), assert(copies() == 0 && SwKeep(false) == 0);  // not armed: no copy
                     assert(ClWriteAll(kn, "old save", 8) && SwKeep(true) == 1 && g_swKeepArm);
                     save(0, 0), assert(SwKeep(false) == 1 && !g_swKeepArm && copies() == 1);  // the old save, taken before the write
