@@ -151,12 +151,11 @@ namespace Ts3Fixes
         // then the cancel. null = nobody holds the lot any more.
         static string RtNcCancelNow(Sims3.Gameplay.Core.Lot lot, RtRound p)
         {
-            long t0 = CbNowUs();
             RtMovers m;
             try { m = RtScan(Sims3.Gameplay.Queries.GetObjects<Sim>()); }
             catch (Exception x) { return "Sim check threw " + x.GetType().Name + " (unknown scope)"; }
             m.Cancel = true;
-            string why = RtNpcHold(lot, m, t0 + (long)(CloudedSlicedCore.kMaxMs * 1000), "the Sim check ran out of time (retry)");
+            string why = RtNpcHold(lot, m, CbNowUs() + (long)(CloudedSlicedCore.kMaxMs * 1000), "the Sim check ran out of time (retry)");
             if (why != null || m.Nc.Count == 0) return why;
             return RtNcCancel(lot.LotId, m.Nc, p);
         }

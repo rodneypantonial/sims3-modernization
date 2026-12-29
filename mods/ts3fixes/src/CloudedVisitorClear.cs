@@ -410,11 +410,10 @@ namespace Ts3Fixes
         static string VcClearNow(Lot lot, RtRound p)
         {
             if (DrHeld()) return "visitors: held (retry)";
-            long t0 = CbNowUs();
             Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>();
             RtMovers m = RtScan(all);
             m.Cancel = RtNcOn(); m.Clear = true;
-            string hold = RtNpcHold(lot, m, t0 + (long)(CloudedSlicedCore.kMaxMs * 1000), "the Sim check ran out of time (retry)");
+            string hold = RtNpcHold(lot, m, CbNowUs() + (long)(CloudedSlicedCore.kMaxMs * 1000), "the Sim check ran out of time (retry)");
             if (hold != null) return hold;
             if (m.Nc.Count > 0) return RtNcCancel(lot.LotId, m.Nc, p);   // cancel first, remove in a later round
             Dictionary<Sim, bool> carriers = VcCarriers(all);

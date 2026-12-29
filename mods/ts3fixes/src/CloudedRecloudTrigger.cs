@@ -421,13 +421,14 @@ namespace Ts3Fixes
         const string kRtMore = "more";
         static RtMovers sRtFresh;   // the scan of the last check before a take-out; RcRouteClear asks it in the same step
 
-        // the job's checks: fresh positions, whole, at most kMaxMs (over it: refused, asked again). Ask only: RtMovers.Cancel stays false
+        // the job's checks: fresh positions, whole, at most kMaxMs after the scan (over it: refused, asked again). Ask only: RtMovers.Cancel
+        // stays false. The scan cannot be sliced or resumed here, so it is off the budget: inside it, a slow scan refused every retry alike
         static string RtNpcHold(Lot lot)
         {
-            long t0 = CbNowUs();
             sRtFresh = null;
             string leaving = OsLeavingHolds(lot);   // an exit can start after the first check
             if (leaving != null) return leaving;
+            long scan0 = sRtScanUs;
             try { sRtFresh = RtScan(Sims3.Gameplay.Queries.GetObjects<Sim>()); }
             catch (Exception x) { return "Sim check threw " + x.GetType().Name + " (unknown scope)"; }
             // the pre-check's home rules again at the commit: the household may have bought or moved in while the job ran
@@ -436,7 +437,10 @@ namespace Ts3Fixes
                 Household hh = Household.ActiveHousehold;
                 if (hh == null || Cb2HomeGate(lot, CloudedCore.kCloudable, hh) != CloudedCore.kCloudable || RkExemptSimOn(lot)) return "home: household-scope or unknown at the commit";
             }
-            return RtNpcHold(lot, sRtFresh, t0 + (long)(CloudedSlicedCore.kMaxMs * 1000), "the Sim check ran out of time (retry)");
+            long t0 = CbNowUs();
+            string hold = RtNpcHold(lot, sRtFresh, t0 + (long)(CloudedSlicedCore.kMaxMs * 1000), "the Sim check ran out of time (retry)");
+            if (hold != null && hold.StartsWith("the Sim check ran out")) DiagLine("recloud: sim-check over lot=0x" + lot.LotId.ToString("X16") + " asked=" + sRtFresh.At + " of=" + sRtFresh.L.Count + " scan-ms=" + ((sRtScanUs - scan0) / 1000.0).ToString("F1"));
+            return hold;
         }
 
         // over = the answer when the time is up; the next call for the same lot goes on behind the last Sim asked
