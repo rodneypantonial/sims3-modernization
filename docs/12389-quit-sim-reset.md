@@ -1,5 +1,7 @@
 # World-quit freeze: skip the Sim placement search while the world is discarded (`quitsimreset`)
 
+Default ON since 2026-12-30 (release build); "default off" below is history. Steam 1.67 with it on: NOT RUN.
+
 2026-12-28, branch `bugfix/quit-sim-reset-1228`. Switch default OFF until the game proof. Applies to all Sims (a skip, no save change).
 
 ## Fix
