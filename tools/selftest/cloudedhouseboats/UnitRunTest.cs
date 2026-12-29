@@ -15,7 +15,7 @@ namespace Ts3Fixes
     static class CloudedIc
     {
         public static int Mark(int op, uint a, uint b, uint c, uint d, int e, int f) { return 1; }
-        public static int PagedExt(uint lo, uint hi, uint bits) { Fixes.Exts++; if (Fixes.Exts == Fixes.ExtThrowAt) throw new InvalidOperationException(); return Fixes.Exts == Fixes.ExtFailAt ? 0 : 1; }
+        public static uint Expect(uint lo, uint hi, int what) { return 0; } public static int PagedExt(uint lo, uint hi, uint bits) { Fixes.Exts++; if (Fixes.Exts == Fixes.ExtThrowAt) throw new InvalidOperationException(); return Fixes.Exts == Fixes.ExtFailAt ? 0 : 1; }
     }
 
     public static partial class Fixes
