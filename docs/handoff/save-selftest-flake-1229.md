@@ -101,5 +101,5 @@ So the fix alone will likely not give 20 clean runs.
   thread: `TestClCacheRandom` in `TestClouded`, in `ClCollect` / `ClFindLotIn` -> `ClLmRec`, EIP in ntdll (verified). The
   loops are bounded (3 x 300 x 40 steps), so slow, not hung (read); the time is the `VirtualQuery` calls (inferred, the
   comment there says the same). Not fixed. Next: time `selftest.exe --clouded`, then cut the walk's cost or the rounds.
-- Full selftest on 9974a78b4: still in that span at 17:32 PHT, so TestPageInThreads in the full build was not reached.
-  Log `C:/ts3wt/pagein-threads-flake-1229-tmp/selftest.log` (node wrapper kills it at 17:51, last line `rc`).
+- Full selftest on 9974a78b4: passed (rc 0, 988 s, `selftest ok`, pagein-threads ok). The "clouded cache random" span
+  took 655 s (88 s to 743 s), so it alone can exceed the diag loop's 600 s cap (verified, one run, loaded machine).
