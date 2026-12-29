@@ -28,3 +28,8 @@ Open self-check failures after the merge (fix before the gate):
 - ts3fixes compiled for EA 1.69 and Steam. CleanupHook change not yet run in a game: needs one household-cleanup job on this build.
 - Not run: suite mutants (hookbodies/run.ts, oldframes/run.ts, old-frames.ts, waiting-hook-locals.ts, waiting-hook-sleep.ts; tools unchanged, run at the fold).
 - Gate hole (not changed): tools/selftest-lock.ts:181-185 picks checks by file names in the check source; waitinglocals/run.ts names no ts3fixes source it reads by readdirSync, so a change to Batch588Logic.cs does not select it.
+
+## Merged: bugfix/quit-reload-join-1229 @ 907becc981 (2026-12-30)
+- Merge commit a9aa2fc85e; 243bd4e2b7 then sets `quitsimreset` ON (the lane head had the tuning False). Queue pins above are still unfilled.
+- `quitsimreset` on Steam 1.67: NOT RUN.
+- Still owed: one household-cleanup load job in game on the final build (19004f0f23 changed the load path).
