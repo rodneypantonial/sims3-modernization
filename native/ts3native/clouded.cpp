@@ -493,10 +493,10 @@ static int ClDbpf(const u8* p, size_t n, DWORD type, ClU64 inst, DWORD* size, DW
     }
     return (int)count;
 }
-// clock ticks from "born.<16 hex>.txt"; pend: "born.<16 hex>.pending", ".unwritten" and ".unwritten.prev" too (a manifest written before its save, ClManifestPrepare)
+// clock ticks from "born.<16 hex>.txt"; pend: "born.<16 hex>.pending", ".unwritten", ".unwritten.prev" and ".<write time>.prev" too (a manifest written before its save, ClManifestPrepare)
 static bool ClNameTicks(const wchar_t* name, ClU64* t, bool pend = false) {
     const size_t n = wcslen(name);
-    return ((n == 25 && !_wcsicmp(name + 21, L".txt")) || (pend && n == 29 && !_wcsicmp(name + 21, L".pending")) || (pend && n == 31 && !_wcsicmp(name + 21, L".unwritten")) || (pend && n == 36 && !_wcsicmp(name + 21, L".unwritten.prev"))) && !_wcsnicmp(name, L"born.", 5) && swscanf_s(name + 5, L"%16I64x", t) == 1;
+    return ((n == 25 && !_wcsicmp(name + 21, L".txt")) || (pend && n == 29 && !_wcsicmp(name + 21, L".pending")) || (pend && n == 31 && !_wcsicmp(name + 21, L".unwritten")) || (pend && n == 36 && !_wcsicmp(name + 21, L".unwritten.prev")) || (pend && n == 43 && !_wcsicmp(name + 38, L".prev"))) && !_wcsnicmp(name, L"born.", 5) && swscanf_s(name + 5, L"%16I64x", t) == 1;
 }
 // the manifest a load reads: its own clock time, else the newest earlier one only when nothing is newer (no save came after it)
 static ClU64 ClUse(ClU64 ticks, bool exact, ClU64 best, ClU64 newest) { return exact ? ticks : best && newest == best ? best : 0; }
@@ -3245,6 +3245,16 @@ static void ClRecPath(const wchar_t* dir, ClU64 ticks, wchar_t* f) {  // a faile
 }
 static void ClPrevPath(const wchar_t* dir, ClU64 ticks, wchar_t* f) { _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.unwritten.prev", dir, ticks); }
 static bool g_clAside;  // ClManifestPrepare kept the earlier save's source: put back when this save fails
+// A second save at the same game clock (paused: save, then Save As) replaces the list the first save needs: kept as
+// born.<clock>.<its write time>.prev, and the load picks by time. A failed copy never stops the save.
+static void ClKeepPrev(const wchar_t* dir, const wchar_t* txt) {
+    const ClU64 at = ClPageTime(txt);
+    if (!at) return;
+    wchar_t f[MAX_PATH];
+    _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.%016I64x.prev", dir, g_clTicks, at);
+    // mutant: ["the earlier list of this clock is not kept", "!CopyFileW(txt, f, FALSE)", "false"]
+    if (!CopyFileW(txt, f, FALSE)) Log("clouded: ERROR earlier list %S not kept (error %lu)", ClRel(txt), GetLastError());
+}
 // before the save writes anything: this save's manifest as born.<ticks>.pending, flushed. Returns the new g_clPend
 static int ClManifestPrepare() {
     ClLot* const keep = g_clPendRows;
@@ -3319,6 +3329,7 @@ static int ClManifestWrite() {
         wchar_t d[MAX_PATH], p[MAX_PATH];
         if (g_clPend < 0 && g_clPendLen && ClDir(d)) {  // the save is on disk: its list is written again later
             ClPendPath(d, p, g_clLatePath), ClRecPath(d, g_clTicks, g_clLateRec);
+            ClKeepPrev(d, g_clLatePath);
             memcpy(g_clLateBuf, g_clPendBuf, g_clLateLen = g_clPendLen);
             g_clLateAt = g_clSaveAt;
         }
@@ -3328,6 +3339,7 @@ static int ClManifestWrite() {
     if (!ClDir(dir)) return -1;
     ClPendPath(dir, pend, txt);
     if (CoFlushOn()) CoBeforeRewrite(txt);  // docs/395: a flush of this path still holding it
+    ClKeepPrev(dir, txt);
     if (!MoveHeld(pend, txt, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
         // shortcut: the .pending stays and the load takes it, but a second save at the same clock writes over it: a crash in that save
         // loses the first save's manifest. Number the .pending files if that is ever seen.
@@ -3583,7 +3595,18 @@ static int ClOpenImpl() {
     int oExact = 0, ex = 0;
     ULONGLONG owedAt = 0;
     _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, g_clTicks);
-    const ULONGLONG ownAt = ClPageTime(readPend ? pend : f);
+    ULONGLONG ownAt = ClPageTime(readPend ? pend : f);
+    wchar_t older[MAX_PATH] = L"";  // an earlier save's list of this same clock (ClKeepPrev): taken when it ranks above the later one
+    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.*.prev", dir, g_clTicks);
+    h = FindFirstFileW(pat, &d);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            const ULONGLONG w = (ULONGLONG)d.ftLastWriteTime.dwHighDateTime << 32 | d.ftLastWriteTime.dwLowDateTime;
+            // mutant: ["the kept list of the loaded save is passed over", "rank(w) > rank(ownAt)", "false"]
+            if (wcslen(d.cFileName) == 43 && rank(w) > rank(ownAt)) ownAt = w, _snwprintf_s(older, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
+        } while (FindNextFileW(h, &d));
+        FindClose(h);
+    }
     _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.*.owed", dir, g_clTicks);
     h = FindFirstFileW(pat, &d);
     if (h != INVALID_HANDLE_VALUE) {
@@ -3614,6 +3637,7 @@ static int ClOpenImpl() {
     const ClU64 use = owed ? owed : ClUse(g_clTicks, exact, best, newest);
     g_clUse = use;
     if (useRec) wcscpy_s(f, rec);
+    else if (older[0] && !owed) wcscpy_s(f, older);
     else if (readPend && !owed) wcscpy_s(f, pend);
     else ClListPath(dir, use, f);
     DWORD n = 0;
