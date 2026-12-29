@@ -9,6 +9,7 @@ EA queue `tools/harness/queues/quit-reload-join-1229-saveguard-ea.json`: dry run
 Steam runs (savequit-on, travel-off, travel-on) on 1229d-steam167 must log `quitsimreset: hook Sim.AttemptToPutInSafeLocation installed`, no `NOT installed`, no `save started after a skip`; savequit-on also `quitsimreset: state=6 ... skipped=N` with N above 0.
 
 Open:
+- NOT READY FOR GATE: `test-audit --at gate --base 907becc981` exits 2 on one row, `V save-matrix` (the diff touches `CloudedSaveBarrier.cs`, no job of the queue has `saveMatrix`). Add a `saveMatrix` job pinned to 1229d-ea169, or move the log call off the save path.
 - Gate: selftest-all not run on this head.
 - Merge into `merge/clouding-final-1229` is for the merger; 1229c must not be merged.
 - No harness step forces a Sim reset in quit state 5.
