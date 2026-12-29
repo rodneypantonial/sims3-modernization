@@ -15,3 +15,10 @@ All files in `tools/harness/queues/drafts`. NOT RUN in game. Fill all once the E
 Before the dry run:
 - The first four need `agentPackage` and `fixesPackage` built from this branch (walk-* and fading ops, per their notes).
 - Then rename to `../<name>.json` and run `node tools/harness/queue.ts <file> --dry-run`.
+
+2026-12-30: `bugfix/hhnull-early-1230` @ b6f273189c is merged. The `agentPackage` and `fixesPackage` pins are still unfilled: build them from the head after the last lane.
+
+Open self-check failures after the merge (fix before the gate):
+- `waitinglocals`: `Ts3Fixes.Fixes+BHhCleanupHook::CleanupHook()` has a local `HdTown` (from `bugfix/hhnull-early-1230`): fix, or a line with a proof in `waiting-hooks.txt`.
+- `oldframes`: unused allow lines `CbTask.Simulate@v0.3.5`, `@v0.3.6`, `@v0.3.7` (release side).
+- `hookbodies`: `CbVenueTypeHook.UpdateHook` differs from v0.3.5, released body not kept (release side).

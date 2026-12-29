@@ -2584,6 +2584,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 - Triage every crash against the change ledger; never enter credentials; never commit EA files, decompiled code, saves or captures (the repo is published on GitHub).
 
 ## Where things stand
+- 2026-12-30 `merge/clouding-final-1229`: `bugfix/hhnull-early-1230` (b6f273189c: household cleanup keeps real households, null entries removed at load) and the selftest temp-folder fix are merged; release queue drafts not pinned, no release packages, full selftest or gate yet.
 
 **2026-12-30 hhnull-early (`bugfix/hhnull-early-1230`):** null household member entries are removed at `ObjectGroupsPostLoad`, before NRaas walks the lists (switch `hhcleanupdup`, ON). Fixes packages built and registered (EA 1.69, Steam 1.67), dry run of `hhnull-early-1230-ea` ok; gate and game run still to do (docs/handoff/hhcleanup-keep-1229.md).
 - 2026-12-29 hhcleanup-keep (`bugfix/hhcleanup-keep-1229`, `docs/handoff/hhcleanup-keep-1229.md`): `hhcleanupdup` never disposes a household with Sims (approved 12-29); selftest and Steam + EA compiles ok, NOT RUN in game. Release needs the damaged-save queue first (`hhcleanup-keep-ea-1229`, written, not run; waits for the reviewed fixes package); not folded.
