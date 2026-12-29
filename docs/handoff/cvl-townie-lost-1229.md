@@ -29,3 +29,15 @@ Lane gate, then rerun4.
 1. Wait until no selftest-all / gate-check of quit-reload-join-1229 runs, then build ts3fixes.package, register `ts3fixes.package.cvl-townie-lost-1229b` (or next free) with the commit.
 2. `node tools/selftest-all.ts`; `node tools/selftest/visitorclear/run.ts` (and unloaddesim/run.ts).
 3. Queue `tools/harness/queues/clouded-visited-lots-1228a-rerun5-*.json`: copy of rerun4 (2 jobs), fixesPackage pins on the new build, gateBranch this branch; logRequire add `^ts3fixes: visitorclear put: (townie|child) sim=` and `^ts3fixes: visitorclear hold: taken ` with regexCases (check the real line prefix) so an unanswered run is HOLLOW; dry run.
+
+## Forced scenario (Rodney 12-29: tests make the state, they do not look for it). WIP: NOT compiled, NOT tested, not dry-run
+- `visitorclear wake` replaced by `visitorclear make <First Last>` (CloudedVisitorClear.cs VcMake): trims the born second-pass feed to that Sim's home, pages it in, desim-return makes the body; refuses household scope, no home, never clouded. `put` then takes only that Sim and makes him stand. Body watch logs `visitorclear watch: start sim=<name> id=N marked=True|False`.
+- repros.json: townie = Gunther Goth, child = Mortimer Goth; `make` replaces the `secondpass` wait and `wake`.
+- Queue `clouded-visited-lots-1228a-rerun5-20261229.json` written; its build `ts3fixes.package.cvl-townie-lost-1229b` does NOT exist yet.
+- [inferred] Both Goths are NPC and born clouded in this save; if not, `make` REFUSES and the job is HOLLOW.
+
+### Left to do (supersedes the list above)
+1. After no selftest-all / gate-check of quit-reload-join-1229 runs: `node tools/setup/build-fixes.ts` (fix compile errors), copy to `game-copy/ts3fixes.package.cvl-townie-lost-1229b`, register that name (lineage cvl-townie-lost) with the code commit via tools/harness/builds.ts or tools/builds.ts.
+2. `node tools/selftest-all.ts`; `node tools/selftest/visitorclear/run.ts`; `node tools/selftest/unloaddesim/run.ts` (they may check source shapes or `wake` strings).
+3. Queue dry run (`queue.ts` dry-run), then the start-check functions read-only: only the gate stamp may be missing. Check the logRequire prefixes against the emitting lines (`VcSay`/`DiagLine` give `ts3fixes: ` [inferred from the older rows]).
+4. Older clouded-visited queues pinned to 1229d: repin only if the gate requires it.

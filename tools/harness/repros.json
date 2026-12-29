@@ -429087,45 +429087,11 @@
     "note": "switch read back: visitor clear"
    },
    {
-     "cmd": "reflect_call",
-     "args": {
-       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-       "args": [
-         "secondpass"
-       ]
-     },
-     "timeoutS": 60,
-     "until": {
-       "cmd": "reflect_call",
-       "args": {
-         "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-         "args": [
-           "secondpass"
-         ]
-       },
-       "all": [
-         {
-           "path": "",
-           "matches": "done=True"
-         }
-       ],
-       "everyS": 10,
-       "maxS": 1800,
-       "sameMaxS": 300,
-       "retryOn": {
-         "path": "",
-         "matches": "done=False",
-         "maxS": 1800
-       }
-     },
-     "note": "cvl-rerun1b-1229: the born second pass re-clouds 41 lots one by one and holds the job slot and the harness quiet for over 900 s; the in-play trigger (visitor clear) cannot start a round until it is done"
-   },
-   {
     "cmd": "reflect_call",
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
-      "visitorclear wake townie"
+      "visitorclear make Gunther Goth"
      ]
     },
     "timeoutS": 120,
@@ -429134,21 +429100,33 @@
      "args": {
       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
       "args": [
-       "visitorclear wake townie"
+       "visitorclear make Gunther Goth"
       ]
      },
+     "timeoutS": 120,
      "all": [
       {
        "path": "",
-       "matches": "^visitorclear wake: ready "
+       "matches": "^visitorclear make: (ready|REFUSED) "
       }
      ],
-     "everyS": 20,
-     "maxS": 300,
-     "sameMaxS": 300
+     "everyS": 10,
+     "maxS": 600,
+     "sameMaxS": 600
     },
-    "hollow": "no NPC of this kind got a body to put",
-    "note": "rerun4: the second pass leaves few bodies; a clouded NPC home is paged in and desim-return makes the resident"
+    "note": "forced setup: the second pass is cut to the home of Gunther Goth, desim-return makes the body"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear make Gunther Goth"
+     ]
+    },
+    "timeoutS": 120,
+    "mustMatch": "^visitorclear make: ready sim=Gunther Goth$",
+    "hollow": "the forced state was not made: see the visitorclear make line"
    },
    {
     "cmd": "set_speed",
@@ -429176,9 +429154,9 @@
       "visitorclear put townie"
      ]
     },
-    "mustMatch": "^visitorclear put: townie sim=.+ lot=0x[0-9A-F]{16}$",
-    "hollow": "no NPC with a loaded home, a bed and a relationship",
-    "note": "first game of the world: every lot is loaded, so no home needs a page-in before this step"
+    "mustMatch": "^visitorclear put: townie sim=Gunther Goth lot=0x[0-9A-F]{16}$",
+    "hollow": "the made Sim was dropped by a put filter: see the REFUSED line",
+    "note": "only the Sim of \"make\" is taken"
    },
    {
     "cmd": "reflect_call",
@@ -429488,23 +429466,23 @@
    }
   ],
   "regexCases": {
-      "done=False": {
-        "match": [
-          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
-        ],
-        "noMatch": [
-          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
-        ]
-      },
-      "done=True": {
-        "match": [
-          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
-        ],
-        "noMatch": [
-          "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False",
-          "secondpass pending=True feed=0 running=0x0000000000000000 done=False"
-        ]
-      },
+   "done=False": {
+    "match": [
+     "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+    ],
+    "noMatch": [
+     "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+    ]
+   },
+   "done=True": {
+    "match": [
+     "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+    ],
+    "noMatch": [
+     "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False",
+     "secondpass pending=True feed=0 running=0x0000000000000000 done=False"
+    ]
+   },
    "\"cloudedvisitorclear\":true": {
     "match": [
      "{\"unlisted\":{\"cloudedvisitorclear\":true}}"
@@ -429519,14 +429497,6 @@
     ],
     "noMatch": [
      "false"
-    ]
-   },
-   "^visitorclear put: townie sim=.+ lot=0x[0-9A-F]{16}$": {
-    "match": [
-     "visitorclear put: townie sim=A B lot=0x0908001F397A8970"
-    ],
-    "noMatch": [
-     "visitorclear put: REFUSED no NPC of kind townie skipped none"
     ]
    },
    "^visitorclear mark: sim=.+ id=[0-9]+ beds=[1-9][0-9]* relationships=[1-9][0-9]* moodlets=[1-9]": {
@@ -429630,6 +429600,31 @@
     "noMatch": [
      "visitorclear held: LOST another path removed the body",
      "visitorclear held: on-lot why=may moves=0"
+    ]
+   },
+   "^visitorclear put: townie sim=Gunther Goth lot=0x[0-9A-F]{16}$": {
+    "match": [
+     "visitorclear put: townie sim=Gunther Goth lot=0x0908001F397A8970"
+    ],
+    "noMatch": [
+     "visitorclear put: REFUSED no NPC of kind townie skipped none"
+    ]
+   },
+   "^visitorclear make: (ready|REFUSED) ": {
+    "match": [
+     "visitorclear make: ready sim=Gunther Goth",
+     "visitorclear make: REFUSED no home lot sim=Gunther Goth"
+    ],
+    "noMatch": [
+     "visitorclear make: waiting clouding sim=Gunther Goth"
+    ]
+   },
+   "^visitorclear make: ready sim=Gunther Goth$": {
+    "match": [
+     "visitorclear make: ready sim=Gunther Goth"
+    ],
+    "noMatch": [
+     "visitorclear make: REFUSED no home lot sim=Gunther Goth"
     ]
    }
   }
@@ -429762,45 +429757,11 @@
     "note": "switch read back: visitor clear"
    },
    {
-     "cmd": "reflect_call",
-     "args": {
-       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-       "args": [
-         "secondpass"
-       ]
-     },
-     "timeoutS": 60,
-     "until": {
-       "cmd": "reflect_call",
-       "args": {
-         "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-         "args": [
-           "secondpass"
-         ]
-       },
-       "all": [
-         {
-           "path": "",
-           "matches": "done=True"
-         }
-       ],
-       "everyS": 10,
-       "maxS": 1800,
-       "sameMaxS": 300,
-       "retryOn": {
-         "path": "",
-         "matches": "done=False",
-         "maxS": 1800
-       }
-     },
-     "note": "cvl-rerun1b-1229: the born second pass re-clouds 41 lots one by one and holds the job slot and the harness quiet for over 900 s; the in-play trigger (visitor clear) cannot start a round until it is done"
-   },
-   {
     "cmd": "reflect_call",
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
-      "visitorclear wake child"
+      "visitorclear make Mortimer Goth"
      ]
     },
     "timeoutS": 120,
@@ -429809,21 +429770,33 @@
      "args": {
       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
       "args": [
-       "visitorclear wake child"
+       "visitorclear make Mortimer Goth"
       ]
      },
+     "timeoutS": 120,
      "all": [
       {
        "path": "",
-       "matches": "^visitorclear wake: ready "
+       "matches": "^visitorclear make: (ready|REFUSED) "
       }
      ],
-     "everyS": 20,
-     "maxS": 300,
-     "sameMaxS": 300
+     "everyS": 10,
+     "maxS": 600,
+     "sameMaxS": 600
     },
-    "hollow": "no NPC of this kind got a body to put",
-    "note": "rerun4: the second pass leaves few bodies; a clouded NPC home is paged in and desim-return makes the resident"
+    "note": "forced setup: the second pass is cut to the home of Mortimer Goth, desim-return makes the body"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+     "args": [
+      "visitorclear make Mortimer Goth"
+     ]
+    },
+    "timeoutS": 120,
+    "mustMatch": "^visitorclear make: ready sim=Mortimer Goth$",
+    "hollow": "the forced state was not made: see the visitorclear make line"
    },
    {
     "cmd": "set_speed",
@@ -429851,9 +429824,9 @@
       "visitorclear put child"
      ]
     },
-    "mustMatch": "^visitorclear put: child sim=.+ lot=0x[0-9A-F]{16}$",
-    "hollow": "no NPC with a loaded home, a bed and a relationship",
-    "note": "first game of the world: every lot is loaded, so no home needs a page-in before this step"
+    "mustMatch": "^visitorclear put: child sim=Mortimer Goth lot=0x[0-9A-F]{16}$",
+    "hollow": "the made Sim was dropped by a put filter: see the REFUSED line",
+    "note": "only the Sim of \"make\" is taken"
    },
    {
     "cmd": "reflect_call",
@@ -430163,23 +430136,23 @@
    }
   ],
   "regexCases": {
-    "done=False": {
-      "match": [
-        "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
-      ],
-      "noMatch": [
-        "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
-      ]
-    },
-    "done=True": {
-      "match": [
-        "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
-      ],
-      "noMatch": [
-        "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False",
-        "secondpass pending=True feed=0 running=0x0000000000000000 done=False"
-      ]
-    },
+   "done=False": {
+    "match": [
+     "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
+    ],
+    "noMatch": [
+     "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+    ]
+   },
+   "done=True": {
+    "match": [
+     "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+    ],
+    "noMatch": [
+     "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False",
+     "secondpass pending=True feed=0 running=0x0000000000000000 done=False"
+    ]
+   },
    "\"cloudedvisitorclear\":true": {
     "match": [
      "{\"unlisted\":{\"cloudedvisitorclear\":true}}"
@@ -430194,14 +430167,6 @@
     ],
     "noMatch": [
      "false"
-    ]
-   },
-   "^visitorclear put: child sim=.+ lot=0x[0-9A-F]{16}$": {
-    "match": [
-     "visitorclear put: child sim=A B lot=0x0908001F397A8970"
-    ],
-    "noMatch": [
-     "visitorclear put: REFUSED no NPC of kind child skipped none"
     ]
    },
    "^visitorclear mark: sim=.+ id=[0-9]+ beds=[1-9][0-9]* relationships=[1-9][0-9]* moodlets=[1-9]": {
@@ -430306,6 +430271,31 @@
     "noMatch": [
      "visitorclear held: LOST another path removed the body",
      "visitorclear held: on-lot why=may moves=0"
+    ]
+   },
+   "^visitorclear put: child sim=Mortimer Goth lot=0x[0-9A-F]{16}$": {
+    "match": [
+     "visitorclear put: child sim=Mortimer Goth lot=0x0908001F397A8970"
+    ],
+    "noMatch": [
+     "visitorclear put: REFUSED no NPC of kind child skipped none"
+    ]
+   },
+   "^visitorclear make: (ready|REFUSED) ": {
+    "match": [
+     "visitorclear make: ready sim=Mortimer Goth",
+     "visitorclear make: REFUSED no home lot sim=Mortimer Goth"
+    ],
+    "noMatch": [
+     "visitorclear make: waiting clouding sim=Mortimer Goth"
+    ]
+   },
+   "^visitorclear make: ready sim=Mortimer Goth$": {
+    "match": [
+     "visitorclear make: ready sim=Mortimer Goth"
+    ],
+    "noMatch": [
+     "visitorclear make: REFUSED no home lot sim=Mortimer Goth"
     ]
    }
   }

@@ -336,6 +336,7 @@ namespace Ts3Fixes
             {
                 long end = CbNowUs() + kVcWatchUs, next = 0;
                 Sim first = D.CreatedSim;
+                DiagLine("visitorclear watch: start sim=" + D.FullName + " id=" + D.SimDescriptionId + " marked=" + sVcMarks.ContainsKey(D.SimDescriptionId));
                 string seen = "never-seen";
                 while (Loads == sVcLoads && !GameStates.IsWorldShuttingDown && CbNowUs() < end)
                 {
