@@ -11,7 +11,7 @@
    "note": "[est 10 min] SMOKE, case reload only.",
    "asi": "game-copy/ts3native.asi.cvl-census-r4-1229",
    "iniBase": "game-copy/ts3native.ini.cvl-census-r4-1229",
-   "fixesPackage": "game-copy/ts3fixes.package.cvl-census-r4-1229",
+   "fixesPackage": "game-copy/ts3fixes.package.frozen-requeue-1229",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "gameArgs": [
@@ -51,7 +51,7 @@
    "note": "[est 45 min] all cases and travel, then the reloads.",
    "asi": "game-copy/ts3native.asi.cvl-census-r4-1229",
    "iniBase": "game-copy/ts3native.ini.cvl-census-r4-1229",
-   "fixesPackage": "game-copy/ts3fixes.package.cvl-census-r4-1229",
+   "fixesPackage": "game-copy/ts3fixes.package.frozen-requeue-1229",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "gameArgs": [

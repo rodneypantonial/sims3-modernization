@@ -31,9 +31,10 @@
 - Unproven: save during the freeze (no job), the born-load keep set across the retry, a real 30 s slow walk. NOT RUN.
 - Start: node tools/harness/chain.ts start frozen-requeue-1229 --stop-on-fail C:/ts3wt/recloud-frozen-timeout:tools/harness/queues/clouded-frozen-requeue-1229.json C:/ts3wt/recloud-frozen-timeout:tools/harness/queues/clouding-savematrix-recloud-frozen-1229.json
 
-## Left for a fresh agent (context limit)
-1. Wait for no gate-check/selftest-all process, then build: node tools/setup/build-fixes.ts --tag frozen-requeue-1229 (check where it writes). The C# (op recloud-tmo, FpoTmoNpc, requeue line) is NOT COMPILED.
-2. Register as ts3fixes.package.frozen-requeue-1229 (tools/builds.ts add/register, lineage clouded-lot-visitors); put it at game-copy/ts3fixes.package.frozen-requeue-1229, the name queue clouded-frozen-requeue-1229 already pins.
-3. The save matrix queue still pins the cvl-census-r4 package (same product code; only harness additions differ). Decide whether to repin.
-4. Dry-run both queues, test-audit.ts --at gate, selftest-all (tools/selftest/frozenrequeue/run.ts is new; run alone: ok), check the preNeed names tmoArmed/frozenTimeout pass, and that selftest-all picks the new folder up.
-5. Untracked .merge_file_* in the worktree root: leave.
+## Built (2026-12-29)
+- ts3fixes.package.frozen-requeue-1229 (e9f1e7a2fb05, lineage clouded-lot-visitors) compiled clean from da65622874 and registered; both queues pin it. ts3agent/asi/ini stay cvl-census-r4.
+- Read check: op recloud-tmo is off until sent, FpoReset clears it, it only backdates sFpoUs so FpoFCancelWhy, FpoCancel and SecondRequeue run unchanged.
+- Lot evidence: held-job-port save matrix (chain-held-job-port-savematrix-1226.log, 03:08) recloud-first out lot=0xF59000345CBEAE40 objects=97 on Baseline-BP-Spring. Step 1 of the repro proves it again, else HOLLOW.
+- Queue dry runs rc 0; test-audit --at gate on both together rc 0 (repro wait got sameMaxS 240).
+- Open: gate-check, game runs, second review. Unproven: save during the freeze, keep set across the retry, real 30 s walk, route cancel/fade repeat per retry.
+- Untracked .merge_file_* in the worktree root: leave.
