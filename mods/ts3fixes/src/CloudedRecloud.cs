@@ -135,7 +135,7 @@ namespace Ts3Fixes
             RtReset();   // docs/416
             sSpMadeBy.Clear(); sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcAnswers.Clear(); sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); sRcDropEnd.Clear(); sRcKeepWant.Clear(); sRcKeptCancel.Clear(); sRtNc.Clear(); Array.Clear(sRtNcN, 0, sRtNcN.Length); AcWorldReset(); MrpWorldReset(); FlWorldReset();
             ulong g = 0; long t = 0; bool trip = false;
-            try { g = LoadSaveManager.GetCurrentGameGuid(); t = SimClock.CurrentTicks; trip = GameStates.IsTravelling; } catch (Exception) { }
+            try { g = LoadSaveManager.GetCurrentGameGuid(); t = Sims3.Gameplay.Utilities.SimClock.CurrentTicks; trip = GameStates.IsTravelling; } catch (Exception) { }
             if (!RcSavedFor(g, t, trip)) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
         }
 
