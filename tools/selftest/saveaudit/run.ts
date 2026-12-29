@@ -163,10 +163,14 @@ static class T {
 behaviour('g11-alive', (body) => g1stubs(body, 'K(1); CbSaveFlush(false, true); return alive == 3 ? 0 : 1;'), flush, [['no-alive', swap(flush, 'SbAlive(); SaveSleep', 'SaveSleep')]]);
 
 // born rows flushed by a save get the world-type step too (CbRunChecks does); a pre-start lot had EA's own
-behaviour('flush-cwt', (body) => g1stubs(body, 'K(1); K(2).PreStart = true; CbSaveFlush(false, true); return replays == 2 && cwt == 1 ? 0 : 1;'), flush, [
-  ['no-cwt', swap(flush, 'if (!k.PreStart) CwtReplay(lot);', '')],
-  ['pre-start', swap(flush, 'if (!k.PreStart) CwtReplay(lot);', 'CwtReplay(lot);')],
+behaviour('flush-cwt', (body) => g1stubs(body, 'K(1); K(2).PreStart = true; CbSaveFlush(false, true); return replays == 1 && cwt == 1 ? 0 : 1;'), flush, [
+  ['no-cwt', swap(flush, 'CwtReplay(lot);', '')],
+  ['pre-start', swap(flush, 'if (!k.PreStart) {', '{')],
 ]);
+
+// one lot whose replay throws does not cut the flush for the others
+const g1one = 'K(1); K(2); K(3); onReplay = delegate(ulong id) { if (id == 1) throw new InvalidOperationException(); }; int done = CbSaveFlush(false, true); return replays == 3 && done == 3 && sCbChecks[0].ReplayFail == 1 && !sCbChecks[0].Replaying ? 0 : 1;';
+behaviour('flush-one-throws', (body) => g1stubs(body, g1one), flush, [['no-catch', swap(flush, 'catch (Exception x) { k.ReplayFail++;', 'catch (ApplicationException x) { k.ReplayFail++;')]]);
 
 // the world-type step runs once per lot and pass: a second page-in (re-cloud) must not destroy newer meteors or fires
 const cwt = fix('CloudedWorldTypes.cs');
@@ -180,6 +184,8 @@ wiring('view-once', (s: string) => { const a = s.indexOf('ap.Art.Interactions.Re
 
 // ---- a save task destroyed in a yield goes no further: each broad catch lets ResetException through ----
 behaviour('reset-drain', (body) => g1stubs(body, 'K(1); Simulator.Boom = new Sims3.SimIFace.ResetException(); try { CbSaveFlush(false, true); return 1; } catch (Sims3.SimIFace.ResetException) {} Simulator.Boom = new InvalidOperationException(); CbSaveFlush(false, true); return 0;'), flush,
+  [['swallowed', swap(flush, 'catch (Sims3.SimIFace.ResetException) { throw; }   // the save task', '// the save task')]]);
+behaviour('reset-replay', (body) => g1stubs(body, 'K(1); onReplay = delegate(ulong id) { throw new Sims3.SimIFace.ResetException(); }; try { CbSaveFlush(false, true); return 1; } catch (Sims3.SimIFace.ResetException) { return 0; }'), flush,
   [['swallowed', swap(flush, 'catch (Sims3.SimIFace.ResetException) { throw; }', '')]]);
 const SB_RUN_ONCE = 'static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write write, SbOwnFn own, out int carried, out int broke)';   // the body, not the overload
 const pass = 'catch (Sims3.SimIFace.ResetException) { throw; }';

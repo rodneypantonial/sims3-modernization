@@ -1912,7 +1912,9 @@ namespace Ts3Fixes
                         Lot lot = LotManager.GetLot(k.Id);
                         if (!CloudedCore.SaveForceReplay(lot != null, k.Replayed)) continue;
                         k.Replayed = k.Replaying = true;
-                        try { k.Dropped = CbDropArchTwins(lot, k.Id); k.ReplayFail = CbWorldStartReplay(lot, k.Flags); if (!k.PreStart) CwtReplay(lot); }
+                        try { k.Dropped = CbDropArchTwins(lot, k.Id); if (!k.PreStart) { k.ReplayFail = CbWorldStartReplay(lot, k.Flags); CwtReplay(lot); } }
+                        catch (Sims3.SimIFace.ResetException) { throw; }
+                        catch (Exception x) { k.ReplayFail++; ShortcutLog("cloudedborn: save replay threw " + x.GetType().Name); }   // this lot only: the other lots and the sweep still run
                         finally { k.Replaying = false; }
                         forced++;
                     }
@@ -2061,7 +2063,14 @@ namespace Ts3Fixes
                 // later, after the destroyed world-builder data objects left the lot
                 // §31: the layer's copies of the pre-existing architecture objects go first, so the replay sees the lot as vanilla has it
                 if (lot != null && !k.Replayed && wbdNote) { wbdNote = false; wbdNotes++; CbWbdNoteJ(); }   // docs/389 N2: the note from the create journal when on
-                if (lot != null && !k.Replayed) { k.Replayed = true; k.Dropped = CbDropArchTwins(lot, k.Id); if (!k.PreStart) { k.ReplayFail = CbWorldStartReplay(lot, k.Flags); CwtReplay(lot); } continue; }   // §92: EA's own world start ran on a pre-start lot
+                if (lot != null && !k.Replayed)
+                {
+                    k.Replayed = true;
+                    try { k.Dropped = CbDropArchTwins(lot, k.Id); if (!k.PreStart) { k.ReplayFail = CbWorldStartReplay(lot, k.Flags); CwtReplay(lot); } }   // §92: EA's own world start ran on a pre-start lot
+                    catch (Sims3.SimIFace.ResetException) { throw; }
+                    catch (Exception x) { k.ReplayFail++; ShortcutLog("cloudedborn: replay threw " + x.GetType().Name); }
+                    continue;
+                }
                 // §141: a re-cloud row keeps its data objects (no world-builder step), so only its dropped twins are waited for
                 if (lot != null) k.WbdLeft = (CloudedCore.WbdReplayDue(k.Flags) ? lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>().Length : 0) + CbStillOnLot(lot, k.Dropped);
 
