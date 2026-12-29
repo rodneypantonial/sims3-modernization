@@ -51,3 +51,19 @@ Other ext users (none reads 23-30 except `RowCost`): `CloudedHouseboatsCore.cs:1
 - [verified] EA 1.69 ts3fixes and ts3native compile; native selftest passed on the second run (first: `p5b-test.h:471 adm2 < adm1` under load). bornensure 34/34 mutants, bornreview, cloudedworldtypes, cloudedhouseboats, recloud and farsimshells green.
 - [verified, code read] Unknown because of `kRowCwt`: born-marked lots of the Into the Future world only (`kCloudedWorldTypes` ships on), until re-clouded (the page row starts at ext 0). No lot count measured.
 - Left: native `// mutant:` lines not run; Steam build, builds.json, fix-ledger, PLAN, docs/51, design doc, queue, test-audit, selftest-all, gate.
+
+## 2026-12-30 (later): save-load fix after the rule review of ed09610912, WIP
+**The "Fixed" section above was wrong about save-load lots:** staged rows were memset and written with `ext` 0, so a lot deferred at a save load never kept the count (`ClExtDeferred` only preserved 0).
+
+Done, NOT compiled, NOT tested:
+- `clouded.cpp` DeferStage op 6 sets `ext` (through `ClExtDeferred`) on the row just staged; `CloudedSaveLoad.cs` `CslStageEnsure` passes `EnsurePack(0, n)` with n counted by the gate's own rule (`CbLotIds` + `CbEnsureNoScript`, not `st.NoScript.Count`); a held lot (`sCbEnsureHeld`) stays unknown.
+- `CloudedRecloud.cs` PagedExt / Expect after the page-out row have their own try.
+
+Open:
+- Replace the injected-ext tests (`clouded-test.h` ~3697, BornEnsureTest.cs "deferred row's kept count") with stage, format, load; prove it fails on ed09610912. Add a case that fails when `clouded.cpp` ~2090 is back to `d.ext = 0`. Add mutants for op 6 and `CslStageEnsure`.
+- Run bornensure, bornreview, native selftest, mutants; compile EA 1.69 and Steam.
+- Skip-list reuse in a new game with other mods/packs (stored count higher than the real one): NOT checked. Find the existing skip-list match; if it ignores the mod/pack set, the smallest guard is to store a pack+package digest with the list and read the count as unknown on mismatch (report, no large change now).
+- Mark path (born, houseboat) still packs `st.NoScript.Count`, which is not the gate's list: verify they count the same.
+- Queue has no save-load deferred job yet. Add, per arm: load a save, save again (stages deferred rows), quit; new process loads it, pages the deferred lot in, reads `sCbEnsureList`, re-clouds it.
+- Queue `tools/harness/queues/born-lists-restart-1230-ea.json` (commits after ed09610912) pins fix packages not built yet; asi version string stays 0.36.379-clrel1228. Dry run: control jobs 0 FAIL, fix jobs fail only on the missing pins. Minutes (estimate): 12, 10, 12, 10.
+- Then: packages + builds.json (pinReason keeps pins; there is no `keepPin` job key), fix-ledger, PLAN, docs/51, design doc, index line, dry-run, test-audit base 7179e1350c, push.

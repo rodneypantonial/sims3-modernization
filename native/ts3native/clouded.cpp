@@ -4818,6 +4818,10 @@ static int __cdecl ClIcDeferStage(int op, DWORD lo, DWORD hi, DWORD count, DWORD
     if (op == 2) return g_clStageN = -1, 0;
     if (op == 3) return g_clArmed = lo != 0, 0;  // ts3fixes arms it when its hold hook went in and both switches are on
     if (op == 5) return ClCarryStage(ClU(lo, hi), ClU(count, census));  // docs/1001: a carried lot keeps its load row, t0 = census:count (hi:lo)
+    if (op == 6) {  // count = the ensure-gate word (CloudedCore.EnsurePack) of the row just staged by op 1 / 4
+        if (g_clStageN <= 0 || g_clStage[g_clStageN - 1].id != ClU(lo, hi)) return -3;
+        return g_clStage[g_clStageN - 1].ext = ClExtDeferred(count), g_clStageN;
+    }
     if ((op != 1 && op != 4) || g_clStageN < 0 || g_clStageN >= CL_MAX) return -3;
     memset(&g_clStage[g_clStageN], 0, sizeof g_clStage[0]);
     g_clStage[g_clStageN].id = ClU(lo, hi), g_clStage[g_clStageN].count = count, g_clStage[g_clStageN].census = census;

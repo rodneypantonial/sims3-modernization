@@ -545,6 +545,19 @@ namespace Ts3Fixes
             return Math.Max(0, left - CslDeferCount());   // what is still out: SgRetry (CloudedSaveGuard.cs), the pass's last step
         }
 
+        // the script-less count the ensure gate compares at this lot's page-in, by the gate's own rule; a held lot stays unknown
+        static void CslStageEnsure(ulong id)
+        {
+            try
+            {
+                if (sCbEnsureHeld.ContainsKey(id)) return;
+                int n, ns = 0;
+                foreach (ulong o in CbLotIds(id, out n)) if (CbEnsureNoScript(o)) ns++;
+                CloudedIc.DeferStage(6, Lo(id), Hi(id), CloudedCore.EnsurePack(0u, ns), 0, 0);
+            }
+            catch (Exception x) { ShortcutLog("cloudedsaveload: script-less count lot 0x" + id.ToString("X16") + " threw " + x.GetType().Name + " (unknown)"); }
+        }
+
         static void CslStage()
         {
             long stageT0 = CbNowUs();   // docs/1056 step 1 (SV-S8): ms= appended to the mark line
@@ -601,7 +614,7 @@ namespace Ts3Fixes
                     if (CbWarpRefusal(lot, true) != null) { warpKept++; continue; }   // docs/370 §234: Decide saw no object hold (they are the mark's)
                     CbLotState st = CbStateMk(lot, lot.LotId, sp, "stage");
                     if (st.Count <= 0) { empty++; continue; }
-                    if (CloudedIc.DeferStage(vac || npc ? 4 : 1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth) > 0) { added++; if (vac) vacant++; if (npc) { npcHomes++; PatchCounters()[kUhNpcListed]++; } FpMark(lot, lot.LotId, sp); }   // op 4: residential row (native CL_VACANT), as born NPC homes   // docs/370 §145: the save-load lot's identity basis (kCloudedBornIdentity; nothing when off)
+                    if (CloudedIc.DeferStage(vac || npc ? 4 : 1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth) > 0) { CslStageEnsure(lot.LotId); added++; if (vac) vacant++; if (npc) { npcHomes++; PatchCounters()[kUhNpcListed]++; } FpMark(lot, lot.LotId, sp); }   // op 4: residential row (native CL_VACANT), as born NPC homes   // docs/370 §145: the save-load lot's identity basis (kCloudedBornIdentity; nothing when off)
                 }
                 catch (Exception x) { ShortcutLog("cloudedsaveload: stage lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (not listed)"); }
             }
