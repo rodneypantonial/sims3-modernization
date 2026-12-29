@@ -98,3 +98,18 @@ g_clKeepAll on an unreadable list. Kept: the held-wait window cap (10 x 25 ms pe
   anchor "not in a task: wall" is in no source at 999fa00c5 either. The full clouded*/born*/save* sweep was stopped unfinished.
 - ts3fixes compiled for Steam and EA from 22c519da7 (before the save call moved and the notice was added): rebuild.
 - Rebuilt after that: ts3fixes Steam 50e2cb814e93, EA ae1138899b06 (sha256 prefix, not registered in builds.json).
+
+## Late read runs the load steps (CbListOpened)
+In CbListOpened, once per owed list, same call as the load: SgStaleTell, CiResWorld, counter 6008, sCbBornT0 (new game),
+CbAdvKeysLoad, BuWorldLoaded. Late only (EA does these itself at a load, through our hooks): CbVenueLate (CbVenuePut),
+MtListLate (MapTagManager.Reset). CbListStep waits while a save is written; a save tries at its own start.
+No step [read in code, not run in game]: BsWorldLoaded (new game only; a new game has no owed list), EtcWorldLoaded (-3 already
+counts as lots out), GlWorldLoaded (no list), rabbit holes / proxy / home must-load / sail hooks (CbStep and events read the list
+live; HsWorldLoaded's list use is a log line), UdReinstateArm, CbTombWorldStart, mark (n == 0, not on a save load),
+HlArrivalWorldStart (not re-run: household homes are left to CbStep's must-load [inferred]).
+No missing-grave notice found on the load path; the urn notice is save-time and only for urns parked and marked.
+Risks: BuWorldLoaded and Reset run in one step during play (one hitch); not tested in game.
+Tests: cloudedlistowed extended (late read once, not during a save); the new checks cannot pass on 2f69ca2ad (no CbListOpened).
+Step 3 (savecomplete / saveaudit): c0523127b and bugfix/urn-save-through-1229 both carry changed versions of the two tests
+with the new "one barrier flag" line [diff read, not run]: take them at the merge.
+Builds (scratch, not registered): Steam ts3fixes.package sha 5393e8a2, EA 45e484d9.

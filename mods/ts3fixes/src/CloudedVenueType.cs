@@ -93,8 +93,18 @@ namespace Ts3Fixes
             for (int i = 0; i < CloudedIc.Count(); i++)
             {
                 Lot lot = LotManager.GetLot(CloudedIc.Id(i));
-                if (lot != null && CbStoredVenue(lot) > 0) lot.UpdateCommercialMetaAutonomyType();
+                int t = lot == null ? 0 : CbStoredVenue(lot);
+                if (t > 0) CbVenuePut(lot, t);   // EA's update is private and swapped: not invoked, the hook's own step is used
             }
+        }
+
+        static void CbVenuePut(Lot lot, int t)
+        {
+            if (sCbVenueField == null) sCbVenueField = typeof(Lot).GetField("mMetaAutonomyType", kCbAny);
+            Lot.MetaAutonomyType old = lot.GetMetaAutonomyType;
+            sCbVenueField.SetValue(lot, (Lot.MetaAutonomyType)t);
+            sCbVenueSet++;
+            if (old != (Lot.MetaAutonomyType)t) RealEstateManager.OnLotUpdateType(lot);   // EA's own tail when the type changes
         }
 
         // page-in: EA's count on the real objects (hook bypassed) against the stored type; the queue's B3 equality line
@@ -118,11 +128,7 @@ namespace Ts3Fixes
                 int t = 0;
                 try { t = CbStoredVenue(lot); } catch (Exception) { t = 0; }
                 if (t <= 0) { UpdateOrig(); return; }
-                if (sCbVenueField == null) sCbVenueField = typeof(Lot).GetField("mMetaAutonomyType", kCbAny);
-                Lot.MetaAutonomyType old = lot.GetMetaAutonomyType;
-                sCbVenueField.SetValue(lot, (Lot.MetaAutonomyType)t);
-                sCbVenueSet++;
-                if (old != (Lot.MetaAutonomyType)t) RealEstateManager.OnLotUpdateType(lot);   // EA's own tail when the type changes
+                CbVenuePut(lot, t);
             }
             public void UpdateOrig() { } // receives Lot.UpdateCommercialMetaAutonomyType's original body
         }
