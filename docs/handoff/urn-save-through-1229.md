@@ -130,3 +130,6 @@ Known issues (two faults or an exact kill needed; not fixed):
 - Hold note cannot be written (native log line) and the next save over the old file has no missing urn: no copy.
 - Town move when the old save can be neither copied nor renamed: settled, left as is (docs/1061 §10). The move goes on; the redo takes an unused name, so no second refusal from the urn rule.
 - The kUrnNoRoom notice now names both causes (disk full, file in use).
+
+## Lane closed for merge (2026-12-29)
+Open point settled: left as is (docs/1061 §10). Packages and Steam/EA 1.69 asi of 0273138f2 registered in builds.json (lineage clouding-release). saveaudit, saveguard, savebarrier, savecomplete pass on 6bc7339b0; only mutant comments added since. Left: mutants (another machine), gate, game run.
