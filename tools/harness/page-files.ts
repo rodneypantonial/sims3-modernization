@@ -321,10 +321,11 @@ if (process.argv[1]?.endsWith('page-files.ts') && process.argv[2] === '--self-te
     assert.match(run3({ op: 'healed' }).error!, /header of .* not written again/);
     put(d3, `${p2}.hdr`, '0123456789abcdef');
     assert.equal(run3({ op: 'healed' }).ok, true);
+    rmSync(join(d3, p2.replace(/^page/, 'copy')), { force: true });
     assert.match(run3({ op: 'damage', lot: lot2, part: 'copy' }).error!, /no second copy/);
-    const c2 = p2.replace(/^page/, 'copy'); writeFileSync(join(d2, c2), 'abcd');
+    const c2 = p2.replace(/^page/, 'copy'); writeFileSync(join(d3, c2), 'abcd');
     assert.equal(run3({ op: 'damage', lot: lot2, part: 'copy' }).result, `pagefiles damage ${c2} bytes=4 at=2`);
-    assert.notEqual(readFileSync(join(d2, c2), 'latin1'), 'abcd');
+    assert.notEqual(readFileSync(join(d3, c2), 'latin1'), 'abcd');
     put(d2, `${p2}.damaged`, Buffer.from([0x61, 0x62, 0x63 ^ 0xff, 0x64]).toString('latin1'));
     writeFileSync(join(d2, `${p2}.damaged`), Buffer.from([0x61, 0x62, 0x63 ^ 0xff, 0x64]));
     assert.match(run({ op: 'healed' }).error!, /no good copy/);

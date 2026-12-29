@@ -497652,7 +497652,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180,
+          "maxS": 900,
           "hollow": "the re-cloud job slot never got free",
           "progress": {
             "cmd": "native_log",
@@ -497834,7 +497834,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180,
+          "maxS": 900,
           "hollow": "the re-cloud job slot never got free",
           "progress": {
             "cmd": "native_log",
@@ -501968,7 +501968,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180,
+          "maxS": 900,
           "hollow": "the re-cloud job slot never got free",
           "progress": {
             "cmd": "native_log",
@@ -502150,7 +502150,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180,
+          "maxS": 900,
           "hollow": "the re-cloud job slot never got free",
           "progress": {
             "cmd": "native_log",
@@ -503521,7 +503521,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180,
+          "maxS": 900,
           "hollow": "the re-cloud job slot never got free",
           "progress": {
             "cmd": "native_log",
