@@ -50,10 +50,66 @@ Not compiled against the EA DLLs: check tw.InInventory / tw.Inventory.IsEmpty wi
   e.g. lot import, household move-in, travel companion load), or only during a world load? Start: docs/370 near lines
   261, 3480, 7134-7161 and docs/399 line 794. If it runs in play: `BsGroupLoaded` (CloudedBornScript.cs) calls BsCapture,
   which resets all held state; guard `if (sCbWorldStarted) return;`.
-- 8 not traced: the save snapshot (CloudedBorn.cs, the pre-save snapshot / CbSnapClear users) matches by GUID only; check
-  whether a snapshot of another save of the same game can be taken as current, and if so also match the save clock.
-- P4 rest not traced: CbMarkDataFor keeps the mark lists for another save of the same game guid (an older save loaded in
-  one session reads newer lists: sCbMarkIds, sCbMarkLv, sCbMarkOut).
+- 8 and the rest of P4: traced, fixes NOT made yet, see "Fourth agent".
+
+## Fourth agent (context cap: traced only, NO code changed since 39e93a9e8a)
+All by reading [verified in source] unless marked. Line numbers are those of 39e93a9e8a.
+
+### Finding 8: confirmed
+- CbLoadSnapTake (CloudedBorn.cs:3270) compares only the game guid. Save As and every later save keep that guid; the native
+  manifest uses guid + clock. So S2 saved, then S1 loaded: S1's lots are compared with S2's snapshot, and CbCarryLedger
+  (:3239) gives S2's ledger to the page-in check (:2467) and to the save guard (CloudedSaveGuard.cs:1093).
+  sCbReloaded also stays true from the last reload until world start, so checks before it read the stale ledger.
+- Same fault, worse: sRcSaved (re-cloud census per lot) is kept on guid only (CloudedRecloud.cs:134). SgSource
+  (CloudedSaveGuard.cs:1050) uses it as the lot's source, so an older save's lot is judged against the newer save's
+  contents: a false "lost" (refused save) or a hidden loss.
+
+Fix to make:
+1. CloudedBorn.cs: `static long sCbSaveTicks;` beside sCbSaveGuid, set to SimClock.CurrentTicks in CbSaveSnapTake after the guid.
+   New `CbSnapFor(ulong game, long ticks) { if (game == 0 || game != sCbSaveGuid || ticks != sCbSaveTicks) CbSnapClear(); }`,
+   called as `CbSnapFor(g, t);` right after `CbMarkDataFor(g);` in CbWorldLoaded.
+2. CloudedRecloud.cs: `static long sRcSavedTicks;` and
+   `RcSavedFor(game, ticks, trip) { return game == sRcSavedGuid && (trip || ticks == sRcSavedTicks); }`; RcWorldLoaded clears the
+   three lists when `!RcSavedFor(g, t, GameStates.IsTravelling)`. The trip exception is needed: a return trip loads the travel
+   save on a later clock.
+3. CloudedSaveBarrier.cs: set sRcSavedTicks in SbSnapshot, the line before its CbClock call (NOT in RcSaveBegin: the settle
+   passes sleep between the two); the failed-write rollback (:629, :688) keeps and restores it like rcGuid.
+
+### Rest of P4: the same-guid case is refuted, a guid 0 hole is confirmed
+- The mark lists are written only by CbMark (:728) and its houseboat step (CloudedHouseboats.cs:368), once per .world load.
+  They describe the world file, not a save, so an older save of the same game reads the same lists. After a trip they hold
+  only the trip world's lots; the home lots then take the "not in this session" path, as after a restart. sCiRef
+  (first page-in ids) only feeds the diagnostic equal/differs counts. No contents are lost or doubled by this.
+- Hole: a never saved new game has guid 0 (native ClNoGameYet), and CbMarkDataFor (:589) returns when sCbMarkGuid is 0.
+  New game B, not saved, then load save A: A is judged by B's lists (SgSource, BuWorldLoaded, twin rule).
+
+Fix to make:
+1. CbMarkDataFor: `if (game == 0 || game == sCbMarkGuid || (sCbMarkGuid == 0 && sCbMarkClasses.Count == 0)) return;`
+   Keep the empty-list case: clearing also runs CiEpReset and FpClear, which must not happen on a session's first load.
+2. CbClock: `if (g != 0) sCbMarkGuid = g;` so the first save's guid names the lists. CbClock runs only for the playing world
+   and right before the snapshot; the assignment at :3255 is then not needed.
+Do not clear the lists on a clock mismatch: a second new game pages in with the first game's lists by design.
+
+### Minors from the review of 39e93a9e8a
+1. BsBind (CloudedBornScript.cs:186): real if AddObjectPostLoad can give another nonzero id (not checked in EA's code). Fix: log,
+   then `if (got.Value == 0) continue;` and go on otherwise (hold removed, alarms and the served Sim handled), with
+   `sBsBound.Add(got.Value)`.
+2. BuParkOne (CloudedBornUrn.cs): real. Fix without a restore: move the RemoveAlarm line to after `sBuPark++`, before
+   DestroyObject. Do not rethrow the ResetException: CbWorldLoaded's own catch would swallow it and the other stranded urns
+   would stay unparked.
+3. Travel save with sCnName null: DsRefuse(travel) never refuses, the save is written with a notice, but without a safety copy.
+   Not refused, so no fix made. A town move goes through SbMoveLost; not traced.
+4. CbPageAll catch: CbPageIn sets `judged` only after SgLoaded, and its comment says a throw before that never leaves the lot
+   as loaded; the save guard asks again (SgOut). The code after :1779 was NOT read: finish this check.
+5. docs/index.md line for this handoff: not added yet.
+
+### Tests to add (tools/selftest/bornreview)
+Cut CbClock, sCbSaveGuid..sCbReloaded and the sRcSavedGuid block into the model world (needs SimClock, CloudedIc.Clock, a CbSnapClear
+counter; the add result and a throwing DetachObject as knobs). Cases: older save of the same game drops the snapshot, its own save
+keeps it; re-cloud rows the same plus the trip case; guid 0 lists dropped; lists kept after the first save; refused add stays
+held, another id does not; failed detach leaves urn and alarm. One mutant per fix, plus wiring checks for the call in
+CbWorldLoaded, the SbSnapshot stamp and the rollback.
+Then: bornreview, savebarrier, saveaudit, cloudedcensusflags, every other self-check that reads the edited files, the mod build.
 
 ## Needs a game run
 Save As then plain Save (safety copy taken again); travel / town switch then save; born new game urns and script-state
