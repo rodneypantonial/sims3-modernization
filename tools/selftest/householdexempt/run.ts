@@ -138,7 +138,7 @@ const SHAPES: [string, string][] = [
   ['CloudedSecondMark.cs', 'bool hhLot = lot.Household == hh || hh.LotHome == lot || HhDeedHolds(hh, lot.LotId);'],
   ['CloudedSecondMark.cs', 'uint[] row = Cb2Read(now, pass);'],
   ['CloudedSecondMark.cs', 'int g = CloudedCore.SecondRowGate((int)row[3], pass, loaded, same);'],
-  ['CloudedSecondMark.cs', 'if (CloudedCore.RowHonouredAtLoad(pass, false)) { skOther++; continue; }'],
+  ['CloudedSecondMark.cs', 'if (CloudedCore.RowHonouredAtLoad(pass, false)) { skOther++; Cb2Skip(d.Key, "row honoured at load"); continue; }'],
   ['CloudedSecondMark.cs', 'due = CloudedCore.SecondFeedDue(RecloudOn(), sCb2Feed.Count > 0, sRcJob != null, hh != null, GameStates.IsLiveState, sSaveBarrier || SaveInProgress());'],
   ['CloudedSecondMark.cs', 'string r = RcHarness("recloud:0x" + id.ToString("X16"));'],
   // rerun7: the feed op is marked before its first drive and RcOutIter asks the core which ops slice their walk
