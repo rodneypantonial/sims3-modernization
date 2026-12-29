@@ -18,3 +18,13 @@ Limit of 4: `saveas` to a different name while the old file is still unreadable 
 
 1. MEDIUM, do first: `ClNamedRows` (`clouded.cpp` about 947): `cap *= 2` happens before `realloc` is known to work; with `unread` given a failed one lets `ClParse` write past the old buffer. Set `cap` after success; test with a failing realloc (`CL_MAX` 512, first size `CL_MAX * (CL_KEEP + 1)`).
 2. LOW: `clouded-offload.inl` `CoApply`: a job ending -99 never leaves `g_coPend` / `g_coFlushIds`, so `ClSourceAsk` (`clouded.cpp` about 3597, 3612) stays UNREADABLE. Remove the entries in the -99 case and call `CoPoll` before asking.
+
+## Second round (bb70d9d804)
+
+Points 1 (`ClNamedRows` cap) and 2 (-99 job keeps its lot held) of "Not done" above are fixed and tested. `selftest.exe --clouded` and `--played` pass.
+
+Left open:
+
+- 3 (confirmed, not done): `ClCopyPost` queues every job to the thread pool with no limit, each reads page and copy. Fix: a static `SRWLOCK` around `ClCopyMake` in `ClCopyRun` (pool threads wait, the sim thread never does, nothing dropped). Test: hold the lock, post, assert the copy is not made and `g_clCopyPending` is 1.
+- 4 (confirmed data loss, not done): `saveas` to a new name while the old played file is locked writes only memory to the new name, and `g_plBlind` is cleared, so no retry ever reads the old file: the new save loses the earlier played marks. The old file stays. Fix: `g_plFrom` = old key, written into the new file as `# from <key>`, read by `PlLoad`; each later `played:` line tries to read that file and adds its ids (and stone if none), then drops the line. A `saveas` back to `g_plFrom` sets `g_plBlind` instead of writing over it.
+- 5: mutant proof of the branch's `// mutant:` lines was running at handoff (result in the agent report). The `FlushFileBuffers` calls before rename (finding 5) have no test: not observable. The C# changes (`ownbegin` send in `CloudedHouseholdMade.cs`, cut handling removed from `CloudedSaveBarrier.cs`) were not proven by taking them out.
