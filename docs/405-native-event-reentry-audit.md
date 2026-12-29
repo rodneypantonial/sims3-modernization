@@ -686,3 +686,14 @@ Static review: one native default, one log field. Pre-mortem: the detour 0xD745A
 - Scope: `StereoCommunity` objects on the paged-in lot only. Home stereos and Sims are not touched. No household exemption: keeping or switching a stereo's state is no teleport, no faked result and no change to how save data is written.
 - Game results of section 33, read from the chain logs: due case (`recloud-stereo-due-ip`) PASS in `clouding-gap2-rerun30-stereo-1226`; kept case (`recloud-stereo-kept-ip`) PASS in `chain-clouding-gap2-rerun28-festival-1226`, not in rerun27. In rerun27 both cases were hollow (no stereo playing before the page-out). In rerun28 the due case FAILed on a `lot-limit:` never-allowed line.
 - Open: whether music is audible after the page-in with this build (game job not run).
+
+### 36.1 Rerun 2 prepared (2026-12-29, built, not run)
+
+`bugfix/slice-absorb-1229` (section 35) is merged in. Builds: `ts3native.asi.stereo-keep-1229b-ea169`,
+`ts3fixes.package.stereo-keep-1229b-ea169`. Queue `stereo-keep-rerun2-1229-ea`: `stereo-due` first, it also requires the
+destroy ring line and a sliced take-out of lot 0x08F3005501B73BF0 under 10 s (not cut by the limit or the frozen timeout);
+`stereo-kept-off` is the control. No ring-off arm: the 15 s cut is already shown by the chain121 logs.
+
+Static review: the merge changes no stereo code; the only hand-merged managed line keeps `sRcStereoOff.Clear()` beside
+section 34's saved-record test. Pre-mortem: the take-out can still be slow on a loaded machine (10 s bound, ring runs
+were 0.7-1.0 s); the EA native self-test is not run; hollow when no stereo is playing before the page-out.
