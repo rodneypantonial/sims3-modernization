@@ -516,3 +516,9 @@ Not run: `--clouded` / `--savekeep` after the preview merge and on this version 
 - docs/12394-save-join.md (design, pre-mortem, static review, mutant list), index, PLAN.md and fix-ledger lines. Draft queue diag regex -> savejoin1229
   (no dry run after the edit). Still missing: ini + ts3fixes + agent builds, builds.json rows, queue pins and rename, selftest-all stamp, mutation record,
   `--clouded` / `--savekeep` result (selftest.exe was still running; st.log showed only "built").
+
+## Ninth pass (2026-12-29 22:20 PHT, builds and pins)
+- `selftest.exe --clouded` and `--savekeep 1..16`: all exit 0 (binary built from 574171017). The stopped run (pid 12012) was already dead. Wrapper with exit codes: C:\ts3wt\save-join-1228-st2.ps1 (1..15; 16 run by hand).
+- EA 1.69 builds registered, lineage save-join-ea169: ts3native.asi 839a77a7, ini 4ef42623 (rc), ts3fixes 5aaae8ee, ts3agent 6accdc1d, all `.save-join-1228-ea169`.
+- Queue `tools/harness/queues/save-join-1229.json` (draft and BUILD.txt removed), dry run exit 0, wait-progress audit waived. A Save As job with no `.keep` rename line of Repro-JoinA reads FAIL (logRequire), not VOID.
+- Gate still lacks: selftest-all stamp, mutation record, the game run. Survivors and other open items above are unchanged.

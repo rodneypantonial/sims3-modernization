@@ -1452,9 +1452,9 @@ Downloads: public pages directly; MTS downloads that need login only through Rod
 
 - route-frames-c-1228 (group C): four sleeping frames cleared of our types on bugfix/route-frames-c-1228; 1.67/1.69 builds, waitinglocals, saveaudit, householdexempt and feature selftests pass, ledger rows added, not run in game or pushed; hookbodies still fails on 10 RouteBackoffHook bodies from the base, docs/handoff/route-frames-c-1228.md.
 
-## Save join (2026-12-29): forced game test drafted, not built, not run
+## Save join (2026-12-29): game test built and dry-run, not run
 
-Branch `bugfix/save-join-1228`. Draft queue `tools/harness/queues/drafts/save-join-1229.json.draft` (3 jobs: Save over a save, Save As over a name, travel), build list `save-join-1229.BUILD.txt`, repro `save-join-saveas-sv`. Gate not run; missing: native build of the head, builds.json rows, fix-ledger row for the join, join design doc with pre-mortem and static review (docs/handoff/save-join-1228.md, last section).
+Branch `bugfix/save-join-1228`. Queue `tools/harness/queues/save-join-1229.json`, EA 1.69, dry run exit 0, builds.json `*.save-join-1228-ea169` (3 jobs: Save over a save, Save As over a name, travel), repro `save-join-saveas-sv`. Gate not run (docs/handoff/save-join-1228.md, last section).
 Gate papers 12-29: docs/12394-save-join.md and a fix-ledger row. Still not run in game.
 
 ## Clouding release build (2026-12-28): merged, built, not run in game

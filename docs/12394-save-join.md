@@ -53,7 +53,7 @@ By reading, one pass. Paths where this save writes nothing now:
 No code was changed for this review.
 
 ## Not proven
-Nothing ran in game. Save As over a name has a repro step (agent `save_game` with `save_as`) but the agent package is not built. A crash between
+Nothing ran in game. Save As over a name has a repro step (agent `save_game` with `save_as`); the EA 1.69 asi, ini, ts3fixes and agent are built (builds.json `*.save-join-1228-ea169`, from 574171017). A crash between
 rename and commit, a late (hung) save and a move with a lost Sim have offline rows at most.
 
 ## Mutant list for the gate (Redemptor)
@@ -61,7 +61,7 @@ Markers in HEAD that the clouding preview 8cb94ce3c does not have. Run one file 
 `node tools/harness/run-mutants.ts <file> --check "<cmd>"`. A run covers every marker of the file, not only these.
 Which suite kills each marker is **not verified**; the suites are chained with `&&`. `saveaudit` fails on any marker that no longer matches its
 code, so for `savewrite.cpp` a kill may only mean that: read its rule output. The native files need a `<cmd>` that builds `selftest.cpp` and exits
-non-zero on a failed `selftest.exe --clouded` or `--savekeep`; `C:\ts3wt\save-join-1228-st.cmd` does not exit non-zero on a failed `--savekeep`.
+non-zero on a failed `selftest.exe --clouded` or `--savekeep`; `--clouded` and `--savekeep 1..16` all exit 0 on 574171017 (2026-12-29, run one by one with exit codes read).
 
 ### mods/ts3fixes/src/CloudedSeparateSave.cs
 Check: `node tools/selftest/savebarrier/run.ts && node tools/selftest/saveguard/run.ts && node tools/selftest/saveaudit/run.ts`

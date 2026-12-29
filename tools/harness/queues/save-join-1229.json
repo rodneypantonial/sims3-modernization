@@ -1,18 +1,22 @@
 {
- "note": "DRAFT, NOT RUN, pins not built (drafts/save-join-1229.BUILD.txt). Ordinary-play proof of bugfix/save-join-1228: Save over a save with .backup, Save As over an existing name, travel save and reload. First job is the smoke job.",
+ "note": "Ordinary-play proof of bugfix/save-join-1228 (docs/12394), EA 1.69: Save over a save with .backup, Save As over an existing name, travel save and reload. First job is the smoke job. Not run.",
+ "edition": "ea",
+ "auditWaive": {
+  "wait-progress": "save-join-saveas-sv: the dialog and load polls are bounded by maxS (<=600 s) and print no progress signal; a stall costs at most the step cap, then FAIL"
+ },
  "gateBranch": "bugfix/save-join-1228",
  "rewind": "off",
  "rewindReason": "each job starts from a fresh load or a new game",
  "stopQueueOnFail": true,
  "repin": false,
- "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
+ "agentPackage": "game-copy/ts3agent.package.save-join-1228-ea169",
  "jobs": [
   {
    "id": "save-join-overwrite-sv",
    "asi": "game-copy/ts3native.asi.save-join-1228-ea169",
    "iniBase": "game-copy/ts3native.ini.save-join-1228-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.save-join-1228-ea169",
-   "pinReason": "TO BUILD: head of bugfix/save-join-1228",
+   "pinReason": "bugfix/save-join-1228 build from 574171017",
    "releaseDefaults": true,
    "save": "Baseline-SV-Spring",
    "gameArgs": [
@@ -47,7 +51,7 @@
    "asi": "game-copy/ts3native.asi.save-join-1228-ea169",
    "iniBase": "game-copy/ts3native.ini.save-join-1228-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.save-join-1228-ea169",
-   "pinReason": "TO BUILD: head of bugfix/save-join-1228",
+   "pinReason": "bugfix/save-join-1228 build from 574171017",
    "releaseDefaults": true,
    "save": "menu",
    "gameArgs": [
@@ -65,7 +69,7 @@
    "scriptErrorsMax": 0,
    "logRequire": {
     "diag: ts3native [^ ]*savejoin1229 \\(built": 1,
-    "save keep: the replaced save renamed": 1
+    "save keep: the replaced save renamed [^\\r\\n]*Repro-JoinA-1229": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -77,7 +81,7 @@
    "asi": "game-copy/ts3native.asi.save-join-1228-ea169",
    "iniBase": "game-copy/ts3native.ini.save-join-1228-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.save-join-1228-ea169",
-   "pinReason": "TO BUILD: head of bugfix/save-join-1228",
+   "pinReason": "bugfix/save-join-1228 build from 574171017",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "gameArgs": [
@@ -134,14 +138,6 @@
     "diag: ts3native 0.36.376-pagecopy1228 (built x)"
    ]
   },
-  "save keep: the replaced save renamed": {
-   "match": [
-    "save keep: the replaced save renamed x.sims3 -> x.sims3.keep-1 (err 0)"
-   ],
-   "noMatch": [
-    "save keep: the replaced save NOT renamed x.sims3 -> y (err 5)"
-   ]
-  },
   "clouded: native fault": {
    "match": [
     "clouded: native fault 0xC0000005"
@@ -156,6 +152,15 @@
    ],
    "noMatch": [
     "clouded: no fault"
+   ]
+  },
+  "save keep: the replaced save renamed [^\\r\\n]*Repro-JoinA-1229": {
+   "match": [
+    "save keep: the replaced save renamed Repro-JoinA-1229.sims3 -> Repro-JoinA-1229.sims3.keep-1 (err 0)"
+   ],
+   "noMatch": [
+    "save keep: the replaced save renamed Repro-JoinB-1229.sims3 -> x (err 0)",
+    "save keep: the replaced save NOT renamed Repro-JoinA-1229.sims3 -> y (err 5)"
    ]
   }
  }
