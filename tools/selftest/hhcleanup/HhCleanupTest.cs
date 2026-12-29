@@ -7,7 +7,7 @@ using Ts3Fixes;
 class Sim { public Hh Home; }
 class Hh
 {
-    public string Name; public bool Special, Link = true, Played, Throws, Disposed;
+    public string Name; public bool Special, Link = true, Played, Throws, Disposed, ThrowMove;
     public List<Sim> M = new List<Sim>();
 }
 
@@ -21,7 +21,9 @@ class Town : IHhTown<Hh, Sim>
     public bool Played(Hh h) { return h.Played; }
     public Hh HomeOf(Sim s) { return s.Home; }
     public void SetHome(Sim s, Hh h) { s.Home = h; }
-    public void Move(Sim s, Hh from, Hh to) { from.M.Remove(s); if (!to.M.Contains(s)) to.M.Add(s); s.Home = to; }
+    public bool Known = true;
+    public bool PlayedKnown() { return Known; }
+    public void Move(Sim s, Hh from, Hh to) { if (from.ThrowMove) throw new Exception("m"); from.M.Remove(s); if (!to.M.Contains(s)) to.M.Add(s); s.Home = to; }
     public void Dispose(Hh h, Hh heir) { h.Disposed = true; }
     public void Note(Hh h, string what) { Log.Add(h.Name + ": " + what); }
     public void Error(Hh h, Exception e) { Log.Add(h.Name + ": error"); }
@@ -88,7 +90,7 @@ static class HhCleanupTest
             big = H("big", a, b, c); small = H("small", d); small.M.Add(a);
             all = order == 0 ? Run(null, big, small) : Run(null, small, big);
             Check(Once(all, a) && big.M.Contains(a) && a.Home == big && !small.Disposed && small.M.Count == 1 && Lost(all, a, b, c, d) == 0,
-                "shared Sim, unknown played: larger keeps it, unshared member stays, order " + order);
+                "shared Sim, neither played: larger keeps it, unshared member stays, order " + order);
             Hh one = H("one", a, b), two = H("two", c); two.M.Add(a); one.M.Add(d); one.M.Remove(d); two.M.Add(d); a.Home = two;
             all = order == 0 ? Run(null, one, two) : Run(null, two, one);
             Check(Once(all, a) && Lost(all, a, b, c, d) == 0, "shared Sim, no Sim lost, order " + order);
@@ -129,6 +131,61 @@ static class HhCleanupTest
         from = H("from", a); a.Home = H("gone");
         all = Run(null, from);
         Check(!from.Disposed && from.M.Contains(a) && a.Home == from, "home pointer outside the list: repointed, not moved");
+
+        // unknown played status (no set recorded): a shared Sim stays in both, nobody moves
+        for (int order = 0; order < 2; order++)
+        {
+            Hh big = H("big", a, b, c), small = H("small", d); small.M.Add(a);
+            Town u = new Town(); u.Known = false;
+            HhCleanupCore.Run(order == 0 ? new List<Hh> { big, small } : new List<Hh> { small, big }, null, u);
+            Check(big.M.Contains(a) && small.M.Contains(a) && u.Log.Count > 0, "unknown played: shared Sim stays in both and is logged, order " + order);
+        }
+        Hh mine = H("mine", a), far = H("far", c); a.Home = far; far.M.Add(a);
+        Town un = new Town(); un.Known = false;
+        a.Home = far;
+        HhCleanupCore.Run(new List<Hh> { mine, far }, null, un);
+        Check(mine.M.Contains(a), "unknown played: not moved out by the home pointer");
+        mine = H("mine", a); far = H("far", c); a.Home = far; un = new Town(); un.Known = false;
+        HhCleanupCore.Run(new List<Hh> { mine, far }, null, un);
+        Check(mine.M.Contains(a) && a.Home == mine, "unknown played: stale pointer repointed, Sim stays");
+        mine = H("played", a); mine.Played = true; far = H("far", c); a.Home = far;
+        Run(null, mine, far);
+        Check(mine.M.Contains(a) && a.Home == mine && !far.M.Contains(a), "played: stale pointer repointed, Sim not moved out");
+        Hh p1 = H("p1", a, b), p2 = H("p2", c); p2.M.Add(a); p1.Played = p2.Played = true;
+        Run(null, p1, p2);
+        Check(p1.M.Contains(a) && p2.M.Contains(a), "two played households: neither loses the Sim");
+
+        // the missing link is made before a repair that throws
+        Hh half = H("half", a, b); half.Link = false; half.ThrowMove = true; far = H("far", c); a.Home = far;
+        Run(null, half, far);
+        Check(half.Link && !half.Disposed && half.M.Count == 2, "throw after partial repair: link made, household kept");
+
+        // tourist household never keeps a shared Sim
+        for (int order = 0; order < 2; order++)
+        {
+            Hh norm2 = H("norm", a), tour2 = H("tourist", b, c, d); tour2.Special = true; tour2.Played = true; tour2.M.Add(a);
+            all = order == 0 ? Run(tour2, norm2, tour2) : Run(tour2, tour2, norm2);
+            Check(norm2.M.Contains(a) && !tour2.M.Contains(a) && a.Home == norm2 && tour2.Disposed, "tourist never wins, order " + order);
+            Hh threw = H("threw", a); threw.Throws = true; tour2 = H("tourist", c); tour2.Special = true; tour2.M.Add(a);
+            all = order == 0 ? Run(tour2, threw, tour2) : Run(tour2, tour2, threw);
+            Check(!tour2.Disposed, "tourist kept while the other owner cannot be read, order " + order);
+        }
+
+        // repairs are capped, disposals are not
+        List<Hh> many = new List<Hh>();
+        for (int i = 0; i < 50; i++) many.Add(H("dup", new Sim()));
+        foreach (Hh h in many) h.M.Add(h.M[0]);
+        for (int i = 0; i < 45; i++) many.Add(H("empty"));
+        Town cap = new Town();
+        HhCleanupCore.Run(many, null, cap);
+        Check(cap.Log.FindAll(delegate (string l) { return l.Contains("disposed"); }).Count == 45, "every disposal logged");
+        Check(cap.Log.Count == 85, "repair lines capped at 40: " + cap.Log.Count);
+
+        // a failed move-in puts the old owner back
+        string owner = "old"; bool threwOut = false;
+        try { HhCleanupCore.HandOver(delegate { owner = null; }, delegate { throw new Exception("in"); }, delegate { owner = "old"; }); }
+        catch (Exception) { threwOut = true; }
+        Check(owner == "old" && threwOut, "failed move-in: old owner restored, error passed on");
 
         Town t = new Town();
         HhCleanupCore.Run(new List<Hh> { H("dup", a, a), H("empty") }, null, t);
