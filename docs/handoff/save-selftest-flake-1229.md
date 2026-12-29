@@ -72,3 +72,20 @@ So the fix alone will likely not give 20 clean runs.
   (SaveBackupHook). No save lost. The logged error can be stale when `.backup` still exists (same `||`).
 - Left: merge the hang fix, loop until a flake is logged; fix the two test opens (allow sharing) and prove by loop; build
   and test the WIP product retry; selftest-all (not run).
+
+## Fourth pass (12-29): hang fix merged, unattended diag loop
+- Merged bugfix/native-save-review-1229 @885c25e085 (only PLAN.md conflicted).
+- First catch, in the build's own selftest run (runs/build/build.log): TestSaveSlim rename of ts3native-slim.tmp over
+  the ExportDB failed with error 5, Restart Manager saw no holder, the retry worked after 50 ms.
+- Loop: `C:/ts3wt/save-selftest-flake-1229-loop.cjs diag 25 3 0` (detached; 25 runs max, stops after 3 failed runs,
+  600 s cap, own TMP/TEMP). Results: C:/ts3wt/save-selftest-flake-1229-runs/diag/results.txt, full logs r<N>.log
+  beside it. The pre-merge results are in runs/diag-premerge. Do not build while it runs (it uses out/selftest.exe).
+- Reading results.txt: `run N code C Ss cpu P%`; code 0 passed, 3 = a rename failed once and a retry then worked,
+  SIGTERM = killed at 600 s (`last:` holds the last printed lines), other codes: see the assert / DIAG lines below it.
+  `DIAG <what> <path>: error E ... holders` names the holding processes; `DIAG retry after N ms: works` names the retry.
+  The read-only case 7 of TestSaveSlim prints DIAG lines with all retries failing in every run: noise.
+  The final line is `done diag: ...`.
+- Limit of the diagnostics: the wrapper ends the run (exit 3) on the first failed try of an armed rename, so the
+  product's own MoveHeld retry (saveslim.cpp) never gets a second try there. A code 3 does not show that the retry fails.
+- Started 15:51 PHT 12-29 (loop node pid 11180, wrapper 29080). Runs 0 and 1 passed (213 s, 140 s; CPU 83-85%).
+  Expected end about 16:55 PHT at 150 s per run; each hang adds up to 600 s.
