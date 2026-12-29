@@ -19,7 +19,7 @@ function cut(f: string, a: string, b: string): string {
 }
 const body = cut('CloudedBorn.cs', '        static int CbStarted(', '        static void CbRunChecks()')
   + '        static readonly Dictionary<ulong, int> sCslNoReader = new Dictionary<ulong, int>();\n'
-  + '        class CbCheck { public int LateLooks; }\n        static readonly Dictionary<ulong, CbCheck> sCbJudgeLate = new Dictionary<ulong, CbCheck>();\n        static void CbJudgeLateRun(CbCheck k, Lot lot) { }\n'   // rc1219 C2: the late judge itself is outside the gate block
+  + '        class CbCheck { public ulong Id; public int LateLooks; }\n        static readonly List<CbCheck> sCbChecks = new List<CbCheck>();\n        static readonly Dictionary<ulong, CbCheck> sCbJudgeLate = new Dictionary<ulong, CbCheck>();\n        static void CbJudgeLateRun(CbCheck k, Lot lot) { }\n'   // rc1219 C2: the late judge itself is outside the gate block
   + cut('CloudedBorn.cs', '        // ---- docs/370 sec. 233: the ensure gate', '        // ---- end of the ensure gate ----')
   + cut('CloudedSaveLoad.cs', '        static void CslStageEnsure(', '        static void CslStage()');
 const libs = ['CloudedCore.cs', 'CloudedSaveGuardCore.cs', 'UnloadDesimCore.cs', 'CloudedSpawnGateCore.cs', 'RecloudCore.cs', 'CloudedIdentityCore.cs'].map(f => join(SRC, f));
@@ -99,10 +99,12 @@ const mutants: [string, string, string][] = [
   ['pure: over 253 stored', 'noScript > 253', 'noScript > 999'],
   ['pure: old count kept under the new', '(ext & ~kExtEnsureMask) |', 'ext |'],
   ['pure: count stored without the +1', '(uint)(noScript + 1)', '(uint)noScript'],
-  ['a held lot gets a count at a save load', 'if (sCbEnsureHeld.ContainsKey(id)) return;', ''],
+  ['a held lot gets a count at a save load', 'else if (sCbEnsureHeld.ContainsKey(id)) return;', ''],
   ['deferred row: every object counted', 'if (CbEnsureNoScript(o)) ns++;\n                CloudedIc', 'ns++;\n                CloudedIc'],
   ['deferred row: no count staged', 'CloudedIc.DeferStage(6,', 'CloudedIc.DeferStage(1,'],
   ['a PagedExt throw skips the drop', 'catch (Exception x) { DiagLine("recloud: script-less count', 'catch (InvalidCastException x) { DiagLine("recloud: script-less count'],
+  ['pending check counted as judged', 'if (sCbChecks.Exists(c => c.Id == id)) {', 'if (false) {'],
+  ['pending check without a base stored as known', 'if (ns < 0) return; }', 'if (ns < 0) ns = 6; }'],
   ['re-cloud count not kept for this session', 'sCbEnsureBase[id] = n;   //', '//'],
   ['re-cloud row without its count', 'CloudedCore.EnsurePack(CloudedIc.Expect(Lo(id), Hi(id), 5), n)', 'CloudedIc.Expect(Lo(id), Hi(id), 5)'],
   ['pure: unbound is ready', '? kEnsureUnbound : kEnsureReady;', '? kEnsureReady : kEnsureReady;'],

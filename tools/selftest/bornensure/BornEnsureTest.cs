@@ -181,6 +181,12 @@ namespace Ts3Fixes
             Ok(CloudedIc.Writes == 1 && CloudedCore.EnsureRead(CloudedIc.Ext) == 5 && CbEnsure(new Lot { Id = 1 }, 1, "check") && a.Ensures == 1 && Log.Count == 0, "a deferred row's count from the loaded lot: ready");
             a = back(5); sCbEnsureHeld[1] = CloudedCore.kEnsureUnbound; CslStageEnsure(1); CbEnsureFromRow(1, CloudedIc.Ext);
             Ok(CloudedIc.Writes == 0 && CbEnsureBase(1, out via) == -1, "a held lot stays unknown in its deferred row");
+            // staged while the check still waits (a save that did not settle): 5 script-less and 1 lost script must not become the base
+            a = back(6); sCbChecks.Add(new CbCheck { Id = 1 }); CslStageEnsure(1);
+            Ok(CloudedIc.Writes == 0, "a pending check with no base: the deferred row stays unknown");
+            a = back(6); sCbChecks.Add(new CbCheck { Id = 1 }); CbEnsureFromRow(1, CloudedCore.EnsurePack(0, 5)); CslStageEnsure(1);
+            Ok(CloudedIc.Writes == 1 && CloudedCore.EnsureRead(CloudedIc.Ext) == 5, "a pending check: the deferred row keeps the base it judges against");
+            sCbChecks.Clear();
             // a re-cloud page-out whose PagedExt throws: the caller goes on to the drop, so no row stays beside a loaded lot
             a = back(5); CloudedIc.Throws = true; bool threw = false;
             try { CbEnsureStore(1, 5); } catch (Exception) { threw = true; }

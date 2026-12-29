@@ -546,13 +546,17 @@ namespace Ts3Fixes
         }
 
         // the script-less count the ensure gate compares at this lot's page-in, by the gate's own rule; a held lot stays unknown
+        // a lot whose check still waits (a save that did not settle) is not judged: a lost script would be counted as normal, so its
+        // row keeps the base the check judges against, else stays unknown
         static void CslStageEnsure(ulong id)
         {
             try
             {
-                if (sCbEnsureHeld.ContainsKey(id)) return;
                 int n, ns = 0;
-                foreach (ulong o in CbLotIds(id, out n)) if (CbEnsureNoScript(o)) ns++;
+                string via;
+                if (sCbChecks.Exists(c => c.Id == id)) { ns = CbEnsureBase(id, out via); if (ns < 0) return; }
+                else if (sCbEnsureHeld.ContainsKey(id)) return;
+                else foreach (ulong o in CbLotIds(id, out n)) if (CbEnsureNoScript(o)) ns++;
                 CloudedIc.DeferStage(6, Lo(id), Hi(id), CloudedCore.EnsurePack(0u, ns), 0, 0);
             }
             catch (Exception x) { ShortcutLog("cloudedsaveload: script-less count lot 0x" + id.ToString("X16") + " threw " + x.GetType().Name + " (unknown)"); }

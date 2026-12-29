@@ -1165,7 +1165,6 @@ namespace Ts3Fixes
             return null; // objects outside the vector are kept live by the page set, never a reason to refuse
         }
 
-        // mutant: ["ensure base not recorded at the page-out","            sCbEnsureBase[id] = rcEnsure;   // the row","            // sCbEnsureBase[id] = rcEnsure;   // the row"]
         // docs/376 §11.10: the vector's native-only objects (no proxy, not even pre-init), each logged once per op with its product
         // key (names CC / store / EA content); EA's writer pages them, the drop removes them by id (RcOut)
         static List<ulong> RcNativeOnly(ulong lot, List<ulong> vector)
