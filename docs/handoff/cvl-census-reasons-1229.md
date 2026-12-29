@@ -9,6 +9,7 @@
 - Tested: native build and selftest, savecomplete, householdexempt, recloudtrigger, census-sync-routes and lot-census self-checks, test-audit `--at start`, queue dry run.
 
 ## Left
-- selftest-all stamp (not run: both heavy slots were taken), then `node tools/harness/gate-check.ts --branch bugfix/cvl-census-1229`.
+- selftest-all stamp (not run: both heavy slots were taken).
+- gate-check on 56820597bb: rc=1, no result rows, only git merge-base warnings and slow dry-run lines (probe-out/gate.json), last warning group includes `fatal: master...dev/records/mutation: no merge base` (link to the exit not checked). Rerun `node tools/harness/gate-check.ts --branch bugfix/cvl-census-1229` and read its rows before starting.
 - Start (from C:/ts3wt/cvl-census-1229): `node tools/harness/chain.ts start cvl-census-r4-1229 --stop-on-fail C:/ts3wt/cvl-census-1229:tools/harness/queues/clouded-census-rerun4-1229.json`.
 - The two untracked docs/data/results/*rerun2/3*.md stay.
