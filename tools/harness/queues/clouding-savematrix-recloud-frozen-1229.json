@@ -33,7 +33,9 @@
     "^ts3native 0[.]36[.]376-followfold1224b ": 1
    },
    "logForbid": {
-    "^FAIL\\b": 0
+    "^FAIL\\b": 0,
+    "^ts3fixes: (desimsave|directsave): .* refused [1-9]": 0,
+    "^ts3fixes: .*(save refused|save-guard: refused once)": 0
    },
    "run": {
     "matrix": [
@@ -72,7 +74,9 @@
     "^ts3native 0[.]36[.]376-followfold1224b ": 1
    },
    "logForbid": {
-    "^FAIL\\b": 0
+    "^FAIL\\b": 0,
+    "^ts3fixes: (desimsave|directsave): .* refused [1-9]": 0,
+    "^ts3fixes: .*(save refused|save-guard: refused once)": 0
    },
    "run": {
     "matrix": [
@@ -84,7 +88,15 @@
   }
  ],
  "regexCases": {
-  "^ts3fixes: desimsave: held [1-9][0-9]* made [1-9][0-9]* refused 0 simless-by-us 0 kind=save ": {"match":["ts3fixes: desimsave: held 1 made 1 refused 0 simless-by-us 0 kind=save placeholders-left=0 not-ours scope=0"],"noMatch":["ts3fixes: desimsave: held 0 made 0 refused 0 simless-by-us 0 kind=save placeholders-left=0","ts3fixes: desimsave: held 2 made 1 refused 1 simless-by-us 0 kind=save placeholders-left=0"]},
+  "^ts3fixes: desimsave: held [1-9][0-9]* made [1-9][0-9]* refused 0 simless-by-us 0 kind=save ": {
+   "match": [
+    "ts3fixes: desimsave: held 1 made 1 refused 0 simless-by-us 0 kind=save placeholders-left=0 not-ours scope=0"
+   ],
+   "noMatch": [
+    "ts3fixes: desimsave: held 0 made 0 refused 0 simless-by-us 0 kind=save placeholders-left=0",
+    "ts3fixes: desimsave: held 2 made 1 refused 1 simless-by-us 0 kind=save placeholders-left=0"
+   ]
+  },
   "recloud save keep lot=0x[0-9A-F]{16} ": {
    "match": [
     "ts3fixes: recloud save keep lot=0x6C11001BA64BDAF0 state=1 same=1"
@@ -117,6 +129,26 @@
    "noMatch": [
     "FAILED to open x",
     "SKIP uaf check: x"
+   ]
+  },
+  "^ts3fixes: (desimsave|directsave): .* refused [1-9]": {
+   "match": [
+    "ts3fixes: desimsave: held 2 made 1 refused 1 simless-by-us 0 kind=save placeholders-left=0",
+    "ts3fixes: directsave: held 1 direct 0 fallback 0 refused 1 ms 1.0"
+   ],
+   "noMatch": [
+    "ts3fixes: desimsave: held 1 made 1 refused 0 simless-by-us 0 kind=save placeholders-left=0",
+    "ts3fixes: cloudedsaveload: mark source=save lots=0 vacant=0 refused 2 x"
+   ]
+  },
+  "^ts3fixes: .*(save refused|save-guard: refused once)": {
+   "match": [
+    "ts3fixes: bornurn: save refused, not attached 1 parked urns",
+    "ts3fixes: save-guard: refused once, no full copy could be armed kind=save"
+   ],
+   "noMatch": [
+    "ts3fixes: save-guard: kind=travel (travel or town move: not refused)",
+    "ts3fixes: save-guard: this save is written without its full copy, with a warning, not refused (kind=save)"
    ]
   }
  }
