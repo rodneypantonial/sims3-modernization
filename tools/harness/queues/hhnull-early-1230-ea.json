@@ -1,5 +1,5 @@
 {
-  "note": "hhnull-early-1230: null member entries are removed at ObjectGroupsPostLoad, before NRaas's world-loaded handlers. Smoke, then the recorded null-member save reloaded WITH NRaas (errortrap + overwatch), script errors 0. The old build failed this arm in hhcleanup-keep rerun2 (4 NRaas NREs), so no old-build job. Fixes package not built yet. NOT RUN.",
+  "note": "hhnull-early-1230: null member entries are removed at ObjectGroupsPostLoad, before NRaas's world-loaded handlers. Smoke, then the recorded null-member save reloaded WITH NRaas (errortrap + overwatch), script errors 0. The old build failed this arm in hhcleanup-keep rerun2 (4 NRaas NREs), so no old-build job. NOT RUN.",
   "independentJobs": false,
   "gateBranch": "bugfix/hhnull-early-1230",
   "agentPackage": "game-copy/ts3agent.package.hhcleanup-keep2-1229-ea169",

@@ -193,3 +193,14 @@ Design (`mods/ts3fixes/src/HhCleanupCore.cs`): a household with Sims is never di
 - `Household.Members` or `Simulator.AddObject` may not work this early in the load [inferred]; the household then logs "kept, error" and is not disposed.
 - A later step of `Lot.MoveIn` throwing after the lot changed owner: the undo moves the old owner back in; if that fails too, the old household is kept, possibly without its lot [inferred].
 - Player sees more households than before in a damaged save. Accepted: nothing is lost.
+
+### Null entries removed at post-load (2026-12-30, `bugfix/hhnull-early-1230`, built, NOT RUN in game)
+
+`HhCleanupCore.DropNulls` runs from `LoadSaveManager.ObjectGroupsPostLoad`, ahead of the `World.OnWorldLoadFinished` handlers in which NRaas walks the household members (a null entry gave 4 NRaas NREs, run `hhcleanup-keep-ea-rerun2-1229`). Null entries only, all households, nothing moved or disposed; switch `hhcleanupdup` (default ON). Log: `removed null member entries (n, at post-load)`. Queue: `tools/harness/queues/hhnull-early-1230-ea.json`.
+
+Static review: one pass over the household list; a household that throws is kept and counted [2967]; the handler swallows everything; the full cleanup is unchanged and still removes nulls if post-load saw none.
+
+Pre-mortem:
+- Post-load is raised before the household list is filled [inferred]: no log line in the job, the NRaas errors stay.
+- Raised again on a later partial load: a second pass finds nothing.
+- Another mod adds a null after post-load: the full cleanup still removes it, after that mod.
