@@ -33,3 +33,19 @@ Branch bugfix/save-lock-retry-1229. No registry, PLAN or gate yet.
 
 Build helpers: C:\ts3wt\save-lock-retry-1229-build.ps1 <cmd> <out>, -run.ps1 <exe>; logs in save-lock-retry-1229-out\.
 No runs of mine are alive.
+
+## Alienware read of ad863f78d (claims NOT checked here; all OPEN, no tests)
+Their reading: the main case and the same-clock case are covered. Close before merge, check each claim first, each with
+a test that fails without the fix. Line numbers are theirs.
+1. Older save loaded while newer lists exist: ClUse (~483) takes an earlier list only if it is the newest. After a save
+   under -3 (no list of its own) its load can get -2, not owed, and the next save writes 0 lots. Fix idea: a sidecar
+   marker under the new save's clock naming the owed list. Test with a newer list present.
+2. Damaged list or failed allocation in the read: -2, then a 0-lot list. Never write a 0-lot list after ANY failed open.
+   bda9b36cc: damaged returns -4 with a copy, but saves still write. Allocation failure: not looked at.
+3. No second read in the session: lots stay empty until the next load after a 1 s lock. Read again shortly after the
+   load and before the first save (off the main thread or per tick), then page the lots in.
+4. Player builds on such an empty lot: a later page-in may put the old page beside the new objects [inferred]. The
+   notice says not to build there; the page-in keeps both sources and never overwrites the player's work.
+5. List readable again at the page scan: a same-clock save deletes page and copy in that same save (~3198, ~998-1010),
+   not at quit. If still held, g_clKeepAll only lasts for the process: a LATER session's save can delete the page. The
+   prune test must cover a later session (probably needs a .keep mark on disk, not the flag).
