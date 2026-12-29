@@ -2941,6 +2941,22 @@
       {
         "cmd": "set_speed",
         "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "go_at",
+        "args": {
+          "near": "home",
+          "forward": 30,
+          "exact": true
+        },
+        "waitS": 10,
+        "note": "force one walk route before the pause: the [RouteAsync] self check voids a job with 0 async route jobs"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
           "speed": "pause"
         }
       },
@@ -2967,6 +2983,22 @@
       {
         "cmd": "set_speed",
         "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "go_at",
+        "args": {
+          "near": "home",
+          "forward": 30,
+          "exact": true
+        },
+        "waitS": 10,
+        "note": "force one walk route before the pause: the [RouteAsync] self check voids a job with 0 async route jobs"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
           "speed": "pause"
         }
       }
@@ -2987,6 +3019,22 @@
     "fix": "ts3fixes hhcleanupdup keeps every household with Sims (docs/handoff/hhcleanup-keep-1229.md)",
     "save": "Baseline-SV",
     "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "go_at",
+        "args": {
+          "near": "home",
+          "forward": 30,
+          "exact": true
+        },
+        "waitS": 10,
+        "note": "force one walk route before the pause: the [RouteAsync] self check voids a job with 0 async route jobs"
+      },
       {
         "cmd": "set_speed",
         "args": {
@@ -3108,6 +3156,22 @@
     "fix": "ts3fixes hhcleanupdup keeps every household with Sims (docs/handoff/hhcleanup-keep-1229.md)",
     "save": "Baseline-SV",
     "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "go_at",
+        "args": {
+          "near": "home",
+          "forward": 30,
+          "exact": true
+        },
+        "waitS": 10,
+        "note": "force one walk route before the pause: the [RouteAsync] self check voids a job with 0 async route jobs"
+      },
       {
         "cmd": "set_speed",
         "args": {
