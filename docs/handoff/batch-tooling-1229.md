@@ -1,21 +1,19 @@
 # Handoff: land merge/batch-tooling-1229 (stopped at the context limit, 2026-12-29)
 
-State: NOT landed. Worktree C:/ts3wt/merge-batch-1229. master and dev/master 1168df4853 untouched.
+State: NOT landed, gate-ready. Worktree C:/ts3wt/merge-batch-1229. Do not land before the orchestrator has the report.
 
 ## Done
-- Merged question-batch, report-batch, resume-recheck-1229, main-ledger-edits-1229 (ce7702b391, all rows).
-- 162 `commit` values kept: each is the branch tip, the convention of `propagate.ts add` and `fix-pending`; 157 tips carry the row in their own ledger, the other 5 checked against the branch log.
-- fix-ledger row 475 marked dead (duplicate of dead row 317; the fix is 02a6a334a8 on master).
-- docs/12396 (reserved doc-12396; 1059 is taken on other branches), index, PLAN line.
-- ts3-rule-reviewer on 0a5730e4a6: FAIL for a merge without the trailer (fixed) and no doc reservation (fixed).
-- report.ts: 3 `// mutant:` lines.
+- Merged question-batch, report-batch, resume-recheck-1229, main-ledger-edits-1229, and 96556e779a (registry.ts scans one checkout at a time).
+- Carried the main checkout doc-12396 reservation row (doc-12392 stays with handover, four-on is 12394).
+- registry.ts --self-check passes with TEMP inside and outside the checkout.
+- Mutants, 0 survived: drive.ts, chain-resume.ts, chain.ts, propagate.ts, report.ts, selftest-all.ts.
+- Fixed: tools/report.ts had no class in selftest-pure.txt, and two spawns without windowsHide.
+- selftest-all --full: 859 PASS, 0 FAIL, 0 SKIP.
+- `registry.ts check --worktrees`: 5 problems, none from this batch. fixes-9657/9658 overlap and ts3fixes 9688-9690, 9691-9693, 9694-9696 are on master; the "slots used in source but in no doc row and no reservation" list comes from other worktrees.
 
 ## Left
-1. Gate rows still FAIL: selftest, mutation, review, pushed. docs, build+queues, household, test-audit, side passed.
-2. Mutation records for drive.ts, chain-resume.ts, chain.ts, propagate.ts, report.ts, selftest-all.ts: `TS3_SELFTEST_FULL=1 node tools/harness/gate-check.ts --run-mutants <file>` in the worktree. drive.ts needs `--check "node <script>"` that must not start the live driver: drivecheck-1229.mjs in the user temp folder (runs only the folder-guard line of drive.ts on an existing folder).
-3. selftest-all, incremental, only when no other one runs (two ran at handoff time: `--self-check`, and C:/ts3wt/recloud-frozen-timeout `--carry`).
-4. ts3-rule-reviewer on the final head, push the branch and `refs/notes/gates`, gate-check.
-5. On PASS: fast-forward master, push dev. Main checkout: compare its fix-ledger.jsonl, registry-reservations.json, registry.md with ce7702b391 first and carry newer rows over (it already has newer reservation rows: doc-12396 reserve and release). No reset, no stash.
+1. ts3-rule-reviewer on the final head, push with `refs/notes/gates`, gate-check (only with no other gate or game chain running).
+2. On PASS: fast-forward master, push dev. Main checkout: compare fix-ledger.jsonl, registry-reservations.json, registry.md with the branch first and carry newer rows over. No reset, no stash.
 
 ## Found, not fixed
 `node tools/harness/propagate.ts status` throws `Cannot read properties of undefined (reading 'split')`: ledger rows without `scope` (about 120, also on master) reach `inScope`. One-line guard in `scopeTokens`.
