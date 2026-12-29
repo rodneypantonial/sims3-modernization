@@ -1,5 +1,5 @@
 {
-  "note": "rerun5: forced setup. townie = Gunther Goth, child = Mortimer Goth; \"visitorclear make\" cuts the second pass to their home, desim-return makes the body, then the product path runs. fixesPackage 1229b of cvl-townie-lost. Child: two arms (old return-window rule must lose the body, new rule keeps it); NRaas Overwatch proves itself by its refused / allowed line.",
+  "note": "rerun5: forced setup. townie = Gunther Goth, child = Mortimer Goth; \"visitorclear make\" cuts the second pass to their home, desim-return makes the body, then the product path runs. fixesPackage 1229c of cvl-townie-lost (new rule: only Overwatch may rebuild a Sim with a body; ErrorTrap refused, not tested in game). Child: two arms (old return-window rule must lose the body, new rule keeps it); NRaas Overwatch proves itself by its refused / allowed line.",
   "gateBranch": "bugfix/cvl-townie-lost-1229",
   "rewind": "off",
   "rewindReason": "each job starts a new game",
@@ -162,9 +162,9 @@
         "visitorclear body: gone"
       ]
     },
-    "^ts3fixes: clouded-desim: recover-return-allowed sim=Mortimer Goth by=NRaasOverwatch has-sim=1$": {
+    "^ts3fixes: clouded-desim: recover-allowed-return sim=Mortimer Goth by=NRaasOverwatch has-sim=1 n=": {
       "match": [
-        "ts3fixes: clouded-desim: recover-return-allowed sim=Mortimer Goth by=NRaasOverwatch has-sim=1"
+        "ts3fixes: clouded-desim: recover-allowed-return sim=Mortimer Goth by=NRaasOverwatch has-sim=1 n=1"
       ],
       "noMatch": [
         "ts3fixes: clouded-desim: recover-refused-return sim=Mortimer Goth by=NRaasOverwatch has-sim=1 n=1"
@@ -193,7 +193,7 @@
       "note": "FORCED: the harness makes the state (Gunther Goth) and teleports him; PASS is no evidence of natural clearing. CORRECTNESS: put on a far lot, the lot clouds, both lots return, check OK",
       "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229b",
       "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229b",
-      "fixesPackage": "game-copy/ts3fixes.package.cvl-townie-lost-1229b",
+      "fixesPackage": "game-copy/ts3fixes.package.cvl-townie-lost-1229c",
       "releaseDefaults": true,
       "noiseCheck": false,
       "rewind": false,
@@ -239,7 +239,7 @@
       "note": "CONTROL, old return-window rule: PASS = made, Overwatch refused with a body, body gone. A body that stays disproves the cause.",
       "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229b",
       "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229b",
-      "fixesPackage": "game-copy/ts3fixes.package.cvl-townie-lost-1229b",
+      "fixesPackage": "game-copy/ts3fixes.package.cvl-townie-lost-1229c",
       "releaseDefaults": true,
       "noiseCheck": false,
       "rewind": false,
@@ -279,7 +279,7 @@
       "note": "FORCED: the harness makes the state (Mortimer Goth) and teleports him; PASS is no evidence of natural clearing. CORRECTNESS: put on a far lot, the lot clouds, both lots return, check OK",
       "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229b",
       "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229b",
-      "fixesPackage": "game-copy/ts3fixes.package.cvl-townie-lost-1229b",
+      "fixesPackage": "game-copy/ts3fixes.package.cvl-townie-lost-1229c",
       "releaseDefaults": true,
       "noiseCheck": false,
       "rewind": false,
@@ -311,7 +311,7 @@
         "^ts3fixes: visitorclear make: ready sim=Mortimer Goth$": 1,
         "^ts3fixes: visitorclear hold: taken ": 1,
         "^ts3fixes: visitorclear watch: start sim=Mortimer Goth id=[0-9]+ marked=True$": 1,
-        "^ts3fixes: clouded-desim: recover-return-allowed sim=Mortimer Goth by=NRaasOverwatch has-sim=1$": 1
+        "^ts3fixes: clouded-desim: recover-allowed-return sim=Mortimer Goth by=NRaasOverwatch has-sim=1 n=": 1
       },
       "logForbid": {
         "clouded: native fault": 0,

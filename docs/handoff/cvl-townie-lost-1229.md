@@ -73,3 +73,10 @@ Second review (FAIL at 5f5772d2de).
 - MINOR: branch of child-body-force-1229.md named above.
 - The comment edit in UnloadDesimCore.cs after build commit ab47291220 needs no new package pin: comment lines only, and a package is identified by sha256 and tuning digest; srcDigest is provenance (tools/builds.ts).
 - Owed: selftest-all on the new head, lane gate, review, rerun5.
+
+## Return window takes the release rule, 2026-12-30 (supersedes "refuses only while the Sim has no body")
+- Now (f605f54c0b, rule of 0386f60a0 on dev/merge/clouding-final-1229): in the window only NRaas Overwatch is allowed for a Sim with a body. ErrorTrap, and a Sim with no body, are refused. Household, selected and unknown scope: unchanged (never refused).
+- Reason: a queued ErrorTrap task once reset a returned Sim (Lala Angelista); ab4729122 allowed any asker with a body and reopened that. Agreed with the Lenovo so that rerun5 tests what ships. The "Trade" line under "Lost body: design facts" no longer applies.
+- ErrorTrap is NOT tested in the game: no arm makes it ask. Selftest only.
+- Log line renamed to theirs: `recover-allowed-return ... has-sim=1 n=N`. Old comparison rule stays on `visitorclear oldwindow` (Overwatch refused with a body).
+- Build `ts3fixes.package.cvl-townie-lost-1229c` (sha256 ee37183837a9), rerun5 pinned on it, dry run exit 0 (2 WARN "not checkable" on the recover-line requires). Not run. No gate: review first.
