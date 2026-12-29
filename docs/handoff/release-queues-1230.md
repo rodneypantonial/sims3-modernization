@@ -21,9 +21,9 @@ For the final set, per queue file:
 Not tried: check the dry-run output lists asi, fixes and agent for every job.
 
 ## Before running
-- Group 1: merge `bugfix/matrix-lot-compare-1230` first (lot compare, page-in handling in `save-matrix.ts`; it conflicts-checks against the cherry-pick of 7208077b61 here, untested).
-- Group 1 requires `save-report: ... carried=[1-9]` and `clouded-ids: walk`. A re-clouded lot is a page row; if it never counts in `carried`, the job FAILs (not hollow-PASSes). The regex sample line is made up, not copied from a log.
-- Group 1: `--recloud-first` tries household homes before community lots and stops after 5 refusals. Not changed; a former run was refused on a household lot.
+- Group 1: harness fixes of `matrix-lot-compare-1230` are taken (e03710b6a6); `--recloud-first` now asks lots without a household first. No merge needed.
+- Group 1 `carried` answer: it counts save-load deferred lots that the barrier carries unpaged (`sCarry`, `CloudedCarry.cs:170-195`). Carry needs native `[Clouded] CarrySaveArmed=1` (`clouded.cpp:5145-5148`); the shipped ini has 0, so with shipped defaults NO lot stays out during a save [verified in source, not in game]: deferred lots page in (`CloudedSaveLoad.cs:531-547`), the rest via save-complete (`CloudedSaveBarrier.cs:780-782`). The queue now proves the page-in path and requires `carried=0 ... r=0`. PLAN.md already lists CarrySaveArmed under "Clouding switched off, to fix".
+- Group 1 jobs now set `Clouded.SaveLoad=1` and `CarrySave=1` (shipped ini values; the iniBase has neither, so native read 0). OPEN: the iniBase `[Clouded]` section (Born=0, RecordSkip=0, KeepScriptState=0) is not the shipped one; other release queues use it too. Compare with `native/ts3native/ts3native.ini` [Clouded] before running.
 - Group 3: the re-cloud slot wait (180 s, hollow before) was NOT lengthened; do that in the repros before running.
 - Resort staff: can run now (asi/fixes/agent exist, dry run exit 0) if `CloudedResortStaff.cs` is unchanged in the final build.
 - savefail-safespot-release-ea: known issue, deliberately not a release job. No SV/IP matrix queue.
@@ -41,3 +41,8 @@ Job shape: recloud a lot with an NPC urn; `urnsref`; urnbreak; save under a new 
 
 ## Scratch
 `C:\ts3wt\release-queues-1230-gen.js` and `-audit-*.log`, `-dry-*.log` (outside the repo).
+
+## Not done in the second session (context cap)
+- Group 3 re-cloud slot wait (180 s) not lengthened; needs a progress guard.
+- Missing-grave job not written; the source question (can a shipped player path reach it, which Sims) is not answered beyond the findings above: `kCloudedUrnTripDestroy` on destroys the unattached urn with no copy.
+- Final test-audit, dry runs and gate docs rows for groups 2-5 not redone; no PLAN.md, fix-ledger or docs rows added.

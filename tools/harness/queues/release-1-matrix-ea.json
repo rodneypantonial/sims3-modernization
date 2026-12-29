@@ -1,5 +1,5 @@
 {
- "note": "Release group 1: Bridgeport save matrix with lot compare. MERGE bugfix/matrix-lot-compare-1230 first (save-matrix.ts, save-hash.ts).",
+ "note": "Release group 1: Bridgeport save matrix with lot compare (harness fixes of matrix-lot-compare-1230 are in this branch).",
  "gateBranch": "feature/release-queues-1230",
  "edition": "ea",
  "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
@@ -9,7 +9,7 @@
  "jobs": [
   {
    "id": "release-matrix-bp-smoke-ea",
-   "note": "[est 10 min] case reload only: save off and on, load each, compare the clouded lot.",
+   "note": "[est 10 min] case reload only: save off and on, load each, compare the clouded lot. Shipped CarrySaveArmed=0: no lot stays out during a save, so this proves the page-in path (carried=0, page-in lines, objects equal after reload in the reload case).",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
@@ -23,7 +23,9 @@
    "rewind": false,
    "ini": {
     "Clouded.Born": 1,
-    "UserDiag.LinesPerPrefix": 8000
+    "UserDiag.LinesPerPrefix": 8000,
+    "Clouded.SaveLoad": 1,
+    "Clouded.CarrySave": 1
    },
    "saveMatrix": {
     "fixes": "shipped"
@@ -34,7 +36,7 @@
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^ts3fixes: clouded-ids: walk lot=0x[0-9A-F]{16} steps=": 1,
-    "save-report: kind=\\S+ carried=[1-9][0-9]* ": 1
+    "save-report: kind=\\S+ carried=0 pagedin=[0-9]+ sims=[0-9]+>[0-9]+ r=0": 2
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -55,7 +57,7 @@
   },
   {
    "id": "release-matrix-bp-trip-ea",
-   "note": "[est 25 min] control and identical, then the full trip: travel save, save away, travel home, save at home.",
+   "note": "[est 25 min] control and identical, then the full trip: travel save, save away, travel home, save at home. Shipped CarrySaveArmed=0: no lot stays out during a save, so this proves the page-in path (carried=0, page-in lines, objects equal after reload in the reload case).",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
@@ -69,7 +71,9 @@
    "rewind": false,
    "ini": {
     "Clouded.Born": 1,
-    "UserDiag.LinesPerPrefix": 8000
+    "UserDiag.LinesPerPrefix": 8000,
+    "Clouded.SaveLoad": 1,
+    "Clouded.CarrySave": 1
    },
    "saveMatrix": {
     "fixes": "shipped"
@@ -80,7 +84,7 @@
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^ts3fixes: clouded-ids: walk lot=0x[0-9A-F]{16} steps=": 1,
-    "save-report: kind=\\S+ carried=[1-9][0-9]* ": 1
+    "save-report: kind=\\S+ carried=0 pagedin=[0-9]+ sims=[0-9]+>[0-9]+ r=0": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -182,12 +186,13 @@
     "ts3fixes: clouded-ids: first lot=0x7D6F0014C9E07310 when=pagein"
    ]
   },
-  "save-report: kind=\\S+ carried=[1-9][0-9]* ": {
+  "save-report: kind=\\S+ carried=0 pagedin=[0-9]+ sims=[0-9]+>[0-9]+ r=0": {
    "match": [
-    "ts3fixes: save-report: kind=save carried=1 pagedin=1 sims=40>40 r=0"
+    "ts3fixes: save-report: kind=save carried=0 pagedin=0 sims=40>40 r=0"
    ],
    "noMatch": [
-    "ts3fixes: save-report: kind=save carried=0 pagedin=0 sims=40>40 r=0"
+    "ts3fixes: save-report: kind=save carried=1 pagedin=1 sims=40>40 r=0",
+    "ts3fixes: save-report: kind=save carried=0 pagedin=0 sims=40>40 r=11"
    ]
   }
  }
