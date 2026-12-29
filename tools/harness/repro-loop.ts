@@ -503,7 +503,13 @@ export const MENU_LOCKED = /close the open dialog first/;
 export async function untilUnlocked(call: () => Promise<any>, r0: any,
   io: { sleep: (ms: number) => Promise<unknown>; now: () => number; log: (l: string) => void; dialog: () => Promise<string> },
   re = LOCKED, what = 'set_speed: game speed') {
-  const again = (x: any) => !x?.ok && (re.test(String(x?.error)) || (re === LOCKED && String(x?.error).startsWith("no reply to 'set_speed'")));
+  let missed = false; // after a missed reply, "still pending" is that first request still unanswered
+  const again = (x: any) => {
+    if (x?.ok) return false;
+    const e = String(x?.error), mute = re === LOCKED && e.startsWith("no reply to 'set_speed'");
+    missed ||= mute;
+    return mute || re.test(e) || (missed && e.includes('previous request still pending'));
+  };
   if (!again(r0)) return r0;
   const t0 = io.now();
   let r = r0, misses = 0, next = t0 + 30000;
@@ -623,7 +629,12 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.deepEqual([r.ok, t], [false, 60000]); assert.match(r.error, /^no reply to 'set_speed'.*after 60 s/);
     t = 0; lines.length = 0;
     assert.equal(await untilUnlocked(async () => other, mute, lio), other);
-    assert.deepEqual([t, lines.length], [5000, 1]); }
+    assert.deepEqual([t, lines.length], [5000, 1]);
+    const pend = { ok: false, error: 'RPCException: Error: previous request still pending' };
+    let k = 0; t = 0;
+    r = await untilUnlocked(async () => ++k >= 2 ? { ok: true } : pend, mute, lio);
+    assert.deepEqual([r.ok, t], [true, 10000]);
+    assert.equal(await untilUnlocked(async () => ({ ok: true }), pend, lio), pend); }
   // untilMenuSettled: shutting down twice then ready; never ready -> FAIL at maxS; old agent (error) -> go on
   { let t = 0, k = 0; const lines: string[] = [];
     const mio = { sleep: async (ms: number) => { t += ms; }, now: () => t, log: (l: string) => lines.push(l) };
