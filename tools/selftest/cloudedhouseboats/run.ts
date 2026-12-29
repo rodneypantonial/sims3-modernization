@@ -28,7 +28,7 @@ const need: [string, string, string][] = [
   [born, 'if (hbU > 0) return HbPageUnit(id, hbU, why);', 'CbPageIn pages a unit whole'],
   [born, 'HbSplitCheck();', 'split check in live mode'],
   [born, 'if (hbUnit > 0) { HbDefer(hbUnit, lot, st, rowFlags, rowExt); continue; }', 'unit members deferred, not marked alone'],
-  [glue, 'CloudedIc.MarkExt(Lo(id), Hi(id), CloudedCore.EnsurePack(r.Ext | CloudedHouseboatsCore.UnitBits(r.Unit), r.St.NoScript.Count));', 'unit number in the ext word (docs/370 §55)'],
+  [glue, 'CloudedIc.MarkExt(Lo(id), Hi(id), CloudedCore.EnsurePack(r.Ext | CloudedHouseboatsCore.UnitBits(r.Unit), r.St.Gate));', 'unit number in the ext word (docs/370 §55)'],
   [glue, 'UnitOf(CloudedIc.Expect(Lo(id), Hi(id), 5))', 'born unit read from the ext word'],
   [born, 'added += HbMarkUnits(markSp);', 'units marked before the mark closes'],
   [glue, 'FpMark(r.Lot, id, markSp);', 'unit rows get the identity basis (docs/370 §145.7)'],
