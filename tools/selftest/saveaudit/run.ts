@@ -629,13 +629,12 @@ static class T {
   static bool sSgNoRun; static Dictionary<string, bool> sSgNoCopy = new Dictionary<string, bool>(); static bool SgStrictNative() { return true; } static void SgDisarm() {} static void SgCopyLoaded(string k) {}
   static bool CbLive() { return true; } static string SgTripSave() { return "a.sims3"; } static void SgThrew(int a, string b, Exception x) {} static void SgNotice(string s) {} static string said = ""; static void SgSay(string s) { said += s; } static Dictionary<ulong, bool> sSgCopyTold = new Dictionary<ulong, bool>(); static void ShortcutLog(string s) {} static void DiagLine(string s) {} static int[] PatchCounters() { return new int[10000]; }
   static string order = ""; static void BuDestroyAtWrite() { order += "D"; } static void SgUnsureCopy(bool travel) { }
-  static int SgUrnOp(int op) { return 0; } static Dictionary<string, bool> sSgBackupKept = new Dictionary<string, bool>(), sSgUrnTold = new Dictionary<string, bool>(), sSgUrnOut = new Dictionary<string, bool>(); static Dictionary<string, List<ulong>> sSgUrnPending = new Dictionary<string, List<ulong>>();
-  static void SgUrnGone(string name, List<ulong> ids, bool urnOnly) { foreach (ulong id in ids) sSgUrnOut[name + id] = true; }
-  static bool SgUrnKept(string name, List<ulong> ids) { return ids.Count > 0 && ids.TrueForAll(o => sSgBackupKept.ContainsKey(name + o)); }
+  static Dictionary<string, bool> sSgUrnTold = new Dictionary<string, bool>(); static void SgUrnMiss(List<ulong> ids) { } static int SgUrnOp(int op, string file, int how, int urns) { return urns > 0 && op == 34 && how != 2 ? CloudedIc.Res : 0; }
+  ${method(fix('CloudedSaveGuard.cs'), 'static int SgUrnState(')}
   ${method(fix('CloudedSaveGuard.cs'), 'static void SgSayUrn(')}
   ${body}
   static string Write(bool travel, string kind, bool listed) { CloudedIc.Arm = 1; CloudedIc.Res = -1; sSgKeepShort.Clear(); if (listed) sSgKeepShort.Add(new SgEntry()); order = ""; SgKeepWrite(travel, kind, delegate { order += "W"; return 5; }); return order; }
-  static bool Marked(bool travel, int arm, int res, uint w) { CloudedIc.Arm = arm; CloudedIc.Res = res; sBuKept.Clear(); sSgKeepUrn.Add(1); SgKeepWrite(travel, "x", delegate { return w; }); return sBuKept.ContainsKey(1); }
+  static bool Marked(bool travel, int arm, int res, uint w) { CloudedIc.Arm = arm; CloudedIc.Res = res; sSgNoScriptKept.Clear(); sSgKeepNoScript.Add(1); SgKeepWrite(travel, "x", delegate { return w; }); return sSgNoScriptKept.ContainsKey(1); }
   static int Main() {
     if (Marked(true, 1, -1, 0) || Marked(true, 1, -1, 5) || Marked(true, -1, 0, 0) || Marked(true, 1, 2, 0)) return 1;   // no copy made, or none to make
     if (!Marked(true, 1, 1, 0)) return 2;
@@ -643,22 +642,23 @@ static class T {
     sSgSave++;
     if (Marked(false, -1, 0, 0) || Marked(false, 1, -1, 0) || Marked(false, 1, -1, 5) || Marked(false, 1, 2, 0)) return 3;
     if (!Marked(false, 1, 1, 0)) return 5;
-    sSgKeepUrn.Clear();
+    sSgKeepNoScript.Clear();
     // broken NPC urns: destroyed before the write; not on a hold, not before a game save native can refuse (copy to make)
     if (Write(false, "game", false) != "DW" || Write(true, "travel", false) != "DW" || Write(true, "travel", true) != "DW") return 4;
     if (Write(false, "game", true) != "W" || Write(false, "hold", false) != "W") return 7;
-    CloudedIc.Arms = 0; sSgKeepUrn.Add(1); SgKeepWrite(false, "x", delegate { return 0; });
+    CloudedIc.Arms = 0; sSgKeepNoScript.Add(1); SgKeepWrite(false, "x", delegate { return 0; });
     if (CloudedIc.Arms != 0) return 6;   // one copy per save name
     // a copy that fails at the write is told (save, trip), a made one is not; with no SaveHook and no copy the notice before the write says so
     sSgSave++;
-    said = ""; sSgUrnTold.Clear(); Marked(false, 1, -1, 0); if (!said.Contains("urn -1")) return 8; said = ""; sSgKeepNoScript.Add(5); Write(false, "x", false); CloudedIc.Res = -1; sSgKeepNoScript.Add(6); SgKeepWrite(false, "x", delegate { return 0; }); if (!said.Contains("F")) return 8;
-    said = ""; sSgUrnTold.Clear(); Marked(true, 1, -1, 0); if (!said.Contains("urn -1")) return 9; said = ""; sSgKeepNoScript.Add(7); SgKeepWrite(true, "x", delegate { return 0; }); if (!said.Contains("T")) return 9;
-    sBuKept.Clear(); said = ""; sSgUrnTold.Clear(); Marked(false, 1, 1, 0); if (said.Contains("F")) return 10;
-    CloudedSaveGuardCore.Separate = false; sBuKept.Clear(); said = ""; sSgUrnTold.Clear(); Marked(false, -1, 0, 0); if (!said.Contains("urn 5")) return 11; said = ""; sSgKeepNoScript.Add(8); CloudedIc.Arm = -1; SgKeepWrite(false, "x", delegate { return 0; }); return said.Contains("U") ? 0 : 11;
+    said = ""; sSgKeepUrn.Add(1); SgKeepWrite(true, "x", delegate { return 0; }); if (!said.Contains("urn 5")) return 8;   // a trip makes no urn copy, told
+    said = ""; sSgKeepNoScript.Add(5); Write(false, "x", false); CloudedIc.Res = -1; sSgKeepNoScript.Add(6); SgKeepWrite(false, "x", delegate { return 0; }); if (!said.Contains("F")) return 8;
+    said = ""; sSgKeepNoScript.Add(7); SgKeepWrite(true, "x", delegate { return 0; }); if (!said.Contains("T")) return 9;
+    said = ""; Marked(false, 1, 1, 0); if (said.Contains("F")) return 10;
+    CloudedSaveGuardCore.Separate = false; SaveRun.Cur = new SaveRun(); said = ""; sSgKeepNoScript.Add(8); CloudedIc.Arm = -1; SgKeepWrite(false, "x", delegate { return 0; }); return said.Contains("U") ? 0 : 11;
   }
 }`, keep, [['unarmed-marked', swap(keep, 'res == 1 && name', '(res == 1 || armed != 1) && name')], ['failed-marked', swap(keep, 'res == 1 && name', 'res != 0 && name')], ['no-file-marked', swap(keep, 'res == 1 && name', '(res == 1 || res == 2) && name')],
-  ['refusable-destroys', swap(keep, '(sh.Count + ns.Count + us.Count + ouNew.Count == 0 || CloudedSaveGuardCore.Written(travel, kind))', 'true')], ['never-destroys', swap(keep, 'BuDestroyAtWrite();', ';')],
-  ['after-write', swap(swap(keep, 'BuDestroyAtWrite();', ';'), 'uint w = ea();', 'uint w = ea(); BuDestroyAtWrite();')], ['copied-twice', swap(keep, 'sBuKept.TryGetValue(o, out m) && m.Contains(name)', 'false')],
+  ['refusable-destroys', swap(keep, '(sh.Count + ns.Count + ouNew.Count == 0 || CloudedSaveGuardCore.Written(travel, kind))', 'true')], ['never-destroys', swap(keep, 'BuDestroyAtWrite();', ';')],
+  ['after-write', swap(swap(keep, 'BuDestroyAtWrite();', ';'), 'uint w = ea();', 'uint w = ea(); BuDestroyAtWrite();')], ['copied-twice', swap(keep, 'sSgNoScriptKept.TryGetValue(o, out m) && m.Contains(name)', 'false')],
   ['failed-copy-silent', swap(keep, 'SgSay(travel ? CloudedSaveGuardCore.kKeepFailedTrip : CloudedSaveGuardCore.kKeepFailed);', ';')]]);
 
 // ---- a new freeze clears the mark of a destroyed waiting save ----
@@ -667,9 +667,10 @@ behaviour('freeze-new', (body) => `static class T { static bool sSaveBarrier = t
   ${body}
   static int Main() { SaveFreeze("options"); return sSbDead ? 1 : 0; } }`, sf, [['stays-dead', swap(sf, 'sSbDead = false;', '')]]);
 
-// ---- the copy before the write covers the urns ----
-wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite('); return ['sh.Count + ns.Count + us.Count + ouNew.Count == 0', 'armed == 1, us.Count, t, restored)', 'sBuKept[id] = m + name;'].filter((x) => !m.includes(x)); }, sg,
-  [['urns-not-copied', swap(swap(sg, ' + us.Count + ouNew.Count == 0', ' + ouNew.Count == 0'), ' + us.Count + ouNew.Count == 0', ' + ouNew.Count == 0')], ['not-kept', swap(sg, 'sBuKept[id] = m + name;', ';')]]);
+// ---- a missing urn: the file is copied before the write and noted after it ----
+const urnCalls = ['SgUrnMiss(all);', 'urnCopy = SgUrnOp(34, target,', 'SgUrnOp(35, target, 0, urns);'];
+wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite('); return urnCalls.filter((x) => !m.includes(x)); }, sg,
+  [['urns-not-copied', swap(sg, urnCalls[1], 'urnCopy = 0 * (')], ['not-noted', swap(swap(sg, urnCalls[2], ';'), urnCalls[2], ';')]]);
 
 // ---- savewrite.cpp (native, no Win32 run here): the save's mark, the keep copy, the strict and copy-only refusals ----
 // Ordered source rules per function (comments dropped, spaces folded). Their mutants are the file's own `// mutant:` lines, applied

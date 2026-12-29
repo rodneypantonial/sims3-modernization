@@ -115,3 +115,8 @@ Join (managed expects, via KeepFrom(<name>.sims3) == 1, else 0):
 - op 33: (0,0) empties the missing-urn set, (lo,hi) adds one; return ignored.
 - op 34 (a = how: 0 copy, 1 copy or rename, 2 mark hold only): 0 = no new copy needed, 1 = copied, 2 = renamed, 3 = no old file, -1 = neither.
 - op 35, after a written non-trip save; return ignored.
+
+## saveaudit NOT green (stopped at the context limit)
+saveguard 576/576, sepsave 1165, shape 43, savebarrier and savecomplete pass. saveaudit (run.ts adapted to the new rule, still failing):
+- keep-travel returns 11: last case (Separate = false, unarmed) expects the "U" notice, gets " ". Cause not found; harness state [inferred].
+- native half: marker "no missing urn still copies" does not match savewrite.cpp, and the run stops at `method not found: static int SwUrnSave(`. Both need the joined native code (keep-disk branch); native files untouched here.
