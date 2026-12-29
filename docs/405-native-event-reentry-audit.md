@@ -715,3 +715,19 @@ Expected: end frame about 12-20 ms (end total minus static-ms) plus one 10 ms sc
 Static review: one argument at one call site. Pre-mortem: a page-in during the pending scan reads statics the same way as after
 a normal end; a world quit drops the scan as before.
 Draft queue needs a package from this branch merged with `bugfix/stereo-keep-1229` (the repro ops are there).
+
+## 38. Save matrix asked for a line that cannot appear (2026-12-30, `bugfix/stereo-matrix-keepline-1230`, harness only, NOT RUN)
+
+- Cause [verified]: `RecloudCore.Unchanged` returns false (docs/370 §75.10), so every re-clouded lot is a page row and `RcSaveLoad` pages it in before a save. `recloud save keep` is never written.
+- Second fault [verified]: no job armed the Sims-gone-at-load census, so the reload case failed with "save_census gave no armed counter".
+- Fix: queue `stereo-keep-savematrix-rerun3-1230-ea` requires `recloud save page-in`; `save-matrix.ts` arms `sim_gone_load` and re-clouds before the reload case's ON save, failing by name when no lot is out. No shipped code, switch or default changes.
+
+### 38.1 Static review
+
+- Diff: `tools/harness/save-matrix.ts`, the new queue, docs. Test-only; no game-side code. The re-cloud runs only with `recloud-first` set and reuses the put-out step the run already starts with.
+
+### 38.2 Pre-mortem
+
+- No lot can be put out again after the save (visitor, reservation): the job fails by name, not hollow.
+- Only the reload case re-clouds; the other cases still save with the lot already paged in.
+- The clouded lot's objects are not compared after reload (open).
