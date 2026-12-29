@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/9102-ghost-hunter-investigator.md` (2026-12-22, decompiled, built, NOT RUN): ghost hunter and private investigator, all ON: `pitoolsback` (78060-78062), `pistationpay` (78063-78065), `spiritrelease` (78066-78068), `spiritinside` (78069-78071), `ghostretry` (78072-78074), `ghostdrive` (78075-78077), `spiritstay` (78078-78080), `investigatebar` (78081-78083), `pifamily` (78084-78086), `tonepartners` (78087-78089). Repros `<switch>-force`, queues `force-<switch>-1222`.

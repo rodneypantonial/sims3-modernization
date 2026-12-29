@@ -107,6 +107,16 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kPitoolsback = true;  // ON by default (EA bug fix: cases that cannot be solved); pitoolsback (docs/9102): an investigator who lost the magnifying glass or the dusting kit gets it back
+        [Tunable] public static bool kPistationpay = true;  // ON by default (restores EA's tuned value; pays less than today); pistationpay (docs/9102): Work Hard at the police station pays EA's tuned bonus per hour, not per minute
+        [Tunable] public static bool kSpiritrelease = true;  // ON by default (restores EA's tuned rule; gives less than today); spiritrelease (docs/9102): releasing a spirit gives the graveyard experience at a graveyard only
+        [Tunable] public static bool kSpiritinside = true;  // ON by default (restores EA's intent); spiritinside (docs/9102): during a job most spirits stay in the house, as EA's tuned chance says
+        [Tunable] public static bool kGhostretry = true;  // ON by default (crash guard); ghostretry (docs/9102): a hidden ghost that finds no place is looked for again, instead of a script error for good
+        [Tunable] public static bool kGhostdrive = true;  // ON by default (EA bug fix); ghostdrive (docs/9102): the end of one job does not take the drive to work from the hunter's other job
+        [Tunable] public static bool kSpiritstay = true;  // ON by default (EA bug fix); spiritstay (docs/9102): spirits do not jump away from places where they can be captured
+        [Tunable] public static bool kInvestigatebar = true;  // ON by default (EA bug fix, display only); investigatebar (docs/9102): the bar of an investigation goes on where it stopped
+        [Tunable] public static bool kPifamily = true;  // ON by default (better logic); pifamily (docs/9102): the investigator's own family does not break up a search
+        [Tunable] public static bool kTonepartners = true;  // ON by default (EA bug fix); tonepartners (docs/9102): who a Sim talks to at work changes every two hours, not later each time
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
