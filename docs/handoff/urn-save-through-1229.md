@@ -40,3 +40,24 @@ builds.json registration, queue, gate, game run.
 - Tests: saveguard 576/576, shape 43, saveaudit exit 0; on f2bdd98ec sources 570/576 (6 new fail). Trip case passes on old code too: the trip name ("x.sims3") never equals the urn key ("x"), so that part of the finding had no effect (read).
 - Left: ts3fixes Steam and EA compile, savecomplete suite, native build/selftest result of 4804da98c, register, push.
 - Native build of 4804da98c: compiled; selftest hit the 590 s timeout on a loaded machine (exit 124, no assert seen). Rerun it.
+
+## Design: one rule from disk (bugfix/urn-keep-disk-1229, replaces ops 33/34/35 and the urn memory state)
+
+Rule: a write over a save that may hold a grave the game no longer has happens only after that file is copied (town move: copied or renamed) to `.keep-<time>`; if neither works, the save goes under a new name. "May hold" is the default: only a note on disk says otherwise. Keep files are never deleted or bounded.
+
+Note: `<user folder>\ts3native\urnkeep\<name>.sims3.txt`, 8-byte signature of the save folder, then 8-byte urn ids. Signature 0 = hold (keep before any write over it). Signature + ids = the file with that signature needs no new copy while every missing urn is in the ids. Missing, unreadable or stale note with a missing urn = keep.
+
+Native ops (name from KeepFrom; the lost-lots lane uses 32 and 36, no clash): 33 adds a missing urn id to this write's set (0 empties it); 34 before a write (0 copy only, 1 copy or rename, 2 only mark hold); 35 after a completed non-travel write (ids missing: note the new file; none: note removed).
+
+Write order in SgKeepWrite, every kind but the hold: 33 ids; if urns are missing and the loaded save is not the target (trip, Save As, new name), 34/2 on the loaded save; 34/0 or 34/1 on the target; -1 and a new name possible: nothing written here, SaveHook writes a new name; else write; 35.
+
+| Fails | State left | Grave |
+|---|---|---|
+| copy (disk full, lock) | hold note, old file untouched, new name | kept in old file |
+| copy and rename (town move only) | hold note, move writes over it | LOST, told |
+| note write | no note = next write with the urn missing copies again | kept |
+| crash after copy, before or during write | keep file | kept |
+| crash after write, before 35 | stale signature, one more copy | kept |
+| exit, reload, save again | note on disk | kept |
+
+Residual: the note is lost AND the copy failed (disk full) and the player later loads the new name and saves over the old one: that file is not protected. Clouding switched off: notes are not read.
