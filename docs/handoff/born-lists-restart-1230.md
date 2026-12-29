@@ -105,3 +105,6 @@ The stored script-less count is reused in later sessions without comparing mods 
 - Added: docs/12395, fix-ledger row, PLAN line, index line, docs/51 entries. No new agent command, so no preconditions row.
 - Suites: waitinglocals green. hookbodies FAILs on `CbVenueTypeHook.UpdateHook` against v0.3.5 and v0.3.7: from base (4db2e532ad; CloudedVenueType.cs not in this branch's diff). savebarrier (90/90) and bornensure (42/42) green. oldframes FAILs on the unused allow line `CbTask.Simulate` (v0.3.5-v0.3.7), 0 differ FAIL: from base (the branch touches neither CbTask.Simulate nor tools/selftest/oldframes).
 - Not done: selftest-all and gate.
+
+## 2026-12-30 (suite-fix agent)
+- Ported from merge/clouding-final-1229: 6d679460a2 (keeps released CbVenueTypeHook.UpdateHook_v037) and 6e6d0a7498 (drops unused oldframes lines). mods/ changed: ts3fixes rebuilt; queue pins now `born-lists-restart-1230b-ea169` (Steam set `-1230b-steam167`; asi files unchanged, re-registered under the new tag).
