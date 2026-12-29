@@ -429553,6 +429553,35 @@
     "note": "switch read back: visitor clear"
    },
    {
+     "cmd": "reflect_call",
+     "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+         "secondpass"
+       ]
+     },
+     "timeoutS": 60,
+     "until": {
+       "cmd": "reflect_call",
+       "args": {
+         "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+         "args": [
+           "secondpass"
+         ]
+       },
+       "all": [
+         {
+           "path": "",
+           "matches": "done=True"
+         }
+       ],
+       "everyS": 10,
+       "maxS": 1800,
+       "sameMaxS": 300
+     },
+     "note": "cvl-rerun1b-1229: the born second pass re-clouds 41 lots one by one and holds the job slot and the harness quiet for over 900 s; the in-play trigger (visitor clear) cannot start a round until it is done"
+   },
+   {
     "cmd": "set_speed",
     "args": {
      "speed": "pause"
@@ -429890,6 +429919,15 @@
    }
   ],
   "regexCases": {
+    "done=True": {
+      "match": [
+        "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+      ],
+      "noMatch": [
+        "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False",
+        "secondpass pending=True feed=0 running=0x0000000000000000 done=False"
+      ]
+    },
    "\"cloudedvisitorclear\":true": {
     "match": [
      "{\"unlisted\":{\"cloudedvisitorclear\":true}}"
