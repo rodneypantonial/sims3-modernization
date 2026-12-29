@@ -19,6 +19,7 @@ import { stripTypeScriptTypes, syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { menuReload } from './repro-loop.ts';
 
 // t = virtual seconds since the start. val: the polled value (undefined = no answer); sig: the agent signal; tick: host signals
 // steps replaces the poll fixture, run = another script with its args; save: the answers while a save runs (no `result`: an older agent without save_result)
@@ -65,7 +66,8 @@ Object.assign(CASES, {
   saveRefused: { steps: [{ ...SAVE, expectRefused: true }, AFTER], save: BLOCKED, exit: 0, out: /refused as expected[^]*step after[^]*: PASS/ },
   saveRefusedWritten: { steps: [{ ...SAVE, expectRefused: true }, AFTER], save: WRITES, exit: 1, out: /FAIL: save not written: Foo was written, but the step expects a refusal/, not: /step after/ },
   loadMissing: { steps: [LOAD('Gone.sims3', { soft: true, optional: true }), AFTER], exit: 1, out: /FAIL: step 0 load_save: no save Gone\.sims3/, not: /step load_save|step after/ },
-  loadThere: { steps: [SAVE, LOAD('Foo.sims3'), AFTER], save: WRITES, exit: 0, out: /step load_save[^]*step after[^]*: PASS/ },
+  loadThere: { steps: [SAVE, LOAD('Foo.sims3'), AFTER], save: WRITES, exit: 0, out: /leaving to the main menu first[^]*step load_save \{"file":"Foo\.sims3"\}[^]*step after[^]*: PASS/ },
+  loadInWorld: { steps: [SAVE, LOAD('Foo.sims3'), AFTER].map((s: any) => s.cmd === 'load_save' ? { ...s, args: { ...s.args, inWorld: true } } : s), save: WRITES, exit: 0, out: /step load_save \{"file":"Foo\.sims3","reload":true\}[^]*step after[^]*: PASS/, not: /leaving to the main menu/ },
   ageOk: { run: ['age-save.ts', '--days', '0', '--save', 'Foo'], save: WRITES, exit: 0, out: /^\S+ saved Foo$/m },
   ageNever: { run: ['age-save.ts', '--days', '0', '--save', 'Foo'], save: NEVER, exit: 0, out: /save Foo FAILED: Foo was not written/, not: / saved Foo/ },
   newOk: { run: ['new-save.ts', '--world', 'X.world', '--save', 'Foo'], save: WRITES, exit: 0, out: /created Foo\.sims3/ },
@@ -93,7 +95,7 @@ async function profileStep(): Promise<void> {
   const run = async (s: any, v: object, gone = '') => {
     const log: string[] = []; let opts: any;
     const deps: Record<string, unknown> = { get: async () => null, ag: async (c: string) => { log.push(`send ${c}`); return (v as any).reply ?? { ok: true, result: {} }; }, stamp: () => '-', values: { repro: 'x' }, isSetup: () => false, pre: '-', stepAnswers: [], sleep: async () => {},
-      mustMatchRetry: async (_: any, r: any) => ({ r, fail: null }), appendFileSync: () => {}, reproFail: async (w: string) => { throw new Error(w); }, missingSave: () => gone, reproEntry: {}, verdictFail: () => null,
+      mustMatchRetry: async (_: any, r: any) => ({ r, fail: null }), appendFileSync: () => {}, reproFail: async (w: string) => { throw new Error(w); }, missingSave: () => gone, menuReload, reproEntry: {}, verdictFail: () => null,
       startSave: () => { log.push('start'); return { finish: async (_: any, o: any) => { opts = o; return { line: 'save check', spentMs: 7000, ...v }; } }; }, console: { log: (l: string) => log.push(l) } };
     const f = new Function(...Object.keys(deps), `let reproSeq = 0, pauseDeclared = false; ${stripTypeScriptTypes(src.slice(from, end + 3))}; return reproStep;`)(...Object.values(deps));
     const r = await f(s).catch((e: Error) => e.message);
@@ -127,7 +129,8 @@ function preload(c: Case): void {
     if (u.pathname !== '/agent') return json({ heartbeat: now, worldLoaded: true });
     if (cmd === 'poll') { c.tick?.(t()); const v = c.val!(t()); if (v === undefined) throw new Error('no answer'); return json({ ok: true, result: { v } }); }
     if (cmd === 'save_game') { sentAt = now; return json(c.reply ?? { ok: true, result: { saving: 'Foo' } }); }
-    if (cmd === 'load_world') inWorld = true;
+    if (cmd === 'load_world' || cmd === 'load_save') inWorld = true;
+    if (cmd === 'main_menu') inWorld = false;
     const a = sentAt < 0 ? {} : c.save?.((now - sentAt) / 1000, write) ?? {};
     if (cmd === 'save_result' && c.save) return json(a.result ? { ok: true, result: { name: 'Foo', age_ms: now - sentAt, ...a.result } } : { ok: false, error: "McpException: unknown command 'save_result'" });
     if (cmd === 'game_state') return json({ ok: true, result: { in_world: inWorld, sub_state: 'LiveModeState', active_household: 'H', save_in_progress: !!a.inProgress, modal: !!a.dialog } });

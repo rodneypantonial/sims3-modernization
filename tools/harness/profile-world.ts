@@ -83,7 +83,7 @@ import { checkRequire, checkRequireDelta, missingAtStart, mustMatchFail, mustMat
 import { checkHitchTasks, parseHitchTasks } from './hitch-tasks.ts';
 import { checkTag, parseRule } from './frame-lead.ts';
 import { fillStep, keepVars } from './walk-target.ts';
-import { HOLLOW, ignoredKeys, stepFailText, isSetup, showKeys, runLoop, runSteps, stopLine, untilUnlocked, withRule } from './repro-loop.ts';
+import { menuReload, HOLLOW, ignoredKeys, stepFailText, isSetup, showKeys, runLoop, runSteps, stopLine, untilUnlocked, withRule } from './repro-loop.ts';
 import { loadStory } from './story-fuzzer.ts';
 import { parseRows, summarize as fixedWorkSummary } from './fixedwork-report.ts';
 import { abFixesClash, counterSwitches, nativeExports, nativeModeFields, nativeNames, nativeValues } from './native-switches.ts';
@@ -600,6 +600,9 @@ const reproStep = async (s: any) => {
     : ag(s.cmd, s.args, s.timeoutS ? s.timeoutS * 1000 : s.cmd === 'spawn_sims' ? 30000 : undefined);
   const gone = s.cmd === 'load_save' ? missingSave(s.args?.file) : '';
   if (gone) await reproFail(`repro step load_save: ${gone}`);
+  const menu = await menuReload(ag, s.cmd, s.args, { sleep, now: Date.now, log: l => console.log(`${stamp()} ${l}`) });
+  if (menu.why) await reproFail(`repro step load_save: ${menu.why}`);
+  if (menu.args !== s.args) s = { ...s, args: menu.args };
   const save = s.cmd === 'save_game' ? startSave({ ag, sleep }) : null;
   if (s.pausesClock !== undefined) pauseDeclared = !!s.pausesClock; // the step pauses the clock on purpose until a later step says false
   if (s.cmd === 'set_speed') pauseBySpeed = s.args?.speed === 'pause';
