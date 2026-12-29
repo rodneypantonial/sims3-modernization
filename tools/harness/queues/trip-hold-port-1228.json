@@ -58,7 +58,7 @@
   {
    "id": "trip-hold-port-trip",
    "note": "Correctness: vacation trip and home, clouded lots whole, no loss warning. Not for a Traveler trip.",
-   "asi": "tested",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.trip-hold-port-1228-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,

@@ -1,4 +1,5 @@
 {
+ "edition": "steam",
  "note": "docs/12387 visitor counter, not armed, not run. THE ANSWER to \"average lots kept loaded only by visitors\" (threshold about 3) is the middle number (average) of held=now/average/peak on the last visitor-count: line of each job (REPORT line in the verdict). deer..service = the same split by category (a lot with two categories counts in both). hh, tied, other, scripted, reason are lots NOT counted in held. Sweep-type new games, no save used or written.",
  "gateBranch": "feature/clouded-lot-visitors-1227",
  "rewind": "off",
@@ -8,9 +9,9 @@
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
  "regexCases": {
-  "^ts3native 0[.]36[.]376-followfold1224b ": {
+  "^ts3native 0[.]36[.]379-clrel1228 ": {
    "match": [
-    "ts3native 0.36.376-followfold1224b 2026-12-24 00:00:00"
+    "ts3native 0.36.379-clrel1228 2026-12-24 00:00:00"
    ],
    "noMatch": [
     "ts3native 0.0.0 2026-12-24 00:00:00"
@@ -71,7 +72,8 @@
   {
    "id": "clv-ap-1227",
    "note": "MEASUREMENT + CORRECTNESS (~40 min, not measured): Appaloosa Plains (strays, wild horses, deer), new game born clouded, 32 min idle. No sample, clouded=0 or under 15 samples = HOLLOW.",
-   "asi": "game-copy/ts3native.asi.follow-up-fold-1224",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229b",
+   "pinReason": "Steam build; the newer entry of its lineage is the EA 1.69 build",
    "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224",
    "fixesPackage": "game-copy/ts3fixes.package.clouded-lot-visitors-1227e",
    "releaseDefaults": true,
@@ -99,7 +101,7 @@
    ],
    "logRequire": {
     "^ts3fixes: visitor-count: sample=[0-9]+ clouded=[1-9][0-9]* ": 15,
-    "^ts3native 0[.]36[.]376-followfold1224b ": 1
+    "^ts3native 0[.]36[.]379-clrel1228 ": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -112,7 +114,8 @@
   {
    "id": "clv-bp-1227",
    "note": "MEASUREMENT + CORRECTNESS (~40 min, not measured): Bridgeport (role and service Sims), new game born clouded, 32 min idle. No sample, clouded=0 or under 15 samples = HOLLOW.",
-   "asi": "game-copy/ts3native.asi.follow-up-fold-1224",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229b",
+   "pinReason": "Steam build; the newer entry of its lineage is the EA 1.69 build",
    "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224",
    "fixesPackage": "game-copy/ts3fixes.package.clouded-lot-visitors-1227e",
    "releaseDefaults": true,
@@ -140,7 +143,7 @@
    ],
    "logRequire": {
     "^ts3fixes: visitor-count: sample=[0-9]+ clouded=[1-9][0-9]* ": 15,
-    "^ts3native 0[.]36[.]376-followfold1224b ": 1
+    "^ts3native 0[.]36[.]379-clrel1228 ": 1
    },
    "logForbid": {
     "clouded: native fault": 0,

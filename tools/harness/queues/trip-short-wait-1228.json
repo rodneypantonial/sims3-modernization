@@ -66,7 +66,7 @@
   {
    "id": "trip-wait-stuck",
    "note": "Stuck lot: trip goes, lot whole after the return.",
-   "asi": "tested",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -103,7 +103,7 @@
   {
    "id": "trip-wait-slow",
    "note": "Slow but steady page-ins: all in the home save.",
-   "asi": "tested",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
