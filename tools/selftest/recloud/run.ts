@@ -421,8 +421,8 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
 ];
 let wbad = 0;
 for (const [name, ok, mutate] of WIRING) {
-  if (!ok(born, rc)) { console.log(`FAIL wiring: ${name}`); wbad++; continue; }
-  const [mb, mr] = mutate(born, rc);
+  if (!ok(born, rcSrc)) { console.log(`FAIL wiring: ${name}`); wbad++; continue; }
+  const [mb, mr] = mutate(born, rcSrc);
   if (ok(mb, mr)) { console.log(`FAIL wiring mutation not caught: ${name}`); wbad++; }
 }
 if (wbad) process.exit(1);
