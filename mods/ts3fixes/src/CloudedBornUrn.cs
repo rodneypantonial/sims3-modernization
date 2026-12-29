@@ -457,7 +457,7 @@ namespace Ts3Fixes
         static bool BuOwnId(ulong id)
         {
             Household act = Household.ActiveHousehold, away = Sims3.Gameplay.GameStates.TravelHousehold, npc = Household.NpcHousehold;
-            return id == 0 || act == null || !sPlayedStoreReady || sPlayed.ContainsKey(id) || id == act.HouseholdId
+            return id == 0 || act == null || !sPlayedKnown || sPlayed.ContainsKey(id) || id == act.HouseholdId
                 || (away != null && id == away.HouseholdId) || (npc != null && id == npc.HouseholdId);
         }
 

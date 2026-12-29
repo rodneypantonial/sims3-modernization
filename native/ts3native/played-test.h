@@ -125,8 +125,48 @@ static void TestPlayed() {
         PlLine("add 7");
         assert(!g_plBlind && has("ask 5") && has("ask 6") && has("ask 7"));
         PlLine("open K w");
-        assert(has("ask 5") && has("ask 6") && has("ask 7"));
-        DeleteFileW(file), g_plTestBase = NULL;
+        assert(has("ask 5") && has("ask 6") && has("ask 7") && has("whole"));
+
+        // readable but over the buffer: unread as well, and nothing but the guard keeps it from being written over
+        static char big[300 * 1024 + 1];
+        memset(big, '#', sizeof big - 1);
+        auto size = [](const wchar_t* f) {
+            WIN32_FILE_ATTRIBUTE_DATA a = {};
+            return GetFileAttributesExW(f, GetFileExInfoStandard, &a) ? a.nFileSizeLow : 0ul;
+        };
+        put(file, big);
+        PlLine("open K w"), PlLine("add 8");
+        assert(g_plBlind && size(file) == sizeof big - 1 && !has("whole"));
+
+        // Save As while the old file is locked: the new one owes its households, over a second Save As and a reload
+        wchar_t fileL[MAX_PATH], fileM[MAX_PATH];
+        assert(PlPathIn(tb, "L", fileL) && PlPathIn(tb, "M", fileM));
+        put(file, "5\r\n# stone 77\r\n");
+        lk = CreateFileW(file, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        PlLine("open K w"), PlLine("add 6"), PlLine("saveas L w"), PlLine("saveas M w");
+        assert(has("ask 6") && !has("ask 5") && !has("whole"));
+        PlLine("open M w");
+        assert(has("ask 6") && !has("whole"));
+        CloseHandle(lk);
+        assert(has("ask 5") && has("whole") && has("stoneis 77"));
+        PlLine("open M w");
+        assert(has("ask 5") && has("ask 6") && !g_plFrom[0]);
+
+        // Save As back onto the file still owed: not written over, merged once readable
+        put(file, "5\r\n");
+        lk = CreateFileW(file, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        PlLine("open K w"), PlLine("add 6"), PlLine("saveas L w"), PlLine("saveas K w");
+        assert(g_plBlind && !has("whole"));
+        CloseHandle(lk);
+        assert(has("ask 5") && has("ask 6") && has("whole"));
+        PlLine("open K w");
+        assert(has("ask 5") && has("ask 6"));
+
+        // an owed file that owes another
+        put(file, "5\r\n"), put(fileL, "6\r\n# from K\r\n"), put(fileM, "7\r\n# from L\r\n");
+        PlLine("open M w"), PlLine("ask 1");
+        assert(has("ask 5") && has("ask 6") && has("ask 7") && has("whole"));
+        DeleteFileW(file), DeleteFileW(fileL), DeleteFileW(fileM), g_plTestBase = NULL;
     }
 
     // the save stamp: the clock and the bytes of the save. "ownend" / "ownsame" need the same mark and still get it, in either order

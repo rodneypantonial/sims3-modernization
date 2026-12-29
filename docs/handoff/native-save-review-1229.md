@@ -30,3 +30,16 @@ Left open:
 - 5: mutant proof of the branch's `// mutant:` lines was running at handoff (result in the agent report). The `FlushFileBuffers` calls before rename (finding 5) have no test: not observable. The C# changes (`ownbegin` send in `CloudedHouseholdMade.cs`, cut handling removed from `CloudedSaveBarrier.cs`) were not proven by taking them out.
 
 Mutant results (each line applied to a scratch copy, then `--clouded` or `--played`): 10 of 11 killed. Survivor: `played.cpp` "an unread file is written over". The test locks the file with share 0, so the rename fails even without the guard. Fix the test with a readable played file over 256 KB (also blind): after `add`, its bytes must be unchanged.
+
+## Third round
+
+- 3 done: PageCopy jobs run on an own thread pool of one thread (`ClCopyEnv`), not behind an SRWLOCK (blocked default-pool threads would make Windows add threads). The sim thread only submits. A backlog keeps `g_clCopyPending` above 0 longer, so renewal answers -8 and "busy" last longer.
+- 4 done: `# from <key>` as designed, plus `played: whole` (0 while a file is unread or owed). ts3fixes `sPlayedKnown` = that answer at load: aggressive cleanup, ClearNpc history and born-urn stand down for the session otherwise (before, a locked file at load left them acting on an empty set). A deleted owed file stays owed: the cleanup stays off for that town.
+- Limits: two different files locked in two sessions, then Save As back onto the middle one, can lose the older file's marks. An owed file overwritten by another town adds that town's ids (only keeps more households).
+- asi and ts3fixes must ship together (`ownbegin`, `whole`; an older asi answers 0: cleanup off).
+- Needs a game run: PageCopy under a real backlog, one load showing `whole` = 1 and the cleanup still acting.
+
+## Open at handoff (2026-12-29 12:25)
+- Full `selftest.exe` (no args) exceeds 420 s (first run 37 min, 978 CPU s, killed). Log stops after "unseen fallback (docs/202)", i.e. in TestA10..TestRouteWorkerWait or later. `--played` and `--clouded` PASS. Cause unproven: diff touches no routing code [inferred not ours]; HEAD A/B not done (git archive copy needs CRLF on build.cmd).
+- `node tools/selftest-all.ts` not run on this commit.
+- Untracked, safe to delete: native/ts3native/nsr-nt.cmd.

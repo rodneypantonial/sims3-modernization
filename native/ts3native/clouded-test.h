@@ -1038,6 +1038,15 @@ static void TestClPageCopy() {
     auto idle = [] { for (int i = 0; i < 500 && g_clCopyPending; i++) Sleep(10); assert(!g_clCopyPending); };
     wchar_t chdr[MAX_PATH], tmpf[MAX_PATH];
     _snwprintf_s(chdr, MAX_PATH, _TRUNCATE, L"%s.hdr", copy);
+    {  // posted jobs run one at a time, and posting does not wait for the one running
+        const HANDLE gate = CreateEventW(NULL, TRUE, FALSE, NULL);
+        assert(gate && ClCopyEnv() && TrySubmitThreadpoolCallback([](PTP_CALLBACK_INSTANCE, void* e) { WaitForSingleObject((HANDLE)e, INFINITE); }, gate, ClCopyEnv()));
+        ClCopyPost(j), Sleep(200);
+        assert(g_clCopyPending == 1 && !there(copy));
+        SetEvent(gate), idle(), CloseHandle(gate);
+        assert(!ClPairCheck(copy, j));
+        DeleteFileW(copy), DeleteFileW(chdr);
+    }
     g_clCopyCap = 10, assert(ClCopyMake(j) == -2 && !there(copy)), g_clCopyCap = 1024ull << 20;
     const FILETIME made = {0, 0x01D00000};
     HANDLE ft = CreateFileW(page, FILE_WRITE_ATTRIBUTES, 0, NULL, OPEN_EXISTING, 0, NULL);

@@ -27,6 +27,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, bool> sPlayed = new Dictionary<ulong, bool>(); // this world's played set (store copy)
         static bool sPlayedStoreReady;  // the sidecar store answered "open": the set is complete
         static string sPlayedKey;       // sidecar key of the save the set belongs to
+        static bool sPlayedKnown;       // store ready and no file's households missing at load: a "not played" may be acted on
         static bool sPlayedComplete;    // the set was recorded since this town was a new game (ClearNpcCore.History)
         const int kPlayedSinceNew = 1;  // the mark for that, kept in the set as an id no household has
         static EventListener sPlayedListener;
@@ -44,7 +45,7 @@ namespace Ts3Fixes
         // World load (StartSaveCleanup): open this save's file, then ask it about every household of the world.
         static void PlayedWorldLoad()
         {
-            if (sPlayedQuit == null) sPlayedQuit = delegate { sPlayed.Clear(); sPlayedStoreReady = sPlayedComplete = false; sPlayedKey = null; sPlayedNear = null; };
+            if (sPlayedQuit == null) sPlayedQuit = delegate { sPlayed.Clear(); sPlayedStoreReady = sPlayedComplete = sPlayedKnown = false; sPlayedKey = null; sPlayedNear = null; };
             World.OnWorldQuitEventHandler -= sPlayedQuit;
             World.OnWorldQuitEventHandler += sPlayedQuit;
             sPlayed.Clear();
@@ -59,6 +60,8 @@ namespace Ts3Fixes
             if (sPlayedStoreReady)
                 foreach (Household h in Household.sHouseholdList)
                     if (h != null && DiagLine("played: ask " + h.HouseholdId) && DiagSend(6, 0)) sPlayed[h.HouseholdId] = true;
+            // after the asks: each one retries an unread file, but a household asked before that stays "no" for this session
+            sPlayedKnown = sPlayedStoreReady && DiagLine("played: whole") && DiagSend(6, 0);
             if (sPlayedListener != null) EventTracker.RemoveListener(sPlayedListener);
             sPlayedListener = EventTracker.AddListener(EventTypeId.kHouseholdSelected, delegate(Event e) { MarkPlayed(Household.ActiveHousehold); return ListenerAction.Keep; });
             MarkPlayed(Household.ActiveHousehold);
