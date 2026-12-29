@@ -126,6 +126,9 @@ static class TriggerTest
         Eq(false, w == RecloudTriggerCore.SimWord(7, true, RecloudTriggerCore.kEndFar, false, false, false), "sim word: distance band");
         Eq(false, w == RecloudTriggerCore.SimWord(7, false, RecloudTriggerCore.kEndNear, false, false, false), "sim word: route end band");
         Eq(false, w == RecloudTriggerCore.SimWord(7, false, RecloudTriggerCore.kEndNone, false, false, false), "sim word: route ended, switch off");
+        Eq(true, RecloudTriggerCore.WalkHeld(true, 0), "walk hold: held");
+        Eq(false, RecloudTriggerCore.WalkHeld(false, 0), "walk hold: released");
+        Eq(false, RecloudTriggerCore.WalkHeld(true, 60000000L), "walk hold: capped");
         Eq(RecloudTriggerCore.kEndNone, RecloudTriggerCore.StampEnd(RecloudTriggerCore.kEndFar, true), "stamp end: far route = no route");
         Eq(RecloudTriggerCore.kEndFar, RecloudTriggerCore.StampEnd(RecloudTriggerCore.kEndFar, false), "stamp end: switch off, far stays");
         Eq(RecloudTriggerCore.kEndNear, RecloudTriggerCore.StampEnd(RecloudTriggerCore.kEndNear, true), "stamp end: near route still counts");

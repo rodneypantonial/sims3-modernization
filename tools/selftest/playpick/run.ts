@@ -1,6 +1,7 @@
 // Offline self-check of the Play-pick decisions (mods/ts3fixes/src/CloudedPlayPickCore.cs, RC 12-19 lane B bug 1) + wiring by source text + mutants.
 // Windows (.NET Framework csc).   node tools/selftest/playpick/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { killed as kill, testPasses } from '../mutant.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -41,7 +42,7 @@ const thr = (f: string, s: string) => f.includes('return CloudedPlayPickCore.GoA
 if (!/born = true;[^\n]*\n\s*born = HlBorn\(lotId\);/.test(shell) || !thr(fsw, shell)) fail('a throw goes on, told');
 // no null into EA's ActivateSim: every way to true goes through the body check; the body test is EA's own
 if (!fsw.includes('if (!HlBorn(id) && FsHasBody(lot, false)) return true;') || !fsw.includes('PpMake(id, lot, HlBorn(id)); return FsBodyThere(lot); }') || !fsw.includes('CurrentMembers.SimDescriptionList') || !fsw.includes('EaCanBe(DsHasSim(d) && !DsFades(d), d.IsNeverSelectable)') || !fsw.includes('FsPlaceOne(lot, false) || FsHasBody(lot, true) || FsPlaceOne(lot, true)')) fail('EA step gets a body');
-if (!/GetSystemTime\(&t\);\n    if \(!end\) return -1;\n    SlimWait\(\);/.test(readFileSync(join(ROOT, 'native', 'ts3native', 'savewrite.cpp'), 'utf8').replace(/\r\n/g, '\n'))) fail('copy of the loaded save waits for the SaveSlim rewrite');
+if (!/GetSystemTime\(&t\);\n    if \(!end\) return -1;\n    FlushWait\(\);[^\n]*\n    SlimWait\(\);/.test(readFileSync(join(ROOT, 'native', 'ts3native', 'savewrite.cpp'), 'utf8').replace(/\r\n/g, '\n'))) fail('copy of the loaded save waits for the SaveSlim rewrite');
 if (!fsw.includes('FsNotice(CloudedPlayPickCore.Failed(') || !fsw.includes('while (CloudedPlayPickCore.NoticeWait(GameStates.IsLiveState') || fsw.split('StyledNotification.Show').length !== 2) fail('a throw is told, and every notice waits for live mode');
 if (!shell.includes('catch (Sims3.SimIFace.ResetException) { queued = true; throw; }')) fail('a reset on the inline pick is rethrown and never plays');
 if (!fsw.includes('CloudedPlayPickCore.SaveWait(') || !fsw.includes('spots.Add(lot.EntryPoint());')) fail('save during a switch is waited out; lot edge is tried');
@@ -102,8 +103,10 @@ for (const [name, from, to] of mutants) {
   if (!core.includes(from)) fail('mutant anchor missing: ' + name);
   const mf = join(out, 'CloudedPlayPickCore.mutant.cs'), me = join(out, 'playpick-mutant.exe');
   writeFileSync(mf, core.replace(from, to));
-  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, test, mf], { stdio: 'ignore' });
-  try { execFileSync(me, [], { stdio: 'ignore' }); console.log('FAIL mutant survived: ' + name); } catch { killed++; }
+  if (kill(name, () => {
+    execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, test, mf], { stdio: 'ignore' });
+    return testPasses(me, name, 120_000);
+  })) killed++;
 }
 if (killed !== mutants.length) process.exit(1);
 console.log(`mutations killed ${killed}/${mutants.length}`);

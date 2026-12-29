@@ -1,6 +1,7 @@
 // Offline self-check of clouded houseboat sailing rules (mods/ts3fixes/src/HbSailCore.cs, docs/394 §15).
 //   node tools/selftest/hbsail/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { killed as kill, testPasses } from '../mutant.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -35,8 +36,10 @@ for (const [from, to] of CORE_MUTANTS) {
   if (!CORE.includes(from)) { console.log('FAIL mutant anchor missing: ' + from); process.exit(1); }
   const mf = join(out, 'HbSailCore.mutant.cs'), me = join(out, 'hbsail-mutant.exe');
   writeFileSync(mf, CORE.replace(from, to));
-  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, join(import.meta.dirname, 'HbSailTest.cs'), mf], { stdio: 'ignore' });
-  try { execFileSync(me, [], { stdio: 'ignore' }); console.log(`FAIL mutant survived: ${from} -> ${to}`); } catch { killed++; }
+  if (kill(`${from} -> ${to}`, () => {
+    execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, join(import.meta.dirname, 'HbSailTest.cs'), mf], { stdio: 'ignore' });
+    return testPasses(me, `${from} -> ${to}`, 120_000);
+  })) killed++;
 }
 // glue the test cannot run: pinned text
 const src = (f: string) => read('mods', 'ts3fixes', 'src', f);

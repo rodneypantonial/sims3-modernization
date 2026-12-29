@@ -3,6 +3,7 @@
 // (household scope, fail closed). The game DLLs are not loadable here, so hooks are pinned by text.
 //   node tools/selftest/rhhousehold/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { killed as kill, testPasses } from '../mutant.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -153,8 +154,10 @@ for (const [name, from, to] of mutants) {
   if (!core.includes(from)) { console.log('FAIL mutant anchor missing: ' + name); process.exit(1); }
   const mf = join(out, 'CloudedRhHouseholdCore.mutant.cs'), me = join(out, 'rhhousehold-mutant.exe');
   writeFileSync(mf, core.replace(from, to));
-  build(mf, me, 'pipe');
-  try { execFileSync(me, [], { stdio: 'ignore' }); console.log('FAIL mutant survived: ' + name); } catch { killed++; }
+  if (kill(name, () => {
+    build(mf, me, 'pipe');
+    return testPasses(me, name, 120_000);
+  })) killed++;
 }
 console.log(`rhhousehold: shape ${fails ? 'FAIL' : 'ok'}, mutations killed ${killed}/${mutants.length}`);
 if (fails || killed !== mutants.length) process.exit(1);

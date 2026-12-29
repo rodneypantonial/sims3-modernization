@@ -665,6 +665,20 @@ Not fixed: the two never-allowed `lot-limit` lines of the sv job; the lot-limit 
 
 Package `ts3fixes.package.far-child-beeper-census-rerun1-1222-ea169` (0 unresolved on assemblies-ea169). Not run in game.
 
+## 35. Sliced take-out hits the 15 s cap: the pinned ini left the destroy ring off (2026-12-29, `bugfix/slice-absorb-1229`, queue `slice-absorb-1229-ea.draft`, NOT RUN)
+
+[verified, logs of chain121-stereo, EA 1.69, lot 0x08F3005501B73BF0] The job ini (`ts3native.ini.v037rc3-1226-ea169`) has no
+`[Clouded] DestroyRecord` row and the native default was 0. `RcSliceAbsorb` then asked the engine about every live outside object
+(~11,140) once per slice: 10-25 ms against the 5 ms budget, so one owner note or destroy per tick, 441 ticks, 15.4 s.
+Same lot with the ring (gap2 runs of 12-26): 15 and 27 ticks, 0.7 and 1.0 s, max absorb 0.8 and 0.3 ms. Not machine load.
+
+Fix: the native default is 1 (0 switches it off), `cloudedini` fails if it goes back, the sliced line carries `item-ms`.
+The objects dropped are unchanged [inferred: same ring as the 1226 runs]. Still walking every object per slice: retail 1.67
+(address unresolved), a ring overrun, an ini with `DestroyRecord=0`.
+
+Static review: one native default, one log field. Pre-mortem: the detour 0xD745A0 now installs for any ini without the row
+(Born=1 only; shipped ini already set 1); the draft queue needs the stereo repro's package; 1.67 retail stays slow.
+
 ## 36. Stereo state port to the clouding release line (2026-12-29, `bugfix/stereo-keep-1229`, built, not run)
 
 - Ported from `bugfix/gap2-festival-fix8-1227`: `8b5aeaf10`, `8fb56b44c`, `ff5cbd87c` (the section 33 fix). Not ported: the season lane's `CloudedStereo.cs` (`kCloudedStereoKeep`), and section 33's harness ops and repros.

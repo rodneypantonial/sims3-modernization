@@ -3,6 +3,7 @@
 // Windows (.NET Framework csc).
 //   node tools/selftest/csldeferredcatchup/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { killed as kill, testPasses } from '../mutant.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -137,8 +138,10 @@ for (const [name, from, to] of mutants) {
   if (!core.includes(from)) fail('mutant anchor missing: ' + name);
   const mf = join(out, 'CslDeferredCore.mutant.cs'), me = join(out, 'csldeferredcatchup-mutant.exe');
   writeFileSync(mf, core.replace(from, to));
-  try { csc(me, mf, 'ignore'); } catch { killed++; continue; }
-  try { execFileSync(me, [], { stdio: 'ignore' }); console.log('FAIL mutant survived: ' + name); } catch { killed++; }
+  if (kill(name, () => {
+    csc(me, mf, 'ignore');
+    return testPasses(me, name, 120_000);
+  })) killed++;
 }
 killed += wmut.length;
 if (killed !== mutants.length + wmut.length) process.exit(1);

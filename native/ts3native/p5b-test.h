@@ -18,6 +18,7 @@ static const DWORD kP5bInf = 0xFFFFFFFF, kP5bTry = 0;
 static u8* g_p5bW;                         // fake routing world: +0x918 CRITICAL_SECTION, +0x938 the game's count
 static volatile LONG g_p5bBody;            // the worker is inside a job body (between its acquire and its release)
 static volatile LONG g_p5bTStop, g_p5bBad, g_p5bAsks, g_p5bLivePlans;
+static volatile LONG g_p5bNeedDestroy;      // TestP5b: a lent clone run stays put until the sim has destroyed its frame's object
 static HANDLE g_p5bGo;
 static LONG g_p5bSpinUs = 3000;            // clone-run work before and after its door ask
 static int* g_p5bArgs[4];
@@ -79,6 +80,7 @@ static u8 __fastcall P5bFakePlan(void* world, void*, int* outList, int*, int*, D
     } else {
         assert(world == g_p4CloneWorld);
         if (g_p5bWin && P5bMine()) InterlockedIncrement(&g_p5bBad);  // lent out: the clone run runs without it
+        while (g_p5bNeedDestroy && g_p5bWin) Sleep(0);
         P5bSpin(g_p5bSpinUs);
         if (g_p5bVariant == 1) {  // clone-run code reaching the live lock: tripwire, retaken first, then nested
             void* lock = g_p5bW + 0x918;
@@ -104,7 +106,7 @@ static DWORD WINAPI P5bWorker(LPVOID) {
         InterlockedExchange(&j.state, J_RUNNING);
         void* lock = g_p5bW + 0x918;
         for (;;) {  // ServeAsync: no start while a guarded sim call is open (Dekker on g_rgOffSimOpen), then the job's hold
-            while (g_rgOffSimOpen) Sleep(0);
+            WAIT_WHILE(g_rgOffSimOpen, 0);
             LockAcquireHook(lock, NULL, &kP5bInf);
             g_async.handle = j.handle;
             g_async.lock = lock;
@@ -295,6 +297,7 @@ static void TestP5b() {
     LONG lent0[3][C_N] = {}, lentGot[3][C_N] = {};  // started while the window was open; of those, granted inside the job
     LONGLONG waitUs[3][C_N] = {}, bodyUs[3] = {}, lentUs[3] = {};
     g_rfSeed = 5150;
+    g_p5bNeedDestroy = 1;
     const LONG taken0 = k.m2Taken, live0 = k.m2Fb[P4_AB_LIVELOCK], trip0 = k.p5bRetakeTrip, ask0 = k.p5bRetakeAsk;
     const LONG simAcq0 = k.p5bSimAcq, wd0 = k.p5bWatchdog, g12a0 = k.p5bGateAcq[0], g0a0 = k.p5bGateAcq[1], miss0 = k.p5bGateMiss;
     for (int i = 0; i < 360; i++) {
@@ -335,6 +338,8 @@ static void TestP5b() {
                 else if (k.p5bGateAcq[1] == g0a0) act = 22;
                 else if (k.p5bGateAcq[0] == g12a0) act = 16;
             }
+            // one destroy while lent, for certain: under CPU load the sim may get no step inside any lent body
+            if (g_p5bNeedDestroy && g_p5bWin && g_p5bBody && !destroyed) act = 31;
             if (act >= 14 && act < 16) {  // a try outside a steering frame: the worker's hold, lent out or not
                 const bool lent = g_p5bWin != 0;
                 const LONG r = LockAcquireHook(lock, NULL, &kP5bTry);
@@ -397,7 +402,7 @@ static void TestP5b() {
                 LockReleaseHook(lock, NULL);
                 t_steerRet = 0;
             } else {  // a destroy of the frame's object (closure #4): waits for the job, then frees the page
-                if (g_p5bWin) destroysLent++;
+                if (g_p5bWin) destroysLent++, g_p5bNeedDestroy = 0;
                 static LONG us;
                 RtWaitJob(&us, 0x02000000 | RT_DESTROY);
                 if (g_p5bBody) InterlockedIncrement(&g_p5bBad);
@@ -425,7 +430,7 @@ static void TestP5b() {
     CloseHandle(work), CloseHandle(g_p5bGo);
     free(g_p5bPoly);
     g_p5bPoly = NULL;
-    k.p5bGates = 0;
+    k.p5bGates = 0, g_p5bNeedDestroy = 0;
     const LONG livelocks = k.m2Fb[P4_AB_LIVELOCK] - live0, taken = k.m2Taken - taken0;
     assert(g_p5bBad == 0 && !g_p5bWin && g_p5bIn == 0 && k.p5bWatchdog == wd0);
     assert(lentUs[0] == 0 && k.p5bSimAcq > simAcq0);

@@ -4,6 +4,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -15,10 +16,10 @@ function run(src: string, tag: string): boolean {
   writeFileSync(f, src);
   execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/define:SAVEALL_TEST', `/out:${exe}`,
     join(import.meta.dirname, 'SaveCompleteTest.cs'), f], { stdio: tag ? 'ignore' : 'inherit' });
-  try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+  return testPasses(exe, tag, 60000);
 }
 
-const sa = readFileSync(join(SRC, 'CloudedSaveAll.cs'), 'utf8').replace(/^ *\/\/ mutant:.*\n/gm, ''); // else a mutant hits the marker line
+const sa = readFileSync(join(SRC, 'CloudedSaveAll.cs'), 'utf8').replace(/^ *\/\/ mutant:.*\r?\n/gm, ''); // else a mutant hits the marker line
 const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'latin1');
 const sb = readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8');
 const inst = readFileSync(join(SRC, 'Instantiator.cs'), 'utf8');
@@ -108,7 +109,7 @@ if (bad) process.exit(1);
 console.log(`savecomplete source shape ok (${shape.length} checks)`);
 
 const mutants: [string, string, string][] = [
-  ['no-empty-lot switch ignored', '(complete || noEmptyLot)', 'complete'],
+  ['no-empty-lot switch ignored', 'born && (complete || noEmptyLot)', 'born && complete'],
   ['pages in with clouding off', 'born && (complete', '(complete'],
   ['re-cloud on FAIL', ' && !answer.Contains("FAIL")', ''],
   ['retry forever', 'nowUs - firstUs < kRetryUs', 'true'],
@@ -126,9 +127,6 @@ const mutants: [string, string, string][] = [
   ['second save doubles lots', 'if (!q.Contains(id)) q.Add(id);', 'q.Add(id);'],
 ];
 let killed = 0;
-for (const [name, from, to] of mutants) {
-  if (!sa.includes(from)) { console.log('FAIL mutation anchor missing: ' + name); process.exit(1); }
-  if (run(sa.replace(from, to), '-mut')) console.log('FAIL mutant survived: ' + name); else killed++;
-}
+for (const [name, from, to] of mutants) if (isKilled(name, () => run(once(sa, from, to), '-mut'))) killed++;
 if (killed !== mutants.length) process.exit(1);
 console.log(`savecomplete mutations killed ${killed}/${mutants.length}`);

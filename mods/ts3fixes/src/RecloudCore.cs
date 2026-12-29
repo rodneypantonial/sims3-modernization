@@ -217,6 +217,13 @@ namespace Ts3Fixes
         }
         static double HoursTo(double now, double hour) { double gap = (hour - now) % 24; return gap <= 0 ? gap + 24 : gap; }
 
+        // EA stops these loop sounds itself below freezing (IReactToExtremeCold OnStartup/OnFreeze, StartSoundAndEffects only
+        // on thaw), so a page-in in the cold leaves them null like any load does. Only these two fields, only while it is cold.
+        public static bool ColdStopped(string field, bool extremeCold)
+        {
+            return extremeCold && (field == "Fountain.mSoundHandle" || field == "FountainJet.mSoundHandle");
+        }
+
         // keys = "<object id>:Type.field"
         public static string RefsLostLine(ulong lot, List<string> keys)
         {
@@ -996,11 +1003,11 @@ namespace Ts3Fixes
         }
 
         // the summary line of a sliced drop (selftest + queue regexCases); flushed = what ended it early (page-in, save, quit, interaction)
-        public static string SliceLine(ulong lot, int ticks, double totalMs, double busyMs, double maxTickMs, double maxSliceMs, double maxAbsorbMs, string flushed)
+        public static string SliceLine(ulong lot, int ticks, double totalMs, double busyMs, double maxTickMs, double maxSliceMs, double maxAbsorbMs, string flushed, int items)
         {
             System.Globalization.CultureInfo ci = System.Globalization.CultureInfo.InvariantCulture;
             return "recloud: sliced lot=0x" + lot.ToString("X16") + " ticks=" + ticks + " total-ms=" + totalMs.ToString("F1", ci) + " busy-ms=" + busyMs.ToString("F1", ci)
-                + " max-tick-ms=" + maxTickMs.ToString("F1", ci) + " max-slice-ms=" + maxSliceMs.ToString("F1", ci) + " max-absorb-ms=" + maxAbsorbMs.ToString("F1", ci) + " budget-ms=" + (kSliceBudgetUs / 1000) + (flushed == null ? "" : " flushed-by=" + flushed.Replace(" ", "-"));
+                + " max-tick-ms=" + maxTickMs.ToString("F1", ci) + " max-slice-ms=" + maxSliceMs.ToString("F1", ci) + " max-absorb-ms=" + maxAbsorbMs.ToString("F1", ci) + " budget-ms=" + (kSliceBudgetUs / 1000) + " item-ms=" + (totalMs / Math.Max(1, items)).ToString("F2", ci) + (flushed == null ? "" : " flushed-by=" + flushed.Replace(" ", "-"));
         }
 
         public static bool StepRuns(bool job, bool paused, bool saving) { return job && !paused && !saving; }

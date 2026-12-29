@@ -123,6 +123,7 @@ namespace Ts3Fixes
             Reset(); sHomeThrows = 1; GameStates.IsTravelling = true; threw = false; try { ThHomeRun(true); } catch (InvalidOperationException) { threw = true; }
             Ok(threw && sBack == 0, "trip home throws with the world already changing: no second try");
             Reset(); sThrow = true; ThHooks.ThHomeAsk(true); Ok(sBack == 1 && StyledNotification.Shown.Count == 1, "a throw before the trip home warns and goes");
+            Reset(); sWork = false; sThHome = Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(ThTripSign)); ThHooks.ThHomeAsk(true); Ok(sBack == 0 && Simulator.Tasks.Count == 1, "asked again with no lot out while the trip home is on its way: no second return");
             // the hold's own task destroyed: the waiter goes on as from a stuck hold, the reset goes on up
             Reset(); sReset = sThBusy = true; bool cut = false; try { ThTask(); } catch (ResetException) { cut = true; }
             Ok(cut && sThOk && !sThBusy && sUnmark == 1 && sNotice == 1 && sLoss == 1, "a reset of the hold task: waiter goes on, warned");

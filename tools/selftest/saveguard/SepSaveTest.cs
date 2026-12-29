@@ -146,11 +146,17 @@ namespace Ts3Fixes
             Ok(string.Join(",", SbNoteLive(CloudedIc.Note).ToArray()) == "*Other", "only the other name is told");
             CloudedIc.Note = "*Old\n" + new string('x', 1019) + "\n"; SbNoteUnmark("Old"); Ok(!CloudedIc.Note.Contains("Old") && CloudedIc.Note.Length <= 1024, "a longer note file: the mark is gone from what the native shows");
             CloudedIc.Note = "*Old\n" + new string('x', 1019) + "\n"; SbNoteUnmark("Old"); Ok(CloudedIc.Note == new string('x', 1019) + "\n", "a long note file: rewritten, no cancel line added past what the native shows");
+            CloudedIc.Note = "*Old\n" + new string('x', 1019) + "\nLater\n"; SbNoteUnmark("Old"); Ok(CloudedIc.Note == new string('x', 1019) + "\nLater\n", "a note past 1024 characters is kept");
             CloudedIc.Note = "*Other\n*Old\n"; SbNoteUnmark("Old"); Ok(CloudedIc.Note == "*Other\n*Old\n/Old\n", "a written save keeps an earlier note");
             New(""); SepWorld.WriteFails = true; Ok(!saveAs() && SepWorld.Files["old.keep"] == "old" && sNotice.Contains("Old.sims3.keep-"), "replace, write fails: the notice says where the old save is");
             New(""); CloudedIc.RenameFail = true; CloudedIc.Fail = false; CloudedIc.Copies = 0; Ok(saveAs() && CloudedIc.Copies == 1 && CloudedIc.Bytes == "old" && sNotice == null, "replace, rename fails: a full copy");
             New(""); CloudedIc.RenameFail = true; Ok(saveAs() && SepWorld.Files["old"] == "old" && SepWorld.Files["old - separate"] == "new" && sNotice.Contains("Old - separate"), "replace, no copy either: no delete, written under a new name");
             New(""); CloudedIc.RenameFail = true; SepWorld.Live(); CloudedIc.RenameFail = false; Ok(SepWorld.Files["old"] == "old" && SepWorld.Files["old - separate"] == "new" && sNotice.Contains("Old - separate"), "new town, no copy: the same");
+            // urn gap: the urn note is lost and its copy failed (disk full), the save went to a new name, that one is loaded and saved over the old name
+            Action gap = delegate { New(""); SepWorld.Files["old"] = "old with grave"; SepWorld.Files["old - separate"] = "no grave"; Sims3.Gameplay.GameStates.LoadFileName = "Old - separate"; M.SaveName = "Old - separate.sims3"; CloudedIc.Note = ""; };
+            gap(); Ok(saveAs() && SepWorld.Files["old.keep"] == "old with grave" && SepWorld.Files["old"] == "new" && sNotice == null, "urn gap: the old file stays as .keep-");
+            gap(); CloudedIc.RenameFail = true; Ok(saveAs() && SepWorld.Files["old"] == "old with grave" && sNotice != null, "urn gap, neither rename nor copy: the old file is not written over");
+            Sims3.Gameplay.GameStates.LoadFileName = null;
             New(""); CloudedIc.Missing = true; Ok(saveAs() && SepWorld.Files["old"] == "old" && SepWorld.Files["old - separate"] == "new", "older asi: the save goes through, the old one stays");
             CloudedIc.Missing = false;
             New(""); Simulator.CurrentTask.Value = 41; SbClaim(); SbDrop(); sLive = false; Ok(SgBeforeDelete("Old") && sNotice == kSbLaterLost, "a dropped Save As with CbLive false: no delete, told");
@@ -350,6 +356,7 @@ namespace Ts3Fixes
             old(""); late("failed write", false, delegate { CloudedIc.Fail = true; SepWorld.InSync = delegate { mover(); SepWorld.WriteFails = true; }; });
             New("lot"); late("kept file", true, delegate { SepWorld.InSync = delegate { mover(); SepWorld.WriteFails = true; }; });
             New("lot"); late("hung in the second write", true, delegate { SepWorld.InSync = delegate { SepWorld.InSync = delegate { mover(); SepWorld.WriteFails = true; }; }; });
+            old(""); sNotice = null; late("refused and late", false, delegate { SepWorld.InSync = delegate { SaveRun.SepKeepOld(41); mover(); SepWorld.WriteFails = true; }; }); Ok(sNotice == CloudedSaveGuardCore.kSepFailed, "a refused save of a late owner is told");
             CopyFirst();
             Instantiator.kCloudedSeparateSave = false; CloudedSaveGuardCore.Separate = false; ApplySeparateSave();
             Ok(CloudedSaveGuardCore.Separate, "switch off, save guard armed: a new name is still possible");

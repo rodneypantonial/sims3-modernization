@@ -2234,13 +2234,13 @@ static void TestMonoJit() {
                 GetTempPathW(MAX_PATH, cwIni);
                 swprintf_s(cwIni + wcslen(cwIni), _countof(cwIni) - wcslen(cwIni), L"ts3native-selftest-cloudwarm-%lu.ini", GetCurrentProcessId());
                 FILE* fi = NULL;
-                assert(!_wfopen_s(&fi, cwIni, L"w") && fi);
+                assert((fi = FdOpenW(cwIni)) != NULL);
                 fputs("[MonoJit]\nCloudWarm=1\nCloudWarmKB=999999\nCloudWarmSlots=999999\nCloudWarmUs=1\nCloudWarmDelayMs=250\n", fi);
                 fclose(fi);
                 JitCwInit(cwIni);
                 assert(g_jitCw && !g_jitCwPendN && g_jitCwBytes == g_jitCodeBytes / 4 && g_jitCwSlots == g_jitMethCap / 4 && g_jitCwBudgetUs == 50 && g_jitCwDelayMs == 250);
                 assert(JitCwKey(g_jitCwRowP[0].key) && JitCwKey(g_jitCwRowP[g_jitCwRowCnt - 1].key) && !JitCwKey("Ns.Cls.Cold"));
-                assert(!_wfopen_s(&fi, cwIni, L"w") && fi);
+                assert((fi = FdOpenW(cwIni)) != NULL);
                 fputs("[MonoJit]\nCloudWarm=1\nCloudWarmKB=-5\nCloudWarmSlots=-5\nCloudWarmUs=99999\n", fi);
                 fclose(fi);
                 JitCwInit(cwIni);

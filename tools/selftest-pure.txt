@@ -663,6 +663,7 @@ tools/selftest/cloudedindex/run.ts PURE
 tools/selftest/cloudedlotjournal/run.ts SLOW
 tools/selftest/cloudedmasterpush/run.ts PURE
 tools/selftest/cloudedmodplaced/run.ts PURE
+tools/selftest/cloudedlistowed/run.ts PURE
 tools/selftest/cloudednativeguard/run.ts PURE
 tools/selftest/cloudedpreload/run.ts PURE
 tools/selftest/cloudeddeeds/run.ts PURE
@@ -891,3 +892,4 @@ tools/ghidra/names/harvest.ts PURE
 tools/selftest/bartendercount/run.ts
 tools/selftest/resortworkermotive/run.ts
 tools/selftest/ghostlife/run.ts
+tools/selftest/bornreview/run.ts SLOW

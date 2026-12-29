@@ -106,6 +106,207 @@ static void TestPlayed() {
     PlLine("ownput 9"), wcscpy_s(g_swDone, a), PlLine("ownend");
     assert(same(a));  // the cut does not stick
 
+    // a half-sent list is dropped at the next send and at the next open
+    PlLine("ownput 5"), PlLine("ownbegin"), PlLine("ownput 6"), wcscpy_s(g_swDone, a), PlLine("ownend");
+    assert(!has("ownhas 5") && has("ownhas 6"));
+    PlLine("ownput 5"), PlLine("open unsaved_2 1"), PlLine("ownput 6"), PlLine("ownend");
+    assert(!has("ownhas 5") && has("ownhas 6"));
+    {   // a file that cannot be read is kept, and merged once it can
+        wchar_t tb[MAX_PATH], file[MAX_PATH];
+        GetTempPathW(MAX_PATH, file), swprintf_s(tb, L"%sts3plblind-%lu", file, GetCurrentProcessId()), CreateDirectoryW(tb, NULL);
+        g_plTestBase = tb;
+        assert(PlPathIn(tb, "K", file));
+        put(file, "5\r\n");
+        HANDLE lk = CreateFileW(file, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        assert(lk != INVALID_HANDLE_VALUE);
+        PlLine("open K w"), PlLine("add 6");
+        assert(g_plBlind && has("ask 6"));
+        CloseHandle(lk);
+        PlLine("add 7");
+        assert(!g_plBlind && has("ask 5") && has("ask 6") && has("ask 7"));
+        PlLine("open K w");
+        assert(has("ask 5") && has("ask 6") && has("ask 7") && has("whole"));
+
+        // readable but over the buffer: unread as well, and nothing but the guard keeps it from being written over
+        static char big[300 * 1024 + 1];
+        memset(big, '#', sizeof big - 1);
+        auto size = [](const wchar_t* f) {
+            WIN32_FILE_ATTRIBUTE_DATA a = {};
+            return GetFileAttributesExW(f, GetFileExInfoStandard, &a) ? a.nFileSizeLow : 0ul;
+        };
+        put(file, big);
+        PlLine("open K w"), PlLine("add 8");
+        assert(g_plBlind && size(file) == sizeof big - 1 && !has("whole"));
+
+        // Save As while the old file is locked: the new one owes its households, over a second Save As and a reload
+        wchar_t fileL[MAX_PATH], fileM[MAX_PATH];
+        assert(PlPathIn(tb, "L", fileL) && PlPathIn(tb, "M", fileM));
+        put(file, "5\r\n# stone 77\r\n");
+        lk = CreateFileW(file, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        PlLine("open K w"), PlLine("add 6"), PlLine("saveas L w"), PlLine("saveas M w");
+        assert(has("ask 6") && !has("ask 5") && !has("whole"));
+        PlLine("open M w");
+        assert(has("ask 6") && !has("whole"));
+        CloseHandle(lk);
+        assert(has("ask 5") && has("whole") && has("stoneis 77"));
+        PlLine("open M w");
+        assert(has("ask 5") && has("ask 6") && !g_plFrom[0]);
+
+        // Save As back onto the file still owed: not written over, merged once readable
+        put(file, "5\r\n");
+        lk = CreateFileW(file, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        PlLine("open K w"), PlLine("add 6"), PlLine("saveas L w"), PlLine("saveas K w");
+        assert(g_plBlind && !has("whole"));
+        CloseHandle(lk);
+        assert(has("ask 5") && has("ask 6") && has("whole"));
+        PlLine("open K w");
+        assert(has("ask 5") && has("ask 6"));
+
+        // an owed file that owes another
+        put(file, "5\r\n"), put(fileL, "6\r\n# from K\r\n"), put(fileM, "7\r\n# from L\r\n");
+        PlLine("open M w"), PlLine("ask 1");
+        assert(has("ask 5") && has("ask 6") && has("ask 7") && has("whole"));
+        // locked for the whole session: the add is kept beside the file and the next load has it
+        put(file, "5\r\n");
+        wchar_t kept[MAX_PATH];
+        swprintf_s(kept, L"%s.add", file);
+        lk = CreateFileW(file, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        PlLine("open K w"), PlLine("add 8");
+        assert(g_plBlind && !has("whole"));
+        CloseHandle(lk);
+        g_plOpen = false, g_plN = 0;  // quit
+        PlLine("open K w");
+        assert(has("ask 5") && has("ask 8") && has("whole"));
+        lk = CreateFileW(kept, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        PlLine("open K w");
+        assert(!has("whole"));  // the kept adds cannot be read: unknown
+        CloseHandle(lk);
+        DeleteFileW(kept);
+        // a lock that starts after a good load changes no answer
+        PlLine("open K w");
+        lk = CreateFileW(file, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        assert(has("ask 5") && has("whole"));
+        CloseHandle(lk);
+        g_plTestBase = L"";  // no user folder: unknown, not an empty set
+        PlLine("open K w");
+        assert(!has("whole"));
+        g_plTestBase = tb;
+
+        auto path = [&](const char* key, const wchar_t* suffix, wchar_t (&out)[MAX_PATH]) {
+            assert(PlPathIn(tb, key, out));
+            wcscat_s(out, suffix);
+        };
+        auto lock = [](const wchar_t* f) {
+            HANDLE h = CreateFileW(f, GENERIC_READ, 0, NULL, OPEN_ALWAYS, 0, NULL);
+            assert(h != INVALID_HANDLE_VALUE);
+            return h;
+        };
+        wchar_t p[MAX_PATH], pa[MAX_PATH], pt[MAX_PATH], q[MAX_PATH], qa[MAX_PATH];
+        path("P", L"", p), path("P", L".add", pa), path("N", L".tmp", pt), path("N", L"", q), path("N", L".add", qa);
+
+        // an add that neither file takes stays pending: a reload has it, and the next line writes it
+        put(p, "5\r\n");
+        PlLine("open P w");
+        lk = lock(p);
+        HANDLE lka = lock(pa);
+        PlLine("add 9"), PlLine("add 10"), PlLine("open P w");
+        assert(has("ask 9") && has("ask 10") && !has("whole"));
+        CloseHandle(lka), CloseHandle(lk);
+        PlLine("ask 1");
+        assert(!g_plPend);
+        g_plOpen = false, g_plN = 0;  // quit
+        PlLine("open P w");
+        assert(has("ask 9") && has("ask 10") && has("ask 5"));
+        // a torn earlier line does not swallow the next entry
+        put(pa, "12");
+        PlLine("open P w");
+        lk = lock(p);
+        PlLine("add 9");
+        CloseHandle(lk);
+        PlLine("open P w");
+        assert(has("ask 12") && has("ask 9") && !has("ask 129"));
+        DeleteFileW(pa);
+        // Save As while the old file is locked and the new one cannot be written, nor at first its .add: the debt survives
+        for (int locked = 0; locked < 2; locked++) {
+            put(p, "5\r\n");
+            assert(CreateDirectoryW(pt, NULL));
+            lk = lock(p);
+            lka = locked ? lock(qa) : INVALID_HANDLE_VALUE;
+            PlLine("open P w"), PlLine("add 6"), PlLine("saveas N w");
+            CloseHandle(lk);
+            if (locked) PlLine("open N w"), assert(!strcmp(g_plFrom, "P"));  // the pending debt is loaded
+            if (locked) CloseHandle(lka), PlLine("open unsaved_3 1");
+            g_plOpen = false, g_plN = 0, g_plFrom[0] = 0;  // quit
+            PlLine("open N w"), PlLine("ask 1");
+            assert(has("ask 5") && has("ask 6"));
+            RemoveDirectoryW(pt), DeleteFileW(q), DeleteFileW(qa), DeleteFileW(pa);
+        }
+        // the old key's .add is owed too
+        put(p, "5\r\n"), put(pa, "4\r\n");
+        lk = lock(pa);
+        PlLine("open P w"), PlLine("saveas N w");
+        assert(!has("whole"));
+        CloseHandle(lk);
+        assert(has("ask 4") && has("ask 5") && has("whole"));
+        // two different owed files: only one is followed, so the set is not whole
+        put(q, "5\r\n# from K\r\n"), put(qa, "# from P\r\n");
+        PlLine("open N w");
+        assert(!has("whole"));
+        DeleteFileW(q), DeleteFileW(qa);
+        // over an existing save that cannot be written: the .add keeps "partial" for the set it replaces
+        put(q, "6\r\n"), assert(CreateDirectoryW(pt, NULL));
+        PlLine("open R w"), PlLine("add 8"), PlLine("saveas N w");  // R: saved town with no file, unknown
+        RemoveDirectoryW(pt), PlLine("open N w");
+        assert(has("ask 6") && has("ask 8") && !has("whole"));
+        path("R", L"", pa), DeleteFileW(pa), path("N", L".add", pa), DeleteFileW(pa), DeleteFileW(q), path("P", L".add", pa);
+        // a header-only file and an add it cannot take: still unknown after a restart
+        put(q, "# header only\r\n"), assert(CreateDirectoryW(pt, NULL));
+        PlLine("open N w"), PlLine("add 8");
+        RemoveDirectoryW(pt), PlLine("open N w");
+        assert(has("ask 8") && !has("whole"));
+        DeleteFileW(q), DeleteFileW(qa);
+        // two files that owe each other end
+        put(p, "5\r\n# from N\r\n"), put(q, "6\r\n# from P\r\n"), put(fileL, "7\r\n# from P\r\n"), DeleteFileW(pa);
+        PlLine("open L w");
+        for (int i = 0; i < 20; i++) PlLine("ask 1");
+        assert(!g_plFrom[0] && has("ask 5") && has("ask 6"));
+        DeleteFileW(p), DeleteFileW(q);
+        // no file or no id in a saved game (renamed or copied save): unknown, for good
+        PlLine("open R w");
+        assert(!has("whole"));
+        PlLine("add 9"), PlLine("open R w");
+        assert(has("ask 9") && !has("whole"));
+        PlLine("saveas N w"), PlLine("open N w");
+        assert(!has("whole"));
+        DeleteFileW(q), put(qa, "5\r\n");  // no file, only what it could not take
+        PlLine("open N w");
+        assert(has("ask 5") && !has("whole"));
+        DeleteFileW(qa);
+        put(q, "# header only\r\n");
+        PlLine("open N w");
+        assert(!has("whole"));
+        PlLine("open unsaved_4 1");
+        assert(has("whole"));
+        PlLine("add 9"), PlLine("saveas S w"), PlLine("open S w");
+        assert(has("whole"));
+        path("R", L"", p), DeleteFileW(p), path("S", L"", p), DeleteFileW(p), DeleteFileW(q);
+
+        // more households than the set holds, across the file and its .add: not whole
+        {
+            static char all[kPlMax * 8];
+            int len = 0;
+            for (int i = 0; i < kPlMax; i++) len += sprintf_s(all + len, sizeof all - len, "%d\n", 1000 + i);
+            path("T", L"", p), path("T", L".add", pa);
+            put(p, all), put(pa, "7\n");
+            PlLine("open T w");
+            assert(!has("whole"));
+            DeleteFileW(p), DeleteFileW(pa);
+        }
+
+        g_plBlind = g_plPartial = false, g_plN = 0;
+        DeleteFileW(file), DeleteFileW(fileL), DeleteFileW(fileM), g_plTestBase = NULL;
+    }
+
     // the save stamp: the clock and the bytes of the save. "ownend" / "ownsame" need the same mark and still get it, in either order
     auto note = [](const wchar_t* f) { wcscpy_s(g_clLoadNhd, f); };
     PlLine("open unsaved_1 1"), PlLine("add 1");

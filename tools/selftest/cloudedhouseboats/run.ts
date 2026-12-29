@@ -2,6 +2,7 @@
 // Windows (.NET Framework csc).
 //   node tools/selftest/cloudedhouseboats/run.ts [--quick]   (--quick: the core test only, the run-mutants check)
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { killed as kill, testPasses } from '../mutant.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -173,8 +174,10 @@ for (const [name, from, to] of mutants) {
   if (!core.includes(from)) { console.log('FAIL mutant anchor missing: ' + name); process.exit(1); }
   const mf = join(out, 'CloudedHouseboatsCore.mutant.cs'), me = join(out, 'cloudedhouseboats-mutant.exe');
   writeFileSync(mf, core.replace(from, to));
-  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, test, mf], { stdio: 'ignore' });
-  try { execFileSync(me, [], { stdio: 'ignore' }); console.log('FAIL mutant survived: ' + name); } catch { killed++; }
+  if (kill(name, () => {
+    execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, test, mf], { stdio: 'ignore' });
+    return testPasses(me, name, 120_000);
+  })) killed++;
 }
 if (killed !== mutants.length) process.exit(1);
 console.log(`mutations killed ${killed}/${mutants.length}`);
@@ -187,9 +190,9 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   const run = (code: string, quiet: boolean) => {
     writeFileSync(sliced, 'namespace Ts3Fixes { public static partial class Fixes {\n' + code + '} }\n');
     execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${ue}`, join(import.meta.dirname, 'UnitRunTest.cs'), sliced, coreFile], { stdio: quiet ? 'ignore' : 'inherit' });
-    execFileSync(ue, [], { stdio: quiet ? 'ignore' : 'inherit' });
+    return testPasses(ue, quiet ? 'unit mutant' : '', 120_000);
   };
-  run(body, false);
+  if (!run(body, false)) process.exit(1);
   const um: [string, string, string][] = [
     ['success is half-backed', '!whole && sRcUnitHalf', 'sRcUnitHalf'],
     ['never marked whole', 'whole = true;', ''],
@@ -202,10 +205,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   ];
   for (const [name, from, to] of um) {
     if (!body.includes(from)) { console.log('FAIL mutant anchor missing: ' + name); process.exit(1); }
-    let red = false;
-    writeFileSync(sliced, '');
-    try { run(body.replace(from, to), true); } catch { red = true; }
-    if (!red) { console.log('FAIL mutant survived: ' + name); process.exit(1); }
+    if (!kill(name, () => run(body.replace(from, to), true))) process.exit(1);
   }
   console.log(`unit op ok, mutations killed ${um.length}/${um.length}`);
 }
