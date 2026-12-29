@@ -113,7 +113,7 @@ async function play(io: Io): Promise<number> {
 }
 
 /** Settled = the four counts equal in 3 reads 60 s apart while unpaused (born lots stopped paging in) and no lot still waiting for a re-cloud, at most settleMaxMin. */
-export async function cloudCensus(io: Io, a: { playMin?: number; settleMaxMin?: number; born?: false }): Promise<string> {
+export async function cloudCensus(io: Io, a: { playMin?: number; settleMaxMin?: number; born?: false; minClouded?: number }): Promise<string> {
   const types: Record<string, string> = JSON.parse(readFileSync(io.typesFile, 'utf8'));
   const total = (await ask(io, 'list_lots')).length;
   const t0 = io.now(), max = (a.settleMaxMin ?? 20) * 60000;
@@ -138,6 +138,8 @@ export async function cloudCensus(io: Io, a: { playMin?: number; settleMaxMin?: 
   const end = report('after play', await census(io), total, types);
   end.lines.forEach(io.log);
   const fail = [...first.fail, ...end.fail, ...(sim > simStart ? [] : ['sim clock did not move during the play'])];
+  if (waiting) fail.push(`${waiting} lots still waiting for a re-cloud at the cap`);
+  if (c.clouded < (a.minClouded ?? 0)) fail.push(`clouded ${c.clouded} under the minimum ${a.minClouded}`);
   if (c.born === 0 && a.born !== false) fail.push('born 0: the skip list of the first job was not used');
   if (fail.length) throw new Error(`cloud_census: ${fail.join('; ')}`);
   return end.lines.at(-1)!;
@@ -179,7 +181,8 @@ if (process.argv[1]?.endsWith('lot-census.ts') && process.argv.includes('--self-
     const out: string[] = [], done = () => clears && n > 5;
     const io4 = { typesFile, now: () => t, sleep: async (ms: number) => { t += ms; }, logSize: () => 0, log: (l: string) => out.push(l), logFrom: () => line(1, done() ? 'clouded' : `kept reason=${reason}`), // selftest-pure-ok: injected clock
       ag: async (cmd: string) => ({ ok: true, result: cmd === 'list_lots' ? [{}] : cmd === 'time' ? { minutes_total: t, speed: 'normal' } : cmd === 'dialog_expect' ? {} : (n++, `visitor-census: OK lots=1 clouded=${+done()} born=1 kept=${+!done()} no-reason=0`) }) } as unknown as Io;
-    await cloudCensus(io4, { playMin: 1, settleMaxMin: 10 });
+    const run = cloudCensus(io4, { playMin: 1, settleMaxMin: 10 });
+      if (clears) await run; else await assert.rejects(run, /1 lots still waiting for a re-cloud at the cap/);
     assert.equal(out.some(l => l.startsWith('SUMMARY settled:')), clears);
     assert.equal(out.some(l => l.startsWith('SUMMARY NOT SETTLED (cap, 1 lots still waiting):')), !clears);
   }
@@ -192,7 +195,15 @@ if (process.argv[1]?.endsWith('lot-census.ts') && process.argv.includes('--self-
   let t5 = 0;
   const io5 = { typesFile, now: () => t5, sleep: async (ms: number) => { t5 += ms; }, logSize: () => 0, log: (l: string) => out5.push(l), logFrom: () => late + line(1, 'kept reason=refused:x'), // selftest-pure-ok: injected clock
     ag: async (cmd: string) => ({ ok: true, result: cmd === 'list_lots' ? [{}] : cmd === 'time' ? { minutes_total: t5, speed: 'normal' } : cmd === 'dialog_expect' ? {} : 'visitor-census: OK lots=1 clouded=0 born=1 kept=1 no-reason=0' }) } as unknown as Io;
-  await cloudCensus(io5, { playMin: 1, settleMaxMin: 10 });
+  await assert.rejects(cloudCensus(io5, { playMin: 1, settleMaxMin: 10 }), /still waiting for a re-cloud at the cap/);
   assert.ok(out5.some(l => l.startsWith('SUMMARY NOT SETTLED (cap, 1 lots still waiting):')));
+  // settled, nothing waiting, but too few clouded: a FAIL, the minimum itself passes
+  for (const [minClouded, ok] of [[1, true], [2, false]] as const) {
+    let t6 = 0;
+    const io6 = { typesFile, now: () => t6, sleep: async (ms: number) => { t6 += ms; }, logSize: () => 0, log: () => {}, logFrom: () => line(1, 'clouded'), // selftest-pure-ok: injected clock
+      ag: async (cmd: string) => ({ ok: true, result: cmd === 'list_lots' ? [{}] : cmd === 'time' ? { minutes_total: t6, speed: 'normal' } : cmd === 'dialog_expect' ? {} : 'visitor-census: OK lots=1 clouded=1 born=0 kept=0 no-reason=0' }) } as unknown as Io;
+    const run = cloudCensus(io6, { playMin: 1, born: false, minClouded });
+    if (ok) await run; else await assert.rejects(run, /clouded 1 under the minimum 2/);
+  }
   console.log('lot-census self-check OK');
 }

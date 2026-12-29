@@ -1,5 +1,5 @@
 {
- "note": "Do most lots cloud now? Read the \"SUMMARY first read:\", \"SUMMARY settled:\" and \"SUMMARY after play:\" lines of cvl-census-mark-1229 (played town). The born job needs this job's skip list: separate run.",
+ "note": "Do most lots cloud now? Read the \"SUMMARY first read:\", \"SUMMARY settled:\" and \"SUMMARY after play:\" lines of cvl-census-mark-1229 (played town). PASS needs no lot waiting at the 80 min cap and at least 17 lots clouded (repro census-bp-mark). The r4 ts3fixes package is told from older ones by the born-second-pass skip why= line (same tuning digest and native version string). The born job needs this job's skip list: separate run.",
  "gateBranch": "bugfix/cvl-census-1229",
  "rewind": "off",
  "rewindReason": "each job starts a new game",
@@ -29,6 +29,22 @@
    ],
    "noMatch": [
     "ts3native 0.0.0 2026-12-24 00:00:00"
+   ]
+  },
+  "born-second-pass recloud lot=0x[0-9A-F]{16} answer ": {
+   "match": [
+    "ts3fixes: cloudedborn: born-second-pass recloud lot=0x0908001F397A8970 answer recloud: out"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: born-second-pass skip lot=0x0908001F397A8970 why=empty lot"
+   ]
+  },
+  "visitor-census: lot=0x[0-9A-F]{16} name=\".*\" state=clouded": {
+   "match": [
+    "ts3fixes: visitor-census: lot=0x0908001F397A8970 name=\"A\" state=clouded"
+   ],
+   "noMatch": [
+    "ts3fixes: visitor-census: lot=0x0908001F397A8970 name=\"A\" state=kept reason=near"
    ]
   },
   "clouded: native fault": {
@@ -141,7 +157,9 @@
     "^.*cloudedborn: mark world .* lots [1-9]": 1,
     "^ts3fixes: visitor-clear: switch=True": 1,
     "^OK   route phases SyncPlans": 1,
-    "cloudedborn: born-second-pass skip lot=0x[0-9A-F]{16} why=": 1
+    "cloudedborn: born-second-pass skip lot=0x[0-9A-F]{16} why=": 1,
+    "born-second-pass recloud lot=0x[0-9A-F]{16} answer ": 1,
+    "visitor-census: lot=0x[0-9A-F]{16} name=\".*\" state=clouded": 1
    },
    "logForbid": {
     "clouded: native fault": 0,

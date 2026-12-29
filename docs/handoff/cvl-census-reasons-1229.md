@@ -8,6 +8,12 @@
 - Builds `cvl-census-r4-1229` (asi, ini, ts3fixes package) registered; `clouded-census-rerun4-1229.json` pins them, sets the three route ini switches and requires the SyncPlans OK line and a skip reason line.
 - Tested: native build and selftest, savecomplete, householdexempt, recloudtrigger, census-sync-routes and lot-census self-checks, test-audit `--at start`, queue dry run.
 
+## Review fixes (2026-12-29)
+- `lot-census.ts`: FAIL on any lot waiting at the cap, and under `minClouded` (census-bp-mark: 17 = majority of the 33 non-household lots of r3; 34 fed, 1 household, deferred 56). Self-checks fail without each check.
+- Settle cap 60 to 80 min (worst case 34 lots x 4 tries x 30 s = 68 min, no backoff); job limit stays 110 min. No shipped source or build change.
+- Queue requires a `born-second-pass recloud ... answer` line and a clouded lot line. r4 ts3fixes read-back = the `skip lot=.. why=` line (tuning digest and native version string equal the older builds).
+- Known drop: a re-cloud cancelled `npc arrives (retry)` is not requeued by the second pass (only walk stale, frozen-timeout, save); that lot is final. If the count lands under 17, read these answers first.
+
 ## Left
 - selftest-all stamp (not run: both heavy slots were taken).
 - gate-check on 56820597bb: rc=1, no result rows, only git merge-base warnings and slow dry-run lines (probe-out/gate.json), last warning group includes `fatal: master...dev/records/mutation: no merge base` (link to the exit not checked). Rerun `node tools/harness/gate-check.ts --branch bugfix/cvl-census-1229` and read its rows before starting.
