@@ -51,10 +51,13 @@ static class PreloadTest
         Eq(false, PreloadCore.WalkInBand(302f, F), "8 m inside the ring: too close to the ring");
         List<float[]> w = PreloadCore.WalkTargets(F);
         Eq(21, w.Count, "7 bearings x 3 distances");
-        Eq("0@280", w[0][0] + "@" + w[0][1], "first candidate = the first design's straight-line point");
-        Eq("0@265", w[1][0] + "@" + w[1][1], "then nearer on the same line");
-        Eq("15@280", w[3][0] + "@" + w[3][1], "then the next bearing");
-        Eq("-45@295", w[20][0] + "@" + w[20][1], "widest bearing last");
+        if (w.Count == 21)   // else the count FAIL above stands; indexing a short list would crash the test (no kill)
+        {
+            Eq("0@280", w[0][0] + "@" + w[0][1], "first candidate = the first design's straight-line point");
+            Eq("0@265", w[1][0] + "@" + w[1][1], "then nearer on the same line");
+            Eq("15@280", w[3][0] + "@" + w[3][1], "then the next bearing");
+            Eq("-45@295", w[20][0] + "@" + w[20][1], "widest bearing last");
+        }
         bool allIn = true, bothSides = false; float maxAbs = 0f;
         foreach (float[] x in w) { allIn &= PreloadCore.WalkInBand(x[1], F); maxAbs = Math.Max(maxAbs, Math.Abs(x[0])); if (x[0] < 0f) bothSides = true; }
         Eq(true, allIn, "every candidate in band");

@@ -8,6 +8,9 @@ static class EpCensusTest
 {
     static int sFails;
     static void Check(bool ok, string what) { if (!ok) { sFails++; Console.WriteLine("FAIL " + what); } }
+    // refused = null; a throw is no refusal (a FAIL, not a crash)
+    static bool Refused(Func<List<ulong>> f) { try { return f() == null; } catch (Exception) { return false; } }
+    static int Count(List<ulong> l) { return l == null ? -1 : l.Count; }   // null = refused: a FAIL, not a crash
     static string ClassOf(string line) { Match m = Regex.Match(line, @"class=(\w+)"); return m.Success ? m.Groups[1].Value : ""; }
 
     static int Main()
@@ -162,11 +165,11 @@ static class EpCensusTest
         List<ulong> off = cat(mk, nu.GetRange(0, 3)); off.Add(0xFFD200F622C1D0F0UL);   // 4th slot piece gone, another piece on the lot
         Check(CloudedEpCensusCore.StationRemade(mk, off, new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), nu) }, suUn, null) == null, "E: slot piece off the lot (count still 4) refused");
         bad = st(true, new List<ulong>(), nu); bad.Contained.RemoveAt(3);
-        Check(CloudedEpCensusCore.StationRemade(mk, now, new List<CloudedEpCensusCore.Station> { bad }, suUn, null) == null, "E: slot / contained length differ refused");
+        Check(Refused(() => CloudedEpCensusCore.StationRemade(mk, now, new List<CloudedEpCensusCore.Station> { bad }, suUn, null)), "E: slot / contained length differ refused");
         List<ulong> r4 = CloudedEpCensusCore.StationRemade(mk, mk, new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), new List<ulong>()) }, 0, null);
         Check(r4 != null && r4.Count == 0, "E: page-in before EA's assembly (no slots, none at the mark): nothing, not refused");
         Check(CloudedEpCensusCore.StationRemade(mk2, mk, new List<CloudedEpCensusCore.Station> { st(false, oldP, new List<ulong>()) }, 0, null) == null, "E: slots gone after pieces at the mark refused");
-        Check(CloudedEpCensusCore.StationRemade(mk, now, new List<CloudedEpCensusCore.Station>(), 0, null).Count == 0, "E: no station, no pieces: nothing");
+        Check(Count(CloudedEpCensusCore.StationRemade(mk, now, new List<CloudedEpCensusCore.Station>(), 0, null)) == 0, "E: no station, no pieces: nothing");
         Check(CloudedEpCensusCore.StationRemade(mk, now, null, suUn, null) == null, "E: pieces without a station refused");
 
         // station diag: why a station check refused
@@ -192,7 +195,7 @@ static class EpCensusTest
         Check(CloudedEpCensusCore.StationRemade(mkL, nowL, new List<CloudedEpCensusCore.Station> { st(false, new List<ulong>(), nu) }, 0, null, nu) == null, "184: not pending at the mark refused");
         Check(CloudedEpCensusCore.StationRemade(mk2, mk2, new List<CloudedEpCensusCore.Station> { st(true, oldP, nu) }, suUn, null, nu) == null, "184: pieces at the mark: late slots refused");
         Check(CloudedEpCensusCore.StationRemade(mkL, nowL, new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), nu) }, 1, null, nu) == null, "184: an extra piece on the lot beside late slots refused");
-        Check(CloudedEpCensusCore.StationRemade(mkL, cat(nowL, nu.GetRange(0, 2)), new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), nu) }, 2, null, nu.GetRange(2, 2)).Count == 2, "184: two on the lot, two late: two remade");
+        Check(Count(CloudedEpCensusCore.StationRemade(mkL, cat(nowL, nu.GetRange(0, 2)), new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), nu) }, 2, null, nu.GetRange(2, 2))) == 2, "184: two on the lot, two late: two remade");
         Check(CloudedEpCensusCore.StationWhy(mk, mk, new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), nu) }) == "assembled", "184: why assembled (pending at the mark, slots now)");
         Check(CloudedEpCensusCore.StationWhy(mk, mk, new List<CloudedEpCensusCore.Station> { st(false, new List<ulong>(), nu) }) == "other", "184: why other (slots now, not pending)");
 

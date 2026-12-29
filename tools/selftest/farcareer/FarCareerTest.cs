@@ -58,7 +58,8 @@ static class FarCareerTest
         Ok(calls == 1 && got == 320 && k.DuePay == 0, "kept pay is paid with the next settle, once (calls " + calls + ", " + got + ")");
 
         List<ulong> served = new List<ulong>(); string who = "";
-        FC.Each(new ulong[] { 1, 2, 3 }, delegate(ulong id) { if (id == 2) throw new Exception("x"); served.Add(id); }, delegate(string w, Exception e) { who += w; });
+        try { FC.Each(new ulong[] { 1, 2, 3 }, delegate(ulong id) { if (id == 2) throw new Exception("x"); served.Add(id); }, delegate(string w, Exception e) { who += w; }); }
+        catch (Exception) { who += " (the throw left Each)"; }   // a FAIL below, not a crash
         Ok(served.Count == 2 && served[1] == 3 && who == "id=0x0000000000000002", "tick loop: a throwing id does not stop the later ids (" + who + ")");
     }
 

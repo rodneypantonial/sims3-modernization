@@ -125,7 +125,7 @@ static class T
         Eq(p.Row[1], b, "write: the other slot stays");
         Eq(p.ById.Count, 1, "write: map entry by value removed");
         Eq(p.mForced.Count, 1, "write: pair item removed");
-        Eq(p.mForced[0].First, c, "write: the other pair stays");
+        Eq(p.mForced.Count > 0 ? p.mForced[0].First : null, c, "write: the other pair stays");   // an empty list: a FAIL, not a crash
         Eq(p.With.Count, 1, "write: private base map entry by key removed");
         Eq(p.mChecks.Count, 1, "write: hashtable entry by key removed");
         Eq(p.mParent != null && p.OnExit != null && p.Note == "x" && p.mLotId == 7, true, "write: other fields untouched");

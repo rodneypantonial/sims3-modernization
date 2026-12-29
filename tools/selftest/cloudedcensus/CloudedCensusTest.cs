@@ -1820,7 +1820,7 @@ static class CloudedCensusTest
                 Check(CloudedCore.SitPropsOut(now, own, null, null).Count == 0, "situation props: origin unknown, none leave");
             }
             Check(CloudedCore.LeftOutLine(0x5DE50057603B9C90UL, "pagein", 3, 1) == "cloudedborn: left-out lot=0x5DE50057603B9C90 via=pagein fx=3 spawn=1", "left-out line shape");
-            {   // docs/370 §120: a tree EA's save-time merge destroyed is left out only with its record and its kept twin alive
+            try {   // docs/370 §120: a tree EA's save-time merge destroyed is left out only with its record and its kept twin alive
                 const ulong tL = 0xF59000345CBEA780UL, tL2 = 0xF5900033449658C0UL, tR = 0x2859003729D21E80UL, tK = 0x2859003729D21E70UL, tX = 0x99UL;
                 List<ulong> saved = new List<ulong> { tR, tK, tX }, reload = new List<ulong> { tK, tX }, tw = new List<ulong>();
                 List<ulong> lo = CloudedCore.TreeMergeLeftOut(tL, saved, reload, new List<ulong> { tL }, new List<ulong> { tR }, new List<ulong> { tK }, tw);
@@ -1840,7 +1840,7 @@ static class CloudedCensusTest
                 Check(CloudedCore.TreeMergeLeftOut(tL, cSaved, cReload, new List<ulong> { tL, tL }, new List<ulong> { tR, tK }, new List<ulong> { tK, tR }, new List<ulong>()).Count == 0, "treededupe: a looping chain stays a diff");
                 Check(CloudedCore.TreeMergeLeftOut(tL, new List<ulong> { tK, tK2, tX }, cReload, new List<ulong> { tL, tL }, new List<ulong> { tR, tK }, new List<ulong> { tK, tK2 }, new List<ulong>()).Count == 1, "treededupe: a removed id not in the save is not left out (only the saved chain member)");
                 Check(CloudedCore.TreeLeftOutLine(tL, tR, tK) == "cloudedborn: left-out lot=0xF59000345CBEA780 via=treededupe id=0x2859003729D21E80 twin=0x2859003729D21E70", "treededupe left-out line shape");
-            }
+            } catch (Exception x) { Check(false, "treededupe: the rule threw " + x.GetType().Name); }   // a throw: a FAIL line, not a crash
             // numeric position text: tenths, negative, locale free
             CloudedCore.ObjRec pr = new CloudedCore.ObjRec(); pr.HasPos = true; pr.PX = -5; pr.PY = 0; pr.PZ = 125;
             Check(pr.PosText() == "-0.5,0,12.5", "position text from tenths");

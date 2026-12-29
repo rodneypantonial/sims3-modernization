@@ -66,7 +66,7 @@ static class Test
             {
                 y++; now += tick;
                 if (nested && y == 1) inner = Gate(delegate { return 0; }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return now; }, delegate { return false; });
-                if (y > 100000) throw new Exception("never times out");
+                if (y > 100000) throw new NeverTimesOut();
             },
             delegate { return now; },
             delegate { return cancelAt != 0 && y >= cancelAt; });
@@ -75,7 +75,11 @@ static class Test
         return r;
     }
 
-    static int Main()
+    class NeverTimesOut : Exception { public NeverTimesOut() : base("never times out") { } }   // the test's own hang guard
+    // the hang guard stops the play: a FAIL line and exit 1 (any other throw stays a crash, never a kill)
+    static int Main() { try { return Play(); } catch (NeverTimesOut x) { Console.WriteLine("FAIL " + x.Message); return 1; } }
+
+    static int Play()
     {
         int s, y;
         Check(Run(new[] { 0 }, 0, false, out s, out y) && y == 0, "complete and nothing paged: allowed at once, even where it cannot yield");
