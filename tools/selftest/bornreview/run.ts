@@ -68,7 +68,7 @@ need(t.includes('CbSnapFor(g, t);\n'), '8 world load checks the save of the snap
 need(t.includes('sCbSaveTicks = SimClock.CurrentTicks;'), '8 the snapshot is stamped with the save clock');
 const bar = src('CloudedSaveBarrier.cs');
 need(src('CloudedRecloud.cs').includes('if (!RcSavedFor(g, t, trip))'), '8b world load checks the save of the census');
-need(bar.includes('sRcSavedTicks = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;') && bar.includes('sRcSavedGuid = rcGuid; sRcSavedTicks = rcTicks;'), '8b the census is stamped, and kept by the rollback');
+need(t.includes('sRcSavedTicks = sCbSaveTicks;') && bar.includes('sRcSavedGuid = rcGuid; sRcSavedTicks = rcTicks;'), '8b the census is stamped, and kept by the rollback');
 need(/sCbKept\.Clear\(\); sCbKeepLive\.Clear\(\);/.test(t), 'P3 keep rows cleared at world quit');
 need(/sCbKeepLive\.Remove\(id\);\s*\n\s*if \(!spi\) rc = CloudedIc\.PageIn/.test(t), 'P3 keep row dropped before each page-in');
 need(t.includes('CbMarkDataFor(g);\n'), 'P4 world load checks the game');

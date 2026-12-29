@@ -126,3 +126,9 @@ binds after page-in; keep-twin drop.
 - A travel save with no name (`sCnName` null) is written with a notice but gets no safety copy. Not refused, not fixed.
 - The town move path (`SbMoveLost`) for the same case is not traced.
 - The BeginLoadObjects question above (item 3 of the third agent).
+
+## Open: self-checks red on this branch (run 2026-12-29)
+- `saveguard`, `cloudeds2`, `cloudedtwinslot`, `identitykeep`: pass at 8cb94ce3cb, fail at 39e93a9e8a (the first three: same FAIL
+  text as at the head; twinslot and identitykeep: seen at 39e93a9e8a and the head). Caused by the branch's commits before
+  39e93a9e8a. Not looked into (context cap): shape checks or real regressions, unknown. Must be settled before a merge.
+- `savecomplete`: red at 8cb94ce3cb too (at 39e93a9e8a and head: "mutant survived: no-empty-lot switch ignored").

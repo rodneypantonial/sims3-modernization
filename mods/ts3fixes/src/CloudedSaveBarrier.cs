@@ -770,7 +770,6 @@ namespace Ts3Fixes
         {
             try { RhHhSaveIds(); } catch (Exception) { }   // docs/1016 sec. 20: here, not in CbSaveFlush, because the settle passes sleep
             try { CslAlarmBackRaw(true, travel ? "travel save" : "save"); } catch (Exception) { }   // docs/418 §4.1: never written parked
-            try { sRcSavedTicks = Sims3.Gameplay.Utilities.SimClock.CurrentTicks; } catch (Exception) { sRcSavedTicks = 0; }   // the re-cloud census of this save
             try { if (CbLive()) CbClock(); } catch (Exception) { }   // b2 1208: the manifest is named by the clock of this write
             if (!travel) { try { if (CbLive()) CbSaveSnapTake(); } catch (Exception) { } }   // §82 snapshot (travel keeps the row path)
             CslStageStep(kind);   // §212: the defer list after every page-in

@@ -3260,6 +3260,7 @@ namespace Ts3Fixes
             CbSnapClear();
             sCbSaveGuid = CbGameGuid();
             try { sCbSaveTicks = SimClock.CurrentTicks; } catch (Exception) { sCbSaveTicks = 0; }
+            sRcSavedTicks = sCbSaveTicks;   // the re-cloud census of this save; a travel save takes no snapshot, a trip load goes by the game alone
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (lot == null || lot.IsWorldLot || CloudedIc.ListRow(Lo(lot.LotId), Hi(lot.LotId), 0) == uint.MaxValue) continue;

@@ -52,6 +52,7 @@ namespace Ts3Fixes
         static readonly ClearNpcCore sCn = new ClearNpcCore();
         static Dictionary<ulong, List<string>> sRcSaved = new Dictionary<ulong, List<string>>(), sRcSavedPose = new Dictionary<ulong, List<string>>();
         static ulong sRcSavedGuid;
+        static long sRcSavedTicks;
         static readonly List<ulong> sCarry = new List<ulong>();
         static ulong Id(string s) { return (ulong)s[0]; }
         public static void GoLost(List<ulong> lost) { sSaw[sRunning + " lost"] = lost == null ? "none" : ((char)lost[0]).ToString(); }
