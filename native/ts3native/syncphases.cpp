@@ -126,7 +126,9 @@ static void SypEnd() {
     char line[480], mc[420] = "";
     SypLine(line, sizeof(line), p, ms, res);
     if (p.entry == SYP_PLANLOCKED) RfbCallerText(mc, sizeof(mc), NULL);  // docs/666: no IC line names this plan's caller
-    Log("%s%s", line, mc);
+    Log("%s", line);
+    // own line: appended to the phase line, the 512-byte log line cut the callers off (census: who issues the slow routes)
+    if (mc[0]) Log("route phases: sync plan caller %ld ms%s", ms, mc);
     InterlockedIncrement(&k.sypLines);
 }
 
