@@ -792,8 +792,8 @@ namespace Ts3Fixes
                     uint rowFlags = (vacant ? 2u : 0u) | wbFlag | ((uint)venueType << CloudedCore.kFlagVenueShift)
                         | (cloudIds != null ? CloudedCore.kFlagKeeps : 0u) | (pxRec != 0 ? CloudedReaderProxyCore.kFlagProxy | pxRec : 0u);   // §56 keeps, §52 proxy record (§55 layout)
                     uint rowExt = CwtRow(future, lot.LotId)   // docs/370 §55: lever 3c bits ride in the ext word
-                        | (sSpKeyLots.ContainsKey(lot.LotId) ? CloudedCore.kExtAdvKeys : 0u)
-                        | CloudedCore.EnsureBits(st.NoScript.Count);   // §70.4 adventure-key tomb lot (ext bit 31)
+                        | (sSpKeyLots.ContainsKey(lot.LotId) ? CloudedCore.kExtAdvKeys : 0u);   // §70.4 adventure-key tomb lot (ext bit 31)
+                    rowExt = CloudedCore.EnsurePack(rowExt, st.NoScript.Count);
                     if (!CbShellExt(lot, ref rowExt)) { CbDiag("cloudedborn: penthouse lot=0x" + lot.LotId.ToString("X16") + " kept (no ext room for the shell record)"); continue; }   // §63
                     if (hbUnit > 0) { HbDefer(hbUnit, lot, st, rowFlags, rowExt); continue; }   // marked after the loop, only whole units
                     if (CloudedIc.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, rowFlags) > 0)
@@ -2421,7 +2421,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, int> sCbEnsureBase = new Dictionary<ulong, int>();
         // the count its row carried when the page-in read it (native drops the row after the page-in)
         static readonly Dictionary<ulong, int> sCbEnsureList = new Dictionary<ulong, int>();
-        static void CbEnsureFromRow(ulong id, uint ext) { int n = CloudedCore.EnsureBaseOfExt(ext); if (n >= 0) sCbEnsureList[id] = n; }
+        static void CbEnsureFromRow(ulong id, uint ext) { int n = CloudedCore.EnsureRead(ext); if (n >= 0) sCbEnsureList[id] = n; else sCbEnsureList.Remove(id); }
         static int CbEnsureBase(ulong id, out string via)
         {
             int b; List<string> mark;

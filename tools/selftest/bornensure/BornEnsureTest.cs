@@ -63,7 +63,7 @@ namespace Ts3Fixes
         static int Fails;
         static void Ok(bool c, string what) { if (!c) { Fails++; Console.WriteLine("FAIL: " + what); } }
         static L Mk(ulong id, int script, params string[] cls) { L l = new L(); foreach (string c in cls) l.List.Add(new O { Id = NextId++, Class = c, Script = script }); W[id] = l; return l; }
-        static void Reset() { W.Clear(); sCbMarkNoScript.Clear(); sCbEnsureBase.Clear(); sCbEnsureHeld.Clear(); sCbEnsureTick = 0; Log.Clear(); }
+        static void Reset() { W.Clear(); sCbMarkNoScript.Clear(); sCbEnsureBase.Clear(); sCbEnsureList.Clear(); sCbEnsureHeld.Clear(); sCbEnsureTick = 0; Log.Clear(); }
         static bool Pair(L l) { return l.Count("Mailbox") == 1 && l.Count("TrashcanOutside") == 1; }
 
         static int Main()
@@ -150,6 +150,25 @@ namespace Ts3Fixes
             // a page-in that is pending stays pending whatever the base
             Reset(); a = Mk(1, 2, "Mailbox", "TrashcanOutside"); sCbEnsureBase[1] = 9;
             Ok(!CbEnsure(new Lot { Id = 1 }, 1, "check") && Log.Exists(s => s.Contains("state=pending")), "queued start-ups: pending, the base does not help");
+
+            // born-lists-restart-1230: after a restart (no mark, no re-cloud base) the count stored in the lot's row decides
+            Func<int, L> back = n => { Reset(); L l = Mk(1, 1, "Mailbox", "TrashcanOutside"); for (int i = 0; i < n; i++) l.List.Add(new O { Id = NextId++, Class = "plain" }); return l; };
+            a = back(5); CbEnsureFromRow(1, CloudedCore.EnsurePack(0x80000100u, 5));
+            Ok(CbEnsure(new Lot { Id = 1 }, 1, "check") && a.Ensures == 1 && Log.Count == 0, "restart with a stored count: ready");
+            a = back(6); CbEnsureFromRow(1, CloudedCore.EnsurePack(0, 5));
+            Ok(!CbEnsure(new Lot { Id = 1 }, 1, "check") && Log.Exists(s => s.Contains("noscript=6 base=5 via=list")), "one object lost its script: held");
+            a = back(1); CbEnsureFromRow(1, 0u);
+            Ok(!CbEnsure(new Lot { Id = 1 }, 1, "check") && Log.Exists(s => s.Contains("via=none")), "a row of an older build: unknown, held");
+            a = back(254); CbEnsureFromRow(1, CloudedCore.EnsurePack(0, 254));
+            Ok(!CbEnsure(new Lot { Id = 1 }, 1, "check") && CloudedCore.EnsurePack(0, 254) == 0 && CloudedCore.EnsureRead(CloudedCore.EnsurePack(0, 253)) == 253, "over 253: unknown; 253 stored");
+            uint cwt = 0x10u | 32768u << 8;
+            a = back(1); CbEnsureFromRow(1, CloudedCore.EnsurePack(cwt, 5));
+            Ok(CloudedCore.EnsurePack(cwt, 5) == cwt && CloudedCore.EnsureRead(cwt) == -1 && !CbEnsure(new Lot { Id = 1 }, 1, "check"), "a kRowCwt row keeps its cost and reads unknown");
+            Ok(CloudedCore.EnsureRead(~0u) == -1 && CloudedCore.EnsureRead(CloudedCore.EnsurePack(CloudedCore.EnsurePack(0, 9), 2)) == 2, "no row: unknown; a newer count replaces the old");
+            a = back(5); CbEnsureFromRow(1, 0x03000000u);   // a deferred lot after a save load: native keeps bits 23-30 only
+            Ok(CbEnsure(new Lot { Id = 1 }, 1, "check"), "a deferred row's kept count: ready");
+            a = back(1); CbEnsureFromRow(1, CloudedCore.EnsurePack(0, 5)); CbEnsureFromRow(1, 0u);
+            Ok(!CbEnsure(new Lot { Id = 1 }, 1, "check"), "a later unknown row drops the earlier count");
 
             // an object whose key cannot be read counts as script-less
             Reset(); a = Mk(1, 1, "Mailbox", "TrashcanOutside"); a.List.Add(new O { Id = NextId++, Class = "odd", Fx = true, KeyThrows = true });

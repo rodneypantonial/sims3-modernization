@@ -362,7 +362,7 @@ namespace Ts3Fixes
                 if (CloudedIc.Mark(1, Lo(id), Hi(id), (uint)r.St.Count, r.St.Census, r.St.Worth, r.Flags | (sailPort ? CloudedCore.kFlagKeeps : 0u)) > 0)
                 {
                     if (sailPort) HsKeepDock(r.Lot, id, sail);
-                    CloudedIc.MarkExt(Lo(id), Hi(id), r.Ext | CloudedHouseboatsCore.UnitBits(r.Unit) | CloudedCore.EnsureBits(r.St.NoScript.Count));
+                    CloudedIc.MarkExt(Lo(id), Hi(id), CloudedCore.EnsurePack(r.Ext | CloudedHouseboatsCore.UnitBits(r.Unit), r.St.NoScript.Count));
                     CiMark(id, r.St.Ids);   // docs/370 sec. 65
                     added++;
                     sCbMarkClasses[id] = r.St.Classes; sCbMarkLv[id] = r.St.Lv; sCbMarkOut[id] = r.St.Outside; sCbMarkNoScript[id] = r.St.NoScript; sCbMarkIds[id] = r.St.Ids;

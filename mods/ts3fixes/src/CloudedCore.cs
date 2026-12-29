@@ -2582,11 +2582,16 @@ namespace Ts3Fixes
             return noScript > (markNoScript < 0 ? 0 : markNoScript) ? kEnsureUnbound : kEnsureReady;
         }
         // docs/handoff/born-lists-restart-1230: the script-less count rides in ext bits 23-30 of the lot's row (native stores ext as given),
-        // so it survives a restart and a save load. 0 = unknown (older files), else count + 1; a count past 253 stays unknown.
+        // so it survives a restart and a save load. 0 = unknown (older files), else count + 1; a count past 253 is unknown.
+        // On a kRowCwt row those bits are lot cost: never written, always read as unknown.
         public const int kExtEnsureShift = 23;
         public const uint kExtEnsureMask = 0xFFu << kExtEnsureShift;
-        public static uint EnsureBits(int noScript) { return noScript < 0 || noScript > 253 ? 0u : (uint)(noScript + 1) << kExtEnsureShift; }
-        public static int EnsureBaseOfExt(uint ext) { return ext == ~0u ? -1 : (int)((ext & kExtEnsureMask) >> kExtEnsureShift) - 1; }
+        public static uint EnsurePack(uint ext, int noScript)
+        {
+            if ((ext & kExtRowCwt) != 0) return ext;
+            return (ext & ~kExtEnsureMask) | (noScript < 0 || noScript > 253 ? 0u : (uint)(noScript + 1) << kExtEnsureShift);
+        }
+        public static int EnsureRead(uint ext) { return (ext & kExtRowCwt) != 0 ? -1 : (int)((ext & kExtEnsureMask) >> kExtEnsureShift) - 1; }
         public static string EnsureName(int st) { return st == kEnsureReady ? "ready" : st == kEnsurePending ? "pending" : "unbound"; }
         public const int kEnsureLateEvery = 60;   // steps between two looks at the held lots (a save looks at once)
 

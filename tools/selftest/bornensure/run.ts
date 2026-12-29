@@ -51,11 +51,14 @@ need(/bool blind = !spi && k\.Defer && sCslReader == null;/.test(born) && /SgPag
 need(/bool refuse = SgOutRefuse\(ids, ignored, why\);(?:\s+if \(CloudedSaveGuardCore\.GoneTold[^\n]*)?\s+if \(ids != null\) left = ids\.Count;/.test(src('CloudedSaveLoad.cs')), 'the refusal names the lots without scripts');
 need(/ClSavePost\(r, SwMarkFile\(g_swTravel, |const wchar_t\* const done = SwMarkFile\(g_swTravel, g_swNhd\);\s+ClSavePost\(r, done\);/.test(readFileSync(join(ROOT, 'native', 'ts3native', 'savewrite.cpp'), 'utf8')), 'a travel save writes a list without a mark');
 need(born.split('sCbEnsureBase.Clear();').length === 3, 'both world resets clear the re-cloud bases');
-need(/List<ulong> nativeOnly = RcNativeOnly\(id, vector\);\s+int rcEnsure = CbEnsureCount\(nativeOnly\);/.test(src('CloudedRecloud.cs')) && /sl\.FxSlots = fxSlots;[^\n]*\n\s+sCbEnsureBase\[id\] = rcEnsure;/.test(src('CloudedRecloud.cs')), 'the re-cloud page-out records the gate base after its last refusal, before the keep drop');
+need(/List<ulong> nativeOnly = RcNativeOnly\(id, vector\);\s+int rcEnsure = CbEnsureCount\(nativeOnly\);/.test(src('CloudedRecloud.cs')) && /sl\.FxSlots = fxSlots;[^\n]*\n\s+CloudedIc\.PagedExt\(Lo\(id\), Hi\(id\), CloudedCore\.EnsurePack\(CloudedIc\.Expect\(Lo\(id\), Hi\(id\), 5\), rcEnsure\)\);[^\n]*\n\s+sCbEnsureBase\[id\] = rcEnsure;/.test(src('CloudedRecloud.cs')), 'the re-cloud page-out records the gate base after its last refusal, before the keep drop');
 // rc1219 C2: the check holds an unbound lot before its replay (in the check loop), and the late judge runs from CbEnsureLate
 need(/if \(lot != null && !k\.Replayed && CloudedCore\.CheckHoldUnbound\(k\.Replayed, k\.Passes, CbEnsureState\(lot, k\.Id, out ens\)\)\) continue;/.test(born), 'the check loop holds an unbound lot before the replay');
 need(/CloudedCore\.JudgeDue\(ready, now, \+\+jk\.LateLooks\)\) \{ sCbJudgeLate\.Remove\(id\); CbJudgeLateRun\(jk, lot\); \}/.test(born), 'CbEnsureLate judges a deferred lot when due');
 need(/CloudedCore\.JudgeDue\(lot == null \|\| !sCbEnsureHeld\.ContainsKey\(id\), sSaveBarrier, 0\)\)\s+\{\s+sCbJudgeLate\[id\] = k;/.test(born), 'CbFinish defers the judge of a held lot');
+need(born.split('sCbEnsureList.Clear();').length === 3, 'both world resets clear the stored counts');
+need(born.includes('rowExt = CloudedCore.EnsurePack(rowExt, st.NoScript.Count);') && src('CloudedHouseboats.cs').includes('CloudedCore.EnsurePack(r.Ext | CloudedHouseboatsCore.UnitBits(r.Unit), r.St.NoScript.Count)'), 'born and houseboat marks store the count through the guarded helper');
+need(born.includes('CbEnsureFromRow(id, CloudedIc.Expect(Lo(id), Hi(id), 5));'), 'the page-in reads the row\'s count');
 need(born.split('sCbJudgeLate.Clear();').length === 3, 'both world resets clear the deferred judges');
 if (fails.length) { fails.forEach(f => console.log('FAIL wiring: ' + f)); process.exit(1); }
 
@@ -70,7 +73,7 @@ const mutants: [string, string, string][] = [
   ['no mark allows any', 'via = "none"; return -1;', 'via = "none"; return 99;'],
   ['re-cloud base ignored (AW27: the NPC home held all session)', 'if (sCbEnsureBase.TryGetValue(id, out b)) { via', 'if (sCbEnsureBase.TryGetValue(id, out b) && false) { via'],
   ['re-cloud base allows any', '{ via = "recloud"; return b; }', '{ via = "recloud"; return 99; }'],
-  ['the mark wins over the newer re-cloud base', '            if (sCbEnsureBase.TryGetValue(id, out b)) { via = "recloud"; return b; }\n            if (sCbMarkNoScript.TryGetValue(id, out mark) && mark != null) { via = "mark"; return mark.Count; }', '            if (sCbMarkNoScript.TryGetValue(id, out mark) && mark != null) { via = "mark"; return mark.Count; }\n            if (sCbEnsureBase.TryGetValue(id, out b)) { via = "recloud"; return b; }'],
+  ['the mark wins over the newer re-cloud base', '            if (sCbEnsureBase.TryGetValue(id, out b)) { via = "recloud"; return b; }\n            if (sCbEnsureList.TryGetValue(id, out b)) { via = "list"; return b; }\n            if (sCbMarkNoScript.TryGetValue(id, out mark) && mark != null) { via = "mark"; return mark.Count; }', '            if (sCbMarkNoScript.TryGetValue(id, out mark) && mark != null) { via = "mark"; return mark.Count; }\n            if (sCbEnsureBase.TryGetValue(id, out b)) { via = "recloud"; return b; }\n            if (sCbEnsureList.TryGetValue(id, out b)) { via = "list"; return b; }'],
   ['page-out count by another rule', 'foreach (ulong o in ids) if (CbEnsureNoScript(o)) n++;', 'foreach (ulong o in ids) n++;'],
   ['hold line without its base', ' + " base=" + bse + " via=" + via);', ');'],
   ['not held', '                sCbEnsureHeld[id] = st;\n', ''],
@@ -85,6 +88,14 @@ const mutants: [string, string, string][] = [
   ['a throw ends the loop', 'catch (Exception x) { DiagLine("cloudedborn: ensure-late lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }', 'catch (InvalidCastException x) { DiagLine(x.Message); }'],
   ['unreadable key taken for an effect', 'catch (Exception) { }   // unreadable', 'catch (Exception) { kt = CloudedCore.kFxType; }   // unreadable'],
   ['pure: pending not told', 'if (visible < scripted) return kEnsurePending;', ''],
+  ['stored count ignored', '{ via = "list"; return b; }', '{ via = "list"; return -1; }'],
+  ['stored count allows any', '{ via = "list"; return b; }', '{ via = "list"; return 99; }'],
+  ['an unknown row keeps the earlier count', 'else sCbEnsureList.Remove(id);', ''],
+  ['pure: a kRowCwt row takes the count', 'if ((ext & kExtRowCwt) != 0) return ext;', ''],
+  ['pure: cost bits read as a count', 'return (ext & kExtRowCwt) != 0 ? -1 :', 'return false ? -1 :'],
+  ['pure: over 253 stored', 'noScript > 253', 'noScript > 999'],
+  ['pure: old count kept under the new', '(ext & ~kExtEnsureMask) |', 'ext |'],
+  ['pure: count stored without the +1', '(uint)(noScript + 1)', '(uint)noScript'],
   ['pure: unbound is ready', '? kEnsureUnbound : kEnsureReady;', '? kEnsureReady : kEnsureReady;'],
 ];
 if (process.argv.includes('--self-check')) { console.log(`bornensure self-check ok (${mutants.length} mutants listed)`); process.exit(0); }

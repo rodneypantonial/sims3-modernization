@@ -2041,7 +2041,7 @@ namespace Ts3Fixes
             sl.Id = id; sl.Lot = lot; sl.RhKept = RkOn(id); sl.Vector = ShortcutOn("cloudedrecloudmarkerlast") ? RecloudCore.MoveLast(rkDrop, RcIsMarker) : rkDrop; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
             sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.State = rsState;
             sl.FxSlots = fxSlots;   // docs/370 §217.7
-            CloudedIc.PagedExt(Lo(id), Hi(id), CloudedIc.Expect(Lo(id), Hi(id), 5) | CloudedCore.EnsureBits(rcEnsure));   // kept beside the page for a later session
+            CloudedIc.PagedExt(Lo(id), Hi(id), CloudedCore.EnsurePack(CloudedIc.Expect(Lo(id), Hi(id), 5), rcEnsure));   // kept beside the page for a later session
             sCbEnsureBase[id] = rcEnsure;   // the row is written from here on: its page-in brings these back without script, as they left
             string dropFail = null;
             try
