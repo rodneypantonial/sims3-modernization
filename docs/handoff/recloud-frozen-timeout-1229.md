@@ -39,3 +39,5 @@
 - selftest-all incremental: first run failed 3 checks (source pins, sweep block, unclassified check), fixed; rerun green.
 - Open: gate-check, game runs, second review. Unproven: save during the freeze, keep set across the retry, real 30 s walk, route cancel/fade repeat per retry.
 - Untracked .merge_file_* in the worktree root: leave.
+- Review finding 1: the FpoTmoOp FarLotExempt guard is right (test op refuses exempt lots); site listed in householdexempt/sites.json.
+- Review finding 2: repro clouded-frozen-requeue-bp polls for the retry success (until, 300 s) instead of a fixed 120 s wait.
