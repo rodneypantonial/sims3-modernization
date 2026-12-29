@@ -586,3 +586,9 @@ Next, in order:
 - Checked: visitorclear, householdexempt, reprostep, visitorcount, save-matrix, repro-loop, repro-order-check, ts3a-raw-addr self-checks pass; three queue dry runs exit 0; test-audit `--at write` exit 0.
 - Open: test-audit J line on 1228a (last chain 2 hollow rows), for ts3-test-auditor before it runs. No selftest-all, no gate-check.
 - Unproven: that hold keeps the Sim put in game; that visitor clear takes it in time; every step after the take (far place, lot out and back, one body, bed, relationships, moodlets).
+
+## Slow reply after go-live (bugfix/cvl-slow-reply-1229, 2026-12-29)
+
+- Cause seen: switch read-back got no reply in the 8 s step default about 20 s after live mode; the game still presented frames. The visited-lots and visited repro steps now set `timeoutS: 60`.
+- The longer wait is only the reply wait: a dead or frozen game still fails the step after at most 60 s. `repro.ts` and `profile-world.ts` print `SLOW REPLY <cmd>: <s> s` for any reply over 8 s, so a slowdown stays visible.
+- Rerun queue: `tools/harness/queues/clouded-visited-lots-1228a-rerun1-20261229.json` (not run).

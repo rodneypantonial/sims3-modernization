@@ -272,6 +272,8 @@ export type StepDone = { r: any; secs: number; why: 'fixed' | 'signal' | 'cap' |
 // (save-removal-timers-day 2026-12-14: 400 Sim minutes never passed). A new key goes here only together with the code that reads it.
 // note and setup only describe a step; snapshot is read by queue-rewind.ts; waitS beside waitUntil is replaced by it (see top); a
 // failed cleanup never fails the run, so its optional is only a note.
+// a reply slower than the 8 s default is printed with its time, so a step's long timeoutS does not hide a real slowdown
+export const slowReply = (cmd: string, ms: number): string => ms > 8000 ? `SLOW REPLY ${cmd}: ${(ms / 1000).toFixed(1)} s` : '';
 export type Runner = 'repro' | 'prof' | 'loop' | 'reload';
 const WAIT_KEYS = 'waitUntil minS maxS sameMaxS between', BASE_KEYS = 'cmd args note setup waitS timeoutS mustMatch hollow until';
 const PROF_KEYS = `${BASE_KEYS} ${WAIT_KEYS} optional max show pausesClock tally expectLog`;
@@ -925,6 +927,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     await assert.rejects((await armWait({ cmd: 'x', waitUntil: { counter: 'c' }, maxS: 9 }, quietCap.io, [], true)).wait(), /not met in 9 s$/);
     assert.equal((await (await armWait({ cmd: 'x', waitUntil: { counter: 'c' }, maxS: 9 }, quietCap.io)).wait()).why, 'cap');
   }
+  assert.equal(slowReply('reflect_call', 8000), ''); assert.equal(slowReply('reflect_call', 21345), 'SLOW REPLY reflect_call: 21.3 s');
   { // ignoredKeys: what a runner passes over
     const ig = (s: any, run: 'repro' | 'prof' = 'repro') => ignoredKeys({ steps: [s] }, run);
     assert.deepEqual(ig({ cmd: 'a', args: {}, waitS: 1, timeoutS: 9, until: { cmd: 'b', all: [{ path: 'x', equals: 1 }], sameMaxS: 5 } }), []);
