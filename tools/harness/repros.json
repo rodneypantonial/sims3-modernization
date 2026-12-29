@@ -488281,7 +488281,7 @@
     {
       "cmd": "save_game",
       "args": {
-        "name": "quit-sim-reset-travel"
+        "name": "quit-sim-reset-travel-r1"
       },
       "waitS": 5,
       "until": {
@@ -488299,7 +488299,7 @@
     {
       "cmd": "load_save",
       "args": {
-        "file": "quit-sim-reset-travel.sims3",
+        "file": "quit-sim-reset-travel-r1.sims3",
         "reload": true
       },
       "waitS": 10,
@@ -488312,7 +488312,7 @@
           },
           {
             "path": "load_file",
-            "equals": "quit-sim-reset-travel.sims3"
+            "equals": "quit-sim-reset-travel-r1.sims3"
           },
           {
             "path": "sub_state",

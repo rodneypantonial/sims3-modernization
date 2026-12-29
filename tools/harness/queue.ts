@@ -1992,6 +1992,18 @@ function publishAtEnd(queueName: string): void {
 export const PIN_FILE_KEYS = ['asi', 'iniBase', 'fixesPackage', 'agentPackage', 'd3d9Dll', 'defaultIni', 'optionsIni', 's3ppIni'] as const;
 // names a repro's save_game steps write (the dry run counts them as present for later jobs of the same queue)
 export function savesWrittenBy(steps: any[] | undefined): string[] { return (steps ?? []).filter(s => s.cmd === 'save_game' && s.args?.name).map(s => String(s.args.name)); }
+// every save a job writes: its repros' save_game steps and quit-cycle.ts --save-name (a later job of the queue may load it)
+export function writtenSaves(j: Job, repros: { id: string; steps?: any[] }[]): string[] {
+  const ids = [j.run.repro, j.run.profile?.repro, ...(j.run.profile?.repros ? reproItems(j.run.profile.repros).map(i => i.id) : [])];
+  const sc = (j.run as any).script, i = Array.isArray(sc) && sc[0] === 'quit-cycle.ts' ? sc.indexOf('--save-name') : -1;
+  return [...ids.flatMap(id => savesWrittenBy(repros.find(r => r.id === id)?.steps)), ...(i > 0 && sc[i + 1] ? [String(sc[i + 1])] : [])];
+}
+// a job that loads what an earlier job writes: VOID unless that file was written since this queue started (never a PASS on a missing or old one)
+// shortcut: a resumed queue that skips the writer voids the loader; rerun both
+export function unwrittenSave(save: string, earlier: string[], mtimeMs: number | undefined, queueT0: number): string {
+  const n = (s: string) => s.replace(/\.sims3$/i, '').toLowerCase();
+  return earlier.some(e => n(e) === n(save)) && !(mtimeMs! >= queueT0) ? `VOID: save ${save} was not written by the earlier job of this queue` : '';
+}
 export function preflightProblems(jobs: Job[], o: { root: string; mainRoot: string; exists: (p: string) => boolean; link: (target: string, path: string) => void; reproIds: (j: Job) => string[]; knownRepros: Set<string>; log?: (m: string) => void; kind?: (p: string) => 'none' | 'link' | 'other'; real?: (p: string) => string; unlink?: (p: string) => void; mkdir?: (p: string) => void; vanilla?: boolean }): string[] {
   const out: string[] = [], gc = resolve(o.root, 'game-copy'), mainGc = resolve(o.mainRoot, 'game-copy'), wt = resolve(o.root) !== resolve(o.mainRoot);
   // 2026-12-05: 62 worktrees lost their game-copy junction, 26 their build/ -> every job died in 0 min on copyfile. Heal both before the first job.
@@ -2036,6 +2048,16 @@ if (values['self-check']) {
     assert.deepEqual(preflightProblems([mk({})], o('/main', new Set(have))), []);
     assert.deepEqual(savesWrittenBy([{ cmd: 'save_game', args: { name: 'X' } }, { cmd: 'save_game' }, { cmd: 'load_save', args: { name: 'Y' } }]), ['X'], 'only save_game with a name');
     assert.deepEqual(savesWrittenBy(undefined), []);
+    const qc = { id: 'w', run: { script: ['quit-cycle.ts', '--save-name', 'W'] } } as unknown as Job;
+    assert.deepEqual(writtenSaves(qc, []), ['W'], 'quit-cycle save name');
+    assert.deepEqual(writtenSaves({ id: 'o', run: { script: ['other.ts', '--save-name', 'W'] } } as unknown as Job, []), []);
+    const rc = { agentOps: new Set<string>(), worldOk: () => true, saveOk: (s: string) => writtenSaves(qc, []).includes(s) };
+    assert.deepEqual(reachProblems('W', undefined, rc), []);
+    assert.deepEqual(reachProblems('Unknown', undefined, rc).map(r => r.level), ['ERROR'], 'unknown save stays an error');
+    assert.equal(unwrittenSave('W', ['W'], 200, 100), '');
+    assert.match(unwrittenSave('W', ['W'], undefined, 100), /^VOID/, 'writer wrote nothing');
+    assert.match(unwrittenSave('W.sims3', ['w'], 50, 100), /^VOID/, 'a file older than the queue');
+    assert.equal(unwrittenSave('Other', ['W'], undefined, 100), '', 'no earlier writer: the usual missing-save paths');
     assert.deepEqual(preflightProblems([mk({ asi: 'game-copy/missing.asi' })], o('/main', new Set(have))), ['j: asi missing: game-copy/missing.asi'], 'a missing asi still refuses');
     assert.deepEqual(preflightProblems([mk({ asi: 'none', ourMods: false })], o('/main', new Set(have))), [], 'asi none is no file');
     const wt = new Set(['/main/game-copy', '/main/game-copy/ts3native.asi.ok']), r1 = preflightProblems([mk({})], { ...o('/main/wt', wt), exists: (p: string) => wt.has(norm(p)) || norm(p) === '/main/wt/game-copy/ts3native.asi.ok' });
@@ -3818,7 +3840,7 @@ for (const j of jobs) {
 // docs/410 §4 (--dry-run only): static reachability per job: save / world / agent ops exist, hollow-repro risk. ERROR stops the dry run (exit 2), WARN is printed.
 if (values['dry-run']) {
   const agentOps = agentOpsFrom(join(ROOT, 'mods', 'ts3agent', 'src')); let errs = 0;
-  // saves an earlier job's repro writes (save_game); "savesFromEarlierQueue" = saves an earlier queue of the chain writes (dry run only; a missing one still N/As the job at start)
+  // saves an earlier job writes (writtenSaves); "savesFromEarlierQueue" = saves an earlier queue of the chain writes (dry run only; a missing one still N/As the job at start)
   const made = new Set<string>(((queueJson.savesFromEarlierQueue as string[] | undefined) ?? []).map(saveFile));
   for (const j of jobs) {
     const ids = [j.run.repro, j.run.profile?.repro, ...(itemsOf(j) ?? []).map(it => it.id)].filter((x): x is string => !!x);
@@ -3829,7 +3851,7 @@ if (values['dry-run']) {
         console.log(`reach: ${r.level} ${j.id}${id ? ` (${id})` : ''}: ${r.msg}`); if (r.level === 'ERROR' && !(pinsOptional && /^world .* not installed/.test(r.msg))) errs++;
       }
     }
-    for (const id of ids) for (const n of savesWrittenBy(REPROS.find(x => x.id === id)?.steps)) made.add(saveFile(n));
+    for (const n of writtenSaves(j, REPROS)) made.add(saveFile(n));
   }
   console.log(`reach: ${errs} error(s)`); if (errs) process.exit(2);
 }
@@ -4702,6 +4724,7 @@ async function restoreStart(id: string, logFile: string): Promise<string[]> {
 }
 const stuckOf = (tag: string) => { try { return JSON.parse(readFileSync(join(ROOT, 'probe-out', 'profile', `${tag}-stuck.json`), 'utf8')).length; } catch { return 0; } };
 for (const w of pairs) log(w);
+const queueT0 = Date.now();
 for (const [n, j] of jobs.entries()) {
   await waitHold(log); // crash-triage build running (hold.ts, AGENTS.md Rules): no next job until it is done
   if (!values['dry-run']) await waitConsole(consoleCheck, log); // another user took the console: hold + wait, no job refuses (docs/236)
@@ -4743,6 +4766,14 @@ for (const [n, j] of jobs.entries()) {
     appendFileSync(jsonl, JSON.stringify(row) + '\n');
     appendFileSync(md, `| ${j.id} | ${t0.slice(11, 16)} (${pht(t0)}) | 0 | **N/A** | ${row.verdict[0].replace(/\|/g, '/')} | - | - | - | - |${machineCols(machineTag()).cell(MACHINE)}\n`);
     log(`${j.id}: ${row.verdict[0]}`); clearJob(); continue;
+  }
+  const at = join(SAVES, saveFile(s));
+  const unwritten = unwrittenSave(s, jobs.slice(0, n).flatMap(x => writtenSaves(x, REPROS)), existsSync(at) ? statSync(at).mtimeMs : undefined, queueT0);
+  if (unwritten && !values['dry-run']) {
+    row.verdict = [unwritten]; row.end = t0; row.minutes = 0; row.harnessVoid = true;
+    appendFileSync(jsonl, JSON.stringify(row) + '\n');
+    appendFileSync(md, `| ${j.id} | ${t0.slice(11, 16)} (${pht(t0)}) | 0 | **VOID** | ${unwritten} | - | - | - | - |${machineCols(machineTag()).cell(MACHINE)}\n`);
+    log(`${j.id}: ${unwritten}`); clearJob(); continue;
   }
   // precheck.ts: an offline need the repo's world facts already refute: the job is not launched (HOLLOW-PRE, not a FAIL, the queue goes on)
   const pre = (() => { try { return offlineFails(j); } catch (e) { log(`${j.id}: precheck error, job runs: ${String(e).split('\n')[0]}`); return []; } })();
