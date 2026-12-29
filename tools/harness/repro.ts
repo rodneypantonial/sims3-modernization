@@ -24,7 +24,7 @@ import { recloudFree } from './recloud-free.ts';
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
 import { logMatchAnswer, mustMatchFail, mustMatchOnPoll, mustMatchRetry, valueWindowStep, verdictFail } from './fixes-require.ts';
-import { armWait, classifyRefusal, hollowTag, ignoredKeys, showKeys as show, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, loadNotSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
+import { armWait, classifyRefusal, hollowTag, ignoredKeys, showKeys as show, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, notSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
 import { runTiers, TIER_HOLLOW } from './tiers.ts';
 import { deleteScratch, keepSave, stageSave } from './scratch-files.ts';
 import { fillStep, keepVars, movesSeen, newMoves, walkTarget } from './walk-target.ts';
@@ -281,9 +281,8 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
     : s.tiers ? await runTiers(s.cmd, s.tiers, a => ag(s.cmd, a as object, s.timeoutS), l => console.log(`${stamp()} ${l}`)) // tiers.ts: run-time pick, then the hard-coded target, else hollow
     : await ag(s.cmd, args, s.timeoutS);
   let resL = res0;
-  for (let i = 0; loadNotSent(s.cmd, resL) && i < 24; i++) {
+  for (let i = 0; notSent(s.cmd, resL) && i < 120; i++) { // up to 10 min: a busy sim thread answers in tens of seconds
     await sleep(5000);
-    if (!(await ag('game_state'))?.ok) continue; // the earlier request still has no answer
     console.log(`${stamp()} ${s.cmd}: not sent (previous request still pending); sending it again (${i + 1})`);
     resL = await ag(s.cmd, args, s.timeoutS);
   }

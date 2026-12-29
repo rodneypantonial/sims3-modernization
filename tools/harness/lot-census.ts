@@ -1,5 +1,5 @@
 // "Do most lots cloud now?" (queue clouded-census-1229). Repro commands of repro.ts:
-//   lot_types  : first new game (every lot loaded): home / community / empty per lot id, written for the census job.
+//   lot_types  : first new game: home / community per lot id (one list_lots request), written for the census job.
 //   cloud_census : both jobs (args born:false = the played town of the first job, no born lot expected): "visitorclear census" once settled and again after playMin of unpaused play.
 // Test only, read only (set_speed normal is the one change).   node tools/harness/lot-census.ts --self-check
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -36,15 +36,13 @@ async function ask(io: Io, cmd: string, args: object = {}, maxS = 600): Promise<
 export async function lotTypes(io: Io): Promise<string> {
   const lots: any[] = await ask(io, 'list_lots');
   const types: Record<string, string> = {};
-  for (const l of lots) {
-    const empty = await ask(io, 'reflect_call', { path: 'Sims3.SimIFace.World.LotIsEmpty', args: [l.id] });
-    types[BigInt(l.id).toString()] = empty === true ? 'empty' : String(l.type).startsWith('community') ? 'community' : 'home';
-  }
+  // shortcut: no per-lot World.LotIsEmpty (82 requests took 27 min behind the born-second-pass recloud), so empty lots count as their zone; ask list_lots for it if a world with empty lots matters
+  for (const l of lots) types[BigInt(l.id).toString()] = String(l.type).startsWith('community') ? 'community' : 'home';
   if (!lots.length) throw new Error('lot_types: no lots');
   mkdirSync(dirname(io.typesFile), { recursive: true });
   writeFileSync(io.typesFile, JSON.stringify(types));
   const n = (t: string) => Object.values(types).filter(v => v === t).length;
-  return `lot_types: ${lots.length} lots, home ${n('home')}, community ${n('community')}, empty ${n('empty')}`;
+  return `lot_types: ${lots.length} lots, home ${n('home')}, community ${n('community')}`;
 }
 
 export type Lot = { id: string; name: string; clouded: boolean; reason: string };
@@ -112,6 +110,7 @@ export async function cloudCensus(io: Io, a: { playMin?: number; settleMaxMin?: 
   for (;;) {
     await play(io);
     c = await census(io);
+    if (!prev) report('first read', c, total, types).lines.forEach(io.log); // a late failure keeps a SUMMARY
     const key = `${c.eligible}/${c.clouded}/${c.born}/${c.kept}`;
     same = key === prev ? same + 1 : 1; prev = key;
     io.log(`settling ${Math.round((io.now() - t0) / 1000)} s: eligible/clouded/born/kept ${key}, same ${same}/3`);
@@ -150,5 +149,16 @@ if (process.argv[1]?.endsWith('lot-census.ts') && process.argv.includes('--self-
   let n = 0;
   const io = { ag: async () => ++n < 3 ? { ok: false, error: 'RPCException: previous request still pending' } : { ok: true, result: [] }, now: () => n, sleep: async () => {}, log: () => {} } as unknown as Io; // selftest-pure-ok: injected clock
   assert.deepEqual(await ask(io, 'list_lots'), []);
+  // lot_types is one request; a census job that dies late has already logged a SUMMARY
+  const { tmpdir } = await import('node:os'), typesFile = `${tmpdir()}/lot-census-selfcheck.json`;
+  const sent: string[] = [], said: string[] = [];
+  const io2 = { typesFile, now: () => 0, ag: async (cmd: string) => { sent.push(cmd); return { ok: true, result: cmd === 'list_lots' ? [{ id: '1', type: 'residential' }, { id: '2', type: 'communityPark' }] : 'visitor-census: threw X' }; } } as unknown as Io;
+  assert.equal(await lotTypes(io2), 'lot_types: 2 lots, home 1, community 1');
+  assert.deepEqual(sent, ['list_lots']);
+  let reads = 0;
+  const io3 = { typesFile, now: () => 0, sleep: async () => {}, logSize: () => 0, log: (l: string) => said.push(l), logFrom: () => line(1, 'clouded'), // selftest-pure-ok: injected clock
+    ag: async (cmd: string) => ({ ok: true, result: cmd === 'list_lots' ? [{}] : cmd === 'time' ? { minutes_total: 1, speed: 'normal' } : cmd === 'dialog_expect' ? {} : ++reads > 1 ? 'late failure' : 'visitor-census: OK lots=1 clouded=1 born=0 kept=0 no-reason=0' }) } as unknown as Io;
+  await assert.rejects(cloudCensus(io3, {}), /not readable/);
+  assert.ok(said.includes('SUMMARY first read: 1 of 1 lots clouded (100%), kept because of nothing'));
   console.log('lot-census self-check OK');
 }

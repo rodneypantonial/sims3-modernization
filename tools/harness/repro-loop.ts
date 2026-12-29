@@ -520,9 +520,9 @@ export async function untilUnlocked(call: () => Promise<any>, r0: any,
 // in_world false during LeaveInWorldState; the load request ran before MainMenu.Init, MainMenu then overrode it and the game sat
 // at the menu for 900 s). Polls EA's GameStates.IsWorldShuttingDown + HasPendingState every 2 s until both are false; fails
 // after maxS. An answer that is not a bool (older agent, reflect error) is logged once and the load goes on as before.
-// a load the agent never sent: the menu-settle poll still waited for its reply (r1f 2026-12-08 bp-clouded-rhhh-steps: "previous
-// request still pending", the until then sat 900 s at the menu with the game alive); repro.ts re-sends it once the agent answers
-export const loadNotSent = (cmd: string, r: any): boolean => (cmd === 'load_world' || cmd === 'load_save') && !r?.ok && /still pending/.test(String(r?.error ?? ''));
+// a step the agent never sent: an earlier request still sat in the mailbox (r1f 2026-12-08 load_world: the until then sat 900 s at
+// the menu; cvl-census-1229-r3 dialog_expect). "still pending" = not sent, so repro.ts sends it again until the mailbox is free.
+export const notSent = (cmd: string, r: any): boolean => ['load_world', 'load_save', 'dialog_expect', 'reflect_call'].includes(cmd) && !r?.ok && /still pending/.test(String(r?.error ?? ''));
 export const settledVal =(r: any): boolean | null => !r?.ok ? null : r.result === false || r.result === 'False' ? false : r.result === true || r.result === 'True' ? true : null;
 export async function untilMenuSettled(ag: (cmd: string, args?: any) => Promise<any>,
   io: { sleep: (ms: number) => Promise<unknown>; now: () => number; log: (l: string) => void }, maxS = 300): Promise<string | null> {
@@ -622,10 +622,11 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.deepEqual([t, lines.length], [0, 1]); assert.match(lines[0], /cannot read the game state/);
     assert.equal(settledVal({ ok: true, result: { x: 1 } }), null);
     // real answer of r1f 2026-12-08 bp-clouded-rhhh-steps; "no reply" may have started the load, so it is not re-sent
-    assert.equal(loadNotSent('load_world', { ok: false, error: 'RPCException: Error: previous request still pending' }), true);
-    assert.equal(loadNotSent('load_world', { ok: false, error: "no reply to 'load_world' (game paused, loading or blocked?)" }), false);
-    assert.equal(loadNotSent('load_world', { ok: true, result: { loading: 'Bridgeport.world' } }), false);
-    assert.equal(loadNotSent('reflect_call', { ok: false, error: 'RPCException: Error: previous request still pending' }), false); }
+    assert.equal(notSent('load_world', { ok: false, error: 'RPCException: Error: previous request still pending' }), true);
+    assert.equal(notSent('load_world', { ok: false, error: "no reply to 'load_world' (game paused, loading or blocked?)" }), false);
+    assert.equal(notSent('load_world', { ok: true, result: { loading: 'Bridgeport.world' } }), false);
+    assert.equal(notSent('dialog_expect', { ok: false, error: 'RPCException: Error: previous request still pending' }), true);
+    assert.equal(notSent('save_game', { ok: false, error: 'RPCException: Error: previous request still pending' }), false); }
   // onArm: once per firing, before its steps, with the arm and firing number
   { const s0 = sim(() => 1), seen: string[] = [];
     await runLoop(L({ perArm: 2 }), 30 * 60000, { ...s0.io, onArm: async (a, n) => { seen.push(`${a}${n}:${s0.log.length}`); } });
