@@ -584,6 +584,7 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/selftest/householdexempt/sweep.ts': 'library imported by householdexempt/run.ts (its inventory part runs it)',
   'tools/selftest/csc-shim.ts': 'library imported by the C# self-check runners (they exercise it); no entry point',
   'tools/selftest/src-extract.ts': 'library imported by the C# self-check runners that compile live source (they exercise it); no entry point',
+  'tools/selftest/mutant.ts': 'helper imported by selftests with in-script source mutants (lostsim, savebarrier, savecomplete exercise it); no entry point',
   'tools/il-checksum.ts': 'library (the game IL checksum); tools/selftest/savedlanding and tools/selftest/ssremap exercise it',
   'tools/selftest/alarmcarryshell/modeltest.ts': 'library imported by the model-world runners alarmcarryshell and childplaceholder (they exercise it); no entry point',
   'tools/probe/ep-gate-probe.js': 'Frida script injected into the game; no self-check possible',
