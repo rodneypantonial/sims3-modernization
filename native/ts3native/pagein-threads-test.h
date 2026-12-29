@@ -11,7 +11,7 @@
 //   C2 no NPC route into a lot that is out (the drop cancels them: sRcRouteCancel)
 //   C3 the drop never runs while a household Sim routes into the lot (FarLotExempt: F cancels, the lot stays live)
 //   C4 lock order: the lot first, then Sims by rising id (rank check at every acquire: the passive detector)
-//   C5 no deadlock: every acquire is timed (1 s); a timeout counts
+//   C5 no deadlock: every acquire is timed (30 s); a timeout ends the run
 //   C6 end state: one copy of every object, no route into an out lot, no lock held
 // mutant: ["gate removed", "if (L.fActive) FCancel(", "if (false) FCancel("]
 // mutant: ["gate behind the row check", "if (L.fActive) FCancel(", "if (L.row && L.fActive) FCancel("]
@@ -53,7 +53,7 @@ struct Lot {
 struct Sim { std::timed_mutex m; int routeTo = -1; };  // route job target: an object of the lot, -1 none
 static Lot L;
 static Sim S[kSims];
-static std::atomic<int> g_bad[7];
+static std::atomic<int> g_bad[7];  // [5] unused: C5 ends the run
 static std::atomic<bool> g_stop;
 static int g_next = 1, g_hhRefused, g_gateCancels;  // sim thread only
 static thread_local std::vector<int> t_held;     // ranks held: the lot 0, Sim i 1 + i
@@ -61,7 +61,9 @@ static thread_local std::vector<int> t_held;     // ranks held: the lot 0, Sim i
 static void Y() { std::this_thread::yield(); }
 static bool Take(std::timed_mutex& m, int rank) {
     if (!t_held.empty() && rank <= t_held.back()) g_bad[4]++;                    // C4
-    if (!m.try_lock_for(std::chrono::seconds(1))) return g_bad[5]++, false;    // C5
+    // C5: the game's lock waits, so a slow holder must not make a step skip (FCancel skipped under load: stale census); a
+    // deadlock ends the run here, a model that went on without the lock would only report follow-on failures
+    if (!m.try_lock_for(std::chrono::seconds(30))) puts("FAIL pagein-threads: C5 lock not taken in 30 s"), std::_Exit(3);
     t_held.push_back(rank);
     return true;
 }
@@ -177,6 +179,23 @@ static void SaveHelper() {
         if (!Whole()) g_bad[1]++;
     }
 }
+// a lot lock held for long by another thread (a loaded machine starves a waiter): the gate must wait, as the sim thread does in
+// game, and not skip the cancel while the reader goes on and the drop writes the old census
+static void SlowHolder() {
+    FBegin();
+    std::atomic<bool> held{false};
+    std::thread t([&held] {
+        Held h;
+        h.Add(L.m, 0);
+        held = true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+    });
+    while (!held) Y();
+    CbFirst(), ReaderWrite();
+    t.join();
+    if (L.fActive) Drop();
+    if (!Whole()) g_bad[6]++;
+}
 static int Phase(void (*other)(), int rounds) {
     g_stop = false;
     std::thread t(other);
@@ -191,6 +210,7 @@ static int TestPageInThreads() {
     using namespace pit;
     L.objs.reserve(64), L.census.reserve(64), L.page.reserve(64);  // no reallocation under a racing reader (a mutant's torn read stays a read)
     for (int i = 0; i < 5; i++) L.objs.push_back(g_next++), L.made++;
+    SlowHolder();
     Phase(Worker, 4000);
     for (Sim& s : S) s.routeTo = -1;  // the jobs are done
     Phase(SaveHelper, 4000);

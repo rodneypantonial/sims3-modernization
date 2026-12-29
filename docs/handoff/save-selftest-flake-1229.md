@@ -89,3 +89,11 @@ So the fix alone will likely not give 20 clean runs.
   product's own MoveHeld retry (saveslim.cpp) never gets a second try there. A code 3 does not show that the retry fails.
 - Started 15:51 PHT 12-29 (loop node pid 11180, wrapper 29080). Runs 0 and 1 passed (213 s, 140 s; CPU 83-85%).
   Expected end about 16:55 PHT at 150 s per run; each hang adds up to 600 s.
+
+## pagein-threads failure (bugfix/pagein-threads-flake-1229): fault of the test
+- Run 6 of the diag loop (C1 652213, C5 1, C6 1) is the model in `pagein-threads-test.h` only. Its lock gave up after 1 s;
+  under load the sim thread's `FCancel` was starved (inferred), returned without ending F, the reader changed the lot and the
+  drop wrote the old census. The new `SlowHolder` case forces this and gave C1 + C5 + C6 before the fix (verified).
+- Product: `FpoFCancel` / `FpoFirst` (CloudedFrozenPageOut.cs) are managed, on the sim thread, with no lock or timeout
+  (read). No product race of this shape.
+- Run 6's rename error 5 lines are TestSaveSlim case 7, printed by every run: not the trigger.
