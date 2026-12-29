@@ -2452,7 +2452,7 @@ namespace Ts3Fixes
         {
             RcLot r; outH = dtH = 0;
             if (!sRcLots.TryGetValue(id, out r) || r.OutT <= 0) return false;
-            dtH = (Sims3.Gameplay.Utilities.SimClock.CurrentTicks - r.OutT) / (double)Sims3.Gameplay.Utilities.SimClock.ConvertToTicks(1f, TimeUnit.Hours);
+            dtH = (Sims3.Gameplay.Utilities.SimClock.CurrentTicks - r.OutT) / (double)Sims3.Gameplay.Utilities.SimClock.ConvertToTicks(1f, Sims3.Gameplay.Utilities.TimeUnit.Hours);
             outH = Sims3.Gameplay.Utilities.SimClock.HoursPassedOfDay - dtH;
             return true;
         }
