@@ -156,3 +156,12 @@ Known issues (very rare, not fixed: Rodney cut the scope 2026-12-29; line number
 Left for the next agent (context cap), on this head, one build at a time: full native Steam `build.cmd <out>` with selftest
 (1800 s), EA native (`C:\ts3wt\save-lock-retry-1229-ea.cmd`), ts3fixes Steam then EA, suites cloudedlistowed, bornensure,
 saveguard, savebarrier. `--clouded` is green; nothing else was run on the F1-F5 or failed-save code.
+
+## Builds and suites left above: done on 7e7a9fd38 (2026-12-29)
+- Native Steam `build.cmd` with selftest: "selftest ok", ts3native.asi sha256 2ab12e73d12f. EA `ts3native-ea169.asi` 24c20cf27479
+  (built, no selftest).
+- ts3fixes.package: Steam 50a2b4e4cf8d, EA ef70bb77feee. build-fixes skipped its refs check; `refs-resolve-check.ts` run by
+  hand on both Ts3Fixes.dll: 0 unresolved, 0 ambiguous.
+- cloudedlistowed, bornensure (26/26 mutants), saveguard, savebarrier (mutants 8/8, 36/36, 86/86): pass. savebarrier must be
+  run from the worktree root (it reads one source by a relative path).
+- Scratch builds in `C:\ts3wt\save-lock-retry-1229-out`, not registered. Not run: selftest-all, gate-check, game.
