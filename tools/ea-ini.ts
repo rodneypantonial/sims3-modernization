@@ -57,6 +57,8 @@ export const KEY_ADDRS: Record<string, number[]> = {
     "EaCrashFixes.BridgeHeightNaN": [0x00B745A0, 0x00C6133B, 0x00C61342, 0x00C6137B, 0x00C6A46B, 0x00C6A472, 0x00C6A4B3, 0x00C6A709, 0x00C6A710, 0x00C6A772],
     "EaCrashFixes.LotLevelPastEnd": [0x00AB70B0, 0x010652D4],
     "EaCrashFixes.FglStaleObject": [0x00B11A95, 0x00B11A9C, 0x00B11ABF],
+    // devlist.cpp (docs/51 §847): no EA 1.69 address yet, the asi SKIPs; unkeyed since 2026-12-13, its 2 rows zeroed all of [EaCrashFixes]
+    "EaCrashFixes.DeviceListLock": [0x00610500, 0x00610550],
     // taskseam.cpp's 4 rows serve [Diag] TaskSeam only (NonSimSplit needs it and SKIPs by itself); modtime.cpp ([Diag] ModTime) is clean
     "Diag.TaskSeam": [0x00D748C2, 0x00D80D14, 0x00E6F720, 0x00EA1090],
 };
@@ -254,6 +256,10 @@ function selfCheck() {
     for (const k of ["SlaveUnlink", "DeadSlaveTrip", "VbFreeDelayMs"]) if (L.skip.has("EaCrashFixes." + k)) ok(new RegExp("^" + k + "=0\\s*$", "m").test(eaFix), "EA rc ini [EaCrashFixes] " + k + " must be 0");
     ok(badFiles("// unresolved: 0x00869360 (docs/51 I-604-8: EA 0x8680B0 likely, inferred) no-ea-1.69-address native/ts3native/n.cpp (docs/670)\n", "", new Map()).has("n.cpp"), "trailer with a note before the kind");
     ok(/^ModTimeHz=10\s*$/m.test(render(L.ini, () => false, () => false, rcZeroKey, EA_SET)), "EA rc ini ships the Steam [Diag] ModTimeHz=10");
+    // a whole section may go 0 on EA only when it is named here: one new unresolved row must not turn working fixes off unseen
+    const zeroedOk = ["RouteSpeed", "Crash2Diag", "FglProf", "FglFacing", "FglMemo", "FglInside", "WaterGrid", "CreateSplit", "MonoDiag", "Startup"];
+    const lost = rcPlan(L.sections, L.enabled, L.map, L.bad).filter((x) => x.state === "zeroed" && !zeroedOk.includes(x.section));
+    ok(lost.length === 0, "whole section 0 on EA (give the row its key in KEY_ADDRS, or name the section in zeroedOk): " + lost.map((x) => `[${x.section}] ${x.reason}`).join("; "));
     ok(unmapped(["A", "EaDiag", "B"], { B: ["b.cpp"] }).join() === "A", "unmapped section guard");
     console.log("ea-ini self-check: ok");
 }
@@ -293,3 +299,4 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
 // mutant: ["ignored file zeroes its section"," && !(IGNORE_FILE[s] ?? []).includes(f)",""]
 // mutant: ["unmapped section counts as clean","sections.filter((s) => !map[s] && !EA_ONLY.has(s))","sections.filter((s) => false)"]
 // mutant: ["keyed row flags the whole file","if (!keyed.has(parseInt(m[1], 16))) add(m[2]","add(m[2]"]
+// mutant: ["one unresolved row zeroes [EaCrashFixes]","\"EaCrashFixes.DeviceListLock\": [0x00610500, 0x00610550],",""]

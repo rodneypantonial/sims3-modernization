@@ -2194,7 +2194,8 @@ const compile = (srcDir: string, out: string, extraRefs: string[] = []) => (lint
 compile(src, dll);
 // what only the game's Mono finds: unresolved refs and name-only GetMethod lookups that are ambiguous in the game's
 // assemblies (one in a static initializer killed every fix in r43). Local-only: skipped without game-copy.
-execFileSync(process.execPath, [join(ROOT, 'tools', 'static', 'refs-resolve-check.ts'), dll, '--src', src], { windowsHide: true, stdio: 'inherit' });
+execFileSync(process.execPath, [join(ROOT, 'tools', 'static', 'refs-resolve-check.ts'), dll, '--src', src,
+  ...(process.env.TS3_REF_DIR ? ['--game', REF_DIR] : [])], { windowsHide: true, stdio: 'inherit' });
 const pkg = writePackage([
   { type: TYPE_S3SA, group: 0, instance: fnv64(ASSEMBLY), data: s3saEncode(readFileSync(dll)) },
   { type: TYPE_XML, group: 0, instance: fnv64(`${ASSEMBLY}.Instantiator`), data: Buffer.from(tagXml(TUNING_XML), 'utf8') },
