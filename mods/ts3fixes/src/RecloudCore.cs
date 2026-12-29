@@ -189,6 +189,25 @@ namespace Ts3Fixes
             return isNull && !repaired && ident != "VisualEffect" && !ident.StartsWith("BuyModeSuite", StringComparison.Ordinal);
         }
 
+        // docs/405 §33: what Stereo.TurnOff nulls [verified IL], on a stereo the replay of EA's off alarm switched off
+        static readonly string[] kStereoOffRefs = { ":Stereo.mSoundBroadcaster", ":Stereo.mPlayingStationsData", ":Stereo.mSoundHandle" };
+        // one entry per stereo, never a wipe: a lot's compare runs passes after its replay, other lots replay in between
+        public static void StereoOffMark(Dictionary<ulong, bool> map, ulong id, bool off) { if (off) map[id] = true; else map.Remove(id); }
+        public static bool StereoOffRefTolerated(string key, Predicate<ulong> switchedOff)
+        {
+            ulong id;
+            return key != null && key.Length > 16 && Array.IndexOf(kStereoOffRefs, key.Substring(16)) >= 0
+                && ulong.TryParse(key.Substring(0, 16), System.Globalization.NumberStyles.HexNumber, null, out id) && switchedOff(id);
+        }
+
+        // a daily alarm at hour (0-24) came due in the dtH hours after outH (any real, taken mod 24)
+        public static bool HourPassed(double outH, double dtH, double hour)
+        {
+            double gap = (hour - outH) % 24;
+            if (gap <= 0) gap += 24;
+            return gap <= dtH;
+        }
+
         // keys = "<object id>:Type.field"
         public static string RefsLostLine(ulong lot, List<string> keys)
         {

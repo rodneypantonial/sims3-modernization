@@ -130,7 +130,7 @@ namespace Ts3Fixes
             sRcNative = -1;
             CbWarpWorldReset();   // docs/370 §234: every link is unknown again
             RtReset();   // docs/416
-            sSpMadeBy.Clear(); sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcAnswers.Clear(); sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); sRcDropEnd.Clear(); sRcKeepWant.Clear(); sRcKeptCancel.Clear(); sRtNc.Clear(); Array.Clear(sRtNcN, 0, sRtNcN.Length); AcWorldReset(); MrpWorldReset(); FlWorldReset();
+            sSpMadeBy.Clear(); sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcStereoOff.Clear(); sRcBorn.Clear(); RkWorldReset(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcAnswers.Clear(); sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); sRcDropEnd.Clear(); sRcKeepWant.Clear(); sRcKeptCancel.Clear(); sRtNc.Clear(); Array.Clear(sRtNcN, 0, sRtNcN.Length); AcWorldReset(); MrpWorldReset(); FlWorldReset();
             ulong g = 0; try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
             if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
         }
@@ -149,7 +149,7 @@ namespace Ts3Fixes
             sRcDamaged = sRcNativeFault;   // per world; after the slice cancel above
             sRcQuitHold = false; sRcAskHold = false; sRcAskState = "none"; sRcHeldSince = 0;   // docs/405 §10.1: a hold that began in this world gives no time back in the next
             CiUrnsWorldQuit();
-            sFpoDirty.Clear(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null; sRcAnswers.Clear();
+            sFpoDirty.Clear(); sRcLots.Clear(); sRcStereoOff.Clear(); sRcBorn.Clear(); RkWorldReset(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null; sRcAnswers.Clear();
             RcUnitWorldQuit();
             AcWorldReset(); MrpWorldReset(); FlWorldReset(); sFlBornMarker.Clear();
         }
@@ -2444,6 +2444,19 @@ namespace Ts3Fixes
 
         static bool RcIsOut(ulong id) { return sRcLots.ContainsKey(id); }
 
+        // docs/405 §33: community stereos the page-in replay switched off for an off alarm that came due while the lot was out
+        static readonly Dictionary<ulong, bool> sRcStereoOff = new Dictionary<ulong, bool>();
+
+        // hour of day at the page-out and hours out since; false = born lot or no page-out clock
+        static bool RcOutHours(ulong id, out double outH, out double dtH)
+        {
+            RcLot r; outH = dtH = 0;
+            if (!sRcLots.TryGetValue(id, out r) || r.OutT <= 0) return false;
+            dtH = (Sims3.Gameplay.Utilities.SimClock.CurrentTicks - r.OutT) / (double)Sims3.Gameplay.Utilities.SimClock.ConvertToTicks(1f, TimeUnit.Hours);
+            outH = Sims3.Gameplay.Utilities.SimClock.HoursPassedOfDay - dtH;
+            return true;
+        }
+
         // l3 1209 (`unresolved=598` object tokens on one lot, cause unknown): the kinds and the first 8 with the class a census still names
         // for the id (a lot that is out holds it as id:class; born baselines too). Log only; the page-in verdict is unchanged.
         static void RcUnresolvedLog(ulong lot)
@@ -2551,6 +2564,9 @@ namespace Ts3Fixes
             if (why != null) l += " problem: " + why;
             if (!equal) l += " missing [" + string.Join(", ", RecloudCore.Missing(was, now).ToArray()) + "] extra [" + string.Join(", ", RecloudCore.Missing(now, was).ToArray()) + "]";
             DiagLine(l);
+            List<string> offRefs = refsLost.FindAll(delegate (string rk) { return RecloudCore.StereoOffRefTolerated(rk, sRcStereoOff.ContainsKey); });   // docs/405 §33
+            foreach (string rk in offRefs) refsLost.Remove(rk);
+            nulled -= offRefs.Count;
             if (refsLost.Count > 0) DiagLine(RecloudCore.RefsLostLine(k.Id, refsLost));   // census=equal does not see these; queue.ts NEVER_LOG fails the job
             // docs/370 §145.7: the identity diff of page-out against page-in names every differing object (both sources); without an
             // identity basis (switch off, over the bound) the census lines as clouded-objdiff.ts rows (§114)

@@ -254,6 +254,20 @@ static class RecloudTest
         Chk(RecloudCore.RefLost(true, false, "SomeNewType"), "an unknown type is lost");
         Chk(!RecloudCore.RefLost(false, false, "desc:1") && !RecloudCore.RefLost(true, true, "plant:Apple"), "set or put back is not lost");
         Chk(!RecloudCore.RefLost(true, false, "VisualEffect") && !RecloudCore.RefLost(true, false, "BuyModeSuite`1"), "EA makes effects and the preview suite again");
+        {
+            // docs/405 §33: community stereo, EA's daily on/off alarms (8 and 17)
+            var marks = new System.Collections.Generic.Dictionary<ulong, bool>();
+            RecloudCore.StereoOffMark(marks, 0x41, true);                                                  // lot A replays
+            RecloudCore.StereoOffMark(marks, 0x42, false); RecloudCore.StereoOffMark(marks, 0x42, true);   // lot B replays
+            foreach (string fld in new string[] { "Stereo.mSoundBroadcaster", "Stereo.mPlayingStationsData", "Stereo.mSoundHandle" })
+                Chk(RecloudCore.StereoOffRefTolerated("0000000000000041:" + fld, marks.ContainsKey) && !RecloudCore.StereoOffRefTolerated("0000000000000043:" + fld, marks.ContainsKey), "stereo: " + fld + " only on the stereo the off alarm switched");
+            Chk(!RecloudCore.StereoOffRefTolerated("0000000000000041:Stereo.mVfxHandleMusicLeftSpeaker", marks.ContainsKey) && !RecloudCore.StereoOffRefTolerated(null, marks.ContainsKey), "stereo: the speaker effect stays lost");
+            RecloudCore.StereoOffMark(marks, 0x41, false);
+            Chk(!marks.ContainsKey(0x41) && marks.ContainsKey(0x42), "stereo: a stereo's next replay drops its own old entry only");
+            Chk(RecloudCore.HourPassed(23.94, 25.2, 8) && RecloudCore.HourPassed(23.94, 25.2, 17), "hour: rerun26 (out 23.94, 25.2 h) passed both alarms");
+            Chk(!RecloudCore.HourPassed(23.94, 1.2, 8) && !RecloudCore.HourPassed(23.94, 1.2, 17), "hour: a short night trip passes no alarm");
+            Chk(RecloudCore.HourPassed(-24.12, 25.2, 8) && RecloudCore.HourPassed(16.5, 1, 17) && !RecloudCore.HourPassed(17, 1, 17), "hour: mod 24, due inside, the alarm at the page-out ran");
+        }
         Chk(RecloudCore.RefsLostLine(0x8C41002E8A3EC4D0UL, new List<string> { "48EE0030CDBF8AE0:Urnstone.DeadSimsDescription" })
             == "recloud: FAIL refs-lost lot=0x8C41002E8A3EC4D0 lost=1 [48EE0030CDBF8AE0:Urnstone.DeadSimsDescription]", "refs-lost line");
         List<string> many = new List<string>(); for (int i = 0; i < 10; i++) many.Add("k" + i);

@@ -664,3 +664,11 @@ Both jobs failed. (a) bp: our mod, the one census line passed the 470 characters
 Not fixed: the two never-allowed `lot-limit` lines of the sv job; the lot-limit rule is unchanged.
 
 Package `ts3fixes.package.far-child-beeper-census-rerun1-1222-ea169` (0 unresolved on assemblies-ea169). Not run in game.
+
+## 36. Stereo state port to the clouding release line (2026-12-29, `bugfix/stereo-keep-1229`, built, not run)
+
+- Ported from `bugfix/gap2-festival-fix8-1227`: `8b5aeaf10`, `8fb56b44c`, `ff5cbd87c` (the section 33 fix). Not ported: the season lane's `CloudedStereo.cs` (`kCloudedStereoKeep`), and section 33's harness ops and repros.
+- Switch `kCloudedStereoState` (tunable, default ON, needs `cloudedborn`). OFF: the replay switches every community stereo by time at each page-in, as before.
+- Scope: `StereoCommunity` objects on the paged-in lot only. Home stereos and Sims are not touched. No household exemption: keeping or switching a stereo's state is no teleport, no faked result and no change to how save data is written.
+- Game results of section 33, read from the chain logs: due case (`recloud-stereo-due-ip`) PASS in `clouding-gap2-rerun30-stereo-1226`; kept case (`recloud-stereo-kept-ip`) PASS in `chain-clouding-gap2-rerun28-festival-1226`, not in rerun27. In rerun27 both cases were hollow (no stereo playing before the page-out). In rerun28 the due case FAILed on a `lot-limit:` never-allowed line.
+- Open: whether music is audible after the page-in with this build (game job not run).

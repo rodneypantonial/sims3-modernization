@@ -468,6 +468,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedFutureReplays value="True" />
     <kCloudedGenericClass value="True" />
     <kCloudedHorseJump value="True" />
+    <kCloudedStereoState value="True" />
     <kCloudedSpawners value="True" />
     <kCloudedSeasonReplay value="True" />
     <kCloudedFestivalLots value="True" />
