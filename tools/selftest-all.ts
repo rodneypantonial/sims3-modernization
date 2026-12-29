@@ -567,6 +567,7 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/selftest/festivalcloud/covmut.ts': 'manual coverage + mutation runner for the festival-lot clouding rules (csc build per mutant); festivalcloud/run.ts runs its cases',
   'tools/selftest/cloudwarm/covmut.ts': 'manual mutation runner for [MonoJit] CloudWarm (a native selftest build per mutant, docs/396 §5); the native selftest runs its cases',
   'tools/carry-records.ts': 'needs save copies and a native build (docs/1001); harness/carry-diff.ts --self-test and the native selftest cover the parsers',
+  'tools/selftest-scan-trap.mjs': 'preload module of the self-checks; tools/selftest-all.ts --self-check exercises it',
   'tools/selftest-clock-trap.mjs': 'preload module of the pure self-checks; tools/selftest-lock.ts --self-check exercises it',
   'tools/selftest-trace-hook.mjs': 'preload module of tools/selftest-trace.ts; its --self-check exercises it',
   'tools/local-re/validate.ts': 'library; run.ts --selftest exercises it',
@@ -718,6 +719,7 @@ type Res = { code: number | null; out: string; timedOut: boolean; ms: number };
 // Windows PowerShell 5.1 that kitbench starts (2026-12-03).
 let TRAP_SEQ = 0;
 const TRAP = pathToFileURL(join(import.meta.dirname, 'selftest-clock-trap.mjs')).href;
+const SCAN_TRAP = pathToFileURL(join(import.meta.dirname, 'selftest-scan-trap.mjs')).href;
 // mutant: ["fail-fast off", "if (noClass.length) {", "if (noClass.length > 99999) {"]
 // mutant: ["failed names not added", "if (sel.includes(n)) pick.add(n);", "if (false) pick.add(n);"]
 // mutant: ["failed stamp not partial", "mode: values.changed || values.failed ? 'changed'", "mode: values.changed ? 'changed'"]
@@ -738,13 +740,15 @@ function lockFail(e: unknown): string | undefined {
   const m = e instanceof Error ? e.message : String(e);
   return /^selftest lock timeout after /.test(m) ? `FAIL ${m.split('\n')[0]}: another run holds the lock; wait for it, or rerun with --lock-timeout <min>` : undefined;
 }
-function run(args: string[], timeoutS: number, opt: { low?: boolean; trap?: boolean } = {}): Promise<Res> {
+function run(args: string[], timeoutS: number, opt: { low?: boolean; trap?: boolean; scan?: { script: string; globs: string[] } } = {}): Promise<Res> {
   return new Promise(res => {
     const t0 = Date.now();
     // trap via NODE_OPTIONS: node children the check spawns are trapped too; their hits land in one file (a parent test may swallow their stderr)
     const clockFile = opt.trap ? join(tmpdir(), `selftest-clock-${process.pid}-${++TRAP_SEQ}.txt`) : '';
     const env = opt.trap ? { ...CHILD_ENV, NODE_OPTIONS: `${CHILD_ENV.NODE_OPTIONS ?? ''} --import=${TRAP}`.trim(), SELFTEST_CLOCK_FILE: clockFile } : CHILD_ENV;
-    const c = spawn(process.execPath, args, { windowsHide: true, cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env });
+    // folder-scan trap (selftest-scan-trap.mjs): same channel, one hit file
+    const scanFile = opt.scan ? join(tmpdir(), `selftest-scan-${process.pid}-${++TRAP_SEQ}.txt`) : '';
+    const c = spawn(process.execPath, args, { windowsHide: true, cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: !opt.scan ? env : { ...env, NODE_OPTIONS: `${env.NODE_OPTIONS ?? ''} --import=${SCAN_TRAP}`.trim(), SELFTEST_SCAN: JSON.stringify({ ...opt.scan, root: ROOT }), SELFTEST_SCAN_FILE: scanFile } });
     if (c.pid) RUNNING.add(c.pid);
     if (opt.low && c.pid) try { setPriority(c.pid, osc.priority.PRIORITY_BELOW_NORMAL); } catch { /* best effort */ }
     let out = '', timedOut = false;
@@ -754,7 +758,7 @@ function run(args: string[], timeoutS: number, opt: { low?: boolean; trap?: bool
       // kill the tree (a self-check may start csc or a test exe)
       killTree(c.pid!);
     }, timeoutS * 1000);
-    c.on('close', code => { clearTimeout(t); if (c.pid) RUNNING.delete(c.pid); if (clockFile) { try { out = readFileSync(clockFile, 'utf8') + out; } catch { /* no hit */ } rmSync(clockFile, { force: true }); } res({ code, out, timedOut, ms: Date.now() - t0 }); });
+    c.on('close', code => { clearTimeout(t); if (c.pid) RUNNING.delete(c.pid); if (clockFile) { try { out = readFileSync(clockFile, 'utf8') + out; } catch { /* no hit */ } rmSync(clockFile, { force: true }); } if (scanFile) { try { out = readFileSync(scanFile, 'utf8') + out; } catch { /* no hit */ } rmSync(scanFile, { force: true }); } res({ code, out, timedOut, ms: Date.now() - t0 }); });
   });
 }
 
@@ -946,6 +950,13 @@ async function selfCheck() {
     const fs3 = await run(['-e', fresh(`cp.spawn(process.execPath, ['-e', 'Date.now()'], { ...(o), windowsHide: true })`)], 30, { trap: true });
     ok([fs1, fs2, fs3].every(r => /^SELFTEST-CLOCK: .*Date\.now/m.test(r.out)), `trap survives a fresh child env: ${[fs1, fs2, fs3].map(r => r.out.slice(0, 60)).join(' | ')}`);
     ok(!/SELFTEST-CLOCK/.test(tn.out) && !/SELFTEST-CLOCK/.test(tp.out), `no clock / no trap: no hit (${tn.out.slice(0, 100)} | ${tp.out.slice(0, 100)})`);
+    // scan trap: an undeclared tracked folder is named (fs and git, also through a child), a declared one and an untracked one pass
+    const scan = { script: 'tools/x.ts', globs: ['tools/harness/fixtures/verdict/*.json'] };
+    const sc = async (code: string) => (await run(['-e', code], 30, { scan })).out;
+    const ls = (d: string) => `require('node:fs').readdirSync('${d}')`, gl = (d: string) => `require('node:child_process').execFileSync('git', ['ls-files', '--', '${d}'])`;
+    for (const code of [ls('docs'), ls('tools/harness'), gl('docs'), kid(ls('docs'))]) { const o = await sc(code); ok(/^SELFTEST-SCAN: tools\/x\.ts listed folder '(docs|tools\/harness)'/m.test(o), `undeclared scan caught (${code.slice(0, 80)}): ${o.slice(0, 200)}`); }
+    const free = await sc([ls('tools/harness/fixtures/verdict'), gl('tools/harness/fixtures/verdict'), gl('PLAN.md'), ls('probe-out/..//probe-out'), `require('node:fs').readdirSync(require('node:os').tmpdir())`].map(c => `try { ${c} } catch {}`).join(';'));
+    ok(!/SELFTEST-SCAN/.test(free), `declared, untracked and single-file listings pass: ${free.slice(0, 200)}`);
   } finally { rmSync(lk, { recursive: true, force: true }); }
   // a selftest runner that compiles with csc (csc-shim) is local-only: CI has no .NET Framework csc
   const st = join(ROOT, 'tools', 'selftest');
@@ -1176,9 +1187,11 @@ async function main() {
     if (bad.includes(f)) { counts.FAIL++; notPass.push(`FAIL ${f}`); console.log(`  FAIL    ${f} (does not compile)`); return; }
     const pure = isPure(f), trapped = isTrapped(pure, trapOnly.has(f), cls(f));
     const limitS = Number(process.env.SELFTEST_TIMEOUT_S) || (TIMEOUT_S[f] ?? 120);   // env: tests only
-    const r = await run([join(ROOT, f), ...a], limitS, { low: pure, trap: trapped });
+    const r = await run([join(ROOT, f), ...a], limitS, { low: pure, trap: trapped, scan: CORE.includes(f) ? undefined : { script: f, globs: scans(f) } });
     const clock = trapped ? /^SELFTEST-CLOCK: .*$/m.exec(r.out)?.[0] : undefined;
     if (clock) { clockUse++; counts.FAIL++; notPass.push(`FAIL ${f}`); console.log(`  FAIL    ${f} (${clock})`); return; }
+    const scanned = /^SELFTEST-SCAN: .*$/m.exec(r.out)?.[0];
+    if (scanned) { counts.FAIL++; notPass.push(`FAIL ${f}`); console.log(`  FAIL    ${f} (${scanned})`); return; }
     // console.assert only prints: count its message as a failure
     const st = verdict(r.timedOut, retrying, r.code, r.out);
     if (st === 'RETRY') { retries.push(f); console.log(`  RETRY   ${f} timed out at ${limitS} s; reruns once alone at the end`); return; }

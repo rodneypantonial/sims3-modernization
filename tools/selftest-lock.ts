@@ -214,7 +214,8 @@ const SCAN_GLOBS: Record<string, string[]> = {
   'tools/static/check-live-map.ts': ['mods/ts3fixes/src/**/*.cs'],
   'tools/static/household-sleep-hooks.ts': ['mods/ts3fixes/src/**/*.cs'],
   'tools/static/reflect-members-check.ts': ['mods/ts3fixes/src/**/*.cs'],
-  'tools/swap-stack-audit.ts': ['mods/ts3fixes/src/**/*.cs'],
+  'tools/swap-stack-audit.ts': ['mods/ts3fixes/src/**/*.cs', 'mods/ts3agent/src/**/*.cs'],
+  'tools/harness/verdict.ts': ['tools/harness/fixtures/verdict/*.json'],
   'tools/tuned-gate-check.ts': ['mods/ts3fixes/src/**/*.cs'],
   'tools/uselist-writers.ts': ['mods/ts3fixes/src/**/*.cs'],
   'tools/addr-codemod.ts': ['native/ts3native/**/*.{cpp,h,inl}'],
@@ -249,7 +250,7 @@ const SCAN_GLOBS: Record<string, string[]> = {
   'tools/setup/build-fixes.ts': ['mods/ts3fixes/src/**/*.cs'],
   'tools/check-docs-code.ts': ['docs/**/*.md'],
   'tools/check-log-paths.ts': ['tools/**/*.{ts,cjs,mjs,js,json}', 'docs/**/*.md'],
-  'tools/harness/meteor-target-core.ts': ['tools/**', 'mods/**'],
+  'tools/harness/meteor-target-core.ts': ['**', '.claude/**'], // git grep over the whole repo
   'tools/local-re/prep.ts': ['docs/*.md'],
   'tools/selftest/cloudedcache/native-mutate.ts': ['native/ts3native/**'],
   'tools/selftest/rhcloud/native-mutate.ts': ['native/ts3native/**'],
@@ -270,7 +271,7 @@ export const NO_SCAN: Record<string, string[]> = {
     'tools/ic-safety-classify.ts', 'tools/static/desc-writer-scan.ts', 'tools/ci/sandbox-run.ts',
   ],
   'reads Claude session, hook state or worktree folders': [
-    '.claude/hooks/agent-procs.ts', '.claude/hooks/auto-handoff.ts', '.claude/hooks/pr3-news.ts', '.claude/hooks/questions.ts', 'tools/harness/verdict.ts', 'tools/release/experimental.ts', 'tools/usage-meter.ts', 'tools/worktree-clean.ts',
+    '.claude/hooks/agent-procs.ts', '.claude/hooks/auto-handoff.ts', '.claude/hooks/pr3-news.ts', '.claude/hooks/questions.ts', 'tools/release/experimental.ts', 'tools/usage-meter.ts', 'tools/worktree-clean.ts',
     'tools/ai-usage.ts', 'tools/claude-clear-probe/driver/hard.ts', 'tools/claude-handoff-lab/live.ts', 'tools/claude-handoff-lab/smoke.ts', 'tools/plugin-claude-autoclear/tools/cache-cold-backtest.ts',
   ],
   'reads toolchain or EA assembly folders': [
@@ -287,7 +288,7 @@ export const NO_SCAN: Record<string, string[]> = {
     'tools/selftest-all.ts', 'tools/selftest-lock.ts',
   ],
   'grep is only a word in its command tables or test data, no scan': [
-    '.claude/hooks/log-read-guard.ts', '.claude/hooks/orchestrator-guard.ts',
+    '.claude/hooks/log-read-guard.ts', '.claude/hooks/orchestrator-guard.ts', 'tools/selftest-scan-trap.mjs',
   ],
 };
 export const SCANS: Record<string, string[]> = { ...SCAN_GLOBS, ...Object.fromEntries(Object.values(NO_SCAN).flat().map(p => [p, [] as string[]])) };
@@ -744,7 +745,8 @@ function selfCheck() {
     const bare = Object.keys(SCANS).filter(p => !SCANS[p].length && !Object.values(NO_SCAN).some(v => v.includes(p)));
     ok(bare.length === 0, `empty SCANS entry outside a NO_SCAN group: ${bare}`);
     const own = (f: string, ch: string) => selectChanged([f], [ch], () => '', [], x => scanGlobs([x], rdr)).includes(f);
-    for (const [f, ch] of [['select-guard', 'mods/ts3agent/src/ZzNew.cs'], ['fix-repro-check', 'mods/ts3fixes/src/ZzNew.cs'], ['repro-wiring-selftest', 'tools/harness/zz-new.ts']]) ok(own(`tools/harness/${f}.ts`, ch), `${ch} selects ${f}`);
+    for (const [f, ch] of [['select-guard', 'mods/ts3agent/src/ZzNew.cs'], ['fix-repro-check', 'mods/ts3fixes/src/ZzNew.cs'], ['repro-wiring-selftest', 'tools/harness/zz-new.ts'], ['verdict', 'tools/harness/fixtures/verdict/zz-new.json']]) ok(own(`tools/harness/${f}.ts`, ch), `${ch} selects ${f}`);
+    ok(own('tools/swap-stack-audit.ts', 'mods/ts3agent/src/ZzNew.cs'), 'swap-stack-audit selected by a ts3agent file');
     for (const call of ['readdirSync as ls }', 'await opendir(d)', 'cpSync(a, b)', "git(['grep', 'x'])", 'sh(`git grep x`)']) ok(SCAN_CALL.test(call), `scan call seen: ${call}`);
     const cjs: Record<string, string> = { 'a.ts': "import x from './b.cjs';", 'b.cjs': "const y = require('./c.mjs');", 'c.mjs': '' };
     ok(importClosure('a.ts', p => cjs[p] ?? '').join() === 'a.ts,b.cjs,c.mjs', `cjs/mjs imports: ${importClosure('a.ts', p => cjs[p] ?? '')}`);

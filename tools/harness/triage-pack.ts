@@ -55,7 +55,7 @@ export function readback(row: any, queueJob?: any, nativeHead?: string): { ok: b
 // the job's NEW script errors, known EA ignored, grouped by exception + top 5 frames
 export function scriptErrorGroups(names: string[], dir: string, stem: string, job: string): string[] {
   const known = loadKnown(), groups = new Map<string, number>(); let ignored = 0, missing = 0;
-  const files = existsSync(dir) ? readdirSync(dir) : [];
+  const files = dir !== '.' && existsSync(dir) ? readdirSync(dir) : []; // '.' = dirname(''): no log recorded, not the cwd
   for (const n of names) {
     const f = files.find(x => x.endsWith('-' + n) && x.startsWith(stem) && x.includes(job)) ?? files.find(x => x.endsWith('-' + n));
     if (!f) { missing++; continue; }
