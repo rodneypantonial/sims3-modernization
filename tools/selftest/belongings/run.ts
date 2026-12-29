@@ -4,6 +4,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..'), SRC = join(ROOT, 'mods', 'ts3fixes', 'src'), out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
@@ -14,7 +15,7 @@ function run(book: string, tag: string): boolean {
   const f = join(out, `belongings${tag}.cs`), exe = join(out, `belongings-test${tag}.exe`), stdio = tag ? 'ignore' : 'inherit';
   writeFileSync(f, book);
   execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'BelongingsTest.cs'), f], { stdio }); // a mutant that does not compile is no kill
-  try { execFileSync(exe, [], { stdio, timeout: 20000 }); return true; } catch { return false; }
+  return testPasses(exe, tag, 20000);   // a start failure, crash or hang throws: no kill
 }
 
 // what is wrong with the game side
@@ -58,7 +59,7 @@ const mutants: [string, string, string, string][] = [
   ['F3: touched item pulled out', 'book', 'if (!Untouched(it, ops) || !ops.Take(inv, it.O)) continue;', 'if (!ops.Take(inv, it.O)) continue;'],
   ['F3: spare never used', 'book', '(late ? ops.Spare() : null)', 'null'],
   ['F3: spare too early', 'book', '(late ? ops.Spare() : null)', 'ops.Spare()'],
-  ['F3: not settled before a save', 'ds', 'sUdStash.Settle(sUdStashOps, true);', ''],
+  ['F3: not settled before a save', 'ds', 'sUdStash.Settle(sUdStashOps, true); } catch (Exception x)', '} catch (Exception x)'],   // the settle before the save, not the one after it
   ['F4: the stub does not ask', 'ud', 'FqOppTie(Household.ActiveHousehold, s) || ', ''],
   ['F4: only with the search switch', 'fq', 'if (act == null) return true;', 'if (!ShortcutOn("farsimsearch")) return false;'],
   ['F4: suspended not seen', 'fq', 'o.TargetSimDescription == s.SimDescription || ', ''],
@@ -67,9 +68,9 @@ const mutants: [string, string, string, string][] = [
 ];
 let killed = 0;
 for (const [name, where, from, to] of mutants) {
-  if (!src[where].includes(from)) { console.log('FAIL mutation anchor missing: ' + name); process.exit(1); }
-  const t = { ...src, [where]: src[where].replace(from, () => to) };
-  if (where === 'book' ? run(t.book, '-mut') : !shape(t).length) console.log('FAIL mutant survived: ' + name); else killed++;
+  if (where === 'book') { if (isKilled(name, () => run(once(src.book, from, to), '-mut'))) killed++; continue; }
+  const t = { ...src, [where]: once(src[where], from, to) };
+  if (shape(t).length) killed++; else console.log('FAIL mutant survived: ' + name);
 }
 console.log(`belongings mutations killed ${killed}/${mutants.length}`);
 process.exit(killed === mutants.length ? 0 : 1);

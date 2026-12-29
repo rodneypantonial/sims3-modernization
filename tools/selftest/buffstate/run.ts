@@ -5,23 +5,22 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
 const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const test = join(import.meta.dirname, 'BuffStateTest.cs');
+// a compile error, start failure, crash or hang throws: never a kill (tools/selftest/mutant.ts)
 const run = (core: string, exe: string, quiet: boolean): boolean => {
-  try {
-    execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, test, core], { stdio: quiet ? 'ignore' : 'inherit' });
-    execFileSync(exe, [], { stdio: quiet ? 'ignore' : 'inherit' });
-    return true;
-  } catch { return false; }
+  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, test, core], { stdio: quiet ? 'ignore' : 'inherit' });
+  return testPasses(exe, quiet ? '-mut' : '', 60000);
 };
 let fails = 0;
 const must = (ok: boolean, what: string) => { if (!ok) { fails++; console.log('FAIL ' + what); } };
 const corePath = join(SRC, 'BuffSharedStateCore.cs');
-const core = readFileSync(corePath, 'utf8');
+const core = readFileSync(corePath, 'utf8').replace(/\r\n/g, '\n').replace(/^ *\/\/ mutant:.*\n/gm, '');   // LF anchors; a marker line is no code
 must(run(corePath, join(out, 'buffstate-test.exe'), false), 'scenarios on the real core');
 const mutants: [string, string, string][] = [
   ['removed Sims never dropped', 'foreach (K k in dead) table.Remove(k);', ''],
@@ -30,10 +29,8 @@ const mutants: [string, string, string][] = [
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {
-  if (!core.includes(from)) { must(false, `mutant "${name}": text not found`); continue; }
   const m = join(out, 'buffstate-mutant.cs');
-  writeFileSync(m, core.replace(from, to));
-  if (run(m, join(out, 'buffstate-mutant.exe'), true)) must(false, `mutant "${name}" survived`); else killed++;
+  if (isKilled(name, () => { writeFileSync(m, once(core, from, to)); return run(m, join(out, 'buffstate-mutant.exe'), true); })) killed++; else fails++;
 }
 console.log(`buffstate mutants killed ${killed}/${mutants.length}`);
 const bs = readFileSync(join(SRC, 'BuffSharedState.cs'), 'utf8');

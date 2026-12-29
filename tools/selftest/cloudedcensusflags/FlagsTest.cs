@@ -11,6 +11,8 @@ static class FlagsTest
 {
     static int sFail;
     static void Eq(object want, object got, string what) { if (!Equals(want, got)) { sFail++; Console.WriteLine("FAIL " + what + ": want " + want + " got " + got); } }
+    // an answer that must not throw: a throw is the answer "threw <type>", so Eq reports it as a FAIL line (no crash)
+    static object Try(Func<object> f) { try { return f(); } catch (Exception x) { return "threw " + x.GetType().Name; } }
 
     static int Main()
     {
@@ -253,10 +255,10 @@ static class FlagsTest
         List<ulong> m = new List<ulong> { 1, 2 }, ids = new List<ulong> { 1, 3 };
         List<string> mc = new List<string> { "a", "b" }, cls = new List<string> { "a", "c" };
         Eq(true, CloudedIdentityCore.PairReady(m, mc, ids, cls), "pair ready");
-        Eq(false, CloudedIdentityCore.PairReady(null, mc, ids, cls), "no mark");
-        Eq(false, CloudedIdentityCore.PairReady(m, null, ids, cls), "no mark classes");
+        Eq(false, Try(() => CloudedIdentityCore.PairReady(null, mc, ids, cls)), "no mark");
+        Eq(false, Try(() => CloudedIdentityCore.PairReady(m, null, ids, cls)), "no mark classes");
         Eq(false, CloudedIdentityCore.PairReady(m, new List<string> { "a" }, ids, cls), "mark classes short");
-        Eq(false, CloudedIdentityCore.PairReady(m, mc, ids, null), "no classes");
+        Eq(false, Try(() => CloudedIdentityCore.PairReady(m, mc, ids, null)), "no classes");
         Eq(false, CloudedIdentityCore.PairReady(m, mc, ids, new List<string> { "a" }), "classes short");
         Eq(CloudedIdentityCore.kDestroyLine, CloudedIdentityCore.DestroyLog(true, true, 64, 64), "watched id always logged");
         Eq(CloudedIdentityCore.kDestroyPlant, CloudedIdentityCore.DestroyLog(false, true, 0, 64), "plant dispose counted");

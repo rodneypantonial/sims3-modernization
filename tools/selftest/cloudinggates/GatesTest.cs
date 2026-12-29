@@ -299,7 +299,7 @@ static class GatesTest
             Eq(2, d[0x42], "drop: counted per lot"); Eq(1, d[0], "drop: unknown lot is key 0");
             for (ulong i = 1; i <= 400; i++) CloudedCreateCore.DropNote(d, 0x1000 + i);
             Eq(true, d.Count <= CloudedCreateCore.kDropLots + 1, "drop: distinct lots bounded");
-            Eq(true, d[CloudedCreateCore.kDropOther] > 0, "drop: overflow lots share one bucket");
+            Eq(true, d.ContainsKey(CloudedCreateCore.kDropOther) && d[CloudedCreateCore.kDropOther] > 0, "drop: overflow lots share one bucket");   // no bucket: a FAIL, not a crash
             Eq(1, d[0x1001], "drop: a lot seen before the bound keeps its own count");
             CloudedCreateCore.DropNote(d, 0x42);
             Eq(3, d[0x42], "drop: a known lot keeps counting past the bound");

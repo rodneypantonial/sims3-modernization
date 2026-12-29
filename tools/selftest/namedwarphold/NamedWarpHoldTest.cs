@@ -53,7 +53,7 @@ public static partial class Fixes
             Eq(null, CbWarpRefusal(s, save), p + "source without a name leaves");
             Eq(null, CbWarpRefusal(plain, save), p + "lot without warp objects leaves");
             Eq(1, sC[own], p + "counted once"); Eq(0, sC[other], p + "other path not counted"); Eq(0, sC[9372], p + "known link is not unknown");
-            CbWarpRefusal(t, save); Eq(2, sC[own], p + "each refusal counted"); Eq(1, sLog.Count, p + "one log line"); Eq(true, sLog[0].EndsWith("reason=" + Named), p + "reason logged");
+            CbWarpRefusal(t, save); Eq(2, sC[own], p + "each refusal counted"); Eq(1, sLog.Count, p + "one log line"); Eq(true, sLog.Count > 0 && sLog[0].EndsWith("reason=" + Named), p + "reason logged");   // no line: a FAIL, not a crash
 
             World(); t = L(1, Way("exit")); L(2, Cave(null, "exit")); Eq(Named, CbWarpRefusal(t, save), p + "cave destination that is no cave");
             World(); t = L(1, Well("w", null)); L(2, Well(null, "w")); Eq(Named, CbWarpRefusal(t, save), p + "named well target");

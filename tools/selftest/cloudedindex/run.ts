@@ -6,6 +6,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -33,7 +34,7 @@ function run(a: string, b: string, tag: string): boolean {
   writeFileSync(c, `using System;\nusing System.Collections.Generic;\nnamespace Ts3Fixes {\n    static partial class Host {\n${a}\n${b}\n    }\n}\n`);
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'IndexTest.cs'), c],
     { stdio: tag ? 'ignore' : 'inherit' });
-  try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+  return testPasses(exe, tag, 60000);   // a compile error, start failure, crash or hang throws: never a kill
 }
 
 const shape: [string, boolean][] = [
@@ -61,16 +62,16 @@ if (!run(cbIndex, cdClouded, '')) bad++;
 
 if (process.argv.includes('--mutate')) {
   const muts: [string, string, string][] = [
-    ['IndexOf skipped', cbIndex.replace('if (CloudedIc.IcV8()) return CloudedIc.IndexOf(Lo(id), Hi(id));', 'if (CloudedIc.IcV8()) return -1;'), cdClouded],
-    ['CdClouded keyed on count only', cbIndex, cdClouded.replace(' || gen != sCdBornGen', '')],
+    ['IndexOf skipped', once(cbIndex, 'if (CloudedIc.IcV8()) return CloudedIc.IndexOf(Lo(id), Hi(id));', 'if (CloudedIc.IcV8()) return -1;'), cdClouded],
+    ['CdClouded keyed on count only', cbIndex, once(cdClouded, ' || gen != sCdBornGen', '')],
     // test audit 12-08 (random rounds in IndexTest.cs)
-    ['IndexOf with the low word twice', cbIndex.replace('CloudedIc.IndexOf(Lo(id), Hi(id))', 'CloudedIc.IndexOf(Lo(id), Lo(id))'), cdClouded],
-    ['v6 loop answers the last twin', cbIndex.replace('for (int i = 0; i < n; i++) if (CloudedIc.Id(i) == id) return i;', 'for (int i = n - 1; i >= 0; i--) if (CloudedIc.Id(i) == id) return i;'), cdClouded],
-    ['CdClouded rebuild keeps old ids', cbIndex, cdClouded.replace('sCdBorn.Clear();', '')],
-    ['CdClouded count not stored', cbIndex, cdClouded.replace('sCdBornN = n;', 'sCdBornN = 0;')],
+    ['IndexOf with the low word twice', once(cbIndex, 'CloudedIc.IndexOf(Lo(id), Hi(id))', 'CloudedIc.IndexOf(Lo(id), Lo(id))'), cdClouded],
+    ['v6 loop answers the last twin', once(cbIndex, 'for (int i = 0; i < n; i++) if (CloudedIc.Id(i) == id) return i;', 'for (int i = n - 1; i >= 0; i--) if (CloudedIc.Id(i) == id) return i;'), cdClouded],
+    ['CdClouded rebuild keeps old ids', cbIndex, once(cdClouded, 'sCdBorn.Clear();', '')],
+    ['CdClouded count not stored', cbIndex, once(cdClouded, 'sCdBornN = n;', 'sCdBornN = 0;')],
   ];
   let survived = 0;
-  muts.forEach(([n, a, b], i) => { if (run(a, b, `-m${i}`)) { survived++; console.log(`mutation survived: ${n}`); } });
+  muts.forEach(([n, a, b], i) => { if (!isKilled(n, () => run(a, b, `-m${i}`))) survived++; });
   if (survived) bad++;
   else console.log(`cloudedindex: ${muts.length} mutations killed`);
 }

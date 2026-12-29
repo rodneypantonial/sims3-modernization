@@ -4,6 +4,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..'), SRC = join(ROOT, 'mods', 'ts3fixes', 'src'), out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
@@ -14,7 +15,7 @@ function run(src: string, tag: string): boolean {
   const f = join(out, `directsave${tag}.cs`), exe = join(out, `directsave-test${tag}.exe`), stdio = tag ? 'ignore' : 'inherit';
   writeFileSync(f, src);
   execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'DirectSaveTest.cs'), f, join(SRC, 'UnloadDesimCore.cs'), join(SRC, 'CloudedCore.cs')], { stdio }); // a mutant that does not compile is no kill
-  try { execFileSync(exe, [], { stdio, timeout: 20000 }); return true; } catch { return false; }
+  return testPasses(exe, tag, 20000);   // a start failure, crash or hang throws: never a kill (tools/selftest/mutant.ts)
 }
 
 // what is wrong with the game side
@@ -107,9 +108,9 @@ mutants.push(
 let killed = 0;
 for (const [name, where, from, to] of mutants) {
   const t = { core, game, ud, ds, sb };
-  if (!t[where].includes(from)) { console.log('FAIL mutation anchor missing: ' + name); process.exit(1); }
-  t[where] = t[where].replace(from, () => to);
-  if (where === 'core' ? run(t.core, '-mut') : !shape(t.game, t.ud, t.ds, t.sb).length) console.log('FAIL mutant survived: ' + name); else killed++;
+  if (where === 'core') { if (isKilled(name, () => run(once(core, from, to), '-mut'))) killed++; continue; }
+  t[where] = once(t[where], from, to);
+  if (shape(t.game, t.ud, t.ds, t.sb).length) killed++; else console.log('FAIL mutant survived: ' + name);
 }
 console.log(`directsave mutations killed ${killed}/${mutants.length}`);
 process.exit(killed === mutants.length ? 0 : 1);

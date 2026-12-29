@@ -8,11 +8,12 @@ using Ts3Fixes;
 static class BelongingsTest
 {
     class Obj { public string N; public bool Dead; public Inv In; }
+    class TwoInvs : Exception { public TwoInvs(string m) : base(m) { } }   // the model's own check: one item in two inventories
     class Ent { public Obj O; public bool InUse; }
     class Inv
     {
         public string N; public int Room = 99; public List<Ent> L = new List<Ent>();
-        public bool Add(Obj o) { if (L.Count >= Room) return false; if (o.In != null) throw new Exception(o.N + " is in two inventories"); L.Add(new Ent { O = o }); o.In = this; return true; }
+        public bool Add(Obj o) { if (L.Count >= Room) return false; if (o.In != null) throw new TwoInvs(o.N + " is in two inventories"); L.Add(new Ent { O = o }); o.In = this; return true; }
         public bool Remove(Obj o) { Ent e = L.Find(x => x.O == o); if (e == null || e.InUse) return false; L.Remove(e); o.In = null; return true; }
         public void Dispose() { foreach (Ent e in L) e.O.Dead = true; L.Clear(); }
         public string Names { get { return string.Join(",", L.Select(e => e.O.N).OrderBy(x => x, StringComparer.Ordinal).ToArray()); } }
@@ -44,7 +45,10 @@ static class BelongingsTest
         body.Dispose();
     }
 
-    static int Main()
+    // the model's own check stops the play: a FAIL line and exit 1 (any other throw stays a crash, never a kill)
+    static int Main() { try { return Play(); } catch (TwoInvs x) { Console.WriteLine("FAIL " + x.Message); return 1; } }
+
+    static int Play()
     {
         Who a = new Who { N = "A1" }; Inv famA, famB, body, back; Obj own;
 

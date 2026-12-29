@@ -3,6 +3,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -18,7 +19,7 @@ function run(tag: string, text?: string): boolean {
   const exe = join(out, `recskipensure-${tag}.exe`);
   const io = text === undefined ? 'inherit' : 'ignore';
   execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'Test.cs'), src], { stdio: 'inherit' });
-  try { execFileSync(exe, [], { stdio: io, timeout: 30000 }); return true; } catch { return false; }
+  return testPasses(exe, text === undefined ? '' : tag, 30000);   // a compile error, start failure, crash or hang throws: never a kill (tools/selftest/mutant.ts)
 }
 
 let bad = 0;
@@ -80,8 +81,7 @@ const MUTANTS: [string, string][] = [
 ];
 let killed = 0;
 MUTANTS.forEach(([a, b], i) => {
-  if (!core.includes(a)) return fail('mutant anchor gone: ' + a);
-  if (run('m' + i, core.replace(a, () => b))) fail(`mutant survived: ${a} -> ${b}`); else killed++;
+  if (isKilled(`${a} -> ${b}`, () => run('m' + i, once(core, a, b)))) killed++; else bad++;
 });
 
 const player = rd('CloudedRecSkipPlayer.cs'), sk = rd('CloudedRecSkip.cs'), born = rd('CloudedBorn.cs');

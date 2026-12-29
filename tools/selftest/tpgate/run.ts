@@ -5,6 +5,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -15,10 +16,10 @@ function run(core: string, tag: string): boolean {
   const c = join(out, `tpgate-core${tag}.cs`), exe = join(out, `tpgate-test${tag}.exe`);
   writeFileSync(c, core);
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'TpGateTest.cs'), c], { stdio: tag ? 'ignore' : 'inherit' });
-  try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+  return testPasses(exe, tag, 60000);   // a compile error, start failure, crash or hang throws: never a kill
 }
 
-const core = readFileSync(join(SRC, 'CloudedTeleportGateCore.cs'), 'utf8');
+const core = readFileSync(join(SRC, 'CloudedTeleportGateCore.cs'), 'utf8').replace(/^[ \t]*\/\/ mutant:.*\r?\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors (LF and CRLF)
 const rd = (f: string) => readFileSync(join(SRC, f), 'latin1');
 const tg = rd('CloudedTeleportGate.cs'), fx = rd('Fixes.cs'), uf = rd('UnseenFallback.cs'), vn = rd('CloudedVenues.cs'), bu = rd('BlockedUse.cs');
 // every placement site of ours that lands at a destination goes through TgRefuse (docs/370 §136 inventory)
@@ -75,11 +76,7 @@ if (process.argv.includes('--mutate')) {
   ];
   let survived = 0;
   muts.forEach(([n, a, b], i) => {
-    const c2 = core.replace(a, b);
-    if (c2 === core) { console.log(`FAIL mutation anchor missing: ${n}`); survived++; return; }
-    const ok = run(c2, `-m${i}`);
-    console.log(`${ok ? 'SURVIVED' : 'killed'} mutation: ${n}`);
-    if (ok) survived++;
+    if (isKilled(n, () => run(once(core, a, b), `-m${i}`))) console.log(`killed mutation: ${n}`); else survived++;
   });
   process.exit(survived ? 1 : 0);
 }

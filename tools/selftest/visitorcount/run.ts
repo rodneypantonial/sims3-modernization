@@ -5,6 +5,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -22,7 +23,7 @@ const rules = (core: string, tag: string): boolean => {
   writeFileSync(c, core);
   const stdio = tag ? 'ignore' : 'inherit';
   execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'VisitorTest.cs'), c], { stdio });
-  try { execFileSync(exe, [], { stdio, timeout: 60000 }); return true; } catch { return false; } // selftest-pure-ok: a hang limit only
+  return testPasses(exe, tag, 60000); // selftest-pure-ok: a hang limit only; a compile error, start failure, crash or hang throws: never a kill (tools/selftest/mutant.ts)
 };
 
 const SHAPES: [string, string, string][] = [
@@ -88,8 +89,7 @@ if (process.argv.includes('--mutate')) {
   let killed = 0, total = 0;
   MUTS.forEach(([name, from, to], i) => {
     total++;
-    if (!real[C].includes(from)) { bad++; console.log('FAIL mutant anchor missing: ' + name); return; }
-    if (rules(real[C].replace(from, () => to), `-m${i}`)) { bad++; console.log('SURVIVED ' + name); } else killed++;
+    if (isKilled(name, () => rules(once(real[C], from, to), `-m${i}`))) killed++; else bad++;
   });
   for (const [name, f, t] of SHAPES) {
     total++;

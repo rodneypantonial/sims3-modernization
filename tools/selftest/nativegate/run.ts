@@ -4,6 +4,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -43,7 +44,7 @@ function run(src: string, tag: string): boolean {
   const f = join(out, `nativegate${tag}.cs`), exe = join(out, `nativegate-test${tag}.exe`);
   writeFileSync(f, 'using System;\nusing System.Collections.Generic;\n' + src + test);
   execFileSync(CSC, ['/nologo', '/platform:x86', `/out:${exe}`, f], { stdio: tag ? 'ignore' : 'inherit' });
-  try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+  return testPasses(exe, tag, 60000);   // a compile error, start failure, crash or hang throws: never a kill (tools/selftest/mutant.ts)
 }
 if (!run(core, '')) process.exit(1);
 
@@ -70,13 +71,12 @@ const mutants: [string, string, string][] = [
   ['pair not asked', 'ask(kPair) ? kReady', 'ask(0) ? kReady'],
   ['throw turns the mod off', 'return kNotReady; }', 'return kMissing; }'],
   ['wrong version stays on', ' || state == kWrongVersion', ''],
-  ['lines not moved', 'log.Add(line);', ''],
+  ['lines not moved', 'foreach (string line in pending) log.Add(line);', ''],   // the whole loop: an empty body would make pending.Clear() its body (a crash, no kill)
   ['applied list replaced', 'applied as List<object> ?? new', 'new'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {
-  if (!core.includes(from)) { console.log('FAIL mutation anchor missing: ' + name); process.exit(1); }
-  if (run(core.replace(from, to), '-mut')) console.log('FAIL mutant survived: ' + name); else killed++;
+  if (isKilled(name, () => run(once(core, from, to), '-mut'))) killed++;
 }
 if (killed !== mutants.length) process.exit(1);
 console.log(`nativegate shape ok (${shape.length}), mutations killed ${killed}/${mutants.length}`);

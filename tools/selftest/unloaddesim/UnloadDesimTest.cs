@@ -7,6 +7,7 @@ static class UnloadDesimTest
 {
     static int fails;
     static void Eq(object want, object got, string what) { if (!Equals(want, got)) { fails++; Console.WriteLine("FAIL " + what + ": want " + want + " got " + got); } }
+    static object Try(Func<object> f) { try { return f(); } catch (Exception x) { return "threw " + x.GetType().Name; } }
 
     static CloudedCore.LotFacts NpcHome()
     {
@@ -49,6 +50,11 @@ static class UnloadDesimTest
         Eq(CloudedCore.kScriptRefers, CloudedCore.Decide(f, true), "role/situation not lifted");
         f = NpcHome(); f.DesimClear = CloudedCore.kUnknown;
         Eq(CloudedCore.kSimsOn, CloudedCore.Decide(f, true), "unknown clear = not lifted");
+        // re-cloud (D10): the same lift in RecloudDecide, also only with DesimClear = yes
+        f = NpcHome(); f.SelectedNear = f.ObjectsInUse = f.OpenInteractions = f.PendingRoutes = CloudedCore.kNo;
+        Eq(CloudedCore.kOccupied, CloudedCore.RecloudDecide(f), "re-cloud: stub off: occupied NPC home refused");
+        f.DesimClear = CloudedCore.kYes;
+        Eq(CloudedCore.kCloudable, CloudedCore.RecloudDecide(f), "re-cloud: stub clear: NPC home cloudable");
 
         // per-Sim: household / selected never touched, unknown scope = household
         Eq(UnloadDesimCore.kKeep, UnloadDesimCore.Classify(true, true, true, false, false, false, false), "household Sim on lot keeps the lot");
@@ -119,7 +125,7 @@ static class UnloadDesimTest
         Eq(" failed (retry next frame)", UnloadDesimCore.TryTail(UnloadDesimCore.kRtRetry), "retry tail");
         Eq(" failed (after retry)", UnloadDesimCore.TryTail(UnloadDesimCore.kRtGiveUp), "give-up tail");
         Eq("", UnloadDesimCore.TryTail(UnloadDesimCore.kRtDone), "done tail");
-        Eq("rs 9", UnloadDesimCore.RsName(9), "reinstate unknown name");
+        Eq("rs 9", Try(delegate { return UnloadDesimCore.RsName(9); }), "reinstate unknown name");   // a throw: a FAIL line, not a crash
         Eq(2, UnloadDesimCore.ReasonCode("recloud"), "reason code recloud");
         Eq(0, UnloadDesimCore.ReasonCode("x"), "unknown reason 0");
 
@@ -232,7 +238,7 @@ static class UnloadDesimTest
         UnloadDesimCore.SaveCount su = UnloadDesimCore.SaveMake(new ulong[] { 1 }, new ulong[] { 2, 3 },
             delegate (ulong id) { return id == 1 ? UnloadDesimCore.kRsUnsure : id == 2 ? UnloadDesimCore.kRsScope : reads++ == 0 ? UnloadDesimCore.kRsUnsure : UnloadDesimCore.kRsHasSim; },
             delegate (ulong id, int t) { madeIt = true; return true; });
-        Eq(false, madeIt, "save unsure: not made"); Eq(1, su.Left, "save unsure: left over"); Eq(1ul, su.Lost[0], "save unsure: named"); Eq(2, su.Skip[UnloadDesimCore.kRsUnsure], "save unsure: counted");
+        Eq(false, madeIt, "save unsure: not made"); Eq(1, su.Left, "save unsure: left over"); Eq(1ul, su.Lost.Count > 0 ? su.Lost[0] : 0ul, "save unsure: named"); Eq(2, su.Skip[UnloadDesimCore.kRsUnsure], "save unsure: counted");
         Eq(true, UnloadDesimCore.SaveRefuses(false, su.Left > 0), "save unsure: game save refused");
         }
         {

@@ -6,6 +6,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -19,7 +20,8 @@ function run(src: string, tag: string, extra: string[] = [], env?: Record<string
   writeFileSync(c, src);
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
     join(import.meta.dirname, 'FarCareerTest.cs'), c, ...extra], { stdio: tag ? 'ignore' : 'inherit' });
-  try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit', env: env ? { ...process.env, ...env } : process.env }); return true; } catch { return false; }
+  if (env) { try { execFileSync(exe, [], { stdio: 'ignore', env: { ...process.env, ...env } }); return true; } catch { return false; } }   // coverage run, no mutant
+  return testPasses(exe, tag, 60000);   // a compile error, start failure, crash or hang throws: never a kill (tools/selftest/mutant.ts)
 }
 
 // mutants: each one alone must make FarCareerTest fail
@@ -148,8 +150,7 @@ const args = process.argv.slice(2);
 if (args.includes('--mutate')) {
   const survivors: string[] = [];
   for (const [i, [name, a, b]] of MUT.entries()) {
-    if (!core.includes(a)) { console.log(`MUTANT ANCHOR MISSING: ${name}`); survivors.push(name); continue; }
-    if (run(core.replace(a, b), `-m${i}`)) survivors.push(name);
+    if (!isKilled(name, () => run(once(core, a, b), `-m${i}`))) survivors.push(name);
   }
   const fcSrc = readFileSync(join(SRC, 'FarCareer.cs'), 'utf8');
   for (const [name, a, b] of FC_MUT) {

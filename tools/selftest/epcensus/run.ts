@@ -5,6 +5,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -19,7 +20,7 @@ function run(tag: string, core: string, extra: string[] = []): boolean | 'nocomp
   const cs = join(out, `core-${tag}.cs`), exe = join(out, `t-${tag}.exe`);
   writeFileSync(cs, core);
   try { execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, TEST, cs, ...extra], { stdio: 'pipe' }); } catch { return 'nocompile'; }
-  try { execFileSync(exe, [], { stdio: tag === 'base' ? 'inherit' : 'pipe' }); return true; } catch { return false; }
+  return testPasses(exe, tag === 'base' ? '' : tag, 60000);   // a start failure, crash or hang throws: never a kill (tools/selftest/mutant.ts)
 }
 
 if (run('base', core0) !== true) { console.log('FAIL epcensus core tests'); process.exit(1); }
@@ -132,10 +133,8 @@ const MUTS: [string, string, string][] = [
 ];
 let killed = 0;
 MUTS.forEach(([name, a, b], i) => {
-  if (core0.split(a).length !== 2) { fail(`mutation anchor not unique or missing: ${name}`); return; }
-  const ok = run(`m${i}`, core0.replace(a, b));
-  if (ok === 'nocompile') { fail(`mutant does not compile: ${name}`); return; }
-  if (ok) fail(`SURVIVED mutation: ${name}`); else killed++;
+  const done = isKilled(name, () => { const ok = run(`m${i}`, once(core0, a, b)); if (ok === 'nocompile') throw new Error('mutant does not compile'); return ok; });
+  if (done) killed++; else bad++;
 });
 
 // source shape: the shells call the rules where the census reads (each with a source mutant that must be caught)

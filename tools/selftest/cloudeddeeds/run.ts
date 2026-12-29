@@ -6,6 +6,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -18,7 +19,7 @@ function run(src: string, tag: string): boolean {
   const c = join(OUT, `cloudeddeeds-core${tag}.cs`), exe = join(OUT, `cloudeddeeds${tag}.exe`);
   writeFileSync(c, src);
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'DeedsTest.cs'), c, join(SRC, 'UnloadDesimCore.cs')], { stdio: tag ? 'ignore' : 'inherit' });
-  try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+  return testPasses(exe, tag, 60000);   // a compile error, start failure, crash or hang throws: never a kill
 }
 
 const MUT: [string, string, string][] = [
@@ -54,8 +55,7 @@ function shape(): [string, boolean][] {
 if (process.argv.includes('--mutate')) {
   const survivors: string[] = [];
   for (const [i, [name, a, b]] of MUT.entries()) {
-    if (core.split(a).length !== 2) { console.log(`MUTANT ANCHOR not found once: ${name}`); survivors.push(name); continue; }
-    if (run(core.replace(a, b), `-m${i}`)) survivors.push(name);
+    if (!isKilled(name, () => run(once(core, a, b), `-m${i}`))) survivors.push(name);
   }
   console.log(`cloudeddeeds mutation: ${MUT.length - survivors.length}/${MUT.length} killed` + (survivors.length ? '; SURVIVED: ' + survivors.join(', ') : ''));
   process.exit(survivors.length ? 1 : 0);

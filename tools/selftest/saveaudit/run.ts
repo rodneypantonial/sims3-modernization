@@ -186,7 +186,7 @@ wiring('view-once', (s: string) => { const a = s.indexOf('ap.Art.Interactions.Re
 behaviour('reset-drain', (body) => g1stubs(body, 'K(1); Simulator.Boom = new Sims3.SimIFace.ResetException(); try { CbSaveFlush(false, true); return 1; } catch (Sims3.SimIFace.ResetException) {} Simulator.Boom = new InvalidOperationException(); CbSaveFlush(false, true); return 0;'), flush,
   [['swallowed', swap(flush, 'catch (Sims3.SimIFace.ResetException) { throw; }   // the save task', '// the save task')]]);
 behaviour('reset-replay', (body) => g1stubs(body, 'K(1); onReplay = delegate(ulong id) { throw new Sims3.SimIFace.ResetException(); }; try { CbSaveFlush(false, true); return 1; } catch (Sims3.SimIFace.ResetException) { return 0; }'), flush,
-  [['swallowed', swap(flush, 'catch (Sims3.SimIFace.ResetException) { throw; }', '')]]);
+  [['swallowed', swap(flush, 'catch (Sims3.SimIFace.ResetException) { throw; }\n                        catch (Exception x) { k.ReplayFail++;', 'catch (Exception x) { k.ReplayFail++;')]]);   // the replay's catch; the drain's has its own mutant above
 const SB_RUN_ONCE = 'static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write write, SbOwnFn own, out int carried, out int broke)';   // the body, not the overload
 const pass = 'catch (Sims3.SimIFace.ResetException) { throw; }';
 wiring('reset-settle', (s: string) => method(s, SB_RUN_ONCE).replace(/\/\/.*/g, '').replace(/\s+/g, ' ').includes('try { return SbPass(travel, paged); } ' + pass + ' catch (Exception x)') ? [] : ['the settle catch must rethrow ResetException'], sbs,
@@ -198,7 +198,7 @@ wiring('reset-retry', (s: string) => method(s, 'static int SgRetry(').includes('
 // ---- G1: a check list that changes while a replay yields does not cut the flush short ----
 const g1main = 'CbCheck a = K(1); K(2); K(3); bool held = false; onReplay = delegate(ulong id) { if (id == 1) { held = a.Replaying; sCbChecks.RemoveAt(1); K(4); } }; CbSaveFlush(false, true); return held && !a.Replaying && replays == 2 && sCbChecks[1].Replayed ? 0 : 1;';
 behaviour('g1-list', (body) => g1stubs(body, g1main), flush, [
-  ['live-list', swap(flush, 'foreach (CbCheck k in new List<CbCheck>(sCbChecks))', 'foreach (CbCheck k in sCbChecks)')],
+  ['live-list', swap(flush, 'leaves the one in replay\n                    foreach (CbCheck k in new List<CbCheck>(sCbChecks))', 'leaves the one in replay\n                    foreach (CbCheck k in sCbChecks)')],
   ['not-marked', swap(flush, 'k.Replayed = k.Replaying = true;', 'k.Replayed = true;')],
 ]);
 wiring('g1-run', (s: string) => method(s, 'static void CbRunChecks()').includes('if (k.Parked || k.Replaying) continue;') ? [] : ['CbRunChecks must skip a check in replay'], fix('CloudedBorn.cs'),
@@ -224,7 +224,8 @@ static class T {
   static long CbNowUs() { return 0; }
   ${body}
   static string Run(bool replayed, bool preStart) { log = ""; sCbChecks.Clear(); CbCheck k = new CbCheck(); k.Replayed = replayed; k.PreStart = preStart; sCbChecks.Add(k);
-    RcSaveIn s = new RcSaveIn(); s.K = k; s.Lot = new Lot(); s.R = new RcLot(); RcSaveFinish(s); return log + (sCbChecks.Count + sCdOwn); }
+    RcSaveIn s = new RcSaveIn(); s.K = k; s.Lot = new Lot(); s.R = new RcLot(); try { RcSaveFinish(s); } catch (Exception) { log += "threw"; }   // a throw out of the finish: a wrong answer, not a crash
+    return log + (sCbChecks.Count + sCdOwn); }
   static int Main() {
     if (Run(false, false) != "RWF00" || Run(true, false) != "F00" || Run(false, true) != "F00") return 1;
     boom = true; if (Run(false, false) != "RWF10") return 2;
@@ -344,7 +345,7 @@ static class T {
 }`, sbRun, [['stays-frozen', swap(sbRun, 'if (!keepTravel) sSbTravel = false; if (!SbBusy()) SaveThaw();', '')],
   ['drops-other', swap(sbRun, 'if (!keepTravel) ', '')], ['not-remarked', swap(sbRun, 'if (travel && sSaveBarrier) sSbTravel = true;', '')],
    ['reset-swallowed', swap(sbRun, 'DiagLine(d); throw;', 'DiagLine(d);')],
-   ['dead-unmarked', swap(sbRun, 'sSbDead = true;', '')], ['dead-not-cleared', swap(sbRun, 'sSbDead = false;', '')]]);
+   ['dead-unmarked', swap(sbRun, 'sSbDead = true;', '')], ['dead-not-cleared', swap(sbRun, 'name ?? last, gone); CnApply(SaveGate.Name, SaveGate.Gone); sSbDead = false;', 'name ?? last, gone); CnApply(SaveGate.Name, SaveGate.Gone);')]]);
 
 // ---- a parked urn that cannot attach: retried, undone, logged, and the save that would lose it refused ----
 const urn = fix('CloudedBornUrn.cs');
@@ -535,7 +536,7 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
     return 0;
   }
   ${method(urn, 'static string BuTestOp(bool set)')}
-}`, bu, [['urn-counted-each-round', swap(bu, 'was == slot) return;', 'false) return;')], ['left-counted-each-round', swap(bu, ' && !sThCounted.ContainsKey(0)', '')], ['no-last-try', swap(bu, 'try { BuLastTry(); }', 'try { }')], ['no-repair', swap(bu, 'p.Desc.Fixup();\n', ';\n')], ['linked-counted', swap(bu, 'if (p.In || BuUrnHolds(p, f)) continue;', 'if (p.In) continue;')],
+}`, bu, [['urn-counted-each-round', swap(bu, 'was == slot) return;', 'false) return;')], ['left-counted-each-round', swap(bu, ' && !sThCounted.ContainsKey(0)', '')], ['no-last-try', swap(bu, 'if (BuDestroyArmed()) try { BuLastTry(); }', 'if (BuDestroyArmed()) try { }')], ['no-repair', swap(bu, 'p.Desc.Fixup();\n', ';\n')], ['linked-counted', swap(bu, 'if (p.In || BuUrnHolds(p, f)) continue;', 'if (p.In) continue;')],
   ['relative-less-kept', swap(bu, 'if (sBuWbClaimed.ContainsKey(p.Guid)) return false;', 'if (sBuWbClaimed.ContainsKey(p.Guid) || d.Relatives + d.Relationships == 0) return false;')],
   ['own-destroyed', swap(bu, ' || BuOwnUrn(p, f)) return false;', ') return false;')], ['own-holds-trip', swap(bu, 'else if (BuStaysBroken(p, f)) own++;', '')],
   ['former-goes', swap(bu, 'sPlayed.ContainsKey(id) || ', '')], ['travel-goes', swap(bu, '(away != null && id == away.HouseholdId)', 'false')], ['npc-goes', swap(bu, '(npc != null && id == npc.HouseholdId)', 'false')],
@@ -830,7 +831,7 @@ ${body.split('//SPLIT')[0]}
     v.N = 0; boom = true; v.UpdateDaysSpentInWorld(WorldName.France, 5); HomeHook(); if (off != 0 || orig != 2 || v.N != 5) return 7;   // a throw goes anyway
     on = false; boom = false; v.N = 0; v.UpdateDaysSpentInWorld(WorldName.France, 5); HomeHook(); return v.N == 5 && orig == 3 && sThDays.Count == 0 ? 0 : 8;
   }
-}`, vd + '//SPLIT' + vh, ([['not-taken-off', 'ThDaysApply(now, -1);', ';'], ['not-given-back', 'ThDaysApply(sThNow, 1);', ';'], ['own-call-counted', 'sThDays.Clear();   // our own call', ';   // our own call'],
+}`, vd + '//SPLIT' + vh, ([['not-taken-off', 'ThDaysApply(now, -1);', ';'], ['not-given-back', '}\n                    ThDaysApply(sThNow, 1);', '}\n                    ;'], ['own-call-counted', 'sThDays.Clear();   // our own call', ';   // our own call'],
   ['not-held', 'sThHeld = sThNow;\n', ';\n'], ['lost-on-throw', 'else try { ThDaysApply(sThNow, 1); }', 'else try { }'], ['newest-ignored', 'else if (sThNow.Count > 0) sThHeld = sThNow;', ''], ['other-world', '(world == WorldName.China ||', '(world == WorldName.A || world == WorldName.China ||'],
   ['all-actors-off', 'if (d.Visa == s.VisaManager) now.Add(d);', 'now.Add(d);']] as [string, string, string][]).map(([n, a, b]) => [n, swap(vd + '//SPLIT' + vh, a, b)] as [string, string]));
 

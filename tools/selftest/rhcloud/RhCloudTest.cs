@@ -9,6 +9,8 @@ static class RhCloudTest
 {
     static int sFail, sPass;
     static void Ok(bool c, string what) { if (c) sPass++; else { sFail++; Console.WriteLine("FAIL " + what); } }
+    // a check whose code must not throw: a throw is a FAIL line, not a crash
+    static void OkSafe(Func<bool> c, string what) { bool ok; try { ok = c(); } catch (Exception x) { ok = false; what += " (threw " + x.GetType().Name + ")"; } Ok(ok, what); }
 
     static int Main()
     {
@@ -41,14 +43,14 @@ static class RhCloudTest
         Ok(R.ExitPagesIn(true, true, false) && R.ExitPagesIn(true, false, true), "walk-out: household or seen pages in");
         Ok(!R.ExitPagesIn(true, false, false) && !R.ExitPagesIn(false, true, true), "walk-out: unseen NPC waits for the scan; live lot: nothing");
         Ok(R.InForSim("must-load: on", "on", "refers") && R.InForSim("must-load: refers", "on", "refers"), "page-in for a Sim");
-        Ok(!R.InForSim("savecomplete", "on", "refers") && !R.InForSim(null, "on", "refers"), "page-in for another cause");
+        OkSafe(() => !R.InForSim("savecomplete", "on", "refers") && !R.InForSim(null, "on", "refers"), "page-in for another cause");
 
         // trim: kept ids leave the vector, the rest keep their order
         List<ulong> v = new List<ulong>(new ulong[] { 1, 2, 3, 4, 5 });
         Dictionary<ulong, bool> keep = new Dictionary<ulong, bool>(); keep[2] = true; keep[4] = true; keep[9] = true;
         Ok(R.Trim(v, keep) == 2 && v.Count == 3 && v[0] == 1 && v[1] == 3 && v[2] == 5, "trim kept ids");
         Ok(R.Trim(v, keep) == 0 && v.Count == 3, "trim twice is a no-op");
-        Ok(R.Trim(v, null) == 0 && R.Trim(null, keep) == 0 && R.Trim(v, new Dictionary<ulong, bool>()) == 0 && v.Count == 3, "trim null / empty");
+        OkSafe(() => R.Trim(v, null) == 0 && R.Trim(null, keep) == 0 && R.Trim(v, new Dictionary<ulong, bool>()) == 0 && v.Count == 3, "trim null / empty");
 
         // left after the drop: live kept objects are expected, anything else still fails the drop
         Ok(R.Left(0, 0) == 0, "left: empty lot");

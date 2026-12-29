@@ -10,6 +10,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -29,7 +30,8 @@ const AREAS: Record<string, string[]> = {
   TIMED: ['CatchupTimedCore.cs'],
 };
 
-// compile one area (one core optionally replaced by mutated text) and run it; true = all cases passed
+// compile one area (one core optionally replaced by mutated text) and run it; true = all cases passed, false = the test's own FAIL;
+// a compile error, start failure, crash or hang throws and is never a kill (tools/selftest/mutant.ts)
 function run(area: string, tag: string, swap?: [string, string]): boolean {
   const files = AREAS[area].map((f) => {
     if (!swap || swap[0] !== f) return join(SRC, f);
@@ -41,7 +43,7 @@ function run(area: string, tag: string, swap?: [string, string]): boolean {
   const quiet = !!swap;
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/define:${area}`, `/out:${exe}`,
     join(import.meta.dirname, 'ShellsTest.cs'), ...files], { stdio: quiet ? 'ignore' : 'inherit' });
-  try { execFileSync(exe, [], { stdio: quiet ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+  return testPasses(exe, quiet ? tag : '', 60000);
 }
 
 let bad = 0;
@@ -367,10 +369,7 @@ MUTS.forEach(([area, file, name, a0, b0], i) => {
   const text = readFileSync(join(SRC, file), 'utf8').replace(/^[ \t]*\/\/ mutant:.*\r?\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors
   const eol = (t: string) => text.includes('\r\n') ? t : t.replace(/\r\n/g, '\n');   // anchors are written CRLF (Windows checkout); LF trees too
   const a = eol(a0), b = eol(b0);
-  if (text.split(a).length !== 2) { fail(`mutation anchor not unique or missing: ${area} ${name}`); return; }
-  const ok = run(area, `m${i}`, [file, text.replace(a, b)]);
-  console.log(`${ok ? 'SURVIVED' : 'killed'} mutation: ${area} ${name}`);
-  if (ok) bad++; else killed++;
+  if (isKilled(`${area} ${name}`, () => run(area, `m${i}`, [file, once(text, a, b)]))) { killed++; console.log(`killed mutation: ${area} ${name}`); } else bad++;
 });
 console.log(`farsimshells mutations: killed ${killed}/${only ? MUTS.filter((m) => m[0] === only).length : MUTS.length} core, ${shapeKilled}/${SHAPES.length} shape`);
 if (bad) process.exit(1);

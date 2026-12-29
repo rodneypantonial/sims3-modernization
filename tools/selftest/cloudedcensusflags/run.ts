@@ -9,6 +9,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -27,8 +28,9 @@ const AREAS: Record<string, string[]> = {
   IDENT: ['CloudedIdentityCore.cs', 'RecloudCore.cs'],
 };
 
-// compile one area (one core optionally replaced by mutated text) and run it; true = all cases passed
-function run(area: string, tag: string, swap?: [string, string]): boolean | 'nocompile' {
+// compile one area (one core optionally replaced by mutated text) and run it; true = all cases passed, false = the test's own
+// FAIL (exit 1 + FAIL line); a compile error, start failure, crash or hang throws and is never a kill (tools/selftest/mutant.ts)
+function run(area: string, tag: string, swap?: [string, string]): boolean {
   const files = AREAS[area].map((f) => {
     if (!swap || swap[0] !== f) return join(SRC, f);
     const p = join(out, `cloudedcensusflags-${tag}-${f}`);
@@ -37,16 +39,14 @@ function run(area: string, tag: string, swap?: [string, string]): boolean | 'noc
   });
   const exe = join(out, `cloudedcensusflags-${area}${tag ? '-' + tag : ''}.exe`);
   const quiet = !!swap;
-  try {
-    execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/define:${area}`, `/out:${exe}`,
-      join(import.meta.dirname, 'FlagsTest.cs'), ...files], { stdio: quiet ? 'ignore' : 'inherit' });
-  } catch { return 'nocompile'; }   // never counted as a kill
-  try { execFileSync(exe, [], { stdio: quiet ? 'ignore' : 'inherit', timeout: 60000 }); return true; } catch { return false; }
+  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/define:${area}`, `/out:${exe}`,
+    join(import.meta.dirname, 'FlagsTest.cs'), ...files], { stdio: quiet ? 'ignore' : 'inherit' });
+  return testPasses(exe, quiet ? tag : '', 60000);
 }
 
 let bad = 0;
 const fail = (m: string) => { console.log('FAIL ' + m); bad++; };
-for (const a of Object.keys(AREAS)) if (run(a, '') !== true) fail(`area ${a}`);
+for (const a of Object.keys(AREAS)) { let ok = false; try { ok = run(a, ''); } catch (e: any) { console.log(String(e?.message ?? e).split('\n')[0]); } if (!ok) fail(`area ${a}`); }
 
 // ---- source shape: the shells call the cores with the right game facts ----
 type Shape = [string, string, string, [string, string]];   // name, file, exact text that must be present, source mutation it must catch
@@ -262,11 +262,7 @@ MUTS.forEach(([area, file, name, a0, b0], i) => {
   const text = readFileSync(join(SRC, file), 'utf8');
   const eol = (t: string) => text.includes('\r\n') ? t : t.replace(/\r\n/g, '\n');   // anchors are written CRLF; LF trees too
   const a = eol(a0), b = eol(b0);
-  if (text.split(a).length !== 2) { fail(`mutation anchor not unique or missing: ${area} ${name}`); return; }
-  const ok = run(area, `m${i}`, [file, text.replace(a, b)]);
-  if (ok === 'nocompile') { fail(`mutant does not compile: ${area} ${name}`); return; }
-  console.log(`${ok ? 'SURVIVED' : 'killed'} mutation: ${area} ${name}`);
-  if (ok) bad++; else killed++;
+  if (isKilled(`${area} ${name}`, () => run(area, `m${i}`, [file, once(text, a, b)]))) { killed++; console.log(`killed mutation: ${area} ${name}`); } else bad++;
 });
 console.log(`cloudedcensusflags mutations: killed ${killed}/${MUTS.length} core, ${shapeKilled}/${SHAPES.length} shape`);
 if (bad) process.exit(1);

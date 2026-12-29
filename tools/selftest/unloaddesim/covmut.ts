@@ -1,13 +1,14 @@
 // node tools/selftest/unloaddesim/covmut.ts [<root>]: branch coverage (condition outcomes seen by the selftests) + mutation check for the reinstate rules (UnloadDesimCore.cs)
 // and the tree merge chain (CloudedCore.TreeMergeLeftOut), docs/370 §42.4. Windows (.NET Framework csc). 'break dropped' is an
-// equivalent mutant (continue only spends the bounded hops), so 10/11 is the full score.
+// equivalent mutant (continue only spends the bounded hops). 'no hop bound' survives too: on the looping chain the unbounded loop
+// ends only when hop overflows (about 2^31 hops), so only a time limit sees it, and a hang is no kill. 9/11 is the full score.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+import { execFileSync, CSC } from '../csc-shim.ts';   // node's own on Windows; Roslyn + dotnet on Linux with TS3_CSC
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 const ROOT = process.argv[2] ?? join(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src'), T = join(ROOT, 'tools', 'selftest');
 const OUT = join(ROOT, 'build', 'selftest', 'covmut'); mkdirSync(OUT, { recursive: true });
-const CSC = 'C:/Windows/Microsoft.NET/Framework/v4.0.30319/csc.exe';
 const nl = t => t.replace(/\r\n/g, '\n');
 const core0 = nl(readFileSync(join(SRC, "UnloadDesimCore.cs"), "utf8")), cloud0 = nl(readFileSync(join(SRC, "CloudedCore.cs"), "latin1"));
 const extra = ['CloudedHouseboatsCore.cs', 'CloudedWorldTypesCore.cs', 'CloudedSlicedCore.cs'].map(f => join(SRC, f));
@@ -74,12 +75,13 @@ const mc = [ // [name, file, from, to]
   ['skip: repeat', 'k', 'if (recLot[i] != lot || r.Contains(x) || ', 'if (recLot[i] != lot || '],
   ['skip: not saved', 'k', ' || !saved.Contains(x) || reload', ' || reload'],
 ];
-let killed = 0;
+// only the test's own FAIL kills; an anchor not found once, a compile error, start failure, crash or hang (the run is bounded) is an
+// error, never a kill (tools/selftest/mutant.ts)
+let killed = 0, errors = 0;
 mc.forEach(([n, w, a, b], i) => {
-  let exe;
-  try { exe = build(`-m${i}`, core0, sub(cloud0, a, b, n), 'cc', false); } catch (e) { console.log(`compile error (counts killed): ${n}`); killed++; return; }
-  // an unbounded loop mutant may hang: bound the run
-  let ok; try { execFileSync(exe, [], { windowsHide: true, stdio: 'ignore', timeout: 60000 }); ok = true; } catch { ok = false; }
-  console.log(`${ok ? 'SURVIVED' : 'killed'} ${n}`); if (!ok) killed++;
+  let err = false;
+  const k = isKilled(n, () => { try { return testPasses(build(`-m${i}`, core0, once(cloud0, a, b), 'cc', false), `-m${i}`, 60000); } catch (e) { err = true; throw e; } });
+  if (k) { killed++; console.log(`killed ${n}`); } else if (err) errors++;
 });
-console.log(`mutations tree chain: ${killed}/${mc.length} killed`);
+console.log(`mutations tree chain: ${killed}/${mc.length} killed${errors ? `, ${errors} not proven (error)` : ''}`);
+if (errors) process.exit(1);
