@@ -1091,8 +1091,9 @@ static DWORD ClFindLotWalk(ClU64 id) {  // every lot node, a VirtualQuery each (
 // Any difference, a miss or an id the memo lacks walks again. Cost of a hit: plain reads of the records before the node (SEH
 // page probes, no VirtualQuery) plus one VirtualQuery on the node; only memory the fill saw Readable() is probed, the rest is
 // asked with VirtualQuery again. Not replayed: a page whose protection changes while its contents and the tree stay the same
-// (docs/51 I-722-3). The one caller that asks "did the lot leave the tree" (ClOutWriteImpl) walks every time. Id 0 and clouding
-// off ([Clouded] Born not live) walk as before. Dropped at quit and whenever the world manager moves. Sim thread only.
+// (docs/51 I-722-3). "Did the lot leave the tree": ClOutWriteImpl and ClSlCancel walk every time; the per-slice check of a sliced page-in uses
+// the memo (walks on a mismatch). Id 0 and clouding off ([Clouded] Born not live) walk as before. Dropped at quit and whenever the
+// world manager moves. Sim thread only.
 static const DWORD CL_LM_CAP = 8192;  // power of two, 2 x ClFindIn's 4096 lots
 static const DWORD CL_LR_CAP = 32768;  // walk records; a bigger tree is not memoized (walks every time)
 struct ClLm { ClU64 id; DWORD node, rec; };

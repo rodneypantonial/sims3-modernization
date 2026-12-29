@@ -264,12 +264,13 @@ static void TestClSliced() {
     // a lot gone between slices, and a refused quit cancel: dropped, the lot (address 1: any touch faults) never written
     void (*const teardown)(ClLayerState&) = g_clSlTeardown;
     g_clSlTeardown = [](ClLayerState&) {};
-    for (int pass = 0; pass < 3; pass++) {  // 2: the quit cancel refused inside a slice
+    for (int pass = 0; pass < 5; pass++) {  // 2: quit cancel refused inside a slice; 3: accepted, lot gone; 4: a quit pending at the next ask
         g_tslN = g_tslGotN = 0, g_tslSpinUs = 300;
         assert(ClSlStart(TslBody, TslServe) == NULL && !ClSlRun(100));
         memset(&g_clSlL, 0, sizeof g_clSlL);
         g_clSlL.on = true, g_clSlL.id = 0x1234, g_clSlL.ls.lot = 1;
         if (pass == 1) {
+            g_clSlL.ls.lot = 0;  // found (no world answers 0): only the pending quit drops it
             g_clSlc.inSlice = true;
             assert(!ClSlCancel("quit") && g_clSlL.quit);
             g_clSlc.inSlice = false;
@@ -278,7 +279,10 @@ static void TestClSliced() {
             g_clSlL.ls.lot = 0, g_clSlL.held = true;  // held: no lot+0xD0 enter or leave on lot 0
             g_clSlc.serve = [](int kind, const DWORD* a) -> DWORD { assert(!ClSlCancel("quit")); g_clSlL.held = false; return TslServe(kind, a); };
         }
-        assert(ClSlSlice(0) && !g_clSlL.on && g_clSlL.rcReady == !pass && g_clSlL.rc == CL_PI_LOTGONE && !g_clSlc.live);
+        if (pass == 3) assert(ClSlCancel("quit"));
+        else if (pass == 4) g_clSlL.ls.lot = 0, g_clSlL.quit = true, assert(ClSliceImpl(0x5555, -1) != -50);  // the old world's goes first
+        else assert(ClSlSlice(0));
+        assert(!g_clSlL.on && g_clSlL.rcReady == !pass && g_clSlL.rc == CL_PI_LOTGONE && !g_clSlc.live);
         g_clSlL.rcReady = false, g_tslSpinUs = 0;
         ClSlDropFree();
     }
