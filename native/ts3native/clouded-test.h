@@ -259,6 +259,18 @@ static void TestClQtDiag() {
 #endif
 // The born manifest is written before the save as born.<ticks>.pending and renamed to .txt after it (docs/handoff/fold-manifest-1222.md,
 // item 1). Runs through the save hooks with a fake game. The world of the caller holds two empty lots, 0x4F3A21 and 0x99.
+// drops the born.<clock>.<list>.owed marks beside `txt`
+static void TestDropOwed(const wchar_t* txt) {
+    wchar_t d[MAX_PATH], f[MAX_PATH];
+    wcscpy_s(d, txt), *wcsrchr(d, L'\\') = 0;
+    _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\*.owed", d);
+    WIN32_FIND_DATAW fd;
+    const HANDLE h = FindFirstFileW(f, &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", d, fd.cFileName), DeleteFileW(f);
+    while (FindNextFileW(h, &fd));
+    FindClose(h);
+}
 static void TestClPend() {
     static ClLot set0[CL_MAX];
     static u8* const pg = (u8*)VirtualAlloc(NULL, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
@@ -319,7 +331,7 @@ static void TestClPend() {
         return h;
     };
     auto lots = [&](int n) { memset(g_clSet, 0, sizeof g_clSet), g_clSetN = n, g_clDefN = 0, g_clSet[0].id = L1, g_clSet[1].id = L2; };
-    auto wipe = [&] { RemoveDirectoryW(block), DeleteFileW(pend), DeleteFileW(txt), DeleteFileW(lf); };
+    auto wipe = [&] { RemoveDirectoryW(block), DeleteFileW(pend), DeleteFileW(txt), DeleteFileW(lf), TestDropOwed(txt); };
     g_saveInfoOrig = [](void*, void*, u8* info, int, int) -> DWORD { if (to[0]) wcscpy_s((wchar_t*)(info + kInfoNhdPath), 520, to); return infoR; };
     g_saveGameOrig = [](void*, void*, void*, int travelSave, int) -> DWORD {
         memset(pg, 0, 0x1000);
