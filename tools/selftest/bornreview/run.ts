@@ -1,4 +1,4 @@
-// Offline self-check of the born-lot review fixes (docs/handoff/managed-born-review-1229.md): the real functions are
+// Offline self-check of the born-lot review fixes (docs/handoff/managed-born-review-1229.md, 5, 7): the real functions are
 // cut out of mods/ts3fixes/src and run on a model world; every fix is then taken out again (mutants) and the check must FAIL.
 //   node tools/selftest/bornreview/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
@@ -16,6 +16,7 @@ function cut(f: string, a: string, b: string): string {
 }
 const born = 'CloudedBorn.cs';
 const body = [
+  cut('CloudedBornUrn.cs', '        static void BuParkOne(', '        // ---- page-in (CiUrnsReattach)'),
   cut('CloudedBornScript.cs', '        static void BsBind(', '        // DisposeSaveHook, before EA writes.'),
 ].join('\n');
 
@@ -33,6 +34,7 @@ if (run(body, '') !== 'pass') { console.log('FAIL bornreview'); process.exit(1);
 const mutants: [string, string, string][] = [
   ['5 a failed bind stays held', 'try\n                {\n                    if (GameObject', 'sBsHeld.Remove(index);\n                try\n                {\n                    if (GameObject'],
   ['5 a reset goes through', 'catch (Sims3.SimIFace.ResetException) { throw; }\n                catch (Exception x) { sBsFail++;', 'catch (Exception x) { sBsFail++;'],
+  ['7 a detached urn is recorded first', 'p.Group.DetachObject(u);\n', 'p.Group.DetachObject(u);\n                Simulator.DestroyObject(new ObjectGuid(p.Guid));\n'],
 ];
 let bad = 0;
 for (const [name, a, b] of mutants) {

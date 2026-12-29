@@ -131,7 +131,7 @@ namespace Ts3Fixes
         {
             foreach (BuPark p in sBuParked.Values) if (p.Served && p.Desc != null) sCiHeld.Remove(p.Desc.SimDescriptionId);
             sBuParked.Clear(); sBuSaveAttached = false;
-            sBuKept.Clear(); sSgKeepUrn.Clear();
+            sBuKept.Clear(); sSgKeepUrn.Clear(); sBuMarkSims = null;
             sBuStranded = sBuPark = sBuDup = sBuIn = sBuFail = sBuOther = 0;
         }
 
@@ -217,16 +217,17 @@ namespace Ts3Fixes
                 if (p.HadAlarm) AlarmManager.Global.RemoveAlarm(a);   // the field keeps its value: a save writes what the world file had
                 u.DeadSimsDescription = null;                         // the script tick's Dispose then skips SimDescription.Dispose
                 p.Group.DetachObject(u);
-                Simulator.DestroyObject(new ObjectGuid(p.Guid));      // script-only: no native destroy; ids leave the host maps at the next tick
+                // recorded as soon as it is detached: a throw after this must not lose the urn
                 if (p.Served) sCiHeld[p.Desc.SimDescriptionId] = p.Desc;
                 sBuParked[p.Guid] = p;
                 sBuPark++;
+                Simulator.DestroyObject(new ObjectGuid(p.Guid));      // script-only: no native destroy; ids leave the host maps at the next tick
                 CbDiag("bornurn: parked urn=0x" + p.Guid.ToString("X16") + " desc=0x" + (p.Desc == null ? 0 : p.Desc.SimDescriptionId).ToString("X16") + " alarm=" + (p.HadAlarm ? 1 : 0));
             }
             catch (Exception x)
             {
                 sBuFail++;
-                if (u.DeadSimsDescription == null) u.DeadSimsDescription = p.Desc;
+                if (!sBuParked.ContainsKey(p.Guid) && u.DeadSimsDescription == null) u.DeadSimsDescription = p.Desc;
                 DiagLine("bornurn: park threw " + x.GetType().Name + " urn=0x" + p.Guid.ToString("X16"));
             }
         }

@@ -115,6 +115,10 @@ namespace Ts3Fixes
             Simulator.AddThrows = null; BsBind(7);
             Check(!sBsHeld.ContainsKey(0) && sBsBound.Count == 1, "the next page-in binds it");
 
+            BuPark p = new BuPark(); p.Guid = 3; p.Logic = new Urnstone(); p.Group = new Group(); p.Desc = new SimDescription(); p.Desc.SimDescriptionId = 4;
+            p.Logic.DeadSimsDescription = p.Desc; Simulator.DestroyThrows = new InvalidOperationException();
+            BuParkOne(p, new Dictionary<ulong, bool>(), new Dictionary<ulong, bool>());
+            Check(sBuParked.ContainsKey(3) && sCiHeld.ContainsKey(4), "a detached urn is not lost when parking throws");
             return sBad == 0 ? 0 : 1;
         }
     }
