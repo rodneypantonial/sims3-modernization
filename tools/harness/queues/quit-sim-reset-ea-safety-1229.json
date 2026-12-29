@@ -1,5 +1,7 @@
 {
   "note": "quit-sim-reset-ea-safety-1229 (docs/12389), EA, correctness: save-and-quit pair (state 6) and a travel round trip with quitsimreset on.",
+  "repin": false,
+  "repinReason": "spent: ran 2026-12-29, 3 FAIL (docs/12389); savequit pair continues in -rerun1. Pins stay as run.",
   "independentJobs": true,
   "gateBranch": "test/quit-freeze-repro-1228",
   "agentPackage": "game-copy/ts3agent.package.quit-sim-reset-1228d-ea169",
