@@ -21,4 +21,5 @@ Branch bugfix/save-lock-native-1229 (from 999fa00c5). Native and native tests on
   [inferred]).
 - Double fault (list and record both unwritable, game killed before a retry): those lots load empty; pages get .keep marks
   and are not deleted, but the next save lists the lots as not clouded [inferred].
+- Tests: selftest.exe --clouded green; on 999fa00c5 (CLT_OLD) cases f1 session, f1 next load, g, h, i, j, k fail.
 - Mutant lines not run. EA build, ts3fixes, builds.json, PLAN, gate, selftest-all.

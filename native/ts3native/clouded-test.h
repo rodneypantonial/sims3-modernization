@@ -331,7 +331,12 @@ static void TestClPend() {
         return h;
     };
     auto lots = [&](int n) { memset(g_clSet, 0, sizeof g_clSet), g_clSetN = n, g_clDefN = 0, g_clSet[0].id = L1, g_clSet[1].id = L2; };
-    auto wipe = [&] { RemoveDirectoryW(block), DeleteFileW(pend), DeleteFileW(txt), DeleteFileW(lf), TestDropOwed(txt); };
+#ifndef CLT_OLD
+#define CLT_NOLATE g_clLatePath[0] = 0
+#else
+#define CLT_NOLATE (void)0
+#endif
+    auto wipe = [&] { CLT_NOLATE; RemoveDirectoryW(block), DeleteFileW(pend), DeleteFileW(txt), DeleteFileW(lf), TestDropOwed(txt); };
     g_saveInfoOrig = [](void*, void*, u8* info, int, int) -> DWORD { if (to[0]) wcscpy_s((wchar_t*)(info + kInfoNhdPath), 520, to); return infoR; };
     g_saveGameOrig = [](void*, void*, void*, int travelSave, int) -> DWORD {
         memset(pg, 0, 0x1000);
@@ -364,6 +369,7 @@ static void TestClPend() {
     // both fail: written without its manifest; an older .pending of this clock goes, it is not this save's
     wipe(), manifest(pend, L2, 0x77), assert(CreateDirectoryW(block, NULL));
     assert(save(0) == 0 && is(nhd, "new save") && !there(txt) && !there(pend) && ClCarryImpl(16, 0) == -2);
+    CLT_NOLATE;  // that list would be written at the next save, into the checks below
 
     // op 15 / 16, with CarrySave off (g_clCarryOn is 0 here): strict = the save is refused, the old file stays byte for byte
     assert(ClWriteAll(nhd, "old save", 8) && ClCarryImpl(14, 0) >= 0 && ClCarryImpl(0, L1) == -1);
