@@ -1,30 +1,27 @@
-# TestClCacheRandom slow (minutes): measured, not fixed
+# TestClCacheRandom slow on the first run of a new exe: fixed
 
-Branch bugfix/cache-selftest-speed-1229 from d1439b045. No code change. Machine at 100% CPU during all runs.
+Branch bugfix/cache-selftest-speed-1229. Test-only change (clouded-test.h), no product change.
 
-## Measured [verified: temporary counters, `selftest.exe --clcache` calling only this test]
-- Per run: 216,000 lot-memo checks; 6,038,700 VirtualQuery calls (ClFindLotIn 4,540,823, the oracle walk
-  ClCollect 1,497,877). Mean region returned 14 KB. Lot memo: 112,112 hits, 95,509 walks.
-- VirtualQuery is the time: 10.1 of 12.3 s in a normal run; 379 of 383 s in a slow run. Pair-index part 0.04 s,
-  the test's own linear search 0.03 s.
-- Normal run: 8-13 s (about 1.7 us per call), also after all earlier selftest.cpp tests (prefix run: 8 s).
-- Slow run: a byte copy of the same exe under a new name: 383 s (63 us per call), kernel time (136 s kernel vs
-  3.6 s user after 174 s). So the cost depends on the exe file / process, not on the test's data or earlier tests.
+## Cause [verified: temporary counters]
+216,000 lot-memo checks make 6,038,700 VirtualQuery calls on the test's fake world. In the first run of a newly
+written exe they cost about 63 us each instead of 1.7 us (383 s instead of 12 s, mostly kernel time); the second run
+of the same file is normal. Every gate builds a new exe. Why is not proven (inferred: Defender treats the new image
+differently).
 
-## Not proven
-- Why a new exe file gets slow VirtualQuery. Inferred: Windows Defender (the only AV listed) treats an unknown
-  image differently. Verified: the second run of that same new file took 12 s, so only the first run of a new exe is slow (which
-  is every gate run, since it builds a new exe). Not tested: private vs image
-  memory in a slow process (the vqbench microbenchmark ran only in a fast one).
+## Fix
+The fake world (lotm, laym, wmm, vec, junk) is one VirtualAlloc block instead of static arrays (image memory).
+Same seeds, cases and asserts.
+
+## Measured [verified: selftest.exe with a temporary flag calling only this test, not committed]
+| new exe | first run | second run |
+| --- | --- | --- |
+| static arrays | 364.8 s | 8.4 s |
+| VirtualAlloc | 8.4 s | 7.4 s |
+
+216,000 checks, 0 mismatches (strict, duplicate id, nested layer erased, pair index) in all four runs.
+A probe after the test, 100,000 VirtualQuery calls on each kind, in the fixed build's first run: image .bss
+1.33 and 2.27 us, VirtualAlloc 1.39 and 1.97 us. That process was not slow, so the probe does not compare the two
+kinds in a slow process; a probe in a small new exe was fast for both (1.0-1.7 us).
 
 ## Game
-- ClFindLot (sim thread): a memo hit costs 2 VirtualQuery (world manager, node), about 3 us at 1.7 us per call; a
-  miss walks the tree at about 1 per lot/layer node plus 1 per non-null slot. Read in code, not measured in game.
-  TS3W.exe is not a new file for each build, so the slow case is not expected there [inferred].
-
-## Next
-1. In a slow process (fresh copy of selftest.exe), time VirtualQuery on image .bss vs VirtualAlloc'd memory.
-   If private memory is fast there, move the test's fake world (lotm, laym, wmm, vec, junk in
-   clouded-test.h) to one VirtualAlloc block: same seeds, cases and asserts.
-2. If both are slow, the test cannot avoid it while it runs the real Readable; options are a Defender exclusion
-   for the build output folders (Rodney's call) or a longer time limit.
+Not measured in game. TS3W.exe is not a new file for each build, so the slow case is not expected there [inferred].
