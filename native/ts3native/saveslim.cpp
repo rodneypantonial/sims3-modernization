@@ -231,7 +231,8 @@ static const u8* SlimBody(SlimJob& j, SlimFile& f, DWORD i, DWORD* n) {
 // -1 = a DBPF file this code does not know.
 static int SlimReadIndex(SlimJob& j, SlimFile& f) {
     const u8* h = SvAt(f.v, 0, 96);
-    if (!h || memcmp(h, "DBPF", 4)) return 0;
+    if (!h) return f.v.size >= 96 ? -1 : 0;  // not mapped: unknown, so no drops
+    if (memcmp(h, "DBPF", 4)) return 0;
     memcpy(f.hdr, h, 96);
     const DWORD count = SeU32(h, 36), size = SeU32(h, 44), pos = SeU32(h, 64);
     if (SeU32(h, 4) != 2 || SeU32(h, 40) || SeU32(h, 48) || count > 0x3FFFFFF) return -1;
@@ -465,6 +466,7 @@ static void SlimJobRun(SlimJob& j, const wchar_t* dir, const wchar_t* tmp) {
         }
         SvUnmap(f.v);
     } while (FindNextFileW(h, &fd));
+    if (GetLastError() != ERROR_NO_MORE_FILES) SlimBad(st, L"*", "folder listing stopped", 0), known = false;
     FindClose(h);
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
