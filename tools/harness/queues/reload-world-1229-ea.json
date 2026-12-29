@@ -1,0 +1,41 @@
+{
+ "note": "reload-world-1229 (WRITTEN, NOT RUN): EA, trip to France, home, save, reload through the harness step (main menu), home world must open. About 12 min. Correctness only.",
+ "gateBranch": "bugfix/reload-world-1229",
+ "rewind": "off",
+ "rewindReason": "one job; the step under test is the reload itself",
+ "regexCases": {
+  "\"world_file\":\"[^\"]*Bridgeport[^}]*\"away\":false": {
+   "match": [
+    "{\"world\":\"Bridgeport\",\"world_type\":\"Base\",\"world_file\":\"Bridgeport.world\",\"away\":false}"
+   ],
+   "noMatch": [
+    "{\"world\":\"Bridgeport\",\"world_type\":\"Base\",\"world_file\":\"China.world\",\"away\":false}",
+    "{\"world\":\"Bridgeport\",\"world_type\":\"Base\",\"world_file\":\"Bridgeport.world\",\"away\":true}"
+   ]
+  }
+ },
+ "jobs": [
+  {
+   "id": "bp-reload-world-1229",
+   "note": "[est 12 min] repro bp-reload-world-1229. Pass: exit 0, the three travel_state checks, no script errors.",
+   "asi": "tested",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "callSites": false,
+   "save": "Baseline-BP-Spring",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "run": {
+    "profile": {
+     "minutes": 8,
+     "seed": 12345,
+     "noSamplers": true,
+     "repro": "bp-reload-world-1229"
+    }
+   },
+   "timeoutMin": 25
+  }
+ ]
+}
