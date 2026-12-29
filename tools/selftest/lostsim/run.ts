@@ -1,6 +1,7 @@
 // Offline self-check of the lost-Sim list (mods/ts3fixes/src/LostSimCore.cs, LostSim.cs). Windows (.NET Framework csc).
 //   node tools/selftest/lostsim/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { killed as kill, testPasses } from '../mutant.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -35,7 +36,7 @@ const shapes = (patch: Record<string, string> = {}): [string, boolean][] => {
     ['past household counts as household (same test as clearnpc)', get('LostSim.cs').includes('return ClearNpcCore.NeedsCopy(delegate (ulong i) { return CnScope(d); }, id, delegate { return CnPast(d); });') && get('LostSim.cs').includes('atRisk.Contains(id) || !LsHousehold(id, d) || DsHasSim(d)')],
     ['no native: go-on is asked of the at-risk list only', get('LostSim.cs').includes('if (noNative && LostSimCore.GoesOn(sLsWarned, atRisk))')],
     ['clouded lot and de-sim hold keep the entry', get('LostSim.cs').includes('CbIndex(home.LotId) >= 0 || LsHeld(d)') && get('LostSim.cs').includes('sDs.ContainsKey(id) || sFt4.Has(id) || sFt4Desc.ContainsKey(id) || sDvHold.Contains(d)')],
-    ['noted when DsBeforeSave throws', /noSim = DsBeforeSave\(travel, kind\); \} catch \(Exception x\) \{[^\n]*LsRecordThrown\(\);/.test(get('CloudedSaveBarrier.cs'))],
+    ['noted when DsBeforeSave throws', /noSim = DsBeforeSave\(travel, kind\); \}\s*\n\s*catch \(Sims3\.SimIFace\.ResetException\) \{[^\n]*throw; \}[^\n]*\n\s*catch \(Exception x\) \{[^\n]*LsRecordThrown\(\);/.test(get('CloudedSaveBarrier.cs'))],
     ['written only after a good non-travel save', born.includes('if (r == 0 && !travel) try { LsWrite(); }')],
     ['load hook runs with clouding off too', born.indexOf('LsWorldLoaded();', loaded) > 0 && born.indexOf('LsWorldLoaded();', loaded) < born.indexOf('if (!CbLive()) return;', loaded)],
     ['check fault: DsBeforeSave throw asks the once rule and cleans up', get('CloudedSaveBarrier.cs').includes('noSim = DsCheckThrew("DsBeforeSave", x, false) ? "?" : null;') && get('CloudedSaveBarrier.cs').includes('DsThrowCleanup(); }')],
@@ -131,8 +132,10 @@ for (const [a, b] of core) {
   const t = src('LostSimCore.cs').replace(/^.*\/\/ mutant:.*$/gm, '');
   if (!t.includes(a)) { console.log(`FAIL mutant text gone: ${a}`); continue; }
   writeFileSync(mutated, t.replace(a, b));
-  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${mexe}`, join(import.meta.dirname, 'LostSimTest.cs'), mutated, join(SRC, 'ClearNpcCore.cs')], { stdio: 'ignore' });
-  try { execFileSync(mexe, [], { stdio: 'ignore' }); console.log(`FAIL mutant lives: ${a}`); } catch { killed++; }
+  if (kill(`${a}`, () => {
+    execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${mexe}`, join(import.meta.dirname, 'LostSimTest.cs'), mutated, join(SRC, 'ClearNpcCore.cs')], { stdio: 'ignore' });
+    return testPasses(mexe, `${a}`, 120_000);
+  })) killed++;
 }
 console.log(`lostsim mutants killed ${killed}/${wiring.length + core.length}`);
 process.exit(bad || killed < wiring.length + core.length ? 1 : 0);

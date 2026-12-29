@@ -147,7 +147,7 @@ static int ClCopyMake(const ClCopyJob& j) {
 // mutant: ["a failed write is not tried again", "if (rc == -2 || rc == -3) ClCopyAgain(*j);", "if (rc == -2) ClCopyAgain(*j);"]
 // mutant: ["a copy over the cap is not tried again", "if (rc == -2 || rc == -3) ClCopyAgain(*j);", "if (rc == -3) ClCopyAgain(*j);"]
 static void ClCopyAgain(const ClCopyJob& j);
-static DWORD WINAPI ClCopyRun(void* arg) {
+static void CALLBACK ClCopyRun(PTP_CALLBACK_INSTANCE, void* arg) {
     ClCopyJob* j = (ClCopyJob*)arg;
     const int rc = ClCopyMake(*j);
     if (rc == -2 || rc == -3) ClCopyAgain(*j);
@@ -161,7 +161,19 @@ static DWORD WINAPI ClCopyRun(void* arg) {
     }
     free(j);
     InterlockedDecrement(&g_clCopyPending);
-    return 0;
+}
+// One job at a time (each holds a whole page and copy in memory): an own pool of one thread, so a backlog is queued items, not
+// threads blocked on a lock. Never closed: the asi stays loaded. Made by the sim thread only.
+// mutant: ["copy jobs run side by side", "SetThreadpoolThreadMaximum(pool, 1);", "SetThreadpoolThreadMaximum(pool, 8);"]
+static PTP_CALLBACK_ENVIRON ClCopyEnv() {
+    static TP_CALLBACK_ENVIRON env;
+    static PTP_POOL pool;
+    if (!pool && (pool = CreateThreadpool(NULL)) != NULL) {
+        SetThreadpoolThreadMaximum(pool, 1);
+        InitializeThreadpoolEnvironment(&env);
+        SetThreadpoolCallbackPool(&env, pool);
+    }
+    return pool ? &env : NULL;
 }
 static void ClCopyPost(const ClCopyJob& j) {  // never a wait: the sim thread only queues it
     if (!g_clCopyOn) return;
@@ -169,7 +181,8 @@ static void ClCopyPost(const ClCopyJob& j) {  // never a wait: the sim thread on
     if (!c) return;
     *c = j;
     InterlockedIncrement(&g_clCopyPending);
-    if (!QueueUserWorkItem(ClCopyRun, c, WT_EXECUTEDEFAULT)) free(c), InterlockedDecrement(&g_clCopyPending);
+    PTP_CALLBACK_ENVIRON env = ClCopyEnv();
+    if (!env || !TrySubmitThreadpoolCallback(ClCopyRun, c, env)) free(c), InterlockedDecrement(&g_clCopyPending);
 }
 // Any other failed open gets -8 once per page: the lock may be gone before the probe, or the probe accepts a holder EA's open rejects
 // shortcut: 16 pages remembered, more failing in turns are never marked; keep it per row if that shows up
@@ -187,7 +200,7 @@ static int ClOpenFail(const wchar_t* page) {
     if (g_clCopyPending) return -8;
     DWORD n = 0, err = 0;
     free(ClReadAll(page, &n, &err));  // a cached good verdict read nothing: only a read tells a lock
-    if (ClLocked(err)) return -8;
+    if (ClBusy(err, page)) return -8;
     const DWORD h = CoNameHash(2166136261u, page);
     for (DWORD& f : g_clOpenFailed)
         if (f == h) return f = 0, -6;

@@ -106,6 +106,9 @@ namespace Ts3Fixes
         // §83: page-ins that created objects (RecloudCore.Grown), kept across the reload for the round trip answer
         static readonly List<string> sRcGrew = new List<string>();
         static ulong sRcSavedGuid;
+        static long sRcSavedTicks;
+        // a return trip loads the travel save on a later clock, so a trip goes by the game alone
+        static bool RcSavedFor(ulong game, long ticks, bool trip) { return game == sRcSavedGuid && (trip || ticks == sRcSavedTicks); }
         static bool sRcDamaged;   // sticky: a step left the world in an unknown state; every later out is refused
         static bool sRcNativeFault;   // a native -99 / -20: native state is unchecked, sRcDamaged stays until the game restarts
         static int sRcNative = -1;
@@ -131,8 +134,9 @@ namespace Ts3Fixes
             CbWarpWorldReset();   // docs/370 §234: every link is unknown again
             RtReset();   // docs/416
             sSpMadeBy.Clear(); sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcAnswers.Clear(); sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); sRcDropEnd.Clear(); sRcKeepWant.Clear(); sRcKeptCancel.Clear(); sRtNc.Clear(); Array.Clear(sRtNcN, 0, sRtNcN.Length); AcWorldReset(); MrpWorldReset(); FlWorldReset();
-            ulong g = 0; try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
-            if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
+            ulong g = 0; long t = 0; bool trip = false;
+            try { g = LoadSaveManager.GetCurrentGameGuid(); t = Sims3.Gameplay.Utilities.SimClock.CurrentTicks; trip = GameStates.IsTravelling; } catch (Exception) { }
+            if (!RcSavedFor(g, t, trip)) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
         }
 
         static bool sRcQuitHold;   // harness recloud-quithold only, cleared at world quit
@@ -389,7 +393,10 @@ namespace Ts3Fixes
                     }
                     catch (Exception) { }
                 }
-                if (RecloudCore.RefLost(v == null, repaired > fixedWas, e.Value)) lost.Add(e.Key);
+                if (!RecloudCore.RefLost(v == null, repaired > fixedWas, e.Value)) continue;
+                if (RecloudCore.ColdStopped(k, Sims3.Gameplay.Seasons.SeasonsManager.Enabled && Sims3.Gameplay.Seasons.SeasonsManager.IsExtremeCold()))
+                    DiagLine("recloud refs cold-off " + e.Key);
+                else lost.Add(e.Key);
             }
             List<string> parts = new List<string>();
             foreach (KeyValuePair<string, int> e in by) parts.Add(e.Key + " x" + e.Value);
@@ -760,6 +767,17 @@ namespace Ts3Fixes
         // household and selected Sim; per household-scope Sim (UdPlayer: household, selected, unknown) its distance band, route-end band,
         // on the lot, a queued interaction targeting the lot, posture container on the lot; any other Sim on the lot; the camera band;
         // the lot's objects in use. The lot's object ids are checked against the census in RcStale. 0 = unreadable (stale).
+        // the parts of the last stamps, by stamp: a stale cancel names what changed (RcStaleLog)
+        static readonly Dictionary<long, Dictionary<string, string>> sRcGenParts = new Dictionary<long, Dictionary<string, string>>();
+
+        static void RcStaleLog(ulong id, long then, long now)
+        {
+            Dictionary<string, string> a, b;
+            string what = now == 0 ? "stamp unreadable"
+                : sRcGenParts.TryGetValue(then, out a) && sRcGenParts.TryGetValue(now, out b) ? RecloudTriggerCore.Changed(a, b) : "stamp parts not kept";
+            DiagLine("recloud: stale lot=0x" + id.ToString("X16") + " changed: " + what);
+        }
+
         static long RcGen(ulong id)
         {
             try
@@ -770,11 +788,17 @@ namespace Ts3Fixes
                 long h = RecloudTriggerCore.Mix(0, hh == null ? 0 : (long)hh.HouseholdId);
                 h = RecloudTriggerCore.Mix(h, sel == null ? 0 : (long)sel.ObjectId.Value);
                 h = RecloudTriggerCore.Mix(h, RecloudTriggerCore.CamNear(CldDist(CameraController.GetTarget(), lot), CldDist(CameraController.GetPosition(), lot), RtCamM()) ? 1 : 0);
+                Dictionary<string, string> parts = new Dictionary<string, string>();
+                parts["household"] = hh == null ? "none" : hh.HouseholdId.ToString("X");
+                parts["selected"] = sel == null ? "none" : sel.ObjectId.Value.ToString("X");
+                parts["camera-near"] = RecloudTriggerCore.CamNear(CldDist(CameraController.GetTarget(), lot), CldDist(CameraController.GetPosition(), lot), RtCamM()) ? "1" : "0";
                 long set = 0;
                 foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
                 {
                     if (s == null || s.HasBeenDestroyed) continue;
-                    long k = UdPlayer(s) ? RcGenSim(s, lot) : s.LotCurrent == lot ? RecloudTriggerCore.Mix(2, (long)s.ObjectId.Value) : 0;
+                    long k = 0;
+                    if (UdPlayer(s)) k = RcGenSim(s, lot, parts);
+                    else if (s.LotCurrent == lot) { k = RecloudTriggerCore.Mix(2, (long)s.ObjectId.Value); parts["npc 0x" + s.ObjectId.Value.ToString("X")] = "on-lot"; }
                     unchecked { set += k; }   // order-free
                 }
                 h = RecloudTriggerCore.Mix(h, set);
@@ -787,12 +811,16 @@ namespace Ts3Fixes
                     if (g != null && (g.InUse || (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0))) unchecked { used += RecloudTriggerCore.Mix(3, (long)oid); }
                 }
                 h = RecloudTriggerCore.Mix(h, used);
-                return h == 0 ? 1 : h;
+                h = h == 0 ? 1 : h;
+                parts["objects-in-use"] = used.ToString("X");
+                if (sRcGenParts.Count >= 32) sRcGenParts.Clear();
+                sRcGenParts[h] = parts;
+                return h;
             }
             catch (Exception) { return 0; }
         }
 
-        static long RcGenSim(Sim s, Lot lot)
+        static long RcGenSim(Sim s, Lot lot, Dictionary<string, string> parts)
         {
             bool near = RecloudTriggerCore.Near(CldDist(s.Position, lot), RtOutM());
             SimRoutingComponent rc = s.SimRoutingComponent;
@@ -805,11 +833,16 @@ namespace Ts3Fixes
                 Vector3 e;
                 end = n > 0 && r.GetSegmentEndPoint(n - 1, out e) ? (RecloudTriggerCore.Near(CldDist(e, lot), RtOutM()) ? RecloudTriggerCore.kEndNear : RecloudTriggerCore.kEndFar) : RecloudTriggerCore.kEndUnknown;
             }
+            // the commit's RtNpcHold reads every household-scope Sim again (on lot, exit slot, posture, queued target, route end,
+            // route across the lot's box), so a far route starting or ending decides nothing here
+            end = RecloudTriggerCore.StampEnd(end, ShortcutOn("cloudedrecloudfarroute"));
             bool targets = false;
             InteractionQueue q = s.InteractionQueue;
             if (q != null) foreach (InteractionInstance i in q.InteractionList) { GameObject t = i == null ? null : i.Target as GameObject; if (t != null && t.LotCurrent == lot) targets = true; }
             GameObject pc = s.Posture == null ? null : s.Posture.Container as GameObject;
-            return RecloudTriggerCore.SimWord((long)s.ObjectId.Value, near, end, s.LotCurrent == lot, targets, pc != null && pc.LotCurrent == lot);
+            bool on = s.LotCurrent == lot, posture = pc != null && pc.LotCurrent == lot;
+            parts["sim 0x" + s.ObjectId.Value.ToString("X")] = RecloudTriggerCore.SimText(near, end, on, targets, posture);
+            return RecloudTriggerCore.SimWord((long)s.ObjectId.Value, near, end, on, targets, posture);
         }
 
         // docs/416 §5: null = the sliced walk still holds (same stamp, the lot's objects as the census took them); else the refusal answer
@@ -821,6 +854,7 @@ namespace Ts3Fixes
             int nn = CloudedIc.LotCount(Lo(id), Hi(id));
             for (int k = 0; k < nn; k++) now.Add(CloudedIc.LotObject(Lo(id), Hi(id), k));
             g = RcGen(id);
+            if (g == 0 || g != gen) RcStaleLog(id, gen, g);
             string what = !FrozenPageOutCore.SameIds(census, now) ? "the lot's objects" : g == 0 || g != gen ? "a refusal input (household-scope Sim band, route end, target, Sim on the lot, camera band or objects in use)" : null;
             if (what == null) return null;
             int[] c = PatchCounters();
@@ -1859,7 +1893,9 @@ namespace Ts3Fixes
                 }
                 if (ci != null)   // the census is the same (above): then the rest the sliced catalogue walk rests on
                 {
-                    string cs = RecloudCore.WalkStale(ci.Gen, genNow != 0 ? genNow : RcGen(id), ci.Sims, CiSimStamp());
+                    long ciNow = genNow != 0 ? genNow : RcGen(id);
+                    if (ciNow == 0 || ciNow != ci.Gen) RcStaleLog(id, ci.Gen, ciNow);
+                    string cs = RecloudCore.WalkStale(ci.Gen, ciNow, ci.Sims, CiSimStamp());
                     if (cs != null)
                     {
                         c[kRcRefused]++;
@@ -2171,7 +2207,6 @@ namespace Ts3Fixes
             if (fz && FrozenPageOutCore.PreNote(true, s.OwnNext, s.Vector.Count)) noteOnly = FpoOwnNoteSlice(s, t0, budgetUs);   // sec. 10.3: all owners before any destroy, sliced
             if (s.RingOn) CloudedIc.DestroyRec(2, 1);   // docs/384 §4.1 r2k: destroys requested from here are the drop's (nested flush: depth)
             sMgOwn++;   // docs/402: the drop's own writes are never guarded
-            ulong rsWas = sRsfDropping; sRsfDropping = s.Id;
             string dg = CbDestroyEnter();   // docs/405 §9: a page-in asked inside the drop waits for the next CbStep
             try
             {
@@ -2206,7 +2241,7 @@ namespace Ts3Fixes
                 catch (Exception x) { DiagLine("recloud: drop native-only " + no.ToString("X16") + " threw " + x.GetType().Name); }
             }
             }
-            finally { sRsfDropping = rsWas; sMgOwn--; if (s.RingOn) CloudedIc.DestroyRec(2, 0); CbDestroyLeave(dg); }
+            finally { sMgOwn--; if (s.RingOn) CloudedIc.DestroyRec(2, 0); CbDestroyLeave(dg); }
             if (fz) FpoLotSnap(s.Id, Sims3.Gameplay.Utilities.SimClock.CurrentTicks);   // sec. 10.3 O4: handles added in this slice start now
             long us = CbNowUs() - t0;
             s.Ticks++; s.BusyUs += us; if (us > s.MaxTickUs) s.MaxTickUs = us;
@@ -2262,6 +2297,7 @@ namespace Ts3Fixes
         // its page-in read it), and what the drop left standing is the page's own content: half loaded, the page-in brings the rest.
         static void RcDropThrew(RcSlice s, Exception x)
         {
+            sRsf.StillLive(s.Id, s.Vector.FindAll(o => RcObj(o) != null));   // CloudedResortStaff.cs: a later sale of these deletes
             RcLot r;
             if (!sRcLots.TryGetValue(s.Id, out r) || r.Census != s.Before)
             {
@@ -2929,11 +2965,12 @@ namespace Ts3Fixes
                 RcLot r;
                 if (!sRcLots.TryGetValue(id, out r)) { DiagLine("recloud save skip lot=0x" + id.ToString("X16") + " (paged in meanwhile)"); continue; }
                 try { RcSaveIn s = RcSaveLoad(id, r); if (s != null) ins.Add(s); }
+                catch (Sims3.SimIFace.ResetException) { throw; }
                 catch (Exception x) { RcSaveThrew(id, x); }
             }
-            try { RcSaveWait(ins); } catch (Exception x) { DiagLine("recloud save wait threw " + x.GetType().Name + ": " + x.Message); }
+            try { RcSaveWait(ins); } catch (Sims3.SimIFace.ResetException) { throw; } catch (Exception x) { DiagLine("recloud save wait threw " + x.GetType().Name + ": " + x.Message); }
             foreach (RcSaveIn s in ins)
-                try { RcSaveFinish(s); } catch (Exception x) { RcSaveThrew(s.Id, x); }
+                try { RcSaveFinish(s); } catch (Sims3.SimIFace.ResetException) { throw; } catch (Exception x) { RcSaveThrew(s.Id, x); }
         }
         static void RcSaveThrew(ulong id, Exception x) { DiagLine("recloud save page-in lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name + ": " + x.Message); }
 
@@ -2970,7 +3007,7 @@ namespace Ts3Fixes
                     if (vis < nat) unready++;   // log: finished with objects that have not started (the cap)
                 }
                 if (wait == 0 || frames >= cap) break;
-                try { SaveSleep(0); } catch (Exception) { break; } // not in a task: check what is there
+                try { SaveSleep(0); } catch (Sims3.SimIFace.ResetException) { throw; } catch (Exception) { break; } // not in a task: check what is there
             }
             sRcSaveWaited += frames;
             if (lots > 0 || frames > 0) DiagLine("recloud save wait lots=" + lots + " frames=" + frames + " ms=" + ((CbNowUs() - t0) / 1000.0).ToString("F1") + " unready=" + unready + " save-frames=" + sRcSaveWaited);

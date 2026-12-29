@@ -2,6 +2,7 @@
 // Windows (.NET Framework csc).
 //   node tools/selftest/cloudedcensus/run.ts [--quick]   (--quick: tests and first wiring checks, without the mutations)
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { killed as kill, testPasses } from '../mutant.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -548,9 +549,11 @@ for (const [name, from, to] of mutants) {
   if (!core.includes(from)) { console.log('FAIL mutant anchor missing: ' + name); process.exit(1); }
   const mf = join(out, 'CloudedCore.mutant.cs'), me = join(out, 'cloudedcensus-mutant.exe');
   writeFileSync(mf, core.replace(from, to));
-  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, join(import.meta.dirname, 'CloudedCensusTest.cs'), mf, join(ROOT, 'mods', 'ts3fixes', 'src', 'UnloadDesimCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedHouseboatsCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypesCore.cs'),
+  if (kill(name, () => {
+    execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, join(import.meta.dirname, 'CloudedCensusTest.cs'), mf, join(ROOT, 'mods', 'ts3fixes', 'src', 'UnloadDesimCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedHouseboatsCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypesCore.cs'),
   join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSlicedCore.cs')], { windowsHide: true, stdio: 'ignore' });
-  try { execFileSync(me, [], { windowsHide: true, stdio: 'ignore' }); console.log('FAIL mutant survived: ' + name); } catch { killed++; }
+    return testPasses(me, name, 120_000);
+  })) killed++;
 }
 if (killed !== mutants.length) process.exit(1);
 console.log(`mutations killed ${killed}/${mutants.length}`);
@@ -565,9 +568,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   writeFileSync(msrc, core.replace(from, to).replace(fromV, toV));
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${mexe}`, join(import.meta.dirname, 'CloudedCensusTest.cs'), msrc, join(ROOT, 'mods', 'ts3fixes', 'src', 'UnloadDesimCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedHouseboatsCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypesCore.cs'),
   join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSlicedCore.cs')], { windowsHide: true, stdio: 'pipe' });
-  let failed = false;
-  try { execFileSync(mexe, [], { windowsHide: true, stdio: 'pipe' }); } catch { failed = true; }
-  if (!failed) { console.log('FAIL R4 mutation (NPC home re-clouds) PASSED - the test does not guard it'); process.exit(1); }
+  if (!kill('R4 mutation', () => testPasses(mexe, 'R4', 120_000))) process.exit(1);
   console.log('R4 mutation (no Occupied fact in RecloudDecide): FAIL as expected');
 }
 
@@ -581,9 +582,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   writeFileSync(msrc, core.replace(from, to));
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${mexe}`, join(import.meta.dirname, 'CloudedCensusTest.cs'), msrc, join(ROOT, 'mods', 'ts3fixes', 'src', 'UnloadDesimCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedHouseboatsCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypesCore.cs'),
   join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSlicedCore.cs')], { windowsHide: true, stdio: 'pipe' });
-  let failed = false;
-  try { execFileSync(mexe, [], { windowsHide: true, stdio: 'pipe' }); } catch { failed = true; }
-  if (!failed) { console.log('FAIL D10 mutation (R4 lifted without DesimClear) PASSED - the test does not guard it'); process.exit(1); }
+  if (!kill('D10 mutation', () => testPasses(mexe, 'D10', 120_000))) process.exit(1);
   const rcs = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRecloud.cs'), 'utf8');
   const need: [string, string][] = [
     ['UdOn gate', 'ud = UdOn();'],
@@ -607,9 +606,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   writeFileSync(msrc, core.replace(from, to));
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${mexe}`, join(import.meta.dirname, 'CloudedCensusTest.cs'), msrc, join(ROOT, 'mods', 'ts3fixes', 'src', 'UnloadDesimCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedHouseboatsCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypesCore.cs'),
   join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSlicedCore.cs')], { windowsHide: true, stdio: 'pipe' });
-  let failed = false;
-  try { execFileSync(mexe, [], { windowsHide: true, stdio: 'pipe' }); } catch { failed = true; }
-  if (!failed) { console.log('FAIL settle mutation (no cap) PASSED - the test does not guard it'); process.exit(1); }
+  if (!kill('settle mutation', () => testPasses(mexe, 'settle', 120_000))) process.exit(1);
   const page = body('static bool CbPageIn('), clear2 = body('static int CbClearEnsure(');
   const settle = page.indexOf('CloudedCore.SettleWait('), counted = page.indexOf('sCbFails[id] = ++f;');
   if (!(settle >= 0 && settle < counted) || !page.includes('rc = CbClearEnsure(id, out lag, why == "savecomplete");') || !page.includes('"cloudedborn: pagein-forced-retry lot=0x"')
@@ -777,7 +774,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     if (!step.includes('CxPump();')) bad.push('CbStep: no pump');
     if (!fn(s.born, 'static void CbWorldQuit(').includes('CxJobsReset();')) bad.push('world quit: open runs not dropped');
     // docs/412 §3.2.2d: the barrier's settle pass drains the open runs (game and travel saves alike), and the settle runs before the write
-    const iD = s.sb.indexOf('CxDrainAll(travel ? "travel" : "save");'), iPs = s.sb.indexOf('return SbPass(travel, paged);'), iRun = s.sb.indexOf('SaveBarrierCore.Run(travel'), mW = iRun < 0 ? null : /write,|DvRecheck\([^?;]*\) \? write\(\)|if \(!DvRecheck\([\s\S]{0,700}?return write\(\);/.exec(s.sb.slice(iRun)), iW = mW ? iRun + mW.index : -1;   // direct-sim-save wraps the write in DvRecheck
+    const iD = s.sb.indexOf('CxDrainAll(travel ? "travel" : "save");'), iPs = s.sb.indexOf('return SbPass(travel, paged);'), iRun = s.sb.indexOf('SaveBarrierCore.Run(travel'), mW = iRun < 0 ? null : /write,|DvRecheck\([^?;]*\) \? write\(\)|if \(!DvRecheck\([\s\S]{0,700}?return write\(\);/.exec(s.sb.slice(iRun).replace(/^[ \t]*\/\/[^\n]*\n/gm, '')), iW = mW ? iRun + mW.index : -1;   // direct-sim-save wraps the write in DvRecheck
     if (iD < 0 || iPs < 0 || iW < 0 || iPs > iW || iD < s.sb.indexOf('static bool SbPass(') || !/if \(sCxJobs\.Count > 0\) \{ work \+= sCxJobs\.Count; CxDrainAll\(/.test(s.sb)) bad.push('save / travel: open runs drained before the write');
     if (!fn(s.fpo, 'static string RcOut(ulong id, bool sliced)').includes('CxDrain(id, "recloud");')) bad.push('RcOut: open run drained before the page-out');
     if (!s.inst.includes('[Tunable] public static bool kCloudedCatchUpCost = true;') || !s.xml.includes('<kCloudedCatchUpCost value="True" />') || !s.inst.includes('[Tunable] public static int kCloudedCatchUpFrameUs = 2000;') || !s.xml.includes('<kCloudedCatchUpFrameUs value="2000" />')) bad.push('switch: kCloudedCatchUpCost ON, 2000 us a frame, in source and tuning XML');
@@ -1061,8 +1058,8 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   const dir = join(ROOT, 'mods', 'ts3fixes', 'src');
   const rz = readFileSync(join(dir, 'CloudedResort.cs'), 'utf8'), dr = readFileSync(join(dir, 'CloudedDayReplay.cs'), 'utf8'), cb = readFileSync(join(dir, 'CloudedBorn.cs'), 'utf8'), cc = readFileSync(join(dir, 'CloudedCensus.cs'), 'utf8');
   const skipLine = 'return RzOn() && lot != null && hh != null && hh.RealEstateManager != null && hh.RealEstateManager.FindVenueProperty(lot) == null && CbOut(lot);';
-  const factGuard = 'if (hh == null || hh.RealEstateManager == null || hh.RealEstateManager.FindVenueProperty(lot) != null) { sRzMarkKept++; return CloudedCore.kYes; }';
-  const ok = (s: string) => s.includes(skipLine) && s.includes(factGuard) && s.includes('bool born = checkins == 0;') && s.includes('if (c == null) { sRzMarkKept++; return CloudedCore.kYes; }')
+  const factGuard = 'if (hh == null || hh.RealEstateManager == null || hh.RealEstateManager.FindVenueProperty(lot) != null) { if (!sRvQuiet) sRzMarkKept++; return CloudedCore.kYes; }';
+  const ok = (s: string) => s.includes(skipLine) && s.includes(factGuard) && s.includes('bool born = checkins == 0;') && s.includes('if (c == null) { if (!sRvQuiet) sRzMarkKept++; return CloudedCore.kYes; }')
     && s.includes('try { lot = sRzOwner.GetValue(rm) as Lot; skip = RzSkip(lot); }') && s.includes('catch (Exception) { skip = false; }') && s.includes('if (!skip) { DoUpdateOrig(); return; }')
     && s.includes('if (lot.CommercialLotSubType != CommercialLotSubType.kEP10_Resort) return CloudedCore.kNo;') && s.includes('if (!RzOn()) return CloudedCore.kYes;')
     && s.indexOf('sRzMissed.Remove(id);') > 0 && s.indexOf('sRzMissed.Remove(id);') < s.indexOf('Bind(typeof(RzVoidFn), rm, sRzDoUpdate)');
@@ -1070,7 +1067,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   const muts = [
     rz.replace(' && hh != null', ''), rz.replace(' && hh.RealEstateManager.FindVenueProperty(lot) == null', ''), rz.replace(' && CbOut(lot);', ';'), rz.replace('return RzOn() && ', 'return '),
     rz.replace('hh == null || ', ''), rz.replace(' || hh.RealEstateManager.FindVenueProperty(lot) != null', ''), rz.replace('bool born = checkins == 0;', 'bool born = true;'),
-    rz.replace('if (c == null) { sRzMarkKept++; return CloudedCore.kYes; }', ''), rz.replace('catch (Exception) { skip = false; }', 'catch (Exception) { skip = true; }'),
+    rz.replace('if (c == null) { if (!sRvQuiet) sRzMarkKept++; return CloudedCore.kYes; }', ''), rz.replace('catch (Exception) { skip = false; }', 'catch (Exception) { skip = true; }'),
     rz.replace('if (!RzOn()) return CloudedCore.kYes;', ''), rz.replace('sRzMissed.Remove(id);', ''),
   ];
   const surv = muts.findIndex(ok);

@@ -106,6 +106,14 @@ static bool StHas(const u8* pkg, DWORD type, u64 inst) {
 }
 
 static void TestSaveSlim() {
+    {  // a file that cannot be mapped is unknown, not "no package"
+        SlimJob j = {};
+        SlimFile f = {};
+        f.v.size = 200;
+        assert(SlimReadIndex(j, f) == -1);
+        f.v.size = 10;
+        assert(SlimReadIndex(j, f) == 0);
+    }
     QueryPerformanceFrequency(&g_qpf);
     g_slimWin = 0x10000;  // windows remap inside every file
     const u64 A = 0x1A0000000000A001ull, B = 0x1B0000000000B002ull, E = 0x1E0000000000E003ull, D = 0x1D0000000000D004ull,

@@ -142,6 +142,9 @@ allow Ts3Fixes.Fixes+ErrorTrapSpreadHook+<>c__DisplayClass7a0::<EtStart>b__79f()
 # Passport.cs:378 (social features listener), PassportModel.cs:313 (UI controllers), InWorldState PromptedSave/Quit (state, UI, OneShotFunctionTask GameStates.cs:2849),
 # MovingWorldUtil.cs:185 (Computer.cs:4674, Phone.cs:5072 OneShotFunctionTask; InWorldSubState.cs:481), AutoSave.cs:81 (ITask), NRaas Saver.cs:290 FunctionTask. None is a OneShotFunction;
 # UI/native callback hosts are read as such because no listed code wraps them in one [inferred]. Stated limit: a third-party mod saving synchronously from a OneShotFunction or an alarm.
+# 2026-12-29: a queued save (SbQueue > SbWait) sleeps on these same stacks, so no frame of ours there is saved. EditOtherTownSwitchWorlds is a OneShotFunctionTask
+# too, as is every ldftn-started caller above (IL 1.67 and 1.69). OneShotFunctionTask extends Task; only OneShotFunction is saved.
+# docs/handoff/save-queue-frames-1228.md.
 allow Ts3Fixes.Fixes+<>c__DisplayClass1f3::<SbRunOnce>b__1e8() Ts3Fixes.Fixes+<>c__DisplayClass1f3 # reached only through SbRun (SaveGameHook, SaveTravelHook, ThTask, ThHomeTask), all plain tasks, never written: see SAVE ROOTS
 allow Ts3Fixes.Fixes::RcSaveWait(System.Collections.Generic.List`1<Ts3Fixes.Fixes+RcSaveIn>) Ts3Fixes.Fixes+RcSaveIn # reached only through SbRun (SaveGameHook, SaveTravelHook, ThTask, ThHomeTask), all plain tasks, never written: see SAVE ROOTS
 allow Ts3Fixes.Fixes::RcSaveWait(System.Collections.Generic.List`1<Ts3Fixes.Fixes+RcSaveIn>) System.Collections.Generic.List`1+Enumerator<Ts3Fixes.Fixes+RcSaveIn> # reached only through SbRun (SaveGameHook, SaveTravelHook, ThTask, ThHomeTask), all plain tasks, never written: see SAVE ROOTS

@@ -300,9 +300,8 @@ const MUTS: [string, string, string, string][] = [
   ['CloudedCore.cs', 'second feed: household unknown', 'return recloudOn && candidates && !jobBusy && householdKnown && live && !saving;', 'return recloudOn && candidates && !jobBusy && live && !saving;'],
   ['CloudedCore.cs', 'second feed: over a running re-cloud op', 'return recloudOn && candidates && !jobBusy && householdKnown && live && !saving;', 'return recloudOn && candidates && householdKnown && live && !saving;'],
   ['CloudedCore.cs', 'second feed: re-cloud off', 'return recloudOn && candidates && !jobBusy && householdKnown && live && !saving;', 'return candidates && !jobBusy && householdKnown && live && !saving;'],
-  ['CloudedCore.cs', 'recloud walk: feed op walks unsliced (pre-rerun7 lot-limit)', 'return stepped && (trigger || feed || saveComplete);', 'return stepped && (trigger || saveComplete);'],
-  ['CloudedCore.cs', 'recloud walk: one-call op sliced', 'return stepped && (trigger || feed || saveComplete);', 'return trigger || feed || saveComplete;'],
-  ['CloudedCore.cs', 'recloud walk: save-complete op walks unsliced', 'return stepped && (trigger || feed || saveComplete);', 'return stepped && (trigger || feed);'],
+  ['CloudedCore.cs', 'recloud walk: one-call op sliced', 'return stepped;', 'return true;'],
+  ['CloudedCore.cs', 'recloud walk: a stepped harness / pick op walks unsliced', 'return stepped;', 'return stepped && (trigger || feed || saveComplete);'],
   ['CloudedCore.cs', 'second: due on another world epoch', 'return on && pending && sameEpoch && householdKnown && homeSet && live && !saving;', 'return on && pending && householdKnown && homeSet && live && !saving;'],
   // docs/370 sec. 216 homes at load
   ['CloudedHomesCore.cs', 'homes: switch ignored (gate on while off)', 'if (!on) return CloudedCore.MarkHomeGate(r, householdKnown, homeCapable, travelHome, householdLot);', ''],

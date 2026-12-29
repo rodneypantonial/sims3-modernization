@@ -671,8 +671,9 @@ namespace Ts3Fixes
             SimRoutingComponent rc = x.S.SimRoutingComponent;
             if (!rc.IsRouting) return false;
             RtRead(x);
-            if (x.HasEnd) return CldDist(x.End, lot) < 5f;
-            if (RtCrossOn()) return false;
+            if (x.HasEnd && CldDist(x.End, lot) < 5f) return true;
+            // cloudedrecloudfarroute: the stamp no longer sees a household far route start, so what it refers to is read here
+            if (x.HasEnd ? !(x.Hh && ShortcutOn("cloudedrecloudfarroute")) : RtCrossOn()) return false;
             List<object> roots = new List<object>(); roots.Add(rc); if (x.S.InteractionQueue != null) roots.Add(x.S.InteractionQueue);
             Dictionary<object, bool> lots = new Dictionary<object, bool>(new RcByRef());
             long t0 = CbNowUs();

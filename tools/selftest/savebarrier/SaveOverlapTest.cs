@@ -52,6 +52,7 @@ namespace Ts3Fixes
         static readonly ClearNpcCore sCn = new ClearNpcCore();
         static Dictionary<ulong, List<string>> sRcSaved = new Dictionary<ulong, List<string>>(), sRcSavedPose = new Dictionary<ulong, List<string>>();
         static ulong sRcSavedGuid;
+        static long sRcSavedTicks;
         static readonly List<ulong> sCarry = new List<ulong>();
         static ulong Id(string s) { return (ulong)s[0]; }
         public static void GoLost(List<ulong> lost) { sSaw[sRunning + " lost"] = lost == null ? "none" : ((char)lost[0]).ToString(); }
@@ -71,7 +72,7 @@ namespace Ts3Fixes
         static void SaveFreeze(string why) { sSaveBarrier = true; }
         static string SgSaveKind() { return CloudedSaveGuardCore.kGame; }
         static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }
-        static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); } static bool SbLate() { return false; } static void SbDrop() { } static void SbRestore() { } static int sSbBroken; struct SbOwner { public ulong Value; } static SbOwner sSbBy;
+        static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); } static bool SbLate() { return false; } const string kSbNotMade = ""; static void SbTellLate(string t) { } static void SbDrop() { } static void SbRestore() { } static int sSbBroken; struct SbOwner { public ulong Value; } static SbOwner sSbBy;
         static void SgManifestTell() { }
         static bool sOff; static bool SbSaveOff() { return sOff; }
         static string sLate; static string sSaveName, sSbOwedName;   // OptionsModel.SaveName: the save asked for last
@@ -82,12 +83,14 @@ namespace Ts3Fixes
         static int CslDeferCount() { return 0; }
         static long CbNowUs() { return 0; }
         static void SgDisarm() { sArm = null; }
-        static void SoOut() { }
-        static void SoBack() { }
+        // the steps around the write, in order, per save (the barrier's flushes, the de-sim pass, our interactions out around EA's own write)
+        static void Step(string w) { string k = sRunning + " steps"; sSaw[k] = (sSaw.ContainsKey(k) ? sSaw[k] + " " : "") + w; }
+        static void SoOut() { Step("so-out"); }
+        static void SoBack() { Step("so-back"); }
         // as DesimSave.cs: the flags are cleared, the drain yields, then only what this save needs is set
         static string DsBeforeSave(bool travel, string kind)
         {
-            sCnCopy = sCnGo = false; sCnGoRes = 0; sCnWarn = null;
+            sCnCopy = sCnGo = false; sCnGoRes = 0; sCnWarn = null; Step("ds");
             if (sDrain.Contains(sRunning)) Park();
             if (sWantDv.Contains(sRunning)) sDvList.Add(sRunning);
             if (sWantRefuse.Contains(sRunning)) return "a Sim";
@@ -99,13 +102,14 @@ namespace Ts3Fixes
         static bool DsRefuse(bool travel, string names) { sRefusedTexts++; return true; }
         static readonly List<string> sDvList = new List<string>(), sWantDv = new List<string>(), sWantRefuse = new List<string>();   // the shared direct-save list
         static void DvClear() { sDvList.Clear(); }
-        // not under test here: urn destroy at the write, the scene/bus/parked flushes, and the cleanup after a throwing DsBeforeSave
+        // not under test here: urn destroy at the write and the cleanup after a throwing DsBeforeSave; the scene/bus/parked flushes only
+        // as steps (each runs once, before DsBeforeSave)
         static bool BuDestroyDoomed() { return false; }
         static void BuSaveAttach() { }
         static void ScnTravelShow() { }
-        static void ScnSaveFlush() { }
-        static void FsbSaveFlush() { }
-        static void FpSaveFlush() { }
+        static void ScnSaveFlush() { Step("scene"); }
+        static void FsbSaveFlush() { Step("bus"); }
+        static void FpSaveFlush() { Step("parked"); }
         static bool DsCheckThrew(string what, Exception x, bool household) { Console.WriteLine("FAIL [" + sRow + "] " + what + " threw " + x); sBad++; return true; }
         static void LsRecordThrown() { }
         static void DsThrowCleanup() { }
@@ -178,17 +182,17 @@ namespace Ts3Fixes
             finally { SaveRun.Back(y); }
         }
         // runs the save until its yield (or its end, when it is refused before one)
-        static Task Start(string name, bool travel, string kind)
+        static Task Start(string name, bool travel, string kind, bool unnamed = false)
         {
             Task k = new Task { Name = name };
             k.T = new Thread(delegate()
             {
-                sTask = k; sRunning = name; sCnAsked = name; sSaveName = sLate ?? name; Simulator.Id = name[0];
+                sTask = k; sRunning = name; sCnAsked = unnamed ? null : name; sSaveName = sLate ?? name; Simulator.Id = name[0];
                 try
                 {
                     k.Result = SbRun(travel, kind, delegate
                     {
-                        sWritten.Add(name);
+                        sWritten.Add(name); Step("write");
                         sSaw[name] = sCnName + (CloudedSaveGuardCore.TargetGone ? " gone" : "") + (CloudedSaveGuardCore.MoveCancels ? " cancels" : "") + (sSgMove ? " move" : "") + (sArm != null ? " ARMED " + sArm : "") + " carried=" + sCarry.Count;
                         sSaw[name + " alarms"] = sDvList.Count.ToString();
                         return name == sFailAt ? 11u : 0u;
@@ -235,6 +239,29 @@ namespace Ts3Fixes
             // gone = not listed; a list that cannot be read is never "gone"
             World("first save of a new name"); a = Start("N", false, g); Resume(a); Check("new name is gone: " + Saw("N"), Saw("N").Contains(" gone"));
             World("unreadable save list"); sListBroken = true; a = Start("A", false, g); Resume(a); sListBroken = false; Check("the file counts as there: " + Saw("A"), Saw("A").StartsWith("A") && !Saw("A").Contains(" gone"));
+
+            // an unnamed save asks about the last named file itself, never the previous save's "gone"
+            World("unnamed save after a first save of a new name"); a = Start("N", false, g); Resume(a); sFiles.Add("N"); b = Start("A", false, g, true); Resume(b); Check("the written file is not gone: " + Saw("A"), Saw("A").StartsWith("N") && !Saw("A").Contains(" gone"));
+            World("world quit"); a = Start("N", false, g); Resume(a); SaveRun.MoveReset(); Check("no name reaches another town", SaveRun.Cur.sCnName == null && !CloudedSaveGuardCore.TargetGone);
+
+            // a direct SaveGame skips OptionsModel's flushes: the barrier runs the scene, bus and parked flushes before the de-sim pass makes
+            // the taken Sims again, and takes our queued interactions out around EA's own write only (SaveOwn.cs)
+            foreach (bool travel in new[] { false, true })
+            {
+                World("steps around the write, " + (travel ? "travel" : "game") + " save"); a = Start("A", travel, travel ? t : g); Resume(a);
+                Is("steps", Saw("A steps"), "scene bus parked ds so-out write so-back");
+            }
+
+            // a kept name (passport, first save in a new town, docs/1061) is never written while its file is there; a town move under it
+            // reads as refused, else MoveHook finds no refusal and the move goes on with the town unsaved
+            foreach (string row in new[] { "save", "move" })
+            {
+                World("kept name, " + row); SepKept.Reset(); SepKept.Keep("A", null);
+                a = Start("A", false, row == "move" ? m : g); Resume(a);
+                Check("refused, nothing written", a.Result == 11 && !sWritten.Contains("A"));
+                Is("the move reads as refused", SaveRun.MoveTake('A').ToString(), (row == "move").ToString());
+                SepKept.Reset();
+            }
 
             // the move hook reads its own save's answer: a second town move, refused by the hold while the first runs
             foreach (bool aFails in new[] { false, true })

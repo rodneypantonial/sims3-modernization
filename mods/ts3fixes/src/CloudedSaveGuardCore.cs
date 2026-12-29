@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 
 // node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/CloudedSaveGuardCore.cs --check "node tools/selftest/saveguard/run.ts"
-// mutant: ["no scripts: a travel hold waits for them", "(kind == kGame || Quiet(kind)); }", "(kind != kMove); }"]
+// mutant: ["no scripts: a travel hold waits for them", "!asked && (kind == kGame || Quiet(kind)); }", "!asked && (kind != kMove); }"]
 // mutant: ["no scripts: asked again at every save", "return !ignored && !asked && (kind == kGame", "return !ignored && (kind == kGame"]
-// mutant: ["no scripts: a background save writes before the question", "(kind == kGame || Quiet(kind)); }", "kind == kGame; }"]
+// mutant: ["no scripts: a background save writes before the question", "!asked && (kind == kGame || Quiet(kind)); }", "!asked && kind == kGame; }"]
 // mutant: ["no scripts: a travel save is refused", "return !ignored && !asked && (kind == kGame", "return !asked && (kind == kGame"]
 // mutant: ["carried lot counts as out", "return !carried && (", "return ("]
 // mutant: ["deferred lot is not out", "(deferred || (rowFlags", "((rowFlags"]
@@ -131,7 +131,7 @@ namespace Ts3Fixes
         public static void SepCopy(ulong task, bool held, bool newName) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { r.sSgCopyHeld = held; r.sSgNewName = newName; } }
         public static void SepSaid(ulong task, List<string> said) { SaveRun r; if (sSeps.TryGetValue(task, out r)) r.sSgSaid = said; }
         public static SaveRun SepTake(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) sSeps.Remove(task); return r; }
-        public static void MoveReset() { sMoves.Clear(); sSeps.Clear(); sParked.Clear(); }   // world quit: a frame torn down without Dispose leaves nothing
+        public static void MoveReset() { sMoves.Clear(); sSeps.Clear(); sParked.Clear(); Cur = new SaveRun(); }   // world quit: a frame torn down without Dispose leaves nothing, no file name reaches another town
     }
 
     // mutant: ["a kept name is matched as typed only", "return n.EndsWith(\".sims3\") ? n.Substring(0, n.Length - 6) : n;", "return n;"]
@@ -239,6 +239,8 @@ namespace Ts3Fixes
         // Rodney 2026-12-27: a save, trip or move always goes through. Refused only where the separate-save hook then writes it under a new name
         // mutant: ["without the separate-save hook a save is refused", "return Separate && (kind", "return (kind"]
         // mutant: ["a trip is refused", "(kind == kGame || Quiet(kind));", "true;"]
+        // mutant: ["the travel hold is refused", "return Separate && (kind == kGame || Quiet(kind)); }", "return Separate && (kind != kMove); }"]
+        // mutant: ["a background save is never refused", "return Separate && (kind == kGame || Quiet(kind)); }", "return Separate && kind == kGame; }"]
         public static bool RefuseAllowed(string kind) { return Separate && (kind == kGame || Quiet(kind)); }
         public static bool Quiet(string kind) { return kind == kBackground || kind == kForced; }   // never counts as asked
 
@@ -404,13 +406,17 @@ namespace Ts3Fixes
             return household || urnsHeld ? kRepairKeep : exemptSim ? kRepairWait : kRepairGo;
         }
         // temporary refusals (busy, not ready, no world, lot not found, a -7 wait, package not opened): the one try is not used up
-        public static bool RepairRetry(int rc) { return rc == -2 || rc == -3 || (rc <= -5 && rc >= -8) || rc == -13; }
+        public static bool RepairRetry(int rc) { return rc == -2 || rc == -3 || (rc <= -5 && rc >= -8) || rc == -13 || rc == -30; }
         public const string kRepairTwice = " Some objects may appear twice: check this lot and the lots you changed since.";
         public static string RepairedNotice(string lots) { return "A damaged lot was restored from an older copy: " + lots + ". Recent changes on it may be missing, and things sold, destroyed or taken from it since may be back, some of them twice. The damaged copy is kept."; }
         public static string RepairedShortNotice(string lots) { return "A damaged lot was restored from an older copy, but not everything on it: " + lots + ". Check the lot: things sold, destroyed or taken from it since may also be back, some of them twice. The damaged copy is kept."; }
         public static string RepairFailedNotice(string lots) { return "A damaged lot could not be restored from its older copy: " + lots + ". Its copies are kept."; }
         public static string NoOlderNotice(string lots) { return "This damaged lot has no older copy to restore it from: " + lots + ". Nothing was deleted; the damaged copy is kept."; }
         public static string RepairKeptNotice(string lots) { return "This damaged lot is not restored automatically (it may concern your household): " + lots + ". Nothing was changed; its copies are kept."; }
+        // native's older page is in (the newest stayed locked, or was damaged); a repair from an older page has its own notices
+        // mutant: ["a repaired lot is also told as older", "&& !repaired", ""]
+        public static bool SayOlder(bool pageIn, bool older, bool repaired) { return pageIn && older && !repaired; }
+        public static string OlderCopyNotice(string lots) { return "An older copy of this lot was loaded, because the newest one could not be read: " + lots + ". Recent changes on the lot, such as new or moved objects, may be missing. The newer copy is kept."; }
 
         public const string kCheckThrewAgain = "One of the mod's save checks failed again: this save was not checked. Keep the earlier copy of your save if one was made (its name ends in .keep- and the time).";
         public const string kTripCheckThrew = "One of the mod's save checks failed. The trip or move goes ahead; the save is copied first where possible, unless that was done before.";
@@ -431,6 +437,12 @@ namespace Ts3Fixes
             return "Saving the town as it is: " + Damage(shortLots, noScriptLots, urns, checks, restored) + (copy
                 ? " A full copy of your save is made first, next to it in the Saves folder (the copy's name ends in .keep- and the time); a save name that has no file yet has nothing to copy."
                 : " No copy of your save could be made; the game's own .backup of your save holds the save before this one until you save again.");
+        }
+        public static string UnsureNotice(string lots, bool copy)
+        {
+            return lots + " did not load exactly as stored, and it cannot be told whether anything is missing. " + (copy
+                ? "A full copy of your save was made next to it in the Saves folder (the copy's name ends in .keep- and the time)."
+                : "No copy of your save could be made: copy your save folder yourself if you want to keep it.");
         }
         public static string UrnGoneNotice(int urns) { return (urns == 1 ? "1 urn or grave that could not be saved was" : urns + " urns or graves that could not be saved were") + " removed from the town."; }
         public const string kKeepFailed = "The full copy of your save could not be made. Your save was written; the game's own .backup of your save holds the save before this one until you save again.";

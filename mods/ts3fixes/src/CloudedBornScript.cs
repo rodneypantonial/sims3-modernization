@@ -178,12 +178,13 @@ namespace Ts3Fixes
                 ulong id = ((ulong)CloudedIc.ScriptPair(i, 1) << 32) | CloudedIc.ScriptPair(i, 0);
                 GameObject logic;
                 if (!CloudedIdentityCore.ScriptBind(sBsHeld.TryGetValue(index, out logic), false, false)) { miss++; continue; }
-                sBsHeld.Remove(index);
+                // still held until the bind worked: a failed one is tried again at the next page-in
                 try
                 {
-                    if (GameObject.GetObject<GameObject>(new ObjectGuid(id)) != null) { sBsFail++; DiagLine("bornscript: obj=0x" + id.ToString("X16") + " already has a logic"); continue; }
+                    if (GameObject.GetObject<GameObject>(new ObjectGuid(id)) != null) { sBsHeld.Remove(index); sBsFail++; DiagLine("bornscript: obj=0x" + id.ToString("X16") + " already has a logic"); continue; }
                     ObjectGuid got = Simulator.AddObjectPostLoad(logic, new ObjectGuid(id));   // new proxy, SetLogic(postLoad: true) -> Init(true)
-                    if (got.Value != id) { sBsFail++; DiagLine("bornscript: obj=0x" + id.ToString("X16") + " add returned 0x" + got.Value.ToString("X16")); continue; }
+                    if (got.Value != id) { sBsFail++; DiagLine("bornscript: obj=0x" + id.ToString("X16") + " add returned 0x" + got.Value.ToString("X16")); if (got.Value == 0) continue; }   // attached under another id: never attach it twice
+                    sBsHeld.Remove(index);
                     List<object> al;
                     if (sBsAlarms.TryGetValue(logic, out al))
                     {
@@ -192,8 +193,9 @@ namespace Ts3Fixes
                     }
                     ulong desc;
                     if (sBsServed.TryGetValue(logic, out desc)) { sCiHeld.Remove(desc); sBsServed.Remove(logic); }
-                    sBsBound.Add(id); bound++;
+                    sBsBound.Add(got.Value); bound++;
                 }
+                catch (Sims3.SimIFace.ResetException) { throw; }
                 catch (Exception x) { sBsFail++; DiagLine("bornscript: bind threw " + x.GetType().Name + " obj=0x" + id.ToString("X16")); }
             }
             if (n > 0) CbDiag("bornscript: lot=0x" + lot.ToString("X16") + " queued " + n + " bound " + bound + " not held " + miss + " held left " + sBsHeld.Count);

@@ -34,19 +34,20 @@ namespace Ts3Fixes
         static ObjectGuid sDisposeTask = ObjectGuid.InvalidObjectGuid;
         static StopWatch sDisposeWatch;
 
+        static bool sQuitHooksHeld;
+
         static void ApplyDisposeSpread()
         {
             Patch(typeof(GameObject), "DestroyObjectOnFadeOutCallBack", Type.EmptyTypes, typeof(FadeDestroyHook), "CallbackHook", "CallbackOrig");
             Patch(typeof(Sim.DestroyMyself), "Run", Type.EmptyTypes, typeof(DestroyMyselfHook), "RunHook", "RunOrig");
             Patch(typeof(CarNpcWithNoDriver), "DriveOffscreenAndRelease", Type.EmptyTypes, typeof(TrafficReleaseHook), "ReleaseHook", "ReleaseOrig");
             Patch(typeof(OptionsModel), "SaveGame", new Type[] { typeof(bool), typeof(bool), typeof(bool) }, typeof(DisposeSaveHook), "SaveHook", "SaveOrig");
-            bool held = Patch(typeof(GameStates), "TransitionToLeaveInWorld", Type.EmptyTypes, typeof(QuitSaveHook), "LeaveHook", "LeaveOrig")
+            sQuitHooksHeld = Patch(typeof(GameStates), "TransitionToLeaveInWorld", Type.EmptyTypes, typeof(QuitSaveHook), "LeaveHook", "LeaveOrig")
                 & Patch(typeof(GameStates), "TransitionToGameStateQuit", Type.EmptyTypes, typeof(QuitSaveHook), "QuitHook", "QuitOrig")
                 & Patch(typeof(GameStates), "TransitionToGameStateQuitNoCheck", Type.EmptyTypes, typeof(QuitSaveHook), "QuitNowHook", "QuitNowOrig")
                 & Patch(typeof(InWorldState), "ExplorerExitToLauncher", Type.EmptyTypes, typeof(QuitSaveHook), "LauncherHook", "LauncherOrig")
                 & Patch(typeof(GameStates), "TransitionToLoadMovingSave", Type.EmptyTypes, typeof(QuitSaveHook), "MovingHook", "MovingOrig")
                 & Patch(typeof(GameStates), "TransitionToGameStateReloadWorld", new Type[] { typeof(string), typeof(Sims3.UI.GameEntry.SaveGameMetadata), typeof(InWorldState.SubState), typeof(bool) }, typeof(QuitSaveHook), "ReloadHook", "ReloadOrig");
-            ShortcutLog("save-barrier: kCloudedSaveQueue=" + (Instantiator.kCloudedSaveQueue ? 1 : 0) + (held ? " quit hooks applied" : " ERROR quit hooks NOT applied: a quit can drop a queued save"));
         }
 
         // 0 run, 1 destroy everything now (save, travel, build/buy or any other non-live state), 2 drop (world going away)
@@ -304,7 +305,8 @@ namespace Ts3Fixes
             {
                 sSbNow = r;
                 // before SaveName changes: the running save and the other waiters still read it
-                while (SbBusy() || SbLent()) Simulator.Sleep(0);
+                int last = System.Environment.TickCount, waited = 0; ulong by = sSbBy.Value;
+                while ((SbBusy() || SbLent()) && !SbTurn("save", ref last, ref waited, ref by)) Simulator.Sleep(0);
                 if (sSbNow != r) return;
                 if (!sSbList.Contains(r)) continue;   // asked again meanwhile
                 sSbToldLate = 0;
@@ -346,7 +348,8 @@ namespace Ts3Fixes
 
         const string kSbLaterLost = "Your last save did not happen. Please save again.";
         static ulong sSbToldLate;   // the task a late save already told, so SbWork does not say it twice
-        static void SbTellLate() { sSbToldLate = Simulator.CurrentTask.Value; SgNotice(kSbLaterLost); }
+        const string kSbNotMade = "This save was not made. Save again.";
+        static void SbTellLate(string text = kSbLaterLost) { sSbToldLate = Simulator.CurrentTask.Value; SgNotice(text); }
         const string kSbQuitHeld = "Your game is still saving. It quits or loads as soon as the save is done.";
 
         static bool SbWrite(string name, bool saveAs)
@@ -358,7 +361,7 @@ namespace Ts3Fixes
             if (!mine && SbLent()) return false;   // a dropped worker sets no name under the new owner
             try
             {
-                // mutant: ["a queued save lands under whatever name the running one left", "SbSet(m, name);", ""]
+                // mutant: ["a queued save lands under whatever name the running one left", "if (name != null) SbSet(m, name);", "if (name != null) { }"]
                 if (name != null) SbSet(m, name);
                 // synchronous: EA's async form only starts a task and says true, so the held quit would not wait and a failure is never seen
                 return m.SaveGame(true, name != null, saveAs) || sSbCancelledBy == Simulator.CurrentTask.Value;

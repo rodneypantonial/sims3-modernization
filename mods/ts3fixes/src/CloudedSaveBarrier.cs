@@ -166,7 +166,7 @@ namespace Ts3Fixes
 
         static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; sSbDead = false; }
         static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }   // DisposeSaveHook tail: a cancelled save (G3 gate) thaws too
-        static void SbReset() { SbRestore(); sSbGone.Clear(); SbOweDrop(); sSbNoteSeen = false; sSaveBarrier = false; sSbTravel = false; sSbDead = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
+        static void SbReset() { SbRestore(); sSbGone.Clear(); sFsDeferred = false; SbOweDrop(); sSbNoteSeen = false; sSaveBarrier = false; sSbTravel = false; sSbDead = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
         static void SbAlive() { SaveGate.Alive(System.Environment.TickCount); }
         static bool SbBusy() { return SaveGate.Busy(System.Environment.TickCount); }
         static bool SbSaveOff() { try { string why; return Sims3.Gameplay.Gameflow.Singleton.IsSaveDisabled(out why); } catch (Exception) { return false; } }
@@ -226,7 +226,7 @@ namespace Ts3Fixes
         // a warning drawn over a closing world is not seen: the save's name waits in ts3native\save-lost.txt (native Carry op 24:
         // lo 0 = one char, a newline adds the line; 1 = load, its length; 2 = char hi; 3 = delete) and is told once in the next world
         const int kSbNoteOp = 24;
-        const int kSbNoteRead = 1024;   // ts3native SwLost reads this many characters at once
+        const int kSbNoteLong = 1024;   // a note file this long is rewritten, not added to
         const string kSbNoted = "A save did not happen before the game closed: ";
         static bool sSbNoteSeen;   // looked in this world, or written by it: a closing world never takes its own note
 
@@ -258,9 +258,9 @@ namespace Ts3Fixes
         // A save of this name was written: its marks go. Alone, the file is deleted. Beside other notes it is cancelled by an added
         // line; only a long file is rewritten, so none is lost in normal use
         // shortcut: the native has no atomic rewrite, a crash between its delete and appends loses the other notes; a native op would end that
-        // mutant: ["a written save keeps its note", "if (others.Count == 0 && n", "if (others.Count < 0 && n"]
-        // mutant: ["a written save deletes an earlier note", "if (others.Count == 0 && n < kSbNoteRead)", "if (true)"]
-        // mutant: ["a long note file is never shortened", "n >= kSbNoteRead / 2 && ", "false && "]
+        // mutant: ["a written save keeps its note", "if (others.Count == 0) Cloud", "if (others.Count < 0) Cloud"]
+        // mutant: ["a written save deletes an earlier note", "if (others.Count == 0)", "if (true)"]
+        // mutant: ["a long note file is never shortened", "n >= kSbNoteLong / 2 && ", "false && "]
         static void SbNoteUnmark(string name)
         {
             try
@@ -269,10 +269,11 @@ namespace Ts3Fixes
                 if (n <= 0) return;
                 System.Text.StringBuilder all = new System.Text.StringBuilder();
                 for (int i = 0; i < n; i++) all.Append((char)CloudedIc.Carry(kSbNoteOp, 2, (uint)i));
-                List<string> others = SbNoteLive(all.ToString());
+                string read = all.ToString();
+                List<string> others = SbNoteLive(read);
                 if (others.RemoveAll(delegate(string l) { return SbNoteMarks(l, name); }) == 0) return;
-                if (others.Count == 0 && n < kSbNoteRead) CloudedIc.Carry(kSbNoteOp, 3, 0);
-                else if (n >= kSbNoteRead / 2 && n < kSbNoteRead && CloudedIc.Carry(kSbNoteOp, 3, 0) == 1)   // read whole, so safe to rewrite
+                if (others.Count == 0) CloudedIc.Carry(kSbNoteOp, 3, 0);
+                else if (n >= kSbNoteLong / 2 && CloudedIc.Carry(kSbNoteOp, 3, 0) == 1)
                     foreach (string line in others) SbNoteWrite(line);
                 else SbNoteWrite("/" + name);
             }
@@ -281,17 +282,13 @@ namespace Ts3Fixes
 
         // mutant: ["a note is told again in every world", "CloudedIc.Carry(kSbNoteOp, 3, 0);   // not shown", ";   // not shown"]
         // mutant: ["the note does not name the save", "told += (told.Length == 0 ? \"\" : \", \") + one;", "told = \"a game\";"]
-        // mutant: ["a note read in part is deleted", "&& !cut", ""]
         static void SbNoteShow()
         {
             int n = CloudedIc.Carry(kSbNoteOp, 1, 0);
             if (n <= 0) return;   // none, unreadable, or an older native
             System.Text.StringBuilder all = new System.Text.StringBuilder();
             for (int i = 0; i < n; i++) all.Append((char)CloudedIc.Carry(kSbNoteOp, 2, (uint)i));
-            // shortcut: a longer note is told as its first names in every world, the file stays; a paged native read would end that
-            bool cut = n >= kSbNoteRead;
             string read = all.ToString(), told = "";
-            if (cut) read = read.Substring(0, read.LastIndexOf('\n') + 1);   // no half name
             List<string> replaced = new List<string>();
             foreach (string line in SbNoteLive(read))
             {
@@ -301,10 +298,10 @@ namespace Ts3Fixes
                 if (told.Contains(one)) continue;
                 told += (told.Length == 0 ? "" : ", ") + one;
             }
-            bool shown = told.Length == 0 || SgNotice(kSbNoted + told + (cut ? " and more, listed in ts3native\\save-lost.txt" : "") + ". What you did since the save before is not in it.");
+            bool shown = told.Length == 0 || SgNotice(kSbNoted + told + ". What you did since the save before is not in it.");
             foreach (string old in replaced) shown &= SgNotice(CloudedSaveGuardCore.ReplaceFailedNotice(old));
-            if (shown && !cut)
-                CloudedIc.Carry(kSbNoteOp, 3, 0);   // not shown, or not all of it: kept for the next world
+            if (shown)
+                CloudedIc.Carry(kSbNoteOp, 3, 0);   // not shown: kept for the next world
         }
 
         // from CbStep. A field, not a waiting task: a trip destroys tasks. After a trip it is written in the destination world:
@@ -356,7 +353,7 @@ namespace Ts3Fixes
         delegate bool SbOwnFn();
 
         // waits up to 30 s for the running save to end; throws when this save's task is destroyed
-        // rule 12-27: a second save queues behind the running one, no ceiling but the gate's own staleness; never two writes, never a refusal
+        // rule 12-27: a second save queues behind the running one, ceiling SbTurn; never two writes, never a refusal
         // asked = the request's file, read before any wait: a newer save renames SaveName. null = a Save As with no name yet, or not known:
         // destroyed by a trip, it must not owe the current one
         // mutant: ["a queued save gives up after the travel ceiling", "SbWait(kind, System.Environment.TickCount, true, asked);", "SbWait(kind, System.Environment.TickCount, false, asked);"]
@@ -368,16 +365,26 @@ namespace Ts3Fixes
             if (!SbLent() || waited < kSbLentMs || SbLate()) return false;   // a late task drops nobody: it waits the newer save out
             SbDrop();
             string c = "save-barrier: the running save hung for 10 minutes, its name claim is dropped and this save goes on kind=" + kind;
-            ShortcutLog(c); DiagLine(c); return true;
+            ShortcutLog(c); DiagLine(c);
+            SgNotice("The save before this one stopped responding. This one goes on now."); return true;
+        }
+        // one turn of a wait for the running save. true = it hung, its claim is dropped. The ceiling counts turns with no progress:
+        // a save that stamps the gate is alive, and a claim under it starts from 0 again
+        // mutant: ["a queued save waits on a hung owner for ever", "return SbHung(kind, waited);", "return false;"]
+        // mutant: ["a slow save that shows progress is cut off", "if (SbBusy()) waited = 0;", ""]
+        static bool SbTurn(string kind, ref int last, ref int waited, ref ulong by)
+        {
+            int now = System.Environment.TickCount; waited += Math.Min(unchecked(now - last), 1000); last = now;
+            if (sSbBy.Value != by) { by = sSbBy.Value; waited = 0; }   // the ceiling is each owner's own
+            if (SbBusy()) waited = 0;
+            return SbHung(kind, waited);
         }
         static void SbWait(string kind, int t0, bool queued, string asked)
         {
             int last = t0, waited = 0;   // awake time only: TickCount counts a sleeping laptop, so a turn adds 1 s at most
             ulong by = sSbBy.Value;
             while (queued ? SbBusy() || SbLent() : SaveGate.Wait(System.Environment.TickCount, t0) || SbLent()) {
-                int now = System.Environment.TickCount; waited += Math.Min(unchecked(now - last), 1000); last = now;
-                if (sSbBy.Value != by) { by = sSbBy.Value; waited = 0; }   // the ceiling is each owner's own
-                if (!queued && SbHung(kind, waited)) break;
+                if (SbTurn(kind, ref last, ref waited, ref by)) break;
                 try { SaveSleep(0); }
                 catch (Sims3.SimIFace.ResetException)
                 {   // audit J3b-1: this task was destroyed, do not write
@@ -413,8 +420,9 @@ namespace Ts3Fixes
             int t0 = System.Environment.TickCount;
             bool off0 = SbSaveOff();   // our own saves under a held trip start this way and are not stopped
             string name = sCnAsked; sCnAsked = null;   // CnSave, the line before: this request's own, kept across every wait below
-            bool gone = name == null ? CloudedSaveGuardCore.TargetGone : !CnThere(name);
             string last = sCnName;
+            // an unnamed save asks about the last named file now: the previous save's answer is from before it was written
+            bool gone = name == null ? last != null && !CnThere(last) : !CnThere(name);
             SaveRun run = SaveRun.Cur = new SaveRun();   // this save's own, until it returns; a yield of any other hands it back
             string asked = name != null ? CloudedSaveGuardCore.File(name) : SbAsked();   // ours: no yield yet, a newer save renames SaveName later
             run.SepJoin(Simulator.CurrentTask.Value);
@@ -599,7 +607,9 @@ namespace Ts3Fixes
             // parked Sims woken: SaveTravelHook and a direct SaveGame skip SaveHook's flush, and a parked task would be saved inside our sleep
             // mutant: ["no parked flush in the barrier", "try { FpSaveFlush(); } catch (Exception) { }", ""]
             try { FpSaveFlush(); } catch (Exception) { }
-            try { sDsInSave = true; noSim = DsBeforeSave(travel, kind); } catch (Exception x) { noSim = DsCheckThrew("DsBeforeSave", x, false) ? "?" : null; sCnCopy = sCnGo = false; sCnWarn = null; try { LsRecordThrown(); } catch (Exception) { } if (noSim == null || travel || sSgMove || kind == CloudedSaveGuardCore.kHold) DsThrowCleanup(); }
+            try { sDsInSave = true; noSim = DsBeforeSave(travel, kind); }
+            catch (Sims3.SimIFace.ResetException) { try { DsThrowCleanup(); if (!SaveGate.Shared()) DvClear(); } finally { SaveThaw(); } throw; }   // destroyed task: nothing is written
+            catch (Exception x) { noSim = DsCheckThrew("DsBeforeSave", x, false) ? "?" : null; sCnCopy = sCnGo = false; sCnWarn = null; try { LsRecordThrown(); } catch (Exception) { } if (noSim == null || travel || sSgMove || kind == CloudedSaveGuardCore.kHold) DsThrowCleanup(); }
             finally { sDsInSave = false; }
             bool there = !CloudedSaveGuardCore.TargetGone, copy = there && kind != CloudedSaveGuardCore.kMove && noSim != null && sCnCopy, go = there && noSim != null && sCnGo, asked = false;   // kClearLostNpc: refused as well, but the old save is copied first
             int saves = SaveRun.Saves;
@@ -610,7 +620,7 @@ namespace Ts3Fixes
             List<ulong> paged = new List<ulong>();
             // rollback data: an EA write that failed keeps the last good save's re-cloud keep data
             Dictionary<ulong, List<string>> rcSaved = new Dictionary<ulong, List<string>>(sRcSaved), rcPose = new Dictionary<ulong, List<string>>(sRcSavedPose);
-            ulong rcGuid = sRcSavedGuid;
+            ulong rcGuid = sRcSavedGuid; long rcTicks = sRcSavedTicks;
             sSgSaved = rcSaved;   // RcSaveBegin clears the live one before the guard needs it
             bool settled = true;
             int passes = 0, net0 = 0, sims0 = SbSims(), sims1 = -1;
@@ -658,7 +668,8 @@ namespace Ts3Fixes
                         if (own != null && (over = !own())) return 11;
                         sSgMove = ownMove; sSgTrip = trip;
                         SgDisarm();   // a save beside this one that threw between its arm and EA's write left that arm; write() arms its own
-                        if (SbLate()) return 11;   // hung past SbWait's ceiling: the name is no longer this save's
+                        // mutant: ["a late save is not told it was not made", "SbTellLate(kSbNotMade); ", ""]
+                        if (SbLate()) { SbTellLate(kSbNotMade); return 11; }   // hung past SbWait's ceiling: the name is no longer this save's
                         return write();
                     },
                     delegate
@@ -668,7 +679,7 @@ namespace Ts3Fixes
                         sRcSaved.Clear(); sRcSavedPose.Clear();
                         foreach (KeyValuePair<ulong, List<string>> e in rcSaved) sRcSaved[e.Key] = e.Value;
                         foreach (KeyValuePair<ulong, List<string>> e in rcPose) sRcSavedPose[e.Key] = e.Value;
-                        sRcSavedGuid = rcGuid;
+                        sRcSavedGuid = rcGuid; sRcSavedTicks = rcTicks;
                     },
                     SaveThaw, out passes, out settled);
             }

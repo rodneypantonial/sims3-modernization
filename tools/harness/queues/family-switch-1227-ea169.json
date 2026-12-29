@@ -10,7 +10,7 @@
   {
    "id": "sv-famswitch-loads",
    "note": "no dialog, Goth active, house in with the same object count",
-   "asi": "game-copy/ts3native.asi.family-switch3-1227-ea169",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.family-switch3-1227-ea169-eacrash",
    "fixesPackage": "game-copy/ts3fixes.package.family-switch3-1227-ea169",
    "releaseDefaults": true,
@@ -66,7 +66,7 @@
   {
    "id": "sv-famswitch-no",
    "note": "dialog, No: old family stays, lot out; Play again asks again",
-   "asi": "game-copy/ts3native.asi.family-switch3-1227-ea169",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.family-switch3-1227-ea169-eacrash",
    "fixesPackage": "game-copy/ts3fixes.package.family-switch3-1227-ea169",
    "releaseDefaults": true,
@@ -131,7 +131,7 @@
   {
    "id": "sv-famswitch-yes",
    "note": "dialog, Yes: Goth active on an empty lot; after saveguard-on the house returns with the same object count",
-   "asi": "game-copy/ts3native.asi.family-switch3-1227-ea169",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.family-switch3-1227-ea169-eacrash",
    "fixesPackage": "game-copy/ts3fixes.package.family-switch3-1227-ea169",
    "releaseDefaults": true,
@@ -196,7 +196,7 @@
   {
    "id": "sv-famswitch-yes-save",
    "note": "the save with the accepted house out goes through: full copy of the old save first, one warning",
-   "asi": "game-copy/ts3native.asi.family-switch3-1227-ea169",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.family-switch3-1227-ea169-eacrash",
    "fixesPackage": "game-copy/ts3fixes.package.family-switch3-1227-ea169",
    "releaseDefaults": true,
@@ -289,7 +289,7 @@
   {
    "id": "sv-famswitch-et-no",
    "note": "Edit Town, No: old family stays",
-   "asi": "game-copy/ts3native.asi.family-switch3-1227-ea169",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.family-switch3-1227-ea169-eacrash",
    "fixesPackage": "game-copy/ts3fixes.package.family-switch3-1227-ea169",
    "releaseDefaults": true,
@@ -345,7 +345,7 @@
   {
    "id": "sv-famswitch-et-yes",
    "note": "Edit Town, Yes: bodies, chair, first save with full copy, house loads beside it",
-   "asi": "game-copy/ts3native.asi.family-switch3-1227-ea169",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.family-switch3-1227-ea169-eacrash",
    "fixesPackage": "game-copy/ts3fixes.package.family-switch3-1227-ea169",
    "releaseDefaults": true,

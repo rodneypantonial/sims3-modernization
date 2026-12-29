@@ -184,7 +184,10 @@ static ClU64 g_rkSaveLot[RK_LOTS];
 static int g_rkSaveBefore[RK_LOTS], g_rkSaveLotN;
 static ClU64 g_rkShortLot[RK_LOTS];   // one slot per judged lot: no short lot is left out of the guard
 static int g_rkShortN;
-static bool RkAddShort(ClU64 lot) { if (g_rkShortN >= RK_LOTS) return false; g_rkShortLot[g_rkShortN++] = lot; return true; }
+static int g_rkShortMiss[RK_LOTS];     // records missing of that lot; 0 = only still out
+static bool RkAddShort(ClU64 lot, int miss = 0) { if (g_rkShortN >= RK_LOTS) return false; g_rkShortMiss[g_rkShortN] = miss, g_rkShortLot[g_rkShortN++] = lot; return true; }
+// what the last safety copy of this session covered: the save it was of and what was missing then
+static struct { bool made; wchar_t to[MAX_PATH], name[MAX_PATH]; RkKey out[RK_PICK]; int outN; ClU64 lot[RK_LOTS]; int miss[RK_LOTS], lotN; } g_rkCopied;
 static bool g_rkChecked;  // the managed barrier ran RkSaveCheckAll for this save (RkSavePre does not repeat it)
 static bool g_rkUnsafe, g_rkAsked;  // no managed check: records are still out or short at this save / unused (nothing is refused)
 typedef bool (*RkLiveFn)(ClU64 lot, ClU64 obj);

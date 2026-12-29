@@ -484,6 +484,7 @@ namespace Ts3Fixes
             ulong g = 0; long t = 0;
             try { g = LoadSaveManager.GetCurrentGameGuid(); t = SimClock.CurrentTicks; } catch (Exception) { }
             CloudedIc.Clock(Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t));
+            if (g != 0) sCbMarkGuid = g;   // a new game's guid at its first save names the mark lists
         }
 
         static void CbWorldLoaded(object sender, EventArgs e)
@@ -515,6 +516,8 @@ namespace Ts3Fixes
                 CloudedIc.Mark(26, 0, 0, 5, trip ? 1u : 0u, 0, 0);
                 DiagLine("cloudedborn: world load travelling=" + (trip ? "yes" : "no"));
                 SgStaleTell();
+                CbMarkDataFor(g);
+                CbSnapFor(g, t);
                 CiResWorld(n > 0);   // docs/370 §65.8: native id reserve starts empty, born lots' mark ids go in
                 if (n > 0 && !GameStates.IsNewGame) PatchCounters()[6008]++;
                 if (n > 0 && GameStates.IsNewGame) sCbBornT0 = t;
@@ -560,7 +563,7 @@ namespace Ts3Fixes
             sCbEpoch++; RecSkipEnsureCore.Clear(); sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
             TkpWorldQuit();   // docs/370 §242 (cloudedtokenprune; off: only its own state): before RcWorldQuit drops the token maps
             RcWorldQuit(); VgReset(); ScReset(); EvrReset(); SgShortReset(); SgSepReset(); LrReset(); /* only here: load-now fills the lists before CbWorldLoaded */ sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit(); CiEpReset();
-            sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCslNoReader.Clear(); sCbKept.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbSitPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
+            sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCslNoReader.Clear(); sCbKept.Clear(); sCbKeepLive.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbSitPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
             CbWbdJReset();   // docs/389 N2
             sCbPlaced.Clear();   // §104 R2b
             MpReset();   // docs/376 §11.12 GC-11
@@ -581,6 +584,17 @@ namespace Ts3Fixes
             sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCslNoReader.Clear();
         }
 
+        static ulong sCbMarkGuid;   // the game the mark lists below belong to; refreshed at each save
+        static ulong CbGameGuid() { try { return LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { return 0; } }
+        static void CbMarkDataClear() { sCbMarkClasses.Clear(); sCbMarkIds.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); CiMarkClear(); }
+        // a load of another game's save must not be judged by this session's mark lists (a reload of the same game keeps them)
+        static void CbMarkDataFor(ulong game)
+        {
+            // guid 0 lists (a never saved new game) are dropped too; an empty set keeps CiEpReset off a session's first load
+            if (game == 0 || game == sCbMarkGuid || (sCbMarkGuid == 0 && sCbMarkClasses.Count == 0)) return;
+            sCbMarkGuid = 0; CbMarkDataClear(); FpClear();
+        }
+
         // the skip list of this world file (native refuses a save load: no world-file source)
         static void CbMark()
         {
@@ -588,7 +602,7 @@ namespace Ts3Fixes
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
             if (first == null || CloudedIc.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
             sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
-            sCbMarkClasses.Clear(); sCbMarkIds.Clear(); sCbKeepLive.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); CiMarkClear(); CbSnapClear(); sCbPageIn.Clear(); FpClear(); sCbMsPar.Clear(); sTsHeld.Clear();
+            sCbKeepLive.Clear(); CbMarkDataClear(); sCbMarkGuid = CbGameGuid(); CbSnapClear(); sCbPageIn.Clear(); FpClear(); sCbMsPar.Clear(); sTsHeld.Clear();
             sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = 0; sCbSumClasses.Clear();
             Cb2Reset();   // docs/370 §187: a new first mark drops the last one's deferred list
             HbBuildUnits();   // docs/370 §44 lever 2: port + houseboat units (kCloudedHouseboats; nothing when off)
@@ -708,11 +722,6 @@ namespace Ts3Fixes
                     if (CloudedIc.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, rowFlags) > 0)
                     {
                         if (rowExt != 0) CloudedIc.MarkExt(Lo(lot.LotId), Hi(lot.LotId), rowExt);
-                        CbSpecialMarkKeys(lot.LotId);   // §70.5 the row's adventure keys
-                        CbSpecialState(lot, "mark");  
-                        added++;
-                        if (vacant && f.Occupied == CloudedCore.kYes) sCbSumNpcHomes++;   // NPC home row (VacantRow under unloaddesim)
-                        if ((pxRec & CloudedReaderProxyCore.kPxRabbitHole) != 0) RhRecMark(lot);   // docs/370 sec. 69 (CloudedRhQuery.cs)
                         if (cloudIds != null)
                         {
                             int ok = 0;
@@ -721,8 +730,13 @@ namespace Ts3Fixes
                             CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " census-count=" + st.Count + " wbd=" + sCbKeepWbd);   // §56.5: no kept count here (census count and cloud list are two object sets); native logs it at the born load
                             CbDiag(CloudedCore.KeepKindLine(lot.LotId, sCbKeepKinds, st.Count - ok, ok));   // docs/990: once per keep row
                         }
-                        if (pxRec != 0) { sCbSumProxy++; CbDiag("cloudedborn: proxy lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " record=0x" + pxRec.ToString("X8") + " pins=" + string.Join(",", f.Pins.ToArray())); }
                         sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; sCbMarkIds[lot.LotId] = st.Ids; CiMark(lot.LotId, st.Ids); CbStationsMark(lot); CbMovieSetMark(lot.LotId, st.Ids, st.Classes);
+                        CbSpecialMarkKeys(lot.LotId);   // §70.5 the row's adventure keys
+                        CbSpecialState(lot, "mark");  
+                        added++;
+                        if (vacant && f.Occupied == CloudedCore.kYes) sCbSumNpcHomes++;   // NPC home row (VacantRow under unloaddesim)
+                        if ((pxRec & CloudedReaderProxyCore.kPxRabbitHole) != 0) RhRecMark(lot);   // docs/370 sec. 69 (CloudedRhQuery.cs)
+                        if (pxRec != 0) { sCbSumProxy++; CbDiag("cloudedborn: proxy lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " record=0x" + pxRec.ToString("X8") + " pins=" + string.Join(",", f.Pins.ToArray())); }
                         FpMark(lot, lot.LotId, markSp);   // docs/370 §145 (kCloudedBornIdentity; nothing when off)
                         if (added <= kCbRefusedLines) CbDiag("cloudedborn: marked lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " random=" + st.Rand + " classes " + CloudedCore.ClassList(st.Classes));
                         if (lot.LotType != LotType.Residential) CbDiag("cloudedborn: marked-venue lot=0x" + lot.LotId.ToString("X16") + " sub=" + lot.CommercialLotSubType + " type=" + lot.GetMetaAutonomyType);   // §43.4
@@ -1398,6 +1412,7 @@ namespace Ts3Fixes
             SgBesideNote(id);
             TsBefore(id);   // again: the placeholders are gone, and what stays may have moved since the refused try
             SgRepairSwitch(id);
+            sCbKeepLive.Remove(id);   // an earlier page-in's keep row: this one reads its own
             int rc = CloudedIc.PageIn(Lo(id), Hi(id));
             try
             {
@@ -1552,7 +1567,10 @@ namespace Ts3Fixes
                 GameObject tw = null;
                 try { tw = GameObject.GetObject<GameObject>(new ObjectGuid(pair[i])); } catch (Exception) { }
                 if (tw == null || tw.HasBeenDestroyed || (tw.ActorsUsingMe != null && tw.ActorsUsingMe.Count > 0)) continue;
-                try { tw.Destroy(); } catch (Exception) { continue; }
+                // the spot rule is loose: a copy that is held or holds things stays (a double at worst, never a lost object)
+                if (tw.InInventory || (tw.Inventory != null && !tw.Inventory.IsEmpty)) continue;
+                try { CbDestroyGated(tw); } catch (Exception) { continue; }
+                sCiTwinDropped[pair[i]] = true;   // CiResPageIn: holders keep the original, never the destroyed copy
                 dropped.Add(tw.ObjectId); sCbKeepTwinDrops++;
                 CbDiag("cloudedborn: keep-twin drop lot=0x" + id.ToString("X16") + " kept=0x" + w[i].ObjectId.Value.ToString("X16") + " dropped=0x" + pair[i].ToString("X16") + " class " + tw.GetType().Name + " n=" + sCbKeepTwinDrops);
             }
@@ -1750,6 +1768,7 @@ namespace Ts3Fixes
                     List<GameObject> hint = spi || sSgPartial.ContainsKey(id) ? null : CbSpawnHint(id);   // half loaded: what is there is no spawn (SgSpawns)
                     if (!spi) SgRepairSwitch(id);
                     int pre = !spi && k.Defer ? CloudedIc.LotCount(Lo(id), Hi(id)) : -1;   // what stands on a deferred lot before its load (SgRowExtra)
+                    sCbKeepLive.Remove(id);
                     if (!spi) rc = CloudedIc.PageIn(Lo(id), Hi(id));
                     if (!spi && k.Defer && rc == -21) k.RowExtra = SgRowExtra(id, pre);   // right after native's own count, before the post-loads
                     if (rc == -7) rc = CbClearEnsure(id, out lag, why == "savecomplete");   // its second native page-in binds too
@@ -1792,6 +1811,7 @@ namespace Ts3Fixes
                 k.Pc = PcBegin(id, k.Ms);   // docs/384 §7 M0 (null unless kCloudedPageInCost)
                 long sg0 = CbNowUs();
                 SgPagedIn(id);   // docs/370 §106: spawns the gate blocked while clouded
+                SgOlderSaid(id, rc);
                 if (k.Pc != null) k.Pc.Sg = (CbNowUs() - sg0) / 1000.0;
                 }
                 catch (Exception x) { SgThrew(id, "page-in end", x); }
@@ -1913,7 +1933,9 @@ namespace Ts3Fixes
                         Lot lot = LotManager.GetLot(k.Id);
                         if (!CloudedCore.SaveForceReplay(lot != null, k.Replayed)) continue;
                         k.Replayed = k.Replaying = true;
-                        try { k.Dropped = CbDropArchTwins(lot, k.Id); k.ReplayFail = CbWorldStartReplay(lot, k.Flags); if (!k.PreStart) CwtReplay(lot); }
+                        try { k.Dropped = CbDropArchTwins(lot, k.Id); if (!k.PreStart) { k.ReplayFail = CbWorldStartReplay(lot, k.Flags); CwtReplay(lot); } }
+                        catch (Sims3.SimIFace.ResetException) { throw; }
+                        catch (Exception x) { k.ReplayFail++; ShortcutLog("cloudedborn: save replay threw " + x.GetType().Name); }   // this lot only: the other lots and the sweep still run
                         finally { k.Replaying = false; }
                         forced++;
                     }
@@ -2062,7 +2084,14 @@ namespace Ts3Fixes
                 // later, after the destroyed world-builder data objects left the lot
                 // §31: the layer's copies of the pre-existing architecture objects go first, so the replay sees the lot as vanilla has it
                 if (lot != null && !k.Replayed && wbdNote) { wbdNote = false; wbdNotes++; CbWbdNoteJ(); }   // docs/389 N2: the note from the create journal when on
-                if (lot != null && !k.Replayed) { k.Replayed = true; k.Dropped = CbDropArchTwins(lot, k.Id); if (!k.PreStart) { k.ReplayFail = CbWorldStartReplay(lot, k.Flags); CwtReplay(lot); } continue; }   // §92: EA's own world start ran on a pre-start lot
+                if (lot != null && !k.Replayed)
+                {
+                    k.Replayed = true;
+                    try { k.Dropped = CbDropArchTwins(lot, k.Id); if (!k.PreStart) { k.ReplayFail = CbWorldStartReplay(lot, k.Flags); CwtReplay(lot); } }   // §92: EA's own world start ran on a pre-start lot
+                    catch (Sims3.SimIFace.ResetException) { throw; }
+                    catch (Exception x) { k.ReplayFail++; ShortcutLog("cloudedborn: replay threw " + x.GetType().Name); }
+                    continue;
+                }
                 // §141: a re-cloud row keeps its data objects (no world-builder step), so only its dropped twins are waited for
                 if (lot != null) k.WbdLeft = (CloudedCore.WbdReplayDue(k.Flags) ? lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>().Length : 0) + CbStillOnLot(lot, k.Dropped);
 
@@ -2532,7 +2561,9 @@ namespace Ts3Fixes
                 Lot lot = LotManager.GetLot(id);
                 if (structural != null && lot != null && !structural(lot)) continue;
                 if (CbBackedOff(id) || CbIndex(id) < 0) continue;
-                if (CbPageIn(id, why)) PatchCounters()[6007]++;
+                try { if (CbPageIn(id, why)) PatchCounters()[6007]++; }
+                catch (Sims3.SimIFace.ResetException) { throw; }
+                catch (Exception x) { ShortcutLog("cloudedborn: " + why + " page-in lot 0x" + id.ToString("X16") + " threw " + x.GetType().Name); }   // the other lots still load
             }
         }
 
@@ -3218,14 +3249,20 @@ namespace Ts3Fixes
         // check (same row: count, census, worth), not the row after live play (OL c1205c: 10 of 28 lots HoloPet / car / caregiver churn)
         static readonly Dictionary<ulong, bool> sCbPageIn = new Dictionary<ulong, bool>();
         static ulong sCbSaveGuid;
+        static long sCbSaveTicks;   // Save As and later saves keep the guid: the clock names the save
         static bool sCbReloaded;
 
         static void CbSnapClear() { sCbSaveLedger.Clear(); sCbSaveSnap.Clear(); sCbLoadSnap.Clear(); sCbSaveBorn.Clear(); sCbReloadIn.Clear(); sCbReloaded = false; sCbSaveGuid = 0; }
 
+        // a load of another save (another game, or an older save of this one) must not be checked against this snapshot
+        static void CbSnapFor(ulong game, long ticks) { if (game == 0 || game != sCbSaveGuid || ticks != sCbSaveTicks) CbSnapClear(); }
+
         static void CbSaveSnapTake()
         {
             CbSnapClear();
-            try { sCbSaveGuid = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { sCbSaveGuid = 0; }
+            sCbSaveGuid = CbGameGuid();
+            try { sCbSaveTicks = SimClock.CurrentTicks; } catch (Exception) { sCbSaveTicks = 0; }
+            sRcSavedTicks = sCbSaveTicks;   // the re-cloud census of this save; a travel save takes no snapshot, a trip load goes by the game alone
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (lot == null || lot.IsWorldLot || CloudedIc.ListRow(Lo(lot.LotId), Hi(lot.LotId), 0) == uint.MaxValue) continue;

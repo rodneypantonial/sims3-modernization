@@ -1,3 +1,4 @@
+- 2026-12-29 (branch `bugfix/managed-born-review-1229`, NOT RUN in game, no gate, not merged): born-lot review fixes: saveAll replay, second trip-home request, unnamed save judged by the previous save (safety copy skipped), failed script bind lost the logic, parked urn lost on a throw, twin drop / mark list / page-all findings. Open: BsGroupLoaded RE question, snapshot GUID match, mark lists across saves of one game (docs/handoff/managed-born-review-1229.md).
 - 2026-12-28 (branch `bugfix/route-frames-e-1228`, NOT RUN in game, not merged): `LiveMeta` holds only a number across its wait and the game's B13; CsHonk/CsSkip cannot sleep, `SemRoutable` signature kept (docs/handoff/route-frames-e-1228.md). Fold with A and B.
 - 2026-12-28 (branch `bugfix/route-frames-1228`, NOT RUN in game, not merged): no type of ours in route plan frames that can sleep (groups A and B); release blocker until folded into merge/clouding-release-1228; docs/handoff/route-frames-1228.md.
 - 2026-12-28 (branch `bugfix/route-frames-d-1228`, NOT RUN in game, not merged): route planning group D part 1, eight methods hold a SaveHold token or game values across the wait (docs/handoff/route-frames-d-1228.md); builds 1.67 and EA 1.69 and six selftests pass; 19 RouteBackoffHook hookbodies allow lines (one restart at load).
@@ -1441,6 +1442,28 @@ Downloads: public pages directly; MTS downloads that need login only through Rod
 
 - route-frames-c-1228 (group C): four sleeping frames cleared of our types on bugfix/route-frames-c-1228; 1.67/1.69 builds, waitinglocals, saveaudit, householdexempt and feature selftests pass, ledger rows added, not run in game or pushed; hookbodies still fails on 10 RouteBackoffHook bodies from the base, docs/handoff/route-frames-c-1228.md.
 
+## Clouding release build (2026-12-28): merged, built, not run in game
+
+`merge/clouding-release-1228` joins the reviewed clouding lanes (routes, trip hold, lot repair, save keep-old, sliced re-cloud walks, commit-step timers). Set `clouding-release-1228` (asi 0.36.379-clrel1228; ts3fixes for Steam 1.67 and EA 1.69). Handoff: `docs/handoff/clouding-merge-1228.md`. The sliced walks and timers never ran in game. No release without Rodney.
+
+## Clouding release: review fix lanes (2026-12-29): merged, not built as a set, not run in game
+
+Merged into `merge/clouding-release-1228` after set `clouding-release-1228`, so that set does not hold them (handoff `docs/handoff/clouding-merge-1228.md` Part 25):
+
+- waitinglocals-stale-1228 @8c888bb1b: 31 stale known offenders dropped; a stale entry now fails the waitinglocals suite.
+- resort-staff-dispose-1228 @a0188e345: resort staff hire records survive a late EA Dispose (kept by dropped object id, not by the drop window).
+- save-queue-ceiling-1228 @3b1359b27: queued saves and the save worker get the 10 minute hung-owner ceiling; a note file past 1024 characters is rewritten from the shown part.
+- family-switch-goes-1228 @42a7a1cd6: family switch goes through with a live Sim for EA's ActivateSim step, also while the only member fades; continues after a stuck save or a failed dialog.
+- lot-copy-minors-1228 @c939c5adc: a locked newest lot page no longer lets the older page replace it (that lot held, 30 s ceiling, retry mark follows saves); ids of a lost older page fixed.
+- unproven-lot-copy-1228 @dc350f458: a born or save-load deferred lot that pages in unproven short gets one full copy of the save before the next write and a soft notice; never refused (I-1213-10).
+- save-queue-frames-1228 @3f8424a63: a queued save never sleeps on a saveable stack for EA or NRaas callers (finding 2 of save-queue-ceiling not real); one comment and the handoff.
+
+Next: build registration, repin of `resort-staff-1228-ea.json`, rule review, push, big gate.
+
+## Lane native-stale-review-1229 (2026-12-29): stale-list and save-check review fixes, built, not merged, not run in game
+
+Stale-list load and record-skip save check (`docs/handoff/native-stale-review-1229.md`). Second review: the 30 s denial clock restarts on every good read [verified, selftest]; a mark unreadable for good is taken as there (page kept, loaded filtered, damaged mark stays) [verified, selftest; that the filtered load loses nothing is inferred]; a save with records missing makes one full copy per save and missing set, not one per save [verified, selftest]. Needs the clouding correctness queue (save, load of an older list, recskip short save).
+
 ## Lane trip-hold-port-1228 (2026-12-28): trips with clouded lots always go through, built, not run
 
 NRaas Traveler trips page clouded lots in too; warnings only, no refusal (docs/1001 section 11). A town move is never cancelled either: it waits for another save, then goes on unsaved with a notice (11.1). Builds `ts3fixes.package.trip-hold-port-1228[-ea169]`, queue `trip-hold-port-1228` (unpinned asi, ini, agent). 2026-12-28: selftests and both builds pass on the review fixes; newer builds `-1228b[-ea169]`, repin the queue before a run. Next: pin and run; a Traveler trip job is missing.
@@ -2545,6 +2568,10 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 - Triage every crash against the change ledger; never enter credentials; never commit EA files, decompiled code, saves or captures (the repo is published on GitHub).
 
 ## Where things stand
+- 2026-12-29 recloud-walk-stale (`bugfix/recloud-walk-stale-1229`, docs/416 sec. 8d, `cloudedrecloudfarroute` default ON, built, NOT RUN, needs fold): queue `recloud-walk-stale-1229-ea` pins `ts3native.asi.clouding-final-1229-ea169` (e883aacab3dd, 8cb94ce3c): dry run and test audit ok (1 WARN per job: pagein regex not checkable), not gated.
+- 12-29 bugfix/managed-save-review-1229: save code passes a destroyed save task on up instead of swallowing it; the save retry leaves its loop after 1.1 s without a working Sleep; not folded.
+- 2026-12-29 native sliced review (branch `bugfix/native-sliced-review-1229`): a lot gone mid-load returns -30, keeps its row and page, no damage mark; review findings 1-5 done, record-skip test assert and 6c left (`docs/handoff/native-sliced-review-1229.md`). No game run.
+- 2026-12-29 native save review (`bugfix/native-save-review-1229`, docs/handoff/native-save-review-1229.md, selftest only): save-path review fixes; played set asked "whole" before the households, adds kept in `<key>.txt.add` when the played file cannot take them, no user folder = unknown.
 - 2026-12-26 far-recover-body (`bugfix/far-recover-body-1226`, docs/386 §13): our recover refusal made NRaas Overwatch destroy a far Sim's new body [inferred]; Overwatch is now allowed for a Sim that has one. EA 1.69 only, NOT RUN: queue `far-recover-body-1226-ea`, then gate and fold; Steam 1.67 build not made.
 
 - 2026-12-28 refs-lost after replay (`bugfix/refslost-after-replay-1228`, docs/handoff/refslost-after-replay-1228.md, selftest only, NOT RUN, needs fold): a re-clouded lot paged in by a save gets its world-start replay before the check, each step with its own catch; the meteor/fire deletes run once per lot. Open: no gate, no queue, no in-game check; builds not registered.

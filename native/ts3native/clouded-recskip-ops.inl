@@ -29,12 +29,12 @@ static void RkLoadIndex(const wchar_t* world) {
     if (h == INVALID_HANDLE_VALUE) return;
     do {
         _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s%s", g_clRoot, fd.cFileName);
-        DWORD n = 0;
-        u8* p = ClReadAll(f, &n);
+        DWORD n = 0, err = 0;
+        u8* p = ClReadAll(f, &n, &err);
         const int rows = RkParseIndex(p, n, g_rkSize, g_rkTime, g_rkRow, RK_ROWS);
         free(p);
         if (rows > 0) g_rkRowN = rows, g_rkMeasure = false;
-        else DeleteFileW(f);  // another version of the world file: measured again
+        else if (!err) DeleteFileW(f);  // another version of the world file: measured again. A failed read judges nothing
     } while (g_rkMeasure && FindNextFileW(h, &fd));
     FindClose(h);
     g_rkGen++;
@@ -148,7 +148,7 @@ static void RkQuit() {
     wchar_t busy[MAX_PATH];
     if (g_rkPlayer && !g_rkPageFail && g_rkFor[0] && RkBusyPath(g_rkFor, busy)) DeleteFileW(busy);
     g_rkPlayer = g_rkMeasuredNow = g_rkPageFail = false, g_rkSkipLotN = 0;
-    g_rkRecLotN = 0, g_rkDeadN = 0, g_rkDeadOk = false, g_rkSaveLotN = 0, g_rkChecked = false, g_rkUnsafe = false, g_rkAsked = false, g_rkFor[0] = 0, g_rkOutN = 0, g_rkPickN = 0, g_rkCensusN = 0, g_rkRowN = 0, g_rkGen++, ClPairFree(g_rkIx); }
+    g_rkRecLotN = 0, g_rkDeadN = 0, g_rkDeadOk = false, g_rkSaveLotN = 0, g_rkChecked = false, g_rkUnsafe = false, g_rkAsked = false, g_rkFor[0] = 0, g_rkOutN = 0, g_rkSkipped = 0, g_rkPickN = 0, g_rkCensusN = 0, g_rkRowN = 0, g_rkGen++, g_rkCopied.made = false, ClPairFree(g_rkIx); }
 
 // rec2 1220: the page-in mark recskip may take. ~0 = busy; 0 = free; else the lot of a sliced page-in a native flush finished:
 // its load is over, g_clReq only waits for its managed Done (ClDoneImpl), so the mark is borrowed and given back
@@ -227,7 +227,7 @@ static int RkSaveCheckAll(RkLiveFn live) {
         g_rkSaveLot[g_rkSaveLotN] = g_rkRecLot[i], g_rkSaveBefore[g_rkSaveLotN++] = lv;
         if (!miss) continue;
         InterlockedIncrement(&g_rkSaveShort);
-        RkAddShort(g_rkRecLot[i]);
+        RkAddShort(g_rkRecLot[i], miss);
         Log("clouded: recskip: save-short lot=0x%016I64X missing=%d first=0x%016I64X,0x%016I64X,0x%016I64X,0x%016I64X", g_rkRecLot[i], miss, first[0], first[1], first[2], first[3]);
     }
     for (int i = 0; i < g_rkOutN; i++) {  // a page-in that failed: short whatever the judge can say (no vanilla-dead list, not reconciled)
@@ -241,16 +241,28 @@ static int RkSaveCheckAll(RkLiveFn live) {
     return g_rkShortN;
 }
 // every skipped / paged-out record live again (page-in loop of RkSavePre); the check follows
+static int (*g_rkPageInFn)(ClU64, const ClU64*, int) = RkPageInImpl;  // selftest: no world
+static ClU64 RkNextOut(const ClU64* skip, int n) {  // the first lot with records out that is not in `skip`; 0 = none
+    for (int i = 0; i < g_rkOutN; i++) {
+        int j = 0;
+        while (j < n && skip[j] != g_rkOut[i].lot) j++;
+        if (j == n) return g_rkOut[i].lot;
+    }
+    return 0;
+}
 static void RkPageAllOut() {
     g_rkSaving = true;
     __try {
-    for (int guard = 0; g_rkOutN && guard < RK_PICK; guard++) {
-        const ClU64 lot = g_rkOut[0].lot;
-        const int left = g_rkOutN, rc = RkPageInImpl(lot, NULL, 0);
+    static ClU64 failed[RK_LOTS];  // a lot that fails is passed over, the others still page in
+    int nf = 0;
+    for (int guard = 0; g_rkOutN && guard < RK_PICK && nf < RK_LOTS; guard++) {
+        const ClU64 lot = RkNextOut(failed, nf);
+        if (!lot) break;
+        const int left = g_rkOutN, rc = g_rkPageInFn(lot, NULL, 0);
         InterlockedIncrement(&g_rkSavePageIns);
         if (rc < 0 || g_rkOutN == left) {
             Log("clouded: recskip save-pagein-fail lot=0x%016I64X rc=%d left=%d (these lots are reported short)", lot, rc, g_rkOutN);
-            break;
+            failed[nf++] = lot;
         }
     }
     } __finally {
@@ -267,8 +279,11 @@ static int RkSaveCheckImpl() {
     if (!g_rkOn || !g_rkFor[0]) return -1;
     RkReconcileList();
     RkPageAllOut();
-    g_rkChecked = true;
-    return RkSaveCheckAll(RkLiveNow);
+    const int n = RkSaveCheckAll(RkLiveNow);
+    // only after it returned: a faulted check leaves RkSavePre to do it. Short or still out: the save may be refused after this, and the
+    // flag would hide the records from a later save with no check. The accepted save copies again only if more is missing (RkCopyHolds)
+    g_rkChecked = !n && !g_rkOutN;
+    return n;
 }
 static void RkSavePre() {
     g_rkUnsafe = false;
@@ -334,19 +349,42 @@ static int RkEnsureImpl(ClU64 want) {
     return RkOutOf(want);
 }
 static int RkEnsureGuarded(ClU64 want) { CL_GUARDED(RkEnsureImpl(want)) }
+static void RkCopied() {
+    g_rkCopied.made = true, WCpy(g_rkCopied.to, g_swNhd), WCpy(g_rkCopied.name, g_swKeepName);
+    memcpy(g_rkCopied.out, g_rkOut, g_rkOutN * sizeof *g_rkOut), g_rkCopied.outN = g_rkOutN;
+    memcpy(g_rkCopied.lot, g_rkShortLot, g_rkShortN * sizeof *g_rkShortLot), memcpy(g_rkCopied.miss, g_rkShortMiss, g_rkShortN * sizeof *g_rkShortMiss), g_rkCopied.lotN = g_rkShortN;
+}
+// true = same save, and nothing is missing now that was not then
+// shortcut: a lot's lost rows are compared by count, one lost as another comes back goes unseen
+static bool RkCopyHolds() {
+    if (!g_rkCopied.made || wcscmp(g_rkCopied.to, g_swNhd) || wcscmp(g_rkCopied.name, g_swKeepName)) return false;
+    for (int i = 0; i < g_rkOutN; i++)
+        if (!RkHas(g_rkCopied.out, g_rkCopied.outN, g_rkOut[i].lot, g_rkOut[i].obj)) return false;
+    for (int i = 0; i < g_rkShortN; i++) {
+        int j = 0;
+        while (j < g_rkCopied.lotN && g_rkCopied.lot[j] != g_rkShortLot[i]) j++;
+        if (j == g_rkCopied.lotN || g_rkShortMiss[i] > g_rkCopied.miss[j]) return false;
+    }
+    return true;
+}
 // SaveInfoHook, for a save no managed check saw: 0 write as it is, 1 full copy first if one can be made, then write. Never refused: a town
 // move looks like a normal save here, EA ignores its refusal and goes on to the new town without the save.
-// shortcut: every such save makes another copy while records stay out; only a missing or faulting managed check gets here
+// Gets here whenever the save's records stay missing (the managed check found them, or none ran): one copy per save and missing set.
 static int RkSaveBackstop(bool travel) {
     const bool unsafe = g_rkUnsafe;
     g_rkUnsafe = false;
-    if (!unsafe) return 0;
+    // a complete save ends the last copy's cover: the same records missing again must not overwrite it uncopied
+    if (!unsafe) return g_rkCopied.made = false, 0;
     if (travel && !g_swKeepName[0]) {  // no managed code named the save: the folder of the loaded world file, if that is a save
         wchar_t up[MAX_PATH];
         WCpy(up, g_rkFor);
         CutLast(up);
         const wchar_t* n = wcsrchr(up, L'\\');
         if (n && EndsWithI(n, L".sims3")) WCpy(g_swKeepName, n + 1);
+    }
+    if (RkCopyHolds()) {
+        Log("clouded: recskip: records missing, nothing new since the last full copy of this save: written with a warning, no new copy");
+        return 0;
     }
     Log("clouded: recskip: records missing (%d still out, %d short lots): %s save is written with a warning, after a full copy if one can be made", g_rkOutN, g_rkShortN, travel ? "travel" : "this");
     return 1;

@@ -15,6 +15,13 @@ const lf = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f),
 const shapes = (over: Record<string, string> = {}): [string, boolean][] => {
 const src = (f: string) => over[f] ?? lf(f);
 const sb = src('CloudedSaveBarrier.cs'), ps = src('PetStock.cs'), ds = src('DesimSave.cs'), cn = src('ClearNpc.cs'), hr = src('HeldRefs.cs'), ph = src('PlayedHouseholds.cs');
+// a destroyed save task passes up (too deep in the household save to run offline)
+for (const [name, re] of [
+  ['switched-to save step', /DsHhClaim\(r, act\) == UD\.kHhEnd[^\n]*\r?\n\s*catch \(Sims3\.SimIFace\.ResetException\) \{ throw; \}/],
+  ['switched-to repair', /DsRepair\(r\.D, at, haveAt\)\) && DsHhClaim[^\n]*\r?\n\s*\}\r?\n\s*catch \(Sims3\.SimIFace\.ResetException\) \{ throw; \}/],
+  ['repair steps', /ClearNpcCore\.ThrewFn threw = ClearNpcCore\.Rethrowing\(/],
+  ['save pass wait', /SaveSleep\(0\); \} catch \(Sims3\.SimIFace\.ResetException\) \{ throw; \} catch \(Exception\) \{ break; \}/],
+] as [string, RegExp][]) if (!re.test(ds)) throw new Error('clearnpc: a destroyed save task is swallowed: ' + name);
 const repair = ds.slice(ds.indexOf('static bool DsRepair('), ds.indexOf('static void DsCareer('));
 // every text is there exactly once, each after the one before
 const inOrder = (t: string, ...parts: string[]) => parts.every((p, i) => t.split(p).length === 2 && (i === 0 || t.indexOf(p) > t.indexOf(parts[i - 1])));
@@ -75,6 +82,11 @@ return [
   ['the refusal is not written again', /if \(copy\)\s*\{\s*carried = 0;/.test(sb) && sb.indexOf('carried = 0;   //') > sb.indexOf('carried = sCarry.Count;')],
   ['scope: household, selected, unknown', cn.includes('DsScope(d) || PlayerDescRead(d) || (sel != null && sel.SimDescription == d) ? CN.kPlayer : CN.kNpc')],
   ['after a broken clear every save EA can refuse is refused', ds.includes('if (sCn.Broken != null && !(travel || sSgMove || kind == CloudedSaveGuardCore.kHold)) return "?";')],
+  ['a reset goes on up: the three threw lambdas rethrow', ds.split('ClearNpcCore.ThrewFn threw = ClearNpcCore.Rethrowing(').length === 4],
+  ['a reset keeps the claim: DsKeep in a finally', ds.includes('finally { DsKeep(d, had); }')],
+  ['a reset in a build goes on up', ds.includes('if (strict) { DsDropBody(d); FcBodyDropped(d); }')],
+  ['a reset passes DsMake', /catch \(Sims3\.SimIFace\.ResetException\) \{ throw; \}\s*catch \(Exception x\) \{ ShortcutLog\("desimsave: make threw /.test(ds)],
+  ['a reset passes DsShortSave', /catch \(Sims3\.SimIFace\.ResetException\) \{ throw; \}\s*catch \(Exception x\) \{ names = "\?"; sDsShortRefused/.test(ds)],
   ['no kill found: no clear', cn.includes('sCn.Plan(CnKill() != null && !ShortcutOn("repairlostsim"), true,') && cn.includes('CnKill() == null ? (CN.Step)null')],
   ['the kill only inside the checked clear', cn.split('CnKillOne(').length === 3 && cn.split('CnKill()(').length === 2],
   ['every kill goes through the check of all', cn.split('sCn.Clear(').length === 2 && cn.indexOf('CN.ClearAll(lost,') > 0 && cn.indexOf('CN.ClearAll(lost,') < cn.indexOf('sCn.Clear(')],
@@ -205,3 +217,25 @@ for (const [n, f, a, b] of mutants) {
 }
 console.log(`clearnpc wiring mutations killed ${killed}/${mutants.length}`);
 if (bad.length || killed < mutants.length) process.exit(1);
+
+// bugfix/managed-save-review-1229: game-side rethrows and resets, checked in the source (these files do not compile offline)
+{
+  const { readFileSync } = await import('node:fs');
+  const want: [string, RegExp][] = [
+    ['DesimSave', /SaveSleep\(0\); \} catch \(Sims3\.SimIFace\.ResetException\) \{ throw; \} catch \(Exception x\)/],
+    ['DesimSave', /SaveSleep\(0\); \} catch \(Sims3\.SimIFace\.ResetException\) \{ throw; \} catch \(Exception\) \{ break; \}/],
+    ['DesimSave', /return true; \}\s+catch \(Sims3\.SimIFace\.ResetException\) \{ throw; \}/],
+    ['DesimSave', /if \(x is Sims3\.SimIFace\.ResetException\) return false;/],
+    ['DesimSave', /sDsDeselected = null; sDsReselect = null; return; \}/],
+    ['CloudedSaveBarrier', /catch \(Sims3\.SimIFace\.ResetException\) \{ try \{ DsThrowCleanup\(\);.*SaveThaw\(\); \} throw; \}/],
+    ['CloudedSaveBarrier', /SbReset\(\) \{[^\n]*sFsDeferred = false;/],
+    ['CloudedRecloud', /SaveSleep\(0\); \} catch \(Sims3\.SimIFace\.ResetException\) \{ throw; \}/],
+    ['CloudedRecloud', /RcSaveWait\(ins\); \} catch \(Sims3\.SimIFace\.ResetException\) \{ throw; \}/],
+    ['CloudedSaveGuard', /ResetException\) \{ throw; \}\s+catch \(Exception x\) \{ failed = true;/],
+    ['CloudedTravelHold', /ResetException\) \{ throw; \}\s+catch \(Exception x\) \{ ThLog\("attempt threw/],
+  ];
+  for (const [file, re] of want) {
+    const src = readFileSync(new URL(`../../../mods/ts3fixes/src/${file}.cs`, import.meta.url), 'utf8');
+    if (!re.test(src)) { console.log(`FAIL save-review source check ${file} ${re}`); process.exitCode = 1; }
+  }
+}

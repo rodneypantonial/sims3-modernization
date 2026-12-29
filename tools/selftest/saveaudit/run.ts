@@ -163,10 +163,14 @@ static class T {
 behaviour('g11-alive', (body) => g1stubs(body, 'K(1); CbSaveFlush(false, true); return alive == 3 ? 0 : 1;'), flush, [['no-alive', swap(flush, 'SbAlive(); SaveSleep', 'SaveSleep')]]);
 
 // born rows flushed by a save get the world-type step too (CbRunChecks does); a pre-start lot had EA's own
-behaviour('flush-cwt', (body) => g1stubs(body, 'K(1); K(2).PreStart = true; CbSaveFlush(false, true); return replays == 2 && cwt == 1 ? 0 : 1;'), flush, [
-  ['no-cwt', swap(flush, 'if (!k.PreStart) CwtReplay(lot);', '')],
-  ['pre-start', swap(flush, 'if (!k.PreStart) CwtReplay(lot);', 'CwtReplay(lot);')],
+behaviour('flush-cwt', (body) => g1stubs(body, 'K(1); K(2).PreStart = true; CbSaveFlush(false, true); return replays == 1 && cwt == 1 ? 0 : 1;'), flush, [
+  ['no-cwt', swap(flush, 'CwtReplay(lot);', '')],
+  ['pre-start', swap(flush, 'if (!k.PreStart) {', '{')],
 ]);
+
+// one lot whose replay throws does not cut the flush for the others
+const g1one = 'K(1); K(2); K(3); onReplay = delegate(ulong id) { if (id == 1) throw new InvalidOperationException(); }; int done = CbSaveFlush(false, true); return replays == 3 && done == 3 && sCbChecks[0].ReplayFail == 1 && !sCbChecks[0].Replaying ? 0 : 1;';
+behaviour('flush-one-throws', (body) => g1stubs(body, g1one), flush, [['no-catch', swap(flush, 'catch (Exception x) { k.ReplayFail++;', 'catch (ApplicationException x) { k.ReplayFail++;')]]);
 
 // the world-type step runs once per lot and pass: a second page-in (re-cloud) must not destroy newer meteors or fires
 const cwt = fix('CloudedWorldTypes.cs');
@@ -180,14 +184,16 @@ wiring('view-once', (s: string) => { const a = s.indexOf('ap.Art.Interactions.Re
 
 // ---- a save task destroyed in a yield goes no further: each broad catch lets ResetException through ----
 behaviour('reset-drain', (body) => g1stubs(body, 'K(1); Simulator.Boom = new Sims3.SimIFace.ResetException(); try { CbSaveFlush(false, true); return 1; } catch (Sims3.SimIFace.ResetException) {} Simulator.Boom = new InvalidOperationException(); CbSaveFlush(false, true); return 0;'), flush,
+  [['swallowed', swap(flush, 'catch (Sims3.SimIFace.ResetException) { throw; }   // the save task', '// the save task')]]);
+behaviour('reset-replay', (body) => g1stubs(body, 'K(1); onReplay = delegate(ulong id) { throw new Sims3.SimIFace.ResetException(); }; try { CbSaveFlush(false, true); return 1; } catch (Sims3.SimIFace.ResetException) { return 0; }'), flush,
   [['swallowed', swap(flush, 'catch (Sims3.SimIFace.ResetException) { throw; }', '')]]);
 const SB_RUN_ONCE = 'static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write write, SbOwnFn own, out int carried, out int broke)';   // the body, not the overload
 const pass = 'catch (Sims3.SimIFace.ResetException) { throw; }';
 wiring('reset-settle', (s: string) => method(s, SB_RUN_ONCE).replace(/\/\/.*/g, '').replace(/\s+/g, ' ').includes('try { return SbPass(travel, paged); } ' + pass + ' catch (Exception x)') ? [] : ['the settle catch must rethrow ResetException'], sbs,
   [['swallowed', swap(sbs, pass + '   // destroyed: rollback', '// destroyed: rollback')]]);
 const sg = fix('CloudedSaveGuard.cs');
-wiring('reset-retry', (s: string) => method(s, 'static int SgRetry(').includes('try { SaveSleep(0); } ' + pass + ' catch (Exception)') ? [] : ['the retry sleep must rethrow ResetException'], sg,
-  [['swallowed', swap(sg, pass + ' catch (Exception) { } }   // not in a task: wall', 'catch (Exception) { } }   // not in a task: wall')]]);
+wiring('reset-retry', (s: string) => method(s, 'static int SgRetry(').includes('try { SaveSleep(0); noSleep = 0; } ' + pass + ' catch (Exception)') ? [] : ['the retry sleep must rethrow ResetException'], sg,
+  [['swallowed', swap(sg, pass + ' catch (Exception) { if (noSleep == 0)', 'catch (Exception) { if (noSleep == 0)')]]);
 
 // ---- G1: a check list that changes while a replay yields does not cut the flush short ----
 const g1main = 'CbCheck a = K(1); K(2); K(3); bool held = false; onReplay = delegate(ulong id) { if (id == 1) { held = a.Replaying; sCbChecks.RemoveAt(1); K(4); } }; CbSaveFlush(false, true); return held && !a.Replaying && replays == 2 && sCbChecks[1].Replayed ? 0 : 1;';
@@ -298,7 +304,7 @@ wiring('f4-thaw', (s: string) => s.split('\n').filter((l) => !/^\s*\/\//.test(l)
   [['edit-stays', swap(thc, '{\n            if (!SbBusy()) SaveThaw();', '{\n            SaveThaw();')]]);
 
 // ---- F2 travel + J3b-1: an unwound travel save thaws; a destroyed waiting save does not go on to write ----
-const sbRun = ['static void SbQueue(string kind, string asked)', 'static void SbWait(string kind, int t0, bool queued, string asked)'].map((n) => method(sbs, n)).join('\n') + '\n' + method(sbs, 'static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)') + '\n' + method(sbs, 'static uint SbOver(');
+const sbRun = ['static void SbQueue(string kind, string asked)', 'static bool SbTurn(string kind, ref int last, ref int waited, ref ulong by)', 'static void SbWait(string kind, int t0, bool queued, string asked)'].map((n) => method(sbs, n)).join('\n') + '\n' + method(sbs, 'static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)') + '\n' + method(sbs, 'static uint SbOver(');
 behaviour('f2-travel', (body) => `using System;
 namespace Sims3.SimIFace { public class ResetException : Exception {} }
 ${simStub('public static Exception Boom; public static void Sleep(int n) { if (Boom != null) throw Boom; SaveGate.Reset(); }')}
@@ -378,7 +384,7 @@ static class CloudedSaveGuardCore { public static string UrnGoneNotice(int n) { 
 static class T {
   static void SaveSleep(uint t) { Simulator.Sleep((int)t); }
   static Dictionary<ulong, BuPark> sBuParked = new Dictionary<ulong, BuPark>(); static bool sBuSaveAttached, sSgOff; static Id sBuProxyId = new Id();
-  static void ShortcutLog(string s) {} static int logs; static string check, left; static bool sPlayedStoreReady = true; static Dictionary<ulong, bool> sPlayed = new Dictionary<ulong, bool>(); static void DiagLine(string s) { if (s.StartsWith("bornurn: trip check")) check = s; if (s.StartsWith("bornurn: left out")) left = s; if (s.StartsWith("bornurn: detach threw") || s.StartsWith("bornurn: save detach")) logs++; }
+  static void ShortcutLog(string s) {} static int logs; static string check, left; static bool sPlayedKnown = true; static Dictionary<ulong, bool> sPlayed = new Dictionary<ulong, bool>(); static void DiagLine(string s) { if (s.StartsWith("bornurn: trip check")) check = s; if (s.StartsWith("bornurn: left out")) left = s; if (s.StartsWith("bornurn: detach threw") || s.StartsWith("bornurn: save detach")) logs++; }
   static Dictionary<ulong, SimDescription> sCiHeld = new Dictionary<ulong, SimDescription>(); static Alarm sCiGhostAlarm = new Alarm(); static Method sCiUrnMaterial = new Method(); static int sBuIn, sBuFail; static void CbDiag(string s) {}
   const ulong kSgUrnThrew = 1; delegate bool SgCheckFn(); static bool SgChecked(ulong key, string what, bool travel, string kind, SgCheckFn check) { return check(); }   // the rule: tools/selftest/saveguard
   static int sSgSave = 1, told; static bool sSgRefused; static void SgNotice(string s) { told++; } static bool sThOut, sThBack, sThLast; static string sThWhy; static Dictionary<ulong, int> sThCounted = new Dictionary<ulong, int>(); static Dictionary<ulong, bool> sBuWbClaimed = new Dictionary<ulong, bool>();
@@ -435,7 +441,7 @@ behaviour('bu-attach', (body) => buStubs(body) + `
 
 // ---- the urn rule on the trip home's last try: repaired, left broken, or (ownerless, after the copy) deleted ----
 behaviour('bu-lasttry', (body) => buStubs(body) + `
-  static BuPark Park() { sThCounted.Clear(); sBuParked.Clear(); sCiHeld.Clear(); sBuKept.Clear(); BuPark p = new BuPark(); p.Guid = 1; p.Desc.CreatedSim = null; p.Desc.Household = null; p.Logic.mOriginalHouseholdId = 99; sBuParked[1] = p; Household.ActiveHousehold = new Household(); Household.ActiveHousehold.HouseholdId = 1; Household.NpcHousehold = null; Sims3.Gameplay.GameStates.TravelHousehold = null; sPlayed.Clear(); sPlayedStoreReady = true; Instantiator.kCloudedUrnTripDestroy = true; CloudedIc.Ver = 21; Simulator.Yields = false; Array.Clear(counters, 0, counters.Length); GameObject.Back = null; sCiUrnMaterial.Fail = 0; CloudedIdentityCore.Fail = 0; CloudedIc.From = CloudedIc.Res = 1; CloudedIc.Throws = false; CloudedIc.Log = ""; Urnstone.NoLink = null; return p; }
+  static BuPark Park() { sThCounted.Clear(); sBuParked.Clear(); sCiHeld.Clear(); sBuKept.Clear(); BuPark p = new BuPark(); p.Guid = 1; p.Desc.CreatedSim = null; p.Desc.Household = null; p.Logic.mOriginalHouseholdId = 99; sBuParked[1] = p; Household.ActiveHousehold = new Household(); Household.ActiveHousehold.HouseholdId = 1; Household.NpcHousehold = null; Sims3.Gameplay.GameStates.TravelHousehold = null; sPlayed.Clear(); sPlayedKnown = true; Instantiator.kCloudedUrnTripDestroy = true; CloudedIc.Ver = 21; Simulator.Yields = false; Array.Clear(counters, 0, counters.Length); GameObject.Back = null; sCiUrnMaterial.Fail = 0; CloudedIdentityCore.Fail = 0; CloudedIc.From = CloudedIc.Res = 1; CloudedIc.Throws = false; CloudedIc.Log = ""; Urnstone.NoLink = null; return p; }
   static bool Out() { sThOut = true; sThBack = sThLast = false; return BuTripRefuse(); }
   static bool Home() { sThOut = sThBack = sThLast = true; return BuTripRefuse(); }
   static Urnstone Paged() { return GameObject.Back = new Urnstone(); }
@@ -493,7 +499,7 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
       if (k == 6) p.Logic.mOriginalHouseholdId = 0;
       if (k == 7) { Household.NpcHousehold = new Household(); Household.NpcHousehold.HouseholdId = 99; }
       if (k == 8) Household.ActiveHousehold = null;
-      if (k == 9) sPlayedStoreReady = false;
+      if (k == 9) sPlayedKnown = false;
       if (k == 10) p.Logic = null;
       if (k == 10) { if (!BuStaysBroken(p, f) || BuMayDestroy(p, f)) return 90; continue; }
       if (Out() || p.Doomed || sThWhy != null && k < 0 || check != "bornurn: trip check, parked 1 not attached 1 to destroy 0 kept 1") return 72 + k;
@@ -534,7 +540,7 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
   ['own-destroyed', swap(bu, ' || BuOwnUrn(p, f)) return false;', ') return false;')], ['own-holds-trip', swap(bu, 'else if (BuStaysBroken(p, f)) own++;', '')],
   ['former-goes', swap(bu, 'sPlayed.ContainsKey(id) || ', '')], ['travel-goes', swap(bu, '(away != null && id == away.HouseholdId)', 'false')], ['npc-goes', swap(bu, '(npc != null && id == npc.HouseholdId)', 'false')],
   ['moveable-goes', swap(bu, 'u.PlayerMoveable || ', '')], ['urn-moveable-goes', swap(bu, 'f.PlayerMoveable || ', '')], ['urn-home-goes', swap(bu, '|| (f.mOriginalHouseholdId != 0 && BuOwnId(f.mOriginalHouseholdId))', '')],
-  ['no-id-goes', swap(bu, 'id == 0 || ', '')], ['unread-goes', swap(bu, '!sPlayedStoreReady || ', '')],
+  ['no-id-goes', swap(bu, 'id == 0 || ', '')], ['unread-goes', swap(bu, '!sPlayedKnown || ', '')],
   ['after-save-kept', swap(bu, 'if (sBuWbClaimed.ContainsKey(p.Guid)) return false;', 'if (sBuWbClaimed.ContainsKey(p.Guid) || d.AfterLastSave) return false;')],
   ['kept-refused', swap(bu, 'if (left == 0) return false;', 'if (left == 0) return false; else if (left > 0) return true;')], ['kept-no-copy', swap(bu, 'sSgKeepUrn.Add(p.Guid);', ';')], ['ids-not-logged', swap(bu, 'if (sSgKeepUrn.Contains(p.Guid))', 'if (false)')],
   ['switch-ignored', swap(bu, 'return Instantiator.kCloudedUrnTripDestroy;', 'return true;')], ['not-reattached', swap(bu, 'try { BuSaveAttach(); } catch (Exception x) { ShortcutLog', 'try { } catch (Exception x) { ShortcutLog')],
@@ -543,6 +549,45 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
   ['doomed-counted', swap(bu, 'if (p.Doomed || !p.Failed && BuUrnHolds', 'if (BuUrnHolds')], ['healthy-goes', swap(bu, 'p.In || p.Stuck || !BuMayDestroy', '!BuMayDestroy')], ['ghost-goes', swap(bu, '|| d.IsPlayableGhost ', '')],
   ['member-goes', swap(bu, 'm.SimDescriptionId == d.SimDescriptionId', 'false')], ['out-blocked', swap(bu, 'if (p.Doomed) doomed++;', 'if (p.Doomed) {}')], ['mark-stays', swap(bu, 'if (kind != CloudedSaveGuardCore.kHold) BuUnmark();', '')]]);
 
+
+// ---- the played file clears while the households are asked: the load stays unknown and the aggressive tier stands down
+const plw = method(fix('PlayedHouseholds.cs'), 'static void PlayedWorldLoad()');
+const gateText = fix('SaveCleanupSpread.cs');
+const gateAt = gateText.indexOf('if (aggr && !sPlayedKnown)');
+const aggrGate = gateText.slice(gateAt, gateText.indexOf('int cap =', gateAt));
+behaviour('played-whole-first', (body) => `using System; using System.Collections.Generic;
+class Household { public ulong HouseholdId; public static List<Household> sHouseholdList = new List<Household>(); public static Household ActiveHousehold; }
+class Event {} enum ListenerAction { Keep } enum EventTypeId { kHouseholdSelected } delegate ListenerAction Cb(Event e);
+static class EventTracker { public static object AddListener(EventTypeId i, Cb c) { return null; } public static void RemoveListener(object o) {} }
+delegate void Quit();
+static class World { public static event Quit OnWorldQuitEventHandler; }
+static class GameStates { public static bool IsNewGame, IsTravelling; }
+static class GameUtils { public static int GetCurrentWorld() { return 1; } }
+static class SimClock { public static long CurrentTicks; }
+static class ClearNpcCore { public static bool Stamped(bool a, bool b) { return a && !b; } public static bool Complete(bool a, bool b, bool c, bool d) { return a && d; } }
+static class T {
+  static Quit sPlayedQuit; static Dictionary<ulong, bool> sPlayed = new Dictionary<ulong, bool>(); static bool sPlayedStoreReady, sPlayedComplete, sPlayedKnown;
+  static string sPlayedKey; static object sPlayedNear, sPlayedListener; const ulong kPlayedSinceNew = 1;
+  static string PlayedSaveKey() { return "K"; } static void MarkPlayed(Household h) {} static int[] PatchCounters() { return new int[512]; }
+  static void DiagLine0() {}
+  // the file holds household 5 and 6; it is locked until line number clearAt
+  static int lines, clearAt; static string last;
+  static bool DiagLine(string s) { last = s; lines++; return true; }
+  static bool DiagSend(int a, int b) { bool read = lines >= clearAt; if (last == "played: whole") return read; if (last == "played: ask 5" || last == "played: ask 6") return read; return !last.StartsWith("played: ask") && !last.StartsWith("played: sealis"); }
+  ${body}
+  static bool Gate() { bool aggr = true; int[] c = PatchCounters(); ${aggrGate} return aggr; }
+  static int Main() {
+    Household.sHouseholdList.Add(new Household { HouseholdId = 5 }); Household.sHouseholdList.Add(new Household { HouseholdId = 6 });
+    bool stood = false, ran = false;
+    for (clearAt = 0; clearAt < 12; clearAt++) {
+      lines = 0; PlayedWorldLoad();
+      bool all = sPlayed.ContainsKey(5) && sPlayed.ContainsKey(6);
+      if (Gate() && !all) return 1;
+      if (Gate()) ran = true; else stood = true;
+    }
+    return ran && stood ? 0 : 2;
+  }
+}`, plw, [['whole-after-asks', ((s) => { const w = 'sPlayedKnown = sPlayedStoreReady && DiagLine("played: whole") && DiagSend(6, 0);'; return swap(swap(s, w, ''), 'if (sPlayedListener != null)', w + ' if (sPlayedListener != null)'); })(plw)]]);
 
 // ---- the outbound boarding check: a lost urn cancels with one notice of ours, a healthy one goes, no parked urn = no hold ----
 const th = fix('CloudedTravelHold.cs');
@@ -622,7 +667,7 @@ static class T {
   static Dictionary<string, int> sSgTold = new Dictionary<string, int>(); static int sSgSave = 1; static string sSgName = "a";
   static bool sSgNoRun; static Dictionary<string, bool> sSgNoCopy = new Dictionary<string, bool>(); static bool SgStrictNative() { return true; } static void SgDisarm() {} static void SgCopyLoaded(string k) {}
   static bool CbLive() { return true; } static string SgTripSave() { return "a.sims3"; } static void SgThrew(int a, string b, Exception x) {} static void SgNotice(string s) {} static string said = ""; static void SgSay(string s) { said += s; } static Dictionary<ulong, bool> sSgCopyTold = new Dictionary<ulong, bool>(); static void ShortcutLog(string s) {} static void DiagLine(string s) {} static int[] PatchCounters() { return new int[10000]; }
-  static string order = ""; static void BuDestroyAtWrite() { order += "D"; }
+  static string order = ""; static void BuDestroyAtWrite() { order += "D"; } static void SgUnsureCopy(bool travel) { }
   ${body}
   static string Write(bool travel, string kind, bool listed) { CloudedIc.Arm = 1; CloudedIc.Res = -1; sSgKeepShort.Clear(); if (listed) sSgKeepShort.Add(new SgEntry()); order = ""; SgKeepWrite(travel, kind, delegate { order += "W"; return 5; }); return order; }
   static bool Marked(bool travel, int arm, int res, uint w) { CloudedIc.Arm = arm; CloudedIc.Res = res; sBuKept.Clear(); sSgKeepUrn.Add(1); SgKeepWrite(travel, "x", delegate { return w; }); return sBuKept.ContainsKey(1); }
@@ -696,6 +741,7 @@ wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite(
     ...inOrder('SwInfoHookLive', method(s, 'static bool SwInfoHookLive('), ['return Readable(p, 5) && p[0] == 0xE8 && g_swInfoSite + 5 + *(const DWORD*)(p + 1) == (DWORD)(uintptr_t)SaveInfoHook;']),
     // op 19: the copy outside a save: our folder gives the user folder, none = failed; the name is used once
     ...inOrder('SwKeepNow', method(s, 'static int SwKeepNow('), [String.raw`const wchar_t* const end = wcsstr(root, L"\\ts3native\\");`, 'if (!end) return -1;',
+      'FlushWait(); // [SaveFlush]: its worker may still hold files of the save', 'SlimWait();',
       // a copy never moves the source; a rename takes one checked name, only under the user's Saves folder
       String.raw`const int r = !move ? (PathFmt(nhd, L"%.*s\\now.nhd", u, root) ? SwKeepCopy(nhd, t, true) : -1)`,
       String.raw`: SwKeepNameOk(g_swKeepName) && PathFmt(nhd, L"%.*s\\Saves\\%s\\now.nhd", u, root, g_swKeepName) ? SwKeepCopy(nhd, t, false, true) : -1;`,
@@ -721,7 +767,7 @@ wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite(
       'ok = ok && !sizeBad && SwRename(part, dst);', 'const DWORD err = ok || sizeBad ? 0 : GetLastError();',
       'if (!ok && dir) RemoveTree(part);', 'else if (!ok) DeleteFileW(part);', 'if (sizeBad) Log(', '(size mismatch)', 'return ok ? 1 : -1;']),
     ...inOrder('SwLost', method(s, 'static int SwLost('), ['if (what == 3) return DeleteFileW(path) ? 1 : 0;', 'if (add) CreateDirectoryW(dir, NULL);',
-      'add ? FILE_APPEND_DATA : GENERIC_READ', 'DWORD done = 0; outN = 0;', "in[n] = L'\\n';"]),
+      'add ? FILE_APPEND_DATA : GENERIC_READ', 'DWORD done = 0; outN = 0;', "in[n] = L'\\n';", 'size.QuadPart < (1 << 22)']),
   ];
   const MARK = /^\s*\/\/ mutant: /, marks: string[] = [];
   const masked = sw.split('\n').map(l => MARK.test(l) ? `\u0000M${marks.push(l) - 1}\u0000` : l).join('\n');

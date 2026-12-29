@@ -405,6 +405,7 @@ static DWORD __fastcall LoadCopyHook(void* lsm, void*, const wchar_t* name, int 
 static void ClSavePost(DWORD result, const wchar_t* nhd);  // clouded.cpp: born manifest sidecar after a save that worked (result 0); nhd = the saved world file or NULL
 static bool ClSaveInfo(const wchar_t* nhd, bool travel);  // clouded.cpp: this save's born manifest, before the save writes; true = refuse the save
 static int RkSaveBackstop(bool travel);  // clouded-recskip-ops.inl
+static void RkCopied();
 static void ClSavePre();          // clouded.cpp: born lots hold their imposter-dirty byte for the save
 // The file whose mark the defer list gets (docs/370 sec. 233). A travel save only writes the working copy (docs/15 "Where a save goes",
 // step 7) and leaves the old save file: no mark, so its list never matches a load.
@@ -425,7 +426,7 @@ static const wchar_t* SwMarkFile(int travel, const wchar_t* nhd) { return ((trav
 // mutant: ["an empty path counts as a path", "return ((travel & 1) || !nhd || !nhd[0]) ? NULL : nhd;", "return ((travel & 1) || !nhd) ? NULL : nhd;"]
 // mutant: ["the path is read from the caller's struct", "SwMarkFile(g_swTravel, g_swNhd)", "SwMarkFile(g_swTravel, (const wchar_t*)((const u8*)desc + kInfoNhdPath))"]
 static wchar_t g_swNhd[MAX_PATH];
-// docs/2016: the file the last save wrote, for the mark of the household things list (clouded.cpp ClSavedMark empties it). A save that
+// docs/2016: the file the last save wrote, for the mark of the household things list (clouded.cpp ClSavedMark). A save that
 // runs, failed or was a travel save leaves none.
 // mutant: ["a failed save counts as written", "if (r == 0 && done) WCpy(g_swDone, done);", "if (done) WCpy(g_swDone, done);"]
 // mutant: ["the file of an earlier save stays", "g_swDone[0] = 0;  // none yet", ""]
@@ -611,6 +612,7 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = fal
 // mutant: ["a rename is looked for outside Saves", "L\"%.*s\\\\Saves\\\\%s\\\\now.nhd\"", "L\"%.*s\\\\%s\\\\now.nhd\""]
 // mutant: ["a copy now moves the save", "SwKeepCopy(nhd, t, true) : -1)", "SwKeepCopy(nhd, t, false, true) : -1)"]
 // mutant: ["a rename looks above the user folder", ": SwKeepNameOk(g_swKeepName) && PathFmt(", ": false && PathFmt("]
+// mutant: ["a copy now does not wait for the flush", "FlushWait();  // [SaveFlush]: its worker", ";  // "]
 // Op 25: the same, but the save is renamed to the copy's name (Save As over an existing name, docs/1071): no second copy on disk.
 // mutant: ["a replaced save is copied, not renamed", "if (move) {", "if (false) {"]
 // mutant: ["a rename takes an earlier copy for itself", "if (!move) if (SwSame", "if (SwSame"]
@@ -622,6 +624,8 @@ static int SwKeepNow(const wchar_t* root, bool move = false) {
     SYSTEMTIME t;
     GetSystemTime(&t);
     if (!end) return -1;
+    FlushWait();  // [SaveFlush]: its worker may still hold files of the save: a rename would fail
+    SlimWait();  // [SaveSlim]: the worker may still rewrite the save being copied; a save itself runs on this thread, never beside us
     // a rename is of <user>\Saves\<name> only, 2 when it is not there; a copy finds its source as a travel save does
     const int u = (int)(end - root);
     const int r = !move ? (PathFmt(nhd, L"%.*s\\now.nhd", u, root) ? SwKeepCopy(nhd, t, true) : -1)
@@ -631,13 +635,15 @@ static int SwKeepNow(const wchar_t* root, bool move = false) {
 }
 // Op 24: saves that did not happen, told in the next world (ts3native\save-lost.txt, UTF-16, one name per line). what: 0 = char x of a
 // name (a newline appends the line), 1 = load (its length, 0 none or unreadable), 2 = loaded char x, 3 = delete. Script thread only.
+// mutant: ["a long note is cut", "size.QuadPart < (1 << 22)", "size.QuadPart < 2048"]
 // mutant: ["a second lost name overwrites the first", "add ? FILE_APPEND_DATA : GENERIC_READ", "add ? GENERIC_WRITE : GENERIC_READ"]
 // mutant: ["the note's folder is not made", "if (add) CreateDirectoryW(dir, NULL);", ""]
 // mutant: ["delete leaves the note", "if (what == 3) return DeleteFileW(path) ? 1 : 0;", "if (what == 3) return 1;"]
 // mutant: ["a failed load keeps the earlier one", "    outN = 0;", ""]
 // mutant: ["names run together", "in[n] = L'\\n';", "in[n] = L' ';"]
 static int SwLost(const wchar_t* root, int what, int x) {
-    static wchar_t in[MAX_PATH + 1], out[1024];
+    static wchar_t in[MAX_PATH + 1];
+    static wchar_t* out = NULL;  // the whole loaded note, freed at the next load
     static int inN = 0, outN = 0;
     const wchar_t* const end = wcsstr(root, L"\\ts3native\\");
     wchar_t dir[MAX_PATH], path[MAX_PATH];
@@ -652,9 +658,14 @@ static int SwLost(const wchar_t* root, int what, int x) {
     const HANDLE f = CreateFileW(path, add ? FILE_APPEND_DATA : GENERIC_READ, FILE_SHARE_READ, NULL, add ? OPEN_ALWAYS : OPEN_EXISTING, 0, NULL);
     DWORD done = 0;
     outN = 0;
+    free(out), out = NULL;
     if (f == INVALID_HANDLE_VALUE) return 0;
     in[n] = L'\n';
-    const bool ok = add ? WriteFile(f, in, (n + 1) * 2, &done, NULL) != 0 : ReadFile(f, out, sizeof out, &done, NULL) != 0;
+    bool ok = false;
+    LARGE_INTEGER size;
+    if (add) ok = WriteFile(f, in, (n + 1) * 2, &done, NULL) != 0;
+    else if (GetFileSizeEx(f, &size) && size.QuadPart < (1 << 22) && (out = (wchar_t*)malloc((size_t)size.QuadPart + 2)) != NULL)
+        ok = ReadFile(f, out, (DWORD)size.QuadPart, &done, NULL) != 0;
     CloseHandle(f);
     if (add) return ok ? 1 : 0;
     return outN = ok ? (int)(done / 2) : 0;
@@ -755,6 +766,7 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
         GetSystemTime(&t);
         g_swKeepRes = r == 0 ? SwKeepCopy(g_swNhd, t, (travelSave & 0xFF) != 0) : 0;
         if (g_swKeepStrict == 2 && g_swKeepRes == 1) WCpy(g_swKeepOnly, g_swKeepDst);
+        if (rk && g_swKeepRes > 0) RkCopied();
         if (rk && g_swKeepRes == -1) Log("save keep: WARNING, records are missing and no full copy could be made");
         if (g_swKeepStrict && g_swKeepRes == -1) {
             g_swKeepRefused++;

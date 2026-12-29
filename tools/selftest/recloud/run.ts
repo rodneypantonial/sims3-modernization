@@ -22,6 +22,31 @@ const exe = join(out, 'recloud-test.exe');
 build(core, exe);
 execFileSync(exe, [], { stdio: 'inherit' });
 
+// a destroyed save task passes up through the re-cloud save wait and finish (the shipped loop, stubbed steps)
+const rcIn = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRecloud.cs'), 'utf8').replace(/\r\n/g, '\n');
+const loop = rcIn.match(/^ *static void RcSavePageInAll\([^]*?^ *static void RcSaveThrew\([^\n]*$/m);
+if (!loop) throw new Error('recloud: RcSavePageInAll not found');
+const loopCs = join(out, 'recloud-savein.cs'), loopExe = join(out, 'recloud-savein.exe');
+writeFileSync(loopCs, `using System; using System.Collections.Generic;
+namespace Sims3.SimIFace { public class ResetException : Exception {} }
+static class P {
+class RcLot {} class RcSaveIn { public ulong Id; }
+static Dictionary<ulong, RcLot> sRcLots = new Dictionary<ulong, RcLot>(); static int at, done;
+static void DiagLine(string s) {}
+static RcSaveIn RcSaveLoad(ulong id, RcLot r) { if (at == 1) throw new Sims3.SimIFace.ResetException(); return new RcSaveIn { Id = id }; }
+static void RcSaveWait(List<RcSaveIn> l) { if (at == 2) throw new Sims3.SimIFace.ResetException(); if (at == 4) throw new Exception(); }
+static void RcSaveFinish(RcSaveIn s) { if (at == 3) throw new Sims3.SimIFace.ResetException(); done++; }
+${loop[0]}
+static int Main() {
+    sRcLots[1] = new RcLot();
+    for (at = 1; at <= 3; at++) try { RcSavePageInAll(new List<ulong> { 1 }); Console.WriteLine("FAIL: reset swallowed at step " + at); return 1; } catch (Sims3.SimIFace.ResetException) {}
+    at = 4; done = 0; RcSavePageInAll(new List<ulong> { 1 }); if (done != 1) { Console.WriteLine("FAIL: a thrown wait stops the finish"); return 1; }
+    Console.WriteLine("PASS recloud save page-in: a reset passes up"); return 0;
+}
+}`);
+execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${loopExe}`, loopCs], { stdio: 'inherit' });
+execFileSync(loopExe, [], { stdio: 'inherit' });
+
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
   ['marker-purge: null values not skipped', 'if (l != null) n += l.RemoveAll(dropped);', 'n += l.RemoveAll(dropped);'],
@@ -59,6 +84,8 @@ const MUTATIONS: [string, string, string][] = [
   ['stamp: a new description passes', 'return Recheck(player, instantiated) ? "new description" : null;', 'return null;'],
   ['stamp: an NPC-first household path is pruned', 'depth < oldDepth || player && !oldPlayer', 'depth < oldDepth'],
   ['stamp: a shallower path is pruned', 'depth < oldDepth || player && !oldPlayer', 'player && !oldPlayer'],
+  ['refs-lost: cold excuses any field', 'return extremeCold && (', 'return extremeCold || ('],
+  ['refs-lost: cold not needed', 'return extremeCold && (', 'return ('],
   ['recloud-age ages an unset out clock', 'if (outT <= 0 || !(hours > 0)', 'if (!(hours > 0)'],
   ['recloud-age has no ceiling', ' || hours > kAgeMaxH || ticksPerHour', ' || ticksPerHour'],
   ['recloud-age can reach tick 0', 'return outT - back >= 1 ? outT - back : 1;', 'return outT - back >= 0 ? outT - back : 0;'],
@@ -293,7 +320,7 @@ console.log(`recloud mutations: ${MUTATIONS.length} of ${MUTATIONS.length} caugh
 // pre-fix text and must fail there)
 // docs/412: the save wiring lives in the barrier (CloudedSaveBarrier.cs); the checks see it with CloudedBorn.cs as one text
 const born = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedBorn.cs'), 'utf8').replace(/\r\n/g, '\n') + '\n' + readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSaveBarrier.cs'), 'utf8').replace(/\r\n/g, '\n') + '\n' + readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRecloudTrigger.cs'), 'utf8').replace(/\r\n/g, '\n');
-const rc = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRecloud.cs'), 'utf8');
+const rcSrc = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRecloud.cs'), 'utf8');
 // each part after the one before it (wiring checks of call order)
 const inOrder = (s: string, parts: string[]): boolean => { let at = 0; for (const p of parts) { const i = s.indexOf(p, at); if (i < 0) return false; at = i + p.length; } return true; };
 const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string) => [string, string]][] = [
@@ -405,8 +432,8 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
 ];
 let wbad = 0;
 for (const [name, ok, mutate] of WIRING) {
-  if (!ok(born, rc)) { console.log(`FAIL wiring: ${name}`); wbad++; continue; }
-  const [mb, mr] = mutate(born, rc);
+  if (!ok(born, rcSrc)) { console.log(`FAIL wiring: ${name}`); wbad++; continue; }
+  const [mb, mr] = mutate(born, rcSrc);
   if (ok(mb, mr)) { console.log(`FAIL wiring mutation not caught: ${name}`); wbad++; }
 }
 if (wbad) process.exit(1);

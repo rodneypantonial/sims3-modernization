@@ -5,6 +5,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -14,15 +15,13 @@ mkdirSync(out, { recursive: true });
 function run(src: string, tag: string): boolean {
   const f = join(out, `savebarrier${tag}.cs`), exe = join(out, `savebarrier-test${tag}.exe`);
   writeFileSync(f, src);
-  try {
-    execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/define:SAVEBARRIER_TEST', `/out:${exe}`,
-      join(import.meta.dirname, 'SaveBarrierTest.cs'), f], { stdio: tag ? 'ignore' : 'inherit' });
-    execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit', timeout: 20000 });
-    return true;
-  } catch { return false; }
+  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/define:SAVEBARRIER_TEST', `/out:${exe}`,
+    join(import.meta.dirname, 'SaveBarrierTest.cs'), f], { stdio: tag ? 'ignore' : 'inherit' });
+  return testPasses(exe, tag, 20000);
 }
 
-const sb = readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8').replace(/\r\n/g, '\n');   // CRLF checkouts (core.autocrlf): the mutation anchors are LF
+// LF for the anchors (core.autocrlf checkouts); no `// mutant:` lines, else a mutant hits the marker
+const sb = readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8').replace(/\r\n/g, '\n').replace(/^ *\/\/ mutant:.*\n/gm, '');
 if (!run(sb, '')) process.exit(1);
 
 // saves at once: SbRun .. SbRunOnce cut out of the source, with the pure rules of the same file, the real per-save accessors and CarryOn
@@ -48,18 +47,15 @@ function overlap(src: string, tag: string, acc = real, rules = core): boolean {
   writeFileSync(f, `using System;\nusing System.Collections.Generic;\nnamespace Ts3Fixes {\npublic static partial class Fixes {\n${acc}\n${src.slice(from, to)}}\n}\n`);
   writeFileSync(g, src);
   writeFileSync(c, rules);
-  try {
-    execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/define:SAVEBARRIER_TEST', '/nowarn:0649,0414,0169', `/out:${exe}`,
+  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/define:SAVEBARRIER_TEST', '/nowarn:0649,0414,0169', `/out:${exe}`,
       join(import.meta.dirname, 'SaveOverlapTest.cs'), f, g, c, join(SRC, 'CloudedCarryCore.cs'), join(SRC, 'CloudedCore.cs'), join(SRC, 'UnloadDesimCore.cs'), join(SRC, 'CloudedSpawnGateCore.cs'), join(SRC, 'RecloudCore.cs'), join(SRC, 'CloudedIdentityCore.cs')], { stdio: tag ? 'ignore' : 'inherit' });
-    execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit', timeout: 60000 });
-    return true;
-  } catch { return false; }
+  return testPasses(exe, tag, 60000);
 }
 if (!overlap(sb, '')) process.exit(1);
 // past the ceiling a save whose newer save stopped is still written once more, and only once
-const ceil = sb.replace('kSbOverMs = 600000', 'kSbOverMs = 0');
-if (ceil === sb || !overlap(ceil, '-ceil')) { console.log('FAIL no write after the ceiling'); process.exit(1); }
-if (overlap(ceil.replace('int extra = 1;', 'int extra = 0;'), '-ceil0')) { console.log('FAIL mutant survived: no write after the ceiling'); process.exit(1); }
+const ceil = once(sb, 'kSbOverMs = 600000', 'kSbOverMs = 0');
+if (!overlap(ceil, '-ceil')) { console.log('FAIL no write after the ceiling'); process.exit(1); }
+if (!isKilled('no write after the ceiling', () => overlap(once(ceil, 'int extra = 1;', 'int extra = 0;'), '-ceil0'))) process.exit(1);
 
 const rd = (f: string) => readFileSync(join(SRC, f), 'utf8');
 const born = rd('CloudedBorn.cs'), rc = rd('CloudedRecloud.cs'), sa = rd('CloudedSaveAll.cs'), csl = rd('CloudedSaveLoad.cs'),
@@ -134,10 +130,7 @@ const mutants: [string, string, string][] = [
   ['policy: born pages in in manifest mode', '(complete && (born || reclouded))', '(born || (complete && reclouded))'],
 ];
 let killed = 0;
-for (const [name, from, to] of mutants) {
-  if (!sb.includes(from)) { console.log('FAIL mutation anchor missing: ' + name); process.exit(1); }
-  if (run(sb.replace(from, to), '-mut')) console.log('FAIL mutant survived: ' + name); else killed++;
-}
+for (const [name, from, to] of mutants) if (isKilled(name, () => run(once(sb, from, to), '-mut'))) killed++;
 console.log(`savebarrier mutations killed ${killed}/${mutants.length}`);
 // each overlap fix taken out, one at a time: [name, which text, from, to]
 const plain = (n: string): [string, string, string, string] => {
@@ -155,7 +148,7 @@ const over: [string, string, string, string][] = [
   ['TargetGone is one static for all saves', 'core', 'public static bool TargetGone { get { return SaveRun.Cur.TargetGone; } set { SaveRun.Cur.TargetGone = value; } }', 'public static bool TargetGone;'],
   ['MoveCancels is one static for all saves', 'core', 'public static bool MoveCancels { get { return SaveRun.Cur.MoveCancels; } set { SaveRun.Cur.MoveCancels = value; } }', 'public static bool MoveCancels;'],
   ['a yield hands nothing back', 'core', 'sParked.Remove(slot); Cur = r;', 'sParked.Remove(slot);'],
-  ['a save makes no SaveRun of its own', 'sb', 'SaveRun.Cur = new SaveRun();', ''],
+  ['a save makes no SaveRun of its own', 'sb', 'SaveRun run = SaveRun.Cur = new SaveRun();', 'SaveRun run = SaveRun.Cur;'],
   ['a finished save drops the others\' carry marks', 'sb', 'if (!SaveGate.Shared()) CarryReset();', 'CarryReset();'],
   ['a save beside another carries', 'acc', ' && !SaveGate.Shared()', ''],
   ['an unreadable save list reads as no file', 'acc', 'catch (Exception) { return true; }', 'catch (Exception) { return false; }'],
@@ -175,10 +168,7 @@ const over: [string, string, string, string][] = [
 ];
 let okOver = 0;
 for (const [name, where, from, to] of over) {
-  const t = { sb, acc: real, core }[where as 'sb' | 'acc' | 'core'];
-  if (!t.includes(from)) { console.log('FAIL mutation anchor missing: ' + name); process.exit(1); }
-  const u = { sb, acc: real, core, [where]: t.replace(from, to) };
-  if (overlap(u.sb, '-mut', u.acc, u.core)) console.log('FAIL mutant survived: ' + name); else okOver++;
+  if (isKilled(name, () => { const u = { sb, acc: real, core }; u[where as 'sb' | 'acc' | 'core'] = once(u[where as 'sb' | 'acc' | 'core'], from, to); return overlap(u.sb, '-mut', u.acc, u.core); })) okOver++;
 }
 console.log(`save overlap mutations killed ${okOver}/${over.length}`);
 const compaction = readFileSync(join(SRC, 'Compaction.cs'), 'utf8');
@@ -212,7 +202,7 @@ const sites: [string, string, RegExp][] = [
   ['travel and move wait for the owner', sbAll, /if \(SbBusy\(\) \|\| SbLent\(\)\)\s*\{\s*if \(mustWrite\) SbWait/],
   ['reset gives the name back', sbAll, /static void SbReset\(\) \{ SbRestore\(\); sSbGone\.Clear\(\);/],
   ['a late Save As keeps the file it would delete', sepAll, /SbWait\("save as"[^\n]*\n\s*if \(SbLate\(\)\) \{ SbTellLate\(\); return true; \}/],
-  ['a late owner is refused at the write', sbAll, /if \(SbLate\(\)\) return 11;[^\n]*\n\s*return write\(\);/],
+  ['a late owner is refused at the write', sbAll, /if \(SbLate\(\)\) \{ SbTellLate\(kSbNotMade\); return 11; \}[^\n]*\n\s*return write\(\);/],
   ['options save puts no name back once late', dsAll, /finally\s*\{\s*SbBack\(Sims3\.UI\.Responder\.Instance\.OptionsModel, back\);/],
 ];
 const badSites = sites.filter(([, text, re]) => !re.test(text));
@@ -238,7 +228,8 @@ static class Simulator {
   public static ulong Dead;
   public static bool CheckYieldingContext(bool b) { return false; }
   public static Action OnSleep;   // a sleep lets the running save end; after the run the row's own state is back
-  public static void Sleep(uint n) { Fixes.busy = false; if (OnSleep != null) { Action a = OnSleep; OnSleep = null; a(); } }
+  static int sSleeps;   // a wait that never ends is a failed row, not a hung exe
+  public static void Sleep(uint n) { if (++sSleeps > 100000) throw new InvalidOperationException("waits forever"); Fixes.busy = false; if (OnSleep != null) { Action a = OnSleep; OnSleep = null; a(); } }
   public static void Run() { bool b = Fixes.busy; for (int i = 0; i < Q.Count; i++) if (Q[i] != null) { try { Q[i].F(); } catch (ResetException) { } Q[i] = null; } Fixes.busy = b; }
 }
 namespace Sims3 { namespace Gameplay { namespace UI { public class OptionsModel { public string SaveName { get; set; } public OptionsModel() { SaveName = "old.sims3"; } } } } }
@@ -264,7 +255,7 @@ static class CloudedIc {   // native op 24, the file in memory
   public static int Carry(int op, uint lo, uint hi) {
     if (Bad) return -1;
     if (lo == 0) { In += (char)hi; if ((char)hi == '\\n') { File += In; In = ""; } return 1; }
-    if (lo == 1) return Math.Min(File.Length, 1024);   // as native: one 2048-byte read
+    if (lo == 1) return File.Length;   // as native: the whole file
     if (lo == 2) return File[(int)hi];
     File = ""; return 1;
   }
@@ -284,7 +275,9 @@ static partial class Fixes {
   static ulong sSbCancelledBy; static bool Owed() { return sSbList.Count > 0; }
   ${code.replace('static string sSbReal;', 'public static string sSbReal;')}
   ${owe}
-  static int Main() {
+  // exit 1 always says FAIL (most rows only set ok=false); a throw from the code under test is a failed row
+  static int Main() { try { if (TestRows() == 0) return 0; } catch (Exception x) { Console.WriteLine("FAIL threw " + x.Message); return 1; } Console.WriteLine("FAIL queued save"); return 1; }
+  static int TestRows() {
     var s = new DisposeSaveHook(); bool ok = true;
     Sims3.UI.Responder.Instance.OptionsModel = s;
     Action<string, string> row = delegate(string what, string want) {   // the files written, in order; a row that passes told nothing lost
@@ -415,11 +408,10 @@ static partial class Fixes {
     // a note that could not be shown is kept
     said.Clear(); noShow = true; CloudedIc.File = "Town.sims3\\n"; sSbNoteSeen = false; SbOweStep(); ok &= said.Count == 1 && CloudedIc.File == "Town.sims3\\n";
     noShow = false; sSbNoteSeen = false; SbOweStep(); ok &= said.Count == 2 && CloudedIc.File == "";
-    // a note longer than one native read: nothing unshown is deleted, no half name, the file is named
+    // a long note (review 1229: native loads the whole file): every name is told, then the file is dropped
     said.Clear(); CloudedIc.File = ""; for (int i = 0; i < 100; i++) CloudedIc.File += i + " Long town.sims3\\n";
-    string whole = CloudedIc.File; sSbNoteSeen = false; SbOweStep();
-    ok &= said.Count == 1 && CloudedIc.File == whole && said[0].Contains("save-lost.txt") && said[0].Contains("\\"0 Long town\\"")
-      && said[0].Split('"').Length - 1 == 2 * (whole.Substring(0, 1024).Split('\\n').Length - 1);   // whole lines only
+    sSbNoteSeen = false; SbOweStep();
+    ok &= said.Count == 1 && CloudedIc.File == "" && said[0].Contains("\\"0 Long town\\"") && said[0].Contains("\\"99 Long town\\"");
     live = true; CloudedIc.File = ""; said.Clear(); busy = false; off = false;
     // the worker has lent SaveName and is not at the gate yet
     ObjectGuid me = Simulator.CurrentTask, other = new ObjectGuid { Value = 8 };
@@ -460,6 +452,12 @@ static partial class Fixes {
     Simulator.OnSleep = delegate { busy = true; throw new InvalidOperationException(); };
     sy = true; u = false; back = SbLend(s, "asked.sims3", ref sy, ref u, out mine); need(!mine && back == null && s.SaveName == "temp.sims3", "in a task no name is written under a live owner"); SbGiveBack(s, back, mine);
     Simulator.OnSleep = null; SbRestore(); sKind = "save"; busy = false;
+    // a queued save: an owner that stamps the gate is waited out past 10 minutes, one that stops has its claim dropped 10 minutes later
+    Simulator.CurrentTask = other; bool mineQ = SbClaim(); SbSet(s, "temp.sims3"); Simulator.CurrentTask = me; busy = true; int q = 0; Action turn = null;
+    turn = delegate { Clock += 1000; busy = ++q < 900; if (q > 3000) throw new InvalidOperationException(); Simulator.OnSleep = turn; };
+    Simulator.OnSleep = turn; SbQueue("save", "asked.sims3"); Simulator.OnSleep = null;
+    need(q >= 1498 && q <= 1501 && !sSbHeld && s.SaveName != "temp.sims3", "queued save: ceiling after the last progress, turns=" + q);
+    sSbGone.Clear(); s.SaveName = "mine.sims3"; busy = false;
     // an owner that hangs for ever inside its write: the move save gets the name back after 10 minutes of real time
     Simulator.CurrentTask = other; bool syB = false, uB = false; string hung = SbLend(s, "temp.sims3", ref syB, ref uB, out mineB);
     Simulator.CurrentTask = me; sKind = "move"; int naps = 0; Action nap = null;
@@ -489,8 +487,8 @@ static partial class Fixes {
     return ok ? 0 : 1;
   }
 }`);
-  try { execFileSync(CSC, ['/nologo', `/out:${exe}`, f], { stdio: tag ? 'ignore' : 'inherit' }); execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit', timeout: 20000 }); return true; }
-  catch { return false; }
+  execFileSync(CSC, ['/nologo', `/out:${exe}`, f], { stdio: tag ? 'ignore' : 'inherit' });
+  return testPasses(exe, tag, 20000);
 }
 const stubs: [string, string][] = [['LeaveOrig', 'L'], ['QuitOrig', 'Q'], ['QuitNowOrig', 'N'], ['LauncherOrig', 'X'], ['ReloadOrig', 'R'], ['MovingOrig', 'M']];
 const counted = stubs.reduce((c, [n, l]) => c.replace(new RegExp(`(public static void ${n}\\([^)]*\\) \\{) \\}`), `$1 order += "${l}"; }`), later);
@@ -508,16 +506,16 @@ if (!oweOk) console.log('FAIL a trip during the wait: not written, owed, written
 const laterOk = laterRun(counted, '');
 if (!laterOk) console.log('FAIL queued save: a throw is told, a quit waits for it');
 let laterKilled = 0;
-const laterMut: [string, string][] = [['SbSet(m, want);\n', '\n'], ['SbBack(m, back); SbRelease(mine);', 'SbRelease(mine);'], ['!SbLate()', 'true'], ['SbRelease(mine); }\n\n', '}\n\n'], ['mine = SbClaim();\n            if (!mine', 'mine = false;\n            if (!mine'], ['SbRestore(); return false;', 'return true;'], ['if (sSbReal == null) sSbReal = m.SaveName ?? ""; ', ''], ['m.SaveName = want ?? sSbReal ?? held;', ''], ['if (SbLate() || SbLent() || sSbHeld) return false;', 'if (false) return false;'], ['(!SbHold(GameStates.TransitionToLeaveInWorld)) ', ''], ['(!SbHold(GameStates.TransitionToGameStateQuit)) ', ''],
+const laterMut: [string, string][] = [['SbSet(m, want);\n', '\n'], ['SbBack(m, back); SbRelease(mine);', 'SbRelease(mine);'], ['back != null && !SbLate()', 'back != null'], ['SbRelease(mine); }\n\n', '}\n\n'], ['mine = SbClaim();\n            if (!mine', 'mine = false;\n            if (!mine'], ['SbRestore(); return false;', 'return true;'], ['if (sSbReal == null) sSbReal = m.SaveName ?? ""; ', ''], ['m.SaveName = want ?? sSbReal ?? held;', ''], ['if (SbLate() || SbLent() || sSbHeld) return false;', 'if (false) return false;'], ['(!SbHold(GameStates.TransitionToLeaveInWorld)) ', ''], ['(!SbHold(GameStates.TransitionToGameStateQuit)) ', ''],
   ['(!SbHold(GameStates.TransitionToGameStateQuitNoCheck)) ', ''], ['(!SbHold(InWorldState.ExplorerExitToLauncher)) ', ''],
   ['(!SbHold(GameStates.TransitionToLoadMovingSave)) ', ''],
   ['(!SbHold(delegate { GameStates.TransitionToGameStateReloadWorld(file, meta, state, flag); })) ', ''], ['ok = SbRetry(r);', '{ }'], ['sSbThen = null;   // EA stays', ''],
   ['if (then != null) then();', ''], ['sSbTask = ObjectGuid.InvalidObjectGuid;   // the quit', '// the quit'], ['SgNotice(kSbLaterLost);\n', '\n'],
   ['saveAs) || sSbCancelledBy == Simulator.CurrentTask.Value;', 'saveAs);'], ['== Simulator.CurrentTask.Value;', '!= 0;'], ['sSbOwnLoad || ', ''], ['finally { if (name != null && !SbLate()) m.SaveName = now; ', 'finally { '], ['sSbCancelledBy = 0;\n', '\n'],
   ['!Instantiator.kCloudedSaveQueue || ', ''], ['&& unchecked(now - sSbHeldAt) < kSbHeldMs', ''], ['SbPending() && ', ''], ['SgNotice(kSbQuitHeld); ', ''], ['SbNoteWrite(r.Name);', '']];
-for (const [from, to] of [['SbSet(m, name);', ''], ['m.SaveGame(true,', 'm.SaveGame(false,'], ['forceSaveAs ? null : ', ''], ['null, saveAs)', 'null, false)'], ['&& !SbLent() ||', '||'],
-  ['sSbList.RemoveAll(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));', ''], ['StringComparison.OrdinalIgnoreCase', 'StringComparison.Ordinal'], ['!x.Owed || !SbSaveOff()', '!SbSaveOff()'], ['!x.Owed || !SbSaveOff() &&', '!x.Owed ||'],
-  ['while (SbBusy() || SbLent()) Simulator.Sleep(0);', ''], ['if (sSbNow != r) return;\n', '\n'], ['if (sSbNow != r) return;   //', '//'], ['if (!sSbList.Contains(r)) continue;', ''], ['&& sSbList.Contains(r)) ok', ') ok'],
+for (const [from, to] of [['SbSet(m, name);', ';'], ['m.SaveGame(true,', 'm.SaveGame(false,'], ['forceSaveAs ? null : ', ''], ['null, saveAs)', 'null, false)'], ['&& !SbLent() ||', '||'],
+  ['sSbList.RemoveAll(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));', ''], ['r.Name, name, StringComparison.OrdinalIgnoreCase', 'r.Name, name, StringComparison.Ordinal'], ['!x.Owed || !SbSaveOff()', '!SbSaveOff()'], ['!x.Owed || !SbSaveOff() &&', '!x.Owed ||'],
+  ['while ((SbBusy() || SbLent()) && !SbTurn("save", ref last, ref waited, ref by)) Simulator.Sleep(0);', ''], ['if (sSbNow != r) return;\n', '\n'], ['if (sSbNow != r) return;   //', '//'], ['if (!sSbList.Contains(r)) continue;', ''], ['&& sSbList.Contains(r)) ok', ') ok'],
   ['if (!sSbList.Remove(r) || ok) continue;', 'sSbList.Remove(r); if (ok) continue;'], ['bool mine = SbClaim();   // SbWork', 'bool mine = false;   // SbWork'], ['if (name != null && !SbLate()) m.SaveName = now; SbRelease(mine);', 'if (name != null && !SbLate()) m.SaveName = now;'], ['sSbNow ?? (', '(false ? null : '],
   ['sSbList.Remove(r);\n', '\n'], ['&& !sSbOwnLoad && !SbPending())', '&& !sSbOwnLoad)'], ['SgNotice(kSbLaterLost); SbDropAll();', 'SgNotice(kSbLaterLost);']]) laterMut.push([from, to]);
 laterMut.push(['sSbTask = Simulator.AddObject', 'Simulator.AddObject']);
@@ -525,17 +523,13 @@ laterMut.push(['Simulator.CurrentTask.Value == 0 && SbLent()', 'SbLent()'], ['||
 laterMut.push(['SbRestore(); sSbBroken++;', 'sSbBroken++;'], ['SbLate() || SbLent()', 'SbLent()'], ['sSbGone.Remove(Simulator.CurrentTask.Value); ', ''], ['sSbGone.Add(sSbBy.Value); ', '']);
 for (const [from, to] of laterMut) {
   const at = from.startsWith('(!') ? 'if ' + from : from;
-  if (!counted.includes(at)) console.log('FAIL mutant anchor missing: ' + from);
-  else if (laterRun(counted.replace(at, to), '-mut')) console.log('FAIL mutant survived: ' + from); else laterKilled++;
+  if (isKilled(from, () => laterRun(once(counted, at, to), '-mut'))) laterKilled++;
 }
-const oweMut: [string, string][] = [[' || SbLate()) return false;', ') return false;'], ['Math.Min(unchecked(now - last), 1000)', 'unchecked(now - last)'], ['SbBusy() || SbLent()', 'SbBusy()'], ['&& !SbLent()', ''], ['if (!SbNoteWrite(want)) sSbLost = true;', ''], ['&& !cut', ''], ['if (cut) read =', 'if (false) read ='], ['if (name == null) { sSbLost = true; return; }', ''], ['(SbLent() ? sSbReal : null) ?? Sims3', 'Sims3'], ['if (!useSaveName)', 'if (false)'],
+const oweMut: [string, string][] = [['return SbHung(kind, waited);', 'return false;'], ['if (SbBusy()) waited = 0;', ''], [' || SbLate()) return false;', ') return false;'], ['Math.Min(unchecked(now - last), 1000)', 'unchecked(now - last)'], ['SbBusy() || SbLent()', 'SbBusy()'], ['&& !SbLent()', ''], ['if (!SbNoteWrite(want)) sSbLost = true;', ''], ['if (name == null) { sSbLost = true; return; }', ''], ['(SbLent() ? sSbReal : null) ?? Sims3', 'Sims3'], ['if (!useSaveName)', 'if (false)'],
   ['if (!SbSaveOff()) return ea(); SbOwe', 'return ea(); SbOwe'], ['|| SbSaveOff()) return;', ') return;'], ['foreach (SbReq r in sSbList) r.Owed = false;', ''], ['if (SbPending()) return;', ''], ['if (sSbList.RemoveAll(r => r.Name == null) > 0) SgNotice(kSbLaterLost);', ''], ['if (read.EndsWith("\\n"))', 'if (false)'],
   ['forceSaveAs ? null : SbTarget', 'SbTarget'],
-  ['SbOwe(kind, want);', ''], ['|| SbLent())', '|| !SbBusy() && SbLent())'], ['if (!SbNoteWrite(r.Name)) sSbLost = true;', ''], ['sSbNoteSeen = true;   // ours', ''], ['CloudedIc.Carry(kSbNoteOp, 3, 0);   // not shown', ';   // not shown'], ['if (shown && !cut)', 'if (!cut)'],
+  ['SbOwe(kind, want);', ''], ['|| SbLent())', '|| !SbBusy() && SbLent())'], ['if (!SbNoteWrite(r.Name)) sSbLost = true;', ''], ['sSbNoteSeen = true;   // ours', ''], ['CloudedIc.Carry(kSbNoteOp, 3, 0);   // not shown', ';   // not shown'], ['if (shown)\n', 'if (true)\n'],
   ['told += (told.Length == 0 ? "" : ", ") + one;', 'told = "a game";'], ['SbNoteShow();   /* once per world */', ''], ['if (SgSaveRefused((Sims3.Gameplay.UI.OptionsModel)(object)Sims3.UI.Responder.Instance.OptionsModel)) return;', '']];
-for (const [from, to] of oweMut) {
-  if (!owed.includes(from)) console.log('FAIL mutant anchor missing: ' + from);
-  else if (laterRun(counted, '-mut', owed.replace(from, to))) console.log('FAIL mutant survived: ' + from); else laterKilled++;
-}
+for (const [from, to] of oweMut) if (isKilled(from, () => laterRun(counted, '-mut', once(owed, from, to)))) laterKilled++;
 console.log(`queued save: ${laterOk ? 'ok' : 'FAIL'}, mutations killed ${laterKilled}/${laterMut.length + oweMut.length}`);
 process.exit(killed === mutants.length && okOver === over.length && laterOk && laterKilled === laterMut.length + oweMut.length && cpOk && oweOk ? 0 : 1);

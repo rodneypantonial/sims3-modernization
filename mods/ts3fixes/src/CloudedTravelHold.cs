@@ -108,6 +108,7 @@ namespace Ts3Fixes
             int token = SaveGate.Enter(System.Environment.TickCount), carried;
             sCarryRedo = true;   // nothing carried, and the whole hold is one save for "asked before"
             try { return SbRunOnce(false, CloudedSaveGuardCore.kHold, delegate { return kThDry; }, out carried) == kThDry; }   // any other result: the write was not reached
+            catch (Sims3.SimIFace.ResetException) { throw; }
             catch (Exception x) { ThLog("attempt threw " + x.GetType().Name + ": " + x.Message); return false; }   // a try without progress
             finally { sCarryRedo = false; SaveGate.Leave(token); }
         }
@@ -159,9 +160,14 @@ namespace Ts3Fixes
             catch (Exception x) { ThLog("STUCK " + why + " threw " + x.GetType().Name + ": " + x.Message); return true; }
         }
 
+        // the hold's own task was reset: its waiter goes on as from a stuck hold (no urn without its data; the trip's own save pages in,
+        // with a fresh quiet window: the stale progress state would give it 0-1 passes)
+        static void ThCut() { sThOk = true; if (CloudedCore.TripWait) CloudedCore.TripStart(); BuUnmark(); ThLog("STUCK: the hold task was reset, goes anyway"); ThLotNotice(); SgTripLoss(); }
+
         static void ThTask()
         {
             try { sThOk = ThTry("travel"); }
+            catch (Sims3.SimIFace.ResetException) { ThCut(); throw; }
             finally { sThBusy = false; }
         }
 
@@ -561,7 +567,7 @@ namespace Ts3Fixes
                     bool work, was = sThOut;   // asked again while a hold sleeps: that hold keeps checking its urns
                     sThOut = true;
                     try { work = ThWork(); } finally { sThOut = was; }
-                    if (work)
+                    if (work || Simulator.GetTask(sThHome) != null)   // a trip home already on its way: never a second one, lots out or not
                     {
                         if (Simulator.GetTask(sThHome) == null)
                         {

@@ -43,8 +43,9 @@ namespace Ts3Fixes
         public const string kSaveWaiting = "Waiting for the save to finish.";
         public static string SaveStuck(string name)
         {
-            return "The save did not finish, so the switch to the family of " + name + " was not made. Try again after the save.";
+            return "The save did not finish. The switch to the family of " + name + " goes on; save again when you can.";
         }
+        public static string AskFailed(string name) { return name + " could not be loaded and the question could not be shown, so the switch goes on. The house may be empty until it loads."; }
         public static string EdgePlaced(string name) { return "The family of " + name + " could not be placed at the house, so one of them was placed elsewhere."; }
 
         // Family switch onto a home that did not load (docs/handoff/family-switch-1227.md): ask only when the lot is still out.
@@ -60,7 +61,7 @@ namespace Ts3Fixes
         }
         public static string Failed(string name)
         {
-            return "Something went wrong while bringing in the family of " + name + ", so the switch was not made. Try again.";
+            return "Something went wrong while bringing in the family of " + name + ". The switch goes on; check the family and the house.";
         }
         public static string SwitchLine(ulong lot, bool picker, int after)
         {
@@ -72,8 +73,16 @@ namespace Ts3Fixes
         // Yes with the lot still out: rebuild as if it were in
         public static bool HomeOut(bool inIndex, bool asIfIn) { return inIndex && !asIfIn; }
         // EA needs one active Sim whether or not the lot is in: only a member who can be it counts
-        public static bool BodyOk(bool hasSim) { return hasSim; }
-        // who is put down first: teen or older human, child, then whatever else can be the active Sim; -1 (baby) never [inferred]
+        public static bool EaCanBe(bool hasSim, bool neverSelectable) { return hasSim && !neverSelectable; }
+        // first pass: who is free (eligible, no baby). Last resort: anyone alive, away or in a role too.
+        public static bool MayPlace(bool lastResort, bool hasSim, bool neverSelectable, bool gone, bool eligible, int rank)
+        {
+            return !hasSim && !neverSelectable && !gone && (lastResort || (eligible && rank >= 0));
+        }
+        public static string LastResortPlaced(string name) { return "Nobody in the family of " + name + " was free to take over, so one of them was brought back. Check on that Sim."; }
+        // a throw of ours before EA's step goes on, unless the player said No or the world is quitting
+        public static bool GoAfterThrow(bool saidNo, int after) { return !saidNo && after == kGo; }
+        // who is put down first: teen or older human, child, then whatever else can be the active Sim; -1 (baby) last resort only [inferred]
         public static int Rank(bool baby, bool human, bool teenUp, bool child) { return baby ? -1 : human && teenUp ? 0 : human && child ? 1 : 2; }
         public static string NoBody(string name)
         {

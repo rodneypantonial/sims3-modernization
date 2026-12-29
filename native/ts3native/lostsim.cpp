@@ -80,7 +80,7 @@ static bool LsWrite(const wchar_t* base, const char* key, u64 mark) {
     HANDLE h = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
     if (h == INVALID_HANDLE_VALUE) return false;
     DWORD w = 0;
-    const BOOL ok = WriteFile(h, buf, (DWORD)n, &w, NULL) && w == (DWORD)n;
+    const BOOL ok = WriteFile(h, buf, (DWORD)n, &w, NULL) && w == (DWORD)n && FlushFileBuffers(h);
     CloseHandle(h);
     if (!ok || !MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING)) { DeleteFileW(tmp); return false; }
     LsPrune(base, key);

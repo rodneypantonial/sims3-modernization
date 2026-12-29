@@ -11,22 +11,55 @@ static class ResortStaffTest
     {
         const ulong lotA = 1, lotB = 2, lotC = 3;
         ResortStaffCore c = new ResortStaffCore();
+        Predicate<ulong> none = v => false;
         Eq("nothing out: a missing object's record goes", c.KeepOnPass(false, false), false);
+        Eq("nothing out: a sale deletes", c.KeepOnDispose(10), false);
         c.Out(lotA, new List<ulong> { 10, 11 });
-        Eq("cloud-out keeps", c.KeepOnDispose(lotA, 10), true);
-        Eq("sale on a loaded lot while A is out", c.KeepOnDispose(0, 20), false);
-        Eq("object of another lot destroyed inside A's drop", c.KeepOnDispose(lotA, 20), false);
-        Eq("drop of an unnoted lot", c.KeepOnDispose(lotB, 10), false);
-        Eq("pass while A is out keeps", c.KeepOnPass(false, false), true);
+        Eq("Dispose inside the Destroy call keeps", c.KeepOnDispose(10), true);
+        Eq("sale on a loaded lot while A is out", c.KeepOnDispose(20), false);
+        c.Out(lotB, new List<ulong> { 30 });
+        Eq("Dispose late, after another lot's drop", c.KeepOnDispose(11), true);
+        Eq("pass while out keeps", c.KeepOnPass(false, false), true);
         Eq("pass on a found object without a post deletes", c.KeepOnPass(true, true), false);
-        c.Out(lotC, null);   // left out at world load, ids unknown
-        Eq("unknown ids: dispose deletes", c.KeepOnDispose(lotC, 10), false);
-        Eq("page-in of A gives its ids", c.In(lotA).Count, 2);
-        Eq("only once", c.In(lotA).Count, 0);
-        Eq("after A is in, C still protects", c.KeepOnPass(false, false), true);
-        Eq("unknown ids: nothing to check", c.In(lotC).Count, 0);
+        c.StillLive(lotB, new List<ulong> { 30 });
+        Eq("cancelled drop: a survivor's sale deletes", c.KeepOnDispose(30), false);
+        Eq("cancelled drop: other lots untouched", c.KeepOnDispose(10), true);
+        Eq("short page-in names nothing to delete", c.In(lotA, false, v => v == 10).Count, 0);
+        Eq("short: the object that is there sells", c.KeepOnDispose(10), false);
+        Eq("short: the missing one is kept", c.KeepOnDispose(11), true);
+        c.In(lotB, true, none);
+        Eq("short: the pass keeps the missing", c.KeepOnPass(false, false), true);
+        c.Out(lotA, new List<ulong> { 10 });
+        Eq("re-cloud of a short lot keeps the missing id", c.KeepOnDispose(11), true);
+        Eq("repair: the whole page-in names the ids", c.In(lotA, true, none).Count, 2);
+        Eq("only once", c.In(lotA, true, none).Count, 0);
+        Eq("same lot out earlier: a sale deletes", c.KeepOnDispose(10), false);
         Eq("all in: a missing object's record goes", c.KeepOnPass(false, false), false);
+        c.Out(lotA, new List<ulong> { 10 });
+        c.In(lotA, false, v => true);
+        Eq("short with every post there forgets the lot", c.Count, 0);
+        c.Out(lotC, null);   // left out at world load, ids unknown
+        Eq("unknown ids: dispose deletes", c.KeepOnDispose(10), false);
+        c.In(lotC, false, none);
+        Eq("unknown ids: forgotten even when short", c.Count, 0);
         Eq("the native list alone protects", c.KeepOnPass(false, true), true);
+        // several lots, a drop that broke off, ids not known, the caller's own list
+        c.Clear(); List<ulong> mine = new List<ulong> { 12 };
+        c.Out(lotA, new List<ulong> { 10, 11 }); c.Out(lotB, new List<ulong> { 30, 31 });
+        Eq("a later lot's id is found too", c.KeepOnDispose(31), true);
+        c.StillLive(lotB, new List<ulong> { 30 });
+        Eq("broken drop: what is gone stays noted", c.KeepOnDispose(31), true);
+        c.StillLive(lotC, new List<ulong> { 40 });
+        Eq("broken drop of a lot not noted notes nothing", c.Count == 2 && !c.KeepOnDispose(40), true);
+        c.Out(lotC, null); c.StillLive(lotC, new List<ulong> { 40 });
+        Eq("broken drop, unknown ids: nothing kept", c.KeepOnDispose(40), false);
+        c.Out(lotC, new List<ulong> { 41 });
+        Eq("ids known after unknown ones", c.KeepOnDispose(41), true);
+        c.In(lotA, false, v => v == 10); c.Out(lotA, mine);
+        Eq("re-cloud leaves the caller's list alone", mine.Count, 1);
+        c.Out(lotC, null);
+        c.Clear(); c.Out(lotC, null);
+        Eq("unknown ids, whole page-in: an empty list", c.In(lotC, true, none).Count, 0);
         c.Out(lotB, new List<ulong> { 1 }); c.Clear();
         Eq("quit clears", c.Count, 0);
 

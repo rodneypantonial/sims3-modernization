@@ -104,7 +104,7 @@ static DWORD WINAPI P5bWorker(LPVOID) {
         InterlockedExchange(&j.state, J_RUNNING);
         void* lock = g_p5bW + 0x918;
         for (;;) {  // ServeAsync: no start while a guarded sim call is open (Dekker on g_rgOffSimOpen), then the job's hold
-            while (g_rgOffSimOpen) Sleep(0);
+            WAIT_WHILE(g_rgOffSimOpen, 0);
             LockAcquireHook(lock, NULL, &kP5bInf);
             g_async.handle = j.handle;
             g_async.lock = lock;

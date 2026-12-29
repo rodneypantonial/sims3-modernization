@@ -319,7 +319,7 @@ namespace Ts3Agent
             UIBinInfo info = Sims3.UI.Responder.Instance.EditTownModel.FindLotBinInfo(h.LotHome.LotId);
             if (info == null || info.HouseholdId != h.HouseholdId) throw new McpException("the lot's bin info does not name " + name);
             type.GetField("mInfo", kAny).SetValue(panel, info);
-            Work click = (Work)Delegate.CreateDelegate(typeof(Work), panel, type.GetMethod("SwitchToClick", kAny));
+            Work click = (Work)Delegate.CreateDelegate(typeof(Work), panel, type.GetMethod("SwitchToClick", kAny));   // bind-ok: EditTownInfoPanel.SwitchToClick is non-virtual on a class (1.67 UI.dll metadata)
             sPickerTarget = name;
             RunAsync("et_switch", click);
             Dictionary<string, object> r = Util.Obj();

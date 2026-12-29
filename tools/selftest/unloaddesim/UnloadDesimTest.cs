@@ -19,8 +19,22 @@ static class UnloadDesimTest
         return f;
     }
 
+    class ResetException : Exception { }
     static int Main()
     {
+        // a destroyed save task goes through the household make passes, not counted as a lost Sim
+        for (int k = 0; k < 3; k++)
+        {
+            bool passed = false;
+            UnloadDesimCore.SaveAct die = delegate { throw new ResetException(); };
+            try
+            {
+                if (k == 0) UnloadDesimCore.HouseholdMake(new ulong[] { 1 }, delegate { return UnloadDesimCore.kHhMake; }, die);
+                else UnloadDesimCore.HouseholdFix(1, delegate { return UnloadDesimCore.kHhMake; }, k == 1 ? die : delegate { }, k == 2 ? die : delegate { }, delegate { return true; });
+            }
+            catch (ResetException) { passed = true; }
+            if (!passed) { Console.WriteLine("FAIL reset swallowed " + k); return 1; }
+        }
         // mark / live rules: the four NPC-home rules lift only with DesimClear = yes
         CloudedCore.LotFacts f = NpcHome();
         Eq(CloudedCore.kSimsOn, CloudedCore.Decide(f, true), "stub off: Sim on lot refuses");

@@ -10261,7 +10261,7 @@ Default 1: an EA crash fix with unchanged results. It holds no Sim state, so hou
 | I-1213-7 | That is why four lots of `ip-clouded-sweep-1208x3` came back with 1/22, 5/122, 5/102 and 1/14 objects: the drop end and the page-in were in the same script tick | the counts are in the log; the log has no tick number | no `recloud: FAIL page-in short` line in the sweeps of 0.36.354 | one such line with no dropped id pending | inferred |
 | I-1213-8 | Script ticks run while the game is paused and during a save (`0xD81840` calls `0xD80BC0` in every loop; `SaveGameSynchronous` itself sleeps), so the gate always opens | decompile | counter 9339 and the line `is not loaded: the game still holds the script` | 9339 > 0 in a normal run | verified static, effect not proven in the game |
 | I-1213-9 | A healthy re-cloud page-in is never called short | 92 page-ins in 40 older logs, 54 of them with a lower native count and an equal census | 9336 stays 0 in healthy jobs | a short line on a lot whose census is equal | inferred |
-| I-1213-10 | Born and save-load deferred lots can still load short; the loss is logged, not repaired, and a later save writes it | read in code (`CbFinish`, `SgJudge`) | `save-guard: lot=... lost=` lines in the normal queues | - | verified in code, how often is not known |
+| I-1213-10 | Born and save-load deferred lots can still load short; the loss is logged, not repaired, and a later save writes it (bugfix/unproven-lot-copy-1228: with rc -21 and no ids the lot is marked bad and a full copy is made first) | read in code (`CbFinish`, `SgJudge`) | `save-guard: lot=... lost=` lines in the normal queues | - | verified in code, how often is not known |
 
 ### Travel save and graves (2026-12-13, docs/370 sec. 230)
 - [verified, source + logs] A travel save is written with re-clouded lots whose check (`RcFinish`) has not run: 8 of 17 logged runs, `recloud save keep state=-1` then `save-flush travel frames=0 left=N`.
@@ -10911,3 +10911,8 @@ Nothing of the cancel has run in the game. Verified offline only: the cause in c
 
 - [inferred] far-recover-body-1226 (docs/386 §13): the far Sim's loss was our `recover-refused-return` making NRaas Overwatch destroy its new body (log order refused then bodies 0). Test: queue `far-recover-body-1226-ea`.
 - [inferred] far-recover-body-1226: allowing Overwatch for a Sim that has a body cannot make its RecoverMissingSims rebuild it. Test: same queue (bodies 1).
+- [inferred] recloud-walk-stale-1229 (docs/416 sec. 8d): re-clouds after a save cancel as "walk stale" mostly because household-scope Sims elsewhere start or end far routes. Test: queue `recloud-walk-stale-1229-ea`, off arm, `recloud: stale lot=... changed:` lines.
+
+## Sliced page-in dropped mid-session (2026-12-29)
+- [inferred] A sliced page-in dropped after `BeginLoadObjects` without `EndLoadObjects` is safe while play goes on: `mObjectGroupReader` / `sTaskStates` stay until the next begin overwrites them [verified decompiled ScriptCore `LoadSaveManager`], no post loads run, ctx / set / reader are destroyed by the teardown.
+- [inferred] A lot back in the world under the same id is the same lot; a replaced lot gets a new id.

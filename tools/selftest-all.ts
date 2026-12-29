@@ -289,6 +289,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/ageupabort/run.ts': CSC,
   'tools/selftest/cloudedcensus/run.ts': CSC,
   'tools/selftest/bornensure/run.ts': CSC,
+  'tools/selftest/bornreview/run.ts': CSC,
   'tools/selftest/belongings/run.ts': CSC,
   'tools/selftest/cloudedalarmcarry/run.ts': CSC,
   'tools/selftest/cloudedcarry/run.ts': CSC,
@@ -649,6 +650,7 @@ const NO_SELF_CHECK: Record<string, string> = {
 };
 
 const TIMEOUT_S: Record<string, number> = {
+  'tools/selftest/savebarrier/run.ts': 600, // csc per mutant: 8 + 36 + 86 mutants, 179 s alone (2026-12-29), over 60 s was not a hang
   'tools/selftest/saveaudit/run.ts': 240, // csc per case set: 80-100 s alone (2026-12-25)
   'tools/selftest/namedwarphold/run.ts': 300, // csc per mutant: 30 mutants (~1 min alone)
   'tools/selftest/cloudedcensusflags/run.ts': 420, // csc per core mutant: 117 mutants over 6 areas (~3-4 min alone, docs/393 gap 4)

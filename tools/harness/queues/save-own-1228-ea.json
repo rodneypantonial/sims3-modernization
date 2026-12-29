@@ -78,6 +78,7 @@
       "note": "[est 6 min] load SvOwnQ without our mods, the Sim goes to work",
       "asi": "none",
       "ourMods": false,
+      "pinReason": "reload without our mods: no native build runs, a native fix cannot apply",
       "save": "SvOwnQ-1228",
       "gameArgs": [
         "-disablestoryprogression"
@@ -116,6 +117,7 @@
       "note": "[est 6 min] load SvOwnR without our mods, Sim not stuck",
       "asi": "none",
       "ourMods": false,
+      "pinReason": "reload without our mods: no native build runs, a native fix cannot apply",
       "save": "SvOwnR-1228",
       "gameArgs": [
         "-disablestoryprogression"

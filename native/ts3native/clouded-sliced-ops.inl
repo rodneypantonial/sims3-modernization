@@ -13,6 +13,7 @@
 // Cancel (docs/384 §16): ClQuitImpl drops the page-in in flight (no post, no creates during teardown; the fiber is freed later).
 struct ClSlLoad {
     bool on, held, rcReady;
+    bool quit;  // a refused quit cancel: dropped before the next slice
     ClU64 id;
     ClPrep p;
     ClLayerState ls;
@@ -38,8 +39,8 @@ static void ClSlRefused(ClU64 id, const char* why) {
     if (ClSlLogOk(CL_SLL_REFUSED)) Log("sliced-pagein: refused why=%s lot=0x%016I64X (one-call page-in)", why, id);
 }
 // docs/384 §14.2: each object a served create makes gets Model hidden (Lot::SetActive between slices can add the objects made
-// so far to the scene); restored before the scene add at the end when the flags still read old | Model (a script that set
-// them meanwhile keeps its value). Footprint is not touched (NPCs route around the lot through HpClouded). Pure native
+// so far to the scene); restored before the scene add at the end when Model is still set (other bits a script set
+// meanwhile stay). Footprint is not touched (NPCs route around the lot through HpClouded). Pure native
 // [verified capstone 1.67]: World_ObjectGetHiddenFlags 0x78D400 (cdecl lo, hi), World_ObjectSetHiddenFlags 0x78D360 (cdecl lo,
 // hi, flags), both find the object by id and null-check its components.
 static const DWORD CL_HID_GET = TS3A(0x0078D400), CL_HID_SET = TS3A(0x0078D360), CL_HID_MODEL = 1;
@@ -65,8 +66,9 @@ static DWORD ClSlUnhideAll() {  // restored count
     DWORD n = 0;
     for (DWORD i = 0; i < g_clSlHidN; i++) {
         const ClSlHid& h = g_clSlHid[i];
-        if (g_clSlHidGet(h.lo, h.hi) != (h.old | CL_HID_MODEL)) continue;  // gone, or set since by a script: left as it is
-        g_clSlHidSet(h.lo, h.hi, h.old);
+        const DWORD now = g_clSlHidGet(h.lo, h.hi);
+        if (!(now & CL_HID_MODEL)) continue;  // gone, or unhidden since
+        g_clSlHidSet(h.lo, h.hi, now & ~CL_HID_MODEL);  // bits a script set meanwhile stay; its own Model hide is undone too: accepted, one bit cannot tell whose it is and a visible lot matters more
         InterlockedIncrement(&ts3native_counters.spUnhidden);
         n++;
     }
@@ -128,6 +130,26 @@ static void ClSlFrameNote() {
     L.frameT0 = 0;
     if (us > L.maxFrameUs) L.maxFrameUs = us;
 }
+static void (*g_clSlTeardown)(ClLayerState&) = ClLayerTeardown;  // of a drop; the selftest swaps it
+// drop without writing to the lot: it left the world tree between slices (Edit Town), or the quit cancel was refused
+// Mid-session: no EndRun (it binds to the lot). The teardown restores the context vtables and destroys ctx / set / reader;
+// ScriptCore's mObjectGroupReader / sTaskStates stay until the next BeginLoadObjects overwrites them, no post loads (docs/51).
+// The row stays (CL_PI_LOTGONE). A lot back under this id counts as the same lot; one that stays gone ends the row at the
+// next ask (-5), so its old page is never loaded into a later lot.
+static void ClSlDrop(const char* why) {
+    ClSlLoad& L = g_clSlL;
+    ClSlLeaveSlice();  // only when a slice holds lot+0xD0, entered while the lot was there
+    L.ls.locked = false;
+    g_clSlVtObj = 0;
+    ClSlEnd(true);
+    __try {
+        g_clSlTeardown(L.ls);
+    } __except (ClFault(GetExceptionInformation())) {
+    }
+    g_clSlHidN = 0, g_clInPageIn = 0;
+    L.on = false, L.rc = CL_PI_LOTGONE, L.rcReady = !L.quit;
+    Log("sliced-pagein: dropped lot=0x%016I64X why=%s (lot not touched)", L.id, why);
+}
 static void ClSlFinish(bool fault) {  // main fiber: the fiber ended (or faulted); post, teardown, end as the one-call page-in
     ClSlLoad& L = g_clSlL;
     const ClU64 id = L.id;
@@ -184,6 +206,8 @@ static bool ClSlSlice(DWORD budgetUs) {
     if (!L.on) return true;
     if (g_clSlc.inSlice || GetCurrentThreadId() != g_clSlc.tid || GetCurrentFiber() != g_clSlc.main) return false;
     const LONGLONG t = ClQpc();
+    if (L.quit) return ClSlDrop("quit pending"), true;
+    if (ClFindLot(L.id) != L.ls.lot) return ClSlDrop("lot left the world tree"), true;
     ClSlEnterSlice();
     bool done = false, fault = false;
     __try {
@@ -195,6 +219,7 @@ static bool ClSlSlice(DWORD budgetUs) {
     InterlockedIncrement(&ts3native_counters.spSlices);
     L.ticks += ClQpc() - t;
     if (g_clVerbose) Log("sliced-pagein: slice lot=0x%016I64X n=%lu us=%lu budget-us=%lu%s", L.id, g_clSlc.slices, ClUs(ClQpc() - t), budgetUs, done || fault ? " last" : "");
+    if (L.quit) return ClSlDrop("quit pending"), true;  // refused inside this slice
     if (!done && !fault) {
         ClSlLeaveSlice();
         ClSlFrameNote();
@@ -225,8 +250,10 @@ static bool ClSlCancel(const char* why) {
     if (!L.on) return false;
     if (g_clSlc.inSlice || ClSlOnFiber() || GetCurrentThreadId() != g_clSlc.tid) {
         Log("sliced-pagein: cancel refused lot=0x%016I64X why=%s (inside a slice or off the sim thread)", L.id, why);
+        L.quit = true;  // the only caller is world quit
         return false;
     }
+    if (ClFindLotWalk(L.id) != L.ls.lot) return L.quit = true, ClSlDrop(why), true;
     const DWORD slices = g_clSlc.slices;
     ClSlVtRemove();
     ClSlLeaveSlice();
@@ -325,6 +352,7 @@ static int ClSlFlushImpl() {
 // rest now; 1 = work left, <= 0 = done with PageIn's rc. Another lot while one is in flight (or its rc unread): -50 (busy).
 static int ClSliceImpl(ClU64 id, int budgetUs) {
     const ClSlLoad& L = g_clSlL;
+    if (L.on && L.quit) ClSlSlice(0);  // the old world's page-in goes first
     if ((L.on || L.rcReady) && L.id != id) return -50;
     if (L.on) return budgetUs < 0 ? ClSlFlushImpl() : ClSlStepImpl((DWORD)budgetUs);
     if (L.rcReady) return ClSlStepImpl(0);  // finished by a native flush (save, lot load): its rc, once

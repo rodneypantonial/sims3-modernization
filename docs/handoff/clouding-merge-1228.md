@@ -397,3 +397,63 @@ All `ClearArea` callers [verified, read]:
 Checks: as listed above (build, then `recloudtrigger` has 2 new shape rows and 3 new mutants). Add to the game job: a stone lot and
 a docked NPC houseboat, each with (a), (b), (c); expect `stonercl:` / `live feed port=` answers ending `(stays)`, no fade line,
 boat still docked and both unit lots in. Control arm as above.
+
+## Part 22 (2026-12-28): first compile and first tests of the release head (not pushed)
+- Commits: 553ae4618 (ts3native 0.36.379-clrel1228), b715281a5 (cherry-pick 17601684e), 856b203a5 (cherry-pick 3b1bf73db),
+  8b4e7dfab (recloud test compile clash and off-by-one depth check), d6971cf89 (householdexempt pins).
+- PASS: ts3native + selftest.exe (`native/ts3native/out-r379`, full selftest), `--clouded`; ts3fixes 1.67 (`build/steam167`,
+  sha256 0d56852a6165e037) and EA 1.69 (`build/ea169`, bb9377184a5d3023); selftests saveaudit, saveguard, recloudtrigger,
+  unloaddesim, namedwarphold, resortstaff, keepkinds, desimrefs, cloudedindex, cloudedini, rhcloud, resortworkermotive,
+  householdexempt (mutations 136/136).
+- recloud: full run rc 0 (383 checks, mutations none survived, 6 min).
+- Not run: refs-resolve (`tools/static/refs-resolve-check.ts`, both versions), selftest-all, mutants of the other suites, gate,
+  push, builds.json rows, game run. 17601684e's lane: its recloud test had the same depth-1 assert, fix it there too.
+- Next agent: refs-resolve both, builds.json rows `<kind>.clouding-release-1228`, selftest-all --full (merger), gate-check, push.
+
+## Part 23 (2026-12-28): slicing and commit-step timer picks (not pushed)
+- Cherry-picked clean: 96e857212 (9312eec0a, slices every stepped re-cloud walk) and 73211c90f..faaa635c2
+  (f4193dfca, 2519c13ae, 4b10e1bd8, ce171ce12, commit-step timers). Not taken: byte stamp, write probe.
+- No change under native/, version stays 0.36.379-clrel1228.
+- Built: native (rc 0); ts3fixes.package 1.67 sha256 03db5d39480335307ba2, EA 1.69 0f735c7f0482ba33ad0e, asi 05216b3a2683f7c6d249.
+- PASS: native full selftest, --clouded; saveaudit, recloud (236/236 mutants, wiring 50/50), recloudtrigger,
+  householdexempt, unloaddesim, resortstaff, cloudedindex, modguard, frozenpageout, saveguard, hookbodies, oldframes;
+  refs-resolve 1.67 and EA 1.69 all 0. recloudtrigger and modguard failed first on stale source pins (re-pinned, no
+  exemption touched).
+- Next: builds.json rows `<kind>.clouding-release-1228`, gate papers (PLAN.md, fix-ledger, design doc with pre-mortem and
+  static review), selftest-all (merger), gate-check, push.
+
+## Part 24 (2026-12-28/29): papers committed, gate slot NOT started
+- Done, one commit each: builds.json rows `ts3fixes.package.clouding-release-1228` (1.67, 03db5d39...),
+  `...-ea169` (0f735c7f...), `ts3native.asi.clouding-release-1228` (05216b3a...), lineage clouding-release, commit ce171ce12;
+  copies are in game-copy. PLAN.md, fix-ledger row, pre-mortem and static review (docs/242), resort-staff-1228-ea.json
+  repinned (asi + fix package, gateBranch = this branch; agent and ini stay follow-up-fold-1224; the agent source changed
+  since c93455b9e, so check that pin is new enough for the resortstaff repros).
+- The preflight speed-up (aa097cf9a, d40f7f04b, 36188eee2) was already in; audit notes 214e1bde6 picked.
+- Next: start the slot (LOGS slot-run.cjs, custom `steps`, base and gbase c93455b9e). `merge/*` forces a FULL TIMING gate:
+  1) selftest-all.ts --full with TS3_SELFTEST_FULL=1 (set it in a wrapper: detach.ts children do not get the shell env;
+     slot-run passes process.env to steps); 2) gate-check.ts --run-mutants-missing --branch merge/clouding-release-1228
+     --base c93455b9e (about 67 core files, hours); 3) push dev before the gate (check 6 FAILs unpushed); 4) dry-runs;
+  5) ts3-rule-reviewer on the final head (check 7 needs its PASS stamp; 355 files since c93455b9e); 6) gate, notes, pins.
+  Chain resort-staff only after gate exit 0, `--after` the last free chain (at 23:00 log time: chain-farwalk-made0-1228
+  was running), TS3_PROPAGATE=0, dry-run first.
+- Not game-proven: sliced re-cloud walks, commit-step timers, the whole release set (nothing ran in game).
+
+## Part 25 (2026-12-29): review fixes merged, not pushed, nothing run in game
+- Merged, one commit each, no conflict: waitinglocals-stale-1228 @8c888bb1b (9972f866d), resort-staff-dispose-1228
+  @a0188e345 (f287e5dde), save-queue-ceiling-1228 @3b1359b27 (22db31293).
+- ts3fixes compile: 1.67 `build/steam167` sha256 215589f37a78ad37, EA 1.69 `build/ea169` 94b198b176d3d3d7; refs-resolve
+  0 unresolved (1.69 also against assemblies-ea169). NOT registered, game-copy and resort-staff-1228-ea.json still hold
+  the Part 24 set (fixes 03db5d39 / 0f735c7f).
+- Suites on 22db31293, all rc 0: waitinglocals, resortstaff, savebarrier (86/86 mutants), householdexempt, saveaudit,
+  recloud. No new waitinglocals entry needed.
+- OPEN, NOT merged (context limit), in this order, one merge commit each, then native build once:
+  4) family-switch-goes-1228 @411ac06c1: compile both, native build, playpick + switchdialog; write its PLAN.md and fix-ledger rows.
+  5) lot-copy-minors-1228 @c939c5adc (contains 10c93e94f, OK since c939c5adc per the orchestrator): clouded selftest; run or
+     list as open its `// mutant:` lines in native/ts3native/clouded-test.h etc. (never run).
+  6) unproven-lot-copy-1228 @dc350f458 (managed): saveguard, saveaudit, householdexempt; `// mutant:` lines never run.
+  Then one more from family-switch-goes-1228 (commits after 411ac06c1, in work). save-queue-frames-1228 needs no merge.
+- After the last merge, once: compile, builds.json rows (lineage clouding-release) + copies, repin resort-staff-1228-ea.json
+  and check its agent pin, then the Part 24 "Next" steps (gate slot etc.).
+- Open: PLAN.md and fix-ledger rows for these three lanes (the merges brought none).
+- Open from save-queue-ceiling: its finding 2 (our save frames can sleep on a saveable stack while another save writes) is
+  real and not fixed (docs/handoff/save-queue-ceiling-1228.md).

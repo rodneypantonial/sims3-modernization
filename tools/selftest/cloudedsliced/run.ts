@@ -1,6 +1,7 @@
 // Offline self-check of the sliced page-in P1 / P3 (mods/ts3fixes/src/CloudedSliced*.cs, docs/384). Windows (.NET Framework csc).
 //   node tools/selftest/cloudedsliced/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { killed as kill, testPasses } from '../mutant.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -132,8 +133,10 @@ if (!/sCbChecks\.Add\(k\);\s+RtIn\(id, why\);[^\n]*\n\s+try \{ FailMemoPageIn\(i
     if (!coreSrc.includes(from)) { fail('mutant anchor missing: ' + name); continue; }
     const mf = join(out, 'CloudedSlicedCore.mutant.cs'), me = join(out, 'cloudedsliced-mutant.exe');
     writeFileSync(mf, coreSrc.replace(from, to));
-    execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, join(import.meta.dirname, 'CloudedSlicedTest.cs'), mf], { stdio: 'ignore' });
-    try { execFileSync(me, [], { stdio: 'ignore' }); fail('mutant survived: ' + name); } catch { killed++; }
+    if (kill(name, () => {
+      execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, join(import.meta.dirname, 'CloudedSlicedTest.cs'), mf], { stdio: 'ignore' });
+      return testPasses(me, name, 120_000);
+    })) killed++;
   }
   console.log(`cloudedsliced stale-queue mutants killed ${killed}/${mutants.length}`);
 }

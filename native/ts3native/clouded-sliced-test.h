@@ -231,7 +231,7 @@ static void TestClSliced() {
         assert(g_tslCollects == 1 && ts3native_counters.spGcStress == st + 1);  // TslServe is not ClSlServeEa: only the on-fiber one
         g_clSlGcStress = false, g_clSlCollect = coll;
     }
-    // Model hide: hidden once per object not hidden already, restored only where the flags still read old | Model
+    // Model hide: hidden once per object not hidden already, Model cleared where still set, other bits kept
     {
         DWORD(__cdecl* const get)(DWORD, DWORD) = g_clSlHidGet;
         void(__cdecl* const set)(DWORD, DWORD, DWORD) = g_clSlHidSet;
@@ -240,9 +240,9 @@ static void TestClSliced() {
         const LONG h = ts3native_counters.spHidden, u = ts3native_counters.spUnhidden;
         ClSlHide(1, 0), ClSlHide(2, 0), ClSlHide(3, 0), ClSlHide(4, 0);
         assert(g_tslHid[1] == 1 && g_tslHid[2] == 1 && g_tslHid[3] == 3 && g_tslHid[4] == 1 && g_clSlHidN == 3 && ts3native_counters.spHidden == h + 3);
-        g_tslHid[4] = 2;  // a script set it meanwhile
+        g_tslHid[4] = 2, g_tslHid[1] = 5;  // a script set them meanwhile
         ClSlUnhideAll();
-        assert(g_tslHid[1] == 0 && g_tslHid[2] == 1 && g_tslHid[3] == 2 && g_tslHid[4] == 2 && g_clSlHidN == 0 && ts3native_counters.spUnhidden == u + 2);
+        assert(g_tslHid[1] == 4 && g_tslHid[2] == 1 && g_tslHid[3] == 2 && g_tslHid[4] == 2 && g_clSlHidN == 0 && ts3native_counters.spUnhidden == u + 2);
         g_clSlHidGet = get, g_clSlHidSet = set;
     }
     // the lot vtable copy: RTTI word and every slot EA's, +0x30 a proxy that passes straight through off our fiber; removal restores
@@ -261,6 +261,33 @@ static void TestClSliced() {
         assert(obj[0] == (DWORD)(uintptr_t)&vt[1] && !ClIsLotVt(obj[0]) && g_clSlVtObj == 0);
         assert(!ClSlVtInstall(o, 0x30 / 4));  // too few slots to hold +0x30
     }
+    // a lot gone between slices, and a refused quit cancel: dropped, the lot (address 1: any touch faults) never written
+    void (*const teardown)(ClLayerState&) = g_clSlTeardown;
+    g_clSlTeardown = [](ClLayerState&) {};
+    for (int pass = 0; pass < 5; pass++) {  // 2: quit cancel refused inside a slice; 3: accepted, lot gone; 4: a quit pending at the next ask
+        g_tslN = g_tslGotN = 0, g_tslSpinUs = 300;
+        assert(ClSlStart(TslBody, TslServe) == NULL && !ClSlRun(100));
+        memset(&g_clSlL, 0, sizeof g_clSlL);
+        g_clSlL.on = true, g_clSlL.id = 0x1234, g_clSlL.ls.lot = 1;
+        if (pass == 1) {
+            g_clSlL.ls.lot = 0;  // found (no world answers 0): only the pending quit drops it
+            g_clSlc.inSlice = true;
+            assert(!ClSlCancel("quit") && g_clSlL.quit);
+            g_clSlc.inSlice = false;
+        }
+        if (pass == 2) {  // the first ClFindLot passes (lot 0 = not found), the cancel comes from a served call
+            g_clSlL.ls.lot = 0, g_clSlL.held = true;  // held: no lot+0xD0 enter or leave on lot 0
+            g_clSlc.serve = [](int kind, const DWORD* a) -> DWORD { assert(!ClSlCancel("quit")); g_clSlL.held = false; return TslServe(kind, a); };
+        }
+        if (pass == 3) assert(ClSlCancel("quit"));
+        else if (pass == 4) g_clSlL.ls.lot = 0, g_clSlL.quit = true, assert(ClSliceImpl(0x5555, -1) != -50);  // the old world's goes first
+        else assert(ClSlSlice(0));
+        assert(!g_clSlL.on && g_clSlL.rcReady == !pass && g_clSlL.rc == CL_PI_LOTGONE && !g_clSlc.live);
+        g_clSlL.rcReady = false, g_tslSpinUs = 0;
+        ClSlDropFree();
+    }
+    g_clSlTeardown = teardown;
+    memset(&g_clSlL, 0, sizeof g_clSlL);
     // docs/370 §113 stubs: every CloudedNative icall of the live table has exactly one stub row, every row a live icall, and
     // each value has a stub function returning it (64-bit, so int / uint / ulong callers all read it)
     {

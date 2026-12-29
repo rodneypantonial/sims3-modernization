@@ -133,6 +133,22 @@ cancels it and answers "route cancel in flight (retry)", so 60 s hold about 5 tr
   survived), householdexempt (591 sites, 139 of 139). The "docs/399 S2 off path" check counts 9 `if (stepped` texts since 7452da07f, where the
   10th became `CloudedCore.RecloudSlicedWalk(stepped, ..)`; it pins that call as well. Queue clouding-gap2-rerun15-faraway-1221.
 
+## 8d. A far route no longer cancels a re-cloud after a save (2026-12-29, branch bugfix/recloud-walk-stale-1229, NOT RUN)
+Switch `cloudedrecloudfarroute` (default ON): in the refusal-input stamp a household-scope route ending far from the lot counts as no route;
+near and unreadable ends still cancel. The commit (`RtNpcHold`, `RtRouteTo`) walks the far route's references itself; an unfinished walk holds.
+Cause [inferred, ledger docs/51]: most "walk stale" cancels after a save are far routes starting or ending.
+
+Static review (diff 607302678..63764bf79) [read]: a stamp is compared only in sliced jobs (`RecloudSlicedWalk` = stepped), and each of them
+runs `RtNpcHold` in the commit step. Household-scope Sims are never `RtFar` (`BlindHolds`), so `RtRouteTo` reads every one not already held.
+Household exemption unchanged. The safety does not rest on the cause; the gain does.
+
+Pre-mortem:
+- Cause wrong (stale is a band, target, camera or objects change): no harm, no gain. The off arm's `recloud: stale lot=... changed:` lines decide.
+- The added reference walk runs on the commit step within the Sim-check budget: on a large household it may refuse with "route" or
+  "the Sim check ran out of time (retry)", turning a stale cancel into another refusal. Cost not measured.
+- A route that starts and ends inside the sliced job is read by neither stamp nor commit walk (same before the change).
+- With the switch on, the stale log never shows `route-end=far`: compare arms by the other parts.
+
 ## 2. Static review
 Diff read against §1: every rule maps to one core line, each with a mutant (25 killed, 0 survived). Household-scope Sims are
 only anchors; no household Sim is touched by the trigger itself.

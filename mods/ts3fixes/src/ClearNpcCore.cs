@@ -96,15 +96,22 @@ namespace Ts3Fixes
         public delegate bool RepairFn();
         public delegate void UndoFn();
         public delegate void ThrewFn(string step, Exception x);
+        // a destroyed save task goes on up (by name: no game types here); everything else is logged as before
+        // mutant: ["a reset is only logged","if (x.GetType().Name == \"ResetException\") throw x; log(","log("]
+        public static ThrewFn Rethrowing(ThrewFn log) { return delegate(string step, Exception x) { if (x.GetType().Name == "ResetException") throw x; log(step, x); }; }
         // one repair of a Sim the normal rebuild could not make: a failure or a throw puts the Sim back as it was, and the save refuses
         // mutant: ["a throw is not caught","catch (Exception x) { threw(\"repair\", x); }","finally { }"]
         // mutant: ["a failed repair is not undone","if (!ok) try { undo(); }","if (ok) try { undo(); }"]
         public static bool Repair(RepairFn build, UndoFn undo, ThrewFn threw)
         {
             bool ok = false;
-            try { ok = build(); }
-            catch (Exception x) { threw("repair", x); }
-            if (!ok) try { undo(); } catch (Exception x) { threw("undo", x); }
+            try
+            {
+                try { ok = build(); }
+                catch (Exception x) { threw("repair", x); }
+            }
+            // finally: threw rethrows a destroyed save task, and the undo still runs
+            finally { if (!ok) try { undo(); } catch (Exception x) { threw("undo", x); } }
             return ok;
         }
 
@@ -142,6 +149,8 @@ namespace Ts3Fixes
             bool ok = false;
             try
             {
+            try
+            {
                 List<RePart> suspects = new List<RePart>(), others = new List<RePart>();
                 foreach (RePart p in parts) (Holds(p.Read, "read " + p.Name, threw) ? others : suspects).Add(p);
                 List<List<RePart>> tries = new List<List<RePart>>();
@@ -176,7 +185,8 @@ namespace Ts3Fixes
                 }
             }
             catch (Exception x) { ok = false; threw("recreate", x); }
-            if (!ok) try { undo(); } catch (Exception x) { Broken = "recreate undo threw " + x.GetType().Name; threw("recreate undo", x); }
+            }
+            finally { if (!ok) try { undo(); } catch (Exception x) { Broken = "recreate undo threw " + x.GetType().Name; threw("recreate undo", x); } }
             return ok ? kReDone : kReFail;
         }
         public static bool Holds(PartFn part, string step, ThrewFn threw)
@@ -242,12 +252,13 @@ namespace Ts3Fixes
             if (!copy()) return kShWait;
             if (!free()) return kShBusy;
             bool kept = false;
-            try { kept = keep(); } catch (Exception x) { threw("keep", x); }
-            if (!kept)
+            try
             {
-                try { undo(); } catch (Exception x) { threw("undo", x); }
-                return kShKept;
+                try { kept = keep(); } catch (Exception x) { threw("keep", x); }
             }
+            // finally: threw rethrows a destroyed save task, and the items and car still come back
+            finally { if (kept == false) try { undo(); } catch (Exception x) { threw("undo", x); } }
+            if (!kept) return kShKept;
             try
             {
                 drop();
@@ -542,7 +553,13 @@ namespace Ts3Fixes
                 at = "finish"; if (stays(id)) finish(id);
                 at = "check"; if (!gone(id)) return Broken = "still there after the clear";
             }
-            catch (Exception x) { return Broken = at + " threw " + x.GetType().Name; }
+            catch (Exception x)
+            {   // a destroyed save task (by name) goes on up. In finish only its wait can be cut: the urn's Dispose still runs next tick
+                bool reset = x.GetType().Name == "ResetException";
+                if (!reset || at != "finish") Broken = at + " threw " + x.GetType().Name;
+                if (reset) throw;
+                return Broken;
+            }
             mFails.Remove(id);
             return null;
         }

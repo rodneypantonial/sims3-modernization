@@ -4,6 +4,7 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { testPasses, once, killed as isKilled } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -15,10 +16,10 @@ function run(src: string, tag: string): boolean {
   writeFileSync(f, src);
   execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/define:SAVEALL_TEST', `/out:${exe}`,
     join(import.meta.dirname, 'SaveCompleteTest.cs'), f], { stdio: tag ? 'ignore' : 'inherit' });
-  try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+  return testPasses(exe, tag, 60000);
 }
 
-const sa = readFileSync(join(SRC, 'CloudedSaveAll.cs'), 'utf8').replace(/^ *\/\/ mutant:.*\n/gm, ''); // else a mutant hits the marker line
+const sa = readFileSync(join(SRC, 'CloudedSaveAll.cs'), 'utf8').replace(/^ *\/\/ mutant:.*\r?\n/gm, ''); // else a mutant hits the marker line
 const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'latin1');
 const sb = readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8');
 const inst = readFileSync(join(SRC, 'Instantiator.cs'), 'utf8');
@@ -32,7 +33,7 @@ const shape: [string, boolean][] = [
   ['page-in asks the gate', sa.includes('if (!ScOn() || CbCount() <= 0) return 0;')],
   ['game save: barrier settle pages in (ScPageInAll) then flushes, re-cloud queue after EA', /work \+= ScPageInAll\(paged\);[^]{0,300}work \+= CbSaveFlush\(travel, sSbPassN == 1\);/.test(sb) && /SaveGameOrig\(info, bIsTravelling\);[^]{0,800}return r;\s*\}\);/.test(born) && /try \{ ScAfterSave\(paged, travel, r, ms\); \}/.test(sb)],
   ['travel save: same barrier, no re-cloud', /SaveTravelHook\(\)\s*\{\s*return SbRun\(true, "travel save"/.test(born) && /travel \|\| !RecloudOn\(\)/.test(sa)],
-  ['no page-out in the save window (one barrier flag)', /static void SaveFreeze\(string why\)[^\n]*sSaveBarrier = true;/.test(sb) && /static void SbReset\(\) \{ SbRestore\(\); sSbGone\.Clear\(\); SbOweDrop\(\); sSbNoteSeen = false; sSaveBarrier = false;/.test(sb) && /static void ScReset\(\) \{ SbReset\(\);/.test(sa)],
+  ['no page-out in the save window (one barrier flag)', /static void SaveFreeze\(string why\)[^\n]*sSaveBarrier = true;/.test(sb) && /static void SbReset\(\) \{ SbRestore\(\); sSbGone\.Clear\(\); sFsDeferred = false; SbOweDrop\(\); sSbNoteSeen = false; sSaveBarrier = false;/.test(sb) && /static void ScReset\(\) \{ SbReset\(\);/.test(sa)],
   ['re-cloud waits for saves, checks and the hold', /if \(sScQueue\.Count == 0 \|\| sScHold \|\| sRcJob != null \|\| sSaveBarrier \|\| SaveInProgress\(\)\) return;/.test(sa) && /if \(pending\) return;/.test(sa)],
   // household / selected / unknown scope: the re-cloud runs through RcOut (RecloudDecide + ClearArea), never its own page-out
   ['re-cloud only through the re-cloud job (RcOut rules)', /RcHand\("recloud:0x" \+ next\.ToString\("X16"\), sScFirst\[next\]\);/.test(sa) && !/OutBegin|OutWrite|PageOut/.test(sa)],
@@ -48,7 +49,7 @@ const shape: [string, boolean][] = [
 const csl = readFileSync(join(SRC, 'CloudedSaveLoad.cs'), 'utf8');
 function stageOrder(b: string, c: string): [string, boolean][] {
   return [
-    ['barrier: page-ins and flush in the settle pass, snapshot after the settle, EA write last', /CslPageInDeferred\([^;]*\);[^]{0,200}ScPageInAll\(paged\);[^]{0,160}CbSaveFlush\(travel, sSbPassN == 1\);/.test(b) && /delegate\s*\{\s*DsWatchTick\(false\); ms = [^]{0,300}SbSnapshot\(travel, kind, paged\);[^]{0,300}delegate\s*\{[^}]{0,240}if \(!DvRecheck\([^;]*\)\) return [^;]*kOtherError;[^}]{0,440}return write\(\);/.test(b)],
+    ['barrier: page-ins and flush in the settle pass, snapshot after the settle, EA write last', /CslPageInDeferred\([^;]*\);[^]{0,200}ScPageInAll\(paged\);[^]{0,160}CbSaveFlush\(travel, sSbPassN == 1\);/.test(b) && /delegate\s*\{\s*DsWatchTick\(false\); ms = [^]{0,300}SbSnapshot\(travel, kind, paged\);[^]{0,300}delegate\s*\{[^}]{0,240}if \(!DvRecheck\([^;]*\)\) return [^;]*kOtherError;[^}]{0,440}if \(SbLate\(\)\) \{ SbTellLate\(kSbNotMade\); return 11; \}[^\n}]*\n\s*return write\(\);/.test(b)],
     ['snapshot stages after the settle, before the write', /SbSnapshot\(bool travel, string kind, List<ulong> paged\)[^]{0,700}CslStageStep\(kind\);/.test(b)],
     ['page-in-deferred step pages in only (no staging)', /static int CslPageInDeferred\(string why\)\s*\{(?:(?!CslStage\(\))[^])*?\n        \}/.test(c)],
     ['stage step gated on cloudedsaveload + cloudedborn', /static void CslStageStep\(string why\)\s*\{\s*try \{ if \(CslNative\(\) && ShortcutOn\("cloudedsaveload"\) && ShortcutOn\("cloudedborn"\)\) CslStage\(\); \}/.test(c)],
@@ -108,7 +109,7 @@ if (bad) process.exit(1);
 console.log(`savecomplete source shape ok (${shape.length} checks)`);
 
 const mutants: [string, string, string][] = [
-  ['no-empty-lot switch ignored', '(complete || noEmptyLot)', 'complete'],
+  ['no-empty-lot switch ignored', 'born && (complete || noEmptyLot)', 'born && complete'],
   ['pages in with clouding off', 'born && (complete', '(complete'],
   ['re-cloud on FAIL', ' && !answer.Contains("FAIL")', ''],
   ['retry forever', 'nowUs - firstUs < kRetryUs', 'true'],
@@ -126,9 +127,6 @@ const mutants: [string, string, string][] = [
   ['second save doubles lots', 'if (!q.Contains(id)) q.Add(id);', 'q.Add(id);'],
 ];
 let killed = 0;
-for (const [name, from, to] of mutants) {
-  if (!sa.includes(from)) { console.log('FAIL mutation anchor missing: ' + name); process.exit(1); }
-  if (run(sa.replace(from, to), '-mut')) console.log('FAIL mutant survived: ' + name); else killed++;
-}
+for (const [name, from, to] of mutants) if (isKilled(name, () => run(once(sa, from, to), '-mut'))) killed++;
 if (killed !== mutants.length) process.exit(1);
 console.log(`savecomplete mutations killed ${killed}/${mutants.length}`);
