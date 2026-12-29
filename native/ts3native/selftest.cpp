@@ -3,6 +3,7 @@
 #define TS3N_FAULTINJ  // docs/157: the P5 / P5b / P5c fault-injection hooks (p4.cpp, p5.cpp), test builds only
 #define TS3N_TEST_EXPECTED  // TestDetourCallRel: live bytes that differ from the literal, as on EA
 #define TS3N_EA_PORT  // the EA-port-only features (ts3addr.h): [ImageGuard], tested on dummies
+#include "flakediag.h"  // before ts3native.cpp: watches its renames
 #include "ts3native.cpp"
 static void TestUfStrict();  // unseenfbc-test.h (docs/202 §3.1.1), run from the uf block
 #include <assert.h>
@@ -2413,6 +2414,10 @@ static void TestSaveWrite() {
     // 2. the name with ".sims3" is the same folder.
     SvReset(); g_svName = L"Foo.sims3";
     SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
+    if (g_svOrigBackups != 0 || c.savePromoted != 2) {
+        printf("DIAG savewrite 2: game backups %d, promoted %ld, fallbacks %ld, copy ok %ld\n", g_svOrigBackups, (long)c.savePromoted, (long)c.saveFallbacks, (long)g_sj.ok);
+        FdHolders("savewrite 2", g_sv, GetLastError());
+    }
     assert(g_svOrigBackups == 0 && c.savePromoted == 2);
 
     // 3. old save changed during the write -> copy dropped, the game backs up.
@@ -13627,6 +13632,20 @@ static void TestP5() {
 #include "unseenanim-test.h"  // TestUnseenAnim ([UnseenAnim], docs/144 §3.4)
 #include "stallwatch-test.h"  // TestStallWatch ([StallWatch], docs/67 §25)
 #include "clouded-sliced-test.h"  // TestClSliced (docs/384 §13 fiber core, docs/370 §113 stubs), run by TestClouded
+// diagnostics for a file the test cannot open: the error and the processes holding it (this process included)
+static void DiagHolders(const wchar_t* path, DWORD err, LONG pending) {
+    printf("DIAG open %ls: error %lu, self %lu, copy jobs %ld, holders:", path, err, GetCurrentProcessId(), pending);
+    typedef LONG(NTAPI * QF)(HANDLE, ULONG_PTR*, void*, ULONG, int);
+    const QF q = (QF)(void*)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryInformationFile");
+    const HANDLE h = CreateFileW(path, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+    ULONG_PTR io[2], list[65] = {};
+    if (q && h != INVALID_HANDLE_VALUE && q(h, io, list, sizeof list, 47) >= 0)  // FileProcessIdsUsingFileInformation
+        for (ULONG i = 0; i < *(ULONG*)list && i < 64; i++)
+            if ((DWORD)list[1 + i] != 0) printf(" %lu", (DWORD)list[1 + i]);
+    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    puts("");
+    fflush(stdout);
+}
 #include "clouded-test.h"  // TestClouded ([Clouded] Born, docs/370 P2)
 #include "modtime-test.h"  // TestModTime ([Diag] ModTime, docs/298)
 #include "watergrid-test.h"  // TestWaterGrid ([WaterGrid] Prof, docs/100 §13)
@@ -15113,6 +15132,7 @@ int main(int argc, char** argv) {
     if (argc > 1 && !strcmp(argv[1], "--jitnorm")) return JnCli(argc, argv);
     if (argc > 1 && !strcmp(argv[1], "--monojit")) return TestMonoJit(), 0;  // docs/396: the [MonoJit] checks alone (tools/selftest/cloudwarm/covmut.ts)
     if (argc > 1 && !strcmp(argv[1], "--played")) return TestPlayed(), puts("played ok"), 0;  // the played file and lost-Sim list checks alone
+    if (argc > 1 && !strcmp(argv[1], "--saveslim")) return TestSaveSlim(), 0;  // the [SaveSlim] checks alone
     if (argc > 1 && !strcmp(argv[1], "--clouded")) return TestClouded(), 0;  // docs/370 P2: the clouded checks alone (no timing asserts)  // docs/537 §34: the CoreModMatch rows (tools/jit-hot.ts)
     SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* e) -> LONG {
         char at[160];
@@ -15160,13 +15180,13 @@ int main(int argc, char** argv) {
     TestRouteWorker();
     TestRouteBudget();
     TestRouteAsync();
-    TestSaveWrite();
+    g_fdArm = true, TestSaveWrite(), g_fdArm = false;
     TestSaveFlush();
     TestDecompress();
     TestAlloc();
     TestWaterJps();
     TestSaveCompress();
-    TestSaveSlim();
+    g_fdArm = true, TestSaveSlim(), g_fdArm = false;
     TestHeightCache();
     TestTerrainGrave();
     TestIcLock();

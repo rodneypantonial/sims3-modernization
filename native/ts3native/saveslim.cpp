@@ -24,6 +24,24 @@
 // that save (references unknown). The next save (also travel) and the load copy wait for the worker. A game exit while
 // it runs leaves at most the temp file: the rename is the only step that changes the save, and it is atomic.
 
+// A virus scanner, indexer or sync client holds a fresh file for a moment. A file call that failed for that is made again,
+// 8 x 25 ms at most, then the caller's own failure path runs. GetLastError stays the failed call's on false.
+static const int kHeldTries = 8;
+static bool HeldWait(int* n) {
+    const DWORD e = GetLastError();
+    if ((e != ERROR_SHARING_VIOLATION && e != ERROR_LOCK_VIOLATION && e != ERROR_ACCESS_DENIED) || *n >= kHeldTries) return false;
+    Sleep(25), ++*n;
+    return true;
+}
+// mutant: ["a held file is not waited for", "if (!HeldWait(&n)) break;", "break;"]
+static bool MoveHeld(const wchar_t* from, const wchar_t* to, DWORD flags, int* tries = NULL) {
+    int n = 0;
+    BOOL ok;
+    while (!(ok = MoveFileExW(from, to, flags)))
+        if (!HeldWait(&n)) break;
+    if (tries) *tries = n;
+    return ok != 0;
+}
 static const DWORD kSlimSimo = 0x025ED6F4, kSlimTxtc = 0x033A1435, kSlimTxtf = 0x0341ACC9;
 static DWORD g_slimWin = 8u << 20;            // read window per file (the selftest makes it small)
 static const DWORD kSlimMaxBody = 256u << 20;  // larger bodies count as unreadable
@@ -40,6 +58,7 @@ struct SlimView {  // a read-only file seen through one mapped window at a time
 // hold: no write sharing, for the file the rewrite may rename over (held until then); the others are only read. A file
 // a writer is still closing (the game's copy of the save, a scanner) is retried for up to ~1.4 s: a sharing violation
 // on any file of the folder turns Mode 2 into Mode 1 for that save (2026-11-02: a BigSave-LR run read no reference at all).
+static DWORD g_svErr = 0;  // Windows error of the last failed rewrite step
 static LONG g_svRetries = 0;  // opens retried in this save's pass (logged with the summary when not 0)
 static bool SvOpen(SlimView& v, const wchar_t* path, bool hold) {
     memset(&v, 0, sizeof(v));
@@ -392,7 +411,7 @@ static const char* SlimRewrite(SlimJob& j, SlimFile& f, const u8* keep, DWORD nk
     *(DWORD*)(hdr + 36) = nk, *(DWORD*)(hdr + 44) = 4 + nk * 32, *(DWORD*)(hdr + 64) = pos;
     const DWORD total = pos + 4 + nk * 32;
     o.h = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (o.h == INVALID_HANDLE_VALUE) return "temp file not created";
+    if (o.h == INVALID_HANDLE_VALUE) return g_svErr = GetLastError(), "temp file not created";
     j.out = o.h;
     SoPut(o, hdr, 96);
     for (DWORD k = 0; k < nk && o.ok; k++) {
@@ -432,7 +451,8 @@ static const char* SlimRewrite(SlimJob& j, SlimFile& f, const u8* keep, DWORD nk
     SvClose(t);
     SvClose(f.v);  // the source stays unwritable up to here
     if (!why) why = SlimBackup(j, f.path);
-    if (!why && !MoveFileExW(tmp, f.path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) why = "rename failed";
+    if (!why && !MoveHeld(tmp, f.path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) why = "rename failed";
+    if (why) g_svErr = GetLastError();
     if (why) DeleteFileW(tmp);
     return why ? why : "rewritten";
 }
@@ -555,6 +575,8 @@ static void SlimLog(const SlimStats& s) {
         Log("save slim: exception 0x%08lX: job ended, temp file deleted, the file being rewritten stays as the game wrote it", s.xcpt);
     if (g_svRetries)
         Log("save slim: %ld file opens retried (a writer was still closing it)", g_svRetries);
+    if (SlimFailed(s))
+        Log("save slim: Windows error %lu at the failed step", g_svErr);
     if (s.unreadable)
         Log("save slim: unreadable %d: %ls: %s (entry %lu, Windows error %lu)", s.unreadable, s.badName, s.badWhy ? s.badWhy : "?", s.badEntry, s.badErr);  // log-path: ok badName is a Tail() file name
     for (int i = 0; i < s.ndb; i++) {

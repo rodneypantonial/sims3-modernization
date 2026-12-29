@@ -1102,7 +1102,14 @@ static void TestClSource() {
     for (int hdr = 0; hdr < 2; hdr++) {
         wchar_t d[MAX_PATH], n[40], e[MAX_PATH];
         assert(ClDir(d)), ClPageName(n, 40, 0x61, 2), _snwprintf_s(e, MAX_PATH, _TRUNCATE, L"%s\\%s%s", d, n, hdr ? L".hdr" : L"");
-        const HANDLE z = CreateFileW(e, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        HANDLE z;
+        z = CreateFileW(e, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        if (z == INVALID_HANDLE_VALUE) {
+            const DWORD err = GetLastError();
+            DiagHolders(e, err, g_clCopyPending);
+            FdHolders("page lock", e, err);
+            FdRetryOpen(e, GENERIC_READ, 0);
+        }
         assert(z != INVALID_HANDLE_VALUE);
         assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_UNREADABLE && !g_clSwap.id);
         assert(ClMarkImpl(26, 0x61, CL_ASK_OLDER, 2, 0, 0) == CL_SRC_OLDER && g_clSwap.gen == 1);
@@ -1733,7 +1740,43 @@ static void TestClPageCopyMore() {
     RemoveTree(dir);
     printf("clouded page copy more ok\n");
 }
+// another process stands in: holds `path` with `share` for `ms`
+struct TestHold { HANDLE h; DWORD ms; };
+static DWORD WINAPI TestHoldFor(void* p) { TestHold* t = (TestHold*)p; Sleep(t->ms), CloseHandle(t->h); return 0; }
+static HANDLE TestHoldFile(TestHold* t, const wchar_t* path, DWORD share, DWORD ms) {
+    t->h = CreateFileW(path, GENERIC_READ, share, NULL, OPEN_EXISTING, 0, NULL), t->ms = ms;
+    assert(t->h != INVALID_HANDLE_VALUE);
+    return CreateThread(NULL, 0, TestHoldFor, t, 0, NULL);
+}
+// a short lock loses no write and no load read; a lasting one keeps the old file and reports its code
+static void TestClHeld() {
+    wchar_t dir[MAX_PATH], f[MAX_PATH], tmp[MAX_PATH];
+    GetTempPathW(MAX_PATH, dir);
+    _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%sts3n-held-%lu", dir, GetCurrentProcessId());
+    _snwprintf_s(tmp, MAX_PATH, _TRUNCATE, L"%s.tmp", f);
+    DWORD n = 0;
+    assert(ClWriteAll(f, "old", 3, true));
+    TestHold t;
+    HANDLE th = TestHoldFile(&t, f, FILE_SHARE_READ, 60);  // a scanner: reads, forbids rename over
+    assert(ClWriteAll(f, "new1", 4, true));
+    WaitForSingleObject(th, INFINITE), CloseHandle(th);
+    th = TestHoldFile(&t, f, 0, 60);
+    u8* p = ClReadHeld(f, &n);
+    assert(p && n == 4 && !memcmp(p, "new1", 4));
+    free(p), WaitForSingleObject(th, INFINITE), CloseHandle(th);
+    const HANDLE z = CreateFileW(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    assert(z != INVALID_HANDLE_VALUE);
+    assert(!ClWriteAll(f, "no", 2, true));
+    const DWORD e = GetLastError();
+    assert(e == ERROR_ACCESS_DENIED || e == ERROR_SHARING_VIOLATION);
+    assert(GetFileAttributesW(tmp) == INVALID_FILE_ATTRIBUTES);
+    CloseHandle(z);
+    p = ClReadHeld(f, &n);
+    assert(p && n == 4 && !memcmp(p, "new1", 4));
+    free(p), DeleteFileW(f);
+}
 static void TestClouded() {
+    TestClHeld();
     TestClSource();
     TestClSliced();  // docs/384 §13, docs/370 §113
     {  // a temp page not read back is a retry, not a bad package

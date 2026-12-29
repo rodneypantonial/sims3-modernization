@@ -213,6 +213,9 @@ static void TestSaveSlim() {
             free(was), free(now);
             continue;
         }
+        if (s.fail || SlimFailed(s) || s.ndb != 1 || s.files != 6 || GetFileAttributesW(tmp) != INVALID_FILE_ATTRIBUTES)
+            printf("DIAG slim case %d: fail %s, ndb %d, files %d, result %s, last err %lu, tmp %lX\n", c, s.fail ? s.fail : "-", s.ndb, s.files,
+                   s.ndb ? s.db[0].result : "-", g_svErr, GetFileAttributesW(tmp)), fflush(stdout);
         assert(!s.fail && !SlimFailed(s) && s.ndb == 1 && s.files == 6 && GetFileAttributesW(tmp) == INVALID_FILE_ATTRIBUTES);
         const bool drops = c == 0 || c == 2;
         assert(s.drops == (c == 0 || c == 2 || c == 3) && (s.unreadable != 0) == (c >= 4));
