@@ -1,6 +1,7 @@
 // Offline self-check of the Play-pick decisions (mods/ts3fixes/src/CloudedPlayPickCore.cs, RC 12-19 lane B bug 1) + wiring by source text + mutants.
 // Windows (.NET Framework csc).   node tools/selftest/playpick/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { killed as kill, testPasses } from '../mutant.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -102,8 +103,10 @@ for (const [name, from, to] of mutants) {
   if (!core.includes(from)) fail('mutant anchor missing: ' + name);
   const mf = join(out, 'CloudedPlayPickCore.mutant.cs'), me = join(out, 'playpick-mutant.exe');
   writeFileSync(mf, core.replace(from, to));
-  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, test, mf], { stdio: 'ignore' });
-  try { execFileSync(me, [], { stdio: 'ignore' }); console.log('FAIL mutant survived: ' + name); } catch { killed++; }
+  if (kill(name, () => {
+    execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, test, mf], { stdio: 'ignore' });
+    return testPasses(me, name, 120_000);
+  })) killed++;
 }
 if (killed !== mutants.length) process.exit(1);
 console.log(`mutations killed ${killed}/${mutants.length}`);

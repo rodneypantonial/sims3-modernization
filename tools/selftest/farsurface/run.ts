@@ -5,6 +5,7 @@
 // that must fail, and a static check of FarSurface.cs (no Find, no household-lifting predicate, no park). Windows csc.
 //   node tools/selftest/farsurface/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { killed as kill, testPasses } from '../mutant.ts';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -86,8 +87,7 @@ mutants.forEach(([name, from, to], i) => {
   if (coreText.split(from).length !== 2) { fail(`mutant "${name}": its source line is not in FarSurfaceCore.cs exactly once`); return; }
   const src = join(out, `farsurface-mutant${i}.cs`), mexe = join(out, `farsurface-mutant${i}.exe`);
   writeFileSync(src, coreText.replace(from, to));
-  build(mexe, src);
-  try { execFileSync(mexe, vectors, { stdio: 'ignore' }); fail(`mutant "${name}" passed the test`); } catch { killed++; }
+  if (kill(name, () => { build(mexe, src); return testPasses(mexe, name, 120_000, vectors); })) killed++; else fail(`mutant "${name}" not killed`);
 });
 console.log(`farsurface mutants: ${killed} of ${mutants.length} fail the test`);
 if (bad) process.exit(1);

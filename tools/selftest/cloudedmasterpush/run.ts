@@ -2,6 +2,7 @@
 // core mutants that must fail them, and the wiring rules of the game half (plus mutants of the wiring that the rules must catch).
 // Windows (.NET Framework csc).   node tools/selftest/cloudedmasterpush/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { killed as kill, testPasses } from '../mutant.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -18,12 +19,11 @@ function runCore(tag: string, core: string, quiet: boolean, args: string[] = [])
   const c = join(out, `core-${tag}.cs`), exe = join(out, `t-${tag}.exe`);
   writeFileSync(c, core);
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, TEST, c], { stdio: quiet ? 'ignore' : 'inherit' });
-  try { const o = execFileSync(exe, args, { encoding: 'utf8' }); if (!quiet) process.stdout.write(o); return true; }
-  catch (e: any) { if (!quiet) process.stdout.write(String(e.stdout ?? '')); return false; }
+  return testPasses(exe, quiet ? tag : '', 120_000, args);
 }
 if (!runCore('real', core0, false)) fail('core cases');
 // the broken speaker's re-add left out of the replay (docs/370 §166.6): the cases must fail
-if (runCore('skip-readd', core0, true, ['skip-readd'])) fail('model mutant skip-readd survived'); else console.log('PASS model mutant skip-readd killed');
+if (!kill('model mutant skip-readd', () => runCore('skip-readd', core0, true, ['skip-readd']))) fail('model mutant skip-readd not killed'); else console.log('PASS model mutant skip-readd killed');
 
 // core mutants: each breaks the re-push or the check; the cases must fail on every one
 const mut = (a: string, b: string) => { if (!core0.includes(a)) throw new Error('mutant anchor missing: ' + a); return core0.replace(a, b); };
@@ -44,7 +44,7 @@ const coreMutants: [string, string][] = [
   ['scope-unknown-everywhere', mut('if (noActive && lotHasHh) return kScopeLater;', 'if (noActive) return kScopeLater;')],
   ['bcrule-ignores-master', mut('return master && on && !broken && mOn && !mBroken;', 'return master && on && !broken;')],
 ];
-for (const [tag, src] of coreMutants) { if (runCore(tag, src, true)) fail(`core mutant ${tag} survived`); else console.log(`PASS core mutant ${tag} killed`); }
+for (const [tag, src] of coreMutants) { if (!kill(`core mutant ${tag}`, () => runCore(tag, src, true))) fail(`core mutant ${tag} not killed`); else console.log(`PASS core mutant ${tag} killed`); }
 
 // wiring rules of the game half, as a function so its own mutants can be checked
 const files = { inst: 'Instantiator.cs', mp: 'CloudedMasterPush.cs', born: 'CloudedBorn.cs', rc: 'CloudedRecloud.cs', fp: 'CloudedFingerprint.cs', sr: 'SpeakerReload.cs' } as const;

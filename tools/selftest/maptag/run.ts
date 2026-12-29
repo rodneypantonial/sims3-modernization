@@ -2,6 +2,7 @@
 // CloudedMapTag.cs (the game DLLs are not loadable here, so the hooks are pinned by text).
 //   node tools/selftest/maptag/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { killed as kill, testPasses } from '../mutant.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -90,8 +91,10 @@ for (const [name, from, to] of mutants) {
   if (!core.includes(from)) { console.log('FAIL mutant anchor missing: ' + name); process.exit(1); }
   const mf = join(out, 'CloudedMapTagCore.mutant.cs'), me = join(out, 'maptag-mutant.exe');
   writeFileSync(mf, core.replace(from, to));
-  build(mf, me, 'ignore');
-  try { execFileSync(me, [], { stdio: 'ignore' }); console.log('FAIL mutant survived: ' + name); } catch { killed++; }
+  if (kill(name, () => {
+    build(mf, me, 'ignore');
+    return testPasses(me, name, 120_000);
+  })) killed++;
 }
 console.log(`maptag: shape ${fails ? 'FAIL' : 'ok'}, mutations killed ${killed}/${mutants.length}`);
 if (fails || killed !== mutants.length) process.exit(1);

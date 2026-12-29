@@ -2,6 +2,7 @@
 // Windows (.NET Framework csc).
 //   node tools/selftest/cloudedcensus/run.ts [--quick]   (--quick: tests and first wiring checks, without the mutations)
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { killed as kill, testPasses } from '../mutant.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -548,9 +549,11 @@ for (const [name, from, to] of mutants) {
   if (!core.includes(from)) { console.log('FAIL mutant anchor missing: ' + name); process.exit(1); }
   const mf = join(out, 'CloudedCore.mutant.cs'), me = join(out, 'cloudedcensus-mutant.exe');
   writeFileSync(mf, core.replace(from, to));
-  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, join(import.meta.dirname, 'CloudedCensusTest.cs'), mf, join(ROOT, 'mods', 'ts3fixes', 'src', 'UnloadDesimCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedHouseboatsCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypesCore.cs'),
+  if (kill(name, () => {
+    execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, join(import.meta.dirname, 'CloudedCensusTest.cs'), mf, join(ROOT, 'mods', 'ts3fixes', 'src', 'UnloadDesimCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedHouseboatsCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypesCore.cs'),
   join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSlicedCore.cs')], { windowsHide: true, stdio: 'ignore' });
-  try { execFileSync(me, [], { windowsHide: true, stdio: 'ignore' }); console.log('FAIL mutant survived: ' + name); } catch { killed++; }
+    return testPasses(me, name, 120_000);
+  })) killed++;
 }
 if (killed !== mutants.length) process.exit(1);
 console.log(`mutations killed ${killed}/${mutants.length}`);
@@ -565,9 +568,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   writeFileSync(msrc, core.replace(from, to).replace(fromV, toV));
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${mexe}`, join(import.meta.dirname, 'CloudedCensusTest.cs'), msrc, join(ROOT, 'mods', 'ts3fixes', 'src', 'UnloadDesimCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedHouseboatsCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypesCore.cs'),
   join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSlicedCore.cs')], { windowsHide: true, stdio: 'pipe' });
-  let failed = false;
-  try { execFileSync(mexe, [], { windowsHide: true, stdio: 'pipe' }); } catch { failed = true; }
-  if (!failed) { console.log('FAIL R4 mutation (NPC home re-clouds) PASSED - the test does not guard it'); process.exit(1); }
+  if (!kill('R4 mutation', () => testPasses(mexe, 'R4', 120_000))) process.exit(1);
   console.log('R4 mutation (no Occupied fact in RecloudDecide): FAIL as expected');
 }
 
@@ -581,9 +582,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   writeFileSync(msrc, core.replace(from, to));
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${mexe}`, join(import.meta.dirname, 'CloudedCensusTest.cs'), msrc, join(ROOT, 'mods', 'ts3fixes', 'src', 'UnloadDesimCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedHouseboatsCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypesCore.cs'),
   join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSlicedCore.cs')], { windowsHide: true, stdio: 'pipe' });
-  let failed = false;
-  try { execFileSync(mexe, [], { windowsHide: true, stdio: 'pipe' }); } catch { failed = true; }
-  if (!failed) { console.log('FAIL D10 mutation (R4 lifted without DesimClear) PASSED - the test does not guard it'); process.exit(1); }
+  if (!kill('D10 mutation', () => testPasses(mexe, 'D10', 120_000))) process.exit(1);
   const rcs = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRecloud.cs'), 'utf8');
   const need: [string, string][] = [
     ['UdOn gate', 'ud = UdOn();'],
@@ -607,9 +606,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   writeFileSync(msrc, core.replace(from, to));
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${mexe}`, join(import.meta.dirname, 'CloudedCensusTest.cs'), msrc, join(ROOT, 'mods', 'ts3fixes', 'src', 'UnloadDesimCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedHouseboatsCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypesCore.cs'),
   join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSlicedCore.cs')], { windowsHide: true, stdio: 'pipe' });
-  let failed = false;
-  try { execFileSync(mexe, [], { windowsHide: true, stdio: 'pipe' }); } catch { failed = true; }
-  if (!failed) { console.log('FAIL settle mutation (no cap) PASSED - the test does not guard it'); process.exit(1); }
+  if (!kill('settle mutation', () => testPasses(mexe, 'settle', 120_000))) process.exit(1);
   const page = body('static bool CbPageIn('), clear2 = body('static int CbClearEnsure(');
   const settle = page.indexOf('CloudedCore.SettleWait('), counted = page.indexOf('sCbFails[id] = ++f;');
   if (!(settle >= 0 && settle < counted) || !page.includes('rc = CbClearEnsure(id, out lag, why == "savecomplete");') || !page.includes('"cloudedborn: pagein-forced-retry lot=0x"')

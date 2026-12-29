@@ -5,6 +5,7 @@
 // kRows row with the same family and policy, and back; 3. wiring (switch default, tuning XML, hook before the scope exits);
 // 4. core mutants must fail the unit cases.
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { killed as kill, testPasses } from '../mutant.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -83,8 +84,10 @@ for (const [name, from, to] of mutants) {
   if (!core.includes(from)) fail('mutant anchor missing: ' + name);
   const mf = join(out, 'GenericCatchUpCore.mutant.cs'), me = join(out, 'genericcatchup-mutant.exe');
   writeFileSync(mf, core.replace(from, to));
-  try { build(mf, me, 'ignore'); } catch { killed++; continue; }
-  try { execFileSync(me, [], { stdio: 'ignore' }); console.log('FAIL mutant survived: ' + name); } catch { killed++; }
+  if (kill(name, () => {
+    build(mf, me, 'ignore');
+    return testPasses(me, name, 120_000);
+  })) killed++;
 }
 // the seed alone keeps fish and the cow plant never: their CSV never rows dropped must still pass, and then the seed dropped must fail
 const seedRows = ['FishTank.OnHungryFishShouldDie', 'FishTank.OnFilthyFishShouldDie', 'FishBowlBase.KillFish', 'FishBowlBase.SetFishUnfed', 'CowPlant.OnStarvationAlarm'];
@@ -93,8 +96,10 @@ for (const k of seedRows) { const re = new RegExp(`^[ \\t]*"D\\|never\\|${k.repl
 const sf = join(out, 'GenericCatchUpCore.seed.cs'), se = join(out, 'genericcatchup-seed.exe');
 writeFileSync(sf, noRows); build(sf, se, 'ignore');
 try { execFileSync(se, [], { stdio: 'ignore' }); } catch { fail('never seed does not hold without the CSV never rows'); }
-writeFileSync(sf, noRows.replace('foreach (string s in kNeverSeed) d[s] = kNever;', '')); build(sf, se, 'ignore');
-try { execFileSync(se, [], { stdio: 'ignore' }); fail('mutant survived: seed dropped'); } catch { killed++; }
+const noSeed = noRows.replace('foreach (string s in kNeverSeed) d[s] = kNever;', '');
+if (noSeed === noRows) fail('mutant anchor missing: seed dropped');
+writeFileSync(sf, noSeed);
+if (kill('seed dropped', () => { build(sf, se, 'ignore'); return testPasses(se, 'seed dropped', 120_000); })) killed++;
 if (killed !== mutants.length + 1) process.exit(1);
 console.log(`mutations killed ${killed}/${mutants.length + 1}`);
 console.log('genericcatchup selftest: PASS');

@@ -865,7 +865,9 @@ static class CloudedCensusTest
                 case 6: if (ib.Count > 0) ib[r.Next(ib.Count)] = kPool[r.Next(kPool.Length)]; break;   // one line swapped, same count
             }
             bool want = ca - ha == cb - hb && sa == sb && ia != null && ib != null && SameBag(ia, ib);
-            Eq(CloudedCore.RoundTripSame(ca, ha, sa, ia, cb, hb, sb, ib) == want, "rt same " + ca + "-" + ha + "/" + cb + "-" + hb + " census " + sa + "/" + sb + " want " + want);
+            bool got;
+            try { got = CloudedCore.RoundTripSame(ca, ha, sa, ia, cb, hb, sb, ib); } catch (NullReferenceException) { got = !want; }   // a throw on a null inventory fails the check
+            Eq(got == want, "rt same " + ca + "-" + ha + "/" + cb + "-" + hb + " census " + sa + "/" + sb + " want " + want);
         }
         Done("RoundTripSame");
         // spec docs/376 §11: a spawned entry leaves now (and one now level entry of its class) only while now holds more of it than the
