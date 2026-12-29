@@ -101,12 +101,12 @@ async function play(io: Io): Promise<number> {
   return Number(t.minutes_total);
 }
 
-/** Settled = the four counts equal in 3 reads 60 s apart while unpaused (born lots stopped paging in), at most settleMaxMin. */
+/** Settled = the four counts equal in 3 reads 60 s apart while unpaused (born lots stopped paging in) and no lot still waiting for a re-cloud, at most settleMaxMin. */
 export async function cloudCensus(io: Io, a: { playMin?: number; settleMaxMin?: number; born?: false }): Promise<string> {
   const types: Record<string, string> = JSON.parse(readFileSync(io.typesFile, 'utf8'));
   const total = (await ask(io, 'list_lots')).length;
   const t0 = io.now(), max = (a.settleMaxMin ?? 20) * 60000;
-  let prev = '', same = 0, c: Census;
+  let prev = '', same = 0, waiting = 0, c: Census;
   for (;;) {
     await play(io);
     c = await census(io);
@@ -114,10 +114,11 @@ export async function cloudCensus(io: Io, a: { playMin?: number; settleMaxMin?: 
     const key = `${c.eligible}/${c.clouded}/${c.born}/${c.kept}`;
     same = key === prev ? same + 1 : 1; prev = key;
     io.log(`settling ${Math.round((io.now() - t0) / 1000)} s: eligible/clouded/born/kept ${key}, same ${same}/3`);
-    if (same >= 3 && c.noReason === 0 || io.now() - t0 >= max) break;
+    waiting = c.lots.filter(l => l.reason === 'ready' || l.reason === 'wait').length;
+    if (same >= 3 && c.noReason === 0 && !waiting || io.now() - t0 >= max) break;
     await io.sleep(60000); // selftest-pure-ok: injected clock
   }
-  const first = report(same >= 3 ? 'settled' : 'NOT settled (cap)', c, total, types);
+  const first = report(waiting ? `NOT SETTLED (cap, ${waiting} lots still waiting)` : same >= 3 ? 'settled' : 'NOT settled (cap)', c, total, types);
   first.lines.forEach(io.log);
   const simStart = await play(io);
   let sim = simStart;
@@ -160,5 +161,15 @@ if (process.argv[1]?.endsWith('lot-census.ts') && process.argv.includes('--self-
     ag: async (cmd: string) => ({ ok: true, result: cmd === 'list_lots' ? [{}] : cmd === 'time' ? { minutes_total: 1, speed: 'normal' } : cmd === 'dialog_expect' ? {} : ++reads > 1 ? 'late failure' : 'visitor-census: OK lots=1 clouded=1 born=0 kept=0 no-reason=0' }) } as unknown as Io;
   await assert.rejects(cloudCensus(io3, {}), /not readable/);
   assert.ok(said.includes('SUMMARY first read: 1 of 1 lots clouded (100%), kept because of nothing'));
+  // lots still waiting for a re-cloud are not settled, however static the counts are
+  for (const reason of ['wait', 'ready']) for (const clears of [true, false]) {
+    let t = 0, n = 0;
+    const out: string[] = [], done = () => clears && n > 5;
+    const io4 = { typesFile, now: () => t, sleep: async (ms: number) => { t += ms; }, logSize: () => 0, log: (l: string) => out.push(l), logFrom: () => line(1, done() ? 'clouded' : `kept reason=${reason}`), // selftest-pure-ok: injected clock
+      ag: async (cmd: string) => ({ ok: true, result: cmd === 'list_lots' ? [{}] : cmd === 'time' ? { minutes_total: t, speed: 'normal' } : cmd === 'dialog_expect' ? {} : (n++, `visitor-census: OK lots=1 clouded=${+done()} born=1 kept=${+!done()} no-reason=0`) }) } as unknown as Io;
+    await cloudCensus(io4, { playMin: 1, settleMaxMin: 10 });
+    assert.equal(out.some(l => l.startsWith('SUMMARY settled:')), clears);
+    assert.equal(out.some(l => l.startsWith('SUMMARY NOT SETTLED (cap, 1 lots still waiting):')), !clears);
+  }
   console.log('lot-census self-check OK');
 }
