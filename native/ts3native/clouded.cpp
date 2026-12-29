@@ -107,7 +107,7 @@ typedef void* ClP;
 // mutant: ["a full set takes one more row", "if (g_clSetN >= CL_MAX) return 2;", "if (g_clSetN > CL_MAX) return 2;"]
 // mutant: ["done of another lot frees the slot", "if (g_clReq == id) g_clReq = 0;", "g_clReq = 0;"]
 // mutant: ["done ends a lot that still slices", "if (ClSlInFlight() == id) {", "if (false) {"]
-// mutant: ["a refused load takes the page-in mark", "if (ClPageInBusy()) return -2;  // before", "// before"]
+// mutant: ["a refused load takes the page-in mark", "if (ClPageInBusy()) return g_clSwap = ClSrcSwap{}, -2;  // before", "// before"]
 // mutant: ["load-now hides a refused lot", "fail += rc != 0;", ""]
 // mutant: ["load-now takes rows that are not deferred", "if (!(g_clSet[i].defer & CL_SLDEF)) continue;", ""]
 // mutant: ["load-now stays on", "g_clInLoad = false;  // a fault", "// a fault"]
