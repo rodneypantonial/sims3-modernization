@@ -29,12 +29,12 @@ static void RkLoadIndex(const wchar_t* world) {
     if (h == INVALID_HANDLE_VALUE) return;
     do {
         _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s%s", g_clRoot, fd.cFileName);
-        DWORD n = 0;
-        u8* p = ClReadAll(f, &n);
+        DWORD n = 0, err = 0;
+        u8* p = ClReadAll(f, &n, &err);
         const int rows = RkParseIndex(p, n, g_rkSize, g_rkTime, g_rkRow, RK_ROWS);
         free(p);
         if (rows > 0) g_rkRowN = rows, g_rkMeasure = false;
-        else DeleteFileW(f);  // another version of the world file: measured again
+        else if (!err) DeleteFileW(f);  // another version of the world file: measured again. A failed read judges nothing
     } while (g_rkMeasure && FindNextFileW(h, &fd));
     FindClose(h);
     g_rkGen++;
@@ -280,7 +280,9 @@ static int RkSaveCheckImpl() {
     RkReconcileList();
     RkPageAllOut();
     const int n = RkSaveCheckAll(RkLiveNow);
-    g_rkChecked = true;  // only after it returned: a faulted check leaves RkSavePre to do it
+    // only after it returned: a faulted check leaves RkSavePre to do it. Short or still out: the save may be refused after this, and the
+    // flag would hide the records from a later save with no check. shortcut: the accepted save then makes a second safety copy
+    g_rkChecked = !n && !g_rkOutN;
     return n;
 }
 static void RkSavePre() {

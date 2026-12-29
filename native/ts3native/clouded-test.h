@@ -1870,6 +1870,24 @@ static void TestClouded() {
             assert(g_rkOutN == 1 && g_rkOut[0].lot == 7 && !g_rkSaving);
             g_rkOutN = 0, g_rkPageInFn = RkPageInImpl;
         }
+        {   // a check that found records missing does not stand for the next save: the save it judged may be refused
+            const bool on0 = g_rkOn;
+            const wchar_t c0 = g_rkFor[0];
+            g_rkPageInFn = [](ClU64, const ClU64*, int) -> int { return -5; };
+            g_rkOn = true, g_rkFor[0] = L'x', g_rkOutN = 1, g_rkOut[0].lot = 7;
+            assert(RkSaveCheckImpl() >= 0 && !g_rkChecked);
+            g_rkOn = on0, g_rkFor[0] = c0, g_rkOutN = 0, g_rkShortN = 0, g_rkPageFail = false, g_rkPageInFn = RkPageInImpl;
+        }
+        {   // a failed read does not delete the index
+            wchar_t ix[MAX_PATH];
+            assert(RkPath(L"Z:\\w.world", L"index", 1, ix) && ClWriteAll(ix, "x", 1));
+            g_clReadAlloc = [](size_t) -> void* { return NULL; };
+            RkLoadIndex(L"Z:\\w.world");
+            g_clReadAlloc = malloc;
+            assert(GetFileAttributesW(ix) != INVALID_FILE_ATTRIBUTES);
+            RkLoadIndex(L"Z:\\w.world");  // read now: not this world's index, gone
+            assert(GetFileAttributesW(ix) == INVALID_FILE_ATTRIBUTES);
+        }
         assert(RkSaveCheckAll(fn) == 0);
         g_rkSaveLotN = 0, g_rkSaveShort = 0;
         g_rkRowN = 0, g_rkRecLotN = 0, g_rkDeadN = 0, g_rkDeadOk = false, g_rkOrphans = 0, g_rkGen++;
