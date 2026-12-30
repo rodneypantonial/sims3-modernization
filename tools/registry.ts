@@ -157,7 +157,10 @@ export function srcSlots(texts: string[]): Set<number> {
   return out;
 }
 const csFiles = (root: string): string[] => { const d = join(root, 'mods', 'ts3fixes', 'src'); return existsSync(d) ? readdirSync(d).filter(f => f.endsWith('.cs')).map(f => join(d, f)) : []; };
-const srcOf = (roots: string[]) => srcSlots(roots.flatMap(csFiles).map(f => readFileSync(f, 'utf8')));
+// One checkout at a time: all of them at once (463 worktrees x 20 MB) ran node out of heap, and a k-constant with another
+// value on another branch must count with both values.
+// mutant: ["checkouts pooled", "new Set(roots.flatMap(r => [...srcSlots(csFiles(r).map(f => readFileSync(f, 'utf8')))]))", "srcSlots(roots.flatMap(csFiles).map(f => readFileSync(f, 'utf8')))"]
+const srcOf = (roots: string[]) => new Set(roots.flatMap(r => [...srcSlots(csFiles(r).map(f => readFileSync(f, 'utf8')))]));
 const inRuns = (rs: number[][], n: number) => rs.some(([a, b]) => n >= a && n <= b);
 const runsText = (ns: number[]) => { const s = [...ns].sort((a, b) => a - b), o: string[] = []; for (let i = 0; i < s.length;) { let j = i; while (s[j + 1] === s[j] + 1) j++; o.push(j > i ? `${s[i]}-${s[j]}` : `${s[i]}`); i = j + 1; } return o.join(', '); };
 // Problems: slots used in source but in no doc row and no reservation; doc rows or reservations that overlap each other.
@@ -340,6 +343,9 @@ function list(args: string[]) {
 
 async function selfCheck() {
   const d = mkdtempSync(join(tmpdir(), 'registry-check-'));
+  // TEMP may sit inside a checkout: without this the --at runs scan every real worktree of it
+  delete process.env.GIT_DIR; delete process.env.GIT_WORK_TREE;
+  process.env.GIT_CEILING_DIRECTORIES = dirname(d);
   const ok = (c: unknown, m: string) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok  ', m); };
   ok(shownPath('C:\\Users\\bob\\AppData\\Local\\Temp\\claude\\C--Users-bob-x\\s') === '<scratchpad>', 'shownPath: temp path stored as <scratchpad>');
   ok(shownPath('C:\\Users\\bob\\IdeaProjects\\x') === 'C:\\Users\\<user>\\IdeaProjects\\x', 'shownPath: home path keeps the rest, user masked');
@@ -449,6 +455,9 @@ async function selfCheck() {
     ok(checkSlots(readFileSync(join(t1, 'docs', 'registry.md'), 'utf8'), [], new Set([1981, 1982, 1990])).some(p => p.includes('1981-1982, 1990')), 'check: slots used in source but unreserved are reported');
     ok(checkSlots('', [R('a', 5, 9, 'x'), R('b', 9, 12, 'y')], new Set()).some(p => p.includes('overlap')), 'check: overlapping reservations are reported');
     rmSync(t1, { recursive: true, force: true });
+    const two = [1981, 1990].map(v => mk(`const int kA = ${v};\nc[kA]++;`, [], []));
+    ok([...srcOf(two)].sort().join() === '1981,1990', 'srcOf: a constant with another value in another checkout counts with both');
+    for (const r of two) rmSync(r, { recursive: true, force: true });
     // bug 2: release removed another owner's doc row that merely names the same id (MenuMaven.cs row naming `fixes-2000`)
     const t2 = mk('', ['| 2000-2001 | `MenuMaven.cs` (`fixes-2000`, contributor range 2000-2199), `menumaven` | built |', '| 2000-2005 | reserved (a, `fixes-2000`) | mine |'], [R('fixes-2000', 2000, 2005, 'a')]);
     const bad = await runIn(t2, ['release', 'fixes-2000', '--by', 'someone-else']);

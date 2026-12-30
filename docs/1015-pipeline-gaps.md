@@ -324,3 +324,17 @@ The pr-preflight self-check gathered the same two refs four times; it now does s
 - A real hang in one of the two checks now costs up to 180 s, twice with the retry, instead of 60 s.
 - Branches cut before this change keep the 60 s limit until they take it.
 - The csc run per mutant in cloudedhouseboats is unchanged, so its time grows with each new mutant.
+
+## Folder scans and the incremental scope (selftest-select-1230, 2026-12-30)
+
+Fault [verified]: `selectChanged` picked a suite only when its text named a changed path, so a suite that reads a folder by scan was not picked for a file in it. `mods/ts3fixes/src/Batch588Logic.cs` (lane bugfix/hhnull-early-1230) did not select `waitinglocals`; the fault showed after the merge.
+
+Rule before: core set, the changed script, `<dir>/run.ts` for a changed dir file, and scripts naming a changed path or basename (8+ chars). Rule now: all of that, plus scripts whose `SCANS` globs (tools/selftest-lock.ts), own or inherited through relative imports, match a changed path. It only adds. A scan call in any script under tools, mods or .claude/hooks, with no `SCANS` entry, fails the selftest-lock self-check (an empty entry must sit in a `NO_SCAN` group with its reason; renames are diffed with `--no-renames`) (core set, always runs). old-frames.ts has an entry without a scan call: it builds the working tree through build-fixes.ts.
+
+Cost [verified count, inferred minutes]: a ts3fixes `.cs` change selects 101 checks instead of 8 (of 958 scripts, counted by `selectChanged` over all scripts); `native/ts3native/ts3native.cpp` 45 instead of 23. No per-check times are recorded; at about 1.5 s per check of wall time (recent incremental stamps) that is about 2 more minutes.
+
+Scan trap (tools/selftest-scan-trap.mjs, preloaded by selftest-all into every non-CORE check): listing a tracked folder outside the check's globs (readdir, opendir, glob, cpSync, git ls-files / ls-tree / grep) fails the check, naming script and folder; untracked folders are free. It closes the second-scan gap for code a check actually runs. The audit also fixed verdict.ts (reads its golden set), swap-stack-audit.ts (walks ts3agent) and meteor-target-core.ts (git grep over the whole repo).
+
+Pre-mortem: a scan on a path no self-check executes is not trapped; a child spawned with a from-scratch env is not watched; a suite that reads a folder through a spawned child (not an import) needs its own entry, as old-frames.ts has; a scan call the regex does not know (a shell `find`, a PowerShell listing) passes the check; the imports of broad modules (queue.ts) make many checks inherit globs, which costs time but cannot hide a fault.
+
+Static review: `selectChanged` and `carrySelect` take `scans` as a new optional argument and only add to the result; the stamp format, carry refusal and TIMING deferral are unchanged. Traced checks in `carrySelect` are still picked by their read trace only (unchanged, not audited here). Mutants run by hand on the four new ones: all killed.
