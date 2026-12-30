@@ -518848,7 +518848,46 @@
             }
           ],
           "everyS": 5,
-          "maxS": 1500,
+          "maxS": 750,
+          "sameMaxS": 150
+        },
+        "note": "first half of the second-pass wait, so the dialog window can be armed again",
+        "soft": "ok"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "arm again: ts3agent caps the window at 900 s"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 750,
           "sameMaxS": 150
         },
         "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
@@ -519444,7 +519483,46 @@
             }
           ],
           "everyS": 5,
-          "maxS": 1500,
+          "maxS": 750,
+          "sameMaxS": 150
+        },
+        "note": "first half of the second-pass wait, so the dialog window can be armed again",
+        "soft": "ok"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "arm again: ts3agent caps the window at 900 s"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 750,
           "sameMaxS": 150
         },
         "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
@@ -523395,8 +523473,7 @@
           ],
           "everyS": 2,
           "maxS": 120,
-          "sameMaxS": 120,
-          "hollow": "no forced final refusal"
+          "sameMaxS": 120
         },
         "note": "force the refusal for good"
       },

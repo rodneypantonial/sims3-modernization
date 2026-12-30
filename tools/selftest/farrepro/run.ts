@@ -47,4 +47,8 @@ has(c, 'string st = RcHarness("recloud-poll");', 'the refusal job reads the job 
 has(c, 'if (!FRC.HomeWakeMayAsk(HwKnownNow(), sHwKnown))', 'the known takes are checked before each guard ask');
 has(c, 'if (sHwStuck < 0) sHwStuck = HwKnownNow();', 'held takes are stored at the first refusal');
 has(take, 'HwReset();', 'a world reset clears the refusal job state');
+has(c, 'bool forced = refused || sHwStuck >= 0;', 'a later re-cloud job does not undo a refusal already seen');
+has(c, 'FRC.HomeWakeRelease(forced && lotIn,', 'the release is judged on the remembered refusal');
+has(c, '" refused=" + (forced ? 1 : 0)', 'refused= prints the judged value');
+has(c, 'return "WRONG: a take was released before the guard ask; " + st;', 'a take released early is a FAIL, not HOLLOW');
 console.log('farrepro: core and source lines ok');

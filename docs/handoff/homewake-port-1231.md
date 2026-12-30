@@ -26,3 +26,9 @@
 - Job reads `recloud-poll` (not `recloud-status`); takes still held at the first refusal = FAIL; a take released before the guard ask = HOLLOW; `UhReset` clears `sHw*`.
 - `far-homewake-refuse-sv`: `secondpass` wait split 750 + 750 s with a dialog re-arm, `demote-arm 0` before the refusal step, timeoutMin 80.
 - Not run in game. test-audit: unregistered-pin lines only (OPEN package set), as expected.
+
+## Auditor's three fixes (12-31, after 320c43ddab)
+- `homewake-release` judges `refused || sHwStuck >= 0` (a later re-cloud job can replace the poll answer) and prints it as `refused=`.
+- All three jobs `timeoutMin` 90; jobs 1 and 2 split the second-pass wait 750 + 750 s with a dialog re-arm (first half soft).
+- A take released before the guard ask reads `WRONG:` (FAIL); the refusal step's `hollow` text is removed, so its timeout reads FAIL too.
+- Offline checks only, not run in game.

@@ -596,7 +596,7 @@ namespace Ts3Fixes
                     return "armed: refused for good; stuck=" + sHwStuck + " " + st;
                 }
                 if (ask == FRC.kHwAskRunning) return "armed: waiting";
-                if (!FRC.HomeWakeMayAsk(HwKnownNow(), sHwKnown)) return "WRONG: HOLLOW: a take was released before the guard ask; " + st;
+                if (!FRC.HomeWakeMayAsk(HwKnownNow(), sHwKnown)) return "WRONG: a take was released before the guard ask; " + st;
                 return "armed: asked " + RcHarness("recloud-guard:move:F:0x" + sFnrLot.ToString("X16"));
             }
             int bodies = 0, twins = 0, woke = 0;
@@ -609,9 +609,10 @@ namespace Ts3Fixes
                 if (n > 1) twins++;
                 if (sHwRelWoke.ContainsKey(id)) woke++;
             }
-            int v = FRC.HomeWakeRelease(refused && lotIn, ShortcutOn("recloudrefusalrelease"), sHwTakes.Count, sHwKnown, woke, bodies, twins, sHwStuck);
+            bool forced = refused || sHwStuck >= 0;   // a later re-cloud job replaces the poll answer
+            int v = FRC.HomeWakeRelease(forced && lotIn, ShortcutOn("recloudrefusalrelease"), sHwTakes.Count, sHwKnown, woke, bodies, twins, sHwStuck);
             return (v == FRC.kHwPass ? "as expected: " : v == FRC.kHwHollow ? "WRONG: HOLLOW: " : "WRONG: ") + "takes=" + sHwTakes.Count + " known=" + sHwKnown
-                + (sHwStuck > 0 ? " stuck=" + sHwStuck : "") + " releasewoke=" + woke + " bodies=" + bodies + " twins=" + twins + " in=" + (lotIn ? 1 : 0) + " refused=" + (refused ? 1 : 0) + ", household held " + FnrHouseholdHeld();
+                + (sHwStuck > 0 ? " stuck=" + sHwStuck : "") + " releasewoke=" + woke + " bodies=" + bodies + " twins=" + twins + " in=" + (lotIn ? 1 : 0) + " refused=" + (forced ? 1 : 0) + ", household held " + FnrHouseholdHeld();
         }
 
         static string FnrHomeWake(string mode, string what)
