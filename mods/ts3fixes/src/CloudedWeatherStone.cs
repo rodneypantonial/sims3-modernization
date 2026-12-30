@@ -87,6 +87,7 @@ namespace Ts3Fixes
                     s.SetPosition(pos);
                     s.SetForward(dir);
                     s.AddToWorld();
+                    sStoneMade.Add(s.ObjectId.Value);
                     placed = true;
                     sCbStonePlaced++;
                     DiagLine("cloudedborn: weather stone lot=0x" + lot.LotId.ToString("X16") + " paged " + sCbStonePaged + " placed " + sCbStonePlaced);
@@ -119,7 +120,15 @@ namespace Ts3Fixes
                 }
                 try { done = CbStoneOn() && CbStoneSpawn(); }
                 catch (Exception x) { DiagLine("cloudedborn: weather stone threw " + x.GetType().Name + ": " + x.Message); done = WeatherStone.Instance != null; }
-                if (!done) SpawnOrig();
+                if (!done)
+                {
+                    // EA's body only creates (no page-in), so a new bound stone after it is one the game made
+                    List<ulong> before = new List<ulong>();
+                    if (!bound) foreach (WeatherStone w in Sims3.Gameplay.Queries.GetObjects<WeatherStone>()) if (w != null) before.Add(w.ObjectId.Value);
+                    SpawnOrig();
+                    WeatherStone m = WeatherStone.Instance;
+                    if (!bound && m != null && !before.Contains(m.ObjectId.Value)) sStoneMade.Add(m.ObjectId.Value);
+                }
                 // 1208z fix: c4de5b063 retired this with the stone patch stack, but a stone EA spawns on a lot whose born check is
                 // still pending is then counted as an extra object; the pin below stays (both intents: pin the lot, keep the spawn)
                 try { CbKeepLate(WeatherStone.Instance); } catch (Exception) { }
@@ -137,10 +146,12 @@ namespace Ts3Fixes
         // Counters [6167] stones bound or pin lots paged at live-mode entry, [6168] old-save stones destroyed.
         static ulong sStonePin, sStoneSide;
         static bool sStoneSideAsked;
+        // ids the game's own spawn made this session (not saved: after a reload they are unknown again, so kept)
+        static readonly List<ulong> sStoneMade = new List<ulong>(), sStoneKeptLogged = new List<ulong>();
         static readonly FieldInfo sStoneInst = typeof(WeatherStone).GetField("sInstance", BindingFlags.NonPublic | BindingFlags.Static);
 
         static bool StonePinOn() { return ShortcutOn("cloudedborn"); }
-        static void StoneReset() { sStonePin = 0; sStoneSide = 0; sStoneSideAsked = false; sStRcLot = 0; }   // sStRcLot: an op the world change cut off is not answered in the next world
+        static void StoneReset() { sStoneMade.Clear(); sStoneKeptLogged.Clear(); sStonePin = 0; sStoneSide = 0; sStoneSideAsked = false; sStRcLot = 0; }   // sStRcLot: an op the world change cut off is not answered in the next world
 
         // the StoneLot fact for CldFacts / RcFacts; a lot walk that throws refuses (kYes), as unknown scope does elsewhere
         static int CbStoneLotFact(Lot lot)
@@ -270,7 +281,16 @@ namespace Ts3Fixes
             StonePinLive("settle");
             if (!Instantiator.kCloudedStoneCleanup) return;
             bool proven = CloudedCore.StoneKeptProven(boundAtStart, all[keep].LotCurrent != null ? all[keep].LotCurrent.LotId : 0, pin);
-            foreach (int i in CloudedCore.StoneDrops(keep, proven, idle, scope))
+            bool[] made = new bool[all.Count];
+            for (int i = 0; i < all.Count; i++) made[i] = sStoneMade.Contains(all[i].ObjectId.Value);
+            List<int> drops = CloudedCore.StoneDrops(keep, proven, idle, scope, made);
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (i == keep || drops.Contains(i) || sStoneKeptLogged.Contains(all[i].ObjectId.Value)) continue;
+                sStoneKeptLogged.Add(all[i].ObjectId.Value);
+                DiagLine("stonecleanup: kept stone=0x" + all[i].ObjectId.Value.ToString("X16") + " reason=" + (made[i] ? "claim-busy-or-unproven" : "unknown-origin"));
+            }
+            foreach (int i in drops)
             {
                 ulong lot = all[i].LotCurrent != null ? all[i].LotCurrent.LotId : 0;
                 ulong id = all[i].ObjectId.Value;

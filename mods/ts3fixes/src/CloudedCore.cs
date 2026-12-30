@@ -600,15 +600,17 @@ namespace Ts3Fixes
         {
             return boundAtStart && savedPinLot != 0 && keptLot == savedPinLot;
         }
-        // the stones to Destroy(): never the kept one, never a busy one (summoning, in use, a user), never one whose lot scope is
+        // the stones to Destroy(): never the kept one, never a busy one (summoning, in use, a user), never one the game's
+        // spawn was not seen to make (unknown origin = household: the player may have placed it), never one whose lot scope is
         // not a known non-household lot (lotScope kNo; household, selected-Sim lot or unknown scope = anything else). No kept
         // stone: none (a world never loses its last stone to this).
-        public static List<int> StoneDrops(int keep, bool keptProven, bool[] idle, int[] lotScope)
+        public static List<int> StoneDrops(int keep, bool keptProven, bool[] idle, int[] lotScope, bool[] madeByWorld)
         {
             List<int> r = new List<int>();
-            if (keep < 0 || !keptProven || idle == null || lotScope == null || idle.Length != lotScope.Length) return r;
+            if (keep < 0 || !keptProven || idle == null || lotScope == null || idle.Length != lotScope.Length
+                || madeByWorld == null || idle.Length != madeByWorld.Length) return r;
             for (int i = 0; i < idle.Length; i++)
-                if (i != keep && idle[i] && lotScope[i] == kNo) r.Add(i);
+                if (i != keep && madeByWorld[i] && idle[i] && lotScope[i] == kNo) r.Add(i);
             return r;
         }
 
