@@ -519056,6 +519056,25 @@
     "note": "UNVERIFIED (static only, 2026-12-31). recloud-grave-desc-tb without recloud-in: the save is taken with the grave lot(s) still out.",
     "expect": "urns held off the world before the save; after the reload deadrel differs 0 lost 0 and urns equal to the count before the save",
     "regexCases": {
+        "deadrel dead (?![^]*deadrel dead )[^]*urn in lot=0x[0-9A-F]{16} [^]*save-report: kind=save [^\\n]*pagedin=[1-9][^\\n]* r=0": {
+          "match": [
+            "ts3fixes: clouded-ids: deadrel dead 12 new 0 equal 12 differs 0 disposed 0 lost 0 urns 12 ghost 12 ghost-lost 0 hash 1A2B3C4D\nts3fixes: clouded-ids: urn in lot=0x8C41002E8A3EC4D0 urn=0x48EE0030CDBF8AE0 desc=0x48EE00314460C230\nts3fixes: save-report: kind=save carried=0 pagedin=1 sims=120>120 r=0 0x8C41002E8A3EC4D0:save"
+          ],
+          "noMatch": [
+            "ts3fixes: clouded-ids: urn in lot=0x8C41002E8A3EC4D0 urn=0x48EE0030CDBF8AE0 desc=0x48EE00314460C230\nts3fixes: clouded-ids: deadrel dead 12 new 0 equal 12 differs 0 disposed 0 lost 0 urns 12 ghost 12 ghost-lost 0 hash 1A2B3C4D\nts3fixes: save-report: kind=save carried=0 pagedin=1 sims=120>120 r=0 0x8C41002E8A3EC4D0:save",
+            "ts3fixes: clouded-ids: deadrel dead 12 new 0 equal 12 differs 0 disposed 0 lost 0 urns 12 ghost 12 ghost-lost 0 hash 1A2B3C4D\nts3fixes: save-report: kind=save carried=0 pagedin=1 sims=120>120 r=0 0x8C41002E8A3EC4D0:save",
+            "ts3fixes: clouded-ids: deadrel dead 12 new 0 equal 12 differs 0 disposed 0 lost 0 urns 12 ghost 12 ghost-lost 0 hash 1A2B3C4D\nts3fixes: clouded-ids: urn in lot=0x8C41002E8A3EC4D0 urn=0x48EE0030CDBF8AE0 desc=0x48EE00314460C230\nts3fixes: save-report: kind=save carried=0 pagedin=0 sims=120>120 r=0 0x8C41002E8A3EC4D0:save",
+            "ts3fixes: clouded-ids: deadrel dead 12 new 0 equal 12 differs 0 disposed 0 lost 0 urns 12 ghost 12 ghost-lost 0 hash 1A2B3C4D\nts3fixes: clouded-ids: urn in lot=0x8C41002E8A3EC4D0 urn=0x48EE0030CDBF8AE0 desc=0x48EE00314460C230\nts3fixes: save-report: kind=save carried=0 pagedin=1 sims=120>120 r=1 0x8C41002E8A3EC4D0:save"
+          ]
+        },
+        "save-report: kind=save ": {
+          "match": [
+            "log_match: ts3fixes: save-report: kind=save carried=0 pagedin=1 sims=120>120 r=0 0x8C41002E8A3EC4D0:save"
+          ],
+          "noMatch": [
+            "log_match: none"
+          ]
+        },
       "clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [1-9][0-9]* differs 0 disposed 0 lost 0 urns [1-9][0-9]* ghost [0-9]+ ghost-lost 0 ": {
         "match": [
           "clouded-ids: deadrel dead 12 new 0 equal 12 differs 0 disposed 0 lost 0 urns 12 ghost 12 ghost-lost 0 hash 1A2B3C4D"
@@ -519292,6 +519311,15 @@
         "note": "no hand page-in before this save"
       },
       {
+        "cmd": "log_match",
+        "args": {
+          "match": "deadrel dead (?![^]*deadrel dead )[^]*urn in lot=0x[0-9A-F]{16} [^]*save-report: kind=save [^\\n]*pagedin=[1-9][^\\n]* r=0"
+        },
+        "mustMatch": "save-report: kind=save ",
+        "hollow": "the save did not page a grave lot back in by itself",
+        "note": "between the pre-save deadrel and the save report an urn came back: the save paged a grave lot in, nothing else did by hand"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -519359,7 +519387,19 @@
             "deadrel"
           ]
         },
-        "note": "after save and reload: lost 0 and the same urn count as before the save",
+        "note": "after save and reload: lost 0 and the same urn count as before the save. A new death or an urn carried off its lot would change urns (FAIL, never a false pass); a ghost out at night does not, its urn stays on the lot. New game, story progression off, only minutes of normal speed",
+        "waitS": 120,
+        "mustMatch": "clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [1-9][0-9]* differs 0 disposed 0 lost 0 urns {{urns}} ghost [0-9]+ ghost-lost 0 "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "deadrel"
+          ]
+        },
+        "note": "120 s after the first read: late cleanup",
         "mustMatch": "clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [1-9][0-9]* differs 0 disposed 0 lost 0 urns {{urns}} ghost [0-9]+ ghost-lost 0 "
       }
     ]

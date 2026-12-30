@@ -6,6 +6,22 @@
  "rewind": "off",
  "rewindReason": "one job from the baseline save",
  "regexCases": {
+  "save-guard: ERROR graves": {
+   "match": [
+    "ts3fixes: save-guard: ERROR graves lot=0x8C41002E8A3EC4D0 a dead Sim has no live urn and is in no save"
+   ],
+   "noMatch": [
+    "ts3fixes: save-guard: graves given back before the write lot=0x8C41002E8A3EC4D0 out=1"
+   ]
+  },
+  "save-barrier: passes=.* r=[1-9]": {
+   "match": [
+    "ts3fixes: save-barrier: passes=2 ms=40 paged=1 kind=save r=1"
+   ],
+   "noMatch": [
+    "ts3fixes: save-barrier: passes=2 ms=40 paged=1 kind=save r=0"
+   ]
+  },
   "clouded: native fault": {
    "match": [
     "clouded: native fault 0xC0000005 at 0x00000000, step 'x'.",
@@ -60,20 +76,18 @@
    "releaseDefaults": true,
    "noiseCheck": false,
    "callSites": false,
-   "save": "Baseline-BP-Spring",
+   "save": "menu",
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
    "gameArgs": [
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
    "run": {
-    "profile": {
-     "minutes": 8,
-     "seed": 12345,
-     "noSamplers": true,
-     "repro": "recloud-grave-stay-tb"
-    }
+    "repro": "recloud-grave-stay-tb"
    },
-   "timeoutMin": 45,
+   "timeoutMin": 75,
    "logRequire": {
     "clouded-ids: urn out lot=0x": 1
    },
@@ -81,7 +95,9 @@
     "clouded-ids: .* threw": 0,
     "cloudedborn: .* threw": 0,
     "clouded: native fault": 0,
-    "clouded: fault in": 0
+    "clouded: fault in": 0,
+    "save-guard: ERROR graves": 0,
+    "save-barrier: passes=.* r=[1-9]": 0
    }
   }
  ]
