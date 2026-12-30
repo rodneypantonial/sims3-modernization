@@ -43,10 +43,17 @@ const rc = between(src('CloudedRecloud.cs'), 'static string RcOut(ulong id)', 's
 if (/\bSgClear\s*\(/.test(rc)) fail('RcOut: a re-cloud that can still be refused must destroy nothing');
 // space rocks stay at a clear (Rodney 2026-12-30); the gate on a clouded lot still takes a landing one
 const rocksOk = (g: string) => !between(g, 'static bool SgOneShot(', 'static bool SgSpaceRock(').includes('SpaceRock(')
-  && !between(g, 'static int SgClear(', 'static void SgSaw(').includes('SgSpaceRock(')
+  && between(g, 'static int SgClear(', 'static void SgSaw(').includes('bool ex = SgExcluded(g) || SgSpaceRock(g);')
+  && between(g, 'static int SgClear(', 'static void SgSaw(').includes('g == null || SgExcluded(g) || SgSpaceRock(g) ||')
   && between(g, 'static void SgStep()', 'static void SgCost(').includes('(SgOneShot(o, out madeOnly) || SgSpaceRock(o))');
 if (!rocksOk(gate)) fail('space rocks: cleared, or no longer gated');
 if (rocksOk(gate.replace('return v.OneShot;', 'return v.OneShot || CloudedSpawnGateCore.SpaceRock(null, false);'))) fail('mutant not caught: the clear takes space rocks again');
+if (rocksOk(gate.replace('bool ex = SgExcluded(g) || SgSpaceRock(g);', 'bool ex = SgExcluded(g);'))) fail('mutant not caught: a spawner set clears a space rock');
+// after the row write a throw must not leave the lot written out with its objects live, and a failed drop owes no clear
+const dueOk = (r: string) => /try \{ sSgDue\[id\] = [^\n]*\n\s*catch \(Exception x\) \{ sSgDue\.Remove\(id\); SgThrew\(/.test(r)
+  && between(r, 'static void RcDropThrew(', 'SgThrew(s.Id, "re-cloud drop", x);').includes('sSgDue.Remove(s.Id);');
+if (!dueOk(src('CloudedRecloud.cs'))) fail('owed list: a throw after the row write escapes, or a failed drop stays owed');
+if (dueOk(src('CloudedRecloud.cs').replace('sSgDue.Remove(s.Id);', ''))) fail('mutant not caught: failed drop stays owed');
 // the owed ids survive the page-out and are merged after SgClear's own fresh CbSpawned()
 const owedOk = (r: string, g: string) => /sSgDue\[id\] = .*CloudedSpawnGateCore\.Owed\(vector, CbSpawned\(\), .*SgSpaceRock\(/.test(r)
   && r.includes('if (skip == null) SgClear(lot, null, "recloud", owed);') && /spawned = CbSpawned\(\);\s*if \(owed != null\) foreach \(ulong id in owed\) spawned\[id\] = true;/.test(g);

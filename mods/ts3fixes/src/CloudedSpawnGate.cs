@@ -157,7 +157,7 @@ namespace Ts3Fixes
                         GameObject g = k as GameObject;
                         if (g == null) continue;
                         sn++;
-                        bool ex = SgExcluded(g);
+                        bool ex = SgExcluded(g) || SgSpaceRock(g);
                         if (CloudedSpawnGateCore.MemberKeeps(ex, !ex && SgClearable(g, out hh))) { all = false; if (hh) mh++; }
                     }
                     MethodInfo clear = s.GetType().GetMethod("ClearSpawnedObjects", BindingFlags.Instance | BindingFlags.Public, null, Type.EmptyTypes, null);
@@ -173,7 +173,7 @@ namespace Ts3Fixes
                 foreach (ulong id in spawned.Keys)
                 {
                     GameObject g = RcObj(id);
-                    if (g == null || SgExcluded(g) || SgLotAt(g.Position) != lot.LotId) continue;
+                    if (g == null || SgExcluded(g) || SgSpaceRock(g) || SgLotAt(g.Position) != lot.LotId) continue;
                     Plant plant = g is Soil ? ((Soil)g).GetPlant() : null;   // crystal plant on its spawned soil
                     bool hhPlant = false;
                     bool cl = SgClearable(g, out hh);

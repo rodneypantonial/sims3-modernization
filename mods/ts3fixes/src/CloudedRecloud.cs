@@ -2044,7 +2044,8 @@ namespace Ts3Fixes
             sl.Id = id; sl.Lot = lot; sl.RhKept = RkOn(id); sl.Vector = ShortcutOn("cloudedrecloudmarkerlast") ? RecloudCore.MoveLast(rkDrop, RcIsMarker) : rkDrop; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
             sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.State = rsState;
             sl.FxSlots = fxSlots;   // docs/370 §217.7
-            sSgDue[id] = !SgOn() ? null : CloudedSpawnGateCore.Owed(vector, CbSpawned(), delegate(ulong o) { GameObject og = RcObj(o); return og != null && SgSpaceRock(og); });   // docs/370 sec. 106: gated spawns go only once the attempt is certain, after the page-in of this row
+            try { sSgDue[id] = !SgOn() ? null : CloudedSpawnGateCore.Owed(vector, CbSpawned(), delegate(ulong o) { GameObject og = RcObj(o); return og != null && SgSpaceRock(og); }); }   // docs/370 sec. 106: gated spawns go only once the attempt is certain, after the page-in of this row
+            catch (Exception x) { sSgDue.Remove(id); SgThrew(id, "owed spawns", x); }   // the row is written: the drop goes on, nothing is owed
             sCbEnsureBase[id] = rcEnsure;   // the row is written from here on: its page-in brings these back without script, as they left
             string dropFail = null;
             try
@@ -2331,6 +2332,7 @@ namespace Ts3Fixes
             }
             sRcFlushedAt[s.Id] = CbNowUs();
             sRcDropEnd[s.Id] = "re-cloud drop that threw";
+            sSgDue.Remove(s.Id);   // a failed drop owes no clear
             SgThrew(s.Id, "re-cloud drop", x);
             try { if (CloudedCore.BesideKept(CloudedIc.LotCount(Lo(s.Id), Hi(s.Id)), CloudedIc.KeptOn(s.Id)) > 0 && !sSgPartial.ContainsKey(s.Id)) sSgPartial[s.Id] = 1; }
             catch (Exception y) { sSgPartial[s.Id] = 1; SgThrew(s.Id, "re-cloud drop count", y); }
