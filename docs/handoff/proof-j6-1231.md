@@ -38,3 +38,35 @@ Risks: the trigger steps are soft, so a trigger that fails shows as a missing re
 - Camera: distance now measured (step with `farFrom`, 700 m for eye and target against the `lot_info` centre, else HOLLOW). The open point above is closed in code, unverified in game.
 
 - 12-31 checks: repro-order-check, fixes-require, queue.ts self-checks ok; test-audit --at write rc 0; queue dry-run both jobs OK, reach 0 errors. selftest-all not run.
+
+## Aged-lots audit fixes: NOT APPLIED yet (stopped at the context cap, no code or queue edited)
+repros.json does not round-trip through JSON.stringify: splice text. The queue JSON does (indent 1).
+One commit per step. "aged N" = current 0-based step index in cloud-j6-aged-sv.
+
+Found while reading, fix with step 7: `fillStep` (tools/harness/walk-target.ts:167) does not fill `farFrom`, so
+`{{lotX}}` stays text, farFail reads NaN and aged 41 is always HOLLOW. Add `cameraFarFrom` to its key list
+(the mutant comment at :164 already names it) and test it.
+
+1. Fire. AddFire works on an out lot (IL calls, assemblies-ea169: LotLocation, active Sim home lot, FireManager,
+   CreateObject, RegisterFire; no lot-object read; tile burn chance on an out lot is inferred). Delete aged 82-90 and
+   the fires-out logRequire. New job cloud-j6-fire-sv: aged 0-5, 17-31, 33-35, 39-43, pause, start_fire {{lotX}},{{lotZ}}
+   (not soft, hollow), set_speed normal, recloud-in, wait 30. No clock jumps (the fire could burn out).
+   logRequire `clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* fires-out=[1-9]`.
+2. Before aged 67/68: clouded-spawner-sv step 11 (recloud-kind:venue); its step 15 (recloud-in) before aged 72.
+   Same recloud-kind step after aged 43 (aged 56 pages it in). Drop the TriggerSpawn logRequire; final log_match, hollow.
+3. Party: own job cloud-j6-party-sv (remove aged 65-66 and its logRequire). Play loads all NPC homes and the host is
+   random (CloudedSpawnerSweep.cs:222). Proposal, unverified: soft step reflect_call CloudedBornCheck recloud-npc,
+   until = same call matches `no loaded NPC home`, everyS 5, maxS 600; then party (hard, hollow) and log_match
+   `npc party home .* paged=1` with hollow.
+4. J6b: delete steps 20-25; require `cloudedborn: ce-catchup lot=0x[0-9A-F]{16} spawners=[1-9][0-9]* changed=1`
+   (queue logRequire + regexCases, repro regexCases; drop the unused meteor regex case and kCloudedMeteorSkip text).
+5. aged 37 (fishtankdirt) hard + hollow; wildflower hard, `wildflower (ok|FAIL) lot=0x`, hollow; pagein-due, J6b 17,
+   aged 16: hollow. Copy `stepFailText` + its asserts from C:\ts3wt\release-matrix-alarmfix-1231 41ed46bb72
+   (fixes-require.ts:179-181, :434-436, and repro.ts call site), condition also `start_fire`.
+6. Delete aged 61 and the coops logRequire (aged 58 already needs ChickenCoopClassic). Note: coop-eggs=n was the only
+   evidence specific to kCloudedCatchUpCoopEggs (CloudedCatchUpCoop.cs:47); check what AddEggs:n proves with it off.
+   slices: `(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \+ )[^\n]*slices=[1-9]` (pieces: CloudedCore.cs:2727).
+7. farFrom -> cameraFarFrom: walk-target.ts:144,164,167; repro.ts:351; repro-loop.ts:278 (STEP_KEYS); aged 41.
+8. timeoutMin 60 on all jobs; "stress" in the notes.
+9. regexCases, test-audit.ts --at write, repro-wiring-selftest.ts --self-check, repro-order-check, fixes-require,
+   queue.ts self-check, dry-run (background, timeout 600).
