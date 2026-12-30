@@ -182,3 +182,11 @@ A missed writer that leaves a flag "clear" can lose objects or Sims, and positio
 **Pre-mortem.** (1) The check is long in a big town or on a weak PC: one long frame per acting check; the log fields show it. (2) The starvation had another cause than the time stop: the rerun still refuses and the refusal line names it. (3) Pre-check still reads routes over several steps: it only asks.
 
 **Seconds-long "frozen cancel step=pre-write ms=..."**: `ms` is the time since the freeze began, over all the job's steps [verified, FpoCancel], not one stall. A commit-check timeout cancels such a job (one cause of the wasted freeze); the duration itself is the job's length. Separate, not changed.
+
+## 2026-12-30 gate finish (bugfix/vcr-pick-src-1230)
+
+- [verified] A rebuild at 51f008ca32 equals ts3fixes.package.visitorclear-check-resume-1230 except PE timestamp, one compiler GUID and MVID. The vcr queue never pinned cvl-make-pick-r3 as its package; only the asi and ini carry that name.
+- Rule review of 51f008ca32: PASS. Minor, open: with RtCrossOn off, RtRouteTo (CloudedRecloudTrigger.cs:713) still uses the 8 ms limit, later route walks get 1 ms and an unread route holds the lot (errs safe).
+- The check step can take over 8 ms: no waiver, the game run measures it.
+
+Static review: no code changed on this branch (queue gateBranch, this section). Pre-mortem: the game run can fail the 8 ms check; that is the measurement, not a harness fault.

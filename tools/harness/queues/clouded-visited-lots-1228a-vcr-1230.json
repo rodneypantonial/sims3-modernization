@@ -1,6 +1,6 @@
 {
  "note": "vcr-1230: rerun8 job cvl-child-1228 only, on the fixes package whose acting Sim check has no time stop (docs/416 sec. 10). Needs the check to finish with held=0 and the child taken. verdict REPORT line 'recloud sim-check' gives max total-ms and worst-ms; a step above 8 ms is measured, not approved.",
- "gateBranch": "bugfix/visitorclear-check-resume-1230",
+ "gateBranch": "bugfix/vcr-pick-src-1230",
  "rewind": "off",
  "rewindReason": "each job starts a new game",
  "independentJobs": true,
