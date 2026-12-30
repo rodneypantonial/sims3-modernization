@@ -10638,3 +10638,7 @@ Facts (verified in code by the rule review of `426dbd120`):
 
 The diff of the source ini replaces 2 comment lines with 4; 0 value lines change. The `ea-ini` and
 `release-defaults-check` self-checks pass.
+
+## 249. A data object that nothing destroys is not waited for (2026-12-31, `bugfix/pagein-hold-1231`, PROPOSED section number, NOT RUN in game)
+
+§93 and §168 keep a data object on a household lot (and one that was in the world before the page-in), so the §41.6 wait for it could only run to the 600-visit ceiling: the lot stayed hidden or lacked the finish steps [read in code]. `CbWbdStays` now ends the wait on the first check after the replay; nothing more is destroyed and the finish is the one the ceiling ran before (`wbd-pending`). Unknown scope, unknown origin and pre-start lots before world start keep waiting. Selftest `cloudedsliced`. Details and game-run checks: `docs/handoff/pagein-hold-1231.md`.

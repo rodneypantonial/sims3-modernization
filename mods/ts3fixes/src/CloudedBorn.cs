@@ -1974,7 +1974,7 @@ namespace Ts3Fixes
             // active household is unknown outside Play Flow, stays untouched.
             bool known;
             Household ah = CbScopeHousehold(out known);
-            if (lot.Household != null && (lot.Household == ah || !known)) return 0;   // same household test: CbWbdStays
+            if (lot.Household != null && (lot.Household == ah || !known)) return 0;
             if (!CloudedCore.WbdReplayDue(k.Flags)) return 0;
             List<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject> w = new List<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>();
             foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
