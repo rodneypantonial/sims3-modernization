@@ -197387,6 +197387,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again: the agent caps it at 900 s"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -197724,6 +197733,15 @@
           "everyS": 3,
           "maxS": 600
         }
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again: the agent caps it at 900 s"
       },
       {
         "cmd": "load_save",

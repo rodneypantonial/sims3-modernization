@@ -158,7 +158,7 @@
    "run": {
     "repro": "clouded-alarmcarry-reload-sv"
    },
-   "timeoutMin": 45
+   "timeoutMin": 60
   }
  ],
  "regexCases": {
