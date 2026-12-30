@@ -29,3 +29,4 @@ Open:
 - Point 2 evidence still needs that game run: page-in twinning of the second stone's record is read for the bound stone only (docs/370 §215, "Loss and duplication"), [inferred] for a second one.
 - Minors 4, 5, 6 (mutants; `StonesKept` and `keptIsBound` have asserts), 7, 9.
 - Checks not run: package build, savewiring, saveaudit, hhaudit, test-audit, queue dry run; design note and ledger row not updated.
+- Checks run: selftests `cloudinggates` (mutants 183/183 core, 29/29 shape) and `keepkinds` pass.
