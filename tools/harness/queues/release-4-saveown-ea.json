@@ -3,7 +3,6 @@
  "gateBranch": "feature/release-queues-1230",
  "rewind": "off",
  "rewindReason": "one job, own load",
- "repin": false,
  "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
  "jobs": [
   {
@@ -85,6 +84,7 @@
   },
   {
    "id": "save-own-a",
+   "stopQueueOnFail": true,
    "note": "[est 12 min] fix: household waiting work trip, saved at normal speed",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
@@ -96,7 +96,7 @@
    ],
    "noiseCheck": false,
    "run": {
-    "repro": "save-own-make-q"
+    "repro": "save-own-make-q-1230"
    },
    "timeoutMin": 25,
    "scriptErrorsMax": 0,
@@ -111,12 +111,12 @@
   },
   {
    "id": "save-own-b",
-   "note": "[est 6 min] fix: load SvOwnQ with the mod, the Sim goes to work",
+   "note": "[est 6 min] fix: load SvOwnQ-1230 with the mod, the Sim goes to work",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
    "pinReason": "placeholder pin: clouding-final-1229 EA builds; repin to the final build (docs/handoff/release-queues-1230.md)",
-   "save": "SvOwnQ-1228",
+   "save": "SvOwnQ-1230",
    "gameArgs": [
     "-disablestoryprogression"
    ],
@@ -133,11 +133,11 @@
   },
   {
    "id": "save-own-c",
-   "note": "[est 6 min] load SvOwnQ without our mods, the Sim goes to work",
+   "note": "[est 6 min] load SvOwnQ-1230 without our mods, the Sim goes to work",
    "asi": "none",
    "ourMods": false,
    "pinReason": "placeholder pin: clouding-final-1229 EA builds; repin to the final build (docs/handoff/release-queues-1230.md)",
-   "save": "SvOwnQ-1228",
+   "save": "SvOwnQ-1230",
    "gameArgs": [
     "-disablestoryprogression"
    ],

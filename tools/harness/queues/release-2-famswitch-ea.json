@@ -1,6 +1,5 @@
 {
  "note": "Release group 2: family switch yes-save and et-yes.",
- "repin": false,
  "repinReason": "belongs to another lane, only merged here; pins stay as authored (clouding-final-1229-ea169).",
  "rewind": "off",
  "rewindGroupBySave": true,

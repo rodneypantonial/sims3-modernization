@@ -1,6 +1,5 @@
 {
  "note": "Release group 5: trip wait stuck, marker last, household cleanup. Missing grave job not written (handoff).",
- "repin": false,
  "repinReason": "not run; belongs to the trip-short-wait lane, only merged here; that lane pins its build before a run.",
  "stopQueueOnFail": false,
  "gateBranch": "feature/release-queues-1230",
@@ -271,6 +270,8 @@
    "id": "trip-wait-stuck",
    "note": "Stuck lot: trip goes, lot whole after the return.",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
+   "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",

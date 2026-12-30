@@ -474,7 +474,7 @@ Branch `feature/release-queues-1230`: seven `tools/harness/queues/release-*-ea.j
 ### Pre-mortem
 
 - A queue passes on old builds: pins are placeholders, so repin every job (asi, fixes, agent, `iniBase`) and read the dry run before the final run.
-- `save-own-b` and `save-own-c` load `SvOwnQ-1228`: a copy left by an earlier run would hide a failed `save-own-a`. Check that no such save exists before the run.
+- `save-own-b` and `save-own-c` load `SvOwnQ-1230`: a copy left by an earlier run would hide a failed `save-own-a`. Check that no such save exists before the run.
 - The matrix proves the page-in path only: with shipped `CarrySaveArmed=0` no lot is carried through a save.
 - `trip` matrix job asks for one save page-in line: the travel leg itself is judged by the `save-matrix.ts` case verdict.
 - The missing-grave path has no job.

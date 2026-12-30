@@ -59,6 +59,6 @@ Job shape: recloud a lot with an NPC urn; `urnsref`; urnbreak; save under a new 
 - Exit 0: `save-matrix --self-check`, `queue --self-check` (prints "self-check ok" at the end; slow), `test-audit --at gate` (0 V), dry runs of the seven release queues.
 - The 76 self-checks `selftest-all --list --changed` names, run one by one: all pass except `cleanup.ts --self-check` ("game running: apply refused", a game job was up; not in this diff). `selftest-all --self-check` passed on rerun without a time limit.
 - PLAN.md, fix ledger, docs/index, docs/1020 (static review, pre-mortem) and the ini builds.json row added. Not run: gate-check.
-- Read of the diff: no job passes without its scenario, no non-shipped product setting, no personal paths. Before a run, make sure no `SvOwnQ-1228` save exists (none on 12-30).
+- Read of the diff: no job passes without its scenario, no non-shipped product setting, no personal paths. Before a run, make sure no `SvOwnQ-1230` save exists.
 
 Page-in fix (2026-12-30): merged merge/clouding-final-1229 @ ecb1860a09; release-1-matrix-ea now counts `recloud in ... census=equal` (smoke 2, trip 1). Not done: the trip job proves one save only, save-matrix.ts does not re-cloud before the identical or trip saves.
