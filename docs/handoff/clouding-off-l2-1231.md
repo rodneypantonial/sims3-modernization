@@ -54,11 +54,11 @@ Branch `test/clouding-off-l2-1231` from 0f5a441107. Worktree has NO `game-copy` 
   - `build/test-clouding-off-l2-1231/set/ts3fixes.package` 56cf55f34415, `ts3agent.package` 5861cf75edf7 (= L1 agent)
 - `queue.ts --dry-run` needs the queue FILE PATH; it ran on the old pins and printed a plan (tail only read).
 
+## Pinned (2026-12-31, 5a476eb4e1)
+- Set `clouding-off-l2-1231-ea169` in `game-copy/`, 4 builds.json rows (commit e5764c9511, lineage clouding-off-l2; agent and ini are byte-equal to the L1 ones). Both jobs repinned, require `Born=1 SaveLoad=1` on the born version line. Fix-ledger row, PLAN.md entry.
+- genericcatchup PASS (19/19), preflight 0 warn 0 fail, queue --dry-run reach 0 errors, test-audit --at write and start exit 0, repro-order-check 0 not known, fixes-require --self-check PASS.
+- test-audit P lines, not acted on: pending-ledger rows of other branches (commit "pending" / ""), 4 flake candidates in selftest stamps, the two jobs could be folded (~8 min).
+
 ## Left, in order
-1. Copy the four files to the main checkout `game-copy/` as `ts3native.asi|ts3native.ini|ts3fixes.package|ts3agent.package` + `.clouding-off-l2-1231-ea169`.
-2. `node tools/builds.ts add <file> --name <name> --commit e5764c9511 --lineage clouding-off-l2` (`--kind ini` / `--kind ts3agent` for those two).
-3. Queue: repin `agentPackage`, `asi`, `iniBase`, `fixesPackage`, drop both `pinReason`; add logRequire for the `SaveLoad=1`
-   read-back line (copy the regex + regexCases from a queue in clouding-final-1231) to both jobs. The native version line stays clfinal1231b.
-4. fix-ledger row, PLAN.md entry.
-5. Checks: `genericcatchup`, preflight on the new pins, queue `--dry-run`, `test-audit.ts --at write` and `--at start`,
-   repro-order-check, fixes-require `--self-check`.
+1. Test auditor, swap-stack-audit, gate, slot, game run.
+2. Gate base: newest ancestor with a note in refs/notes/gates is 33840d2640 (2026-12-30, 773 commits back). Parent lane 0f5a441107 has none; 8958879b72 (base of slot cloudingoff274) has none either.
