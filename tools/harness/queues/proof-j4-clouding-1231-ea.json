@@ -221,6 +221,70 @@
       "noMatch": [
         "ts3fixes: settings on: kCloudedHorseJumpAuto"
       ]
+    },
+    "cloudedborn: rules lot=0x.* vacant=[1-9]": {
+      "match": [
+        "cloudedborn: rules lot=0x08F30052D7B71A60 vacant=2"
+      ],
+      "noMatch": [
+        "cloudedborn: rules lot=0x08F30052D7B71A60 vacant=0"
+      ]
+    },
+    "cloudedborn: rules lot=0x.* keepobj=[1-9]": {
+      "match": [
+        "cloudedborn: rules lot=0x08F30052D7B71A60 keepobj=2"
+      ],
+      "noMatch": [
+        "cloudedborn: rules lot=0x08F30052D7B71A60 keepobj=0"
+      ]
+    },
+    "cloudedborn: destroy-gate kCloudedDestroyGate deferred n=": {
+      "match": [
+        "cloudedborn: destroy-gate kCloudedDestroyGate deferred n=1 lot=0x08F30052D7B71A60"
+      ],
+      "noMatch": [
+        "cloudedborn: native-defer kind=pagein"
+      ]
+    },
+    "cloudedborn: rules lot=0x.* tombs=[1-9]": {
+      "match": [
+        "cloudedborn: rules lot=0x08F30052D7B71A60 tombs=2"
+      ],
+      "noMatch": [
+        "cloudedborn: rules lot=0x08F30052D7B71A60 tombs=0"
+      ]
+    },
+    "cloudedborn: rules lot=0x.* treasure=[1-9]": {
+      "match": [
+        "cloudedborn: rules lot=0x08F30052D7B71A60 treasure=2"
+      ],
+      "noMatch": [
+        "cloudedborn: rules lot=0x08F30052D7B71A60 treasure=0"
+      ]
+    },
+    "cloudedborn: adventure keys marked lot=0x.* keys=[1-9]": {
+      "match": [
+        "cloudedborn: adventure keys marked lot=0x08F30052D7B71A60 keys=2/2"
+      ],
+      "noMatch": [
+        "cloudedborn: adventure keys marked lot=0x08F30052D7B71A60 keys=0/2"
+      ]
+    },
+    "cloudedborn: rules lot=0x.* divesites=[1-9]": {
+      "match": [
+        "cloudedborn: rules lot=0x08F30052D7B71A60 divesites=2"
+      ],
+      "noMatch": [
+        "cloudedborn: rules lot=0x08F30052D7B71A60 divesites=0"
+      ]
+    },
+    "cloudedborn: rules lot=0x.* beaches=[1-9]": {
+      "match": [
+        "cloudedborn: rules lot=0x08F30052D7B71A60 beaches=2"
+      ],
+      "noMatch": [
+        "cloudedborn: rules lot=0x08F30052D7B71A60 beaches=0"
+      ]
     }
   },
   "jobs": [
@@ -323,7 +387,10 @@
       },
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedDestroyGate(, |$)": 1,
-        "cloudedborn: native-defer kind=pagein lot=0x[0-9A-F]{16} depth=[1-9][0-9]* src=ourdestroy": 1
+        "cloudedborn: native-defer kind=pagein lot=0x[0-9A-F]{16} depth=[1-9][0-9]* src=ourdestroy": 1,
+        "cloudedborn: rules lot=0x.* vacant=[1-9]": 1,
+        "cloudedborn: rules lot=0x.* keepobj=[1-9]": 1,
+        "cloudedborn: destroy-gate kCloudedDestroyGate deferred n=": 1
       },
       "logForbid": {
         "cloudedborn: .* threw": 0,
@@ -591,7 +658,9 @@
         "cloudedborn: special state lot=0x[0-9A-F]{16} kind=dive ": 1,
         "cloudedborn: special state lot=0x[0-9A-F]{16} kind=beach ": 1,
         "cloudedborn: status left [1-9]": 1,
-        "cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 ": 1
+        "cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 ": 1,
+        "cloudedborn: rules lot=0x.* divesites=[1-9]": 1,
+        "cloudedborn: rules lot=0x.* beaches=[1-9]": 1
       },
       "logForbid": {
         "cloudedborn: .* threw": 0,
@@ -705,7 +774,10 @@
         "^ts3fixes: settings on: (.*, )?kCloudedTombKeys(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedTombTreasure(, |$)": 1,
         "cloudedborn: tomb treasure replay lot=0x": 1,
-        "cloudedborn: status left [1-9]": 1
+        "cloudedborn: status left [1-9]": 1,
+        "cloudedborn: rules lot=0x.* tombs=[1-9]": 1,
+        "cloudedborn: rules lot=0x.* treasure=[1-9]": 1,
+        "cloudedborn: adventure keys marked lot=0x.* keys=[1-9]": 1
       },
       "logForbid": {
         "cloudedborn: .* threw": 0,

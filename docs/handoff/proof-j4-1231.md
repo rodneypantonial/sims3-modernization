@@ -43,7 +43,7 @@ destroy-gate deferred; Egypt rules tombs, treasure, adventure keys marked keys>0
 
 Next, in order:
 1. Build ts3fixes from this head, register `ts3fixes.package.proof-j4-1231`, repin `fixesPackage` in every job.
-2. Steps 3-6: `node probe-out/proof-j4-1231-edit.js 3` (then 4, 5, 6), one commit each. Script is untracked, in
+2. Steps 3-6: `node probe-out/proof-j4-1231-edit.cjs 3` (then 4, 5, 6), one commit each. Script is untracked, in
    this worktree only. **Fix first:** it rewrites `tools/harness/repros.json` with JSON.stringify, which is not the
    file's layout (large diff); change `out()` to splice only the edited repro blocks.
    3: smoke status check gets `until` (90 s, hollow). 4: horse `keep jumps` and `n={{jumps}}`; Sarcophagus count
