@@ -151,5 +151,8 @@ if (existsSync(q)) {
   { const d = between(vn, 'static void VnDestOf(Lot lot, string pre, object inst, Sim actor)', 'static int sVnCostN'), k = d.indexOf('if (!VnDestPass(lot, actor, null, pre, inst)) return;'); if (k < 0 || d.indexOf('"venue " + pre') < k) fail('S1a: VnDestOf checks (VnDestPass) before the string'); }
   if (/SgChain\(/.test(between(gate, 'static bool SgOneShot(', 'static bool SgOneShotClearable(')) || !gate.includes('static bool SgExcluded(GameObject g) { return SgVerdict(g).Excluded; }')) fail('S1a: class verdict must come from the per-Type cache');
 }
+// a born mark native refuses after the spawn clear is logged (row, unit row and list file)
+for (const [f, line] of [['CloudedBorn.cs', 'cloudedborn: mark refused lot=0x'], ['CloudedHouseboats.cs', 'cloudedhouseboats: mark refused unit='], ['CloudedBorn.cs', 'cloudedborn: mark list refused rc=']])
+  if (!src(f).includes(line)) fail('born mark refusal not logged: ' + line);
 if (bad) process.exit(1);
 console.log('cloudedspawngate wiring ok');

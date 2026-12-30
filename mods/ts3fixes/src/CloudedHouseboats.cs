@@ -386,6 +386,7 @@ namespace Ts3Fixes
                         HbLog("cloudedhouseboats: visual capture unit=" + r.Unit + " lot=0x" + id.ToString("X16") + " rc=" + CloudedIc.Mark(10, Lo(id), Hi(id), (uint)hullId, (uint)(hullId >> 32), 0, 0));
                     HbLog("cloudedhouseboats: marked unit=" + r.Unit + " lot=0x" + id.ToString("X16") + " objects=" + r.St.Count + " classes " + CloudedCore.ClassList(r.St.Classes));
                 }
+                else HbLog("cloudedhouseboats: mark refused unit=" + r.Unit + " lot=0x" + id.ToString("X16") + " (stays loaded)");
             }
             HbLog("cloudedhouseboats: mark units whole=" + whole + " not whole=" + part + " lots=" + added);
             sHbUnit.Clear(); sHbObj.Clear(); sHbMembers.Clear(); sHbRows.Clear(); sHbHull.Clear(); sHsSail.Clear();
