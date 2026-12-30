@@ -249,11 +249,11 @@ namespace Ts3Fixes
                 return;
             }
             SaveFreeze("travel home");
-            if (traveler) ThLog("traveler home released");
             bool ok = false;
             ThDaysApply(sThHeld, 1);
             try { ThHooks.ThHomeGo(traveler); ok = true; }
             finally { if (!ok) { CloudedCore.TripWait = false; ThDaysApply(sThHeld, -1); ThHomeOff(); if (!SbBusy()) SaveThaw(); ThSay("The trip home did not start. Please try to go home again."); } }   // audit F3: a trip that threw leaves no freeze and no request
+            if (traveler) ThLog("traveler home released");
         }
 
         // a Sim that cannot be selected right after the lots came in may be one tick later
