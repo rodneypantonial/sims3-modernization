@@ -274,6 +274,26 @@ export function timingDiagProblem(timing: boolean, tuning: Record<string, unknow
   const on = TIMING_OFF.filter(k => tuning[k] === true || String(tuning[k]).toLowerCase() === 'true');
   return timing && on.length ? `timing queue with diagnostic ${on.join(', ')} on (docs/370 §145: correctness queues only)` : null;
 }
+// ts3fixes and ts3native must be of one pair (NativeGate.cs kPairMark, unseen.cpp code 40). Two files older than the mark: the asi
+// must know every op ts3fixes' own commit has. shortcut: two unmarked files not in builds.json cannot be told apart, gone once no queue pins one
+export type PairSide = { pair: string | null; ops: number[] | null; lineage?: string };
+export function pairProblem(asi: PairSide, fixes: PairSide): string | null {
+  if (asi.pair || fixes.pair) return asi.pair === fixes.pair ? null : `ts3fixes is pair ${fixes.pair ?? 'older than 2'}, ts3native is pair ${asi.pair ?? 'older than 2'}`;
+  if (asi.ops && fixes.ops) { const gone = fixes.ops.filter(n => !asi.ops!.includes(n)); return gone.length ? `ts3native does not know op ${gone.join(', ')} of the ts3fixes build` : null; }
+  return asi.lineage && fixes.lineage && asi.lineage !== fixes.lineage ? `lineage ${fixes.lineage} (ts3fixes) and ${asi.lineage} (ts3native), ops not readable` : null;
+}
+const pairSides = new Map<string, PairSide>();
+function pairSide(file: string, kind: 'native' | 'managed', db: Build[]): PairSide {
+  const got = pairSides.get(file); if (got) return got;
+  let pair: string | null = null, ops: number[] | null = null;
+  try { pair = source(file, kind).strings.map(s => /ts3n-pair=(\d+)/.exec(s)?.[1]).find(Boolean) ?? null; } catch { /* no strings: unmarked */ }
+  const h = sha(file), b = db.find(x => x.sha256 === h) as any, commit = /^[0-9a-f]{7,40}/.exec(String(b?.commit ?? ''))?.[0];
+  if (!pair && commit) try {
+    const s = execFileSync('git', ['-C', import.meta.dirname, 'show', `${commit}:./../../native/ts3native/clouded-carry.inl`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    ops = [...new Set([...s.matchAll(/\bop == (\d+)/g)].map(m => +m[1]))];
+  } catch { /* commit not here */ }
+  const side = { pair, ops, lineage: b?.lineage }; pairSides.set(file, side); return side;
+}
 const tuningOf = new Map<string, Record<string, unknown> | null>();
 const requireLevelRaw = requireLevel, matchRuleRaw = matchRule;
 const candCache = new Map<string, [Cand[], Cand[] | null]>(), verdicts = new Map<string, Map<string, any>>(); // per process: pins are files on disk
@@ -296,6 +316,9 @@ export function preflight(queueFile: string, o: Opts = {}): Row[] {
       if (typeof fp === 'string' && fp && existsSync(pathIn(root, fp))) {
         const pp = pathIn(root, fp); if (!tuningOf.has(pp)) { try { tuningOf.set(pp, packageTuning(readFileSync(pp)).tuning); } catch { tuningOf.set(pp, null); } }
         const t = tuningOf.get(pp), p = t ? timingDiagProblem(measuresMs(queueFile, j), t) : null; if (p) add('FAIL', `pin: fixesPackage ${fp}: ${p}`); } }
+    // a5. one pair number on both sides
+    { const [ap, fp] = [j.asi, j.fixesPackage].map(p => typeof p === 'string' && p && p !== 'tested' && p !== 'none' && existsSync(pathIn(root, p)) ? pathIn(root, p) : null);
+      if (ap && fp) { const db = o.db ?? loadDb(), p = pairProblem(pairSide(ap, 'native', db), pairSide(fp, 'managed', db)); if (p) add('FAIL', `pin: asi ${j.asi} and fixesPackage ${j.fixesPackage} do not match: ${p}`); } }
     // b. pins
     let atlasSrcs: Src[] = [], manifest: Manifest | null = null, asiStrings: string[] = [], pkgStrings: string[] = [];
     if (j.extraAsi?.asi) {
@@ -431,6 +454,15 @@ function selfCheck() {
         writeFileSync(join(d, f), JSON.stringify({ ...top, agentPackage: 'ts3agent.package.zq', jobs: [{ id: 'p', asi: 'tested' }] }));
         const bad = (db: Build[]) => preflight(join(d, f), { cwd: d, atlasRepo: d, db }).some(r => r.level === 'FAIL' && /pin: agentPackage .* not registered in builds\.json/.test(r.what));
         assert.ok(bad([]), `${f}: an unregistered agent refuses a gate or release queue`); assert.ok(!bad(ent(ah)), `${f}: registered ok`); } }
+    { const s = (pair: string | null, ops: number[] | null = null, lineage?: string): PairSide => ({ pair, ops, lineage });
+      assert.equal(pairProblem(s('2'), s('2')), null, 'one pair ok'); assert.ok(pairProblem(s('2'), s('3')), 'two pairs refuse');
+      assert.ok(pairProblem(s(null), s('2')) && pairProblem(s('2'), s(null)), 'marked with unmarked refuses, both ways');
+      assert.ok(pairProblem(s(null, [33]), s(null, [33, 34])), 'an op the asi lacks refuses'); assert.equal(pairProblem(s(null, [33, 34]), s(null, [33])), null, 'a newer asi with all ops ok');
+      assert.ok(pairProblem(s(null, null, 'a'), s(null, null, 'b')), 'other lineage, ops unreadable refuses');
+      writeFileSync(join(d, 'p1.asi'), Buffer.from('x\0this file is ts3n-pair=1: y\0', 'latin1')); writeFileSync(join(d, 'p2.asi'), Buffer.from('x\0this file is ts3n-pair=2: y\0', 'latin1'));
+      assert.deepEqual([pairSide(join(d, 'p1.asi'), 'native', []).pair, pairSide(join(d, 'p2.asi'), 'native', []).pair], ['1', '2'], 'the mark is read');
+      writeFileSync(join(d, 'fx.package'), 'no mark');
+      assert.ok(run([{ id: 'j', asi: 'p2.asi', fixesPackage: 'fx.package' }]).some(r => r.level === 'FAIL' && /do not match: ts3fixes is pair older/.test(r.what)), 'the job refuses'); }
     const lv = (rows: Row[], what: RegExp) => rows.find(r => what.test(r.what))?.level;
     const r1 = run([job({ logRequire: {
       '^atlas 0\\.3\\.21 p1=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$': 1,   // stale: commit field appended
