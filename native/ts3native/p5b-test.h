@@ -101,12 +101,37 @@ static u8 __fastcall P5bFakePlan(void* world, void*, int* outList, int*, int*, D
     return 1;
 }
 
+// the threaded tests' job worker: its last step (printed when a job hangs, p5c-test.h)
+static volatile LONG g_p5bStep;
+static unsigned long long P5cCpuUs(HANDLE t) {  // kernel + user time of a thread
+    FILETIME cr, ex, kt, ut;
+    if (!GetThreadTimes(t, &cr, &ex, &kt, &ut)) return 0;
+    return (((unsigned long long)kt.dwHighDateTime + ut.dwHighDateTime) << 32 | ((unsigned long long)kt.dwLowDateTime + ut.dwLowDateTime)) / 10;
+}
+static ULONG64 P5cCycles(HANDLE worker) {  // cycles this thread and the worker got
+    ULONG64 a = 0, b = 0;
+    QueryThreadCycleTime(GetCurrentThread(), &a), QueryThreadCycleTime(worker, &b);
+    return a + b;
+}
+static const double kP5cStarved = 0.8;
+static DWORD P5cEip(HANDLE t) {  // where a thread is (look it up in selftest.map)
+    CONTEXT cx = {};
+    cx.ContextFlags = CONTEXT_CONTROL;
+    DWORD eip = 0;
+    if (SuspendThread(t) != (DWORD)-1) {
+        if (GetThreadContext(t, &cx)) eip = cx.Eip;
+        ResumeThread(t);
+    }
+    return eip;
+}
+
 static DWORD WINAPI P5bWorker(LPVOID) {
     for (;;) {
         WaitForSingleObject(g_p5bGo, INFINITE);
         if (g_p5bTStop) return 0;
         AsyncJob& j = g_jobs[0];
         InterlockedExchange(&j.state, J_RUNNING);
+        g_p5bStep = 1;  // waits for the lock
         void* lock = g_p5bW + 0x918;
         for (;;) {  // ServeAsync: no start while a guarded sim call is open (Dekker on g_rgOffSimOpen), then the job's hold
             WAIT_WHILE(g_rgOffSimOpen, 0);
@@ -120,6 +145,7 @@ static DWORD WINAPI P5bWorker(LPVOID) {
             SetEvent(g_asyncDone);
         }
         InterlockedExchange(&g_p5bBody, 1);
+        g_p5bStep = 2;  // in PlanLockedHook
         LARGE_INTEGER t0;
         QueryPerformanceCounter(&t0);
         DWORD* fo = g_p5bFrame;  // the IC frame holds the object across Route_PlanLocked
@@ -130,6 +156,7 @@ static DWORD WINAPI P5bWorker(LPVOID) {
         g_p5bO2 = -1;
         g_p5bR = PlanLockedHook(g_p5bW, NULL, list, g_p5bArgs[1], g_p5bArgs[2], 0xA6E, 1, (u8*)g_p5bArgs[3], &o1, &g_p5bO2, 5, 0);
         P4LiveEnd(&j);
+        g_p5bStep = 3;  // the IC's tail
         // the IC's tail, under the job's hold again: the frame's object alive (a freed page faults here), no steering hold open
         if (fo[0] != 0x0B1EC7 || g_p5bLive != 0 || !P5bMine() || g_p5bWin) InterlockedIncrement(&g_p5bBad);
         g_p5bTailW = g_spWrites;
@@ -138,6 +165,7 @@ static DWORD WINAPI P5bWorker(LPVOID) {
         LockReleaseHook(lock, NULL);
         InterlockedExchange(&g_async.state, A_IDLE);
         InterlockedExchange(&j.state, J_DONE);
+        g_p5bStep = 4;
         SetEvent(g_asyncDone);
     }
 }
@@ -147,6 +175,9 @@ static void TestP5Fault(void* lock, int* list);  // p5fault-test.h
 
 static void TestP5b() {
     Ts3nCounters& k = ts3native_counters;
+    QueryPerformanceFrequency(&g_qpf);  // UsSince divides by it; the game sets it at attach, run alone no test has yet
+    g_p4Heap = g_p4Heap ? g_p4Heap : HeapCreate(0, 0, 0);  // the capture's heap and line buffer: P4's install sets both
+    g_p4Buf = g_p4Buf ? g_p4Buf : (char*)VirtualAlloc(NULL, kP4BufCap, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     static_assert(offsetof(Ts3nCounters, p5bReady) == 0x3028 && offsetof(Ts3nCounters, p5bRelease) == 0x302C &&
                   offsetof(Ts3nCounters, p5bRefused) == 0x3034 && offsetof(Ts3nCounters, p5bWinUs) == 0x3044 &&
                   offsetof(Ts3nCounters, p5bSimAcq) == 0x3058 && offsetof(Ts3nCounters, p5bRecMax) == 0x3064 &&
@@ -171,6 +202,9 @@ static void TestP5b() {
     static DWORD simTid;
     simTid = GetCurrentThreadId();
     g_rtSimTidSlot = &simTid;
+    DWORD* const savedHostPtr = g_hostPtr;  // CanYield (a destroy waiting on a job) reads it; unset it is the game's own global 0x11EE514
+    static DWORD noHost;
+    g_hostPtr = &noHost;
     g_lockOrig = P5bAcq, g_rgRelOrig = P5bRel;
     g_rgLock = lock;
     g_async.owner = simTid, g_async.lock = NULL, g_async.state = A_IDLE;
@@ -178,6 +212,8 @@ static void TestP5b() {
     k.workerMode = 0, k.budgetMode = 0;
     g_planOrig = P5bFakePlan;
     g_p4ListFree = P4FakeListFree;
+    g_fpVt[0] = (void*)P4FpDestroy;  // the fake paths' vtable (destroy and unlink), which the list free and the clone call
+    g_fpVt[0x88 / 4] = g_fpVt[0x90 / 4] = (void*)P4FpUnlink;
     g_p4DoorJmp = (void*)P5bFakeDoor;
     void (*poolIn)() = g_p4PoolsEnterJob;
     void (*poolOut)() = g_p4PoolsLeaveJob;
@@ -324,11 +360,22 @@ static void TestP5b() {
         SetEvent(g_p5bGo);
         bool destroyed = false;
         const ULONGLONG t0 = GetTickCount64();
+        ULONGLONG report = 5000, spins = 0;
+        const unsigned long long wCpu0 = P5cCpuUs(work), sCpu0 = P5cCpuUs(GetCurrentThread());
         while (j.state != J_DONE) {
-            if (GetTickCount64() - t0 > 5000) {
-                printf("P5b threaded HANG at job %d: job state %ld, async %ld, window %ld, waiters %ld, lock owner %ld (sim %lu)\n", i,
-                       j.state, g_async.state, g_p5bWin, g_p5bIn, P5bOwner(lock), simTid);
-                assert(false);
+            spins++;
+            if (GetTickCount64() - t0 > report) {  // diagnosis: keeps going up to 60 s to see whether the job ends by itself
+                const unsigned long long wn = P5cCpuUs(work), sn = P5cCpuUs(GetCurrentThread());
+                const DWORD e1 = P5cEip(work);
+                Sleep(2);
+                const DWORD e2 = P5cEip(work);
+                printf("P5b threaded HANG at job %d after %llu ms: job state %ld, async %ld, window %ld, waiters %ld, lock owner "
+                       "%ld (sim %lu), worker step %ld eip %08lx %08lx cpu %llu us since job start, sim loops %llu cpu %llu us\n",
+                       i, report, j.state, g_async.state, g_p5bWin, g_p5bIn, P5bOwner(lock), simTid, g_p5bStep, e1, e2,
+                       wn - wCpu0, spins, sn - sCpu0);
+                fflush(stdout);
+                if (report >= 60000) assert(false);
+                report += 5000;
             }
             DWORD act = RfRnd(32);
             // 0.35.11: a class not yet started during a body in this phase goes first (under CPU load few sim steps land in
@@ -424,6 +471,7 @@ static void TestP5b() {
             }
             Sleep(0);
         }
+        if (report > 5000) printf("P5b threaded job %d finished LATE after %llu ms\n", i, GetTickCount64() - t0), fflush(stdout);
         if (!destroyed) VirtualFree(fo, 0, MEM_RELEASE);
         jobs[ph]++;
         bodyUs[ph] += g_p5bBodyUs - b0;
@@ -518,6 +566,7 @@ static void TestP5b() {
     g_async = savedAsync;
     g_rgLock = savedRgLock;
     g_lockOrig = savedAcq, g_rgRelOrig = savedRel;
+    g_hostPtr = savedHostPtr;
     g_rtSimTidSlot = savedSim;
     g_srWmSlot = savedWm;
     g_p5bLp = NULL;
