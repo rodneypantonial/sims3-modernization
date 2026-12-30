@@ -196,6 +196,12 @@ function render(lines: string[], zero: (sec: string) => boolean, force: (sec: st
     }).join("\r\n");
 }
 
+// the ini EA players get (ts3native-ea169-rc.ini); queue.ts compares release queues with it
+export function eaRcIni(l = load()): string {
+    const zeroed = new Set(rcPlan(l.sections, l.enabled, l.map, l.bad).filter((r) => r.state === "zeroed").map((r) => r.section));
+    return render(l.ini, (s) => zeroed.has(s), () => false, (s, k) => rcZeroKey(s, k) || l.off.has(s + "." + k) || l.skip.has(s + "." + k), EA_SET);
+}
+
 function load() {
     const ini = addEaKeys(readFileSync(join(SRC, "ts3native.ini"), "utf8").split(/\r?\n/));
     const sections: string[] = [], enabled: Record<string, string> = {};
@@ -284,7 +290,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
         writeFileSync(join(out, "ts3native-ea169.ini"), render(ini, (s) => !allow.includes(s), (s) => on.includes(s), zeroKey, EA_SET));
         console.log(`minimal ini: on = ${allow.map((s) => "[" + s + "]").join(" ")}; ${bad.size} source files have unresolved or bytes-bad rows`);
         const plan = rcPlan(sections, enabled, map, bad), zeroed = new Set(plan.filter((r) => r.state === "zeroed").map((r) => r.section));
-        writeFileSync(join(out, "ts3native-ea169-rc.ini"), render(ini, (s) => zeroed.has(s), () => false, (s, k) => rcZeroKey(s, k) || zeroKey(s, k), EA_SET));
+        writeFileSync(join(out, "ts3native-ea169-rc.ini"), eaRcIni());
         writeFileSync(join(out, "ts3native-ea169-test.ini"), render(ini, (s) => zeroed.has(s), () => false, (s, k) => rcZeroKey(s, k) || zeroKey(s, k), { ...EA_SET, ...TEST_SET }));
         for (const r of plan) console.log(`rc [${r.section}] shipped Enabled=${r.shipped}: ${r.state}${r.state === "zeroed" ? " (" + r.reason + ")" : ""}`);
         console.log(`keys off for unresolved rows: ${[...off].join(" ") || "none"}`);

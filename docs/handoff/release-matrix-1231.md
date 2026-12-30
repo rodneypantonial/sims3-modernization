@@ -1,0 +1,27 @@
+# release-matrix-1231 (branch test/release-matrix-1231, from f79e9cf892). NOT RUN, not pushed, NOT READY
+
+## Done
+- 25c9392317: queue release-1-matrix-ea.json and harness taken from bugfix/trip-pagein-1230 (593b3e6c35): save-matrix.ts (hand-merged, 5 conflicts), queue.ts (clean merge), ea-ini.ts, page-files.ts. Self-checks of those four passed, repro-wiring-selftest 34 cases ok.
+- Queue: both jobs require SaveLoad=1, the carry line, `cloudedsaveload: hold lots N`, ids-walk and `recloud in ... state=`; forbid SaveLoad=0. Marked DO NOT RUN.
+
+## Ini differences
+Pinned `ts3native.ini.release-queues-1230-ea169` against eaRcIni() of this base: only `[Clouded] StaleRestore` and `OlderPage` (pinned none, shipped 1). Dry-run therefore refuses both jobs until the repin to an ini with them (newest seen in game-copy: ts3native.ini.clfinal1231d-ea169, not compared).
+
+## Open (next agent)
+1. No case saves while lots are clouded since a save load. Smallest addition: flag (e.g. `--save-held`, in both jobs' `run.matrix`) in save-matrix.ts `if (values['reload-check'])`, side on, right after the load and before the object compare and 60 s play: check log `cloudedsaveload: hold lots [1-9]`; read `deferred N` (N >= 1) from `reflect_call Ts3Fixes.Fixes.CloudedBornCheck` status op (CloudedBorn.cs:3259-3267); `save('held')` (new name); FAIL HOLLOW if deferred 0 before the save, FAIL if result != 0 or deferred stays > 0 after. Defer list is written at every save (CloudedSaveLoad.cs:586-633), so the ON save should hold lots at its load [inferred].
+2. Check that job logRequire sees the reload loads' ts3native.log; the `hold lots` line appears only there (not on the baseline load).
+3. J1: SaveQueue (`save-barrier: queued behind the running save` is ShortcutLog only, needs the ds trace; `waited for another save ms=`), SavePageInFirst (`cloudedsaveload: save retry tries=\d+ .* pagein-first paged=[1-9]`, only in builds with feature/proof-lines-1231, ds trace), AlarmCarryAll (`clouded-alarmcarry: out .*global=[1-9]`), RetryRefs (page_files op damage exists, part "copy" now in page-files.ts). None added. Check the ds trace does not change timing and add its read-back.
+4. identical-case fix: 7208077b61 is not an ancestor of the base; trip-pagein carries port 74b5f55de6, expected inside the merged save-matrix.ts (not checked by reading).
+5. Not run: test-audit.ts, repro-order-check, fixes-require --self-check, queue lint, dry-run after the queue edit.
+
+## Second agent (context cap: step 1 only; cases NOT built)
+Done: logRequire saw the matrix load (phaseLogs) and the LAST load (final copy) only; the ON reload log was lost at the OFF restart, so `hold lots` could only pass or fail on another load, and logForbid never saw the ON load. queue.ts now keeps it (`-reload-on-ts3native.log` in phaseLogs); `hold lots` moved out of logRequire into save-matrix.ts `heldAtLoad` (ON reload check, HOLLOW). queue.ts has no self-check case for the copy.
+Confirmed by reading: movingType/FIXED_FURNITURE compare is there; the identical-case fix (74b5f55de6) was NOT checked. ON-load FAIL lines are not hidden by reloadFinal (it keeps every side's verdict, drops only ON PENDING lines).
+
+## Third agent: both cases built, NOT RUN
+- Held: save-matrix.ts `heldSaveChecks` / `heldCompare` and the `values.extra` branch of the reload check. queue.ts `reloadLoad` runs extra loads `held`, `held-check` after ON and OFF, in both jobs (`--save-held`). Save name is `Matrix-<world>-held-N` (assertSafeName needs Matrix-).
+- Double save: smoke job only (`--double-save`): the held save asks for a second one (`save_result.second`), `secondSaveCheck`, then load `second-check`.
+- Fixed: the reload check used `loadIo` without declaring it (lost in the merge).
+- identical-case fix 74b5f55de6: every added line of 12+ characters is in save-matrix.ts.
+- Open: AlarmCarryAll, the damaged page, ini pins (dry run refuses on StaleRestore and OlderPage), DO NOT RUN note. Cost [estimate]: about 25 extra game minutes; timeoutMin 40 to 70 and 160 to 190.
+- Not verified, needs a run: the native `born pagein-native` line appears in the held save's log slice; a queued second save writes its own `save:` line; the trip job's home save can be loaded three times.

@@ -422,7 +422,8 @@ import { load as loadRun, type Run } from './freeze-report.ts';
 import { describePin, gameCpus, pinConfig, pinStatePending, restorePins, restoreSweep, startPinner, startSweep, sweepNote, sweepStatePending, type PinOpts } from './pin.ts';
 import { earlyNoise, rowsOf, startMachineLoad, summarize as loadSummary } from './machine-load.ts';
 import { jsonlRows, queueFile, rowTiming, timingText } from './run-verdict.ts';
-import { loadRun as hitchRun, runIters, toolCosts, toolsOn, withBaseIni } from './hitch-ab.ts';
+import { loadRun as hitchRun, runIters, toolCosts, toolsOn, withBaseIni, flatIni } from './hitch-ab.ts';
+import { eaRcIni } from '../ea-ini.ts';
 import { mergeFile as mergeCallsites } from '../callsite-db.ts';
 import { recordMemAtLoad, saveLines, memLine as memAtLoadLine } from './mem-at-load.ts';
 import { agentSlot, pinJobs, restartPinned } from './agent-pin.ts';
@@ -1220,6 +1221,18 @@ const COUNTERS: Record<string, RegExp> = {
 };
 // a COUNTERS section the job turns on (<Sec>.Enabled non-zero) whose fields never reached the row: FAIL, so a no-data run
 // (2026-11-02: bp/ip-uao-hist, UnseenAnim had no entry here) can't PASS again
+// release-* queues test the ini players get (Steam: the repo ini; EA: eaRcIni()): every other key of a job's effective ini
+// (iniBase or repo ini, plus overrides) needs a reason in the queue's "iniDiffOk": { "Section.Key": "reason" }
+export function releaseIniDiffs(jobs: Job[], shipped: string, ok: Record<string, string>, base: (j: Job) => string | undefined): string[] {
+  const want = flatIni(shipped);
+  return jobs.flatMap(j => {
+    const text = j.ourMods === false || j.run.worldimage ? undefined : base(j); // a missing iniBase is preflight's own line
+    if (text === undefined) return [];
+    const got = flatIni(mergeIni(text, jobIni(j)));
+    const bad = Object.keys({ ...want, ...got }).filter(k => got[k] !== want[k] && !ok[k]?.trim());
+    return bad.length ? [`ini ${j.id}: not the shipped ini and not in the queue's iniDiffOk: ${bad.map(k => `${k}=${got[k] ?? '(none)'} (shipped ${want[k] ?? '(none)'})`).join(', ')}`] : [];
+  });
+}
 export function counterGaps(ini: Record<string, unknown>, after: Record<string, unknown> | null): string[] {
   if (!after) return [];
   return Object.keys(COUNTERS).filter(s => Number(ini[`${s}.Enabled`]) && !Object.keys(after).some(k => COUNTERS[s].test(k)))
@@ -1869,8 +1882,9 @@ export const hangCaptureLine = (out: string): string | null => [...out.matchAll(
 // and exits non-zero; the restarts' --reload-check runs print the real result. The final reload result decides:
 // PENDING then PASS = PASS (first run's PENDING/summary lines dropped, exit 0 unless a real FAIL is left), no PASS at the end = FAIL with that reason
 export function reloadFinal(first: string[], firstCode: number | null, reloads: { side: string; code: number | null; timedOut: boolean; out: string }[]): { verdict: string[]; exitCode: number } {
-  // save-matrix.ts --reload-check prints PENDING on the ON load (waits for OFF) and the combined result on the OFF load: only the last check decides
-  const verdict = first.filter(l => !/^reload: PENDING|^summary: .*pending: reload/.test(l));
+  // save-matrix.ts --reload-check prints PENDING on the ON load (waits for OFF) and the combined result on the OFF load: any FAIL on any run fails,
+  // and only the last check can give the PASS
+  const verdict = first.filter(l => !/^reload: PENDING|^summary: .*pending: (reload|travel)\b/.test(l));
   let bad = false;
   for (const r of reloads) {
     const v = silentFail(r.code, r.out, r.timedOut);
@@ -1879,8 +1893,26 @@ export function reloadFinal(first: string[], firstCode: number | null, reloads: 
     if (!ok) { bad = true; if (r.code === 0 && !r.timedOut && !v.some(isFail)) verdict.push(`FAIL: reload ${r.side}: no "reload: PASS" line, still PENDING`); }
   }
   if (reloads.length < 2 && !bad) { bad = true; verdict.push(`FAIL: reload: only ${reloads.length} of 2 reload checks ran, still PENDING`); }
-  if (!bad) for (let i = verdict.length - 1; i >= 0; i--) if (/^reload (?!off)\w+: (reload: PENDING|summary: .*pending: reload)/.test(verdict[i])) verdict.splice(i, 1);
+  if (!bad) for (let i = verdict.length - 1; i >= 0; i--) if (/^reload (?!off)\w+: (reload: PENDING|summary: .*pending: (reload|travel)\b)/.test(verdict[i])) verdict.splice(i, 1);
   return { verdict, exitCode: bad || verdict.some(isFail) ? (firstCode || 1) : 0 };
+}
+// each load after the first rewrites ts3native.log: keep the load before's lines for the log rules (the last load's stay in the final copy)
+export function keepLoadLog(log: string, prefix: string, before: string | undefined): string | undefined {
+  if (!before || !existsSync(log)) return undefined;
+  const f = `${prefix}-reload-${before}-ts3native.log`;
+  copyFileSync(log, f);
+  return f;
+}
+export function reloadLoad(pend: any, side: string): { name: string } | { hollow: string } {
+  const name = String(pend[side]?.load ?? pend[side]?.save ?? '');
+  if (name) return { name };
+  if (side === 'on' || side === 'off') throw new Error(`reload: no ${side} save in reload-pending.json`);
+  return { hollow: `FAIL: hollow repro: reload ${side}: no save to load (the load before made none)` };
+}
+// the loads after a failed one do not run: name them, so a missing held compare is not read as checked
+export function skippedLoads(sides: string[], failed: string): string[] {
+  const left = sides.slice(sides.indexOf(failed) + 1);
+  return left.length ? [`FAIL: reload loads not run after the ${failed} load failed: ${left.join(', ')}`] : [];
 }
 // a child that failed with no verdict line gets one naming that (2026-10-16 bp-travel-future: stopped from outside, the md said "-")
 export function silentFail(code: number | null, out: string, timedOut: boolean): string[] {
@@ -2359,6 +2391,12 @@ if (values['self-check']) {
     assert.throws(() => cj({ callSites: 1 }), /callSites/);
   }
   assert.equal(mergeIni('[A]\nk=1', { 'A.k': 2 }), '[A]\nk=2'); // no override from an earlier job: every job starts from the repo text
+  { // releaseIniDiffs: equal, unlisted difference, listed difference
+    const sh = '[CrashReport]\nEnabled=1\n[Startup]\nDxDiagCache=1\n[A]\nk=1', d = (ini: Job['ini'], ok: Record<string, string>) => releaseIniDiffs(parseQueue([{ id: 'r', asi: 'x', save: 'S', releaseDefaults: true, callSites: false, ini, run: { soak: { minutes: 1 } } }]), sh, ok, () => sh);
+    assert.deepEqual(d({}, {}), []);
+    assert.match(d({ 'A.k': 2 }, { 'A.k': ' ' })[0], /iniDiffOk: A\.k=2 \(shipped 1\)$/);
+    assert.deepEqual(d({ 'A.k': 2 }, { 'A.k': 'harness' }), []);
+  }
   // dxvk.conf: no sections, replace or append
   assert.equal(mergeConf('d3d9.samplerAnisotropy = 16\r\n', { 'd3d9.textureMemory': 64 }), 'd3d9.samplerAnisotropy = 16\r\nd3d9.textureMemory = 64\r\n');
   assert.equal(mergeConf('d3d9.textureMemory=100\n# x\n', { 'd3d9.textureMemory': 64 }), 'd3d9.textureMemory = 64\n# x\n');
@@ -2987,8 +3025,31 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     assert.equal(onPend.exitCode, 0); assert.deepEqual(onPend.verdict, ['reload off: reload: PASS']);
     assert.equal(still.exitCode, 1); assert.ok(still.verdict.some(l => /^FAIL: reload off: no "reload: PASS" line, still PENDING/.test(l)));
     assert.equal(reloadFinal(first, 1, [ok('on')]).exitCode, 1);
+    assert.deepEqual(skippedLoads(['on', 'off', 'held'], 'on'), ['FAIL: reload loads not run after the on load failed: off, held']);
+    assert.deepEqual(skippedLoads(['on', 'off'], 'off'), []);
+    assert.deepEqual(reloadLoad({ held: { load: 'a' } }, 'held'), { name: 'a' });
+    assert.match((reloadLoad({}, 'held-check') as { hollow: string }).hollow, /^FAIL: hollow repro: reload held-check: /);
+    assert.throws(() => reloadLoad({}, 'off'), /no off save/);
+    { const d = mkdtempSync(join(tmpdir(), 'test-release-matrix-1231-')), src = join(d, 'ts3native.log');
+      writeFileSync(src, 'ON load');
+      assert.equal(keepLoadLog(src, join(d, 'job'), undefined), undefined, 'the first load has none before it');
+      const kept = keepLoadLog(src, join(d, 'job'), 'on')!;
+      writeFileSync(src, 'OFF load'); // the restart
+      assert.ok(kept.endsWith('job-reload-on-ts3native.log'));
+      assert.equal(readFileSync(kept, 'utf8'), 'ON load'); }
     assert.equal(reloadFinal(first, 1, [ok('on'), { side: 'off', code: 1, timedOut: false, out: '04:30:00 reload: FAIL' }]).exitCode, 1);
     assert.equal(reloadFinal([...first, 'identical: FAIL'], 1, [ok('on'), ok('off')]).exitCode, 1);
+    // save-matrix.ts caseLines of a pending row with a failed check (exit 1): the later PASS does not hide it
+    const onFail = { side: 'on', code: 1, timedOut: false, out: '09:56:31 reload: PENDING (reload commands above)\n09:56:31 FAIL: reload: clouded lot objects: missing Rock' };
+    const hid = reloadFinal(first, 0, [onFail, ok('off')]);
+    assert.equal(hid.exitCode, 1); assert.ok(hid.verdict.includes('reload on: FAIL: reload: clouded lot objects: missing Rock'));
+    assert.equal(reloadFinal(first, 0, [{ ...onFail, code: 0 }, ok('off')]).exitCode, 1, 'the FAIL line alone fails');
+    assert.equal(reloadFinal(first, 0, [{ ...onFail, out: '09:56:31 reload: PENDING' }, ok('off')]).exitCode, 1, 'the exit code alone fails');
+    assert.equal(reloadFinal(first, 0, [ok('on'), { side: 'off', code: 1, timedOut: false, out: '04:30:00 reload: FAIL' }]).exitCode, 1, 'ON passes, OFF fails');
+    const trip = verdicts('04:00:00 reload: PENDING (reload commands above; case travel)\n04:00:00 FAIL: travel: travel-home: x\n04:00:01 summary: 1 cases, 0 passed, 1 failed (travel)');
+    assert.equal(reloadFinal(trip, 1, [ok('on'), ok('off')]).exitCode, 1, 'a failed trip check before the loads stays');
+    assert.deepEqual(reloadFinal(verdicts('04:00:00 reload: PENDING (x; case travel)\n04:00:01 summary: 0 cases, 0 passed, 0 failed, pending: travel'), 0, [ok('on'), ok('off')]),
+      { verdict: ['reload on: reload: PASS', 'reload off: reload: PASS'], exitCode: 0 });
   }
   assert.deepEqual(silentFail(1, matrix, false), verdicts(matrix));
   { // docs/236 Round 9: N/A rows (offer never appeared) are neither PASS nor FAIL
@@ -3849,6 +3910,10 @@ const pinsOptional = !!values['dry-run'] && !!values['no-preflight'];   // a che
 {
   const pf = preflightProblems(jobs, { edition: LAUNCH === 'ea' || LAUNCH === 'steam' ? LAUNCH : queueJson?.edition, read: p => readFileSync(p), vanilla: VANILLA, root: ROOT, mainRoot: MAIN_ROOT, exists: existsSync, link: (t, l) => symlinkSync(t, l, 'junction'), kind: p => { try { return lstatSync(p).isSymbolicLink() ? 'link' : 'other'; } catch { return 'none'; } }, real: p => realpathSync(p), unlink: p => rmSync(p, { force: true }), mkdir: p => { mkdirSync(p, { recursive: true }); }, log, knownRepros: new Set(REPROS.map(r => r.id)),
     reproIds: j => [j.run.repro, j.run.profile?.repro, ...(j.run.profile?.repros ? reproItems(j.run.profile.repros).map(i => i.id) : [])].filter((x): x is string => !!x) });
+  if (/^release-/.test(queueName)) {
+    const repo = readFileSync(join(ROOT, 'native', 'ts3native', 'ts3native.ini'), 'utf8'), ea = (LAUNCH === 'ea' || LAUNCH === 'steam' ? LAUNCH : queueJson?.edition) === 'ea';
+    pf.push(...releaseIniDiffs(jobs, ea ? eaRcIni() : repo, queueJson?.iniDiffOk ?? {}, j => !j.iniBase ? repo : existsSync(resolve(ROOT, j.iniBase)) ? readFileSync(resolve(ROOT, j.iniBase), 'utf8') : undefined));
+  }
   // a timing queue needs the full selftest set on this tree (lane stamps defer TIMING checks, Rodney 2026-12-12); a dry-run only says so
   if (jobs.some(isTimingJob)) { const ts = timingStampProblem(jobs, (() => { try { return treeStamp(ROOT).stamp; } catch { return undefined; } })()); if (ts) (values['dry-run'] ? log(`preflight (real run only): ${ts}`) : pf.push(ts)); }
   if (pf.length) { console.error(pf.map(l => `preflight: ${l}`).join('\n')); console.error(`preflight: ${pf.length} problem(s), ${pinsOptional ? 'ignored (--dry-run --no-preflight)' : 'queue refused before touching the game'}`); if (!pinsOptional) process.exit(2); }
@@ -5258,11 +5323,16 @@ for (const [n, j] of jobs.entries()) {
         if (existsSync(LOG)) { const f = join(OUT, `${queueName}-${date}-${j.id}-${t0.slice(11, 16).replace(':', '')}-matrix-ts3native.log`); copyFileSync(LOG, f); row.phaseLogs = [...(row.phaseLogs ?? []), f]; }
         const pend = JSON.parse(readFileSync(join(ROOT, 'probe-out', 'save-matrix', 'reload-pending.json'), 'utf8'));
         const rcs: { side: string; code: number | null; timedOut: boolean; out: string }[] = [];
-        for (const side of ['on', 'off'] as const) {
-          const name = String(pend[side]?.save ?? '');
-          if (!name) throw new Error(`reload: no ${side} save in reload-pending.json`);
+        const sides: string[] = ['on', 'off', ...(pend.extra ?? [])], missing: string[] = [];
+        for (const side of sides) {
+          // an extra load's save is made by an earlier load: read the file again
+          const next = reloadLoad(JSON.parse(readFileSync(join(ROOT, 'probe-out', 'save-matrix', 'reload-pending.json'), 'utf8')), side);
+          if ('hollow' in next) { missing.push(next.hollow); continue; }
+          const name = next.name;
           log(`${j.id}: reload ${side.toUpperCase()}: restart, load ${name}, save-matrix.ts --reload-check`);
           await closeGame(probe?.pid);
+          const kept = keepLoadLog(LOG, join(OUT, `${queueName}-${date}-${j.id}-${t0.slice(11, 16).replace(':', '')}`), rcs.at(-1)?.side);
+          if (kept) row.phaseLogs = [...(row.phaseLogs ?? []), kept];
           const rr = await restartCycle(j, logFile, deadline);
           if (rr.code !== 0) throw new Error(`reload ${side}: cycle.ts --restart exit ${rr.code}${pinWhy(rr.out)}`);
           installFixesPackage(j); // --restart installs build/ts3fixes.package; a pinned job's package again
@@ -5272,12 +5342,13 @@ for (const [n, j] of jobs.entries()) {
           const ls = await node([H('cycle.ts'), '--save', saveFile(name), ...strictArgs(j.run.matrix)], logFile, deadline);
           if (ls.code !== 0) throw new Error(`reload ${side}: cycle.ts --save exit ${ls.code}${ls.timedOut ? ' (timeout)' : ''}${/unknown dialog ".*/.exec(ls.out)?.[0].replace(/^/, ': ') ?? ''}`);
           logVersionGate();
-          const rc = await node([H('save-matrix.ts'), '--reload-check', ...(side === 'off' ? ['--off'] : []), ...strictArgs(j.run.matrix)], logFile, deadline);
+          const rc = await node([H('save-matrix.ts'), '--reload-check', ...(side === 'off' ? ['--off'] : side === 'on' ? [] : ['--extra', side]), ...strictArgs(j.run.matrix)], logFile, deadline);
           rcs.push({ side, code: rc.code, timedOut: rc.timedOut, out: rc.out });
-          if (rc.code !== 0 || rc.timedOut) { row.timedOut ||= rc.timedOut; break; }
+          // a failed ON load still gets its OFF load (evidence; reloadFinal keeps the FAIL)
+          if (rc.code !== 0 || rc.timedOut) { row.timedOut ||= rc.timedOut; if (rc.timedOut || !/\breload: PENDING/.test(rc.out)) { missing.push(...skippedLoads(sides, side)); break; } }
         }
         const fin = reloadFinal(row.verdict, row.exitCode, rcs); // the final reload result decides, not the first run's PENDING
-        row.verdict = fin.verdict; row.exitCode = fin.exitCode;
+        row.verdict = [...fin.verdict, ...missing]; row.exitCode = fin.exitCode || (missing.length ? 1 : 0);
       }
       if (j.run.profile) row.stop = STOP_LINE.exec(r.out)?.[1] ?? null; // loop repro: 'stopped at N events after M min (...)' or the cap line
       // a loop that met its stop rule is not a failure of its own: when the child named a FAIL (e.g. fixes counters), the profile
