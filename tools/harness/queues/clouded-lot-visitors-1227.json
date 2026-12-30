@@ -10,7 +10,7 @@
  "regexCases": {
   "^ts3native 0[.]36[.]377-v037into ": {
    "match": [
-    "ts3native 0.36.376-followfold1224b 2026-12-24 00:00:00"
+    "ts3native 0.36.377-v037into 2026-12-24 00:00:00"
    ],
    "noMatch": [
     "ts3native 0.0.0 2026-12-24 00:00:00"
