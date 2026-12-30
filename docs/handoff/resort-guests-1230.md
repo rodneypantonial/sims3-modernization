@@ -93,16 +93,16 @@ Built:
 - B. `RgSkipRefresh`, asked first in the existing `VipRefreshHook` (`VipRoomRefresh.cs`). That hook is always installed; only its own fix is behind `viproomrefresh`, so this is an extension and not a second patch (corrects design B in section 6).
 - C. `RgMove` / `RgMoveTowers` (`CloudedResortGuests.cs`), called first in `RsfMove`, before the staff switch: on every lot with a manager, VIP door ids and `mAssignedTower` follow an object that came back under a new id. New id already listed: the old one only goes. Not on a resort where the old id is now a live door or rabbit hole.
 - D. `RgPageIn`, called first in `RsfPageIn`, whole page-in only. Per VIP room: the lock gets the holder when the check-in record has him (body or not), nobody when he left, and stays when he has no description. A holder who left: guest list cleared. Doors that did not come back leave the room, then an empty room goes. A room whose holder or a guest is household, selected or of unknown scope keeps door ids, guest list and room; its lock is still set. Check-ins not readable: nothing changes.
-- Rules in `ResortGuestCore.cs`; selftest `tools/selftest/resortguests/run.ts [--mutate]`, 43 of 43 mutants killed.
-- Log: `resortguests: kept door=0x..`, `resortguests: refresh skipped lot=0x.. rooms=N` (first 20 of each per session). Harness op `resort` also prints `resortguests: on=.. doors-kept N refresh-skipped N`. Session counts, so no registry slot.
+- F. `RgMissedDays`, called in `RzCatchUp` before its one DoUpdate: missed days minus one go onto the counter of each owner that is neither the active household nor destroyed; nothing with no active household. No replay per day.
+- Rules in `ResortGuestCore.cs`; selftest `tools/selftest/resortguests/run.ts [--mutate]`, 52 of 52 mutants killed.
+- Log: `resortguests: kept door=0x..`, `resortguests: refresh skipped lot=0x.. rooms=N` (first 20 of each per session), `resortguests: moved ..`, `resortguests: page-in lot=..`. Harness op `resort` also prints `resortguests: on=.. doors-kept N refresh-skipped N moved N locks N pruned N days N`. Session counts, so no registry slot.
 
 Not built, with the facts looked up for it [verified, IL 1.69]:
-- F. In `RzCatchUp`, before DoUpdate: `mDaysSinceUpdatePerHousehold` (private; Household -> private nested HouseholdUpdateCount with public int DaysSinceUpdate). Add missed-1 when missed > 1, an active household is known, and the key is neither active nor destroyed. DoUpdate adds the last day and holds an inactive owner at the limit (S:2491338).
-- Tests to add: remap (door, tower, new id already listed); holder without a body, expired, household, unknown; days 0, 1, several; mutants for each.
-- Counters still to add: doors remapped, locks restored, days added.
 - Test op for a VIP room (test-only, not built): `CreateNewVIPDoorGroup(ulong simDescriptionId, ObjectGuid door)` returns the group id; then `SetLockTypeAndOwner(VIPRoom, null)` on the door (Dispose asks only for that lock type). A guest: `CheckInSim(Sim, int days, ulong vipGroupId, List<Sim> group)`, with a non-household Sim.
 
-Follow-up, not this lane: E, `RzResortFact` still keeps any resort with a check-in loaded. E needs C and D, the world-builder data test (section 6, answer 1) and the purchase check (section 6, F). Until E, a queue can only show a VIP room without a checked-in holder surviving.
+In-play path [verified, our code]: `RecloudDecide` (CloudedCore.cs:610-634) has no Resort rule, so a checked-in guest does not keep a loaded resort in. `f.Resort` is set at CloudedCensus.cs:414 and read only at CloudedCore.cs:516 (load) and :647 (its list of reasons). A guest counts in play only as a Sim: on the lot, near it (household or selected), or with an interaction, posture or route there. So C, D and F matter today for resorts that leave during play; `RzResortFact` holds only the load path.
+
+Follow-up, not this lane: E, `RzResortFact` still keeps any resort with a check-in loaded. E needs C and D, the world-builder data test (section 6, answer 1) and the purchase check (section 6, F). Until E, the load path can only show a VIP room without a checked-in holder; the in-play path can show one with a holder.
 
 ## Static review (A and B)
 - Door Dispose reaches the hook only for a VIP-locked door on a lot with a manager; the id test is the one the staff records use, so a late Dispose is covered as well.
@@ -118,6 +118,7 @@ Follow-up, not this lane: E, `RzResortFact` still keeps any resort with a check-
 
 ## Pre-mortem
 - EA's next refresh prunes an exempt room as well; D only does not do it itself. [verified, EA body in VipRoomRefresh.cs]
-- `RgPageIn` does nothing for a room when SetLockTypeAndOwner throws on one of its doors: the walk ends there and the log names the lot.
+- When SetLockTypeAndOwner throws on a door, `RgPageIn` stops there: the rooms after it on that lot are not repaired. The log names the lot.
+- Missed days are counted per session (`sRzMissed`): a quit while the lot is out loses them, as before.
 - After a short page-in the missing ids stay noted and refresh runs again (the lot is in), so EA prunes them; a later repair does not bring the room back.
 - A world saved while the lot is out keeps the door ids [inferred]; not tested in game.

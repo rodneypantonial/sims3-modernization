@@ -46,6 +46,12 @@ namespace Ts3Fixes
             return exempt ? 0 : doors.RemoveAll(d => !found(d));
         }
 
+        // Missed daily updates: the page-in runs EA's once and that counts one day, so an inactive owner's counter gets the others.
+        public static int DaysToAdd(bool on, int missed, bool activeKnown, bool ownerActive, bool ownerGone)
+        {
+            return on && activeKnown && !ownerActive && !ownerGone && missed > 1 ? missed - 1 : 0;
+        }
+
         public static bool DropRoom(bool exempt, int doorsLeft) { return !exempt && doorsLeft == 0; }
     }
 }

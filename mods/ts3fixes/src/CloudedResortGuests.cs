@@ -14,11 +14,11 @@ namespace Ts3Fixes
     // Both survive the resort going out and coming back. docs/handoff/resort-guests-1230.md
     public static partial class Fixes
     {
-        static int sRgKept, sRgRefresh, sRgMoved, sRgLocks, sRgPruned;
+        static int sRgKept, sRgRefresh, sRgMoved, sRgLocks, sRgPruned, sRgDays;
 
         static bool RgOn() { return ShortcutOn("cloudedresortguests"); }
 
-        static void RgReset() { sRgKept = sRgRefresh = sRgMoved = sRgLocks = sRgPruned = 0; }
+        static void RgReset() { sRgKept = sRgRefresh = sRgMoved = sRgLocks = sRgPruned = sRgDays = 0; }
 
         static void ApplyCloudedResortGuests()
         {
@@ -114,9 +114,32 @@ namespace Ts3Fixes
             catch (Exception x) { DiagLine("resortguests: page-in lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
         }
 
+        static readonly FieldInfo sRgDaysField = typeof(ResortManager).GetField("mDaysSinceUpdatePerHousehold", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        // RzCatchUp, before its one DoUpdate: EA's day counter of each inactive owner, which EA holds at its own limit
+        static void RgMissedDays(ResortManager rm, int missed)
+        {
+            try
+            {
+                Household act = Household.ActiveHousehold;
+                IDictionary days = sRgDaysField == null ? null : sRgDaysField.GetValue(rm) as IDictionary;
+                if (days == null) return;
+                foreach (DictionaryEntry e in days)
+                {
+                    Household hh = e.Key as Household;
+                    int add = ResortGuestCore.DaysToAdd(RgOn(), missed, act != null, hh == act, hh == null || hh.HasBeenDestroyed);
+                    FieldInfo f = add == 0 || e.Value == null ? null : e.Value.GetType().GetField("DaysSinceUpdate");
+                    if (f == null) continue;
+                    f.SetValue(e.Value, (int)f.GetValue(e.Value) + add);
+                    sRgDays += add;
+                }
+            }
+            catch (Exception x) { DiagLine("resortguests: missed days threw " + x.GetType().Name); }
+        }
+
         static string RgCounts()
         {
-            return "resortguests: on=" + RgOn() + " doors-kept " + sRgKept + " refresh-skipped " + sRgRefresh + " moved " + sRgMoved + " locks " + sRgLocks + " pruned " + sRgPruned;
+            return "resortguests: on=" + RgOn() + " doors-kept " + sRgKept + " refresh-skipped " + sRgRefresh + " moved " + sRgMoved + " locks " + sRgLocks + " pruned " + sRgPruned + " days " + sRgDays;
         }
 
         public class RgDoorHook

@@ -42,6 +42,9 @@ const WIRE: [string, string, string][] = [
   ['lock left alone', 'CloudedResortGuests.cs', 'if (ResortGuestCore.LockOwner(here, desc != null) != ResortGuestCore.kLeave)'],
   ['prune asks for the door', 'CloudedResortGuests.cs', 'ResortGuestCore.Prune(room.DoorIds, exempt, d => d.ObjectFromId<CommonDoor>() != null);'],
   ['room removal', 'CloudedResortGuests.cs', 'bool drop = ResortGuestCore.DropRoom(exempt, room.DoorIds.Count);'],
+  ['missed days before the one daily update', 'CloudedResort.cs', 'RgMissedDays(rm, n);   // CloudedResortGuests.cs, own switch\n                ((RzVoidFn)Bind('],
+  ['missed days: switch, active and destroyed owners', 'CloudedResortGuests.cs', 'DaysToAdd(RgOn(), missed, act != null, hh == act, hh == null || hh.HasBeenDestroyed);'],
+  ['days added to the counter', 'CloudedResortGuests.cs', 'f.SetValue(e.Value, (int)f.GetValue(e.Value) + add);'],
 ];
 const MUT: [string, string, string][] = [
   ['every removal held back', 'on && ourDrop', 'on'],
@@ -67,6 +70,12 @@ const MUT: [string, string, string][] = [
   ['found doors pruned', 'd => !found(d)', 'd => found(d)'],
   ['household room removed', '!exempt && doorsLeft == 0', 'doorsLeft == 0'],
   ['room with doors removed', '!exempt && doorsLeft == 0', '!exempt'],
+  ['last day counted twice', 'missed - 1 : 0', 'missed : 0'],
+  ['no missed day takes one off', ' && missed > 1 ?', ' ?'],
+  ['days ignore the switch', 'on && activeKnown', 'activeKnown'],
+  ['days with no active household', 'on && activeKnown', 'on'],
+  ['active owner gets days', ' && !ownerActive', ''],
+  ['destroyed owner gets days', ' && !ownerGone', ''],
 ];
 
 let bad = 0;

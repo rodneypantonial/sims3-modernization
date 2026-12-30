@@ -61,6 +61,13 @@ static class ResortGuestTest
         Eq("room without doors", ResortGuestCore.DropRoom(false, 0), true);
         Eq("room with a door", ResortGuestCore.DropRoom(false, 1), false);
         Eq("exempt room without doors", ResortGuestCore.DropRoom(true, 0), false);
+        // F
+        foreach (int[] m in new int[][] { new int[] { 0, 0 }, new int[] { 1, 0 }, new int[] { 2, 1 }, new int[] { 5, 4 } })
+            Eq("missed " + m[0], ResortGuestCore.DaysToAdd(true, m[0], true, false, false), m[1]);
+        Eq("days, switch off", ResortGuestCore.DaysToAdd(false, 5, true, false, false), 0);
+        Eq("days, no active household", ResortGuestCore.DaysToAdd(true, 5, false, false, false), 0);
+        Eq("days, active owner", ResortGuestCore.DaysToAdd(true, 5, true, true, false), 0);
+        Eq("days, owner gone", ResortGuestCore.DaysToAdd(true, 5, true, false, true), 0);
         Console.WriteLine(sFail == 0 ? "PASS ResortGuestCore" : "FAIL ResortGuestCore " + sFail);
         return sFail == 0 ? 0 : 1;
     }

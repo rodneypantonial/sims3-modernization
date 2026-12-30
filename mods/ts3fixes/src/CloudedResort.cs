@@ -108,6 +108,7 @@ namespace Ts3Fixes
             string before; if (!sRzRating.TryGetValue(id, out before)) before = "?"; sRzRating.Remove(id);
             try
             {
+                RgMissedDays(rm, n);   // CloudedResortGuests.cs, own switch
                 ((RzVoidFn)Bind(typeof(RzVoidFn), rm, sRzDoUpdate))();   // Fixes.Bind, not Invoke (Mono rejects a swapped target); CbOut is false now: the hook runs EA's body
                 sRzCaught++;
                 CbDiag("cloudedresort: catch-up lot=0x" + id.ToString("X16") + " missed=" + n + " closed=" + rm.Closed + " rating-before=" + before + " rating=" + rm.GetResortData().Rating + " same=" + (before == rm.GetResortData().Rating.ToString()));
