@@ -9,7 +9,7 @@
  "jobs": [
   {
    "id": "release-matrix-trip-smoke-ea",
-   "note": "[est 30 min] smoke before release-1: travel case only, a lot re-clouded before travel-start, away and home saves; each must log its own save page-in. --trip-reload: then loads travel-home and travel-away again, each against its own snapshot. timeoutMin 130 = worst case in minutes: first load 12 (cycle.ts waits 600 s + 120 s), first recloud-first 10 (600 s), travel case cap 60 (timeoutS 3600), two reload loads x (restart 5, estimated + load 12 + check 3) = 40; sum 122.",
+   "note": "[est 30 min] smoke before release-1: travel case only, a lot re-clouded before travel-start, away and home saves; each must log its own save page-in. --trip-reload: then loads travel-home and travel-away again, each against its own snapshot. timeoutMin 140 = worst case in minutes: first load 12 (cycle.ts waits 600 s + 120 s), first recloud-first 10 (600 s), travel case cap 60 (timeoutS 3600), two reload loads x (restart 5, estimated + load 12 + check 3) = 40; sum 122; the travel-home re-cloud has 900 s instead of 360 s: +9, sum 131.",
    "asi": "game-copy/ts3native.asi.stereo-keep-1229c-ea169",
    "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.stereo-keep-1230-ea169",
@@ -54,7 +54,7 @@
      "travel"
     ]
    },
-   "timeoutMin": 130,
+   "timeoutMin": 140,
    "agentArm": "sim_gone_load"
   }
  ],

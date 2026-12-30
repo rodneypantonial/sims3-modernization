@@ -539,3 +539,10 @@ Change: `recloud-first` asks lots that went out earlier first, then all others (
 - `save-matrix.ts:1369` and `:1379`: with `--trips` above 1 only the last trip's saves are reloaded.
 - `tools/harness/queue.ts:5278`: the reload loads run unpinned. No timing is measured there.
 - The 130 and 160 min limits use an estimated 5 min per restart. A slower run fails on time, it does not pass.
+
+## travel-home re-cloud (2026-12-30)
+
+- `save-matrix.ts --recloud-first` orders the lots by `lot_objects`, the camera and the household Sims; the household's home lot is not asked.
+- A household or role refusal drops the lot. Any other refusal asks the same lot again after 10 s without agent calls, 5 tries.
+- Before travel-home the limit is 900 s; no lot out is HOLLOW with a count per refusal reason. Page-in proof unchanged.
+- The trip smoke job limit is 140 min. Not game-tested. Role Sims are read only as Sims on the lot; owned lots other than the home lot are left to the product.
