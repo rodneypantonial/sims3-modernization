@@ -5,19 +5,29 @@ Branch `bugfix/pagein-hold-ledger-1231`. Built and tested offline (package sha25
 ## Guard
 - `SgReplayUnbound` (CloudedSaveGuard.cs), first line of `CbDropArchTwins`: ensure state not ready at a replay: bad mark, `CbCheck.Unbound`, log line.
 - Cleared: whole verdict at the judge; whole at a later save (`SgRefuseShort`); scripts arrived after a short verdict (`SgCeilingLate`, from `CbEnsureLate`).
-- Kept: short, script-less, or born with another count or census (also gets one full copy per save name, soft notice, never refused).
+- Never marked: a lot judged by count that already has its count and class census at the replay (`SgReplayWhole`).
+- Kept: short, script-less, or born with another count or census (also gets one full copy per save name, soft notice, never refused; also when its entry goes at a save). A failed copy at a save is not retried (the file then holds the short lot); a trip retries.
 - Cost: one walk of the lot's ids per replay (the hold already does it every look), one bad.txt write per marked lot and one per clear. No native change.
 
 ## Open
 - Refill and older-page rows are still not judged, so a ceiling mark on one stays until the game quits or later (mark is in bad.txt): the lot does not re-cloud. To judge them: a refill row needs a count taken at the refill (the row's is stale); an older page has its own count in native (`rc -21`), so `SgJudge` could clear the ceiling mark on `rc == 0`, but native never lets an older page prove a mark (`g_clOlderIn`).
 - A lot already in with objects missing is not paged in again (its row ended): the mark only keeps its pages and copies the save first. No automatic repair.
 - A born lot that lost one object and gained one of the same class is still not seen.
-- A healthy born lot whose start-ups made extra objects after a ceiling replay stays marked (census differs).
+- A healthy born lot not whole at the replay, or with layer architecture twins still on it, whose start-ups make extra objects, stays marked.
+- OPEN: no automatic repair of a lot already in and short.
 
 ## Tests
-saveguard (8 new or changed mutants killed by hand), bornensure 42/42, cloudedsliced, cloudedlotjournal, cloudedcensus, savewiring, cloudedidentity: exit 0. saveaudit: exit 1, one row `g1-run: wiring`, the same condition is false at f7c0857a02 (not caused here, not fixed).
+saveguard (8 new or changed mutants killed by hand), bornensure 42/42, cloudedsliced, cloudedlotjournal, cloudedcensus, savewiring, cloudedidentity: exit 0. saveaudit: the `g1-run` wiring row is updated to the line changed in 80d634932d.
 
 ## Log rows for a game run
 - `save-guard: replay before ready lot=... unbound=N steps=M state=...` (expected: none, or each followed by a clear).
 - `clouded: bad-lot mark lot=` then `clouded: bad-lot cleared lot=` for the same lot.
 - `save-guard: replay check ... threw`, `save-guard: late judge ... threw`: none.
+
+## Design only: avoid a short lot (not built)
+Idea: when the hold ceiling ends with unbound objects, nothing is replayed yet and the page is still good. So page out without capture (drop the half-bound objects, keep the old page) and page in again, lot still hidden.
+- A. Hold longer while hidden: raise the ceiling for unbound lots only (for example 60 to 600 steps) and keep `SpiFreeze` on. About 10 lines in `CheckHoldUnbound` plus its mutants. Helps late start-ups only; a start-up that never queues stays short.
+- B. Put back out, page in again, once per lot: needs a native "abandon this page-in, keep the row and page" op that destroys the created objects without EA's save-side effects, id reuse for the second load, and a player-on-lot gate. About 150-300 lines, native and managed, plus a run.
+- C. Repair a lot already in: find the missing ids in the page and create only those. Risk of objects twice, Sims standing on the spot, player edits undone. Largest, about 400 lines.
+Recommendation: A first (smallest, no new data path), with a log of steps at bind to size the ceiling; B only if runs show lots that never bind.
+Pre-mortem (A): player enters or saves while the lot is held (a save already forces the replay, so that path is unchanged); a longer hold keeps a lot invisible up to minutes; page-in queue starves behind held checks (see bugfix/pagein-starve-1231); unbound never ends and the old ceiling behaviour returns, only later; dead Sims and graves stay released longer.
