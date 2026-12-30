@@ -2740,10 +2740,10 @@ namespace Ts3Fixes
         static readonly List<ulong> sEvrKept = new List<ulong>(), sEvrQueue = new List<ulong>();
         static ulong sEvrRunning;
         static bool sEvrPlacing;   // the mark ran on a load where EA places its required venues (new game, its own gate)
-        static long sEvrFirst, sEvrDue, sEvrGiven;
+        static long sEvrFirst, sEvrDue, sEvrGiven, sEvrPageInT0;   // sEvrPageInT0: first try of a lot refused for a page-in, 0 = none
         // lotlimit-takeout-1220: also at world quit; CbMark runs only on a new game's first mark, so a save load kept the last world's
         // handed lot and its first-try time (queued-take-out lot=0x7D6F001A00D62480 ms=84234 on the first "in flight" answer after a reload)
-        static void EvrReset() { sEvrKept.Clear(); sEvrQueue.Clear(); sEvrRunning = 0; sEvrDue = 0; sEvrFirst = 0; sEvrGiven = 0; sEvrPlacing = false; sEvrJob = null; sEvrLost = false; }
+        static void EvrReset() { sEvrKept.Clear(); sEvrQueue.Clear(); sEvrRunning = 0; sEvrDue = 0; sEvrFirst = 0; sEvrGiven = 0; sEvrPlacing = false; sEvrJob = null; sEvrLost = false; sEvrPageInT0 = 0; }
         static void EvrQueue()
         {
             if (!CloudedReentryCore.EpQueue(Instantiator.kCloudedEpVenueRecloud, sEvrPlacing, true, sEvrKept.Count)) return;
@@ -2776,6 +2776,11 @@ namespace Ts3Fixes
                 if (a == 3) return;
                 // a save cut restarts the lot's wait clock (the frozen slice and the save do not use up its 60 s take-out retry window)
                 if (a == 1 && CloudedReentryCore.EpSaveCut(ans, sEvrCuts)) { a = 2; sEvrCuts++; sEvrFirst = CbNowUs(); PatchCounters()[kEvrSaveCut]++; DiagLine("cloudedborn: ep-venue recloud lot=0x" + id.ToString("X16") + " cut by the save, handed again after it"); }
+                if (a != 3 && a != 0)
+                {
+                    long t0 = sEvrPageInT0 != 0 ? sEvrPageInT0 : sEvrFirst;
+                    if (CloudedReentryCore.EpPageInAgain(ans, t0, CbNowUs())) { a = 2; sEvrPageInT0 = t0; sEvrFirst = CbNowUs(); }
+                }
                 sEvrRunning = 0; sEvrJob = null;
                 if (a == 0) PatchCounters()[kEvrDone]++;
                 else if (a == 2) { if (lost) sEvrLost = true; sEvrQueue.Insert(0, id); sEvrDue = CbNowUs() + (lost ? 1 : RecloudCore.RetryGapUs(CbNowUs() - sEvrFirst)); return; }
@@ -2784,9 +2789,10 @@ namespace Ts3Fixes
                 return;
             }
             if (sEvrQueue.Count == 0 || !CloudedReentryCore.EpHand(GameStates.IsLiveState, sRcJob == null, sSaveBarrier || SaveInProgress(), sEvrDue, CbNowUs())) return;
+            if (CloudedReentryCore.EpPageInHold(sEvrPageInT0, sSpiFlight, CbNowUs())) return;
             ulong next = sEvrQueue[0]; sEvrQueue.RemoveAt(0);
             if (LotManager.GetLot(next) == null) { PatchCounters()[kEvrRefused]++; sEvrDue = 0; return; }   // the next lot is a fresh one
-            if (sEvrDue == 0) { sEvrFirst = CbNowUs(); sEvrLost = false; sEvrGiven = 0; sEvrCuts = 0; }   // a fresh lot (not a retry)
+            if (sEvrDue == 0) { sEvrFirst = CbNowUs(); sEvrPageInT0 = 0; sEvrLost = false; sEvrGiven = 0; sEvrCuts = 0; }   // a fresh lot (not a retry)
             else { long back = CloudedReentryCore.GiveBack(sEvrDue, sEvrGiven, CbNowUs()); sEvrFirst += back; sEvrGiven += back; }
             sEvrDue = 0;
             sEvrRunning = next; sEvrEndSeen = 0; PatchCounters()[kEvrHanded]++;

@@ -227,6 +227,23 @@ static class GatesTest
             Eq(live && free && !saving && 100 >= due, CloudedReentryCore.EpHand(live, free, saving, due, 100), "ep hand m=" + m);
         }
         Eq(true, CloudedReentryCore.EpHand(true, true, false, 100, 100), "ep hand: due reached exactly");
+        Eq(CloudedReentryCore.kPageInBusy, CloudedReentryCore.BeginRetry(-7, 5UL, false, false), "begin busy");
+        Eq("", CloudedReentryCore.BeginRetry(-7, 0UL, false, false), "begin -7, no page-in");
+        Eq("", CloudedReentryCore.BeginRetry(-7, 5UL, true, false), "begin -7, lot already clouded");
+        Eq("", CloudedReentryCore.BeginRetry(-7, 5UL, false, true), "begin -7, set full");
+        Eq("", CloudedReentryCore.BeginRetry(-8, 5UL, false, false), "begin other refusal");
+        string busy = "recloud: recloud refused: native begin -7 (lot untouched)" + CloudedReentryCore.kPageInBusy;
+        Eq(" (page-in busy) (retry)", CloudedReentryCore.kPageInBusy, "suffix (cloudedhouseboats test copies it)");
+        Eq(false, busy.Contains(" in flight"), "page-in refusal does not hold the job slot");
+        Eq(true, busy.EndsWith("(retry)"), "other owners (save-complete, trigger) read it as ask again");
+        Eq(true, CloudedReentryCore.EpPageInAgain(busy, 0, 90000000L), "page-in wait past 60 s");
+        Eq(false, CloudedReentryCore.EpPageInAgain(busy, 0, 600000000L), "page-in wait stops at the maximum");
+        Eq(false, CloudedReentryCore.EpPageInAgain("recloud: recloud refused: native begin -7 (lot untouched)", 0, 1), "plain -7 is final");
+        Eq(false, CloudedReentryCore.EpPageInAgain(null, 0, 1), "no answer");
+        Eq(true, CloudedReentryCore.EpPageInHold(5, 7UL, 90000000L), "no new try while the page-in flies");
+        Eq(false, CloudedReentryCore.EpPageInHold(0, 7UL, 1), "a fresh lot is not held");
+        Eq(false, CloudedReentryCore.EpPageInHold(5, 0UL, 1), "page-in over");
+        Eq(false, CloudedReentryCore.EpPageInHold(5, 7UL, 600000005L), "one last try at the maximum");
         // second new game on one world: the list on disk means no mark (nothing kept); the venues EA places are collected at placement
         List<ulong> ep = new List<ulong> { 1, 2 };
         List<ulong> late = CloudedReentryCore.EpUnmarked(true, false, true, true, ep, id => false);

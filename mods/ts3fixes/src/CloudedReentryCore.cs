@@ -41,6 +41,16 @@ namespace Ts3Fixes
             return targets.FindAll(id => !born(id));
         }
         // hand the next queued lot to the re-cloud job: live mode, job free, no save, its retry gap over
+        // native OutBegin -7 is one code for three causes: a page-in in flight (any lot), this lot already clouded, the set full.
+        // Only the first is not final. "(retry)": the owner queues the lot again (SaveAllCore.After), the job slot is not held.
+        // Never " in flight": RcStep would hold the slot, and a lot with a job counts as unloading (teleport/arrive gates).
+        public const int kPageInMaxMs = 600000;   // hard maximum: many born lots load one by one
+        public const string kPageInBusy = " (page-in busy) (retry)";
+        public static string BeginRetry(int rc, ulong flight, bool inSet, bool full) { return rc == -7 && flight != 0 && !inSet && !full ? kPageInBusy : ""; }
+        // ep-venue: page-ins outlast the 60 s retry window, so this answer has its own maximum, counted from the lot's first try
+        public static bool EpPageInAgain(string ans, long t0Us, long nowUs) { return ans != null && ans.EndsWith(kPageInBusy) && nowUs - t0Us < kPageInMaxMs * 1000L; }
+        // no new try (walk, checks) while the page-in still flies, OutBegin would refuse again; at the maximum one last try
+        public static bool EpPageInHold(long t0Us, ulong flight, long nowUs) { return t0Us != 0 && flight != 0 && nowUs - t0Us < kPageInMaxMs * 1000L; }
         public static bool EpHand(bool live, bool jobFree, bool saving, long dueUs, long nowUs) { return live && jobFree && !saving && nowUs >= dueUs; }
         // after the hand (sRcJob is shared with the save-complete / second-pass feeds, lane B's trigger and harness ops):
         // 3 wait (our op still runs), 0 out, 1 stays in, 2 hand again. Our answer is kept per op (JobAnswers); a job that ended
