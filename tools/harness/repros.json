@@ -521984,8 +521984,7 @@
       ]
      },
      "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
-     "mustMatch": "cloudedborn: status left [0-9]+ marks ",
-     "soft": true
+     "mustMatch": "cloudedborn: status left [0-9]+ marks "
     },
     {
      "cmd": "reflect_get",
@@ -522051,7 +522050,6 @@
       ]
      },
      "mustMatch": "clouded-catchup: page lot=0x[0-9A-F]{16} born=True",
-     "preNeed": "targetLotClouded",
      "note": "page the picked lot in once so the coop can be placed on it"
     },
     {
@@ -522156,7 +522154,6 @@
       ]
      },
      "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=0 .* season=Summer .* born=True",
-     "preNeed": "targetLotClouded",
      "hollow": "lot not out (or not summer) before the clock moves"
     },
     {
@@ -522275,7 +522272,6 @@
       ]
      },
      "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=0 .* season=Winter .* born=True",
-     "preNeed": "targetLotClouded",
      "hollow": "lot not out, or the season did not change, just before the page-in"
     },
     {
@@ -522298,7 +522294,7 @@
     {
      "cmd": "log_match",
      "args": {
-      "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(?=\\S*Plant\\.EvaluatePlantGrowth:[1-9])(?=\\S*Fishing\\S*:[1-9])(?=\\S*HarvestableCoop\\S*:[1-9])"
+      "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(?=\\S*Plant\\.EvaluatePlantGrowth:[1-9])(?=\\S*Fishing\\S*:[1-9])(?=\\S*ChickenCoopClassic\\S*:[1-9])"
      },
      "mustMatch": "^log_match: "
     },
@@ -522372,8 +522368,7 @@
       "everyS": 20,
       "maxS": 1200,
       "sameMaxS": 660
-     },
-     "soft": true
+     }
     },
     {
      "cmd": "reflect_call",
@@ -522531,9 +522526,9 @@
     }
    ],
    "regexCases": {
-    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(?=\\S*Plant\\.EvaluatePlantGrowth:[1-9])(?=\\S*Fishing\\S*:[1-9])(?=\\S*HarvestableCoop\\S*:[1-9])": {
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(?=\\S*Plant\\.EvaluatePlantGrowth:[1-9])(?=\\S*Fishing\\S*:[1-9])(?=\\S*ChickenCoopClassic\\S*:[1-9])": {
      "match": [
-      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishingSpot.ActivateSpawner:1,HarvestableCoop.AddEggs:2,Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 moved=3 plants=5 season-skip=2 season-grow=2 season-upd=5 coops=1 coop-eggs=2 slices=3"
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishingSpot.ActivateSpawner:1,ChickenCoopClassic.AddEggs:2,Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 moved=3 plants=5 season-skip=2 season-grow=2 season-upd=5 coops=1 coop-eggs=2 slices=3"
      ],
      "noMatch": [
       "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=2.0h fires=0 season-skip=0 coops=1 coop-eggs=0 cost=off"
@@ -522541,7 +522536,7 @@
     },
     "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* dt=(4[89]|[5-9][0-9]|[1-9][0-9]{2,})\\.": {
      "match": [
-      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishingSpot.ActivateSpawner:1,HarvestableCoop.AddEggs:2,Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 moved=3 plants=5 season-skip=2 season-grow=2 season-upd=5 coops=1 coop-eggs=2 slices=3"
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishingSpot.ActivateSpawner:1,ChickenCoopClassic.AddEggs:2,Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 moved=3 plants=5 season-skip=2 season-grow=2 season-upd=5 coops=1 coop-eggs=2 slices=3"
      ],
      "noMatch": [
       "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=2.0h fires=0 season-skip=0 coops=1 coop-eggs=0 cost=off"
@@ -522549,7 +522544,7 @@
     },
     "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* season-skip=[1-9]": {
      "match": [
-      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishingSpot.ActivateSpawner:1,HarvestableCoop.AddEggs:2,Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 moved=3 plants=5 season-skip=2 season-grow=2 season-upd=5 coops=1 coop-eggs=2 slices=3"
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishingSpot.ActivateSpawner:1,ChickenCoopClassic.AddEggs:2,Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 moved=3 plants=5 season-skip=2 season-grow=2 season-upd=5 coops=1 coop-eggs=2 slices=3"
      ],
      "noMatch": [
       "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=2.0h fires=0 season-skip=0 coops=1 coop-eggs=0 cost=off"
@@ -522557,7 +522552,7 @@
     },
     "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* coops=[1-9][0-9]* coop-eggs=[1-9]": {
      "match": [
-      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishingSpot.ActivateSpawner:1,HarvestableCoop.AddEggs:2,Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 moved=3 plants=5 season-skip=2 season-grow=2 season-upd=5 coops=1 coop-eggs=2 slices=3"
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishingSpot.ActivateSpawner:1,ChickenCoopClassic.AddEggs:2,Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 moved=3 plants=5 season-skip=2 season-grow=2 season-upd=5 coops=1 coop-eggs=2 slices=3"
      ],
      "noMatch": [
       "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=2.0h fires=0 season-skip=0 coops=1 coop-eggs=0 cost=off"
@@ -522565,7 +522560,7 @@
     },
     "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* slices=[1-9]": {
      "match": [
-      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishingSpot.ActivateSpawner:1,HarvestableCoop.AddEggs:2,Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 moved=3 plants=5 season-skip=2 season-grow=2 season-upd=5 coops=1 coop-eggs=2 slices=3"
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishingSpot.ActivateSpawner:1,ChickenCoopClassic.AddEggs:2,Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 moved=3 plants=5 season-skip=2 season-grow=2 season-upd=5 coops=1 coop-eggs=2 slices=3"
      ],
      "noMatch": [
       "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=2.0h fires=0 season-skip=0 coops=1 coop-eggs=0 cost=off"
