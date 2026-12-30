@@ -1,5 +1,5 @@
 // node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/CloudedTravelHoldTraveler.cs --check "node tools/selftest/travelhold/run.ts"
-// mutant: ["a changed household is not warned about", "ThWarnChanged();", ""]
+// mutant: ["a changed household is not warned about", "!ThReselect(h)) ThWarnChanged();", "!ThReselect(h)) { }"]
 // mutant: ["one missing method stops the other hooks", "sThTrGap |= !ok;", "if (!ok) throw new Exception();"]
 // mutant: ["a second world load hooks again", "sThTrDone = true;", ""]
 // mutant: ["a missing hook does not start the fallback", "sThTrGap |= !ok;", ""]
@@ -11,7 +11,7 @@
 // mutant: ["the fallback runs with every hook in", "!(sThTrGap && ThTrOn())", "false"]
 // mutant: ["a boarding without the trip hook has no page-in", "else ThFallStart();", ";"]
 // mutant: ["the flag back after Traveler's save starts the fallback again", "if (rose && sThBoarded) { sThBoarded = false; return; }", ""]
-// mutant: ["a household switch during the hold sends the new household", "if (h != null && !ThReselect(h)) ThWarnChanged();", ""]
+// mutant: ["a household switch during the hold sends the new household", "if (h != null && !ThReselect(h)) ThWarnChanged();", "if (false) ThWarnChanged();"]
 // mutant: ["a throw in the Traveler hold drops the trip", "catch (Exception x) { ThLog(\"STUCK travel threw \"", "catch (Exception x) { throw; ThLog(\"STUCK travel threw \""]
 // mutant: ["two holds run at once when the board hook is missing", "sThBusy = true; sThOk = false; sThTask = sThFall;", ""]
 using System;

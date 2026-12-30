@@ -11,7 +11,7 @@ namespace Ts3Fixes
     // no mark: it is one of our methods like any other.
     // mutant: ["twins taken", "else if (had != m) mBySum[sum] = IntPtr.Zero;", "else mBySum[sum] = m;"]
     // mutant: ["one method listed twice refused", "else if (had != m) mBySum[sum] = IntPtr.Zero;", "else mBySum[sum] = IntPtr.Zero;"]
-    // mutant: ["stub sums taken over", "if (mStubSums == null || !mStubSums.ContainsKey(sum)) Add(sum, m);", "Add(sum, m);"]
+    // mutant: ["stub sums taken over", " && (mStubSums == null || !mStubSums.ContainsKey(sum))) Add(sum, m);", ") Add(sum, m);"]
     // mutant: ["refused sum taken by our method", "Array.IndexOf(Refused, sum) < 0 && ", ""]
     // mutant: ["seal ignored", "foreach (uint k in mBySum.Keys) mStubSums[k] = true;", ";"]
     public sealed class SsSumTable

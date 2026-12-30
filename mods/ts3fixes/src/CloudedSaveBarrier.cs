@@ -28,6 +28,7 @@ using Sims3.SimIFace;
 // mutant: ["world quit keeps the gate", "sSbWhy = null; SaveGate.Reset(); ThReset(); }", "sSbWhy = null; }"]
 // mutant: ["a sweep over two dead saves never thaws", "SaveGate.Reset(); SaveThaw(); sSbSwept++;", "SaveThaw(); sSbSwept++;"]
 // mutant: ["the world load clears the refusals", "sSbWhy = null; SaveGate.Reset(); ThReset(); }", "sSbWhy = null; SgShortReset(); SaveGate.Reset(); ThReset(); }"]
+// mutant: ["a swept trip keeps the short wait", "CloudedCore.TripWait = false;   // the trip that froze", "// the trip that froze"]
 namespace Ts3Fixes
 {
     // docs/412 §3 (docs/370 §218): one save barrier in EA's two static save forwarders (LoadSaveManager.SaveGame / SaveTravel).

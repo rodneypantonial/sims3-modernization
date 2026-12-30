@@ -357,7 +357,7 @@ static int ClFormat(char* out, size_t cap, ClU64 guid, ClU64 ticks, ClU64 size, 
 static int ClParse(const char* p, size_t n, ClU64* guid, ClU64* ticks, ClU64* size, ClU64* time, wchar_t* src, ClLot* lots, int cap) {
     const char* e = (const char*)memchr(p, '\n', n);
     // every written list ends in a newline: one that does not was cut short, and its rows are not all there
-    // mutant: ["a list cut short is read as a shorter one", "|| p[n - 1] != '\n'", ""]
+    // mutant: ["a list cut short is read as a shorter one", "|| p[n - 1] != '\\n'", ""]
     if (!e || p[n - 1] != '\n') return -1;
     char head[MAX_PATH * 3 + 200];
     const size_t hl = (size_t)(e - p);
@@ -589,7 +589,7 @@ static const DWORD CL_DENIED_MS = 30000, CL_DENIED_GONE_MS = 600000;
 struct ClDeniedFile { DWORD hash; ULONGLONG since, last; DWORD n; bool slow; };
 static ClDeniedFile g_clDenied[64];  // shortcut: with more denied files at once the oldest slot is reused and its clock restarts
 static int g_clDeniedAt;
-// mutant: ["a file denied for good is busy for ever", "return GetTickCount64() - d->since < CL_DENIED_MS;", "return true;"]
+// mutant: ["a file denied for good is busy for ever", "return now - d->since < CL_DENIED_MS ||", "return true ||"]
 // mutant: ["a slowly polled denied file is busy for ever", "> CL_DENIED_GONE_MS) *d", "> CL_DENIED_MS) *d"]
 // mutant: ["a readable file keeps its old denial clock", "if (d) d->hash = 0;", ""]
 static bool ClBusy(DWORD err, const wchar_t* file) {
