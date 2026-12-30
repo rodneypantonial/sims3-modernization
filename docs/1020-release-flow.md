@@ -478,3 +478,16 @@ Branch `feature/release-queues-1230`: seven `tools/harness/queues/release-*-ea.j
 - The matrix proves the page-in path only: with shipped `CarrySaveArmed=0` no lot is carried through a save.
 - `trip` matrix job asks for one save page-in line: the travel leg itself is judged by the `save-matrix.ts` case verdict.
 - The missing-grave path has no job.
+
+## Trip smoke 2026-12-30 (NOT RUN)
+
+`release-0-trip-smoke-ea.json` runs the travel case alone before release queue 1, with `save-matrix.ts` re-clouding a lot before every trip save.
+
+### Pre-mortem
+
+- The away world refuses the re-cloud: the job FAILs and names each refusal.
+- The interim packages differ from the final build: a PASS proves the harness path only, not the release set.
+
+### Static review
+
+- Harness, queue and docs only. Each required log string is present in the source of both pinned package commits.
