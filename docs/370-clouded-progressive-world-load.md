@@ -5880,6 +5880,11 @@ linked, or holds data).
 5. **Open**: I-370-105-1..4.
 
 ## 106. Spawn gate `kCloudedSpawnGate`: clear spawns before every cloud, block them while clouded (2026-12-07, built, not run)
+
+**Changed 2026-12-30 (branch `bugfix/spawnclear-late-1230`, built, not run).** Two points replace the text below and §105:
+(1) Rodney: uncollected meteor space rocks STAY on a lot that clouds (stored and back with it); the rest of the class A / B lists is unchanged.
+The gate (`SgStep`) still destroys a rock that lands on a clouded lot. (2) A re-cloud destroys nothing before its row is written;
+the owed clear runs in the page-in check (`RcFinish`), after the census / identity compare and before the spawner catch-up.
 Rodney 2026-12-07: spawns on a clouded lot are cleared before the lot clouds and blocked until it pages in. Branch
 `feature/clouded-spawn-gate-1207` on `bugfix/ol-fxjig-1207` (R2b) + §105. ts3fixes tuning `kCloudedSpawnGate` (default off, needs
 `cloudedborn`; `CloudedSpawnGate.cs`, pure half `CloudedSpawnGateCore.cs`, self-test `tools/selftest/cloudedspawngate`). It is a
