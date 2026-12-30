@@ -1988,7 +1988,7 @@ namespace Ts3Fixes
                 if (!CloudedCore.WbdLateKill(origin, origin && !k.WbdPre.ContainsKey(o.ObjectId) && !sCbWbdKept.ContainsKey(o.ObjectId), surplus)) { kept++; continue; }
                 try { CbDestroyGated(o); n++; } catch (Exception) { }
             }
-            if (n > 0 || kept > 0) CbDiag("cloudedborn: wbd-late lot=0x" + k.Id.ToString("X16") + " destroyed=" + n + " kept=" + kept + " basis=" + (origin ? "origin" : "count") + " passes=" + k.Passes);
+            if (n > 0 || (kept > 0 && k.Passes >= CloudedCore.kWbdMaxPasses)) CbDiag("cloudedborn: wbd-late lot=0x" + k.Id.ToString("X16") + " destroyed=" + n + " kept=" + kept + " basis=" + (origin ? "origin" : "count") + " passes=" + k.Passes);
             return n;
         }
 
@@ -2207,9 +2207,13 @@ namespace Ts3Fixes
                 // §141: a re-cloud row keeps its data objects (no world-builder step), so only its dropped twins are waited for
                 if (lot != null) k.WbdLeft = (CloudedCore.WbdReplayDue(k.Flags) ? lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>().Length : 0) + CbStillOnLot(lot, k.Dropped);
 
-                // docs/370 §93: a data object that settled on the lot after its replay never leaves; at the ceiling it goes (once:
-                // a destroyed one is not counted again), then the check waits one more cap for it to leave the lot
-                if (lot != null && k.WbdLeft > 0 && k.Passes >= CloudedCore.kWbdMaxPasses && CbWbdLateKill(lot, k) > 0) { k.Passes = CloudedCore.kWbdMaxPasses - CloudedCore.kCheckMaxPasses; continue; }
+                // docs/370 §93: a live data object on the lot after its replay never leaves by itself, so one this page-in made goes at once
+                // (as the save drain does); origin unknown waits for the ceiling, then one more cap for it to leave the lot
+                if (lot != null && k.WbdLeft > 0 && CloudedSlicedCore.WbdKillDue(k.Passes, CloudedCore.kWbdMaxPasses, k.WbdPre != null, k.PreStart && !sCbWorldStarted) && CbWbdLateKill(lot, k) > 0)
+                {
+                    if (k.Passes >= CloudedCore.kWbdMaxPasses) k.Passes = CloudedCore.kWbdMaxPasses - CloudedCore.kCheckMaxPasses;
+                    continue;
+                }
                 if (lot != null && !CloudedCore.CheckAfterReplay(k.Passes, k.WbdLeft)) continue;
                 if (SpiPark(k)) continue;   // docs/384 §13.2: a Loading lot done in a pause stays hidden until unpause
                 if (!k.Replayed && wbdNote) { wbdNote = false; wbdNotes++; CbWbdNoteJ(); }   // docs/389 N2: the note from the create journal when on   // S2: leaves unreplayed (lot gone)

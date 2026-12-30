@@ -35,8 +35,31 @@ static class CloudedSlicedTest
         Check(first >= 0 && first < 180, "starve: the first begun finishes within a bound, frame " + first);
     }
 
+    // 20 lots come back at once, one check a frame, each with a leftover data object that only the kill removes
+    static void ManyLots()
+    {
+        var turn = new List<long>(); var list = new List<int[]>();   // [passes, data object left]
+        for (int n = 0; n < 20; n++) { list.Add(new[] { 0, 1 }); turn.Add(0); }
+        long t = 0; int frame = 0;
+        for (; frame < 2000 && list.Count > 0; frame++)
+        {
+            int i = CloudedSlicedCore.WalkOrder(turn.ToArray())[0];
+            int[] c = list[i];
+            turn[i] = ++t;
+            if (++c[0] == 1) continue;   // the replay
+            if (c[1] > 0 && CloudedSlicedCore.WbdKillDue(c[0], 600, true, false)) { c[1] = 0; continue; }
+            if (c[1] <= 0 || c[0] >= 600) { list.RemoveAt(i); turn.RemoveAt(i); }
+        }
+        Check(list.Count == 0 && frame <= 60, "many lots: all 20 finish within 3 visits each, frame " + frame);
+        Check(CloudedSlicedCore.WbdKillDue(2, 600, true, false), "data object made by this page-in goes at once");
+        Check(!CloudedSlicedCore.WbdKillDue(599, 600, false, false), "origin unknown waits for the ceiling");
+        Check(!CloudedSlicedCore.WbdKillDue(599, 600, true, true), "pre-start lot waits before the world start");
+        Check(CloudedSlicedCore.WbdKillDue(600, 600, false, false) && CloudedSlicedCore.WbdKillDue(600, 600, true, true), "the ceiling still kills");
+    }
+
     static int Main()
     {
+        ManyLots();
         // §3 budget: clamp(W x 1.5 / F, 2, 10); F = (deadline - 1 s) / frame
         Check(CloudedSlicedCore.BudgetMs(600, 61000, 16, false, 0, 0, 0) == 2, "far deadline: floor 2 ms");
         double b = CloudedSlicedCore.BudgetMs(400, 3000, 20, false, 0, 0, 0);   // F = 100, 600/100 = 6

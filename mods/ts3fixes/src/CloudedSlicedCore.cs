@@ -65,6 +65,13 @@ namespace Ts3Fixes
             return o;
         }
 
+        // may a replayed check's leftover data object be destroyed now? Origin known: at once (nothing else removes it), but not on a
+        // pre-start lot before EA's world start (docs/370 §146). Otherwise only at the ceiling.
+        public static bool WbdKillDue(int passes, int ceiling, bool originKnown, bool preStartWaiting)
+        {
+            return passes >= ceiling || (originKnown && !preStartWaiting);
+        }
+
         // order to append the parked checks to sCbChecks: CbRunChecks walks from the end, so the most urgent goes last.
         // Stable: equal keys keep their parked order (the first parked is checked first).
         public static int[] RevealAppendOrder(int[] keys)

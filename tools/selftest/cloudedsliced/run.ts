@@ -132,6 +132,11 @@ if (!/sCbChecks\.Add\(k\);\s+RtIn\(id, why\);[^\n]*\n\s+try \{ FailMemoPageIn\(i
     ['walk ignores the wait (starved)', 'return c != 0 ? c : b.CompareTo(a);', 'return b.CompareTo(a);'],
     ['walk longest waiting last', 'int c = turns[a].CompareTo(turns[b]);', 'int c = turns[b].CompareTo(turns[a]);'],
     ['walk ties oldest first', 'return c != 0 ? c : b.CompareTo(a);', 'return c != 0 ? c : a.CompareTo(b);'],
+    ['wbd kill only at the ceiling', 'return passes >= ceiling || (originKnown && !preStartWaiting);', 'return passes >= ceiling;'],
+    ['wbd kill of unknown origin', 'return passes >= ceiling || (originKnown && !preStartWaiting);', 'return passes >= ceiling || !preStartWaiting;'],
+    ['wbd kill before the world start', 'return passes >= ceiling || (originKnown && !preStartWaiting);', 'return passes >= ceiling || originKnown;'],
+    ['wbd ceiling lost', 'return passes >= ceiling || (originKnown && !preStartWaiting);', 'return originKnown && !preStartWaiting;'],
+    ['wbd ceiling off by one', 'return passes >= ceiling || (originKnown && !preStartWaiting);', 'return passes > ceiling || (originKnown && !preStartWaiting);'],
   ];
   let killed = 0;
   for (const [name, from, to] of mutants) {
