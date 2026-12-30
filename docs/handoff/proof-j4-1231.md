@@ -75,3 +75,24 @@ certain.
 - Read from the first run, not required (world data): `ownables=`, `vehicles=` rule lines, `festivals=` (SV).
 - Estimate now about 101 min: j4-smoke 8, sv-gates 22, ip-water 20, tombs 18, timestatue 15 (timeout 120), horsejump 18.
 - Dry run rc=0; preflight FAIL on the lines the pinned clfinal1231d build lacks (now also `gangways`), until the repin.
+
+## Second fix round (2026-12-31): step 1 done, steps 2 and 3 left (context cap)
+
+Done (55ea6904be): j4-horsejump-ap counts connected jumps with the new read-only op `CloudedBornCheck jumplinks`
+(game 1, after the reload while held, after page-in), saves with lots held out and reloads, so kCloudedHorseJump
+matters. About 17 min (estimate). Needs a new ts3fixes build. NOT verified: test-audit, dry run, regex cases,
+queue-wiring-selftest, C# compile.
+
+Left, step 2 (clouded-j4-ip-water; read from source, not edited):
+- a. Use the existing pattern `recloud-unit-npc` + `until recloud-poll` matching "recloud unit out ..." (with hollow),
+  under `hold`, before `HbSailCheck sail` (copy from the repro that already uses it; no port id is known to a queue,
+  so not `recloud-unit:<port>`). Check first: the op takes the port lot with hull and gangway out unless the hull is
+  kept (kCloudedHbSailLive, default ON, `bool sail` in CloudedRecloudUnit.cs RcUnitRun); confirm HbSailCheck sail
+  still finds a live hull. Add logForbid `recloud unit (fail|FAIL)|recloud: FAIL ` so a failure does not read HOLLOW.
+- b. second sail `trips=([2-9]|[1-9][0-9])`. c. dive/beach half first, or split the job. d. re-cloud before the
+  `left [1-9]` assert (step 33). e. drop logRequire `gangways=[1-9]` (report only). f. raise timeoutMin (now 100).
+
+Left, step 3: a. `pass-delta snap lots=[1-9]` to `cloudedworldtypes: arrival pass=[0-9]+ born=[1-9]` and say in the
+job text it proves the hook ran, not the delta. b. Egypt step 17 as 2d. c. destroygate (steps 43-44): own
+`pagein lot={{homeLot}} ... census=equal`. d. check in source that re-clouded lots come back after a reload
+(Isla, Egypt), else the required roundtrip line reads FAIL without a fault.
