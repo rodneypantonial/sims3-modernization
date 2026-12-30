@@ -54,3 +54,9 @@ To do, in order:
 - Before quitting: (a) `quitstate` shows `ticks=<n> hold=1`; (b) log `sliced-pagein: holding after drain lot=0x<X16> slices=<n>`.
 - Quit line (replaces the old `leftovers` line): `sliced-pagein: cancelled lot=0x<X16> why=quit slices=N made=N destroyed=N zero-record-skips=N owned-elsewhere=N faults=N when=mid-create|after-drain|before-create (fiber dropped: no post, no creates; freed N)`. Lot gone: `sliced-pagein: dropped lot=0x<X16> why=.. slices=N made=.. (same fields) (lot not touched)`.
 - Require destroyed = made, owned-elsewhere=0, faults=0; HOLLOW on `made=0` or `when=before-create`, and (b) without `when=after-drain`.
+
+## State 2026-12-30, fourth agent (replaces the open items above)
+- Native selftest ok at 9806fb9ad9 (`build.cmd out-slc`). Mutants without `ClSlReap`: `ClSlCancel` fails clouded-sliced-test.h:305, `ClSlDrop` fails :333.
+- EA set `slcancel-leftover-1230-ea169` (commit 9806fb9ad9, lineage `slcancel-leftover-1230`): `ts3native.asi.`, `ts3fixes.package.`, `ts3agent.package.` + set name, parked in the main checkout's game-copy, registered. Ini base: game-copy/ts3native.ini.release-queues-1230-ea169. Refs: game-copy/assemblies-ea169; asi: `cl /DTS3A_TABLE` as in .github/workflows/build.yml job native-ea169.
+- Repro ops and log lines: "Repro interface" above (`Ts3Fixes.Fixes.SlicedPageInCheck`: `quitwant:<n>`, `quitwant:drain`, `quithex`, `quitid`, `quitstate`). Lines to require: `sliced-pagein: holding after drain lot=0x<X16> slices=<n>`, `sliced-pagein: cancelled lot=0x<X16> why=quit ... destroyed=N ... owned-elsewhere=0 faults=0 when=..`.
+- Open: repro and queue (not written), audit, gate, push; remap pairs after a mid-session drop (docs/384 §17).

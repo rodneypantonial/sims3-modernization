@@ -10941,3 +10941,10 @@ Nothing of the cancel has run in the game. Verified offline only: the cause in c
 - [inferred] A born lot with script-less objects is no longer held (`via=none`) after a restart or save load, because its row carries the count. Test: queue `born-lists-restart-1230-ea`, fix against control arm.
 - [inferred] Lot 0x08F3005501B73BF0 is save-load deferred and has script-less objects. Test: the deferred jobs read `CslDeferred` and the count; False or 0 = HOLLOW.
 - [inferred] A stored count higher than the real one after a mod or pack change can hide a lost script. Verified by code read only. Test: mark, remove a package with objects on the lot, load, page in.
+
+## Sliced page-in quit leftovers (2026-12-30, docs/384 §17)
+
+- [verified 1.67] 0x935760 has only two direct callers, 0xC7135D (add) and 0xC701C6 (remove), so objects still in the loader have no owner.
+- [verified 1.67] 0xD745A0 queues only ids known to the script host.
+- [inferred] A quit right after the script drain queues managed Dispose for the destroyed objects. Test: repro with `quitwant:drain`, no managed exception.
+- [inferred] Outside references by the fresh ids (inventory, ownership, Sim state) point at the abandoned objects, then at nothing after a restart if saved. Test: the repro's save and reload.
