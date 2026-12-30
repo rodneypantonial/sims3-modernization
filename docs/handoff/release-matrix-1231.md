@@ -18,11 +18,10 @@ Pinned `ts3native.ini.release-queues-1230-ea169` against eaRcIni() of this base:
 Done: logRequire saw the matrix load (phaseLogs) and the LAST load (final copy) only; the ON reload log was lost at the OFF restart, so `hold lots` could only pass or fail on another load, and logForbid never saw the ON load. queue.ts now keeps it (`-reload-on-ts3native.log` in phaseLogs); `hold lots` moved out of logRequire into save-matrix.ts `heldAtLoad` (ON reload check, HOLLOW). queue.ts has no self-check case for the copy.
 Confirmed by reading: movingType/FIXED_FURNITURE compare is there; the identical-case fix (74b5f55de6) was NOT checked. ON-load FAIL lines are not hidden by reloadFinal (it keeps every side's verdict, drops only ON PENDING lines).
 
-## Design for the two cases (next agent)
-- Flags: `--save-held` (both jobs, needs --recloud-first), `--double-save` (smoke job). Case `reload` stores `p.lots = lots` (census before reload-on's cloud) and `extra: ['held','held-check','second-check']`, `held: {load: <on save>}`.
-- queue.ts loop (~5300): sides `['on','off', ...pend.extra]`, re-read pending each round, name = `pend[side].load ?? pend[side].save`, extras get `--extra <side>`; missing name = FAIL hollow line. reloadFinal already takes N sides (last must print `reload: PASS`).
-- `held` (extra load of the ON save, so existing ON checks stay untouched): HOLLOW unless heldAtLoad passes and `CloudedBornCheck status` shows `deferred N>=1` right before the save; `save('held')` (name Matrix-<world>-held-N: assertSafeName requires Matrix-, keep it); FAIL if result != 0 or deferred stays > 0. Report "page-in at save"; held ids = `clouded: born pagein-native lot=0x.. rc=0` lines of that save's log slice; none = HOLLOW.
-- `held-check` (load held save): per id `lotRows(loadIo,id,false)` + `lotObjectCheck(id, p.lots[id], rows, false, clearedOn(logFrom(0),id))`; FAIL missing/not comparable, HOLLOW none compared.
-- Double save: ts3agent already has `save_game {name, second}`; `save_result.second` = "queued" is read from the `queued behind the running save` line, so NO ds trace is needed. Wait for TWO `save:` lines, not just save_in_progress=false. HOLLOW if not queued; FAIL unless both result 0; `second-check` loads the second save (held-check loads the first). `waited for another save ms=` may not be logged on the queued path (SbQueueLater/SbWork, DisposeSpread.cs ~281-345): the agent's non-yielding call lists the save without SbWait [inferred]; do not require it before checking.
-- Cost [estimate]: 3 extra loads in smoke, 2 in trip, about 25 min in total.
-- AlarmCarryAll and the damaged page stay open. DO NOT RUN note and ini pins unchanged.
+## Third agent: both cases built, NOT RUN
+- Held: save-matrix.ts `heldSaveChecks` / `heldCompare` and the `values.extra` branch of the reload check. queue.ts `reloadLoad` runs extra loads `held`, `held-check` after ON and OFF, in both jobs (`--save-held`). Save name is `Matrix-<world>-held-N` (assertSafeName needs Matrix-).
+- Double save: smoke job only (`--double-save`): the held save asks for a second one (`save_result.second`), `secondSaveCheck`, then load `second-check`.
+- Fixed: the reload check used `loadIo` without declaring it (lost in the merge).
+- identical-case fix 74b5f55de6: every added line of 12+ characters is in save-matrix.ts.
+- Open: AlarmCarryAll, the damaged page, ini pins (dry run refuses on StaleRestore and OlderPage), DO NOT RUN note. Cost [estimate]: about 25 extra game minutes; timeoutMin 40 to 70 and 160 to 190.
+- Not verified, needs a run: the native `born pagein-native` line appears in the held save's log slice; a queued second save writes its own `save:` line; the trip job's home save can be loaded three times.

@@ -59,7 +59,8 @@
      "--recloud-first",
      "--cases",
      "reload",
-     "--save-held"
+     "--save-held",
+     "--double-save"
     ]
    },
    "timeoutMin": 70,
