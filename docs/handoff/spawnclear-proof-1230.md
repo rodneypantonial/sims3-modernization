@@ -1,5 +1,7 @@
 # Handoff: spawnclear-proof-1230 (2026-12-30)
 
+**RERUN3 BUILT (2026-12-30): chain191 hollow = lot held "ensure held" from the fill page-in; setup now saves+loads first; left: gate, live run.**
+
 **RERUN2 BUILT (2026-12-30): --setup-repro + rerun2 queue, docs/370 §106.2; left: gate, live run.**
 
 **Earlier build:** harness 9914ce57eb, queue d23a3ee8cf, docs docs/370 §106.2. Left: gate, then the live run. Nothing running.

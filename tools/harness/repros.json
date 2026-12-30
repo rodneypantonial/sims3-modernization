@@ -513239,7 +513239,7 @@
     "bug": "setup only: a born Bridgeport game in live mode with every born lot paged in and the preload ring off (docs/370 §106.2)",
     "fix": "none (setup for save-matrix.ts --setup-repro)",
     "save": "menu",
-    "note": "Steps 0-12 of clouded-modguard-ops, unchanged. Household untouched: no Sim is changed.",
+    "note": "Steps 0-12 of clouded-modguard-ops, then save, load that save (drops the session lot holds), fill check and preload ring off again. Household untouched: no Sim is changed.",
     "expect": "CloudedBornLeft 0, clouded-preload: harness off",
     "steps": [
       {
@@ -513440,6 +513440,82 @@
           ]
         },
         "note": "switch read-back: the sliced page-in status line (p2= native slicer present); 'sliced-pagein: off' when kCloudedSlicedPageIn is off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "off"
+          ]
+        },
+        "mustMatch": "^clouded-preload: harness off members=[0-9]+$",
+        "note": "the preload ring stops for the cycles: Central Park is 278 m from Villa Alto, the ring joins it after a re-cloud and then refuses the next re-cloud (p2gc-recloud-sv-1207 c1207r2c, cycle 3)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-spawnclear-born"
+        },
+        "waitS": 30,
+        "note": "a lot paged in by the fill can be held (ensure held, session only); a loaded save holds none of them (docs/370 §106.2)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-spawnclear-born.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-spawnclear-born.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
       },
       {
         "cmd": "reflect_call",

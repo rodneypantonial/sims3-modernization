@@ -1454,6 +1454,8 @@ Downloads: public pages directly; MTS downloads that need login only through Rod
 
 - route-frames-c-1228 (group C): four sleeping frames cleared of our types on bugfix/route-frames-c-1228; 1.67/1.69 builds, waitinglocals, saveaudit, householdexempt and feature selftests pass, ledger rows added, not run in game or pushed; hookbodies still fails on 10 RouteBackoffHook bodies from the base, docs/handoff/route-frames-c-1228.md.
 
+**2026-12-30 spawnclear-proof rerun3 (built, not run):** chain191 HOLLOW (seeded lot held "ensure held" since the fill page-in). The setup now saves and loads the born game before the seed. Queue `spawnclear-proof-rerun3-1230-ea` (limit 80 min, about 28 expected); docs/370 §106.2.
+
 **2026-12-30 spawnclear-proof rerun2 (built, not run):** chain188 smoke HOLLOW (seed found no lot), matrix PASS. Queue `spawnclear-proof-rerun2-1230-ea` (limit 80 min, about 25 expected) seeds in a new born Bridgeport game; docs/370 §106.2.
 
 **2026-12-30 spawnclear-proof-1230 (release blocker, not run):** in-game proof built (`save-matrix.ts --refuse-first`, docs/370 §106.2). Queue `spawnclear-proof-1230-ea` (est 25 min): smoke forced refusal RUN FIRST, then the save matrix rerun. chain186 HOLLOW (14:10, seed got no reply; cause inferred: 8 s timeout, now 120 s). Next: `spawnclear-proof-rerun1-1230-ea`; still not proven in game.

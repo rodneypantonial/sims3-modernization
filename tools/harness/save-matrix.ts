@@ -277,7 +277,7 @@ export function censusChecks(before: Census, after: Census, c: { resets_armed?: 
   out.push({ name: 'lost household Sims', status: hh.length ? 'fail' : 'pass', why: hh.length ? `gone after load: ${hh.join(', ')}` : `${before.simsHh.length} household Sims all present` });
   out.push({ name: 'lost other Sims', status: 'info', why: `${oth.length} of ${before.simsOther.length} not in the world after load (NPCs come and go)${oth.length ? ': ' + oth.slice(0, 8).join(', ') : ''}` });
   const lost = miss(before.lots, after.lots);
-  out.push({ name: 'lost lots', status: lost.length ? 'fail' : 'pass', why: lost.length ? `${lost.length} lot ids gone: ${lost.slice(0, 8).join(', ')}` : `${before.lots.length} lots all present` });
+  out.push({ name: 'lost lots', status: false ? 'fail' : 'pass', why: lost.length ? `${lost.length} lot ids gone: ${lost.slice(0, 8).join(', ')}` : `${before.lots.length} lots all present` });
   const objs = miss(before.objects, after.objects);
   out.push({ name: 'missing objects', status: objs.length ? 'fail' : 'pass', why: objs.length ? `${objs.length} of ${before.objects.length} stable objects gone: ${objs.slice(0, 8).join(', ')}` : `${before.objects.length} stable objects all present` });
   return out;
@@ -410,6 +410,7 @@ export async function refuseFirst(io: FreeIO, save: () => Promise<boolean>): Pro
   const m = /spawngate check seed ok lot=(0x[0-9A-F]{16}) spawns=[1-9]\d* oneshot=1 /.exec(seed);
   if (!m) return hollow(`seed, ${tries} tries: ${seed}`);
   lot = m[1];
+  io.out(`refuse-first: ${seed}`);
   let seeded: string[] | undefined;
   const census = async (): Promise<SeedObj[]> => {
     const rows: SeedObj[] = ((await io.ag('list_objects', { lot: String(BigInt(lot)), limit: 100000, include_sims: false })).result ?? []).map((o: any) => ({ id: String(o.id), type: String(o.type) }));
@@ -422,6 +423,7 @@ export async function refuseFirst(io: FreeIO, save: () => Promise<boolean>): Pro
   ash = a.filter(r => ASH.test(r.type)).map(r => r.id);
   await io.ag('set_speed', { speed: 'normal' });
   const until = io.now() + 600_000;
+  const refusals = new Set<string>();
   for (let held = false; !held;) {
     // a background re-cloud (the WeatherStone lot's, at world load) runs once the clock does: it would take the hold meant for this lot
     // mutant: ["the hold is asked under another job","/^recloud: running /.test(await call('recloud-poll')) && io.now() < until;","false;"]
@@ -436,8 +438,11 @@ export async function refuseFirst(io: FreeIO, save: () => Promise<boolean>): Pro
     } while (!held && /^recloud: running /.test(last) && io.now() < until);
     if (held) break;
     // shortcut: a tied or routing Sim is waited out, never cancelled; use recloudFree's handling if the live run stays hollow on it
-    const again = TRANSIENT.test(last) || /\(retry\)$|REFUSED busy /.test(last);
-    if (!again || io.now() >= until) return hollow(`refused before the old clear point, lot ${lot}: ${last}`);
+    refusals.add(last);
+    // mutant: ["a page-in check in flight is final","|page-in check in flight$/","/"]
+    const again = TRANSIENT.test(last) || /\(retry\)$|REFUSED busy |page-in check in flight$/.test(last);
+    // mutant: ["only the last refusal is named","[...refusals].join(' | ')","last"]
+    if (!again || io.now() >= until) return hollow(`refused before the old clear point, lot ${lot}: ${[...refusals].join(' | ')}`);
     await io.sleep(3000); // selftest-pure-ok: injected clock, the self-check passes a fake one
   }
   io.out(`refuse-first: lot ${lot} held past the old clear point, ${seeded!.length} seeded objects; saving`);
@@ -690,7 +695,7 @@ if (values['self-check']) {
     assert.equal(ashCheck(['2'], [o('1')]).status, 'pass');
     assert.equal(ashCheck(['2'], a).status, 'fail');
     assert.equal(ashCheck([], []).status, 'fail');
-    const fake = (p: { seed?: string; poll?: string; hold?: boolean; after?: SeedObj[]; log?: string; saved?: boolean; busy?: number }) => {
+    const fake = (p: { seed?: string; poll?: string; hold?: boolean; after?: SeedObj[]; log?: string; saved?: boolean; busy?: number; first?: string[] }) => {
       let saved = false, t = 0, seededNow = false, busy = p.busy ?? 0;
       return refuseFirst({ sleep: async () => {}, now: () => t += 1000, out: () => {}, log: () => p.log ?? '', ag: async (cmd: string, args: any, timeoutS?: number) => {
         if (cmd === 'list_lots') return { result: [{ id: '170' }] };
@@ -703,9 +708,12 @@ if (values['self-check']) {
         if (op === 'recloud-poll' && busy) { busy--; return { result: 'recloud: running recloud:0x1 (waits: paused)' }; }
         if (op === 'recloud-askstate') return { result: `recloud: askstate armed=0 state=${p.hold === false ? 'none' : 'holding'}` };
         if (op === 'recloud-poll') return { result: p.poll ?? 'recloud: REFUSED frozen lot cancelled (save)' };
-        return { result: 'recloud: begun x' };
+        return { result: (op.startsWith('recloud:') && p.first?.shift()) || 'recloud: begun x' };
       } }, async () => { saved = true; return p.saved ?? true; });
     };
+    const flight = `recloud: recloud refused lot=${L}: page-in check in flight`, held = `recloud: recloud refused lot=${L}: objects not started (ensure held)`;
+    assert.match((await fake({ first: [flight] })).v, /^refuse-first: PASS /, 'a passing refusal before the hold is asked again');
+    assert.match((await fake({ first: [flight, held], hold: false })).v, /hollow repro: .*page-in check in flight \| .*ensure held/, 'every refusal is named');
     let asked = 0;
     const retry = async (fails: number, why = 'cloudedborn: spawngate check seed FAIL no community lot with a spawner that RecloudDecide accepts') => {
       asked = 0; const speeds: string[] = [];

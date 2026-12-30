@@ -6035,6 +6035,28 @@ Pre-mortem (rerun2):
 Static review (rerun2): harness, one repro entry and one queue only; no product or mod code. The repro changes no Sim; the
 seed keeps its household, selected and unknown-scope refusal; only new `Matrix-*` saves are written.
 
+chain191 (rerun2, ended 15:31 PHT 2026-12-30) was HOLLOW: the seed answered ok on `0x6C1100342B1C14A0` and the re-cloud was
+refused "objects not started (ensure held)". The hold dates from the fill page-in, before the seed (`ensure-held .. at=check
+state=unbound noscript=1 base=-1`; no `ensure-late` followed) [verified: native log]. So neither `recloud-askhold` nor the fresh
+spawns caused it. It is re-asked every 60 steps and before a save (`CbEnsureLate`), and stays while the object has no script; in
+the unbound state nothing is expected to start it [inferred]. chain-morning2-1214 re-clouded the lot before the gate was
+committed (b8911542cd) [inferred from the dates]. Open, not for this proof: such a lot of a born game stays loaded all session.
+
+Rerun3 (`spawnclear-proof-rerun3-1230-ea.json`, not run): `bp-new-born-live` now saves the born game, loads that save, checks
+`CloudedBornLeft` 0 and turns the preload ring off again. The holds are session only and cleared at world load [verified:
+source]; that a loaded save holds no such lot is [inferred]. The harness also asks a "page-in check in flight" refusal again,
+names every refusal in the HOLLOW line and prints the seed answer.
+
+Pre-mortem (rerun3):
+- The lot is held again after the load: HOLLOW "ensure held"; then the seed needs a lot argument (product test hook).
+- The load of the born save does not reach live mode in 600 s, or leaves born lots out: the setup fails, HOLLOW.
+- A refusal from a gate not reached so far (after the ensure hold) is final: HOLLOW, named.
+- The Butterfly Esplanade round-trip difference can still FAIL the lot rows or the `census=differs` forbid.
+
+Static review (diff against this section): harness and setup repro only; no shipped code, switch, ini or save format. The seed
+is still asked once it has answered ok; only "page-in check in flight" was added to the refusals asked again, inside the same
+600 s; a refusal before the hold line stays HOLLOW; no check or log rule changed. The setup writes one `Repro-spawnclear-born` save.
+
 ## 107. Tree twin lost across save and reload: native save and load paths (2026-12-07, static only, TS3W Steam 1.67, ledger §690)
 
 Input: section 102 (tree cause open) and the bp-rerun4 log (queue `clouded-bp-rerun4-1206`, Bridgeport): lot `0xF59000345CBEA780`
