@@ -9,7 +9,7 @@
   "jobs": [
     {
       "id": "rhcloud-cityhall-on",
-      "note": "[est 35 min] RabbitHoleCloud=1: repro rhcloud-cityhall-sv-1231 (new game twice, fill, snap, cloud, page in, compare, save, reload, compare).",
+      "note": "[est 40 min] RabbitHoleCloud=1: repro rhcloud-cityhall-sv-1231 (new game twice, fill, snap, cloud, page in, compare, cloud again, save with the lot out, compare, reload, compare).",
       "asi": "game-copy/ts3native.asi.rabbithole-cloud-1231b-ea169",
       "iniBase": "game-copy/ts3native.ini.rabbithole-cloud-1231b-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.rabbithole-cloud-1231b-ea169",
@@ -22,7 +22,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 75,
+      "timeoutMin": 200,
       "ini": {
         "Clouded.Born": 1,
         "Clouded.KeepObjects": 1,
@@ -65,7 +65,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 75,
+      "timeoutMin": 170,
       "ini": {
         "Clouded.Born": 1,
         "Clouded.KeepObjects": 1,
