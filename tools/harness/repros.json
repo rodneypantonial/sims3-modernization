@@ -521674,6 +521674,458 @@
     ]
   },
   {
+    "id": "clouded-shopstock-proof-sv",
+    "memory": true,
+    "save": "menu",
+    "bug": "kCloudedShopStock and kCloudedSmallReplays ship ON with no game test",
+    "fix": "ts3fixes CloudedSpawnerSweep.cs / CloudedReplay.cs",
+    "note": "NOT RUN. EP11 pedestals, EP03 tank, EP05 bird placed on an NPC lot.",
+    "expect": "both proof lines at page-in, same objects after re-cloud and after save/reload",
+    "regexCases": {
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "\"placed\":6": {
+        "match": [
+          "{\"lot\":\"x\",\"placed\":6,\"tracked\":6}"
+        ],
+        "noMatch": [
+          "{\"placed\":5,\"tracked\":5}"
+        ]
+      },
+      "^recloud-auto: counts snap objects=[1-9][0-9]* sims=[0-9]+ residents=[0-9]+": {
+        "match": [
+          "recloud-auto: counts snap objects=57 sims=260 residents=1"
+        ],
+        "noMatch": [
+          "recloud-auto: REFUSED counts, lot not loaded 1"
+        ]
+      },
+      "^recloud-auto: counts objects=([0-9]+)/\\1 classes=same lost=0 sims=[0-9]+/[0-9]+ gone=0 new=0 moved=0$": {
+        "match": [
+          "recloud-auto: counts objects=57/57 classes=same lost=0 sims=260/260 gone=0 new=0 moved=0"
+        ],
+        "noMatch": [
+          "recloud-auto: counts objects=56/57 classes=differ lost=1 sims=260/260 gone=0 new=0 moved=0",
+          "recloud-auto: counts objects=58/57 classes=differ lost=0 sims=260/260 gone=0 new=0 moved=0"
+        ]
+      },
+      "^recloud: begun recloud:0x6C11001AFEEEF710$": {
+        "match": [
+          "recloud: begun recloud:0x6C11001AFEEEF710"
+        ],
+        "noMatch": [
+          "recloud: REFUSED household"
+        ]
+      },
+      "recloud: recloud ": {
+        "match": [
+          "recloud: recloud lot=0x6C11001AFEEEF710"
+        ],
+        "noMatch": [
+          "recloud: running recloud:0x6C11001AFEEEF710"
+        ]
+      },
+      "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]*)": {
+        "match": [
+          "recloud: in asked 1 started 1"
+        ],
+        "noMatch": [
+          "recloud: in asked 0 started 0"
+        ]
+      },
+      "clouded-shopstock: lot=0x6C11001AFEEEF710 n=[1-9][0-9]*": {
+        "match": [
+          "ts3fixes: clouded-shopstock: lot=0x6C11001AFEEEF710 n=3"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-shopstock: lot=0x6C11001AFEEEF710 n=0"
+        ]
+      },
+      "clouded-smallreplay: lot=0x6C11001AFEEEF710 n=[1-9][0-9]* tank=[1-9][0-9]* clothingpedestal=[1-9][0-9]* bird=[1-9][0-9]*": {
+        "match": [
+          "ts3fixes: clouded-smallreplay: lot=0x6C11001AFEEEF710 n=3 tank=1 clothingpedestal=1 bird=1"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-smallreplay: lot=0x6C11001AFEEEF710 n=2 tank=1 clothingpedestal=1 bird=0"
+        ]
+      },
+      "clouded-": {
+        "match": [
+          "ts3fixes: clouded-shopstock: x"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud"
+        ]
+      },
+      "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0": {
+        "match": [
+          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0"
+        ],
+        "noMatch": [
+          "recloud: status out 0 reload equal 1 differs 1 pending 0 damaged 0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        }
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1200,
+          "accept_all": true,
+          "all_seconds": 1200
+        }
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        }
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedShopStock"
+        },
+        "mustMatch": "^true$",
+        "note": "switch read back"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedSmallReplays"
+        },
+        "mustMatch": "^true$",
+        "note": "switch read back"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.CloudedCore.SmallReplaysLift"
+        },
+        "mustMatch": "^true$",
+        "note": "replay actually armed (needs cloudedborn)"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "place_objects",
+        "args": {
+          "lot": "lot:7787005346646521616",
+          "keys": [
+            "319E4F1D:A0000000:000000000098DED7",
+            "319E4F1D:A0000000:000000000098DED9",
+            "319E4F1D:A0000000:000000000098DEDA",
+            "319E4F1D:28000000:000000000098A3BD",
+            "319E4F1D:A0000000:000000000098DED5",
+            "319E4F1D:48000000:000000000098A9BD"
+          ]
+        },
+        "mustMatch": "\"placed\":6",
+        "waitS": 20,
+        "note": "3 ObjectPedestals (OnCreation calls RequestNewProduct in live mode, so they stock themselves), fish tank, clothing pedestal, large bird; test world only, never saved over a baseline"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:counts-snap:7787005346646521616"
+          ]
+        },
+        "mustMatch": "^recloud-auto: counts snap objects=[1-9][0-9]* sims=[0-9]+ residents=[0-9]+"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001AFEEEF710"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C11001AFEEEF710$",
+        "note": "forced re-cloud, same refusals as the in-play trigger"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "the lot never went out"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005346646521616"
+          ]
+        },
+        "mustMatch": "^true$",
+        "note": "proof the lot is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]*)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "native_log",
+        "args": {
+          "match": "clouded-shopstock: lot=0x6C11001AFEEEF710 n=[1-9][0-9]*"
+        },
+        "until": {
+          "cmd": "native_log",
+          "args": {
+            "match": "clouded-shopstock: lot=0x6C11001AFEEEF710 n=[1-9][0-9]*"
+          },
+          "all": [
+            {
+              "path": "0",
+              "matches": "clouded-"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no clouded-shopstock line: no stocked pedestal at page-in"
+        }
+      },
+      {
+        "cmd": "native_log",
+        "args": {
+          "match": "clouded-smallreplay: lot=0x6C11001AFEEEF710 n=[1-9][0-9]* tank=[1-9][0-9]* clothingpedestal=[1-9][0-9]* bird=[1-9][0-9]*"
+        },
+        "until": {
+          "cmd": "native_log",
+          "args": {
+            "match": "clouded-smallreplay: lot=0x6C11001AFEEEF710 n=[1-9][0-9]* tank=[1-9][0-9]* clothingpedestal=[1-9][0-9]* bird=[1-9][0-9]*"
+          },
+          "all": [
+            {
+              "path": "0",
+              "matches": "clouded-"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no clouded-smallreplay line: a tank, clothing pedestal or bird is missing at page-in"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:counts-diff:7787005346646521616"
+          ]
+        },
+        "mustMatch": "^recloud-auto: counts objects=([0-9]+)/\\1 classes=same lost=0 sims=[0-9]+/[0-9]+ gone=0 new=0 moved=0$"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Shopstock-proof"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Shopstock-proof.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 600,
+          "sameMaxS": 420
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "mustMatch": "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:counts-diff:7787005346646521616"
+          ]
+        },
+        "mustMatch": "^recloud-auto: counts objects=([0-9]+)/\\1 classes=same lost=0 sims=[0-9]+/[0-9]+ gone=0 new=0 moved=0$"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
