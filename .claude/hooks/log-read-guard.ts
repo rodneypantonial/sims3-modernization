@@ -426,6 +426,7 @@ function selfCheck() {
     B('loop then list write', 'for w in $(git worktree list); do git -C $w rev-parse HEAD; done >> probe-out/cleanup/h/tips.txt; cat > probe-out/cleanup/h/scan.mjs <<\'E\'\nx\nE', true),
     B('search saved result, pattern of words', 'grep -nE "for|do|cat|probe-out" C:/u/tool-results/a.txt', true),
     B('grep cleanup tsv', 'grep -E " out-" probe-out/cleanup/h/main-tokens.tsv | head', true), B('cat keep list', 'cat probe-out/cleanup/h/keep-saves.txt', true),
+    B('cat queue hold', 'cat probe-out/queue/hold', true), B('cat queue state files', 'cat C:/r/probe-out/queue/hold C:/r/probe-out/queue/job-running probe-out/queue/publish-failed probe-out/queue/saveslim-next', true),
     B('node writes cleanup lists', 'node -e \'const O="probe-out/cleanup/h/";require("fs").writeFileSync(O+"delete.txt","")\'', true),
     // ... and what hides a read behind them stays refused
     B('loop ls then cat', 'for f in a b; do ls probe-out/queue; cat probe-out/queue/$f.log; done', false),
@@ -438,6 +439,8 @@ function selfCheck() {
     B('nested loop read after inner done', 'for a in probe-out/queue/*; do for b in 1; do :; done; cat $a; done', false),
     B('names loop then cat log', `for i in 1; do ls probe-out/dumps; done; cat ${L}`, false),
     P('PS percent loop', 'ls probe-out/queue | %{ gc $_ }', false),
+    B('hold plus log', 'cat probe-out/queue/hold probe-out/queue/x.log', false), B('hold then jsonl', 'cat probe-out/queue/hold; cat probe-out/queue/x.jsonl', false), B('hold plus stacks', 'cat probe-out/queue/hold probe-out/queue/x-stacks.txt', false),
+    B('hold plus dump', 'cat probe-out/queue/hold probe-out/queue/x.dmp', false), B('hold glob', 'cat probe-out/queue/hold*', false), B('nested hold', 'cat probe-out/queue/x/hold', false),
     B('cat cleanup log', 'cat probe-out/cleanup/2026-12-30.log', false), B('cat cleanup txt', 'cat probe-out/cleanup/h/out.txt', false), B('cat crash tsv in cleanup', 'cat probe-out/cleanup/crash-1.tsv', false),
     B('tsv outside cleanup', 'grep x probe-out/queue/a.tsv', false),
     B('node reads cleanup top', 'node -e \'r("probe-out/cleanup/")\'', false), B('node work dir and log', 'node -e \'r("probe-out/cleanup/h/","probe-out/cleanup/2026-12-30.log")\'', false),

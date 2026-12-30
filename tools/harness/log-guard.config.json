@@ -36,6 +36,7 @@
     "(^|/)(?![^/]*(ts3native|ts3fixes|scripterror|crash|hang|probe|repro))[^/]*\\.result(\\.[a-z]+)?$",
     "(^|/)probe-out/queue/(?![^/]*(ts3native|ts3fixes|scripterror|crash|hang|probe|repro))[^/]*(state|result)[^/]*\\.(txt|json|out|md)$",
     "(^|/)(job-running|ai-pause-pct)[^/]*$",
+    "(^|/)probe-out/queue/(hold|publish-failed|saveslim-next)$",
     "(^|/)\\.claude/(?![^/]*(ts3native|ts3fixes|scripterror|crash|hang|probe|repro))[^/]*\\.(log|out|sh)$"
   ],
   "guardedDirs": ["(^|/)probe-out(/|$)", "(^|/)ts3-runs(/|$)", "(^|/)userlogs(/|$)"],
