@@ -359,6 +359,7 @@ tools/harness/release-numbers.ts SLOW
 tools/harness/repin.ts SLOW
 tools/harness/rewind-refusals.ts SLOW
 tools/harness/route-phases-report.ts SLOW
+tools/harness/recloud-frames.ts
 tools/harness/route-stutter-report.ts SLOW
 tools/harness/run-verdict.ts SLOW
 tools/harness/sample-split.ts SLOW
@@ -741,6 +742,8 @@ tools/harness/log-request.ts TIMING
 tools/harness/send-to-lenovo.ts
 .claude/hooks/log-read-guard.ts
 .claude/hooks/auto-handoff.ts SLOW
+.claude/hooks/questions.ts SLOW
+tools/report.ts SLOW
 tools/usage-latest.ts TIMING
 tools/pet-idle-clips.ts
 tools/selftest/houseboathelmend/run.ts

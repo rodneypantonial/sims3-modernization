@@ -47,7 +47,7 @@ import { pathToFileURL } from 'node:url';
 import { dirname, join, matchesGlob, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { guardExit, killTree, track } from './proctree.ts';
-import { armMaxHours, deferTiming, isPartial, loadTrapOnly, trapOnlyViolations, parseMaxHours, changedFiles, classOf, TIMING_CMD, workTree, loadClasses, loadPure, pool, pureViolations, releaseAll, runPhases, selectChanged, sharedDir, slowViolations, writeStamp, markRunning, findCarryBase, carryRefusal, carrySelect, timingCarry, treeMoved, foreignCheckout, unclassified, suggestClass, lastFailed } from './selftest-lock.ts';
+import { armMaxHours, deferTiming, isPartial, loadTrapOnly, scanGlobs, CORE, trapOnlyViolations, parseMaxHours, changedFiles, classOf, TIMING_CMD, workTree, loadClasses, loadPure, pool, pureViolations, releaseAll, runPhases, selectChanged, sharedDir, slowViolations, writeStamp, markRunning, findCarryBase, carryRefusal, carrySelect, timingCarry, treeMoved, foreignCheckout, unclassified, suggestClass, lastFailed } from './selftest-lock.ts';
 import { planInputs, treeIndex } from './selftest-cache.ts';
 
 process.removeAllListeners('warning'); // stripTypeScriptTypes is experimental: its warning is noise here
@@ -72,6 +72,7 @@ const ARGS: Record<string, string[]> = {
   '.claude/hooks/auto-handoff.ts': ['--self-check'],
   '.claude/hooks/ledger-row-stop.ts': ['--self-check'],
   '.claude/hooks/chain-attention.ts': ['--self-check'],
+  '.claude/hooks/questions.ts': ['--self-check'],
   'tools/harness/log-request.ts': ['--self-check'],
   'tools/harness/log-lines.ts': ['--self-check'],
   'tools/harness/send-to-lenovo.ts': ['--self-check'],
@@ -574,6 +575,7 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/selftest/festivalcloud/covmut.ts': 'manual coverage + mutation runner for the festival-lot clouding rules (csc build per mutant); festivalcloud/run.ts runs its cases',
   'tools/selftest/cloudwarm/covmut.ts': 'manual mutation runner for [MonoJit] CloudWarm (a native selftest build per mutant, docs/396 §5); the native selftest runs its cases',
   'tools/carry-records.ts': 'needs save copies and a native build (docs/1001); harness/carry-diff.ts --self-test and the native selftest cover the parsers',
+  'tools/selftest-scan-trap.mjs': 'preload module of the self-checks; tools/selftest-all.ts --self-check exercises it',
   'tools/selftest-clock-trap.mjs': 'preload module of the pure self-checks; tools/selftest-lock.ts --self-check exercises it',
   'tools/selftest-trace-hook.mjs': 'preload module of tools/selftest-trace.ts; its --self-check exercises it',
   'tools/local-re/validate.ts': 'library; run.ts --selftest exercises it',
@@ -729,6 +731,7 @@ type Res = { code: number | null; out: string; timedOut: boolean; ms: number };
 // Windows PowerShell 5.1 that kitbench starts (2026-12-03).
 let TRAP_SEQ = 0;
 const TRAP = pathToFileURL(join(import.meta.dirname, 'selftest-clock-trap.mjs')).href;
+const SCAN_TRAP = pathToFileURL(join(import.meta.dirname, 'selftest-scan-trap.mjs')).href;
 // mutant: ["fail-fast off", "if (noClass.length) {", "if (noClass.length > 99999) {"]
 // mutant: ["failed names not added", "if (sel.includes(n)) pick.add(n);", "if (false) pick.add(n);"]
 // mutant: ["failed stamp not partial", "mode: values.changed || values.failed ? 'changed'", "mode: values.changed ? 'changed'"]
@@ -749,13 +752,15 @@ function lockFail(e: unknown): string | undefined {
   const m = e instanceof Error ? e.message : String(e);
   return /^selftest lock timeout after /.test(m) ? `FAIL ${m.split('\n')[0]}: another run holds the lock; wait for it, or rerun with --lock-timeout <min>` : undefined;
 }
-function run(args: string[], timeoutS: number, opt: { low?: boolean; trap?: boolean } = {}): Promise<Res> {
+function run(args: string[], timeoutS: number, opt: { low?: boolean; trap?: boolean; scan?: { script: string; globs: string[] } } = {}): Promise<Res> {
   return new Promise(res => {
     const t0 = Date.now();
     // trap via NODE_OPTIONS: node children the check spawns are trapped too; their hits land in one file (a parent test may swallow their stderr)
     const clockFile = opt.trap ? join(tmpdir(), `selftest-clock-${process.pid}-${++TRAP_SEQ}.txt`) : '';
     const env = opt.trap ? { ...CHILD_ENV, NODE_OPTIONS: `${CHILD_ENV.NODE_OPTIONS ?? ''} --import=${TRAP}`.trim(), SELFTEST_CLOCK_FILE: clockFile } : CHILD_ENV;
-    const c = spawn(process.execPath, args, { windowsHide: true, cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env });
+    // folder-scan trap (selftest-scan-trap.mjs): same channel, one hit file
+    const scanFile = opt.scan ? join(tmpdir(), `selftest-scan-${process.pid}-${++TRAP_SEQ}.txt`) : '';
+    const c = spawn(process.execPath, args, { windowsHide: true, cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: !opt.scan ? env : { ...env, NODE_OPTIONS: `${env.NODE_OPTIONS ?? ''} --import=${SCAN_TRAP}`.trim(), SELFTEST_SCAN: JSON.stringify({ ...opt.scan, root: ROOT }), SELFTEST_SCAN_FILE: scanFile } });
     if (c.pid) RUNNING.add(c.pid);
     if (opt.low && c.pid) try { setPriority(c.pid, osc.priority.PRIORITY_BELOW_NORMAL); } catch { /* best effort */ }
     let out = '', timedOut = false;
@@ -765,7 +770,7 @@ function run(args: string[], timeoutS: number, opt: { low?: boolean; trap?: bool
       // kill the tree (a self-check may start csc or a test exe)
       killTree(c.pid!);
     }, timeoutS * 1000);
-    c.on('close', code => { clearTimeout(t); if (c.pid) RUNNING.delete(c.pid); if (clockFile) { try { out = readFileSync(clockFile, 'utf8') + out; } catch { /* no hit */ } rmSync(clockFile, { force: true }); } res({ code, out, timedOut, ms: Date.now() - t0 }); });
+    c.on('close', code => { clearTimeout(t); if (c.pid) RUNNING.delete(c.pid); if (clockFile) { try { out = readFileSync(clockFile, 'utf8') + out; } catch { /* no hit */ } rmSync(clockFile, { force: true }); } if (scanFile) { try { out += `\n${readFileSync(scanFile, 'utf8')}`; code ||= 1; } catch { /* no hit */ } rmSync(scanFile, { force: true }); } res({ code, out, timedOut, ms: Date.now() - t0 }); });
   });
 }
 
@@ -926,8 +931,8 @@ async function selfCheck() {
     // --base HEAD: the changed set is only the uncommitted files, so a branch far from master (an integration fold) does not pick proctree
     const wtName = ROOT.replaceAll('\\', '/').split('/').pop()!;
     // the failed name must not be picked by --changed on its own, or the mutant that drops failed names survives (12-12)
-    const chg = (f: string) => { try { return selectChanged([f], changedFiles(ROOT, 'HEAD'), p => readFileSync(join(ROOT, p), 'utf8')).length > 0; } catch { return false; } };
-    const fx = ['tools/proctree.ts', 'tools/registry.ts', 'tools/addr-codemod.ts', 'tools/alloc-owner-tags.ts'].find(f => !chg(f)) ?? 'tools/proctree.ts';
+    const read = (p: string) => { try { return readFileSync(join(ROOT, p), 'utf8'); } catch { return ''; } }, chg = (f: string) => { try { return selectChanged([f], changedFiles(ROOT, 'HEAD'), read, [], g => scanGlobs([g], read)).length > 0; } catch { return false; } };
+    const fx = ['tools/proctree.ts', 'tools/addr-codemod.ts', 'tools/alloc-owner-tags.ts'].find(f => !chg(f)) ?? 'tools/proctree.ts';
     const fxRe = new RegExp('PASS +' + fx.replace(/[./]/g, '\\$&'));
     const fr = (tag: string) => spawnSync(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', fx, '--only', 'tools/registry.ts', '--failed', '--base', 'HEAD', '--timing', '--no-lock'], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: join(lk, tag) }, encoding: 'utf8', windowsHide: true });
     mkdirSync(join(lk, 'fa'), { recursive: true });
@@ -957,6 +962,13 @@ async function selfCheck() {
     const fs3 = await run(['-e', fresh(`cp.spawn(process.execPath, ['-e', 'Date.now()'], { ...(o), windowsHide: true })`)], 30, { trap: true });
     ok([fs1, fs2, fs3].every(r => /^SELFTEST-CLOCK: .*Date\.now/m.test(r.out)), `trap survives a fresh child env: ${[fs1, fs2, fs3].map(r => r.out.slice(0, 60)).join(' | ')}`);
     ok(!/SELFTEST-CLOCK/.test(tn.out) && !/SELFTEST-CLOCK/.test(tp.out), `no clock / no trap: no hit (${tn.out.slice(0, 100)} | ${tp.out.slice(0, 100)})`);
+    // scan trap: an undeclared tracked folder is named (fs and git, also through a child), a declared one and an untracked one pass
+    const scan = { script: 'tools/x.ts', globs: ['tools/harness/fixtures/verdict/*.json'] };
+    const sc = async (code: string) => { const r = await run(['-e', code], 30, { scan }); return r.code ? r.out : ''; }; // a hit fails the check
+    const ls = (d: string) => `require('node:fs').readdirSync('${d}')`, gl = (d: string) => `require('node:child_process').execFileSync('git', ['ls-files', '--', '${d}'])`;
+    for (const code of [ls('docs'), ls('tools/harness'), gl('docs'), kid(ls('docs'))]) { const o = await sc(code); ok(/^SELFTEST-SCAN: tools\/x\.ts listed folder '(docs|tools\/harness)'/m.test(o), `undeclared scan caught (${code.slice(0, 80)}): ${o.slice(0, 200)}`); }
+    const free = await sc([ls('tools/harness/fixtures/verdict'), gl('tools/harness/fixtures/verdict'), gl('PLAN.md'), ls('probe-out/..//probe-out'), `require('node:fs').readdirSync(require('node:os').tmpdir())`].map(c => `try { ${c} } catch {}`).join(';'));
+    ok(!/SELFTEST-SCAN/.test(free), `declared, untracked and single-file listings pass: ${free.slice(0, 200)}`);
   } finally { rmSync(lk, { recursive: true, force: true }); }
   // a selftest runner that compiles with csc (csc-shim) is local-only: CI has no .NET Framework csc
   const st = join(ROOT, 'tools', 'selftest');
@@ -1060,6 +1072,12 @@ async function main() {
     try { c = m ? readdirSync(join(ROOT, m[1])).map(n => { try { return readFileSync(join(ROOT, m[1], n), 'utf8'); } catch { return ''; } }).join('\n') : readFileSync(join(ROOT, f), 'utf8'); } catch { c = ''; }
     cache.set(f, c); return c;
   };
+  // folder scans of f (of all .ts files of a selftest dir) and of its imports (selftest-lock.ts SCANS)
+  const scans = (f: string) => {
+    const m = /^(tools\/selftest\/[^/]+)\/run\.ts$/.exec(f);
+    const own = m ? readdirSync(join(ROOT, m[1])).filter(n => n.endsWith('.ts')).map(n => `${m[1]}/${n}`) : [f];
+    return scanGlobs(own, p => { try { return readFileSync(join(ROOT, p), 'utf8'); } catch { return ''; } });
+  };
   const branchNow = (() => { try { return execFileSync('git', ['-C', ROOT, 'rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', windowsHide: true }).trim(); } catch { return 'HEAD'; } })();
   const deferT = deferTiming(branchNow, { timing: !!values.timing, defer: !!values['defer-timing'] });
   // docs/1015 N0: the tree at the start; stampResult compares it with the tree at the end
@@ -1069,10 +1087,10 @@ async function main() {
     if (values.changed || values.failed || values.only?.length) { console.log('FAIL --carry does not combine with --changed / --failed / --only; nothing ran'); process.exit(2); }
     const { main } = workTree(ROOT), anc = findCarryBase(ROOT, join(main, 'probe-out', 'selftest'), !deferT);
     if (!anc || !startTree) { console.log(`FAIL --carry: no ancestor of HEAD (400 commits) has a full green stamp${deferT ? '' : ' with TIMING run'}; run without --carry; nothing ran`); process.exit(2); }
-    const ch = execFileSync('git', ['-C', ROOT, 'diff', '--name-only', anc.tree, startTree], { encoding: 'utf8', windowsHide: true, maxBuffer: 64 << 20 }).split(/\r?\n/).filter(Boolean);
+    const ch = execFileSync('git', ['-C', ROOT, 'diff', '--no-renames', '--name-only', anc.tree, startTree], { encoding: 'utf8', windowsHide: true, maxBuffer: 64 << 20 }).split(/\r?\n/).filter(Boolean);
     const refused = carryRefusal(ch);
     if (refused.length) { console.log(`FAIL --carry refused: the diff since ${anc.sha.slice(0, 10)} touches the selftest machinery (${refused.join(', ')}); run without --carry; nothing ran`); process.exit(2); }
-    const ix = treeIndex(ROOT), pick = new Set(carrySelect(sel, ch, src, f => { const p = planInputs(ROOT, f, ix); return { never: p.never, inputs: p.inputs.map(([q]) => q), traced: p.traced }; }));
+    const ix = treeIndex(ROOT), pick = new Set(carrySelect(sel, ch, src, f => { const p = planInputs(ROOT, f, ix); return { never: p.never, inputs: p.inputs.map(([q]) => q), traced: p.traced }; }, scans));
     carry = { from: anc.sha, tree: anc.tree, carried: sel.filter(f => !pick.has(f)), changed: ch.length, depth: (anc.stamp.carryDepth ?? 0) + 1 };
     console.log(`--carry from ${anc.sha.slice(0, 10)} (tree ${anc.tree.slice(0, 10)}, ${anc.stamp.timing === 'run' ? 'TIMING run' : 'TIMING deferred'}): ${ch.length} changed files -> rerun ${pick.size} of ${sel.length} scripts, carry ${carry.carried.length}`);
     sel = sel.filter(f => pick.has(f));
@@ -1084,9 +1102,9 @@ async function main() {
     try { baseSha = execFileSync('git', ['-C', ROOT, 'merge-base', base, 'HEAD'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { /* reported below */ }
     if (!baseSha) { console.log(`FAIL no merge base of ${base} and HEAD (give --base <ref> or TS3_SELFTEST_BASE); nothing ran`); process.exit(2); }
     // incremental: the diff of the tree under test against the merge base, nothing else (untracked files are not in the tree: git add them)
-    const ch = incremental && startTree ? execFileSync('git', ['-C', ROOT, 'diff', '--name-only', baseSha, startTree], { encoding: 'utf8', windowsHide: true, maxBuffer: 64 << 20 }).split(/\r?\n/).filter(Boolean) : changedFiles(ROOT, base);
+    const ch = incremental && startTree ? execFileSync('git', ['-C', ROOT, 'diff', '--no-renames', '--name-only', baseSha, startTree], { encoding: 'utf8', windowsHide: true, maxBuffer: 64 << 20 }).split(/\r?\n/).filter(Boolean) : changedFiles(ROOT, base);
     if (incremental) { const un = workTree(ROOT).untracked; if (un.length) console.log(`note: ${un.length} untracked file(s) are not in the scope (git add them to test them): ${un.slice(0, 5).join(', ')}${un.length > 5 ? ', ...' : ''}`); }
-    const pick = new Set(selectChanged(sel, ch, src));
+    const pick = new Set(selectChanged(sel, ch, src, CORE, scans));
     if (values.failed) {   // docs/1011 rule 52: the checks that failed in this worktree's last stamp, plus what changed; the stamp is partial
       const lf = prevFailed = lastFailed(sharedDir(ROOT), ROOT.replaceAll('\\', '/').split('/').pop()!);
       console.log(lf ? `--failed: ${lf.names.length} failed in the last stamp of this worktree (${lf.stamp})${lf.names.length ? ': ' + lf.names.join(', ') : ''}` : '--failed: no earlier stamp for this worktree, running --changed only');
@@ -1157,9 +1175,9 @@ async function main() {
     const timingAll = sel.filter(f => args.get(f) && cls(f) === 'TIMING');
     try {
       const anc = findCarryBase(ROOT, join(workTree(ROOT).main, 'probe-out', 'selftest'), true);
-      const ch = anc ? execFileSync('git', ['-C', ROOT, 'diff', '--name-only', anc.tree, startTree], { encoding: 'utf8', windowsHide: true, maxBuffer: 64 << 20 }).split(/\r?\n/).filter(Boolean) : [];
+      const ch = anc ? execFileSync('git', ['-C', ROOT, 'diff', '--no-renames', '--name-only', anc.tree, startTree], { encoding: 'utf8', windowsHide: true, maxBuffer: 64 << 20 }).split(/\r?\n/).filter(Boolean) : [];
       const ix = treeIndex(ROOT);
-      const t = timingCarry(timingAll, anc, ch, fs => carrySelect(fs, ch, src, f => { const p = planInputs(ROOT, f, ix); return { never: p.never, inputs: p.inputs.map(([q]) => q), traced: p.traced }; }));
+      const t = timingCarry(timingAll, anc, ch, fs => carrySelect(fs, ch, src, f => { const p = planInputs(ROOT, f, ix); return { never: p.never, inputs: p.inputs.map(([q]) => q), traced: p.traced }; }, scans));
       if (t) tcarry = { ...t, depth: (anc!.stamp.carryDepth ?? 0) + 1 };
       console.log(t ? `timing: scoped, ${timingAll.length - t.carried.length} of ${timingAll.length} TIMING checks rerun, ${t.carried.length} carried from ${t.from.slice(0, 10)} (${ch.length} changed files; --full-timing runs all)`
         : `timing: full, all ${timingAll.length} TIMING checks (${anc ? 'the diff touches the selftest machinery' : 'no ancestor stamp with TIMING run'})`);
@@ -1181,7 +1199,7 @@ async function main() {
     if (bad.includes(f)) { counts.FAIL++; notPass.push(`FAIL ${f}`); console.log(`  FAIL    ${f} (does not compile)`); return; }
     const pure = isPure(f), trapped = isTrapped(pure, trapOnly.has(f), cls(f));
     const limitS = Number(process.env.SELFTEST_TIMEOUT_S) || (TIMEOUT_S[f] ?? 120);   // env: tests only
-    const r = await run([join(ROOT, f), ...a], limitS, { low: pure, trap: trapped });
+    const r = await run([join(ROOT, f), ...a], limitS, { low: pure, trap: trapped, scan: CORE.includes(f) ? undefined : { script: f, globs: scans(f) } });
     const clock = trapped ? /^SELFTEST-CLOCK: .*$/m.exec(r.out)?.[0] : undefined;
     if (clock) { clockUse++; counts.FAIL++; notPass.push(`FAIL ${f}`); console.log(`  FAIL    ${f} (${clock})`); return; }
     // console.assert only prints: count its message as a failure
@@ -1273,7 +1291,7 @@ function stampResult(startTree: string, rerun: { checks: string[]; prev?: { name
   try {
     const { tree, main, untracked } = workTree(ROOT);
     if (treeMoved(startTree, tree)) {
-      const ch = execFileSync('git', ['-C', ROOT, 'diff', '--name-only', startTree, tree], { encoding: 'utf8', windowsHide: true }).split(/\r?\n/).filter(Boolean);
+      const ch = execFileSync('git', ['-C', ROOT, 'diff', '--no-renames', '--name-only', startTree, tree], { encoding: 'utf8', windowsHide: true }).split(/\r?\n/).filter(Boolean);
       console.log(`selftest stamp VOID: tree changed mid-run (${startTree.slice(0, 10)} -> ${tree.slice(0, 10)}, ${ch.length} files: ${ch.slice(0, 10).join(', ')}${ch.length > 10 ? ', ...' : ''}); rerun on the final content`);
       return;
     }

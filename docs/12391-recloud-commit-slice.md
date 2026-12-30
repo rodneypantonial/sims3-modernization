@@ -62,3 +62,67 @@ Marker slots: neither marker class declares slot fields or slot interfaces [veri
 ### Static review
 - Lists are edited after the page is written, so no save data changes; kept ids stay. Switch OFF = old order, no purge.
 - Own mid-drop callers skip the slicing lot (`FlKickTask`, `SeasonKick`, `SeasonImposter`); EA callers are not hooked.
+
+## Commit step timers and byte stamp (branch `feature/recloud-commit-1228`, NOT RUN in game)
+
+This lane does NOT fix the stall. About 0.7 s plus the hash stays in one step on the 278-object lot (release figure 1067 ms).
+
+- `recloud-commit:` line: one time per part of the commit step (the part before the recheck was 36-244 ms, unexplained).
+- Byte stamp in place of the Sim recheck walk (165-361 ms): `cloudedrecloudstampshadow` and `cloudedrecloudstampdecide`,
+  both off. Decide stays at its default until a clean shadow run: every compared commit with missed=0, stamp-ms under 40.
+- Native `clouded: recloud-write` line splits the write into lotsave, tablesave, teardown, readcrc, publish, rest. The fixed
+  world share (seed, statics, scan) is not split from the object loop without `kRecloudWriteProbe` (off, not in this queue).
+- Queue `recloud-commit-sizes-1229-ea` (about 48 min, quiet machine): smoke, shadow, release, new, new, release. Result:
+  `node tools/harness/recloud-frames.ts <the job logs>` (verdict per arm, laps, write split, longest frame release/new).
+
+### Pre-mortem (commit step timers and byte stamp)
+
+- The hash misses a change the walk would see: shadow arm fails on one miss; decide still walks the 1st, 9th, 17th commit,
+  and between those it trusts the stamp. A miss turns the stamp off for the session.
+- The hash is as slow as the walk on some lot: stamp-ms limit 40 in the shadow job and in the script.
+- Too few commits compared (all doubt): the script fails the shadow arm with no compared commit.
+- The timers cost time themselves: up to 20 short string concats per commit, in both release and new arms.
+
+### Static review (commit step timers and byte stamp)
+
+- Switches off: the old walk decides and no stamp line is written; the queue's release arms require no `recloud-stamp:` line.
+- No new slice boundary and no new way to leave a half lot; no save format change; no teleport or faked result.
+- Not reviewed by a second reader: the stamp glue (`CiWalk`, `CiLate`, `RecHash`) is covered by the pure-rule selftests only.
+
+## Stamp arm live (2026-12-30)
+recloud-commit-sizes-rerun1: with `cloudedrecloudstampdecide` the `ids-walk` step took 4.3-5.2 s (`recloud stage=done max-step-us`) and 5 take-outs ended `frozen-timeout` (30 s cap) [verified, log]. Stamp-off runs: 63-124 slices of 5-15 ms [verified, log]. Cause [inferred]: the native hash called `VirtualQuery` for every aligned word that is not a heap pointer; fixed in source by asking the GC block header first. Not built, not measured. Both switches stay off by default.
+
+## Region cache (rcm1230, 2026-12-30, NOT RUN in game)
+
+Source: `native/ts3native/clouded-writehash.inl`. The array test first asks the GC block header (under 16 bytes of room = not an array), and readable regions are cached, 64 per hashing thread and per call. Offline, 256 MB fake heap: 11.3 s before, 5-7 ms after, same hashes [measured offline]. That this explains the in-game 4.3-5.2 s is [inferred].
+
+Queues: `recloud-commit-sizes-rerun2-1230-ea` (release pins, stamp off) first, then `recloud-commit-stamp-1230-ea` (smoke, shadow, new, new). Both about 30-40 min, quiet machine, not run.
+
+### Pre-mortem (region cache)
+- A cached region is freed or protected while the call runs: the read faults, `__try` in `ClRwhHashOne` answers unreadable for that record; no crash.
+- The GC room answer is wrong for a real array: it would be hashed as a plain word and an element change missed. Not expected: an array block is at least 16 bytes [inferred from the array header layout].
+- More than 64 regions in use: the ring evicts and `VirtualQuery` comes back; slower, same hashes.
+- The walk is still slow in game for another cause: the stamp queue forbids `frozen-timeout` and logs `stamp-ms`; switches stay off.
+
+### Static review (region cache)
+- Every read of a candidate word still follows `ClRwhReadable`; the header lookup reads only the GC tables, inside `__try` [verified, code].
+- The cache lives on the caller's or worker's stack: no sharing between threads, nothing kept between calls [verified, code].
+- Shipped settings never reach it: `RecHash` runs only with a stamp switch on, both default off [verified, code].
+- No save format change, no teleport or faked result, no new switch.
+
+## Save matrix asked for a line that cannot appear (2026-12-30, `bugfix/stamp-matrix-keepline-1230`, harness only, NOT RUN)
+
+- Cause [verified]: `RecloudCore.Unchanged` returns false (docs/370 §75.10), so every re-clouded lot is a page row and `RcSaveLoad` pages it in before a save. `recloud save keep` is never written.
+- Second fault [verified]: no job armed the Sims-gone-at-load census, so the reload case failed with "save_census gave no armed counter".
+- Fix: queue `recloud-commit-savematrix-rerun1-1230-ea` requires `recloud save page-in`; `save-matrix.ts` arms `sim_gone_load` and re-clouds before the reload case's ON save, failing by name when no lot is out. No shipped code, switch or default changes.
+
+### Static review
+
+- Diff: `tools/harness/save-matrix.ts`, the new queue, docs. Test-only; no game-side code. The re-cloud runs only with `recloud-first` set and reuses the put-out step the run already starts with.
+
+### Pre-mortem
+
+- No lot can be put out again after the save (visitor, reservation): the job fails by name, not hollow.
+- Only the reload case re-clouds; the other cases still save with the lot already paged in.
+- The clouded lot's objects are not compared after reload (open).
+- Also (triage of chain142): `recloudFirst` counted a re-cloud still running at 180 s as refused and asked another lot, so a late success was lost. Now waits 600 s, and a job still running then fails the case with no further lot asked (self-check added). Job timeout 40 min still covers it.

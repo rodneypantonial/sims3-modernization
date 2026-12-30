@@ -32,6 +32,11 @@ namespace Ts3Fixes
         // half of the limit is over: the work gets the full play budget, so that the limit is rarely reached with much left
         public static bool Hurry(long usedMs, int limitMs) { return usedMs * 2 >= limitMs; }
         public static bool Over(long usedMs, int limitMs) { return usedMs >= limitMs; }
+        // a take-out ended by its own time cap has no reader waiting, so its static-holder scan goes on in slices (157-223 ms at once);
+        // a flush for a reader (page-in, run, queue, save, travel) still scans at once
+        public static bool DeferEndScan(bool on, string why) { return on && (why == "limit" || why == "frozen-timeout"); }
+        // mutant: ["end scan never deferred","return on && (why == \"limit\" || why == \"frozen-timeout\");","return false;"]
+        // mutant: ["end scan deferred for every flush","return on && (why == \"limit\" || why == \"frozen-timeout\");","return on;"]
         // a queued load is late: not a preload, and waiting since it was asked for and since its deadline
         public static bool Late(bool preload, long askedUs, long deadlineUs, long nowUs) { return !preload && nowUs - Math.Max(askedUs, deadlineUs) >= kNeededMs * 1000L; }
 
@@ -188,6 +193,34 @@ namespace Ts3Fixes
         {
             return isNull && !repaired && ident != "VisualEffect" && !ident.StartsWith("BuyModeSuite", StringComparison.Ordinal);
         }
+
+        // docs/405 §33: what Stereo.TurnOff nulls [verified IL], on a stereo the replay of EA's off alarm switched off
+        static readonly string[] kStereoOffRefs = { ":Stereo.mSoundBroadcaster", ":Stereo.mPlayingStationsData", ":Stereo.mSoundHandle" };
+        // one entry per stereo, never a wipe: a lot's compare runs passes after its replay, other lots replay in between
+        public static void StereoOffMark(Dictionary<ulong, bool> map, ulong id, bool off) { if (off) map[id] = true; else map.Remove(id); }
+        public static bool StereoOffRefTolerated(string key, Predicate<ulong> switchedOff)
+        {
+            ulong id;
+            return key != null && key.Length > 16 && Array.IndexOf(kStereoOffRefs, key.Substring(16)) >= 0
+                && ulong.TryParse(key.Substring(0, 16), System.Globalization.NumberStyles.HexNumber, null, out id) && switchedOff(id);
+        }
+
+        // a daily alarm at hour (0-24) came due in the dtH hours after outH (any real, taken mod 24)
+        public static bool HourPassed(double outH, double dtH, double hour)
+        {
+            double gap = (hour - outH) % 24;
+            if (gap <= 0) gap += 24;
+            return gap <= dtH;
+        }
+
+        // harness recloud-stereo:on (docs/405 §33 repro): off by its own hours at `now`, no alarm due in the next 4 h (the case without
+        // one), and its off alarm in the last 16 h, so inside the 20 h that recloud-age:20 adds even when the page-in is late (the case with one)
+        public static bool StereoReproHours(double now, double on, double off)
+        {
+            return on != off && !HourPassed(now, 4, on) && !HourPassed(now, 4, off)
+                && HourPassed(now - 16, 16, off) && HoursTo(now, on) < HoursTo(now, off);
+        }
+        static double HoursTo(double now, double hour) { double gap = (hour - now) % 24; return gap <= 0 ? gap + 24 : gap; }
 
         // EA stops these loop sounds itself below freezing (IReactToExtremeCold OnStartup/OnFreeze, StartSoundAndEffects only
         // on thaw), so a page-in in the cold leaves them null like any load does. Only these two fields, only while it is cold.
@@ -445,6 +478,24 @@ namespace Ts3Fixes
         public const int kFxOwned = 0, kFxOrphanDrop = 1, kFxOwnerOffLot = 2;
         // the object pins of a re-cloud refusal (one source: RcObjectsRefusal and the catch-up pick, 1209f hollow sv-clouded-alarmcarry)
         public static string PinReason(bool rabbitHole, bool urnstone, bool idsOn) { return rabbitHole ? "pinned: rabbit hole" : urnstone && !idsOn ? "pinned: urnstone" : null; }
+        // docs/clouded-mutations-objtime.md §4.6: the tail of the "another lot" refusal of a Sim.Placeholder. EA's base one belongs to
+        // AgeUpNpcSituation and goes after a few sim seconds: "(retry)", last on the line. A child placeholder stays for hours: final.
+        // The base class refuses whatever its current lot: it names a Sim from outside the page. A subclass (ChildPlaceholder: alarm
+        // carried and restarted, §4.4) is judged by its lot like any object. mutant: drop the base test; base test for `is`
+        public static string LotRefusal(Type actual, Type baseType, bool sameLot) { return PlaceholderShort(actual, baseType) ? "a placeholder Sim" : sameLot ? null : "its current lot is another lot"; }
+        // only EA's exact base class is short-lived; any subclass is final. mutant: == to !=
+        public static bool PlaceholderShort(Type actual, Type baseType) { return actual == baseType; }
+        // A base placeholder refusal asks again in 30 s at most kPhTries times per lot, then loses "(retry)": the normal 600 s refusal,
+        // asked again at that pace. Any other answer of the lot starts the count again.
+        public const int kPhTries = 8;
+        public static string PlaceholderCap(string why, Dictionary<ulong, int> tries, ulong lot)
+        {
+            if (why == null || why.IndexOf("a placeholder Sim") < 0 || !why.EndsWith(" (retry)")) { tries.Remove(lot); return why; }
+            int n; tries.TryGetValue(lot, out n); tries[lot] = ++n;
+            return n > kPhTries ? why.Substring(0, why.Length - 8) : why;   // mutant: > to >=
+        }
+        public static string PlaceholderTail(bool child, bool known, bool household, ulong sim, float x, float y, float z)
+        { return " sim=0x" + sim.ToString("X16") + " household=" + (!known ? "unknown" : household ? "household" : "npc") + " pos=" + (int)x + "," + (int)y + "," + (int)z + (child ? "" : " (retry)"); }
         // The lot save ends the script task of every Threaded object it writes, so a page-out that fails after it leaves the lot
         // loaded without them: refuse before the save. Not a "(retry)" reason. A probe that throws refuses (unknown scope).
         // `inside` (null = none): what an object holds, inventory items and slot children; walked to any depth, each id once.
@@ -749,6 +800,35 @@ namespace Ts3Fixes
 
         public static bool Recheck(bool player, bool instantiated) { return player || instantiated; }
 
+        // Re-cloud byte stamp (docs/handoff/recloud-commit-1228.md step 2): a walked node is {size, hash, status} of its bytes
+        // (status != 0 = freed or unreadable). Changed node indices to walk again; empty = unchanged; null = doubt (the whole
+        // old walk, why says which).
+        public static List<int> StampChanged(int[] size, long[] hash, int[] status, int[] nowSize, long[] nowHash, int[] nowStatus, out string doubt)
+        {
+            doubt = null;
+            if (nowHash.Length != hash.Length) { doubt = "count"; return null; }
+            List<int> changed = new List<int>();
+            for (int i = 0; i < hash.Length; i++)
+            {
+                if (status[i] != 0 || nowStatus[i] != 0) { doubt = "unreadable"; return null; }
+                if (size[i] != nowSize[i] || hash[i] != nowHash[i]) changed.Add(i);
+            }
+            return changed;
+        }
+
+        // a description the old late walk would read (Recheck) that was no root of the stamped walk, or whose household status
+        // moved since: doubt. seeded: id -> player status at the walk start.
+        public static string StampSeedDoubt(IDictionary<ulong, bool> seeded, ulong id, bool player, bool instantiated)
+        {
+            bool was;
+            if (!seeded.TryGetValue(id, out was)) return Recheck(player, instantiated) ? "new description" : null;
+            return was != player ? "household status" : null;
+        }
+
+        // an object the walk already claimed is expanded again when the new path is shallower or newly a player's: an NPC root
+        // that got there first must not hide a household holder, nor the depth limit a field.
+        public static bool StampExpand(int oldDepth, bool oldPlayer, int depth, bool player) { return depth < oldDepth || player && !oldPlayer; }
+
         // the stage line of RcSliceEnd (what the 173.8 ms tick was spent on); static = "deferred" (scan resumes in slices) or "sync"
         public static string EndLine(ulong lot, double ringMs, double bornMs, double staticMs, bool deferred, double tokMs, double restMs)
         {
@@ -975,11 +1055,11 @@ namespace Ts3Fixes
         }
 
         // the summary line of a sliced drop (selftest + queue regexCases); flushed = what ended it early (page-in, save, quit, interaction)
-        public static string SliceLine(ulong lot, int ticks, double totalMs, double busyMs, double maxTickMs, double maxSliceMs, double maxAbsorbMs, string flushed)
+        public static string SliceLine(ulong lot, int ticks, double totalMs, double busyMs, double maxTickMs, double maxSliceMs, double maxAbsorbMs, string flushed, int items)
         {
             System.Globalization.CultureInfo ci = System.Globalization.CultureInfo.InvariantCulture;
             return "recloud: sliced lot=0x" + lot.ToString("X16") + " ticks=" + ticks + " total-ms=" + totalMs.ToString("F1", ci) + " busy-ms=" + busyMs.ToString("F1", ci)
-                + " max-tick-ms=" + maxTickMs.ToString("F1", ci) + " max-slice-ms=" + maxSliceMs.ToString("F1", ci) + " max-absorb-ms=" + maxAbsorbMs.ToString("F1", ci) + " budget-ms=" + (kSliceBudgetUs / 1000) + (flushed == null ? "" : " flushed-by=" + flushed.Replace(" ", "-"));
+                + " max-tick-ms=" + maxTickMs.ToString("F1", ci) + " max-slice-ms=" + maxSliceMs.ToString("F1", ci) + " max-absorb-ms=" + maxAbsorbMs.ToString("F1", ci) + " budget-ms=" + (kSliceBudgetUs / 1000) + " item-ms=" + (totalMs / Math.Max(1, items)).ToString("F2", ci) + (flushed == null ? "" : " flushed-by=" + flushed.Replace(" ", "-"));
         }
 
         public static bool StepRuns(bool job, bool paused, bool saving) { return job && !paused && !saving; }

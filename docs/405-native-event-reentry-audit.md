@@ -664,3 +664,120 @@ Both jobs failed. (a) bp: our mod, the one census line passed the 470 characters
 Not fixed: the two never-allowed `lot-limit` lines of the sv job; the lot-limit rule is unchanged.
 
 Package `ts3fixes.package.far-child-beeper-census-rerun1-1222-ea169` (0 unresolved on assemblies-ea169). Not run in game.
+
+## 35. Sliced take-out hits the 15 s cap: the pinned ini left the destroy ring off (2026-12-29, `bugfix/slice-absorb-1229`, queue `drafts/slice-absorb-1229-ea.json.draft`, NOT RUN)
+
+[verified, logs of chain121-stereo, EA 1.69, lot 0x08F3005501B73BF0] The job ini (`ts3native.ini.v037rc3-1226-ea169`) has no
+`[Clouded] DestroyRecord` row and the native default was 0. `RcSliceAbsorb` then asked the engine about every live outside object
+(~11,140) once per slice: 10-25 ms against the 5 ms budget, so one owner note or destroy per tick, 441 ticks, 15.4 s.
+Same lot with the ring (gap2 runs of 12-26): 15 and 27 ticks, 0.7 and 1.0 s, max absorb 0.8 and 0.3 ms. Not machine load.
+
+Fix: the native default is 1 (0 switches it off), `cloudedini` fails if it goes back, the sliced line carries `item-ms`.
+The objects dropped are unchanged [inferred: same ring as the 1226 runs]. Still walking every object per slice: retail 1.67
+(address unresolved), a ring overrun, an ini with `DestroyRecord=0`.
+
+Static review: one native default, one log field. Pre-mortem: the detour 0xD745A0 now installs for any ini without the row
+(Born=1 only; shipped ini already set 1); the draft queue needs the stereo repro's package; 1.67 retail stays slow.
+
+## 36. Stereo state port to the clouding release line (2026-12-29, `bugfix/stereo-keep-1229`, built, not run)
+
+- Ported from `bugfix/gap2-festival-fix8-1227`: `8b5aeaf10`, `8fb56b44c`, `ff5cbd87c` (the section 33 fix). Not ported: the season lane's `CloudedStereo.cs` (`kCloudedStereoKeep`), and section 33's harness ops and repros.
+- Switch `kCloudedStereoState` (tunable, default ON, needs `cloudedborn`). OFF: the replay switches every community stereo by time at each page-in, as before.
+- Scope: `StereoCommunity` objects on the paged-in lot only. Home stereos and Sims are not touched. No household exemption: keeping or switching a stereo's state is no teleport, no faked result and no change to how save data is written.
+- Game results of section 33, read from the chain logs: due case (`recloud-stereo-due-ip`) PASS in `clouding-gap2-rerun30-stereo-1226`; kept case (`recloud-stereo-kept-ip`) PASS in `chain-clouding-gap2-rerun28-festival-1226`, not in rerun27. In rerun27 both cases were hollow (no stereo playing before the page-out). In rerun28 the due case FAILed on a `lot-limit:` never-allowed line.
+- Open: whether music is audible after the page-in with this build (game job not run).
+
+### 36.1 Rerun 2 prepared (2026-12-29, built, not run)
+
+`bugfix/slice-absorb-1229` (section 35) and `bugfix/takeout-endframe-1229` (section 37) are merged in. Builds:
+`ts3native.asi.stereo-keep-1229c-ea169` (EA native self-test passed), `ts3fixes.package.stereo-keep-1229c-ea169`,
+`ts3agent.package.stereo-keep-1229c-ea169`. Queue `stereo-keep-rerun2-1229-ea`: `stereo-due` first (destroy ring line, sliced
+take-out of lot 0x08F3005501B73BF0 under 10 s), `stereo-kept-off` as the control, then `stereo-takeout-capped-ringoff`
+(`Clouded.DestroyRecord=0`: cap reached, scan deferred, no `static=sync` end frame; only this job allows the lot-limit
+line). No control arm with the defer off: the chain121 logs already show the 168-240 ms frames. The forbid on
+`recloud tolerated ... ponds-liquid` is removed: that line is not written by this build.
+
+Static review: the merges change no stereo code; the only hand-merged managed line keeps `sRcStereoOff.Clear()` beside
+section 34's saved-record test; the section 37 switch needed its row in the package tuning XML (added). Pre-mortem: the
+take-out can still be slow on a loaded machine (10 s bound, ring runs were 0.7-1.0 s); the ring-off job is hollow if the
+machine finishes the take-out under the cap (its require then fails); hollow when no stereo is playing before the page-out.
+
+## 37. End frame of a time-capped take-out: the static-holder scan ran at once (2026-12-29, `bugfix/takeout-endframe-1229`, draft queue `takeout-endframe-1229-ea`, NOT RUN)
+
+[verified, chain121-stereo logs] lot 0x08F3005501B73BF0: `sliced-end ... static-ms=156.6 / 164.7 / 222.7 static=sync`,
+total-ms 168.5 / 178.8 / 240.3, equal to max-tick-ms. All three drops ended `flushed-by=limit` or `frozen-timeout`.
+Cause: `RcSliceFlush` called `RcSliceEnd(s)` (scan at once) for every reason. Not the commit step of the re-cloud commit lane
+(that is before the drop: seed, native write, detach).
+Fix: switch `cloudedtakeoutenddefer` (`kCloudedTakeoutEndDefer`, ON): for the two time-cap reasons the scan uses the existing
+deferred path of a normal end (`CbStep`, 10 ms a step; `CiFlushScan` finishes it before any gate that reads its pins).
+Reader flushes (page-in, run, queue, save, travel) are unchanged. Objects dropped, saves and household guards are unchanged.
+Expected: end frame about 12-20 ms (end total minus static-ms) plus one 10 ms scan step [inferred from the three lines].
+Static review: one argument at one call site. Pre-mortem: a page-in during the pending scan reads statics the same way as after
+a normal end; a world quit drops the scan as before.
+Draft queue needs a package from this branch merged with `bugfix/stereo-keep-1229` (the repro ops are there).
+
+## 38. Save matrix asked for a line that cannot appear (2026-12-30, `bugfix/stereo-matrix-keepline-1230`, harness only, NOT RUN)
+
+- Cause [verified]: `RecloudCore.Unchanged` returns false (docs/370 §75.10), so every re-clouded lot is a page row and `RcSaveLoad` pages it in before a save. `recloud save keep` is never written.
+- Second fault [verified]: no job armed the Sims-gone-at-load census, so the reload case failed with "save_census gave no armed counter".
+- Fix: queue `stereo-keep-savematrix-rerun3-1230-ea` requires `recloud save page-in`; `save-matrix.ts` arms `sim_gone_load` and re-clouds before the reload case's ON save, failing by name when no lot is out. No shipped code, switch or default changes.
+
+### 38.1 Static review
+
+- Diff: `tools/harness/save-matrix.ts`, the new queue, docs. Test-only; no game-side code. The re-cloud runs only with `recloud-first` set and reuses the put-out step the run already starts with.
+
+### 38.2 Pre-mortem
+
+- No lot can be put out again after the save (visitor, reservation): the job fails by name, not hollow.
+- Only the reload case re-clouds; the other cases still save with the lot already paged in.
+- The clouded lot's objects are not compared after reload (open).
+- Also (triage of chain142): `recloudFirst` counted a re-cloud still running at 180 s as refused and asked another lot, so a late success was lost. Now waits 600 s, and a job still running then fails the case with no further lot asked (self-check added). Job timeout 40 min still covers it.
+
+## 39. Save matrix did not compare the clouded lot (2026-12-30, `bugfix/matrix-lot-compare-1230`, harness only, NOT RUN)
+
+- Gap [verified]: the reload case's "missing objects" reads the selected Sim's lot (`takeCensus` with lot `''`), never the clouded one. A save that dropped or doubled that lot's objects passed.
+- Fix: with `--recloud-first` the reload case takes `list_objects` (id, class) of every lot before its put-out (which lot goes out is known only after the pick), and again of that lot right after loading the ON save. Check `clouded lot objects`: FAIL on a missing, extra or doubled id, lot id and at most 10 named.
+- Tolerated: the lot census rule, `MOVING_OBJECT` classes (Sims, vehicles, food, dishes, carried and collectable items, pets) may go, come or double. Every other new id fails, also one EA spawned at load (not seen yet, no run holds both censuses).
+- Not compared (FAIL): no objects before or after, or the lot still out at the second census. Without `--recloud-first` no lot goes out: status `skip`, "not compared".
+- Not covered: inventories and objects not in world (`list_objects` gives neither); the OFF load.
+- Queue `matrix-lot-compare-1230-ea` (one job, about 10 min). The first run also measures the all-lots census time.
+
+### 39.1 Static review
+
+- Diff: `tools/harness/save-matrix.ts`, the new queue, docs. Test-only, read-only agent commands already registered; no mods/ or native/ change, no switch or default changes.
+
+### 39.2 Pre-mortem
+
+- EA spawns an object of a class outside `MOVING_OBJECT` (puddle, ash) between censuses: a false FAIL, named with class and id; extend the rule from that evidence.
+- The lot goes out again between the load and the census: fails as not compared.
+- A lot census on a big world takes long: inside the 40 min job timeout [inferred].
+
+## 40. Save matrix counted page-in lines (2026-12-30, `bugfix/matrix-pagein-count-1230`, harness only, NOT RUN)
+
+- False FAIL [community-reported: chain162-lot-compare triage, log not re-read here]: the queue required `recloud save page-in` twice, but a Sim going home can bring the lot back before the second save.
+- Fix: `lotsInCheck` in `tools/harness/save-matrix.ts`, one check per save (`lots in at save`). For each `save: start #` of that save, the last `recloud (out|in)` of every lot before it must be `in` with `census=equal` (other value or none: FAIL, naming lot and line). Events before the last `recloud: world quit with` line before that save are forgotten. A lot put out but no start line for the save: FAIL. The save's part of the log is `off` to `end` (new `SaveRec.end`), so a later save's start line cannot stand in.
+- PASS names, per start line, the lots out since the start before and back in. A run with no lot out passes this check; the queue's `recloud in lot=... census=equal` count 2 still fails it as hollow. A save with no lot out since the save before (or none ever) is `skip`, never `pass`: it proves no page-in (clouding-final merge, 2026-12-30).
+- Queue `matrix-pagein-count-1230-ea` (one job, about 10 min): count 2 of `recloud in ... census=equal`, forbids `save-barrier: .*not-settled`.
+- Same count in other branches' queues, change the line the same way (matrix jobs require 2, trip jobs 1): `stereo-keep-savematrix-rerun3-1230-ea`, `recloud-commit-savematrix-rerun1-1230-ea`, `othersims-savematrix-rerun1-ea169-1230`, `matrix-household-pick-1230-savematrix-rerun1-1230`, `quit-reload-join-1229-savematrix-ea`, `release-1-matrix-ea`.
+
+### 40.1 Static review
+
+- Diff: `save-matrix.ts`, the new queue, docs. Test-only; no mods/ or native/ change, no switch or default changes. The log lines read are `CloudedRecloud.cs` `recloud out`/`recloud in` and `userdiag.cpp` `save: start`.
+
+### 40.2 Pre-mortem
+
+- `[UserDiag]` or `[SaveWrite]` off: no start line, so a run with a clouded lot fails as not provable.
+- A lot left `out` in the log by a load of another save inside one game session: a false FAIL, named with lot and save number.
+- A lot goes out again between the start line and the save writing it: not seen by this check [inferred]; the reload's object compare covers the content.
+
+## 40. stereo-kept-off control FAIL on the field order (2026-12-30, `bugfix/stereo-order-1230`, test only, not run)
+Rerun 3 job `stereo-kept-off-r3` FAILed on one forbidden line; the other three jobs PASSed. Test fault, not product.
+The control (fix off) showed the fault [verified: job log]: stereo on=1 ref=1 playing=1 before the re-cloud, on=0 ref=0 playing=0 after,
+`refs-lost ... lost=3` with mSoundHandle, mSoundBroadcaster, mPlayingStationsData. The allow pattern fixed one order
+(Handle, StationsData, Broadcaster: rerun 1). `RcRefs` fills a dictionary in `Type.GetFields` order and `RcNulled` walks it;
+`GetFields` order is not specified, and two real runs printed two orders [verified].
+Fix: the pattern allows the three fields in any order, on one object, each once, nothing else; 13 forbidden and 6 allowed lines
+in the queue `stereo-keep-rerun4-1230-ea` (only this job, same pins). Over the finished rerun 3 log: 0 forbidden hits, all required
+lines present; evidence only, rerun 4 is the proof. The save matrix queue has no order-dependent pattern.
+Static review: queue JSON only; no code, package or switch changed. Pre-mortem: (1) EA nulls a fourth field: the job FAILs, as wanted;
+(2) the stereo keeps one of the three: lost=2 FAILs, as wanted; (3) a second stereo on the lot loses its refs: lost=6 FAILs.

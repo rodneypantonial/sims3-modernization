@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay;
 using Sims3.Gameplay.Actors;
@@ -34,9 +35,13 @@ namespace Ts3Fixes
             if (!sQsrHooked)
             {
                 sQsrHooked = true;
+                QsrInstall("Sim.AttemptToPutInSafeLocation", sStubs.Contains(typeof(Sim).GetMethod("AttemptToPutInSafeLocation")));
                 World.OnWorldQuitEventHandler += QsrWorldEvent;
                 World.OnWorldLoadFinishedEventHandler += QsrWorldEvent;
                 World.OnEnterNotInWorldEventHandler += QsrWorldEvent;  // after the teardown: totals on a quit with no next load
+                // the old world is gone: nothing of it can be saved
+                World.OnWorldLoadFinishedEventHandler += QsrForgetEvent;
+                World.OnEnterNotInWorldEventHandler += QsrForgetEvent;
             }
             Patch(typeof(Service), "GetPositionNearLotCorners", typeof(HrCornersHook), "CornersHook", "CornersOrig");
             Patch(typeof(Service), "CreateSim", typeof(HrCreateHook), "CreateHook", "CreateOrig");
@@ -111,7 +116,8 @@ namespace Ts3Fixes
             return m == null || m.CurState == null ? -1 : m.CurStateId;
         }
         static FieldInfo sQsrGame, sQsrMachine;
-        static bool sQsrHooked;
+        static bool sQsrHooked, sQsrUnreadLogged;
+        static int sQsrLeft;  // Sims of this world whose placement was skipped
         static int sQsrState = -2, sQsrSims, sQsrSkipped, sQsrMs, sQsrAt;
         static string sQsrWhy;
 
@@ -142,10 +148,27 @@ namespace Ts3Fixes
             DiagLine("quitsimreset: state=" + sQsrState + " sims=" + sQsrSims + " skipped=" + sQsrSkipped + " ms=" + sQsrMs + tail
                 + (sQsrSkipped == 0 ? " why=" + sQsrWhy : ""));  // why the last Sim kept EA's reset
         }
+        // Kept until the first world event: a run without any "state=" line must still say whether the hooks went in.
+        static readonly List<string> sQsrInstall = new List<string>();
+        static void QsrInstall(string method, bool ok)
+        {
+            List<object> log = AppliedLog();  // a refused Patch leaves its reason as the last entry
+            sQsrInstall.Add("quitsimreset: hook " + method + (ok ? " installed" : " NOT installed: " + (log.Count > 0 ? log[log.Count - 1] : "no reason logged")));
+        }
         static void QsrWorldEvent(object sender, EventArgs e)
         {
+            try { while (sQsrInstall.Count > 0 && DiagLine(sQsrInstall[0])) sQsrInstall.RemoveAt(0); }
+            catch (Exception) { }
             try { QsrFlush(); }
             catch (Exception) { }
+        }
+
+        static void QsrForgetEvent(object sender, EventArgs e) { sQsrLeft = 0; }
+
+        // No EA path saves after a skip (docs/12389), so nothing places the Sims; a save that does start (a mod's) is logged.
+        static void QsrSaveStarts()
+        {
+            if (sQsrLeft > 0) DiagLine("quitsimreset: save started after a skip, unplaced=" + sQsrLeft);
         }
 
         public class HrResetHook
@@ -161,11 +184,16 @@ namespace Ts3Fixes
                 int state;
                 string why;
                 bool skip = HhAuditCore.QsrSkip(QsrState, QsrOn, QsrSaving, out state, out why);
+                if (skip) sQsrLeft++;
                 int t0 = System.Environment.TickCount;
                 try { return skip || Place(s, sendHome); }
                 finally
                 {
-                    try { if (HhAuditCore.QsrLogs(state)) QsrLog(state, skip, why, System.Environment.TickCount - t0); }
+                    try
+                    {
+                        if (state == -1 && !sQsrUnreadLogged) { sQsrUnreadLogged = true; DiagLine("quitsimreset: game state not read, EA's reset runs, why=" + why); }
+                        if (HhAuditCore.QsrLogs(state)) QsrLog(state, skip, why, System.Environment.TickCount - t0);
+                    }
                     catch (Exception) { }
                 }
             }

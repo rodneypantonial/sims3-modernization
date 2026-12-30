@@ -254,6 +254,25 @@ static class RecloudTest
         Chk(RecloudCore.RefLost(true, false, "SomeNewType"), "an unknown type is lost");
         Chk(!RecloudCore.RefLost(false, false, "desc:1") && !RecloudCore.RefLost(true, true, "plant:Apple"), "set or put back is not lost");
         Chk(!RecloudCore.RefLost(true, false, "VisualEffect") && !RecloudCore.RefLost(true, false, "BuyModeSuite`1"), "EA makes effects and the preview suite again");
+        {
+            // docs/405 §33: community stereo, EA's daily on/off alarms (8 and 17)
+            var marks = new System.Collections.Generic.Dictionary<ulong, bool>();
+            RecloudCore.StereoOffMark(marks, 0x41, true);                                                  // lot A replays
+            RecloudCore.StereoOffMark(marks, 0x42, false); RecloudCore.StereoOffMark(marks, 0x42, true);   // lot B replays
+            foreach (string fld in new string[] { "Stereo.mSoundBroadcaster", "Stereo.mPlayingStationsData", "Stereo.mSoundHandle" })
+                Chk(RecloudCore.StereoOffRefTolerated("0000000000000041:" + fld, marks.ContainsKey) && !RecloudCore.StereoOffRefTolerated("0000000000000043:" + fld, marks.ContainsKey), "stereo: " + fld + " only on the stereo the off alarm switched");
+            Chk(!RecloudCore.StereoOffRefTolerated("0000000000000041:Stereo.mVfxHandleMusicLeftSpeaker", marks.ContainsKey) && !RecloudCore.StereoOffRefTolerated(null, marks.ContainsKey), "stereo: the speaker effect stays lost");
+            RecloudCore.StereoOffMark(marks, 0x41, false);
+            Chk(!marks.ContainsKey(0x41) && marks.ContainsKey(0x42), "stereo: a stereo's next replay drops its own old entry only");
+            Chk(RecloudCore.HourPassed(23.94, 25.2, 8) && RecloudCore.HourPassed(23.94, 25.2, 17), "hour: rerun26 (out 23.94, 25.2 h) passed both alarms");
+            Chk(!RecloudCore.HourPassed(23.94, 1.2, 8) && !RecloudCore.HourPassed(23.94, 1.2, 17), "hour: a short night trip passes no alarm");
+            Chk(RecloudCore.HourPassed(-24.12, 25.2, 8) && RecloudCore.HourPassed(16.5, 1, 17) && !RecloudCore.HourPassed(17, 1, 17), "hour: mod 24, due inside, the alarm at the page-out ran");
+        Chk(RecloudCore.StereoReproHours(22, 8, 17) && RecloudCore.StereoReproHours(22.9, 8, 17), "stereo repro: default hours at 22 are usable");
+        Chk(!RecloudCore.StereoReproHours(22, 18, 3) && !RecloudCore.StereoReproHours(22, 20, 7), "stereo repro: a bar open at 22 is not");
+        Chk(!RecloudCore.StereoReproHours(22, 1, 17) && RecloudCore.StereoReproHours(22, 2.5, 17), "stereo repro: an on alarm due in 4 h is not");
+        Chk(!RecloudCore.StereoReproHours(22, 4, 5.5) && RecloudCore.StereoReproHours(22, 4, 6.5), "stereo repro: an off alarm over 16 h ago is not");
+        Chk(!RecloudCore.StereoReproHours(22, 17, 17), "stereo repro: equal hours are not");
+        }
         Chk(RecloudCore.ColdStopped("Fountain.mSoundHandle", true) && RecloudCore.ColdStopped("FountainJet.mSoundHandle", true), "EA stops fountain sounds in the cold");
         Chk(!RecloudCore.ColdStopped("Fountain.mSoundHandle", false), "a silent fountain in mild weather is lost");
         Chk(!RecloudCore.ColdStopped("Stereo.mSoundHandle", true) && !RecloudCore.ColdStopped("Urnstone.DeadSimsDescription", true), "cold excuses no other field");
@@ -364,6 +383,21 @@ static class RecloudTest
         Chk(RecloudCore.PinReason(true, false, true) == "pinned: rabbit hole", "pin: a rabbit hole always pins");
         Chk(RecloudCore.PinReason(false, true, false) == "pinned: urnstone" && RecloudCore.PinReason(false, true, true) == null, "pin: an urnstone pins only without stable ids");
         Chk(RecloudCore.PinReason(false, false, false) == null, "pin: an ordinary object does not pin");
+        string phBase = RecloudCore.PlaceholderTail(false, true, false, 0x1FUL, 1.9f, 2f, 3f), phChild = RecloudCore.PlaceholderTail(true, true, true, 1UL, 0f, 0f, 0f);
+        Chk(phBase == " sim=0x000000000000001F household=npc pos=1,2,3 (retry)", "placeholder: EA's short-lived one names Sim, household kind, position and retries");
+        Chk(phChild.Contains("household=household") && !phChild.Contains("(retry)"), "placeholder: a child placeholder stays a final refusal");
+        Chk(RecloudCore.PlaceholderTail(false, false, false, 0UL, 0f, 0f, 0f).Contains("household=unknown"), "placeholder: unknown household said so");
+        Type phB = typeof(Exception), phC = typeof(InvalidOperationException);   // stand-ins: base placeholder, ChildPlaceholder
+        Chk(RecloudCore.LotRefusal(phB, phB, true) == "a placeholder Sim", "placeholder: base refused with the right lot");   // mutant: drop the base test
+        Chk(RecloudCore.LotRefusal(phB, phB, false) == "a placeholder Sim", "placeholder: base refused with a wrong lot");   // mutant: sameLot test first
+        Chk(RecloudCore.LotRefusal(phC, phB, true) == null, "placeholder: child with the right lot goes on");   // mutant: == to IsAssignableFrom
+        Chk(RecloudCore.LotRefusal(phC, phB, false) == "its current lot is another lot", "placeholder: child with a wrong lot, final");   // mutant: null for a child
+        Chk(RecloudCore.PlaceholderShort(typeof(Exception), typeof(Exception)) && !RecloudCore.PlaceholderShort(typeof(InvalidOperationException), typeof(Exception)), "placeholder: only the exact base type is short-lived");
+        Dictionary<ulong, int> phN = new Dictionary<ulong, int>(); string phW = "a placeholder Sim (retry)";
+        for (int i = 0; i < RecloudCore.kPhTries; i++) Chk(RecloudCore.PlaceholderCap(phW, phN, 5) == phW, "placeholder: retries under the cap");
+        Chk(RecloudCore.PlaceholderCap(phW, phN, 5) == "a placeholder Sim" && RecloudCore.PlaceholderCap(phW, phN, 5) == "a placeholder Sim", "placeholder: over the cap the normal refusal");
+        Chk(RecloudCore.PlaceholderCap(phW, phN, 6) == phW, "placeholder: the count is per lot");
+        Chk(RecloudCore.PlaceholderCap("lot on fire (retry)", phN, 5) == "lot on fire (retry)" && RecloudCore.PlaceholderCap(phW, phN, 5) == phW, "placeholder: another answer resets");
         // script-task objects: the save ends their task (docs/handoff/recloud-scripttask-refuse-1222.md); the contained one is id 2 after its container 1
         Chk(RecloudCore.TaskRefusal(new ulong[] { 7 }, o => o == 7, null) == "object 0000000000000007 (id 7) runs a script task the save would end", "task: a threaded object refuses, not a (retry)");
         Chk(RecloudCore.TaskRefusal(new ulong[] { 1, 2 }, o => o == 2, null) == "object 0000000000000002 (id 2) runs a script task the save would end", "task: a contained threaded object refuses");
@@ -435,6 +469,24 @@ static class RecloudTest
                 Chk(f.Loose.Count == 1, "marker-purge: a list outside a dictionary is left");
             }
             Chk(RecloudCore.Recheck(true, false) && RecloudCore.Recheck(false, true) && !RecloudCore.Recheck(false, false), "recheck: household / unknown scope and instantiated Sims");
+            {
+                string why;
+                int[] sz = { 16, 32 }, ok = { 0, 0 }; long[] hs = { 1, 2 };
+                List<int> c = RecloudCore.StampChanged(sz, hs, ok, sz, new long[] { 1, 2 }, ok, out why);
+                Chk(c != null && c.Count == 0 && why == null, "stamp: unchanged passes");
+                c = RecloudCore.StampChanged(sz, hs, ok, sz, new long[] { 1, 3 }, ok, out why);
+                Chk(c != null && c.Count == 1 && c[0] == 1, "stamp: changed node (a new reference is a new hash) found");
+                c = RecloudCore.StampChanged(sz, hs, ok, new int[] { 20, 32 }, hs, ok, out why);
+                Chk(c != null && c.Count == 1 && c[0] == 0, "stamp: changed size found");
+                Chk(RecloudCore.StampChanged(sz, hs, ok, sz, hs, new int[] { 0, 1 }, out why) == null && why == "unreadable", "stamp: freed node refused");
+                Chk(RecloudCore.StampChanged(sz, hs, new int[] { 2, 0 }, sz, hs, ok, out why) == null && why == "unreadable", "stamp: unreadable at the walk refused");
+                Chk(RecloudCore.StampChanged(sz, hs, ok, new int[] { 16 }, new long[] { 1 }, new int[] { 0 }, out why) == null && why == "count", "stamp: count refused");
+                Dictionary<ulong, bool> seeded = new Dictionary<ulong, bool>(); seeded[5] = false; seeded[6] = true;
+                Chk(RecloudCore.StampSeedDoubt(seeded, 5, false, true) == null && RecloudCore.StampSeedDoubt(seeded, 6, true, false) == null, "stamp: same status passes");
+                Chk(RecloudCore.StampSeedDoubt(seeded, 5, true, false) == "household status" && RecloudCore.StampSeedDoubt(seeded, 6, false, false) == "household status", "stamp: household status change refused");
+                Chk(RecloudCore.StampSeedDoubt(seeded, 7, false, true) == "new description" && RecloudCore.StampSeedDoubt(seeded, 7, true, false) == "new description" && RecloudCore.StampSeedDoubt(seeded, 7, false, false) == null, "stamp: new description");
+                Chk(RecloudCore.StampExpand(2, false, 2, true) && RecloudCore.StampExpand(3, true, 1, false) && !RecloudCore.StampExpand(2, true, 2, true) && !RecloudCore.StampExpand(1, false, 2, false), "stamp: household reached first through an NPC expands again");
+            }
             Chk(RecloudCore.WalkStale(5, 5, 9, 9) == null && RecloudCore.WalkStale(5, 6, 9, 9) != null && RecloudCore.WalkStale(0, 0, 9, 9) != null && RecloudCore.WalkStale(5, 5, 9, 10) != null, "lot change, unreadable stamp or new Sim set: stale");
         }
         {   // docs/384 §4.1 r2j absorb index: every dead one taken once, the live ones stay, none tested again once taken
@@ -456,8 +508,8 @@ static class RecloudTest
         Chk(!RecloudCore.OutByDrop(false, false, false, true) && !RecloudCore.OutByDrop(false, true, false, false), "ring: a game record or the baseline explains it");
         Chk(RecloudCore.OutByDrop(false, false, false, false), "ring: dead without any record counts against the drop");
         Chk(RecloudCore.OutByDrop(false, false, true, true) && !RecloudCore.OutByDrop(false, true, true, false), "ring lost or off: the full walk's rule (not in the baseline)");
-        Chk(RecloudCore.SliceLine(0x7D6F001A00D62480UL, 197, 6630.26, 1951.04, 16.36, 11.36, 0.84, null) == "recloud: sliced lot=0x7D6F001A00D62480 ticks=197 total-ms=6630.3 busy-ms=1951.0 max-tick-ms=16.4 max-slice-ms=11.4 max-absorb-ms=0.8 budget-ms=5", "slice: summary line");
-        Chk(RecloudCore.SliceLine(1UL, 3, 1, 1, 1, 1, 1, "pagein must-load: festival").EndsWith(" flushed-by=pagein-must-load:-festival"), "slice: flush reason one token");
+        Chk(RecloudCore.SliceLine(0x7D6F001A00D62480UL, 197, 6630.26, 1951.04, 16.36, 11.36, 0.84, null, 300) == "recloud: sliced lot=0x7D6F001A00D62480 ticks=197 total-ms=6630.3 busy-ms=1951.0 max-tick-ms=16.4 max-slice-ms=11.4 max-absorb-ms=0.8 budget-ms=5 item-ms=22.10", "slice: summary line");
+        Chk(RecloudCore.SliceLine(1UL, 3, 1, 1, 1, 1, 1, "pagein must-load: festival", 0).EndsWith(" flushed-by=pagein-must-load:-festival"), "slice: flush reason one token");
         // triage 1209: the resumable static scan visits the same fields in the same order as one call; the stage and l3 lines; the careers random-pick rule
         {
             long clock = 0; int[] calls = new int[1];
@@ -477,6 +529,8 @@ static class RecloudTest
             Chk(last == 5 && z == 2, "scan slice: the last field ends the scan inside its call");
         }
         Chk(RecloudCore.EndLine(0x7D6F001A00D62480UL, 1.04, 2.5, 150.26, false, 3.0, 0.5) == "recloud: sliced-end lot=0x7D6F001A00D62480 ring-ms=1.0 dropborn-ms=2.5 static-ms=150.3 static=sync tokscan-ms=3.0 rest-ms=0.5 total-ms=157.3", "stage line: sync");
+        Chk(CloudedLimits.DeferEndScan(true, "limit") && CloudedLimits.DeferEndScan(true, "frozen-timeout"), "end scan: a time-cap flush defers");
+        Chk(!CloudedLimits.DeferEndScan(true, "save") && !CloudedLimits.DeferEndScan(true, "pagein fill") && !CloudedLimits.DeferEndScan(false, "limit"), "end scan: reader flushes and switch off scan at once");
         Chk(RecloudCore.EndLine(1UL, 0, 0, 0, true, 0, 0).Contains(" static=deferred "), "stage line: deferred");
         Chk(RecloudCore.StaticScanLine(0x7D6F001A00D62480UL, 3200, 40, 410.04, 380.5, 10.9, 2) == "clouded-ids: static scan lot=0x7D6F001A00D62480 fields=3200 ticks=40 total-ms=410.0 busy-ms=380.5 max-tick-ms=10.9 dangling=2 budget-ms=5", "static scan line");
         Chk(RecloudCore.TokKindName(RecloudCore.kTokObject) == "object" && RecloudCore.TokKindName(RecloudCore.kTokStatic) == "static" && RecloudCore.TokKindName(RecloudCore.kTokStaticKey) == "static-key"

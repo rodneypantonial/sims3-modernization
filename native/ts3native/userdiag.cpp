@@ -13,6 +13,7 @@
 #pragma comment(lib, "advapi32.lib")
 #pragma comment(lib, "user32.lib")
 
+static volatile LONG g_stageMark;  // a re-cloud stage line was written in this sim frame
 static bool g_udOn;
 static DWORD g_udT0;  // GetTickCount at start (uptime)
 static wchar_t g_udIni[MAX_PATH];
@@ -793,6 +794,7 @@ static u8 UdTextMsg(DWORD lo, DWORD hi) {
             return 1;
         case 2:
             g_udTxt[g_udTxtN] = 0;
+            if (strstr(g_udTxt, "recloud stage=")) InterlockedExchange(&g_stageMark, 1);  // hitchsum.cpp logs this frame's length
             if (!strncmp(g_udTxt, "memsus", 6)) { g_udTxtN = 0; MsLine(g_udTxt); return 1; }  // own lines and cap ([MemDiag] module 2)
             if (!strncmp(g_udTxt, "played: ", 8)) { g_udTxtN = 0; PlLine(g_udTxt + 8); return 1; }  // played.cpp logs what it does
             if (!strncmp(g_udTxt, "far: ", 5)) { g_udTxtN = 0; return FscLine(g_udTxt + 5) ? 1 : 0; }  // farsidecar.cpp: own lines, not logged per line; 0 = a record line not written

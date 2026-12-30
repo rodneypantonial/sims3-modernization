@@ -2024,7 +2024,7 @@ export function unwrittenSave(save: string, earlier: string[], mtimeMs: number |
   const n = (s: string) => s.replace(/\.sims3$/i, '').toLowerCase();
   return earlier.some(e => n(e) === n(save)) && !(mtimeMs! >= queueT0) ? `VOID: save ${save} was not written by the earlier job of this queue` : '';
 }
-export function preflightProblems(jobs: Job[], o: { root: string; mainRoot: string; exists: (p: string) => boolean; link: (target: string, path: string) => void; reproIds: (j: Job) => string[]; knownRepros: Set<string>; log?: (m: string) => void; kind?: (p: string) => 'none' | 'link' | 'other'; real?: (p: string) => string; unlink?: (p: string) => void; mkdir?: (p: string) => void; vanilla?: boolean }): string[] {
+export function preflightProblems(jobs: Job[], o: { root: string; mainRoot: string; exists: (p: string) => boolean; link: (target: string, path: string) => void; reproIds: (j: Job) => string[]; knownRepros: Set<string>; log?: (m: string) => void; kind?: (p: string) => 'none' | 'link' | 'other'; real?: (p: string) => string; unlink?: (p: string) => void; mkdir?: (p: string) => void; vanilla?: boolean; edition?: string; read?: (p: string) => Buffer }): string[] {
   const out: string[] = [], gc = resolve(o.root, 'game-copy'), mainGc = resolve(o.mainRoot, 'game-copy'), wt = resolve(o.root) !== resolve(o.mainRoot);
   // 2026-12-05: 62 worktrees lost their game-copy junction, 26 their build/ -> every job died in 0 min on copyfile. Heal both before the first job.
   if (wt) {
@@ -2043,6 +2043,13 @@ export function preflightProblems(jobs: Job[], o: { root: string; mainRoot: stri
     const pins: [string, unknown][] = PIN_FILE_KEYS.filter(k => !(k === 'asi' && (j.asi === 'tested' || (j.asi === 'none' && (j.ourMods === false || o.vanilla))))).map(k => [k, (j as any)[k]]);   // vanilla queue: asi none is no pin (vanilla-matrix refused since the pin check)
     pins.push(['extraAsi.asi', j.extraAsi?.asi]);
     for (const [k, v] of pins) if (typeof v === 'string' && v && !o.exists(resolve(o.root, v))) out.push(`${j.id}: ${k} missing: ${v}`);
+    // chain141: a Steam build pinned as -ea169 logs SKIP all on EA and nothing runs. The host refusal line names the build.
+    const asi = typeof j.asi === 'string' && j.asi !== 'none' && j.asi !== 'tested' ? resolve(o.root, j.asi) : '';
+    if (asi && o.read && o.edition && o.exists(asi)) {
+      const bin = o.read(asi);
+      if (o.edition === 'ea' && bin.includes('SKIP all: host is not TS3W.exe at 0x400000')) out.push(`${j.id}: Steam asi on EA launch: ${j.asi}`);
+      if (o.edition === 'steam' && bin.includes('SKIP all: host is not EA app ')) out.push(`${j.id}: EA asi on Steam launch: ${j.asi}`);
+    }
     for (const id of o.reproIds(j)) if (!o.knownRepros.has(id)) out.push(`${j.id}: repro ${id} not in tools/harness/repros.json`);
   }
   return out;
@@ -2086,6 +2093,10 @@ if (values['self-check']) {
     assert.deepEqual(bare, ['j: asi missing: game-copy/ts3native.asi.npm671-1129a', 'j: iniBase missing: game-copy/x.ini', 'j: repro nope not in tools/harness/repros.json']);
     assert.match(preflightProblems([mk({})], o('/other', new Set()))[0], /^game-copy missing in /);
     assert.deepEqual(preflightProblems([mk({ asi: 'tested' })], o('/main', new Set(have))), [], 'tested asi is not a path');
+    for (const [edition, line, want] of [['ea', 'SKIP all: host is not TS3W.exe at 0x400000', 'Steam asi on EA launch'], ['ea', 'SKIP all: host is not EA app 1.69.47 (pe', ''], ['steam', 'SKIP all: host is not EA app 1.69.47 (pe', 'EA asi on Steam launch'], ['steam', 'SKIP all: host is not TS3W.exe at 0x400000', ''], [undefined, 'SKIP all: host is not TS3W.exe at 0x400000', '']] as const) {
+      const got = preflightProblems([mk({})], { ...o('/main', new Set(have)), edition, read: () => Buffer.from(`\0${line}\0`) });
+      assert.deepEqual(got.map(l => l.split(': ')[1]), want ? [want] : [], `${edition} + ${line}`);
+    }
     assert.ok(consoleRefusal('session disconnected from console (another user is active); no display for D3D; refused before the game started') && !consoleRefusal('world load: nothing moved') && !consoleRefusal(null), 'console refusal = VOID, no queue stop');
     assert.ok(harnessSetupError("ENOENT: no such file or directory, copyfile 'a' -> 'b'", false) && harnessSetupError('asi missing: x (refused before touching the game)', false) && !harnessSetupError('ENOENT x', true) && !harnessSetupError('world load: nothing moved', false), 'harness setup error = VOID + stop');
     { const uncaught = (code: string) => spawnSync(process.execPath, ['--no-warnings', '--input-type=module', '-e', `import { agentRebuild } from ${JSON.stringify(new URL('../builds.ts', import.meta.url).href)}; ${code}`], { windowsHide: true, encoding: 'utf8' }).stderr;
@@ -3831,7 +3842,7 @@ const rwRun = { rewinds: [] as number[], fresh: [] as number[], refused: 0, fail
 // preflight (docs/283): one line per problem for the whole queue, in the first second, --dry-run too
 const pinsOptional = !!values['dry-run'] && !!values['no-preflight'];   // a checkout without game-copy (CI) can still check the plan
 {
-  const pf = preflightProblems(jobs, { vanilla: VANILLA, root: ROOT, mainRoot: MAIN_ROOT, exists: existsSync, link: (t, l) => symlinkSync(t, l, 'junction'), kind: p => { try { return lstatSync(p).isSymbolicLink() ? 'link' : 'other'; } catch { return 'none'; } }, real: p => realpathSync(p), unlink: p => rmSync(p, { force: true }), mkdir: p => { mkdirSync(p, { recursive: true }); }, log, knownRepros: new Set(REPROS.map(r => r.id)),
+  const pf = preflightProblems(jobs, { edition: LAUNCH === 'ea' || LAUNCH === 'steam' ? LAUNCH : queueJson?.edition, read: p => readFileSync(p), vanilla: VANILLA, root: ROOT, mainRoot: MAIN_ROOT, exists: existsSync, link: (t, l) => symlinkSync(t, l, 'junction'), kind: p => { try { return lstatSync(p).isSymbolicLink() ? 'link' : 'other'; } catch { return 'none'; } }, real: p => realpathSync(p), unlink: p => rmSync(p, { force: true }), mkdir: p => { mkdirSync(p, { recursive: true }); }, log, knownRepros: new Set(REPROS.map(r => r.id)),
     reproIds: j => [j.run.repro, j.run.profile?.repro, ...(j.run.profile?.repros ? reproItems(j.run.profile.repros).map(i => i.id) : [])].filter((x): x is string => !!x) });
   // a timing queue needs the full selftest set on this tree (lane stamps defer TIMING checks, Rodney 2026-12-12); a dry-run only says so
   if (jobs.some(isTimingJob)) { const ts = timingStampProblem(jobs, (() => { try { return treeStamp(ROOT).stamp; } catch { return undefined; } })()); if (ts) (values['dry-run'] ? log(`preflight (real run only): ${ts}`) : pf.push(ts)); }

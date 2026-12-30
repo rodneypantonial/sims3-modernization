@@ -1,0 +1,35 @@
+# Save matrix 2026-12-30
+
+Tool: `tools/harness/save-matrix.ts` (docs/TESTING.md). Times UTC. Save ms = ts3native `save:` total per save.
+
+## 2026-12-30T00:30 UTC NewDowntownWorld, start save null, build 5a2ffd6cfe+dirty
+
+| time | case | result | saves | save ms | failed checks / notes |
+|---|---|---|---|---|---|
+| 00:31:01 | control | PASS | Matrix-NewDowntownWorld-off-1, Matrix-NewDowntownWorld-off-2 | 13340, 13455 | info unstable types: none<br>info known per-save type d84e7fc6: did not differ in this world |
+| 00:31:43 | identical | PASS | Matrix-NewDowntownWorld-off-3, Matrix-NewDowntownWorld-on-1 | 10950, 13692 | info routegate: N/A: no runtime switch, installed on both sides; its gates wait only while an async job runs (none with routeasync 0) |
+| 00:33:02 | per-fix | PASS | Matrix-NewDowntownWorld-pf-off-1, Matrix-NewDowntownWorld-pf-routeasync-1, Matrix-NewDowntownWorld-pf-discourage-1, Matrix-NewDowntownWorld-pf-off-2 | 10685, 11747, 12599, 12562 | info routegate: N/A: no runtime switch, installed on both sides; its gates wait only while an async job runs (none with routeasync 0) |
+| 00:34:01 | overwrite | PASS | Matrix-NewDowntownWorld-ow-2, Matrix-NewDowntownWorld-ow-2, Matrix-NewDowntownWorld-ow-2 | 10779, 12520, 13383 | all checks pass |
+| 00:34:41 | back-to-back | PASS | Matrix-NewDowntownWorld-b2b-1, Matrix-NewDowntownWorld-b2b-2 | 14535, 11860 | info flush waits: +0 (0 means the worker had finished before the second save) |
+| 00:35:05 | unpaused | PASS | Matrix-NewDowntownWorld-run-1 | 12156 | all checks pass |
+| 00:35:39 | build-mode | PASS | Matrix-NewDowntownWorld-build-1 | - | skip save in build mode: game refuses: the game cannot save right now |
+| 00:36:00 | verify-counters | PASS | Matrix-NewDowntownWorld-verify-1 | 14205 | skip compress verify ran: save compress not loaded<br>skip footprint verify ran: verify off: set [FootprintIndex] Verify=1 in ts3native.ini (read at game start only) |
+| 00:36:40 | reload | pending | Matrix-NewDowntownWorld-reload-off-1, Matrix-NewDowntownWorld-reload-on-1 | 13027, 11969 | info routegate: N/A: no runtime switch, installed on both sides; its gates wait only while an async job runs (none with routeasync 0) |
+
+8 cases, 8 passed, 0 failed, pending: reload
+
+## 2026-12-30T00:40 NewDowntownWorld reload check of Matrix-NewDowntownWorld-reload-on-1 (ON), build 5f07032f8d+dirty
+
+| time | case | result | saves | save ms | failed checks / notes |
+|---|---|---|---|---|---|
+| 00:40:20 | reload | pending |  |  | info sims in world: 274 before save, 274 after load (NPCs come and go)<br>info Sims reset at load: household 0, others 0 (known limit, not a FAIL)<br>info lost other Sims: 0 of 96 not in the world after load (NPCs come and go)<br>info ScriptError files (ON): none since the save at 00:36:40 |
+
+0 cases, 0 passed, 0 failed, pending: reload
+
+## 2026-12-30T00:44 NewDowntownWorld reload check of Matrix-NewDowntownWorld-reload-off-1 (OFF), build 5f07032f8d+dirty
+
+| time | case | result | saves | save ms | failed checks / notes |
+|---|---|---|---|---|---|
+| 00:44:39 | reload | PASS |  |  | info sims in world: 274 before save, 274 after load (NPCs come and go)<br>info Sims reset at load: household 0, others 0 (known limit, not a FAIL)<br>info lost other Sims: 0 of 96 not in the world after load (NPCs come and go)<br>info ScriptError files (OFF): none since the save at 00:36:40<br>info ScriptError files per save: ON 0, OFF 0 |
+
+1 cases, 1 passed, 0 failed

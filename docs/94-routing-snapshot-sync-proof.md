@@ -4411,3 +4411,13 @@ Not readers: `doorfast.cpp` 103 and `snap.cpp` `SpDoorFind` / `SpDoorMsg` (door 
 **Mutation check (2026-12-09):** 14 mutants of `snap.cpp` (each reader term dropped x4, `SpKeysClear`, dirty-set reset, world-change epoch, epoch flag, `SpDoorInvalidateAll`, `g_spKeysDirty`, `SpVerRel` of the version, scratch free, the gate itself, the ini default 1 to 0), each built into `selftest.exe` and run with `--snapskip`: 14/14 killed (baseline passes). The ini default was the one survivor until `SpSkipDeadIni` was split out of `ApplySnapImages` and tested with a temp ini (no key = 1, 0 = 0, 1 = 1). Build `native.routesnap-skipcuts-1209` sha 3403fe4d (same version string).
 
 **Queue (correctness, not chained):** `tools/harness/queues/routesnap-skipcuts-correct-1209.json`: SV 10 min ON vs OFF (same seed) + BP 10 min ON on `native.routesnap-skipcuts-1209` with the `clouded-cost-1208o` ini/ts3fixes/ts3agent. Checks: read-back, `built=0 skipped>0` and `spCuts` 0 / no live version (ON), `spCuts` > 0 (OFF), door mirror filled and DoorFast shadow never contradicted in every arm, no audit mismatch, `scriptErrorsMax` 0. Expected gain [inferred, ledger §750]: the sim-thread cut time (~0.13 s per 10 min, 9-40 ms worst cut) and 6.5-13 MB. A verify mode (build and compare in the same run) was not added: the images feed no route search in these sets, so there is nothing a same-run compare could differ on; the ON/OFF counters and the static reader list are the proof.
+
+## §30 P5b/P5c selftest reliability (2026-12-30, tests only, not run in game)
+No product code changed. TestP5b sets up its own state (run-alone crash was test setup). p5fault F5/F6 repeat the job until the lent lock was really held (20 tries, then fail). P5b and P5c job watchdogs report every 5 s with worker step, EIP and CPU time and fail at 60 s. The FreeLock comparison is not judged when the sim and worker threads got under 0.8 of the wall time in cycles (idle PC: 1.02), and it prints so.
+
+**Static review** (diff against this design): the changes sit in p5b-test.h, p5c-test.h and p5fault-test.h; asserts are kept; mutants (watchdog count removed, escalation count removed, phase 2 waits x20) each fail.
+
+**Pre-mortem**
+- A loaded PC skips the FreeLock comparison often, so a FreeLock regression shows only on a free PC (the line "not judged, CPU starved" says when).
+- A hang that ends between 5 s and 60 s passes; it is printed as LATE.
+- The P5c hang (job running, window 1, owner 0, waiters 0) is OPEN for [RouteSnap] with FreeLock, which is opt-in. Unread: P4CloneAcquire with the test provider and the rest of P4RunClone, auMode AskLent, P5c pool hooks.

@@ -14,7 +14,7 @@ import { resolve } from 'node:path';
 
 export const INBOX_CAP = 2048;
 export const INDEX_CAP = 4096; // phase A: MEMORY.md still indexes the files that wait for phase B; lower to 1024 then
-export const REASON = 'Rules do not go to memory. Mechanizable: add a hook row / git hook / audit rule. Judgment: one line in the agent definition or AGENTS.md. Not sure yet: append to inbox.md (cap 2 KB). Memory holds MEMORY.md, handoff-live*.md, auto-handoff* and inbox.md only.';
+export const REASON = 'Rules do not go to memory. Mechanizable: add a hook row / git hook / audit rule. Judgment: one line in the agent definition or AGENTS.md. Not sure yet: append to inbox.md (cap 2 KB). Memory holds MEMORY.md, handoff-live.md, handoff-live-prev.md, auto-handoff.md, auto-handoff/ and inbox.md only. State (what runs, what is next) goes to handoff-live.md, written only at auto-clear or when Rodney asks. Do not retry this write under another file name.';
 
 // the part of the path after .../memory/ for this project's memory folder, else null
 export const memoryRel = (p: string): string | null => {

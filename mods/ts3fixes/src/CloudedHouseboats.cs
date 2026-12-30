@@ -362,10 +362,10 @@ namespace Ts3Fixes
                 if (CloudedIc.Mark(1, Lo(id), Hi(id), (uint)r.St.Count, r.St.Census, r.St.Worth, r.Flags | (sailPort ? CloudedCore.kFlagKeeps : 0u)) > 0)
                 {
                     if (sailPort) HsKeepDock(r.Lot, id, sail);
-                    CloudedIc.MarkExt(Lo(id), Hi(id), r.Ext | CloudedHouseboatsCore.UnitBits(r.Unit));
+                    CloudedIc.MarkExt(Lo(id), Hi(id), CloudedCore.EnsurePack(r.Ext | CloudedHouseboatsCore.UnitBits(r.Unit), r.St.Gate));
                     CiMark(id, r.St.Ids);   // docs/370 sec. 65
                     added++;
-                    sCbMarkClasses[id] = r.St.Classes; sCbMarkLv[id] = r.St.Lv; sCbMarkOut[id] = r.St.Outside; sCbMarkNoScript[id] = r.St.NoScript; sCbMarkIds[id] = r.St.Ids;
+                    sCbMarkClasses[id] = r.St.Classes; sCbMarkLv[id] = r.St.Lv; sCbMarkOut[id] = r.St.Outside; sCbMarkNoScript[id] = r.St.NoScript; sCbMarkGate[id] = r.St.Gate; sCbMarkIds[id] = r.St.Ids;
                     FpMark(r.Lot, id, markSp);   // docs/370 §145.7: unit rows get the identity basis too (kCloudedBornIdentity; nothing when off)
                     // docs/394 §14: native captures the docked hull's model key and pose for [Clouded] HouseboatVisual (off: -1, nothing kept)
                     ulong hullId;

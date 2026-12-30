@@ -516437,5 +516437,4221 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "recloud-stereo-smoke-ip",
+    "bug": "a community stereo that was on lost its state or its sound over a re-cloud with no alarm due (docs/405 §33)",
+    "fix": "CbReplayEpB replays EA's on and off alarms only when they came due while the lot was out (docs/405 §33)",
+    "save": "menu",
+    "note": "Smoke: the born game of recloud-stereo-kept-ip up to the stereo: the switch reads back True, a community stereo is turned on and reads on=1 ref=1 playing=1.",
+    "expect": "on=1 ref=1 playing=1 before any page-out",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Sims3.Gameplay.Objects.Electronics.StereoCommunity.kCommunityStereoTimeOfDayStop"
+        },
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Sims3.Gameplay.Objects.Electronics.StereoCommunity.kCommunityStereoTimeOfDayStop"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 24
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10
+        },
+        "note": "precondition: stereo off hour 24, else the 1:00 clock below proves nothing"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 1
+        },
+        "waitS": 2,
+        "note": "1:00: EA 1.69 tunes community stereos 9 to 24, so StereoReproHours holds only from 0:00 to 5:00"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedStereoState"
+        },
+        "note": "switch read-back",
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Ts3Fixes.Instantiator.kCloudedStereoState"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-stereo:on"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-stereo:state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: stereo state lot=0x[0-9A-F]{16} id=[0-9A-F]{16} out=0 found=1 on=1 ref=1 playing=1 hours=[0-9.]+-[0-9.]+ now=[0-9.]+$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "hollow": "no community stereo was on and playing before the page-out"
+        },
+        "note": "FORCED (test op, labelled): a community stereo off by its own hours is turned on (no household, not the active lot, a lot the re-cloud accepts)"
+      }
+    ],
+    "regexCases": {
+      "^recloud: stereo state lot=0x[0-9A-F]{16} id=[0-9A-F]{16} out=0 found=1 on=1 ref=1 playing=1 hours=[0-9.]+-[0-9.]+ now=[0-9.]+$": {
+        "match": [
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=0 found=1 on=1 ref=1 playing=1 hours=8.0-17.0 now=22.3"
+        ],
+        "noMatch": [
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=0 found=1 on=1 ref=1 playing=0 hours=8.0-17.0 now=22.3",
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=0 found=1 on=0 ref=0 playing=0 hours=8.0-17.0 now=22.3",
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=1 found=0 on=0 ref=0 playing=0 hours=- now=22.3",
+          "recloud: stereo state none"
+        ]
+      }
+    }
+  },
+  {
+    "id": "recloud-stereo-kept-ip",
+    "bug": "a community stereo that was on lost its state or its sound over a re-cloud with no alarm due (docs/405 §33)",
+    "fix": "CbReplayEpB replays EA's on and off alarms only when they came due while the lot was out (docs/405 §33)",
+    "save": "menu",
+    "note": "Isla Paradiso born game (steps of clouded-spawngate-sv; SV has no community stereo), 1:00: a community stereo is turned on, its lot goes out and comes back. The stereo picked is off by its own hours for the next 4 h. HOLLOW when it was not on and playing before the page-out, or the lot never went out.",
+    "expect": "after the page-in on=1 ref=1 playing=1",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60,
+          "sameMaxS": 60
+        },
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Sims3.Gameplay.Objects.Electronics.StereoCommunity.kCommunityStereoTimeOfDayStop"
+        },
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Sims3.Gameplay.Objects.Electronics.StereoCommunity.kCommunityStereoTimeOfDayStop"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 24
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10
+        },
+        "note": "precondition: stereo off hour 24, else the 1:00 clock below proves nothing"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60,
+          "sameMaxS": 60
+        },
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 1
+        },
+        "waitS": 2,
+        "note": "1:00: EA 1.69 tunes community stereos 9 to 24, so StereoReproHours holds only from 0:00 to 5:00"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedStereoState"
+        },
+        "note": "switch read-back",
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Ts3Fixes.Instantiator.kCloudedStereoState"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-stereo:on"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-stereo:state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: stereo state lot=0x[0-9A-F]{16} id=[0-9A-F]{16} out=0 found=1 on=1 ref=1 playing=1 hours=[0-9.]+-[0-9.]+ now=[0-9.]+$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "hollow": "no community stereo was on and playing before the page-out"
+        },
+        "note": "FORCED (test op, labelled): a community stereo off by its own hours is turned on (no household, not the active lot, a lot the re-cloud accepts)"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud-stereo:out",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ",
+          "maxS": 120
+        },
+        "note": "the stereo lot goes out; the op refuses (hollow) when the stereo is not on and playing at that moment"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-stereo:state"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-stereo:state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: stereo state lot=0x[0-9A-F]{16} id=[0-9A-F]{16} out=1 found=[01] on=[01] ref=[01] playing=[01] hours="
+            }
+          ],
+          "everyS": 2,
+          "maxS": 5,
+          "hollow": "the stereo lot never went out"
+        },
+        "note": "the lot is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [1-9][0-9]* started [1-9][0-9]* ",
+        "note": "page the lot back in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-stereo:state"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-stereo:state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: stereo state lot=0x[0-9A-F]{16} id=[0-9A-F]{16} out=0 found=1 on=1 ref=1 playing=1 hours=[0-9.]+-[0-9.]+ now=[0-9.]+$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        },
+        "note": "still on, and the sound runs (a refused start leaves the ref set but playing=0)"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 12 marks 88"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 0"
+        ]
+      },
+      "^recloud: stereo state lot=0x[0-9A-F]{16} id=[0-9A-F]{16} out=0 found=1 on=1 ref=1 playing=1 hours=[0-9.]+-[0-9.]+ now=[0-9.]+$": {
+        "match": [
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=0 found=1 on=1 ref=1 playing=1 hours=8.0-17.0 now=22.3"
+        ],
+        "noMatch": [
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=0 found=1 on=1 ref=1 playing=0 hours=8.0-17.0 now=22.3",
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=0 found=1 on=0 ref=0 playing=0 hours=8.0-17.0 now=22.3",
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=1 found=0 on=0 ref=0 playing=0 hours=- now=22.3",
+          "recloud: stereo state none"
+        ]
+      },
+      "^recloud: stereo state lot=0x[0-9A-F]{16} id=[0-9A-F]{16} out=1 found=[01] on=[01] ref=[01] playing=[01] hours=": {
+        "match": [
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=1 found=0 on=0 ref=0 playing=0 hours=- now=22.3"
+        ],
+        "noMatch": [
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=0 found=1 on=1 ref=1 playing=1 hours=8.0-17.0 now=22.3",
+          "recloud: stereo state none"
+        ]
+      },
+      "^recloud: in asked [1-9][0-9]* started [1-9][0-9]* ": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: in asked 1 started 0 pending 0 deferred 0",
+          "recloud: in asked 0 started 0 pending 0 deferred 0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "recloud-stereo-kept-off-ip",
+    "bug": "a community stereo that was on lost its state or its sound over a re-cloud with no alarm due (docs/405 §33)",
+    "fix": "CbReplayEpB replays EA's on and off alarms only when they came due while the lot was out (docs/405 §33)",
+    "save": "menu",
+    "note": "CONTROL (test only, kCloudedStereoState=False set in memory): the same run as recloud-stereo-kept-ip; without the fix the replay switches the stereo off by its hours.",
+    "expect": "after the page-in on=0 playing=0 (the fault)",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60,
+          "sameMaxS": 60
+        },
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Sims3.Gameplay.Objects.Electronics.StereoCommunity.kCommunityStereoTimeOfDayStop"
+        },
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Sims3.Gameplay.Objects.Electronics.StereoCommunity.kCommunityStereoTimeOfDayStop"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 24
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10
+        },
+        "note": "precondition: stereo off hour 24, else the 1:00 clock below proves nothing"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60,
+          "sameMaxS": 60
+        },
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 1
+        },
+        "waitS": 2,
+        "note": "1:00: EA 1.69 tunes community stereos 9 to 24, so StereoReproHours holds only from 0:00 to 5:00"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedStereoState",
+          "value": false
+        },
+        "waitS": 1,
+        "note": "control arm: fix off, this game session only"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedStereoState"
+        },
+        "note": "switch read-back",
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Ts3Fixes.Instantiator.kCloudedStereoState"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-stereo:on"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-stereo:state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: stereo state lot=0x[0-9A-F]{16} id=[0-9A-F]{16} out=0 found=1 on=1 ref=1 playing=1 hours=[0-9.]+-[0-9.]+ now=[0-9.]+$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "hollow": "no community stereo was on and playing before the page-out"
+        },
+        "note": "FORCED (test op, labelled): a community stereo off by its own hours is turned on (no household, not the active lot, a lot the re-cloud accepts)"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud-stereo:out",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ",
+          "maxS": 120
+        },
+        "note": "the stereo lot goes out; the op refuses (hollow) when the stereo is not on and playing at that moment"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-stereo:state"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-stereo:state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: stereo state lot=0x[0-9A-F]{16} id=[0-9A-F]{16} out=1 found=[01] on=[01] ref=[01] playing=[01] hours="
+            }
+          ],
+          "everyS": 2,
+          "maxS": 5,
+          "hollow": "the stereo lot never went out"
+        },
+        "note": "the lot is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [1-9][0-9]* started [1-9][0-9]* ",
+        "note": "page the lot back in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-stereo:state"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-stereo:state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: stereo state lot=0x[0-9A-F]{16} id=[0-9A-F]{16} out=0 found=1 on=0 ref=[01] playing=0 hours=[0-9.]+-[0-9.]+ now=[0-9.]+$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        },
+        "note": "control: the stereo that was on is off and silent"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 12 marks 88"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 0"
+        ]
+      },
+      "^recloud: stereo state lot=0x[0-9A-F]{16} id=[0-9A-F]{16} out=1 found=[01] on=[01] ref=[01] playing=[01] hours=": {
+        "match": [
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=1 found=0 on=0 ref=0 playing=0 hours=- now=22.3"
+        ],
+        "noMatch": [
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=0 found=1 on=1 ref=1 playing=1 hours=8.0-17.0 now=22.3",
+          "recloud: stereo state none"
+        ]
+      },
+      "^recloud: in asked [1-9][0-9]* started [1-9][0-9]* ": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: in asked 1 started 0 pending 0 deferred 0",
+          "recloud: in asked 0 started 0 pending 0 deferred 0"
+        ]
+      },
+      "^recloud: stereo state lot=0x[0-9A-F]{16} id=[0-9A-F]{16} out=0 found=1 on=0 ref=[01] playing=0 hours=[0-9.]+-[0-9.]+ now=[0-9.]+$": {
+        "match": [
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=0 found=1 on=0 ref=0 playing=0 hours=8.0-17.0 now=22.3"
+        ],
+        "noMatch": [
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=0 found=1 on=1 ref=1 playing=1 hours=8.0-17.0 now=22.3"
+        ]
+      }
+    }
+  },
+  {
+    "id": "recloud-stereo-due-ip",
+    "bug": "a stereo whose off alarm came due while its lot was out must be off after the page-in (docs/405 §33)",
+    "fix": "CbReplayEpB replays EA's on and off alarms only when they came due while the lot was out (docs/405 §33)",
+    "save": "menu",
+    "note": "Isla Paradiso born game (steps of clouded-spawngate-sv; SV has no community stereo), 1:00: a community stereo is turned on, its lot goes out, counts as out 20 h longer (recloud-age) and comes back. The stereo picked is off by its own hours for the next 4 h. HOLLOW when it was not on and playing before the page-out, or the lot never went out.",
+    "expect": "after the page-in on=0 ref=0 playing=0 and one recloud stereo-off line for that stereo",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60,
+          "sameMaxS": 60
+        },
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Sims3.Gameplay.Objects.Electronics.StereoCommunity.kCommunityStereoTimeOfDayStop"
+        },
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Sims3.Gameplay.Objects.Electronics.StereoCommunity.kCommunityStereoTimeOfDayStop"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 24
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10
+        },
+        "note": "precondition: stereo off hour 24, else the 1:00 clock below proves nothing"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60,
+          "sameMaxS": 60
+        },
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 1
+        },
+        "waitS": 2,
+        "note": "1:00: EA 1.69 tunes community stereos 9 to 24, so StereoReproHours holds only from 0:00 to 5:00"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedStereoState"
+        },
+        "note": "switch read-back",
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Ts3Fixes.Instantiator.kCloudedStereoState"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-stereo:on"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-stereo:state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: stereo state lot=0x[0-9A-F]{16} id=[0-9A-F]{16} out=0 found=1 on=1 ref=1 playing=1 hours=[0-9.]+-[0-9.]+ now=[0-9.]+$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "hollow": "no community stereo was on and playing before the page-out"
+        },
+        "note": "FORCED (test op, labelled): a community stereo off by its own hours is turned on (no household, not the active lot, a lot the re-cloud accepts)"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud-stereo:out",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ",
+          "maxS": 120
+        },
+        "note": "the stereo lot goes out; the op refuses (hollow) when the stereo is not on and playing at that moment"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-stereo:state"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-stereo:state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: stereo state lot=0x[0-9A-F]{16} id=[0-9A-F]{16} out=1 found=[01] on=[01] ref=[01] playing=[01] hours="
+            }
+          ],
+          "everyS": 2,
+          "maxS": 5,
+          "hollow": "the stereo lot never went out"
+        },
+        "note": "the lot is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-age:20"
+          ]
+        },
+        "mustMatch": "^recloud: aged [1-9][0-9]* lots by 20h out [1-9][0-9]* household 0 unset 0$",
+        "preNeed": "targetLotClouded",
+        "note": "forced (docs/TESTING.md: force, never wait): the lot counts as out 20 h longer, so its 17:00 off alarm came due while it was out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [1-9][0-9]* started [1-9][0-9]* ",
+        "note": "page the lot back in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-stereo:state"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-stereo:state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: stereo state lot=0x[0-9A-F]{16} id=[0-9A-F]{16} out=0 found=1 on=0 ref=0 playing=0 hours=[0-9.]+-[0-9.]+ now=[0-9.]+$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        },
+        "note": "EA's off alarm is replayed: off, sound handle gone"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud: stereo on lot=(0x[0-9A-F]{16}) id=([0-9A-F]{16}) turned-on=1[^]*recloud stereo-off lot=\\1 id=\\2 "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "recloud: stereo on lot=(0x[0-9A-F]{16}) id=([0-9A-F]{16}) turned-on=1[^]*recloud stereo-off lot=\\1 id=\\2 "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: ts3fixes: recloud stereo-off lot=0x"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20
+        },
+        "note": "the replay names the same stereo it switched off"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 12 marks 88"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 0"
+        ]
+      },
+      "^recloud: stereo state lot=0x[0-9A-F]{16} id=[0-9A-F]{16} out=0 found=1 on=1 ref=1 playing=1 hours=[0-9.]+-[0-9.]+ now=[0-9.]+$": {
+        "match": [
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=0 found=1 on=1 ref=1 playing=1 hours=8.0-17.0 now=22.3"
+        ],
+        "noMatch": [
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=0 found=1 on=1 ref=1 playing=0 hours=8.0-17.0 now=22.3",
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=0 found=1 on=0 ref=0 playing=0 hours=8.0-17.0 now=22.3",
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=1 found=0 on=0 ref=0 playing=0 hours=- now=22.3",
+          "recloud: stereo state none"
+        ]
+      },
+      "^recloud: stereo state lot=0x[0-9A-F]{16} id=[0-9A-F]{16} out=1 found=[01] on=[01] ref=[01] playing=[01] hours=": {
+        "match": [
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=1 found=0 on=0 ref=0 playing=0 hours=- now=22.3"
+        ],
+        "noMatch": [
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=0 found=1 on=1 ref=1 playing=1 hours=8.0-17.0 now=22.3",
+          "recloud: stereo state none"
+        ]
+      },
+      "^recloud: in asked [1-9][0-9]* started [1-9][0-9]* ": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: in asked 1 started 0 pending 0 deferred 0",
+          "recloud: in asked 0 started 0 pending 0 deferred 0"
+        ]
+      },
+      "^recloud: aged [1-9][0-9]* lots by 20h out [1-9][0-9]* household 0 unset 0$": {
+        "match": [
+          "recloud: aged 1 lots by 20h out 1 household 0 unset 0"
+        ],
+        "noMatch": [
+          "recloud: aged 0 lots by 20h out 0 household 0 unset 0",
+          "recloud: aged 1 lots by 24h out 1 household 0 unset 0"
+        ]
+      },
+      "^recloud: stereo state lot=0x[0-9A-F]{16} id=[0-9A-F]{16} out=0 found=1 on=0 ref=0 playing=0 hours=[0-9.]+-[0-9.]+ now=[0-9.]+$": {
+        "match": [
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=0 found=1 on=0 ref=0 playing=0 hours=8.0-17.0 now=22.3"
+        ],
+        "noMatch": [
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=0 found=1 on=1 ref=1 playing=1 hours=8.0-17.0 now=22.3",
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=0 found=1 on=1 ref=1 playing=0 hours=8.0-17.0 now=22.3",
+          "recloud: stereo state lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 out=1 found=0 on=0 ref=0 playing=0 hours=- now=22.3"
+        ]
+      },
+      "recloud: stereo on lot=(0x[0-9A-F]{16}) id=([0-9A-F]{16}) turned-on=1[^]*recloud stereo-off lot=\\1 id=\\2 ": {
+        "match": [
+          "ts3fixes: recloud: stereo on lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 turned-on=1\nts3fixes: recloud stereo-off lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 on=8.0 off=17.0 out-hour=2.30 dt=20.0h"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud: stereo on lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 turned-on=1\nts3fixes: recloud stereo-off lot=0x0908001F397A8970 id=1A2B3C4D5E6F7082 on=8.0 off=17.0 out-hour=2.30 dt=20.0h"
+        ]
+      },
+      "^log_match: ts3fixes: recloud stereo-off lot=0x": {
+        "match": [
+          "log_match: ts3fixes: recloud stereo-off lot=0x0908001F397A8970 id=1A2B3C4D5E6F7081 on=8.0 off=17.0 out-hour=2.30 dt=20.0h"
+        ],
+        "noMatch": [
+          "log_match: no match"
+        ]
+      }
+    }
+  },
+  {
+    "id": "born-lists-restart-smoke",
+    "bug": "born rows lose the script-less count of a lot across a game restart (docs/handoff/born-lists-restart-1230.md)",
+    "fix": "none (smoke)",
+    "save": "menu",
+    "note": "Smoke: boot, new game Isla Paradiso, Play, and the two read-backs the later jobs use answer.",
+    "expect": "born status and CslDeferred answer",
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 12 marks 88"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 0"
+        ]
+      },
+      "^([Tt]rue|[Ff]alse)$": {
+        "match": [
+          "True",
+          "False"
+        ],
+        "noMatch": [
+          "1"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CslDeferred",
+          "args": [
+            "644859536745118704"
+          ]
+        },
+        "mustMatch": "^([Tt]rue|[Ff]alse)$"
+      }
+    ]
+  },
+  {
+    "id": "born-lists-restart-save-fix",
+    "bug": "born rows lose the script-less count of a lot across a game restart (docs/handoff/born-lists-restart-1230.md)",
+    "fix": "count kept in bits 23-30 of the row ext word",
+    "save": "menu",
+    "note": "Job 1 of 2 (the game process ends with the job): new game 1 marks the lots, new game 2 is born, saved at once while lots are still out. Isla Paradiso.",
+    "expect": "born marks above 0 and a save written with born rows",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Sims3.Gameplay.Objects.Electronics.StereoCommunity.kCommunityStereoTimeOfDayStop"
+        },
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Sims3.Gameplay.Objects.Electronics.StereoCommunity.kCommunityStereoTimeOfDayStop"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 24
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10
+        },
+        "note": "precondition: stereo off hour 24, else the 1:00 clock below proves nothing"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "no fill before the save: lots stay out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [1-9][0-9]* marks [1-9]",
+        "note": "lots still out at the save"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "BornListsFix1230"
+        },
+        "waitS": 60,
+        "note": "new save name; born rows go to the manifest sidecar"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 12 marks 88"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 0"
+        ]
+      },
+      "cloudedborn: status left [1-9][0-9]* marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 12 marks 88"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 88",
+          "cloudedborn: status left 12 marks 0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "born-lists-restart-load-fix",
+    "bug": "born rows lose the script-less count of a lot across a game restart (docs/handoff/born-lists-restart-1230.md)",
+    "fix": "count read from the row at page-in",
+    "save": "menu",
+    "note": "Job 2 of 2, fix arm. The list read-back holds only what a row gave (CbEnsureFromRow), so it proves the count came from the row.",
+    "expect": "count for the lot read from its row, no ensure hold, the lot clouds again with objects",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "BornListsFix1230.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "second game process: the save from job 1"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "page-in runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x08F3005501B73BF0"
+          ]
+        },
+        "waitS": 2,
+        "mustMatch": "^recloud: in asked 1 ",
+        "note": "page in the marked lot with script-less objects (started 0 = the fill already did)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCbEnsureList.ContainsKey",
+          "args": [
+            "644859536745118704"
+          ]
+        },
+        "mustMatch": "^[Tt]rue$",
+        "note": "read-back: the count of 0x08F3005501B73BF0 came from its row"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCbEnsureList.get_Item",
+          "args": [
+            "644859536745118704"
+          ]
+        },
+        "mustMatch": "^[1-9][0-9]*$",
+        "note": "read-back: the count itself (noscript=27 in the stereo-due run)"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x08F3005501B73BF0",
+          "accept": "^recloud: recloud out lot=0x08F3005501B73BF0 objects=[1-9][0-9]* ",
+          "maxS": 600
+        },
+        "note": "the lot clouds again"
+      }
+    ],
+    "regexCases": {
+      "^recloud: in asked 1 ": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0",
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id",
+          "recloud: in asked 12 started 1 pending 1 deferred 0"
+        ]
+      },
+      "^[Tt]rue$": {
+        "match": [
+          "True",
+          "true"
+        ],
+        "noMatch": [
+          "False"
+        ]
+      },
+      "^[1-9][0-9]*$": {
+        "match": [
+          "27",
+          "1"
+        ],
+        "noMatch": [
+          "0",
+          "-1"
+        ]
+      },
+      "^recloud: recloud out lot=0x08F3005501B73BF0 objects=[1-9][0-9]* ": {
+        "match": [
+          "recloud: recloud out lot=0x08F3005501B73BF0 objects=412 ms=3"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x08F3005501B73BF0 objects=0 ms=3",
+          "recloud: recloud out lot=0x0908001F397A8970 objects=412 ms=3"
+        ]
+      }
+    }
+  },
+  {
+    "id": "born-lists-restart-save-ctl",
+    "bug": "born rows lose the script-less count of a lot across a game restart (docs/handoff/born-lists-restart-1230.md)",
+    "fix": "count kept in bits 23-30 of the row ext word",
+    "save": "menu",
+    "note": "Job 1 of 2 (the game process ends with the job): new game 1 marks the lots, new game 2 is born, saved at once while lots are still out. Isla Paradiso.",
+    "expect": "born marks above 0 and a save written with born rows",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Sims3.Gameplay.Objects.Electronics.StereoCommunity.kCommunityStereoTimeOfDayStop"
+        },
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Sims3.Gameplay.Objects.Electronics.StereoCommunity.kCommunityStereoTimeOfDayStop"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 24
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10
+        },
+        "note": "precondition: stereo off hour 24, else the 1:00 clock below proves nothing"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "no fill before the save: lots stay out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [1-9][0-9]* marks [1-9]",
+        "note": "lots still out at the save"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "BornListsCtl1230"
+        },
+        "waitS": 60,
+        "note": "new save name; born rows go to the manifest sidecar"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 12 marks 88"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 0"
+        ]
+      },
+      "cloudedborn: status left [1-9][0-9]* marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 12 marks 88"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 88",
+          "cloudedborn: status left 12 marks 0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "born-lists-restart-load-ctl",
+    "bug": "born rows lose the script-less count of a lot across a game restart (docs/handoff/born-lists-restart-1230.md)",
+    "fix": "none (control)",
+    "save": "menu",
+    "note": "Job 2 of 2, control (package without the fix). A FAIL with no match here means NOT REPRODUCED, never a pass of the claim.",
+    "expect": "the lot is held: ensure-held via=none",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "BornListsCtl1230.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "second game process: the save from job 1"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "page-in runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x08F3005501B73BF0"
+          ]
+        },
+        "waitS": 2,
+        "mustMatch": "^recloud: in asked 1 ",
+        "note": "page in the marked lot with script-less objects (started 0 = the fill already did)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedborn: ensure-held lot=0x08F3005501B73BF0 .*via=none"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: ensure-held lot=0x08F3005501B73BF0 .*via=none"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: .*ensure-held"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "sameMaxS": 300
+        },
+        "note": "not reproduced if this never shows"
+      }
+    ],
+    "regexCases": {
+      "^recloud: in asked 1 ": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0",
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id",
+          "recloud: in asked 12 started 1 pending 1 deferred 0"
+        ]
+      },
+      "cloudedborn: ensure-held lot=0x08F3005501B73BF0 .*via=none": {
+        "match": [
+          "ts3fixes: cloudedborn: ensure-held lot=0x08F3005501B73BF0 at=recloud-in state=unbound noscript=27 base=-1 via=none"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: ensure-held lot=0x08F3005501B73BF0 at=recloud-in state=unbound noscript=27 base=20 via=list"
+        ]
+      },
+      "^log_match: .*ensure-held": {
+        "match": [
+          "log_match: ts3fixes: cloudedborn: ensure-held lot=0x08F3005501B73BF0"
+        ],
+        "noMatch": [
+          "log_match: no match"
+        ]
+      }
+    }
+  },
+  {
+    "id": "born-lists-restart-defsave-fix",
+    "bug": "born rows lose the script-less count of a lot across a game restart (docs/handoff/born-lists-restart-1230.md)",
+    "fix": "count kept in the deferred row of a save load",
+    "save": "menu",
+    "note": "Deferred path, job 1 of 2 (fix): load the born save (every lot loaded), move the camera 250 m from every lot, save; the save stages the far lot as a save-load deferred row.",
+    "expect": "a new save whose defer list holds the lot",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "BornListsFix1230.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "new game process: load BornListsFix1230.sims3"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "no re-cloud and no visitor before the save: a lot re-clouded this session loads whole, a lot with a Sim on it is not listed"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "world": true
+        },
+        "waitS": 5,
+        "note": "a lot near the camera is never listed (ring 250 m); Paradise Pub is at the start camera"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "BornListsDefFix1230r2"
+        },
+        "waitS": 60,
+        "note": "new save name; the deferred rows are staged by this save"
+      }
+    ]
+  },
+  {
+    "id": "born-lists-restart-defload-fix",
+    "bug": "born rows lose the script-less count of a lot across a game restart (docs/handoff/born-lists-restart-1230.md)",
+    "fix": "count kept in the deferred row of a save load",
+    "save": "menu",
+    "note": "Deferred path, job 2 of 2 (fix): a new process loads the save, the lot is deferred, page it in.",
+    "expect": "count read from the deferred row, no ensure hold, the lot clouds again",
+    "regexCases": {
+      "^recloud: in asked 1 ": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0",
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id",
+          "recloud: in asked 12 started 1 pending 1 deferred 0"
+        ]
+      },
+      "^[Tt]rue$": {
+        "match": [
+          "True",
+          "true"
+        ],
+        "noMatch": [
+          "False"
+        ]
+      },
+      "^[1-9][0-9]*$": {
+        "match": [
+          "27",
+          "1"
+        ],
+        "noMatch": [
+          "0",
+          "-1"
+        ]
+      },
+      "^recloud: recloud out lot=0x08F3005501B73BF0 objects=[1-9][0-9]* ": {
+        "match": [
+          "recloud: recloud out lot=0x08F3005501B73BF0 objects=412 ms=3"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x08F3005501B73BF0 objects=0 ms=3",
+          "recloud: recloud out lot=0x0908001F397A8970 objects=412 ms=3"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "BornListsDefFix1230r2.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "new game process: load BornListsDefFix1230r2.sims3"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CslDeferred",
+          "args": [
+            "644859536745118704"
+          ]
+        },
+        "note": "the lot is save-load deferred, else the job proves nothing",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CslDeferred",
+            "args": [
+              "644859536745118704"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^[Tt]rue$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "hollow": "lot 0x08F3005501B73BF0 is not save-load deferred after the load"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "page-in runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x08F3005501B73BF0"
+          ]
+        },
+        "waitS": 2,
+        "mustMatch": "^recloud: in asked 1 ",
+        "note": "page in the marked lot with script-less objects (started 0 = the fill already did)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCbEnsureList.ContainsKey",
+          "args": [
+            "644859536745118704"
+          ]
+        },
+        "mustMatch": "^[Tt]rue$",
+        "note": "read-back: the count of 0x08F3005501B73BF0 came from its row"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCbEnsureList.get_Item",
+          "args": [
+            "644859536745118704"
+          ]
+        },
+        "note": "read-back: the count itself (noscript=27 in the stereo-due run)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.sCbEnsureList.get_Item",
+            "args": [
+              "644859536745118704"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^[1-9][0-9]*$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20,
+          "hollow": "no script-less object counted on lot 0x08F3005501B73BF0"
+        }
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x08F3005501B73BF0",
+          "accept": "^recloud: recloud out lot=0x08F3005501B73BF0 objects=[1-9][0-9]* ",
+          "maxS": 600
+        },
+        "note": "the lot clouds again"
+      }
+    ]
+  },
+  {
+    "id": "born-lists-restart-defsave-ctl",
+    "bug": "born rows lose the script-less count of a lot across a game restart (docs/handoff/born-lists-restart-1230.md)",
+    "fix": "none (control)",
+    "save": "menu",
+    "note": "Deferred path, job 1 of 2 (ctl): load the born save (every lot loaded), move the camera 250 m from every lot, save; the save stages the far lot as a save-load deferred row.",
+    "expect": "a new save whose defer list holds the lot",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "BornListsCtl1230.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "new game process: load BornListsCtl1230.sims3"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "no re-cloud and no visitor before the save: a lot re-clouded this session loads whole, a lot with a Sim on it is not listed"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "world": true
+        },
+        "waitS": 5,
+        "note": "a lot near the camera is never listed (ring 250 m); Paradise Pub is at the start camera"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "BornListsDefCtl1230r2"
+        },
+        "waitS": 60,
+        "note": "new save name; the deferred rows are staged by this save"
+      }
+    ]
+  },
+  {
+    "id": "born-lists-restart-defload-ctl",
+    "bug": "born rows lose the script-less count of a lot across a game restart (docs/handoff/born-lists-restart-1230.md)",
+    "fix": "none (control)",
+    "save": "menu",
+    "note": "Deferred path, job 2 of 2 (ctl): a new process loads the save, the lot is deferred, page it in.",
+    "expect": "the lot is held: ensure-held via=none",
+    "regexCases": {
+      "^recloud: in asked 1 ": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0",
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id",
+          "recloud: in asked 12 started 1 pending 1 deferred 0"
+        ]
+      },
+      "^[Tt]rue$": {
+        "match": [
+          "True",
+          "true"
+        ],
+        "noMatch": [
+          "False"
+        ]
+      },
+      "cloudedborn: ensure-held lot=0x08F3005501B73BF0 .*via=none": {
+        "match": [
+          "ts3fixes: cloudedborn: ensure-held lot=0x08F3005501B73BF0 at=recloud-in state=unbound noscript=27 base=-1 via=none"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: ensure-held lot=0x08F3005501B73BF0 at=recloud-in state=unbound noscript=27 base=20 via=list"
+        ]
+      },
+      "^log_match: .*ensure-held": {
+        "match": [
+          "log_match: ts3fixes: cloudedborn: ensure-held lot=0x08F3005501B73BF0"
+        ],
+        "noMatch": [
+          "log_match: no match"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "BornListsDefCtl1230r2.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "new game process: load BornListsDefCtl1230r2.sims3"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CslDeferred",
+          "args": [
+            "644859536745118704"
+          ]
+        },
+        "note": "the lot is save-load deferred, else the job proves nothing",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CslDeferred",
+            "args": [
+              "644859536745118704"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^[Tt]rue$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "hollow": "lot 0x08F3005501B73BF0 is not save-load deferred after the load"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "page-in runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x08F3005501B73BF0"
+          ]
+        },
+        "waitS": 2,
+        "mustMatch": "^recloud: in asked 1 ",
+        "note": "page in the marked lot with script-less objects (started 0 = the fill already did)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedborn: ensure-held lot=0x08F3005501B73BF0 .*via=none"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: ensure-held lot=0x08F3005501B73BF0 .*via=none"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: .*ensure-held"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "sameMaxS": 300,
+          "hollow": "no ensure hold on lot 0x08F3005501B73BF0 (NOT REPRODUCED, or no script-less object there)"
+        },
+        "note": "not reproduced if this never shows"
+      }
+    ]
+  },
+  {
+    "id": "recloud-commit-sizes-smoke-sv",
+    "bug": "docs/12391: the take-out catalogue walk and commit stall one frame",
+    "fix": "cloudedrecloudstampdecide (default off)",
+    "save": "menu",
+    "note": "new game on Sunset Valley, re-cloud the small vacant home twice. No save written.",
+    "expect": "one recloud-commit line per page-out",
+    "regexCases": {
+      "cloudedborn: ep-venue recloud queued=[1-9]": {
+        "match": [
+          "cloudedborn: ep-venue recloud queued=1 lots=0x7D6F001A00D62480"
+        ],
+        "noMatch": [
+          "cloudedborn: ep-venue recloud queued=0"
+        ]
+      },
+      "^recloud: recloud out lot=0x6C11001BA64BDBA0 ": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001BA64BDBA0 objects=55 census=0x1 same=1"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001BA64BDBA0: near a household Sim",
+          "recloud: running recloud:0x6C11001BA64BDBA0"
+        ]
+      },
+      "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001BA64BDBA0 )": {
+        "match": [
+          "recloud: recloud refused lot=0x6C11001BA64BDBA0: a Sim routes to the lot",
+          "recloud: REFUSED busy with recloud:0x1"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x6C11001BA64BDBA0 objects=55",
+          "recloud: running recloud:0x6C11001BA64BDBA0"
+        ]
+      },
+      "born-second-pass feed done": {
+        "match": [
+          "ts3fixes: cloudedborn: born-second-pass feed done"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: born-second-pass feed sims=3"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 264
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: ep-venue recloud queued=[1-9]"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no EP venue target kept and queued (born skip list left from an earlier job, or no marked venue)"
+        },
+        "note": "fail early: without a queued venue nothing is taken or re-clouded"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 20,
+        "note": "as picker_play left the game: the moment lines say whether live mode starts paused"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false
+        },
+        "note": "the in-play trigger does not use the slot, so 9580 can only rise for the ep-venue queue"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "born-second-pass feed done"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 900,
+          "hollow": "the born second pass never finished feeding the re-cloud slot"
+        },
+        "note": "EA's own takes end and the second pass frees the one re-cloud slot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001BA64BDBA0"
+          ]
+        },
+        "waitS": 45,
+        "note": "page in"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001BA64BDBA0 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001BA64BDBA0 )",
+            "maxS": 120,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001BA64BDBA0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 180,
+          "sameMaxS": 60,
+          "hollow": "lot 0x6C11001BA64BDBA0 did not page out (refused or still busy): see the last recloud-poll answer"
+        },
+        "note": "page-out 1: must report the lot out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001BA64BDBA0"
+          ]
+        },
+        "waitS": 45,
+        "note": "page in"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001BA64BDBA0 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001BA64BDBA0 )",
+            "maxS": 120,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001BA64BDBA0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 180,
+          "sameMaxS": 60,
+          "hollow": "lot 0x6C11001BA64BDBA0 did not page out (refused or still busy): see the last recloud-poll answer"
+        },
+        "note": "page-out 2: must report the lot out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001BA64BDBA0"
+          ]
+        },
+        "waitS": 45,
+        "note": "leave loaded"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      }
+    ]
+  },
+  {
+    "id": "recloud-commit-sizes-sv",
+    "bug": "docs/12391: the take-out catalogue walk and commit stall one frame",
+    "fix": "cloudedrecloudstampdecide (default off)",
+    "save": "menu",
+    "note": "new game on Sunset Valley, re-cloud three vacant homes (about 55, 104 and 278 objects) twice each. No save written.",
+    "expect": "one recloud-commit line per page-out",
+    "regexCases": {
+      "cloudedborn: ep-venue recloud queued=[1-9]": {
+        "match": [
+          "cloudedborn: ep-venue recloud queued=1 lots=0x7D6F001A00D62480"
+        ],
+        "noMatch": [
+          "cloudedborn: ep-venue recloud queued=0"
+        ]
+      },
+      "^recloud: recloud out lot=0x6C11001BA64BDBA0 ": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001BA64BDBA0 objects=55 census=0x1 same=1"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001BA64BDBA0: near a household Sim",
+          "recloud: running recloud:0x6C11001BA64BDBA0"
+        ]
+      },
+      "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001BA64BDBA0 )": {
+        "match": [
+          "recloud: recloud refused lot=0x6C11001BA64BDBA0: a Sim routes to the lot",
+          "recloud: REFUSED busy with recloud:0x1"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x6C11001BA64BDBA0 objects=55",
+          "recloud: running recloud:0x6C11001BA64BDBA0"
+        ]
+      },
+      "^recloud: recloud out lot=0x6C11001B93EA3970 ": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001B93EA3970 objects=55 census=0x1 same=1"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001B93EA3970: near a household Sim",
+          "recloud: running recloud:0x6C11001B93EA3970"
+        ]
+      },
+      "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001B93EA3970 )": {
+        "match": [
+          "recloud: recloud refused lot=0x6C11001B93EA3970: a Sim routes to the lot",
+          "recloud: REFUSED busy with recloud:0x1"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x6C11001B93EA3970 objects=55",
+          "recloud: running recloud:0x6C11001B93EA3970"
+        ]
+      },
+      "^recloud: recloud out lot=0x6C11001FE4606BD0 ": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001FE4606BD0 objects=55 census=0x1 same=1"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001FE4606BD0: near a household Sim",
+          "recloud: running recloud:0x6C11001FE4606BD0"
+        ]
+      },
+      "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001FE4606BD0 )": {
+        "match": [
+          "recloud: recloud refused lot=0x6C11001FE4606BD0: a Sim routes to the lot",
+          "recloud: REFUSED busy with recloud:0x1"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x6C11001FE4606BD0 objects=55",
+          "recloud: running recloud:0x6C11001FE4606BD0"
+        ]
+      },
+      "born-second-pass feed done": {
+        "match": [
+          "ts3fixes: cloudedborn: born-second-pass feed done"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: born-second-pass feed sims=3"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 264
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: ep-venue recloud queued=[1-9]"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no EP venue target kept and queued (born skip list left from an earlier job, or no marked venue)"
+        },
+        "note": "fail early: without a queued venue nothing is taken or re-clouded"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 20,
+        "note": "as picker_play left the game: the moment lines say whether live mode starts paused"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false
+        },
+        "note": "the in-play trigger does not use the slot, so 9580 can only rise for the ep-venue queue"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "born-second-pass feed done"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 900,
+          "hollow": "the born second pass never finished feeding the re-cloud slot"
+        },
+        "note": "EA's own takes end and the second pass frees the one re-cloud slot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001BA64BDBA0"
+          ]
+        },
+        "waitS": 45,
+        "note": "page in"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001BA64BDBA0 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001BA64BDBA0 )",
+            "maxS": 240,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001BA64BDBA0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 360,
+          "sameMaxS": 360,
+          "hollow": "lot 0x6C11001BA64BDBA0 did not page out (refused or still busy): see the last recloud-poll answer"
+        },
+        "note": "page-out 1: must report the lot out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001BA64BDBA0"
+          ]
+        },
+        "waitS": 45,
+        "note": "page in"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001BA64BDBA0 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001BA64BDBA0 )",
+            "maxS": 240,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001BA64BDBA0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 360,
+          "sameMaxS": 360,
+          "hollow": "lot 0x6C11001BA64BDBA0 did not page out (refused or still busy): see the last recloud-poll answer"
+        },
+        "note": "page-out 2: must report the lot out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001BA64BDBA0"
+          ]
+        },
+        "waitS": 45,
+        "note": "leave loaded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001B93EA3970"
+          ]
+        },
+        "waitS": 45,
+        "note": "page in"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001B93EA3970"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001B93EA3970 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001B93EA3970 )",
+            "maxS": 240,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001B93EA3970"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 360,
+          "sameMaxS": 360,
+          "hollow": "lot 0x6C11001B93EA3970 did not page out (refused or still busy): see the last recloud-poll answer"
+        },
+        "note": "page-out 1: must report the lot out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001B93EA3970"
+          ]
+        },
+        "waitS": 45,
+        "note": "page in"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001B93EA3970"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001B93EA3970 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001B93EA3970 )",
+            "maxS": 240,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001B93EA3970"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 360,
+          "sameMaxS": 360,
+          "hollow": "lot 0x6C11001B93EA3970 did not page out (refused or still busy): see the last recloud-poll answer"
+        },
+        "note": "page-out 2: must report the lot out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001B93EA3970"
+          ]
+        },
+        "waitS": 45,
+        "note": "leave loaded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001FE4606BD0"
+          ]
+        },
+        "waitS": 45,
+        "note": "page in"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001FE4606BD0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001FE4606BD0 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001FE4606BD0 )",
+            "maxS": 240,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001FE4606BD0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 360,
+          "sameMaxS": 360,
+          "hollow": "lot 0x6C11001FE4606BD0 did not page out (refused or still busy): see the last recloud-poll answer"
+        },
+        "note": "page-out 1: must report the lot out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001FE4606BD0"
+          ]
+        },
+        "waitS": 45,
+        "note": "page in"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001FE4606BD0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001FE4606BD0 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001FE4606BD0 )",
+            "maxS": 240,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001FE4606BD0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 360,
+          "sameMaxS": 360,
+          "hollow": "lot 0x6C11001FE4606BD0 did not page out (refused or still busy): see the last recloud-poll answer"
+        },
+        "note": "page-out 2: must report the lot out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001FE4606BD0"
+          ]
+        },
+        "waitS": 45,
+        "note": "leave loaded"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      }
+    ]
   }
 ]

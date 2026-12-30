@@ -2,7 +2,7 @@
 
 Default ON since 2026-12-30 (release build); "default off" below is history. Steam 1.67 with it on: NOT RUN.
 
-2026-12-28, branch `bugfix/quit-sim-reset-1228`. Switch default OFF until the game proof. Applies to all Sims (a skip, no save change).
+2026-12-28, branch `bugfix/quit-sim-reset-1228`. Switch default ON since 2026-12-30 (`kQuitSimReset`; EA game proof, Steam NOT RUN). Applies to all Sims (a skip, no save change).
 
 ## Fix
 `HrResetHook.PutHook` (`HiddenRoomSpawn.cs`, on `Sim.AttemptToPutInSafeLocation`) returns true without searching when `HhAuditCore.QsrSkip` says the state machine is in LeaveInWorld (5), InWorldToQuit (6) or ReloadWorld (7). Anything thrown or unreadable runs EA's search. Travel, moving and Edit Another Town (9 to 13) never skip.
@@ -23,7 +23,7 @@ State requests are deferred (`SetNextState`).
 `tools/selftest/hhaudit` (exact states, throw = EA, 3 mutant markers). Queue `quit-sim-reset-1228.json` (12 jobs: smoke, 3 off/on reload pairs = state 7, main-menu pair = 5, save-and-quit pair = 6, travel). Run 2026-12-28: 6 of the first 8 jobs PASS (smoke, one off/on pair, main-menu pair, save-and-quit off), save-and-quit on was hollow (no line), travel failed on `savefail_ours` (not from `quitsimreset`). Rerun `quit-sim-reset-1228-rerun1-1228.json` (save-and-quit pair, `quit_game reset_sim`) not run. The reload and menu checks need the `final` totals line; the rerun's state-6 checks take any line of that state, since only a later world event writes `final`. The freeze is random (2.0 to 73.7 s at equal settings): judge by skipped count and the missing route burst, not by quit time.
 
 ## Static review and pre-mortem
-- A Sim left unplaced is in a world that is thrown away. Risk: a mod saves from a world-quit handler: it would save unplaced Sims (switch off by default).
+- A Sim left unplaced is in a world that is thrown away. No EA path saves after a skip; a save that still happens (another mod) does not place it and only writes a log line (section "Can a save follow a skip").
 - `AttemptToPutInSafeLocation` returning true only skips EA's second `sendHome` try (`Sim` reset, `Urnstone`).
 - The state may still be 4 when the resets run: the log shows it, and the fix then does nothing.
 
@@ -53,9 +53,9 @@ EA evidence so far (queue `quit-sim-reset-ea-1228`, 2026-12-28): the off arm log
 - Queue: `logRequire` asks for 5 state-7 `final why=off` lines, so a wrong arm, a skipped Sim or a missing quit cannot pass. `mods/` has no change after 5606396dd, the commit in the agent package's `builds.json` row, and the package on disk has that row's sha256.
 
 ## Open follow-ups
-- A failed or unreadable state read keeps EA's reset but is never logged: `state` stays -1 and `QsrLogs` drops the line (`HrResetHook.PutHook` in `HiddenRoomSpawn.cs`).
+- Closed 2026-12-30: a failed state read is logged once per session.
 - `UIManager.TaskCount > 0` also counts EA's own quit tasks, so the skip may never happen on the quit path (`QsrSaving`). Not measured for state 6.
-- Known risk kept: a save first requested after a skip (by a mod or a late request) would save unplaced Sims (`PutHook`).
+- Closed 2026-12-30: no EA path saves after a skip (section "Can a save follow a skip" at the end).
 
 ## Safety queue `quit-sim-reset-ea-safety-1229` (EA 1.69, 2026-12-29, NOT RUN)
 - Save and quit, off and on (state 6, one forced reset): the rerun1 pair on the EA pins, new save names `QsrQuit1229Off` / `QsrQuit1229On` (rerun1 reused `V035Final3-smoke`, an existing scratch save).
@@ -102,3 +102,39 @@ Queue `quit-reload-join-1229-reload-ea-rerun3-1230` replaces `-reload-ea` and `-
 | The `task=true` wait is reset by the compaction reload | the save is judged by the disk check and the compaction lines, not by the call's answer |
 
 Static review (diff from adb8d8875): one code file under `mods/`, `ControlHandlers.cs` in the test agent (`save_game` gets `task`, default false, so other callers keep the synchronous save). The rest is queues, repros, the agent build row and docs. No change in the fixes mod or the ASI.
+
+## Can a save follow a skip (2026-12-30): no, on every EA path
+The save-path placement (commits `76ee20c322`, `a4300144bc`: hooks on `LoadSaveManager.SaveGame` and `SaveTravel`) was removed again, NOT RUN in between. Its review found it unsafe: the hooks ran inside the save barrier's write, after freeze, settle, save-guard judge and manifest, and the placement can reach a yield (`AttemptToPutInSafeLocation`, `ScubaBuoy::AddToWorld`, `StartUpStateMachine`, `RequestState`; `swap-stack-audit.csv` row of `HrResetHook.Place`).
+
+Checked again in the EA 1.69 IL [verified]: `OptionsModel::SaveGame` is called only by the two other `SaveGame` overloads, the quit tasks (before their state request), `SaveWhenModalExits` (three), `AutoSave::Simulate`, `MovingWorldUtil::SaveGameForWorldMove` and three UI buttons; `LoadSaveManager::SaveGame`/`SaveTravel` only by `SaveGameSynchronous`, `SwitchWorlds` and `EditOtherTownSwitchWorlds` (states 8 and up, where nothing is skipped).
+
+What stays: one log line, `quitsimreset: save started after a skip, unplaced=N`, from `SaveFreeze` (every `OptionsModel.SaveGame` and our trip saves), for a mod that saves from a quit handler. It changes nothing in the save. Not covered: a mod that calls `LoadSaveManager` directly. The switch stays ON.
+
+### Save paths after a skip (EA 1.69 IL, read 2026-12-30)
+| Path | Save before state 5/6/7 request | Can a save follow a skip |
+|---|---|---|
+| Quit to Windows (`TransitionToGameStateQuitTask` to `PromptedQuit`), state 6 | yes, synchronous [verified] | no EA save |
+| Save and quit (`QuitToWindowsAndSave`), state 6 | yes, `SaveGame(true)` must return true [verified] | no |
+| `QuitToWindowsNoCheck`, explorer quit, app quit | no save or the quit task above [verified] | no EA save |
+| Main menu (`ExitToMainMenu`, `...NoCancelLogout`), state 5 | yes, synchronous; `NoCheck` and `ServiceSituation` cleanup save nothing [verified] | no EA save |
+| Reload (`ReloadLastWorld`), state 7 | no save [verified] | no |
+| Travel, move, Edit Town (8 to 13) | state 5/6/7 is never requested: `GotoState` sites with 5, 6, 7 are only the ones above [verified] | nothing is skipped |
+| Queued `SaveGameTask`, `SaveWhenModalExits` requeue, Passport upload | `QsrSaving` keeps EA's reset [verified] | no skip |
+| Our save barrier (`DisposeSpread.cs`), held quit, moving-save redo (`CloudedTravelHold.cs`) | save, then quit; these run while a save writes (flag set, so no skip) or before a move (states 8 to 13); a save hung past the 10 min ceiling keeps the save flag [inferred] | not found |
+| World-quit handlers (ours: none saves [inferred from the `OnWorldQuit` handler list, not every body]; mods': unknown) | runs during or after the teardown | ours: no; mods': only logged |
+
+### Pre-mortem
+- A mod saves from a quit handler after a skip: that save holds unplaced Sims [inferred that this matters]; the log line shows it.
+- The save hook itself is not installed: no log line, nothing else changes.
+
+### Static review
+`QsrSaveStarts` reads one counter, set only by a skip and cleared at load finished and `OnEnterNotInWorld`. It is called from `SaveFreeze`, a leaf that never sleeps, so no saved stack changes.
+
+## Hook install line (2026-12-30)
+
+A run with no `quitsimreset: state=` line could not tell "no Sim was reset" from "hook not installed". The first world event now logs `quitsimreset: hook Sim.AttemptToPutInSafeLocation installed`, or `NOT installed: <Patch reason>`. Queue `quit-reload-join-1229-saveguard-ea` requires it and forbids `save started after a skip`.
+No harness step forces a Sim reset in quit state 5: `quit_game reset_sim` swaps only state 6 (`HarnessHandlers.cs`). The `state=5` lines of the join-world jobs come from EA's own main-menu quit.
+
+## EA save matrix (2026-12-30, NOT RUN)
+
+`quit-reload-join-1229-savematrix-ea`: case reload, save-path switches off and on, each save loaded, on 1229d-ea169. It requires the hook install line and the page-in line, and forbids `NOT installed` and `save started after a skip`. No travel case and no clouded-lot object compare. `save-matrix.ts` waits 600 s for the first re-cloud (180 s counted a slow one as refused).

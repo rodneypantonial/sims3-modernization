@@ -452,6 +452,23 @@ if (values['self-check']) {
     '1:03 travel_future direct -> error: TargetInvocationException: y > inner NullReferenceException: z']), ['1:03 travel_future direct -> error: TargetInvocationException: y > inner NullReferenceException: z']);
   assert.equal(tripErrors([], ['1:04 uni_move_in 12 -> error: E: q']).length, 1);
   assert.throws(() => assertSafeName('Baseline-BP')); assert.throws(() => assertSafeName('MySave')); assertSafeName('Matrix-BP-off-1');
+  { const L = '0x08F2B21DABEA34F0', M = '0x6C11001BA64BDAF0', o = (l = L) => `ts3fixes: recloud out lot=${l} objects=4 \n`, i = (l = L) => `ts3fixes: recloud in lot=${l} census=equal \n`;
+    const S = (n = 1) => `save: start #${n}, travel 0\n`, run = (log: string, off = 0, end = log.length) => lotsInCheck('s', log, off, end);
+    assert.match(run(o() + S()).why, new RegExp(`save #1 started with lot ${L} out`));
+    assert.equal(run(o() + S()).status, 'fail');
+    const good = run(o() + i() + S()); assert.equal(good.status, 'pass'); assert.ok(good.why.includes(`save #1: ${L} out before it, back in`));
+    assert.equal(run(i() + o() + S()).status, 'fail');
+    assert.equal(run(o() + `ts3fixes: recloud in-why lot=${L} why=x\n` + S()).status, 'fail', 'in-why is not in');
+    const two = run(o() + o(M) + i(M) + S()); assert.equal(two.status, 'fail'); assert.ok(two.why.includes(L) && !two.why.includes(M));
+    const first = o() + i() + S(1), log = first + o(M) + S(2);
+    assert.equal(run(log, 0, first.length).status, 'pass'); assert.equal(run(first + S(2), first.length).status, 'skip', 'nothing out since the save before'); assert.match(run(log, first.length).why, new RegExp(`save #2 .*${M}`));
+    assert.equal(run(o() + i() + S(2), 0, o().length).status, 'fail', 'no start line of its own, a later save has one');
+    assert.equal(run(i()).status, 'skip', 'no lot out is no proof'); assert.equal(run(o() + i()).status, 'fail');
+    const d = `ts3fixes: recloud in lot=${L} census=differs objects=97/98 \n`, N = '0x0000000000000001', q = 'ts3fixes: recloud: world quit with 1 re-clouded lots (x)\n';
+    const one = run(o() + d + S()); assert.equal(one.status, 'fail'); assert.ok(one.why.includes(L) && one.why.includes('census=differs objects=97/98'));
+    assert.equal(run(o() + o(M) + o(N) + d + i(M) + i(N) + S()).status, 'fail');
+    assert.equal(run(o() + `ts3fixes: recloud in lot=${L} objects=4 \n` + S()).status, 'fail', 'no census');
+    assert.equal(run(o() + q + S()).status, 'skip'); assert.equal(run(o() + q + o(M) + S()).status, 'fail'); }
   assert.ok(savedWithoutLine(true, false, true, 0)); assert.ok(savedWithoutLine(true, false, false, 1));
   assert.ok(!savedWithoutLine(false, false, true, 2)); assert.ok(!savedWithoutLine(true, true, true, 0)); assert.ok(!savedWithoutLine(true, undefined, true, 0));
   assert.ok(!savedWithoutLine(true, false, false, 0)); // folder of an earlier attempt, save not started yet
@@ -621,7 +638,7 @@ const allOn = Object.fromEntries(FIXES.map(f => [f, true])) as Record<Fix, boole
 
 // ---------------------------------------------------------------- saves
 
-type SaveRec = { name: string; ok: boolean; error?: string; wallMs: number; ev?: SaveEv; before: Counters; after: Counters; off: number };
+type SaveRec = { name: string; ok: boolean; error?: string; wallMs: number; ev?: SaveEv; before: Counters; after: Counters; off: number; end?: number };
 let world = '';
 function nextName(label: string): string {
   let n = 1;
@@ -671,16 +688,39 @@ async function save(label: string, o: { overwrite?: string; keepSpeed?: boolean;
   } catch (e) { log(`save ${name}: ${e}`); }
   const wallMs = Date.now() - t0, after = await counters();
   log(`saved ${name}: ${ev ? `result ${ev.result} travel ${ev.travel} total ${ev.totalMs} ms, backup ${ev.backup}, flush ${ev.flush ? `${ev.flush.fails} fails` : ev.deferred ? 'pending' : 'none'}` : fileDone ? 'save folder written, no save line ([SaveWrite] off), result not logged' : 'NO save line in ts3native.log'} (${(wallMs / 1000).toFixed(1)} s)`);
-  return { name, ok: ev ? ev.result === 0 : fileDone, ev, wallMs, before, after, off };
+  return { name, ok: ev ? ev.result === 0 : fileDone, ev, wallMs, before, after, off, end: logSize() };
 }
 
 // checks every save gets; strict also fails fallbacks (backup copied by the game, footprint index not used)
+// per save: every lot that went out is back in before the save starts. An end-of-job count of page-ins cannot say that: a Sim
+// going home brings the lot back early. log: the whole ts3native.log; off..end: this save's own part of it.
+export function lotsInCheck(save: string, log: string, off: number, end: number): Check {
+  const name = `${save} lots in at save`, ev = /recloud (out|in) lot=(0x[0-9A-F]{16}) ([^\r\n]*)/g;
+  const starts = [...log.matchAll(/^save: start #(\d+)/gm)], mine = starts.filter(m => m.index >= off && m.index < end);
+  if (!mine.length) return /recloud out lot=0x[0-9A-F]{16} /.test(log)
+    ? { name, status: 'fail', why: 'a lot was put out, but this save has no `save: start #` line: not provable' } : { name, status: 'skip', why: 'no lot was ever out: not proof of a page-in' };
+  const bad: string[] = [], seen: string[] = [];
+  let proof = false;   // a save with no lot out before it proves nothing: skip, never pass
+  for (const m of mine) {
+    const before = log.slice(0, m.index), since = starts.filter(x => x.index < m.index).at(-1)?.index ?? 0;
+    const quit = Math.max(0, before.lastIndexOf('recloud: world quit with '));   // the quit world's lots are gone
+    const last = new Map([...before.slice(quit).matchAll(ev)].map(x => [x[2], x]));
+    const out = [...last].filter(([, x]) => x[1] === 'out').map(([lot]) => lot);
+    if (out.length) bad.push(`save #${m[1]} started with lot ${out.join(', ')} out`);
+    for (const [lot, x] of last) if (x[1] === 'in' && !/(^| )census=equal( |$)/.test(x[3])) bad.push(`save #${m[1]}: lot ${lot} page-in census not equal: ${x[0].trim()}`);
+    const back = new Set([...before.slice(Math.max(since, quit)).matchAll(ev)].filter(x => x[1] === 'out').map(x => x[2]));
+    proof ||= back.size > 0;
+    seen.push(`save #${m[1]}: ${back.size ? `${[...back].join(', ')} out before it, back in` : 'no lot out since the save before'}`);
+  }
+  return bad.length ? { name, status: 'fail', why: bad.join('; ') } : { name, status: proof ? 'pass' : 'skip', why: seen.join('; ') };
+}
 function saveChecks(s: SaveRec, strict = false): Check[] {
   const c: Check[] = [];
   const ev = s.ev;
   c.push({ name: `${s.name} result 0`, status: s.ok ? 'pass' : 'fail', why: s.error ?? (ev ? `result ${ev.result}` : s.ok ? (vanilla() ? 'save folder written, agent save_in_progress went false (vanilla: no ts3native save line, no result code)' : 'save folder written; [SaveWrite] off, so no save line and no result code') : 'no save line in ts3native.log') });
   // vanilla (docs/236): compress, flush, footprint and the save fallback counters are ts3native's; N/A, never PASS
   if (vanilla()) { c.push({ name: `${s.name} compress/flush/footprint/fallback checks`, status: 'skip', why: 'N/A: vanilla (no ts3native log or counters)' }); return c; }
+  c.push(lotsInCheck(s.name, logFrom(0), s.off, s.end ?? logSize()));
   const cm = delta(s.before, s.after, 'compressMismatches') + (ev?.compressMismatches ?? 0) + (ev?.mismatchLines ?? 0);
   c.push({ name: `${s.name} compress mismatches`, status: cm ? 'fail' : 'pass', why: `counter +${delta(s.before, s.after, 'compressMismatches')}, log ${ev?.compressMismatches ?? '-'} / ${ev?.mismatchLines ?? 0} lines` });
   const ff = delta(s.before, s.after, 'flushFails') + (ev?.flush?.fails ?? 0);

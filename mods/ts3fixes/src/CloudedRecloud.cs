@@ -13,6 +13,7 @@ using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.Interfaces;
+using Sims3.Gameplay.Objects.Electronics;
 using Sims3.SimIFace;
 
 namespace Ts3Fixes
@@ -133,7 +134,7 @@ namespace Ts3Fixes
             sRcNative = -1;
             CbWarpWorldReset();   // docs/370 §234: every link is unknown again
             RtReset();   // docs/416
-            sSpMadeBy.Clear(); sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcAnswers.Clear(); sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); sRcDropEnd.Clear(); sRcKeepWant.Clear(); sRcKeptCancel.Clear(); sRtNc.Clear(); Array.Clear(sRtNcN, 0, sRtNcN.Length); AcWorldReset(); MrpWorldReset(); FlWorldReset();
+            sSpMadeBy.Clear(); sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcStereoOff.Clear(); sRcBorn.Clear(); RkWorldReset(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcAnswers.Clear(); sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); sRcDropEnd.Clear(); sRcKeepWant.Clear(); sRcKeptCancel.Clear(); sRtNc.Clear(); Array.Clear(sRtNcN, 0, sRtNcN.Length); AcWorldReset(); MrpWorldReset(); FlWorldReset();
             ulong g = 0; long t = 0; bool trip = false;
             try { g = LoadSaveManager.GetCurrentGameGuid(); t = Sims3.Gameplay.Utilities.SimClock.CurrentTicks; trip = GameStates.IsTravelling; } catch (Exception) { }
             if (!RcSavedFor(g, t, trip)) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
@@ -153,7 +154,7 @@ namespace Ts3Fixes
             sRcDamaged = sRcNativeFault;   // per world; after the slice cancel above
             sRcQuitHold = false; sRcAskHold = false; sRcAskState = "none"; sRcHeldSince = 0;   // docs/405 §10.1: a hold that began in this world gives no time back in the next
             CiUrnsWorldQuit();
-            sFpoDirty.Clear(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null; sRcAnswers.Clear();
+            sFpoDirty.Clear(); sRcLots.Clear(); sRcStereoOff.Clear(); sRcBorn.Clear(); RkWorldReset(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null; sRcAnswers.Clear();
             RcUnitWorldQuit();
             AcWorldReset(); MrpWorldReset(); FlWorldReset(); sFlBornMarker.Clear();
         }
@@ -1100,6 +1101,20 @@ namespace Ts3Fixes
             return " [" + g.GetType().FullName + " lot=" + l + "]";
         }
 
+        static string RcPlaceholderText(GameObject g)
+        {
+            Sim.Placeholder p = g as Sim.Placeholder;
+            if (p == null) return "";
+            try
+            {
+                SimDescription d = p.SimDescription;
+                bool known = d != null && d.Household != null;
+                Vector3 v = p.Position;
+                return RecloudCore.PlaceholderTail(!RecloudCore.PlaceholderShort(p.GetType(), typeof(Sim.Placeholder)), known, known && IsPlayerDesc(d), d == null ? 0UL : d.SimDescriptionId, v.x, v.y, v.z);
+            }
+            catch (Exception x) { return " placeholder read threw " + x.GetType().Name; }
+        }
+
         // recloudrefusalrelease loop guard: a lot whose Sims were released after a final refusal is not taken from again for a while
         static string RcBeforeTakes(ulong lot)
         {
@@ -1150,7 +1165,8 @@ namespace Ts3Fixes
                 bool generic = !RcKnownAsm(g.GetType());
                 if (generic && !GnOn()) return at + "class of unknown scope (" + g.GetType().FullName + ")";
                 if (g.HasBeenDestroyed) return at + "already destroyed";
-                if (g.LotCurrent != lot) return at + "its current lot is another lot" + RcObjText(g);
+                string lr = RecloudCore.LotRefusal(g.GetType(), typeof(Sim.Placeholder), g.LotCurrent == lot);
+                if (lr != null) return at + lr + RcObjText(g) + RcPlaceholderText(g);
                 if (g.InUse) return at + "in use" + RcObjText(g);
                 int hops = 0;
                 for (IGameObject q = g.Parent; q != null; q = q.Parent)
@@ -1164,7 +1180,6 @@ namespace Ts3Fixes
             return null; // objects outside the vector are kept live by the page set, never a reason to refuse
         }
 
-        // mutant: ["ensure base not recorded at the page-out","            sCbEnsureBase[id] = rcEnsure;   // the row","            // sCbEnsureBase[id] = rcEnsure;   // the row"]
         // docs/376 §11.10: the vector's native-only objects (no proxy, not even pre-init), each logged once per op with its product
         // key (names CC / store / EA content); EA's writer pages them, the drop removes them by id (RcOut)
         static List<ulong> RcNativeOnly(ulong lot, List<ulong> vector)
@@ -1607,6 +1622,7 @@ namespace Ts3Fixes
                 sRcTokObject = new Dictionary<ulong, object>(); sRcTokSim = new Dictionary<ulong, object>(); sRcTokDesc = new Dictionary<ulong, object>();
                 sRcTokHh = new Dictionary<ulong, object>(); sRcTokLot = new Dictionary<ulong, object>(); sRcTokPruned = new Dictionary<ulong, object>();
             }
+            RwpSeedBegin(visited);
             string statics = RcBuildStatics();
             bool proved = false;
             int objects = 0, sims = 0, lots = 0, descs = 0, hhs = 0;
@@ -1982,6 +1998,7 @@ namespace Ts3Fixes
             RcLap("fingerprint");
             RcStage("begin");
             CloudedIc.Imposter(lo, hi, 0);
+            RwpArm();
             int rc = CloudedIc.OutBegin(lo, hi);
             if (rc != 0 && rkKept != null) CloudedIc.RcKeep(1, lo, hi, 0, 0);
             if (rc == -99) { sRcDamaged = sRcNativeFault = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL native fault in begin"); { ans[0] = "recloud: FAIL begin fault"; yield break; } }
@@ -2012,6 +2029,7 @@ namespace Ts3Fixes
                 DiagLine("recloud: out lot=0x" + id.ToString("X16") + " refused " + rkArm + " (aborted " + rc + ", lot untouched)");
                 { ans[0] = "recloud: refused " + rkArm; yield break; }
             }
+            RwpCountBegin();
             RcLap("seed");
             RcStage("write");
             long tw0 = CbNowUs();
@@ -2020,6 +2038,7 @@ namespace Ts3Fixes
             RcLap("nativewrite");
             // docs/399 §18.3: one light line per seed (always on, no per-object logging): sliceable = cycle-free share, open = AddObject replay
             double tk = 0.001;   // CbNowUs = microseconds
+            RwpReport(id, tw0, CbNowUs(), seedTm);
             DiagLine("recloud-seed: lot=0x" + id.ToString("X16") + " ms=" + (seedTm[0] * tk).ToString("F1") + " sliceable=" + ((seedTm[0] - seedTm[1]) * tk).ToString("F1")
                 + " open=" + (seedTm[1] * tk).ToString("F1") + " write=" + ((CbNowUs() - tw0) * tk).ToString("F1") + " objs=" + seedTm[2] + " statics=" + (sRcStaticsUs * tk).ToString("F1") + " scan=" + (sRcScanUs * tk).ToString("F1"));
             sRcStaticsUs = sRcScanUs = 0;
@@ -2040,7 +2059,7 @@ namespace Ts3Fixes
             sl.Id = id; sl.Lot = lot; sl.RhKept = RkOn(id); sl.Vector = ShortcutOn("cloudedrecloudmarkerlast") ? RecloudCore.MoveLast(rkDrop, RcIsMarker) : rkDrop; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
             sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.State = rsState;
             sl.FxSlots = fxSlots;   // docs/370 §217.7
-            sCbEnsureBase[id] = rcEnsure;   // the row is written from here on: its page-in brings these back without script, as they left
+            CbEnsureStore(id, rcEnsure);
             string dropFail = null;
             try
             {
@@ -2280,7 +2299,7 @@ namespace Ts3Fixes
             s.Cancel = why;
             RecloudCore.NoteFlush(sRcFlushedAt, id, CbNowUs());
             string r;
-            try { RcSliceTick(s, long.MaxValue); r = RcSliceEnd(s); }
+            try { RcSliceTick(s, long.MaxValue); r = RcSliceEnd(s, CloudedLimits.DeferEndScan(ShortcutOn("cloudedtakeoutenddefer"), why)); }
             catch (Exception x) { sRcDamaged = true; RcDropThrew(s, x); FpoRelease(id); r = "recloud: FAIL slice flush threw " + x.GetType().Name; DiagLine(r); }
             if (sEvrRaceTest) DiagLine("recloud: slice-flush lot=0x" + id.ToString("X16") + " why=" + why + " job=" + (sRcJob ?? "none") + " ends-job=" + (sRcJob != null));
             if (sRcJob != null) { RcAnswer(sRcJob, r); sRcJob = null; sRcRouteCancel.Clear(); sRcRouteFaded.Clear(); RcStageDone(); }
@@ -2334,7 +2353,7 @@ namespace Ts3Fixes
         // the end of the out, after the last slice: drop-born effects, the left / outside / kept checks, the row's bookkeeping
         static string RcSliceEnd(RcSlice s) { return RcSliceEnd(s, false); }
 
-        // defer: the static-holder scan resumes in RcStep slices after the end (RcSliceStep only; the one-call and flush ends scan at once)
+        // defer: the static-holder scan resumes in RcStep slices after the end (RcSliceStep and the time-cap flushes; the one-call and other flush ends scan at once)
         static string RcSliceEnd(RcSlice s, bool defer)
         {
             int[] c = PatchCounters();
@@ -2385,7 +2404,7 @@ namespace Ts3Fixes
             DiagLine(RecloudCore.EndLine(id, (m1 - m0) / 1000.0, (m2 - m1) / 1000.0, (m3 - m2) / 1000.0, defer && sCiScan != null, (m4 - m3) / 1000.0, (CbNowUs() - m4) / 1000.0));   // triage 1209: what a long end tick was spent on
             s.Ticks++; s.BusyUs += endUs; if (endUs > s.MaxTickUs) s.MaxTickUs = endUs;
             if (s.RingOn) DiagLine("recloud: destroy-ring lot=0x" + id.ToString("X16") + " overflow=" + s.RingLost + " records=" + s.RingN + " max-step=" + s.RingMaxStep + " max-absorb-us=" + s.MaxAbsorbUs + " ours=" + s.Ours.Count + " game=" + s.Game.Count + " unexplained=" + unexplained);
-            DiagLine(RecloudCore.SliceLine(id, s.Ticks, (CbNowUs() - s.T0) / 1000.0, s.BusyUs / 1000.0, s.MaxTickUs / 1000.0, s.MaxSliceUs / 1000.0, s.MaxAbsorbUs / 1000.0, s.Cancel));
+            DiagLine(RecloudCore.SliceLine(id, s.Ticks, (CbNowUs() - s.T0) / 1000.0, s.BusyUs / 1000.0, s.MaxTickUs / 1000.0, s.MaxSliceUs / 1000.0, s.MaxAbsorbUs / 1000.0, s.Cancel, s.Next));
             bool fpoBad = false;
             string line = "recloud out lot=0x" + id.ToString("X16") + " objects=" + s.Before.Count + " census=0x" + s.Census.ToString("X8") + " same=" + (same ? 1 : 0)
                 + " kept=" + kept.Count + " (detached " + s.Detached + ", layout " + s.KeptLayout.Count + ") destroyed=" + s.Destroyed + " native-only=" + s.NativeDropped + " orphan-fx=" + s.OrphanFx.Count + " gone=" + s.Gone + " left=" + left + " tokens " + s.Seeded;
@@ -2474,6 +2493,19 @@ namespace Ts3Fixes
         }
 
         static bool RcIsOut(ulong id) { return sRcLots.ContainsKey(id); }
+
+        // docs/405 §33: community stereos the page-in replay switched off for an off alarm that came due while the lot was out
+        static readonly Dictionary<ulong, bool> sRcStereoOff = new Dictionary<ulong, bool>();
+
+        // hour of day at the page-out and hours out since; false = born lot or no page-out clock
+        static bool RcOutHours(ulong id, out double outH, out double dtH)
+        {
+            RcLot r; outH = dtH = 0;
+            if (!sRcLots.TryGetValue(id, out r) || r.OutT <= 0) return false;
+            dtH = (Sims3.Gameplay.Utilities.SimClock.CurrentTicks - r.OutT) / (double)Sims3.Gameplay.Utilities.SimClock.ConvertToTicks(1f, Sims3.Gameplay.Utilities.TimeUnit.Hours);
+            outH = Sims3.Gameplay.Utilities.SimClock.HoursPassedOfDay - dtH;
+            return true;
+        }
 
         // l3 1209 (`unresolved=598` object tokens on one lot, cause unknown): the kinds and the first 8 with the class a census still names
         // for the id (a lot that is out holds it as id:class; born baselines too). Log only; the page-in verdict is unchanged.
@@ -2582,6 +2614,9 @@ namespace Ts3Fixes
             if (why != null) l += " problem: " + why;
             if (!equal) l += " missing [" + string.Join(", ", RecloudCore.Missing(was, now).ToArray()) + "] extra [" + string.Join(", ", RecloudCore.Missing(now, was).ToArray()) + "]";
             DiagLine(l);
+            List<string> offRefs = refsLost.FindAll(delegate (string rk) { return RecloudCore.StereoOffRefTolerated(rk, sRcStereoOff.ContainsKey); });   // docs/405 §33
+            foreach (string rk in offRefs) refsLost.Remove(rk);
+            nulled -= offRefs.Count;
             if (refsLost.Count > 0) DiagLine(RecloudCore.RefsLostLine(k.Id, refsLost));   // census=equal does not see these; queue.ts NEVER_LOG fails the job
             // docs/370 §145.7: the identity diff of page-out against page-in names every differing object (both sources); without an
             // identity basis (switch off, over the bound) the census lines as clouded-objdiff.ts rows (§114)
@@ -3095,6 +3130,7 @@ namespace Ts3Fixes
             if (op == "recloud-move") return RcMove();
             if (op == "recloud-fill" || op.StartsWith("recloud-fill:")) return RcFillOp(op == "recloud-fill" ? null : op.Substring(13));
             if (op.StartsWith("recloud-age:")) return RcAgeOp(op.Substring(12));
+            if (op.StartsWith("recloud-stereo:")) return RcStereoOp(op.Substring(15));   // docs/405 §33 (test only)
             if (op.StartsWith("recloud-dirty:")) return FpoDirtyOp(op.Substring(14));   // docs/399 S5: marks a lot dirty (test only)
             if (op.StartsWith("recloud-guard:")) return MgTestOp(op.Substring(14));   // docs/402: an outside write while the lot is frozen
             if (op.StartsWith("recloud-farrive:")) return FpoArriveOp(op.Substring(16));   // docs/399 S4: a Sim is sent to the lot while it is frozen
@@ -3429,6 +3465,66 @@ namespace Ts3Fixes
             string ans = "recloud: aged " + aged + " lots by " + h.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "h out " + sRcLots.Count + " household " + hh + " unset " + unset;
             DiagLine(ans);
             return ans;
+        }
+
+        // harness ops recloud-stereo:on|out|state (docs/405 §33 repro, test only): one community stereo without a household on its lot,
+        // off by its own hours now, so EA's replay switches it off when an alarm came due while the lot was out and leaves it on otherwise.
+        // IsPlaying() is read next to the ref: a refused start leaves mSoundHandle set but silent.
+        static ulong sRcStLot, sRcStId;
+        static string RcStereoOp(string arg)
+        {
+            string r = arg == "on" ? RcStereoOn() : arg == "state" ? RcStereoState() : arg == "out" ? null : "recloud: REFUSED unknown op stereo:" + arg;
+            if (r == null)
+            {
+                r = RcStereoState();   // asked again on every retry: a stereo that went silent before the page-out proves nothing
+                if (!r.Contains(" out=0 found=1 on=1 ref=1 playing=1 ")) r = "recloud: REFUSED stereo not playing: " + r;
+                else return RcHarnessOp("recloud:0x" + sRcStLot.ToString("X16"));
+            }
+            DiagLine(r);
+            return r;
+        }
+
+        static float RcStereoHour(StereoCommunity s, string field) { return (float)typeof(StereoCommunity).GetField(field, kCbAny).GetValue(s); }
+
+        static string RcStereoOn()
+        {
+            sRcStLot = sRcStId = 0;
+            int seen = 0, scope = 0, broken = 0, hours = 0, pick = 0;
+            float now = Sims3.Gameplay.Utilities.SimClock.HoursPassedOfDay;
+            foreach (Lot lot in LotManager.AllLots)
+            {
+                if (lot == null || CbIndex(lot.LotId) >= 0) continue;
+                foreach (StereoCommunity s in lot.GetObjects<StereoCommunity>())
+                {
+                    if (s == null || s.HasBeenDestroyed) continue;
+                    seen++;
+                    if (Household.ActiveHousehold == null || lot.IsWorldLot || !lot.IsCommunityLot || lot == LotManager.ActiveLot || MrpScope(lot) != CloudedMasterPushCore.kScopeOk) { scope++; continue; }
+                    if (s.Repairable != null && s.Repairable.Broken) { broken++; continue; }
+                    float on = RcStereoHour(s, "mOnHour"), off = RcStereoHour(s, "mOffHour"), on1 = on, off1 = off;
+                    // hours the replay would change switch by time even with no alarm due: not this repro's case
+                    if (!Sims3.Gameplay.Skills.Bartending.TryGetHoursOfOperation(lot, ref on1, ref off1)) { on1 = RcStereoHour(null, "kCommunityStereoTimeOfDayStart"); off1 = RcStereoHour(null, "kCommunityStereoTimeOfDayStop"); }
+                    if (on != on1 || off != off1 || !RecloudCore.StereoReproHours(now, on, off)) { hours++; continue; }
+                    int d; string obj;
+                    if (!RcPickOk(lot, out d, out obj)) { pick++; break; }
+                    s.TurnOn();
+                    sRcStLot = lot.LotId; sRcStId = s.ObjectId.Value;
+                    return "recloud: stereo on lot=0x" + sRcStLot.ToString("X16") + " id=" + sRcStId.ToString("X16") + " turned-on=" + (s.TurnedOn ? 1 : 0);
+                }
+            }
+            return "recloud: stereo on REFUSED none seen=" + seen + " scope=" + scope + " broken=" + broken + " hours=" + hours + " pick=" + pick + " now=" + now.ToString("F1");
+        }
+
+        static string RcStereoState()
+        {
+            if (sRcStLot == 0) return "recloud: stereo state none";
+            StereoCommunity s = null;
+            Lot lot = LotManager.GetLot(sRcStLot);
+            if (lot != null) foreach (StereoCommunity g in lot.GetObjects<StereoCommunity>()) if (g != null && !g.HasBeenDestroyed && g.ObjectId.Value == sRcStId) s = g;
+            object h = s == null ? null : typeof(Stereo).GetField("mSoundHandle", kCbAny).GetValue(s);
+            Sound snd = h as Sound;
+            return "recloud: stereo state lot=0x" + sRcStLot.ToString("X16") + " id=" + sRcStId.ToString("X16") + " out=" + (CbIndex(sRcStLot) >= 0 ? 1 : 0) + " found=" + (s != null ? 1 : 0)
+                + " on=" + (s != null && s.TurnedOn ? 1 : 0) + " ref=" + (h != null ? 1 : 0) + " playing=" + (snd != null && snd.IsPlaying() ? 1 : 0)
+                + " hours=" + (s == null ? "-" : RcStereoHour(s, "mOnHour").ToString("F1") + "-" + RcStereoHour(s, "mOffHour").ToString("F1")) + " now=" + Sims3.Gameplay.Utilities.SimClock.HoursPassedOfDay.ToString("F1");
         }
 
         static bool RcParse(string s, out ulong id)

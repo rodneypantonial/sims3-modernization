@@ -379,14 +379,7 @@ namespace Ts3Fixes
         {
             if (!CiOn()) return null;
             if (w == null) { w = new CiWalk(lot); w.Step(long.MaxValue); }   // no sliced walk: the whole walk in this step
-            else if (w.Refuse == null)
-            {
-                // docs/12391: the sim ran between the slices; a reference gained after its visit is in no change stamp, so walk
-                // those Sims again in this step. A new hit joins the old ones: CiRelease refuses it unless it is catalogued.
-                CiWalk late = new CiWalk(lot, true); late.Step(long.MaxValue);
-                w.Refuse = late.Refuse;
-                foreach (string k in late.Hits) if (!w.Hits.Contains(k)) w.Hits.Add(k);
-            }
+            else if (w.Refuse == null) CiLate(lot, w);
             string refuse = w.Refuse;
             List<string> hits = w.Hits;
             if (refuse != null) { sCiRefused++; CbDiag("clouded-ids: refused lot=0x" + lot.LotId.ToString("X16") + " " + refuse); return refuse; }
@@ -522,7 +515,16 @@ namespace Ts3Fixes
             public readonly List<string> Hits = new List<string>();
             public string Refuse;
             public long Gen, Sims;   // the change stamps at the start (CiWalkStale)
-            readonly Dictionary<object, bool> seen = new Dictionary<object, bool>(new RcByRef());
+            Dictionary<object, bool> seen = new Dictionary<object, bool>(new RcByRef());
+            // byte stamp (RecloudCore.StampChanged), only with a stamp switch: every dequeued entry, the hashed ones with their
+            // {size, hash, status} at the end of the step that read them (no sim runs inside a step)
+            public readonly bool Stamped;
+            public long RecordUs;
+            readonly List<object[]> all, hashed;
+            readonly Dictionary<ulong, bool> seeded;
+            readonly List<int> size, status; readonly List<long> hash;
+            Dictionary<object, object[]> at;   // re-walk only: object -> the entry that claimed it
+            int done_;                         // hashed entries that have a record
             readonly List<object> kids = new List<object>();
             readonly Lot lot;
             readonly IEnumerator<bool> it;
@@ -535,10 +537,76 @@ namespace Ts3Fixes
             public CiWalk(Lot l, bool recheck)
             {
                 lot = l; keep = sRkKeep;
+                Stamped = !recheck && (kStampOn());
+                if (Stamped) { all = new List<object[]>(); hashed = new List<object[]>(); seeded = new Dictionary<ulong, bool>(); size = new List<int>(); status = new List<int>(); hash = new List<long>(); }
                 List<object[]> seeds = new List<object[]>();
                 foreach (SimDescription d in SimDescription.GetSimDescriptionsInWorld())
                     if (d != null && (!recheck || RecloudCore.Recheck(CiPlayer(d), d.CreatedSim != null))) seeds.Add(new object[] { d, 0, "SimDescription", CiPlayer(d) });
+                if (Stamped)
+                {
+                    foreach (object[] e in seeds) seeded[((SimDescription)e[0]).SimDescriptionId] = (bool)e[3];
+                    seeds = PlayerFirst(seeds);   // an NPC root must not claim what a household root reaches
+                }
                 it = RecloudCore.RootWalk<object[]>(seeds, Node);
+            }
+
+            // the re-walk of the changed entries, on the first walk's seen set
+            CiWalk(CiWalk first, List<object[]> roots)
+            {
+                lot = first.lot; keep = first.keep; seen = first.seen;
+                at = new Dictionary<object, object[]>(new RcByRef());
+                foreach (object[] e in first.all) at[e[0]] = e;
+                it = RecloudCore.RootWalk<object[]>(PlayerFirst(roots), Node);
+            }
+
+            static bool kStampOn() { return Instantiator.kCloudedRecloudStampShadow || Instantiator.kCloudedRecloudStampDecide; }
+
+            static List<object[]> PlayerFirst(List<object[]> l)
+            {
+                List<object[]> r = new List<object[]>(l.Count), npc = new List<object[]>();
+                foreach (object[] e in l) ((bool)e[3] ? r : npc).Add(e);
+                r.AddRange(npc);
+                return r;
+            }
+
+            static void Hash(List<object[]> es, int from, out int[] sz, out long[] h, out int[] st)
+            {
+                int n = es.Count - from;
+                object[] o = new object[n];
+                for (int i = 0; i < n; i++) o[i] = es[from + i][0];
+                sz = new int[n]; h = new long[n]; st = new int[n];
+                if (n > 0 && CloudedIc.RecHash(o, new int[n], h, st, sz, new int[n], 0, n, 1) != 0)
+                    for (int i = 0; i < n; i++) st[i] = -1;   // no native, or an odd class: unreadable
+            }
+
+            void Record()
+            {
+                if (!Stamped) return;
+                long t0 = CbNowUs();
+                int[] sz, st; long[] h;
+                Hash(hashed, done_, out sz, out h, out st);
+                size.AddRange(sz); hash.AddRange(h); status.AddRange(st); done_ = hashed.Count;
+                RecordUs += CbNowUs() - t0;
+            }
+
+            // At the commit: the re-walk (not yet stepped), or null = doubt
+            public CiWalk Again(out string doubt, out int nodeCount, out int changedCount)
+            {
+                nodeCount = hashed.Count; changedCount = 0;
+                foreach (SimDescription d in SimDescription.GetSimDescriptionsInWorld())
+                {
+                    if (d == null) continue;
+                    doubt = RecloudCore.StampSeedDoubt(seeded, d.SimDescriptionId, CiPlayer(d), d.CreatedSim != null);
+                    if (doubt != null) return null;
+                }
+                int[] sz, st; long[] h;
+                Hash(hashed, 0, out sz, out h, out st);
+                List<int> changed = RecloudCore.StampChanged(size.ToArray(), hash.ToArray(), status.ToArray(), sz, h, st, out doubt);
+                if (changed == null) return null;
+                changedCount = changed.Count;
+                List<object[]> roots = new List<object[]>(changed.Count);
+                foreach (int i in changed) roots.Add(hashed[i]);
+                return new CiWalk(this, roots);
             }
 
             // true = done (hits or a refusal); a throw refuses
@@ -546,11 +614,13 @@ namespace Ts3Fixes
             {
                 long t0 = CbNowUs(); bool done = true;
                 Dictionary<ulong, bool> was = sRkKeep; sRkKeep = keep;
-                try { done = RecloudCore.WalkStep(it, untilUs, CbNowUs); }
+                sCiAt = at;
+                try { done = RecloudCore.WalkStep(it, untilUs, CbNowUs); Record(); }
                 catch (Exception x) { Refuse = "reference walk threw " + x.GetType().Name + " (unknown scope)"; }
                 finally
                 {
                     sRkKeep = was;
+                    sCiAt = null;
                     long u = CbNowUs() - t0; us += u; steps++; if (u > maxUs) maxUs = u;
                 }
                 if (done) { CiCost("ciwalk", lot, nodes, reads, us); DiagLine("clouded-ids: walk lot=0x" + lot.LotId.ToString("X16") + " steps=" + steps + " max-step-ms=" + (maxUs / 1000.0).ToString("F1")); }
@@ -561,7 +631,9 @@ namespace Ts3Fixes
             {
                 if (++nodes > 200000) { Refuse = "reference walk incomplete (node cap)"; return false; }
                 object o = e[0]; int depth = (int)e[1]; string via = (string)e[2]; bool player = (bool)e[3];
+                if (Stamped) all.Add(e);
                 if (depth >= 4 || RecloudCore.Leaf(o)) return true;
+                if (Stamped) hashed.Add(e);
                 if (o is Array) { if (!RecloudCore.Children(o, kids, 100000)) { Refuse = "reference walk incomplete (array)"; return false; } foreach (object v in kids) CiStep(lot, v, depth, via, player, Hits, seen, q, ref Refuse); }
                 else
                 {
@@ -615,6 +687,62 @@ namespace Ts3Fixes
             DiagLine("clouded: cost " + step + " lot=0x" + (lot == null ? 0UL : lot.LotId).ToString("X16") + " n=" + n + " cmp=" + cmp + " icalls=0 us=" + us);
         }
 
+        static Dictionary<object, object[]> sCiAt;
+
+        static bool sRcStampOff;
+        static int sRcStampDecided;
+
+        // The commit's second walk. Shadow: the old late walk decides, the stamp runs beside it. Decide (shadow off): the changed
+        // nodes' re-walk decides; doubt, and the 1st / 9th / 17th ... decided commit as a check, run the old walk. A miss
+        // against the old walk turns the stamp off for the session.
+        static void CiLate(Lot lot, CiWalk w)
+        {
+            CiWalk again = null; string doubt = null; int nodes = 0, changed = 0; long stampUs = 0, walkUs = 0;
+            bool shadow = Instantiator.kCloudedRecloudStampShadow, old = true;
+            if (w.Stamped && !sRcStampOff)
+            {
+                long t0 = CbNowUs();
+                try
+                {
+                    again = w.Again(out doubt, out nodes, out changed);
+                    if (again != null) again.Step(long.MaxValue);
+                }
+                catch (Exception x) { again = null; doubt = "threw " + x.GetType().Name; }
+                stampUs = CbNowUs() - t0;
+                old = again == null || shadow || !Instantiator.kCloudedRecloudStampDecide || sRcStampDecided++ % 8 == 0;
+            }
+            if (!old)
+            {
+                w.Refuse = again.Refuse;
+                foreach (string k in again.Hits) if (!w.Hits.Contains(k)) w.Hits.Add(k);
+            }
+            else
+            {
+                // docs/12391: the sim ran between the slices; a reference gained after its visit is in no change stamp, so walk
+                // those Sims again in this step. A new hit joins the old ones: CiRelease refuses it unless it is catalogued.
+                long t1 = CbNowUs();
+                CiWalk late = new CiWalk(lot, true); late.Step(long.MaxValue);
+                walkUs = CbNowUs() - t1;
+                if (again != null)
+                {
+                    int missed = late.Refuse != null && again.Refuse == null ? 1 : 0, extra = 0;
+                    foreach (string k in late.Hits) if (!w.Hits.Contains(k) && !again.Hits.Contains(k)) missed++;
+                    foreach (string k in again.Hits) if (!w.Hits.Contains(k) && !late.Hits.Contains(k)) extra++;
+                    CbDiag("recloud-stamp: lot=0x" + lot.LotId.ToString("X16") + " result=ok nodes=" + nodes + " changed=" + changed
+                        + " stamp-ms=" + (stampUs / 1000.0).ToString("F1") + " record-ms=" + (w.RecordUs / 1000.0).ToString("F1")
+                        + " walk-ms=" + (walkUs / 1000.0).ToString("F1") + " missed=" + missed + " extra=" + extra);
+                    if (missed > 0) { sRcStampOff = true; CbDiag("recloud-stamp: disagreement, old walk for the rest of the session"); }
+                }
+                w.Refuse = late.Refuse;
+                foreach (string k in late.Hits) if (!w.Hits.Contains(k)) w.Hits.Add(k);
+            }
+            if (again == null && doubt != null)
+                CbDiag("recloud-stamp: lot=0x" + lot.LotId.ToString("X16") + " result=doubt:" + doubt + " nodes=" + nodes + " stamp-ms=" + (stampUs / 1000.0).ToString("F1") + " walk-ms=" + (walkUs / 1000.0).ToString("F1"));
+            else if (!old)
+                CbDiag("recloud-stamp: lot=0x" + lot.LotId.ToString("X16") + " result=decided nodes=" + nodes + " changed=" + changed
+                    + " stamp-ms=" + (stampUs / 1000.0).ToString("F1") + " record-ms=" + (w.RecordUs / 1000.0).ToString("F1"));
+        }
+
         static void CiStep(Lot lot, object v, int depth, string key, bool player, List<string> hits, Dictionary<object, bool> seen, Queue<object[]> q, ref string refuse)
         {
             if (RecloudCore.Leaf(v) || refuse != null) return;
@@ -634,12 +762,19 @@ namespace Ts3Fixes
             int step = CloudedIdentityCore.Step(on, player);
             if (step == CloudedIdentityCore.kStepRefuse) { refuse = "household or unknown Sim holds " + key; return; }
             if (step == CloudedIdentityCore.kStepHit) { if (!hits.Contains(key)) hits.Add(key); return; }
-            if (g != null || v is Lot || v is SimDescription || v is Household || seen.ContainsKey(v)) return;   // other roots walk themselves
+            if (g != null || v is Lot || v is SimDescription || v is Household) return;   // other roots walk themselves
+            if (seen.ContainsKey(v))
+            {
+                object[] claim;   // stamp re-walk: a shallower or newly household path expands it again
+                if (sCiAt == null || !sCiAt.TryGetValue(v, out claim) || !RecloudCore.StampExpand((int)claim[1], (bool)claim[3], depth + 1, player)) return;
+            }
             // a dictionary bucket chain costs no depth (as RecloudCore.Enqueue). shortcut: one stack frame per chained slot, loop it if a chain ever runs to thousands
             object next = RecloudCore.ChainNext(v, seen);
             if (next != null) CiStep(lot, next, depth, key, player, hits, seen, q, ref refuse);
             if (!v.GetType().IsValueType) seen[v] = true;
-            q.Enqueue(new object[] { v, depth + 1, key, player });
+            object[] entry = new object[] { v, depth + 1, key, player };
+            if (sCiAt != null) sCiAt[v] = entry;
+            q.Enqueue(entry);
         }
 
         static ICollection<string> CiLiveCustom()

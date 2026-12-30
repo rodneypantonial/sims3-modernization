@@ -33,6 +33,8 @@ namespace Ts3Fixes
     static class LotManager { public delegate bool LotPredicate(Lot l); public static Lot GetLot(ulong id) { return null; } }
     static class LoadSaveManager { public static ulong Game; public static ulong GetCurrentGameGuid() { return Game; } }
     static class SimClock { public static long CurrentTicks; }
+    static class GameStates { public static bool IsNewGame, IsTravelling; }
+    static class World { public static string Name = "A.world"; public static string GetWorldFileName() { return Name; } }
     static class CloudedIc
     {
         public static void Clock(uint a, uint b, uint c, uint d) { }
@@ -76,7 +78,7 @@ namespace Ts3Fixes
         // re-cloud census
         static ulong sRcSavedGuid;
         // mark lists
-        static readonly List<int> sCbMarkClasses = new List<int>(), sCbMarkIds = new List<int>(), sCbMarkLv = new List<int>(), sCbMarkOut = new List<int>(), sCbMarkNoScript = new List<int>();
+        static readonly List<int> sCbMarkClasses = new List<int>(), sCbMarkIds = new List<int>(), sCbMarkLv = new List<int>(), sCbMarkOut = new List<int>(), sCbMarkNoScript = new List<int>(), sCbMarkGate = new List<int>();
         static void CiMarkClear() { } static void FpClear() { }
         // page all
         static int sCbEpoch; static List<ulong> sPaged = new List<ulong>(); static Exception sPageThrows; static readonly int[] sCounters = new int[6008];
@@ -123,6 +125,14 @@ namespace Ts3Fixes
 
             sCbMarkGuid = 5; sCbMarkIds.Add(1); CbMarkDataFor(5); CbMarkDataFor(0);
             Check(sCbMarkIds.Count == 1, "the same or an unknown game keeps the lists");
+            sCbMarkClasses.Add(1); sCbMarkWorld = "A.world";
+            GameStates.IsNewGame = true; CbMarkDataFor(6);
+            Check(sCbMarkIds.Count == 1 && sCbMarkGuid == 6, "a new game on the same world keeps the lists and takes them over");
+            CbMarkDataFor(0); Check(sCbMarkIds.Count == 1 && sCbMarkGuid == 0, "a second never saved new game keeps them");
+            World.Name = "B.world"; CbMarkDataFor(0); Check(sCbMarkIds.Count == 0, "a new game on another world drops them");
+            World.Name = "A.world"; sCbMarkIds.Add(1); sCbMarkClasses.Clear(); sCbMarkClasses.Add(1); sCbMarkGuid = 5;
+            GameStates.IsTravelling = true; CbMarkDataFor(6); Check(sCbMarkIds.Count == 0, "a first arrival on a trip is judged by the guid, as before");
+            GameStates.IsNewGame = GameStates.IsTravelling = false; sCbMarkIds.Add(1); sCbMarkGuid = 5;
             CbMarkDataFor(6); Check(sCbMarkIds.Count == 0, "another game drops the lists");
 
             sCbMarkGuid = 0; sCbMarkClasses.Add(1); CbMarkDataFor(6);
