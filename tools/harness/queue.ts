@@ -1865,8 +1865,9 @@ export const hangCaptureLine = (out: string): string | null => [...out.matchAll(
 // and exits non-zero; the restarts' --reload-check runs print the real result. The final reload result decides:
 // PENDING then PASS = PASS (first run's PENDING/summary lines dropped, exit 0 unless a real FAIL is left), no PASS at the end = FAIL with that reason
 export function reloadFinal(first: string[], firstCode: number | null, reloads: { side: string; code: number | null; timedOut: boolean; out: string }[]): { verdict: string[]; exitCode: number } {
-  // save-matrix.ts --reload-check prints PENDING on the ON load (waits for OFF) and the combined result on the OFF load: only the last check decides
-  const verdict = first.filter(l => !/^reload: PENDING|^summary: .*pending: reload/.test(l));
+  // save-matrix.ts --reload-check prints PENDING on the ON load (waits for OFF) and the combined result on the OFF load: any FAIL on any run fails,
+  // and only the last check can give the PASS
+  const verdict = first.filter(l => !/^reload: PENDING|^summary: .*pending: (reload|travel)\b/.test(l));
   let bad = false;
   for (const r of reloads) {
     const v = silentFail(r.code, r.out, r.timedOut);
@@ -1875,7 +1876,7 @@ export function reloadFinal(first: string[], firstCode: number | null, reloads: 
     if (!ok) { bad = true; if (r.code === 0 && !r.timedOut && !v.some(isFail)) verdict.push(`FAIL: reload ${r.side}: no "reload: PASS" line, still PENDING`); }
   }
   if (reloads.length < 2 && !bad) { bad = true; verdict.push(`FAIL: reload: only ${reloads.length} of 2 reload checks ran, still PENDING`); }
-  if (!bad) for (let i = verdict.length - 1; i >= 0; i--) if (/^reload (?!off)\w+: (reload: PENDING|summary: .*pending: reload)/.test(verdict[i])) verdict.splice(i, 1);
+  if (!bad) for (let i = verdict.length - 1; i >= 0; i--) if (/^reload (?!off)\w+: (reload: PENDING|summary: .*pending: (reload|travel)\b)/.test(verdict[i])) verdict.splice(i, 1);
   return { verdict, exitCode: bad || verdict.some(isFail) ? (firstCode || 1) : 0 };
 }
 // a child that failed with no verdict line gets one naming that (2026-10-16 bp-travel-future: stopped from outside, the md said "-")
@@ -2985,6 +2986,17 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     assert.equal(reloadFinal(first, 1, [ok('on')]).exitCode, 1);
     assert.equal(reloadFinal(first, 1, [ok('on'), { side: 'off', code: 1, timedOut: false, out: '04:30:00 reload: FAIL' }]).exitCode, 1);
     assert.equal(reloadFinal([...first, 'identical: FAIL'], 1, [ok('on'), ok('off')]).exitCode, 1);
+    // save-matrix.ts caseLines of a pending row with a failed check (exit 1): the later PASS does not hide it
+    const onFail = { side: 'on', code: 1, timedOut: false, out: '09:56:31 reload: PENDING (reload commands above)\n09:56:31 FAIL: reload: clouded lot objects: missing Rock' };
+    const hid = reloadFinal(first, 0, [onFail, ok('off')]);
+    assert.equal(hid.exitCode, 1); assert.ok(hid.verdict.includes('reload on: FAIL: reload: clouded lot objects: missing Rock'));
+    assert.equal(reloadFinal(first, 0, [{ ...onFail, code: 0 }, ok('off')]).exitCode, 1, 'the FAIL line alone fails');
+    assert.equal(reloadFinal(first, 0, [{ ...onFail, out: '09:56:31 reload: PENDING' }, ok('off')]).exitCode, 1, 'the exit code alone fails');
+    assert.equal(reloadFinal(first, 0, [ok('on'), { side: 'off', code: 1, timedOut: false, out: '04:30:00 reload: FAIL' }]).exitCode, 1, 'ON passes, OFF fails');
+    const trip = verdicts('04:00:00 reload: PENDING (reload commands above; case travel)\n04:00:00 FAIL: travel: travel-home: x\n04:00:01 summary: 1 cases, 0 passed, 1 failed (travel)');
+    assert.equal(reloadFinal(trip, 1, [ok('on'), ok('off')]).exitCode, 1, 'a failed trip check before the loads stays');
+    assert.deepEqual(reloadFinal(verdicts('04:00:00 reload: PENDING (x; case travel)\n04:00:01 summary: 0 cases, 0 passed, 0 failed, pending: travel'), 0, [ok('on'), ok('off')]),
+      { verdict: ['reload on: reload: PASS', 'reload off: reload: PASS'], exitCode: 0 });
   }
   assert.deepEqual(silentFail(1, matrix, false), verdicts(matrix));
   { // docs/236 Round 9: N/A rows (offer never appeared) are neither PASS nor FAIL
@@ -5269,7 +5281,8 @@ for (const [n, j] of jobs.entries()) {
           logVersionGate();
           const rc = await node([H('save-matrix.ts'), '--reload-check', ...(side === 'off' ? ['--off'] : [])], logFile, deadline);
           rcs.push({ side, code: rc.code, timedOut: rc.timedOut, out: rc.out });
-          if (rc.code !== 0 || rc.timedOut) { row.timedOut ||= rc.timedOut; break; }
+          // a failed ON load still gets its OFF load (evidence; reloadFinal keeps the FAIL)
+          if (rc.code !== 0 || rc.timedOut) { row.timedOut ||= rc.timedOut; if (rc.timedOut || !/\breload: PENDING/.test(rc.out)) break; }
         }
         const fin = reloadFinal(row.verdict, row.exitCode, rcs); // the final reload result decides, not the first run's PENDING
         row.verdict = fin.verdict; row.exitCode = fin.exitCode;

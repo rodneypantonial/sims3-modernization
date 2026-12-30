@@ -293,6 +293,17 @@ export async function settledList(list: () => string[], sleepFn: (ms: number) =>
   return prev;
 }
 const countIds = (ids: string[]) => [...new Set(ids)].map(id => `${id} x${ids.filter(x => x === id).length}`).join(', ');
+// a pending case (its loads still to run) with a failed check is a FAIL row: the later load must not hide it (false PASS 2026-12-30).
+// "reload: PENDING" stays, queue.ts starts the loads on it; the FAIL lines are what reloadFinal keeps.
+export function rowOf(id: string, pending: boolean | undefined, failed: string[]) {
+  // mutant: ["a pending row with a failed check is only pending","pending && !failed.length","pending"]
+  return { id, pass: !failed.length && !pending, pending: !!(pending && !failed.length), failed };
+}
+export function caseLines(id: string, pending: boolean | undefined, failed: string[]): string[] {
+  if (!pending) return [`${id}: ${failed.length ? 'FAIL' : 'PASS'}${failed.length ? '\n    ' + failed.join('\n    ') : ''}`];
+  // mutant: ["a pending case prints no FAIL line","...failed.map(","...[].map("]
+  return [`reload: PENDING (reload commands above${id === 'reload' ? '' : `; case ${id}`})`, ...failed.map(f => `FAIL: ${id}: ${f}`)];
+}
 export function compareReload(on: ReloadSide, off: ReloadSide): Check[] {
   const offSigs = new Set(off.sigs), fresh = [...new Set(on.sigs.filter(x => !offSigs.has(x)))];
   const dOn = hhDelta(on), dOff = hhDelta(off), same = JSON.stringify(dOn) === JSON.stringify(dOff);
@@ -439,6 +450,12 @@ if (values['self-check']) {
   assert.equal(v(compareReload(side([book]), side([book, book])), 'new errors with fixes on'), 'pass');
   assert.equal(v(compareReload(side([book, ours]), side([book])), 'new errors with fixes on'), 'fail');
   assert.equal(v(compareReload(side([]), side([], ['B:1'])), 'ON and OFF households'), 'fail');
+  assert.deepEqual(rowOf('reload', true, []), { id: 'reload', pass: false, pending: true, failed: [] }, 'second load missing: never PASS');
+  assert.deepEqual(rowOf('reload', true, ['lots: x']), { id: 'reload', pass: false, pending: false, failed: ['lots: x'] }, 'writeMd counts it as failed');
+  assert.equal(rowOf('reload', false, []).pass, true);
+  assert.deepEqual(caseLines('travel', true, ['lots: x']), ['reload: PENDING (reload commands above; case travel)', 'FAIL: travel: lots: x']);
+  assert.deepEqual(caseLines('reload', true, []), ['reload: PENDING (reload commands above)']);
+  assert.deepEqual(caseLines('reload', false, []), ['reload: PASS']);
   { const born = { ...side([], ['A:2']), expected: ['A:2'] }, later = { ...side([], ['A:2', 'H:1']), expected: ['A:2', 'H:1'] };
     assert.equal(v(compareReload(later, born), 'ON and OFF households'), 'pass', 'born between the saves');
     assert.equal(v(compareReload(later, { ...born, households: [] }), 'ON and OFF households'), 'fail', 'OFF load lost one');
@@ -1383,13 +1400,13 @@ function record(c: { id: string; desc: string }, r: Result | null, err: string |
   const checks = r?.checks ?? [];
   if (err) checks.push({ name: 'case ran', status: 'fail', why: err });
   const failed = checks.filter(x => x.status === 'fail').map(x => `${x.name}: ${x.why}`);
-  const pass = !failed.length && !r?.pending;
-  rows.push({ id: c.id, pass, pending: r?.pending, failed });
+  const row = rowOf(c.id, r?.pending, failed), { pass } = row;
+  rows.push(row);
   appendFileSync(jsonl, JSON.stringify({ time: new Date().toISOString(), world, build, case: c.id, desc: c.desc, pass, pending: !!r?.pending, fixes: r?.fixes ?? null,
     saves: (r?.saves ?? []).map(s => ({ name: s.name, ok: s.ok, error: s.error, wallMs: s.wallMs, ev: s.ev })), counters: { before, after }, checks }) + '\n');
   const saves = r?.saves ?? [];
-  mdRows.push(`| ${stamp()} | ${c.id} | ${r?.pending ? 'pending' : pass ? 'PASS' : '**FAIL**'} | ${saves.map(s => s.name).join(', ')} | ${saves.map(s => s.ev?.totalMs ?? '-').join(', ')} | ${(failed.length ? failed : checks.filter(x => x.status !== 'pass').map(x => `${x.status} ${x.name}: ${x.why}`)).join('<br>').replace(/\|/g, '/').slice(0, 900) || 'all checks pass'} |`);
-  log(`${c.id}: ${r?.pending ? 'PENDING (reload commands above)' : pass ? 'PASS' : 'FAIL'}${failed.length ? '\n    ' + failed.join('\n    ') : ''}`);
+  mdRows.push(`| ${stamp()} | ${c.id} | ${row.pending ? 'pending' : pass ? 'PASS' : '**FAIL**'} | ${saves.map(s => s.name).join(', ')} | ${saves.map(s => s.ev?.totalMs ?? '-').join(', ')} | ${(failed.length ? failed : checks.filter(x => x.status !== 'pass').map(x => `${x.status} ${x.name}: ${x.why}`)).join('<br>').replace(/\|/g, '/').slice(0, 900) || 'all checks pass'} |`);
+  for (const l of caseLines(c.id, r?.pending, failed)) log(l);
 }
 function writeMd(title: string) {
   const head = existsSync(md) ? '' : `# Save matrix ${date}\n\nTool: \`tools/harness/save-matrix.ts\` (docs/TESTING.md). Times UTC. Save ms = ts3native \`save:\` total per save.\n`;
