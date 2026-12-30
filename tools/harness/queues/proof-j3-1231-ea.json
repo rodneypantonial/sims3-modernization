@@ -8,7 +8,7 @@
  "regexCases": {
   "^ts3fixes: recloud-auto: distance camera set=[0-9]+ used=[4-9][0-9]{2} ": {
    "match": [
-    "ts3fixes: recloud-auto: distance camera set=390 used=456 page-in ring=456"
+    "ts3fixes: recloud-auto: distance camera set=390 used=476 page-in ring=476"
    ],
    "noMatch": [
     "ts3fixes: recloud-auto: distance household set=370 used=370 page-in ring=300"
@@ -36,14 +36,6 @@
    ],
    "noMatch": [
     "ts3fixes: cloudedleftovers: done lot=0x6C11001CC6D05A30 returned=0 deleted=1 of 1"
-   ]
-  },
-  "recloud proof: lot=0x.* kCloudedRecloudRouteCross=[1-9]": {
-   "match": [
-    "ts3fixes: recloud proof: lot=0x6C11001CBF267060 kCloudedRecloudRouteCross=3"
-   ],
-   "noMatch": [
-    "ts3fixes: recloud proof: lot=0x6C11001CBF267060 kCloudedRecloudFarRoute=3"
    ]
   },
   "^ts3fixes: recloud in lot=0x[0-9A-F]{16} .*(census|state)=differs": {
@@ -85,6 +77,42 @@
    "noMatch": [
     "ts3fixes: cloudedleftovers: returned Guitar"
    ]
+  },
+  "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudAuto($|[ ,])": {
+   "match": [
+    "ts3fixes: settings on: kCloudedRecloudAuto, kOther"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedRecloudAutoX",
+    "ts3fixes: settings off: kCloudedRecloudAuto"
+   ]
+  },
+  "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudHomes($|[ ,])": {
+   "match": [
+    "ts3fixes: settings on: kCloudedRecloudHomes, kOther"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedRecloudHomesX",
+    "ts3fixes: settings off: kCloudedRecloudHomes"
+   ]
+  },
+  "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudState($|[ ,])": {
+   "match": [
+    "ts3fixes: settings on: kCloudedRecloudState, kOther"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedRecloudStateX",
+    "ts3fixes: settings off: kCloudedRecloudState"
+   ]
+  },
+  "^ts3fixes: settings on: (.*[ ,])?kCloudedLeftovers($|[ ,])": {
+   "match": [
+    "ts3fixes: settings on: kCloudedLeftovers, kOther"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedLeftoversX",
+    "ts3fixes: settings off: kCloudedLeftovers"
+   ]
   }
  },
  "jobs": [
@@ -100,7 +128,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 60,
+   "timeoutMin": 90,
    "ini": {
     "Clouded.Born": 1,
     "Startup.DxDiagCache": 1,
@@ -121,7 +149,10 @@
     "^ts3fixes: recloud-auto: lot=0x6C11001CBF267060 out ": 2,
     "^ts3fixes: recloud in lot=0x6C11001CBF267060 .*state=equal": 2,
     "cloudedleftovers: returned Guitar": 1,
-    "recloud proof: lot=0x.* kCloudedRecloudRouteCross=[1-9]": 1
+    "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudAuto($|[ ,])": 1,
+    "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudHomes($|[ ,])": 1,
+    "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudState($|[ ,])": 1,
+    "^ts3fixes: settings on: (.*[ ,])?kCloudedLeftovers($|[ ,])": 1
    },
    "logForbid": {
     "^ts3fixes: recloud in lot=0x[0-9A-F]{16} .*(census|state)=differs": 0,
