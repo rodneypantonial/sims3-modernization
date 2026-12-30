@@ -136,6 +136,13 @@ async function selfCheck(mutants: boolean) {
       const lane = { rewind: 'auto', jobs: [J('a', { asi: 'game-copy/ts3native.asi.lane', fixesPackage: undefined, logRequire: {} })] };
       assert.deepEqual(ids(pins.check(ctx('write', Q('q', lane)), E())), ['v:lane-gate']);
       assert.deepEqual(pins.check(ctx('write', Q('q', { ...lane, gateBranch: 'feature/x' })), E()), []); }],
+    ['102 required counter that a zero count passes; auditWaive', () => {
+      const lr = (re: string, n = 1) => lint.check(ctx('write', Q('q', { rewind: 'auto', jobs: [{ id: 'a', logRequire: { [re]: n } }] })), E(), () => '').filter(f => f.rule === 'count-zero').length;
+      for (const re of ['carried=0 pagedin=[0-9]+ r=0', 'captured=[1-9][0-9]* global=', 'passes=\\d+ r=0']) assert.equal(lr(re), 1, re);
+      for (const re of ['pagedin=[1-9][0-9]* ', 'pass=[0-9]+ born=[1-9]', 'save ms=\\d+', 'cancelled sim=', 'global=0 ']) assert.equal(lr(re), 0, re);
+      assert.equal(lr('pagedin=[0-9]+', 0), 0, 'a count of 0 requires nothing');
+      const f: Finding = { rule: 'count-zero', kind: 'violation', queue: 'q', msg: 'm' }, ps = [{ file: 'x', audit: () => [], rules: lint.rules }];
+      assert.ok(waived(f, [Q('q', { auditWaive: { 'count-zero': 'zero is right' } })], ps)); }],
     ['7 superseded set of a lineage; pinReason exempt', () => {
       const old = { rewind: 'auto', jobs: [J('a', { asi: 'game-copy/ts3native.asi.s1', logRequire: { '^ts3native 0.36.1-s1 ': 1 } })] };
       assert.ok(ids(pins.check(ctx('write', Q('q', old)), E())).includes('v:superseded'));

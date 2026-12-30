@@ -1,4 +1,5 @@
 {
+  "auditWaive": { "count-zero": "save-barrier passes counts the passes run, always 1 or more (Settle increments before the first pass)" },
  "note": "EA. Game proof for kCloudedSaveQueue on clfinal1231d-ea169 (agent package with save_game second=).",
  "gateBranch": "merge/clouding-final-1231",
  "stopQueueOnFail": false,
