@@ -499846,7 +499846,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
             }
           ],
