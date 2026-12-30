@@ -26,3 +26,8 @@ Branch `merge/clouding-final-1231`, from 0f736d15a0. Not pushed, not gated, no s
 - Checks ok: save-matrix, queue, repro-wiring, fixes-require, player-baseline self-checks, repro-order-check (2 hits, 0 not known).
 - Open: release queues 2, 3, 4, 4b, 5, resortstaff fail test-audit `dialog-window` (repros arm 1800 s); release 2 also `save-name` (Repro-family-switch-1227 used by two jobs). Release queue dry-runs exit 2: inis differ from shipped (StaleRestore, OlderPage, and in some ProbeSnap.CallSites, CrashReport.Enabled, UserDiag.LinesPerPrefix); recheck once the final set is pinned. release-1 audit exit 0.
 - Not merged: release-matrix-1231 (newer), release-matrix-alarmfix-1231, homewake-port-1231, proof-lines-1231, gcmark-flake-1231.
+
+## Selftests at 726385eec6 (stopped at the context cap)
+- 108 affected selftests run one at a time (`--quick` where accepted); 4 FAIL, all fixed and rerun green: stale anchors in cloudedcensusflags and rhquery, `cloudedini` takes no `--quick`, waitinglocals needed an allow line for the `SepList` local in `SeparateSaveHook::SaveHook` (same proof as its `SaveRun` line).
+- Logs: `%TEMP%\clouding-final-1231-st\` (summary.txt).
+- Not done by this session after that: full TIMING stamp (`TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full`), mutants, fold gate, build set, register, queue repins and dry-runs, chain script, master fast-forward. Check this file's earlier sections for what was already done.
