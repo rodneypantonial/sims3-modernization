@@ -1,5 +1,14 @@
 # rabbithole-cloud-1230
 
+## Seventh agent (2026-12-30): three open items settled (docs/1003 sec. 13), stopped at the context limit, NOTHING BUILT
+Done: `FpoEnd` fix (0042668495), `bornreview` compile fix, pair number stays 2, `TokenPrune` and `RcPageSet` no change.
+Left, in this order:
+1. Rest of the lane-touching selftests (only bornensure .. cloudedcache ran, all green once bornreview was fixed): `grep -lE "CloudedRecloud|CloudedBorn|CloudedHbSail|CloudedRabbitHole|CloudedSaveGuard|CloudedFrozenPageOut|CloudedRhCloud" tools/selftest/*/run.ts`, each with `timeout 300`, in the background. Two lane changes had already broken pins nobody ran.
+2. Build set `rabbithole-cloud-1230-ea169` from one head, `TS3_REF_DIR=game-copy/assemblies-ea169`, absolute `TS3_BUILD_DIR`: `node tools/setup/build-fixes.ts`, `node tools/harness/build-agent.ts`, native as in .github/workflows/build.yml line 62 (`/DTS3A_TABLE`; name must carry -ea169).
+3. Ini: copy of `native/ts3native/ts3native.ini` made as the EA release-queue ini is, with `RabbitHoleCloud=1` (line 3275; shipped stays 0, needs KeepObjects=1).
+4. `builds.ts add <file> --name ... --commit <sha> --lineage clouding-release` (branch in `--note`). Do NOT use `register` without `--no-repin`: it would move release queues onto this test set, whose head lacks the clouding-final fixes. A lane lineage (`rabbithole-cloud-ea169`) is the safer choice if main agrees.
+5. Then repro and queue ("Next" below).
+
 Branch `test/rabbithole-cloud-1230` from bb1c255654, worktree C:/ts3wt/rabbithole-cloud-1230 (game-copy is a junction). Stopped at the context limit. **No run-ready queue yet**: the 12-30 fix below needs a new ts3fixes package first.
 
 ## Facts
