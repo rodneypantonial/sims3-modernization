@@ -436000,9 +436000,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -436081,6 +436081,7 @@
         },
         "note": "quit to the main menu"
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_world",
         "timeoutS": 900,
@@ -436978,9 +436979,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -437059,6 +437060,7 @@
         },
         "note": "quit to the main menu"
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_world",
         "timeoutS": 900,
@@ -438500,9 +438502,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -438610,6 +438612,7 @@
         "cmd": "main_menu",
         "note": "quit so the next new game starts born"
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_world",
         "timeoutS": 900,
@@ -438768,6 +438771,7 @@
         },
         "note": "the trip is queued on a Sim: a paused clock never runs it"
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "travel_vacation",
         "args": {
@@ -438840,6 +438844,7 @@
         },
         "waitS": 30
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "travel_home",
         "waitS": 5,
@@ -498135,9 +498140,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -498762,6 +498767,7 @@
         },
         "mustMatch": "^pagefiles log-mark "
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_save",
         "args": {
@@ -500489,9 +500495,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -500584,6 +500590,7 @@
         },
         "note": "quit to the main menu"
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_world",
         "timeoutS": 900,
@@ -501346,9 +501353,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -501441,6 +501448,7 @@
         },
         "note": "quit to the main menu"
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_world",
         "timeoutS": 900,
@@ -502090,9 +502098,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -502935,9 +502943,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -503710,6 +503718,7 @@
         },
         "mustMatch": "^pagefiles log-mark "
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_save",
         "args": {
@@ -504526,9 +504535,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -504868,6 +504877,7 @@
         },
         "mustMatch": "^pagefiles log-mark "
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_save",
         "args": {
@@ -505601,9 +505611,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -505669,6 +505679,7 @@
         },
         "note": "quit to the main menu"
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_world",
         "timeoutS": 900,
@@ -505889,9 +505900,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -505957,6 +505968,7 @@
         },
         "note": "quit to the main menu"
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_world",
         "timeoutS": 900,
@@ -506139,6 +506151,7 @@
         "mustMatch": "post=bar record=True same=True found=True.*post=desk record=True same=True found=True.*post=stand record=True same=True found=True",
         "note": "records read back"
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "switch_household",
         "args": {
@@ -506332,6 +506345,7 @@
         "waitS": 10,
         "note": "new harness test save name"
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_save",
         "args": {
