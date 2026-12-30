@@ -41,3 +41,10 @@ Branch `merge/clouding-final-1231`, from 0f736d15a0. Not pushed, not gated, no s
 - `registry.ts check`: 34 overlap problems; this fold touched no registry file.
 - Not merged: proof-lines-1231, proof-stone-1231, proof j2, j3, j4, j6, proof-errortrap, third fold lanes.
 - Not done: full TIMING stamp, mutants, fold gate, build set, register, repins, chain, master.
+
+# Third fold, part one
+
+- Merged: fa862fad28 (J3), bc9872694b (J6), b7fc13b48d (shopstock), 6ffcc09f55 (errortrap), a9c4c1e2f4 (audit-logmatch). repros.json 2319 to 2324 (J6, shopstock, errortrap spliced by id); matrix jobs 4; builds.json 3106 to 3107.
+- J3 step 50 wait 900 s, orphan regexCases dropped. Lot repair trip: 900 s windows armed again. Release 3 save-retry rule kept: the line is now also a DiagLine.
+- Second fold native build and selftest PASS. ts3fixes and ts3agent build; saveguard selftest and release-3 audit exit 0.
+- NOT run (context cap): other selftests of merged files (cloudedcensus, errortrapcloud and the other CloudedBorn users, harness self-checks, verdict --self-test, queue --self-check, lint-repro, test-audit --self-check), fix-repro-check, test-audit --at write on the other merged and release queues.
