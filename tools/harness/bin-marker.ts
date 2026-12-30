@@ -2,7 +2,9 @@
 // The marker lives in Bin (shared by every checkout); the originals go to a folder of this run alone, so no later run
 // (a smoke child included, it shares bin-before) can overwrite the only copy.
 import { createHash } from 'node:crypto';
+import fs from 'node:fs';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
@@ -11,10 +13,19 @@ const MARKER = 'bin-restore.queue.json';
 type Proc = { pid: number; start?: unknown };
 type Mark = { pid: number; start: string; dir: string; orig: Record<string, string>; test: Record<string, string[]> };
 
+// Windows: a scanner or indexer can hold a file for a moment; one failed call must not lose a restore
+function retry<T>(f: () => T): T {
+  for (let i = 1; ; i++) {
+    try { return f(); } catch (e) {
+      if (i === 6 || !['EPERM', 'EBUSY', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50 * i);
+    }
+  }
+}
 const sha = (d: Buffer | string) => createHash('sha256').update(d).digest('hex');
-const shaOf = (p: string) => (existsSync(p) ? sha(readFileSync(p)) : '');
-const read = (bin: string): Mark | null => (existsSync(join(bin, MARKER)) ? JSON.parse(readFileSync(join(bin, MARKER), 'utf8')) : null);
-function save(bin: string, m: Mark) { writeFileSync(join(bin, MARKER + '.tmp'), JSON.stringify(m)); renameSync(join(bin, MARKER + '.tmp'), join(bin, MARKER)); }
+const shaOf = (p: string) => (existsSync(p) ? sha(retry(() => readFileSync(p))) : '');
+const read = (bin: string): Mark | null => (existsSync(join(bin, MARKER)) ? JSON.parse(retry(() => readFileSync(join(bin, MARKER), 'utf8'))) : null);
+function save(bin: string, m: Mark) { writeFileSync(join(bin, MARKER + '.tmp'), JSON.stringify(m)); retry(() => renameSync(join(bin, MARKER + '.tmp'), join(bin, MARKER))); }
 // pid AND process start time: a reused pid is not the owner
 const alive = (m: Mark, procs: Proc[]) => procs.some(p => p.pid === m.pid && String(p.start) === m.start);
 
@@ -28,8 +39,11 @@ export function binStale(bin: string, procs: Proc[]): boolean {
 export function binRecover(bin: string, procs: Proc[], log: (s: string) => void): boolean {
   if (!binStale(bin, procs)) return true;
   let m: Mark;
-  const setAside = () => renameSync(join(bin, MARKER), join(bin, `${MARKER}.unrestored-${Date.now()}`));
-  try { m = read(bin)!; } catch (e) { log(`WARNING: unreadable Bin/${MARKER} set aside, nothing restored: ${e}`); setAside(); return true; }
+  const setAside = () => retry(() => renameSync(join(bin, MARKER), join(bin, `${MARKER}.unrestored-${Date.now()}`)));
+  try { m = read(bin)!; } catch (e) {
+    if (!(e instanceof SyntaxError)) { log(`RESTORE FAILED: cannot read Bin/${MARKER}, kept for the next start: ${e}`); return false; } // locked is not damaged
+    log(`WARNING: unreadable Bin/${MARKER} set aside, nothing restored: ${e}`); setAside(); return true;
+  }
   let left = 0;
   for (const [f, want] of Object.entries(m.orig)) {
     const to = join(bin, f), from = join(m.dir, f), now = shaOf(to);
@@ -37,7 +51,7 @@ export function binRecover(bin: string, procs: Proc[], log: (s: string) => void)
     if (now && !m.test[f]?.includes(now)) { log(`WARNING: Bin/${f} is neither the killed queue's test file nor the original (changed by hand?): left as is; original in ${from}`); left++; continue; }
     if (shaOf(from) !== want) { log(`WARNING: Bin/${f} not restored: backup ${from} is missing or changed; check Bin/${f} by hand`); left++; continue; }
     try {
-      copyFileSync(from, to + '.restore-tmp'); renameSync(to + '.restore-tmp', to); // never a half file in place
+      retry(() => copyFileSync(from, to + '.restore-tmp')); retry(() => renameSync(to + '.restore-tmp', to)); // never a half file in place
       if (shaOf(to) !== want) throw new Error('read-back differs');
     } catch (e) { log(`RESTORE FAILED: Bin/${f} from ${from}: ${e}`); return false; }
     log(`restored Bin/${f} from ${from} (an earlier queue did not finish its restore)`);
@@ -109,6 +123,23 @@ export function selfCheck(): void {
     t = fresh(); binDone(t.bin, 7); ok(read(t.bin), 'unrestored end keeps marker');
     for (const f of ['ts3native.asi', 'ts3native.ini']) writeFileSync(join(t.bin, f), `orig ${f}`);
     binDone(t.bin, 7); ok(!read(t.bin) && !existsSync(t.dir), 'complete end clears');
+
+    // a locked file: `times` calls of fs[name] on a path ending in `end` throw EBUSY
+    const locked = (name: 'copyFileSync' | 'renameSync' | 'readFileSync', end: string, times: number, run: () => void) => {
+      const real = fs[name] as (...a: unknown[]) => unknown;
+      const set = (f: unknown) => { (fs as unknown as Record<string, unknown>)[name] = f; syncBuiltinESMExports(); };
+      set((...a: unknown[]) => { if (String(a[0]).endsWith(end) && times-- > 0) throw Object.assign(new Error(`EBUSY ${name} ${end}`), { code: 'EBUSY' }); return real(...a); });
+      try { run(); } finally { set(real); }
+    };
+    for (const [name, end] of [['copyFileSync', 'ts3native.asi'], ['renameSync', '.restore-tmp'], ['readFileSync', 'ts3native.asi'], ['readFileSync', MARKER]] as const) {
+      t = fresh(); locked(name, end, 2, () => ok(binRecover(t.bin, [], log), `short lock ${name} ${end}`));
+      ok(restored(t.bin) && !read(t.bin), `short lock restored ${name} ${end}`);
+    }
+    for (const [name, end] of [['copyFileSync', 'ts3native.asi'], ['readFileSync', MARKER]] as const) {
+      t = fresh(); locked(name, end, Infinity, () => ok(!binRecover(t.bin, [], log), `long lock ${name} stops`));
+      ok(read(t.bin) && existsSync(t.dir), `long lock ${name} keeps marker`);
+      ok(binRecover(t.bin, [], log) && restored(t.bin), `next start restores after ${name}`);
+    }
   } finally { rmSync(root, { recursive: true, force: true }); }
 }
 
