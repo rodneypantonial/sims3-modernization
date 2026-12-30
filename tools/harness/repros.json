@@ -522179,7 +522179,10 @@
           ]
         },
         "note": "the guitar goes on a park",
-        "mustMatch": "^ownedhold: on=1 lot=0x[0-9A-F]{16} object=[0-9A-F]{16} out=0 live=1 there=1 owner=household$"
+        "mustMatch": "^ownedhold: on=1 lot=0x[0-9A-F]{16} object=[0-9A-F]{16} out=0 live=1 there=1 owner=household$",
+        "keep": {
+          "parkLot": "/ lot=(0x[0-9A-F]{16}) /"
+        }
       },
       {
         "cmd": "reflect_call",
@@ -522330,21 +522333,13 @@
         "note": "the selected Sim travels to home"
       },
       {
-        "cmd": "camera",
+        "cmd": "camera_away",
         "args": {
-          "pos": {
-            "x": 100,
-            "y": 400,
-            "z": 100
-          },
-          "target": {
-            "x": 100,
-            "y": 0,
-            "z": 200
-          }
+          "lot": "7787005354166349920",
+          "park": "{{parkLot}}"
         },
         "waitS": 5,
-        "note": "camera to the map corner, away from every lot the job used (ring 476 m; distance read from the lot_objects centre in the job log)"
+        "note": "camera at least 600 m from the home and from the park, proven on the read-back (the trigger needs about 476 m); no pose clears both: HOLLOW"
       },
       {
         "cmd": "set_speed",
@@ -522396,8 +522391,7 @@
               "match": "^ts3fixes: recloud"
             },
             "maxS": 600
-          },
-          "hollow": "no home was paged out: nothing tested"
+          }
         },
         "note": "home of Jamie Jolina goes out by the trigger after the household left it"
       },
@@ -522424,19 +522418,9 @@
             }
           ],
           "everyS": 5,
-          "maxS": 60,
-          "hollow": "home-outs=0, no home was paged out"
+          "maxS": 60
         },
         "note": "the trigger counts the home as paged out"
-      },
-      {
-        "cmd": "lot_objects",
-        "args": {
-          "lot": "7787005354166349920",
-          "samples": 1
-        },
-        "max": 1500,
-        "note": "records .lot.centre of the home"
       },
       {
         "cmd": "camera",
@@ -522488,21 +522472,13 @@
         "note": "same objects after the camera page-in"
       },
       {
-        "cmd": "camera",
+        "cmd": "camera_away",
         "args": {
-          "pos": {
-            "x": 100,
-            "y": 400,
-            "z": 100
-          },
-          "target": {
-            "x": 100,
-            "y": 0,
-            "z": 200
-          }
+          "lot": "7787005354166349920",
+          "park": "{{parkLot}}"
         },
         "waitS": 5,
-        "note": "camera to the map corner, away from every lot the job used (ring 476 m; distance read from the lot_objects centre in the job log)"
+        "note": "camera at least 600 m from the home and from the park, proven on the read-back (the trigger needs about 476 m); no pose clears both: HOLLOW"
       },
       {
         "cmd": "set_speed",
@@ -522554,8 +522530,7 @@
               "match": "^ts3fixes: recloud"
             },
             "maxS": 600
-          },
-          "hollow": "no home was paged out: nothing tested"
+          }
         },
         "note": "out again by the trigger, no forced command"
       },
@@ -522567,7 +522542,7 @@
             "state"
           ]
         },
-        "note": "the trigger took the park out (a returned guitar alone does not prove it: a refused take-out returns it too)",
+        "note": "the trigger took the park out (a returned guitar alone does not prove it: a refused take-out returns it too) HOLLOW here: check first for a park too near to the home (the household ring holds it).",
         "until": {
           "cmd": "reflect_call",
           "args": {

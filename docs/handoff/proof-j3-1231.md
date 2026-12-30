@@ -25,9 +25,14 @@ Open, not provable here:
 - Skip causes: `recloud-auto:sum` is written before each home-out wait (ts3native.log).
 - RouteCross, RecloudKeep and OwnedHold are report only (grep the log).
 
+Camera distance (2026-12-31, after merging 77dbcd39bc; nothing run in game):
+
+- Both home-out waits are preceded by `camera_away` {lot: home, park}: 600 m or more from the home and the park, proven on the read-back, else HOLLOW. `park` (second lot, camera-pose.ts) is kept from the `CloudedOwnedHoldCheck park` answer.
+- `hollow` removed from the two home-out waits and the `home-outs` wait: no take-out reads FAIL. An NPC visitor holding the home also reads FAIL; read `recloud-auto:sum`.
+- `lot_objects` step dropped.
+
 Left open:
-- `camera_away` is not on this branch (commit e89814794e, branch bugfix/release-queues-dialog-1231, with tools/harness/camera-pose.ts). So #21/#28 keep the fixed pose and the home-out and home-outs waits keep `hollow`. After that branch is merged: use `camera_away` with lot "7787005354166349920" (no `lot:` prefix), drop the `lot_objects` step, remove those `hollow` keys.
-- Park distance is not asserted: no existing command gives a lot\u0027s distance to the household and camera. `OhPark` takes the first park that fits; one too near reads HOLLOW at the `out=1` wait.
+- A park too near to the home (household ring) reads HOLLOW at the `out=1` wait; the camera proof does not cover that ring.
 - Park steps stay before the save: a park failure still hides the reload part. Moving them after the reload would lose the guitar-after-reload check, and `OhPark` after a reload is unverified.
 
 ## Second job (plan only, not built)
@@ -38,6 +43,5 @@ Left open:
 Unverified:
 - Nothing run in game.
 - The `recloud proof:` line is not in the pinned build (branch feature/proof-lines-1231): repin before running, or that logRequire FAILS and preflight calls the format unknown.
-- Camera distance is not asserted: the harness on this branch cannot compute it. The camera goes to (100,100); `lot_objects` logs the home's `.lot.centre`, check it by hand. A camera that is too near reads HOLLOW (no lot goes out), not PASS.
 
 Next step: repin to a build with the proof lines, `queue.ts <queue> --dry-run`, run.

@@ -16,18 +16,24 @@ export function clearOfLot(c: V3, ...p: V3[]) { return p.every(v => Math.hypot(v
 
 type Ag = (c: string, args?: object) => Promise<any>;
 const spot = (v: any) => Number.isFinite(v?.x) && Number.isFinite(v?.z); // null would count as 0 in the distance
-export async function cameraAway(args: { lot?: string } | undefined, ag: Ag): Promise<{ ok: boolean; result?: unknown; error?: string }> {
+// "park": a second lot the same pose must also be clear of.
+export async function cameraAway(args: { lot?: string; park?: string } | undefined, ag: Ag): Promise<{ ok: boolean; result?: unknown; error?: string }> {
   const hollow = (why: string) => ({ ok: false, error: `hollow repro: camera_away lot ${args?.lot}: ${why}` });
-  let lot: string;
-  try { lot = String(BigInt(args!.lot!)); } catch { return hollow('bad lot id'); }
-  const on = await ag('lot_objects', { lot, samples: 0 }), c = on?.result?.lot?.centre; // read, never a jump onto the lot
-  if (!on?.ok || !spot(c)) return hollow(`no lot centre (${on?.error ?? 'none in the answer'})`);
+  const centres: V3[] = [];
+  for (const id of args?.park === undefined ? [args?.lot] : [args.lot, args.park]) {
+    let lot: string;
+    try { lot = String(BigInt(id!)); } catch { return hollow('bad lot id'); }
+    const on = await ag('lot_objects', { lot, samples: 0 }), at = on?.result?.lot?.centre; // read, never a jump onto the lot
+    if (!on?.ok || !spot(at)) return hollow(`no lot centre for ${id} (${on?.error ?? 'none in the answer'})`);
+    centres.push(at);
+  }
+  const c = centres[0];
   let seen = 'no pose inside the map';
   for (const p of farPoses(c)) {
     if (![p.pos, p.target].every(v => v.x >= 0 && v.x <= MAP_M && v.z >= 0 && v.z <= MAP_M)) continue;
     const r = await ag('camera', { pos: p.pos, target: p.target }), pos = r?.result?.pos, target = r?.result?.target;
     // the game may keep another pose than the one set: judge the read-back
-    if (r?.ok && spot(pos) && spot(target) && clearOfLot(c, pos, target)) return { ok: true, result: { lot: args!.lot, pos, target } };
+    if (r?.ok && spot(pos) && spot(target) && centres.every(o => clearOfLot(o, pos, target))) return { ok: true, result: { lot: args!.lot, park: args!.park, pos, target } };
     seen = `camera not proven ${CAM_CLEAR_M} m away: ${JSON.stringify(r?.result ?? r?.error)?.slice(0, 200)}`;
   }
   return hollow(seen);
@@ -49,6 +55,12 @@ if (import.meta.main && process.argv[2] === '--self-check') {
   const sent: any[] = [];
   assert.match((await cameraAway({ lot: '0x10' }, game({ x: 9000, y: 0, z: 9000 }, a => a, sent))).error!, /^hollow repro: .*no pose inside the map/);
   assert.equal(sent.length, 0);
+  // a second lot: the pose taken is clear of both; one that the kept pose is near reads hollow
+  const two = (park: V3, keep: (a: any) => unknown): Ag => async (cmd, a: any) => cmd === 'lot_objects' ? { ok: true, result: { lot: { centre: a.lot === '16' ? c : park } } } : { ok: true, result: keep(a) };
+  const park = farPoses(c)[0].pos;
+  const got: any = await cameraAway({ lot: '0x10', park: '0x20' }, two(park, a => a));
+  assert.ok(got.ok && clearOfLot(park, got.result.pos, got.result.target) && clearOfLot(c, got.result.pos, got.result.target));
+  assert.match((await cameraAway({ lot: '0x10', park: '0x20' }, two(park, () => ({ pos: park, target: park })))).error!, /camera not proven/);
   assert.match((await cameraAway({ lot: '{{b}}' }, game(c, a => a))).error!, /bad lot id/);
   console.log('self-check ok');
 }
