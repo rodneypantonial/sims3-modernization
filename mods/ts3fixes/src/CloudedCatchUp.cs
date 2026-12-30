@@ -577,7 +577,7 @@ namespace Ts3Fixes
             if (op == "catchupstate")
             {
                 Lot l = sCxPick != 0 ? LotManager.GetLot(sCxPick) : null;
-                string r = "clouded-catchup: state lot=0x" + sCxPick.ToString("X16") + " " + (l == null ? "no-lot" : CxState(l))
+                string r = "clouded-catchup: state lot=0x" + sCxPick.ToString("X16") + " " + (l == null ? "no-lot" : CxState(l) + " firecount=" + (l.FireManager == null ? 0 : l.FireManager.FireCount))
                     + " born=" + (sCxPick != 0 && CbIndex(sCxPick) >= 0) + " day=" + SimClock.ElapsedTime(TimeUnit.Days).ToString("F2") + " on=" + CxOn();
                 DiagLine(r);
                 return r;
@@ -586,6 +586,31 @@ namespace Ts3Fixes
             if (op == "catchupcoop") return CePlace();   // docs/403 §1b
             if (op.StartsWith("catchupplace:")) return CpPlace(op.Substring(13));   // docs/403 §4.8 generic families
             return "clouded-catchup: unknown op " + op;
+        }
+
+        // test-only, run only when called. firepick starts one fire on a far, loaded, empty community or vacant lot and makes it the
+        // catch-up pick.
+        static string CxFireCheck(string op)
+        {
+            List<ulong> ids = new List<ulong>(sCbMarkClasses.Keys);
+            ids.Sort();
+            sCxPick = 0;
+            Vector3 cam = CameraController.GetTarget();
+            Sim[] sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
+            foreach (ulong id in ids)
+            {
+                Lot l = LotManager.GetLot(id);
+                if (Household.ActiveHousehold == null || l == null || l.IsWorldLot || l.Household != null || l == LotManager.ActiveLot
+                    || (l.LotType != LotType.Residential && l.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined)
+                    || sRcLots.ContainsKey(id) || sRcSaved.ContainsKey(id) || CldDist(cam, l) < CldCamNearM() || CxRefused(l)
+                    || Array.Exists(sims, s => s != null && !s.HasBeenDestroyed && s.LotCurrent == l)) continue;
+                if (Sims3.Gameplay.Controllers.FireManager.AddFire(l.GetCenterPosition(), true) == null) continue;
+                sCxPick = id;
+                break;
+            }
+            string r = "clouded-catchup: firepick lot=" + (sCxPick == 0 ? "none" : "0x" + sCxPick.ToString("X16")) + " marked=" + ids.Count;
+            DiagLine(r);
+            return r;
         }
 
         // harness: alarms on the lot's own manager whose callback belongs to a catch-up item (switch state ignored)
