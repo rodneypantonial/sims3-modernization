@@ -1,12 +1,13 @@
-# proof-lines-1231: state at the context cap
+# proof-lines-1231: verified, ready for gate and fold
 
-Table of lines: proof-lines-1231.md. Nothing run in game.
+Table of lines: proof-lines-1231.md. Nothing run in game, no gate, no selftest-all, not pushed.
 
-Commits: 939f2efe21 (part two B lines), 6283a4905e (far NPCs not counted in route cross; `CbRulesLine` moved below the originals in CloudedSpecial.cs).
+Commits: 939f2efe21 (part two B lines), 6283a4905e (far NPCs not counted in route cross; `CbRulesLine` moved below the originals), e7db6b48d9 (two stale tests).
 
-Left to do for 6283a4905e:
-- Read the result of the last test run (cloudedcensusflags, keepkinds, cloudedcensus, epcensus, namedwarphold, visitorcount): `C:\Users\RPantonial\AppData\Local\Temp\claude\07c19c0e4c936e25\a471dbe4-6668-418f-b998-639bdc1355eb\tasks\b9es71n2f.output`. Not read.
-- Rerun recloud, recloudtrigger, rhcloud if the run at `...\scratchpad\pl-final.log` is incomplete or failed.
-- Rebuild: `TS3_REF_DIR=<main checkout>/game-copy/assemblies node tools/setup/build-fixes.ts`. The last build had the `!far` fix but not the method move.
+Verified 2026-12-31: ts3fixes build rc=0; cloudedcensusflags, keepkinds, cloudedcensus, epcensus, namedwarphold, visitorcount, recloud, recloudtrigger, rhcloud, cloudedini, rhquery all rc=0. cloudedcensus `--quick` fails (rc=1) with the `CbDiag(line)` rules line removed; restored.
 
-Known failures: cloudedini and rhquery fail on base 60c113beb5 too. cloudedcensusflags passes on base and failed on 3319d80fcf (two surviving mutants, "special: warp" and "special: tomb lot"); the method move is the intended fix.
+cloudedini / rhquery failed only on this lane's older base: stale test anchors, fixed upstream (33c223a5f8, 7c9ec8fd22), passing on 7c9ec8fd22 and clouding-final 811e6d6e23. No product fault.
+
+No decision changed: the B lines only count and log; `!far` is in the count argument only. `RtPfCross` adds one switch read and an `IsRouting` read per kept non-household Sim in the trigger pass.
+
+Open: the cloudedcensus wiring check does not cover the part two B lines (939f2efe21).
