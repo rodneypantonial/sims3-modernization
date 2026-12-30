@@ -50,3 +50,9 @@ Confirmed by reading: movingType/FIXED_FURNITURE compare is there; the identical
 - Hook added (ts3agent only): `save_game` arg `unfail`. After `saveguard-fail`, it sends `saveguard-on` once SgRetry has started (`sSgT0 != 0`), so only the first try is refused. `save_result.unfail`: `cleared` | `never retried` | `error: ...`. Built with build-agent.ts (exit 0), NOT RUN, not registered in builds.json.
 - SavePageInFirst open: repro `clouded-save-pagein-first-sv` above the `sweep-*` block (copy a `saveguard-fail` repro's re-cloud steps; `save_game` with `unfail`; `save_result` mustMatch `"unfail":"cleared"`; `lot_census`/`save_lot` `same: ref` after save and reload), then job in release-1-matrix-ea.json with logRequire `save-guard: page-in refused by the harness lot=` and `cloudedsaveload: save retry tries=[1-9]\d* left=0 ms=\d+ pagein-first paged=[1-9]`. Unverified until run: that SgRetry's first yield comes before its second try. Est. 12 min.
 - Not run this session: sweep self-check, repro-wiring, fix-repro-check, fixes-require, repro-order-check, test-audit (no queue or repro was changed).
+
+## Eighth agent (2026-12-31)
+- SavePageInFirst: job `release-matrix-pageinfirst-ea` (repro `clouded-save-pagein-first-sv`, est. 12 min) present, NOT RUN. Fails without the refused line or the `pagein-first paged=` retry line.
+- RetryRefs: Steam queue `tools/harness/queues/retry-refs-1231-steam167.json` present, NOT RUN, pins OPEN, runs on the Alienware after the final set.
+- Hook fix: `sSgT0` is a property, not a field; it is zeroed before the save. Agent package built, not registered.
+- DO NOT RUN stays until the ini pins are set.
