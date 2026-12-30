@@ -12,7 +12,7 @@ Branch test/proof-shopstock-1231 from 890fafe4. Nothing run in game.
 
 ## Open
 1. Build the fixes package from this branch, register `fixes.proof-shopstock-1231`, store as game-copy/ts3fixes.package.proof-shopstock-1231-ea169. Queue pins it; not built.
-2. asi and agent pins are clfinal1231d-ea169 (newest registered in this tree); check they suit the package. Queue dry run fails only on the missing fixes package. test-audit (before the pin swap) exit 2: unregistered pins only; rerun after registering. No selftests run. Dry run created the game-copy junction here: remove the worktree only with cleanup.ts.
+2. asi and agent pins are clfinal1231d-ea169 (newest registered in this tree); check they suit the package. Queue dry run fails only on the missing fixes package. test-audit exit 2: only the unregistered fixes package. No selftests run. Dry run created the game-copy junction here: remove the worktree only with cleanup.ts.
 3. Lot 0x6C11001AFEEEF710 must exist, take 6 objects and accept re-cloud.
 4. Comparison is object count/classes/lost (counts-diff). Tank contents, outfits and bird pose are not read. A pedestal rotating its stock (EA alarm) could read as FAIL.
 5. Born path for ShopStock needs a world lot with stock in the file; not searched.

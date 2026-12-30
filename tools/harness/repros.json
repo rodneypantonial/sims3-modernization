@@ -521793,9 +521793,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1200,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1200
+          "all_seconds": 900
         }
       },
       {
@@ -521819,7 +521819,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 890
         }
       },
       {
@@ -521838,7 +521839,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 290
         }
       },
       {
@@ -521942,6 +521944,7 @@
           ],
           "everyS": 5,
           "maxS": 180,
+          "sameMaxS": 170,
           "hollow": "the lot never went out"
         }
       },
@@ -521983,7 +521986,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 290
         }
       },
       {
@@ -522057,7 +522061,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 590
         }
       },
       {
@@ -522079,7 +522084,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 590
         }
       },
       {
