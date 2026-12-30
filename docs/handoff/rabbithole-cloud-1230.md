@@ -1,4 +1,8 @@
 # rabbithole-cloud-1230
+## Ninth agent (2026-12-31)
+- City Hall guard in `RkBegin` committed (03626096c7, docs/1003 sec. 14). Set `rabbithole-cloud-1231-ea169` registered (ts3fixes rebuilt, agent, asi and ini byte-identical to the 1230 set); it replaces 1230, lineage `rabbithole-cloud-ea169`. `swap-stack-audit --self-check` ok.
+- Left: repro and queue ("Next" below), game test.
+
 ## Eighth agent (2026-12-31): set built and registered, stopped at the context limit
 - `rabbithole-cloud-1230-ea169` (built from 9d06fa32ca, pair 2 in asi and fixes; ts3agent carries no pair mark), lineage `rabbithole-cloud-ea169`, commit 86fb0e3977. Test ini has `RabbitHoleCloud=1`; shipped stays 0.
 - Lane selftests from cloudedcensus on: all rc=0 except `cloudedcensus` and `recloud` (rc=124 at `timeout 300` in the mutant runs; recloud's checks passed: 63 and 430) and `visitorcount` (stale pin, fixed, green). Rerun those two alone without the 300 s limit.
