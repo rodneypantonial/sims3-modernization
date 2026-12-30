@@ -1,6 +1,6 @@
 # pagein-guard-1231: a lot replayed before it was ready is marked
 
-Branch `bugfix/pagein-hold-ledger-1231`. Built and tested offline (package sha256 3faf4dd670848d35), NOT RUN in game, build not registered, not pushed. Details: docs/51 §887.
+Branch `bugfix/pagein-hold-ledger-1231`. Built and tested offline (package sha256 3247fe39cc7f81ed), NOT RUN in game, build not registered, not pushed. Details: docs/51 §887.
 
 ## Guard
 - `SgReplayUnbound` (CloudedSaveGuard.cs), first line of `CbDropArchTwins`: ensure state not ready at a replay: bad mark, `CbCheck.Unbound`, log line.
