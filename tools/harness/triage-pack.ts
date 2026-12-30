@@ -24,6 +24,23 @@ const PENDING = process.env.TS3_TRIAGE_PENDING || join(REPO, 'docs', 'data', 'tr
 const LEDGER = join(REPO, 'docs', 'data', 'fix-ledger.jsonl');
 const MAX = 8192;
 
+// mutant: ["pending tip dropped from the fix list", "fix: [p.tip], class", "fix: [], class"]
+// mutant: ["wrong asi build passes", "if (!bc.asiDb.includes(base(row.asi))) bad.push", "if (false) bad.push"]
+// mutant: ["wrong fixes package passes", "!bc.fixesDb.includes(base(bc.fixesExpected))", "false"]
+// mutant: ["tuning difference passes", "bc.fixesExpectedTuning !== bc.fixesTuning", "false"]
+// mutant: ["version difference passes", "bc.version !== bc.logVersion) bad.push", "false) bad.push"]
+// mutant: ["ini difference passes", "row.ini?.[k] === undefined || String(row.ini[k]) !== String(v)", "false"]
+// mutant: ["stale native log passes", "if (stale) return { ok: false", "if (false) return { ok: false"]
+// mutant: ["pre-check abort sent to an agent", "const needsAgent = !pre && (", "const needsAgent = ("]
+// mutant: ["bad read-back needs no agent", "(unknown || !rb.ok);", "unknown;"]
+// mutant: ["hollow-pre not classed", "const cls = pre ? 'hollow-pre'", "const cls = false ? 'hollow-pre'"]
+// mutant: ["fix missing from the build reported as in", "false: 'not in build'", "false: 'IN build'"]
+// mutant: ["8 KB cap off", "if (Buffer.byteLength(text) > MAX)", "if (false)"]
+// mutant: ["older results picked up", " && dateOf(f) >= sinceDate", ""]
+// mutant: ["one --out file for two jobs", "packs.length > 1) for", "packs.length > 2) for"]
+// mutant: ["agent need exits 0", "process.exit(packs.some(p => p.needsAgent) ? 2 : 0);", "process.exit(0);"]
+// mutant: ["nothing to do exits 2", "packs.some(p => p.needsAgent) ? 2 : 0", "packs.some(p => p.needsAgent) ? 2 : 2"]
+// mutant: ["input error exits 0", "(e as Error).message}`); process.exit(1);", "(e as Error).message}`); process.exit(0);"]
 // pending branch = a Cause whose fix is the branch tip: KNOWN "fixed in <tip>, not in build X" until the tip is in the build
 export type Pending = Cause & { branch: string; tip: string };
 export const loadPending = (f = PENDING): Pending[] => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')).pending : []).map((p: any) => ({ ...p, id: `pending:${p.id}`, verdict: 'known', fix: [p.tip], class: `pending ${p.branch}@${String(p.tip).slice(0, 9)}: ${p.note ?? ''}` }));
@@ -149,6 +166,8 @@ function selfCheck() {
   assert.ok(readback(row, undefined, at(20000)).ok); assert.ok(readback(row, undefined, 'garbage').ok);
   assert.ok(!readback({ ...row, asi: 'game-copy/ts3native.asi.other' }).ok, 'pinned asi not in db = collapse');
   assert.ok(!readback({ ...row, buildCheck: { ...REAL_BC, fixesDb: [] } }).ok); assert.ok(!readback({ ...row, buildCheck: { ...REAL_BC, logVersion: '0.1' } }).ok);
+  assert.ok(!readback({ ...row, buildCheck: { ...REAL_BC, fixesTuning: 'bb' } }).ok, 'tuning differs');
+  assert.ok(!readback(row, { ini: { 'Clouded.Born': 2 } }).ok, 'ini value differs');
   assert.ok(!readback(row, { ini: { 'Clouded.Born': 1, 'Clouded.Verbose': 1 } }).ok, 'ini key missing in the row'); assert.ok(readback(row, { ini: { 'Clouded.Born': '1' } }).ok);
   // an unexplained check: UNKNOWN, agent needed; a pending entry for it turns it covered-pending (no agent) until its tip is in the build
   let p = packOf(run, cat, [], never, []); assert.equal(p.cls, 'UNKNOWN'); assert.ok(p.needsAgent); assert.match(p.text, /UNKNOWN +FAIL: repro step/); assert.ok(Buffer.byteLength(p.text) < MAX);
@@ -162,7 +181,8 @@ function selfCheck() {
   assert.equal(p.cls, 'hollow-pre'); assert.ok(!p.needsAgent); assert.match(p.text, /class: hollow-pre [(]no agent needed[)]/);
   // size cap
   const big = { ...run, checks: Array.from({ length: 60 }, (_, i) => `FAIL: forbidden log lines: log /x${i} ${'y'.repeat(150)}/ 1 lines (want <= 0)`), row: { ...row, verdict: [REAL_VERDICT] } };
-  assert.ok(Buffer.byteLength(packOf(big, cat, [], never, []).text) <= MAX);
+  const bigText = packOf({ ...big, queue: 'q'.repeat(9000) }, cat, [], never, []).text;   // the header is the one uncapped field
+  assert.ok(Buffer.byteLength(bigText) <= MAX); assert.match(bigText, /pack cut at 8 KB/);
   // end to end on a temp queue dir: exit codes, file name, summary line
   const t = mkdtempSync(join(tmpdir(), 'triage-pack-'));
   try {
@@ -173,6 +193,12 @@ function selfCheck() {
     const f = readdirSync(t).find(x => x.endsWith('.md'))!; assert.match(readFileSync(join(t, f), 'utf8'), /^# pack qa j\nclass: UNKNOWN/);
     assert.equal(go(join(t, 'nonexistent.jsonl')).code, 1);
     assert.deepEqual(jsonlsFrom(t, 'qa', '2026-12-10'), []);
+    writeFileSync(join(t, 'one.json'), JSON.stringify({ pending: [{ id: 'z', branch: 'b', tip: 'abc', match: 'x' }] }));
+    assert.deepEqual(loadPending(join(t, 'one.json'))[0].fix, ['abc']);
+    const preRow = { ...row, queue: 'qb', verdict: ['FAIL: HOLLOW-PRE x: child stopped'] };
+    writeFileSync(join(t, 'qb-2026-12-09.jsonl'), JSON.stringify(preRow) + '\n' + JSON.stringify({ ...preRow, job: 'k' }) + '\n');
+    const two = go(join(t, 'qb-2026-12-09.jsonl'), '--out', join(t, 'one.md')); assert.equal(two.code, 0);
+    assert.ok(existsSync(join(t, 'one-j.md')) && existsSync(join(t, 'one-k.md')), '--out x.md: one file per job');
   } finally { rmSync(t, { recursive: true, force: true }); }
   console.log(`triage-pack self-check: ${pend.length} pending entries, readback + class + size + end-to-end ok`);
 }

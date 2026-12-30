@@ -10,7 +10,7 @@
 //   node tools/harness/save-hash.ts --self-test
 import { saveAndCheck, type SaveIo } from './save-written.ts';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { found } from '../save-has-class.ts';
@@ -18,6 +18,21 @@ import { nhdObjs, openObjs } from '../save-objs.ts';
 
 const saveClassNames = (dir: string) => readdirSync(dir).filter(f => f.endsWith('.nhd')).flatMap(f => openObjs(nhdObjs(join(dir, f))).classes.map(c => c.name));
 
+// mutant: ["file name left out of the hash", ".update(n.replace(/\\\\/g, '/'))", ""]
+// mutant: ["file content left out of the hash", ".update(readFileSync(p))", ""]
+// mutant: ["missing folder counts as same", " && r.sha256 !== 'missing'", ""]
+// mutant: ["changed save passes", "if (same === 'NO') fails.push", "if (false) fails.push"]
+// mutant: ["absent .bad accepted", "a.bad === true && bad !== 'present'", "false"]
+// mutant: ["present .bad accepted", "a.bad === false && bad !== 'absent'", "false"]
+// mutant: ["partial copy counts as keep copy", " && /\\.keep-\\d{8}-\\d{6}$/.test(f)", ""]
+// mutant: ["any keep copy counts", "hashFolder(join(saves, f)).sha256 === was", "true"]
+// mutant: ["keep accepts a missing original", " || was === 'missing'", ""]
+// mutant: ["save name not checked", " || !SAVE_NAME.test(a.name)", ""]
+// mutant: ["present direction ignored", "!hit.length === !a.present", "!hit.length"]
+// mutant: ["empty class table passes", "if (!names.length) return", "if (false) return"]
+// mutant: ["route_save reuses an existing save name", "if (existsSync(join(user, 'Saves', `${name}.sims3`))) return", "if (false) return"]
+// mutant: ["route_save passes without a hook frame", "if (!/ ours=0 /.test(c.result!))", "if (true)"]
+// mutant: ["route_save ignores a forbidden name", "if (!c.ok) return fail(c.error!);", ""]
 export const SAVE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 export function hashFolder(dir: string): { files: number; sha256: string } {
@@ -118,6 +133,13 @@ if (process.argv[2] === '--self-test') {
     mkdirSync(`${d}.bad`);
     assert.match(saveHashStep(u, 'save_check', { name: 'Foo', same: 'prev', bad: true }, st).result!, /same=yes bad=present/);
     assert.equal(saveHashStep(u, 'save_check', { name: 'Foo', bad: false }, st).ok, false, 'bad present but forbidden');
+    renameSync(join(d, 'a.bin'), join(d, 'a2.bin'));
+    assert.equal(saveHashStep(u, 'save_check', { name: 'Foo', same: 'prev' }, st).ok, false, 'a renamed file changes the hash');
+    renameSync(join(d, 'a2.bin'), join(d, 'a.bin'));
+    saveHashStep(u, 'save_hash', { name: 'Gone', label: 'gone' }, st);
+    assert.equal(saveHashStep(u, 'save_check', { name: 'Gone', same: 'gone' }, st).ok, false, 'missing then and now is not "same"');
+    writeFileSync(join(u, 'Saves', 'Gone.sims3.keep-20261231-101112'), '');
+    assert.equal(saveHashStep(u, 'save_check', { name: 'Gone', keep: 'gone' }, st).ok, false, 'no original, no keep copy');
     writeFileSync(join(d, 'sub', 'b.bin'), 'BBC');
     const ch = saveHashStep(u, 'save_check', { name: 'Foo', same: 'prev' }, st);
     assert.equal(ch.ok, false); assert.match(ch.error!, /same=NO/);
@@ -137,6 +159,8 @@ if (process.argv[2] === '--self-test') {
     assert.equal(saveHashStep(u, 'save_classes', { name: 'Foo', forbid: ['UfLast'] }, st).ok, false, 'no .nhd in the folder');
     writeFileSync(join(d, 'sub', 'b.bin'), 'BBB'); rmSync(join(d, 'sub', 'c.bin'));
     assert.equal(saveHashStep(u, 'save_check', { name: 'Foo', keep: 'prev' }, st).ok, false, 'no copy');
+    cpSync(d, `${d}.keep-20261231-101112.tmp`, { recursive: true });
+    assert.equal(saveHashStep(u, 'save_check', { name: 'Foo', keep: 'prev' }, st).ok, false, 'a partial copy is no keep copy');
     cpSync(d, `${d}.keep-20261231-101112`, { recursive: true });
     assert.match(saveHashStep(u, 'save_check', { name: 'Foo', keep: 'prev' }, st).result!, /keep=1 match=1$/);
     writeFileSync(join(`${d}.keep-20261231-101112`, 'a.bin'), 'AAB');
@@ -145,6 +169,9 @@ if (process.argv[2] === '--self-test') {
     let t = 0, hook = 2, n = 0;
     const deps = { save: async () => ({}), ag: async () => ({ ok: true }), sleep: async (ms: number) => { t += ms; }, now: () => t, log: () => {} };
     const args = { prefix: 'RouteT', walks: [{ cmd: 'go_at' }], forbid: ['UfLast'], maxS: 100 };
+    mkdirSync(join(u, 'Saves', `RouteT-${t.toString(36)}-0.sims3`));
+    assert.match(String((await routeSave(u, args, deps, () => ['Sims3.X'])).error), /-0 exists$/, 'never saves over a save');
+    t += 1;
     const hooked = () => (++n > hook ? ['Ts3Fixes.RouteBackoffHook'] : ['Sims3.X']);
     assert.equal((await routeSave(u, args, deps, hooked)).result.attempts, 3);
     n = 0; hook = 1e9;
