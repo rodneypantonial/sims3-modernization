@@ -927,6 +927,23 @@ namespace Ts3Fixes
             return r;
         }
 
+        // J4 proof (queue j4-horsejump-ap): loaded horse jumps and how many have a connecting jump; reads only
+        static string CbJumpLinks()
+        {
+            Type hj = typeof(Sims3.Gameplay.Objects.HobbiesSkills.HorseJump);
+            System.Reflection.FieldInfo prev = hj.GetField("mPreviousConnectingJump", kCbAny), next = hj.GetField("mNextConnectingJump", kCbAny);
+            int n = 0, linked = 0;
+            foreach (Sims3.Gameplay.Objects.HobbiesSkills.HorseJump j in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.Objects.HobbiesSkills.HorseJump>())
+            {
+                if (j == null || j.HasBeenDestroyed) continue;
+                n++;
+                if (prev.GetValue(j) != null || next.GetValue(j) != null) linked++;
+            }
+            string r = "cloudedborn: jumplinks n=" + n + " linked=" + linked;
+            DiagLine(r);
+            return r;
+        }
+
         // the save barrier's snapshot (CloudedSaveBarrier.cs SbSnapshot) calls this right before EA's write, after the settle: the
         // list rows are the counts EA writes (docs/370 §212: staged before the page-in, EA 1208w China listed 0xADE500295BB04C30 at 7
         // of the 45 objects saved); never blocks or refuses the save
