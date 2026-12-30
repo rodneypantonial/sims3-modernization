@@ -1,5 +1,5 @@
 {
- "note": "NOT RUN. Rerun of cvl-townie-1228 and cvl-child-1228: repro turns unloaddesimhomewake on for the forced setup (far-held Sim never rebuilt far from the camera).",
+ "note": "NOT RUN. Rerun of cvl-townie-1228, cvl-child-1228 and cvl-census-bp-1228. townie/child: repro turns unloaddesimhomewake on for the forced setup. census-bp: measurement, so it no longer requires leave / lot-out (cloudedothersims is off, every lot with visitors can be refused; combined run: 0 leave, 82 blocked); it requires that the clear was asked.",
  "gateBranch": "bugfix/cvl-repros-combined-1230",
  "rewind": "off",
  "rewindReason": "each job starts a new game",
@@ -177,6 +177,14 @@
    "noMatch": [
     "ts3fixes: recloud sim-check caller=visitorclear lot=0x0123456789ABCDEF held=1 list-ms=3.1 check-ms=4.2 route-ms=1 total-ms=8.3 worst-ms=8.3 sims=12/90"
    ]
+  },
+  "^ts3fixes: visitor-clear: (blocked|leave) lot=0x[0-9A-F]{16} ": {
+   "match": [
+    "ts3fixes: visitor-clear: blocked lot=0xF59000345CBEA790 sim=A B why=odd"
+   ],
+   "noMatch": [
+    "ts3fixes: visitor-clear: pick-refused x lot=0x0908001F397A8970"
+   ]
   }
  },
  "jobs": [
@@ -274,6 +282,47 @@
     "recloud-auto: round threw": 0,
     "clouded-desim: household-touched": 0,
     "^ts3fixes: clouded-desim: recover-refused-return sim=[^=]+ by=NRaasOverwatch has-sim=1 ": 0
+   }
+  },
+  {
+   "id": "cvl-census-bp-1228",
+   "note": "MEASUREMENT: every lot of Bridgeport, clouded or kept with its reason, after 32 min idle",
+   "asi": "game-copy/ts3native.asi.cvl-make-body-1230",
+   "iniBase": "game-copy/ts3native.ini.cvl-make-body-1230",
+   "fixesPackage": "game-copy/ts3fixes.package.cvl-repros-combined-1230",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "rewind": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 100,
+   "recloudAuto": true,
+   "ini": {
+    "Clouded.Born": 1,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000,
+    "Far.Surface": 1
+   },
+   "run": {
+    "repro": "visited-lots-census-bp"
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "logRequire": {
+    "^ts3fixes: visitor-clear: switch=True": 1,
+    "^ts3native 0[.]36[.]377-v037into ": 1,
+    "^ts3fixes: visitor-clear: (blocked|leave) lot=0x[0-9A-F]{16} ": 1
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "cloudedborn: .* threw": 0,
+    "recloud-auto: round threw": 0,
+    "clouded-desim: household-touched": 0
    }
   }
  ]
