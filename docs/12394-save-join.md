@@ -220,3 +220,10 @@ No mod or native code, switch or default changes.
 - `tools/harness/lot-check.ts:45`: the prefix is added only when the step sets `hollow`; the answer is still not ok.
 - `tools/harness/repros.json:503977`: the trip save is compared with `base`, then per lot with `ref0` to `ref2`.
 - Read from the diff. Not proven in game.
+
+## Rerun 3 (2026-12-30)
+
+Rerun 2 (chain207) ended 3 HOLLOW: Metropolitan Lofts (0x6C11001D738A2AE0) still had a household after `vacate_home count=12`, so no save ran. This is a test fault.
+Its place in the compare set is now Cottage Cheese (0x6C11001B93EA37D0). Chain207 showed it vacant after the vacate step, and earlier Sunset Valley runs re-clouded it (98 objects).
+The two facts have not been seen together in one run. No step after the third vacancy check has run in any of the three jobs.
+Queue: `tools/harness/queues/save-join-rerun3-1230.json`, same build and pins. Not run.
