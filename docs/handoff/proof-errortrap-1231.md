@@ -1,11 +1,21 @@
 # proof-errortrap-1231: prove kCloudedErrorTrap on EA 1.69 (BUILT, not run in game)
 
-Branch `test/proof-errortrap-1231`, worktree `C:\ts3wt\proof-errortrap-1231`, from e46ba25294. `game-copy` is a junction to the main checkout. Only this file is committed. No code, queue or run yet. Stopped on the token limit.
+Branch `test/proof-errortrap-1231`, worktree `C:\ts3wt\proof-errortrap-1231`, from e46ba25294. `game-copy` is a junction to the main checkout. Code, repro, queue and build are committed; the "Edit points" and "Job plan" sections are the pre-build design.
 
 Paths below: `mods/ts3fixes/src/`.
 
 ## Built (2026-12-31)
 Flag and ops `etctest-arm` / `etctest-state` (`ErrorTrapCloud.cs` `EtcTestAdd`, `EtcTestPick`, `EtcTestOp`; dispatch in `CloudedBorn.cs` before the born-live gate). Repro `clouded-errortrap-sv`, queue `tools/harness/queues/proof-errortrap-1231-ea.json`, build `ts3fixes.package.proof-errortrap-1231`. Differences from the design below: the test counts lots out itself (none: nothing added, HOLLOW; a veto that misses them FAILs), and the trap's kept line for the test object is written past the 200 line cap (`kept=1` in the state). Open: not run in game; `reflect_call` works at the main menu [verified in source: `ts3agent` `loader/Instantiator.cs:68` keeps polling there, `ReflectCall` has no world gate]; the flag survives the load [verified in source: plain statics, not reset in `EtcWorldLoaded`; `sEtcTried` relies on the same]. Both are also checked live by the arm step and `scan=1`. The "Not verified" section below is from before the build.
+
+## Audit fixes (2026-12-31)
+Stress test with a synthetic queued object. Where this differs from "Job plan" below, this wins.
+- `hold` after the pause that follows the first load (HOLLOW when no born lot is left); `unhold` before save 2. It stops the background fill only: preload (`kCloudedPreload`, on) and other page-ins still run, and the fill runs between load and pause. Too few lots left = `lots=0`, HOLLOW.
+- Page-in and round trip steps removed (`clouded-saveload-sv` covers them).
+- Born-marks step polls; scan wait `maxS` 600, `sameMaxS` 570.
+- Test pick skips lots the household holds a deed for (yes when unknown).
+- The test object's `kept` line ends in ` test=1`; `logRequire` needs it. The dry run warns that the regex matches only through a computed value (expected).
+- A test op fault logs `errortrapcloud: test op failed X` (HOLLOW, not a product FAIL).
+- Rebuilt with `TS3_REF_DIR=game-copy/assemblies-ea169`, sha256 `53f7cf5f...`, from 508acda535.
 
 ## What the trap protects [verified, code read]
 `Instantiator.cs:1411` `kCloudedErrorTrap = true`. NRaas ErrorTrap, one sim-minute after a load, deletes objects that no reported holder keeps. A holder on a lot that is out is never reported. So while any lot is out, or came in since the load, the trap deletes nothing (`ErrorTrapCloud.cs:12-17`):
