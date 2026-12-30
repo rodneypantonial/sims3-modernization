@@ -36,3 +36,16 @@ Branch `merge/clouding-prefold-1230`, from master a71324fbe3. Code head 369e9a82
 
 ## After the Lenovo's merge, rerun
 Build (asi, package, ts3fixes, ts3agent), full `selftest-all.ts --full` with TIMING after `selftest-trace.ts --stale`, mutants, rule review of the new delta, queue dry runs and repins, gate-check. Check docs/index.md line for this handoff.
+
+## Second agent (2026-12-30, evening)
+
+Done:
+- c3c9927dac: registry.ts per-checkout slot read and self-check GIT isolation restored (Duet Job C, lost in 9f6f8580f4); duplicate 9688-9696 rows removed; fixes-9657 narrowed; FireLeftover.cs local `k` renamed `ticks` (slot scan read a false 7902). `registry.ts check --root <this worktree>`: 0 problems; without `--root` it reads master's reservations file and still shows 9657 until landed. `--self-check` exit 0.
+- 131394cf6f: PLAN.md + docs/370 hunks of 731c48c3f, without the docs/1050 citations. Rule review of 5e611dc17d..131394cf6f: PASS.
+- 34cc55d463: the Duet's two stale mutant rows (test-audit.ts, input-exists.ts; both self-checks exit 0), 8 run or replaced queues archived, selftest-inputs.json retraced (19 TIMING checks).
+- Duet (PR #3): Job A 14/15 (gate-check self-check timeout row fails on master there too, comment 8219619047), Job B 118/120 (8220200385), Job C one finding (fixed above), all on 369e9a820a.
+
+Exact next step:
+1. `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full` was started on 34cc55d463; read its stamp or rerun.
+2. 7 waiting queues (fsbempty-riders-1224, lostsim-census-smoke-1224, pet-recreate-rerun9-1226, recloud-boats-rerun1-1226, recloud-scripttask-rerun2-1227, save-audit-1222, save-trip-hold-1222) still dry-run exit 2: one row, `V fix-missing` e33f6c2e92 (in HEAD; the pinned follow-up-fold-1224 builds predate it). Build and register the fold's set, `node tools/harness/repin.ts <set> --include-pinned`, check each (editions ea169 / arrive; repin.ts:49 may pick the wrong variant), dry-run all 7. No pre-fold set was built.
+3. Mutants (`TS3_SELFTEST_FULL=1 node tools/harness/gate-check.ts --run-mutants <file>` per changed core file; the Duet's records are local to its machine), then gate-check --full-timing. No gate has run.
