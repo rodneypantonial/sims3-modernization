@@ -81,3 +81,14 @@ Open, in order (the queue is still pinned to the old packages, which lack `house
 1. Build ts3agent and ts3fixes against assemblies-ea169, register with `--lineage proof-stone-1231`, repin only `proof-stone-1231-ea.json` (top and job).
 2. `fix-repro-check`, `test-audit.ts` at write and start, queue dry run.
 3. Step 14 regexCases: add a noMatch with the sidecar line and no `stonercl: back` line.
+
+## Audit fixes finished (2026-12-31, offline only)
+
+This replaces the "Open, in order" list above.
+
+- Step 14 regexCases: noMatch added (sidecar pin line and `proven=True` kept line, no `stonercl: back`).
+- The ts3fixes C# change since the earlier pin is one log line (the `household-lot` reason); `StoneDrops` and its inputs are unchanged, so the same stones are kept.
+- Built against assemblies-ea169, registered as `ts3fixes.package.proof-stone1231b-ea169` and `ts3agent.package.proof-stone1231b-ea169` (lineage proof-stone-1231, `builds.ts add`, no other repin); the queue is pinned to them.
+- Exit 0: keepkinds, hhaudit, householdexempt, cloudedcensus, fix-repro-check, fixes-require --self-test, interaction-sweep-report --self-check, test-audit at write and start, repro-wiring --self-check, queue dry run.
+- Still open: the game run. Nothing here was run in game, and no selftest-all or gate.
+- `householdexempt` first exited 1: `sites.json` still pinned the pre-1deabd1a9c lines of `StoneLotScope`. Reviewed: the new code answers kNo (the only answer that allows a destroy) in a subset of the old cases (adds world lot and deeded property as not kNo). `sites.json` repinned; the household / home / active lot line, which that scanner does not list, is pinned in `keepkinds`. Exit 0 after.

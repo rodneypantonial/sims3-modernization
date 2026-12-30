@@ -193,6 +193,7 @@ must(/CloudedCore\.StoneSpawnHold\(sStonePin, bound, sStonePin != 0 && CbCount\(
 // our own spawn notes its stone (the cleanup's only destroy proof); the household line is its own reason
 must(/s\.AddToWorld\(\);\s*sStoneMade\.Add\(s\.ObjectId\.Value\);/.test(stone), 'our own spawned stone is noted as made');
 must(stone.includes('scope[i] == CloudedCore.kYes && idle[i] && proven ? "household-lot"'), 'household-lot reason only when the scope check alone keeps the stone');
+must(stone.includes('bool home = lot.Household != null || a.LotHome == lot || lot == LotManager.ActiveLot;'), 'stone lot scope: a household lot, the active home and the active lot count as household');
 // docs/990 §3.6 named-warp step 1: own switch, named check, household gate, one keepkind line per warp lot
 const special = readFileSync(join(SRC, 'CloudedSpecial.cs'), 'utf8');
 must(/kCloudedNamedWarpTargets = true;/.test(inst) && tuning.includes('<kCloudedNamedWarpTargets value="True" />'), 'kCloudedNamedWarpTargets on with clouding (switch + tuning XML)');
