@@ -32,3 +32,30 @@ Total about 107 min (estimate), above the 40 min target.
   `findclass HorseJump ... n=` values by hand.
 - Check results: repro-wiring self-check ok, repro-order 0 unknown hits, fixes-require PASS. test-audit and dry run
   print 3 pending-ledger rows that are not from this branch.
+
+## Continuation 2026-12-31 (stopped on the context cap)
+
+Done: proof-lines 3319d80fcf merged; step 2 hard lines in the queue: SV destroygate job `rules` vacant, keepobj,
+destroy-gate deferred; Egypt rules tombs, treasure, adventure keys marked keys>0; IP special rules divesites, beaches.
+
+**Queue must not run yet:** pinned ts3fixes (clfinal1231d, commit b8db855108) lacks the merged `rules` and
+`destroy-gate` lines, so those jobs would FAIL.
+
+Next, in order:
+1. Build ts3fixes from this head, register `ts3fixes.package.proof-j4-1231`, repin `fixesPackage` in every job.
+2. Steps 3-6: `node probe-out/proof-j4-1231-edit.js 3` (then 4, 5, 6), one commit each. Script is untracked, in
+   this worktree only. **Fix first:** it rewrites `tools/harness/repros.json` with JSON.stringify, which is not the
+   file's layout (large diff); change `out()` to splice only the edited repro blocks.
+   3: smoke status check gets `until` (90 s, hollow). 4: horse `keep jumps` and `n={{jumps}}`; Sarcophagus count
+   game 1 vs after reload; time statue verify steps 25/30 hard. 5: held horse count must differ from game 1;
+   dive/beach lines require `when=pagein`. 6: IP special job folds into hbsail; SV spawngate + destroygate become
+   one repro `clouded-j4-sv-gates` (only id/run/logRequire/regexCases differ today). About 91 min.
+3. Step 7: `test-audit.ts --at write` violations, repro-wiring `--self-check`, repro-order-check, fixes-require,
+   queue.ts self-check, dry run (background, `timeout 600`). None run after the merge.
+
+Open, not hard requirements: vehicles, rolesets, gangways, namedwarp, festivals, futurereplays, ownables (which lot
+holds such an object is world data, not readable from code); shell (penthouse, no Bridgeport job); vacation
+pre-spawn (needs a spawner on a born vacation lot); horsejump linked (needs connected jumps). TimePortal:
+`cloudedborn: time portal replay lot=0x.* portals=N` (CloudedTimePortal.cs:69), written at page-in of a born lot
+whose portal lifts it; in Oasis Landing the j4 statue repro holds the fill after arrival, so the page-in is not
+certain.
