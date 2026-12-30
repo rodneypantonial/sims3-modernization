@@ -56,7 +56,7 @@ namespace Ts3Fixes
             if (CloudedSaveGuardCore.Separate && (sSgUpload == null || !Patch(typeof(Sims3.Gameplay.Passport.PassportWizardModel), "SaveAndEnd", new Type[0], typeof(PassportEndHook), "EndHook", "EndOrig")
                 || !Patch(typeof(Sims3.Gameplay.Passport.Passport), "OnPassportErrorNotify", new Type[] { typeof(uint) }, typeof(PassportErrorHook), "ErrorHook", "ErrorOrig")))
                 ShortcutLog("separatesave: ERROR a failed Passport upload does not end the freeze, the sweep does");
-            ShortcutLog("separatesave: " + (CloudedSaveGuardCore.Separate ? "on" : "ERROR not armed, the save guard keeps its old rule"));
+            ShortcutLog("separatesave: " + (CloudedSaveGuardCore.Separate ? (Instantiator.kCloudedSeparateSave ? "on" : "on (save guard)") : "ERROR not armed, the save guard keeps its old rule"));
         }
 
         static readonly List<ulong> sSgPrePaged = new List<ulong>();   // paged in before the delete: clouded again after the save
