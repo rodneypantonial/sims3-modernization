@@ -46,3 +46,4 @@ J6 no longer forces the NPC party or a fire; a venue lot is re-clouded (recloud-
 |---|---|---|
 | kCloudedNpcParty (OPEN) | party host is random and its home is loaded | job cloud-j6-party-sv: wait for CloudedBornCheck recloud-npc to report no loaded NPC home, then party, then `npc party home .* paged=1`, hollow (unverified proposal) |
 | kCloudedCatchUpFireDamp (OPEN) | fire block removed from the aged job | job cloud-j6-fire-sv: start_fire on the out lot, no clock jumps, recloud-in, require `fires-out=[1-9]`, hollow; fire on an out lot is inferred |
+- 12-31 after the audit fixes: repro-wiring --self-check, repro-order-check, fixes-require, queue.ts and walk-target self-checks ok; queue regexCases ok; test-audit --at write rc 0; dry-run both jobs OK, reach 0 errors. No game run, selftest-all or gate.

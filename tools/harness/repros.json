@@ -522286,7 +522286,8 @@
       ],
       "everyS": 2,
       "maxS": 120,
-      "hollow": "no venue lot re-clouded (the last answer names the refusal)"
+      "hollow": "no venue lot re-clouded (the last answer names the refusal)",
+      "sameMaxS": 120
      },
      "note": "one born venue lot out before the clock jumps: the catch-up at its page-in runs EA spawner triggers"
     },
@@ -522552,7 +522553,8 @@
       ],
       "everyS": 2,
       "maxS": 120,
-      "hollow": "no venue lot re-clouded (the last answer names the refusal)"
+      "hollow": "no venue lot re-clouded (the last answer names the refusal)",
+      "sameMaxS": 120
      },
      "note": "forces a born community lot for the wildflower check (clouded-spawner-sv)"
     },
