@@ -26,3 +26,16 @@ Seed finds a lot on Baseline-BP-Spring (it has only run from a new game in cloud
 - Cause: harness. `seed` got the 8 s default reply timeout; it walks every spawner (about 0.5 s per rejected lot on Bridgeport). Inferred: the seed itself logs nothing; later sim-thread lines show no hang.
 - Fixed in save-matrix.ts: seed 120 s (asked once), recloud-askhold only when recloud-poll is not "running" (the WeatherStone lot's background re-cloud would take the hold). Queue spawnclear-proof-rerun1-1230-ea.json: refusal logRequire is now the native "frozen cancel ... why=save" line (the poll answer is not logged, read in source).
 - Not verified: live run; steps page-in/save/reload read only partly (recloudFirst retries "REFUSED busy"; save cancels the held job directly via SbPass, so it works paused).
+
+## Rerun2 analysis (2026-12-30, after chain188 hollow; nothing implemented yet)
+Findings:
+- Seed reply: "class query 220, interface query +0, lot queries +0" is a deduplicated union (`SgSpawners`): the other two queries added no new spawner. The lot query is not broken [verified, source].
+- Why no lot qualified is unknown: the seed logs no per-lot reason, so counts of community lots per reason cannot be had from the log [verified, source + job log]. World NewDowntownWorld, born lots 0; asked about 1 min after the load [log]; game hour not checked.
+- Seed has one "ok" in any kept log: chain-morning2-1214.log 21:59:42, job bp-guard-tombstone-ops (repro `clouded-modguard-ops`, save "menu", Bridgeport.world new game): `lot=0x6C1100342B1C14A0 spawns=1 oneshot=1 spawner=InsectSpawner9` (Butterfly Esplanade). The same job then re-clouded that lot (objects=99) [verified, log].
+- That was new game 2 (born game, Clouded.Born=1): load, Play, status, main menu, load, Play, status, speed normal, wait `CloudedBornLeft` = 0, then `CloudedPreloadCheck off`, seed (at about 08:13 Sunday plus the fill).
+
+Next step (option 2):
+1. repros.json: new repro `bp-new-born-live` = steps of `clouded-modguard-ops` from the start through `CloudedPreloadCheck off` (copy, do not rewrite).
+2. save-matrix.ts: option `--setup-repro <id>` that runs `repro.ts run <id> --no-load --port <port>` before the `game_state` in_world check (non-zero exit = HOLLOW).
+3. Queue `spawnclear-proof-rerun2-1230-ea.json`: only the refuse-first job, `"save": "menu"` (queue.ts allows it with run.matrix, waits at the menu; reload restarts load the Matrix-* save), `clearUserDirs` as night-fold-next-1213 line 2624 so the mark game is real, matrix args + `--setup-repro bp-new-born-live`, timeoutMin 40. Load about 2 min each plus fill; check the fill time in chain-morning2-1214.log against the 20 min budget.
+4. Pre-mortem still open: `--refuse-first` seed takes the first qualifying spawner lot (may differ from 0x6C11..14A0); known BP round-trip diff on that lot (docs/370 near line 7279: worth differs, MinorPetBirdLarge stray, 7319) can trip `census=differs` forbid or lotObjectCheck; check `recloud-askhold`, save cancel, page-in and reload lines for a born game; check save-matrix accepts the world name and the restore block; dry-run.
