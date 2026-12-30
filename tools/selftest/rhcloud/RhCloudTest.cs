@@ -52,6 +52,14 @@ static class RhCloudTest
         Ok(R.Trim(v, keep) == 0 && v.Count == 3, "trim twice is a no-op");
         OkSafe(() => R.Trim(v, null) == 0 && R.Trim(null, keep) == 0 && R.Trim(v, new Dictionary<ulong, bool>()) == 0 && v.Count == 3, "trim null / empty");
 
+        // a re-census: what was made on a kept object since joins the keep set (any order, any depth), nothing else does
+        Dictionary<ulong, bool> gk = new Dictionary<ulong, bool>(); gk[1] = true; gk[2] = false;
+        List<ulong> gv = new List<ulong>(new ulong[] { 1, 2, 12, 11, 10, 20, 21 });   // 12 on 11 on 1; 10 on 2; 20 loose; 21 on 20
+        Converter<ulong, ulong> gp = o => o == 12 ? 11UL : o == 11 ? 1UL : o == 10 ? 2UL : o == 21 ? 20UL : 0UL;
+        Ok(R.Grow(gv, gk, gp) == 3 && gk[11] && gk[12] && !gk[10] && !gk.ContainsKey(20) && !gk.ContainsKey(21), "grow: late children of kept objects");
+        Ok(R.Trim(gv, gk) == 5 && gv.Count == 2 && gv[0] == 20 && gv[1] == 21, "grow + trim: no late child is left to destroy");
+        OkSafe(() => R.Grow(gv, null, gp) == 0 && R.Grow(null, gk, gp) == 0, "grow null");
+
         // left after the drop: live kept objects are expected, anything else still fails the drop
         Ok(R.Left(0, 0) == 0, "left: empty lot");
         Ok(R.Left(3, 3) == 0, "left: only kept");

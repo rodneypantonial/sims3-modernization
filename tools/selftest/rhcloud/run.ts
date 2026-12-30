@@ -54,6 +54,8 @@ const MUT: [string, string, string][] = [
   ['in for a Sim without null guard', 'why != null && (why.Contains', '(why.Contains'],
   ['in for a Sim on the lot not counted', 'why.Contains(simsOn) || ', ''],
   ['in for a Sim on its way not counted', ' || why.Contains(simRefers)', ''],
+  ['a late child of a kept object is dropped', 'keep[v] = own; grew = true;', 'continue;'],
+  ['only direct late children are kept', 'keep[v] = own; grew = true;', 'keep[v] = own;'],
   ['left can go negative', 'keptLive > 0 && onLot >= keptLive ?', 'keptLive > 0 ?'],
 ];
 

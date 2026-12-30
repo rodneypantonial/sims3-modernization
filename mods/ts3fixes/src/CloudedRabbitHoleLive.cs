@@ -325,10 +325,10 @@ namespace Ts3Fixes
                 for (int i = 0; i < n; i++)
                 {
                     GameObject g = RcObj(vector[i]);
+                    ulong pg = RkParent(vector[i]);
                     kind[i] = g is RabbitHole || g is Sims3.Gameplay.Abstracts.RabbitHoleDoorJig;   // by type, never by id
-                    ObjectGuid pg = g != null ? (g.Parent != null ? g.Parent.ObjectId : ObjectGuid.InvalidObjectGuid) : Slots.GetParentId(new ObjectGuid(vector[i]));
                     int pi;
-                    parent[i] = !pg.IsValid ? -1 : at.TryGetValue(pg.Value, out pi) ? pi : -2;   // a parent off the lot: -2 (refuses if kept)
+                    parent[i] = pg == 0 ? -1 : at.TryGetValue(pg, out pi) ? pi : -2;   // a parent off the lot: -2 (refuses if kept)
                 }
                 bool[] plan = CloudedCore.KeepPlan(parent, kind, pins);
                 if (plan != null) for (int i = 0; i < n; i++) if (plan[i]) keep[vector[i]] = true;
@@ -561,7 +561,18 @@ namespace Ts3Fixes
         }
 
         static bool RkOn(ulong id) { return sRkKeep != null && sRkLot == id; }
-        static void RkTrim(ulong id, List<ulong> vector) { if (RkOn(id)) CloudedRhCloudCore.Trim(vector, sRkKeep); }
+        static void RkTrim(ulong id, List<ulong> vector) { if (RkOn(id)) { CloudedRhCloudCore.Grow(vector, sRkKeep, RkLateParent); CloudedRhCloudCore.Trim(vector, sRkKeep); } }
+        // what an object hangs on: its parent, else the owner of the inventory it is in; 0 = nothing
+        static ulong RkParent(ulong id)
+        {
+            GameObject g = RcObj(id);
+            if (g == null) { ObjectGuid p = Slots.GetParentId(new ObjectGuid(id)); return p.IsValid ? p.Value : 0; }
+            if (g.Parent != null) return g.Parent.ObjectId.Value;
+            GameObject o = g.ItemComp != null && g.ItemComp.InventoryParent != null ? g.ItemComp.InventoryParent.Owner as GameObject : null;
+            return o != null ? o.ObjectId.Value : 0;
+        }
+        // a Sim that went in after RkBegin never joins the keep set: its scope was not asked, it stays in the vector and refuses
+        static ulong RkLateParent(ulong id) { return RcObj(id) is Sim ? 0 : RkParent(id); }
         static bool RkStays(ulong id, Sim s) { return s != null && RkOn(id) && sRkInside != null && sRkInside.ContainsKey(s); }
         static Sim[] RkSims(ulong id, Sim[] all) { return RkOn(id) && sRkInside.Count > 0 ? Array.FindAll(all, delegate (Sim s) { return !RkStays(id, s); }) : all; }   // the page-out's own walk
         // a reference to a kept object (or a career location of a kept rabbit hole) is no page holder: the object stays live

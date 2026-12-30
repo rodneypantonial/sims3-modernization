@@ -52,6 +52,25 @@ namespace Ts3Fixes
             return vector.RemoveAll(delegate (ulong v) { return keep.ContainsKey(v); });
         }
 
+        // objects made on a kept one after the keep set was read (an effect the live rabbit hole starts while the lot freezes): they join
+        // it, else the drop destroys them on the live hole. parentOf: 0 = none. A child is counted like its parent (keep's value).
+        public static int Grow(List<ulong> vector, Dictionary<ulong, bool> keep, Converter<ulong, ulong> parentOf)
+        {
+            if (vector == null || keep == null || keep.Count == 0) return 0;
+            int n = keep.Count;
+            for (bool grew = true; grew;)
+            {
+                grew = false;
+                foreach (ulong v in vector)
+                {
+                    bool own;
+                    if (keep.ContainsKey(v) || !keep.TryGetValue(parentOf(v), out own)) continue;
+                    keep[v] = own; grew = true;
+                }
+            }
+            return keep.Count - n;
+        }
+
         // objects left on the lot after the drop that the drop did not explain: kept objects still live are expected
         public static int Left(int onLot, int keptLive) { return keptLive > 0 && onLot >= keptLive ? onLot - keptLive : onLot; }
     }
