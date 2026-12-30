@@ -18,3 +18,19 @@ Lines through `ShortcutLog` alone reach the log only with the ds trace on; those
 | kCloudedBornScriptState | `bornscript: lot=0x.* bound [1-9]` | CloudedBornScript.cs:201 | page-in of a lot with held script state | no |
 
 Not checked: that native `[Clouded] SaveLoad=1` and `RecordSkip` reach the installed ini (ts3native.ini has `SaveLoad=1`; clouded.cpp:5211 defaults it to 0 when the key is missing; the plan saw `SaveLoad=0` live, cause unknown).
+
+## Part two A: keep rules (18 switches)
+
+All lines below are `CbDiag`/`DiagLine` (written without the ds trace). `rules` line: one per lot marked by the common mark loop (longest form under 470, never split), zero counts left out.
+
+| switch | line pattern | where (mods/ts3fixes/src) | what makes it appear | new |
+|---|---|---|---|---|
+| kCloudedVacant, kCloudedOwnables, kCloudedKeepObjects, kCloudedKeepVehicles, kCloudedKeepRoleSets, kCloudedKeepGangways, kCloudedFutureReplays, kCloudedNamedWarpTargets, kCloudedTombs, kCloudedFestivals, kCloudedDiveSites, kCloudedBeaches, kCloudedTombTreasure, kCloudedShellRecord | `cloudedborn: rules lot=0x.* (vacant\|ownables\|keepobj\|vehicles\|rolesets\|gangways\|futurereplays\|namedwarp\|tombs\|festivals\|divesites\|beaches\|treasure\|shell)=[1-9]` | CloudedSpecial.cs CbRulesLine, called in CloudedBorn.cs after Mark | the rule handled something on a marked lot (object count; vacant, divesites, beaches, shell are 1 per lot) | yes |
+| kCloudedTombKeys | `cloudedborn: adventure keys marked lot=0x.* keys=[1-9]` | CloudedSpecial.cs CbSpecialMarkKeys | a marked tomb lot carries adventure keys | no |
+| kCloudedSpawners | `cloudedborn: vacation pre-spawn lot=0x.* spawners=[1-9]` | CloudedReplay.cs CbVacationPreSpawn | page-in of a born vacation lot with spawners | no |
+| kCloudedHorseJump | `cloudedborn: horsejump linked lot=0x.* links=[1-9]` | CloudedReplay.cs CbLinkHorseJumps | page-in links at least one unlinked jump pair | yes |
+| kCloudedDestroyGate | `cloudedborn: destroy-gate kCloudedDestroyGate deferred n=` (first 5 per process) | CloudedVenues.cs DgLine | a page-in or flush ask inside one of our own destroys waits (also needs kCloudedNativeEventDefer) | yes |
+
+Limits: houseboat units are marked in CloudedHouseboats.cs:375 and get no `rules` line. `keepobj` = rabbit-hole and role-giver objects; urnstone and weather stone belong to other switches. `horsejump` also counts links made on a new game.
+
+Part two B (re-cloud counts) and part three (far counts) not started.

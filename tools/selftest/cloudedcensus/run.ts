@@ -130,6 +130,13 @@ console.log('hidden objects counted as they are now ok');
   console.log('householdtargets wired, ' + need.length + ' mutants killed');
 }
 // retired count rules stay gone (docs/1000 §4 "Goes away")
+{   // on-proof lines (docs/handoff/proof-lines-1231.md): each stays in its gated branch
+  const rd = (n: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', n), 'utf8').replace(/\r\n/g, '\n');
+  if (!/if \(CloudedIc\.Mark\(1, [^\n]*\n[\s\S]{0,2500}?CbRulesLine\(lot, f, vacant && vacantOn, cloudIds != null, rowExt\);/.test(rd('CloudedBorn.cs'))
+    || !rd('CloudedSpecial.cs').includes('if (line != null) CbDiag(line);')
+    || !rd('CloudedReplay.cs').includes('if (links > 0) DiagLine("cloudedborn: horsejump linked')
+    || rd('CloudedVenues.cs').split('OurDestroy(sCbNativeEv.Src)) { PatchCounters()[kDgDeferred]++; DgLine(id); }').length !== 3) { console.log('FAIL rules / horsejump / destroy-gate proof line missing or ungated'); process.exit(1); }
+}
 for (const gone of ['HiddenNow(', 'CarriedHidden(', 'HiddenLeft(', 'sCbSaveHidden', 'sCbHiddenIds', 'SpawnTwins(', 'ReplayTwins(']) if ((born + readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8')).includes(gone)) { console.log('FAIL retired rule back: ' + gone); process.exit(1); }
 // docs/1000 §4 (§219.2): every kept spawn goes through the one spot rule (no class count, no replay-only path); a pair is a ledger alias.
 {

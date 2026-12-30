@@ -1089,6 +1089,42 @@ namespace Ts3Fixes
             return "keepkind: lot=0x" + lot.ToString("X16") + " kind=" + (string.IsNullOrEmpty(kinds) ? "-" : kinds) + " kept=" + kept + " clouded=" + clouded;
         }
 
+        // proof line, one per clouded lot: how many objects (or 1 for a lot-level rule) each mark-time switch handled; null = none
+        public const int kHitVacant = 0, kHitOwnables = 1, kHitKeepObj = 2, kHitVehicles = 3, kHitRoleSets = 4, kHitGangways = 5, kHitFutureReplays = 6,
+            kHitNamedWarp = 7, kHitTombs = 8, kHitFestivals = 9, kHitDive = 10, kHitBeaches = 11, kHitTreasure = 12, kHitShell = 13, kHits = 14;
+        static readonly string[] kHitWords = { "vacant", "ownables", "keepobj", "vehicles", "rolesets", "gangways", "futurereplays",
+            "namedwarp", "tombs", "festivals", "divesites", "beaches", "treasure", "shell" };
+        public static string RulesLine(ulong lot, int[] hits)   // longest form is under kDiagMax: one line
+        {
+            string s = "";
+            for (int i = 0; i < kHits; i++) if (hits[i] > 0) s += " " + kHitWords[i] + "=" + hits[i];
+            return s.Length == 0 ? null : "cloudedborn: rules lot=0x" + lot.ToString("X16") + s;
+        }
+        // the kept kind of a keep row's object to its switch; -1 = another switch's kind (urnstone, weather stone)
+        public static int KeepHit(string kind)
+        {
+            switch (kind)
+            {
+                case "vehicle": return kHitVehicles;
+                case "gangway": return kHitGangways;
+                case "role set": return kHitRoleSets;
+                case "rabbit hole": case "role giver": return kHitKeepObj;
+                default: return -1;
+            }
+        }
+        // a class that pins unless a mark-time switch lifts it: that switch's slot while it lifts, else -1
+        public static int PinHit(string type)
+        {
+            switch (type)
+            {
+                case "Vehicle": case "BikeRack": case "Crib": return OwnablesLift ? kHitOwnables : -1;
+                case "TubeElevator": case "HoloGraphicPlantObject": return FutureReplaysLift ? kHitFutureReplays : -1;
+                case "SeasonalLotMarker": return SpecialLifted(type) ? kHitFestivals : -1;
+                case "TombRoomMarker": case "KeystonePanel": case "TreasureSpawnPoint": return SpecialLifted(type) ? kHitTombs : -1;
+                default: return -1;
+            }
+        }
+
         // docs/370 §41.5: the lot's content count. Kept script spawns (§17) are left out whether lot queries still see them or not:
         // keptOff = kept spawns alive on the lot that GetObjects no longer returns (gapbc SV: the settle move of a WeatherStone left
         // it in native's lot list only; the round trip then read 27/26). nLeft = the ledger's N rows still on the lot (NRowLeft).

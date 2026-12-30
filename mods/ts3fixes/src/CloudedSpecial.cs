@@ -37,6 +37,36 @@ namespace Ts3Fixes
         static readonly Dictionary<ObjectGuid, List<string>> sSpKeyed = new Dictionary<ObjectGuid, List<string>>();   // AdventureKeys at the mark, by target
         static int sSpKeyTotal;   // keys recorded this mark (native cap CloudedCore.kAdvKeysMax)
 
+        // one line per marked lot, after the mark; reads only, and a failure here never reaches the mark
+        static void CbRulesLine(Lot lot, CloudedCore.LotFacts f, bool vacant, bool keep, uint rowExt)
+        {
+            try
+            {
+                int[] h = new int[CloudedCore.kHits];
+                if (keep) Array.Copy(sCbKeepHits, h, h.Length);
+                if (vacant) h[CloudedCore.kHitVacant] = 1;
+                int lift = CbSpecialLift();
+                if ((lift & CloudedCore.kSpDive) != 0 && lot.IsDivingLot) h[CloudedCore.kHitDive] = 1;
+                if ((lift & CloudedCore.kSpBeach) != 0 && lot.CommercialLotSubType == CommercialLotSubType.kBeach) h[CloudedCore.kHitBeaches] = 1;
+                if ((rowExt & CloudedCore.kExtPenthouse) != 0) h[CloudedCore.kHitShell] = 1;
+                bool treasure = (lift & CloudedCore.kSpTreasure) != 0 && CloudedSpecialCore.TombLot(f.TombOrShell, f.ApartmentUnit);
+                bool narrow = CbWarpNarrowOn();
+                foreach (GameObject g in lot.GetObjects<GameObject>())
+                {
+                    if (g == null || g is Sims3.Gameplay.Actors.Sim) continue;
+                    int at = -1;
+                    for (Type t = g.GetType(); at < 0 && t != null && t != typeof(object); t = t.BaseType) at = CloudedCore.PinHit(t.Name);
+                    if (at >= 0) h[at]++;
+                    if (treasure && (g is TreasureChest || g is TreasureSpawnPoint || g.TreasureComponent != null)) h[CloudedCore.kHitTreasure]++;
+                    if (narrow && CloudedSpecialCore.Warp(sSpCaveLinks, g is UnderwaterCave || g is IUnderwaterCaveDestination, sSpWellLinks, g is DiveWell)
+                        && !CbWarpNamed(g)) h[CloudedCore.kHitNamedWarp]++;
+                }
+                string line = CloudedCore.RulesLine(lot.LotId, h);
+                if (line != null) CbDiag(line);
+            }
+            catch (Exception x) { CbDiag("cloudedborn: rules line threw " + x.GetType().Name); }
+        }
+
         static void CbSpecialMarkStart()
         {
             sSpKeyed.Clear(); sSpStateLogged.Clear(); sSpKeyLots.Clear(); sSpRollLogged.Clear(); sSpKeyTotal = 0;

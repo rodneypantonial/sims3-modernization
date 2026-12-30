@@ -287,6 +287,7 @@ namespace Ts3Fixes
         // the lot's cloud ids (every object outside the keep set) when the lot can be born with its kept objects, else null.
         // Objects the lot query does not return (combo rabbit-hole parts, world-file door jigs) are on no list: they load.
         static string sCbKeepKinds;   // docs/990: the kept kinds of the last CbKeepCloud (keepkind line)
+        static readonly int[] sCbKeepHits = new int[CloudedCore.kHits];   // the last CbKeepCloud's kept objects per switch (rules line)
         static int sCbKeepWbd;   // §213: data objects the last CbKeepCloud added off the lot query
         // §214 / §219.7: this load's world-builder data objects as EA's StartupComplete found them, before its destroy: {id, lot (0 = none
         // or the world lot), lot at its position (0 = none)}. Their records must be on the keep cloud list (flagged at the world load): a
@@ -316,6 +317,7 @@ namespace Ts3Fixes
             int[] parent = new int[n];
             bool[] kind = new bool[n], pins = new bool[n];
             List<string> kinds = new List<string>();
+            Array.Clear(sCbKeepHits, 0, sCbKeepHits.Length);
             // docs/990 rules: the active household's home, or any home while the active household is not known, is never a keep row
             bool hhExempt = Household.ActiveHousehold == null || lot.Household == Household.ActiveHousehold;
             List<string> partners = new List<string>();   // docs/990 §3.2: partner classes of the lot's M5 givers
@@ -340,6 +342,8 @@ namespace Ts3Fixes
                     string k = CbKeepKind(g, lot, hhExempt, partners);
                     kind[i] = k != null;
                     if (k != null && !kinds.Contains(k)) kinds.Add(k);
+                    int hit = CloudedCore.KeepHit(k);
+                    if (hit >= 0) sCbKeepHits[hit]++;
                     GameObject p = g.Parent as GameObject;
                     int at = p == null ? -1 : objs.IndexOf(p);
                     parent[i] = g.Parent == null ? -1 : at >= 0 ? at : -2;   // a parent off the lot (or not a GameObject): -2
@@ -828,6 +832,7 @@ namespace Ts3Fixes
                         }
                         sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; sCbMarkGate[lot.LotId] = st.Gate; sCbMarkIds[lot.LotId] = st.Ids; CiMark(lot.LotId, st.Ids); CbStationsMark(lot); CbMovieSetMark(lot.LotId, st.Ids, st.Classes);
                         CbSpecialMarkKeys(lot.LotId);   // §70.5 the row's adventure keys
+                        CbRulesLine(lot, f, vacant && vacantOn, cloudIds != null, rowExt);   // proof line: the lot is marked
                         CbSpecialState(lot, "mark");  
                         added++;
                         if (vacant && f.Occupied == CloudedCore.kYes) sCbSumNpcHomes++;   // NPC home row (VacantRow under unloaddesim)
