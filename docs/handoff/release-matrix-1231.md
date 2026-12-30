@@ -36,3 +36,9 @@ Confirmed by reading: movingType/FIXED_FURNITURE compare is there; the identical
 - PASS: save and reload succeed, page-refused line, full copy, notice, repaired from older page, object count equal, other two lots byte-equal, damaged page kept. FAIL: any step or log rule misses (a damaged page read but not noticed misses page-refused). HOLLOW: a damage step fails, or no page-in or refusal line after the last re-cloud.
 - No agent change, no package rebuild (page_files is harness-side). Cost [estimate]: up to about 25 game minutes, from alarmcarry timeoutMin 45 and older-page timeoutMin 60.
 - Not checked: damaged lot content is compared by object count only (its `ref` save_lot has no later compare); the pinned clouding-final-1229 builds were not checked for the older-page log lines; the StaleRestore and OlderPage repin is still needed.
+
+## Sixth agent (2026-12-31): J1 facts, no case built
+- SaveQueue: covered by `--double-save` (smoke job only). Switch read: DisposeSpread.cs:291 (`kCloudedSaveQueue`); proof `save-barrier: queued behind the running save`, read by the agent (ControlHandlers.cs:970), HOLLOW when "not queued" (`secondSaveCheck`). Not run.
+- SavePageInFirst: NOT covered. Switch read: CloudedSaveGuard.cs:987 and 1015; proof `cloudedsaveload: save retry tries=N ... pagein-first paged=N`. double-save has no lot-out condition; damaged-page damages a page, so a retry pages nothing in [inferred]. No case forces a page-in that succeeds only on the retry.
+- RetryRefs: the matrix does NOT cover it. Switch read: CloudedRetryRefs.cs:36; proof `retry-refs: lot=0x... seeded objects=N of M`. Repro `clouded-retry-refs-sv` (recloud-race) exists and is in no queue: open step is a job for it that fails without the seeded line.
+- Still DO NOT RUN: asi, iniBase, fixesPackage, agentPackage not pinned to the final set (the pinned ini lacks StaleRestore and OlderPage), and SavePageInFirst and RetryRefs are open.
