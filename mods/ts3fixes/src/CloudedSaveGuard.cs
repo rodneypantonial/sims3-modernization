@@ -467,9 +467,21 @@ namespace Ts3Fixes
             try { if (file.Length > 0 && CloudedIc.KeepFrom(file) == 1) c = CloudedIc.Carry(aside == 1 ? 25 : 19, 0, 0); }
             catch (Exception x) { ShortcutLog("save: copy threw " + x.GetType().Name); }
             if (c == 1) SaveRun.Cur.sSgCopied = true;
+            // mutant: ["a split save is not told", "if (c == 4) SgSplit(file);", ";"]
+            if (c == 4) SgSplit(file);
             // the write may still fail: the player must know where the old save is
             if (c == 1 && aside == 1) SgSay(SgRenamed(file));
             return c;
+        }
+
+        // answer 4 (docs/1074): part of the old save moved to a .keep folder, part stayed. No later notice may call it unchanged
+        static void SgSplit(string file)
+        {
+            string folder = "";
+            try { for (int i = 0, c; i < 260 && (c = CloudedIc.Carry(27, (uint)i, 0)) > 0; i++) folder += (char)c; CloudedIc.Carry(26, 4, 0); }
+            catch (Exception x) { SgThrew(0, "split folder", x); }
+            CloudedSaveGuardCore.OldSplit = true;
+            SgSay(CloudedSaveGuardCore.OldSaveNotice(CloudedSaveGuardCore.Bare(file), 4, folder));
         }
 
         static string SgRenamed(string file) { return "Your previous save could not be copied, so it was renamed instead. It is in your Saves folder as " + file + ".keep- and the date. To load it, give it a name ending in .sims3."; }
@@ -504,7 +516,7 @@ namespace Ts3Fixes
             if (CloudedSaveGuardCore.Separate && SaveRun.SepHas(Simulator.CurrentTask.Value) && !SbLate() && !CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.WorldMoveRequested ? GameStates.MovingWorldName : null)) SaveRun.Cur.sSgKeepOld = true;
             // mutant: ["a direct save during a town move is listed", "GameStates.WorldMoveRequested || !SbListLost()", "!SbListLost()"]
             // mutant: ["a direct save not written is only told", "|| !SbListLost()) SgSay", "|| true) SgSay"]
-            else if (GameStates.WorldMoveRequested || !SbListLost()) SgSay(kSgNotSaved);
+            else if (GameStates.WorldMoveRequested || !SbListLost()) SgSay(CloudedSaveGuardCore.Unchanged(kSgNotSaved));
         }
 
         // before a write over Saves\<sSgName>: the copy that stands, else a copy now, else (aside) the old save set aside. -1 = none of these

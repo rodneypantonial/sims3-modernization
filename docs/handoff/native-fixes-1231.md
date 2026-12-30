@@ -9,3 +9,14 @@
    Edge left (code reading, not tested): at :313 `ours && SgNothingLost(lots)` is true for an empty list after a throw, so our own separate
    save is written over with no copy. Fix: do not take that branch when the catch ran.
 4. TODO, not looked at: `FsNoBody` wait in CloudedFamilySwitch.cs.
+
+## State at stop (context cap)
+
+- Item 3 DONE, commit 39b37eeaf4 (confirmed for the throw edge only; saveguard selftest ok).
+- Item 2 DONE (the commit after 39b37eeaf4). saveguard ok; savebarrier and saveaudit ok too. Untracked build-native-fixes-1231* scratch files at the worktree root can be deleted.
+- Item 4 TODO, read only so far: CloudedFamilySwitch.cs:22 `kFsDisposeTicks = 10`, FsSettle :156 loop :170, FsBodyThere :186 (second try :192).
+  Plan: in FsSettle keep the 10 ticks as a floor, then go on while FsDying under a wall-clock ceiling (e.g. 10000 ms, as sSgRetryMs);
+  SaveSleep(0) yields, FsNoBody stays for families no Sim of which can get a body. tools/selftest/switchdialog/run.ts pins the loop text
+  and mutants at lines 30, 37, 54, 58-60: update them there.
+- Left elsewhere: docs/1074 mention of StaleRestore / OlderPage. Unchecked: SaveHook write-over (`kept = SgKeepFirst`) goes on over
+  the half-left folder when the answer is 4 (as before this change).

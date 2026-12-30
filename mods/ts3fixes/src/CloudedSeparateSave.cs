@@ -111,7 +111,8 @@ namespace Ts3Fixes
             sSgReplaceName = null;
             int r = SgKeepOld(name, 25);
             bool renamed = r == 1;
-            if (!renamed && r != 2) r = SgKeepOld(name, 19);
+            // mutant: ["a split save is copied over its own answer", "&& r != 2 && r != 4", "&& r != 2"]
+            if (!renamed && r != 2 && r != 4) r = SgKeepOld(name, 19);
             if (r == 2) return false;   // no such save
             if (r == 1)
             {
@@ -132,7 +133,12 @@ namespace Ts3Fixes
         {
             // an older asi has no KeepFrom or op: counts as no copy
             // mutant: ["a missing native call aborts the save", "catch (Exception) { return -1; }   // older asi", "catch (ResetException) { throw; }"]
-            try { return CloudedIc.KeepFrom(CloudedSaveGuardCore.Bare(name) + ".sims3") == 1 ? CloudedIc.Carry(op, 0, 0) : -1; }
+            try
+            {
+                int r = CloudedIc.KeepFrom(CloudedSaveGuardCore.Bare(name) + ".sims3") == 1 ? CloudedIc.Carry(op, 0, 0) : -1;
+                if (r == 4) SgSplit(name);
+                return r;
+            }
             catch (ResetException) { throw; }
             catch (Exception) { return -1; }   // older asi
         }
@@ -295,6 +301,7 @@ namespace Ts3Fixes
                 // after the wait: before it SaveName can be the owner's temporary name, and EA reads it now
                 string old = m.SaveName, name = null;
                 SaveRun.SepBegin(task);
+                CloudedSaveGuardCore.OldSplit = false;
                 if (sSgRedone == task) sSgRedone = 0;
                 bool saved = false, pre = true, failed = false;
                 SaveRun run = null;
