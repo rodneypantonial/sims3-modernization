@@ -518081,6 +518081,7 @@
           },
           "everyS": 5,
           "maxS": 480,
+          "progress": {"cmd": "native_log", "args": {"match": "^ts3fixes: recloud"}, "maxS": 240},
           "hollow": "City Hall never went out (see the last recloud-poll answer for the rule)"
         }
       },
@@ -518541,6 +518542,7 @@
           },
           "everyS": 5,
           "maxS": 480,
+          "progress": {"cmd": "native_log", "args": {"match": "^ts3fixes: recloud"}, "maxS": 240},
           "hollow": "City Hall was not refused by the rabbit hole rule (see the last recloud-poll answer)"
         }
       },

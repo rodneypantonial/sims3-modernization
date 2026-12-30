@@ -1,4 +1,12 @@
 # rabbithole-cloud-1230
+## Eleventh agent (2026-12-31): repro, control and queue written, NOT RUN
+- Repros `rhcloud-cityhall-sv-1231` and `-off`; queue `tools/harness/queues/rabbithole-cloud-1231-ea.json`. Preflight ok, dry run rc 0 (4 reach warnings from steps copied from `recloud-rabbithole-sv`), test-audit at write no finding after the progress guard.
+- Lot id: `list_lots` is decimal, `recloud:` parses hex; new `{{hex:NAME}}` in walk-target.ts fillVars.
+- Set files were only in `game-copy/rabbithole-cloud-1231-ea169/`; copied (no overwrite) to the flat `game-copy/ts3*.rabbithole-cloud-1231-ea169` names preflight needs.
+- [inferred] counts snapshot (static, CloudedRecloudTrigger.cs:750, never reset) survives `load_save`. `REFUSED counts, no snapshot` = it does not: compare with the snap line in the log.
+- [inferred] City Hall at 02:00 has no Sim on it. A Sim in the lot vector would refuse first with "a Sim" and the control goes HOLLOW.
+- Untracked scratch: none in the worktree; generator scripts are in /tmp. No gate, run or push. Resort and forced -7 not in this queue.
+
 ## Tenth agent (2026-12-31): game test design only, stopped at the context limit. No repro, no queue.
 Existing reads are enough for points 1 and 4; no C# needed. Verified by reading unless marked.
 - Object ids and count: `recloud-auto:counts-snap:<lot>` / `counts-diff:<lot>` (CloudedRecloudTrigger.cs RtCounts) compare id:class lines of one lot: PASS `objects=N/N classes=same lost=0`. Refuses while the lot is out, so an answer also proves it came back. Covers all content objects (superset of the kept ones). Snapshot is a static: [inferred] survives save + `load_save reload` in one process; `REFUSED counts, no snapshot` would show it does not. A real quit needs another read (ids are not written to the log).
