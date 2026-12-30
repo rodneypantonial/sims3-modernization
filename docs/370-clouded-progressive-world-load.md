@@ -5983,7 +5983,7 @@ Test harness only: no product hook, command or build. `save-matrix.ts --refuse-f
 Queue `tools/harness/queues/spawnclear-proof-1230-ea.json`.
 
 Lines to look for in the first live run: `cloudedborn: spawngate check seed ok lot=`, `refuse-first: lot 0x.. held past the old
-clear point`, `recloud: REFUSED frozen lot cancelled (save)`, `refuse-first: PASS`, `recloud out lot=`, `recloud in lot=.. census=equal`,
+clear point`, `recloud: frozen cancel lot=0x.. step=pre-write .. why=save`, `refuse-first: PASS`, `recloud out lot=`, `recloud in lot=.. census=equal`,
 `spawngate cleared .. oneshot 1`.
 
 Pre-mortem:
@@ -5997,6 +5997,20 @@ Pre-mortem:
 Static review (diff against this section and the lane handoff): no shipped code, switch, ini or save format changed; the seed
 refuses household, selected and unknown scope in the existing check; the harness only writes new `Matrix-*` saves; missing rocks
 still fail; the existing comparisons are unchanged, the AshPile check is an addition.
+
+chain186 (ended 14:10 PHT 2026-12-30) was HOLLOW: `refuse-first: seed: no reply to 'reflect_call'`, so no lot was seeded and
+nothing was refused. Cause [inferred]: the 8 s default reply timeout, while the seed walks every spawner and, per rejected lot,
+the houses. Changed for the rerun: the seed waits 120 s and is asked once with no retry (a second ask would seed twice);
+`recloud-askhold` is asked only when `recloud-poll` is not `running`, so a background re-cloud of another lot cannot take the
+hold; the required native line is now the `frozen cancel` one above ("REFUSED frozen lot cancelled (save)" is the poll answer
+and is never logged [verified: read in source]). Rerun queue `spawnclear-proof-rerun1-1230-ea.json` goes on after a hollow
+first job. Not proven in game; the page-in, save and reload steps were only partly rechecked.
+
+Pre-mortem (rerun):
+- The seed needs more than 120 s: HOLLOW again, and the game may still finish the seed afterwards.
+- A background re-cloud starts between the idle poll and the hold and takes it: the refusal is not on the seeded lot, HOLLOW.
+- Another job stays `running` for the whole 600 s wait: the hold is asked anyway and can be taken by that job, HOLLOW.
+- The second job runs after a hollow first job: its PASS says nothing about the refusal; read both verdicts.
 
 ## 107. Tree twin lost across save and reload: native save and load paths (2026-12-07, static only, TS3W Steam 1.67, ledger §690)
 
