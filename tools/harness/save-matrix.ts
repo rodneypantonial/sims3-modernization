@@ -55,6 +55,7 @@ const { values } = parseArgs({ options: {
   trips: { type: 'string', default: '1' }, 'mem-marks': { type: 'boolean' }, port: { type: 'string', default: '47891' }, 'clear-recovery': { type: 'boolean' }, fixes: { type: 'string', default: 'all' }, 'script-on': { type: 'string', default: '' },
   'recloud-first': { type: 'boolean' },
   lot: { type: 'string' }, // with --recloud-first: cloud this lot only, never another
+  'setup-repro': { type: 'string' }, // repros.json id run first in the loaded game (repro.ts run --no-load), before the world check
   'refuse-first': { type: 'boolean' }, // with --recloud-first --cases reload: seed a lot and have its clouding refused before the case
 } });
 if (values['refuse-first'] && (!values['recloud-first'] || values.lot !== undefined || values.cases !== 'reload')) { console.error('--refuse-first needs --recloud-first --cases reload and no --lot'); process.exit(2); }
@@ -353,6 +354,17 @@ export function lotObjectCheck(lot: string, before: LotObj[] | undefined, after:
   const note = ok ? `; ${ok} missing accepted: spawngate cleared sum=${cleared.sum} via=${cleared.via.join(',')}` : cleared.sum ? `; spawngate cleared sum=${cleared.sum} only` : '';
   return { name, status: all.length ? 'fail' : 'pass', why: all.length ? `lot ${lot}: ${all.length} differences: ${all.slice(0, 10).join(', ')}${note}` : `lot ${lot}: ${b.length - ok} stable objects equal${note}` };
 }
+// --setup-repro: '' = done, else the hollow line (repro.ts exits non-zero on a failed step).
+export function setupRepro(id: string, run: (file: string, args: string[], o: object) => unknown = execFileSync): string {
+  try { run(process.execPath, [join(import.meta.dirname, 'repro.ts'), 'run', id, '--no-load'], { stdio: 'inherit' }); return ''; }
+  // mutant: ["a failed setup repro passes","return `FAIL: hollow repro: setup repro","return '' && `"]
+  catch (e: any) { return `FAIL: hollow repro: setup repro ${id} failed (exit ${e?.status ?? e?.message})`; }
+}
+// a seed FAIL "no community lot" remembers no lot and destroys its AshPile (CloudedSpawnGateCheck "seed"), so it is asked again
+// later in the game day; a spawner spawn may stay on a rejected lot, a later try reuses it
+export const SEED_TRIES = 5, SEED_WAIT_MS = 60_000;
+export const SEED_RETRY = /spawngate check seed FAIL no community lot /;
+
 // --refuse-first (docs/370 §106.2): a refused clouding destroys nothing. recloud-askhold holds the job past the point the old code
 // cleared the spawns at; a save cancels it there. Verdicts: "refuse-first: PASS", "FAIL: refuse-first:", "FAIL: hollow repro: refuse-first:".
 export type SeedObj = LotObj & { pos?: { x: number; y: number; z: number } };
@@ -382,12 +394,21 @@ export async function refuseFirst(io: FreeIO, save: () => Promise<boolean>): Pro
   let lot = '', ash: string[] = [];
   const end = (v: string) => ({ lot, ash, v }), hollow = (why: string) => end(HOLLOW_R + why);
   const call = async (op: string, check = 'CloudedBornCheck', timeoutS?: number) => { const r = await io.ag('reflect_call', { path: `Ts3Fixes.Fixes.${check}`, args: [op] }, timeoutS); return String(r?.result ?? r?.error ?? 'no answer'); };
-  const pre = await takeLotCensus(io.ag); // the seed picks the lot, so every lot is read first
-  // one sim-thread call over every spawner, a house walk (about 0.5 s on Bridgeport) per lot it rejects: past the 8 s default. Asked once, never retried (it would seed twice)
-  // mutant: ["the seed gets the 8 s default","'CloudedSpawnGateCheck', 120)","'CloudedSpawnGateCheck')"]
-  const seed = await call('seed', 'CloudedSpawnGateCheck', 120);
+  let pre: Record<string, LotObj[]>, seed = '', tries = 0;
+  // one sim-thread call over every spawner, a house walk (about 0.5 s on Bridgeport) per lot it rejects: past the 8 s default. A call with no reply is never repeated (it could seed twice)
+  for (;;) {
+    pre = await takeLotCensus(io.ag); // the seed picks the lot, so every lot is read first
+    // mutant: ["the seed gets the 8 s default","'CloudedSpawnGateCheck', 120)","'CloudedSpawnGateCheck')"]
+    seed = await call('seed', 'CloudedSpawnGateCheck', 120);
+    // mutant: ["the seed is asked without a bound","++tries >= SEED_TRIES","++tries > SEED_TRIES"]
+    if (++tries >= SEED_TRIES || !SEED_RETRY.test(seed)) break;
+    io.out(`refuse-first: seed found no lot (try ${tries}/${SEED_TRIES}), running ${SEED_WAIT_MS / 1000} s at ultra: ${seed}`);
+    await io.ag('set_speed', { speed: 'ultra' });
+    await io.sleep(SEED_WAIT_MS); // selftest-pure-ok: injected clock, the self-check passes a fake one
+    await io.ag('set_speed', { speed: 'normal' });
+  }
   const m = /spawngate check seed ok lot=(0x[0-9A-F]{16}) spawns=[1-9]\d* oneshot=1 /.exec(seed);
-  if (!m) return hollow(`seed: ${seed}`);
+  if (!m) return hollow(`seed, ${tries} tries: ${seed}`);
   lot = m[1];
   let seeded: string[] | undefined;
   const census = async (): Promise<SeedObj[]> => {
@@ -428,6 +449,12 @@ export async function refuseFirst(io: FreeIO, save: () => Promise<boolean>): Pro
   // mutant: ["a clear before the refusal passes","clearedOn(io.log(), lot).sum > 0","false"]
   if (clearedOn(io.log(), lot).sum > 0) return end(`FAIL: refuse-first: lot ${lot} had a spawn gate clear without a page-in`);
   return end(refusedUnchanged(a, await census(), seeded!));
+}
+// Butterfly Esplanade's known round-trip differences (docs/370 §106.2): named on a row of their own; the lot check is not loosened.
+export const KNOWN_DIFF_LOT = '0x6C1100342B1C14A0', KNOWN_DIFF = /MinorPetBirdLarge|TreePalmDate|WorldBuilderData/g;
+export function knownDiffRow(lot: string, lotCheck: Check): Check[] {
+  const hit = lot === KNOWN_DIFF_LOT && lotCheck.status === 'fail' ? [...new Set(lotCheck.why.match(KNOWN_DIFF))] : [];
+  return hit.length ? [{ name: 'known BP round-trip difference (docs/370)', status: 'info', why: `${hit.join(', ')} on lot ${lot}; the clouded lot objects row stays FAIL` }] : [];
 }
 // The AshPile is one-time: the clear after the page-in takes it, and the reload must not bring it back.
 export function ashCheck(ash: string[], after: LotObj[]): Check {
@@ -679,12 +706,32 @@ if (values['self-check']) {
         return { result: 'recloud: begun x' };
       } }, async () => { saved = true; return p.saved ?? true; });
     };
+    let asked = 0;
+    const retry = async (fails: number, why = 'cloudedborn: spawngate check seed FAIL no community lot with a spawner that RecloudDecide accepts') => {
+      asked = 0; const speeds: string[] = [];
+      const r = await refuseFirst({ sleep: async () => {}, now: (() => { let t = 0; return () => t += 1_000_000; })(), out: () => {}, log: () => '', ag: async (cmd: string, args: any) => {
+        if (cmd === 'set_speed') speeds.push(args.speed);
+        if (cmd === 'list_lots' || cmd === 'list_objects') return { result: [] };
+        if (cmd !== 'reflect_call' || args.args[0] !== 'seed') return { result: 'recloud: recloud refused' };
+        return { result: ++asked > fails ? `cloudedborn: spawngate check seed ok lot=${L} spawns=1 oneshot=1 spawner=S` : why };
+      } }, async () => true);
+      return { r, speeds };
+    };
+    const late = await retry(2); assert.equal(asked, 3); assert.equal(late.r.lot, L); assert.deepEqual(late.speeds.slice(0, 4), ['ultra', 'normal', 'ultra', 'normal']);
+    assert.match((await retry(99)).r.v, new RegExp(`hollow repro: .*seed, ${SEED_TRIES} tries: .*no community lot`)); assert.equal(asked, SEED_TRIES);
+    await retry(99, 'no answer'); assert.equal(asked, 1, 'a call with no reply is not repeated');
+    assert.equal(setupRepro('x', (_f, a) => { assert.deepEqual(a.slice(1), ['run', 'x', '--no-load']); }), '');
+    assert.match(setupRepro('x', () => { throw Object.assign(new Error('boom'), { status: 1 }); }), /^FAIL: hollow repro: setup repro x failed \(exit 1\)/);
+    const bird: Check = { name: 'clouded lot objects', status: 'fail', why: 'lot x: 1 differences: missing MinorPetBirdLarge 9' };
+    assert.equal(knownDiffRow(KNOWN_DIFF_LOT, bird)[0].status, 'info');
+    assert.deepEqual(knownDiffRow(L, bird), []);
+    assert.deepEqual(knownDiffRow(KNOWN_DIFF_LOT, { ...bird, status: 'pass' }), []);
     const ok = await fake({});
     assert.match(ok.v, /^refuse-first: PASS /);
     assert.deepEqual([ok.lot, ok.ash], [L, ['2']]);
     assert.match((await fake({ busy: 3 })).v, /^refuse-first: PASS /);
     assert.match((await fake({ after: [o('1')] })).v, /^FAIL: refuse-first: .*missing AshPile 2/);
-    assert.match((await fake({ seed: 'cloudedborn: spawngate check seed FAIL no community lot' })).v, /hollow repro: .*seed: .*no community lot/);
+    assert.match((await fake({ seed: 'cloudedborn: spawngate check seed FAIL no community lot' })).v, /hollow repro: .*seed, 1 tries: .*no community lot/);
     assert.match((await fake({ hold: false, poll: `recloud: recloud refused lot=${L}: a role refers to the lot` })).v, /hollow repro: .*before the old clear point/);
     assert.match((await fake({ hold: false, poll: `recloud: recloud out lot=${L} objects=2 ` })).v, /hollow repro: .*before the old clear point/);
     assert.match((await fake({ poll: 'recloud: idle' })).v, /hollow repro: .*no refusal line/);
@@ -1446,6 +1493,7 @@ function writeMd(title: string) {
 }
 
 const { watchGame } = await import('./game-alive.ts');
+if (values['setup-repro']) { const why = setupRepro(values['setup-repro']); if (why) { console.log(why); process.exit(1); } }
 const st = await ag('game_state');
 if (!st.ok || !st.result?.in_world) { console.error(`not in a world: ${JSON.stringify(st)}`); process.exit(2); }
 world = String((await ag('travel_state')).result?.world ?? 'World').replace(/[^A-Za-z0-9]/g, '');
@@ -1476,6 +1524,7 @@ if (values['reload-check']) {
     else {
       const after = (await ag('list_objects', { lot: String(BigInt(p.cloud.lot)), limit: 100000, include_sims: false })).result;
       lotCheck = lotObjectCheck(p.cloud.lot, p.cloud.objects, after?.map((o: any) => ({ id: String(o.id), type: String(o.type) })), lotRecloudOut(logFrom(Math.max(0, logSize() - (1 << 24))), p.cloud.lot), p.cloud.cleared);
+      checks.push(...knownDiffRow(p.cloud.lot, lotCheck));
       if (p.cloud.ash) checks.push(ashCheck(p.cloud.ash, (after ?? []).map((o: any) => ({ id: String(o.id), type: String(o.type) }))));
     }
   }
@@ -1535,7 +1584,7 @@ async function putOut(): Promise<string> {
 let seededAsh: string[] = [];
 if (values['refuse-first']) {
   const from = logSize();
-  deadline = Date.now() + 900_000;
+  deadline = Date.now() + 1_800_000; // seed retries (720 s), the hold (600 s), the refusing save
   const p = await refuseFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(from) }, async () => (await save('refuse')).ok);
   deadline = Infinity;
   log(p.v);
