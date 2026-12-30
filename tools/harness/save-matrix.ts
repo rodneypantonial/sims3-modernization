@@ -354,6 +354,39 @@ export function censusChecks(before: Census, after: Census, c: { resets_armed?: 
 export type LotObj = { id: string; type: string };
 export const lotRecloudOut = (log: string, lot: string): boolean =>
   [...log.matchAll(new RegExp(`recloud (out|in) lot=${lot} `, 'g'))].at(-1)?.[1] === 'out';
+// a save load can born-defer the compared lot again ([Clouded] SaveLoad=1): list_objects then gives 0 with nothing lost.
+// undefined = the lot is in; else why it is not. Same as in the trip lane, but a lot that is already in keeps the game paused.
+export async function lotIn(io: Pick<FreeIO, 'ag' | 'sleep' | 'now' | 'out'>, lot: string, maxS = 120): Promise<string | undefined> {
+  const call = async (op: string): Promise<string> => String((await io.ag('reflect_call', { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: [`${op}:${lot}`] }))?.result);
+  const end = io.now() + maxS * 1000;
+  // mutant: ["a half loaded lot is compared","/ clouded=0 .* loading=0 check=none /.test(s)","/ clouded=0 /.test(s)"]
+  const whole = (s: string) => / clouded=0 .* loading=0 check=none /.test(s);
+  let state = await call('recloud-instate'), asked = '';
+  io.out(`lot state before compare: ${state}`);
+  if (whole(state)) return undefined;
+  await io.ag('set_speed', { speed: 'normal' }); // the page-in needs the clock
+  // mutant: ["a clouded lot is compared","!whole(state) && io.now() < end","false"]
+  while (!whole(state) && io.now() < end) {
+    if (/ clouded=1 /.test(state)) asked = await call('recloud-in'); // asked again each round: a one-shot ask can be refused
+    await io.sleep(5000); // selftest-pure-ok: injected clock, the self-check passes a fake one
+    state = await call('recloud-instate');
+  }
+  await io.ag('set_speed', { speed: 'pause' });
+  io.out(`lot state after recloud-in: ${state}`);
+  return whole(state) ? undefined : `lot ${lot} did not come in (${maxS} s): ${state}${asked ? `; ${asked}` : ''}`;
+}
+// the lot brought in and listed, or why that says nothing about lost objects. log: this load's. spawns: the caller compares spawned
+// objects by id or count; a born mark at load clears those by design (via=born), so nothing can be said about them.
+export async function lotRows(io: Pick<FreeIO, 'ag' | 'sleep' | 'now' | 'out' | 'log'>, lot: string, spawns: boolean): Promise<{ rows?: LotObj[]; hollow?: string }> {
+  const notIn = await lotIn(io, lot);
+  if (notIn) return { hollow: `hollow repro: not compared: ${notIn}` };
+  // mutant: ["a born clear reads as a loss","spawns && gone.sum > 0","false"]
+  const gone = clearedOn(io.log(), lot);
+  if (spawns && gone.sum > 0) return { hollow: `hollow repro: not compared: since the load the spawn gate cleared ${gone.sum} spawned objects on lot ${lot} (via=${gone.via.join(',')})` };
+  const r = (await io.ag('list_objects', { lot: String(BigInt(lot)), limit: 100000, include_sims: false }))?.result;
+  if (!Array.isArray(r)) return { hollow: `hollow repro: not compared: list_objects gave no list for lot ${lot}` };
+  return { rows: r.map((o: any) => ({ id: String(o.id), type: String(o.type) })) };
+}
 export const lotHex = (id: string): string => '0x' + BigInt(id).toString(16).toUpperCase().padStart(16, '0');
 // spawn gate clears (CloudedSpawnGateCore.ClearedLine): the objects our own mod destroys at page-in
 const CLEARED = /spawngate cleared \d+ oneshot \d+ native-drop=\d+ lot=(0x[0-9A-F]{16}) via=(\S+) kept=\d+ hh=\d+ sum=(\d+)/;
@@ -592,10 +625,12 @@ export function knownDiffRow(lot: string, lotCheck: Check): Check[] {
   const hit = lot === KNOWN_DIFF_LOT && lotCheck.status === 'fail' ? [...new Set(lotCheck.why.match(KNOWN_DIFF))] : [];
   return hit.length ? [{ name: 'known BP round-trip difference (docs/370)', status: 'info', why: `${hit.join(', ')} on lot ${lot}; the clouded lot objects row stays FAIL` }] : [];
 }
-// load_file is the loaded path; save_name can still name the save just written, so it is not read. No load_file: not judged.
+// load_file is the loaded path; save_name can still name the save just written, so it is not read. No load_file: hollow, never the right save.
 export function wrongSave(state: any, target: string): string {
   const f = String(state?.load_file ?? '').split(/[\\/]/).pop()!.replace(/\.sims3$/, '');
-  return f && f !== target ? `loaded ${f}, expected ${target}` : '';
+  // mutant: ["no load_file passes","if (!f) return","if (false) return"]
+  if (!f) return `hollow repro: game_state gave no load_file, expected ${target}`;
+  return f !== target ? `loaded ${f}, expected ${target}` : '';
 }
 // A load of a save made with every object on the lot: stable ids equal, the AshPile ids still there, and per class no fewer
 // collectibles. Their ids are not trusted across a load; a paused save and load has no play that could take one.
@@ -951,6 +986,23 @@ if (values['self-check']) {
     assert.match((await two({ gone: true })).v, /hollow repro: .*no spawned object on lot /);
     assert.equal(wrongSave({ load_file: 'C:\\Saves\\Matrix-A-refuse-1.sims3' }, 'Matrix-A-refuse-1'), '');
     assert.match(wrongSave({ load_file: 'C:/Saves/Other.sims3' }, 'Matrix-A-refuse-1'), /^loaded Other, expected /);
+    for (const none of [undefined, {}, { load_file: null }, { load_file: '', save_name: 'Matrix-A-refuse-1' }]) assert.match(wrongSave(none, 'Matrix-A-refuse-1'), /^hollow repro: .*no load_file/);
+    // a lot deferred by the load is brought in before it is listed; one that stays out, or lost its spawns to the born mark, is hollow
+    { const A = '0x0000000000000001', ops: string[] = []; let t = 0, comes = true, inn = false, half = false, log = '', list: any = [{ id: 7, type: 'X.Chair' }];
+      const io = { now: () => t, sleep: async (ms: number) => { t += ms; }, out: () => {}, log: () => log, ag: async (cmd: string, a: any) => {
+        if (cmd === 'set_speed') { ops.push(a.speed); return { ok: true }; }
+        if (cmd === 'list_objects') { ops.push('list'); return { ok: true, result: list }; }
+        const op = a.args[0].split(':')[0]; ops.push(op);
+        if (op === 'recloud-in') { inn = comes; return { ok: true, result: 'recloud: in asked 1 started 1' }; }
+        return { ok: true, result: `recloud: instate lot=${A} clouded=${inn || half ? 0 : 1} sliced=1 queued=0 flight=0 queue=0 loading=${half ? 1 : 0} check=none checks=0` }; } };
+      assert.deepEqual(await lotRows(io, A, true), { rows: [{ id: '7', type: 'X.Chair' }] });
+      assert.deepEqual(ops, ['recloud-instate', 'normal', 'recloud-in', 'recloud-instate', 'pause', 'list']);
+      ops.length = 0; await lotRows(io, A, true); assert.deepEqual(ops, ['recloud-instate', 'list'], 'a lot that is in: the game stays paused');
+      log = `ts3fixes: spawngate cleared 2 oneshot 1 native-drop=3 lot=${A} via=born kept=0 hh=0 sum=3 \n`;
+      assert.match((await lotRows(io, A, true)).hollow!, /^hollow repro: .*cleared 3 spawned objects .*via=born/); assert.ok((await lotRows(io, A, false)).rows);
+      log = ''; list = undefined; assert.match((await lotRows(io, A, true)).hollow!, /^hollow repro: .*no list/);
+      ops.length = 0; inn = comes = false; assert.match((await lotRows(io, A, true)).hollow!, /^hollow repro: .*did not come in .*clouded=1/); assert.ok(!ops.includes('list'));
+      half = true; assert.match((await lotRows(io, A, true)).hollow!, /did not come in .*loading=1/, 'clouded=0 alone is not in'); }
     const known = await two({ seed: KNOWN_DIFF_LOT });
     assert.match(known.v, /^refuse-first: PASS /, 'a seed on the known-difference lot: AshPile and spawn move on'); assert.equal(known.lot, L2);
     assert.match((await two({ seed: KNOWN_DIFF_LOT, stuck: true })).v, /hollow repro: .*every lot tried/, 'a spawn that cannot move: no lot is refused without it');
@@ -1808,19 +1860,20 @@ if (values['reload-check']) {
   { const c = (await ag('save_census')).result; // right after the load, before the 60 s play
     if (at.census) checks.push(...censusChecks(at.census, await takeCensus(ag, at.census.lot), c)); else checks.push({ name: 'reload census', status: 'fail', why: 'pending file has no census (saved by an older tool): run case reload again' }); }
   let lotCheck: Check | undefined;
+  const loadIo = { ag, sleep, now: Date.now, out: (l: string) => log(l), log: () => logFrom(0) }; // the log starts anew with this game
   if (!values.off) {
     if (!p.cloud) lotCheck = { name: 'clouded lot objects', status: 'skip', why: 'not compared: the reload case ran without --recloud-first, no lot put out' };
     else {
-      const after = (await ag('list_objects', { lot: String(BigInt(p.cloud.lot)), limit: 100000, include_sims: false })).result;
-      lotCheck = lotObjectCheck(p.cloud.lot, p.cloud.objects, after?.map((o: any) => ({ id: String(o.id), type: String(o.type) })), lotRecloudOut(logFrom(Math.max(0, logSize() - (1 << 24))), p.cloud.lot), p.cloud.cleared);
+      const { rows: after, hollow } = await lotRows(loadIo, p.cloud.lot, false);
+      lotCheck = hollow ? { name: 'clouded lot objects', status: 'fail', why: hollow } : lotObjectCheck(p.cloud.lot, p.cloud.objects, after, lotRecloudOut(logFrom(Math.max(0, logSize() - (1 << 24))), p.cloud.lot), p.cloud.cleared);
       checks.push(...knownDiffRow(p.cloud.lot, lotCheck));
       lotCheck.why += '; on this load a lost Insect, Gem, Fish or Seed is not judged (they come and go in play)';
-      if (p.cloud.ash) checks.push(ashCheck(p.cloud.ash, (after ?? []).map((o: any) => ({ id: String(o.id), type: String(o.type) }))));
+      if (p.cloud.ash && after) checks.push(ashCheck(p.cloud.ash, after));
     }
   }
   if (values.off && p.off.objects) {
-    const after = (await ag('list_objects', { lot: String(BigInt(p.cloud.lot)), limit: 100000, include_sims: false })).result;
-    checks.push(...loadedLotChecks('OFF load', p.cloud.lot, p.off.objects, after?.map((o: any) => ({ id: String(o.id), type: String(o.type) })), p.cloud.ash ?? []));
+    const { rows: after, hollow } = await lotRows(loadIo, p.cloud.lot, true);
+    checks.push(...hollow ? [{ name: 'clouded lot objects (OFF load)', status: 'fail' as const, why: hollow }] : loadedLotChecks('OFF load', p.cloud.lot, p.off.objects, after, p.cloud.ash ?? []));
   }
   checks.push(...carryLotFail(p, !!values.off, lotCheck), clearOrderCheck(logFrom(0)));
   writeFileSync(PENDING, JSON.stringify(p, null, 1)); // now: a game that dies in the 60 s play keeps the fail
@@ -1892,14 +1945,16 @@ if (values['refuse-first']) {
     const before = await rows();
     const m = await menuReload(ag, 'load_save', { file: `${refuseName}.sims3`, reload: true }, { sleep, now: Date.now, log });
     if (m.why) throw new Error(`refuse save load: ${m.why}`);
+    const loadAt = logSize();
     const r = await ag('load_save', m.args);
     if (!r.ok && !/still pending|no reply/.test(String(r.error))) throw new Error(`refuse save load: ${r.error}`);
     await until('refuse save load', 600, async () => (await ag('game_state')).result?.sub_state === 'LiveModeState' && !!(await ag('time')).result?.household, 1000);
     await pause(); // spawns that move can leave the lot before it is listed
     await dialogs(); await pause();
     const wrong = wrongSave((await ag('game_state')).result, refuseName);
-    const bad = wrong ? [{ name: 'loaded the refusing save', why: wrong }] : loadedLotChecks('refuse save load', p.lot, before, await rows(), p.ash).filter(c => c.status === 'fail');
-    for (const c of bad) p.v = `FAIL: refuse-first: ${c.name}: ${c.why}`;
+    const now = wrong ? {} : await lotRows({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(loadAt) }, p.lot, true);
+    const bad = wrong || now.hollow ? [{ name: 'loaded the refusing save', why: wrong || now.hollow! }] : loadedLotChecks('refuse save load', p.lot, before, now.rows, p.ash).filter(c => c.status === 'fail');
+    for (const c of bad) p.v = c.why.startsWith('hollow repro: ') ? `FAIL: hollow repro: refuse-first: ${c.name}: ${c.why.slice(14)}` : `FAIL: refuse-first: ${c.name}: ${c.why}`;
     ok = !bad.length;
     log(ok ? `refuse-first: ${refuseName} loaded, lot ${p.lot} equal by id` : p.v);
   }
