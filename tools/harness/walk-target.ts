@@ -125,12 +125,15 @@ export function movesSeen(s: MoveState, m: Moves, res: any, now: number): boolea
 // repro.ts step key "keep": {name: path} keeps a value of the step's answer (a string); a later step names it as {{name}} in any
 // string of its args, until or mustMatch (make_household's lot id for walk_target, its lot name for sim_where; a repro cannot
 // carry an id between steps otherwise). An unknown name, or no value at the path, fails the step.
+// A path written /regex/ keeps group 1 of the answer text instead (a count inside a reflect_call string).
+// mutant: ["a regex that does not match is kept", "?.[1] : path", "?.[1] ?? '' : path"]
 // mutant: ["a missing value is kept as empty", "if (v === undefined || v === null || typeof v === 'object') throw", "if (false) throw"]
 // mutant: ["an unknown name is left as it is", "if (!(k in vars)) throw new Error", "if (false) throw new Error"]
 export function keepVars(keep: Record<string, string>, result: unknown, vars: Record<string, string>): string {
   const got: string[] = [];
   for (const [name, path] of Object.entries(keep ?? {})) {
-    const v = path ? at(result, path) : result;
+    const re = /^\/(.*)\/$/.exec(path);
+    const v = re ? new RegExp(re[1]).exec(String(result))?.[1] : path ? at(result, path) : result;
     if (v === undefined || v === null || typeof v === 'object') throw new Error(`keep ${name}: no value at ${path || '(answer)'}`);
     vars[name] = String(v);
     got.push(`${name}=${vars[name]}`);
@@ -246,6 +249,8 @@ async function selfCheck() {
     assert.throws(() => fillVars({ a: '{{nope}}' }, vars), /\{\{nope\}\} was not kept/);
     assert.throws(() => keepVars({ x: 'missing' }, { lot: 1 }, vars), /keep x: no value at missing/);
     assert.throws(() => keepVars({ x: 'o' }, { o: { a: 1 } }, vars), /no value at o/);
+    assert.equal(keepVars({ n: '/ urns (\\d+) /' }, 'lost 0 urns 12 ghost 12', vars), 'n=12');
+    assert.throws(() => keepVars({ n: '/ urns (\\d+) /' }, 'lost 0', vars), /keep n: no value/);
     const st = { cmd: 'make', note: 'keeps {{nope}}', args: { a: '{{lot}}' }, until: { all: [{ equals: '{{lot}}' }] }, mustMatch: '{{lot}}' };
     assert.deepEqual(fillStep(st, vars), { cmd: 'make', note: 'keeps {{nope}}', args: { a: '123456789012345678' }, until: { all: [{ equals: '123456789012345678' }] }, mustMatch: '123456789012345678' }, 'the note stays as written');
     assert.deepEqual(Object.keys(fillStep({ cmd: 'x' }, vars)), ['cmd'], 'no keys added'); assert.throws(() => fillStep({ cmd: 'x', args: { a: '{{nope}}' } }, vars), /nope/);

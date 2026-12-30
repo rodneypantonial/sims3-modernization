@@ -1,0 +1,88 @@
+{
+ "note": "grave-save-1231 (WRITTEN, NOT RUN): EA, Twinbrook new game, graves on a clouded lot, save with no hand page-in, reload. Pinned to clfinal1231d-ea169: repin to the set made after the fold. Correctness only. About 20 min.",
+ "edition": "ea",
+ "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
+ "gateBranch": "merge/clouding-final-1231",
+ "rewind": "off",
+ "rewindReason": "one job from the baseline save",
+ "regexCases": {
+  "clouded: native fault": {
+   "match": [
+    "clouded: native fault 0xC0000005 at 0x00000000, step 'x'.",
+    "clouded: native fault at 0x1"
+   ],
+   "noMatch": [
+    "clouded: born list x lots=1",
+    "clouded: native ok"
+   ]
+  },
+  "cloudedborn: .* threw": {
+   "match": [
+    "cloudedborn: save flush threw NullReferenceException",
+    "cloudedborn: mark lot 0x7D6F001A00D62480 threw NullReferenceException (stays loaded)"
+   ],
+   "noMatch": [
+    "cloudedborn: rhleave hooked type=Sims3.Gameplay.Careers.LawEnforcement method=LeaveJobNow slot=RhSLjn01 ea"
+   ]
+  },
+  "clouded: fault in": {
+   "match": [
+    "clouded: fault in teardown (0x00AB5130)"
+   ],
+   "noMatch": [
+    "clouded: born list x lots=1"
+   ]
+  },
+  "clouded-ids: .* threw": {
+   "match": [
+    "clouded-ids: urn attach threw NullReferenceException"
+   ],
+   "noMatch": [
+    "clouded-ids: urn out lot=0x1"
+   ]
+  },
+  "clouded-ids: urn out lot=0x": {
+   "match": [
+    "clouded-ids: urn out lot=0x7D6F001A00D62480 urn=0x1"
+   ],
+   "noMatch": [
+    "clouded-ids: urn in lot=0x7D6F001A00D62480"
+   ]
+  }
+ },
+ "jobs": [
+  {
+   "id": "tb-grave-stay-1231",
+   "note": "[est 20 min] repro recloud-grave-stay-tb. Pass: exit 0, urns held before the save, lost 0 and the same urn count after the reload, no script errors.",
+   "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
+   "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "callSites": false,
+   "save": "Baseline-BP-Spring",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "run": {
+    "profile": {
+     "minutes": 8,
+     "seed": 12345,
+     "noSamplers": true,
+     "repro": "recloud-grave-stay-tb"
+    }
+   },
+   "timeoutMin": 45,
+   "logRequire": {
+    "clouded-ids: urn out lot=0x": 1
+   },
+   "logForbid": {
+    "clouded-ids: .* threw": 0,
+    "cloudedborn: .* threw": 0,
+    "clouded: native fault": 0,
+    "clouded: fault in": 0
+   }
+  }
+ ]
+}

@@ -519049,6 +519049,322 @@
    ]
   },
   {
+    "id": "recloud-grave-stay-tb",
+    "bug": "Gravestones on a clouded lot must survive a save and reload while nothing pages the lot in by hand",
+    "fix": "coverage of ts3fixes CloudedRecloud.cs / CloudedSaveAll.cs; no new fix",
+    "save": "menu",
+    "note": "UNVERIFIED (static only, 2026-12-31). recloud-grave-desc-tb without recloud-in: the save is taken with the grave lot(s) still out.",
+    "expect": "urns held off the world before the save; after the reload deadrel differs 0 lost 0 and urns equal to the count before the save",
+    "regexCases": {
+      "clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [1-9][0-9]* differs 0 disposed 0 lost 0 urns [1-9][0-9]* ghost [0-9]+ ghost-lost 0 ": {
+        "match": [
+          "clouded-ids: deadrel dead 12 new 0 equal 12 differs 0 disposed 0 lost 0 urns 12 ghost 12 ghost-lost 0 hash 1A2B3C4D"
+        ],
+        "noMatch": [
+          "clouded-ids: deadrel dead 12 new 0 equal 12 differs 0 disposed 0 lost 1 urns 12 ghost 12 ghost-lost 0 hash 1A2B3C4D",
+          "clouded-ids: deadrel dead 12 new 0 equal 12 differs 0 disposed 0 lost 0 urns 0 ghost 12 ghost-lost 0 hash 1A2B3C4D"
+        ]
+      },
+      "clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [1-9][0-9]* differs 0 disposed 0 lost 0 urns {{urns}} ghost [0-9]+ ghost-lost 0 ": {
+        "match": [
+          "clouded-ids: deadrel dead 12 new 0 equal 12 differs 0 disposed 0 lost 0 urns {{urns}} ghost 12 ghost-lost 0 hash 1A2B3C4D"
+        ],
+        "noMatch": [
+          "clouded-ids: deadrel dead 12 new 0 equal 12 differs 0 disposed 0 lost 0 urns 11 ghost 12 ghost-lost 0 hash 1A2B3C4D",
+          "clouded-ids: deadrel dead 12 new 0 equal 12 differs 0 disposed 0 lost 1 urns {{urns}} ghost 12 ghost-lost 0 hash 1A2B3C4D"
+        ]
+      },
+      "^[1-9]": {
+        "match": [
+          "1",
+          "12"
+        ],
+        "noMatch": [
+          "0",
+          ""
+        ]
+      },
+      "cloudedborn: status left [1-9]": {
+        "match": [
+          "cloudedborn: status left 3 marks 1"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Twinbrook.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Twinbrook (first visit, household unknown): the mark defers the urnstone-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "home world settles"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "deadrel"
+          ]
+        },
+        "note": "reference: every dead Sim in a grave (or held), its relationships and family tree",
+        "mustMatch": "clouded-ids: deadrel dead [1-9][0-9]* new [1-9][0-9]* "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 300
+        },
+        "note": "pass due 2 s after live with the home set; one re-cloud op per candidate (NPC homes may wait up to 60 s each for their de-sim)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "note": "re-clouded lots of this load (read-back)"
+      },
+      {
+        "cmd": "do_interaction",
+        "optional": true,
+        "args": {
+          "target": "@type:Urnstone",
+          "interaction": "mourn"
+        },
+        "waitS": 30,
+        "note": "urn-mourn safety: the selected Sim mourns at the nearest urnstone after the keep re-cloud (kept urns stay live; ghosts and mourn callbacks read them through queries). Optional: the nearest may be on a loaded lot; the bar is no fault / script error"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "note": "keep re-clouded lots still out after the safety step (read-back)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "hollow": "no lot was clouded",
+        "note": "clouded lots are out before the save"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCiUrns.Count"
+        },
+        "mustMatch": "^[1-9]",
+        "hollow": "no grave lot was clouded",
+        "note": "clouded state before the save: at least one lot has its urns held off the world"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "deadrel"
+          ]
+        },
+        "note": "before the save, lot still out: count of urns (live + held) kept for the check after the reload",
+        "mustMatch": "clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [1-9][0-9]* differs 0 disposed 0 lost 0 urns [1-9][0-9]* ghost [0-9]+ ghost-lost 0 ",
+        "keep": {
+          "urns": "/ urns (\\d+) /"
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "GraveStay-tb"
+        },
+        "waitS": 60,
+        "note": "no hand page-in before this save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "after the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "read-back only"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "GraveStay-tb.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "world runs after the reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "read-back only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "deadrel"
+          ]
+        },
+        "note": "after save and reload: lost 0 and the same urn count as before the save",
+        "mustMatch": "clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [1-9][0-9]* differs 0 disposed 0 lost 0 urns {{urns}} ghost [0-9]+ ghost-lost 0 "
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
