@@ -518757,6 +518757,35 @@
         "waitS": 20
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^sliced-pagein: status p2=1 queue=0 flight=0 loading=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "sameMaxS": 300,
+          "hollow": "a sliced page-in was still queued, in flight or loading after 300 s: did not quit over it"
+        },
+        "note": "no sliced page-in open before the quit (a quit over one cancels it)"
+      },
+      {
         "cmd": "main_menu",
         "waitS": 5,
         "until": {
@@ -518834,11 +518863,11 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "resort-in"
+            "recloud-in:0x08F30054A57E8950"
           ]
         },
         "waitS": 10,
-        "note": "page the first resort in"
+        "note": "page Hobart's in"
       },
       {
         "cmd": "game_state",
@@ -518847,7 +518876,8 @@
       {
         "cmd": "resort_guest",
         "args": {
-          "op": "setup"
+          "op": "setup",
+          "lot": "0x08F30054A57E8950"
         },
         "until": {
           "cmd": "resort_guest",
@@ -518857,7 +518887,7 @@
           "all": [
             {
               "path": "result",
-              "matches": "^(?!.*:gone,).*:VIPRoom:"
+              "matches": "^(?!.*:gone,).*:VIPRoom:[1-9]"
             }
           ],
           "everyS": 5,
@@ -518865,7 +518895,7 @@
           "sameMaxS": 120,
           "hollow": "the VIP room could not be set up (no resort door or no NPC off the lot)"
         },
-        "note": "guest = NPC teen+ not on the lot (the op filters that)"
+        "note": "guest = NPC teen+ not on the lot (the op filters that); test only: destroys the rabbit hole of Hobart's first (both arms)"
       },
       {
         "cmd": "resort_guest",
@@ -518896,7 +518926,7 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "resort-out"
+            "recloud:0x08F30054A57E8950"
           ]
         },
         "until": {
@@ -518909,14 +518939,19 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9]"
             }
           ],
           "everyS": 5,
-          "maxS": 180,
-          "sameMaxS": 180,
-          "hollow": "the resort did not cloud"
+          "maxS": 300,
+          "sameMaxS": 300,
+          "hollow": "the resort did not cloud",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused .*(\\(retry\\)|walk stale|route|near |in flight)|REFUSED a save is in progress)",
+            "maxS": 240
+          }
         },
         "note": "cloud the resort in play"
       },
@@ -518925,8 +518960,23 @@
         "args": {
           "op": "read"
         },
-        "mustMatch": ":gone,",
-        "note": "its door object went out"
+        "note": "its door object went out",
+        "until": {
+          "cmd": "resort_guest",
+          "args": {
+            "op": "read"
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": ":gone,"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30,
+          "sameMaxS": 30,
+          "hollow": "the resort was not out any more (the guest or another Sim brought it back in)"
+        }
       },
       {
         "cmd": "clock_hour",
@@ -518979,15 +519029,30 @@
         "args": {
           "op": "read"
         },
-        "mustMatch": ":gone,",
-        "note": "still out after the days passed"
+        "note": "still out after the days passed",
+        "until": {
+          "cmd": "resort_guest",
+          "args": {
+            "op": "read"
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": ":gone,"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30,
+          "sameMaxS": 30,
+          "hollow": "the resort was not out any more (the guest or another Sim brought it back in)"
+        }
       },
       {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "resort-in"
+            "recloud-in:0x08F30054A57E8950"
           ]
         },
         "until": {
@@ -519035,7 +519100,7 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "resort-in"
+            "recloud-in:0x08F30054A57E8950"
           ]
         },
         "waitS": 20,
@@ -519058,6 +519123,35 @@
           "name": "ResortGuest-1230"
         },
         "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^sliced-pagein: status p2=1 queue=0 flight=0 loading=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "sameMaxS": 300,
+          "hollow": "a sliced page-in was still queued, in flight or loading after 300 s: did not reload over it"
+        },
+        "note": "no sliced page-in open before the reload"
       },
       {
         "cmd": "load_save",
@@ -519088,7 +519182,7 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "resort-in"
+            "recloud-in:0x08F30054A57E8950"
           ]
         },
         "waitS": 10,
@@ -519213,6 +519307,35 @@
         "waitS": 20
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^sliced-pagein: status p2=1 queue=0 flight=0 loading=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "sameMaxS": 300,
+          "hollow": "a sliced page-in was still queued, in flight or loading after 300 s: did not quit over it"
+        },
+        "note": "no sliced page-in open before the quit (a quit over one cancels it)"
+      },
+      {
         "cmd": "main_menu",
         "waitS": 5,
         "until": {
@@ -519290,11 +519413,11 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "resort-in"
+            "recloud-in:0x08F30054A57E8950"
           ]
         },
         "waitS": 10,
-        "note": "page the first resort in"
+        "note": "page Hobart's in"
       },
       {
         "cmd": "game_state",
@@ -519303,7 +519426,8 @@
       {
         "cmd": "resort_guest",
         "args": {
-          "op": "setup"
+          "op": "setup",
+          "lot": "0x08F30054A57E8950"
         },
         "until": {
           "cmd": "resort_guest",
@@ -519313,7 +519437,7 @@
           "all": [
             {
               "path": "result",
-              "matches": "^(?!.*:gone,).*:VIPRoom:"
+              "matches": "^(?!.*:gone,).*:VIPRoom:[1-9]"
             }
           ],
           "everyS": 5,
@@ -519321,7 +519445,7 @@
           "sameMaxS": 120,
           "hollow": "the VIP room could not be set up (no resort door or no NPC off the lot)"
         },
-        "note": "guest = NPC teen+ not on the lot (the op filters that)"
+        "note": "guest = NPC teen+ not on the lot (the op filters that); test only: destroys the rabbit hole of Hobart's first (both arms)"
       },
       {
         "cmd": "resort_guest",
@@ -519417,6 +519541,35 @@
         "waitS": 10
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^sliced-pagein: status p2=1 queue=0 flight=0 loading=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "sameMaxS": 300,
+          "hollow": "a sliced page-in was still queued, in flight or loading after 300 s: did not reload over it"
+        },
+        "note": "no sliced page-in open before the reload"
+      },
+      {
         "cmd": "load_save",
         "args": {
           "file": "ResortGuestCtl-1230.sims3",
@@ -519445,7 +519598,7 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "resort-in"
+            "recloud-in:0x08F30054A57E8950"
           ]
         },
         "waitS": 10,

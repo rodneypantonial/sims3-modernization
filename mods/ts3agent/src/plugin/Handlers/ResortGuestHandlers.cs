@@ -11,25 +11,27 @@ using Sims3.SimIFace;
 
 namespace Ts3Agent
 {
-    // resort_guest (repros resortguest-*, docs/handoff/resort-guests-1230.md). Test set-up only, first resort lot (as ts3fixes "resort-out").
-    //   setup: EA's VIP door group + CheckInSim + UpdateVIPCheckIn for one NPC who is not on the lot (never moved).
+    // resort_guest (repros resortguest-*, docs/handoff/resort-guests-1230.md). Test set-up only; lot=0x.. picks the resort (default first).
+    //   setup: destroys the lot's rabbit holes (test only: one pins a lot loaded for good), then EA's VIP door group + CheckInSim + UpdateVIPCheckIn for one NPC who is not on the lot (never moved).
     //   read: check-in, VIP rooms, doors and locks. snap: keep that text. same: compare it with the kept one.
     public static partial class Handlers
     {
         static void RegisterResortGuest() { Dispatcher.Register("resort_guest", ResortGuest); }
 
-        static ulong sRgGuest;
+        static ulong sRgGuest, sRgLot;
         static string sRgSnap;
 
         static object ResortGuest(Args a)
         {
             RequireLive();
             string op = a.Str("op", "read");
+            string want = op == "setup" ? a.Str("lot", "") : "";
+            ulong wantId = want.Length > 0 ? Convert.ToUInt64(want, 16) : (op == "setup" ? 0UL : sRgLot);
             Lot lot = null;
-            foreach (object o in LotManager.AllLots) { Lot l = o as Lot; if (l != null && l.CommercialLotSubType == CommercialLotSubType.kEP10_Resort) { lot = l; break; } }
+            foreach (object o in LotManager.AllLots) { Lot l = o as Lot; if (l != null && l.CommercialLotSubType == CommercialLotSubType.kEP10_Resort && (wantId == 0 || l.LotId == wantId)) { lot = l; break; } }
             if (lot == null || lot.ResortManager == null) throw new McpException("resort_guest: no resort lot with a manager");
             Dictionary<string, object> r = Util.Obj();
-            if (op == "setup") RgSetup(lot);
+            if (op == "setup") { r["testOnlyRabbitHolesDestroyed"] = RgSetup(lot); sRgLot = lot.LotId; }
             else if (op != "read" && op != "snap" && op != "same") throw new McpException("resort_guest: op must be setup, read, snap or same");
             if (sRgGuest == 0) throw new McpException("resort_guest: no setup in this game process");
             string now = RgText(lot.ResortManager);
@@ -43,7 +45,7 @@ namespace Ts3Agent
             return r;
         }
 
-        static void RgSetup(Lot lot)
+        static int RgSetup(Lot lot)
         {
             ResortManager rm = lot.ResortManager;
             CommonDoor door = null;
@@ -60,11 +62,15 @@ namespace Ts3Agent
                 if (guest == null || s.SimDescription.SimDescriptionId < guest.SimDescription.SimDescriptionId) guest = s;
             }
             if (guest == null) throw new McpException("resort_guest setup: no NPC teen+ off the lot");
+            // test only, both arms: as ts3fixes "resort-own-free" (resort staff lane)
+            Sims3.Gameplay.Abstracts.RabbitHole[] holes = lot.GetObjects<Sims3.Gameplay.Abstracts.RabbitHole>();
+            foreach (Sims3.Gameplay.Abstracts.RabbitHole h in holes) h.Destroy();
             door.SetLockType(CommonDoor.tLock.VIPRoom);
             ulong group = rm.CreateNewVIPDoorGroup(0UL, door.ObjectId);
             rm.CheckInSim(guest, 7, group, new List<Sim>());
             rm.UpdateVIPCheckIn(guest, group, new List<Sim>());
             sRgGuest = guest.SimDescription.SimDescriptionId;
+            return holes.Length;
         }
 
         static object RgField(object o, string name)

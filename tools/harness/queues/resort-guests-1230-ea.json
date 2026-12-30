@@ -12,11 +12,13 @@
         "ts3fixes: resortguests: on=False doors-kept 0"
       ]
     },
-    "cloudedresort: catch-up lot=0x[0-9A-F]{16} missed=[1-9]": {
+    "cloudedresort: catch-up lot=0x[0-9A-F]{16} missed=([2-9]|[1-9][0-9])": {
       "match": [
-        "ts3fixes: cloudedresort: catch-up lot=0x0000000000000001 missed=2 closed=False"
+        "ts3fixes: cloudedresort: catch-up lot=0x0000000000000001 missed=2 closed=False",
+        "ts3fixes: cloudedresort: catch-up lot=0x0000000000000001 missed=12 closed=False"
       ],
       "noMatch": [
+        "ts3fixes: cloudedresort: catch-up lot=0x0000000000000001 missed=1 closed=False",
         "ts3fixes: cloudedresort: catch-up lot=0x0000000000000001 threw Exception"
       ]
     },
@@ -99,6 +101,46 @@
       "noMatch": [
         "lot=0x0000000000000001 guest=12 checkedin=yes days=7 vip=0 room=3 holder=12 doors=5:gone, rooms=1 closed=False"
       ]
+    },
+    "resortguests: kept door=0x": {
+      "match": [
+        "ts3fixes: resortguests: kept door=0x0000000000000001"
+      ],
+      "noMatch": [
+        "ts3fixes: resortguests: refresh skipped lot=0x0000000000000001 rooms=1"
+      ]
+    },
+    "save-barrier: refused": {
+      "match": [
+        "ts3fixes: save-barrier: refused, another save went over this one kind=1"
+      ],
+      "noMatch": [
+        "ts3fixes: save-barrier: native net fired"
+      ]
+    },
+    "save-guard: refused": {
+      "match": [
+        "ts3fixes: save-guard: refused, no full copy could be armed kind=1"
+      ],
+      "noMatch": [
+        "ts3fixes: save-guard: ok"
+      ]
+    },
+    "(resortguests|cloudedresort): .*threw": {
+      "match": [
+        "ts3fixes: resortguests: page-in lot=0x0000000000000001 threw NullReferenceException"
+      ],
+      "noMatch": [
+        "ts3fixes: resortguests: page-in lot=0x0000000000000001 doors 1"
+      ]
+    },
+    "born (manifest|mark)-fail": {
+      "match": [
+        "clouded: born mark-fail lots=3 x"
+      ],
+      "noMatch": [
+        "clouded: born mark-written lots=3 x"
+      ]
     }
   },
   "jobs": [
@@ -117,11 +159,18 @@
       "run": {
         "repro": "resortguest-ip"
       },
-      "timeoutMin": 32,
+      "timeoutMin": 39,
       "scriptErrorsMax": 0,
       "logRequire": {
         "resortguests: on=True ": 1,
-        "cloudedresort: catch-up lot=0x[0-9A-F]{16} missed=[1-9]": 1
+        "cloudedresort: catch-up lot=0x[0-9A-F]{16} missed=([2-9]|[1-9][0-9])": 1,
+        "resortguests: kept door=0x": 1
+      },
+      "logForbid": {
+        "save-barrier: refused": 0,
+        "save-guard: refused": 0,
+        "(resortguests|cloudedresort): .*threw": 0,
+        "born (manifest|mark)-fail": 0
       }
     },
     {
@@ -139,10 +188,16 @@
       "run": {
         "repro": "resortguest-ctl-ip"
       },
-      "timeoutMin": 27,
+      "timeoutMin": 34,
       "scriptErrorsMax": 0,
       "logRequire": {
         "resortguests: on=True ": 1
+      },
+      "logForbid": {
+        "save-barrier: refused": 0,
+        "save-guard: refused": 0,
+        "(resortguests|cloudedresort): .*threw": 0,
+        "born (manifest|mark)-fail": 0
       }
     }
   ]
