@@ -33,3 +33,11 @@ Tool: `tools/harness/save-matrix.ts` (docs/TESTING.md). Times UTC. Save ms = ts3
 | 00:44:39 | reload | PASS |  |  | info sims in world: 274 before save, 274 after load (NPCs come and go)<br>info Sims reset at load: household 0, others 0 (known limit, not a FAIL)<br>info lost other Sims: 0 of 96 not in the world after load (NPCs come and go)<br>info ScriptError files (OFF): none since the save at 00:36:40<br>info ScriptError files per save: ON 0, OFF 0 |
 
 1 cases, 1 passed, 0 failed
+
+## 2026-12-30T06:28 UTC NewDowntownWorld, start save null, build fe62505bf4+dirty
+
+| time | case | result | saves | save ms | failed checks / notes |
+|---|---|---|---|---|---|
+| 06:32:46 | travel | **FAIL** | Matrix-NewDowntownWorld-travel-start-1, Matrix-NewDowntownWorld-travel-away-1 | 10128, 18317 | trip back: Error: travel-home: no lot could be put out: FAIL: hollow repro: recloud-first: recloud: REFUSED frozen lot cancelled (household) (accept ^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ); recloud: recloud refused lot=0x6C11003475223B90: a Sim refers to the lot (accept ^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ); recloud: recloud refused lot=0xF59000345CBEA790: a Sim is on the lot (accept ^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ); recloud: recloud refused lot=0x6C110033E84B4190: near a household Sim (before the freeze acts) (accept ^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ); recloud: recloud refused lot=0x28590035BEC1DF80: a Sim is on the lot (accept ^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ) |
+
+1 cases, 0 passed, 1 failed (travel)
