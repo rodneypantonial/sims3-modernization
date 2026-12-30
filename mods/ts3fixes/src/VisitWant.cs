@@ -5,6 +5,7 @@ using Sims3.Gameplay.Autonomy;
 using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.Core;
 using Sims3.SimIFace;
+using T4 = Ts3Fixes.FarSimT4Core;
 using UD = Ts3Fixes.UnloadDesimCore;
 
 namespace Ts3Fixes
@@ -32,7 +33,7 @@ namespace Ts3Fixes
         // EA refused a player's visit. Menus ask often: no scan and no allocation here, the tick looks for the residents.
         static void VstRefused(Sim a, Lot target)
         {
-            if (!UD.VisitWants(ShortcutOn("cloudedvisit") && DrOn(), false, IsPlayerSim(a), sDs.Count > 0 || sUdRsLater.Count > 0) || CbIndex(target.LotId) < 0) return;
+            if (!UD.VisitWants(ShortcutOn("cloudedvisit") && DrOn(), false, IsPlayerSim(a), sDs.Count > 0 || sUdRsLater.Count > 0 || sFt4.Count > 0) || CbIndex(target.LotId) < 0) return;
             if (target.LotId == sVstLot && VstLive()) return;
             sVstWants++;
             sVstLot = target.LotId;
@@ -60,6 +61,38 @@ namespace Ts3Fixes
                 sUdRsLater.RemoveAt(i);
                 sUdRsLater.Insert(0, e);
                 if (!sVstLogged) { sVstLogged = true; DrLog("visit wanted lot=0x" + sVstLot.ToString("X16") + " for=" + e.Key.FullName); }
+                return;
+            }
+        }
+
+        // DrTick: a resident far-Sim holds is not on the list above (RetClaim). The home comes in first, then far-Sim's own wake
+        // ends the hold and builds the Sim (never bypassed). One wake per pass; shortcut: a take still fading is met a pass later.
+        static void VstFar(long us)
+        {
+            if (!VstLive() || sFt4.Count == 0) return;
+            foreach (ulong id in sFt4.Ids())
+            {
+                Sims3.Gameplay.CAS.SimDescription d;
+                if (!sFt4Desc.TryGetValue(id, out d) || d == null) continue;
+                Lot home = DsHome(d);
+                if (home == null || !UD.VisitHome(sVstLot, home.LotId, VstVirtual(d))) continue;
+                ulong hid = home.LotId;
+                bool homeIn = !UD.HomeNotIn(CbIndex(hid) >= 0, SpiLoading(hid));
+                int s = UD.VisitFar(true, DrReturnable(d), d.CreatedSim != null, DrHomeBusy(hid), homeIn, homeIn && UD.LaterReady(CbLive(), SpiPipeline(hid), sCbChecks.Exists(k => k.Id == hid)));
+                if (s == UD.kVfNone || UdAway(d, home)) continue;
+                if (s == UD.kVfPageIn)
+                {
+                    if (sVstAsked || us < sDrPageAt || CbBackedOff(hid) || SpiPipeline(hid)) return;
+                    sVstAsked = true;
+                    sDrPageAt = us + UD.kRetPageGapS * 1000000L;
+                    DrLog("visit wanted lot=0x" + sVstLot.ToString("X16") + " far for=" + d.FullName + " pagein");
+                    if (SpiOn() && !CslDeferred(hid)) SpiWantLot(hid, CloudedSlicedCore.kPrioRing, us, 0, false, "desim return"); else CbPageIn(hid, "desim return");
+                    return;
+                }
+                Vector3 at; if (!sFt4Pos.TryGetValue(id, out at)) at = Vector3.Zero;
+                if (FrbOn() && FrbWaits(d, at, Ft4OwnFirst(false, id, at))) continue;
+                DrLog("visit wanted lot=0x" + sVstLot.ToString("X16") + " far wake for=" + d.FullName);
+                Ft4Wake(d, T4.KNear);
                 return;
             }
         }

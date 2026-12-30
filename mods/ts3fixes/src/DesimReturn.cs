@@ -121,6 +121,7 @@ namespace Ts3Fixes
                 UdReinstateLater(d, DsHome(d));
             }
             VstFront();
+            VstFar(us);
             int[] wait = new int[UD.kRetSteps];
             bool made = false;
             SimDescription paged = null;

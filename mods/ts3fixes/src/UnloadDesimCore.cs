@@ -622,6 +622,17 @@ namespace Ts3Fixes
         public static bool VisitWants(bool on, bool autonomous, bool player, bool waiting) { return on && !autonomous && player && waiting; }
         public static bool VisitLive(long nowUs, long untilUs) { return nowUs < untilUs; }
         public static bool VisitHome(ulong wanted, ulong home, ulong virtualHome) { return wanted != 0 && (home == wanted || virtualHome == wanted); }
+        // a resident far-Sim holds: RetClaim leaves it to far-Sim, so the want pages the home in and then ends the hold through far-Sim's own wake
+        // mutant: ["visit far: no want","if (!wanted || !returnable","if (!returnable"]
+        // mutant: ["visit far: scope","!returnable || hasSim","hasSim"]
+        // mutant: ["visit far: wake into a clouded home","if (!homeIn) return kVfPageIn;",""]
+        public const int kVfNone = 0, kVfPageIn = 1, kVfWake = 2;
+        public static int VisitFar(bool wanted, bool returnable, bool hasSim, bool busy, bool homeIn, bool ready)
+        {
+            if (!wanted || !returnable || hasSim || busy) return kVfNone;
+            if (!homeIn) return kVfPageIn;
+            return ready ? kVfWake : kVfNone;
+        }
         // one list entry per pass. rs = RetDecide's answer now (scope first: household, selected, unknown = drop). busy: the home is
         // being clouded or queued for it; ready = LaterReady; rate: no make yet this pass and its retry time has come; keep =
         // RetLoadsHome (a waiting resident pages its home in); pageOk: the page-in gap is over and the home is not loading already.
