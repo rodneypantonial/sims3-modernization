@@ -129,6 +129,17 @@ console.log('hidden objects counted as they are now ok');
   for (const [i, t] of need) if (ok(src.map((x, k) => k === i ? x.replace(t, '') : x))) { console.log('FAIL householdtargets mutant survived: ' + t); process.exit(1); }
   console.log('householdtargets wired, ' + need.length + ' mutants killed');
 }
+// part two B proof lines (939f2efe21): far ends folded, routes not crossing, deferred end scan are counted and logged.
+{
+  const rd = (n: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', n), 'utf8').replace(/\r\n/g, '\n');
+  const src = [rd('CloudedRecloud.cs'), rd('CloudedRecloudTrigger.cs')];
+  const need: [number, string][] = [[0, 'if (end != sWsRawEnd) sPfFar++;'], [0, 'RcProofLine(s, defer);'], [0, 'end-scan-deferred=1'], [0, '" kCloudedRecloudFarRoute=" + sPfFar'], [0, '" kCloudedRecloudRouteCross=" + sPfCross'],
+    [1, 'RtPfCross(x, r == null && !far && !crosses);']];
+  const ok = (x: string[]) => need.every(([i, t]) => x[i].includes(t));
+  if (!ok(src)) { console.log('FAIL part two B proof line missing'); process.exit(1); }
+  for (const [i, t] of need) if (ok(src.map((x, k) => k === i ? x.replace(t, '') : x))) { console.log('FAIL part two B proof mutant survived: ' + t); process.exit(1); }
+  console.log('part two B proof lines wired, ' + need.length + ' mutants killed');
+}
 // retired count rules stay gone (docs/1000 §4 "Goes away")
 {   // on-proof lines (docs/handoff/proof-lines-1231.md): each stays in its gated branch
   const rd = (n: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', n), 'utf8').replace(/\r\n/g, '\n');
