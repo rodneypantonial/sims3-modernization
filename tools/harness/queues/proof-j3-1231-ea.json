@@ -30,12 +30,12 @@
     "ts3fixes: recloud in lot=0x6C11001CBF267060 census=equal state=differs"
    ]
   },
-  "cloudedleftovers: (returned|done)": {
+  "cloudedleftovers: returned Guitar": {
    "match": [
     "ts3fixes: cloudedleftovers: returned Guitar"
    ],
    "noMatch": [
-    "ts3fixes: cloudedleftovers: threw Exception"
+    "ts3fixes: cloudedleftovers: done lot=0x6C11001CC6D05A30 returned=0 deleted=1 of 1"
    ]
   },
   "recloud proof: lot=0x.* kCloudedRecloudRouteCross=[1-9]": {
@@ -120,7 +120,7 @@
     "^ts3fixes: recloud-auto: distance camera set=[0-9]+ used=[4-9][0-9]{2} ": 1,
     "^ts3fixes: recloud-auto: lot=0x6C11001CBF267060 out ": 2,
     "^ts3fixes: recloud in lot=0x6C11001CBF267060 .*state=equal": 2,
-    "cloudedleftovers: (returned|done)": 1,
+    "cloudedleftovers: returned Guitar": 1,
     "recloud proof: lot=0x.* kCloudedRecloudRouteCross=[1-9]": 1
    },
    "logForbid": {

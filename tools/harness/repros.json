@@ -521769,6 +521769,22 @@
         "noMatch": [
           "recloud: status out 0 reload equal 1 differs 1 pending 0 damaged 0"
         ]
+      },
+      " out=1 ": {
+        "match": [
+          "ownedhold: on=1 lot=0x6C11001CC6D05A30 object=0000000000000001 out=1 live=1 there=0 owner=household"
+        ],
+        "noMatch": [
+          "ownedhold: on=1 lot=0x6C11001CC6D05A30 object=0000000000000001 out=0 live=1 there=1 owner=park"
+        ]
+      },
+      "^ts3fixes: recloud-auto: (sum|pre-refused)": {
+        "match": [
+          "ts3fixes: recloud-auto: sum min=2 out=1 refused=0 asks/lots: none skipped lots/objects: occupied=1/40"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud-auto: distance camera set=390 used=476 page-in ring=476"
+        ]
       }
     },
     "steps": [
@@ -522115,6 +522131,33 @@
         "note": "camera to the map corner, away from every lot the job used (ring 456 m; distance read from the lot_objects centre in the job log)"
       },
       {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 150,
+        "note": "let the trigger scan before the skip causes are written"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:sum"
+          ]
+        },
+        "waitS": 2,
+        "note": "skip causes so far (an NPC visitor may hold the home): read them if the next step fails"
+      },
+      {
+        "cmd": "native_log",
+        "args": {
+          "match": "^ts3fixes: recloud-auto: (sum|pre-refused)"
+        },
+        "optional": true,
+        "note": "report only: skip causes in the job output"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.RcIsOut",
@@ -522222,7 +522265,6 @@
           ],
           "everyS": 5,
           "maxS": 240,
-          "hollow": "the camera did not page the home in",
           "sameMaxS": 240
         }
       },
@@ -522253,6 +522295,33 @@
         },
         "waitS": 5,
         "note": "camera to the map corner, away from every lot the job used (ring 456 m; distance read from the lot_objects centre in the job log)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 150,
+        "note": "let the trigger scan before the skip causes are written"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:sum"
+          ]
+        },
+        "waitS": 2,
+        "note": "skip causes so far (an NPC visitor may hold the home): read them if the next step fails"
+      },
+      {
+        "cmd": "native_log",
+        "args": {
+          "match": "^ts3fixes: recloud-auto: (sum|pre-refused)"
+        },
+        "optional": true,
+        "note": "report only: skip causes in the job output"
       },
       {
         "cmd": "reflect_call",
@@ -522295,6 +522364,35 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
           "args": [
+            "state"
+          ]
+        },
+        "note": "the trigger took the park out (a returned guitar alone does not prove it: a refused take-out returns it too)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " out=1 "
+            }
+          ],
+          "everyS": 10,
+          "maxS": 600,
+          "sameMaxS": 600,
+          "hollow": "the trigger never took the park out (too near, held or refused): leftovers not tested"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
             "fam"
           ]
         },
@@ -522316,7 +522414,6 @@
           ],
           "everyS": 10,
           "maxS": 600,
-          "hollow": "the trigger never took the park out: leftovers not tested",
           "sameMaxS": 600
         }
       },
@@ -522453,6 +522550,28 @@
           "speed": "normal"
         },
         "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
       },
       {
         "cmd": "reflect_call",
