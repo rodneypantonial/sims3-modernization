@@ -524430,7 +524430,9 @@
           "world": "SunsetValley",
           "lot": "0x6C11001CBF267060"
         },
-        "mustMatch": "^pagefiles mark "
+        "mustMatch": "^pagefiles mark ",
+        "waitS": 10,
+        "note": "stress: time for the pool thread to write the second copy before the page is damaged"
       },
       {
         "cmd": "page_files",
@@ -524554,6 +524556,17 @@
         "args": {
           "name": "Repro-MatrixDamaged-1",
           "world": "Sunset Valley",
+          "lot": "0x6C11001CBF267060",
+          "same": "ref"
+        },
+        "mustMatch": "^save_lot same=yes ",
+        "note": "the saved lot holds what it held before the guitar, per script class"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-MatrixDamaged-1",
+          "world": "Sunset Valley",
           "lot": "0x6C11001D27D24720",
           "same": "o0"
         },
@@ -524625,7 +524638,31 @@
           ]
         },
         "note": "the damaged lot is asked for again; judged by the next two steps",
-        "waitS": 30
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005354166349920"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^false$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 150
+          },
+          "hollow": "the lot never came back in after the reload"
+        }
       },
       {
         "cmd": "lot_objects",
