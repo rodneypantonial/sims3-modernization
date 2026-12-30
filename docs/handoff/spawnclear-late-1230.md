@@ -49,3 +49,24 @@ one attempt refused after `recloud begun` (no `spawngate cleared` line, objects 
 and is paged in (`spawngate cleared ... via=recloud` after the page-in).
 Rocks: expect no missing Rock on lot 0xF5900033F11ED680 (163 objects before clouding, native-drop=0 for rocks); no expected-removal rule for rocks.
 Cherry-pick 206a22fd9c and b4f49746d7 (tools/harness/save-matrix.ts only); forbid an ON-load failure hidden by the OFF load (queue.ts reloadFinal).
+
+## Queue and gate docs session (2026-12-30): stopped at the context cap, queue NOT written
+
+Done: 206a22fd9c and b4f49746d7 cherry-picked (clean, not re-tested).
+
+Findings for the next agent (read in code, not run):
+- Lot compare (`lotObjectCheck`, reload ON) is not in this branch. It is commit 02979e52a5 (with abcefb27a8) on the branch in
+  worktree `matrix-lot-compare-1230`; cherry-pick both. It fails on every missing non-moving object, so the clear's removals need
+  a rule: allow at most `sum=` of the `spawngate cleared ... lot=<lot> via=recloud` line missing, never a `Rock` (type =
+  `GetType().Name`; MOVING_OBJECT does not match "Rock"), extra and doubled still fail.
+- Queue `logForbid` reads only ts3native.log copies, not save-matrix stdout, so forbidding `clouded lot objects:` there does
+  nothing. An ON-load FAIL line does reach `reloadFinal` as `reload on: ...`; prove with a save-matrix self-check or ask Redemptor.
+- `--recloud-first` picks the lot itself; lot 0xF5900033F11ED680 needs a save-matrix option (op `recloud:0xF5900033F11ED680`,
+  accept line for that lot).
+- (a): no existing command refuses after the old clear point. `recloud-scripttask-sv` and walk-stale refuse before it (also on
+  old code, so they prove nothing). `recloud-askhold` holds after it but does not refuse by itself. Proof therefore: a
+  by-itself refusal (not guaranteed). Order rule for (a) and (b): a save-matrix check that every `spawngate cleared lot=X
+  via=recloud` follows `recloud in lot=X census=equal` of the same cycle (queue rules cannot express order).
+
+Left: the above, queue `spawnclear-late-1230-ea.json`, PLAN.md, fix ledger, docs/370 pre-mortem and static review, index line,
+checks (save-matrix --self-check, check-docs-code, gate-check docs, test-audit --at gate).
