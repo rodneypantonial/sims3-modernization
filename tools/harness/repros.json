@@ -499362,7 +499362,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
             }
           ],
@@ -500327,7 +500327,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
             }
           ],
@@ -500703,7 +500703,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
             }
           ],
@@ -505020,7 +505020,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "own lot=0x[0-9A-F]{16} fact=keep "
             }
           ],
@@ -505058,7 +505058,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "hire post=bar .* ok=True$"
             }
           ],
@@ -505087,7 +505087,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "hire post=desk .* ok=True$"
             }
           ],
@@ -505116,7 +505116,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "hire post=stand .* ok=True$"
             }
           ],
@@ -505308,7 +505308,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "own lot=0x[0-9A-F]{16} fact=keep "
             }
           ],
@@ -505346,7 +505346,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "hire post=bar .* ok=True$"
             }
           ],
@@ -505375,7 +505375,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "hire post=desk .* ok=True$"
             }
           ],
@@ -505404,7 +505404,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "hire post=stand .* ok=True$"
             }
           ],
@@ -505452,7 +505452,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "post=bar record=(True|False) same=(True|False) found=False.*post=desk record=(True|False) same=(True|False) found=False.*post=stand record=(True|False) same=(True|False) found=False"
             }
           ],
@@ -505497,7 +505497,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "held=[1-9]"
             }
           ],
@@ -505555,7 +505555,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "post=bar record=(True|False) same=(True|False) found=True.*post=desk record=(True|False) same=(True|False) found=True.*post=stand record=(True|False) same=(True|False) found=True"
             }
           ],
@@ -505600,7 +505600,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "post=bar record=(True|False) same=(True|False) found=False.*post=desk record=(True|False) same=(True|False) found=False.*post=stand record=(True|False) same=(True|False) found=False"
             }
           ],
@@ -505661,7 +505661,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "post=bar record=(True|False) same=(True|False) found=False.*post=desk record=(True|False) same=(True|False) found=False.*post=stand record=(True|False) same=(True|False) found=False"
             }
           ],
@@ -505706,7 +505706,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "held=[1-9]"
             }
           ],
@@ -505764,7 +505764,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "post=bar record=(True|False) same=(True|False) found=True.*post=desk record=(True|False) same=(True|False) found=True.*post=stand record=(True|False) same=(True|False) found=True"
             }
           ],
@@ -505969,7 +505969,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "own lot=0x[0-9A-F]{16} fact=keep "
             }
           ],
@@ -506007,7 +506007,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "hire post=bar .* ok=True$"
             }
           ],
@@ -506036,7 +506036,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "hire post=desk .* ok=True$"
             }
           ],
@@ -506065,7 +506065,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "hire post=stand .* ok=True$"
             }
           ],
@@ -506113,7 +506113,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "post=bar record=(True|False) same=(True|False) found=False.*post=desk record=(True|False) same=(True|False) found=False.*post=stand record=(True|False) same=(True|False) found=False"
             }
           ],
@@ -506158,7 +506158,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "held=[1-9]"
             }
           ],
@@ -506216,7 +506216,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "post=bar record=(True|False) same=(True|False) found=True.*post=desk record=(True|False) same=(True|False) found=True.*post=stand record=(True|False) same=(True|False) found=True"
             }
           ],
@@ -506261,7 +506261,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "post=bar record=(True|False) same=(True|False) found=False.*post=desk record=(True|False) same=(True|False) found=False.*post=stand record=(True|False) same=(True|False) found=False"
             }
           ],
@@ -506322,7 +506322,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "post=bar record=(True|False) same=(True|False) found=False.*post=desk record=(True|False) same=(True|False) found=False.*post=stand record=(True|False) same=(True|False) found=False"
             }
           ],
@@ -506367,7 +506367,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "held=[1-9]"
             }
           ],
@@ -506425,7 +506425,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "post=bar record=(True|False) same=(True|False) found=True.*post=desk record=(True|False) same=(True|False) found=True.*post=stand record=(True|False) same=(True|False) found=True"
             }
           ],
@@ -506622,7 +506622,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "own lot=0x[0-9A-F]{16} fact=keep "
             }
           ],
@@ -506660,7 +506660,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "hire post=desk .* ok=True$"
             }
           ],

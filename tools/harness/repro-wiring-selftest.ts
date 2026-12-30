@@ -24,11 +24,12 @@ import { menuReload } from './repro-loop.ts';
 // t = virtual seconds since the start. val: the polled value (undefined = no answer); sig: the agent signal; tick: host signals
 // steps replaces the poll fixture, run = another script with its args; save: the answers while a save runs (no `result`: an older agent without save_result)
 type SaveAns = { result?: object; dialog?: boolean; inProgress?: boolean };
-type Case = { until?: any; steps?: any[]; run?: string[]; reply?: object; save?: (s: number, write: () => void) => SaveAns; soft?: boolean; val?: (t: number) => number | undefined; sig?: (t: number) => number; tick?: (t: number) => void; log?: string; exit: number; out: RegExp; not?: RegExp };
+type Case = { until?: any; steps?: any[]; run?: string[]; reply?: object; save?: (s: number, write: () => void) => SaveAns; soft?: boolean; val?: (t: number) => number | undefined; ans?: (t: number) => unknown; sig?: (t: number) => number; tick?: (t: number) => void; log?: string; exit: number; out: RegExp; not?: RegExp };
 const SIG = { cmd: 'sig', path: 'n', maxS: 60 }, DONE = [{ path: 'v', atLeast: 1 }];
 const at = (s: number) => (t: number) => t >= s ? 1 : 0, quiet = (s: number) => (t: number) => t >= 40 && t < 140 ? undefined : at(s)(t);
 const MET = (s: number) => new RegExp(`until met after ${s} s[^]*: PASS`);
 const PAIR = 'take sim=A B lot=1\ntake sim=C lot=2\narrive sim=C lot=2\n';
+const OWN = 'own lot=0x[0-9A-F]{16} fact=keep ', OWN_ANS = 'cloudedresort: own lot=0x08F30054A57E8950 fact=keep skip=False mark yes 0 kept 1';
 const LM = { cmd: 'log_match', args: { match: '^take sim=(.+) lot=([0-9]+)$[^]*^arrive sim=\\1 lot=\\2$' }, all: [{ path: '', matches: '^log_match: arrive sim=C' }], maxS: 60 };
 const add = (l: string) => () => fs.appendFileSync(join(process.env.TS3_BIN!, 'ts3native.log'), l);
 const CASES: Record<string, Case> = {
@@ -47,6 +48,12 @@ const CASES: Record<string, Case> = {
   badEntry: { until: { all: DONE, maxS: 600, progress: { cmd: 'sig' } }, val: at(50), exit: 1, out: /FAIL: harness: step 0: until\.progress needs/, not: /until met/ },
   longLimit: { until: { all: DONE, maxS: 900, progress: { ...SIG, maxS: 400 } }, val: at(50), exit: 0, out: MET(50) },
   soft: { until: { all: DONE, maxS: 600, progress: SIG }, soft: true, val: at(400), exit: 1, out: /SOFT FAIL step 0 poll: .*no progress[^]*step after [^]*soft failures \(1\)/, not: /until met/ },
+  // ans: the poll answers a bare value as reflect_call does ({ok, result: <the method's string>}); path "" reads it, a key path reads undefined
+  // (PR #3 c8208743745: resortstaff-smoke-ip polled path "result" and went hollow on a matching answer). Undefined (strKey) and null never match.
+  strWhole: { until: { all: [{ path: '', matches: OWN }], maxS: 300, sameMaxS: 120, hollow: 'no resort' }, ans: () => OWN_ANS, exit: 0, out: MET(0) },
+  strKey: { until: { all: [{ path: 'result', matches: OWN }], maxS: 300, sameMaxS: 120, hollow: 'no resort' }, ans: () => OWN_ANS, exit: 1, out: /FAIL: hollow repro: no resort; poll until .*: answer undefined unchanged for 12\d s \(sameMaxS 120\)/, not: /until met/ },
+  strOther: { until: { all: [{ path: '', matches: OWN }], maxS: 300, sameMaxS: 120, hollow: 'no resort' }, ans: () => OWN_ANS.replace('fact=keep', 'fact=none'), exit: 1, out: /FAIL: hollow repro: no resort; .*unchanged for 12\d s/, not: /until met/ },
+  strNull: { until: { all: [{ path: '', matches: OWN }], maxS: 300, sameMaxS: 120, hollow: 'no resort' }, ans: () => null, exit: 1, out: /FAIL: hollow repro: no resort; .*answer null unchanged/, not: /until met/ }, // the agent's Json writes a null return as null
 };
 
 const SAVE = { cmd: 'save_game', args: { name: 'Foo' } }, AFTER = { cmd: 'after' }, IDLE = { cmd: 'game_state', all: [{ path: 'save_in_progress', equals: false }], everyS: 2, maxS: 60 };
@@ -88,6 +95,49 @@ function lint(): void {
   }
 }
 
+// reflect_call answers the method's return value itself as `result` (loader Dispatcher.cs: ok["result"] = result; ReflectHandlers.cs
+// Describe keeps a string as is), so an until on a method that returns a string reads it with path "" (the whole answer, repro.ts get).
+// A key path walks into the string and reads undefined, which never matches: the wait goes hollow on a good answer (PR #3 c8208743745,
+// resortstaff-smoke-ip). The return types come from the mods' C# (every overload of the name returns string); an unknown target is skipped.
+export function stringOps(srcs: string[]): Set<string> {
+  const types = new Map<string, Set<string>>();
+  for (const t of srcs) for (const m of t.matchAll(/\bstatic\s+([\w.<>\[\], ]+?)\s+(\w+)\s*\(/g)) { const k = m[2]; if (!types.has(k)) types.set(k, new Set()); types.get(k)!.add(m[1].trim()); }
+  return new Set([...types].filter(([, v]) => v.size === 1 && (v.has('string') || v.has('String'))).map(([k]) => k));
+}
+export function stringKeyPaths(repros: any[], ops: Set<string>): string[] {
+  const out: string[] = [];
+  const walk = (id: string, o: any): void => {
+    if (!o || typeof o !== 'object') return;
+    if (Array.isArray(o)) { o.forEach(x => walk(id, x)); return; }
+    const u = o.until, target = String(u?.args?.path ?? '');
+    if (u?.cmd === 'reflect_call' && !target.startsWith('@') && ops.has(target.split('.').pop()!)) {
+      // failOn (a truthy value at a path, no text match) is not judged: a string method has no path for it that fails only on a bad answer
+      const paths = [...(u.all ?? []).map((c: any) => c?.path), u.naOn?.path, u.retryOn?.path];
+      for (const p of paths) if (typeof p === 'string' && p !== '') out.push(`${id}: ${target} ${JSON.stringify(u.args?.args ?? [])} path "${p}"`);
+    }
+    for (const v of Object.values(o)) walk(id, v);
+  };
+  for (const r of repros) walk(r.id, r);
+  return out;
+}
+function stringPaths(): void {
+  const ops = stringOps(['ts3fixes', 'ts3agent'].flatMap(m => (fs.readdirSync(join(import.meta.dirname, '..', '..', 'mods', m, 'src'), { recursive: true }) as string[])
+    .filter(f => f.endsWith('.cs')).map(f => fs.readFileSync(join(import.meta.dirname, '..', '..', 'mods', m, 'src', f), 'utf8'))));
+  assert.ok(ops.has('CloudedBornCheck'), 'stringOps: CloudedBornCheck (public static string) not found in mods/ts3fixes/src');
+  assert.ok(!ops.has('OutfitWaitCheck'), 'stringOps: OutfitWaitCheck returns object');
+  // the rule on a fixture: path "" passes, a key path (also naOn / retryOn) is named, another target or an @ root is not judged
+  const fx = (p: string, extra = {}) => ({ id: 'fx', steps: [{ cmd: 'reflect_call', until: { cmd: 'reflect_call', args: { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: ['resort-own'] }, all: [{ path: p, matches: 'x' }], ...extra } }] });
+  assert.deepEqual(stringKeyPaths([fx('')], ops), []);
+  assert.deepEqual(stringKeyPaths([fx('result')], ops), ['fx: Ts3Fixes.Fixes.CloudedBornCheck ["resort-own"] path "result"']);
+  assert.equal(stringKeyPaths([fx('', { naOn: { path: 'result', matches: 'x' } })], ops).length, 1);
+  assert.equal(stringKeyPaths([fx('', { retryOn: { path: 'result', matches: 'x' } })], ops).length, 1);
+  assert.deepEqual(stringKeyPaths([{ id: 'r', steps: [{ until: { cmd: 'reflect_call', args: { path: '@route.Replan' }, all: [{ path: 'result' }] } }] }], ops), []);
+  assert.deepEqual(stringKeyPaths([{ id: 'o', steps: [{ until: { cmd: 'reflect_call', args: { path: 'Ts3Fixes.Fixes.OutfitWaitCheck' }, all: [{ path: 'wait_ended' }] } }] }], ops), []);
+  // the real library
+  const bad = stringKeyPaths(JSON.parse(fs.readFileSync(join(import.meta.dirname, 'repros.json'), 'utf8')), ops);
+  assert.deepEqual(bad, [], `reflect_call until on a string method reads a key path (use path ""):\n  ${bad.join('\n  ')}`);
+}
+
 // profile-world.ts runs a whole profile, so its reproStep is cut out of the source and run alone
 async function profileStep(): Promise<void> {
   const src = fs.readFileSync(join(import.meta.dirname, 'profile-world.ts'), 'utf8').replace(/\r/g, ''), from = src.indexOf('const reproStep = async'), end = src.indexOf('\n};\n', from);
@@ -127,6 +177,7 @@ function preload(c: Case): void {
     const u = new URL(url), cmd = u.searchParams.get('cmd');
     const json = (x: unknown) => ({ json: async () => x });
     if (u.pathname !== '/agent') return json({ heartbeat: now, worldLoaded: true });
+    if (cmd === 'poll' && c.ans) { c.tick?.(t()); return json({ ok: true, result: c.ans(t()) }); }
     if (cmd === 'poll') { c.tick?.(t()); const v = c.val!(t()); if (v === undefined) throw new Error('no answer'); return json({ ok: true, result: { v } }); }
     if (cmd === 'save_game') { sentAt = now; return json(c.reply ?? { ok: true, result: { saving: 'Foo' } }); }
     if (cmd === 'load_world' || cmd === 'load_save') inWorld = true;
@@ -158,7 +209,7 @@ function preload(c: Case): void {
 if (process.env.REPRO_WIRE) preload(CASES[process.env.REPRO_WIRE]);
 else if (process.argv[2] !== '--self-check') { console.error('usage: node tools/harness/repro-wiring-selftest.ts --self-check'); process.exit(2); }
 else {
-  lint(); await profileStep();
+  lint(); stringPaths(); await profileStep();
   const me = fileURLToPath(import.meta.url), dir = fs.mkdtempSync(join(tmpdir(), 'rwire-'));
   try {
     await stuckSave(dir);
