@@ -4,6 +4,7 @@
 //   node tools/jit-cloudwarm.ts census --index <cg>/index.json --mods <dir with Ts3Fixes.dll> [--asm game-copy/assemblies]
 //        [--src mods/ts3fixes/src] [--ea-depth 2] [--csv docs/data/jit-cloudwarm.csv [--csv-all]] [--emit native/ts3native/monojit-cloudwarm.h]
 //        [--norm-tool native/ts3native/out/selftest.exe]
+//        [--refresh]: new IL hashes for the rows already in --emit (ids from --csv); never adds or removes a row
 //      <cg> = `node tools/managed-callgraph.ts build --mods <dir> --out <cg>` (the index must be built with the same --asm/--mods)
 //   node tools/jit-cloudwarm.ts --self-check
 // Static only: reads the game's script DLLs (game-copy, never committed) and our own Ts3Fixes.dll. Rows are names, sizes and hashes.
@@ -91,6 +92,79 @@ function shipRows(table = 'kJitRow'): Map<string, Set<string>> {  // key -> sha 
   return out;
 }
 
+// --refresh. A row carries only Type.Name, size and hash, so the signatures come from the last census csv (key + IL bytes).
+// A (key, size) group is refreshed only when every signature behind it resolves and yields as many distinct bodies as it had rows.
+export type Old = { key: string; size: number; sha: string };
+export function refreshRows<T extends Old>(old: Old[], ids: (key: string, size: number) => string[], now: (id: string) => T | string) {
+  const groups = new Map<string, Old[]>(), rows: Old[] = [], kept: string[] = [], done = new Map<string, T>();
+  for (const r of old) groups.set(`${r.key} ${r.size}`, [...(groups.get(`${r.key} ${r.size}`) ?? []), r]);
+  let fresh = 0, same = 0;
+  for (const g of groups.values()) {
+    const found = ids(g[0].key, g[0].size).map(id => [id, now(id)] as const), bad = found.filter(([, n]) => typeof n === 'string');
+    const next = found.map(([, n]) => n as T).filter((n, i, a) => a.findIndex(x => x.sha === n.sha && x.size === n.size) === i);
+    const why = !found.length ? 'no signature in the csv' : bad.length ? bad.map(([id, n]) => `${id}: ${n}`).join('; ') : next.length !== g.length ? `${g.length} row(s), ${next.length} bodies now` : '';
+    if (why) { rows.push(...g); kept.push(`${g[0].key} ${g[0].size} x${g.length}: ${why}`); continue; }
+    for (const n of next) { rows.push(n); if (g.some(r => r.sha === n.sha && r.size === n.size)) same++; else fresh++; }
+    for (const [id, n] of found) done.set(id, n as T);
+  }
+  return { rows, kept, done, fresh, same };
+}
+export function tableRows(h: string, table: string): Old[] {
+  const t = h.slice(h.indexOf(`${table}s[]`), h.indexOf(`${table}N`));
+  return [...t.matchAll(/\{"([^"]+)", (\d+), \{([^}]+)\}\}/g)].map(m => ({ key: m[1], size: Number(m[2]), sha: m[3].split(',').map(x => x.trim().slice(2)).join('') }));
+}
+
+const csvLine = (r: any) => [r.side, r.key, r.id, r.ins, r.size, r.clauses ? 1 : 0, r.cls, r.today, r.warm, r.longest, r.splits, r.edges].map(x => JSON.stringify(String(x))).join(',');
+function normOf(exact: Row[]) {
+  const tool = resolve(ROOT, arg('--norm-tool', 'native/ts3native/out/selftest.exe')), norm: Row[] = [];
+  const dllPath = (n: string) => n === 'Ts3Fixes' ? join(resolve(arg('--mods')), 'Ts3Fixes.dll') : join(resolve(ROOT, arg('--asm', 'game-copy/assemblies')), `${n}.dll`);
+  let noNorm = 0;
+  for (const dll of [...new Set(exact.map(r => r.dll))]) {
+    const mine = exact.filter(r => r.dll === dll), byAt = new Map(mine.map(r => [r.at, r]));
+    for (let s = 0; s < mine.length; s += 200) {
+      const o = execFileSync(tool, ['--jitnorm', dllPath(dll), ...mine.slice(s, s + 200).map(r => r.at.toString(16))], { windowsHide: true, encoding: 'utf8', timeout: 120000 });
+      for (const l of o.split(/\r?\n/)) {
+        const m = /^([0-9a-f]+) (\d+) ([0-9a-f]{64}|-)$/.exec(l.trim()), r = m ? byAt.get(parseInt(m[1], 16)) : undefined;
+        if (!m || !r) continue;
+        if (+m[2] !== r.size) throw new Error(`--jitnorm: ${r.key}: size ${m[2]}, the IL has ${r.size}`);
+        if (m[3] === '-') noNorm++; else norm.push({ key: r.key, size: r.size, sha: m[3], at: r.at, dll: r.dll });
+      }
+    }
+  }
+  return { norm, noNorm };
+}
+
+function refresh(rowOf: (i: number) => any, ix: Index) {
+  const out = resolve(ROOT, arg('--emit')), csvPath = resolve(ROOT, arg('--csv', 'docs/data/jit-cloudwarm.csv')), h = readFileSync(out, 'utf8');
+  const csv = readFileSync(csvPath, 'utf8').split(/\r?\n/), cells = (l: string) => JSON.parse(`[${l}]`) as string[];
+  const old = csv.slice(1).filter(Boolean).map(cells);
+  const ids = (key: string, size: number) => [...new Set(old.filter(c => c[8] === 'warm' && c[1] === key && Number(c[4]) === size).map(c => c[2]))];
+  const at = new Map<string, number[]>();
+  ix.methods.forEach((m, i) => { if (m.a >= 0) at.set(m.k, [...(at.get(m.k) ?? []), i]); });
+  const now = (id: string) => {
+    const rs = (at.get(id) ?? []).map(rowOf).filter(Boolean);
+    if (!rs.length) return 'method gone';
+    if (new Set(rs.map(r => r.sha)).size > 1) return 'two different bodies under one id';
+    return rs[0].warm === 'warm' || rs[0].warm === 'listed already' ? rs[0] : `no longer admitted (${rs[0].warm})`;
+  };
+  const exact = refreshRows(tableRows(h, 'kJitCwRow'), ids, now);
+  const byKey = new Map<string, any>();
+  const hashed = new Map(normOf([...exact.done.values()]).norm.map(n => [`${n.dll} ${n.at}`, n]));
+  for (const [id, r] of exact.done) byKey.set(id, hashed.get(`${r.dll} ${r.at}`));
+  const oldNorm = tableRows(h, 'kJitCwNormRow');
+  const nr = refreshRows(oldNorm, ids, id => {
+    if (!exact.done.has(id)) return 'exact row not refreshed';
+    return byKey.get(id) ?? 'no normalized hash';
+  });
+  const note = /census --emit \(docs\/396\): (.*?)\. Names/.exec(h)![1];
+  writeFileSync(out, header(exact.rows as Row[], nr.rows, note));
+  writeFileSync(csvPath, csv.map(l => { const r = l && l !== csv[0] ? exact.done.get(cells(l)[2]) : undefined; return r ? csvLine({ ...r, today: cells(l)[7], warm: cells(l)[8] }) : l; }).join('\n'));
+  console.log(`refresh exact: ${exact.rows.length} rows: ${exact.fresh} new hash, ${exact.same} same, ${exact.rows.length - exact.fresh - exact.same} left unchanged`);
+  for (const k of exact.kept) console.log('  kept ' + k);
+  console.log(`refresh normalized: ${nr.rows.length} rows: ${nr.fresh} new hash, ${nr.same} same, ${nr.rows.length - nr.fresh - nr.same} left unchanged`);
+  for (const k of nr.kept) console.log('  kept norm ' + k);
+}
+
 function census() {
   const ix: Index = JSON.parse(readFileSync(arg('--index'), 'utf8'));
   const srcDir = resolve(ROOT, arg('--src', 'mods/ts3fixes/src')), eaDepth = Number(arg('--ea-depth', '2'));
@@ -144,19 +218,21 @@ function census() {
   const owned = new Set(['kJitRow', 'kJitYRow', 'kJitYbRow', 'kJitYbcRow', 'kJitLrvRow'].flatMap(t => [...shipRows(t).keys()]));  // a key on any table: the game's key check is by name, so a warm overload would reroute that table's bodies
   type Out = { side: string; key: string; id: string; ins: number; size: number; sha: string; clauses: boolean; cls: string; today: string; warm: string; longest: number; splits: number; edges: number; at: number; dll: string };
   const rows: Out[] = []; let noBody = 0;
-  for (const [i] of dist) {
+  const rowOf = (i: number): Out | undefined => {
     const m = methodAt(i);
     if (!m || m.id !== ix.methods[i].k) throw new Error(`index and assemblies disagree at ${i}: rebuild the index with the same --asm / --mods`);
-    if (!m.rva || ix.methods[i].ic) { noBody++; continue; }
+    if (!m.rva || ix.methods[i].ic) return;
     const p = rva(m.asm, m.rva), il = ilCode(m.asm.buf, p), r = ilRuns(il), sha = createHash('sha256').update(il).digest('hex'), key = keyOf(m.id);
     const b: Body = { ins: decodeAll(il, 0, il.length).ins.length, splits: r.splits, longest: r.longest, clauses: hasClauses(m.asm.buf, p), cls: Y.has(i) ? 'Y' : D.has(i) ? 'D' : 'N', binder: bound.has(m.id), cctor: m.name === '.cctor',
       bcl: BCL.has(m.asm.name), owned: owned.has(key), retVt: KNOWN_VT.test(m.ret) };
     const listed = ship.get(key);
     const today = listed?.has(sha) ? 'first call (listed)' : listed ? 'never: IL hash not known' : 'never: not listed';
-    rows.push({ side: isOurs(i) ? 'ours' : 'ea', key, id: m.id, ins: b.ins, size: il.length, sha, clauses: b.clauses, cls: b.cls, today, warm: today.startsWith('first') ? 'listed already' : warmVerdict(b, sh), longest: r.longest, splits: r.splits, edges: edgesIn.get(i) ?? 0, at: p, dll: m.asm.name });
-  }
+    return { side: isOurs(i) ? 'ours' : 'ea', key, id: m.id, ins: b.ins, size: il.length, sha, clauses: b.clauses, cls: b.cls, today, warm: today.startsWith('first') ? 'listed already' : warmVerdict(b, sh), longest: r.longest, splits: r.splits, edges: edgesIn.get(i) ?? 0, at: p, dll: m.asm.name };
+  };
+  for (const [i] of dist) { const r = rowOf(i); if (r) rows.push(r); else noBody++; }
+  if (argv.includes('--refresh')) return refresh(rowOf, ix);
   rows.sort((a, b) => a.side.localeCompare(b.side) || a.id.localeCompare(b.id));
-  const csv = ['side,key,id,il_ins,il_bytes,clauses,class,today,warm,longest_run,splits,path_edges_in', ...rows.filter(r => argv.includes('--csv-all') || r.warm === 'warm' || r.warm === 'listed already').map(r => [r.side, r.key, r.id, r.ins, r.size, r.clauses ? 1 : 0, r.cls, r.today, r.warm, r.longest, r.splits, r.edges].map(x => JSON.stringify(String(x))).join(','))];
+  const csv = ['side,key,id,il_ins,il_bytes,clauses,class,today,warm,longest_run,splits,path_edges_in', ...rows.filter(r => argv.includes('--csv-all') || r.warm === 'warm' || r.warm === 'listed already').map(csvLine)];
   writeFileSync(resolve(ROOT, arg('--csv', 'docs/data/jit-cloudwarm.csv')), csv.join('\n') + '\n');
   // summary
   const by = (f: (r: Out) => string) => { const m = new Map<string, number>(); for (const r of rows) m.set(f(r), (m.get(f(r)) ?? 0) + 1); return [...m].sort((a, b) => b[1] - a[1]).map(([k, v]) => `  ${String(v).padStart(6)}  ${k}`).join('\n'); };
@@ -170,21 +246,7 @@ function census() {
   const out = arg('--emit');
   if (!out) return;
   const exact: Row[] = warm.map(r => ({ key: r.key, size: r.size, sha: r.sha, at: r.at, dll: r.dll })).filter((r, i, a) => a.findIndex(x => x.key === r.key && x.sha === r.sha) === i);
-  const tool = resolve(ROOT, arg('--norm-tool', 'native/ts3native/out/selftest.exe')), norm: { key: string; size: number; sha: string }[] = [];
-  const dllPath = (n: string) => n === 'Ts3Fixes' ? join(resolve(arg('--mods')), 'Ts3Fixes.dll') : join(resolve(ROOT, arg('--asm', 'game-copy/assemblies')), `${n}.dll`);
-  let noNorm = 0;
-  for (const dll of [...new Set(exact.map(r => r.dll))]) {
-    const mine = exact.filter(r => r.dll === dll), byAt = new Map(mine.map(r => [r.at, r]));
-    for (let s = 0; s < mine.length; s += 200) {
-      const o = execFileSync(tool, ['--jitnorm', dllPath(dll), ...mine.slice(s, s + 200).map(r => r.at.toString(16))], { windowsHide: true, encoding: 'utf8', timeout: 120000 });
-      for (const l of o.split(/\r?\n/)) {
-        const m = /^([0-9a-f]+) (\d+) ([0-9a-f]{64}|-)$/.exec(l.trim()), r = m ? byAt.get(parseInt(m[1], 16)) : undefined;
-        if (!m || !r) continue;
-        if (+m[2] !== r.size) throw new Error(`--jitnorm: ${r.key}: size ${m[2]}, the IL has ${r.size}`);
-        if (m[3] === '-') noNorm++; else norm.push({ key: r.key, size: r.size, sha: m[3] });
-      }
-    }
-  }
+  const { norm, noNorm } = normOf(exact);
   const normU = norm.filter((r, i, a) => a.findIndex(x => x.key === r.key && x.sha === r.sha) === i);
   writeFileSync(resolve(ROOT, out), header(exact, normU, `${exact.length} bodies (${exact.filter(r => r.dll === 'Ts3Fixes').length} Ts3Fixes), ${normU.length} normalized (${noNorm} without one)`));
   console.log(`wrote ${out}: ${exact.length} exact rows, ${normU.length} normalized rows, ${noNorm} bodies without a normalized hash`);
@@ -223,6 +285,9 @@ function selfCheck() {
   const h = header([{ key: 'Fixes.A', size: 2, sha: 'ab'.repeat(32), at: 0, dll: 'x' }], [], 'n');
   ok(h.includes('kJitCwRows[] = {\r\n    {"Fixes.A", 2, {0xab,') && h.includes('kJitCwNormRows[] = {\r\n    {"", 0, {0}},') && h.includes('kJitCwNormRowN = 0;'), 'header: rows and an empty table');
   ok(boundBytes(10) === 768 * 10 + 50 + 512, 'bound');
+  const old = [{ key: 'A.a', size: 2, sha: 'o1' }, { key: 'A.b', size: 4, sha: 'o2' }, { key: 'A.c', size: 6, sha: 'o3' }];
+  const rf = refreshRows(old, k => k === 'A.c' ? [] : k === 'A.b' ? ['b(int)', 'b(long)'] : ['a()'], id => id === 'a()' ? { key: 'A.a', size: 3, sha: 'n1' } : { key: 'A.b', size: 4, sha: id });
+  ok(rf.rows.map(r => r.sha).join() === 'n1,o2,o3' && rf.fresh === 1 && rf.kept.length === 2, 'refresh: new hash; an ambiguous overload and an unknown row stay; no row added');
   console.log(fails ? `${fails} FAIL` : 'jit-cloudwarm self-check: all passed');
   process.exitCode = fails ? 1 : 0;
 }
