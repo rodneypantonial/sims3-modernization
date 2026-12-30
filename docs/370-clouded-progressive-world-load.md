@@ -9267,6 +9267,12 @@ Builds docs/924 §4. Static only; no game run.
   no users) and on a known non-household lot. Never touched: household lots, the active lot, the active household's home, a lot with a
   `HouseholdExempt` or player Sim on it, and unknown scope (no active household). With no keepable stone, nothing is dropped.
   Counter 6168, line `stonecleanup: destroyed stone=... lot=... kept=...`.
+- **Cleanup narrowed (2026-12-31, `feature/proof-stone-1231`, not run in game)**: unknown origin counts as household, so old duplicate
+  stones stay. Destroyed only: a stone the game's spawn was seen to make, idle, on a known non-household lot, with the kept stone proven
+  to be the saved one. A lot whose live stones are all kept re-clouds as a keep op. Queue `proof-stone-1231-ea` (`cloud-stone-cleanup-sv`):
+  second stone, re-cloud, page-in, save, reload, both matched by object id. Static review (own read): the destroy path is reached by no
+  test. Pre-mortem: object ids change over a reload (check FAILs, not silent) [inferred stable]; the lot is refused and never goes out
+  (HOLLOW); a second stone is created again by the page-in (`stonercl: ERROR`, forbidden in the queue).
 - **Retired** (deleted): `kWeatherStoneBind` (CatchupTimed rank 5, its `CatchupTimedCore.StoneBind`, CheckLiveMap case; counters 6167/6168
   reassigned in docs/registry.md), the §194 `sWsTags` stone-made tagging, the §202 `StonePair` / `CbPageInStonePaired` / `StonePairedLine`,
   the harness stone tag `sCbHarnessStones` and `RecloudCore.HarnessMade`, and the §90 `CbKeepLate` call for stones. `CbKeepLate` stays for its
