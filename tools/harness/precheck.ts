@@ -32,6 +32,7 @@ export const NEEDS: Record<string, { where: 'offline+ingame' | 'ingame'; why: st
   lossShown: { where: 'ingame', why: 'control: without the guard the save lost the lot' },
   homesBornAtArrival: { where: 'ingame', why: 'homes still born (clouded) when the first arrival hook of kCloudedHomesAtLoad meets candidates (arrival line born=N)' },
   targetLotClouded: { where: 'ingame', why: 'the picked lot is still clouded at the step (1 = yes)' },
+  quitMidSlice: { where: 'ingame', why: 'the world quit cancelled a sliced page-in that had already made objects' },
 };
 export type Need = { name: string; op: '>=' | '='; n: number; raw: string };
 export function parseNeed(raw: unknown): Need {

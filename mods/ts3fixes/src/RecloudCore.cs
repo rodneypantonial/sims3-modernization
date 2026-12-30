@@ -554,6 +554,31 @@ namespace Ts3Fixes
             return r;
         }
 
+        // docs/384 §17, test only: census lines that differ from load to load without a fault (cars, food, litter, Sims, native-only
+        // objects and effects). Their ids are printed, not judged; the collision line in the log still covers them.
+        public static bool LooseId(string line)
+        {
+            if (line.StartsWith("FX", StringComparison.Ordinal)) return true;
+            string c = ClassOf(line);
+            if (c.Length == 0 || c[0] == '<') return true;
+            foreach (string k in new string[] { ".Vehicles.", ".FoodObjects.", ".Actors.", "Litter", "TrashPile", "Newspaper", "Puddle", "AshPile" })
+                if (c.IndexOf(k, StringComparison.Ordinal) >= 0) return true;
+            return false;
+        }
+
+        // docs/384 §17, test only: the same objects by id on one lot, before and after. HOLLOW = nothing to compare, never a pass.
+        public static string IdDiff(List<string> was, List<string> now, List<string> detail)
+        {
+            if (was == null) return "HOLLOW no snapshot";
+            int judged = 0;
+            foreach (string s in was) if (!LooseId(s)) judged++;
+            if (judged == 0) return "HOLLOW lot had no objects to match objects=" + was.Count;
+            int lost = 0, added = 0, loose = 0;
+            foreach (string s in Missing(was, now)) { bool l = LooseId(s); if (l) loose++; else lost++; detail.Add("lost " + s + " loose=" + (l ? 1 : 0)); }
+            foreach (string s in Missing(now, was)) { bool l = LooseId(s); if (l) loose++; else added++; detail.Add("new " + s + " loose=" + (l ? 1 : 0)); }
+            return (lost + added == 0 ? "PASS" : "FAIL") + " matched=" + (judged - lost) + "/" + judged + " lost=" + lost + " new=" + added + " loose=" + loose;
+        }
+
         public static uint Hash(List<string> lines)
         {
             uint h = 2166136261; // FNV-1a over the sorted lines, '\n' between (Atlas PagedLots.Hash)

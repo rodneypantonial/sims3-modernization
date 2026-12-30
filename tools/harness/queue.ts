@@ -635,7 +635,7 @@ export function vanillaRefusals(j: Job): string[] {
 // autopilot poll in place of the ts3native.log click lines: the same `blocked` dialog in two polls in a row is a live block; the
 // "Saving..." text stays in `blocked` after a save (docs/236 finding 2) and is not one
 // docs/236 Round 6: a safe-default click is a WARN in the job verdict (the run goes on); click log lines look like `<time> <title> -> #3 cancel (safe default; buttons: ...)`
-export const safeDefaultWarns = (lines: string[]): string[] => lines.filter(l => /\(safe default[;)]/.test(l)).map(l => l.replace(/^\d\d:\d\d:\d\d /, '').replace(/^.*ap click: /, ''));
+export const safeDefaultWarns = (lines: string[]): string[] => lines.filter(l => /\((safe default|speech answer)[;)]/.test(l)).map(l => l.replace(/^\d\d:\d\d:\d\d /, '').replace(/^.*ap click: /, ''));
 // the agent's never-drained click history (`autopilot` reply `history`, lines `HH:MM:SS text` in UTC) minus the lines the click file already has (ignoring the time)
 export const missingHistory = (hist: string[], fileLines: string[]): string[] => {
   const have = new Set(fileLines.map(l => l.replace(/^\d\d:\d\d:\d\d /, '').replace(/^.*ap click: /, '')));
