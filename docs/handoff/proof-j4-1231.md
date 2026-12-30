@@ -96,3 +96,35 @@ Left, step 3: a. `pass-delta snap lots=[1-9]` to `cloudedworldtypes: arrival pas
 job text it proves the hook ran, not the delta. b. Egypt step 17 as 2d. c. destroygate (steps 43-44): own
 `pagein lot={{homeLot}} ... census=equal`. d. check in source that re-clouded lots come back after a reload
 (Isla, Egypt), else the required roundtrip line reads FAIL without a fault.
+
+## Third agent (2026-12-31): step A done, edits researched but NOT made (context cap)
+
+A done at f488e633c8: `node tools/setup/build-fixes.ts` rc 0 (build/ts3fixes.package, not registered); queue dry run rc 0.
+Preflight FAIL lines are only strings the pinned clfinal1231d build lacks (not re-checked against the new build).
+
+Apply (queue = proof-j4 queue json; step numbers 0-based):
+1. Queue j4-timestatue-ol: logRequire and both regexCases `pass-delta snap lots=[1-9]` (lines 297, 852, 916) to
+   `cloudedworldtypes: arrival pass=[0-9]+ born=[1-9]` (format CloudedWorldTypes.cs:374, :411); job text: proves the hook ran, not the delta.
+2. `clouded-j4-sv-gates`: after step 43 (repros.json lines 526223-526243) add a `log_match` step, `until` log_match
+   (all path "" matches `census=equal`, everyS 2, maxS and sameMaxS 120), mustMatch `census=equal`, no hollow, match
+   `cloudedborn: pagein lot={{homeLot}} why=dgprobe[^\r\n]*census=equal`. {{homeLot}} is `0x`+X16 (same as the log) and
+   is filled in args/until/mustMatch. No unhold needed: hold only stops the background fill (CloudedBorn.cs:3056).
+   Check the flushed page-in keeps why `dgprobe native-event` (CloudedBorn.cs:3100-3110, CloudedVenues.cs:505).
+3. `clouded-special-egypt` (only this queue uses it): move step 17 (lines 214003-214014) to after step 19 (ends 214052).
+4. B4: no change needed. The save pages re-clouded page rows in before EA writes, or writes a keep row
+   (CloudedRecloud.cs:83-84, :3037-3043); after reload roundtrip lists them from the save snapshot or a list row
+   (CloudedBorn.cs:3397-3408, :3466). Read in source, not run.
+5. `clouded-j4-ip-water`:
+   - `sail` still finds the hull after `recloud-unit-npc`: kCloudedHbSailLive (ON) keeps it (CloudedRecloudUnit.cs:149),
+     HsDeckBorn is CbIndex of the houseboat lot (CloudedHbSail.cs:111).
+   - Step 11: `hold left [0-9]+`, drop its hollow. Then insert the `recloud-unit-npc` step, copied from repros.json
+     about lines 267726-267770 (until recloud-poll `recloud unit out ...`, hollow; add sameMaxS 150). Add logForbid
+     `recloud unit (fail|FAIL)|recloud: FAIL ` with regexCases.
+   - Step 17: `trips=([2-9]|[1-9][0-9])`, keep hollow. Only the re-clouded unit may have a born deck, so it rests on
+     that hull being docked again after the first trip.
+   - Step 33: move after step 35 (recloud).
+   - Order: steps 0-4, then 29-49 (special half), then 5-28 (sail half), with a copy of step 30 (dialog_expect) before
+     step 6. hbsail counters may already be above 0 from the special half (not checked whether they reset per world).
+   - Queue: remove logRequire `gangways=[1-9]`, put it in the job's `report`; timeoutMin 100 to 120. Line ranges:
+     `node probe-out/proof-j4-1231-loc.cjs <repro> <from> <to>` (untracked helper).
+Then: test-audit, regex cases, dry run, queue-wiring-selftest (420 s).
