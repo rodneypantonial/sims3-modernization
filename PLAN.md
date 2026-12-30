@@ -1457,6 +1457,8 @@ Downloads: public pages directly; MTS downloads that need login only through Rod
 Branch `bugfix/save-join-1228`. Queue `tools/harness/queues/save-join-1229.json`, EA 1.69, dry run exit 0, builds.json `*.save-join-1228-ea169` (3 jobs: Save over a save, Save As over a name, travel), repro `save-join-saveas-sv`. Gate not run (docs/handoff/save-join-1228.md, last section).
 Gate papers 12-29: docs/12394-save-join.md and a fix-ledger row. Still not run in game.
 
+2026-12-30 (branch `bugfix/save-join-1228`, harness only, not run in game): save-join rerun2 judges the trip save and survives refused re-clouds; docs/12394 has the limits.
+
 ## Clouding release build (2026-12-28): merged, built, not run in game
 
 `merge/clouding-release-1228` joins the reviewed clouding lanes (routes, trip hold, lot repair, save keep-old, sliced re-cloud walks, commit-step timers). Set `clouding-release-1228` (asi 0.36.379-clrel1228; ts3fixes for Steam 1.67 and EA 1.69). Handoff: `docs/handoff/clouding-merge-1228.md`. The sliced walks and timers never ran in game. No release without Rodney.

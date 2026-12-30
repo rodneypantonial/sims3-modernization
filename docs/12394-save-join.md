@@ -195,3 +195,28 @@ Check: `(native wrapper, see above)`
 - `// mutant: X.sims3 matches X.sims3.keep`
 - `// mutant: a changed file is switched to`
 
+
+## Trip save judged, rerun2 (2026-12-30, `65480c7aff..704d20ebfb`, harness only, not proven in game)
+
+No mod or native code, switch or default changes.
+
+- The travel job of queue `save-join-rerun2-1230` reads the trip save `Repro-TrB-1230` (saved on vacation), not the file written before the trip.
+- `recloud_free` asks again after `REFUSED every candidate`, and with `alreadyOut` counts a compared lot that is already clouded. The jobs re-cloud again before the saves after `travel_home` and after a load.
+- Two more compared lots are checked as vacant, and `savecomplete-hold` keeps paged-in lots in. The `save-barrier` line counts the queue expects rise to match.
+- An empty `save_lot` reference lot, on steps marked `hollow`, reports `hollow repro:`; `repro.ts` keeps that text, and the `reprostep` selftest expects it.
+- The unused `regexCases` key of `save-join-saveas3-sv` is removed. No step changes.
+
+### Pre-mortem (how a PASS or FAIL can mislead)
+
+- Counts are compared per class, not by id: an object replaced by another of the same class passes.
+- A re-cloud right after a save is held back, so a job can end hollow although the save is good.
+- A `save-barrier ... paged>=1` line is not tied to the trip save. Read by hand that the trip save itself paged lots in.
+- `alreadyOut` lets the step pass on a lot that was clouded before this ask, so it does not show that this ask put a lot out.
+
+### Static review
+
+- `tools/harness/recloud-free.ts:111`: only a lot named in the `op` counts as already out; `:114`: "every candidate" is retried until the step times out.
+- `tools/harness/repro.ts:322`: the `hollow repro:` text is kept for `value_check` and `save_lot` only.
+- `tools/harness/lot-check.ts:45`: the prefix is added only when the step sets `hollow`; the answer is still not ok.
+- `tools/harness/repros.json:503977`: the trip save is compared with `base`, then per lot with `ref0` to `ref2`.
+- Read from the diff. Not proven in game.
