@@ -8,6 +8,10 @@ Branch `test/rabbithole-cloud-1230` from bb1c255654, worktree C:/ts3wt/rabbithol
 - Third fault, docs/1003 §8 [verified in the source]: `RcStale` always refused a rabbit-hole lot in the in-play trigger. Fixed in `CloudedRecloud.cs`, not compiled.
 - Pins in use now: `clouding-final-prep2-1230-ea169` (native 0.36.379-rcm1230, commit 0d349b5f79). mods and native do not differ between that commit and bb1c255654, so its asi and agent can stay; ts3fixes must be rebuilt with the fix.
 
+## Third agent (2026-12-30): the five suspected faults are settled, docs/1003 sec. 9
+Four real and fixed (drop list, two keep sets, NPCs inside, compare), one not real (script tasks). `rhcloud` green, 36/36 mutants killed; `recloudtrigger` green; ts3fixes compiles. Not done: package registration, `saveguard` and the full selftest run, queues, game run, push.
+Still open: lots with both keep sets stay in whole until native adds its identity count to the fixed one; the "Not read at all" list below; first game run must show `recloud rh-keep` with `inside-npc` above 0 followed by `recloud out` and a page-in without -7.
+
 ## Reading step, second agent (2026-12-30): stopped at the context limit, NOTHING BUILT, no source changed
 Paths: `CloudedRecloud.cs` = RC, `CloudedRabbitHoleLive.cs` = RH, `native/ts3native/clouded.cpp` = CL. Read these line ranges only; the whole files cost ~100k tokens.
 
