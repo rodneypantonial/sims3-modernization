@@ -21,6 +21,10 @@ namespace Ts3Fixes
         // minutes left now: EA lowers the count only in Autonomy.Update (since = minutes after the last one), never while paused
         public static float LeftAtTake(float timeout, bool paused, float since) { return paused || !(since > 0f) ? timeout : timeout - since; }
         // minutes left at the go-live; 0 or less = it ran out while away
+        // proof line for game tests: the first put-back, then at most one per sim hour (n = total so far); a clock that went back logs
+        public static bool LogDue(float now, float last) { return last < 0f || !(now - last >= 0f && now - last < 60f); }
+        public static string AppliedLine(int n) { return "farsimbuffs: applied=" + n; }
+
         public static float LeftAtBack(float left, float away) { return away > 0f ? left - away : left; }
 
         // mutant: ["unknown class carried", "if (!known) return kOther;", ""]

@@ -292,7 +292,11 @@ namespace Ts3Fixes
                         Sim s = c.L[who].CreatedSim;
                         FqCount(FqLive);
                         if (!TownieUnseen(s, null)) FqCount(FqInView);
-                        if (sFqLines++ < kFqLogCap) DiagLine("farsimsearch: " + s.FullName + " made live for a " + type + " search of " + asker.FullName + " (EA found " + count + ", max " + max + ")");
+                        if (sFqLines++ < kFqLogCap)
+                        {
+                            DiagLine(FS.LiveLine(s.SimDescription.SimDescriptionId));
+                            DiagLine("farsimsearch: " + s.FullName + " made live for a " + type + " search of " + asker.FullName + " (EA found " + count + ", max " + max + ")");
+                        }
                         return s;
                     }
                     if (x != FS.WNoFit) w = x;

@@ -108,6 +108,8 @@ namespace Ts3Fixes
             return r;
         }
 
+        public static string LiveLine(ulong sim) { return "farsimsearch: 0x" + sim.ToString("X16") + " made live"; }
+
         // FsExcl's tie rule: an accepted opportunity of the household names this Sim, so it does not go far.
         public static bool Named(bool on, object target, object source, object sim) { return on && sim != null && (ReferenceEquals(target, sim) || ReferenceEquals(source, sim)); }
 

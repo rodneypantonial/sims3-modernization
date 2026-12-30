@@ -19,6 +19,7 @@ execFileSync(exe, [], { stdio: 'inherit' });
 const src = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/^\s*\/\/ mutant:.*$/gm, '').replace(/\s+/g, ' ');   // the markers quote the code
 const has = (text: string, part: string, why: string) => assert.ok(text.includes(part), why);
 const b = src('FarBuff.cs'), t4 = src('FarSimT4.cs'), take = src('FarTake.cs');
+has(b, 'k[kFb + 3] += back.Count; if (FB.LogDue(now, sFbLogAt)) { sFbLogAt = now; DiagLine(FB.AppliedLine(k[kFb + 3])); }', 'proof line after the put-back, shipped logger');
 has(b, 'return FB.Refuse(FbClass(s), sFbAs >= 0 ? sFbAs == 1 : ShortcutOn("farsimbuffs"));', 'the refusal is the core rule with the switch (farcensus may ask it both ways)');
 has(b, 'FB.One(b.TimeoutCount, (o & 4) == 0, (o & 1) != 0, (o & 2) != 0)', 'unreadable, end and other effects reach the core');
 has(b, 'b.mBuff == null ? 4 :', 'a moodlet with no class counts as unreadable');

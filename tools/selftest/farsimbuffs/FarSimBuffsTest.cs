@@ -82,6 +82,9 @@ static class FarSimBuffsTest
         o.Take(t, 5, 10f); t.Reset(o); Eq(o.Held.Count, 0, "no record after a world quit");
         o.BuildOk = false; o.Take(t, 6, 10f); Eq(t.Wake(6, T4.KNear, o), 2, "failed rebuild"); Eq(o.Got(), "", "failed rebuild: nothing"); Eq(o.Held.Count, 0, "no record after a failed rebuild");
 
+        Eq(FB.AppliedLine(3), "farsimbuffs: applied=3", "proof line");
+        Eq(FB.LogDue(5f, -1f), true, "first put-back logs"); Eq(FB.LogDue(64f, 5f), false, "same sim hour"); Eq(FB.LogDue(65f, 5f), true, "next sim hour"); Eq(FB.LogDue(1f, 5f), true, "clock went back");
+
         Console.WriteLine((sFail == 0 ? "farsimbuffs core: " : "FAIL farsimbuffs core: ") + (sN - sFail) + " of " + sN + " ok");
         return sFail == 0 ? 0 : 1;
     }
