@@ -257,7 +257,8 @@ namespace Ts3Fixes
             long t0 = CbNowUs();
             int rc = 1;
             SpiFrozen f = sSpiFlightRec;
-            if (sSpiQuitHold && budgetUs >= 0 && f != null && f.Ticks >= 1) return false;   // harness "quitwant" only (docs/384 §16): mid-flight until the quit
+            // harness "quitwant" only (docs/384 §16, §17): held until the quit, after n slices or (":drain") by the native part after the drain
+            if (sSpiQuitHold && sSpiQuitTicks > 0 && budgetUs >= 0 && f != null && f.Ticks >= sSpiQuitTicks) return false;
             if (RsPending())   // docs/370 §155: a deferred stream read takes this frame's slice; the native part waits for it
             {
                 RsStep(budgetUs, "sliced");
@@ -268,7 +269,7 @@ namespace Ts3Fixes
             bool armed = sSpiFlightWant.Preload && sRsHooked;   // §155: no Sim reason (fill / ring / floor): the begin may defer its read
             if (armed) sRsArm = id;
             sCdOwn++;
-            try { rc = CloudedIc.PageInSlice(Lo(id), Hi(id), budgetUs); }
+            try { rc = CloudedIc.PageInSlice(Lo(id), Hi(id), sSpiQuitHold && sSpiQuitTicks == 0 && budgetUs > 0 ? budgetUs | 0x40000000 : budgetUs); }
             finally { sCdOwn--; sRsArm = 0; }
             if (armed && sRsLot == id && RsPending()) { SpiWant w = sSpiFlightWant; Cx(w.Floor ?? (w.Prio == CloudedSlicedCore.kPrioRing ? "preload" : "fill")).FloorReadSliced++; }
             double ms = (CbNowUs() - t0) / 1000.0;
@@ -589,6 +590,7 @@ namespace Ts3Fixes
         static long sSpiArmAtUs;
         static int sSpiPauseLoads, sSpiPauseRevealed;
         static bool sSpiQuitHold;   // harness quitwant only, cleared by SpiReset
+        static int sSpiQuitTicks = 1; static ulong sSpiQuitLot;   // harness quitwant only: slices before the hold, the lot it asked for
         public static string SlicedPageInCheck(string op)
         {
             if (!SpiOn()) return "sliced-pagein: off";
@@ -666,14 +668,29 @@ namespace Ts3Fixes
             }
             // §13.2 pausewant: in a player pause, the biggest clouded community lot is requested (camera class, deadline now); "hidden":
             // that lot's state, park and how many of its frozen objects still carry Model | Footprint (all = still hidden)
-            // docs/384 §16 harness: "quitwant" requests the biggest clouded venue and keeps its sliced page-in mid-flight after its
+            // docs/384 §16 harness: "quitwant[:n|:drain][@0x<lot>]" requests that lot or the biggest clouded venue and keeps its sliced page-in mid-flight after its
             // first slice (flushes still finish it) so a quit to the main menu meets it in flight; "quitstate" reads that
-            if (op == "quitwant" || op == "quitstate")
+            if (op == "quitid") return sSpiQuitLot.ToString();
+            if (op == "quithex") return sSpiQuitLot.ToString("X16");
+            if (op == "quitstate" || (op != null && op.StartsWith("quitwant")))
             {
                 if (op == "quitstate")
                     return "sliced-pagein: quitstate lot=0x" + sSpiFlight.ToString("X16") + " ticks=" + (sSpiFlightRec != null ? sSpiFlightRec.Ticks : 0) + " hold=" + (sSpiQuitHold ? 1 : 0);
                 ulong qb = 0; uint qn = 0;
-                for (int i = 0; i < CloudedIc.Count(); i++)
+                string arg = op.Substring(8).TrimStart(':');   // "quitwant:<n>": hold after n slices; "quitwant:drain": right after the script drain
+                int at = arg.IndexOf("@0x");   // "...@0x<lot>": that lot, homes too, instead of the biggest venue
+                if (at >= 0)
+                {
+                    if (!ulong.TryParse(arg.Substring(at + 3), System.Globalization.NumberStyles.HexNumber, null, out qb)) return "sliced-pagein: quitwant REFUSED bad lot";
+                    arg = arg.Substring(0, at);
+                    string qh = "sliced-pagein: quitwant HOLLOW lot=0x" + qb.ToString("X16") + " ";
+                    if (CbIndex(qb) < 0) return qh + "not out";
+                    if (FarLotExempt(LotManager.GetLot(qb))) return qh + "household scope or unknown";
+                    if (SpiPipeline(qb) || CbBackedOff(qb) || HbUnitBorn(qb) > 0) return qh + "busy or backed off";
+                    qn = CloudedIc.Expect(Lo(qb), Hi(qb), 0);
+                    if (qn == 0) return qh + "no objects";
+                }
+                else for (int i = 0; i < CloudedIc.Count(); i++)
                 {
                     ulong id = CloudedIc.Id(i); Lot l = LotManager.GetLot(id);
                     if (l == null || !l.IsCommunityLot || SpiPipeline(id) || CbBackedOff(id) || HbUnitBorn(id) > 0) continue;
@@ -681,7 +698,8 @@ namespace Ts3Fixes
                     if (n > qn) { qn = n; qb = id; }
                 }
                 if (qb == 0) return "sliced-pagein: quitwant no clouded venue";
-                sSpiQuitHold = true; sSpiLast = qb;
+                sSpiQuitHold = true; sSpiLast = sSpiQuitLot = qb;
+                if (arg == "drain") sSpiQuitTicks = 0; else if (!int.TryParse(arg, out sSpiQuitTicks) || sSpiQuitTicks < 1) sSpiQuitTicks = 1;
                 SpiWantLot(qb, CloudedSlicedCore.kPrioCamera, CbNowUs(), 0, false, "harness quit");
                 string qw = "sliced-pagein: quitwant lot=0x" + qb.ToString("X16") + " objects=" + qn;
                 DiagLine(qw);

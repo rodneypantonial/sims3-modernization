@@ -286,6 +286,54 @@ static void TestClSliced() {
         g_clSlL.rcReady = false, g_tslSpinUs = 0;
         ClSlDropFree();
     }
+    // docs/384 §17: an abandoned page-in destroys the objects it made (by their own ids); a gone, replaced or otherwise owned one stays
+    {
+        static DWORD o[4][16];
+        static DWORD dead[4], nDead;
+        const ClBesideOps ops = g_clBesideOps;
+        g_clBesideOps.find = [](DWORD, ClU64 id) -> DWORD { return id == 3 ? 0 : (DWORD)(uintptr_t)o[(int)id - 1]; };
+        static DWORD bad;  // destroying this id faults
+        bad = 0;
+        g_clBesideOps.destroy = [](DWORD, ClU64 id) { if (id == bad) *(volatile int*)0 = 1; else dead[nDead++] = (DWORD)id; };
+        g_clSlMadeN = 0, nDead = 0;
+        for (int i = 0; i < 4; i++) o[i][2] = i + 1, o[i][3] = 0, o[i][0x30 / 4] = i == 3 ? 7 : 0, ClSlMadeAdd(1, (DWORD)(uintptr_t)o[i]);
+        g_tslN = g_tslGotN = 0, g_tslSpinUs = 300;
+        assert(ClSlStart(TslBody, TslServe) == NULL && !ClSlRun(100));
+        memset(&g_clSlL, 0, sizeof g_clSlL);
+        g_clSlL.on = true, g_clSlL.id = 0x1234;
+        assert(ClSlCancel("quit"));
+        assert(nDead == 2 && dead[0] == 2 && dead[1] == 1 && !g_clSlMadeN);
+        assert(!strcmp(g_clSlReapText, "made=4 destroyed=2 zero-record-skips=0 owned-elsewhere=1 faults=0 when=mid-create"));
+        // one faulting destroy leaves the others; a cancel after the drain says so
+        nDead = 0, bad = 2, g_clSlSkipN = 1;
+        for (int i = 0; i < 4; i++) ClSlMadeAdd(1, (DWORD)(uintptr_t)o[i]);
+        g_tslN = g_tslGotN = 0, g_clSlc.holdAtDrain = true;
+        assert(ClSlStart(TslBody, TslServe) == NULL);
+        for (int i = 0; i < 20; i++) assert(!ClSlRun(100000));  // held after the drain: no destroys, not done
+        assert(g_clSlc.drained && g_tslOrder[g_tslN - 1] == CL_SL_END);
+        memset(&g_clSlL, 0, sizeof g_clSlL);
+        g_clSlL.on = true, g_clSlL.id = 0x1234;
+        assert(ClSlCancel("quit"));
+        assert(nDead == 1 && dead[0] == 1);
+        assert(!strcmp(g_clSlReapText, "made=4 destroyed=1 zero-record-skips=1 owned-elsewhere=1 faults=1 when=after-drain"));
+        assert(ClSlStart(TslBody, TslServe) == NULL && !g_clSlc.drained);
+        for (int i = 0; i < 20; i++) ClSlRun(100000);
+        assert(!g_clSlc.done && ClSlRun(0));  // a flush passes the hold
+        ClSlEnd(false);
+        g_clSlc.holdAtDrain = false, bad = 0;
+        ClSlDropFree();
+        // the lot-gone drop (ClSlDrop) reaps the same way
+        nDead = 0;
+        for (int i = 0; i < 4; i++) ClSlMadeAdd(1, (DWORD)(uintptr_t)o[i]);
+        g_tslN = g_tslGotN = 0;
+        assert(ClSlStart(TslBody, TslServe) == NULL && !ClSlRun(100));
+        memset(&g_clSlL, 0, sizeof g_clSlL);
+        g_clSlL.on = true, g_clSlL.id = 0x1234;
+        ClSlDrop("lot left the world tree");
+        assert(nDead == 2 && dead[0] == 2 && dead[1] == 1 && !g_clSlMadeN);
+        g_clBesideOps = ops, g_tslSpinUs = 0;
+        ClSlDropFree();
+    }
     g_clSlTeardown = teardown;
     memset(&g_clSlL, 0, sizeof g_clSlL);
     // docs/370 §113 stubs: every CloudedNative icall of the live table has exactly one stub row, every row a live icall, and
