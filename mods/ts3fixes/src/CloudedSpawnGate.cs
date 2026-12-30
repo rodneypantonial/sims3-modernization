@@ -14,11 +14,11 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // docs/370 §106 kCloudedSpawnGate (default off, needs cloudedborn; Rodney 2026-12-07): a clouded lot is terrain only, so the
+    // docs/370 §106 kCloudedSpawnGate (default off, needs cloudedborn; Rodney 2026-12-07, rocks 2026-12-30): a clouded lot is terrain only, so the
     // spawns EA makes for it are invisible and only make the round trip differ (OL InsectJig, §104). Rule: §105 class A = set
     // membership (every ObjectSpawner set member and every object a spawner placed, CbSpawned: sets to depth 3 + §104 R2b ids),
     // minus the exact class C list in CloudedSpawnGateCore.kExclude.
-    //   Clear: on every cloud path (born mark CbMark, re-cloud / page-out RcOut), before the mark or census, position inside the
+    //   Clear: on every cloud path (born mark CbMark: before the mark; re-cloud: after the page-in of the written row, sSgDue), position inside the
     //   lot. Cause-effect spawners standing on the lot clear through EA's own ClearSpawnedObjects (§105 table), only when every
     //   member passes EA's test (its InUse branch resets the users, so such a spawner is kept whole); the rest is destroyed one by
     //   one: Destroy fires ObjectDisposed -> RemoveObjectFromSpawner -> UpdateSpawnAlarm, EA's DeleteOldestUntakenObject path.
@@ -27,10 +27,12 @@ namespace Ts3Fixes
     //   spawn whose position is inside a clouded lot and hands the caller null, EA's own failure ending (its zero-diameter
     //   cause-effect branch does the same); every caller checks null [verified, decompile].
     //   Page-in: kCloudedSpawnerCatchUp replays the lot's spawner alarms (ObjectSpawner.TriggerSpawn) and spawns fresh.
-    //   Class B one-shots (§105 table, Rodney 2026-12-07; exact list CloudedSpawnGateCore.kOneShot + meteor space rocks; never
+    //   Class B one-shots (§105 table, Rodney 2026-12-07; exact list CloudedSpawnGateCore.kOneShot; never
     //   newspapers): cleared on the same cloud paths with the same skips (TrashPile / HayPile only when made this session), and a
     //   create placed inside a clouded lot is destroyed (CdHooks -> SgSaw -> SgStep, before the create detector pages it in).
     //   They are not re-made at page-in: one-shot means a new event makes the next one.
+    //   Uncollected meteor space rocks are NOT cleared (Rodney 2026-12-30, replaces that one item): stored with the lot, back with it.
+    //   Only the gate (SgStep) still destroys a rock that lands on a clouded lot.
     // Household: household lots never cloud (no clear, no gate there). A spawn in an inventory, with a parent (held, carried,
     // slotted), InUse, or with a household / selected / unknown-scope Sim (IsPlayerSim; HouseholdToo never lifts it) on its reference list is never touched (kept=, hh=). Counters [6020]
     // spawns cleared, [6021] spawns blocked, [6022] errors (EA's result kept).
@@ -69,12 +71,17 @@ namespace Ts3Fixes
 
         static bool SgExcluded(GameObject g) { return SgVerdict(g).Excluded; }
 
-        // §105 class B: an exact kOneShot class, or a meteor's uncollected space rock
+        // §105 class B: an exact kOneShot class (what SgClear takes)
         static bool SgOneShot(GameObject g, out bool madeOnly)
         {
             CloudedSpawnGateCore.Verdict v = SgVerdict(g);
             madeOnly = v.MadeOnly;
-            if (v.OneShot) return true;
+            return v.OneShot;
+        }
+
+        // a meteor's uncollected space rock: only the gate on a clouded lot takes it (SgStep), never the clear (Rodney 2026-12-30)
+        static bool SgSpaceRock(GameObject g)
+        {
             RockGemMetalBase r = g as RockGemMetalBase;
             return r != null && CloudedSpawnGateCore.SpaceRock(r.Guid.ToString(), r.Collected);
         }
@@ -313,7 +320,7 @@ namespace Ts3Fixes
                     GameObject o = GlobalFunctions.ConvertGuidToObject<GameObject>(p.Id);
                     if (o != null && !o.HasBeenDestroyed && CloudedSpawnGateCore.StepWait(o.InWorld, o.InInventory, o.InWorld || o.InInventory ? p.Age : ++p.Age, kSgMaxAge)) { i++; continue; }
                     bool madeOnly;
-                    if (o != null && !o.HasBeenDestroyed && o.InWorld && !(o is Sim) && SgOneShot(o, out madeOnly))
+                    if (o != null && !o.HasBeenDestroyed && o.InWorld && !(o is Sim) && (SgOneShot(o, out madeOnly) || SgSpaceRock(o)))
                     {
                         if (madeOnly && sSgMade.Count < kSgPendingMax) sSgMade[o.ObjectId] = true;
                         ulong lot = SgLotAt(o.Position);

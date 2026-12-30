@@ -30,21 +30,15 @@ if (!gate.includes('Instantiator.kCloudedSpawnGate && ShortcutOn("cloudedborn")'
 const mark = between(src('CloudedBorn.cs'), 'static void CbMark()', 'static void CbDiag(');
 const clr = mark.indexOf('SgClear(lot, markSp, "born");'), mk = mark.indexOf('CbStateMk(lot, lot.LotId, markSp, "mark")');
 if (!(clr >= 0 && clr < mk)) fail('CbMark: SgClear must run right before the mark census');
-// re-cloud: clear only once the lot will page out, then the census again, all before the page set and OutBegin
+// re-cloud: no clear before the write (tools/spawnclear-order-selftest.ts pins where the owed clear runs)
 const rc = between(src('CloudedRecloud.cs'), 'static string RcOut(ulong id)', 'static Dictionary<object, bool> RcDeadOutside()');
-const rclr = rc.search(/if \(why == null && SgClear\(lot, null, "recloud"\) > 0\)\s*\{\s*vector\.Clear\(\); before = RcCensus\(id, vector\);/);
-if (!(rclr > rc.indexOf('CloudedCore.RecloudDecide(rf)') && rclr < rc.indexOf('RcPageSet(sHsKeepPort.ContainsKey(id) ? rkDrop : vector, kept, out why)') && rclr < rc.indexOf('CloudedIc.OutBegin('))) fail('RcOut: SgClear after the decision, before the page set and OutBegin');
-// keep re-cloud: the drop list is read again from the fresh vector inside the SgClear block, and a lost kept object refuses before the page set
-const keepOrder = (s: string) => {
-  const at = s.indexOf('SgClear(lot, null, "recloud") > 0'), blk = at < 0 ? '' : s.slice(at, s.indexOf('List<RcKept> kept', at));
-  const trim = blk.indexOf('RkTrim(id, vector);'), drop = blk.indexOf('rkDrop = CloudedCore.RecloudKeepDrop(vector, rkKept);');
-  return trim > 0 && drop > trim && blk.indexOf('if (vector.Count - rkDrop.Count != rkKept.Count) why = ') > drop;
-};
-if (!keepOrder(rc)) fail('RcOut: rkDrop must be rebuilt after the SgClear census, with a refusal when a kept object is gone');
-for (const cut of ['rkDrop = CloudedCore.RecloudKeepDrop(vector, rkKept);', 'if (vector.Count - rkDrop.Count != rkKept.Count) why = ']) {
-  const i = rc.lastIndexOf(cut);   // the last one is the rebuild; the first build of rkDrop stays
-  if (i < 0 || keepOrder(rc.slice(0, i) + rc.slice(i + cut.length))) fail('mutant not caught: ' + cut);
-}
+if (/\bSgClear\s*\(/.test(rc)) fail('RcOut: a re-cloud that can still be refused must destroy nothing');
+// space rocks stay at a clear (Rodney 2026-12-30); the gate on a clouded lot still takes a landing one
+const rocksOk = (g: string) => !between(g, 'static bool SgOneShot(', 'static bool SgSpaceRock(').includes('SpaceRock(')
+  && !between(g, 'static int SgClear(', 'static void SgSaw(').includes('SgSpaceRock(')
+  && between(g, 'static void SgStep()', 'static void SgCost(').includes('(SgOneShot(o, out madeOnly) || SgSpaceRock(o))');
+if (!rocksOk(gate)) fail('space rocks: cleared, or no longer gated');
+if (rocksOk(gate.replace('return v.OneShot;', 'return v.OneShot || CloudedSpawnGateCore.SpaceRock(null, false);'))) fail('mutant not caught: the clear takes space rocks again');
 // enumeration (1207b): SgClear and the repro helper share SgSpawners (class + interface + per-lot queries); the interface-only query found no spawner in the repro run
 const clearBody = between(gate, 'static int SgClear(', 'static ');
 if (!clearBody.includes('in SgSpawners()') || clearBody.includes('GetObjects<ICauseEffectSpawner>')) fail('SgClear must enumerate through SgSpawners(), not the interface query alone');
