@@ -6,7 +6,7 @@ Branch `bugfix/pagein-hold-ledger-1231`. Built and tested offline (package sha25
 - `SgReplayUnbound` (CloudedSaveGuard.cs), first line of `CbDropArchTwins`: ensure state not ready at a replay: bad mark, `CbCheck.Unbound`, log line.
 - Cleared: whole verdict at the judge; whole at a later save (`SgRefuseShort`); scripts arrived after a short verdict (`SgCeilingLate`, from `CbEnsureLate`).
 - Never marked: a lot judged by count that already has its count and class census at the replay (`SgReplayWhole`).
-- Kept: short, script-less, or born with another count or census (also gets one full copy per save name, soft notice, never refused; also when its entry goes at a save). A failed copy at a save is not retried (the file then holds the short lot); a trip retries.
+- Kept: short, script-less, or born with another count or census (also gets one full copy per save name, soft notice, never refused; also when its entry goes at a save). A failed copy is retried at the next save or trip until a write of that name succeeded (join step below).
 - Cost: one walk of the lot's ids per replay (the hold already does it every look), one bad.txt write per marked lot and one per clear. No native change.
 
 ## Open
@@ -31,3 +31,16 @@ Idea: when the hold ceiling ends with unbound objects, nothing is replayed yet a
 - C. Repair a lot already in: find the missing ids in the page and create only those. Risk of objects twice, Sims standing on the spot, player edits undone. Largest, about 400 lines.
 Recommendation: A first (smallest, no new data path), with a log of steps at bind to size the ceiling; B only if runs show lots that never bind.
 Pre-mortem (A): player enters or saves while the lot is held (a save already forces the replay, so that path is unchanged); a longer hold keeps a lot invisible up to minutes; page-in queue starves behind held checks (see bugfix/pagein-starve-1231); unbound never ends and the old ceiling behaviour returns, only later; dead Sims and graves stay released longer.
+
+## Join step (pagein-join-1231, 12-31)
+- Review fixes (CloudedSaveGuard.cs `SgUnsureCopy` / `SgUnsureWritten`): a failed copy is marked for a name (`?name?`) only once EA's write returned 0 (called in CloudedSaveBarrier.cs); `?name?` is not a copy for the loaded-save fallback or `res == 2`; told flag is now `*` (a `!` in a save name was stripped). 2 new tests, 3 hand breaks fail them.
+- Merged bugfix/pagein-hold-1231 262f71423c. Its `CbWbdStays` adds a fourth `CbScopeHousehold` site: saveguard shape count 3 to 4.
+- Offline: saveguard, bornensure, cloudedsliced, cloudedlotjournal, savewiring, cloudedidentity, householdexempt exit 0. ts3fixes package (ref dir from the main checkout) sha256 ecf8959e6afbe9e1. NOT RUN in game.
+- NOT RUN here: cloudedcensus on the joined head, hhaudit, saveaudit (check the last commit / rerun), ini and registry checks.
+
+## Step 3 NOT BUILT (context cap): next agent
+- Ini `[Clouded] UnboundHoldSteps=60` in native/ts3native/ts3native.ini, clamp 60..600; read in compaction.cpp next to `PreloadCap`, log it, answer it through UserDiag op 7 at lo `0x20200|bit` (bits 0-11 value, bit 12 answered), add the case in `CpOp` before the mode gate; managed reads it once like `PlCap()` (CloudedPreload.cs), default 60.
+- `CloudedCore.CheckHoldUnbound` gets a `ceiling` argument (mutant strings above it name `kCheckMaxPasses`); household home lot and unknown household keep 60 (predicate as at CloudedBorn.cs `hhLot =`).
+- After the hold, clamp `k.Passes` to `kCheckMaxPasses` so the wbd / after-replay waits (60 and 600 passes) stay as today.
+- At CloudedBorn.cs hold line (`CheckHoldUnbound` call): keep last `ns` and the age at which it last dropped in `CbCheck`; log from `CbDropArchTwins` (every replay) for lots that had unbound objects: `clouded: hold end lot=0x<id> age=<n> lastbound=<n|-1> unbound=<n> ceiling=<n> keys=<up to 5 CbKeyOf>`.
+- Class names are not available: a script-less object has no proxy. Log product keys (`CbKeyOf`).
