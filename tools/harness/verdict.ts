@@ -178,6 +178,9 @@ export function judge(queue: string, row: any, job?: any, log?: string): JobVerd
   // mutant: ["a hollow run hides a forbidden line", "if (forbidden.length) return mk('FAIL'", "if (false) return mk('FAIL'"]
   const forbidden = failLines.filter(l => /^FAIL: forbidden (apex )?log lines: /.test(l));
   if (forbidden.length) return mk('FAIL', forbidden.join('; '));
+  // the autopilot would not answer an unknown dialog (queue.ts mode guard stopped the job): nothing was tested, VOID with a look, not a switch FAIL
+  const noRule = lines.find(l => /autopilot: dialog with no safe button/.test(l));
+  if (noRule) return mk('VOID', noRule.replace(/^FAIL: /, ''), { voidErr: true });
   const base = classify(row);
   const emptySweep = lines.find(l => EMPTY_SWEEP.test(l));   // PASS with 0 lots compared nothing (china-rb / france-rb 12-18)
   const hollowLine = lines.find(l => HOLLOW_LINE.test(l) && !/^(\S+: )?PASS\b/.test(l)) ?? (emptySweep && `hollow repro: ${emptySweep.slice(0, 90)} (a sweep that compared no lot)`);
@@ -311,6 +314,7 @@ export function verdictQueue(name: string, jsonl: string | undefined, qj: any, p
     const cf = def.crashFix && v.kind === 'PASS' ? crashFixNote(cur, rows) : '';
     if (cf) { v.suggest = 'RERUN'; v.why = `${cf}; ${v.why}`.slice(0, 200); v.unclear = true; }
     if (stale) { v.stale = true; v.why = `STALE-PIN (propagate: ${stale.slice(0, 120)}; the queue ran on its old pin, a fix may be missing: propagate.ts status) ${v.why}`.slice(0, 400); if (v.kind !== 'PASS') v.unclear = true; }
+    if (r?.report?.length) v.why = `${v.why} | ${r.report.join('; ')}`; // queue.ts logReport: report only, kind unchanged
     if (sw.length) v.sweep = sw; // clouded_sweep jobs (clouded-sweep.ts): the per-lot PASS / FAIL / SKIP table
     out.push(v);
   }
@@ -500,6 +504,7 @@ function selfTest() {
   // F10 killed / cancelled rows are VOID, never data; a real FAIL of a killed row stays FAIL
   assert.equal(J({ killed: 'fail-fast guard', verdict: ['PASS: a'] }).kind, 'VOID');
   assert.equal(J({ cancelled: true, verdict: ['PASS: a'] }).kind, 'VOID');
+  { const w = 'autopilot: dialog with no safe button, nothing clicked (x)', c = J({ pass: false, killed: w, error: w, verdict: [`FAIL: ${w}; child stopped`] }); assert.deepEqual([c.kind, c.voidErr], ['VOID', true], 'unknown dialog: VOID, not a switch FAIL'); }
   assert.equal(J({ killed: '', verdict: ['PASS: a'] }).kind, 'PASS', 'empty killed = not killed');
   assert.equal(J({ pass: false, killed: 'guard', verdict: ['FAIL: 2 new script errors (max 0)'] }).kind, 'FAIL');
   // H1 crash fix: two clean runs of one asi sha
@@ -528,7 +533,7 @@ function selfTest() {
   const t = fs.mkdtempSync(join(os.tmpdir(), 'verdict-'));
   try {
     for (const d of ['probe-out/queue', 'docs/data/results', 'tools/harness/queues']) fs.mkdirSync(join(t, d), { recursive: true });
-    const rows = [{ job: 'a', pass: true, exitCode: 0, start: 1, verdict: ['PASS: x', 'ts3fixes activity: k 0->2'] }, { job: 'b', pass: false, exitCode: 1, start: 1, verdict: ['FAIL: boom'] }, { job: 'b', pass: true, exitCode: 0, start: 1, verdict: ['PASS: rerun'] }];
+    const rows = [{ job: 'a', pass: true, exitCode: 0, start: 1, verdict: ['PASS: x', 'ts3fixes activity: k 0->2'], report: ['proven kX', 'not proven kY'] }, { job: 'b', pass: false, exitCode: 1, start: 1, verdict: ['FAIL: boom'] }, { job: 'b', pass: true, exitCode: 0, start: 1, verdict: ['PASS: rerun'] }];
     fs.writeFileSync(join(t, 'probe-out/queue/qq-2026-11-29.jsonl'), rows.map(r => JSON.stringify(r)).join('\n') + '\n');
     fs.writeFileSync(join(t, 'probe-out/queue/qq-2026-11-28.jsonl'), '{"job":"a","pass":false,"verdict":["FAIL: old"]}\n');
     fs.writeFileSync(join(t, 'docs/data/results/2026-11-29-queue-qq.md'), '# q');
@@ -539,6 +544,8 @@ function selfTest() {
     const r = resolve3(join(t, 'docs/data/results/2026-11-29-queue-qq.md'));
     const v = verdictQueue(r.name, r.queues[0].jsonl, r.queues[0].queueJson);
     assert.deepEqual(v.map(x => `${x.job}:${x.kind}`), ['a:PASS', 'b:PASS', 'c:VOID']); // last row per job; c has no row
+    assert.ok(v[0].kind === 'PASS' && v[0].why.endsWith('| proven kX; not proven kY'), v[0].why); // logReport: present and missing line, kind unchanged
+    assert.doesNotMatch(v[1].why, /proven/);
     assert.equal(newestJsonl('qq', [t]), join(t, 'probe-out/queue/qq-2026-11-29.jsonl'));
     assert.deepEqual(chainQueues('nightx', [t]), ['qq', 'qq2']);
     fs.writeFileSync(join(t, 'probe-out/queue/chain-nighty.json'), JSON.stringify({ queues: [{ spec: 'tools/harness/queues/qq.json?only=a', queue: 'tools/harness/queues/qq.json' }] }));

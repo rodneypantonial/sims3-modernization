@@ -269,7 +269,7 @@ export function reproRegexErrors(entries: any[]): string[] {
 }
 
 // the job log rules a queue regexCases key may name (queue.ts checkRegexCases): the regexes a run checks in the job's logs
-export const jobRegexKeys = (j: any): string[] => [...Object.keys(j.logRequire ?? {}), ...Object.keys(j.logForbid ?? {}), ...Object.keys(j.apexLogRequire ?? {}),
+export const jobRegexKeys = (j: any): string[] => [...Object.keys(j.logRequire ?? {}), ...Object.keys(j.logForbid ?? {}), ...Object.keys(j.logReport ?? {}), ...Object.keys(j.apexLogRequire ?? {}),
   ...Object.keys(j.apexLogForbid ?? {}), ...Object.keys(j.extraAsi?.logRequire ?? {}), ...Object.keys(j.extraAsi?.logForbid ?? {}),
   ...(j.scriptErrorsReportBefore !== undefined ? j.scriptErrorsReport ?? [] : []), ...Object.values(j.neverLogAllow ?? {}).flatMap((a: any) => [a.line, a.cause])];
 
