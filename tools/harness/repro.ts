@@ -22,7 +22,7 @@ import { COMBASE_KEPT, rewindExeState, rewindReady, rewindSession, SETTLE_S, ste
 import { recloudFree } from './recloud-free.ts';
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
-import { logMatchAnswer, mustMatchFail, mustMatchOnPoll, mustMatchRetry, valueWindowStep, verdictFail } from './fixes-require.ts';
+import { logMatchAnswer, mustMatchFail, stepFailText, mustMatchOnPoll, mustMatchRetry, valueWindowStep, verdictFail } from './fixes-require.ts';
 import { armWait, menuReload, classifyRefusal, hollowTag, ignoredKeys, showKeys as show, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, loadNotSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
 import { runTiers, TIER_HOLLOW } from './tiers.ts';
 import { deleteScratch, keepSave, stageSave } from './scratch-files.ts';
@@ -337,7 +337,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
   // mutant: ["a lot FAIL under a missing venue reads hollow", "!res.rows?.some((x: any) => x.kind === 'FAIL')", "true"]
   const sweepHollow = s.cmd === 'clouded_sweep' && !res.rows?.some((x: any) => x.kind === 'FAIL');
   const walkHollow = ((s.cmd === 'walk_target' || s.cmd === 'recloud_free' || sweepHollow) && /^hollow: /.test(String(res.error))) || (!!s.tiers && TIER_HOLLOW.test(String(res.error)));
-  if (!res.ok && (!s.optional || s.tiers) && !s.until) { if ((s.cmd === 'value_check' || s.cmd === 'save_lot') && /^hollow repro: /.test(String(res.error))) await bad(s, stepNo, `FAIL: ${res.error}`); else if (walkHollow) await bad(s, stepNo, s.tiers ? `FAIL: ${String(res.error)}` : `FAIL: hollow repro: ${String(res.error).slice(8)}`); else await bad(s, stepNo, 'FAIL: step failed'); }
+  if (!res.ok && (!s.optional || s.tiers) && !s.until) { if ((s.cmd === 'value_check' || s.cmd === 'save_lot') && /^hollow repro: /.test(String(res.error))) await bad(s, stepNo, `FAIL: ${res.error}`); else if (walkHollow) await bad(s, stepNo, s.tiers ? `FAIL: ${String(res.error)}` : `FAIL: hollow repro: ${String(res.error).slice(8)}`); else await bad(s, stepNo, stepFailText(s, res.error)); }
   if (!res.ok && !s.optional && s.until && saveRefused(s, res)) await bad(s, stepNo, 'FAIL: step failed'); // a refused save is not waited for (setup-retry.ts)
   // "mustMatch": the answer must match (as profile-world.ts), e.g. a read-back of a value
   const onPoll = mustMatchOnPoll(s, args); // the until re-sends this step: mustMatch is checked on the answer that met it
