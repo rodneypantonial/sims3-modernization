@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/7000-mermaid-wash.md` (2026-12-22, decompiled, built, NOT RUN): a mermaid's need for water, all ON: `mermaidwash` (59000-59002, mermaids shower and bathe on their own when dry, and the sponge bath, outdoor shower and all-in-one bathroom run until she is wet), `mermaidseaplay` (59003-59005, playing in the sea gives hydration). Repros `<switch>-force`, queues `force-<switch>-1222`.
