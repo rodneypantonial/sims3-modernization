@@ -460,3 +460,21 @@ The session note puts publishing at "~06:45Z". The public API says 06:14Z, and t
 ## v0.3.6 PLAYERS.md fix (92dcc0146e)
 - Pre-mortem: the change is one docs line. The only way it fails is a wrong player-facing description of a tunable, or the public sync check (step 15) still missing a name.
 - Static review: the five PLAYERS.md entries (`kNoTraitTips`, `kMarryMoveFunds`, `kMarryMoveFundsHh`, `kMoveShareGiver`, `kMoveShareGiverHh`) were checked against their `Instantiator.cs` comments and against `tools/setup/build-fixes.ts`, which sets all five to True in the release package.
+
+## Release queues 2026-12-30 (NOT RUN)
+
+Branch `feature/release-queues-1230`: seven `tools/harness/queues/release-*-ea.json` queues for the clouding release, on the shipped EA rc ini with harness keys only. Details, pins and open items: `docs/handoff/release-queues-1230.md`.
+
+### Static review
+
+- Diff against `merge/clouding-final-1229` @ 9d798dd773: queues, harness (`save-matrix.ts`, `page-files.ts`, `repros.json`), `builds.json` ini row, docs. No product code.
+- Each job needs its scenario: `logRequire` lines or repro steps with `mustMatch`, `value_check` or `hh_check`. `save-own-b` and `save-own-c` have no `logRequire`; their repro requires the Sim away from home with Work queued.
+- Switches the repros name (`saveown`, `hhcleanupdup`, `cloudedresortstaff`) ship ON. No personal paths; save names are harness test names.
+
+### Pre-mortem
+
+- A queue passes on old builds: pins are placeholders, so repin every job (asi, fixes, agent, `iniBase`) and read the dry run before the final run.
+- `save-own-b` and `save-own-c` load `SvOwnQ-1228`: a copy left by an earlier run would hide a failed `save-own-a`. Check that no such save exists before the run.
+- The matrix proves the page-in path only: with shipped `CarrySaveArmed=0` no lot is carried through a save.
+- `trip` matrix job asks for one save page-in line: the travel leg itself is judged by the `save-matrix.ts` case verdict.
+- The missing-grave path has no job.
