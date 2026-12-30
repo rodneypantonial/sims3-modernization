@@ -2044,7 +2044,7 @@ namespace Ts3Fixes
             sl.Id = id; sl.Lot = lot; sl.RhKept = RkOn(id); sl.Vector = ShortcutOn("cloudedrecloudmarkerlast") ? RecloudCore.MoveLast(rkDrop, RcIsMarker) : rkDrop; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
             sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.State = rsState;
             sl.FxSlots = fxSlots;   // docs/370 §217.7
-            sSgDue[id] = true;   // docs/370 sec. 106: gated spawns go only once the attempt is certain, after the page-in of this row
+            sSgDue[id] = !SgOn() ? null : CloudedSpawnGateCore.Owed(vector, CbSpawned(), delegate(ulong o) { GameObject og = RcObj(o); return og != null && SgSpaceRock(og); });   // docs/370 sec. 106: gated spawns go only once the attempt is certain, after the page-in of this row
             sCbEnsureBase[id] = rcEnsure;   // the row is written from here on: its page-in brings these back without script, as they left
             string dropFail = null;
             try
@@ -2600,7 +2600,13 @@ namespace Ts3Fixes
             bool live = CloudedIdentityCore.LotIn(k.Rc) && lot != null;   // not `why`: with one kept item not reattached the lot is live all the same and needs its timers
             if (live) AcApply(lot, k.Id, r.OutT);   // §4 alarm carry: back under their own handles before the catch-up reads them
             // docs/370 sec. 106: the owed spawn clear, after the census / identity compare and before the catch-up respawns (session-only list)
-            if (live && sSgDue.Remove(k.Id)) SgClear(lot, null, "recloud");
+            List<ulong> owed;
+            if (live && sSgDue.TryGetValue(k.Id, out owed) && sSgDue.Remove(k.Id))
+            {
+                string skip = SgClearSkip(lot);
+                if (skip == null) SgClear(lot, null, "recloud", owed);
+                else CbDiag("cloudedborn: spawngate clear skipped lot=0x" + k.Id.ToString("X16") + " reason=" + skip);
+            }
             if (live) try { CphPageIn(lot, "recloud"); CphCheckKids(lot, k.Id); } catch (Exception x) { DiagLine("childplaceholder: page-in threw " + x.GetType().Name); }   // §4.4, after the carry: an alarm that came back is left alone
             CxFail rf = delegate   // docs/370 §54.10: also when the run fails in a later slice
             {
