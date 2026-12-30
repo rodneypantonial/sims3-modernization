@@ -8,6 +8,15 @@ Branch `test/rabbithole-cloud-1230` from bb1c255654, worktree C:/ts3wt/rabbithol
 - Third fault, docs/1003 §8 [verified in the source]: `RcStale` always refused a rabbit-hole lot in the in-play trigger. Fixed in `CloudedRecloud.cs`, not compiled.
 - Pins in use now: `clouding-final-prep2-1230-ea169` (native 0.36.379-rcm1230, commit 0d349b5f79). mods and native do not differ between that commit and bb1c255654, so its asi and agent can stay; ts3fixes must be rebuilt with the fix.
 
+## Fourth agent (2026-12-30): save path half done, stopped at the context limit
+Item 1 in part: docs/1003 sec. 10. One real fault fixed (`SgLoaded` counted a kept NPC that was gone as lost page content). `saveguard` 581/581, `rhcloud` 45 rules and 25 shape checks, `recloudtrigger` green; the mutant (line removed) fails both `saveguard` and `rhcloud`.
+Still open, in this order:
+1. Rest of the save path: twins of kept records at the page-in (CL 1674, 1738 and EA's tail), `SgManifestWrite` (CloudedSaveManifest.cs:60), a stuck page-in (`SgHold`, `SgLastTry` takes only deferred lots), `CbEnsureObjects` against the keep set, `TokenPrune.cs:42` (reads the out census).
+2. Not read: pair number and interface match, `FpoEnd` (CloudedFrozenPageOut.cs:433), `RcPageSet`.
+3. Not started: how often `PairRefused` (CloudedRecloud.cs:1808) hits; start at `RkPlan` (CloudedRecloudKeep.cs:50) and `KeepPlan`. Read whether `RkPlan` keeps a RabbitHole or IRoleGiver itself (comment at CloudedCore.cs:820): then a rabbit hole lot could have both sets often. Native count design only if it is common.
+4. Not built or registered: ts3fixes, agent and native as one set. `node tools/setup/build-fixes.ts` has no help mode, any call builds.
+Read narrow: this step cost about 100k tokens, mostly long lines in CloudedRecloud.cs and CloudedSaveGuard.cs.
+
 ## Third agent (2026-12-30): the five suspected faults are settled, docs/1003 sec. 9
 Four real and fixed (drop list, two keep sets, NPCs inside, compare), one not real (script tasks). `rhcloud` green, 36/36 mutants killed; `recloudtrigger` green; ts3fixes compiles. Not done: package registration, `saveguard` and the full selftest run, queues, game run, push.
 Still open: lots with both keep sets stay in whole until native adds its identity count to the fixed one; the "Not read at all" list below; first game run must show `recloud rh-keep` with `inside-npc` above 0 followed by `recloud out` and a page-in without -7.
