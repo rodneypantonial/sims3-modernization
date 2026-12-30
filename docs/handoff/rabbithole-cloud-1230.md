@@ -1,4 +1,16 @@
 # rabbithole-cloud-1230
+## Tenth agent (2026-12-31): game test design only, stopped at the context limit. No repro, no queue.
+Existing reads are enough for points 1 and 4; no C# needed. Verified by reading unless marked.
+- Object ids and count: `recloud-auto:counts-snap:<lot>` / `counts-diff:<lot>` (CloudedRecloudTrigger.cs RtCounts) compare id:class lines of one lot: PASS `objects=N/N classes=same lost=0`. Refuses while the lot is out, so an answer also proves it came back. Covers all content objects (superset of the kept ones). Snapshot is a static: [inferred] survives save + `load_save reload` in one process; `REFUSED counts, no snapshot` would show it does not. A real quit needs another read (ids are not written to the log).
+- Lot id: repro.ts has `"keep": {"LOT": "0.id"}` and `{{LOT}}`. Get it with `list_lots {"query":"city hall"}`. That id is DECIMAL: counts-snap takes it, `recloud:` parses hex [inferred, check RcParseList], so force the page-out with `recloud-rhnpc` (picks its own lot) or confirm the format first. If rhnpc picks, its lot must be the counted one; a `keep` of the whole `recloud-rhstay` text does not give the id (keep has no regex: add `keepRe` in repro.ts if needed).
+- Went out: log `recloud rh-keep lot=0x.. kept=[1-9]` (only a rabbit-hole lot writes it) and `recloud out lot=0x.. objects=[1-9]`; came back: `recloud in lot=0x.. census=equal`. No rh-keep = HOLLOW.
+- Base: `recloud-rabbithole-sv` (steps 4-12 born game, 13 rhsnap, 18-22 rhnpc/poll/rhstay/rhdiff) and `-off` for the control (RabbitHoleCloud=0: assert `paged=False` / no `recloud out`). Sim inside: `recloud-rhstay inside=[1-9]`, household refusal via `recloud-rhplayer`.
+- Retries: copy that repro's `until` + mustMatch on rhnpc/poll; retry on "(retry)", "in use", "interaction targets".
+- Queue: header and pins from `queues/spawnclear-proof-merged1-1230-ea.json`, set `rabbithole-cloud-1231-ea169`, `releaseDefaults` true, read back `kCloudedRecloud`, `kCloudedKeepObjects`, born line `KeepObjects=1 RabbitHoleCloud=1` (off arm 0). Save name e.g. `RhCloud-1231-a` (grep that it is unused).
+Point 2 (resort): missing read = "lots that hold a RabbitHole" (lot id, resort or not). `resort-out` (CloudedResortStaff.cs RsfResort) takes a resort without checking for one; `list_lots {"query":"resort"}` lists resorts and `lot_objects {"lot":..,"near":"@type:RabbitHole"}` may tell per lot (unread). rh-keep kept>=1 in the log proves it after the fact.
+Point 3 (-7): no harness switch forces -7 (`saveguard-fail` refuses the page-in but is not -7). -7 = the born lot holds more than its kept ids (clouded.cpp ~2692). To force it: `buy_object` with `near` a point on the lot while it is out, then save (docs/1003 sec. 10/12: the save's retry loads beside it). Unread: whether buy_object works on a paged lot.
+Also check docs/1003 sec. 5 (old queue) is replaced; gate paperwork (PLAN.md, fix-ledger, preconditions rows) not started. `cloudedcensus` / `recloud` selftests still not confirmed green.
+
 ## Ninth agent (2026-12-31)
 - City Hall guard in `RkBegin` committed (03626096c7, docs/1003 sec. 14). Set `rabbithole-cloud-1231-ea169` registered (ts3fixes rebuilt, agent, asi and ini byte-identical to the 1230 set); it replaces 1230, lineage `rabbithole-cloud-ea169`. `swap-stack-audit --self-check` ok.
 - Left: repro and queue ("Next" below), game test.
