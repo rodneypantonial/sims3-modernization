@@ -953,8 +953,8 @@ namespace Ts3Agent
             sSaveSecond = "waiting";
             Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(delegate
             {
-                while (sSaveState == "waiting") Simulator.Sleep(0);
-                if (sSaveState != "saving" || !om.SaveGameInProgress) { sSaveSecond = "not asked: the first save had ended"; LogAsync("save second " + sSaveSecond); return; }
+                while (sSaveState == "waiting" || sSaveState == "saving" && !om.SaveGameInProgress) Simulator.Sleep(0);
+                if (sSaveState != "saving") { sSaveSecond = "not asked: the first save had ended"; LogAsync("save second " + sSaveSecond); return; }
                 string keep = om.SaveName;
                 bool oldYd = Simulator.YieldingDisabled;
                 try

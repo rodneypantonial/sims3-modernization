@@ -43,6 +43,6 @@ fix reaches: needs fold (clouding release, merge/clouding-final-1231).
 
 **No `urn-destroy` job [verified: read]:** at release defaults no gravestone is ever parked, so the delete is unreachable (`BuOn()` is false with `kCloudedKeepObjects` + `kCloudedKeepUrns`, CloudedBornUrn.cs:35; `BuWorldLoaded` returns when `kCloudedBornScriptState`, :140). Its rules are covered by the `saveaudit` selftest. This replaces items 1 and 2 under "Next". Product code and switches are unchanged.
 
-Limits: the `roundtrip ... differs 0` check covers every listed lot (the op takes no lot filter), so an unrelated lot can fail it. The `save-barrier: refused before its pre-work` line is not written to the native log, so `logForbid` does not see it.
+Limits: the `roundtrip` check compares object counts only (census differences pass) over every listed lot. The `save-barrier: refused before its pre-work` line is not written to the native log, so `logForbid` does not see it.
 
 Not checked: anything in game. Unproven: MF first family has 2+ Sims (else HOLLOW); the save yields inside `SaveGame` so the second request lands (else HOLLOW).

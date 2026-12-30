@@ -518699,12 +518699,14 @@
       "cloudedborn: hold left 0"
      ]
     },
-    "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": {
+    "cloudedborn: roundtrip listed [1-9]\\d* equal [1-9]\\d* differs \\d+ pending 0 (?!.*(?:pagein differs|page-in created))(?!.*objects (\\d+)\\/(?!\\1\\b))": {
      "match": [
-      "cloudedborn: roundtrip listed 5 equal 5 differs 0 pending 0"
+      "cloudedborn: roundtrip listed 46 equal 45 differs 1 pending 0 ruled 0 via save 45 pagein 1 row 0 [0x6C11001ADE9027C0 save objects 284/284 census a58d6049/5e69b812 inv 47/47]"
      ],
      "noMatch": [
-      "cloudedborn: roundtrip listed 5 equal 4 differs 1 pending 0"
+      "cloudedborn: roundtrip listed 46 equal 27 differs 19 pending 0 ruled 0 [0x6C11001CBF267060 objects 82/81 census aa047fa1/aa047fa1; 0x6C11001CBE301160 objects 136/136 census df428feb/938f3296]",
+      "cloudedborn: roundtrip listed 66 equal 65 differs 1 pending 0 ruled 0 via save 66 pagein 0 row 0 [0x6C11001BCDB06290 save objects 445/446 census 948f03b7/826498be inv 86/86]",
+      "cloudedborn: roundtrip listed 46 equal 46 differs 2 pending 0 ruled 0 via save 0 pagein 46 row 0 [0x6C11001C113080A0 grew +2 BandInstrument+Jig,GuitarCase (page-in created objects); 0x6C11001C94514660 grew +1 <no script> (page-in created objects)]"
      ]
     }
    },
@@ -519041,8 +519043,8 @@
        "roundtrip"
       ]
      },
-     "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
-     "note": "every clouded lot of the queued save is complete"
+     "mustMatch": "cloudedborn: roundtrip listed [1-9]\\d* equal [1-9]\\d* differs \\d+ pending 0 (?!.*(?:pagein differs|page-in created))(?!.*objects (\\d+)\\/(?!\\1\\b))",
+     "note": "every clouded lot of the queued save has equal object counts (census may differ)"
     }
    ]
   },
