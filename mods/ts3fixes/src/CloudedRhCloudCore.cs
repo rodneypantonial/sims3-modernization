@@ -71,10 +71,22 @@ namespace Ts3Fixes
             return keep.Count - n;
         }
 
-        // one page-out has one kept count: a keep op (KeepObjects, houseboat) names a fixed number, the kept rabbit holes are counted by
-        // identity. With both, the page-in reads the rabbit holes as foreign objects (-7, half a lot), so the lot stays in whole.
-        // shortcut: no lot with both sets clouds; when that matters, let native add its identity count to the fixed one
-        public static bool PairRefused(bool keepOp, bool rhArmed) { return keepOp && rhArmed; }
+        // a houseboat port with a rabbit hole has two keep sets (hull and gangway, rabbit holes). The merged set for a compare or the drop:
+        // union by id; either may be null, neither is changed.
+        public static Dictionary<ulong, bool> Join(Dictionary<ulong, bool> a, Dictionary<ulong, bool> b)
+        {
+            if (a == null || b == null) return a ?? b;
+            Dictionary<ulong, bool> r = new Dictionary<ulong, bool>(a);
+            foreach (KeyValuePair<ulong, bool> e in b) r[e.Key] = e.Value;
+            return r;
+        }
+
+        // the kept ids of such a port that are on it now, each once: native gets their number right before the page-in, so an effect that
+        // ended or an NPC that left is not counted (a count from the page-out would be too high: -7)
+        public static List<ulong> KeptNow(List<ulong> onLot, Predicate<ulong> sail, Dictionary<ulong, bool> rh)
+        {
+            return onLot.FindAll(delegate (ulong o) { return sail(o) || (rh != null && rh.ContainsKey(o)); });
+        }
 
         // keep's value for object i of the plan: false = a Sim or on / carried by one (it leaves by itself), true = lot content
         public static bool Content(int[] parent, bool[] sim, int i)

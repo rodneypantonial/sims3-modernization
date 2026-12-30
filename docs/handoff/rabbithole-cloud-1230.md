@@ -8,6 +8,14 @@ Branch `test/rabbithole-cloud-1230` from bb1c255654, worktree C:/ts3wt/rabbithol
 - Third fault, docs/1003 §8 [verified in the source]: `RcStale` always refused a rabbit-hole lot in the in-play trigger. Fixed in `CloudedRecloud.cs`, not compiled.
 - Pins in use now: `clouding-final-prep2-1230-ea169` (native 0.36.379-rcm1230, commit 0d349b5f79). mods and native do not differ between that commit and bb1c255654, so its asi and agent can stay; ts3fixes must be rebuilt with the fix.
 
+## Fifth agent (2026-12-30): two keep sets done, stopped at the context limit
+docs/1003 sec. 11. Ordinary rabbit hole lots never had two keep sets; the houseboat port did, and it goes out now (managed only, native unchanged). `rhcloud`, `hbsail`, `saveguard`, `recloudtrigger`, `keepkinds` green, rhcloud mutants all killed, ts3fixes compiles.
+Open, not started, in this order:
+1. `CbEnsureObjects` (CloudedBorn.cs:1421) and its callers: can it destroy a kept live object or make a second copy?
+2. Save after the page-in: every kept object once in memory and once in the manifest (`SgManifestWrite`, CloudedSaveManifest.cs:60; EA's tail that destroys the twins, clouded.cpp keep gate 2).
+3. Fourth agent's list items 1 (rest), 2 and 4. Its item 3 is answered.
+4. For Rodney: the shipped ini has `RabbitHoleCloud=0`.
+
 ## Fourth agent (2026-12-30): save path half done, stopped at the context limit
 Item 1 in part: docs/1003 sec. 10. One real fault fixed (`SgLoaded` counted a kept NPC that was gone as lost page content). `saveguard` 581/581, `rhcloud` 45 rules and 25 shape checks, `recloudtrigger` green; the mutant (line removed) fails both `saveguard` and `rhcloud`.
 Still open, in this order:

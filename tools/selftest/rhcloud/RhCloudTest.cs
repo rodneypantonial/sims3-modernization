@@ -60,7 +60,15 @@ static class RhCloudTest
         Ok(R.Trim(gv, gk) == 5 && gv.Count == 2 && gv[0] == 20 && gv[1] == 21, "grow + trim: no late child is left to destroy");
         OkSafe(() => R.Grow(gv, null, gp) == 0 && R.Grow(null, gk, gp) == 0, "grow null");
 
-        Ok(R.PairRefused(true, true) && !R.PairRefused(true, false) && !R.PairRefused(false, true), "two keep sets on one lot: whole; one of them: goes out");
+        // a port with a hull 1, its gangway 2 and a rabbit hole 5 with an effect 6 and an NPC 7
+        var hs = new Dictionary<ulong, bool> { { 1, true }, { 2, true } };
+        var hr = new Dictionary<ulong, bool> { { 5, true }, { 6, true }, { 7, false } };
+        var hj = R.Join(hs, hr);
+        Ok(hj.Count == 5 && hj[1] && hj[5] && !hj[7] && hs.Count == 2 && hr.Count == 3, "two keep sets: one union by id, neither set changed");
+        Ok(R.Join(hs, null) == hs && R.Join(null, hr) == hr && R.Join(null, null) == null, "one keep set: that set");
+        Ok(R.KeptNow(new List<ulong> { 1, 2, 5, 6, 7 }, o => hs.ContainsKey(o), hr).Count == 5, "page-in count: both sets");
+        Ok(R.KeptNow(new List<ulong> { 2, 5, 9 }, o => hs.ContainsKey(o), hr).Count == 2, "page-in count: the hull sailed, the effect ended, the NPC left; a foreign object is not kept");
+        Ok(R.KeptNow(new List<ulong> { 1, 5 }, o => true, hr).Count == 2 && R.KeptNow(new List<ulong> { 1, 5 }, o => o == 1, null).Count == 1, "page-in count: an id in both sets counts once; no rabbit hole");
 
         // rabbit hole 0, the NPC inside 1 (parented to it), its phone 2, a slotted child 3 of the hole
         int[] cp = new int[] { -1, 0, 1, 0 }; bool[] cs = new bool[] { false, true, false, false };

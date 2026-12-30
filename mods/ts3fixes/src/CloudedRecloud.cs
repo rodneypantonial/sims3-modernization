@@ -1803,10 +1803,8 @@ namespace Ts3Fixes
                 rkKinds = "sail";
                 rkWhy = HsKeepPlan(id, vector, out rkKept);
                 if (rkWhy != null) { c[kRcRefused]++; string hl = "recloud refused lot=0x" + id.ToString("X16") + ": " + rkWhy; DiagLine(hl); ans[0] = "recloud: " + hl; yield break; }
-                pose = RcPose(id, rkKept);
+                pose = RcPose(id, CloudedRhCloudCore.Join(rkKept, RkOn(id) ? sRkKeep : null));   // docs/1003 sec. 11: a port may keep rabbit holes too
             }
-            if (CloudedRhCloudCore.PairRefused(rkKept != null, RkOn(id)))
-            { c[kRcRefused]++; string pl = "recloud refused lot=0x" + id.ToString("X16") + ": rabbit-hole cloud beside keep set " + rkKinds + " (one kept count)"; DiagLine(pl); ans[0] = "recloud: " + pl; yield break; }
             List<ulong> rkDrop = rkKept == null ? vector : CloudedCore.RecloudKeepDrop(vector, rkKept);
             string why = null;
             RcStage("facts objects=" + vector.Count);
@@ -2364,7 +2362,7 @@ namespace Ts3Fixes
             long e0 = CbNowUs();
             if (s.Seq >= 0 && !RcRingRead(s)) { s.Seq = -1; s.RingLost++; }   // docs/384 §4.1 r2k: the last slice's records
             long m1 = CbNowUs();
-            RcDropBorn(id, s.RkKept != null ? RkWith(vector, s.RkKept) : s.RhIds != null ? RkWith(vector, s.RhIds) : vector);   // docs/370 §112: owner-less effects the drop itself makes (EA teardown) go with the lot
+            RcDropBorn(id, s.RkKept != null || s.RhIds != null ? RkWith(vector, CloudedRhCloudCore.Join(s.RkKept, s.RhIds)) : vector);   // docs/370 §112: owner-less effects the drop itself makes (EA teardown) go with the lot
             int left = CloudedRhCloudCore.Left(CloudedIc.LotCount(lo, hi), s.RhKept ? CloudedIc.KeptOn(id) : 0);   // docs/1003: kept rabbit holes stay live (merge 1212: then §217.6 keep set below)
             if (s.RkKept != null)   // §217.6: the kept objects stay in the lot vector; one that died is a kept loss
             {

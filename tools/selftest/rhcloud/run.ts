@@ -56,7 +56,10 @@ const MUT: [string, string, string][] = [
   ['in for a Sim on its way not counted', ' || why.Contains(simRefers)', ''],
   ['a late child of a kept object is dropped', 'keep[v] = own; grew = true;', 'continue;'],
   ['only direct late children are kept', 'keep[v] = own; grew = true;', 'keep[v] = own;'],
-  ['two keep sets go out', 'return keepOp && rhArmed;', 'return false;'],
+  ['the second keep set is lost', 'r[e.Key] = e.Value;', ';'],
+  ['one keep set alone is lost', 'return a ?? b;', 'return null;'],
+  ['kept rabbit holes are not counted', 'return sail(o) || (rh != null && rh.ContainsKey(o));', 'return sail(o);'],
+  ['the hull is not counted', 'return sail(o) || (rh != null && rh.ContainsKey(o));', 'return rh != null && rh.ContainsKey(o);'],
   ['what a kept NPC carries is content', 'i = parent[i], hops++', 'i = -1, hops++'],
   ['effects of the live hole are compared', '(content && !fx)', 'content'],
   ['a dead rabbit hole is hidden', '(content && !fx)', 'false'],
@@ -67,11 +70,14 @@ const MUT: [string, string, string][] = [
 function shape(): [string, boolean][] {
   const rh = readFileSync(join(SRC, 'CloudedRabbitHoleLive.cs'), 'utf8'), rc = readFileSync(join(SRC, 'CloudedRecloud.cs'), 'utf8'), rt = readFileSync(join(SRC, 'CloudedRecloudTrigger.cs'), 'utf8');
   const ud = readFileSync(join(SRC, 'UnloadDesim.cs'), 'utf8'), ci = readFileSync(join(SRC, 'CloudedIdentity.cs'), 'utf8');
+  const hb = readFileSync(join(SRC, 'CloudedHbSailLive.cs'), 'utf8');
   const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'utf8'), cl = readFileSync(join(NAT, 'clouded.cpp'), 'utf8');
   const ini = readFileSync(join(NAT, 'ts3native.ini'), 'utf8');
   return [
     ['switch [Clouded] RabbitHoleCloud=0 in the shipped ini, read only with the keep gate', /^RabbitHoleCloud=0\r?$/m.test(ini)
       && /g_clRhCloud = g_clKeepOn && GetPrivateProfileIntW\(L"Clouded", L"RabbitHoleCloud", 0, ini\) == 1;/.test(cl)],
+    ['a houseboat port with a rabbit hole: both sets are recounted at the page-in and known to the drop', /k\.Rh = RkOn\(port\) \? sRkKeep : null;/.test(hb) && /CloudedRhCloudCore\.KeptNow\(r, .*, k\.Rh\);/.test(hb)
+      && /int n = HsLotKept\(port, k\)\.Count;/.test(hb) && /RkWith\(vector, CloudedRhCloudCore\.Join\(s\.RkKept, s\.RhIds\)\)/.test(rc)],
     ['switch read-back in the native log line', /KeepObjects=%d RabbitHoleCloud=%d/.test(cl)],
     ['managed reads the switch through native op 15 (IC 14, merge 1212)', /RhCloudOn\(\) \{ return Fixes\.CbLive\(\) && CloudedNative\.Version\(\) >= 14 && CloudedNative\.Mark\(15,/.test(born)
       && /CL_IC_VERSION = (1[4-9]|2[0-9])/.test(cl)],
