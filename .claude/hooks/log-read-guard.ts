@@ -184,7 +184,7 @@ export function decide(input: Input, ctx: Ctx): Verdict {
     const items = pipeSegs(code, mut?.has('quote'));
     // the paths a loop could read: not a grep pattern, not what ls or grep -l/-c only names (unless that goes on into a pipe, a file or $( ))
     // names can leave a compound (done | while, $( ), $_): then every operand counts
-    const escapes = !mut?.has('escape') && /\$_|\$\(\s*(for|while|if)\b|(\bdone|\bfi|\besac|\})\s*(>|[^;\n]*\|\s*(while|xargs|read|mapfile|readarray|foreach|%|\{))/i.test(code.replace(/2>(&1|\/dev\/null)/g, ''));
+    const escapes = !mut?.has('escape') && /\\\r?\n\s*\||\$_|\$\(\s*(for|while|if)\b|(\bdone|\bfi|\besac|\})\s*(>|[^;\n]*\|\s*(while|xargs|read|mapfile|readarray|foreach|%|\{))/i.test(code.replace(/2>(&1|\/dev\/null)/g, ''));
     const loopPaths = items.flatMap(({ s }, k) => {
       const body = s.replace(/^\s*(do|then|else)\s+/, ''), w = words(body), { i, verb } = lead(w), grep = /^(grep|egrep|fgrep|rg)$/.test(verb);
       const names = !mut?.has('names') && !escapes && !items[k + 1]?.pipe && !/\$\(|\x60|<\(|>/.test(body.replace(/2>(&1|\/dev\/null)/g, ''))
@@ -444,6 +444,7 @@ function selfCheck() {
     B('ls in loop piped to while', 'for i in 1; do ls probe-out/queue/*.log; done | while read f; do cat "$f"; done', false), B('ls in if piped to while', 'if true; then ls probe-out/queue/*.log; fi | while read f; do cat "$f"; done', false),
     B('loop names to xargs', 'for f in probe-out/queue/*.log; do echo $f; done | xargs cat', false), B('ls then $_', 'ls probe-out/queue/x.log; for i in 1; do cat $_; done', false),
     B('node builds log name', 'node -e \'process.stdout.write(require("fs").readFileSync("probe-out/cleanup/h/"+"x.log","utf8"))\'', false), B('cleanup parent escape', 'cat probe-out/cleanup/../queue/delete-x.txt', false),
+    B('ls continued to while', 'ls probe-out/queue/*.log \\\n| while read f; do cat "$f"; done', false),
     B('hold plus log', 'cat probe-out/queue/hold probe-out/queue/x.log', false), B('hold then jsonl', 'cat probe-out/queue/hold; cat probe-out/queue/x.jsonl', false), B('hold plus stacks', 'cat probe-out/queue/hold probe-out/queue/x-stacks.txt', false),
     B('hold plus dump', 'cat probe-out/queue/hold probe-out/queue/x.dmp', false), B('hold glob', 'cat probe-out/queue/hold*', false), B('nested hold', 'cat probe-out/queue/x/hold', false),
     B('cat cleanup log', 'cat probe-out/cleanup/2026-12-30.log', false), B('cat cleanup txt', 'cat probe-out/cleanup/h/out.txt', false), B('cat crash tsv in cleanup', 'cat probe-out/cleanup/crash-1.tsv', false),
