@@ -31,7 +31,7 @@ ONLY REPORTS: act rows in j2-all (only asked=), home wake, story/NRaas, kFarView
 1. Selftest stopped at --max-hours 1 (exit 3): 353 PASS, 0 FAIL, 534 of 887 not finished (list: probe-out/proof-j2-1231-miss.txt, gitignored). Run those (at most 3 side by side, longer limit) or `node tools/selftest-all.ts` with a higher --max-hours; it predates these edits.
 2. Then gate-check (not run: no selftest stamp).
 3. Then `cmd /c rmdir C:\\ts3wt\\proof-j2-1231\\game-copy` (junction link only; kept because the tests and dry run read it).
-No run of this lane is still alive once the dry run ends.
+After the fixes: fix-repro-check, test-audit write and start, dry run all exit 0. No run of this lane is still alive.
 
 ## Lease, group, packs rows
 kFarSceneLease, kFarSceneGroup (job `j2-lease`) and kFarScenePacks (job `j2-packs`) are now required lines.
