@@ -1,0 +1,77 @@
+{
+ "note": "proof-j6-1231-ea (WRITTEN, NOT RUN): EA, clouding on-proof J6, one job, about 25 min estimated. Correctness only.",
+ "edition": "ea",
+ "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
+ "gateBranch": "feature/proof-j6-1231",
+ "rewind": "off",
+ "rewindReason": "one job from the menu save",
+ "regexCases": {
+  "cloudedborn: holidaylights in lot=0x[0-9A-F]{16} (engine=1 recorded=1 reapplied=0|engine=0 recorded=1 reapplied=1)": {
+   "match": [
+    "cloudedborn: holidaylights in lot=0x0123456789ABCDEF engine=0 recorded=1 reapplied=1"
+   ],
+   "noMatch": [
+    "cloudedborn: holidaylights in lot=0x0123456789ABCDEF engine=0 recorded=0 reapplied=0"
+   ]
+  },
+  "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(?=\\S*Plant\\.EvaluatePlantGrowth:[1-9])(?=\\S*Fishing\\S*:[1-9])(?=\\S*HarvestableCoop\\S*:[1-9])": {
+   "match": [
+    "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishingSpot.ActivateSpawner:1,HarvestableCoop.AddEggs:2,Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 moved=3 plants=5 season-skip=2 season-grow=2 season-upd=5 coops=1 coop-eggs=2 slices=3"
+   ],
+   "noMatch": [
+    "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=2.0h fires=0 season-skip=0 coops=1 coop-eggs=0 cost=off"
+   ]
+  },
+  "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* season-skip=[1-9]": {
+   "match": [
+    "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishingSpot.ActivateSpawner:1,HarvestableCoop.AddEggs:2,Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 moved=3 plants=5 season-skip=2 season-grow=2 season-upd=5 coops=1 coop-eggs=2 slices=3"
+   ],
+   "noMatch": [
+    "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=2.0h fires=0 season-skip=0 coops=1 coop-eggs=0 cost=off"
+   ]
+  },
+  "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* coops=[1-9][0-9]* coop-eggs=[1-9]": {
+   "match": [
+    "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishingSpot.ActivateSpawner:1,HarvestableCoop.AddEggs:2,Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 moved=3 plants=5 season-skip=2 season-grow=2 season-upd=5 coops=1 coop-eggs=2 slices=3"
+   ],
+   "noMatch": [
+    "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=2.0h fires=0 season-skip=0 coops=1 coop-eggs=0 cost=off"
+   ]
+  }
+ },
+ "jobs": [
+  {
+   "id": "cloud-j6-aged-sv",
+   "note": "[est 25 min] Aged lot: catch-up, season jump, coop eggs, fishing spots, holiday lights, on the shipped EA ini.",
+   "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
+   "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "callSites": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "ini": {
+    "UserDiag.Enabled": 1
+   },
+   "logRequire": {
+    "cloudedborn: holidaylights in lot=0x[0-9A-F]{16} (engine=1 recorded=1 reapplied=0|engine=0 recorded=1 reapplied=1)": 1,
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(?=\\S*Plant\\.EvaluatePlantGrowth:[1-9])(?=\\S*Fishing\\S*:[1-9])(?=\\S*HarvestableCoop\\S*:[1-9])": 1,
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* season-skip=[1-9]": 1,
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* coops=[1-9][0-9]* coop-eggs=[1-9]": 1
+   },
+   "run": {
+    "profile": {
+     "minutes": 2,
+     "seed": 12345,
+     "noSamplers": true,
+     "repro": "cloud-j6-aged-sv"
+    }
+   },
+   "timeoutMin": 45
+  }
+ ]
+}
