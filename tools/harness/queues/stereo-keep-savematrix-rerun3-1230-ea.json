@@ -78,7 +78,9 @@
     "recloud save page-in lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ms=[0-9.]+$": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
-    "^ts3native 0\\.36\\.379-clrel1228 ": 1
+    "^ts3native 0\\.36\\.379-clrel1228 ": 1,
+    "recloud stage=ids-walk ms=[0-9.]+": 1,
+    "recloud in lot=0x[0-9A-F]{16} .* state=(equal|differs) fields=[1-9][0-9]*": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -178,6 +180,22 @@
    ],
    "noMatch": [
     "ts3fixes: recloud save page-in lot=0xF59000345CBEAE40 objects=97 ms=1359.7"
+   ]
+  },
+  "recloud stage=ids-walk ms=[0-9.]+": {
+   "match": [
+    "ts3fixes: recloud stage=ids-walk ms=9467.1"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud stage=walk-house ms=9467.1"
+   ]
+  },
+  "recloud in lot=0x[0-9A-F]{16} .* state=(equal|differs) fields=[1-9][0-9]*": {
+   "match": [
+    "ts3fixes: recloud in lot=0xF5900033F11ED680 census=equal objects=160/160 pose=equal state=equal fields=1430"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud in lot=0xF5900033F11ED680 census=equal objects=160/160 pose=equal state=unreadable"
    ]
   }
  }

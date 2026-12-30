@@ -38,13 +38,17 @@
     "ts3fixes: settings on: [^\\r\\n]*kCloudedSaveQueue\\b": 1,
     "save-barrier: passes=\\d+ ms=[\\d.]+ paged=[1-9]": 3,
     "save: result 0 ": 4,
-    "save: result 0 [^\\r\\n]*\\(worker copy,": 2
+    "save: result 0 [^\\r\\n]*\\(worker copy,": 2,
+    "^OK +clouded: born version [0-9]+ Born=1 SaveLoad=1 ": 1,
+    "^SKIP clouded: carry-save CarrySave=1 but CarrySaveArmed=0 ": 1,
+    "^ts3fixes: clouded-savecomplete: lots=[1-9]": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
     "clouded: fault in": 0,
     "save backup: worker copy not used": 0,
-    "save backup: rename to": 0
+    "save backup: rename to": 0,
+    "clouded: born version [0-9]+ .*SaveLoad=0": 0
    },
    "rerunOf": "save-join-rerun2-1230 save-join-overwrite3-sv (HOLLOW targetLotVacant)"
   },
@@ -75,13 +79,17 @@
     "ts3fixes: settings on: [^\\r\\n]*kCloudedSaveQueue\\b": 1,
     "save-barrier: passes=\\d+ ms=[\\d.]+ paged=[1-9]": 4,
     "save: result 0 ": 5,
-    "save keep: the replaced save renamed [^\\r\\n]*Repro-JoinA-1230": 1
+    "save keep: the replaced save renamed [^\\r\\n]*Repro-JoinA-1230": 1,
+    "^OK +clouded: born version [0-9]+ Born=1 SaveLoad=1 ": 1,
+    "^SKIP clouded: carry-save CarrySave=1 but CarrySaveArmed=0 ": 1,
+    "^ts3fixes: clouded-savecomplete: lots=[1-9]": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
     "clouded: fault in": 0,
     "save backup: worker copy not used": 0,
-    "save backup: rename to": 0
+    "save backup: rename to": 0,
+    "clouded: born version [0-9]+ .*SaveLoad=0": 0
    },
    "rerunOf": "save-join-rerun2-1230 save-join-saveas3-sv (HOLLOW targetLotVacant)"
   },
@@ -112,13 +120,17 @@
     "ts3fixes: settings on: [^\\r\\n]*kCloudedSaveQueue\\b": 1,
     "save-barrier: passes=\\d+ ms=[\\d.]+ paged=[1-9]": 3,
     "save: result 0 ": 6,
-    "save: result 0 travel 1/1 ": 1
+    "save: result 0 travel 1/1 ": 1,
+    "^OK +clouded: born version [0-9]+ Born=1 SaveLoad=1 ": 1,
+    "^SKIP clouded: carry-save CarrySave=1 but CarrySaveArmed=0 ": 1,
+    "^ts3fixes: clouded-savecomplete: lots=[1-9]": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
     "clouded: fault in": 0,
     "save backup: worker copy not used": 0,
-    "save backup: rename to": 0
+    "save backup: rename to": 0,
+    "clouded: born version [0-9]+ .*SaveLoad=0": 0
    },
    "rerunOf": "save-join-rerun2-1230 save-join-travel3-sv (HOLLOW targetLotVacant)"
   }
@@ -218,6 +230,38 @@
    ],
    "noMatch": [
     "save: result 0 travel 0/0 total 9000 ms: x"
+   ]
+  },
+  "^OK +clouded: born version [0-9]+ Born=1 SaveLoad=1 ": {
+   "match": [
+    "OK   clouded: born version 1 Born=1 SaveLoad=1 Verbose=0"
+   ],
+   "noMatch": [
+    "OK   clouded: born version 1 Born=1 SaveLoad=0 Verbose=0"
+   ]
+  },
+  "^SKIP clouded: carry-save CarrySave=1 but CarrySaveArmed=0 ": {
+   "match": [
+    "SKIP clouded: carry-save CarrySave=1 but CarrySaveArmed=0 (thunk not installed, every deferred lot pages in at a save)"
+   ],
+   "noMatch": [
+    "SKIP clouded: carry-save CarrySave=0 (every deferred lot pages in at a save)"
+   ]
+  },
+  "^ts3fixes: clouded-savecomplete: lots=[1-9]": {
+   "match": [
+    "ts3fixes: clouded-savecomplete: lots=5 pagein-ms=42.5"
+   ],
+   "noMatch": [
+    "ts3fixes: clouded-savecomplete: lots=0 pagein-ms=0.0"
+   ]
+  },
+  "clouded: born version [0-9]+ .*SaveLoad=0": {
+   "match": [
+    "OK   clouded: born version 1 Born=1 SaveLoad=0 Verbose=0"
+   ],
+   "noMatch": [
+    "OK   clouded: born version 1 Born=1 SaveLoad=1 Verbose=0"
    ]
   }
  }
