@@ -421,7 +421,7 @@ namespace Ts3Fixes
         const string kRtMore = "more";
         static RtMovers sRtFresh;   // the scan of the last check before a take-out; RcRouteClear asks it in the same step
 
-        // the job's checks: fresh positions, whole, at most kMaxMs (over it: refused, asked again). Ask only: RtMovers.Cancel stays false
+        // the job's checks: fresh positions, whole, in one step with no time stop (docs/416 sec. 10). Ask only: RtMovers.Cancel stays false
         static string RtNpcHold(Lot lot)
         {
             long t0 = CbNowUs();
