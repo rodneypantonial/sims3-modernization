@@ -1,4 +1,4 @@
-// A re-cloud that is refused, cancelled or fails destroys nothing: the spawn-gate clear runs only after the page-in of a written row.
+// A re-cloud that is refused, cancelled or fails destroys nothing: the spawn-gate clear runs only in the page-in check of a written row.
 // Mutant: put SgClear back before the write in CloudedRecloud.cs -> FAIL.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -7,9 +7,9 @@ const read = (f: string) => readFileSync(join(import.meta.dirname, "..", "mods/t
 const rc = read("CloudedRecloud.cs"), sg = read("CloudedSpawnGate.cs");
 const write = rc.indexOf("CloudedIc.OutWrite("), failed = rc.indexOf("fail write ", write), due = rc.indexOf("sSgDue[id] = true");
 const checks: [string, boolean][] = [
-  ["no SgClear call in the re-cloud", !/\bSgClear\s*\(/.test(rc)],
+  ["one SgClear call in the re-cloud code (the page-in check)", (rc.match(/\bSgClear\s*\(/g) || []).length === 1],
   ["clear is owed only after a successful write", write > 0 && failed > write && due > failed],
-  ["page-in clears only an owed lot", sg.includes('if (sSgDue.Remove(id)) SgClear(LotManager.GetLot(id), null, "recloud");')],
+  ["only an owed lot is cleared, after the page-in compare and before the catch-up", (() => { const c = rc.indexOf('if (live && sSgDue.Remove(k.Id)) SgClear(lot, null, "recloud");'); return c > rc.indexOf("census=\" + (equal") && c > 0 && c < rc.indexOf("CxRecloud(lot, k.Id") && !sg.includes("sSgDue.Remove"); })()],
   ["world quit drops the owed list", sg.includes("sSgDue.Clear();")],
 ];
 let bad = 0;

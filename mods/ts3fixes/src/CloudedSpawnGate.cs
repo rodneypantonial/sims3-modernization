@@ -114,7 +114,7 @@ namespace Ts3Fixes
 
         static readonly Dictionary<ulong, bool> sSgDue = new Dictionary<ulong, bool>();   // re-clouded lots whose clear waits for the page-in
 
-        // before the born mark, or after the page-in of a re-clouded lot (never before a re-cloud can be refused): destroy its spawns. spawned = CbSpawned() of this pass or null.
+        // before the born mark, or in the page-in check of a re-clouded lot (never before a re-cloud can be refused): destroy its spawns. spawned = CbSpawned() of this pass or null.
         static int SgClear(Lot lot, Dictionary<ulong, bool> spawned, string via)
         {
             if (!SgOn() || lot == null) return 0;
@@ -351,8 +351,6 @@ namespace Ts3Fixes
         static void SgPagedIn(ulong id)
         {
             if (!SgOn()) return;
-            // the re-cloud committed, the page-in gave every object back and its check ran: now the clear (session-only list)
-            if (sSgDue.Remove(id)) SgClear(LotManager.GetLot(id), null, "recloud");
             int[] k; sSgBlocked.TryGetValue(id, out k); sSgBlocked.Remove(id);
             sSgPagedBlocked[id] = new int[] { k == null ? 0 : k[0], k == null ? 0 : k[1] };
             CbDiag(CloudedSpawnGateCore.BlockedLine(id, k == null ? 0 : k[0], k == null ? 0 : k[1]));
