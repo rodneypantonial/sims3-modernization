@@ -1,4 +1,8 @@
 # rabbithole-cloud-1230
+## Twelfth agent (2026-12-31): set 1231b built and pinned, offline checks, NOT RUN
+- Set `rabbithole-cloud-1231b-ea169` (commit 1c93c27646, lineage `rabbithole-cloud-ea169`) replaces 1231, which never prints `jigs=`. Queue `rabbithole-cloud-1231-ea` pins it.
+- On-repro now also checks `rh-keep` on the City Hall lot id (`log_match` with `{{hex16:LOT}}`).
+- Left: game run (another agent starts slots), gate, push. Reach warnings at steps 5 and 9 (no until-wait after picker_play) remain.
 ## Eleventh agent (2026-12-31): repro, control and queue written, NOT RUN
 - Repros `rhcloud-cityhall-sv-1231` and `-off`; queue `tools/harness/queues/rabbithole-cloud-1231-ea.json`. Preflight ok, dry run rc 0 (4 reach warnings from steps copied from `recloud-rabbithole-sv`), test-audit at write no finding after the progress guard.
 - Lot id: `list_lots` is decimal, `recloud:` parses hex; new `{{hex:NAME}}` in walk-target.ts fillVars.
