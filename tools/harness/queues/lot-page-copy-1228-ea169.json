@@ -3,13 +3,13 @@
  "edition": "ea",
  "gateBranch": "merge/clouding-final-1231",
  "rewind": "off",
- "agentPackage": "game-copy/ts3agent.package.clfinal1231c-ea169",
+ "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
  "jobs": [
   {
    "id": "page-copy-save-ea169",
-   "asi": "game-copy/ts3native.asi.clfinal1231c-ea169",
-   "iniBase": "game-copy/ts3native.ini.clfinal1231c-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231c-ea169",
+   "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
+   "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
    "releaseDefaults": true,
    "save": "menu",
    "gameArgs": [
@@ -40,9 +40,9 @@
   },
   {
    "id": "page-copy-hdr-ea169",
-   "asi": "game-copy/ts3native.asi.clfinal1231c-ea169",
-   "iniBase": "game-copy/ts3native.ini.clfinal1231c-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231c-ea169",
+   "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
+   "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
    "releaseDefaults": true,
    "save": "menu",
    "gameArgs": [

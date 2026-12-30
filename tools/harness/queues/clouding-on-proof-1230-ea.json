@@ -1,7 +1,8 @@
 {
- "note": "EA. Game proof for kCloudedSaveQueue. NOT ARMED: replace RELEASESET with the release set of merge/clouding-final-1231 (agent package rebuilt: save_game second=).",
+ "note": "EA. Game proof for kCloudedSaveQueue on clfinal1231d-ea169 (agent package with save_game second=).",
+ "gateBranch": "merge/clouding-final-1231",
  "stopQueueOnFail": false,
- "agentPackage": "game-copy/ts3agent.package.clouded-1207r1d",
+ "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
  "regexCases": {
   "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
    "match": [
@@ -278,9 +279,9 @@
   {
    "id": "save-queue",
    "note": "Release package: a second save asked while the first runs.",
-   "asi": "game-copy/ts3native.asi.RELEASESET",
-   "iniBase": "game-copy/ts3native.ini.RELEASESET",
-   "fixesPackage": "game-copy/ts3fixes.package.RELEASESET",
+   "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
+   "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
    "noiseCheck": false,
    "save": "menu",
    "gameArgs": [
@@ -293,7 +294,7 @@
     "Startup.DxDiagCache": 1,
     "Clouded.Verbose": 0
    },
-   "agentPackage": "game-copy/ts3agent.package.RELEASESET",
+   "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
    "releaseDefaults": true,
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
@@ -400,4 +401,4 @@
   }
  ],
  "rewind": "auto"
-}
+}

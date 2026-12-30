@@ -39,7 +39,7 @@ Ini from the release-queues one. The `bornurn:` lines go to the native log too (
 fix reaches: needs fold (clouding release, merge/clouding-final-1231).
 
 ## Queue written (2026-12-31), not run
-`tools/harness/queues/clouding-on-proof-1230-ea.json`: job `save-queue` (repro `save-queue-onproof`). Agent op: `save_game second=NAME`; `save_result.second` is `queued`, `not queued` (FAIL) or `not asked: ...` (A had finished: HOLLOW). Set pins are `RELEASESET`.
+`tools/harness/queues/clouding-on-proof-1230-ea.json`: job `save-queue` (repro `save-queue-onproof`). Agent op: `save_game second=NAME`; `save_result.second` is `queued`, `not queued` (FAIL) or `not asked: ...` (A had finished: HOLLOW). Set pins are `clfinal1231d-ea169`.
 
 **No `urn-destroy` job [verified: read]:** at release defaults no gravestone is ever parked, so the delete is unreachable (`BuOn()` is false with `kCloudedKeepObjects` + `kCloudedKeepUrns`, CloudedBornUrn.cs:35; `BuWorldLoaded` returns when `kCloudedBornScriptState`, :140). Its rules are covered by the `saveaudit` selftest. This replaces items 1 and 2 under "Next". Product code and switches are unchanged.
 
