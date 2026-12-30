@@ -41,9 +41,14 @@ if (!rocksOk(gate)) fail('space rocks: cleared, or no longer gated');
 if (rocksOk(gate.replace('return v.OneShot;', 'return v.OneShot || CloudedSpawnGateCore.SpaceRock(null, false);'))) fail('mutant not caught: the clear takes space rocks again');
 // the owed ids survive the page-out and are merged after SgClear's own fresh CbSpawned()
 const owedOk = (r: string, g: string) => /sSgDue\[id\] = .*CloudedSpawnGateCore\.Owed\(vector, CbSpawned\(\), .*SgSpaceRock\(/.test(r)
-  && r.includes('SgClear(lot, null, "recloud", owed);') && /spawned = CbSpawned\(\);\s*if \(owed != null\) foreach \(ulong id in owed\) spawned\[id\] = true;/.test(g);
+  && r.includes('if (skip == null) SgClear(lot, null, "recloud", owed);') && /spawned = CbSpawned\(\);\s*if \(owed != null\) foreach \(ulong id in owed\) spawned\[id\] = true;/.test(g);
 if (!owedOk(src('CloudedRecloud.cs'), gate)) fail('the spawns of the page-out must reach the owed clear');
 if (owedOk(src('CloudedRecloud.cs'), gate.replace('spawned[id] = true;', ''))) fail('mutant not caught: owed ids dropped');
+// no clear on the household's lots at the page-in
+const skipOk = (r: string, g: string) => /string skip = SgClearSkip\(lot\);\s*if \(skip == null\) SgClear\(lot, null, "recloud", owed\);/.test(r)
+  && g.includes('hh != null && hh.LotHome == lot, LotManager.ActiveLot == lot, hh != null && CldHeld(lot, hh, false) != CloudedCore.kNo');
+if (!skipOk(src('CloudedRecloud.cs'), gate)) fail('RcFinish: the owed clear must skip home / active / held / unknown-household lots');
+if (skipOk(src('CloudedRecloud.cs').replace('if (skip == null) SgClear', 'SgClear'), gate)) fail('mutant not caught: clear without the household skip');
 // enumeration (1207b): SgClear and the repro helper share SgSpawners (class + interface + per-lot queries); the interface-only query found no spawner in the repro run
 const clearBody = between(gate, 'static int SgClear(', 'static ');
 if (!clearBody.includes('in SgSpawners()') || clearBody.includes('GetObjects<ICauseEffectSpawner>')) fail('SgClear must enumerate through SgSpawners(), not the interface query alone');

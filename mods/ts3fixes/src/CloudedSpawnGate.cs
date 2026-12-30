@@ -121,6 +121,16 @@ namespace Ts3Fixes
 
         static readonly Dictionary<ulong, List<ulong>> sSgDue = new Dictionary<ulong, List<ulong>>();   // re-clouded lots whose clear waits for the page-in; value: Owed ids
 
+        static string SgClearSkip(Lot lot)
+        {
+            try
+            {
+                Household hh = Household.ActiveHousehold;
+                return CloudedSpawnGateCore.ClearSkip(hh != null, hh != null && hh.LotHome == lot, LotManager.ActiveLot == lot, hh != null && CldHeld(lot, hh, false) != CloudedCore.kNo);
+            }
+            catch (Exception) { return CloudedSpawnGateCore.ClearSkip(false, false, false, false); }
+        }
+
         // before the born mark, or in the page-in check of a re-clouded lot (never before a re-cloud can be refused): destroy its spawns. spawned = CbSpawned() of this pass or null; owed = ids taken at the page-out or null.
         static int SgClear(Lot lot, Dictionary<ulong, bool> spawned, string via, List<ulong> owed)
         {

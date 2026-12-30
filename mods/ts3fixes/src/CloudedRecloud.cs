@@ -2601,7 +2601,12 @@ namespace Ts3Fixes
             if (live) AcApply(lot, k.Id, r.OutT);   // §4 alarm carry: back under their own handles before the catch-up reads them
             // docs/370 sec. 106: the owed spawn clear, after the census / identity compare and before the catch-up respawns (session-only list)
             List<ulong> owed;
-            if (live && sSgDue.TryGetValue(k.Id, out owed) && sSgDue.Remove(k.Id)) SgClear(lot, null, "recloud", owed);
+            if (live && sSgDue.TryGetValue(k.Id, out owed) && sSgDue.Remove(k.Id))
+            {
+                string skip = SgClearSkip(lot);
+                if (skip == null) SgClear(lot, null, "recloud", owed);
+                else CbDiag("cloudedborn: spawngate clear skipped lot=0x" + k.Id.ToString("X16") + " reason=" + skip);
+            }
             if (live) try { CphPageIn(lot, "recloud"); CphCheckKids(lot, k.Id); } catch (Exception x) { DiagLine("childplaceholder: page-in threw " + x.GetType().Name); }   // §4.4, after the carry: an alarm that came back is left alone
             CxFail rf = delegate   // docs/370 §54.10: also when the run fails in a later slice
             {

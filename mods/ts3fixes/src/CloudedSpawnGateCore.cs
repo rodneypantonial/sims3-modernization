@@ -62,6 +62,12 @@ namespace Ts3Fixes
             return r;
         }
 
+        // why a re-clouded lot's owed clear is skipped at its page-in (the objects stay), or null. Unknown household counts as household.
+        public static string ClearSkip(bool householdKnown, bool home, bool active, bool held)
+        {
+            return !householdKnown ? "household unknown" : home ? "household home lot" : active ? "active lot" : held ? "held" : null;
+        }
+
         public static bool SpaceRock(string rgmGuid, bool collected)
         {
             return !collected && rgmGuid != null && rgmGuid.StartsWith("SpaceRock", StringComparison.Ordinal);

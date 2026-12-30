@@ -9,7 +9,7 @@ const write = rc.indexOf("CloudedIc.OutWrite("), failed = rc.indexOf("fail write
 const checks: [string, boolean][] = [
   ["one SgClear call in the re-cloud code (the page-in check)", (rc.match(/\bSgClear\s*\(/g) || []).length === 1],
   ["clear is owed only after a successful write", write > 0 && failed > write && due > failed],
-  ["only an owed lot is cleared, after the page-in compare and before the catch-up", (() => { const c = rc.indexOf('if (live && sSgDue.TryGetValue(k.Id, out owed) && sSgDue.Remove(k.Id)) SgClear(lot, null, "recloud", owed);'); return c > rc.indexOf("census=\" + (equal") && c > 0 && c < rc.indexOf("CxRecloud(lot, k.Id") && !sg.includes("sSgDue.Remove"); })()],
+  ["only an owed lot is cleared, after the page-in compare and before the catch-up", (() => { const c = rc.indexOf('if (skip == null) SgClear(lot, null, "recloud", owed);'); return c > rc.indexOf("census=\" + (equal") && c > 0 && c < rc.indexOf("CxRecloud(lot, k.Id") && !sg.includes("sSgDue.Remove"); })()],
   ["world quit drops the owed list", sg.includes("sSgDue.Clear();")],
 ];
 let bad = 0;
