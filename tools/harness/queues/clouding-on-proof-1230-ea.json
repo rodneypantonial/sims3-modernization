@@ -318,6 +318,7 @@
     "clouded: born (manifest|mark)-fail": 0
    },
    "regexCases": {
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": {"match":["ts3fixes: cloudedborn: pagein lot=0x6C11001A7E037850 why=play flow rc=0 ms=60.8 passes=2 objects=4 vanilla=2 worth=6800 vanilla-worth=6800 census=differs"],"noMatch":["ts3fixes: cloudedborn: pagein lot=0x6C11001A7E037850 why=play flow rc=0 ms=60.8 passes=2 objects=2 vanilla=2 worth=6800 vanilla-worth=6800 census=equal"]},
     "^ts3fixes: settings on: (.*, )?kCloudedSaveQueue(, |$)": {
      "match": [
       "ts3fixes: settings on: kCloudedBorn, kCloudedSaveQueue"
