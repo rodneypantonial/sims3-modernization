@@ -364,6 +364,7 @@ import { parseStory, smokeFails, storyFile } from './story-report.ts';
 import { reapLine } from './reap-watchers.ts';
 import { pinsOf, queueGate } from './gate-stamp.ts';
 import { otherQueues } from './proc-role.ts';
+import { binDone, binHold, binNote, binRecover, binStale, selfCheck as binMarkerSelfCheck } from './bin-marker.ts';
 import { realProcs } from './track.ts';
 import { clearJob, MAIN_ROOT, markJob, QUEUE_DIR, registerOwner, waitConsole, waitHold } from './hold.ts';
 import { repinBoundary } from './repin.ts';
@@ -3592,6 +3593,7 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     const outside = code.slice(0, code.indexOf("if (values['self-check']) {")) + code.slice(code.indexOf("console.log('self-check ok');"));
     assert.ok(!/`FAIL: (\$\{it\.id\}: )?events not fired/.test(outside), 'no events line outside eventsLine');
   }
+  binMarkerSelfCheck();
   console.log('self-check ok');
   process.exit(0);
 }
@@ -4458,7 +4460,14 @@ if (!values['dry-run'] && (extraPending(BIN) || DEFAULT_INIS.some(f => existsSyn
 }
 // an .asi no Bin state and no marker accounts for (a killed queue of an older harness, a hand copy): every job would load it
 if (!values['dry-run'] && strayAsi(BIN).length) { console.error(`refusing to start: Bin holds ${strayAsi(BIN).join(', ')}, not a Bin-state module and not named by Bin/extra-asi.queue.json: remove it (and its .ini) first (your own module that stays in Bin: name it in TS3_STATE_ASI or tools/harness/local-state-asi.json, extra-asi.ts)`); process.exit(4); }
+// a killed queue never reached its end restore: its test files go back before bin-before reads Bin (bin-marker.ts)
+const binProcs = values['dry-run'] ? [] : realProcs();
+if (binStale(BIN, binProcs) && !values['dry-run']) {
+  await closeGame(); // the killed queue's game may still hold the asi
+  if (!binRecover(BIN, binProcs, log)) process.exit(4);
+}
 for (const f of ['ts3native.asi', 'ts3native.ini', 'Default.ini', 'Sims3Performance.ini', 'dxvk.conf']) if (existsSync(join(BIN, f)) && !(f === 'Default.ini' && existsSync(DEFAULT_INI + INI_BAK))) copyFileSync(join(BIN, f), join(BEFORE, f));
+if (!values['dry-run'] && !VANILLA) binHold(BIN, join(OUT, 'bin-orig'), process.pid, binProcs, [join(ROOT, 'native', 'ts3native', 'out', 'ts3native.asi')]);
 // Mods packages: a killed queue's record goes back first (else this run would record its job's packages as the start state), then record
 if (!values['dry-run'] && !VANILLA) {
   if (modsPending(MODS_BEFORE)) {
@@ -4592,8 +4601,8 @@ async function reloadGame(j: Job, logFile: string, deadline: number, why: string
   await closeGame(probe?.pid); stopPin();
   const rr = await restartCycle(j, logFile, deadline);
   if (rr.code !== 0) throw new Error(`reload: cycle.ts --restart exit ${rr.code}${pinWhy(rr.out)}`);
-  copyFileSync(asiPath(j), join(BIN, 'ts3native.asi')); // --restart installs the source build
-  writeFileSync(join(BIN, 'ts3native.ini'), mergeIni(baseIni(j), jobIni(j)));
+  binNote(BIN, 'ts3native.asi', readFileSync(asiPath(j))); copyFileSync(asiPath(j), join(BIN, 'ts3native.asi')); // --restart installs the source build
+  const ini = mergeIni(baseIni(j), jobIni(j)); binNote(BIN, 'ts3native.ini', ini); writeFileSync(join(BIN, 'ts3native.ini'), ini);
   installFixesPackage(j);
   if (rwCutOf(j)) { // docs/270 §42 menu-prefix group: back to the menu with the job's start files; the caller runs the prefix + a new snapshot
     if (j.clearUserDirs) log(`${j.id}: clearUserDirs ${j.clearUserDirs.join(', ')}: ${clearUserDirs(j.clearUserDirs)} files deleted`);
@@ -4939,8 +4948,8 @@ for (const [n, j] of jobs.entries()) {
       log(`${j.id}: ourMods false: ${row.ourMods.removed.join(', ')} moved to ${ourModsSpec().stash}, read back ok`);
     } else {
     installFixesPackage(j);
-    copyFileSync(asiPath(j), join(BIN, 'ts3native.asi'));
-    writeFileSync(join(BIN, 'ts3native.ini'), mergeIni(baseIni(j), jobIni(j)));
+    binNote(BIN, 'ts3native.asi', readFileSync(asiPath(j))); copyFileSync(asiPath(j), join(BIN, 'ts3native.asi'));
+    const ini = mergeIni(baseIni(j), jobIni(j)); binNote(BIN, 'ts3native.ini', ini); writeFileSync(join(BIN, 'ts3native.ini'), ini);
     // ts3native appends Bin/autshadow.jsonl across loads ([AutShadow] live-drop, dry-diff, dry-sim-mis): fresh per job
     try { writeFileSync(join(BIN, 'autshadow.jsonl'), ''); } catch (e) { log(`${j.id}: truncate autshadow.jsonl: ${e}`); }
     }
@@ -4965,7 +4974,7 @@ for (const [n, j] of jobs.entries()) {
     }
     if (j.s3ppIni) {
       if (!existsSync(S3PP_INI)) throw new Error('s3ppIni: Bin/Sims3Performance.ini missing (s3pp not installed)');
-      s3ppIniOrig = readFileSync(S3PP_INI, 'utf8'); writeFileSync(S3PP_INI, mergeIni(s3ppIniOrig, j.s3ppIni));
+      s3ppIniOrig = readFileSync(S3PP_INI, 'utf8'); const s3 = mergeIni(s3ppIniOrig, j.s3ppIni); binNote(BIN, 'Sims3Performance.ini', s3); writeFileSync(S3PP_INI, s3);
     }
     if (j.s3ssToml) {
       if (!existsSync(S3SS_TOML)) throw new Error('s3ssToml: S3SS/S3SS.toml missing (s3ss-config not installed)');
@@ -4990,7 +4999,7 @@ for (const [n, j] of jobs.entries()) {
     }
     if (j.dxvkConf) {
       if (!existsSync(DXVK_CONF)) throw new Error('dxvkConf: Bin/dxvk.conf missing (dxvk-conf not installed)');
-      dxvkConfOrig = readFileSync(DXVK_CONF, 'utf8'); writeFileSync(DXVK_CONF, mergeConf(dxvkConfOrig, j.dxvkConf));
+      dxvkConfOrig = readFileSync(DXVK_CONF, 'utf8'); const conf = mergeConf(dxvkConfOrig, j.dxvkConf); binNote(BIN, 'dxvk.conf', conf); writeFileSync(DXVK_CONF, conf);
     }
     for (const [k, ids] of [['install', j.fixes?.install], ['uninstall', j.fixes?.uninstall]] as const) {
       if (!ids?.length) continue;
@@ -5262,8 +5271,8 @@ for (const [n, j] of jobs.entries()) {
           const rr = await restartCycle(j, logFile, deadline);
           if (rr.code !== 0) throw new Error(`reload ${side}: cycle.ts --restart exit ${rr.code}${pinWhy(rr.out)}`);
           installFixesPackage(j); // --restart installs build/ts3fixes.package; a pinned job's package again
-          copyFileSync(asiPath(j), join(BIN, 'ts3native.asi')); // --restart installs the source build; the job's asi and ini again
-          writeFileSync(join(BIN, 'ts3native.ini'), mergeIni(baseIni(j), jobIni(j)));
+          binNote(BIN, 'ts3native.asi', readFileSync(asiPath(j))); copyFileSync(asiPath(j), join(BIN, 'ts3native.asi')); // --restart installs the source build; the job's asi and ini again
+          const ini = mergeIni(baseIni(j), jobIni(j)); binNote(BIN, 'ts3native.ini', ini); writeFileSync(join(BIN, 'ts3native.ini'), ini);
           startProbe(j); // shortcut: the pinner watched the first TS3W.exe only; the reload loads run unpinned (no timing measured there)
           const ls = await node([H('cycle.ts'), '--save', saveFile(name)], logFile, deadline);
           if (ls.code !== 0) throw new Error(`reload ${side}: cycle.ts --save exit ${ls.code}${ls.timedOut ? ' (timeout)' : ''}`);
@@ -5658,6 +5667,7 @@ if (VANILLA) {
     if (!b || !/^ts3native\.asi\.rel/.test(b.name)) log('WARN: Bin/ts3native.asi is not a release build: install the release asi + ini before playing or before another harness (Apex runner) uses Bin');
   }
   else { log(`restore failed (copies in ${BEFORE})`); exitCode = 1; }
+  if (!values['dry-run']) binDone(BIN, process.pid);
   // Mods packages the jobs installed (cycle.ts build/ copies, fixesPackage): back to the start state, sha read back
   if (!values['dry-run']) {
     if (gameRunning()) await closeGame();
