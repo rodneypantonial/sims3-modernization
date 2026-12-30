@@ -514021,7 +514021,7 @@
     "bug": "re-clouds after a save cancelled as walk stale (docs/handoff/recloud-walk-stale-1229.md)",
     "fix": "cloudedrecloudfarroute",
     "save": "menu",
-    "note": "Forced walk stale after a save, control arm (cloudedrecloudfarroute OFF: the held lot must go walk stale, else void). The after-save walk of a lot far from the selected Sim is held (walk-hold), go_at starts a route that ends far from it, walk-release. No far lot or no far route = the step fails (void).",
+    "note": "Forced walk stale after a save, control arm (cloudedrecloudfarroute OFF: the held lot must go walk stale, else void). The after-save walk of a lot far from the selected Sim is held (walk-hold), go_at starts a route that ends far from it, walk-release. No far lot or no far route = the step fails (void). The route is a long visit; far= counts stale checks that read it still far.",
     "expect": "the route starts inside the held walk and that lot goes walk stale",
     "steps": [
       {
@@ -514057,9 +514057,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -514154,6 +514154,14 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        }
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -514210,6 +514218,13 @@
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
       {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        }
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -514219,7 +514234,7 @@
         },
         "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
         "mustMatch": "cloudedborn: status left [0-9]+ marks ",
-        "soft": true
+        "soft": "ok"
       },
       {
         "cmd": "set_speed",
@@ -514230,7 +514245,7 @@
         "note": "re-cloud runs on unpaused frames only"
       },
       {
-        "soft": true,
+        "soft": "ok",
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -514266,18 +514281,6 @@
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
       {
-        "soft": true,
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "npcpick"
-          ]
-        },
-        "mustMatch": "cloudedborn: npcpick lot ",
-        "note": "EA NPC move-in pick: every vacant born lot pages in first (forced count > 0 only when the world has a furnished vacant home without a mailbox)"
-      },
-      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -514286,7 +514289,7 @@
         "note": "fill starts from slack"
       },
       {
-        "soft": true,
+        "soft": "ok",
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -514299,7 +514302,7 @@
       },
       {
         "cmd": "recloud_free",
-        "soft": true,
+        "soft": "ok",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "op": "recloud",
@@ -514324,6 +514327,14 @@
           "args": [
             "savecomplete-hold"
           ]
+        }
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
         }
       },
       {
@@ -514355,7 +514366,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 60
+          "maxS": 60,
+          "hollow": "no born lot held for the save"
         }
       },
       {
@@ -514373,6 +514385,16 @@
           "cloudedrecloudfarroute": false
         },
         "note": "the arm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "cloudedrecloudfarroute"
+          ]
+        },
+        "mustMatch": "^false$"
       },
       {
         "cmd": "reflect_call",
@@ -514412,22 +514434,28 @@
           "all": [
             {
               "path": "",
-              "matches": "^walk: held lot="
+              "matches": "^walk: held lot=0x[0-9A-F]{16} route=none$"
             }
           ],
           "everyS": 2,
-          "maxS": 600
+          "maxS": 600,
+          "hollow": "no far lot was held",
+          "sameMaxS": 300
         },
-        "mustMatch": "^walk: held lot=",
-        "note": "a walk of a lot far from the selected Sim is held (60 s cap)"
+        "mustMatch": "^walk: held lot=0x[0-9A-F]{16} route=none$",
+        "note": "a walk of a lot far from the selected Sim is held (60 s cap)",
+        "hollow": "no far lot was held"
       },
       {
-        "cmd": "go_at",
+        "cmd": "sim_visit_lot",
         "args": {
-          "near": "@type:Mailbox",
-          "forward": 2
+          "sim": "active",
+          "lot": "lot:7787005354294925872",
+          "autonomous": false
         },
-        "note": "the selected Sim starts a route far from the held lot"
+        "mustMatch": "\"queued\":true",
+        "note": "a long trip: the route must still be on at the stale check",
+        "hollow": "the visit was not queued"
       },
       {
         "cmd": "reflect_call",
@@ -514452,10 +514480,12 @@
             }
           ],
           "everyS": 1,
-          "maxS": 45
+          "maxS": 45,
+          "hollow": "no far route during the hold"
         },
         "mustMatch": "route=far$",
-        "note": "trigger check: the route is running while the walk is held"
+        "note": "trigger check: the route is running while the walk is held",
+        "hollow": "no far route during the hold"
       },
       {
         "cmd": "reflect_call",
@@ -514485,7 +514515,7 @@
           "all": [
             {
               "path": "",
-              "matches": " queued=0 running=0 reclouded=[1-9][0-9]* "
+              "matches": " queued=0 running=0 "
             }
           ],
           "everyS": 5,
@@ -514507,8 +514537,20 @@
             "walk-status"
           ]
         },
-        "mustMatch": "^walk: done lot=0x[0-9A-F]{16} stale=[1-9][0-9]* out=[01]$",
-        "note": "verdict for the held lot"
+        "mustMatch": "far=[1-9]",
+        "hollow": "route ended before the stale check"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "walk-status"
+          ]
+        },
+        "mustMatch": "^walk: done lot=0x[0-9A-F]{16} stale=[1-9][0-9]* out=[01] far=[1-9][0-9]*$",
+        "note": "verdict for the held lot",
+        "hollow": "control did not go stale"
       },
       {
         "cmd": "reflect_call",
@@ -514518,66 +514560,6 @@
             "recloud-status"
           ]
         }
-      },
-      {
-        "cmd": "main_menu",
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600
-        }
-      },
-      {
-        "cmd": "load_save",
-        "args": {
-          "file": "Repro-WalkStaleCtl-1229.sims3"
-        },
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": true
-            },
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 600
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "status"
-          ]
-        }
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "roundtrip"
-          ]
-        },
-        "soft": true
       }
     ],
     "regexCases": {
@@ -514598,12 +514580,13 @@
           "walk: released"
         ]
       },
-      "^walk: held lot=": {
+      "^walk: held lot=0x[0-9A-F]{16} route=none$": {
         "match": [
           "walk: held lot=0x0908001F397A8970 route=none"
         ],
         "noMatch": [
-          "walk: waiting"
+          "walk: held lot=0x0908001F397A8970 route=far",
+          "walk: armed"
         ]
       },
       "^walk: held lot=0x[0-9A-F]{16} route=far$": {
@@ -514622,12 +514605,37 @@
           "walk: held lot=0x0908001F397A8970 route=none"
         ]
       },
-      "^walk: done lot=0x[0-9A-F]{16} stale=[1-9][0-9]* out=[01]$": {
+      "^walk: done lot=0x[0-9A-F]{16} stale=[1-9][0-9]* out=[01] far=[1-9][0-9]*$": {
         "match": [
-          "walk: done lot=0x0908001F397A8970 stale=1 out=1"
+          "walk: done lot=0x0908001F397A8970 stale=1 out=0 far=2"
         ],
         "noMatch": [
-          "walk: done lot=0x0908001F397A8970 stale=0 out=1"
+          "walk: done lot=0x0908001F397A8970 stale=0 out=1 far=2",
+          "walk: done lot=0x0908001F397A8970 stale=1 out=0 far=0"
+        ]
+      },
+      "far=[1-9]": {
+        "match": [
+          "walk: done lot=0x0908001F397A8970 stale=0 out=1 far=1"
+        ],
+        "noMatch": [
+          "walk: done lot=0x0908001F397A8970 stale=0 out=1 far=0"
+        ]
+      },
+      "\"queued\":true": {
+        "match": [
+          "{\"queued\":true,\"lot\":\"x\"}"
+        ],
+        "noMatch": [
+          "{\"queued\":false,\"test\":\"Def_TestFailed\"}"
+        ]
+      },
+      "^false$": {
+        "match": [
+          "false"
+        ],
+        "noMatch": [
+          "true"
         ]
       }
     }
@@ -514637,7 +514645,7 @@
     "bug": "re-clouds after a save cancelled as walk stale (docs/handoff/recloud-walk-stale-1229.md)",
     "fix": "cloudedrecloudfarroute",
     "save": "menu",
-    "note": "Forced walk stale after a save, fix arm (cloudedrecloudfarroute ON). The after-save walk of a lot far from the selected Sim is held (walk-hold), go_at starts a route that ends far from it, walk-release. No far lot or no far route = the step fails (void).",
+    "note": "Forced walk stale after a save, fix arm (cloudedrecloudfarroute ON). The after-save walk of a lot far from the selected Sim is held (walk-hold), go_at starts a route that ends far from it, walk-release. No far lot or no far route = the step fails (void). The route is a long visit; far= counts stale checks that read it still far.",
     "expect": "the route starts inside the held walk, that lot never goes walk stale and is re-clouded",
     "steps": [
       {
@@ -514673,9 +514681,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -514770,6 +514778,14 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        }
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -514826,6 +514842,13 @@
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
       {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        }
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -514835,7 +514858,7 @@
         },
         "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
         "mustMatch": "cloudedborn: status left [0-9]+ marks ",
-        "soft": true
+        "soft": "ok"
       },
       {
         "cmd": "set_speed",
@@ -514846,7 +514869,7 @@
         "note": "re-cloud runs on unpaused frames only"
       },
       {
-        "soft": true,
+        "soft": "ok",
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -514882,18 +514905,6 @@
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
       {
-        "soft": true,
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "npcpick"
-          ]
-        },
-        "mustMatch": "cloudedborn: npcpick lot ",
-        "note": "EA NPC move-in pick: every vacant born lot pages in first (forced count > 0 only when the world has a furnished vacant home without a mailbox)"
-      },
-      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -514902,7 +514913,7 @@
         "note": "fill starts from slack"
       },
       {
-        "soft": true,
+        "soft": "ok",
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -514915,7 +514926,7 @@
       },
       {
         "cmd": "recloud_free",
-        "soft": true,
+        "soft": "ok",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "op": "recloud",
@@ -514940,6 +514951,14 @@
           "args": [
             "savecomplete-hold"
           ]
+        }
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
         }
       },
       {
@@ -514971,7 +514990,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 60
+          "maxS": 60,
+          "hollow": "no born lot held for the save"
         }
       },
       {
@@ -514989,6 +515009,16 @@
           "cloudedrecloudfarroute": true
         },
         "note": "the arm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "cloudedrecloudfarroute"
+          ]
+        },
+        "mustMatch": "^true$"
       },
       {
         "cmd": "reflect_call",
@@ -515028,22 +515058,28 @@
           "all": [
             {
               "path": "",
-              "matches": "^walk: held lot="
+              "matches": "^walk: held lot=0x[0-9A-F]{16} route=none$"
             }
           ],
           "everyS": 2,
-          "maxS": 600
+          "maxS": 600,
+          "hollow": "no far lot was held",
+          "sameMaxS": 300
         },
-        "mustMatch": "^walk: held lot=",
-        "note": "a walk of a lot far from the selected Sim is held (60 s cap)"
+        "mustMatch": "^walk: held lot=0x[0-9A-F]{16} route=none$",
+        "note": "a walk of a lot far from the selected Sim is held (60 s cap)",
+        "hollow": "no far lot was held"
       },
       {
-        "cmd": "go_at",
+        "cmd": "sim_visit_lot",
         "args": {
-          "near": "@type:Mailbox",
-          "forward": 2
+          "sim": "active",
+          "lot": "lot:7787005354294925872",
+          "autonomous": false
         },
-        "note": "the selected Sim starts a route far from the held lot"
+        "mustMatch": "\"queued\":true",
+        "note": "a long trip: the route must still be on at the stale check",
+        "hollow": "the visit was not queued"
       },
       {
         "cmd": "reflect_call",
@@ -515068,10 +515104,12 @@
             }
           ],
           "everyS": 1,
-          "maxS": 45
+          "maxS": 45,
+          "hollow": "no far route during the hold"
         },
         "mustMatch": "route=far$",
-        "note": "trigger check: the route is running while the walk is held"
+        "note": "trigger check: the route is running while the walk is held",
+        "hollow": "no far route during the hold"
       },
       {
         "cmd": "reflect_call",
@@ -515101,7 +515139,7 @@
           "all": [
             {
               "path": "",
-              "matches": " queued=0 running=0 reclouded=[1-9][0-9]* "
+              "matches": " queued=0 running=0 "
             }
           ],
           "everyS": 5,
@@ -515123,7 +515161,18 @@
             "walk-status"
           ]
         },
-        "mustMatch": "^walk: done lot=0x[0-9A-F]{16} stale=0 out=1$",
+        "mustMatch": "far=[1-9]",
+        "hollow": "route ended before the stale check"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "walk-status"
+          ]
+        },
+        "mustMatch": "^walk: done lot=0x[0-9A-F]{16} stale=0 out=1 far=[1-9][0-9]*$",
         "note": "verdict for the held lot"
       },
       {
@@ -515134,66 +515183,6 @@
             "recloud-status"
           ]
         }
-      },
-      {
-        "cmd": "main_menu",
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600
-        }
-      },
-      {
-        "cmd": "load_save",
-        "args": {
-          "file": "Repro-WalkStaleFix-1229.sims3"
-        },
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": true
-            },
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 600
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "status"
-          ]
-        }
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "roundtrip"
-          ]
-        },
-        "soft": true
       }
     ],
     "regexCases": {
@@ -515214,12 +515203,13 @@
           "walk: released"
         ]
       },
-      "^walk: held lot=": {
+      "^walk: held lot=0x[0-9A-F]{16} route=none$": {
         "match": [
           "walk: held lot=0x0908001F397A8970 route=none"
         ],
         "noMatch": [
-          "walk: waiting"
+          "walk: held lot=0x0908001F397A8970 route=far",
+          "walk: armed"
         ]
       },
       "^walk: held lot=0x[0-9A-F]{16} route=far$": {
@@ -515238,12 +515228,37 @@
           "walk: held lot=0x0908001F397A8970 route=none"
         ]
       },
-      "^walk: done lot=0x[0-9A-F]{16} stale=0 out=1$": {
+      "^walk: done lot=0x[0-9A-F]{16} stale=0 out=1 far=[1-9][0-9]*$": {
         "match": [
-          "walk: done lot=0x0908001F397A8970 stale=0 out=1"
+          "walk: done lot=0x0908001F397A8970 stale=0 out=1 far=1"
         ],
         "noMatch": [
-          "walk: done lot=0x0908001F397A8970 stale=1 out=1"
+          "walk: done lot=0x0908001F397A8970 stale=1 out=1 far=1",
+          "walk: done lot=0x0908001F397A8970 stale=0 out=1 far=0"
+        ]
+      },
+      "far=[1-9]": {
+        "match": [
+          "walk: done lot=0x0908001F397A8970 stale=0 out=1 far=1"
+        ],
+        "noMatch": [
+          "walk: done lot=0x0908001F397A8970 stale=0 out=1 far=0"
+        ]
+      },
+      "\"queued\":true": {
+        "match": [
+          "{\"queued\":true,\"lot\":\"x\"}"
+        ],
+        "noMatch": [
+          "{\"queued\":false,\"test\":\"Def_TestFailed\"}"
+        ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
         ]
       }
     }
@@ -528479,6 +528494,701 @@
         },
         "note": "guitar still in the family inventory after the reload",
         "mustMatch": "^ownedhold: guitar=[0-9A-F]{16} family=1$"
+      }
+    ],
+    "switches": [
+      "cloudedownedhold",
+      "cloudedleftovers"
+    ]
+  },
+  {
+    "id": "proof-npccancel-recloud-sv",
+    "memory": true,
+    "save": "menu",
+    "bug": "an NPC on the way to an unseen lot gets EA's cancel, the lot goes out, the NPC carries on",
+    "fix": "clouding ON switches (kCloudedRecloudAuto, kCloudedRecloudHomes, proof-lines part two B)",
+    "note": "NOT RUN (2026-12-31), docs/handoff/proof-npccancel-1231.md",
+    "expect": "an NPC on the way to an unseen lot gets EA's cancel, the lot goes out, the NPC carries on",
+    "regexCases": {
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "\"queued\":true": {
+        "match": [
+          "{\"queued\":true,\"lot\":\"x\"}"
+        ],
+        "noMatch": [
+          "{\"queued\":false,\"test\":\"Def_TestFailed\"}"
+        ]
+      },
+      "^false$": {
+        "match": [
+          "false"
+        ],
+        "noMatch": [
+          "true"
+        ]
+      },
+      "\"lot\":\"House Plan B - 2br, 1ba\"": {
+        "match": [
+          "{\"sim\":\"Jamie Jolina\",\"lot\":\"House Plan B - 2br, 1ba\"}"
+        ],
+        "noMatch": [
+          "{\"sim\":\"Jamie Jolina\",\"lot\":\"Papyrus Memorial Library\"}"
+        ]
+      },
+      "recloud npc-cancel cancelled [^\\r\\n]*lot=0x6C11001CBF267060 sim=Jamie Jolina ": {
+        "match": [
+          "recloud npc-cancel cancelled reason=route lot=0x6C11001CBF267060 sim=Jamie Jolina tracked=1"
+        ],
+        "noMatch": [
+          "recloud npc-cancel blocked (seen) reason=route lot=0x6C11001CBF267060 sim=Jamie Jolina tracked=1"
+        ]
+      },
+      "^(?![\\s\\S]*Jamie Jolina)[\\s\\S]*\"household\":": {
+        "match": [
+          "{\"household\":\"Smith\",\"members\":[\"A B\"]}"
+        ],
+        "noMatch": [
+          "{\"household\":\"Jolina\",\"members\":[\"Jamie Jolina\"]}"
+        ]
+      },
+      "recloud-auto: (?:start lot=0x6C11001CBF267060 |pre-refused lot=0x6C11001CBF267060 (?:npc cancel|a Sim is on|a planned route))": {
+        "match": [
+          "recloud-auto: start lot=0x6C11001CBF267060 d-m=812",
+          "recloud-auto: pre-refused lot=0x6C11001CBF267060 npc cancel lot=0x6C11001CBF267060 sent=1 waiting=0 timedout=0 (retry)",
+          "recloud-auto: pre-refused lot=0x6C11001CBF267060 a Sim is on the lot or heads there: A B (retry)",
+          "recloud-auto: pre-refused lot=0x6C11001CBF267060 a planned route crosses the lot: A B held=0 (retry)"
+        ],
+        "noMatch": [
+          "recloud-auto: start lot=0x1 d-m=1",
+          "recloud-auto: pre-refused lot=0x6C11001CBF267060 the Sim check ran out of time (retry)",
+          "recloud-auto: pre-refused lot=0x6C11001CBF267060 check threw NullReferenceException (unknown scope)",
+          "recloud-auto: pre-refused lot=0x0000000000000001 npc cancel"
+        ]
+      },
+      "^log_match: recloud-auto: (?:pre-refused|start) lot=": {
+        "match": [
+          "log_match: recloud-auto: start lot=0x6C11001CBF267060 "
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "recloud npc-cancel (?:cancelled|blocked \\([^\\r\\n]*\\)) [^\\r\\n]*lot=0x6C11001CBF267060 sim=Jamie Jolina ": {
+        "match": [
+          "recloud npc-cancel cancelled reason=route lot=0x6C11001CBF267060 sim=Jamie Jolina tracked=1",
+          "recloud npc-cancel blocked (not standing) reason=route lot=0x6C11001CBF267060 sim=Jamie Jolina tracked=1"
+        ],
+        "noMatch": [
+          "recloud npc-cancel timed out reason=route lot=0x6C11001CBF267060 sim=Jamie Jolina tracked=1"
+        ]
+      },
+      "^log_match: recloud npc-cancel ": {
+        "match": [
+          "log_match: recloud npc-cancel blocked (seen) x"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "^log_match: recloud npc-cancel cancelled ": {
+        "match": [
+          "log_match: recloud npc-cancel cancelled reason=route"
+        ],
+        "noMatch": [
+          "log_match: recloud npc-cancel blocked (seen) x",
+          "log_match: none"
+        ]
+      },
+      "\"routing\":true": {
+        "match": [
+          "{\"lot\":\"\",\"routing\":true}"
+        ],
+        "noMatch": [
+          "{\"lot\":\"\",\"routing\":false}"
+        ]
+      },
+      "npc-cancel cancelled [^\\n]*lot=0x(?!6C11001CBF267060)[^\\n]*\\n(?:(?![^\\n]*recloud-auto: (?:start|pre-check))[^\\n]*\\n)*[^\\n]*pre-refused lot=0x6C11001CBF267060 a Sim is on": {
+        "match": [
+          "recloud npc-cancel cancelled reason=route lot=0x0000000000000001 sim=A B\nrecloud-auto: pre-refused lot=0x6C11001CBF267060 a Sim is on the lot"
+        ],
+        "noMatch": [
+          "recloud npc-cancel cancelled reason=route lot=0x6C11001CBF267060 sim=A B\nrecloud-auto: pre-refused lot=0x6C11001CBF267060 a Sim is on the lot",
+          "recloud npc-cancel cancelled reason=route lot=0x0000000000000001 sim=A B\nrecloud-auto: start lot=0x0000000000000002\nrecloud-auto: pre-refused lot=0x6C11001CBF267060 a Sim is on the lot"
+        ]
+      },
+      "(?:recloud-auto: (?:pre-refused|start)|npc-cancel [^\\n]*) ?lot=0x6C11001CBF267060": {
+        "match": [
+          "recloud-auto: start lot=0x6C11001CBF267060 ",
+          "recloud npc-cancel blocked (seen) reason=route lot=0x6C11001CBF267060 sim=A B"
+        ],
+        "noMatch": [
+          "recloud-auto: start lot=0x0000000000000001 "
+        ]
+      },
+      "^log_match: none$": {
+        "match": [
+          "log_match: none"
+        ],
+        "noMatch": [
+          "log_match: recloud-auto: start lot=0x6C11001CBF267060"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "the others stay at home, the visitor stays where he is sent"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "normal speed throughout: the day runs from Sunday 08:04 to early Monday, before work"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RtOn",
+          "args": []
+        },
+        "mustMatch": "^true$",
+        "note": "switch read back in game: RtOn is true"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RtHomesOn",
+          "args": []
+        },
+        "mustMatch": "^true$",
+        "note": "switch read back in game: RtHomesOn is true"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "cloudedrecloudnpccancel"
+          ]
+        },
+        "mustMatch": "^true$",
+        "note": "switch read back"
+      },
+      {
+        "cmd": "look",
+        "args": {},
+        "mustMatch": "^(?![\\s\\S]*Jamie Jolina)[\\s\\S]*\"household\":",
+        "note": "Jamie is not in the active household (so not selected either)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "note": "trigger held during setup, so the park is not out already when the guitar is placed"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "Jamie Jolina",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "the only resident (Sunset Valley.world script stream) goes only where she is sent"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "active"
+        },
+        "mustMatch": "\"queued\":true",
+        "waitS": 5,
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "@sim.LotCurrent.LotId"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 7787005350115304000
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "hollow": "the selected Sim never reached home",
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "active"
+            },
+            "maxS": 180
+          }
+        },
+        "note": "the selected Sim travels to home"
+      },
+      {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "7787005354166349920",
+          "park": "7787005354294925872"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "mustMatch": "\"lot\":\"House Plan B - 2br, 1ba\"",
+        "hollow": "Jamie is not at home for the drain",
+        "note": "home occupied: the drain cannot take it"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:on"
+          ]
+        },
+        "note": "trigger on again: every take-out below is its own"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:sum"
+          ]
+        },
+        "waitS": 480,
+        "note": "drain: the trigger takes the other lots; the camera holds the home under test"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "mustMatch": "^false$",
+        "hollow": "the home under test went out in the drain"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "note": "trigger held during setup, so the park is not out already when the guitar is placed"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "(?:recloud-auto: (?:pre-refused|start)|npc-cancel [^\\n]*) ?lot=0x6C11001CBF267060"
+        },
+        "mustMatch": "^log_match: none$",
+        "hollow": "the drain already logged a line for her lot: later waits would read it"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Jamie Jolina",
+          "lot": "lot:7787005354294925872",
+          "autonomous": false
+        },
+        "mustMatch": "\"queued\":true",
+        "waitS": 5,
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Jamie Jolina"
+          },
+          "all": [
+            {
+              "path": "lot",
+              "equals": "Papyrus Memorial Library"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "hollow": "the resident never left for the library",
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "Jamie Jolina"
+            },
+            "path": "x",
+            "maxS": 180
+          }
+        },
+        "note": "the resident leaves for the library"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "mustMatch": "\"queued\":true",
+        "waitS": 3
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "mustMatch": "\"routing\":true",
+        "hollow": "she was not on the way at fire",
+        "note": "walking before the round is switched on (a cancel that worked stops her, so not after)",
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Jamie Jolina"
+          },
+          "all": [
+            {
+              "path": "routing",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 60,
+          "hollow": "she was not on the way at fire"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:on"
+          ]
+        },
+        "note": "trigger on again: every take-out below is its own"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:now"
+          ]
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud-auto: (?:start lot=0x6C11001CBF267060 |pre-refused lot=0x6C11001CBF267060 (?:npc cancel|a Sim is on|a planned route))"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "recloud-auto: (?:start lot=0x6C11001CBF267060 |pre-refused lot=0x6C11001CBF267060 (?:npc cancel|a Sim is on|a planned route))"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: recloud-auto: (?:pre-refused|start) lot="
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "sameMaxS": 120,
+          "hollow": "no round reached her home: another lot got it"
+        },
+        "mustMatch": "^log_match: recloud-auto: (?:pre-refused|start) lot=",
+        "hollow": "no round reached her home: another lot got it",
+        "note": "the drain leaves her home the only or first candidate; this shows the round got to it"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "npc-cancel cancelled [^\\n]*lot=0x(?!6C11001CBF267060)[^\\n]*\\n(?:(?![^\\n]*recloud-auto: (?:start|pre-check))[^\\n]*\\n)*[^\\n]*pre-refused lot=0x6C11001CBF267060 a Sim is on"
+        },
+        "mustMatch": "^log_match: none$",
+        "hollow": "another lot used the round's cancel",
+        "note": "a round cancels Sims for one lot only"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud npc-cancel (?:cancelled|blocked \\([^\\r\\n]*\\)) [^\\r\\n]*lot=0x6C11001CBF267060 sim=Jamie Jolina "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "recloud npc-cancel (?:cancelled|blocked \\([^\\r\\n]*\\)) [^\\r\\n]*lot=0x6C11001CBF267060 sim=Jamie Jolina "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: recloud npc-cancel "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60,
+          "sameMaxS": 60
+        },
+        "mustMatch": "^log_match: recloud npc-cancel ",
+        "note": "a cancel or a blocked line for her; neither while she walked = FAIL"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud npc-cancel cancelled [^\\r\\n]*lot=0x6C11001CBF267060 sim=Jamie Jolina "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "recloud npc-cancel cancelled [^\\r\\n]*lot=0x6C11001CBF267060 sim=Jamie Jolina "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: recloud npc-cancel cancelled "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60,
+          "sameMaxS": 60,
+          "hollow": "a guard blocked her"
+        },
+        "mustMatch": "^log_match: recloud npc-cancel cancelled ",
+        "hollow": "a guard blocked her",
+        "note": "PASS line: EA cancel sent to the walking NPC"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005354166349920"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^true$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300,
+          "sameMaxS": 300
+        },
+        "mustMatch": "^true$",
+        "note": "the trigger takes the home out; still in = FAIL"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:sum"
+          ]
+        },
+        "note": "skip causes after the home-out wait"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "mustMatch": "Jamie Jolina",
+        "note": "still exists"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Jamie Jolina"
+          },
+          "all": [
+            {
+              "path": "lot",
+              "equals": "House Plan B - 2br, 1ba"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "Jamie Jolina"
+            },
+            "path": "x",
+            "maxS": 180
+          }
+        },
+        "note": "the resident returns: the home pages in before she is on it",
+        "mustMatch": "\"queued\":true"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "mustMatch": "^false$",
+        "note": "home of Jamie Jolina 0x6C11001CBF267060 is loaded: the resident is back",
+        "waitS": 60
       }
     ],
     "switches": [
