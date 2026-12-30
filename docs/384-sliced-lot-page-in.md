@@ -878,3 +878,14 @@ Source: dev PR #3 report (EA quit crash, a freed StateController state after the
 
 ### Verdict note 2026-12-18 (rc1219b fold)
 `tools/harness/verdict.ts` no longer reads an `Stereo.mLastPlayedStation` state group as a census mismatch (bugfix/rc1219-ol-stereo-1218; the A-ol / A2-ol rerun queues run it on the EA 1.69 kit). Harness only, no game code.
+
+## 17. An abandoned sliced page-in destroys the objects it made (2026-12-30, `bugfix/slcancel-leftover-1230`)
+
+Fault: quit to menu during a sliced page-in, load the same world again in the same process: 87 identity collisions on that lot.
+
+- **Cause [verified, EA 1.69 disassembly]:** the loader `0xC6F690` creates each record (`0x939F20`, call `0xC703A3`), keeps the raw pointers in a local vector and hands them to the lot (vtable `+0x30`, `0xACD710`; placeholders destroyed, `0x9397E0`) only after the record loop. A dropped fiber never gets there: the objects stay in the id hash, in no lot, and §16's "die with the world" was wrong (`DestroyAll` `0x9398D0` is called only from the object service's shutdown slot `0x939BC0`).
+- **Fix:** every served create is noted (service, object, its own id). `ClSlCancel` and `ClSlDrop` (lot gone between slices, pending quit) destroy them by id, newest first, after the layer teardown. Skipped: an id that now finds another object or none, and an object whose manager (`+0x30`) is neither null nor this lot. The faulted-fiber path destroys nothing (the world may be damaged).
+- **Logs:** `sliced-pagein: leftovers lot=.. made=N destroyed=N owned-elsewhere=N`; `clouded: identity collisions=..` is now per page-in (sliced ones included), `session=` holds the total.
+- **Static review:** destroys use EA's own `DestroyById` (the call its loader tail uses), on the sim thread outside a slice, under SEH. No save format or lot source change.
+- **Pre-mortem:** (a) create leaves a non-null manager on a new object: all kept, `owned-elsewhere=N`, collisions remain; the live repro must require 0. (b) a destructor of a not yet post-loaded script object throws at quit: repro with quit mid-slice. (c) out of memory: that object is left, as before. (d) something took a reference between slices: it holds a destroyed object, as for EA's placeholders.
+- **Not done:** live repro, gate, build registration.

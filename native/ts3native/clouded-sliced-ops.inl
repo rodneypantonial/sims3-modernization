@@ -300,7 +300,7 @@ static bool ClSlCancel(const char* why) {
     L.ls.locked = false;
     ClSlEnd(true);
     __try {
-        ClLayerTeardown(L.ls);
+        g_clSlTeardown(L.ls);
     } __except (ClFault(GetExceptionInformation())) {
     }
     ClSlReap(L.id, L.ls.lot);  // after the teardown: the context vtables and gates are EA's again
