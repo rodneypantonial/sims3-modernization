@@ -3213,7 +3213,7 @@ namespace Ts3Fixes
             if (op == "resort-own") return RzOwn();
             if (op.StartsWith("resort-hire:") || op.StartsWith("resort-pass:") || op.StartsWith("resort-sell:") || op == "resort-out" || op == "resort-in") return RsfHarness(op);
             if (op.StartsWith("catchup")) return CxCheck(op);   // docs/370 §54 harness
-            if (op == "firepick" || op == "firelisted") return CxFireCheck(op);   // test-only (docs/handoff/proof-fireparty-1231)
+            if (op == "firepick") return CxFireCheck(op);   // test-only (docs/handoff/proof-fireparty-1231)
             if (op == "venuenpc" || op == "venuehh") return VnVisitCheck(op == "venuehh");   // docs/370 §43 lever 1
             if (op.StartsWith("venuegate")) return VgHarness(op);   // R12 (CloudedVenueGate.cs): refusal at the test stage, then a save
             if (op == "arrive hh" || op == "arrive npc" || op == "arrive-poll") return CaHarness(op);   // docs/391 MP-1

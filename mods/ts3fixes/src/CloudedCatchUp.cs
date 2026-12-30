@@ -586,11 +586,9 @@ namespace Ts3Fixes
         }
 
         // test-only, run only when called. firepick starts one fire on a far, loaded, empty community or vacant lot and makes it the
-        // catch-up pick; firelisted says whether the last save listed that lot.
+        // catch-up pick.
         static string CxFireCheck(string op)
         {
-            if (op == "firelisted")
-                return "clouded-catchup: firelisted lot=0x" + sCxPick.ToString("X16") + " listed=" + (sCxPick != 0 && sCslListed.ContainsKey(sCxPick));
             List<ulong> ids = new List<ulong>(sCbMarkClasses.Keys);
             ids.Sort();
             sCxPick = 0;

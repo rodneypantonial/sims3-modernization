@@ -562,10 +562,8 @@ namespace Ts3Fixes
             catch (Exception x) { ShortcutLog("cloudedsaveload: script-less count lot 0x" + id.ToString("X16") + " threw " + x.GetType().Name + " (unknown)"); }
         }
 
-        static readonly Dictionary<ulong, bool> sCslListed = new Dictionary<ulong, bool>();   // harness (firelisted): the lots the last stage listed
         static void CslStage()
         {
-            sCslListed.Clear();
             long stageT0 = CbNowUs();   // docs/1056 step 1 (SV-S8): ms= appended to the mark line
             CbClock();   // the list carries the game guid and the clock of this save
             Lot first = null;
@@ -598,7 +596,7 @@ namespace Ts3Fixes
                 if (lot == null || lot.IsWorldLot) continue;
                 try
                 {
-                    if (CarryStage(lot.LotId)) { added++; sCslListed[lot.LotId] = true; continue; }   // docs/1001: a carried lot keeps its load row and T0
+                    if (CarryStage(lot.LotId)) { added++; continue; }   // docs/1001: a carried lot keeps its load row and T0
                     if (sSgNoScript.ContainsKey(lot.LotId)) { noScript++; continue; }   // this save holds it without its saved scripts: not listed, the next load loads it as EA does
                     CloudedCore.LotFacts f = new CloudedCore.LotFacts();
                     CldFacts(f, lot, hh, active, cam, sims, refs, refsKnown, future);
@@ -620,7 +618,7 @@ namespace Ts3Fixes
                     if (CbWarpRefusal(lot, true) != null) { warpKept++; continue; }   // docs/370 §234: Decide saw no object hold (they are the mark's)
                     CbLotState st = CbStateMk(lot, lot.LotId, sp, "stage");
                     if (st.Count <= 0) { empty++; continue; }
-                    if (CloudedIc.DeferStage(vac || npc ? 4 : 1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth) > 0) { CslStageEnsure(lot.LotId); added++; sCslListed[lot.LotId] = true; if (vac) vacant++; if (npc) { npcHomes++; PatchCounters()[kUhNpcListed]++; } FpMark(lot, lot.LotId, sp); }   // op 4: residential row (native CL_VACANT), as born NPC homes   // docs/370 §145: the save-load lot's identity basis (kCloudedBornIdentity; nothing when off)
+                    if (CloudedIc.DeferStage(vac || npc ? 4 : 1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth) > 0) { CslStageEnsure(lot.LotId); added++; if (vac) vacant++; if (npc) { npcHomes++; PatchCounters()[kUhNpcListed]++; } FpMark(lot, lot.LotId, sp); }   // op 4: residential row (native CL_VACANT), as born NPC homes   // docs/370 §145: the save-load lot's identity basis (kCloudedBornIdentity; nothing when off)
                 }
                 catch (Exception x) { ShortcutLog("cloudedsaveload: stage lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (not listed)"); }
             }
