@@ -48,3 +48,13 @@ Branch `merge/clouding-final-1231`, from 0f736d15a0. Not pushed, not gated, no s
 - J3 step 50 wait 900 s, orphan regexCases dropped. Lot repair trip: 900 s windows armed again. Release 3 save-retry rule kept: the line is now also a DiagLine.
 - Second fold native build and selftest PASS. ts3fixes and ts3agent build; saveguard selftest and release-3 audit exit 0.
 - NOT run (context cap): other selftests of merged files (cloudedcensus, errortrapcloud and the other CloudedBorn users, harness self-checks, verdict --self-test, queue --self-check, lint-repro, test-audit --self-check), fix-repro-check, test-audit --at write on the other merged and release queues.
+
+# Third fold, part two
+
+- Save retry rule restored in release-1 (damaged job) and both lot-repair-page-1228 queues (all four jobs); every one reaches a retry.
+- Merged proof-j4-1231 @ bf214ed093: repros.json joined by id, 2324 to 2328; builds.json 3107, no lane row missing.
+- Fixed: recloudrefusalrelease exemption dropped (far-homewake-refuse-sv covers it); homewake repros first window 900 s.
+- Checks at 23a40db702: 74 selftest run.ts and fixes-require, verdict --self-test, queue --self-check, lint-repro, test-audit self-check exit 0; fix-repro-check exit 0 after the fix. ts3fixes and ts3agent build. Logs `%TEMP%\clouding-final-1231-st2\`.
+- test-audit --at write and dry-run on 30 queues: audit 0 and dry 0 on 13; dry 2 only (preflight) on release queues (ini differs: StaleRestore/OlderPage, release-0 more) and lot-repair steam167 (Steam asi on EA): recheck with the final pins.
+- Open: audit 2 on homewake-force (OPEN pins) and proof-shopstock (its own unregistered pin) until the final set; resort-staff-1228-ea (RsStaffFix-1228 used by two jobs, two 1800 s windows), superseded by release-resortstaff-ea (inferred), not changed.
+- Not done: full TIMING stamp, mutants, fold gate, build set, register, repins, chain, master; more lanes follow.
