@@ -249,7 +249,7 @@ const SCAN_GLOBS: Record<string, string[]> = {
   'tools/release-check.ts': ['docs/data/results/*'],
   'tools/setup/build-fixes.ts': ['mods/ts3fixes/src/**/*.cs'],
   'tools/check-docs-code.ts': ['docs/**/*.md'],
-  'tools/check-log-paths.ts': ['tools/**/*.{ts,cjs,mjs,js,json}', 'docs/**/*.md'],
+  'tools/check-log-paths.ts': ['native/ts3native/**/*.{cpp,h}'],
   'tools/harness/meteor-target-core.ts': ['**', '.claude/**'], // git grep over the whole repo
   'tools/local-re/prep.ts': ['docs/*.md'],
   'tools/selftest/cloudedcache/native-mutate.ts': ['native/ts3native/**'],
