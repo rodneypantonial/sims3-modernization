@@ -33,25 +33,27 @@ Total about 107 min (estimate), above the 40 min target.
 - Check results: repro-wiring self-check ok, repro-order 0 unknown hits, fixes-require PASS. test-audit and dry run
   print 3 pending-ledger rows that are not from this branch.
 
-## Continuation 2026-12-31 (stopped on the context cap)
+## Steps 3 to 7 done (2026-12-31)
 
-Done: proof-lines 3319d80fcf merged; step 2 hard lines in the queue: SV destroygate job `rules` vacant, keepobj,
-destroy-gate deferred; Egypt rules tombs, treasure, adventure keys marked keys>0; IP special rules divesites, beaches.
+One commit each. Commit 3f7e753979 has a wrong subject ("hard rule-hit lines, handoff for the rest"): its rule-hit
+requirements landed in bed838e4b2. History not rewritten.
 
-**Queue must not run yet:** pinned ts3fixes (clfinal1231d, commit b8db855108) lacks the merged `rules` and
-`destroy-gate` lines, so those jobs would FAIL.
+Jobs now (about 91 min, estimate): j4-smoke 8, j4-sv-gates 18, j4-ip-water 20, j4-tombs-egypt 18,
+j4-timestatue-ol 15, j4-horsejump-ap 12. The table above and its Open list on counts are old.
 
-Next, in order:
-1. Build ts3fixes from this head, register `ts3fixes.package.proof-j4-1231`, repin `fixesPackage` in every job.
-2. Steps 3-6: `node probe-out/proof-j4-1231-edit.cjs 3` (then 4, 5, 6), one commit each. Script is untracked, in
-   this worktree only. **Fix first:** it rewrites `tools/harness/repros.json` with JSON.stringify, which is not the
-   file's layout (large diff); change `out()` to splice only the edited repro blocks.
-   3: smoke status check gets `until` (90 s, hollow). 4: horse `keep jumps` and `n={{jumps}}`; Sarcophagus count
-   game 1 vs after reload; time statue verify steps 25/30 hard. 5: held horse count must differ from game 1;
-   dive/beach lines require `when=pagein`. 6: IP special job folds into hbsail; SV spawngate + destroygate become
-   one repro `clouded-j4-sv-gates` (only id/run/logRequire/regexCases differ today). About 91 min.
-3. Step 7: `test-audit.ts --at write` violations, repro-wiring `--self-check`, repro-order-check, fixes-require,
-   queue.ts self-check, dry run (background, `timeout 600`). None run after the merge.
+- Counts compared by the test: horse jumps, sarcophagi (game 1 vs after reload), time statues (game 1 vs page-in
+  and reload; counts the statue objects, not the sculptures).
+- A lot must be out before page-in: horse (held count differs from game 1), houseboat ports clouded>0, statue
+  pagein lots>0, dive and beach lines with when=pagein. Tombs, spawngate, destroygate: no new assert.
+- The page-in and count asserts are also in the existing repros (hbsail, egypt, timestatue), so other queues that
+  use them get them. Same for dialog_expect 900 s and sameMaxS = maxS (same limit as before; it only satisfies
+  test-audit's wait-progress rule, it is not a real stall guard).
+- Checks: queue.ts self-check ok, fixes-require PASS, repro-order 0 unknown, test-audit no V lines (P pending-ledger
+  and order rows left), dry run rc=0 with preflight FAIL on 4 lines the pinned clfinal1231d build does not have
+  (keepobj, destroy-gate, divesites, beaches). selftest-all not run (no gate asked).
+
+Next, exactly: build ts3fixes from this head, register `ts3fixes.package.proof-j4-1231`, repin `fixesPackage` in every
+job (all pins are replaced by the final build set), dry run again, then selftest-all and gate-check.
 
 Open, not hard requirements: vehicles, rolesets, gangways, namedwarp, festivals, futurereplays, ownables (which lot
 holds such an object is world data, not readable from code); shell (penthouse, no Bridgeport job); vacation
