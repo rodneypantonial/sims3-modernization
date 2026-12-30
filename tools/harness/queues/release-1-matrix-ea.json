@@ -56,7 +56,7 @@
   },
   {
    "id": "release-matrix-bp-trip-ea",
-   "note": "[est 25 min] control and identical, then the full trip: travel save, save away, travel home, save at home. Shipped CarrySaveArmed=0: no lot stays out during a save, so this proves the page-in path (carried=0, page-in proof per save (save-matrix.ts lots-in-at-save), recloud in census=equal). Only the first save has a clouded lot out; save-matrix does not re-cloud before the identical or trip saves.",
+   "note": "[est 25 min] control and identical, then the full trip: travel save, save away, travel home, save at home. Shipped CarrySaveArmed=0: no lot stays out during a save, so this proves the page-in path (carried=0, page-in proof per save (save-matrix.ts lots-in-at-save), recloud in census=equal). A lot is re-clouded before the first, identical on, travel-start, away and home saves (5 saves); each must log its own save page-in.",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
