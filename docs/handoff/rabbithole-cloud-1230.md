@@ -8,6 +8,13 @@ Branch `test/rabbithole-cloud-1230` from bb1c255654, worktree C:/ts3wt/rabbithol
 - Third fault, docs/1003 §8 [verified in the source]: `RcStale` always refused a rabbit-hole lot in the in-play trigger. Fixed in `CloudedRecloud.cs`, not compiled.
 - Pins in use now: `clouding-final-prep2-1230-ea169` (native 0.36.379-rcm1230, commit 0d349b5f79). mods and native do not differ between that commit and bb1c255654, so its asi and agent can stay; ts3fixes must be rebuilt with the fix.
 
+## Sixth agent (2026-12-30): kept objects at page-in and save, stopped at the context limit
+docs/1003 sec. 12. Two destroy lists now spare kept objects. `rhcloud` (50 rules, 28 shape, 42/42 mutants), `saveguard` and `recloudtrigger` green, ts3fixes compiles. Nothing registered, no game run.
+Open, in this order:
+1. A page row whose -7 never clears (script sees more than native, or a placeholder in use) stays out at the save: `SgLastTry` (CloudedSaveGuard.cs:949) takes deferred lots only. Decide whether page rows get the last try too; read `SgRefuse`, `CslSaveRefuse` and what is written for such a lot first.
+2. Proof in the game: after a save with the lot out, compare each kept id once in memory and once in the reloaded save.
+3. Then build ts3fixes, agent and native as one set and make the queue ("Next" below).
+
 ## Fifth agent (2026-12-30): two keep sets done, stopped at the context limit
 docs/1003 sec. 11. Ordinary rabbit hole lots never had two keep sets; the houseboat port did, and it goes out now (managed only, native unchanged). `rhcloud`, `hbsail`, `saveguard`, `recloudtrigger`, `keepkinds` green, rhcloud mutants all killed, ts3fixes compiles.
 Open, not started, in this order:

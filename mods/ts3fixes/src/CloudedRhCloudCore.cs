@@ -52,6 +52,12 @@ namespace Ts3Fixes
             return vector.RemoveAll(delegate (ulong v) { return keep.ContainsKey(v); });
         }
 
+        // a list of objects something is about to destroy (placeholders, twins), without the kept live ones; returns how many left it
+        public static int Spare<T>(List<T> list, Converter<T, ulong> idOf, Predicate<ulong> kept)
+        {
+            return list.RemoveAll(delegate (T o) { return kept(idOf(o)); });
+        }
+
         // objects made on a kept one after the keep set was read (an effect the live rabbit hole starts while the lot freezes): they join
         // it, else the drop destroys them on the live hole. parentOf: 0 = none. A child is counted like its parent (keep's value).
         public static int Grow(List<ulong> vector, Dictionary<ulong, bool> keep, Converter<ulong, ulong> parentOf)

@@ -96,6 +96,10 @@ static class RhCloudTest
         Ok(C.KeepPlan(new int[] { -1 }, new bool[] { true }, new bool[1]) == null, "keep plan: whole lot kept = no partial page-out");
         Ok(C.KeepPlan(new int[] { -1, -1 }, new bool[] { false, false }, new bool[2]) == null, "keep plan: no rabbit hole");
 
+        // docs/1003 sec. 12: placeholders 5 and 6 go, the kept 7 is never on the destroy list
+        List<ulong> ens = new List<ulong> { 5, 7, 6 };
+        Ok(R.Spare(ens, o => o, o => o == 7) == 1 && ens.Count == 2 && ens[0] == 5 && ens[1] == 6, "destroy list: a kept live object leaves it, placeholders stay on it");
+
         Console.WriteLine("rhcloud rules: " + sPass + " pass, " + sFail + " fail");
         return sFail == 0 ? 0 : 1;
     }
