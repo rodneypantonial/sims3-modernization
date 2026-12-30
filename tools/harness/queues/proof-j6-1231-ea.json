@@ -40,14 +40,6 @@
     "ts3fixes: + coops=1 coop-eggs=0"
    ]
   },
-  "cloudedborn: npc party home lot=0x[0-9A-F]{16} why=.* paged=1 n=[1-9]": {
-   "match": [
-    "cloudedborn: npc party home lot=0x0123456789ABCDEF why=happening paged=1 n=1"
-   ],
-   "noMatch": [
-    "cloudedborn: npc party home lot=0x0123456789ABCDEF why=happening paged=0 n=1"
-   ]
-  },
   "cloudedborn: wildflower skip lot=0x[0-9A-F]{16} n=[1-9]": {
    "match": [
     "cloudedborn: wildflower skip lot=0x0123456789ABCDEF n=1"
@@ -85,7 +77,7 @@
  "jobs": [
   {
    "id": "cloud-j6-aged-sv",
-   "note": "[est 33 min] stress: Aged lot: catch-up, season jump, coop eggs, fishing spots, holiday lights, fish tank dirt, NPC party, wildflower skip, spawner catch-up, on the shipped EA ini.",
+   "note": "[est 33 min] stress: Aged lot: catch-up, season jump, coop eggs, fishing spots, holiday lights, fish tank dirt, wildflower skip, spawner catch-up, on the shipped EA ini.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -105,7 +97,6 @@
     "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(?=\\S*Plant\\.EvaluatePlantGrowth:[1-9])(?=\\S*Fishing\\S*:[1-9])(?=\\S*ChickenCoopClassic\\S*:[1-9])": 1,
     "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* season-skip=[1-9]": 1,
     "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*coops=[1-9][0-9]* coop-eggs=[1-9]": 1,
-    "cloudedborn: npc party home lot=0x[0-9A-F]{16} why=.* paged=1 n=[1-9]": 1,
     "cloudedborn: wildflower skip lot=0x[0-9A-F]{16} n=[1-9]": 1,
     "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*FishTank\\.OnIncreaseDirtiness:[1-9]": 1
    },

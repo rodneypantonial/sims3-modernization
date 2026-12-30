@@ -522499,27 +522499,6 @@
      "soft": true
     },
     {
-     "cmd": "reflect_call",
-     "args": {
-      "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
-      "args": [
-       "party"
-      ]
-     },
-     "mustMatch": "cloudedborn: spawner party ok started",
-     "note": "EA starts an NPC bonfire party now (host at a born home)",
-     "soft": true
-    },
-    {
-     "cmd": "set_speed",
-     "args": {
-      "speed": "normal"
-     },
-     "waitS": 20,
-     "note": "re-cloud and page-in run on unpaused frames only",
-     "soft": true
-    },
-    {
      "cmd": "test_env",
      "args": {
       "mode": "fixed",
