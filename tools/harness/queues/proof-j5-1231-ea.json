@@ -43,7 +43,9 @@
     "recloud: guard act=tombstone entry=E5 by=\\S+ phase=D lot=0x[0-9A-F]{16}": 1,
     "recloud: guard tombstone lot=0x[0-9A-F]{16} ids=[1-9][0-9]* destroyed=[1-9]": 1,
     "recloud: frozen cancel lot=0x[0-9A-F]{16} step=pre-write ms=[0-9.]+ max-slice-ms=[0-9.]+ why=guard-E2": 1,
-    "recloud: frozen cancel lot=0x[0-9A-F]{16} step=pre-write ms=[0-9.]+ max-slice-ms=[0-9.]+ why=guard-E5": 1
+    "recloud: frozen cancel lot=0x[0-9A-F]{16} step=pre-write ms=[0-9.]+ max-slice-ms=[0-9.]+ why=guard-E5": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedModGuardLog(, |$)": 1,
+    "recloud: frozen dirty-why lot=0x[0-9A-F]{16} why=(mark|both) ": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -355,6 +357,22 @@
    ],
    "noMatch": [
     "ts3fixes: recloud: frozen done lot=0x6C11001A7E037850 step=end ms=12.5 max-slice-ms=4.0"
+   ]
+  },
+  "^ts3fixes: settings on: (.*, )?kCloudedModGuardLog(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kCloudedBorn, kCloudedModGuardLog"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedModGuardLogX"
+   ]
+  },
+  "recloud: frozen dirty-why lot=0x[0-9A-F]{16} why=(mark|both) ": {
+   "match": [
+    "ts3fixes: recloud: frozen dirty-why lot=0x6C11001A7E037850 why=mark mark=arrive base=1"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud: frozen dirty-why lot=0x6C11001A7E037850 threw NullReferenceException"
    ]
   }
  }

@@ -290330,6 +290330,57 @@
           "maxS": 300,
           "sameMaxS": 150
         }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-dirty:*"
+          ]
+        },
+        "mustMatch": "^recloud: dirty marked all born lots dirty=[1-9][0-9]*$",
+        "note": "every born lot counts as household-touched (test op)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:*"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:\\*$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: (recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ |REFUSED|FAIL)"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: ",
+            "maxS": 150
+          },
+          "everyS": 2,
+          "maxS": 180,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 150
+          }
+        },
+        "note": "arm 5: a household-marked lot is re-clouded, so the freeze ends dirty (dirty-why line)"
       }
     ],
     "regexCases": {
@@ -290363,6 +290414,14 @@
         ],
         "noMatch": [
           "ts3fixes: recloud: guard-test REFUSED no plain object lot=0x6C11001A7E037850"
+        ]
+      },
+      "^recloud: dirty marked all born lots dirty=[1-9][0-9]*$": {
+        "match": [
+          "recloud: dirty marked all born lots dirty=3"
+        ],
+        "noMatch": [
+          "recloud: dirty marked all born lots dirty=0"
         ]
       }
     }
