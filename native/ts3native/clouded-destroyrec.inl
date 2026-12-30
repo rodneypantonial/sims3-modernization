@@ -1,4 +1,4 @@
-// docs/384 §4.1 r2k [Clouded] DestroyRecord (default 0; needs Born=1): a ring of script-object destroy requests, so the sliced
+// docs/384 §4.1 r2k [Clouded] DestroyRecord (default 1; needs Born=1): a ring of script-object destroy requests, so the sliced
 // re-cloud drop's absorb (ts3fixes RcSliceAbsorb) reads "what died since my last step, mine or the game's" instead of asking
 // the engine once per live outside object (~12.6k on SV, ~16 ms a step). Included by clouded.cpp (Steam 1.67 part).
 //
