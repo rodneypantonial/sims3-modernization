@@ -3,7 +3,9 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Core;
 using Sims3.Gameplay.EventSystem;
 using Sims3.SimIFace;
 
@@ -144,11 +146,85 @@ namespace Ts3Fixes
             list.Clear();
         }
 
+        // Test only (repro clouded-errortrap-sv): armed by the harness through CloudedBornCheck, one shot, in memory only. ErrorTrap's
+        // silent delete list then gets one plain loaded object, so the veto above has something to keep (or, broken, to lose).
+        static bool sEtcTestArm, sEtcTestScan;
+        static ulong sEtcTestId, sEtcTestLot;
+        static int sEtcTestLots = -1;
+        static string sEtcTestVeto = "none";
+
+        static void EtcTestAdd(List<GameObject> list)
+        {
+            sEtcTestArm = false;
+            sEtcTestScan = true;
+            try
+            {
+                // counted here, not asked of EtcVeto: a veto that misses lots that are out must lose the object and FAIL
+                sEtcTestLots = Math.Max(CbCount(), 0) + sRcLots.Count;
+                if (sEtcTestLots == 0) { DiagLine("errortrapcloud: test armed, no lot out"); return; }
+                GameObject g = EtcTestPick();
+                if (g == null) { DiagLine("errortrapcloud: test armed, no plain object"); return; }
+                sEtcTestId = g.ObjectId.Value; sEtcTestLot = g.LotCurrent.LotId;
+                sEtcTestVeto = EtcVeto() ?? "none";
+                list.Add(g);
+                DiagLine("errortrapcloud: test fired id=0x" + sEtcTestId.ToString("X") + " type=" + g.GetType().FullName + " lot=0x" + sEtcTestLot.ToString("X16") + " veto=" + sEtcTestVeto);
+            }
+            catch (Exception x) { DiagLine("errortrapcloud: test threw " + x.GetType().Name); }
+        }
+
+        // furniture or decor on a community lot, else an NPC home, else the world lot; never a household's or an unknown owner's
+        static GameObject EtcTestPick()
+        {
+            bool known;
+            Household ah = CbScopeHousehold(out known);
+            if (!known || ah == null) return null;
+            GameObject best = null; int rank = 3;
+            foreach (GameObject g in Sims3.Gameplay.Queries.GetObjects<GameObject>())
+            {
+                try
+                {
+                    if (g == null || g is Sim || g.HasBeenDestroyed || g.Parent != null || g.InUse) continue;
+                    if (g.ItemComp != null && g.ItemComp.InventoryParent != null) continue;
+                    string t = g.GetType().FullName;
+                    if (t.IndexOf(".Seating.") < 0 && t.IndexOf(".Tables.") < 0 && t.IndexOf(".Lighting.") < 0 && t.IndexOf(".Decorations.") < 0) continue;
+                    Lot lot = g.LotCurrent, owner = g.GetOwnerLot();   // a throw = unknown scope: skipped
+                    if (lot == null || lot == LotManager.ActiveLot || lot.Household == ah) continue;
+                    if (owner != null && owner.Household != null && (owner != lot || owner.Household == ah)) continue;
+                    int r = lot.IsWorldLot ? 2 : lot.Household == null ? 0 : 1;
+                    if (r < rank && !CbInUse(g, true)) { best = g; rank = r; }
+                }
+                catch (Exception) { }
+            }
+            return best;
+        }
+
+        static string EtcTestOp(string op)
+        {
+            if (op == "etctest-arm")
+            {
+                sEtcTestScan = false; sEtcTestId = 0; sEtcTestLot = 0; sEtcTestLots = -1; sEtcTestVeto = "none";
+                sEtcTestArm = true;
+            }
+            bool et = false;
+            foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies()) if (a.GetName().Name == "NRaasErrorTrap") { et = true; break; }
+            GameObject g = null;
+            if (sEtcTestId != 0)
+            {
+                if (CslDeferred(sEtcTestLot)) { CbPageIn(sEtcTestLot, "harness etctest"); return "etctest: pending"; }
+                g = RcObj(sEtcTestId);
+            }
+            return "etctest: armed=" + (sEtcTestArm ? 1 : 0) + " et=" + (et ? 1 : 0) + " guard=" + (sEtcOff == null ? "on" : "off") + " scan=" + (sEtcTestScan ? 1 : 0)
+                + " lots=" + sEtcTestLots + " fired=" + (sEtcTestId != 0 ? 1 : 0) + " veto=" + sEtcTestVeto + " alive=" + (g != null ? 1 : 0)
+                + " samelot=" + (g != null && g.LotCurrent != null && g.LotCurrent.LotId == sEtcTestLot ? 1 : 0)
+                + " id=0x" + sEtcTestId.ToString("X") + " lot=0x" + sEtcTestLot.ToString("X16");
+        }
+
         public class EtcDeleteHook
         {
             public static void ProcessHook(List<GameObject> list, bool log)
             {
                 if (sEtcWindow.GetValue(null) != null) sEtcScanDone = true;   // null = the world was quit during the scan
+                if (!log && sEtcTestArm) EtcTestAdd(list);
                 string why = EtcVeto();
                 if (why == null) ProcessOrig(list, log);
                 else EtcKeepAll(list, why);

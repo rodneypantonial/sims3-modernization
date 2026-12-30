@@ -3163,6 +3163,7 @@ namespace Ts3Fixes
             if (op == "farcbcensus") return FcbCensus();   // docs/1041 §16 census, read only, switch farcost (FarCbCensus.cs)   // far smoke: far share of the town and the reasons, read only (also with born off)
             if (op == "farcbtake") return FcbTakeState();   // docs/1041 §3-§4 take build: counters + armed Sims (FarChildBeeper.cs), read only
             if (op != null && op.StartsWith("farcbtake-arm:")) return FcbTakeArm(op.Substring(14));   // test only: far-take one NPC home with a child / a paged doctor or cop
+            if (op != null && op.StartsWith("etctest-")) return EtcTestOp(op);   // test only (ErrorTrapCloud.cs), also at the main menu
             int n = CbCount();
             if (n < 0) return "cloudedborn: REFUSED native born not live";
             // re-cloud on demand (docs/370 §75, CloudedRecloud.cs): recloud[:<hex id>], recloud-in[:<hex id>], recloud-spawn, recloud-status
