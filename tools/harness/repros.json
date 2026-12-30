@@ -517983,7 +517983,6 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatchRetryS": 60,
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
@@ -518064,7 +518063,6 @@
             "status"
           ]
         },
-        "mustMatchRetryS": 60,
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
         "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
       },
@@ -518700,7 +518698,6 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatchRetryS": 60,
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
@@ -518781,7 +518778,6 @@
             "status"
           ]
         },
-        "mustMatchRetryS": 60,
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
         "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
       },
