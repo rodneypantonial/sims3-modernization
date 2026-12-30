@@ -517748,6 +517748,1361 @@
   },
   {"id": "pair-mismatch-save-twice", "bug": "A ts3fixes package of one pair with a ts3native.asi of an older pair must leave the mod off and still save (NativeGate, clouding-final-prep-1230)", "fix": "ts3fixes NativeGate", "save": "Baseline-BP", "steps": [{"cmd": "patches", "args": {}, "mustMatch": "ts3native does not match package ts3n-pair=2, MOD OFF"}, {"cmd": "patches", "args": {}, "mustMatch": "native gate: notice shown"}, {"cmd": "save_game", "args": {"task": true, "name": "Matrix-PairMismatch1230-twice-1"}, "waitS": 30}, {"cmd": "save_game", "args": {"task": true, "name": "Matrix-PairMismatch1230-twice-1"}, "waitS": 30}], "watch": {"kind": "stuck", "sims": [], "minutes": 1}, "expect": "patches reports MOD OFF and the notice shown; both saves under one new name pass the save check (fresh, changed files)", "switches": []},
   {
+    "id": "slcancel-leftover-mid-sv",
+    "bug": "quit to the main menu during a sliced page-in left the objects it had made in EA's id table: the next load of the same world in the same process collided on them (87 identity collisions, docs/384 §17)",
+    "fix": "46436f05a0: the cancelled page-in destroys the objects it made (ClSlReap)",
+    "save": "menu",
+    "note": "Sunset Valley, Papyrus Memorial Library 0x6C11001CC6D05A30. Game 1 records the lot's object ids, game 2 is quit in the middle of the creates of its page-in, game 3 pages the lot in and compares by id. Then save under a new name, reload and compare again. NOT RUN.",
+    "expect": "cancelled line destroyed = made, owned-elsewhere=0, faults=0; page-in after it identity collisions=0; ids PASS. HOLLOW: no page-in in flight, made=0, no snapshot, lot never in.",
+    "regexCases": {
+      "^recloud-auto: counts snap objects=[1-9]": {
+        "match": [
+          "recloud-auto: counts snap objects=227 sims=90 residents=0"
+        ],
+        "noMatch": [
+          "recloud-auto: counts snap objects=0 sims=90 residents=0",
+          "recloud-auto: REFUSED counts, lot not loaded 0x6C11001CC6D05A30"
+        ]
+      },
+      "^recloud-auto: ids lot=0x6C11001CC6D05A30 (PASS|FAIL) matched=": {
+        "match": [
+          "recloud-auto: ids lot=0x6C11001CC6D05A30 PASS matched=220/220 lost=0 new=0 loose=3",
+          "recloud-auto: ids lot=0x6C11001CC6D05A30 FAIL matched=0/220 lost=220 new=220 loose=3"
+        ],
+        "noMatch": [
+          "recloud-auto: ids lot=0x6C11001CC6D05A30 HOLLOW lot not loaded"
+        ]
+      },
+      "^recloud-auto: ids lot=0x6C11001CC6D05A30 PASS matched=[1-9]": {
+        "match": [
+          "recloud-auto: ids lot=0x6C11001CC6D05A30 PASS matched=220/220 lost=0 new=0 loose=3"
+        ],
+        "noMatch": [
+          "recloud-auto: ids lot=0x6C11001CC6D05A30 FAIL matched=0/220 lost=220 new=220 loose=3",
+          "recloud-auto: ids lot=0x6C11001CC6D05A30 HOLLOW lot not loaded",
+          "recloud-auto: ids lot=0x6C11001CC6D05A30 PASS matched=0/0 lost=0 new=0 loose=3"
+        ]
+      },
+      "^sliced-pagein: quitwant lot=0x6C11001CC6D05A30 objects=[1-9]": {
+        "match": [
+          "sliced-pagein: quitwant lot=0x6C11001CC6D05A30 objects=227"
+        ],
+        "noMatch": [
+          "sliced-pagein: quitwant HOLLOW lot=0x6C11001CC6D05A30 not out",
+          "sliced-pagein: quitwant lot=0x6C11001CC6D05A31 objects=227"
+        ]
+      },
+      "quitstate lot=0x6C11001CC6D05A30 ticks=([3-9]\\d|\\d{3,}) hold=1$": {
+        "match": [
+          "sliced-pagein: quitstate lot=0x6C11001CC6D05A30 ticks=30 hold=1",
+          "sliced-pagein: quitstate lot=0x6C11001CC6D05A30 ticks=104 hold=1"
+        ],
+        "noMatch": [
+          "sliced-pagein: quitstate lot=0x6C11001CC6D05A30 ticks=29 hold=1",
+          "sliced-pagein: quitstate lot=0x6C11001CC6D05A30 ticks=30 hold=0"
+        ]
+      },
+      "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=.*": {
+        "match": [
+          "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 made=71 destroyed=71 zero-record-skips=0 owned-elsewhere=0 faults=0 when=mid-create (fiber dropped: no post, no creates; freed 1)",
+          "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 made=71 destroyed=0 zero-record-skips=0 owned-elsewhere=0 faults=0 when=mid-create (fiber dropped: no post, no creates; freed 1)",
+          "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 (fiber dropped: no post, no creates; freed 1)"
+        ],
+        "noMatch": [
+          "sliced-pagein: cancelled lot=0x6C11001CC6D05A31 why=quit slices=30 made=71 destroyed=71 zero-record-skips=0 owned-elsewhere=0 faults=0 when=mid-create (fiber dropped: no post, no creates; freed 1)",
+          "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=gone slices=30 made=71 destroyed=71 zero-record-skips=0 owned-elsewhere=0 faults=0 when=mid-create (fiber dropped: no post, no creates; freed 1)"
+        ]
+      },
+      "why=quit slices=[1-9]\\d* (?!made=0 |.*when=before-create)": {
+        "match": [
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 made=71 destroyed=71 zero-record-skips=0 owned-elsewhere=0 faults=0 when=mid-create (fiber dropped: no post, no creates; freed 1)",
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 made=71 destroyed=0 zero-record-skips=0 owned-elsewhere=0 faults=0 when=mid-create (fiber dropped: no post, no creates; freed 1)",
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 (fiber dropped: no post, no creates; freed 1)"
+        ],
+        "noMatch": [
+          "log_match: none",
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 made=0 destroyed=0 zero-record-skips=0 owned-elsewhere=0 faults=0 when=before-create (fiber dropped: no post, no creates; freed 1)"
+        ]
+      },
+      "made=([1-9]\\d*) destroyed=\\1 zero-record-skips=\\d+ owned-elsewhere=0 faults=0 when=mid-create ": {
+        "match": [
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 made=71 destroyed=71 zero-record-skips=0 owned-elsewhere=0 faults=0 when=mid-create (fiber dropped: no post, no creates; freed 1)"
+        ],
+        "noMatch": [
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 made=71 destroyed=0 zero-record-skips=0 owned-elsewhere=0 faults=0 when=mid-create (fiber dropped: no post, no creates; freed 1)",
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 (fiber dropped: no post, no creates; freed 1)",
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 made=71 destroyed=71 zero-record-skips=0 owned-elsewhere=1 faults=0 when=mid-create (fiber dropped: no post, no creates; freed 1)",
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 made=71 destroyed=71 zero-record-skips=0 owned-elsewhere=0 faults=2 when=mid-create (fiber dropped: no post, no creates; freed 1)"
+        ]
+      },
+      "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 [^]*identity collisions=\\d+ fails=\\d+ .*page-in lot=0x6C11001CC6D05A30": {
+        "match": [
+          "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 made=71 destroyed=71 zero-record-skips=0 owned-elsewhere=0 faults=0 when=mid-create (fiber dropped: no post, no creates; freed 1)\nclouded: identity collisions=0 fails=0 already-there=0 (page-in lot=0x6C11001CC6D05A30; expected 0) session=0",
+          "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 made=71 destroyed=71 zero-record-skips=0 owned-elsewhere=0 faults=0 when=mid-create (fiber dropped: no post, no creates; freed 1)\nclouded: identity collisions=87 fails=0 already-there=0 (page-in lot=0x6C11001CC6D05A30; expected 0) session=87"
+        ],
+        "noMatch": [
+          "clouded: identity collisions=0 fails=0 already-there=0 (page-in lot=0x6C11001CC6D05A30; expected 0) session=0\nsliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 made=71 destroyed=71 zero-record-skips=0 owned-elsewhere=0 faults=0 when=mid-create (fiber dropped: no post, no creates; freed 1)",
+          "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 made=71 destroyed=71 zero-record-skips=0 owned-elsewhere=0 faults=0 when=mid-create (fiber dropped: no post, no creates; freed 1)\nclouded: identity collisions=0 fails=0 already-there=0 (page-in lot=0x6C11001CC6D05A31; expected 0) session=0"
+        ]
+      },
+      "^log_match: .*identity collisions=": {
+        "match": [
+          "log_match: clouded: identity collisions=0 fails=0 already-there=0 (page-in lot=0x6C11001CC6D05A30; expected 0) session=0",
+          "log_match: clouded: identity collisions=87 fails=0 already-there=0 (page-in lot=0x6C11001CC6D05A30; expected 0) session=87"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "identity collisions=0 fails=0 ": {
+        "match": [
+          "log_match: clouded: identity collisions=0 fails=0 already-there=0 (page-in lot=0x6C11001CC6D05A30; expected 0) session=0"
+        ],
+        "noMatch": [
+          "log_match: clouded: identity collisions=87 fails=0 already-there=0 (page-in lot=0x6C11001CC6D05A30; expected 0) session=87",
+          "log_match: clouded: identity collisions=0 fails=1 already-there=0 (page-in lot=0x6C11001CC6D05A30; expected 0) session=0"
+        ]
+      },
+      "cloudedborn: hold left [1-9]": {
+        "match": [
+          "cloudedborn: hold left 41"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "soft": true,
+        "note": "game 1 snapshot: no other page-in needed; a lot left out by an older mark comes in by the next step"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "want:0x6C11001CC6D05A30"
+          ]
+        },
+        "soft": true,
+        "waitS": 2,
+        "note": "REFUSED not clouded = already in (the expected answer in game 1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:counts-snap:0x6C11001CC6D05A30"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-auto:counts-snap:0x6C11001CC6D05A30"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud-auto: counts snap objects=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "Papyrus Memorial Library never came in in game 1: no id snapshot"
+        },
+        "note": "ids of every object of the lot, kept in a ts3fixes static over the quit and the next loads"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "switch read-back: sliced-pagein on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CC6D05A30"
+          ]
+        },
+        "soft": true,
+        "waitS": 8,
+        "note": "refused = already out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "quitwant:30@0x6C11001CC6D05A30"
+          ]
+        },
+        "mustMatch": "^sliced-pagein: quitwant lot=0x6C11001CC6D05A30 objects=[1-9]",
+        "preNeed": "targetLotClouded",
+        "note": "request the library; held after 30 slices, in the middle of the creates (harness hold)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "quitstate"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+            "args": [
+              "quitstate"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "quitstate lot=0x6C11001CC6D05A30 ticks=([3-9]\\d|\\d{3,}) hold=1$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "hollow": "the page-in never reached 30 slices"
+        },
+        "note": "mid flight: 30 slices done, fiber parked"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu with the work in flight"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=.*"
+        },
+        "mustMatch": "why=quit slices=[1-9]\\d* (?!made=0 |.*when=before-create)",
+        "preNeed": "quitMidSlice",
+        "note": "the quit met a sliced page-in that had made objects; a build without the fix passes this and fails the count two lines on"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=.*"
+        },
+        "mustMatch": "made=([1-9]\\d*) destroyed=\\1 zero-record-skips=\\d+ owned-elsewhere=0 faults=0 when=mid-create ",
+        "note": "THE FIX: every object the abandoned page-in made is destroyed, none owned by another lot, no fault"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "game 3, same process, same world"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CC6D05A30"
+          ]
+        },
+        "soft": true,
+        "waitS": 8,
+        "note": "refused = already out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "want:0x6C11001CC6D05A30"
+          ]
+        },
+        "soft": true,
+        "waitS": 2,
+        "note": "page the lot in again: the step that collided on every object without the fix"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 [^]*identity collisions=\\d+ fails=\\d+ .*page-in lot=0x6C11001CC6D05A30"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 [^]*identity collisions=\\d+ fails=\\d+ .*page-in lot=0x6C11001CC6D05A30"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: .*identity collisions="
+            }
+          ],
+          "everyS": 3,
+          "maxS": 180,
+          "hollow": "no page-in of the lot after the quit"
+        },
+        "mustMatch": "identity collisions=0 fails=0 ",
+        "note": "per page-in count of the first line after the cancel line or a later one; session= is never judged"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:ids-diff:0x6C11001CC6D05A30"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-auto:ids-diff:0x6C11001CC6D05A30"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud-auto: ids lot=0x6C11001CC6D05A30 (PASS|FAIL) matched="
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "the lot never came in or the game 1 snapshot is missing (last answer has the reason): nothing compared"
+        },
+        "note": "after the quit: wait until the lot is in and the compare has something to judge"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:ids-diff:0x6C11001CC6D05A30"
+          ]
+        },
+        "mustMatch": "^recloud-auto: ids lot=0x6C11001CC6D05A30 PASS matched=[1-9]",
+        "note": "after the quit: every fixed object has its game 1 id, none lost, none new; each difference is a log line"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "task": true,
+          "name": "Repro-slcancel-leftover-1230"
+        },
+        "waitS": 15,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "Save As to a new scratch file; a rerun needs a new name (it would write over this one)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-slcancel-leftover-1230.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-slcancel-leftover-1230.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "the save made after the quit loads"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "want:0x6C11001CC6D05A30"
+          ]
+        },
+        "soft": true,
+        "waitS": 2,
+        "note": "REFUSED not clouded = loaded with the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:ids-diff:0x6C11001CC6D05A30"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-auto:ids-diff:0x6C11001CC6D05A30"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud-auto: ids lot=0x6C11001CC6D05A30 (PASS|FAIL) matched="
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "the lot never came in or the game 1 snapshot is missing (last answer has the reason): nothing compared"
+        },
+        "note": "after save and reload: wait until the lot is in and the compare has something to judge"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:ids-diff:0x6C11001CC6D05A30"
+          ]
+        },
+        "mustMatch": "^recloud-auto: ids lot=0x6C11001CC6D05A30 PASS matched=[1-9]",
+        "note": "after save and reload: every fixed object has its game 1 id, none lost, none new; each difference is a log line"
+      }
+    ]
+  },
+  {
+    "id": "slcancel-leftover-drain-sv",
+    "bug": "quit to the main menu during a sliced page-in left the objects it had made in EA's id table: the next load of the same world in the same process collided on them (87 identity collisions, docs/384 §17)",
+    "fix": "46436f05a0: the cancelled page-in destroys the objects it made (ClSlReap)",
+    "save": "menu",
+    "note": "Sunset Valley, Papyrus Memorial Library 0x6C11001CC6D05A30. Game 1 records the lot's object ids, game 2 is quit right after the script drain of its page-in, game 3 pages the lot in and compares by id. Control in game 2: a full page-in after a clean quit must keep the ids. NOT RUN.",
+    "expect": "cancelled line destroyed = made, owned-elsewhere=0, faults=0; page-in after it identity collisions=0; ids PASS. HOLLOW: no page-in in flight, made=0, no snapshot, lot never in.",
+    "regexCases": {
+      "^recloud-auto: counts snap objects=[1-9]": {
+        "match": [
+          "recloud-auto: counts snap objects=227 sims=90 residents=0"
+        ],
+        "noMatch": [
+          "recloud-auto: counts snap objects=0 sims=90 residents=0",
+          "recloud-auto: REFUSED counts, lot not loaded 0x6C11001CC6D05A30"
+        ]
+      },
+      "^recloud-auto: ids lot=0x6C11001CC6D05A30 (PASS|FAIL) matched=": {
+        "match": [
+          "recloud-auto: ids lot=0x6C11001CC6D05A30 PASS matched=220/220 lost=0 new=0 loose=3",
+          "recloud-auto: ids lot=0x6C11001CC6D05A30 FAIL matched=0/220 lost=220 new=220 loose=3"
+        ],
+        "noMatch": [
+          "recloud-auto: ids lot=0x6C11001CC6D05A30 HOLLOW lot not loaded"
+        ]
+      },
+      "^recloud-auto: ids lot=0x6C11001CC6D05A30 PASS matched=[1-9]": {
+        "match": [
+          "recloud-auto: ids lot=0x6C11001CC6D05A30 PASS matched=220/220 lost=0 new=0 loose=3"
+        ],
+        "noMatch": [
+          "recloud-auto: ids lot=0x6C11001CC6D05A30 FAIL matched=0/220 lost=220 new=220 loose=3",
+          "recloud-auto: ids lot=0x6C11001CC6D05A30 HOLLOW lot not loaded",
+          "recloud-auto: ids lot=0x6C11001CC6D05A30 PASS matched=0/0 lost=0 new=0 loose=3"
+        ]
+      },
+      "^sliced-pagein: quitwant lot=0x6C11001CC6D05A30 objects=[1-9]": {
+        "match": [
+          "sliced-pagein: quitwant lot=0x6C11001CC6D05A30 objects=227"
+        ],
+        "noMatch": [
+          "sliced-pagein: quitwant HOLLOW lot=0x6C11001CC6D05A30 not out",
+          "sliced-pagein: quitwant lot=0x6C11001CC6D05A31 objects=227"
+        ]
+      },
+      "sliced-pagein: holding after drain lot=0x6C11001CC6D05A30 slices=\\d+": {
+        "match": [
+          "sliced-pagein: holding after drain lot=0x6C11001CC6D05A30 slices=120"
+        ],
+        "noMatch": [
+          "sliced-pagein: holding after drain lot=0x6C11001CC6D05A31 slices=120"
+        ]
+      },
+      "^log_match: sliced-pagein: holding after drain lot=0x6C11001CC6D05A30 slices=\\d+": {
+        "match": [
+          "log_match: sliced-pagein: holding after drain lot=0x6C11001CC6D05A30 slices=120"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "when=after-drain|slices=\\d+ \\(fiber dropped": {
+        "match": [
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=120 made=226 destroyed=226 zero-record-skips=0 owned-elsewhere=0 faults=0 when=after-drain (fiber dropped: no post, no creates; freed 1)",
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 (fiber dropped: no post, no creates; freed 1)"
+        ],
+        "noMatch": [
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 made=71 destroyed=71 zero-record-skips=0 owned-elsewhere=0 faults=0 when=mid-create (fiber dropped: no post, no creates; freed 1)"
+        ]
+      },
+      "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=.*": {
+        "match": [
+          "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=120 made=226 destroyed=226 zero-record-skips=0 owned-elsewhere=0 faults=0 when=after-drain (fiber dropped: no post, no creates; freed 1)",
+          "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 made=71 destroyed=0 zero-record-skips=0 owned-elsewhere=0 faults=0 when=mid-create (fiber dropped: no post, no creates; freed 1)",
+          "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 (fiber dropped: no post, no creates; freed 1)"
+        ],
+        "noMatch": [
+          "sliced-pagein: cancelled lot=0x6C11001CC6D05A31 why=quit slices=120 made=226 destroyed=226 zero-record-skips=0 owned-elsewhere=0 faults=0 when=after-drain (fiber dropped: no post, no creates; freed 1)",
+          "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=gone slices=120 made=226 destroyed=226 zero-record-skips=0 owned-elsewhere=0 faults=0 when=after-drain (fiber dropped: no post, no creates; freed 1)"
+        ]
+      },
+      "why=quit slices=[1-9]\\d* (?!made=0 |.*when=before-create)": {
+        "match": [
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=120 made=226 destroyed=226 zero-record-skips=0 owned-elsewhere=0 faults=0 when=after-drain (fiber dropped: no post, no creates; freed 1)",
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 made=71 destroyed=0 zero-record-skips=0 owned-elsewhere=0 faults=0 when=mid-create (fiber dropped: no post, no creates; freed 1)",
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 (fiber dropped: no post, no creates; freed 1)"
+        ],
+        "noMatch": [
+          "log_match: none",
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 made=0 destroyed=0 zero-record-skips=0 owned-elsewhere=0 faults=0 when=before-create (fiber dropped: no post, no creates; freed 1)"
+        ]
+      },
+      "made=([1-9]\\d*) destroyed=\\1 zero-record-skips=\\d+ owned-elsewhere=0 faults=0 when=after-drain ": {
+        "match": [
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=120 made=226 destroyed=226 zero-record-skips=0 owned-elsewhere=0 faults=0 when=after-drain (fiber dropped: no post, no creates; freed 1)"
+        ],
+        "noMatch": [
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 made=71 destroyed=0 zero-record-skips=0 owned-elsewhere=0 faults=0 when=after-drain (fiber dropped: no post, no creates; freed 1)",
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 (fiber dropped: no post, no creates; freed 1)",
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=120 made=226 destroyed=226 zero-record-skips=0 owned-elsewhere=1 faults=0 when=after-drain (fiber dropped: no post, no creates; freed 1)",
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=120 made=226 destroyed=226 zero-record-skips=0 owned-elsewhere=0 faults=2 when=after-drain (fiber dropped: no post, no creates; freed 1)"
+        ]
+      },
+      "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 [^]*identity collisions=\\d+ fails=\\d+ .*page-in lot=0x6C11001CC6D05A30": {
+        "match": [
+          "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=120 made=226 destroyed=226 zero-record-skips=0 owned-elsewhere=0 faults=0 when=after-drain (fiber dropped: no post, no creates; freed 1)\nclouded: identity collisions=0 fails=0 already-there=0 (page-in lot=0x6C11001CC6D05A30; expected 0) session=0",
+          "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=120 made=226 destroyed=226 zero-record-skips=0 owned-elsewhere=0 faults=0 when=after-drain (fiber dropped: no post, no creates; freed 1)\nclouded: identity collisions=87 fails=0 already-there=0 (page-in lot=0x6C11001CC6D05A30; expected 0) session=87"
+        ],
+        "noMatch": [
+          "clouded: identity collisions=0 fails=0 already-there=0 (page-in lot=0x6C11001CC6D05A30; expected 0) session=0\nsliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=120 made=226 destroyed=226 zero-record-skips=0 owned-elsewhere=0 faults=0 when=after-drain (fiber dropped: no post, no creates; freed 1)",
+          "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=120 made=226 destroyed=226 zero-record-skips=0 owned-elsewhere=0 faults=0 when=after-drain (fiber dropped: no post, no creates; freed 1)\nclouded: identity collisions=0 fails=0 already-there=0 (page-in lot=0x6C11001CC6D05A31; expected 0) session=0"
+        ]
+      },
+      "^log_match: .*identity collisions=": {
+        "match": [
+          "log_match: clouded: identity collisions=0 fails=0 already-there=0 (page-in lot=0x6C11001CC6D05A30; expected 0) session=0",
+          "log_match: clouded: identity collisions=87 fails=0 already-there=0 (page-in lot=0x6C11001CC6D05A30; expected 0) session=87"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "identity collisions=0 fails=0 ": {
+        "match": [
+          "log_match: clouded: identity collisions=0 fails=0 already-there=0 (page-in lot=0x6C11001CC6D05A30; expected 0) session=0"
+        ],
+        "noMatch": [
+          "log_match: clouded: identity collisions=87 fails=0 already-there=0 (page-in lot=0x6C11001CC6D05A30; expected 0) session=87",
+          "log_match: clouded: identity collisions=0 fails=1 already-there=0 (page-in lot=0x6C11001CC6D05A30; expected 0) session=0"
+        ]
+      },
+      "cloudedborn: hold left [1-9]": {
+        "match": [
+          "cloudedborn: hold left 41"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "soft": true,
+        "note": "game 1 snapshot: no other page-in needed; a lot left out by an older mark comes in by the next step"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "want:0x6C11001CC6D05A30"
+          ]
+        },
+        "soft": true,
+        "waitS": 2,
+        "note": "REFUSED not clouded = already in (the expected answer in game 1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:counts-snap:0x6C11001CC6D05A30"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-auto:counts-snap:0x6C11001CC6D05A30"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud-auto: counts snap objects=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "Papyrus Memorial Library never came in in game 1: no id snapshot"
+        },
+        "note": "ids of every object of the lot, kept in a ts3fixes static over the quit and the next loads"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "switch read-back: sliced-pagein on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CC6D05A30"
+          ]
+        },
+        "soft": true,
+        "waitS": 8,
+        "note": "control: refused = already out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "want:0x6C11001CC6D05A30"
+          ]
+        },
+        "soft": true,
+        "waitS": 2,
+        "note": "control: a full page-in after a clean quit"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:ids-diff:0x6C11001CC6D05A30"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-auto:ids-diff:0x6C11001CC6D05A30"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud-auto: ids lot=0x6C11001CC6D05A30 (PASS|FAIL) matched="
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "the lot never came in or the game 1 snapshot is missing (last answer has the reason): nothing compared"
+        },
+        "note": "control: wait until the lot is in and the compare has something to judge"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:ids-diff:0x6C11001CC6D05A30"
+          ]
+        },
+        "mustMatch": "^recloud-auto: ids lot=0x6C11001CC6D05A30 PASS matched=[1-9]",
+        "note": "control: every fixed object has its game 1 id, none lost, none new; each difference is a log line (control: a difference here means the ids do not hold without any fault, so HOLLOW, not FAIL)",
+        "preNeed": "targetLotIn"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CC6D05A30"
+          ]
+        },
+        "soft": true,
+        "waitS": 8,
+        "note": "refused = already out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "quitwant:drain@0x6C11001CC6D05A30"
+          ]
+        },
+        "mustMatch": "^sliced-pagein: quitwant lot=0x6C11001CC6D05A30 objects=[1-9]",
+        "preNeed": "targetLotClouded",
+        "note": "request the library; held right after the script drain (harness hold)"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "sliced-pagein: holding after drain lot=0x6C11001CC6D05A30 slices=\\d+"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "sliced-pagein: holding after drain lot=0x6C11001CC6D05A30 slices=\\d+"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: sliced-pagein: holding after drain lot=0x6C11001CC6D05A30 slices=\\d+"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "hollow": "the page-in never reached the hold after the script drain"
+        },
+        "note": "parked after the drain, before the finish"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu with the work in flight"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=.*"
+        },
+        "mustMatch": "why=quit slices=[1-9]\\d* (?!made=0 |.*when=before-create)",
+        "preNeed": "quitMidSlice",
+        "note": "the quit met a sliced page-in that had made objects; a build without the fix passes this and fails the count two lines on"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=.*"
+        },
+        "mustMatch": "when=after-drain|slices=\\d+ \\(fiber dropped",
+        "preNeed": "quitMidSlice",
+        "note": "the quit came after the drain (a build without the fix prints no when=)"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=.*"
+        },
+        "mustMatch": "made=([1-9]\\d*) destroyed=\\1 zero-record-skips=\\d+ owned-elsewhere=0 faults=0 when=after-drain ",
+        "note": "THE FIX: every object the abandoned page-in made is destroyed, none owned by another lot, no fault"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "game 3, same process, same world"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CC6D05A30"
+          ]
+        },
+        "soft": true,
+        "waitS": 8,
+        "note": "refused = already out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "want:0x6C11001CC6D05A30"
+          ]
+        },
+        "soft": true,
+        "waitS": 2,
+        "note": "page the lot in again: the step that collided on every object without the fix"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 [^]*identity collisions=\\d+ fails=\\d+ .*page-in lot=0x6C11001CC6D05A30"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 [^]*identity collisions=\\d+ fails=\\d+ .*page-in lot=0x6C11001CC6D05A30"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: .*identity collisions="
+            }
+          ],
+          "everyS": 3,
+          "maxS": 180,
+          "hollow": "no page-in of the lot after the quit"
+        },
+        "mustMatch": "identity collisions=0 fails=0 ",
+        "note": "per page-in count of the first line after the cancel line or a later one; session= is never judged"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:ids-diff:0x6C11001CC6D05A30"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-auto:ids-diff:0x6C11001CC6D05A30"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud-auto: ids lot=0x6C11001CC6D05A30 (PASS|FAIL) matched="
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "the lot never came in or the game 1 snapshot is missing (last answer has the reason): nothing compared"
+        },
+        "note": "after the quit: wait until the lot is in and the compare has something to judge"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:ids-diff:0x6C11001CC6D05A30"
+          ]
+        },
+        "mustMatch": "^recloud-auto: ids lot=0x6C11001CC6D05A30 PASS matched=[1-9]",
+        "note": "after the quit: every fixed object has its game 1 id, none lost, none new; each difference is a log line"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
