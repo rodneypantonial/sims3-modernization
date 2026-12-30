@@ -1,11 +1,13 @@
 # release-matrix-alarmfix-1231 (test code only, NOT RUN)
 
 Job `release-matrix-alarmcarry-ea`, repro `clouded-alarmcarry-reload-sv`, lot pinned to 0x0908001D21C2C960.
-Two `dialog_expect` steps added: old steps 26/27/38/46/47 are now 27/28/40/48/49.
 
-Open:
-- No CarryAll alarm is known on the pick: the only logged capture of it has `global=0`, and no log found has `global=` or `wide=` above 0.
-  The `global|wide` step is expected to stop HOLLOW before the save. Needs a lot census or an agent command that places a
-  chosen object on a chosen lot (a build), neither done here.
-- After the job: `node tools/harness/alarmcarry-check.ts <native log>` (not wired into queue.ts).
-- Dry-run refuses only for Clouded.StaleRestore and Clouded.OlderPage.
+- After the first page-in a `RelicStoreRegister` is bought onto the pick: `OnStartup` arms the repeating, owner-less,
+  AlwaysPersisted alarm `RelicRegister.DayPassed` on `AlarmManager.Global` [verified, EA 1.69 IL]. A `native_log` step
+  requires `global=` above 0 on the page-out, else HOLLOW; the old `global|wide` step stays.
+- Camera goes to (1700, 600), about 1270 m from the lot (about 849,1545, from an old `findclass` log), before each re-cloud.
+- Last step `alarmcarry_check` (alarmcarry-check.ts): same count PASS; all lost or more FAIL; fewer but not zero HOLLOW
+  (the log has no alarm names, so a one-time alarm that fell due cannot be told from a loss).
+
+Not checked: nothing run in game; that the register is in the buy catalog (`type` + name hint `relic`), finds a spot on
+the lot and is in the paged object set. Dry-run refuses only for Clouded.StaleRestore and Clouded.OlderPage.
