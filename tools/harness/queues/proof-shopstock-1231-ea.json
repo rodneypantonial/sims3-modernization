@@ -9,7 +9,7 @@
  "jobs": [
   {
    "id": "clouded-shopstock-proof-ea",
-   "note": "[est 15 min; limit 30]",
+   "note": "stress: forced re-cloud, bulk placement [est 15 min; limit 30]",
    "run": {
     "repro": "clouded-shopstock-proof-sv"
    },

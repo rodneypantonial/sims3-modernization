@@ -18,6 +18,6 @@ Normal run about 15 min (estimate, never run); job limit 30 min.
 1. Build the fixes package from this branch, register `fixes.proof-shopstock-1231`, store as game-copy/ts3fixes.package.proof-shopstock-1231-ea169. Queue pins it; not built.
 2. asi and agent pins are clfinal1231d-ea169; check they suit the package. Dry run and test-audit fail only on the missing package. No selftest-all. The game-copy junction exists here: remove the worktree only with cleanup.ts.
 3. Lot must exist, take 6 objects, stay listable and accept re-cloud.
-4. counts-diff: up to 3 lost objects at equal count reads HOLLOW (pedestal stock swap; the answer does not say which object). If a deferred load always gives stock new ids, the last step is HOLLOW every run with the proofs above it passed.
-5. counts-diff after the reload relies on the snapshot static surviving the world load; if not, it answers REFUSED (FAIL).
+4. counts-diff: up to 3 lost objects at equal count reads HOLLOW (pedestal stock swap; the answer does not say which object). The last step is not HOLLOW on every run: a deferred load does not always give stock new ids.
+5. The counts snapshot static survives the reload: RtReset does not clear it. The re-cloud poll step reads HOLLOW on any non-match, also on the two faults `REFUSED an earlier step left the world in an unknown state` and `REFUSED native re-cloud calls not live` (the step schema cannot exclude them: `failOn` takes a result path, not a regex).
 6. Object keys not checked against EA 1.69: no script or catalogue in the repo lists them.

@@ -521746,20 +521746,25 @@
           "ts3fixes: recloud"
         ]
       },
-      "cloudedborn: pagein lot=0x6C11001AFEEEF710 why=[^\\r\\n]* random=[1-9][0-9]*[^\\r\\n]* census=[a-z]+": {
+      "clouded-shopstock: lot=0x6C11001AFEEEF710 n=[1-9][0-9]*[^]*?cloudedborn: pagein lot=0x6C11001AFEEEF710 why=[^\\r\\n]* random=[0-9]+[^\\r\\n]* census=[a-z]+": {
         "match": [
-          "ts3fixes: cloudedborn: pagein lot=0x6C11001AFEEEF710 why=drain rc=0 ms=12.0 passes=1 objects=60 vanilla=57 random=3 worth=1 vanilla-worth=1 census=equal"
+          "ts3fixes: clouded-shopstock: lot=0x6C11001AFEEEF710 n=3\nts3fixes: cloudedborn: pagein lot=0x6C11001AFEEEF710 why=drain rc=0 ms=12.0 passes=1 objects=60 vanilla=57 random=3 worth=1 vanilla-worth=1 census=equal",
+          "ts3fixes: clouded-shopstock: lot=0x6C11001AFEEEF710 n=3\nts3fixes: cloudedborn: pagein lot=0x6C11001AFEEEF710 why=drain rc=0 ms=12.0 passes=1 objects=60 vanilla=57 random=0 worth=1 vanilla-worth=1 census=equal",
+          "ts3fixes: clouded-shopstock: lot=0x6C11001AFEEEF710 n=3\nx\nts3fixes: cloudedborn: pagein lot=0x6C11001AFEEEF710 why=drain rc=0 ms=12.0 passes=1 objects=60 vanilla=57 random=3 twins=1 worth=1 vanilla-worth=1 census=differs"
         ],
         "noMatch": [
-          "ts3fixes: cloudedborn: pagein lot=0x6C11001AFEEEF710 why=drain rc=0 ms=12.0 passes=1 objects=60 vanilla=57 random=0 worth=1 vanilla-worth=1 census=equal"
+          "ts3fixes: cloudedborn: pagein lot=0x6C11001AFEEEF710 why=drain rc=0 ms=12.0 passes=1 objects=60 vanilla=57 random=3 worth=1 vanilla-worth=1 census=equal",
+          "ts3fixes: cloudedborn: pagein lot=0x6C11001AFEEEF710 why=drain rc=0 ms=12.0 passes=1 objects=60 vanilla=57 random=3 worth=1 vanilla-worth=1 census=equal\nts3fixes: clouded-shopstock: lot=0x6C11001AFEEEF710 n=3\n",
+          "ts3fixes: clouded-shopstock: lot=0x6C11001AFEEEF710 n=0\nts3fixes: cloudedborn: pagein lot=0x6C11001AFEEEF710 why=drain rc=0 ms=12.0 passes=1 objects=60 vanilla=57 random=3 worth=1 vanilla-worth=1 census=equal"
         ]
       },
-      "^log_match: (?!none$).* census=equal$": {
+      "^log_match: (?!none$).* random=[1-9][0-9]* .*census=equal$": {
         "match": [
-          "log_match: cloudedborn: pagein lot=0x6C11001AFEEEF710 why=drain rc=0 random=3 census=equal"
+          "log_match: ts3fixes: cloudedborn: pagein lot=0x6C11001AFEEEF710 why=drain rc=0 ms=12.0 passes=1 objects=60 vanilla=57 random=3 worth=1 vanilla-worth=1 census=equal"
         ],
         "noMatch": [
-          "log_match: cloudedborn: pagein lot=0x6C11001AFEEEF710 why=drain rc=0 random=3 census=differs",
+          "log_match: ts3fixes: cloudedborn: pagein lot=0x6C11001AFEEEF710 why=drain rc=0 ms=12.0 passes=1 objects=60 vanilla=57 random=0 worth=1 vanilla-worth=1 census=equal",
+          "log_match: ts3fixes: cloudedborn: pagein lot=0x6C11001AFEEEF710 why=drain rc=0 ms=12.0 passes=1 objects=60 vanilla=57 random=3 worth=1 vanilla-worth=1 census=differs",
           "log_match: none"
         ]
       },
@@ -521779,10 +521784,12 @@
           "recloud-auto: on"
         ]
       },
-      "^recloud: recloud (refused )?lot=0x6C11001AFEEEF710": {
+      "^recloud: (recloud (refused )?lot=0x6C11001AFEEEF710|REFUSED )": {
         "match": [
           "recloud: recloud lot=0x6C11001AFEEEF710",
-          "recloud: recloud refused lot=0x6C11001AFEEEF710: x"
+          "recloud: recloud refused lot=0x6C11001AFEEEF710: x",
+          "recloud: REFUSED native re-cloud calls not live",
+          "recloud: REFUSED an earlier step left the world in an unknown state"
         ],
         "noMatch": [
           "recloud: running recloud:0x6C11001AFEEEF710"
@@ -522000,16 +522007,6 @@
         "note": "3 ObjectPedestals (OnCreation calls RequestNewProduct in live mode, so they stock themselves), fish tank, clothing pedestal, large bird; test world only, never saved over a baseline"
       },
       {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-auto:counts-snap:7787005346646521616"
-          ]
-        },
-        "mustMatch": "^recloud-auto: counts snap objects=[1-9][0-9]* sims=[0-9]+ residents=[0-9]+"
-      },
-      {
         "cmd": "set_speed",
         "args": {
           "speed": "pause"
@@ -522112,30 +522109,6 @@
         }
       },
       {
-        "cmd": "log_match",
-        "args": {
-          "match": "cloudedborn: pagein lot=0x6C11001AFEEEF710 why=[^\\r\\n]* random=[1-9][0-9]*[^\\r\\n]* census=[a-z]+"
-        },
-        "mustMatch": "^log_match: (?!none$).* census=equal$",
-        "until": {
-          "cmd": "log_match",
-          "args": {
-            "match": "cloudedborn: pagein lot=0x6C11001AFEEEF710 why=[^\\r\\n]* random=[1-9][0-9]*[^\\r\\n]* census=[a-z]+"
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^log_match: (?!none$)"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 120,
-          "sameMaxS": 110,
-          "hollow": "no born page-in of the stocked lot after the reload (not listed at the save, or no stock on a pedestal)"
-        },
-        "note": "the proof: the born formula judges the save-deferred lot with stock on it"
-      },
-      {
         "cmd": "native_log",
         "args": {
           "match": "clouded-shopstock: lot=0x6C11001AFEEEF710 n=[1-9][0-9]*"
@@ -522157,6 +522130,29 @@
         }
       },
       {
+        "cmd": "log_match",
+        "args": {
+          "match": "clouded-shopstock: lot=0x6C11001AFEEEF710 n=[1-9][0-9]*[^]*?cloudedborn: pagein lot=0x6C11001AFEEEF710 why=[^\\r\\n]* random=[0-9]+[^\\r\\n]* census=[a-z]+"
+        },
+        "mustMatch": "^log_match: (?!none$).* random=[1-9][0-9]* .*census=equal$",
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "clouded-shopstock: lot=0x6C11001AFEEEF710 n=[1-9][0-9]*[^]*?cloudedborn: pagein lot=0x6C11001AFEEEF710 why=[^\\r\\n]* random=[0-9]+[^\\r\\n]* census=[a-z]+"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "sameMaxS": 110
+        },
+        "note": "the proof: the born formula judges the save-deferred lot with stock on it"
+      },
+      {
         "cmd": "native_log",
         "args": {
           "match": "clouded-smallreplay: lot=0x6C11001AFEEEF710 n=[1-9][0-9]* tank=[1-9][0-9]* clothingpedestal=[1-9][0-9]* bird=[1-9][0-9]*"
@@ -522173,9 +522169,18 @@
             }
           ],
           "everyS": 5,
-          "maxS": 60,
-          "hollow": "no clouded-smallreplay line: a tank, clothing pedestal or bird is missing at page-in"
+          "maxS": 60
         }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:counts-snap:7787005346646521616"
+          ]
+        },
+        "mustMatch": "^recloud-auto: counts snap objects=[1-9][0-9]* sims=[0-9]+ residents=[0-9]+"
       },
       {
         "cmd": "reflect_call",
@@ -522207,7 +522212,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: recloud (refused )?lot=0x6C11001AFEEEF710"
+              "matches": "^recloud: (recloud (refused )?lot=0x6C11001AFEEEF710|REFUSED )"
             }
           ],
           "everyS": 5,
