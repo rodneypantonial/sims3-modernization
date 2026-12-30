@@ -789,14 +789,21 @@ namespace Ts3Fixes
                     // ponds too (rerun8): EA makes LotPond from the lot's terrain, also on a skipped lot
                     if (CloudedCore.WorldContentOnly(count, CbEnsureObjects(lot).Count, CbPonds(lot).Count)) { ensureOnly++; continue; }
                     // recorded without the random fruit (docs/370 §16): the check compares what every vanilla load gives
-                    SgClear(lot, markSp, "born");   // docs/370 §106: gated spawns go before the mark (kCloudedSpawnGate)
-                    CbLotState st = CbStateMk(lot, lot.LotId, markSp, "mark");   // §104 R1 + R2
-                    uint rowFlags = (vacant ? 2u : 0u) | wbFlag | ((uint)venueType << CloudedCore.kFlagVenueShift)
-                        | (cloudIds != null ? CloudedCore.kFlagKeeps : 0u) | (pxRec != 0 ? CloudedReaderProxyCore.kFlagProxy | pxRec : 0u);   // §56 keeps, §52 proxy record (§55 layout)
                     uint rowExt = CwtRow(future, lot.LotId)   // docs/370 §55: lever 3c bits ride in the ext word
                         | (sSpKeyLots.ContainsKey(lot.LotId) ? CloudedCore.kExtAdvKeys : 0u);   // §70.4 adventure-key tomb lot (ext bit 31)
+                    CbLotState st = CbStateMk(lot, lot.LotId, markSp, hbUnit > 0 ? "mark" : null);   // §104 R1 + R2
                     rowExt = CloudedCore.EnsurePack(rowExt, st.Gate);
                     if (!CbShellExt(lot, ref rowExt)) { CbDiag("cloudedborn: penthouse lot=0x" + lot.LotId.ToString("X16") + " kept (no ext room for the shell record)"); continue; }   // §63
+                    // docs/370 §106: gated spawns go before the mark (kCloudedSpawnGate), once nothing but the Mark can refuse the lot; a unit
+                    // member's spawns go in HbMarkUnits, after the whole-unit test. The row is then read again
+                    if (hbUnit <= 0)
+                    {
+                        SgClear(lot, markSp, "born", null);
+                        st = CbStateMk(lot, lot.LotId, markSp, "mark");
+                        rowExt = CloudedCore.EnsurePack(rowExt, st.Gate);
+                    }
+                    uint rowFlags = (vacant ? 2u : 0u) | wbFlag | ((uint)venueType << CloudedCore.kFlagVenueShift)
+                        | (cloudIds != null ? CloudedCore.kFlagKeeps : 0u) | (pxRec != 0 ? CloudedReaderProxyCore.kFlagProxy | pxRec : 0u);   // §56 keeps, §52 proxy record (§55 layout)
                     if (hbUnit > 0) { HbDefer(hbUnit, lot, st, rowFlags, rowExt); continue; }   // marked after the loop, only whole units
                     if (CloudedIc.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, rowFlags) > 0)
                     {

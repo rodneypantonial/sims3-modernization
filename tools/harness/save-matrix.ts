@@ -16,6 +16,9 @@
 //   --script-on savestackmap[,name]   turns ts3fixes switches on before the first case and reads them back there and at the end: a
 //     default-off save fix gets its matrix before it ships on. Exit 1 when one does not answer true.
 //   node tools/harness/save-matrix.ts --self-check      log parsing and diff filtering, no game
+//   --refuse-first (with --recloud-first --cases reload, no --lot; docs/370 §106.2): spawner spawn and AshPile on a lot, its re-cloud
+//     held past the old clear point and refused by a save; the seeded objects stay; then that lot goes out in the reload case
+//   --lot 0x<16 hex>: with --recloud-first, cloud that lot only; fails if it cannot be clouded
 //   --recloud-first: before the first case, one re-cloud through recloud-free.ts (NPC visits and tied queues that refuse it are
 //     cleared first, non-household Sims only; household and unknown scope never touched) until a lot is out (objects>=1), so the
 //     cases save with a lot out (save-matrix-recloud-slot 2026-12-19: no lot out, every save-report carried=0). None out = "FAIL:
@@ -44,14 +47,20 @@ import { GUARD_MS, stallGuard } from './game-alive.ts';
 import { matchKnown } from './known-script-errors.ts';
 import { BIN } from './game-exe.ts';
 import { vanilla } from './vanilla.ts';
-import { recloudFree, type FreeIO } from './recloud-free.ts';
+import { recloudFree, type FreeIO, TRANSIENT } from './recloud-free.ts';
 
 const { values } = parseArgs({ options: {
   cases: { type: 'string' }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, travel: { type: 'boolean' },
   to: { type: 'string', default: 'france' }, direct: { type: 'boolean' }, stay: { type: 'boolean' }, 'reload-check': { type: 'boolean' }, off: { type: 'boolean' }, 'case-timeout': { type: 'string', default: '900' },
   trips: { type: 'string', default: '1' }, 'mem-marks': { type: 'boolean' }, port: { type: 'string', default: '47891' }, 'clear-recovery': { type: 'boolean' }, fixes: { type: 'string', default: 'all' }, 'script-on': { type: 'string', default: '' },
   'recloud-first': { type: 'boolean' },
+  lot: { type: 'string' }, // with --recloud-first: cloud this lot only, never another
+  'setup-repro': { type: 'string' }, // repros.json id run first in the loaded game (repro.ts run --no-load), before the world check
+  'refuse-first': { type: 'boolean' }, // with --recloud-first --cases reload: seed a lot and have its clouding refused before the case
 } });
+if (values['refuse-first'] && (!values['recloud-first'] || values.lot !== undefined || values.cases !== 'reload')) { console.error('--refuse-first needs --recloud-first --cases reload and no --lot'); process.exit(2); }
+if (values.lot !== undefined && (!values['recloud-first'] || !/^0x[0-9a-f]{16}$/i.test(values.lot))) { console.error(`--lot needs --recloud-first and 0x plus 16 hex digits, not ${values.lot}`); process.exit(2); }
+let LOT = values.lot && '0x' + values.lot.slice(2).toUpperCase(); // --refuse-first sets it to the seeded lot
 if (!['all', 'shipped'].includes(values.fixes!)) { console.error(`--fixes must be all or shipped, not ${values.fixes}`); process.exit(2); }
 const SHIPPED = values.fixes === 'shipped';
 const TRIPS = Number(values.trips);
@@ -79,9 +88,12 @@ export const scriptNotOn = (names: string[], p: any) => names.filter(n => p?.[n]
 // --recloud-first: the verdict line; a lot out with objects>=1 is the only PASS
 export const RECLOUD_ACCEPT = '^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ';
 export const RECLOUD_MORE = 4; // further lots asked after the pick is refused
-export async function recloudFirst(io: FreeIO): Promise<string> {
+export async function recloudFirst(io: FreeIO, lot?: string): Promise<string> {
+  // mutant: ["the chosen lot is ignored","lot ? `recloud:${lot}` : 'recloud'","'recloud'"]
+  const op = lot ? `recloud:${lot}` : 'recloud', accept = lot ? RECLOUD_ACCEPT.replace('0x[0-9A-F]{16}', lot) : RECLOUD_ACCEPT;
   const path = 'Ts3Fixes.Fixes.CloudedBornCheck', ask = (op: string) => recloudFree({ path, op, accept: RECLOUD_ACCEPT, maxS: 600 }, io);
-  let r = await ask('recloud');
+  // 600: a slow re-cloud is not a refusal
+  let r = await recloudFree({ path, op, accept, maxS: 600 }, io);
   const refused: string[] = [], picked = [...io.log().matchAll(/recloud pick lot=(0x[0-9A-F]{16})/g)].at(-1)?.[1];
   let lots: any[] | null = null;
   // the next lot the product may let out: homes recloud-would accepts first, then community lots (RcOut's own refusals still apply)
@@ -102,12 +114,13 @@ export async function recloudFirst(io: FreeIO): Promise<string> {
     refused.push(String(r.error).replace(/^hollow: /, ''));
     io.out(`recloud-first: refused (${refused.length}): ${refused.at(-1)}`);
     // mutant: ["a refused re-cloud ends the case", "refused.length > RECLOUD_MORE", "true"]
-    const id = refused.length > RECLOUD_MORE ? undefined : await next();
+    // a chosen lot is the case: no other lot stands in for it
+    const id = lot || refused.length > RECLOUD_MORE ? undefined : await next();
     if (!id) break;
     r = await ask(`recloud:${id}`);
   }
   // mutant: ["a refused re-cloud passes", "r.ok ?", "true ?"]
-  return r.ok ? `recloud-first: PASS ${r.result}` : `FAIL: hollow repro: recloud-first: ${refused.join('; ')}`;
+  return r.ok ? `recloud-first: PASS ${r.result}` : `FAIL: hollow repro: recloud-first: ${lot ? `chosen lot ${lot} not clouded: ` : ''}${refused.join('; ')}`;
 }
 // mutant: ["a switch that stayed off passes","names.filter(n => p?.[n] !== true)","names.filter(n => false)"]
 export function fixSet(shipped: boolean): readonly Fix[] { return shipped ? ROUTE_FIXES : SAVE_FIXES; }
@@ -229,7 +242,10 @@ export function errSig(xml: string): string {
 }
 // reload verdict: an error that also appears after loading the OFF save is the game's, not ours (2026-10-14 ReadBook)
 // known: ids of known EA errors (known-script-errors.json) found on this side; their files are left out of sigs
-export type ReloadSide = { save: string; households: string[]; files: string[]; sigs: string[]; known?: string[] };
+export type ReloadSide = { save: string; households: string[]; files: string[]; sigs: string[]; known?: string[]; expected?: string[] };
+// what a load changed against the households at its own save (the game runs between the two saves with --recloud-first)
+const without = (a: string[], b: string[]) => { const c = [...b]; return a.filter(x => { const i = c.indexOf(x); if (i < 0) return true; c.splice(i, 1); return false; }); };
+const hhDelta = (s: ReloadSide) => s.expected ? [...without(s.expected, s.households).map(h => `-${h}`), ...without(s.households, s.expected).map(h => `+${h}`)] : s.households;
 // NRaas ErrorTrap also writes its cleanup report ("-- Correction Logs --": out-of-world or destroyed objects it fixed) as a
 // ScriptError file. What it lists changes from load to load, so one side having it is no new error (2026-11-04 #208 matrix:
 // a CarHatchback out of world after the ON load, compaction not run)
@@ -258,9 +274,9 @@ export async function settledList(list: () => string[], sleepFn: (ms: number) =>
 const countIds = (ids: string[]) => [...new Set(ids)].map(id => `${id} x${ids.filter(x => x === id).length}`).join(', ');
 export function compareReload(on: ReloadSide, off: ReloadSide): Check[] {
   const offSigs = new Set(off.sigs), fresh = [...new Set(on.sigs.filter(x => !offSigs.has(x)))];
-  const same = JSON.stringify(on.households) === JSON.stringify(off.households);
+  const dOn = hhDelta(on), dOff = hhDelta(off), same = JSON.stringify(dOn) === JSON.stringify(dOff);
   return [
-    { name: 'ON and OFF households', status: same ? 'pass' : 'fail', why: same ? `${on.households.length} households in both` : `ON only ${on.households.filter(h => !off.households.includes(h)).join(', ') || '-'}; OFF only ${off.households.filter(h => !on.households.includes(h)).join(', ') || '-'}` },
+    { name: 'ON and OFF households', status: same ? 'pass' : 'fail', why: same ? `ON ${on.households.length}, OFF ${off.households.length} households, same load changes` : `ON only ${without(dOn, dOff).join(', ') || '-'}; OFF only ${without(dOff, dOn).join(', ') || '-'}` },
     { name: 'ScriptError files per save', status: 'info', why: `ON ${on.files.length}, OFF ${off.files.length}` },
     ...(on.known?.length || off.known?.length ? [{ name: 'known EA errors', status: 'info' as const, why: `known EA error ${countIds([...(on.known ?? []), ...(off.known ?? [])])} (ignored): ON ${on.known?.length ?? 0}, OFF ${off.known?.length ?? 0}` }] : []),
     { name: 'new errors with fixes on', status: fresh.length ? 'fail' : 'pass', why: fresh.length ? `${fresh.length} not seen with OFF: ${fresh.map(x => x.slice(0, 150)).join('; ')}` : `0 (ON ${new Set(on.sigs).size} distinct, all also with OFF)` },
@@ -298,7 +314,49 @@ export type LotObj = { id: string; type: string };
 export const lotRecloudOut = (log: string, lot: string): boolean =>
   [...log.matchAll(new RegExp(`recloud (out|in) lot=${lot} `, 'g'))].at(-1)?.[1] === 'out';
 export const lotHex = (id: string): string => '0x' + BigInt(id).toString(16).toUpperCase().padStart(16, '0');
-export function lotObjectCheck(lot: string, before: LotObj[] | undefined, after: LotObj[] | undefined, out = false): Check {
+// spawn gate clears (CloudedSpawnGateCore.ClearedLine): the objects our own mod destroys at page-in
+const CLEARED = /spawngate cleared \d+ oneshot \d+ native-drop=\d+ lot=(0x[0-9A-F]{16}) via=(\S+) kept=\d+ hh=\d+ sum=(\d+)/;
+export type Cleared = { sum: number; via: string[] };
+export function clearedOn(log: string, lot: string): Cleared {
+  const hits = [...log.matchAll(new RegExp(CLEARED, 'g'))].filter(m => m[1] === lot && +m[3] > 0);
+  return { sum: hits.reduce((n, m) => n + +m[3], 0), via: [...new Set(hits.map(m => m[2]))] };
+}
+// space rocks stay on the lot. Asked before the MOVING_OBJECT filter: a rock class can carry Gem or Metal in its name
+const ROCK = /(^|[.+])\w*Rock$/;
+// A clear of a lot that had a re-cloud attempt must follow that round's `recloud in ... census=equal`; none between
+// `recloud begun` and that lot's commit or refusal. shortcut: an attempt's lot is read from its op, pick or end line; an attempt
+// that logs none of them is not seen.
+export function clearOrderCheck(log: string): Check {
+  const name = 'spawngate clear order', state = new Map<string, string>(), bad: string[] = [];
+  let open: { lot: string; line: string }[] | null = null;
+  const attempted = (lot: string, how: string) => {
+    state.set(lot, how);
+    // mutant: ["a clear inside an attempt passes","c.lot === lot","false"]
+    for (const c of open ?? []) if (c.lot === lot) bad.push(`inside an attempt: ${c.line}`);
+  };
+  for (const line of log.split(/\r?\n/)) {
+    let m: RegExpExecArray | null;
+    if (line.includes('recloud: world quit with ')) { state.clear(); open = null; }
+    else if ((m = /recloud begun (?:recloud:(0x[0-9A-F]{16}))?/.exec(line))) { open = []; if (m[1]) state.set(m[1], 'attempt'); }
+    else if ((m = /recloud pick lot=(0x[0-9A-F]{16})/.exec(line))) state.set(m[1], 'attempt');
+    else if ((m = /recloud-commit: lot=(0x[0-9A-F]{16})|recloud refused lot=(0x[0-9A-F]{16})|recloud: out lot=(0x[0-9A-F]{16}) (?:FAIL|fail|refused)/.exec(line))) { attempted(m[1] ?? m[2] ?? m[3], m[1] ? 'out' : 'refused'); open = null; }
+    else if ((m = /recloud in lot=(0x[0-9A-F]{16}) .*?census=(\w+)/.exec(line))) state.set(m[1], m[2] === 'equal' ? 'in' : 'in census differs');
+    else if ((m = CLEARED.exec(line)) && +m[3] > 0) {
+      const was = state.get(m[1]);
+      open?.push({ lot: m[1], line }); // judged at this attempt's end, when its lot is known
+      // mutant: ["a clear before the page-in passes","was && was !== 'in'","false"]
+      if (was && was !== 'in') bad.push(`before census=equal (${was}): ${line}`);
+    }
+  }
+  return { name, status: bad.length ? 'fail' : 'pass', why: bad.length ? bad.slice(0, 5).join(' | ') : 'no clear before the page-in of its round' };
+}
+// A failed lot compare of the fix-ON load is kept in the pending file, so the OFF load that runs next cannot hide it.
+export function carryLotFail(p: { lotFail?: string }, off: boolean, c?: Check): Check[] {
+  if (!off) p.lotFail = c?.status === 'fail' ? c.why : undefined;
+  // mutant: ["the OFF load hides an ON fail","off && p.lotFail","false"]
+  return off && p.lotFail ? [{ name: 'clouded lot objects (ON load)', status: 'fail', why: p.lotFail }] : c ? [c] : [];
+}
+export function lotObjectCheck(lot: string, before: LotObj[] | undefined, after: LotObj[] | undefined, out = false, cleared: Cleared = { sum: 0, via: [] }): Check {
   const name = 'clouded lot objects', kept = (rows: LotObj[] = []) => rows.filter(r => !MOVING_OBJECT.test(r.type));
   const b = kept(before), a = kept(after);
   // mutant: ["an empty census passes","!b.length || !a.length || out","false"]
@@ -311,7 +369,153 @@ export function lotObjectCheck(lot: string, before: LotObj[] | undefined, after:
     const what = !n ? 'missing' : !was ? 'extra' : n > was ? 'doubled' : '';
     return what ? [`${what} ${type.get(id)} ${id}`] : [];
   });
-  return { name, status: diffs.length ? 'fail' : 'pass', why: diffs.length ? `lot ${lot}: ${diffs.length} differences: ${diffs.slice(0, 10).join(', ')}` : `lot ${lot}: ${b.length} stable objects equal` };
+  const here = new Set((after ?? []).map(r => r.id)), rocks = (before ?? []).filter(r => ROCK.test(r.type) && !here.has(r.id));
+  const gone = diffs.filter(d => d.startsWith('missing ')).length;
+  // mutant: ["more missing than cleared passes","gone <= cleared.sum","true"]
+  const ok = gone <= cleared.sum ? gone : 0;
+  const left = ok ? diffs.filter(d => !d.startsWith('missing ')) : diffs;
+  // mutant: ["a missing Rock passes","...rocks.map","...[].map"]
+  const all = [...new Set([...left, ...rocks.map(r => `missing ${r.type} ${r.id}`)])];
+  const note = ok ? `; ${ok} missing accepted: spawngate cleared sum=${cleared.sum} via=${cleared.via.join(',')}` : cleared.sum ? `; spawngate cleared sum=${cleared.sum} only` : '';
+  return { name, status: all.length ? 'fail' : 'pass', why: all.length ? `lot ${lot}: ${all.length} differences: ${all.slice(0, 10).join(', ')}${note}` : `lot ${lot}: ${b.length - ok} stable objects equal${note}` };
+}
+// --setup-repro: '' = done, else the hollow line (repro.ts exits non-zero on a failed step).
+export function setupRepro(id: string, run: (file: string, args: string[], o: object) => unknown = execFileSync): string {
+  try { run(process.execPath, [join(import.meta.dirname, 'repro.ts'), 'run', id, '--no-load'], { stdio: 'inherit' }); return ''; }
+  // mutant: ["a failed setup repro passes","return `FAIL: hollow repro: setup repro","return '' && `"]
+  catch (e: any) { return `FAIL: hollow repro: setup repro ${id} failed (exit ${e?.status ?? e?.message})`; }
+}
+// a seed FAIL "no community lot" remembers no lot and destroys its AshPile (CloudedSpawnGateCheck "seed"), so it is asked again
+// later in the game day; a spawner spawn may stay on a rejected lot, a later try reuses it
+export const SEED_TRIES = 5, SEED_WAIT_MS = 60_000;
+export const SEED_RETRY = /spawngate check seed FAIL no community lot /;
+
+// --refuse-first (docs/370 §106.2): a refused clouding destroys nothing. recloud-askhold holds the job past the point the old code
+// cleared the spawns at; a save cancels it there. Verdicts: "refuse-first: PASS", "FAIL: refuse-first:", "FAIL: hollow repro: refuse-first:".
+export type SeedObj = LotObj & { pos?: { x: number; y: number; z: number } };
+const ASH = /AshPile/, HOLLOW_R = 'FAIL: hollow repro: refuse-first: ', CANDIDATES = 40;
+export const REFUSED_SAVE = /^recloud: REFUSED frozen lot cancelled \(save\)$/;
+export function refusedUnchanged(a: SeedObj[], b: SeedObj[], seeded: string[]): string {
+  // mutant: ["a lot without the AshPile passes","!a.some(r => ASH.test(r.type))","false"]
+  if (!a.some(r => ASH.test(r.type))) return `${HOLLOW_R}no AshPile on the lot before the refusal`;
+  // mutant: ["a seeded object without a position passes","a.some(r => seeded.includes(r.id) && !r.pos)","false"]
+  if (a.some(r => seeded.includes(r.id) && !r.pos)) return `${HOLLOW_R}a seeded object has no position`;
+  // mutant: ["a seeded object of a moving type is filtered","seeded.includes(r.id) ||","false ||"]
+  // mutant: ["a rock of a moving type is filtered","ROCK.test(r.type) ||","false ||"]
+  const kept = (rows: SeedObj[]) => rows.filter(r => seeded.includes(r.id) || ROCK.test(r.type) || !MOVING_OBJECT.test(r.type));
+  const bad: string[] = [], rest = [...kept(b)];
+  for (const r of kept(a)) {
+    const i = rest.findIndex(x => x.id === r.id);
+    if (i < 0) { bad.push(`missing ${r.type} ${r.id}`); continue; }
+    const [now] = rest.splice(i, 1), p = r.pos, q = now.pos;
+    // mutant: ["a moved object passes","> 0.05","> 1e9"]
+    if (p && (!q || Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) > 0.05)) bad.push(`moved ${r.type} ${r.id}`);
+  }
+  // mutant: ["an extra object passes","...rest.map","...[].map"]
+  bad.push(...rest.map(r => `extra ${r.type} ${r.id}`));
+  return bad.length ? `FAIL: refuse-first: ${bad.length} differences after the refusal: ${bad.slice(0, 10).join(', ')}` : `refuse-first: PASS ${kept(a).length} objects equal, ${seeded.length} seeded at their position`;
+}
+export async function refuseFirst(io: FreeIO, save: () => Promise<boolean>): Promise<{ lot: string; ash: string[]; v: string }> {
+  let lot = '', ash: string[] = [];
+  const end = (v: string) => ({ lot, ash, v }), hollow = (why: string) => end(HOLLOW_R + why);
+  const call = async (op: string, check = 'CloudedBornCheck', timeoutS?: number) => { const r = await io.ag('reflect_call', { path: `Ts3Fixes.Fixes.${check}`, args: [op] }, timeoutS); return String(r?.result ?? r?.error ?? 'no answer'); };
+  let pre: Record<string, LotObj[]>, seed = '', tries = 0;
+  // one sim-thread call over every spawner, a house walk (about 0.5 s on Bridgeport) per lot it rejects: past the 8 s default. A call with no reply is never repeated (it could seed twice)
+  for (;;) {
+    pre = await takeLotCensus(io.ag); // the seed picks the lot, so every lot is read first
+    // mutant: ["the seed gets the 8 s default","'CloudedSpawnGateCheck', 120)","'CloudedSpawnGateCheck')"]
+    seed = await call('seed', 'CloudedSpawnGateCheck', 120);
+    // mutant: ["the seed is asked without a bound","++tries >= SEED_TRIES","++tries > SEED_TRIES"]
+    if (++tries >= SEED_TRIES || !SEED_RETRY.test(seed)) break;
+    io.out(`refuse-first: seed found no lot (try ${tries}/${SEED_TRIES}), running ${SEED_WAIT_MS / 1000} s at ultra: ${seed}`);
+    await io.ag('set_speed', { speed: 'ultra' });
+    await io.sleep(SEED_WAIT_MS); // selftest-pure-ok: injected clock, the self-check passes a fake one
+    await io.ag('set_speed', { speed: 'normal' });
+  }
+  const m = /spawngate check seed ok lot=(0x[0-9A-F]{16}) spawns=[1-9]\d* oneshot=1 /.exec(seed);
+  if (!m) return hollow(`seed, ${tries} tries: ${seed}`);
+  lot = m[1];
+  io.out(`refuse-first: ${seed}`);
+  let seeded: string[] | undefined;
+  const census = async (): Promise<SeedObj[]> => {
+    const rows: SeedObj[] = ((await io.ag('list_objects', { lot: String(BigInt(lot)), limit: 100000, include_sims: false })).result ?? []).map((o: any) => ({ id: String(o.id), type: String(o.type) }));
+    const was = new Set((pre[lot] ?? []).map(r => r.id));
+    seeded ??= rows.filter(r => !was.has(r.id) || ASH.test(r.type)).map(r => r.id);
+    for (const r of rows) if (seeded.includes(r.id)) r.pos = (await io.ag('object_details', { target: r.id })).result?.position;
+    return rows;
+  };
+  // the seed takes the same first spawner lot each call, and a lot refused at the job start never reaches the old clear point: the
+  // seeded AshPile (class B, the old code cleared it on any lot) is moved to the next lot with the existing move_object
+  const pile = (await census()).find(r => ASH.test(r.type))?.id;
+  if (!pile) return hollow(`no AshPile on the seeded lot ${lot}`);
+  const lots = [lot, ...Object.keys(pre!).filter(l => l !== lot).sort((x, y) => pre[y].length - pre[x].length)].slice(0, CANDIDATES);
+  await io.ag('set_speed', { speed: 'normal' });
+  const until = io.now() + 900_000;
+  const refusals = new Set<string>();
+  let a: SeedObj[] = [], held = false;
+  for (const next of lots) {
+    if (io.now() >= until) break;
+    if (next !== lots[0]) {
+      const r = await io.ag('move_object', { target: pile, near: String(BigInt(next)) });
+      // mutant: ["a lot the AshPile did not reach is tried","BigInt(r.result?.lot ?? 0) !== BigInt(next)","false"]
+      if (BigInt(r.result?.lot ?? 0) !== BigInt(next)) { io.out(`refuse-first: AshPile not moved to lot ${next}: ${r.error ?? r.result?.lot}`); continue; }
+    }
+    lot = next;
+    seeded = undefined;
+    a = await census();
+    ash = a.filter(r => ASH.test(r.type)).map(r => r.id);
+    await io.ag('set_speed', { speed: 'normal' });
+    while (!held) {
+      // a background re-cloud (the WeatherStone lot's, at world load) runs once the clock does: it would take the hold meant for this lot
+      // mutant: ["the hold is asked under another job","while (/^recloud: running /.test(await call('recloud-poll')) &&","while (false &&"]
+      while (/^recloud: running /.test(await call('recloud-poll')) && io.now() < until) await io.sleep(1000); // selftest-pure-ok: injected clock, the self-check passes a fake one
+      await call('recloud-askhold');
+      let last = await call(`recloud:${lot}`);
+      if (/recloud: begun /.test(last)) do {
+        await io.sleep(1000); // selftest-pure-ok: injected clock, the self-check passes a fake one
+        // mutant: ["a refusal before the hold counts","/state=holding$/.test(","/state=/.test("]
+        held = /state=holding$/.test(await call('recloud-askstate'));
+        if (!held) last = await call('recloud-poll');
+      } while (!held && /^recloud: running /.test(last) && io.now() < until);
+      if (held) break;
+      // shortcut: a tied or routing Sim is waited out, never cancelled; use recloudFree's handling if the live run stays hollow on it
+      refusals.add(last);
+      // mutant: ["a page-in check in flight is final","|page-in check in flight$/","/"]
+      const again = TRANSIENT.test(last) || /\(retry\)$|REFUSED busy |page-in check in flight$/.test(last);
+      if (again && io.now() < until) { await io.sleep(3000); continue; } // selftest-pure-ok: injected clock, the self-check passes a fake one
+      const task = /\(id (\d+)\) runs a script task/.exec(last);
+      if (task) io.out(`refuse-first: task object ${task[1]} on lot ${lot}: ${JSON.stringify((await io.ag('object_details', { target: task[1] })).result).slice(0, 300)}`);
+      io.out(`refuse-first: refused before the old clear point, lot ${lot}: ${last}`);
+      // an answer that is no refusal (the lot went out unheld, the job never ended) stops the whole step
+      // mutant: ["a lot that went out unheld is passed over","!/refused/i.test(last)","false"]
+      if (!/refused/i.test(last) || io.now() >= until) return hollow(`refused before the old clear point, lot ${lot}: ${[...refusals].join(' | ')}`);
+      break;
+    }
+    if (held) break;
+  }
+  // mutant: ["only the last refusal is named","every lot tried: ${[...refusals].join(' | ')}","every lot tried: ${[...refusals].pop()}"]
+  if (!held) return hollow(`refused before the old clear point on every lot tried: ${[...refusals].join(' | ')}`);
+  io.out(`refuse-first: lot ${lot} held past the old clear point, ${seeded!.length} seeded objects; saving`);
+  if (!await save()) return hollow('the cancelling save failed');
+  let last = await call('recloud-poll');
+  for (const t = io.now() + 60_000; /^recloud: running /.test(last) && io.now() < t; last = await call('recloud-poll')) await io.sleep(1000); // selftest-pure-ok: injected clock, the self-check passes a fake one
+  // mutant: ["no refusal line passes","!REFUSED_SAVE.test(last)","false"]
+  if (!REFUSED_SAVE.test(last)) return hollow(`no refusal line: ${last}`);
+  // mutant: ["a clear before the refusal passes","clearedOn(io.log(), lot).sum > 0","false"]
+  if (clearedOn(io.log(), lot).sum > 0) return end(`FAIL: refuse-first: lot ${lot} had a spawn gate clear without a page-in`);
+  return end(refusedUnchanged(a, await census(), seeded!));
+}
+// Butterfly Esplanade's known round-trip differences (docs/370 §106.2): named on a row of their own; the lot check is not loosened.
+export const KNOWN_DIFF_LOT = '0x6C1100342B1C14A0', KNOWN_DIFF = /MinorPetBirdLarge|TreePalmDate|WorldBuilderData/g;
+export function knownDiffRow(lot: string, lotCheck: Check): Check[] {
+  const hit = lot === KNOWN_DIFF_LOT && lotCheck.status === 'fail' ? [...new Set(lotCheck.why.match(KNOWN_DIFF))] : [];
+  return hit.length ? [{ name: 'known BP round-trip difference (docs/370)', status: 'info', why: `${hit.join(', ')} on lot ${lot}; the clouded lot objects row stays FAIL` }] : [];
+}
+// The AshPile is one-time: the clear after the page-in takes it, and the reload must not bring it back.
+export function ashCheck(ash: string[], after: LotObj[]): Check {
+  // mutant: ["a surviving AshPile passes","ash.includes(r.id)","false"]
+  const left = after.filter(r => ash.includes(r.id));
+  return { name: 'seeded AshPile cleared after page-in', status: left.length || !ash.length ? 'fail' : 'pass', why: left.length ? `still on the lot: ${left.map(r => r.id).join(', ')}` : ash.length ? `${ash.length} gone` : 'no seeded id recorded' };
 }
 // reads the census through the agent: list_lots, list_objects on the lot given (or the selected Sim's), sims_activity
 async function takeCensus(agent: (cmd: string, args?: object) => Promise<any>, lot?: string): Promise<Census & { lot: string }> {
@@ -393,6 +597,10 @@ if (values['self-check']) {
   assert.equal(v(compareReload(side([book]), side([book, book])), 'new errors with fixes on'), 'pass');
   assert.equal(v(compareReload(side([book, ours]), side([book])), 'new errors with fixes on'), 'fail');
   assert.equal(v(compareReload(side([]), side([], ['B:1'])), 'ON and OFF households'), 'fail');
+  { const born = { ...side([], ['A:2']), expected: ['A:2'] }, later = { ...side([], ['A:2', 'H:1']), expected: ['A:2', 'H:1'] };
+    assert.equal(v(compareReload(later, born), 'ON and OFF households'), 'pass', 'born between the saves');
+    assert.equal(v(compareReload(later, { ...born, households: [] }), 'ON and OFF households'), 'fail', 'OFF load lost one');
+    assert.equal(v(compareReload({ ...later, households: ['A:2'] }, born), 'ON and OFF households'), 'fail', 'ON load lost the new one'); }
   // known EA error (wedding NRE, all-EA stack): ignored and reported; same stack with a ts3fixes frame stays new
   const wedFrames = ['Sims3.Gameplay.Situations.Sims3.Gameplay.Situations.WeddingCeremony:CleanUp', 'Sims3.Gameplay.Autonomy.Sims3.Gameplay.Autonomy.Situation:Exit', 'Sims3.Gameplay.Situations.Sims3.Gameplay.Situations.WeddingCeremony+RouteToWeddingArch:OnRouteFailed', 'ScriptCore.ScriptCore.ScriptProxy:Simulate'];
   const wed = (fr: string[]) => xe(`System.NullReferenceException: A null value was found\n${fr.map((f, i) => `#${i}: 0x00031 callvirt   in ${f} () ()`).join('\n')}`);
@@ -512,6 +720,122 @@ if (values['self-check']) {
     assert.equal(lotHex('644859536745118704'), L);
     assert.ok(lotRecloudOut(`recloud in lot=${L} x\nrecloud out lot=${L} objects=4 `, L));
     assert.ok(!lotRecloudOut(`recloud out lot=${L} objects=4 \nrecloud in lot=${L} census=equal `, L)); }
+  { const L = '0x08F3005501B73BF0', o = (id: string, type = 'Chair') => ({ id, type }), rock = 'Sims3.Gameplay.Objects.SpaceRock';
+    const cl = (n: number, l = L) => `cloudedborn: spawngate cleared ${n} oneshot 0 native-drop=${n} lot=${l} via=recloud kept=0 hh=0 sum=${n}\n`;
+    assert.deepEqual(clearedOn(cl(1) + cl(1) + cl(9, '0x0000000000000001'), L), { sum: 2, via: ['recloud'] });
+    const b = [o('1'), o('2'), o('3'), o('4', rock)], two = clearedOn(cl(2), L), run = (after: LotObj[]) => lotObjectCheck(L, b, after, false, two);
+    assert.equal(run([b[0], b[3]]).status, 'pass'); assert.match(run([b[0], b[3]]).why, /2 missing accepted: spawngate cleared sum=2 via=recloud/);
+    assert.equal(run([b[3]]).status, 'fail', 'one more than the sum');
+    assert.match(run([b[0], b[1], b[2]]).why, /missing .*SpaceRock 4/);
+    assert.equal(lotObjectCheck(L, [o('1'), o('5', 'X.MetalRock')], [o('1')], false, two).status, 'fail', 'a rock filtered as moving');
+    const begun = 'recloud begun recloud\n', commit = `recloud-commit: lot=${L} ms\n`, no = `recloud refused lot=${L}: household\n`, inn = `recloud in lot=${L} census=equal objects=1/1\n`;
+    const st = (x: string) => clearOrderCheck(x).status;
+    assert.match(clearOrderCheck(begun + cl(1) + commit).why, /inside an attempt: cloudedborn: spawngate cleared 1 /);
+    assert.equal(st(begun + cl(1) + no), 'fail'); assert.equal(st(begun + no + cl(1)), 'fail'); assert.equal(st(begun + commit + cl(1) + inn), 'fail');
+    assert.equal(st(begun + commit + inn + cl(1)), 'pass'); assert.equal(st(cl(1) + begun + cl(1, '0x0000000000000001') + commit + inn), 'pass'); assert.equal(st(begun + commit + cl(0) + inn), 'pass');
+    const p: { lotFail?: string } = {};
+    assert.equal(carryLotFail(p, false, run([b[3]]))[0].status, 'fail');
+    assert.equal(carryLotFail(p, true)[0].status, 'fail', 'ON fail then OFF pass');
+    carryLotFail(p, false, run(b)); assert.deepEqual(carryLotFail(p, true), []); }
+  { const L = '0x08F3005501B73BF0', ops: string[] = [];
+    const io = (answer: string): FreeIO => ({ now: () => 0, sleep: async () => {}, out: () => {}, log: () => '', ag: async (_c, a: any) => {
+      if (a.args[0] !== 'recloud-poll') { ops.push(a.args[0]); return { ok: true, result: 'recloud: begun recloud' }; }
+      return { ok: true, result: answer }; } });
+    assert.match(await recloudFirst(io(`recloud: recloud out lot=${L} objects=4 `), L), /^recloud-first: PASS /);
+    assert.match(await recloudFirst(io(`recloud: REFUSED lot ${L} not found`), L), /^FAIL: .*chosen lot 0x08F3005501B73BF0 not clouded/);
+    assert.match(await recloudFirst(io('recloud: recloud out lot=0x0000000000000001 objects=4 '), L), /^FAIL: /, 'another lot');
+    assert.deepEqual(ops, Array(3).fill(`recloud:${L}`)); }
+  { const L = '0x00000000000000AA', at = { x: 1, y: 0, z: 1 }, o = (id: string, type = 'Chair', pos?: typeof at) => ({ id, type, pos });
+    const a = [o('1'), o('2', 'AshPile', at), o('3', 'GemRock', at), o('4', 'MetalRock'), o('5', 'Gem')], seeded = ['2', '3'];
+    const v = (b: SeedObj[], was: SeedObj[] = a) => refusedUnchanged(was, b, seeded);
+    assert.match(v(a), /^refuse-first: PASS /);
+    assert.match(v(a.filter(r => r.id !== '2')), /^FAIL: refuse-first: .*missing AshPile 2/, 'the old behaviour: B lacks the AshPile');
+    assert.match(v(a.filter(r => r.id !== '3')), /missing GemRock 3/);
+    assert.match(v(a.filter(r => r.id !== '4')), /missing MetalRock 4/);
+    assert.match(v(a.filter(r => r.id !== '5')), /PASS/, 'an unseeded moving object may go');
+    assert.match(refusedUnchanged(a.map(r => r.id === '5' ? o('5', 'Gem', at) : r), a.filter(r => r.id !== '5'), ['5']), /missing Gem 5/);
+    assert.match(v(a.map(r => r.id === '2' ? o('2', 'AshPile', { ...at, x: 2 }) : r)), /moved AshPile 2/);
+    assert.match(v([...a, o('9')]), /extra Chair 9/);
+    assert.match(v(a, a.filter(r => r.id !== '2')), /hollow repro: .*no AshPile/);
+    assert.match(v(a, a.map(r => r.id === '2' ? o('2', 'AshPile') : r)), /hollow repro: .*no position/);
+    assert.equal(ashCheck(['2'], [o('1')]).status, 'pass');
+    assert.equal(ashCheck(['2'], a).status, 'fail');
+    assert.equal(ashCheck([], []).status, 'fail');
+    const fake = (p: { seed?: string; poll?: string; hold?: boolean; after?: SeedObj[]; log?: string; saved?: boolean; busy?: number; first?: string[] }) => {
+      let saved = false, t = 0, seededNow = false, busy = p.busy ?? 0;
+      return refuseFirst({ sleep: async () => {}, now: () => t += 1000, out: () => {}, log: () => p.log ?? '', ag: async (cmd: string, args: any, timeoutS?: number) => {
+        if (cmd === 'list_lots') return { result: [{ id: '170' }] };
+        if (cmd === 'list_objects') return { result: !seededNow ? [o('1')] : saved && p.after ? p.after : [o('1'), o('2', 'AshPile')] };
+        if (cmd === 'object_details') return { result: { position: at } };
+        if (cmd !== 'reflect_call') return { ok: true };
+        const op = args.args[0];
+        if (op === 'seed') { assert.equal(timeoutS, 120); seededNow = true; return { result: p.seed ?? `cloudedborn: spawngate check seed ok lot=${L} spawns=1 oneshot=1 spawner=S` }; }
+        if (op === 'recloud-askhold') assert.equal(busy, 0, 'no hold asked while another job runs');
+        if (op === 'recloud-poll' && busy) { busy--; return { result: 'recloud: running recloud:0x1 (waits: paused)' }; }
+        if (op === 'recloud-askstate') return { result: `recloud: askstate armed=0 state=${p.hold === false ? 'none' : 'holding'}` };
+        if (op === 'recloud-poll') return { result: p.poll ?? 'recloud: REFUSED frozen lot cancelled (save)' };
+        return { result: (op.startsWith('recloud:') && p.first?.shift()) || 'recloud: begun x' };
+      } }, async () => { saved = true; return p.saved ?? true; });
+    };
+    const flight = `recloud: recloud refused lot=${L}: page-in check in flight`, held = `recloud: recloud refused lot=${L}: objects not started (ensure held)`;
+    assert.match((await fake({ first: [flight] })).v, /^refuse-first: PASS /, 'a passing refusal before the hold is asked again');
+    assert.match((await fake({ first: [flight, held], hold: false })).v, /hollow repro: .*page-in check in flight \| .*ensure held/, 'every refusal is named');
+    let asked = 0;
+    const retry = async (fails: number, why = 'cloudedborn: spawngate check seed FAIL no community lot with a spawner that RecloudDecide accepts') => {
+      asked = 0; const speeds: string[] = [];
+      const r = await refuseFirst({ sleep: async () => {}, now: (() => { let t = 0; return () => t += 1_000_000; })(), out: () => {}, log: () => '', ag: async (cmd: string, args: any) => {
+        if (cmd === 'set_speed') speeds.push(args.speed);
+        if (cmd === 'list_lots' || cmd === 'list_objects') return { result: [] };
+        if (cmd !== 'reflect_call' || args.args[0] !== 'seed') return { result: 'recloud: recloud refused' };
+        return { result: ++asked > fails ? `cloudedborn: spawngate check seed ok lot=${L} spawns=1 oneshot=1 spawner=S` : why };
+      } }, async () => true);
+      return { r, speeds };
+    };
+    const late = await retry(2); assert.equal(asked, 3); assert.equal(late.r.lot, L); assert.deepEqual(late.speeds.slice(0, 4), ['ultra', 'normal', 'ultra', 'normal']);
+    assert.match((await retry(99)).r.v, new RegExp(`hollow repro: .*seed, ${SEED_TRIES} tries: .*no community lot`)); assert.equal(asked, SEED_TRIES);
+    await retry(99, 'no answer'); assert.equal(asked, 1, 'a call with no reply is not repeated');
+    assert.equal(setupRepro('x', (_f, a) => { assert.deepEqual(a.slice(1), ['run', 'x', '--no-load']); }), '');
+    assert.match(setupRepro('x', () => { throw Object.assign(new Error('boom'), { status: 1 }); }), /^FAIL: hollow repro: setup repro x failed \(exit 1\)/);
+    const bird: Check = { name: 'clouded lot objects', status: 'fail', why: 'lot x: 1 differences: missing MinorPetBirdLarge 9' };
+    assert.equal(knownDiffRow(KNOWN_DIFF_LOT, bird)[0].status, 'info');
+    assert.deepEqual(knownDiffRow(L, bird), []);
+    assert.deepEqual(knownDiffRow(KNOWN_DIFF_LOT, { ...bird, status: 'pass' }), []);
+    const ok = await fake({});
+    assert.match(ok.v, /^refuse-first: PASS /);
+    assert.deepEqual([ok.lot, ok.ash], [L, ['2']]);
+    assert.match((await fake({ busy: 3 })).v, /^refuse-first: PASS /);
+    assert.match((await fake({ after: [o('1')] })).v, /^FAIL: refuse-first: .*missing AshPile 2/);
+    assert.match((await fake({ seed: 'cloudedborn: spawngate check seed FAIL no community lot' })).v, /hollow repro: .*seed, 1 tries: .*no community lot/);
+    assert.match((await fake({ hold: false, poll: `recloud: recloud refused lot=${L}: a role refers to the lot` })).v, /hollow repro: .*before the old clear point/);
+    assert.match((await fake({ hold: false, poll: `recloud: recloud out lot=${L} objects=2 ` })).v, /hollow repro: .*before the old clear point/);
+    assert.match((await fake({ poll: 'recloud: idle' })).v, /hollow repro: .*no refusal line/);
+    // two lots: the seeded one (L) is refused for a task, the AshPile moves to the next one
+    const L2 = '0x00000000000000BB';
+    const two = async (p: { moved?: string; second?: string; first?: string }) => {
+      let on = L, asked = ''; const out: string[] = [];
+      const r = await refuseFirst({ sleep: async () => {}, now: (() => { let t = 0; return () => t += 1000; })(), out: l => out.push(l), log: () => '', ag: async (cmd: string, args: any) => {
+        if (cmd === 'list_lots') return { result: [{ id: '170' }, { id: '187' }] };
+        if (cmd === 'list_objects') { const l = BigInt(args.lot) === BigInt(L) ? L : L2; return { result: l === on && asked ? [o('1'), o('2', 'AshPile')] : [o('1')] }; }
+        if (cmd === 'move_object') { if (!p.moved) on = L2; return { result: { lot: String(BigInt(p.moved ?? L2)) } }; }
+        if (cmd === 'object_details') return { result: { position: at, type: 'T' } };
+        if (cmd !== 'reflect_call') return { ok: true };
+        const op = args.args[0];
+        if (op === 'seed') { asked = 'seed'; return { result: `cloudedborn: spawngate check seed ok lot=${L} spawns=1 oneshot=1 spawner=S` }; }
+        if (op.startsWith('recloud:')) { asked = op.slice(8); return { result: asked === L ? p.first ?? `recloud: recloud refused lot=${L}: object X (id 9) runs a script task the save would end` : p.second ?? 'recloud: begun x' }; }
+        if (op === 'recloud-askstate') return { result: 'recloud: askstate armed=0 state=holding' };
+        return { result: 'recloud: REFUSED frozen lot cancelled (save)' };
+      } }, async () => true);
+      return { ...r, out: out.join('\n') };
+    };
+    const next = await two({});
+    assert.match(next.v, /^refuse-first: PASS /); assert.deepEqual([next.lot, next.ash], [L2, ['2']]);
+    assert.match(next.out, /task object 9 on lot .*"type":"T"/);
+    assert.match((await two({ moved: L })).v, /hollow repro: .*every lot tried: .*runs a script task/);
+    assert.match((await two({ second: `recloud: recloud refused lot=${L2}: home` })).v, /every lot tried: .*script task.* \| .*: home$/);
+    const out = await two({ first: `recloud: recloud out lot=${L} objects=2 ` });
+    assert.match(out.v, /hollow repro: .*recloud out/); assert.equal(out.lot, L);
+    assert.match((await fake({ saved: false })).v, /hollow repro: .*save failed/);
+    assert.match((await fake({ log: `spawngate cleared 1 oneshot 0 native-drop=1 lot=${L} via=recloud kept=0 hh=0 sum=1` })).v, /^FAIL: refuse-first: .*without a page-in/); }
   console.log('self-check ok');
   process.exit(0);
 }
@@ -522,10 +846,10 @@ let deadline = Infinity; // per case; every wait checks it
 async function get(path: string, timeoutMs = 30000): Promise<any> {
   return (await fetch(`${base}/${path}`, { signal: AbortSignal.timeout(timeoutMs) })).json();
 }
-async function ag(cmd: string, args?: object): Promise<any> {
-  const q = new URLSearchParams({ cmd, timeout: '8000' });
+async function ag(cmd: string, args?: object, timeoutS = 8): Promise<any> {
+  const q = new URLSearchParams({ cmd, timeout: String(timeoutS * 1000) });
   if (args) q.set('args', JSON.stringify(args));
-  try { return await get(`agent?${q}`, 20000); } catch (e) { return { ok: false, error: String(e) }; }
+  try { return await get(`agent?${q}`, Math.max(20000, timeoutS * 1000 + 5000)); } catch (e) { return { ok: false, error: String(e) }; }
 }
 // guard: fail-fast check (game-alive.ts stallGuard or a wait's own), run outside check() so its verdict is not swallowed.
 // Default: progress checked every 30 s, two misses fail, instead of only the case timeout (docs/236 #18).
@@ -696,7 +1020,7 @@ function saveChecks(s: SaveRec, strict = false): Check[] {
   c.push({ name: `${s.name} result 0`, status: s.ok ? 'pass' : 'fail', why: s.error ?? (ev ? `result ${ev.result}` : s.ok ? (vanilla() ? 'save folder written, agent save_in_progress went false (vanilla: no ts3native save line, no result code)' : 'save folder written; [SaveWrite] off, so no save line and no result code') : 'no save line in ts3native.log') });
   // vanilla (docs/236): compress, flush, footprint and the save fallback counters are ts3native's; N/A, never PASS
   if (vanilla()) { c.push({ name: `${s.name} compress/flush/footprint/fallback checks`, status: 'skip', why: 'N/A: vanilla (no ts3native log or counters)' }); return c; }
-  c.push(lotsInCheck(s.name, logFrom(0), s.off, s.end ?? logSize()));
+  c.push(lotsInCheck(s.name, logFrom(0), s.off, s.end ?? logSize()), clearOrderCheck(logFrom(0)));
   const cm = delta(s.before, s.after, 'compressMismatches') + (ev?.compressMismatches ?? 0) + (ev?.mismatchLines ?? 0);
   c.push({ name: `${s.name} compress mismatches`, status: cm ? 'fail' : 'pass', why: `counter +${delta(s.before, s.after, 'compressMismatches')}, log ${ev?.compressMismatches ?? '-'} / ${ev?.mismatchLines ?? 0} lines` });
   const ff = delta(s.before, s.after, 'flushFails') + (ev?.flush?.fails ?? 0);
@@ -1142,18 +1466,26 @@ const CASES: Case[] = [
   { id: 'reload', desc: 'paused: save all off, then all on; load each (two restarts): households match, 60 s at speed 3, game alive; FAIL only on ScriptErrors with ON that OFF does not have', run: async () => {
     await setFixes({});
     const a = await save('reload-off');
+    // the OFF load is judged against the world at the OFF save: the re-cloud below runs the game (a household born there is no loss)
+    const off = { save: a.name, expected: (await householdsNow()), census: await takeCensus(ag) };
     const fixes = await setFixes(allOn);
     // the save before paged the re-clouded lot in: put one out again, or this save holds no clouded lot
-    let cloud: { lot: string; objects?: LotObj[] } | undefined;
+    let cloud: { lot: string; objects?: LotObj[]; cleared?: Cleared; ash?: string[] } | undefined, from = 0;
     if (values['recloud-first']) {
+      from = logSize();
       const lots = await takeLotCensus(ag); // the save before left every lot in
       const v = await putOut(); log(v); if (!v.startsWith('recloud-first: PASS')) throw new Error(v);
       const lot = /recloud out lot=(0x[0-9A-F]{16}) /.exec(v)![1];
       cloud = { lot, objects: lots[lot] };
     }
     const s = await save('reload-on');
+    if (cloud) cloud.cleared = clearedOn(logFrom(from).slice(0, (s.end ?? logSize()) - from), cloud.lot);
+    if (cloud && values['refuse-first']) {
+      cloud.ash = seededAsh;
+      if (!cloud.cleared!.sum) throw new Error(`hollow repro: refuse-first: the successful re-cloud of ${cloud.lot} cleared 0 objects`);
+    }
     const exp = await householdsNow();
-    writeFileSync(PENDING, JSON.stringify({ world, save: s.name, t: Date.now(), expected: exp, census: await takeCensus(ag), cloud, on: { save: s.name }, off: { save: a.name } }, null, 1));
+    writeFileSync(PENDING, JSON.stringify({ world, save: s.name, t: Date.now(), expected: exp, census: await takeCensus(ag), cloud, on: { save: s.name }, off }, null, 1));
     printReload(s.name, '');
     return { fixes, saves: [a, s], checks: [...availableCheck(fixes), ...ROUTEGATE_NA, ...saveChecks(a), ...saveChecks(s)], pending: true };
   } },
@@ -1262,6 +1594,7 @@ function writeMd(title: string) {
 }
 
 const { watchGame } = await import('./game-alive.ts');
+if (values['setup-repro']) { const why = setupRepro(values['setup-repro']); if (why) { console.log(why); process.exit(1); } }
 const st = await ag('game_state');
 if (!st.ok || !st.result?.in_world) { console.error(`not in a world: ${JSON.stringify(st)}`); process.exit(2); }
 world = String((await ag('travel_state')).result?.world ?? 'World').replace(/[^A-Za-z0-9]/g, '');
@@ -1280,18 +1613,24 @@ if (values['reload-check']) {
   const name = st.result.save_name ?? String(st.result.load_file ?? '').split(/[\\/]/).pop()?.replace(/\.sims3$/, '');
   checks.push({ name: 'loaded the reload save', status: name === target ? 'pass' : 'fail', why: `loaded ${name}, expected ${target}` });
   const now = await householdsNow();
-  const miss = p.expected.households.filter((h: string) => !now.households.includes(h)), extra = now.households.filter((h: string) => !p.expected.households.includes(h));
+  const at = { expected: p[side]?.expected ?? p.expected, census: p[side]?.census ?? p.census }; // the world when this side's save was written
+  const miss = at.expected.households.filter((h: string) => !now.households.includes(h)), extra = now.households.filter((h: string) => !at.expected.households.includes(h));
   checks.push({ name: 'households and members', status: miss.length || extra.length ? 'fail' : 'pass', why: miss.length || extra.length ? `missing ${miss.join(', ') || '-'}; new ${extra.join(', ') || '-'}` : `${now.households.length} households match` });
-  checks.push({ name: 'sims in world', status: 'info', why: `${p.expected.sims_in_world} before save, ${now.sims_in_world} after load (NPCs come and go)` });
+  checks.push({ name: 'sims in world', status: 'info', why: `${at.expected.sims_in_world} before save, ${now.sims_in_world} after load (NPCs come and go)` });
   { const c = (await ag('save_census')).result; // right after the load, before the 60 s play
-    if (p.census) checks.push(...censusChecks(p.census, await takeCensus(ag, p.census.lot), c)); else checks.push({ name: 'reload census', status: 'fail', why: 'pending file has no census (saved by an older tool): run case reload again' }); }
+    if (at.census) checks.push(...censusChecks(at.census, await takeCensus(ag, at.census.lot), c)); else checks.push({ name: 'reload census', status: 'fail', why: 'pending file has no census (saved by an older tool): run case reload again' }); }
+  let lotCheck: Check | undefined;
   if (!values.off) {
-    if (!p.cloud) checks.push({ name: 'clouded lot objects', status: 'skip', why: 'not compared: the reload case ran without --recloud-first, no lot put out' });
+    if (!p.cloud) lotCheck = { name: 'clouded lot objects', status: 'skip', why: 'not compared: the reload case ran without --recloud-first, no lot put out' };
     else {
       const after = (await ag('list_objects', { lot: String(BigInt(p.cloud.lot)), limit: 100000, include_sims: false })).result;
-      checks.push(lotObjectCheck(p.cloud.lot, p.cloud.objects, after?.map((o: any) => ({ id: String(o.id), type: String(o.type) })), lotRecloudOut(logFrom(Math.max(0, logSize() - (1 << 24))), p.cloud.lot)));
+      lotCheck = lotObjectCheck(p.cloud.lot, p.cloud.objects, after?.map((o: any) => ({ id: String(o.id), type: String(o.type) })), lotRecloudOut(logFrom(Math.max(0, logSize() - (1 << 24))), p.cloud.lot), p.cloud.cleared);
+      checks.push(...knownDiffRow(p.cloud.lot, lotCheck));
+      if (p.cloud.ash) checks.push(ashCheck(p.cloud.ash, (after ?? []).map((o: any) => ({ id: String(o.id), type: String(o.type) }))));
     }
   }
+  checks.push(...carryLotFail(p, !!values.off, lotCheck), clearOrderCheck(logFrom(0)));
+  writeFileSync(PENDING, JSON.stringify(p, null, 1)); // now: a game that dies in the 60 s play keeps the fail
   const before = await counters();
   log('running 60 s at speed 3');
   await ag('autopilot', { enabled: true, speed: 'ultra', dialogs: true });
@@ -1304,7 +1643,7 @@ if (values['reload-check']) {
   checks.push({ name: `ScriptError files (${side.toUpperCase()})`, status: 'info', why: errs.length ? errs.join(', ') : `none since the save at ${new Date(p.t).toISOString().slice(11, 19)}` });
   await alive.check();
   checks.push({ name: 'game alive', status: (await ag('game_state')).ok ? 'pass' : 'fail', why: 'agent answers' });
-  p[side] = { save: target, households: now.households, files: errs, ...reloadErrors(errs.map(f => readFileSync(join(USER_DIR, f), 'utf8'))) };
+  p[side] = { ...p[side], save: target, expected: at.expected.households, households: now.households, files: errs, ...reloadErrors(errs.map(f => readFileSync(join(USER_DIR, f), 'utf8'))) };
   writeFileSync(PENDING, JSON.stringify(p, null, 1));
   const done = !!p[other]?.sigs;
   if (done) checks.push(...compareReload(p.on, p.off));
@@ -1337,13 +1676,23 @@ log(`cases: ${want.join(', ')}`);
 // a killed earlier run (queue timeout) can leave Sims with autonomy off in this game: take back what the agent tracked
 await restoreAutonomy(true);
 await until('sim_gone_load watch over', 120, async () => simWatchOver((await ag('sim_gone_load')).result));
-async function putOut(): Promise<string> {
-  await ag('set_speed', { speed: 'normal' }); // the visits that refuse it end and their Sims route away only while the clock runs
-  return recloudFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) });
-}
 // autopilot clears dialogs (a modal blocks save_game) but must not hold a speed
 await ag('autopilot', { enabled: true, speed: 'none', dialogs: true });
-if (values['recloud-first']) {
+async function putOut(): Promise<string> {
+  await ag('set_speed', { speed: 'normal' }); // the visits that refuse it end and their Sims route away only while the clock runs
+  return recloudFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) }, LOT);
+}
+let seededAsh: string[] = [];
+if (values['refuse-first']) {
+  const from = logSize();
+  deadline = Date.now() + 1_800_000; // seed retries (720 s), the hold (600 s), the refusing save
+  const p = await refuseFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(from) }, async () => (await save('refuse')).ok);
+  deadline = Infinity;
+  log(p.v);
+  const ok = p.v.startsWith('refuse-first: PASS');
+  record({ id: 'refuse-first', desc: 'a refused clouding keeps the seeded objects' }, ok ? { fixes: {}, saves: [], checks: [{ name: 'seeded objects', status: 'pass', why: p.v }] } : null, ok ? null : p.v, null, null);
+  if (ok) { LOT = p.lot; seededAsh = p.ash; } else want = [];
+} else if (values['recloud-first']) { // with --refuse-first the first re-cloud is the reload case's own: an earlier one would take the AshPile
   const v = await putOut();
   log(v);
   // no case runs: the job is hollow, a FAIL row (writeMd exit 1), never a PASS; the restore block below still runs (--script-on off, autopilot, speed)

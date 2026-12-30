@@ -781,3 +781,23 @@ in the queue `stereo-keep-rerun4-1230-ea` (only this job, same pins). Over the f
 lines present; evidence only, rerun 4 is the proof. The save matrix queue has no order-dependent pattern.
 Static review: queue JSON only; no code, package or switch changed. Pre-mortem: (1) EA nulls a fourth field: the job FAILs, as wanted;
 (2) the stereo keeps one of the three: lost=2 FAILs, as wanted; (3) a second stereo on the lot loses its refs: lost=6 FAILs.
+- Also (triage of chain142): `recloudFirst` counted a re-cloud still running at 180 s as refused and asked another lot, so a late success was lost. Now waits 600 s, and a job still running then fails the case with no further lot asked (self-check added). Job timeout 40 min still covers it.
+
+## 39. Save matrix did not compare the clouded lot (2026-12-30, `bugfix/matrix-lot-compare-1230`, harness only, NOT RUN)
+
+- Gap [verified]: the reload case's "missing objects" reads the selected Sim's lot (`takeCensus` with lot `''`), never the clouded one. A save that dropped or doubled that lot's objects passed.
+- Fix: with `--recloud-first` the reload case takes `list_objects` (id, class) of every lot before its put-out (which lot goes out is known only after the pick), and again of that lot right after loading the ON save. Check `clouded lot objects`: FAIL on a missing, extra or doubled id, lot id and at most 10 named.
+- Tolerated: the lot census rule, `MOVING_OBJECT` classes (Sims, vehicles, food, dishes, carried and collectable items, pets) may go, come or double. Every other new id fails, also one EA spawned at load (not seen yet, no run holds both censuses).
+- Not compared (FAIL): no objects before or after, or the lot still out at the second census. Without `--recloud-first` no lot goes out: status `skip`, "not compared".
+- Not covered: inventories and objects not in world (`list_objects` gives neither); the OFF load.
+- Queue `matrix-lot-compare-1230-ea` (one job, about 10 min). The first run also measures the all-lots census time.
+
+### 39.1 Static review
+
+- Diff: `tools/harness/save-matrix.ts`, the new queue, docs. Test-only, read-only agent commands already registered; no mods/ or native/ change, no switch or default changes.
+
+### 39.2 Pre-mortem
+
+- EA spawns an object of a class outside `MOVING_OBJECT` (puddle, ash) between censuses: a false FAIL, named with class and id; extend the rule from that evidence.
+- The lot goes out again between the load and the census: fails as not compared.
+- A lot census on a big world takes long: inside the 40 min job timeout [inferred].

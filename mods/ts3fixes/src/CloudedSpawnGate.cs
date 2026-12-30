@@ -5,6 +5,7 @@ using System.Reflection;
 using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Controllers;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interfaces;
@@ -14,11 +15,11 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // docs/370 §106 kCloudedSpawnGate (default off, needs cloudedborn; Rodney 2026-12-07): a clouded lot is terrain only, so the
+    // docs/370 §106 kCloudedSpawnGate (default off, needs cloudedborn; Rodney 2026-12-07, rocks 2026-12-30): a clouded lot is terrain only, so the
     // spawns EA makes for it are invisible and only make the round trip differ (OL InsectJig, §104). Rule: §105 class A = set
     // membership (every ObjectSpawner set member and every object a spawner placed, CbSpawned: sets to depth 3 + §104 R2b ids),
     // minus the exact class C list in CloudedSpawnGateCore.kExclude.
-    //   Clear: on every cloud path (born mark CbMark, re-cloud / page-out RcOut), before the mark or census, position inside the
+    //   Clear: on every cloud path (born mark CbMark: before the mark; re-cloud: after the page-in of the written row, sSgDue), position inside the
     //   lot. Cause-effect spawners standing on the lot clear through EA's own ClearSpawnedObjects (§105 table), only when every
     //   member passes EA's test (its InUse branch resets the users, so such a spawner is kept whole); the rest is destroyed one by
     //   one: Destroy fires ObjectDisposed -> RemoveObjectFromSpawner -> UpdateSpawnAlarm, EA's DeleteOldestUntakenObject path.
@@ -27,10 +28,12 @@ namespace Ts3Fixes
     //   spawn whose position is inside a clouded lot and hands the caller null, EA's own failure ending (its zero-diameter
     //   cause-effect branch does the same); every caller checks null [verified, decompile].
     //   Page-in: kCloudedSpawnerCatchUp replays the lot's spawner alarms (ObjectSpawner.TriggerSpawn) and spawns fresh.
-    //   Class B one-shots (§105 table, Rodney 2026-12-07; exact list CloudedSpawnGateCore.kOneShot + meteor space rocks; never
+    //   Class B one-shots (§105 table, Rodney 2026-12-07; exact list CloudedSpawnGateCore.kOneShot; never
     //   newspapers): cleared on the same cloud paths with the same skips (TrashPile / HayPile only when made this session), and a
     //   create placed inside a clouded lot is destroyed (CdHooks -> SgSaw -> SgStep, before the create detector pages it in).
     //   They are not re-made at page-in: one-shot means a new event makes the next one.
+    //   Uncollected meteor space rocks are NOT cleared (Rodney 2026-12-30, replaces that one item): stored with the lot, back with it.
+    //   Only the gate (SgStep) still destroys a rock that lands on a clouded lot.
     // Household: household lots never cloud (no clear, no gate there). A spawn in an inventory, with a parent (held, carried,
     // slotted), InUse, or with a household / selected / unknown-scope Sim (IsPlayerSim; HouseholdToo never lifts it) on its reference list is never touched (kept=, hh=). Counters [6020]
     // spawns cleared, [6021] spawns blocked, [6022] errors (EA's result kept).
@@ -69,12 +72,17 @@ namespace Ts3Fixes
 
         static bool SgExcluded(GameObject g) { return SgVerdict(g).Excluded; }
 
-        // §105 class B: an exact kOneShot class, or a meteor's uncollected space rock
+        // §105 class B: an exact kOneShot class (what SgClear takes)
         static bool SgOneShot(GameObject g, out bool madeOnly)
         {
             CloudedSpawnGateCore.Verdict v = SgVerdict(g);
             madeOnly = v.MadeOnly;
-            if (v.OneShot) return true;
+            return v.OneShot;
+        }
+
+        // a meteor's uncollected space rock: only the gate on a clouded lot takes it (SgStep), never the clear (Rodney 2026-12-30)
+        static bool SgSpaceRock(GameObject g)
+        {
             RockGemMetalBase r = g as RockGemMetalBase;
             return r != null && CloudedSpawnGateCore.SpaceRock(r.Guid.ToString(), r.Collected);
         }
@@ -112,8 +120,20 @@ namespace Ts3Fixes
             return CloudedSpawnGateCore.Clearable(g.InInventory, g.Parent != null, g.InUse, hh);
         }
 
-        // before the mark / census of a lot that is about to cloud: destroy its spawns. spawned = CbSpawned() of this pass or null.
-        static int SgClear(Lot lot, Dictionary<ulong, bool> spawned, string via)
+        static readonly Dictionary<ulong, List<ulong>> sSgDue = new Dictionary<ulong, List<ulong>>();   // re-clouded lots whose clear waits for the page-in; value: Owed ids
+
+        static string SgClearSkip(Lot lot)
+        {
+            try
+            {
+                Household hh = Household.ActiveHousehold;
+                return CloudedSpawnGateCore.ClearSkip(hh != null, hh != null && hh.LotHome == lot, LotManager.ActiveLot == lot, hh != null && CldHeld(lot, hh, false) != CloudedCore.kNo);
+            }
+            catch (Exception) { return CloudedSpawnGateCore.ClearSkip(false, false, false, false); }
+        }
+
+        // before the born mark, or in the page-in check of a re-clouded lot (never before a re-cloud can be refused): destroy its spawns. spawned = CbSpawned() of this pass or null; owed = ids taken at the page-out or null.
+        static int SgClear(Lot lot, Dictionary<ulong, bool> spawned, string via, List<ulong> owed)
         {
             if (!SgOn() || lot == null) return 0;
             uint lo = Lo(lot.LotId), hi = Hi(lot.LotId);
@@ -137,7 +157,7 @@ namespace Ts3Fixes
                         GameObject g = k as GameObject;
                         if (g == null) continue;
                         sn++;
-                        bool ex = SgExcluded(g);
+                        bool ex = SgExcluded(g) || SgSpaceRock(g);
                         if (CloudedSpawnGateCore.MemberKeeps(ex, !ex && SgClearable(g, out hh))) { all = false; if (hh) mh++; }
                     }
                     MethodInfo clear = s.GetType().GetMethod("ClearSpawnedObjects", BindingFlags.Instance | BindingFlags.Public, null, Type.EmptyTypes, null);
@@ -148,11 +168,12 @@ namespace Ts3Fixes
                 }
                 // fresh after an EA clear: the spawns of the child spawners it destroyed stay in no set, R2b still lists them
                 if (n > 0 || spawned == null) spawned = CbSpawned();
+                if (owed != null) foreach (ulong id in owed) spawned[id] = true;
                 List<GameObject> drop = new List<GameObject>();
                 foreach (ulong id in spawned.Keys)
                 {
                     GameObject g = RcObj(id);
-                    if (g == null || SgExcluded(g) || SgLotAt(g.Position) != lot.LotId) continue;
+                    if (g == null || SgExcluded(g) || SgSpaceRock(g) || SgLotAt(g.Position) != lot.LotId) continue;
                     Plant plant = g is Soil ? ((Soil)g).GetPlant() : null;   // crystal plant on its spawned soil
                     bool hhPlant = false;
                     bool cl = SgClearable(g, out hh);
@@ -311,7 +332,7 @@ namespace Ts3Fixes
                     GameObject o = GlobalFunctions.ConvertGuidToObject<GameObject>(p.Id);
                     if (o != null && !o.HasBeenDestroyed && CloudedSpawnGateCore.StepWait(o.InWorld, o.InInventory, o.InWorld || o.InInventory ? p.Age : ++p.Age, kSgMaxAge)) { i++; continue; }
                     bool madeOnly;
-                    if (o != null && !o.HasBeenDestroyed && o.InWorld && !(o is Sim) && SgOneShot(o, out madeOnly))
+                    if (o != null && !o.HasBeenDestroyed && o.InWorld && !(o is Sim) && (SgOneShot(o, out madeOnly) || SgSpaceRock(o)))
                     {
                         if (madeOnly && sSgMade.Count < kSgPendingMax) sSgMade[o.ObjectId] = true;
                         ulong lot = SgLotAt(o.Position);
@@ -343,7 +364,7 @@ namespace Ts3Fixes
         }
 
         // world quit (CdQuit): a clean slate
-        static void SgReset() { sSgPending.Clear(); sSgMade.Clear(); sSgBlocked.Clear(); sSgLast.Clear(); sSgPagedBlocked.Clear(); sSgVerdict.Clear(); sSgChkLot = 0; sSgBlockLot = 0; sSgBlockWorldDelta = -1; sSgKeepLot = 0; sSgKeepAsh = null; }
+        static void SgReset() { sSgPending.Clear(); sSgMade.Clear(); sSgBlocked.Clear(); sSgLast.Clear(); sSgDue.Clear(); sSgPagedBlocked.Clear(); sSgVerdict.Clear(); sSgChkLot = 0; sSgBlockLot = 0; sSgBlockWorldDelta = -1; sSgKeepLot = 0; sSgKeepAsh = null; }
 
         // CbPageIn, the lot is in: how many spawns (A) and one-shots (B) the gate blocked while it was clouded (one line per lot, also 0)
         static void SgPagedIn(ulong id)

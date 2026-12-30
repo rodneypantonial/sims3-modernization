@@ -35,6 +35,11 @@ static class CloudedSpawnGateTest
         Check(CloudedSpawnGateCore.MadeOnly(L("HarvestableShreds", "TrashPile")) && CloudedSpawnGateCore.MadeOnly(L("HayPileLargeFull", "HayPile")) && !CloudedSpawnGateCore.MadeOnly(L("VomitPile", "PetTrashPile")), "made-this-session kinds");
         Check(CloudedSpawnGateCore.SpaceRock("SpaceRockSmall", false) && CloudedSpawnGateCore.SpaceRock("SpaceRockLarge", false), "meteor rocks");
         Check(!CloudedSpawnGateCore.SpaceRock("SpaceRockMedium", true) && !CloudedSpawnGateCore.SpaceRock("Diamond", false) && !CloudedSpawnGateCore.SpaceRock(null, false), "collected rock or a gem: never");
+        var owed = CloudedSpawnGateCore.Owed(new ulong[] { 1, 2, 3 }, new Dictionary<ulong, bool> { { 2, true }, { 3, true }, { 4, true } }, id => id == 3);
+        Check(owed.Count == 1 && owed[0] == 2, "owed: the spawns among the objects going out, never a space rock");
+        Check(CloudedSpawnGateCore.ClearSkip(true, false, false, false) == null, "an unheld NPC lot is cleared");
+        Check(CloudedSpawnGateCore.ClearSkip(false, false, false, false) != null && CloudedSpawnGateCore.ClearSkip(true, true, false, false) != null
+            && CloudedSpawnGateCore.ClearSkip(true, false, true, false) != null && CloudedSpawnGateCore.ClearSkip(true, false, false, true) != null, "unknown household, home, active and held lots keep their objects");
         // docs/389 S1a: the cached per-class verdict equals the three direct calls, for every chain used above (equal results)
         var chains = new List<List<string>> { L("InsectJig", "GameObject"), L("Spirit", "GameObject"), L("ScenarioMoth", "InsectJig"), L("TreasureSpawnPoint", "SpawnerBase"),
             L("Spirit", "Snowman"), L("HarvestableShreds", "TrashPile", "GameObject"), L("HayPileSmallFull", "HayPile"), L("Newspaper"), L("NewspaperShreds", "TrashPile"),

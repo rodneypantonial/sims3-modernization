@@ -1862,17 +1862,6 @@ namespace Ts3Fixes
                 }
             }
             if (stepped && why == null) yield return true;   // F step 4: the facts / desim answer
-            // docs/370 §106 kCloudedSpawnGate: a lot that will page out loses its gated spawns first, then the census is taken again
-            if (why == null && SgClear(lot, null, "recloud") > 0)
-            {
-                vector.Clear(); before = RcCensus(id, vector); RkTrim(id, vector); pose = RcPose(id, sHsKeepPort.ContainsKey(id) ? rkKept : null); fieldRefs = RcRefs(vector);
-                // a keep op has its own drop list: read it again too, else the frozen-check counts an object SgClear destroyed as a game destroy
-                if (rkKept != null)
-                {
-                    rkDrop = CloudedCore.RecloudKeepDrop(vector, rkKept);
-                    if (vector.Count - rkDrop.Count != rkKept.Count) why = "kept object gone after the spawn gate (retry)";
-                }
-            }
             List<RcKept> kept = new List<RcKept>();
             Dictionary<ulong, int> kinds = null;
             RcStage("pageset");
@@ -2059,6 +2048,8 @@ namespace Ts3Fixes
             sl.Id = id; sl.Lot = lot; sl.RhKept = RkOn(id); sl.Vector = ShortcutOn("cloudedrecloudmarkerlast") ? RecloudCore.MoveLast(rkDrop, RcIsMarker) : rkDrop; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
             sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.State = rsState;
             sl.FxSlots = fxSlots;   // docs/370 §217.7
+            try { sSgDue[id] = !SgOn() ? null : CloudedSpawnGateCore.Owed(vector, CbSpawned(), delegate(ulong o) { GameObject og = RcObj(o); return og != null && SgSpaceRock(og); }); }   // docs/370 sec. 106: gated spawns go only once the attempt is certain, after the page-in of this row
+            catch (Exception x) { sSgDue.Remove(id); SgThrew(id, "owed spawns", x); }   // the row is written: the drop goes on, nothing is owed
             CbEnsureStore(id, rcEnsure);
             string dropFail = null;
             try
@@ -2345,6 +2336,7 @@ namespace Ts3Fixes
             }
             sRcFlushedAt[s.Id] = CbNowUs();
             sRcDropEnd[s.Id] = "re-cloud drop that threw";
+            sSgDue.Remove(s.Id);   // a failed drop owes no clear
             SgThrew(s.Id, "re-cloud drop", x);
             try { if (CloudedCore.BesideKept(CloudedIc.LotCount(Lo(s.Id), Hi(s.Id)), CloudedIc.KeptOn(s.Id)) > 0 && !sSgPartial.ContainsKey(s.Id)) sSgPartial[s.Id] = 1; }
             catch (Exception y) { sSgPartial[s.Id] = 1; SgThrew(s.Id, "re-cloud drop count", y); }
@@ -2629,6 +2621,14 @@ namespace Ts3Fixes
             if (lot != null) { string dg = CbDestroyEnter(); try { FpoKillAfterPageIn(k.Id); } finally { CbDestroyLeave(dg); } }   // docs/405 §9   // docs/399 sec. 10.3 O3-b: the game's destroys during the drop, applied again
             bool live = CloudedIdentityCore.LotIn(k.Rc) && lot != null;   // not `why`: with one kept item not reattached the lot is live all the same and needs its timers
             if (live) AcApply(lot, k.Id, r.OutT);   // §4 alarm carry: back under their own handles before the catch-up reads them
+            // docs/370 sec. 106: the owed spawn clear, after the census / identity compare and before the catch-up respawns (session-only list)
+            List<ulong> owed;
+            if (live && sSgDue.TryGetValue(k.Id, out owed) && sSgDue.Remove(k.Id))
+            {
+                string skip = SgClearSkip(lot);
+                if (skip == null) SgClear(lot, null, "recloud", owed);
+                else CbDiag("cloudedborn: spawngate clear skipped lot=0x" + k.Id.ToString("X16") + " reason=" + skip);
+            }
             if (live) try { CphPageIn(lot, "recloud"); CphCheckKids(lot, k.Id); } catch (Exception x) { DiagLine("childplaceholder: page-in threw " + x.GetType().Name); }   // §4.4, after the carry: an alarm that came back is left alone
             CxFail rf = delegate   // docs/370 §54.10: also when the run fails in a later slice
             {

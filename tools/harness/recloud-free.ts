@@ -32,7 +32,7 @@
 //   Answers "recloud: ..." when it matches accept. node tools/harness/recloud-free.ts --self-check
 import { strict as assert } from 'node:assert';
 
-export interface FreeIO { ag(cmd: string, args?: object): Promise<any>; sleep(ms: number): Promise<unknown>; now(): number; out(l: string): void; log(): string } // selftest-pure-ok: interface only, the caller passes the clock
+export interface FreeIO { ag(cmd: string, args?: object, timeoutS?: number): Promise<any>; sleep(ms: number): Promise<unknown>; now(): number; out(l: string): void; log(): string } // selftest-pure-ok: interface only, the caller passes the clock
 const ON_LOT = /^recloud: recloud refused lot=(0x[0-9A-F]{16}): a role, situation or service refers to the lot/;
 const ROUTES = /^recloud: recloud refused lot=0x[0-9A-F]{16}: a Sim a running situation names routes to the lot: sim=(.+?) route=/;
 const TIED = /^recloud: recloud refused lot=0x[0-9A-F]{16}: a tied Sim routes to the lot: sim=(.+?) route=/;

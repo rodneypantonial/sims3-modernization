@@ -1350,3 +1350,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/12395-born-mark-list-restart.md` (2026-12-30, branch `bugfix/born-lists-restart-1230`, NOT RUN): born mark counts after a restart or save load, `ext` bits 23-30, `CloudedCore.EnsurePack`, `DeferStage` op 6, queue `born-lists-restart-1230-ea`
 - `docs/handoff/p5b-race-1230.md` (2026-12-30, tests only): P5b/P5c selftest reliability, RouteSnap off in released packages, P5c job hang under load OPEN.
 - `docs/12396-batch-tooling-1229.md` (2026-12-29, harness and hooks only): question batch, report batch (off until enabled), queued chain resume rechecks supersession: pre-mortem, static review.
+- `docs/handoff/spawnclear-late-1230.md` (2026-12-30, NOT RUN): a refused re-cloud destroyed gated spawns; clear now runs after the page-in compare, rocks stay; docs/370 §106.1, queue `spawnclear-late-1230-ea.json`

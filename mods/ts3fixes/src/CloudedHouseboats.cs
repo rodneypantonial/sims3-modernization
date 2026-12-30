@@ -352,6 +352,14 @@ namespace Ts3Fixes
                 if (CloudedHouseboatsCore.Whole(m.Value, k)) whole++;
                 else { part++; if (k > 0) HbLog("cloudedhouseboats: unit=" + m.Key + " not whole (" + k + " of " + m.Value + " markable): stays loaded"); }
             }
+            // the whole units' gated spawns go only now (a unit that stays loaded keeps its objects); the row is then read again
+            foreach (HbRow r in sHbRows)
+            {
+                int k; got.TryGetValue(r.Unit, out k);
+                if (!CloudedHouseboatsCore.Whole(sHbMembers[r.Unit], k)) continue;
+                try { SgClear(r.Lot, markSp, "born", null); r.St = CbStateMk(r.Lot, r.Lot.LotId, markSp, "mark"); }
+                catch (Exception x) { got[r.Unit] = -1; HbLog("cloudedhouseboats: unit=" + r.Unit + " clear threw " + x.GetType().Name + ": stays loaded"); }
+            }
             foreach (HbRow r in sHbRows)
             {
                 int k; got.TryGetValue(r.Unit, out k);

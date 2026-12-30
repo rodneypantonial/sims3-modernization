@@ -53,6 +53,21 @@ namespace Ts3Fixes
         public static bool MadeOnly(IList<string> classChain) { return Any(classChain, kMadeOnly); }
 
         // a meteor's rock: RockGemMetal.SpaceRockSmall / Medium / Large, not yet collected (a collected one is someone's)
+        // the clear owed to a re-clouded lot: the spawns that go out with it. After the page-in a spawn of an off-lot spawner or a
+        // force-spawned insect is in no spawner set and no placed list, so only these ids still name it. Space rocks stay (Rodney 2026-12-30).
+        public static List<ulong> Owed(IEnumerable<ulong> vector, IDictionary<ulong, bool> spawned, Predicate<ulong> spaceRock)
+        {
+            List<ulong> r = new List<ulong>();
+            foreach (ulong id in vector) if (spawned.ContainsKey(id) && !spaceRock(id)) r.Add(id);
+            return r;
+        }
+
+        // why a re-clouded lot's owed clear is skipped at its page-in (the objects stay), or null. Unknown household counts as household.
+        public static string ClearSkip(bool householdKnown, bool home, bool active, bool held)
+        {
+            return !householdKnown ? "household unknown" : home ? "household home lot" : active ? "active lot" : held ? "held" : null;
+        }
+
         public static bool SpaceRock(string rgmGuid, bool collected)
         {
             return !collected && rgmGuid != null && rgmGuid.StartsWith("SpaceRock", StringComparison.Ordinal);

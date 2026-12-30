@@ -5880,6 +5880,11 @@ linked, or holds data).
 5. **Open**: I-370-105-1..4.
 
 ## 106. Spawn gate `kCloudedSpawnGate`: clear spawns before every cloud, block them while clouded (2026-12-07, built, not run)
+
+**Changed 2026-12-30 (branch `bugfix/spawnclear-late-1230`, built, not run).** Two points replace the text below and §105:
+(1) Rodney: uncollected meteor space rocks STAY on a lot that clouds (stored and back with it); the rest of the class A / B lists is unchanged.
+The gate (`SgStep`) still destroys a rock that lands on a clouded lot. (2) A re-cloud destroys nothing before its row is written;
+the owed clear runs in the page-in check (`RcFinish`), after the census / identity compare and before the spawner catch-up.
 Rodney 2026-12-07: spawns on a clouded lot are cleared before the lot clouds and blocked until it pages in. Branch
 `feature/clouded-spawn-gate-1207` on `bugfix/ol-fxjig-1207` (R2b) + §105. ts3fixes tuning `kCloudedSpawnGate` (default off, needs
 `cloudedborn`; `CloudedSpawnGate.cs`, pure half `CloudedSpawnGateCore.cs`, self-test `tools/selftest/cloudedspawngate`). It is a
@@ -5889,10 +5894,8 @@ a package turns it on with `build-fixes.ts --on ...,kCloudedSpawnGate`. Counters
    object a spawner placed (R2b ids), i.e. `CbSpawned()`, minus the exact class C list `CloudedSpawnGateCore.kExclude`: `Spirit`,
    `ScenarioMoth` / `ScenarioRoach` (InsectSwarms scenario jigs), `TreasureSpawnPoint`. Interaction, situation and rabbit-hole jigs
    and festival props are never spawner-placed, so they are no candidates. Class B: 106.8.
-2. **Clear, on every cloud path, before the mark / census**: born mark `CbMark` (`SgClear(lot, markSp, "born")` right before
-   `CbStateMk(..., "mark")`) and re-cloud / page-out `RcOut` (after `RecloudDecide` says cloudable, so a refused lot keeps its spawns;
-   the census, pose and field refs are taken again when anything was cleared, all before `RcPageSet` and `OutBegin`; the houseboat
-   unit op goes through `RcOut` too). Position inside the lot (`World.GetLotLocation`). Skipped and counted `kept=`: in an inventory,
+2. **Clear** (current order: 106.1): born mark `CbMark` (`SgClear(lot, markSp, "born", null)` once nothing but the `Mark` can refuse the
+   lot); a re-cloud clears only in the page-in check of its written row. Position inside the lot (`World.GetLotLocation`). Skipped and counted `kept=`: in an inventory,
    with a parent (held, carried, slotted), `InUse`, or a `Fixes.HouseholdExempt` Sim on the reference list (`hh=`), EA's own test
    (`DeleteOldestUntakenObject` :533). Cause-effect spawners on the lot clear through EA's `ClearSpawnedObjects` (:358), only when
    every member passes the test (its InUse branch resets the users, so such a spawner is kept whole); a crystal-plant soil goes
@@ -5941,6 +5944,119 @@ a package turns it on with `build-fixes.ts --on ...,kCloudedSpawnGate`. Counters
      later (docs/381).
    - Queue `tools/harness/queues/clouded-spawngate-1207b.json`: OL spawner-ol-s5-s6 first (requires a `spawngate cleared` line with
      `native-drop` = `sum`, forbids any line where they differ), BP bp-publicroom no-camera second; no GIF.
+### 106.1 No destroy during a re-cloud attempt (2026-12-30, `bugfix/spawnclear-late-1230`, built, not run)
+
+Fault [verified in code]: the re-cloud cleared the lot's spawns before the page write and before later refusal points, so a
+refused attempt had already destroyed them. The log of 2026-12-30 shows 3 meteor rocks cleared, then a refusal; the save missed them.
+
+Design:
+- A re-cloud attempt destroys nothing; the page holds every object. With the row written, `RcOut` puts the lot and the owed
+  object ids in the session list `sSgDue`. A failed drop removes the entry, a world change empties the list.
+- `RcFinish` runs `SgClear` for that lot after the census / identity compare and before the spawner catch-up, only if the lot
+  is live.
+- Uncollected space rocks always stay (Rodney 2026-12-30), on every clear path.
+- No clear on the active household's home lot, the active lot or a held lot, nor when the household is unknown (`SgClearSkip`).
+- The born path clears only once nothing but the `Mark` can refuse the lot; a houseboat unit member clears in `HbMarkUnits`
+  after the whole-unit test.
+
+Pre-mortem:
+- Open: on the born path a refused `Mark`, or a throwing `CbStateMk`, can still lose spawns.
+- `sSgDue` is session only: after a quit, or a save that carries the page without a page-in, the objects stay (kept, not lost).
+- The page set and the refusal walks now see gated spawns: a lot may be refused where it clouded before [not verified].
+- A spawner off the lot loses its set entry when the drop destroys its spawn; after the page-in it may spawn one extra [inferred].
+- The page-in of a session save clears too.
+- A rock made by a meteor inside a clouded lot is likely lost: `Meteor` is a one-shot the gate still destroys [inferred].
+- Born-world replay (`CloudedWorldTypes` meteor step) still disposes uncollected rocks at world start (EA's own call).
+
+Static review [verified in code]: no destroy precedes the commit, so no clear, yield or refusal lies between a destroy and
+the commit; the only new state is `sSgDue`, removed on a failed drop and on reset. A keep op no longer re-reads its drop list.
+
+Run: `tools/harness/queues/spawnclear-late-1230-ea.json` (one smoke save matrix on lot 0xF5900033F11ED680; lot object compare
+and the `spawngate clear order` check of `save-matrix.ts`). It does not force a refused attempt.
+
+### 106.2 In-game proof of a refused clouding (2026-12-30, `bugfix/spawnclear-proof-1230`, built, not run)
+
+Test harness only: no product hook, command or build. `save-matrix.ts --refuse-first` seeds a spawner spawn and an AshPile
+(`CloudedSpawnGateCheck("seed")`), holds the re-cloud with `recloud-askhold` (past the point the old code cleared at
+[verified: read in CloudedRecloud.cs]), cancels it by a save ("REFUSED frozen lot cancelled (save)") and compares the lot
+(id, count, seeded positions). Then that lot goes out in the reload case: cleared > 0, page-in, save, reload, AshPile gone.
+Queue `tools/harness/queues/spawnclear-proof-1230-ea.json`.
+
+Lines to look for in the first live run: `cloudedborn: spawngate check seed ok lot=`, `refuse-first: lot 0x.. held past the old
+clear point`, `recloud: frozen cancel lot=0x.. step=pre-write .. why=save`, `refuse-first: PASS`, `recloud out lot=`, `recloud in lot=.. census=equal`,
+`spawngate cleared .. oneshot 1`.
+
+Pre-mortem:
+- Seed finds no lot on Baseline-BP-Spring (it has only run in clouded-spawngate-sv): HOLLOW, move the job to that save.
+- The seeded, never-born lot is refused before the hold (tied or routing Sim): HOLLOW; no Sim is cancelled here.
+- The automatic scheduler clouds and pages the lot between the refusal and the reload case: cleared = 0, HOLLOW.
+- The spawner already held its spawn before the seed and the spawn is of a moving type (gem, metal, insect, seed): it is not
+  in the id diff and is filtered; the AshPile (class B) still proves the clear did not run.
+- `--recloud-first` alone would take the AshPile before the reload case, so `--refuse-first` skips that first re-cloud.
+
+Static review (diff against this section and the lane handoff): no shipped code, switch, ini or save format changed; the seed
+refuses household, selected and unknown scope in the existing check; the harness only writes new `Matrix-*` saves; missing rocks
+still fail; the existing comparisons are unchanged, the AshPile check is an addition.
+
+chain186 (ended 14:10 PHT 2026-12-30) was HOLLOW: `refuse-first: seed: no reply to 'reflect_call'`, so no lot was seeded and
+nothing was refused. Cause [inferred]: the 8 s default reply timeout, while the seed walks every spawner and, per rejected lot,
+the houses. Changed for the rerun: the seed waits 120 s and is asked once with no retry (a second ask would seed twice);
+`recloud-askhold` is asked only when `recloud-poll` is not `running`, so a background re-cloud of another lot cannot take the
+hold; the required native line is now the `frozen cancel` one above ("REFUSED frozen lot cancelled (save)" is the poll answer
+and is never logged [verified: read in source]). Rerun queue `spawnclear-proof-rerun1-1230-ea.json` goes on after a hollow
+first job. Not proven in game; the page-in, save and reload steps were only partly rechecked.
+
+Pre-mortem (rerun):
+- The seed needs more than 120 s: HOLLOW again, and the game may still finish the seed afterwards.
+- A background re-cloud starts between the idle poll and the hold and takes it: the refusal is not on the seeded lot, HOLLOW.
+- Another job stays `running` for the whole 600 s wait: the hold is asked anyway and can be taken by that job, HOLLOW.
+- The second job runs after a hollow first job: its PASS says nothing about the refusal; read both verdicts.
+
+chain188 (ended 14:59 PHT 2026-12-30) was HOLLOW too: the seed answered "FAIL no community lot" on Baseline-BP-Spring (why per
+lot is not logged); job 2, the save matrix, PASSED. Rerun2 (`spawnclear-proof-rerun2-1230-ea.json`, refuse-first job only,
+`save: "menu"`, not run): `--setup-repro bp-new-born-live` (steps 0-12 of `clouded-modguard-ops`: new born Bridgeport game, fill
+done, preload ring off), where the seed answered ok on lot `0x6C1100342B1C14A0` (chain-morning2-1214 [verified: log]). A
+"no community lot" reply is asked again after 60 s at ultra, 5 tries, then HOLLOW; any other reply is final. Such a FAIL
+remembers no lot and destroys its AshPile, but a spawner spawn can stay on a rejected lot [verified: read in
+CloudedSpawnGateCheck.cs], so it does not seed literally nothing; a later try reuses that spawn, and the lot census is retaken
+before each try. Job limit 80 min = start 3 + setup 30 + seed retries 12 + hold 10 + save 10 + re-cloud, save, reload 15.
+
+Known difference on that lot (worth, `MinorPetBirdLarge` stray, `TreePalmDate`, `WorldBuilderData`): no check is loosened, so
+it can FAIL the job's lot rows or the `census=differs` forbid. It gets its own info row "known BP round-trip difference
+(docs/370)". The proof rows are separate and strict: "seeded objects" (same id, position, count after the refusal), cleared > 0
+and "seeded AshPile cleared after page-in".
+
+Pre-mortem (rerun2):
+- The seed picks another lot than `0x6C1100342B1C14A0` (first qualifying spawner): fine for the proof, the known row stays empty.
+- A setup step fails (new-game dialog, fill past 20 min): HOLLOW `setup repro ... failed`.
+- The new born game refuses `recloud-askhold`'s lot, or the save of a never-saved game differs: HOLLOW or FAIL, read the line.
+- Game objects that appear on the lot between the census and the seed count as seeded and could move: FAIL to read by hand.
+
+Static review (rerun2): harness, one repro entry and one queue only; no product or mod code. The repro changes no Sim; the
+seed keeps its household, selected and unknown-scope refusal; only new `Matrix-*` saves are written.
+
+chain191 (rerun2, ended 15:31 PHT 2026-12-30) was HOLLOW: the seed answered ok on `0x6C1100342B1C14A0` and the re-cloud was
+refused "objects not started (ensure held)". The hold dates from the fill page-in, before the seed (`ensure-held .. at=check
+state=unbound noscript=1 base=-1`; no `ensure-late` followed) [verified: native log]. So neither `recloud-askhold` nor the fresh
+spawns caused it. It is re-asked every 60 steps and before a save (`CbEnsureLate`), and stays while the object has no script; in
+the unbound state nothing is expected to start it [inferred]. chain-morning2-1214 re-clouded the lot before the gate was
+committed (b8911542cd) [inferred from the dates]. Open, not for this proof: such a lot of a born game stays loaded all session.
+
+Rerun3 (`spawnclear-proof-rerun3-1230-ea.json`, not run): `bp-new-born-live` now saves the born game, loads that save, checks
+`CloudedBornLeft` 0 and turns the preload ring off again. The holds are session only and cleared at world load [verified:
+source]; that a loaded save holds no such lot is [inferred]. The harness also asks a "page-in check in flight" refusal again,
+names every refusal in the HOLLOW line and prints the seed answer.
+
+Pre-mortem (rerun3):
+- The lot is held again after the load: HOLLOW "ensure held"; then the seed needs a lot argument (product test hook).
+- The load of the born save does not reach live mode in 600 s, or leaves born lots out: the setup fails, HOLLOW.
+- A refusal from a gate not reached so far (after the ensure hold) is final: HOLLOW, named.
+- The Butterfly Esplanade round-trip difference can still FAIL the lot rows or the `census=differs` forbid.
+
+Static review (diff against this section): harness and setup repro only; no shipped code, switch, ini or save format. The seed
+is still asked once it has answered ok; only "page-in check in flight" was added to the refusals asked again, inside the same
+600 s; a refusal before the hold line stays HOLLOW; no check or log rule changed. The setup writes one `Repro-spawnclear-born` save.
+
 ## 107. Tree twin lost across save and reload: native save and load paths (2026-12-07, static only, TS3W Steam 1.67, ledger §690)
 
 Input: section 102 (tree cause open) and the bp-rerun4 log (queue `clouded-bp-rerun4-1206`, Bridgeport): lot `0xF59000345CBEA780`

@@ -675,6 +675,7 @@ tools/selftest/cloudeds2/run.ts PURE
 tools/selftest/cloudedsaveloadgroups/run.ts PURE
 tools/selftest/cloudedsliced/run.ts PURE
 tools/selftest/cloudedspawngate/run.ts PURE
+tools/spawnclear-order-selftest.ts PURE
 tools/selftest/cloudinggates/run.ts TIMING
 tools/selftest/directsave/run.ts SLOW
 tools/selftest/eggstate/run.ts PURE
@@ -897,3 +898,4 @@ tools/selftest/bartendercount/run.ts
 tools/selftest/resortworkermotive/run.ts
 tools/selftest/ghostlife/run.ts
 tools/selftest/bornreview/run.ts SLOW
+tools/spawnclear-order-selftest.ts
