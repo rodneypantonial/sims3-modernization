@@ -296,4 +296,4 @@ Cause of hollow `cvl-townie-1228` in rerun8 [verified in its log]: `make` picked
 Now: `VcPick` takes only a resident with a body (at home first; else `VcForce` puts that NPC at its home entry before the re-cloud).
 Not verified: whether a resident taken as a far placeholder should get a body when its home pages in (no `far-wake-home` line in that log; `unloaddesimhomewake` defaults off in code).
 
-- rerun9 `cvl-townie-1228` hollow: put refused the made Sim as `never-taken:far-scene-cast` (farscene, default on, cast him during the make wait). The visitorclear repros now switch `farscene` off. Harness only.
+- rerun9 `cvl-townie-1228` hollow: put refused the made Sim as `never-taken:far-scene-cast` (farscene, default on, cast him during the make wait). The visitorclear repros now switch `farscene` off. Harness only. [verified: refusal reason in the rerun9 log] The census job (`visited-lots-census-bp`) now also runs without far-scene casting, so its counts may differ from production [inferred].
