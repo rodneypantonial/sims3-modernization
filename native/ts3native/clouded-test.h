@@ -967,6 +967,10 @@ static void TestClPend() {
             u8* hb = ClPageHdrRead(p1);
             assert(hb && g_clSet[1].seal == ((const ClPageHdr*)hb)->headerCrc), free(hb);
         }
+        // StaleRestore=0: nothing is restored, the newer page is still marked to be kept
+        wipe(), manifest(txt, L2, 0x77), page(11), g_clStaleOn = 0;
+        assert(open(12) == 1 && ClStaleOf(L1) == 2 && there(k) && there(p1));
+        assert(ClPruneRun(dir, g_clSet, g_clSetN, true, &hash) == 0 && there(p1)), g_clStaleOn = 1;
         {  // the second copy: a damaged or missing newest page is restored from it; with both bad the older good page is
             wchar_t c1[MAX_PATH], ch1[MAX_PATH], h2[MAX_PATH];
             ClCopyName(p1, c1), _snwprintf_s(ch1, MAX_PATH, _TRUNCATE, L"%s.hdr", c1), _snwprintf_s(h2, MAX_PATH, _TRUNCATE, L"%s.hdr", p2);
@@ -1542,6 +1546,7 @@ static void TestClSource() {
     assert(ClSourceAsk(0x61, CL_ASK_ORIGINAL, true) == CL_SRC_NONE && ClSourceAsk(0x61, CL_ASK_LIBRARY, true) == CL_SRC_NONE && !g_clSwap.id);
     assert(ClSourceAsk(0x61, CL_ASK_OLDER, false) == CL_SRC_OLDER && !g_clSwap.id);  // the check changes nothing
     g_clOlderOk = false, assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_NONE && !g_clSwap.id), g_clOlderOk = true;  // no skip, no older page
+    g_clOlderOn = false, assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_NONE && !g_clSwap.id), g_clOlderOn = true;  // OlderPage=0
     { const ClU64 req = g_clReq; g_clReq = 0x99; g_clSwap = ClSrcSwap{0x61, 1, 12}; assert(ClPageInImpl(0x61) == -2 && !g_clSwap.id); g_clReq = req; }  // busy: no load, no switch
     assert(!memcmp(&row, &g_clSet[0], sizeof row));
     // one load: the switched one passes its page check, the next is back on the row's own page
