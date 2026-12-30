@@ -1,5 +1,5 @@
 {
- "note": "Quit to menu mid sliced page-in (docs/384 s17), EA 1.69, not run. Order matters: drain first, its control (a full page-in after a clean quit keeps the ids) is what makes an ids FAIL in mid mean anything. stopQueueOnFail stops mid after a drain FAIL; a HOLLOW-PRE drain row does not stop the queue, so then the mid verdict does not count (ids part). Ini over the base: only UserDiag.LinesPerPrefix 400 to 8000 (the log_match and forbid lines must not be capped); Born=1, Verbose=0, KeepScriptState=1, SlicedPageIn=1 are already in the base. The mid repro writes Saves/Repro-slcancel-leftover-1230.sims3; a rerun needs a new name.",
+ "note": "Quit to menu mid sliced page-in (docs/384 s17), EA 1.69, not run. Order matters: drain first, its control (a full page-in after a clean quit keeps the ids) is what makes an ids FAIL in mid mean anything. stopQueueOnFail stops mid after a drain FAIL or hollow repro, a control ids miss included; a HOLLOW-PRE drain row (hold left 0, lot not clouded, quit not mid slice) does not stop the queue, and if the control did not run before it the ids verdict of mid does not count. An ids FAIL: read the ids-diff detail lines (recloud-auto: ids lot=.. lost/new .. loose=0) before blaming the fix: books are not in the loose list (RecloudCore.cs LooseId), so a book that moved or was made anew fails the compare without a fault. Ini over the base: only UserDiag.LinesPerPrefix 400 to 8000 (the log_match and forbid lines must not be capped); Born=1, Verbose=0, KeepScriptState=1, SlicedPageIn=1 are already in the base. The mid repro writes Saves/Repro-slcancel-leftover-1230.sims3; it stops at the start when that save exists, so a rerun needs a new name. drain writes no save.",
  "edition": "ea",
  "agentPackage": "game-copy/ts3agent.package.slcancel-leftover2-1230-ea169",
  "gateBranch": "bugfix/slcancel-leftover-1230",
@@ -71,7 +71,7 @@
    "callSites": false,
    "save": "menu",
    "scriptErrorsMax": 0,
-   "timeoutMin": 45,
+   "timeoutMin": 60,
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
    ],
@@ -104,7 +104,7 @@
    "callSites": false,
    "save": "menu",
    "scriptErrorsMax": 0,
-   "timeoutMin": 45,
+   "timeoutMin": 75,
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
    ],

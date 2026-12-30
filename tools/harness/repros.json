@@ -517755,6 +517755,24 @@
     "note": "Sunset Valley, Papyrus Memorial Library 0x6C11001CC6D05A30. Game 1 records the lot's object ids, game 2 is quit in the middle of the creates of its page-in, game 3 pages the lot in and compares by id. Then save under a new name, reload and compare again. NOT RUN.",
     "expect": "cancelled line destroyed = made, owned-elsewhere=0, faults=0; page-in after it identity collisions=0; ids PASS. HOLLOW: no page-in in flight, made=0, no snapshot, lot never in.",
     "regexCases": {
+      "when=mid-create|slices=\\d+ \\(fiber dropped": {
+        "match": [
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 made=71 destroyed=71 zero-record-skips=0 owned-elsewhere=0 faults=0 when=mid-create (fiber dropped: no post, no creates; freed 1)",
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 (fiber dropped: no post, no creates; freed 1)"
+        ],
+        "noMatch": [
+          "log_match: sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=30 made=71 destroyed=71 zero-record-skips=0 owned-elsewhere=0 faults=0 when=after-drain (fiber dropped: no post, no creates; freed 1)",
+          "log_match: none"
+        ]
+      },
+      "^pagefiles absent ": {
+        "match": [
+          "pagefiles absent Repro-slcancel-leftover-1230"
+        ],
+        "noMatch": [
+          "page_files absent: x"
+        ]
+      },
       "^recloud-auto: counts snap objects=[1-9]": {
         "match": [
           "recloud-auto: counts snap objects=227 sims=90 residents=0"
@@ -517903,6 +517921,15 @@
           "all_seconds": 1800
         },
         "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "page_files",
+        "args": {
+          "op": "absent",
+          "save": "Repro-slcancel-leftover-1230"
+        },
+        "mustMatch": "^pagefiles absent ",
+        "note": "stops the run before the first load: a save of this name from before is not ours, and the save step would write over it"
       },
       {
         "cmd": "load_world",
@@ -518093,6 +518120,7 @@
           ]
         },
         "mustMatch": "cloudedborn: hold left [1-9]",
+        "preNeed": "cloudableLots",
         "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
       },
       {
@@ -518236,6 +518264,15 @@
         "args": {
           "match": "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=.*"
         },
+        "mustMatch": "when=mid-create|slices=\\d+ \\(fiber dropped",
+        "preNeed": "quitMidSlice",
+        "note": "the quit came in the middle of the creates (a build without the fix prints no when=)"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "sliced-pagein: cancelled lot=0x6C11001CC6D05A30 why=quit slices=.*"
+        },
         "mustMatch": "made=([1-9]\\d*) destroyed=\\1 zero-record-skips=\\d+ owned-elsewhere=0 faults=0 when=mid-create ",
         "note": "THE FIX: every object the abandoned page-in made is destroyed, none owned by another lot, no fault"
       },
@@ -518280,6 +518317,7 @@
           ]
         },
         "mustMatch": "cloudedborn: hold left [1-9]",
+        "preNeed": "cloudableLots",
         "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
       },
       {
@@ -518439,7 +518477,7 @@
             "maxS": 150
           }
         },
-        "note": "Save As to a new scratch file; a rerun needs a new name (it would write over this one)"
+        "note": "Save As to a new scratch file; a rerun needs a new name (the absent check at the start refuses this one)"
       },
       {
         "cmd": "load_save",
@@ -518905,6 +518943,7 @@
           ]
         },
         "mustMatch": "cloudedborn: hold left [1-9]",
+        "preNeed": "cloudableLots",
         "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
       },
       {
@@ -518995,33 +519034,21 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud-auto: ids lot=0x6C11001CC6D05A30 (PASS|FAIL) matched="
+              "matches": "^recloud-auto: ids lot=0x6C11001CC6D05A30 PASS matched=[1-9]"
             }
           ],
           "everyS": 5,
           "maxS": 180,
-          "hollow": "the lot never came in or the game 1 snapshot is missing (last answer has the reason): nothing compared",
+          "hollow": "control: after a clean quit the lot did not come in with its game 1 ids (last answer has the reason), so ids prove nothing about the fix",
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "clouded|sliced-pagein"
+              "match": "clouded|sliced-pagein|recloud-auto: ids"
             },
             "maxS": 150
           }
         },
-        "note": "control: wait until the lot is in and the compare has something to judge"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-auto:ids-diff:0x6C11001CC6D05A30"
-          ]
-        },
-        "mustMatch": "^recloud-auto: ids lot=0x6C11001CC6D05A30 PASS matched=[1-9]",
-        "note": "control: every fixed object has its game 1 id, none lost, none new; each difference is a log line (control: a difference here means the ids do not hold without any fault, so HOLLOW, not FAIL)",
-        "preNeed": "targetLotIn"
+        "note": "control: every fixed object has its game 1 id after a clean quit and a full page-in. A difference is a hollow repro, which stops the queue (HOLLOW-PRE would not); its detail lines count as progress, so the wait ends as hollow, not as no progress"
       },
       {
         "cmd": "reflect_call",
@@ -519166,6 +519193,7 @@
           ]
         },
         "mustMatch": "cloudedborn: hold left [1-9]",
+        "preNeed": "cloudableLots",
         "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
       },
       {
