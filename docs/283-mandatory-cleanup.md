@@ -214,3 +214,13 @@ checks a queue against the binaries it pins, no game, no model:
   says `atlas:script pkg=<id> (script half loadA-5), commit <sha7>[+dirty]`. Preflight reads `-dirty` and `+dirty`; older builds
   without a stamp fall back to the set.json note / build date. Queue regexes ending `link stamp 0x[0-9A-F]{8}$` or `loadA-5\)$`
   stop matching on stamped builds (preflight FAILs them): drop the `$` when repinning.
+
+## 2026-12-30: sweeps must not remove uncommitted work (branch `bugfix/cleanup-dirty-1230`)
+
+Bug [verified on a temp repo]: a lone ` M` status line was trimmed and read as clean; staged, added and renamed entries read as clean too. Rule review also found: modified queue JSONs counted as autogen, a differing or failed salvage was ignored.
+
+Fix: status read untrimmed with `-z` and again before `--force`; unknown or failed reads keep the worktree; queue edits count as dirty; salvage keeps the worktree on a differing target or failed copy; autogen edits are saved as a `.patch` in the probe-out archive folder. Ignored files other than `probe-out` are still disposable.
+
+Pre-mortem: (1) more worktrees are kept (queue repins left uncommitted), so disk use grows; the disk gate still reports it. (2) Old worktree copies of `cleanup.ts` keep the bug until they are updated or removed. (3) A salvage clash keeps a worktree until someone looks; the keep line names the file.
+
+Static review: ts3-rule-reviewer PASS on `6d4b06261b`; `cleanup.ts --self-check` passes with fixtures for each case.
