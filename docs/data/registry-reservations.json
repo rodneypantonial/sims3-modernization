@@ -19114,12 +19114,12 @@
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
-      "id": "fixes-9998",
+      "id": "fixes-9999",
       "kind": "fixes",
-      "from": 9998,
+      "from": 9999,
       "to": 9999,
       "by": "recordskip-refuse-travel-1227",
-      "what": "trip refused: no safety copy with records missing; travel copy owed to the next save",
+      "what": "travel copy owed to the next save (branch not merged; was 9998-9999: its trip-refused counter at 9998 is now lot repair's and needs a new slot at merge)",
       "at": "2026-12-27T03:33:01.096Z",
       "worktree": "C:\\ts3wt\\recordskip-refuse-travel-1227"
     },
