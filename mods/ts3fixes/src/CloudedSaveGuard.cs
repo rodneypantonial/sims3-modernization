@@ -1388,23 +1388,17 @@ namespace Ts3Fixes
             try
             {
                 int r = file.Length > 0 && CloudedIc.KeepFrom(file) == 1 ? CloudedIc.Carry(op, (uint)how, 0) : 0;
-                // an older native answers -1 to every op it does not know: with no urn missing that is no failed copy
-                // mutant: ["an unknown op refuses a save with no urn missing", "return r == -1 && urns == 0 && !sSgUrnOps ? 0 : r;", "return r;"]
-                // mutant: ["a failed copy for a held note is written over", "return r == -1 && urns == 0 && !sSgUrnOps ? 0 : r;", "return r == -1 && urns == 0 ? 0 : r;"]
-                return r == -1 && urns == 0 && !sSgUrnOps ? 0 : r;
+                // an older native answers -1 to every op it does not know: with no urn missing that is no failed copy.
+                // Op 33 came with 34 and 35 and always answers 1; asked with 0 it only clears the empty list
+                // mutant: ["an unknown op refuses a save with no urn missing", "return r == -1 && urns == 0 && CloudedIc.Carry(33, 0, 0) == -1 ? 0 : r;", "return r;"]
+                // mutant: ["a failed copy for a held note is written over", "return r == -1 && urns == 0 && CloudedIc.Carry(33, 0, 0) == -1 ? 0 : r;", "return r == -1 && urns == 0 ? 0 : r;"]
+                return r == -1 && urns == 0 && CloudedIc.Carry(33, 0, 0) == -1 ? 0 : r;
             }
             catch (Exception x) { SgThrew(0, "urn save op", x); return urns > 0 ? -1 : 0; }
         }
-        static bool sSgUrnOps = true;   // op 33 came with ops 34 and 35, and a native that knows it always answers 1
         static void SgUrnMiss(List<ulong> ids)
         {
-            try
-            {
-                sSgUrnOps = CloudedIc.Carry(33, 0, 0) != -1;
-                if (!sSgUrnOps) DiagLine("save-guard: ERROR this ts3native has no urn ops (33-35), it does not match the package");
-            }
-            catch (Exception x) { SgThrew(0, "urn save op", x); }
-            try { foreach (ulong id in ids) CloudedIc.Carry(33, (uint)id, (uint)(id >> 32)); }
+            try { CloudedIc.Carry(33, 0, 0); foreach (ulong id in ids) CloudedIc.Carry(33, (uint)id, (uint)(id >> 32)); }
             catch (Exception x) { SgThrew(0, "urn save op", x); }
         }
         static readonly Dictionary<string, bool> sSgUrnTold = new Dictionary<string, bool>();   // key name + id; value = "no copy" was said
