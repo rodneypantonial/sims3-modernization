@@ -65,7 +65,7 @@ const win = process.platform === 'win32';
 const H = 3600e3, GB = 1024 ** 3;
 const low = (p: string) => p.replace(/\\/g, '/').toLowerCase();
 const gb = (b: number) => `${(b / GB).toFixed(1)} GB`;
-const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { windowsHide: true, cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 300e3 }).trim();
+const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { windowsHide: true, cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 300e3 }).trimEnd(); // never the start: porcelain columns
 const gitOk = (cwd: string, ...a: string[]) => spawnSync('git', a, { windowsHide: true, cwd, stdio: 'ignore', timeout: 300e3 }).status === 0;
 const mtime = (p: string) => { try { return lstatSync(p).mtimeMs; } catch { return 0; } };
 const read = (f: string) => { try { return readFileSync(f, 'utf8'); } catch { return ''; } };
@@ -163,11 +163,20 @@ export function archiveProbe(wtPath: string, name: string, x: Ctx): string {
   if (t.status !== 0 || v.status !== 0 || !existsSync(tgz)) { rmSync(tgz, { force: true }); return `probe-out archive failed (${(t.stderr || v.stderr || '').toString().trim().split('\n')[0]})`; }
   x.log(`archived probe-out of ${name} (${n} entries) to ${tgz}`); return '';
 }
-// git status --porcelain of many worktrees at once (a dry run over ~260 worktrees took minutes serially): one child, 8 parallel gits.
+// git status as NUL entries, stdout untouched: a trim ate the leading space of " M path", the cut path matched nothing and the worktree read as clean.
+const STATUS = ['status', '--porcelain', '-z', '--untracked-files=normal'];
+const STATUS_ERR = /^(error:|fatal:|warning: could not )/m; // exit 0 with an unreadable folder: untracked files silently missing
+function statusZ(p: string): string {
+  const r = spawnSync('git', STATUS, { windowsHide: true, cwd: p, encoding: 'utf8', maxBuffer: 1 << 28, timeout: 300e3 });
+  if (r.status !== 0 || STATUS_ERR.test(r.stderr)) throw new Error(`git status failed in ${p}: ${(r.stderr || String(r.error ?? r.status)).trim().split('\n')[0]}`);
+  // mutant: ["status output trimmed at the start", "return r.stdout;", "return r.stdout.trim();"]
+  return r.stdout;
+}
+// git status of many worktrees at once (a dry run over ~260 worktrees took minutes serially): one child, 8 parallel gits.
 export function prefetchStatus(paths: string[]): Map<string, string> {
   const out = new Map<string, string>(); if (paths.length < 4) return out;
   const code = "const {execFile}=require('node:child_process');const ps=JSON.parse(require('fs').readFileSync(0,'utf8'));const o={};let i=0;"
-    + "const nx=()=>{const p=ps[i++];if(!p)return Promise.resolve();return new Promise(r=>execFile('git',['status','--porcelain'],{cwd:p,maxBuffer:1<<28,windowsHide:true,timeout:300e3},(e,s)=>{if(!e)o[p]=String(s);r()})).then(nx)};"
+    + `const nx=()=>{const p=ps[i++];if(!p)return Promise.resolve();return new Promise(r=>execFile('git',${JSON.stringify(STATUS)},{cwd:p,maxBuffer:1<<28,windowsHide:true,timeout:300e3},(e,s,se)=>{if(!e&&!${STATUS_ERR}.test(se))o[p]=String(s);r()})).then(nx)};`
     + "Promise.all(Array.from({length:8},nx)).then(()=>process.stdout.write(JSON.stringify(o)));";
   const r = spawnSync(process.execPath, ['-e', code], { windowsHide: true, input: JSON.stringify(paths), encoding: 'utf8', maxBuffer: 1 << 29, timeout: 1800e3 });
   try { for (const [k, v] of Object.entries(JSON.parse(r.stdout || '{}'))) out.set(k, String(v)); } catch { /* serial fallback in dirtyReal */ }
@@ -188,13 +197,22 @@ const idleSince = (w: { path: string; head: string }, ct: Map<string, number>): 
 const AUTOGEN = /^(docs\/ai-usage\.md|docs\/data\/change-ledger.*\.jsonl|docs\/data\/registry-reservations\.json|tools\/harness\/queues\/.*\.json)$/;
 const SALVAGE = /^(docs\/data\/results\/.*\.md|tools\/harness\/queues\/.*\.json|native\/ts3native\/out-[^/]*\/.*)$/;
 // Real uncommitted work: porcelain minus autogen files, CRLF-only noise and untracked result/queue files (salvaged to main before removal).
+// porcelain: `git status --porcelain -z` output. Anything not understood counts as dirty; a git failure throws (the caller keeps the worktree).
 export function dirtyReal(p: string, porcelain?: string): string {
-  return (porcelain ?? git(p, 'status', '--porcelain')).split(/\r?\n/).filter(Boolean).filter(l => {
-    const f = l.slice(3).replace(/^"|"$/g, '');
-    if (l.startsWith('??')) return !SALVAGE.test(f);
-    if (AUTOGEN.test(f)) return false;
-    return !gitOk(p, 'diff', '--ignore-cr-at-eol', '--quiet', '--', f);
-  }).join('\n');
+  const t = (porcelain ?? statusZ(p)).split('\0'), out: string[] = [];
+  if (t.pop() !== '') out.push('unparsable git status');
+  for (let i = 0; i < t.length; i++) {
+    const m = t[i].match(/^([ MTADRCU?!]{2}) (.+)$/s);
+    if (!m) { out.push(`unparsable: ${t[i]}`); continue; }
+    const [e, xy, f] = m;
+    if (/[RC]/.test(xy)) i++; // -z: the old path is the next field
+    if (xy === '??') { if (!SALVAGE.test(f)) out.push(e); continue; }
+    if (/^( M|M |MM)$/.test(xy) && AUTOGEN.test(f)) continue;
+    // only an unstaged edit can be CRLF noise; staged, added, deleted, renamed, unmerged is work
+    if (xy === ' M' && gitOk(p, '--literal-pathspecs', 'diff', '--ignore-cr-at-eol', '--quiet', '--', f)) continue;
+    out.push(e);
+  }
+  return out.join('\n');
 }
 // Copy untracked results/queues of a worktree about to go into the main checkout (never overwrite).
 function salvage(w: string, main: string, log: (m: string) => void): void {
@@ -717,6 +735,20 @@ function selfCheck(): number {
     { const r = join(d, 'dr'); mkdirSync(join(r, 'docs'), { recursive: true }); g(r, 'init', '-q'); writeFileSync(join(r, 'docs', 'ai-usage.md'), 'a\n'); writeFileSync(join(r, 'x.cs'), 'l1\nl2\n'); g(r, 'add', '.'); g(r, 'commit', '-qm', 'i');
       writeFileSync(join(r, 'docs', 'ai-usage.md'), 'b\n'); writeFileSync(join(r, 'x.cs'), 'l1\r\nl2\r\n');
       assert.equal(dirtyReal(r), '', 'dirtyReal: ai-usage + CRLF noise ignored'); writeFileSync(join(r, 'x.cs'), 'l1\nCHANGED\n'); assert.ok(dirtyReal(r), 'dirtyReal: real edit counts'); }
+    // dirtyReal: every status shape on a fresh repo; a lone " M" is the first line (the trim bug)
+    { const r = join(d, 'st'); mkdirSync(join(r, 'a dir'), { recursive: true }); g(r, 'init', '-q'); g(r, 'config', 'core.autocrlf', 'false');
+      const f = join(r, 'a dir', 'x y.cs'); writeFileSync(f, 'one\n'); writeFileSync(join(r, 'z.cs'), 'zed\n'); g(r, 'add', '.'); g(r, 'commit', '-qm', 'i');
+      const is = (want: string, msg: string) => { assert.equal(dirtyReal(r), want, msg); g(r, 'reset', '-q', '--hard'); };
+      is('', 'clean repo');
+      writeFileSync(f, 'two\n'); is(' M a dir/x y.cs', 'lone unstaged edit, path with spaces');
+      writeFileSync(f, 'two\n'); g(r, 'add', '.'); is('M  a dir/x y.cs', 'staged edit');
+      g(r, 'mv', 'z.cs', 'w w.cs'); is('R  w w.cs', 'rename');
+      rmSync(f); is(' D a dir/x y.cs', 'deleted file');
+      g(r, 'rm', '-q', 'z.cs'); is('D  z.cs', 'staged delete');
+      writeFileSync(join(r, 'new.cs'), 'n'); assert.equal(dirtyReal(r), '?? new.cs', 'untracked'); g(r, 'add', '.'); assert.equal(dirtyReal(r), 'A  new.cs', 'staged add'); g(r, 'reset', '-q', '--hard');
+      assert.ok(dirtyReal(r, ' M z.cs'), 'no closing NUL: dirty'); assert.ok(dirtyReal(r, 'M z.cs\0'), 'bad columns: dirty');
+      const bare = join(d, 'not-a-repo'); mkdirSync(bare); writeFileSync(join(bare, '.git'), 'gitdir: nowhere\n');
+      assert.throws(() => dirtyReal(bare), /git status failed/, 'git failure never reads clean'); }
     // regexes on real names / lines
     for (const s of ['Repro-stove-wall-player-1107-0930-stove-wall-player-r2-1', 'Repro-jit-verify-1115-2210', 'Matrix-NewDowntownWorld-ow-1', 'QuitCrash-0412', 'QuitStop-sv-2', 'ApexRunner-town'])
       assert.ok(TEMP_SAVE.test(s), `temp save ${s}`);
