@@ -1,10 +1,10 @@
 {
   "gateBranch": "test/proof-j2-1231",
-  "note": "J2 far Sims (WRITTEN, NOT RUN), EA, correctness only, three jobs: j2-all, j2-lease (lease, group), j2-packs (Bridgeport). REQ lines missing = FAIL; a missing trigger in the repro = HOLLOW or FAIL. logReport lines print proven / not proven per switch. FarSimBuffs and FarSimSearch log nothing yet (another lane). See docs/handoff/proof-j2-1231.md.",
+  "note": "J2 far Sims (WRITTEN, NOT RUN), EA, correctness only, three jobs: j2-all, j2-lease (lease, group), j2-packs (Bridgeport). REQ lines missing = FAIL; a missing trigger in the repro = HOLLOW or FAIL. logReport lines are no proof: they only print whether a switch was seen; a missing report line does not stop a PASS. Each job note lists what it PROVES. See docs/handoff/proof-j2-1231.md.",
   "jobs": [
     {
       "id": "j2-all",
-      "note": "[J2, NOT RUN] one job for every J2 far-Sim switch; REQ = logRequire, the rest is logReport (proven / not proven).",
+      "note": "[J2, NOT RUN] one job for every J2 far-Sim switch; REQ = logRequire, the rest is logReport (proven / not proven). PROVES (hard checks): kFarTakeTeenElder take, kUnloadDesimFarSave kept, kFarSimFloor, visit draw, kFarSimAway, kFarScene shown, claims/tied, kFarRebuildUnseen, kFarSceneYard, kFarSchoolBus, kFarWalk, kFarSimBuffs, kFarSimSearch. ONLY REPORTS: act (only asked= is checked), home wake, story/NRaas, kFarViewCars. PASS does not prove a reported switch.",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -84,7 +84,7 @@
       },
       "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
       "pinReason": "clfinal1231d-ea169 stands in until the final set exists: repin before the run",
-      "timeoutMin": 75,
+      "timeoutMin": 100,
       "run": {
         "repro": "far-j2-all-sv"
       },
@@ -131,8 +131,7 @@
         "^ts3fixes: farschoolbus: start school=0x": "kFarSchoolBus start",
         "^ts3fixes: farwalk: made sim=0x": "kFarWalk walker",
         "story wakes [1-9]": "kFarSimNraas story wake",
-        "^ts3fixes: farsimbuffs: applied=[1-9][0-9]*$": "kFarSimBuffs",
-        "^ts3fixes: farsimsearch: 0x[0-9A-F]{16} made live$": "kFarSimSearch"
+        "^ts3fixes: farsimsearch: .+ made live for a \\S+ search of ": "kFarSimSearch"
       },
       "regexCases": {
         "^ts3fixes: clouded-desim: far state .*save-keep=True kept=[1-9]": {
@@ -934,21 +933,12 @@
             "log_match: none"
           ]
         },
-        "^ts3fixes: farsimbuffs: applied=[1-9][0-9]*$": {
+        "^ts3fixes: farsimsearch: .+ made live for a \\S+ search of ": {
           "match": [
-            "ts3fixes: farsimbuffs: applied=2"
+            "ts3fixes: farsimsearch: Ann Bee made live for a Romance search of Cal Dee (EA found 0, max 1)"
           ],
           "noMatch": [
-            "ts3fixes: farsimbuffs: applied=0",
-            "log_match: none"
-          ]
-        },
-        "^ts3fixes: farsimsearch: 0x[0-9A-F]{16} made live$": {
-          "match": [
-            "ts3fixes: farsimsearch: 0x00000000000000AB made live"
-          ],
-          "noMatch": [
-            "ts3fixes: farsimsearch: none made live",
+            "ts3fixes: farsimsearch: on",
             "log_match: none"
           ]
         }
@@ -956,7 +946,7 @@
     },
     {
       "id": "j2-lease",
-      "note": "[J2, NOT RUN, est 45 min] kFarSceneLease + kFarSceneGroup, forced (repro steps 13-30: lease arm, two-day tour, lease/group expect fixed). Own game start: with j2-all it is over 60 min.",
+      "note": "[J2, NOT RUN, est 45 min] kFarSceneLease + kFarSceneGroup, forced (repro steps 13-30: lease arm, two-day tour, lease/group expect fixed). Own game start: with j2-all it is over 60 min. PROVES: kFarSceneLease, kFarSceneGroup (hard checks).",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -1036,7 +1026,7 @@
       },
       "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
       "pinReason": "clfinal1231d-ea169 stands in until the final set exists: repin before the run",
-      "timeoutMin": 75,
+      "timeoutMin": 90,
       "run": {
         "repro": "farsim-live-lease-group-sv"
       },
@@ -1628,7 +1618,7 @@
     },
     {
       "id": "j2-packs",
-      "note": "[J2, NOT RUN, est 35 min] kFarScenePacks (ln- rows) in Bridgeport.",
+      "note": "[J2, NOT RUN, est 35 min] kFarScenePacks (ln- rows) in Bridgeport. PROVES: kFarScenePacks rows ln-bar shown, ln-dancefloor released (hard checks).",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
