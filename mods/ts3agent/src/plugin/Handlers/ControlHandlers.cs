@@ -937,9 +937,40 @@ namespace Ts3Agent
                     LogAsync("save " + name + " -> " + (error == null ? "ok" : "error: " + error));
                 }
             }));
+            sSaveSecond = null;
+            if (a.Has("second")) SaveOver(om, a.Str("second"));
             Dictionary<string, object> r = Util.Obj();
             r["saving"] = name;
             return r;
+        }
+
+        static string sSaveSecond; // save_result "second": asked | not asked: ... | error: ...
+
+        // second=NAME (test only): asks for another save, from a context that cannot yield, while the first is inside EA's
+        // SaveGame, as a menu click would. This task only runs when the save yields, so state "saving" means it is still running.
+        static void SaveOver(IOptionsModel om, string second)
+        {
+            sSaveSecond = "waiting";
+            Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(delegate
+            {
+                while (sSaveState == "waiting") Simulator.Sleep(0);
+                if (sSaveState != "saving") { sSaveSecond = "not asked: the first save had ended"; LogAsync("save second " + sSaveSecond); return; }
+                string keep = om.SaveName;
+                bool oldYd = Simulator.YieldingDisabled;
+                try
+                {
+                    om.SaveName = second;
+                    Simulator.YieldingDisabled = true;
+                    sSaveSecond = om.SaveGame(false, true, false) ? "asked" : "error: the game refused the save";
+                }
+                catch (Exception e) { sSaveSecond = "error: " + DescribeError(e); }
+                finally
+                {
+                    Simulator.YieldingDisabled = oldYd;
+                    om.SaveName = keep;
+                }
+                LogAsync("save second " + second + " -> " + sSaveSecond);
+            }));
         }
 
         static void RunSave(IOptionsModel om, string name, bool asNew, bool task, bool saveAs)
@@ -971,6 +1002,7 @@ namespace Ts3Agent
             r["state"] = sSaveState;
             r["error"] = sSaveError;
             r["popup"] = sSavePopup;
+            r["second"] = sSaveSecond;
             r["age_ms"] = System.Environment.TickCount - sSaveReqAt;
             return r;
         }
