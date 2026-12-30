@@ -36,7 +36,7 @@ must(/if \(outs == null\) RhPageRows\(f => true, why\);/.test(q), 'unusable reco
 must(/Patch\(typeof\(Sims3\.SimIFace\.Queries\), "CountObjects", new Type\[\] \{ typeof\(Type\) \}/.test(q), 'CountObjects(Type) hooked (the CountObjects<T> path)');
 must(/if \(extra >= 0\) return \(obj \? CountObjOrig\(type\) : CountOrig\(type\)\) \+ \(uint\)extra;/.test(live), 'count = loaded + records');
 must(/if \(\(pxRec & CloudedReaderProxyCore\.kPxRabbitHole\) != 0\) RhRecMark\(lot\);/.test(born), 'mark collects the proxy rows');
-must(/RhRecMarkAll\(\);[^\n]*\n\s*if \(CloudedIc\.Mark\(2, /.test(born), 'records written before the list closes');
+must(/RhRecMarkAll\(\);[^\n]*\n\s*int listed = CloudedIc\.Mark\(2, /.test(born), 'records written before the list closes');
 must(/foreach \(RabbitHole rh in Sims3\.Gameplay\.Queries\.GetObjects<RabbitHole>\(\)\)/.test(q), 'records in global query order (rank = index)');
 // sec. 69.4 pick-one sites: RNG put back on every path, vanilla length, fallback when not answerable
 must(/try \{ return RhqLiveOf\(c\[draw \? Sims3\.Gameplay\.Core\.RandomUtil\.GetInt\(0, c\.Count - 1\) : 0\], t\); \}\s*finally \{ CloudedIc\.Rng\(2\); \}/.test(q), 'peek draw = the caller GetInt(0, n - 1), RNG restored');

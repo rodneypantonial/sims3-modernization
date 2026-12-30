@@ -30,6 +30,7 @@ export const PARTNER: Record<string, string> = {
   'Clouded.KeepObjects': 'kCloudedKeepObjects', 'Clouded.RecloudKeep': 'kCloudedRecloudKeep', 'Clouded.RecordSkip': 'kCloudedRecordSkip',
   'Clouded.SaveLoad': 'kCloudedSaveLoad', 'Clouded.CarrySave': 'kCloudedCarrySave', 'Clouded.SlicedPageIn': 'kCloudedSlicedPageIn',
   'Clouded.HouseboatVisual': 'kCloudedHouseboats', 'Clouded.PageInCost': 'kCloudedPageInCost', 'Far.Surface': 'kFarFirst',
+  'Clouded.OlderPage': 'kCloudedLotRepair',
 };
 // [Clouded] keys without a ts3fixes switch, or off on purpose although the code around them ships on
 export const ALONE: Record<string, string> = {
@@ -37,6 +38,7 @@ export const ALONE: Record<string, string> = {
   'Clouded.CarrySaveArmed': 'off until the carry-save queues pass (docs/1001 §6)',
   'Clouded.BesideSkip': 'native only, its default depends on the edition',
   'Clouded.PageCopy': 'native only, ships on (docs/1061 §9)',
+  'Clouded.StaleRestore': 'native only, ships on: a list older than its save restores the missing lots',
   'Clouded.PageInRequests': 'for another module, off until Apex Radiance asks (docs/1008)',
   'Clouded.PreloadCap': 'a number, 0 = the cap of Level',
   ...Object.fromEntries(['Offload', 'OffloadFlush', 'OffloadSnap', 'OffloadPrune', 'OffloadCheck', 'OffloadPrefetch', 'OffloadVerify', 'OffloadReadPool', 'OffloadReadPage', 'OffloadReadEa']
