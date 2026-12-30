@@ -60,3 +60,14 @@ To do, in order:
 - EA set `slcancel-leftover-1230-ea169` (commit 9806fb9ad9, lineage `slcancel-leftover-1230`): `ts3native.asi.`, `ts3fixes.package.`, `ts3agent.package.` + set name, parked in the main checkout's game-copy, registered. Ini base: game-copy/ts3native.ini.release-queues-1230-ea169. Refs: game-copy/assemblies-ea169; asi: `cl /DTS3A_TABLE` as in .github/workflows/build.yml job native-ea169.
 - Repro ops and log lines: "Repro interface" above (`Ts3Fixes.Fixes.SlicedPageInCheck`: `quitwant:<n>`, `quitwant:drain`, `quithex`, `quitid`, `quitstate`). Lines to require: `sliced-pagein: holding after drain lot=0x<X16> slices=<n>`, `sliced-pagein: cancelled lot=0x<X16> why=quit ... destroyed=N ... owned-elsewhere=0 faults=0 when=..`.
 - Open: repro and queue (not written), audit, gate, push; remap pairs after a mid-session drop (docs/384 §17).
+
+## State 2026-12-30, fifth agent (session closed early; repro and queue NOT written, nothing built or changed)
+Plan, built on repros.json `quit-sliced-ip` (IslaParadiso.world, EA), new entry(ies) above `sweep-*`:
+1. Test-only harness ops needed (rebuild ts3fixes of set slcancel-leftover-1230-ea169 and re-register):
+   - `quitwant:<n|drain>@0x<lot>` (CloudedSliced.cs ~l.676): hold a chosen lot, not only the biggest venue.
+   - `RtCounts` (CloudedRecloudTrigger.cs ~l.740-779) compares count and class histogram only. Add ids lost/new over the id:class lines, print each difference with loose=1 for cars, food, litter; require fixed lost=0 new=0.
+2. Flow: game 1 (all lots load) `CloudedBornCheck recloud-auto:counts-snap:0x<lot>` right after picker_play (statics survive the quit [inferred]); main_menu; game 2 born-skipped, `recloud-instate` line must show clouded=1 (else report: a Sim or camera loaded it), quitwant, `quitstate` ticks>=20 hold=1 (job b: log_match `holding after drain lot=`); main_menu; game 3 `want:`, wait for clouded=0, loading=0, check=none at normal speed, counts-diff, collision line 0; save_game under a new name, load_save reload, `want:`, counts-diff, collisions again.
+3. Log checks and HOLLOW rules: "Repro interface" above; precheck need `quitMidSlice` (made=0 or when=before-create).
+4. Lots: primary IP library 0x08F30052956C2A90 (original fault; object and slice count not checked). Fallback 0xF59000345CBEAE40 (97 objects): residential, Bridgeport.world, so swap the world; `quitwant` today takes community lots only.
+5. Old build: no control job, set clouding-final-prep2-1230-ea169 lacks `quitwant:<n>`/`drain`/`quithex`/`quitid`. By log pattern it would fail: old cancel line has no `destroyed=`.
+6. Queue: tools/harness/queues/, shape of quit-reload-join-1229-reload-ea-rerun3-1230.json; gateBranch bugfix/slcancel-leftover-1230; iniBase game-copy/ts3native.ini.release-queues-1230-ea169; regexCases; then dry run, repro-wiring, test-audit --at gate, check-docs-code.
