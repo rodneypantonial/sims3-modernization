@@ -3008,6 +3008,7 @@ namespace Ts3Fixes
                 case "cloudedrecloudstampshadow": return Instantiator.kCloudedRecloudStampShadow;  // CloudedIdentity.cs
                 case "cloudedrecloudstampdecide": return Instantiator.kCloudedRecloudStampDecide;  // CloudedIdentity.cs
                 case "cloudedresortstaff": return Instantiator.kCloudedResortStaff;  // CloudedResortStaff.cs
+                case "cloudedresortguests": return Instantiator.kCloudedResortGuests;  // CloudedResortGuests.cs
                 case "cloudedrecloudfarroute": return Instantiator.kCloudedRecloudFarRoute;  // CloudedRecloud.cs
                 case "cloudedtakeoutenddefer": return Instantiator.kCloudedTakeoutEndDefer;  // CloudedRecloud.cs
                 case "cloudedrecloudmarkerlast": return Instantiator.kCloudedRecloudMarkerLast;  // CloudedRecloud.cs

@@ -1498,6 +1498,7 @@ Merged into `merge/clouding-release-1228` after set `clouding-release-1228`, so 
 
 - waitinglocals-stale-1228 @8c888bb1b: 31 stale known offenders dropped; a stale entry now fails the waitinglocals suite.
 - resort-staff-dispose-1228 @a0188e345: resort staff hire records survive a late EA Dispose (kept by dropped object id, not by the drop window).
+- resort-guests-1230 (bugfix/resort-guests-1230): VIP rooms survive a resort going out (`kCloudedResortGuests`, on). Door removal and refresh held back; NOT RUN in game. Open: id remap, lock repair at page-in, missed days (docs/handoff/resort-guests-1230.md section 7).
 - save-queue-ceiling-1228 @3b1359b27: queued saves and the save worker get the 10 minute hung-owner ceiling; a note file past 1024 characters is rewritten from the shown part.
 - family-switch-goes-1228 @42a7a1cd6: family switch goes through with a live Sim for EA's ActivateSim step, also while the only member fades; continues after a stuck save or a failed dialog.
 - lot-copy-minors-1228 @c939c5adc: a locked newest lot page no longer lets the older page replace it (that lot held, 30 s ceiling, retry mark follows saves); ids of a lost older page fixed.

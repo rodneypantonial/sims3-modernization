@@ -511,6 +511,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedRecloudStampDecide value="False" />
     <kCloudedRecloudIdsSlice value="True" />
     <kCloudedResortStaff value="True" />
+    <kCloudedResortGuests value="True" />
     <kCloudedRecloudFarRoute value="True" />
     <kCloudedRecloudMarkerLast value="True" />
     <kCloudedTakeoutEndDefer value="True" />
