@@ -1,4 +1,9 @@
 # rabbithole-cloud-1230
+## Eighth agent (2026-12-31): set built and registered, stopped at the context limit
+- `rabbithole-cloud-1230-ea169` (built from 9d06fa32ca, pair 2 in asi and fixes; ts3agent carries no pair mark), lineage `rabbithole-cloud-ea169`, commit 86fb0e3977. Test ini has `RabbitHoleCloud=1`; shipped stays 0.
+- Lane selftests from cloudedcensus on: all rc=0 except `cloudedcensus` and `recloud` (rc=124 at `timeout 300` in the mutant runs; recloud's checks passed: 63 and 430) and `visitorcount` (stale pin, fixed, green). Rerun those two alone without the 300 s limit.
+- Open code task (coordinator, not started because the set was already registered): in `RkBegin` (CloudedRabbitHoleLive.cs) refuse the page-out for now, with the existing retry reason, while `CityHall.AwardJig` is set; add an rhcloud case with a mutant. Then rebuild ts3fixes and register a new set name.
+
 
 ## Seventh agent (2026-12-30): three open items settled (docs/1003 sec. 13), stopped at the context limit, NOTHING BUILT
 Done: `FpoEnd` fix (0042668495), `bornreview` compile fix, pair number stays 2, `TokenPrune` and `RcPageSet` no change.
