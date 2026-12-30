@@ -20,6 +20,7 @@ namespace Ts3Fixes
         static ulong sFsHousehold;   // the household being switched to, only while EA's SwitchToClick runs
         static ulong sFsGoing;   // a switch we let through: its ActivateSim gets the body check once more
         const int kFsDisposeTicks = 10;
+        const int kFsDisposeMs = 5000;   // a slow frame or fade: wall clock ceiling per wait, sleeping (the game goes on)
 
         static void FsApply()
         {
@@ -167,7 +168,8 @@ namespace Ts3Fixes
                 }
                 catch (Sims3.SimIFace.ResetException) { throw; }
                 catch (Exception x) { ShortcutLog("cloudedborn: family switch fade threw " + x.GetType().Name); }
-            for (int k = 0; k < kFsDisposeTicks && FsDying(lot); k++)
+            int t0 = System.Environment.TickCount;
+            for (int k = 0; (k < kFsDisposeTicks || unchecked(System.Environment.TickCount - t0) < kFsDisposeMs) && FsDying(lot); k++)
             {
                 if (!Simulator.CheckYieldingContext(false)) return false;
                 SaveSleep(0);
