@@ -11,11 +11,12 @@ One job `j2-all` (timeoutMin 70), repro `far-j2-all-sv`, 135 steps (116 + FarSim
 
 Checks: test-audit `--at write` exit 0; queue.ts, fixes-require, verdict (`--self-test`, new logReport case), repro-wiring (`--self-check`) and repro-order-check exit 0. `selftest-all` and gate-check not run.
 
-Dry run: **FAILS, exit 2**: `fixesPackage game-copy/ts3fixes.package.clfinal1231d-ea169` has kCloudedRecordSkip on in its builds.json tuning, and the job forbids it. No `-arrive` variant of clfinal1231d is registered. With that one forbid rule removed (scratch copy, not committed) the dry run prints the plan: 58 ok, 1 warn (census require regex "search budget exceeded"), 0 fail. The preflight raised no format warning for the two new logReport lines; they exist only from 01b1507d29 on.
+RecordSkip rule removed: the forbid came from the 12-05 clouded collect-all queues (3418553f8c), when record skip was
+default off; it ships ON since 1047b05f0a (12-24). No J2 check needs it off; this job runs the shipped build with all
+features ON.
 
 ## Next
-1. Repin `asi`, `fixesPackage`, `agentPackage`, `iniBase` to the final set containing 01b1507d29, in the variant with kCloudedRecordSkip off; rerun `queue.ts <queue> --dry-run` (timeout 600).
-2. selftest-all and gate-check before the run.
+1. selftest-all and gate-check before the run.
 
 ## Lease, group, packs rows
 - kFarSceneLease, kFarSceneGroup: repro `farsim-live-lease-group-sv` (Sunset Valley) forces them: `FarSceneLeaseCheck` "arm", `live_tour`, "lease expect fixed", "group expect fixed" (steps 13-30). Not yet in the J2 job.

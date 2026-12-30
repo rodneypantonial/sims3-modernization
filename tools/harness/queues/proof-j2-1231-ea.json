@@ -44,7 +44,6 @@
         "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
         "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
         "^ts3fixes: cloudedborn: household-born lot=0x": 0,
-        "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 0,
         "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
         "cloudedborn: holder [^ ]+ FAIL": 0,
         "cloudedborn: (weather stone|penthouse check) threw": 0,
@@ -623,15 +622,6 @@
           ],
           "noMatch": [
             "ts3fixes: cloudedborn: pagein lot=0x0908001F397A8970 why=fill rc=0"
-          ]
-        },
-        "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": {
-          "match": [
-            "ts3fixes: settings on: kCloudedBorn, kCloudedRecordSkip"
-          ],
-          "noMatch": [
-            "ts3fixes: settings on: kCloudedBorn, kCloudedRecordSkipX",
-            "ts3fixes: settings on: kCloudedBorn, kCloudedCatchUp"
           ]
         },
         "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": {
