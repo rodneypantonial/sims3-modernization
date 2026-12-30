@@ -5,7 +5,8 @@ namespace Ts3Fixes
 {
     // The rules of the fixed Household.Cleanup (docs/588 B10 §13), free of game types so they can be tested offline.
     // A household with Sims in it is never disposed (Rodney 2026-12-29): damage is repaired and the household kept.
-    // Disposed are only empty normal households and, without World Adventures, the tourist one (as EA).
+    // Disposed are only empty normal households and, without World Adventures, the tourist one if it is empty too
+    // (EA disposes that one with its Sims; here it stays in the save until World Adventures is back).
     // No Sim ever leaves a normal household; only special and tourist ones lose a Sim another household lists too.
     internal interface IHhTown<H, S> where H : class where S : class
     {
@@ -195,14 +196,9 @@ namespace Ts3Fixes
                 if (broken.ContainsKey(h)) continue;
                 try
                 {
-                    // an unread household may share a tourist household Sim: keep it rather than lose that Sim
-                    bool drop = h == tourist && broken.Count == 0;
-                    if (h == tourist && !drop) continue;
-                    if (!drop)
-                    {
-                        if (town.Special(h)) continue;
-                        if (town.Members(h).Count > 0) continue;   // the last guard: never dispose a household with Sims
-                    }
+                    bool drop = h == tourist;
+                    if (!drop && town.Special(h)) continue;
+                    if (town.Members(h).Count > 0) continue;   // the last guard: never dispose a household with Sims
                     H k;
                     heir.TryGetValue(h, out k);
                     town.Dispose(h, k);      // a throw is logged as "kept" only

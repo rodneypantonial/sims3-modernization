@@ -617,7 +617,9 @@ namespace Ts3Fixes
             sSgName = "town"; CloudedIc.Copies = 0; CloudedIc.CopyNow = -1; Notices.Clear(); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "notice,write" && Notices[0].Contains("No copy"), "unsure: a failed copy still writes and warns");
             Notices.Clear(); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "write" && CloudedIc.Copies == 2, "unsure: tried again, told once");
             CloudedIc.CopyNow = 1; Notices.Clear(); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "notice,write" && Notices[0].Contains("full copy"), "unsure: copy before the write");
-            SgJudge(un, null, null, 0); Notices.Clear(); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "write" && CloudedIc.Copies == 3, "unsure: one copy a lot");
+            SgJudge(un, null, null, 0); Notices.Clear(); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "write" && CloudedIc.Copies == 3, "unsure: one copy a save name");
+            sSgName = "other"; Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 4 && CloudedIc.From == "other.sims3", "unsure: Save As over another file copies it too"); sSgName = "town";
+            Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 4, "unsure: a copied name is kept");
             // what is copied, when, and how often: the save of this name, else the loaded one; never in a hold; once per lot
             string fileWas = Sims3.Gameplay.GameStates.LoadFileName; Sims3.Gameplay.GameStates.LoadFileName = "Loaded.sims3";
             Unsure(10); Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 1 && CloudedIc.From == "town.sims3", "unsure: the save of this name is copied");
