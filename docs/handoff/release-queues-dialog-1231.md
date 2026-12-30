@@ -6,21 +6,21 @@ Done: dialog window 900 s and armed again (12f3b0eeba), family switch save names
 
 Open: release queues 2, 3, 4, 4b, 5 and resortstaff still refuse on `Clouded.StaleRestore` and `Clouded.OlderPage` until the final ini is pinned. `release-1-matrix-ea.json` not touched.
 
-Possible silent PASS to look at: `save-own-a` (`save-own-make-q-1230`) does not check the lot is still out at its save step.
+## Camera away (12-31, built; no game run)
 
-## Camera (12-31, analysis only; no repro or harness change yet)
+Camera within 456 m loads a clouded lot again (docs/1007). New step `camera_away {lot}` (`tools/harness/camera-pose.ts`, which also holds `farPoses` / `clearOfLot` for `save-matrix.ts`): reads the lot centre from `lot_objects`, tries poses 700 m out inside the map, and ends `FAIL: hollow repro:` unless the read-back `pos` and `target` are both 600 m or more away.
 
-Camera within 456 m loads a clouded lot again (docs/1007). Stopped at the context cap before the edit.
+Step numbers count from 1.
 
-| repro | tested lot / step that needs it out | state now | to do |
-|---|---|---|---|
-| save-own-make-q-1230, -c | work lot; none | see below | no `clouded=1` check: it would contradict `lot-out=0` |
-| clouded-lot-repair-older-sv | 0x6C11001CBF267060; steps 19, 30 | 18, 26 assert out; nothing between 26 and 30 | camera away before 17 and 25; `RcIsOut` true with `hollow` right before 30 |
-| clouded-lot-repair-save-mid-sv | same; steps 19, 32 | 18, 26, 36 assert out | camera away before 17 and 25; assert out right before 32 |
-| clouded-damaged-page-copy-sv | same; step 19 | 16 asserts out | camera away before 15; assert out right before 19 |
-| recloud-marker-last-sv | 0x7D6F001A00D62480; steps 10, 12 | log counts require 2 outs and 2 ins | camera away before 10 and 12 |
-| family switch picker-yes-save, et-yes | B = the new home; save | keepout refuses page-in; `RcIsOut` asserts 19, 27 / 19 | camera cannot be far from B after the switch (not guaranteed, keepout holds it); move before `recloud:{{b}}` (17); add `hollow` to picker step 27 |
+| repro | `camera_away` at | lot-out assert |
+|---|---|---|
+| clouded-lot-repair-older-sv | 18, 27 (before re-cloud 19, 28) | 33, `clouded=1`, save at 34 |
+| clouded-lot-repair-save-mid-sv | 18, 27 (before re-cloud 19, 28) | 35, `clouded=1`, save at 36 |
+| clouded-damaged-page-copy-sv | 16 (before re-cloud 17) | 21, `clouded=1`, save at 22 |
+| recloud-marker-last-sv | 11, 14 (before re-cloud 12, 15) | log counts, unchanged |
+| family-switch-picker-yes-save-sv | 18 (before re-cloud 19) | step 29 `RcIsOut`, now with `hollow`, save at 30 |
+| family-switch-et-yes-sv | 18 (before re-cloud 19) | step 21 only: the tested lot is the new home, the camera is near it after the switch |
 
-`save-own` finding (read in code, not run): `RhHhStandIn` (CloudedRabbitHoleHousehold.cs) demands the work lot's page-in at the Work click, so the lot is meant to be in by the save, at any camera distance. docs/1070: `lot-out=0` ("the lot binds before the save, else job a FAILs"). The queue's `out=[1-9]\d* lot-out=0` already needs our wait swapped, so no silent PASS was found. With the lot out the run takes the other path (`lot-out=1`, trip left out). Decide which path job a is for before changing it.
+`save-own-*` stays as is (decided): the save is meant to load the work lot (docs/1070), and the queue requires `out=[1-9]\d* lot-out=0`.
 
-Next step: add a harness step `camera_away {lot}` in `tools/harness/repro.ts` (next to `keep_save`): `lot_objects {lot, samples:0}` gives `.lot.centre` without a jump; take `farPoses` / `clearOfLot` from `C:\ts3wt\savematrix-camera-1231` `tools/harness/save-matrix.ts` (8b3ef29555), judge the camera's read-back `pos`/`target`, and answer `ok:false, error:"hollow repro: ..."` if no pose is kept. Then insert it per the table (repros.json), add self-check, run repro-wiring, repro-order-check, fixes-require, test-audit `--at write` (queues 2, 3, 4, 4b, 5, resortstaff), dry-run `--no-preflight`.
+Not verified: no game run, so the `camera` read-back, a kept pose for these lots and the `clouded=1` answer at those steps are unproven. `queue.ts --dry-run` of the 1228 family-switch, page-copy and repair-page queues exits 2 on `test-audit.ts` findings (`dialog_expect` 1800 s, one shared save name in page-copy) that this change does not touch.
