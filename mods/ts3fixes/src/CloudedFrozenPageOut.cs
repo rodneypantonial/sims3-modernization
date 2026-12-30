@@ -543,7 +543,9 @@ namespace Ts3Fixes
             {
                 why = why ?? late;
                 FpoFClear(); FpoCancel(id, why); c[kFpo + 13]++;
-                return "recloud: REFUSED frozen lot cancelled (" + why + ")";
+                string gone = "recloud: REFUSED frozen lot cancelled (" + why + ")";
+                UhRefused(id, gone, false);   // Drive stopped short of RcOutTry's own call; a "(retry)" why releases nothing
+                return gone;
             }
             string r = sFpoAns[0];
             FpoFClear();
