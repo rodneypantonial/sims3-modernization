@@ -87,6 +87,7 @@ Sources: A = AGENTS.md "Rules"; M = session memory rule (name in brackets); D = 
 | 99 | No `dialog_expect` over 900 s (the agent caps the window) | A (grave-save-1231 audit) | CODE | `audit/lint-repro.ts`, violation at write / start for a new or changed repro, else proposal |
 | 100 | No two jobs of one queue saving under one save name | A (grave-save-1231 audit) | CODE | `audit/lint-repro.ts`, violation at write / start |
 | 101 | No `log_match` gate that the answer `log_match: none` passes (step `mustMatch`, `until` on `log_match`, or neither); absence is said only with the literal `^log_match: none$`; report-only `soft: "ok"` steps are skipped; else queue `auditWaive` | proof-j6-1231 audit | CODE | `audit/lint-repro.ts` rule `log-match-none`, violation at write / start for a new or changed repro, proposal for an unchanged one |
+| 102 | A required counter pattern must not pass on a zero count (`name=[0-9]+` with no non-zero demand in the key, or a key ending at `name=`); `ms`, `version`, `id`, `lot`, `sim` are not counts; where zero is right: queue `auditWaive` | clouding-final-1231 | CODE | `audit/queue-lint.ts` rule `count-zero`, violation at write / start. A version read-back against the pinned asi is rule 3 (`stale-version`) and `regex-version`, not a new rule |
 
 ### 2.2 Anticipation: fold, trim, drop, budget
 
