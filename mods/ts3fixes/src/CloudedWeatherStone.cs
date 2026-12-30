@@ -247,7 +247,8 @@ namespace Ts3Fixes
                 DiagLine("stonepin: lot=0x" + pin.ToString("X16") + " src=" + (src == CloudedCore.kStoneSrcSidecar ? "sidecar" : "mark"));
             }
             WeatherStone bnd = WeatherStone.Instance;   // §215: a kept stone is live on its born lot: no page-in needed
-            if (pin != 0 && (bnd == null || bnd.HasBeenDestroyed) && CbIndex(pin) >= 0 && CbPageIn(pin, "weather stone pin")) { c[6167]++; DiagLine("stonepin: paged lot=0x" + pin.ToString("X16") + " n=" + c[6167]); }
+            bool boundAtStart = bnd != null && !bnd.HasBeenDestroyed;
+            if (pin != 0 && !boundAtStart && CbIndex(pin) >= 0 && CbPageIn(pin, "weather stone pin")) { c[6167]++; DiagLine("stonepin: paged lot=0x" + pin.ToString("X16") + " n=" + c[6167]); }
             List<WeatherStone> all = new List<WeatherStone>();
             foreach (WeatherStone w in Sims3.Gameplay.Queries.GetObjects<WeatherStone>()) if (w != null && !w.HasBeenDestroyed) all.Add(w);
             if (all.Count == 0 || sStoneInst == null) return;
@@ -268,7 +269,8 @@ namespace Ts3Fixes
             }
             StonePinLive("settle");
             if (!Instantiator.kCloudedStoneCleanup) return;
-            foreach (int i in CloudedCore.StoneDrops(keep, idle, scope))
+            bool proven = CloudedCore.StoneKeptProven(boundAtStart, all[keep].LotCurrent != null ? all[keep].LotCurrent.LotId : 0, pin);
+            foreach (int i in CloudedCore.StoneDrops(keep, proven, idle, scope))
             {
                 ulong lot = all[i].LotCurrent != null ? all[i].LotCurrent.LotId : 0;
                 ulong id = all[i].ObjectId.Value;

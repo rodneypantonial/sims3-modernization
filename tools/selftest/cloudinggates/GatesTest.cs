@@ -428,9 +428,14 @@ static class GatesTest
         Eq(1, CloudedCore.StoneKeep(1, new bool[] { true, false, true }), "stone keep: the bound one, even busy");
         Eq(2, CloudedCore.StoneKeep(-1, new bool[] { false, false, true }), "stone keep: first idle when unbound");
         Eq(-1, CloudedCore.StoneKeep(-1, new bool[] { false, false }), "stone keep: none idle");
-        Eq("0,3", string.Join(",", CloudedCore.StoneDrops(1, new bool[] { true, true, true, true }, new int[] { N, N, Y, N }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: never the kept one, never a household lot");
-        Eq("", string.Join(",", CloudedCore.StoneDrops(0, new bool[] { true, true }, new int[] { N, U }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: unknown scope never");
-        Eq("", string.Join(",", CloudedCore.StoneDrops(0, new bool[] { true, false }, new int[] { N, N }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: busy never");
+        Eq("0,3", string.Join(",", CloudedCore.StoneDrops(1, true, new bool[] { true, true, true, true }, new int[] { N, N, Y, N }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: never the kept one, never a household lot");
+        Eq("", string.Join(",", CloudedCore.StoneDrops(0, true, new bool[] { true, true }, new int[] { N, U }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: unknown scope never");
+        Eq("", string.Join(",", CloudedCore.StoneDrops(0, true, new bool[] { true, false }, new int[] { N, N }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: busy never");
+        Eq("", string.Join(",", CloudedCore.StoneDrops(0, false, new bool[] { true, true }, new int[] { N, N }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: kept stone not proven, none");
+        Eq(true, CloudedCore.StoneKeptProven(true, 7, 7), "stone proven: bound on the pin lot");
+        Eq(false, CloudedCore.StoneKeptProven(false, 7, 7), "stone proven: unbound at start");
+        Eq(false, CloudedCore.StoneKeptProven(true, 8, 7), "stone proven: not on the pin lot");
+        Eq(false, CloudedCore.StoneKeptProven(true, 0, 0), "stone proven: no pin");
         Eq(N, CloudedCore.StoneScope(true, false, false, false, false), "stone scope: plain lot");
         Eq(Y, CloudedCore.StoneScope(true, false, false, true, false), "stone scope: owned property is household");
         Eq(U, CloudedCore.StoneScope(true, true, false, false, false), "stone scope: world lot unknown");
@@ -438,7 +443,7 @@ static class GatesTest
         Eq(Y, CloudedCore.StoneScope(true, false, true, false, false), "stone scope: household lot");
         Eq(Y, CloudedCore.StoneScope(true, false, false, false, true), "stone scope: player Sim on it");
         Eq("", string.Join(",", CloudedCore.StoneDrops(-1, new bool[] { true, true }, new int[] { N, N }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: none kept = none dropped");
-        Eq("", string.Join(",", CloudedCore.StoneDrops(0, new bool[] { true, true }, new int[] { N }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: mismatched lists = none");
+        Eq("", string.Join(",", CloudedCore.StoneDrops(0, true, new bool[] { true, true }, new int[] { N }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: mismatched lists = none");
         // NPC home row (flag 2): only with a known household state and no household / active claim
         f = Open(); f.Residential = CloudedCore.kYes; f.Occupied = CloudedCore.kYes; f.DesimClear = CloudedCore.kYes; Eq(true, CloudedCore.VacantRow(f, false), "vacant row: NPC home under de-sim");
         f = Open(); f.Residential = CloudedCore.kYes; f.Occupied = CloudedCore.kYes; f.DesimClear = CloudedCore.kYes; f.HouseholdKnown = CloudedCore.kUnknown; Eq(false, CloudedCore.VacantRow(f, false), "vacant row: household state unknown");
