@@ -84,6 +84,7 @@ namespace Ts3Fixes
         public static bool GoAfterThrow(bool saidNo, int after) { return !saidNo && after == kGo; }
         // who is put down first: teen or older human, child, then whatever else can be the active Sim; -1 (baby) last resort only [inferred]
         public static int Rank(bool baby, bool human, bool teenUp, bool child) { return baby ? -1 : human && teenUp ? 0 : human && child ? 1 : 2; }
+        public static string Dropped(string name) { return "A Sim of the family of " + name + " was slow to leave and was removed so the switch could go ahead. Check on that Sim."; }
         public static string NoBody(string name)
         {
             return "Nobody in the family of " + name + " could be brought in, so the switch was not made. Try again later.";

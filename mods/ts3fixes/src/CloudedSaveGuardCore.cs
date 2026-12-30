@@ -320,7 +320,7 @@ namespace Ts3Fixes
         public static string CopyNotice(string lots) { return "These lots could not be loaded back completely: " + lots + ". A full copy of your save was made first."; }
         public static string RestoredSaveNotice(string lots, bool copy) { return "These lots were restored from an older saved version: " + lots + ". Recent changes on them may be missing." + (copy ? " A full copy of your save was made first." : ""); }
         public static string SimStays(string who) { return who + " could not be put back in the world. Nobody was removed."; }
-        public static string CopyNewNameNotice(string lots, string name) { return (lots.Length == 0 ? "" : "These lots could not be loaded back completely: " + lots + ". ") + "Your earlier save was not changed. The game was saved as \"" + name + "\" and you are now playing that save."; }
+        public static string CopyNewNameNotice(string lots, string name) { return (lots.Length == 0 ? "" : "These lots could not be loaded back completely: " + lots + ". ") + (OldSplit ? "" : "Your earlier save was not changed. ") + "The game was saved as \"" + name + "\" and you are now playing that save."; }
         public static string SepOutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again to retry."; }
         public static string SepKeptNotice(string name, string lots) { return "The save \"" + name + "\" was not replaced: " + (lots == null ? "the lots could not be checked or another save is running" : "these lots could not be loaded back: " + lots) + ". It was not deleted."; }
         public static string ReplaceFailedNotice(string name) { return "The new save was not written. The save it was to replace is kept in your Saves folder as \"" + name + ".sims3.keep-...\": rename it to \"" + name + ".sims3\" to get it back."; }
@@ -336,7 +336,9 @@ namespace Ts3Fixes
         public const string kMoveUnsaved = "Your move goes ahead, but the game could not be saved first, so your earlier save does not have what you did since. If that save does not load, use its .backup copy in the Saves folder. Save your game after you arrive.";
         public static string MoveNewNameNotice(string name) { return "For the move, the game was saved as \"" + name + "\" and you are now playing that save. If your earlier save does not load, use its .backup copy in the Saves folder."; }
         public static string MoveSimNotice(string names) { return (names == "?" ? "Some Sims may not be saved completely." : "These Sims could not be saved completely: " + names + ".") + " Your earlier save was not replaced."; }
-        public const string kSepFailed = "The separate save could not be written. Your earlier save was not changed.";
+        public static string kSepFailed { get { return "The separate save could not be written." + (OldSplit ? "" : " Your earlier save was not changed."); } }
+        public static bool OldSplit;   // this save left the old one in two folders
+        public static string Unchanged(string t) { return OldSplit ? t.Replace(", so it was not changed", "") : t; }
         // a town move whose write failed goes ahead as EA's own "continue without saving": old = the earlier save is there, copy = a full copy of it too
         // mutant: ["a copy that was not made is promised", "(copy ? ", "(true ? "]
         public static string MoveFailedNotice(bool old, bool copy) { return "Not saved: this town could not be written. The move goes ahead. If the disk is still full, your household may not arrive in the new town. "

@@ -174,7 +174,7 @@ static void ClStaleApply(const wchar_t* dir, ClStaleLot& s) {  // restore, keep 
     const bool deferred = at >= 0 && (g_clSet[at].defer & CL_SLDEF);
     s.found = 0;
     // shortcut: a lot that kept some objects (keep row) is not empty and is only told about, its page stays for a by-hand repair
-    const bool may = c == 0 && !deferred && (at >= 0 || g_clSetN < CL_MAX) && !ClBad(dir, s.id);  // a bad page is kept, told, never loaded
+    const bool may = g_clStaleOn && c == 0 && !deferred && (at >= 0 || g_clSetN < CL_MAX) && !ClBad(dir, s.id);  // a bad page is kept, told, never loaded
     auto take = [&](const ClPageHdr& ph, DWORD gen) {
         ClLot row = {s.id, ph.objectCount, ph.censusHash, 0, ClPageRowFlags(false), 0, 0, gen};
         row.seal = ph.headerCrc;  // the row now names this write
@@ -258,7 +258,7 @@ static bool ClStaleHold(ClU64 id) {
     while (i < g_clStaleN && g_clStale[i].id != id) i++;
     const int at = ClFind(g_clSet, g_clSetN, id);
     wchar_t dir[MAX_PATH], name[40], page[MAX_PATH];
-    if (i == g_clStaleN || !g_clStale[i].wait || at < 0 || g_clSet[at].gen >= g_clStale[i].gen || !ClDir(dir)) return false;
+    if (!g_clStaleOn || i == g_clStaleN || !g_clStale[i].wait || at < 0 || g_clSet[at].gen >= g_clStale[i].gen || !ClDir(dir)) return false;
     ClStaleLot& s = g_clStale[i];
     const ClStaleLot was = s;
     const ULONGLONG now = GetTickCount64(), until = was.until ? was.until : now + CL_STALE_HOLD_MS;

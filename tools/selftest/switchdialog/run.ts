@@ -27,16 +27,16 @@ const body = (t: string): string[] => [
   t.includes('EaCanBe(DsHasSim(d) && !DsFades(d), d.IsNeverSelectable)') ? '' : 'a fading Sim counts as a body',
   t.includes('if (s == null || !DsHasSim(d) || DsFades(d)) continue;') ? '' : 'a placed body that is gone counts',
   /static bool FsBodyThere\(Lot lot\)\s*\{\s*if \(!FsSettle\(lot\)\) return true;/.test(t) ? '' : 'fades not ended before the body check',
-  /k < kFsDisposeTicks && FsDying\(lot\)[\s\S]{0,120}CheckYieldingContext\(false\)\) return false;\s*SaveSleep\(0\);/.test(t) ? '' : 'Dispose wait has no ceiling',
+  /kFsDisposeMs\) && FsDying\(lot\)[\s\S]{0,120}CheckYieldingContext\(false\)\) return false;\s*SaveSleep\(0\);/.test(t) ? '' : 'Dispose wait has no ceiling',
   t.includes('sFsGoing != 0 && household.HouseholdId == sFsGoing') && t.includes('return ActOrig(household, lot);') ? '' : 'other ActivateSim callers are not EA\'s, or EA\'s code is skipped',
   /FsBeforeActivate\(household\);\s*Sim old = FsKeepOld\(household\);\s*if \(old != null\) return old;\s*\}\s*return ActOrig/.test(t) ? '' : 'EA gets a family with no body to select',
   t.includes('if (home == null || FsHasBody(home, true)) return null;') && t.includes('old == null || old.HasBeenDestroyed || old.LotHome == null) return null;') && /LotManager\.UnlockActiveLot\(\);\s*return old;/.test(t) ? '' : 'old family kept wrongly, or the new lot stays locked',
-  t.includes('if (FsDying(lot) && FsSettle(lot) && (FsHasBody(lot, false) || FsPlaceOne(lot, false))) return true;') ? '' : 'no second try after a slow fade',
   t.includes('"ActivateSim", new Type[] { typeof(Household), typeof(Lot) }') && t.includes('sFsGoing = household;') ? '' : 'ActivateSim not hooked for the Edit Town switch',
   t.includes('if (!done) FsNotSwitching();') && t.includes('IsSwitchingHouseholds = false') ? '' : 'IsSwitchingHouseholds stays set after a throw',
-  /const int kFsDisposeTicks = 10;/.test(t) && /for \(int k = 0; k < kFsDisposeTicks && FsDying\(lot\); k\+\+\)/.test(t) ? '' : 'the Dispose wait is not 10 ticks',
+  /const int kFsDisposeTicks = 10;/.test(t) && /const int kFsDisposeMs = 2000;/.test(t) && /for \(int k = 0; \(k < kFsDisposeTicks \|\| unchecked\(System\.Environment\.TickCount - t0\) < kFsDisposeMs\) && FsDying\(lot\); k\+\+\)/.test(t) ? '' : 'the Dispose wait is not 10 ticks and then up to 5 s',
   /static bool FsDying\(Lot lot\)\s*\{\s*foreach \(SimDescription d in lot\.Household\.CurrentMembers\.SimDescriptionList\)\s*if \(DsDoomed\(d\)\) return true;\s*return false;/.test(t) ? '' : 'a dying Sim does not hold the wait',
   /if \(!DsFades\(d\)\) continue;\s*Sim s = d\.CreatedSim;\s*s\.Destroy\(\);\s*AlarmManager\.Global\.OnDispose\(s\);/.test(t) ? '' : 'the fade is not ended, or a Sim that does not fade is destroyed',
+  /if \(DsDoomed\(d\)\)\s*\{\s*DsDropBody\(d\);[\s\S]{0,160}FsNotice\(CloudedPlayPickCore\.Dropped\(FsName\(lot\)\)\);/.test(t) ? '' : 'a body EA never disposed is not dropped and told',
   t.includes('catch (Exception x) { ShortcutLog("cloudedborn: family switch fade threw "') ? '' : 'a throw while a fade is ended stops the switch',
   /Lot home = household\.LotHome;[^\n]*\n\s*if \(home != null\) FsBodyThere\(home\);/.test(t) && t.includes('catch (Exception x) { ShortcutLog("cloudedborn: family switch body before activate threw "') ? '' : 'the check before ActivateSim is not the members\' home, or throws into EA',
   /sFsGoing = 0;\s*FsBeforeActivate\(household\);/.test(t) && /finally\s*\{\s*sFsHousehold = 0;\s*sFsGoing = 0;/.test(t) ? '' : 'the going mark is not cleared once used, or after the click',
@@ -50,8 +50,11 @@ assert.deepEqual(body(fsw), []);
 for (const [from, to] of [
   ['DsHasSim(d) && !DsFades(d), d.Is', 'd.CreatedSim != null, d.Is'],                 // mutant: EA's test, as before
   ['if (s == null || !DsHasSim(d) || DsFades(d)) continue;', 'if (s == null) continue;'], // mutant: any returned Sim
+  ['DsDropBody(d);\n', '\n'],                                                      // mutant: no drop after the ceiling
   ['if (!FsSettle(lot)) return true;', ''],                                              // mutant: no fade end
-  ['k < kFsDisposeTicks && ', ''],                                                       // mutant: unbounded wait
+  [' || unchecked(System.Environment.TickCount - t0) < kFsDisposeMs', ''], // mutant: ticks only, a slow frame drops early
+  ['const int kFsDisposeMs = 2000;', 'const int kFsDisposeMs = int.MaxValue;'], // mutant: unbounded wait
+  ['k < kFsDisposeTicks || ', ''],                                                       // mutant: unbounded wait
   ['sFsGoing != 0 && household.HouseholdId == sFsGoing', 'true'],                       // mutant: every caller
   ['sFsGoing = household;', ''],                                                        // mutant: hook never armed
   ['if (!done) FsNotSwitching();', ''],                                                  // mutant: flag left set

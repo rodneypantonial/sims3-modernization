@@ -919,6 +919,8 @@ static int ClHistRead(const wchar_t* dir, ClU64 ticks, const void* man, DWORD le
 // a page "<page>.keep" sidecar: no list named it when a load found its list stale (clouded-stale.inl), so it is never pruned
 static bool g_clKeepAll;  // that sidecar could not be written: nothing is pruned until the game quits
 static bool g_clStaleAll;  // the list this session loaded may not be its save's (clouded-stale.inl)
+static int g_clStaleOn = 1;  // [Clouded] StaleRestore: 0 stops the restores only, every keep mark is still written
+static bool g_clOlderOn = true;  // [Clouded] OlderPage
 static bool ClKeepMarked(const wchar_t* page) {
     wchar_t k[MAX_PATH];
     _snwprintf_s(k, MAX_PATH, _TRUNCATE, L"%s.keep", page);
@@ -3904,7 +3906,7 @@ static int ClSourceAsk(ClU64 id, int ask, bool use, bool any = false) {
     }
     // original lot: the .world path is not known in every loaded game (docs/handoff/separate-save-load-1227.md); library: not built
     // shortcut: keep rows have no older page (their kept count belongs to the current page), lift when a header records it
-    if (ask != CL_ASK_OLDER || !g_clOlderOk || !paged || (row.flags & CL_KEEPS)) return CL_SRC_NONE;
+    if (ask != CL_ASK_OLDER || !g_clOlderOn || !g_clOlderOk || !paged || (row.flags & CL_KEEPS)) return CL_SRC_NONE;
     if (CoPageHeld(id)) return CL_SRC_UNREADABLE;
     DWORD gen = 0, count = 0;
     const int r = ClOlderPage(id, row.gen, &gen, &count, any);

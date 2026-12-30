@@ -111,7 +111,8 @@ namespace Ts3Fixes
             sSgReplaceName = null;
             int r = SgKeepOld(name, 25);
             bool renamed = r == 1;
-            if (!renamed && r != 2) r = SgKeepOld(name, 19);
+            // mutant: ["a split save is copied over its own answer", "&& r != 2 && r != 4", "&& r != 2"]
+            if (!renamed && r != 2 && r != 4) r = SgKeepOld(name, 19);
             if (r == 2) return false;   // no such save
             if (r == 1)
             {
@@ -132,7 +133,12 @@ namespace Ts3Fixes
         {
             // an older asi has no KeepFrom or op: counts as no copy
             // mutant: ["a missing native call aborts the save", "catch (Exception) { return -1; }   // older asi", "// older asi"]
-            try { return CloudedIc.KeepFrom(CloudedSaveGuardCore.Bare(name) + ".sims3") == 1 ? CloudedIc.Carry(op, 0, 0) : -1; }
+            try
+            {
+                int r = CloudedIc.KeepFrom(CloudedSaveGuardCore.Bare(name) + ".sims3") == 1 ? CloudedIc.Carry(op, 0, 0) : -1;
+                if (r == 4) SgSplit(name);
+                return r;
+            }
             catch (ResetException) { throw; }
             catch (Exception) { return -1; }   // older asi
         }
@@ -192,7 +198,7 @@ namespace Ts3Fixes
         // our own file may be written over without a copy: only missing lots it is already without
         // mutant: ["our own file is written over whatever it holds", "return sSgOursLots != null && lots.TrueForAll", "return true || lots.TrueForAll"]
         static bool SgNothingLost(List<ulong> lots) { return sSgOursLots != null && lots.TrueForAll(sSgOursLots.Contains); }
-        // the damaged lots after one settle pass; copy: 0 = nothing to copy or no file, 1 = copied now, -1 = failed
+        // the damaged lots after one settle pass; copy: 0 = nothing to copy or no file, 1 = copied now, -1 = failed, -2 = threw, the list is unknown
         static List<ulong> SgCopyFirst(string file, out int copy)
         {
             copy = 0;
@@ -223,7 +229,7 @@ namespace Ts3Fixes
                 finally { SaveRun.Back(held); }
             }
             catch (ResetException) { throw; }
-            catch (Exception x) { copy = -1; ShortcutLog("save-guard: ERROR copy first threw " + x.GetType().Name); }   // unknown state: protect the old save
+            catch (Exception x) { copy = -2; ShortcutLog("save-guard: ERROR copy first threw " + x.GetType().Name); }   // unknown state: protect the old save
             finally { SaveGate.Leave(token); }
             return lots;
         }
@@ -296,6 +302,7 @@ namespace Ts3Fixes
                 // after the wait: before it SaveName can be the owner's temporary name, and EA reads it now
                 string old = m.SaveName, name = null;
                 SaveRun.SepBegin(task);
+                CloudedSaveGuardCore.OldSplit = false;
                 if (sSgRedone == task) sSgRedone = 0;
                 bool pre = true, failed = false;
                 SaveRun run = null;
@@ -311,7 +318,8 @@ namespace Ts3Fixes
                         int copy;
                         lots = SgCopyFirst(ours ? sSgOurs : over, out copy);
                         failed = copy < 0; copied = copy == 1;
-                        if (ours && (copy >= 0 || SgNothingLost(lots))) fresh = sSgOurs;
+                        // mutant: ["a throw reads as nothing lost", "copy == -1 && SgNothingLost", "SgNothingLost"]
+                        if (ours && (copy >= 0 || copy == -1 && SgNothingLost(lots))) fresh = sSgOurs;
                         // mutant: ["a failed copy still writes the old name", "else if (copy < 0) fresh", "else if (false) fresh"]
                         else if (copy < 0) fresh = CloudedSaveGuardCore.SepNameIn(over, CnAny);
                         SaveRun.SepCopy(task, copy == 1 || fresh != null, fresh != null);
@@ -450,6 +458,9 @@ namespace Ts3Fixes
                 // mutant: ["the old save is moved though EA refuses to save", "SgSaveRefused(m) || string", "string"]
                 int kept = SgSaveRefused(m) || string.IsNullOrEmpty(from) ? -1 : SgKeepFirst(from);
                 // mutant: ["written over with no copy", "if (kept == -1) {", "if (false) {"]
+                // a split old save (4) has files that may have no copy: a new name first, as after a failed copy; written over only if none can be had
+                // mutant: ["a split old save is written over", "if (kept == 4 && !move && SbListLost()) kept = -1;", ""]
+                if (kept == 4 && !move && SbListLost()) kept = -1;
                 // a town move goes ahead unsaved: told as that, not as a plain failure
                 // mutant: ["a move without its save is told as a plain failure", "SgNotice(move ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(from), copied || run.sSgCopied) : CloudedSaveGuardCore.kSepFailed);", "SgNotice(CloudedSaveGuardCore.kSepFailed);"]
                 // mutant: ["a move without its save is told as a plain failure", "move ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(from), copied || run.sSgCopied) : CloudedSaveGuardCore.kSepFailed); return false; }", "CloudedSaveGuardCore.kSepFailed); return false; }"]

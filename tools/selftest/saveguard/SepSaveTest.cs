@@ -90,7 +90,7 @@ namespace Ts3Fixes
         static List<ulong> SgOut() { return new List<ulong>(sOut); }
         static class CloudedIc   // the native copy: Saves\<name> to <name>.keep-*
         {
-            public static int Copies; public static bool Fail, RenameFail, Missing; public static int Asides; public static string From, Bytes, Note = "", Line = ""; public static Action OnCarry; public static bool MustBeNew, Taken;
+            public static int Copies; public static bool Fail, RenameFail, Missing, Split; public static int Asides; public static string From, Bytes, Note = "", Line = ""; public static Action OnCarry; public static bool MustBeNew, Taken;
             public static int KeepFrom(string n) { From = n; return 1; }
             public static int Carry(int op, uint a, uint b)
             {
@@ -105,6 +105,9 @@ namespace Ts3Fixes
                 }
                 string k = From.ToLower(); if (k.EndsWith(".sims3")) k = k.Substring(0, k.Length - 6);
                 if (OnCarry != null) OnCarry();
+                if (op == 27) return a < 3 ? "Old"[(int)a] : 0;
+                if (op == 26) return 0;
+                if (op == 25 && Split) return 4;
                 if (op == 25)   // the rename: no second file
                 {
                     if (!SepWorld.Files.ContainsKey(k)) return 2;   // as native: absent from Saves is 2, before any rename
@@ -302,6 +305,15 @@ namespace Ts3Fixes
                 CloudedIc.RenameFail = !aside; CloudedIc.Copies = CloudedIc.Asides = 0; copied = false;
                 SepWorld.AfterWrite = delegate { copied = SaveRun.Cur.sSgCopied; };
             };
+            run(true, true); CloudedIc.Split = true; sNotice = ""; SepWorld.Save(true);
+            Ok(CloudedIc.Asides == 0 && sNotice.Contains("split over two folders") && !sNotice.Contains("was not changed"), "split old save: told as split, never as unchanged, got " + sNotice);
+            Ok(!CloudedSaveGuardCore.kSepFailed.Contains("not changed") && !CloudedSaveGuardCore.CopyNewNameNotice("", "x").Contains("not changed") && !CloudedSaveGuardCore.Unchanged(kSgNotSaved).Contains("not changed"), "after a split no notice says unchanged");
+            run(true, true); CloudedIc.Split = true; sCanList = true; sListed = 0; sNotice = ""; bool wrote = SepWorld.Save(true);
+            Ok(!wrote && SepWorld.Files["old"] == "old" && sListed > 0 && sNotice.Contains("split over two folders"), "split old save, a new name can follow: not written over, listed, got " + sNotice);
+            sCanList = false;
+            CloudedIc.Split = false; CloudedSaveGuardCore.OldSplit = false; Ok(CloudedSaveGuardCore.kSepFailed.Contains("not changed") && CloudedSaveGuardCore.Unchanged(kSgNotSaved) == kSgNotSaved, "no split: the wording stands");
+            SepWorld.NewFails = false; SepWorld.InSync = null; SepWorld.AfterWrite = null; New("throw"); sSgOursFrom = "Old"; sSgOurs = "Old - separate"; sSgOursLots = new List<ulong>(); SepWorld.Files["old - separate"] = "ours"; M.SaveName = "Old.sims3";
+            SepWorld.Save(false); Ok(SepWorld.Files["old - separate"] == "ours" && M.SaveName == "Old - separate 2.sims3", "copy first throws: our own separate save is not written over, got " + M.SaveName);
             run(false, false); sSgOursFrom = "Old"; sSgOurs = "Old - separate"; sSgOursLots = null;
             Ok(SepWorld.Save(true) && SepWorld.Files["old"] == "new" && M.SaveName == "Old.sims3", "new name fails: written over the old save");
             Ok(CloudedIc.Copies == 1 && CloudedIc.Bytes == "old" && CloudedIc.Asides == 0 && copied, "new name fails: one copy, made before the write");

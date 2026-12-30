@@ -21,6 +21,10 @@ Branch `feature/lot-repair-page-1228`. Selftests only, NOT RUN in game. Switch `
    a short one warns and copies, never refuses. Not judged by id: a same-count swap would pass [inferred].
    A load from an older page never clears the bad mark, so the damaged page is never pruned [verified: ClBadProve guard].
 
+Native switches (`[Clouded]` in ts3native.ini, default 1, values logged at start; debug and A/B use):
+`StaleRestore` (a load whose list is older than its save restores the missed lots from their page) and
+`OlderPage` (a damaged lot may load an older page, this doc; 0 turns that off).
+
 ## Which older pages may be used (page history)
 A lower generation alone is not older: it can come from a later save or an abandoned, unsaved session, and loading it doubles
 objects. A repair uses only pages named by the loaded save's own history or written since it was loaded; anything else counts
