@@ -526401,7 +526401,7 @@
     "bug": "docs/394 §15: a clouded NPC houseboat unit sails (live hull + keep row, deck clouded); double-booked ports refused; mid-trip save snaps; docs/370 sec. 59: dive lot + beach lot born with kCloudedDiveSites / kCloudedBeaches on (IslaParadiso.world), a household Sim visits a beach and swims out, save + reload + round trip",
     "fix": "ts3fixes CloudedHbSail.cs (kCloudedHbSail, kHbDockDoubleBookFix) + ts3native Mark op 14 (H0 probe); ts3fixes CloudedSpecial.cs (cloudedborn special due / page-in) on CloudedBorn.cs",
     "save": "menu",
-    "note": "NOT RUN (2026-12-31). clouded-hbsail, then clouded-special-ip from its first main_menu step (own new game), one process.",
+    "note": "NOT RUN (2026-12-31). Order: clouded-special-ip (dive sites, beaches), then clouded-hbsail (houseboats) from its first main_menu step (own new game), one process.",
     "expect": "hbsail: helm labels differ=0; sail forced x2; status arrived>=1 failed=0 running=0; pairing bad=0 x3; savesnap>=1 after the mid-trip save; then mark written after game 1; left>0 after game 2; a destination page-in or special-due line for a dive / beach lot; roundtrip differs 0; no throw",
     "steps": [
       {
@@ -526753,7 +526753,17 @@
         "waitS": 5
       },
       {
-        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "mustMatch": "^recloud-auto: off$",
+        "note": "no automatic re-cloud during the wait: re-clouded lots stay in the born list, so CloudedBornLeft would not reach 0"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornLeft"
@@ -526907,6 +526917,39 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "mustMatch": "^recloud-auto: off$",
+        "note": "no automatic re-cloud during the wait: re-clouded lots stay in the born list, so CloudedBornLeft would not reach 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 1200
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "hold"
           ]
         },
@@ -526952,7 +526995,13 @@
           ]
         },
         "mustMatch": "^hbsail: status trips=[0-9]+ refused=[0-9]+ arrived=[0-9]+ ",
-        "note": "baseline counters (docs/394 §15.6)"
+        "note": "baseline counters (docs/394 §15.6)",
+        "keep": {
+          "trips": "/ trips=(\\d+) /",
+          "arrived": "/ arrived=(\\d+) /",
+          "failed": "/ failed=(\\d+) /",
+          "savesnap": "/ savesnap=(\\d+) /"
+        }
       },
       {
         "cmd": "reflect_call",
@@ -526973,8 +527022,11 @@
             "sail"
           ]
         },
-        "mustMatch": "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=[1-9]",
-        "note": "force the stand-in roll on a docked NPC unit: EA LeavePort / SetPortGangway / ReturnToPort driverless on a live hull, deck clouded"
+        "mustMatch": "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=(?!{{trips}} )[1-9][0-9]* ",
+        "note": "force the stand-in roll on a docked NPC unit: EA LeavePort / SetPortGangway / ReturnToPort driverless on a live hull, deck clouded",
+        "keep": {
+          "trips1": "/ trips=(\\d+) /"
+        }
       },
       {
         "cmd": "reflect_call",
@@ -526984,7 +527036,7 @@
             "status"
           ]
         },
-        "mustMatch": "^hbsail: status trips=[1-9][0-9]* refused=[0-9]+ arrived=[1-9][0-9]* failed=0 .* running=0$",
+        "mustMatch": "^hbsail: status trips=[1-9][0-9]* refused=[0-9]+ arrived=(?!{{arrived}} )[1-9][0-9]* failed={{failed}} .* running=0$",
         "note": "the trip ends docked: arrived>=1 failed=0 nothing running",
         "until": {
           "cmd": "reflect_call",
@@ -527013,14 +527065,43 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-unit-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-unit-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud unit out unit=[0-9]+ houseboat=0x[0-9A-F]{16} port=0x[0-9A-F]{16} "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 150,
+          "sameMaxS": 150,
+          "hollow": "the NPC houseboat unit was not re-clouded in 150 s"
+        },
+        "note": "the first unit can page in when its boat docks near the camera: deck out again before the second sail"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Ts3Fixes.Fixes.HbSailCheck",
           "args": [
             "sail"
           ]
         },
-        "mustMatch": "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=([2-9]|[1-9][0-9])",
-        "note": "second trip, saved under way",
-        "hollow": "no second docked NPC unit with a born deck"
+        "mustMatch": "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=(?!{{trips1}} )[1-9][0-9]* ",
+        "note": "second trip, saved under way"
       },
       {
         "cmd": "save_game",
@@ -527038,7 +527119,7 @@
             "status"
           ]
         },
-        "mustMatch": "^hbsail: status trips=[1-9][0-9]* .* savesnap=[1-9]",
+        "mustMatch": "^hbsail: status trips=[1-9][0-9]* .* savesnap=(?!{{savesnap}} )[1-9]",
         "note": "save snap counted"
       },
       {
@@ -527050,6 +527131,29 @@
           ]
         },
         "mustMatch": "cloudedborn: unhold left [0-9]+ was held"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [0-9]+ started [0-9]+ ",
+        "note": "page the re-clouded units back in: they stay in the born list and the wait below would run out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "mustMatch": "^recloud-auto: off$",
+        "note": "no automatic re-cloud during the wait: re-clouded lots stay in the born list, so CloudedBornLeft would not reach 0"
       },
       {
         "cmd": "reflect_call",
@@ -527130,6 +527234,17 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "mustMatch": "^recloud-auto: off$",
+        "note": "no automatic re-cloud during the wait: re-clouded lots stay in the born list, so CloudedBornLeft would not reach 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornLeft"
         },
         "note": "the born rows fill after the reload",
@@ -527170,15 +527285,6 @@
           "cloudedborn: status left 0"
         ]
       },
-      "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=([2-9]|[1-9][0-9])": {
-        "match": [
-          "hbsail: sail forced hull=0x0908001F397A8970 trips=2",
-          "hbsail: sail forced hull=0x0908001F397A8970 trips=10"
-        ],
-        "noMatch": [
-          "hbsail: sail forced hull=0x0908001F397A8970 trips=1"
-        ]
-      },
       "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending \\d+": {
         "match": [
           "cloudedborn: roundtrip listed 31 equal 31 differs 0 pending 0",
@@ -527205,14 +527311,6 @@
         ],
         "noMatch": [
           "recloud: running recloud"
-        ]
-      },
-      "cloudedborn: status left [0-9]+ marks ": {
-        "match": [
-          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
-        ],
-        "noMatch": [
-          "cloudedborn: hold left 3"
         ]
       },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
@@ -527278,32 +527376,6 @@
           "hbsail: helm labels defs=0 differ=0"
         ]
       },
-      "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=[1-9]": {
-        "match": [
-          "hbsail: sail forced hull=0x0908001F397A8970 trips=1 refused=0"
-        ],
-        "noMatch": [
-          "hbsail: sail forced hull=0x0908001F397A8970 trips=0 refused=1",
-          "hbsail: sail REFUSED no docked NPC hull with a born deck"
-        ]
-      },
-      "^hbsail: status trips=[1-9][0-9]* refused=[0-9]+ arrived=[1-9][0-9]* failed=0 .* running=0$": {
-        "match": [
-          "hbsail: status trips=1 refused=0 arrived=1 failed=0 savesnap=0 rolls=1 doublebook=0 disposepage=0 handpushed=0 handdropped=0 h0=2 kept=2 running=0"
-        ],
-        "noMatch": [
-          "hbsail: status trips=1 refused=0 arrived=0 failed=0 savesnap=0 rolls=1 doublebook=0 disposepage=0 handpushed=0 handdropped=0 h0=2 kept=2 running=1",
-          "hbsail: status trips=1 refused=0 arrived=1 failed=1 savesnap=0 rolls=1 doublebook=0 disposepage=0 handpushed=0 handdropped=0 h0=2 kept=2 running=0"
-        ]
-      },
-      "^hbsail: status trips=[1-9][0-9]* .* savesnap=[1-9]": {
-        "match": [
-          "hbsail: status trips=2 refused=0 arrived=1 failed=0 savesnap=1 rolls=2"
-        ],
-        "noMatch": [
-          "hbsail: status trips=2 refused=0 arrived=1 failed=0 savesnap=0 rolls=2"
-        ]
-      },
       "cloudedborn: status left [1-9]": {
         "match": [
           "cloudedborn: status left 4 marks 9"
@@ -527312,20 +527384,39 @@
           "cloudedborn: status left 0 marks 9"
         ]
       },
-      "cloudedborn: hold left [1-9]": {
-        "match": [
-          "cloudedborn: hold left 3"
-        ],
-        "noMatch": [
-          "cloudedborn: hold left 0"
-        ]
-      },
       "cloudedborn: unhold left [0-9]+ was held": {
         "match": [
           "cloudedborn: unhold left 3 was held"
         ],
         "noMatch": [
           "cloudedborn: unhold left 3 was free"
+        ]
+      },
+      "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=(?!{{trips}} )[1-9][0-9]* ": {
+        "match": [
+          "hbsail: sail forced hull=0x0908001F397A8970 trips=1 refused=0"
+        ],
+        "noMatch": [
+          "hbsail: sail forced hull=0x0908001F397A8970 trips=0 refused=1",
+          "hbsail: sail REFUSED no docked NPC hull with a born deck"
+        ]
+      },
+      "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=(?!{{trips1}} )[1-9][0-9]* ": {
+        "match": [
+          "hbsail: sail forced hull=0x0908001F397A8970 trips=2 refused=0",
+          "hbsail: sail forced hull=0x0908001F397A8970 trips=10 refused=0"
+        ],
+        "noMatch": [
+          "hbsail: sail forced hull=0x0908001F397A8970 trips=0 refused=1",
+          "hbsail: sail REFUSED no docked NPC hull with a born deck"
+        ]
+      },
+      "^hbsail: status trips=[1-9][0-9]* .* savesnap=(?!{{savesnap}} )[1-9]": {
+        "match": [
+          "hbsail: status trips=2 refused=0 arrived=1 failed=0 savesnap=1 rolls=2"
+        ],
+        "noMatch": [
+          "hbsail: status trips=2 refused=0 arrived=1 failed=0 savesnap=0 rolls=2"
         ]
       }
     }
