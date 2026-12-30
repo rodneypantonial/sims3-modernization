@@ -9,7 +9,7 @@
  "jobs": [
   {
    "id": "clouded-shopstock-proof-ea",
-   "note": "[est 14 min]",
+   "note": "[est 15 min; limit 30]",
    "run": {
     "repro": "clouded-shopstock-proof-sv"
    },
@@ -21,9 +21,11 @@
    "rewind": false,
    "ini": {
     "Clouded.Born": 1,
+    "Clouded.SaveLoad": 1,
     "UserDiag.LinesPerPrefix": 8000
    },
-   "scriptErrorsMax": 0
+   "scriptErrorsMax": 0,
+   "timeoutMin": 30
   }
  ]
 }

@@ -521679,8 +521679,8 @@
     "save": "menu",
     "bug": "kCloudedShopStock and kCloudedSmallReplays ship ON with no game test",
     "fix": "ts3fixes CloudedSpawnerSweep.cs / CloudedReplay.cs",
-    "note": "NOT RUN. EP11 pedestals, EP03 tank, EP05 bird placed on an NPC lot.",
-    "expect": "both proof lines at page-in, same objects after re-cloud and after save/reload",
+    "note": "NOT RUN. EP11 pedestals, EP03 tank, EP05 bird placed on a vacant lot; save, deferred load, born page-in, then a forced re-cloud.",
+    "expect": "born page-in of the save-deferred lot: random>0 and census=equal; both proof lines; re-cloud and page-in with in-differ 0",
     "regexCases": {
       "^true$": {
         "match": [
@@ -521706,29 +521706,12 @@
           "recloud-auto: REFUSED counts, lot not loaded 1"
         ]
       },
-      "^recloud-auto: counts objects=([0-9]+)/\\1 classes=same lost=0 sims=[0-9]+/[0-9]+ gone=0 new=0 moved=0$": {
-        "match": [
-          "recloud-auto: counts objects=57/57 classes=same lost=0 sims=260/260 gone=0 new=0 moved=0"
-        ],
-        "noMatch": [
-          "recloud-auto: counts objects=56/57 classes=differ lost=1 sims=260/260 gone=0 new=0 moved=0",
-          "recloud-auto: counts objects=58/57 classes=differ lost=0 sims=260/260 gone=0 new=0 moved=0"
-        ]
-      },
       "^recloud: begun recloud:0x6C11001AFEEEF710$": {
         "match": [
           "recloud: begun recloud:0x6C11001AFEEEF710"
         ],
         "noMatch": [
           "recloud: REFUSED household"
-        ]
-      },
-      "recloud: recloud ": {
-        "match": [
-          "recloud: recloud lot=0x6C11001AFEEEF710"
-        ],
-        "noMatch": [
-          "recloud: running recloud:0x6C11001AFEEEF710"
         ]
       },
       "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]*)": {
@@ -521763,12 +521746,81 @@
           "ts3fixes: recloud"
         ]
       },
-      "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0": {
+      "cloudedborn: pagein lot=0x6C11001AFEEEF710 why=[^\\r\\n]* random=[1-9][0-9]*[^\\r\\n]* census=[a-z]+": {
         "match": [
-          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0"
+          "ts3fixes: cloudedborn: pagein lot=0x6C11001AFEEEF710 why=drain rc=0 ms=12.0 passes=1 objects=60 vanilla=57 random=3 worth=1 vanilla-worth=1 census=equal"
         ],
         "noMatch": [
-          "recloud: status out 0 reload equal 1 differs 1 pending 0 damaged 0"
+          "ts3fixes: cloudedborn: pagein lot=0x6C11001AFEEEF710 why=drain rc=0 ms=12.0 passes=1 objects=60 vanilla=57 random=0 worth=1 vanilla-worth=1 census=equal"
+        ]
+      },
+      "^log_match: (?!none$).* census=equal$": {
+        "match": [
+          "log_match: cloudedborn: pagein lot=0x6C11001AFEEEF710 why=drain rc=0 random=3 census=equal"
+        ],
+        "noMatch": [
+          "log_match: cloudedborn: pagein lot=0x6C11001AFEEEF710 why=drain rc=0 random=3 census=differs",
+          "log_match: none"
+        ]
+      },
+      "^log_match: (?!none$)": {
+        "match": [
+          "log_match: cloudedborn: pagein lot=0x6C11001AFEEEF710 why=drain rc=0 random=3 census=differs"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "^recloud-auto: off$": {
+        "match": [
+          "recloud-auto: off"
+        ],
+        "noMatch": [
+          "recloud-auto: on"
+        ]
+      },
+      "^recloud: recloud (refused )?lot=0x6C11001AFEEEF710": {
+        "match": [
+          "recloud: recloud lot=0x6C11001AFEEEF710",
+          "recloud: recloud refused lot=0x6C11001AFEEEF710: x"
+        ],
+        "noMatch": [
+          "recloud: running recloud:0x6C11001AFEEEF710"
+        ]
+      },
+      "^recloud: recloud lot=0x6C11001AFEEEF710": {
+        "match": [
+          "recloud: recloud lot=0x6C11001AFEEEF710"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001AFEEEF710: x"
+        ]
+      },
+      "^recloud: status out [0-9]+ reload equal [0-9]+ differs [0-9]+ pending [0-9]+ damaged 0 counters outs [1-9][0-9]* in-ok [1-9][0-9]* in-differ 0 ": {
+        "match": [
+          "recloud: status out 0 reload equal 0 differs 0 pending 0 damaged 0 counters outs 1 in-ok 1 in-differ 0 refused 0 written 1 read 1"
+        ],
+        "noMatch": [
+          "recloud: status out 0 reload equal 0 differs 0 pending 0 damaged 0 counters outs 1 in-ok 0 in-differ 0 refused 0 written 1 read 1",
+          "recloud: status out 0 reload equal 0 differs 0 pending 0 damaged 0 counters outs 1 in-ok 1 in-differ 1 refused 0 written 1 read 1"
+        ]
+      },
+      "^recloud-auto: counts objects=([0-9]+)/\\1 classes=(same|differ) lost=[0-3] sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+ moved=0$": {
+        "match": [
+          "recloud-auto: counts objects=57/57 classes=same lost=0 sims=260/260 gone=0 new=2 moved=0",
+          "recloud-auto: counts objects=57/57 classes=differ lost=3 sims=260/260 gone=0 new=2 moved=0"
+        ],
+        "noMatch": [
+          "recloud-auto: counts objects=56/57 classes=differ lost=1 sims=260/260 gone=0 new=2 moved=0",
+          "recloud-auto: counts objects=57/57 classes=differ lost=4 sims=260/260 gone=0 new=2 moved=0"
+        ]
+      },
+      "^recloud-auto: counts objects=([0-9]+)/\\1 classes=same lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+ moved=0$": {
+        "match": [
+          "recloud-auto: counts objects=57/57 classes=same lost=0 sims=260/260 gone=0 new=2 moved=0"
+        ],
+        "noMatch": [
+          "recloud-auto: counts objects=57/57 classes=differ lost=1 sims=260/260 gone=0 new=2 moved=0"
         ]
       }
     },
@@ -521844,6 +521896,25 @@
         }
       },
       {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "page-ins run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "mustMatch": "^recloud-auto: off$",
+        "note": "only the forced re-cloud below may take a lot out"
+      },
+      {
         "cmd": "autonomy",
         "args": {
           "sim": "household",
@@ -521874,6 +521945,35 @@
         },
         "mustMatch": "^true$",
         "note": "replay actually armed (needs cloudedborn)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedSaveLoad"
+        },
+        "mustMatch": "^true$",
+        "note": "switch read back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 600,
+          "sameMaxS": 420
+        }
       },
       {
         "cmd": "camera",
@@ -521910,74 +522010,95 @@
         "mustMatch": "^recloud-auto: counts snap objects=[1-9][0-9]* sims=[0-9]+ residents=[0-9]+"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "set_speed",
         "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:0x6C11001AFEEEF710"
-          ]
+          "speed": "pause"
         },
-        "mustMatch": "^recloud: begun recloud:0x6C11001AFEEEF710$",
-        "note": "forced re-cloud, same refusals as the in-play trigger"
+        "waitS": 5,
+        "note": "no visitor on the lot at the save; a lot with a Sim on it is not listed"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "save_game",
         "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-poll"
-          ]
+          "name": "Shopstock-proof"
         },
+        "waitS": 60
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
         "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
-          },
+          "cmd": "game_state",
           "all": [
             {
-              "path": "",
-              "matches": "recloud: recloud "
+              "path": "in_world",
+              "equals": false
             }
           ],
-          "everyS": 5,
-          "maxS": 180,
-          "sameMaxS": 170,
-          "hollow": "the lot never went out"
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 590
         }
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "dialog_expect",
         "args": {
-          "path": "Ts3Fixes.Fixes.RcIsOut",
-          "args": [
-            "7787005346646521616"
-          ]
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Shopstock-proof.sims3"
         },
-        "mustMatch": "^true$",
-        "note": "proof the lot is out"
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 590
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "page-ins and re-cloud run on unpaused frames only"
       },
       {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud-in"
+            "recloud-auto:off"
           ]
         },
-        "mustMatch": "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]*)"
+        "mustMatch": "^recloud-auto: off$",
+        "note": "only the forced re-cloud below may take a lot out"
       },
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.RecloudPending"
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
         },
         "until": {
           "cmd": "reflect_call",
           "args": {
-            "path": "Ts3Fixes.Fixes.RecloudPending"
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
           },
           "all": [
             {
@@ -521985,10 +522106,34 @@
               "equals": 0
             }
           ],
-          "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 290
+          "everyS": 20,
+          "maxS": 600,
+          "sameMaxS": 420
         }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedborn: pagein lot=0x6C11001AFEEEF710 why=[^\\r\\n]* random=[1-9][0-9]*[^\\r\\n]* census=[a-z]+"
+        },
+        "mustMatch": "^log_match: (?!none$).* census=equal$",
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: pagein lot=0x6C11001AFEEEF710 why=[^\\r\\n]* random=[1-9][0-9]*[^\\r\\n]* census=[a-z]+"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "sameMaxS": 110,
+          "hollow": "no born page-in of the stocked lot after the reload (not listed at the save, or no stock on a pedestal)"
+        },
+        "note": "the proof: the born formula judges the save-deferred lot with stock on it"
       },
       {
         "cmd": "native_log",
@@ -522037,66 +522182,72 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud-auto:counts-diff:7787005346646521616"
+            "recloud:0x6C11001AFEEEF710"
           ]
         },
-        "mustMatch": "^recloud-auto: counts objects=([0-9]+)/\\1 classes=same lost=0 sims=[0-9]+/[0-9]+ gone=0 new=0 moved=0$"
-      },
-      {
-        "cmd": "save_game",
-        "args": {
-          "name": "Shopstock-proof"
-        },
-        "waitS": 60
-      },
-      {
-        "cmd": "main_menu",
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600,
-          "sameMaxS": 590
-        }
-      },
-      {
-        "cmd": "load_save",
-        "args": {
-          "file": "Shopstock-proof.sims3"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": true
-            },
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 600,
-          "sameMaxS": 590
-        }
+        "mustMatch": "^recloud: begun recloud:0x6C11001AFEEEF710$",
+        "note": "forced re-cloud, same refusals as the in-play trigger"
       },
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
         },
         "until": {
           "cmd": "reflect_call",
           "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud (refused )?lot=0x6C11001AFEEEF710"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "sameMaxS": 170,
+          "hollow": "the lot never went out"
+        },
+        "mustMatch": "^recloud: recloud lot=0x6C11001AFEEEF710",
+        "hollow": "re-cloud refused (reason in this answer)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005346646521616"
+          ]
+        },
+        "mustMatch": "^true$",
+        "note": "proof the lot is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]*)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
           },
           "all": [
             {
@@ -522104,9 +522255,9 @@
               "equals": 0
             }
           ],
-          "everyS": 20,
-          "maxS": 600,
-          "sameMaxS": 420
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 290
         }
       },
       {
@@ -522117,7 +522268,8 @@
             "recloud-status"
           ]
         },
-        "mustMatch": "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0"
+        "mustMatch": "^recloud: status out [0-9]+ reload equal [0-9]+ differs [0-9]+ pending [0-9]+ damaged 0 counters outs [1-9][0-9]* in-ok [1-9][0-9]* in-differ 0 ",
+        "note": "after page-in; the reload fields count lots still out at a save, none in this flow"
       },
       {
         "cmd": "reflect_call",
@@ -522127,7 +522279,19 @@
             "recloud-auto:counts-diff:7787005346646521616"
           ]
         },
-        "mustMatch": "^recloud-auto: counts objects=([0-9]+)/\\1 classes=same lost=0 sims=[0-9]+/[0-9]+ gone=0 new=0 moved=0$"
+        "mustMatch": "^recloud-auto: counts objects=([0-9]+)/\\1 classes=(same|differ) lost=[0-3] sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+ moved=0$",
+        "note": "count, Sims and residents; more than the 3 stock objects lost is a FAIL"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:counts-diff:7787005346646521616"
+          ]
+        },
+        "mustMatch": "^recloud-auto: counts objects=([0-9]+)/\\1 classes=same lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+ moved=0$",
+        "hollow": "up to 3 objects replaced at equal count: EA pedestal stock rotation not excluded"
       }
     ]
   },
