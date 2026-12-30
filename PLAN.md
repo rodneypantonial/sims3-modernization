@@ -6192,3 +6192,7 @@ bugfix/saveas-keep-old-1228 (docs/1071): native build and selftest green, savegu
 bugfix/saveas-keep-old-1228 (docs/1071): a written save cancels every note of its name; saveguard and savebarrier selftests green, not run in game.
 
 - 2026-12-25 (merge/v037-final-1224): double age-up fix (72fcd4f579, 63bd94d4ce, 6e9f89d8b7, ed0c883071, selftest 85a24a79d9 of bugfix/ageup-flag-1223) is in v0.3.7; offline tests only, no game run; a flag already stale in a save is not repaired.
+
+## 2026-12-30 quit-reload-join: save and quit job sends quit_game from a plain Task (bugfix/quit-reload-join-1229)
+
+The EA save + quit job failed with `quitsimreset: state=6 sims=1 skipped=0 why=tasks:1`; the mod deliberately runs EA's full Sim reset while a counted task is pending. Most likely (inferred, rerun pending) our test agent sent quit_game from inside a OneShotFunctionTask; it now quits from a plain Task and logs "tasks N" (21cc0c4e03). Test agent only, new agent build 1229e, product packages unchanged; no game PASS.
