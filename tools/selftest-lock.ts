@@ -237,7 +237,7 @@ const SCAN_GLOBS: Record<string, string[]> = {
   'tools/harness/gate-check.ts': ['tools/harness/queues/**/*.json'],
   'tools/gh-token-lint.ts': ['tools/**/*.{ts,mjs,cjs,js}'],
   'tools/mutate-clouding.ts': ['tools/selftest/**'],
-  'tools/mts-helper/build.ts': ['tools/mts-helper/ext/src/**/*.ts'],
+  'tools/mts-helper/build.ts': ['tools/mts-helper/ext/src/**/*.ts', 'tools/mts-helper/ext/*.{json,html}'],
   'tools/ilpatch-convert.ts': ['mods/ilpatch/specs/*.json'],
   'tools/export-plugins.ts': ['tools/plugin-claude-autoclear/**'],
   'tools/docs-find.ts': ['docs/*.md'],
