@@ -305,6 +305,7 @@ namespace Ts3Fixes
             sUhOutFrom.Clear();
             sUhWokeFrom.Clear();
             sUhRelease.Reset();
+            HwReset();
             sFbHeld.Clear();
             sUhGateLast = -1; sUhGateLines = 0;   // each world logs its gate once
         }

@@ -21,3 +21,8 @@
 - Not checked: game run, the FAIL reading on a build without 02ec298385, whether the guard cancel fires on the home lot, mutants. Points 3 and 4 still open.
 
 2026-12-31 test fixes: `HomeWakeOn` woken-then-parked reads HOLLOW (cf695d3903); the three jobs arm `dialog_expect` again before repros steps picker_play, secondpass, shadow start and `homewake-state` (8c83d53093). Open: the secondpass step alone can take 1500 s, longer than one 900 s window.
+
+## Audit fixes on the refusal job (12-31, after eed1aab95a)
+- Job reads `recloud-poll` (not `recloud-status`); takes still held at the first refusal = FAIL; a take released before the guard ask = HOLLOW; `UhReset` clears `sHw*`.
+- `far-homewake-refuse-sv`: `secondpass` wait split 750 + 750 s with a dialog re-arm, `demote-arm 0` before the refusal step, timeoutMin 80.
+- Not run in game. test-audit: unregistered-pin lines only (OPEN package set), as expected.

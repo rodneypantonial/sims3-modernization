@@ -43,4 +43,8 @@ has(take, 'FarReproCore.CensusFar(cls, buffsOn, w == "eligible", farOther)', 'th
 has(take, '"clouded-desim: far buffcensus far-old=" + farOld + " far-new=" + farNew + " buff-end=" + bEnd + " buff-other=" + bOther + " buff-carry=" + bCarry + " rule-on="', 'the census line');
 has(take, 'const int kUhBuffCensus = 9365;', 'counters 9365-9369 (fixes-9365)');
 assert.equal((src('FarBuff.cs').match(/sFbAs/g) ?? []).length + (take.match(/sFbAs/g) ?? []).length, 5, 'sFbAs is written only by the census');
+has(c, 'string st = RcHarness("recloud-poll");', 'the refusal job reads the job answer, not the counters');
+has(c, 'if (!FRC.HomeWakeMayAsk(HwKnownNow(), sHwKnown))', 'the known takes are checked before each guard ask');
+has(c, 'if (sHwStuck < 0) sHwStuck = HwKnownNow();', 'held takes are stored at the first refusal');
+has(take, 'HwReset();', 'a world reset clears the refusal job state');
 console.log('farrepro: core and source lines ok');

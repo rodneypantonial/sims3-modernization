@@ -138,13 +138,27 @@ namespace Ts3Fixes
         }
         // forced final refusal: every Sim taken for the lot must be known to the release (else it is never given back, whatever else
         // wakes him later: FAIL), then have a body through the release wake. A body by another wake only: nothing proven.
+        // what "recloud-poll" answers to the refusal job ("recloud-status" holds counters only): the job's own end line
+        public const int kHwAskOther = 0, kHwAskRetry = 1, kHwAskRefused = 2, kHwAskRunning = 3;
+        // mutant: ["homewake: guard cancel not seen", "return kHwAskRefused;", "return kHwAskOther;"]
+        public static int HomeWakeAnswer(string poll)
+        {
+            if (poll.StartsWith("recloud: running ")) return kHwAskRunning;
+            if (poll.Contains("REFUSED frozen lot cancelled (guard")) return kHwAskRefused;
+            return poll.Contains("placeholder taken (retry)") ? kHwAskRetry : kHwAskOther;
+        }
+        // a take given back before the guard ask (stale release, another final refusal) makes the forced refusal prove nothing
+        // mutant: ["homewake: early release asked", "knownNow >= knownKept", "true"]
+        public static bool HomeWakeMayAsk(int knownNow, int knownKept) { return knownNow >= knownKept; }
+        // stuck = takes the release still knew at the first poll that saw the final refusal (it releases before the answer)
+        // mutant: ["homewake: stuck take passes", "|| stuck > 0 ", ""]
         // mutant: ["homewake: unforced refusal judged", "!forced || !sw || takes == 0", "!sw || takes == 0"]
         // mutant: ["homewake: unknown take passes", "known < takes || ", ""]
         // mutant: ["homewake: other wake is a release", "woke == takes ? kHwPass : kHwHollow", "kHwPass"]
-        public static int HomeWakeRelease(bool forced, bool sw, int takes, int known, int woke, int bodies, int twins)
+        public static int HomeWakeRelease(bool forced, bool sw, int takes, int known, int woke, int bodies, int twins, int stuck)
         {
             if (!forced || !sw || takes == 0) return kHwHollow;
-            if (known < takes || twins > 0 || bodies < takes) return kHwFail;
+            if (known < takes || stuck > 0 || twins > 0 || bodies < takes) return kHwFail;
             return woke == takes ? kHwPass : kHwHollow;
         }
         public static int HomeWakeOff(int distCm, bool sw, bool lotIn, int bodies, bool woke, int wakes, bool held)

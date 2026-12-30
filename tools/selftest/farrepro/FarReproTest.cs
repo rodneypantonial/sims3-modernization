@@ -96,10 +96,18 @@ static class FarReproTest
         T(C.HomeWakeOff(35000, false, true, 1, true, 0, false) == F && C.HomeWakeOff(35000, false, true, 2, false, 0, false) == F
             && C.HomeWakeOff(35000, false, true, 0, false, 0, false) == F, "homewake off: home wake with the switch off, twin, lost");
         // forced final refusal: (refused and lot in, switch, takes, takes the release knows, woken by it, bodies, twins)
-        T(C.HomeWakeRelease(true, true, 2, 2, 2, 2, 0) == P, "homewake refusal: all woken by the release");
-        T(C.HomeWakeRelease(false, true, 2, 2, 2, 2, 0) == H && C.HomeWakeRelease(true, false, 2, 2, 2, 2, 0) == H && C.HomeWakeRelease(true, true, 0, 0, 0, 0, 0) == H, "homewake refusal: not forced, switch off, no takes");
-        T(C.HomeWakeRelease(true, true, 2, 1, 1, 2, 0) == F && C.HomeWakeRelease(true, true, 1, 1, 0, 0, 0) == F && C.HomeWakeRelease(true, true, 1, 1, 1, 1, 1) == F, "homewake refusal: unknown take, lost, twin");
-        T(C.HomeWakeRelease(true, true, 2, 2, 1, 2, 0) == H, "homewake refusal: a body by another wake");
+        T(C.HomeWakeRelease(true, true, 2, 2, 2, 2, 0, 0) == P, "homewake refusal: all woken by the release");
+        T(C.HomeWakeRelease(false, true, 2, 2, 2, 2, 0, 0) == H && C.HomeWakeRelease(true, false, 2, 2, 2, 2, 0, 0) == H && C.HomeWakeRelease(true, true, 0, 0, 0, 0, 0, 0) == H, "homewake refusal: not forced, switch off, no takes");
+        T(C.HomeWakeRelease(true, true, 2, 1, 1, 2, 0, 0) == F && C.HomeWakeRelease(true, true, 1, 1, 0, 0, 0, 0) == F && C.HomeWakeRelease(true, true, 1, 1, 1, 1, 1, 0) == F, "homewake refusal: unknown take, lost, twin");
+        T(C.HomeWakeRelease(true, true, 2, 2, 1, 2, 0, 0) == H, "homewake refusal: a body by another wake");
+        T(C.HomeWakeRelease(true, true, 2, 2, 0, 2, 0, 2) == F && C.HomeWakeRelease(true, true, 2, 2, 2, 2, 0, 1) == F, "homewake refusal: takes still held at the refusal fail, whoever woke them");
+        // real "recloud-poll" lines (RcOutIter's refusal, the frozen cancel, the running job); the counters of "recloud-status" say nothing
+        T(C.HomeWakeAnswer("recloud: recloud refused lot=0x0123456789ABCDEF: placeholder taken (retry)") == C.kHwAskRetry
+            && C.HomeWakeAnswer("recloud: REFUSED frozen lot cancelled (guard-E3)") == C.kHwAskRefused
+            && C.HomeWakeAnswer("recloud: running recloud:0x0123456789ABCDEF") == C.kHwAskRunning
+            && C.HomeWakeAnswer("recloud: REFUSED frozen lot cancelled (household)") == C.kHwAskOther
+            && C.HomeWakeAnswer("recloud: status out 1 reload equal 0 differs 0 pending 0 damaged 0 counters outs 1 in-ok 0") == C.kHwAskOther, "homewake refusal: poll answers");
+        T(C.HomeWakeMayAsk(2, 2) && !C.HomeWakeMayAsk(1, 2) && !C.HomeWakeMayAsk(0, 1), "homewake refusal: no ask after an early release");
         Console.WriteLine("farrepro: " + sN + " cases ok");
         return 0;
     }

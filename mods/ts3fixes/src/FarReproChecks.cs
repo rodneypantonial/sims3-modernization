@@ -554,7 +554,9 @@ namespace Ts3Fixes
         // refusal-release job: who was held before the re-cloud, the takes it made, those the release knows, those it woke
         static readonly Dictionary<ulong, bool> sHwBefore = new Dictionary<ulong, bool>(), sHwRelWoke = new Dictionary<ulong, bool>();
         static readonly List<ulong> sHwTakes = new List<ulong>();
-        static int sHwKnown;
+        static int sHwKnown, sHwStuck = -1;   // -1 = the final refusal not seen yet
+        static void HwReset() { sHwBefore.Clear(); sHwRelWoke.Clear(); sHwTakes.Clear(); sHwKnown = 0; sHwStuck = -1; }
+        static int HwKnownNow() { int n = 0; foreach (ulong id in sHwTakes) if (sUhRelease.Knows(id)) n++; return n; }
 
         static int HwWakes(ulong id) { int n; return sFt4Wakes.TryGetValue(id, out n) ? n : 0; }   // golive lines of this Sim
 
@@ -564,11 +566,12 @@ namespace Ts3Fixes
         static string FnrHomeRefuse(string mode)
         {
             bool lotIn = !UD.HomeNotIn(CbIndex(sFnrLot) >= 0, SpiLoading(sFnrLot));
-            string st = RcHarness("recloud-status");
+            string st = RcHarness("recloud-poll");
+            int ask = FRC.HomeWakeAnswer(st);
             if (mode == "homewake-kept")
             {
                 if (sHwTakes.Count > 0) return "armed: kept takes=" + sHwTakes.Count + " known=" + sHwKnown + " woke=" + HwRelCount();
-                if (!lotIn || !st.Contains("placeholder taken (retry)")) return "WRONG: HOLLOW: in=" + (lotIn ? 1 : 0) + " " + st;
+                if (!lotIn || ask != FRC.kHwAskRetry) return "WRONG: HOLLOW: in=" + (lotIn ? 1 : 0) + " " + st;
                 foreach (ulong id in new List<ulong>(sUhNoPh.Keys))
                 {
                     string why;
@@ -583,12 +586,17 @@ namespace Ts3Fixes
                 return "armed: kept takes=" + sHwTakes.Count + " known=" + sHwKnown + " woke=" + HwRelCount();
             }
             if (sHwTakes.Count == 0) return "WRONG: HOLLOW: no takes recorded";
-            bool refused = st.Contains("REFUSED frozen lot cancelled (guard");
+            bool refused = ask == FRC.kHwAskRefused;
             if (mode == "homewake-refuse")
             {
                 if (!lotIn) return "WRONG: HOLLOW: the lot went out; " + st;
-                if (refused) return "armed: refused for good; " + st;
-                if (st.StartsWith("recloud: running ")) return "armed: waiting";
+                if (refused)
+                {
+                    if (sHwStuck < 0) sHwStuck = HwKnownNow();
+                    return "armed: refused for good; stuck=" + sHwStuck + " " + st;
+                }
+                if (ask == FRC.kHwAskRunning) return "armed: waiting";
+                if (!FRC.HomeWakeMayAsk(HwKnownNow(), sHwKnown)) return "WRONG: HOLLOW: a take was released before the guard ask; " + st;
                 return "armed: asked " + RcHarness("recloud-guard:move:F:0x" + sFnrLot.ToString("X16"));
             }
             int bodies = 0, twins = 0, woke = 0;
@@ -601,9 +609,9 @@ namespace Ts3Fixes
                 if (n > 1) twins++;
                 if (sHwRelWoke.ContainsKey(id)) woke++;
             }
-            int v = FRC.HomeWakeRelease(refused && lotIn, ShortcutOn("recloudrefusalrelease"), sHwTakes.Count, sHwKnown, woke, bodies, twins);
+            int v = FRC.HomeWakeRelease(refused && lotIn, ShortcutOn("recloudrefusalrelease"), sHwTakes.Count, sHwKnown, woke, bodies, twins, sHwStuck);
             return (v == FRC.kHwPass ? "as expected: " : v == FRC.kHwHollow ? "WRONG: HOLLOW: " : "WRONG: ") + "takes=" + sHwTakes.Count + " known=" + sHwKnown
-                + " releasewoke=" + woke + " bodies=" + bodies + " twins=" + twins + " in=" + (lotIn ? 1 : 0) + " refused=" + (refused ? 1 : 0) + ", household held " + FnrHouseholdHeld();
+                + (sHwStuck > 0 ? " stuck=" + sHwStuck : "") + " releasewoke=" + woke + " bodies=" + bodies + " twins=" + twins + " in=" + (lotIn ? 1 : 0) + " refused=" + (refused ? 1 : 0) + ", household held " + FnrHouseholdHeld();
         }
 
         static string FnrHomeWake(string mode, string what)
@@ -636,7 +644,7 @@ namespace Ts3Fixes
                 return "WRONG: HOLLOW: armed Sim gone or household";
             if (mode == "homewake-recloud")
             {
-                sHwBefore.Clear(); sHwRelWoke.Clear(); sHwTakes.Clear(); sHwKnown = 0;
+                HwReset();
                 foreach (ulong id in sUhNoPh.Keys) sHwBefore[id] = true;
                 return "armed: " + RcHarness("recloud:0x" + sFnrLot.ToString("X16"));
             }
