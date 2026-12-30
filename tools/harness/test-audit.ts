@@ -53,7 +53,7 @@ export function skipped(flags: string, ids: string[]): string[] {
 }
 export const queueOf = (p: string): AuditQueue => {
   const at = p.indexOf('?--');
-  if (at >= 0) { const q = queueOf(p.slice(0, at)); return { ...q, skip: skipped(p.slice(at + 1), (Array.isArray(q.json) ? q.json : q.json?.jobs ?? []).map((j: any) => j.id)) }; }
+  if (at >= 0) { const q = queueOf(p.slice(0, at)), repo = /[?&]--repo=([^&]+)/.exec(p.slice(at))?.[1]; return { ...q, ...(repo ? { repo } : {}), skip: skipped(p.slice(at + 1), (Array.isArray(q.json) ? q.json : q.json?.jobs ?? []).map((j: any) => j.id)) }; }
   const path = resolve(p), name = basename(path).replace(/\.(json|sh|ps1|cmd)$/i, '');
   if (!/\.json$/i.test(path)) return { name, path, json: null };
   return { name, path, json: JSON.parse(readFileSync(path, 'utf8')) };
