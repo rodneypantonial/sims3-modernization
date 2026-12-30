@@ -567,10 +567,10 @@ export function heldSaveChecks(held: Check, before: number | undefined, save: { 
   return { ids, checks: [held, { name: 'page-in at save', status: 'pass', why: `page-in at save: ${before} lots held at the start, paged in ${ids.join(', ')}` }] };
 }
 // the objects of every lot the held save paged in, by id, on a load of that save
-export function heldCompare(ids: string[], before: Record<string, LotObj[]>, after: Record<string, { rows?: LotObj[]; hollow?: string }>, log: string): Check[] {
+export function heldCompare(ids: string[], before: Record<string, LotObj[]>, after: Record<string, { rows?: LotObj[]; hollow?: string }>, ...logs: string[]): Check[] {
   if (!ids.length) return [{ name: 'held lots compared', status: 'fail', why: 'hollow repro: no held lot to compare' }];
   return ids.flatMap(id => {
-    const a = after[id], c: Check = a?.hollow || !a ? { name: 'clouded lot objects', status: 'fail', why: a?.hollow ?? 'lot not read' } : lotObjectCheck(id, before[id], a.rows, false, clearedOn(log, id));
+    const a = after[id], c: Check = a?.hollow || !a ? { name: 'clouded lot objects', status: 'fail', why: a?.hollow ?? 'lot not read' } : lotObjectCheck(id, before[id], a.rows, false, clearedIn(logs, id));
     return [{ ...c, name: `held lot ${id} objects` }, ...knownDiffRow(id, c)];
   });
 }
@@ -604,6 +604,11 @@ export function clearedOn(log: string, lot: string): Cleared {
   if (got < sum) short.push(`${got} ids for ${sum} cleared`);
   if (/ts3fixes: cloudedborn lines capped at \d+/.test(log)) short.push('cloudedborn lines capped');
   return { sum, via: [...new Set(hits.map(m => m[2]))], ids: [...rounds.values()].flatMap(r => [...r.ids]), cut: short.join(', ') };
+}
+// one log per game: round= restarts in each, so joined logs would merge two clears
+export function clearedIn(logs: string[], lot: string): Cleared {
+  const c = logs.map(l => clearedOn(l, lot));
+  return { sum: c.reduce((n, x) => n + x.sum, 0), via: [...new Set(c.flatMap(x => x.via))], ids: c.flatMap(x => x.ids), cut: c.map(x => x.cut).filter(Boolean).join(', ') };
 }
 // space rocks stay on the lot. Asked before the MOVING_OBJECT filter: a rock class can carry Gem or Metal in its name
 const ROCK = /(^|[.+])\w*Rock$/;
@@ -937,6 +942,8 @@ if (values['self-check']) {
     assert.equal(cmp([L], [o('1')]).status, 'fail', 'an object missing');
     assert.equal(cmp([L], undefined, 'not paged in').status, 'fail');
     assert.match(cmp([]).why, /^hollow repro: /);
+    const game = (id: string) => `spawngate cleared 1 oneshot 0 native-drop=0 lot=${L} via=recloud kept=0 hh=0 sum=1\nts3fixes: spawngate ids lot=${L} round=1 total=1 ids=${id}\n`;
+    assert.equal(heldCompare([L], { [L]: [o('1'), o('2'), o('3')] }, { [L]: { rows: [o('3')] } }, game('1'), game('2'))[0].status, 'pass', 'round=1 in two games');
     assert.equal(secondSaveCheck('queued', [0, 0]).status, 'pass');
     for (const [st, res] of [['queued', [0]], ['queued', [0, 1]], ['error: x', [0, 0]]] as const) { const c = secondSaveCheck(st, [...res]); assert.equal(c.status, 'fail'); assert.doesNotMatch(c.why, /^hollow/); }
     for (const st of ['not queued', 'not asked: the first save had ended']) assert.match(secondSaveCheck(st, [0, 0]).why, /^hollow repro: /); }
@@ -2405,7 +2412,7 @@ if (values['reload-check']) {
     } else {
       const after: Record<string, { rows?: LotObj[]; hollow?: string }> = {};
       for (const id of p.heldIds ?? []) after[id] = await lotRows(loadIo, id, false);
-      checks.push(...heldCompare(p.heldIds ?? [], p.lots ?? {}, after, (p.heldLog ?? '') + logFrom(0)));
+      checks.push(...heldCompare(p.heldIds ?? [], p.lots ?? {}, after, p.heldLog ?? '', logFrom(0)));
     }
     checks.push({ name: 'game alive', status: (await ag('game_state')).ok ? 'pass' : 'fail', why: 'agent answers' });
     record({ id: 'reload', desc: `${extra} load of ${target}` }, { fixes: {}, saves, checks }, null, before, await counters());
