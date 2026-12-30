@@ -35,3 +35,6 @@ Committed, NOT verified (no build result, no mutant, no dry run):
 - Pause, `lot_objects {lot: {{qd}}}` keep `n: "objects"`; `save_game Repro-slcancel-leftover` (name in no repro today); `load_save reload`; `want:{{q}}` again (REFUSED not clouded = loaded from the save); `lot_objects` must show `"objects":{{n}}`; repeat the collision check.
 - Queue: copy shape from queues/quit-reload-join-1229-reload-ea-rerun3-1230.json; `gateBranch` this branch; iniBase game-copy/ts3native.ini.release-queues-1230-ea169 (main checkout); logRequire / logForbid; regexCases for every regex.
 - Then: EA set (ts3fixes via tools/setup/build-fixes.ts, agent, asi), builds.json (tools/builds.ts), fix-ledger row, docs/384 §17 note, check-docs-code, test-audit, dry run.
+
+## Note (same day, after 183a4cf4ce)
+- `build.cmd out-slc` ended `selftest ok`, but someone else edited clouded-sliced{-ops.inl,.inl,-test.h} during the run (review items 1 and 2: per-object `__try`, `quitwant:drain` native hold bit). Those edits are uncommitted and not mine; the build result does not prove them. Rebuild.
