@@ -1,5 +1,5 @@
 {
- "note": "proof-j5-1231 (WRITTEN, NOT RUN): guards against faulty script mods on clouded lots. EA, pinned to clfinal1231d-ea169. modSet is local: see docs/handoff/proof-j5-1231.md. About 30 min.",
+ "note": "proof-j5-1231 (WRITTEN, NOT RUN): guards against faulty script mods on clouded lots. EA, pinned to clfinal1231d-ea169. See docs/handoff/proof-j5-1231.md. About 32 min. kCloudedErrorTrap has no job (handoff).",
  "edition": "ea",
  "gateBranch": "feature/proof-j5-1231",
  "stopQueueOnFail": false,
