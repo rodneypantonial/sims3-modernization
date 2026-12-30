@@ -2,7 +2,7 @@
  "note": "Release group 5: trip wait stuck, marker last, household cleanup. Missing grave job not written (handoff).",
  "repinReason": "not run; belongs to the trip-short-wait lane, only merged here; that lane pins its build before a run.",
  "stopQueueOnFail": false,
- "gateBranch": "feature/release-queues-1230",
+ "gateBranch": "merge/clouding-final-1231",
  "edition": "ea",
  "rewind": "off",
  "regexCases": {

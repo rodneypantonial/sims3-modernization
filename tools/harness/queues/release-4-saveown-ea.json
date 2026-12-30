@@ -1,6 +1,6 @@
 {
  "note": "Release group 4: safespot asleep save, save-own a/b/c. Run release-4b control if one is unclear.",
- "gateBranch": "feature/release-queues-1230",
+ "gateBranch": "merge/clouding-final-1231",
  "rewind": "off",
  "rewindReason": "one job, own load",
  "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",

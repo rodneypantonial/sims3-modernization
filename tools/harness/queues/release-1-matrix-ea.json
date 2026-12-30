@@ -1,6 +1,6 @@
 {
  "note": "DO NOT RUN before the merger repins asi, iniBase, fixesPackage, agentPackage (placeholders) and the gaps in docs/handoff/release-matrix-1231.md are closed. Release group 1: Bridgeport save matrix with lot compare (harness fixes of matrix-lot-compare-1230 are in this branch). rc-fail is judged by save-matrix.ts (each needs the page-in to succeed before its save; a regex cannot say that).The trip job reloads its travel saves (--trip-reload).",
- "gateBranch": "feature/release-queues-1230",
+ "gateBranch": "merge/clouding-final-1231",
  "edition": "ea",
  "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
  "rewind": "off",

@@ -1,7 +1,7 @@
 {
  "note": "proof-errortrap-1231 (WRITTEN, NOT RUN): does kCloudedErrorTrap keep an object ErrorTrap would delete. EA. Limit: a queued delete is kept while lots are out, not that the holder was on an out lot. About 12 min. docs/handoff/proof-errortrap-1231.md.",
  "edition": "ea",
- "gateBranch": "test/proof-errortrap-1231",
+ "gateBranch": "merge/clouding-final-1231",
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
  "rewind": "off",

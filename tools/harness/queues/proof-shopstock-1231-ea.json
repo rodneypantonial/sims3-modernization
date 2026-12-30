@@ -1,6 +1,6 @@
 {
  "note": "Proof of kCloudedShopStock + kCloudedSmallReplays on EA 1.69. NOT RUN. Needs a fixes package built from 890fafe4 or later as fixes.proof-shopstock-1231.",
- "gateBranch": "test/proof-shopstock-1231",
+ "gateBranch": "merge/clouding-final-1231",
  "edition": "ea",
  "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
  "rewind": "off",

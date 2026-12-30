@@ -1,7 +1,7 @@
 {
   "note": "NOT RUN. DO NOT RUN BEFORE THE REPIN: pins are clfinal1231d-ea169, which lacks the ep-venue fix (bugfix/epvenue-port-1231). Repin after the release fold.",
   "edition": "ea",
-  "gateBranch": "bugfix/epvenue-port-1231",
+  "gateBranch": "merge/clouding-final-1231",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
   "rewind": "off",

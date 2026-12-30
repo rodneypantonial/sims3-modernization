@@ -2,7 +2,7 @@
  "note": "proof-j6-1231-ea (WRITTEN, NOT RUN): EA, clouding on-proof J6, two jobs, about 50 min estimated. Correctness only.",
  "edition": "ea",
  "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
- "gateBranch": "feature/proof-j6-1231",
+ "gateBranch": "merge/clouding-final-1231",
  "rewind": "off",
  "rewindReason": "each job starts from the menu save",
  "regexCases": {

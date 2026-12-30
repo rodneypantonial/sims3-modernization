@@ -1,6 +1,6 @@
 {
  "note": "docs/handoff/resort-staff-1228.md: hired resort staff stay while the lot is out. NOT RUN; pins the clouding release build (set clouding-final-1229). Correctness. Minutes are estimates. The off control proof line is the record count 0 in ts3native.log (the per-post text is only in the call result, never logged).",
- "gateBranch": "feature/release-queues-1230",
+ "gateBranch": "merge/clouding-final-1231",
  "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
  "rewind": "off",
  "regexCases": {
