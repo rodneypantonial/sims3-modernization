@@ -97,8 +97,8 @@ Built:
 - Rules in `ResortGuestCore.cs`; selftest `tools/selftest/resortguests/run.ts [--mutate]`, 52 of 52 mutants killed.
 - Log: `resortguests: kept door=0x..`, `resortguests: refresh skipped lot=0x.. rooms=N` (first 20 of each per session), `resortguests: moved ..`, `resortguests: page-in lot=..`. Harness op `resort` also prints `resortguests: on=.. doors-kept N refresh-skipped N moved N locks N pruned N days N`. Session counts, so no registry slot.
 
-Not built, with the facts looked up for it [verified, IL 1.69]:
-- Test op for a VIP room (test-only, not built): `CreateNewVIPDoorGroup(ulong simDescriptionId, ObjectGuid door)` returns the group id; then `SetLockTypeAndOwner(VIPRoom, null)` on the door (Dispose asks only for that lock type). A guest: `CheckInSim(Sim, int days, ulong vipGroupId, List<Sim> group)`, with a non-household Sim.
+Facts looked up for the test op (built afterwards, section 7a) [verified, IL 1.69]:
+- Test op for a VIP room (test-only, agent op `resort_guest`): `CreateNewVIPDoorGroup(ulong simDescriptionId, ObjectGuid door)` returns the group id; then `SetLockTypeAndOwner(VIPRoom, null)` on the door (Dispose asks only for that lock type). A guest: `CheckInSim(Sim, int days, ulong vipGroupId, List<Sim> group)`, with a non-household Sim.
 
 In-play path [verified, our code]: `RecloudDecide` (CloudedCore.cs:610-634) has no Resort rule, so a checked-in guest does not keep a loaded resort in. `f.Resort` is set at CloudedCensus.cs:414 and read only at CloudedCore.cs:516 (load) and :647 (its list of reasons). A guest counts in play only as a Sim: on the lot, near it (household or selected), or with an interaction, posture or route there. So C, D and F matter today for resorts that leave during play; `RzResortFact` holds only the load path.
 
