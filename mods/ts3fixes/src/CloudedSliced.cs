@@ -257,7 +257,8 @@ namespace Ts3Fixes
             long t0 = CbNowUs();
             int rc = 1;
             SpiFrozen f = sSpiFlightRec;
-            if (sSpiQuitHold && budgetUs >= 0 && f != null && f.Ticks >= sSpiQuitTicks) return false;   // harness "quitwant" only (docs/384 §16): mid-flight until the quit
+            // harness "quitwant" only (docs/384 §16, §17): held until the quit, after n slices or (":drain") by the native part after the drain
+            if (sSpiQuitHold && sSpiQuitTicks > 0 && budgetUs >= 0 && f != null && f.Ticks >= sSpiQuitTicks) return false;
             if (RsPending())   // docs/370 §155: a deferred stream read takes this frame's slice; the native part waits for it
             {
                 RsStep(budgetUs, "sliced");
@@ -268,7 +269,7 @@ namespace Ts3Fixes
             bool armed = sSpiFlightWant.Preload && sRsHooked;   // §155: no Sim reason (fill / ring / floor): the begin may defer its read
             if (armed) sRsArm = id;
             sCdOwn++;
-            try { rc = CloudedIc.PageInSlice(Lo(id), Hi(id), budgetUs); }
+            try { rc = CloudedIc.PageInSlice(Lo(id), Hi(id), sSpiQuitHold && sSpiQuitTicks == 0 && budgetUs > 0 ? budgetUs | 0x40000000 : budgetUs); }
             finally { sCdOwn--; sRsArm = 0; }
             if (armed && sRsLot == id && RsPending()) { SpiWant w = sSpiFlightWant; Cx(w.Floor ?? (w.Prio == CloudedSlicedCore.kPrioRing ? "preload" : "fill")).FloorReadSliced++; }
             double ms = (CbNowUs() - t0) / 1000.0;
@@ -667,7 +668,7 @@ namespace Ts3Fixes
             }
             // §13.2 pausewant: in a player pause, the biggest clouded community lot is requested (camera class, deadline now); "hidden":
             // that lot's state, park and how many of its frozen objects still carry Model | Footprint (all = still hidden)
-            // docs/384 §16 harness: "quitwant[:n]" requests the biggest clouded venue and keeps its sliced page-in mid-flight after its
+            // docs/384 §16 harness: "quitwant[:n|:drain]" requests the biggest clouded venue and keeps its sliced page-in mid-flight after its
             // first slice (flushes still finish it) so a quit to the main menu meets it in flight; "quitstate" reads that
             if (op == "quitid") return sSpiQuitLot.ToString();
             if (op == "quithex") return sSpiQuitLot.ToString("X16");
@@ -685,7 +686,8 @@ namespace Ts3Fixes
                 }
                 if (qb == 0) return "sliced-pagein: quitwant no clouded venue";
                 sSpiQuitHold = true; sSpiLast = sSpiQuitLot = qb;
-                if (!int.TryParse(op.Substring(8).TrimStart(':'), out sSpiQuitTicks)) sSpiQuitTicks = 1;   // "quitwant:<n>": hold after n slices
+                string arg = op.Substring(8).TrimStart(':');   // "quitwant:<n>": hold after n slices; "quitwant:drain": right after the script drain
+                if (arg == "drain") sSpiQuitTicks = 0; else if (!int.TryParse(arg, out sSpiQuitTicks) || sSpiQuitTicks < 1) sSpiQuitTicks = 1;
                 SpiWantLot(qb, CloudedSlicedCore.kPrioCamera, CbNowUs(), 0, false, "harness quit");
                 string qw = "sliced-pagein: quitwant lot=0x" + qb.ToString("X16") + " objects=" + qn;
                 DiagLine(qw);

@@ -30,6 +30,8 @@ struct ClSlCore {
     bool inSlice;
     bool live;      // a body in flight (started, not ended)
     bool stressed;  // [Clouded] SlicedGcStress: the on-fiber collection of this slice ran
+    bool drained;       // the script drain (CL_SL_END) of this load is served
+    bool holdAtDrain;   // harness "quitwant:drain" only (docs/384 §17): budgeted slices stop right after the drain
     DWORD slices, maxUs, busyUs;  // of the current / last sliced load
     volatile DWORD mainSp, fiberSp;  // sp each side left at its last switch (ClSlSwitch: callee-saved registers below it)
     DWORD mainTop, fiberTop;         // TIB StackBase of each side (exclusive end)
@@ -206,6 +208,7 @@ static const char* ClSlStart(ClSlBodyFn body, ClSlServeFn serve) {
     s.mainTop = ClStackBase();
     s.body = body, s.serve = serve, s.req = CL_SL_NONE, s.done = s.faulted = false, s.inSlice = false;
     s.slices = s.maxUs = s.busyUs = 0;
+    s.drained = false;
     s.live = true;
     return NULL;
 }
@@ -213,6 +216,7 @@ static const char* ClSlStart(ClSlBodyFn body, ClSlServeFn serve) {
 static bool ClSlRun(DWORD budgetUs) {
     ClSlCore& s = g_clSlc;
     if (!s.live || s.inSlice || GetCurrentFiber() != s.main) return s.done;
+    if (s.holdAtDrain && s.drained && budgetUs) return s.done;  // held until a quit cancel or a flush (budget 0)
     s.inSlice = true, s.stressed = false;
     const LONGLONG t0 = ClQpc();
     bool did = false;
@@ -223,6 +227,10 @@ static bool ClSlRun(DWORD budgetUs) {
             s.req = CL_SL_NONE;
             s.ret = s.serve(kind, s.a);
             did = true;
+            if (kind == CL_SL_END) {
+                s.drained = true;
+                if (s.holdAtDrain && budgetUs) break;
+            }
             if (ClSlCutAfter(kind, ClUs(ClQpc() - t0), budgetUs)) break;  // the fiber waits for s.ret until the next slice
         }
         s.onFiber = 1;

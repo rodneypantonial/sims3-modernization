@@ -80,6 +80,8 @@ static DWORD ClSlUnhideAll() {  // restored count
 struct ClSlMade { DWORD svc, obj, lo, hi; };
 static ClSlMade* g_clSlMade;
 static DWORD g_clSlMadeN, g_clSlMadeCap;
+static DWORD g_clSlSkipN;       // creates of this page-in that made no object
+static char g_clSlReapText[192];  // the last reap, for the cancelled / dropped line
 static void ClSlMadeAdd(DWORD svc, DWORD obj) {
     if (g_clSlMadeN == g_clSlMadeCap) {
         const DWORD cap = g_clSlMadeCap ? g_clSlMadeCap * 2 : 1024;
@@ -91,21 +93,23 @@ static void ClSlMadeAdd(DWORD svc, DWORD obj) {
 }
 // Destroys only what is still ours: the id still finds the same object, and its manager (obj+0x30, set by the lot's add
 // [verified 1.69 0xACD710 / 0x5134D0]) is none or this lot.
-static void ClSlReap(ClU64 lotId, DWORD lot) {
-    DWORD gone = 0, kept = 0;
-    __try {
-        for (DWORD i = g_clSlMadeN; i--;) {
+static void ClSlReap(DWORD lot) {
+    DWORD gone = 0, kept = 0, faults = 0;
+    for (DWORD i = g_clSlMadeN; i--;) {
+        __try {  // per object: one fault must not leave the rest behind
             const ClSlMade& m = g_clSlMade[i];
             const ClU64 id = m.lo | (ClU64)m.hi << 32;
             if (g_clBesideOps.find(m.svc, id) != m.obj) continue;  // destroyed since
             const DWORD mgr = CL_RD(m.obj + 0x30);
             if (mgr && mgr != lot) kept++;
             else g_clBesideOps.destroy(m.svc, id), gone++;
+        } __except (ClFault(GetExceptionInformation())) {
+            faults++;
         }
-    } __except (ClFault(GetExceptionInformation())) {
     }
-    Log("sliced-pagein: leftovers lot=0x%016I64X made=%lu destroyed=%lu owned-elsewhere=%lu", lotId, g_clSlMadeN, gone, kept);
-    g_clSlMadeN = 0;
+    sprintf_s(g_clSlReapText, "made=%lu destroyed=%lu zero-record-skips=%lu owned-elsewhere=%lu faults=%lu when=%s", g_clSlMadeN, gone, g_clSlSkipN, kept, faults,
+        g_clSlc.drained ? "after-drain" : g_clSlMadeN ? "mid-create" : "before-create");
+    g_clSlMadeN = g_clSlSkipN = 0;
 }
 // per page-in, so the line names the lot the collisions belong to; the session totals stay for op 12 / 14
 static void ClIdSummary(ClU64 id) {
@@ -131,6 +135,7 @@ static DWORD ClSlServeEa(int kind, const DWORD* a) {  // on the main fiber: the 
         skipped = g_clBesideN + g_rkStepN;  // §57.9: a RecordSkip step-over is no failure either
         r = ClCreateBody(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11]);
         if (r) ClSlHide(a[3], a[4]), ClSlMadeAdd(a[0], r);
+        else g_clSlSkipN++;
         ClSlStressCollect();  // [Clouded] SlicedGcStress: a collection with the fiber dormant (its stack and spilled registers pushed)
         if (!r && g_clBesideN + g_rkStepN == skipped) {  // EA's missing-object Send 0x7E44AD3 then runs on the fiber (docs/384 §15.1: native handler 0x835300): counted
             InterlockedIncrement(&ts3native_counters.spCreateFailFiber);
@@ -183,11 +188,11 @@ static void ClSlDrop(const char* why) {
         g_clSlTeardown(L.ls);
     } __except (ClFault(GetExceptionInformation())) {
     }
-    ClSlReap(L.id, L.ls.lot);
+    ClSlReap(L.ls.lot);
     ClIdSummary(L.id);
     g_clSlHidN = 0, g_clInPageIn = 0;
     L.on = false, L.rc = CL_PI_LOTGONE, L.rcReady = !L.quit;
-    Log("sliced-pagein: dropped lot=0x%016I64X why=%s (lot not touched)", L.id, why);
+    Log("sliced-pagein: dropped lot=0x%016I64X why=%s slices=%lu %s (lot not touched)", L.id, why, g_clSlc.slices, g_clSlReapText);
 }
 static void ClSlFinish(bool fault) {  // main fiber: the fiber ended (or faulted); post, teardown, end as the one-call page-in
     ClSlLoad& L = g_clSlL;
@@ -250,6 +255,7 @@ static bool ClSlSlice(DWORD budgetUs) {
     if (ClFindLot(L.id) != L.ls.lot) return ClSlDrop("lot left the world tree"), true;
     ClSlEnterSlice();
     bool done = false, fault = false;
+    const bool wasDrained = g_clSlc.drained;
     __try {
         done = ClSlRun(budgetUs);
     } __except (ClFault(GetExceptionInformation())) {
@@ -258,6 +264,8 @@ static bool ClSlSlice(DWORD budgetUs) {
     g_clSlc.inSlice = false;
     InterlockedIncrement(&ts3native_counters.spSlices);
     L.ticks += ClQpc() - t;
+    if (g_clSlc.holdAtDrain && g_clSlc.drained && !wasDrained && !done)
+        Log("sliced-pagein: holding after drain lot=0x%016I64X slices=%lu", L.id, g_clSlc.slices);
     if (g_clVerbose) Log("sliced-pagein: slice lot=0x%016I64X n=%lu us=%lu budget-us=%lu%s", L.id, g_clSlc.slices, ClUs(ClQpc() - t), budgetUs, done || fault ? " last" : "");
     if (L.quit) return ClSlDrop("quit pending"), true;  // refused inside this slice
     if (!done && !fault) {
@@ -303,12 +311,12 @@ static bool ClSlCancel(const char* why) {
         g_clSlTeardown(L.ls);
     } __except (ClFault(GetExceptionInformation())) {
     }
-    ClSlReap(L.id, L.ls.lot);  // after the teardown: the context vtables and gates are EA's again
+    ClSlReap(L.ls.lot);  // after the teardown: the context vtables and gates are EA's again
     ClIdSummary(L.id);
     g_clSlHidN = 0;
     g_clInPageIn = 0;
     L.on = L.held = L.rcReady = false;
-    Log("sliced-pagein: cancelled lot=0x%016I64X why=%s slices=%lu (fiber dropped: no post, no creates; freed %d)", L.id, why, slices, ClSlDropFree());
+    Log("sliced-pagein: cancelled lot=0x%016I64X why=%s slices=%lu %s (fiber dropped: no post, no creates; freed %d)", L.id, why, slices, g_clSlReapText, ClSlDropFree());
     return true;
 }
 // world quit (ClQuitImpl): the cancel above, with a line when nothing is in flight too (docs/67 §44.2 EA quit crash triage)
@@ -348,7 +356,7 @@ static int ClSlBeginImpl(ClU64 id, DWORD budgetUs) {
     memset(&L, 0, sizeof L);
     L.frameT0 = t;  // docs/1056 step 1: the begin call (prep + pre + the first slice)
     g_clInPageIn = id, g_clRemapFailN = 0, ClRemapDrainNative();
-    g_clSlMadeN = 0, g_clIdColl0 = g_clCollisions, g_clIdFail0 = g_clRemapFails;
+    g_clSlMadeN = g_clSlSkipN = 0, g_clIdColl0 = g_clCollisions, g_clIdFail0 = g_clRemapFails;
     int rc = ClPageInPrep(id, L.p);
     if (rc) return g_clInPageIn = 0, rc;
     ClLayerState& s = L.ls;
@@ -391,10 +399,13 @@ static int ClSlFlushImpl() {
     L.rcReady = false;
     return L.rc;
 }
+static const int CL_SL_HOLD_DRAIN = 0x40000000;
 // docs/384 §12.1 (P1's contract): PageInSlice(lo, hi, budgetUs): budget > 0 one slice (the first call begins), budget < 0 the
 // rest now; 1 = work left, <= 0 = done with PageIn's rc. Another lot while one is in flight (or its rc unread): -50 (busy).
 static int ClSliceImpl(ClU64 id, int budgetUs) {
     const ClSlLoad& L = g_clSlL;
+    g_clSlc.holdAtDrain = budgetUs > 0 && (budgetUs & CL_SL_HOLD_DRAIN);  // only the harness op "quitwant:drain" sets the bit
+    if (budgetUs > 0) budgetUs &= ~CL_SL_HOLD_DRAIN;
     if (L.on && L.quit) ClSlSlice(0);  // the old world's page-in goes first
     if ((L.on || L.rcReady) && L.id != id) return -50;
     if (L.on) return budgetUs < 0 ? ClSlFlushImpl() : ClSlStepImpl((DWORD)budgetUs);

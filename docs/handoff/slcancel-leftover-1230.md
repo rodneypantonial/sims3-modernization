@@ -38,3 +38,19 @@ Committed, NOT verified (no build result, no mutant, no dry run):
 
 ## Note (same day, after 183a4cf4ce)
 - `build.cmd out-slc` ended `selftest ok`, but someone else edited clouded-sliced{-ops.inl,.inl,-test.h} during the run (review items 1 and 2: per-object `__try`, `quitwant:drain` native hold bit). Those edits are uncommitted and not mine; the build result does not prove them. Rebuild.
+
+## State 2026-12-30, third agent (stopped at context cap, ~115k)
+Committed here, build result NOT read, mutants NOT run: `ClSlReap` per-object `__try` + counts, drain hold, selftest asserts, `quitwant:drain`.
+
+To do, in order:
+1. Read `C:\ts3wt\_selftest-logs\slcancel-leftover-1230-build.log` (`build.cmd out-slc` on these sources): want `selftest ok`, `built`.
+2. Mutants, one at a time, each must fail the selftest, then restore: (i) remove `ClSlReap(L.ls.lot)` in `ClSlCancel`; (ii) the same in `ClSlDrop`. Rebuild clean.
+3. Remap pairs (checked by reading, not fixed): after a drop, `CiLotIn` skips `CiResPageIn` (rc not in), so pairs stay in native `g_clRemapOld/New` until the next page-in's `CiResPageIn`, which remaps released refs and urns to the destroyed id. Needs an identity collision (expected 0) and no quit (check `CiReset` at CloudedIdentity.cs ~l.191 does not already drain). Proposed fix: save `g_clRemapN` in `ClSlBeginImpl`, restore it in `ClSlReap`, one selftest assert.
+4. docs/51 lines (review item 5 above), docs/384 §17 (log lines below, `quitwant:drain`), check-docs-code.
+5. EA set from one build (ts3fixes, agent, asi), builds.json (branch, commit, lineage), fix-ledger row. Player settings: game-copy/ts3native.ini.release-queues-1230-ea169.
+
+### Repro interface (`Ts3Fixes.Fixes.SlicedPageInCheck`, harness only)
+- Ops: `quitwant:<n>` (hold after n slices, mid-create), `quitwant:drain` (hold right after the script drain), `quithex`, `quitid`, `quitstate`. Without a `quitwant` call nothing is held and no flag bit is passed to native.
+- Before quitting: (a) `quitstate` shows `ticks=<n> hold=1`; (b) log `sliced-pagein: holding after drain lot=0x<X16> slices=<n>`.
+- Quit line (replaces the old `leftovers` line): `sliced-pagein: cancelled lot=0x<X16> why=quit slices=N made=N destroyed=N zero-record-skips=N owned-elsewhere=N faults=N when=mid-create|after-drain|before-create (fiber dropped: no post, no creates; freed N)`. Lot gone: `sliced-pagein: dropped lot=0x<X16> why=.. slices=N made=.. (same fields) (lot not touched)`.
+- Require destroyed = made, owned-elsewhere=0, faults=0; HOLLOW on `made=0` or `when=before-create`, and (b) without `when=after-drain`.
