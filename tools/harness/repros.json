@@ -499919,6 +499919,15 @@
         "note": "accept Mod Scripts Found at the main menu"
       },
       {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-RepairOlder-1"
+          ]
+        },
+        "note": "a failed earlier run of this repro may have left its scratch save"
+      },
+      {
         "cmd": "page_files",
         "args": {
           "op": "absent",
@@ -503869,9 +503878,18 @@
         "note": "until an unseen Sim runs the check"
       },
       {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-SafeSpotHold-1228"
+          ]
+        },
+        "note": "a failed earlier run of this repro may have left its scratch save"
+      },
+      {
         "cmd": "save_game",
         "args": {
-          "name": "SafeSpotHold-1228"
+          "name": "Repro-SafeSpotHold-1228"
         },
         "waitS": 5,
         "until": {
@@ -503890,7 +503908,7 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "SafeSpotHold-1228.sims3",
+          "file": "Repro-SafeSpotHold-1228.sims3",
           "reload": true
         },
         "waitS": 10,
@@ -503903,7 +503921,7 @@
             },
             {
               "path": "load_file",
-              "equals": "SafeSpotHold-1228.sims3"
+              "equals": "Repro-SafeSpotHold-1228.sims3"
             },
             {
               "path": "sub_state",
@@ -506464,6 +506482,15 @@
         "note": "accept Mod Scripts Found at the main menu"
       },
       {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-Damaged-1"
+          ]
+        },
+        "note": "a failed earlier run of this repro may have left its scratch save"
+      },
+      {
         "cmd": "page_files",
         "args": {
           "op": "absent",
@@ -507872,7 +507899,7 @@
     "bug": "hired resort staff and uniforms are deleted when the lot clouds",
     "fix": "ts3fixes CloudedResortStaff.cs cloudedresortstaff (default on), docs/handoff/resort-staff-1228.md",
     "save": "menu",
-    "note": "NOT RUN. IP, saves RsStaffFix-1228 (harness test save).",
+    "note": "NOT RUN. IP, saves Repro-RsStaffFix-1228 (harness test save).",
     "expect": "records kept while out, after page-in and after save and load",
     "steps": [
       {
@@ -508338,9 +508365,18 @@
         "note": "page the resort out (second); all three objects gone"
       },
       {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-RsStaffFix-1228"
+          ]
+        },
+        "note": "a failed earlier run of this repro may have left its scratch save"
+      },
+      {
         "cmd": "save_game",
         "args": {
-          "name": "RsStaffFix-1228"
+          "name": "Repro-RsStaffFix-1228"
         },
         "waitS": 10,
         "note": "new harness test save name"
@@ -508349,7 +508385,7 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "RsStaffFix-1228.sims3",
+          "file": "Repro-RsStaffFix-1228.sims3",
           "reload": true
         },
         "waitS": 10,
@@ -508850,6 +508886,15 @@
         "note": "records read back"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again, as in resortstaff-keep-ip"
+      },
+      {
         "cmd": "switch_household",
         "args": {
           "household": "@other"
@@ -509035,17 +509080,35 @@
         "note": "page the resort out (second); all three objects gone"
       },
       {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-RsStaffOff-1228"
+          ]
+        },
+        "note": "a failed earlier run of this repro may have left its scratch save"
+      },
+      {
         "cmd": "save_game",
         "args": {
-          "name": "RsStaffOff-1228"
+          "name": "Repro-RsStaffOff-1228"
         },
         "waitS": 10,
         "note": "new harness test save name"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again, as in resortstaff-keep-ip"
+      },
+      {
         "cmd": "load_save",
         "args": {
-          "file": "RsStaffOff-1228.sims3",
+          "file": "Repro-RsStaffOff-1228.sims3",
           "reload": true
         },
         "waitS": 10,
