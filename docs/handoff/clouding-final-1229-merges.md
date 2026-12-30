@@ -9,3 +9,10 @@ Open:
 - fix-repro-check 17 FAIL: cloudedrecloudstampshadow/decide missing from the PatchHandlers names list (also missing on 7ca89c3372); born-lists-restart and recloud-commit-sizes rows have regexCases errors.
 - 0aca937fbc asi edition preflight is in no merged lane (branch bugfix/othersims-matrix-keepline-1230); eaEditionProblem (2c46926e00) is present.
 - Owed repins at package step: hhcleanup-keep-ea-rerun4-1230, hhnull-early-1230-ea, reload-world-1229-ea.
+
+## Two failing checks fixed (2026-12-30)
+
+- hookbodies: the re-cloud write probe (b9614ad66c) changed four `RefTableHook` bodies and two local-type sets. Allowed in `allow.txt` (no Sim can sleep in a table lookup, so no save holds these frames [inferred]). `_v037` copies were tried and reverted: they failed waitinglocals.
+- fix-repro-check: both stamp switches added to the agent names (**product change: ts3agent**, so lane agent packages differ from this build; ts3fixes and native sources unchanged by this step); `recloud_free` `accept` counts as a step regex; born-lists rows lost only regexCases copies no step of that row checks (identical cases stay in sibling rows); commit-sizes rows got log_match cases. These failed on the lane heads already.
+- Exit 0: hookbodies, waitinglocals, oldframes, faron, reprostep, fix-repro-check, fixes-require, build-agent.
+- Open: the asi edition preflight (102431b4ff, branch bugfix/othersims-matrix-keepline-1230; 0aca937fbc is only its handoff) is NOT in this head; `eaEditionProblem` is. Stereo commits still outside: 50c6dc0ba8 (stereo-matrix-1230), f1e0ccb00e (stereo-order-1230), and the old-base branch stereo-savematrix-pick-1227.
