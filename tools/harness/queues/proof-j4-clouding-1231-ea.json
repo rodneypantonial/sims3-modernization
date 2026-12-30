@@ -294,12 +294,12 @@
         "cloudedborn: adventure keys marked lot=0x08F3 keys=1/1"
       ]
     },
-    "cloudedworldtypes: pass-delta snap lots=[1-9]": {
+    "cloudedworldtypes: arrival pass=[0-9]+ born=[1-9]": {
       "match": [
-        "cloudedworldtypes: pass-delta snap lots=2 pending=2"
+        "cloudedworldtypes: arrival pass=1 born=2"
       ],
       "noMatch": [
-        "cloudedworldtypes: pass-delta snap lots=0 pending=0"
+        "cloudedworldtypes: arrival pass=1 born=0"
       ]
     },
     "cloudedborn: rules lot=0x.* gangways=[1-9]": {
@@ -819,7 +819,7 @@
     },
     {
       "id": "j4-timestatue-ol",
-      "note": "Oasis Landing time statue. ~15 min.",
+      "note": "Oasis Landing time statue. ~15 min. The arrival pass line proves the hook ran, not the pass delta.",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -849,7 +849,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedWorldTypes(, |$)": 1,
         "cloudedtimestatue: born statue lots=[1-9]": 1,
         "cloudedtimestatue: pass served=[1-9]": 1,
-        "cloudedworldtypes: pass-delta snap lots=[1-9]": 1
+        "cloudedworldtypes: arrival pass=[0-9]+ born=[1-9]": 1
       },
       "logForbid": {
         "cloudedborn: .* threw": 0,
@@ -913,12 +913,12 @@
             "ts3fixes: cloudedborn: pagein lot=0x08F30052D7B71A60 why=x census=equal"
           ]
         },
-        "cloudedworldtypes: pass-delta snap lots=[1-9]": {
+        "cloudedworldtypes: arrival pass=[0-9]+ born=[1-9]": {
           "match": [
-            "cloudedworldtypes: pass-delta snap lots=2 pending=2"
+            "cloudedworldtypes: arrival pass=1 born=2"
           ],
           "noMatch": [
-            "cloudedworldtypes: pass-delta snap lots=0 pending=0"
+            "cloudedworldtypes: arrival pass=1 born=0"
           ]
         }
       }

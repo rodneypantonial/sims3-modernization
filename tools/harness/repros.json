@@ -214001,18 +214001,6 @@
         "note": "game 2: Egypt from the skip list: tomb lots and adventure-key lots born"
       },
       {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "note": "born lots right after the arrival (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
-        "mustMatch": "cloudedborn: status left [1-9]",
-        "hollow": "no born lot out before the fill"
-      },
-      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -214049,6 +214037,18 @@
           "sameMaxS": 90
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after the arrival (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "hollow": "no born lot out before the fill"
       },
       {
         "cmd": "set_speed",
@@ -526240,6 +526240,29 @@
           "maxS": 600,
           "sameMaxS": 600
         }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedborn: pagein lot={{homeLot}} why=dgprobe[^\\r\\n]*census=equal"
+        },
+        "mustMatch": "^log_match: (?!none$).*census=equal",
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: pagein lot={{homeLot}} why=dgprobe[^\\r\\n]*census=equal"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "census=equal"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "sameMaxS": 120
+        },
+        "note": "the delayed page-in of the NPC home ran with an equal census"
       },
       {
         "cmd": "reflect_call",
