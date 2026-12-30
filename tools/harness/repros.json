@@ -522296,14 +522296,15 @@
     "note": "NOT RUN. Stress test with a synthetic queued object. Limit: proves that a queued delete is kept while lots are out, not that the object's holder was on an out lot. NRaas ErrorTrap comes from the queue's modSet.",
     "expect": "state: veto=lot-out kept=1 alive=1 samelot=1, again after save and reload",
     "regexCases": {
-      "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]": {
+      "^(?=.*\"moved\":[1-9]\\d*[,}])(?=.*\"homes\":\\[\\{.*\"vacant\":true)": {
         "match": [
-          "cloudedborn: status left 0 marks 1 ok 11 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 22 loadnow 0 savefail 0",
-          "cloudedborn: status left 5 marks 11 ok 6 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 5 holds 1 heldpost 12 loadnow 0 savefail 0"
+          "{\"moved\":2,\"homes\":[{\"household\":\"Smith\",\"lot\":\"12 Oak\",\"vacant\":true},{\"household\":\"Jones\",\"lot\":\"3 Elm\",\"vacant\":true}]}",
+          "{\"homes\":[{\"lot\":\"Two Leo Center - 1br, 1ba\",\"household\":\"Trill\",\"vacant\":true},{\"lot\":\"Founders Keep - 1br, 1ba\",\"household\":\"Schlick\",\"vacant\":true}],\"moved\":2}"
         ],
         "noMatch": [
-          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
-          "cloudedborn: status left 0 marks 0 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 0 loadnow 0 savefail 0"
+          "{\"moved\":0,\"homes\":[]}",
+          "{\"homes\":[{\"lot\":\"Two Leo Center - 1br, 1ba\",\"household\":\"Trill\",\"vacant\":true}],\"moved\":0}",
+          "{\"moved\":1,\"homes\":[{\"household\":\"Smith\",\"lot\":\"12 Oak\",\"vacant\":false}]}"
         ]
       },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
@@ -522423,10 +522424,11 @@
           ],
           "everyS": 5,
           "maxS": 120,
-          "hollow": "lots still filling after Play: status never reached left 0 in 120 s (the failure shows the last status)",
+          "hollow": "no lot was marked after Play: status never showed marks 1 or more within the wait (the failure shows the last status)",
           "sameMaxS": 75
         }
       },
+      {"cmd":"vacate_home","args":{"count":12,"force":true},"waitS":20,"mustMatch":"^(?=.*\"moved\":[1-9]\\d*[,}])(?=.*\"homes\":\\[\\{.*\"vacant\":true)","hollow":"no NPC home could be made vacant"},
       {
         "cmd": "set_speed",
         "args": {
@@ -522485,7 +522487,7 @@
               "equals": "LiveModeState"
             }
           ],
-          "everyS": 5,
+          "everyS": 1,
           "maxS": 900
         }
       },
@@ -522637,6 +522639,15 @@
           "everyS": 3,
           "maxS": 600
         }
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
       },
       {
         "cmd": "load_save",

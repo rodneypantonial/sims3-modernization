@@ -16,6 +16,9 @@ Stress test with a synthetic queued object. Where this differs from "Job plan" b
 - The test object's `kept` line ends in ` test=1`; `logRequire` needs it. The dry run warns that the regex matches only through a computed value (expected).
 - A test op fault logs `errortrapcloud: test op failed X` (HOLLOW, not a product FAIL).
 - Rebuilt with `TS3_REF_DIR=game-copy/assemblies-ea169`, sha256 `53f7cf5f...`, from 508acda535.
+- After the born-marks step: `vacate_home count=12 force` (HOLLOW if no home becomes vacant), then pause and save 1, so the save holds the vacant homes (same order as the other clouded save-load repros) [inferred: that this leaves lots out on the load].
+- First load polls every 1 s; `dialog_expect` armed again before the load of `CloudedET-sv2`. A stale `holds` regexCases entry was removed (`fix-repro-check` failed on it).
+- After these edits: `fix-repro-check`, `test-audit` write and start, queue dry run all exit 0; not run in game.
 
 ## What the trap protects [verified, code read]
 `Instantiator.cs:1411` `kCloudedErrorTrap = true`. NRaas ErrorTrap, one sim-minute after a load, deletes objects that no reported holder keeps. A holder on a lot that is out is never reported. So while any lot is out, or came in since the load, the trap deletes nothing (`ErrorTrapCloud.cs:12-17`):
