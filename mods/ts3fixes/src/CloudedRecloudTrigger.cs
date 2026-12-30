@@ -421,7 +421,7 @@ namespace Ts3Fixes
         const string kRtMore = "more";
         static RtMovers sRtFresh;   // the scan of the last check before a take-out; RcRouteClear asks it in the same step
 
-        // the job's checks: fresh positions, whole, at most kMaxMs (over it: refused, asked again). Ask only: RtMovers.Cancel stays false
+        // the job's checks: fresh positions, whole, in one step with no time stop (docs/416 sec. 10). Ask only: RtMovers.Cancel stays false
         static string RtNpcHold(Lot lot)
         {
             long t0 = CbNowUs();
@@ -436,10 +436,25 @@ namespace Ts3Fixes
                 Household hh = Household.ActiveHousehold;
                 if (hh == null || Cb2HomeGate(lot, CloudedCore.kCloudable, hh) != CloudedCore.kCloudable || RkExemptSimOn(lot)) return "home: household-scope or unknown at the commit";
             }
-            return RtNpcHold(lot, sRtFresh, t0 + (long)(CloudedSlicedCore.kMaxMs * 1000), "the Sim check ran out of time (retry)");
+            return RtCheckWhole("commit", lot, sRtFresh, t0);
         }
 
-        // over = the answer when the time is up; the next call for the same lot goes on behind the last Sim asked
+        // docs/416 sec. 10: the check an act follows looks at every Sim and reads every route in this step, so it has no time stop (the
+        // old 8 ms stop threw all of it away on every try). Nothing is carried: a route verdict also rests on the Sim's position.
+        static long sRtReadUs, sRtCheckWorstUs;
+        static string RtCheckWhole(string caller, Lot lot, RtMovers m, long t0)
+        {
+            long t1 = CbNowUs();
+            sRtReadUs = 0;
+            string hold = RtNpcHold(lot, m, t0 + (long)(CloudedSlicedCore.kMaxMs * 1000), null);
+            long t2 = CbNowUs();
+            sRtCheckWorstUs = Math.Max(sRtCheckWorstUs, t2 - t0);
+            DiagLine("recloud sim-check caller=" + caller + " lot=0x" + lot.LotId.ToString("X16") + " held=" + (hold == null ? 0 : 1) + " list-ms=" + (t1 - t0) / 1000.0
+                + " check-ms=" + (t2 - t1 - sRtReadUs) / 1000.0 + " route-ms=" + sRtReadUs / 1000.0 + " total-ms=" + (t2 - t0) / 1000.0 + " worst-ms=" + sRtCheckWorstUs / 1000.0 + " sims=" + m.At + "/" + m.L.Count);
+            return hold;
+        }
+
+        // over = the answer when the time is up; the next call for the same lot goes on behind the last Sim asked. null = no time stop
         static string RtNpcHold(Lot lot, RtMovers m, long until, string over)
         {
             try
@@ -453,14 +468,15 @@ namespace Ts3Fixes
                 }
                 for (bool first = true; m.At < m.L.Count; first = false)
                 {
-                    if (!first && CbNowUs() >= until) return over;
+                    if (over != null && !first && CbNowUs() >= until) return over;
                     RtMover x = m.L[m.At++]; Sim s = x.S;
                     if (s.HasBeenDestroyed) continue;
                     if (CloudedRhCloudCore.StaysInside(RkHiddenOn(s, lot), RtOurs(lot.LotId) && RkOn(lot.LotId), RkStays(lot.LotId, s))) continue;
                     string r = s.LotCurrent == lot ? "on the lot" : RcSimUses(s, lot);
                     bool far = r == null && RtFar(x, m.Box);
+                    long read = CbNowUs();
                     if (r == null && !far && RtRouteTo(x, lot, until)) r = "route";
-                    bool crosses = r == null && !far && (RtCrossOn() || x.Hh) && RtCrosses(x, m.Box);   // docs/416 sec. 8
+                    bool crosses = r == null && !far && (RtCrossOn() || x.Hh) && RtCrosses(x, m.Box); sRtReadUs += CbNowUs() - read;   // docs/416 sec. 8
                     if (r == null && !crosses) { RtNcFree(s, lot.LotId); continue; }
                     int vcWhy;
                     if (!x.Hh && r == "on the lot" && m.Clear && VcAsk(s, lot, VcCarriers(Sims3.Gameplay.Queries.GetObjects<Sim>()), out vcWhy) != null) { m.Vc.Add(s); continue; }

@@ -7,3 +7,8 @@ Finished, replaced or old-build queues. Table with class and proof: docs/data/qu
 | queue | why archived | replaced by |
 |---|---|---|
 | clouded-visited-lots-1228a-rerun8-20261230 | run 2026-12-30 on cvl-make-pick-r3-1230 (results in the cvl-make-pick-r2-1230 worktree), build since superseded | cvl census rerun9 (make picks a resident with a body) |
+## 2026-12-30 (branch bugfix/vcr-pick-src-1230: repin to visitorclear-check-resume-1230)
+
+| queue | why archived | replaced by |
+|---|---|---|
+| clouded-visited-lots-1228a-rerun8-20261230 | run 2026-12-30 on cvl-make-pick-r3-1230, build since superseded | clouded-visited-lots-1228a-vcr-1230 |
