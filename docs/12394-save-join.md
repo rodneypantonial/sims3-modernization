@@ -56,6 +56,15 @@ No code was changed for this review.
 Nothing ran in game. Save As over a name has a repro step (agent `save_game` with `save_as`); the EA 1.69 asi, ini, ts3fixes and agent are built (builds.json `*.save-join-1228-ea169`, from 574171017). A crash between
 rename and commit, a late (hung) save and a move with a lost Sim have offline rows at most.
 
+## Mutation record (Redemptor, PR comment 8206717646)
+Run on cbe8ce709: 87 markers, 83 killed, 3 survived, 1 invalid. No product fault found.
+- Survived: CloudedSaveManifest.cs:22 "a second copy per save" (stale marker, the check is now in CloudedSaveBarrier.cs and CloudedSaveGuard.cs);
+  clouded.cpp:4573 "X.sims3 matches X.sims3.keep" and :4575 "a changed file is switched to" (test gap: no native test keeps a save aside after
+  setting a page-in source).
+- Invalid: CloudedSaveManifest.cs:21 "a world change is left unwritten" (replacement does not compile in C# 5; a compiling variant is killed).
+- savewrite.cpp :677, :734, :1096 are killed by `saveaudit` source rules only: no behaviour test.
+- Native markers ran on a g++ harness with Windows stubbed; `selftest.exe --clouded` was not run.
+
 ## Mutant list for the gate (Redemptor)
 Markers in HEAD that the clouding preview 8cb94ce3c does not have. Run one file at a time from the worktree:
 `node tools/harness/run-mutants.ts <file> --check "<cmd>"`. A run covers every marker of the file, not only these.
