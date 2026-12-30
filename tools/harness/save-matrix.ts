@@ -556,7 +556,9 @@ export function heldSaveChecks(held: Check, before: number | undefined, save: { 
   if (held.status !== 'pass') return { ids: [], checks: [held] };
   if (!before) return hollow(`no lot held when the save started (deferred ${before ?? 'not read'})`);
   if (!save) return hollow('no save ran');
-  const hits = [...log.matchAll(PAGED_AT_SAVE)], ids = [...new Set(hits.map(m => m[1]))], bad = hits.filter(m => m[2] !== '0').map(m => `${m[1]} rc=${m[2]}`);
+  const hits = [...log.matchAll(PAGED_AT_SAVE)], last = new Map(hits.map(m => [m[1], m[2]])), ids = [...last.keys()];
+  // a lot's last try decides; rc=-21 is in too (CloudedIdentityCore.LotIn), heldCompare judges its objects
+  const bad = [...last].filter(([, rc]) => rc !== '0' && rc !== '-21').map(([id, rc]) => `${id} rc=${rc}`);
   const why = !save.ok ? `save refused or incomplete${save.error ? `: ${save.error}` : ''}`
     : bad.length ? `page-in failed: ${bad.join(', ')}`
     : after !== 0 ? `${after ?? 'unknown'} lots still deferred after the save` : '';
@@ -926,6 +928,10 @@ if (values['self-check']) {
     assert.match(run(1, { ok: false }, 0, paged(0)).why, /^save refused/);
     assert.match(run(1, { ok: true }, 0, paged(3)).why, /^page-in failed/);
     assert.match(run(1, { ok: true }, 1, paged(0)).why, /still deferred/);
+    assert.equal(run(1, { ok: true }, 0, paged(-21)).status, 'pass', 'rc=-21 is in');
+    assert.equal(run(1, { ok: true }, 0, paged(-20) + paged(0)).status, 'pass', 'refused, then in');
+    assert.match(run(1, { ok: true }, 0, paged(0) + paged(-20)).why, /^page-in failed/, 'the last try decides');
+    assert.equal(heldCompare(heldSaveChecks(ok, 1, { ok: true }, 0, paged(-21)).ids, {}, {}, '')[0].status, 'fail', 'rc=-21 and not compared');
     const o = (id: string) => ({ id, type: 'Chair' }) as LotObj, cmp = (ids: string[], rows?: LotObj[], hollow?: string) => heldCompare(ids, { [L]: [o('1'), o('2')] }, { [L]: { rows, hollow } }, '')[0];
     assert.equal(cmp([L], [o('1'), o('2')]).status, 'pass');
     assert.equal(cmp([L], [o('1')]).status, 'fail', 'an object missing');
