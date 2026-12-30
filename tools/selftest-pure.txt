@@ -460,6 +460,7 @@ tools/virtual-resolution-report.ts SLOW
 .claude/hooks/orchestrator-guard.ts TIMING
 tools/agent-merge.cjs TIMING
 tools/harness/apex-run.ts TIMING
+tools/harness/bin-marker.ts TIMING
 tools/harness/cleanup.ts TIMING
 tools/harness/fixes-require.ts TIMING
 tools/harness/game-alive.ts TIMING
