@@ -12,3 +12,4 @@ Proof lines (all from code read, none seen in a new run): see each job's `logReq
 - Pins: clfinal1231d-ea169 stands in; repin every job to the final set.
 - Not checked: that repros written for older builds pass with switches ON by default; that `kept=` is reached (needs takes held at save time); the `tied-lots` line in the claims-tied job; `selftest-all` not run.
 - proof-lines-1231 / proof-lines-far-1231 had no far-count lines when read.
+- Queue dry run FAILS preflight: j2-scene-lease-group, require `farview: view settled=1 close=1` matches no format in clfinal1231d ts3native.log (1 fail, 1 warn; seen for that job only). The dry-run output ends with a Node.js version line, so it may have stopped early: rerun `queue.ts <queue> --dry-run` and read all jobs. 59 regex-cases violations open (this count replaces the 40 above).
