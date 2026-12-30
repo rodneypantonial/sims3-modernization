@@ -294,7 +294,7 @@ static void TestClSliced() {
         g_clBesideOps.find = [](DWORD, ClU64 id) -> DWORD { return id == 3 ? 0 : (DWORD)(uintptr_t)o[(int)id - 1]; };
         static DWORD bad;  // destroying this id faults
         bad = 0;
-        g_clBesideOps.destroy = [](DWORD, ClU64 id) { if (id == bad) *(volatile int*)0 = 1; dead[nDead++] = (DWORD)id; };
+        g_clBesideOps.destroy = [](DWORD, ClU64 id) { if (id == bad) *(volatile int*)0 = 1; else dead[nDead++] = (DWORD)id; };
         g_clSlMadeN = 0, nDead = 0;
         for (int i = 0; i < 4; i++) o[i][2] = i + 1, o[i][3] = 0, o[i][0x30 / 4] = i == 3 ? 7 : 0, ClSlMadeAdd(1, (DWORD)(uintptr_t)o[i]);
         g_tslN = g_tslGotN = 0, g_tslSpinUs = 300;
