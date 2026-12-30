@@ -22,14 +22,6 @@
         "cloudedborn: roundtrip listed 4 equal 3 differs 1 pending 0"
       ]
     },
-    "findclass HorseJump [^\\n]* n=([1-9][0-9]*)\\n[\\s\\S]*roundtrip listed [1-9][\\s\\S]*findclass HorseJump [^\\n]* n=\\1(\\n|$)": {
-      "match": [
-        "cloudedborn: findclass HorseJump [x] n=6\ncloudedborn: roundtrip listed 4 equal 4\ncloudedborn: findclass HorseJump [x] n=6"
-      ],
-      "noMatch": [
-        "cloudedborn: findclass HorseJump [x] n=6\ncloudedborn: roundtrip listed 4 equal 4\ncloudedborn: findclass HorseJump [x] n=5"
-      ]
-    },
     "cloudedborn: findclass HorseJump .* n=[1-9]": {
       "match": [
         "cloudedborn: findclass HorseJump [x] n=2"
@@ -922,9 +914,9 @@
       },
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedHorseJump(, |$)": 1,
-        "findclass HorseJump [^\\n]* n=([1-9][0-9]*)\\n[\\s\\S]*roundtrip listed [1-9][\\s\\S]*findclass HorseJump [^\\n]* n=\\1(\\n|$)": 1,
         "cloudedborn: status left [1-9]": 1,
-        "cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 ": 1
+        "cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 ": 1,
+        "cloudedborn: findclass HorseJump .* n=[1-9]": 2
       },
       "logForbid": {
         "cloudedborn: .* threw": 0,
@@ -938,14 +930,6 @@
           ],
           "noMatch": [
             "ts3fixes: settings on: kCloudedHorseJumpAuto"
-          ]
-        },
-        "findclass HorseJump [^\\n]* n=([1-9][0-9]*)\\n[\\s\\S]*roundtrip listed [1-9][\\s\\S]*findclass HorseJump [^\\n]* n=\\1(\\n|$)": {
-          "match": [
-            "cloudedborn: findclass HorseJump [x] n=6\ncloudedborn: roundtrip listed 4 equal 4\ncloudedborn: findclass HorseJump [x] n=6"
-          ],
-          "noMatch": [
-            "cloudedborn: findclass HorseJump [x] n=6\ncloudedborn: roundtrip listed 4 equal 4\ncloudedborn: findclass HorseJump [x] n=5"
           ]
         },
         "cloudedborn: status left [1-9]": {
@@ -986,6 +970,14 @@
           ],
           "noMatch": [
             "ts3fixes: cloudedborn: pagein lot=0x08F30052D7B71A60 why=x census=equal"
+          ]
+        },
+        "cloudedborn: findclass HorseJump .* n=[1-9]": {
+          "match": [
+            "cloudedborn: findclass HorseJump [x] n=2"
+          ],
+          "noMatch": [
+            "cloudedborn: findclass HorseJump n=0"
           ]
         }
       }

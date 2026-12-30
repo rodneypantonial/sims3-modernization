@@ -12,7 +12,7 @@ Queue `tools/harness/queues/proof-j4-clouding-1231-ea.json`. NOT RUN. Pins clfin
 | j4-special-ip | DiveSites, Beaches | special state kind=dive / beach | 15 |
 | j4-tombs-egypt | Tombs, TombKeys, TombTreasure | tomb treasure replay | 18 |
 | j4-timestatue-ol | TimeStatue, WorldTypes | born statue lots>0, pass served>0 | 15 |
-| j4-horsejump-ap | HorseJump | equal jump count before and after page-in | 12 |
+| j4-horsejump-ap | HorseJump | jumps counted in game 1 and after page-in, roundtrip differs 0 | 12 |
 
 Total about 107 min (estimate), above the 40 min target.
 
@@ -28,3 +28,7 @@ Total about 107 min (estimate), above the 40 min target.
 - Line formats are read from code, not from a run.
 - Tombs and time statue: "object there before, equal after" rests on the repro's own steps; no extra object census.
 - Lots are born out at world load; no step enforces the 700 m camera distance.
+- Horse jumps: equal jump count is not asserted (the dry run rejects a multi-line backreference). Compare the two
+  `findclass HorseJump ... n=` values by hand.
+- Check results: repro-wiring self-check ok, repro-order 0 unknown hits, fixes-require PASS. test-audit and dry run
+  print 3 pending-ledger rows that are not from this branch.
