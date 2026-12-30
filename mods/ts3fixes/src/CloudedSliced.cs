@@ -127,7 +127,7 @@ namespace Ts3Fixes
         }
 
         // CbStep, before the checks: the first unpaused frame hands every parked check back, household-needed first (a waiting
-        // household Sim, then the request class). CbRunChecks walks from the end and stops after 10 ms, so the reveals spread over
+        // household Sim, then the request class). CbRunChecks takes them from the end (turn 0) and stops at its frame budget, so the reveals spread over
         // frames; each lot still comes back whole in its own CbFinish (SpiActivate path=unpause).
         static void SpiRevealAtUnpause()
         {
@@ -141,7 +141,7 @@ namespace Ts3Fixes
                 keys[i] = CloudedSlicedCore.RevealKey(SpiWaitState(parked[i].Id) > 0, f == null ? CloudedSlicedCore.kPrioFill : f.Prio);
             }
             sCbChecks.RemoveAll(c => c.Parked);
-            foreach (int i in CloudedSlicedCore.RevealAppendOrder(keys)) { parked[i].Parked = false; sCbChecks.Add(parked[i]); }
+            foreach (int i in CloudedSlicedCore.RevealAppendOrder(keys)) { parked[i].Parked = false; parked[i].Turn = 0; sCbChecks.Add(parked[i]); }
             PatchCounters()[6065] += parked.Count;
             DiagLine(CloudedSlicedCore.RevealLine(parked.Count));
         }
@@ -723,6 +723,16 @@ namespace Ts3Fixes
             // freeze / thaw: page-in checks stop (the lot stays Loading) so the edge wait reaches its 5 s cap; thaw lets them run
             if (op == "freeze") { sCbFreezeChecks = true; return "sliced-pagein: checks frozen"; }
             if (op == "thaw") { sCbFreezeChecks = false; return "sliced-pagein: checks thawed"; }
+            if (op == "waits")   // test: per loading lot, the check passes so far (-1: no check queued yet) and the seconds since its page-in began
+            {
+                foreach (SpiFrozen f in new List<SpiFrozen>(sSpiLoading.Values))
+                {
+                    CbCheck k = sCbChecks.Find(x => x.Id == f.Id);
+                    DiagLine("sliced-pagein: wait lot=0x" + f.Id.ToString("X16") + " passes=" + (k == null ? -1 : k.Passes) + " age-s=" + ((CbNowUs() - f.StartUs) / 1000000)
+                        + " replayed=" + (k != null && k.Replayed ? 1 : 0) + " parked=" + (k != null && k.Parked ? 1 : 0));
+                }
+                return "sliced-pagein: waits loading=" + sSpiLoading.Count;
+            }
             int[] c = PatchCounters();
             string r = "sliced-pagein: status p2=" + (CloudedIc.Version() >= 5 ? 1 : 0) + " queue=" + sSpiQueue.Count + " flight=" + (sSpiFlight != 0 ? 1 : 0) + " loading=" + sSpiLoading.Count
                 + " activated=" + c[6023] + " npc-refused=" + c[6024] + " hh-wait=" + c[6025] + " hh-ceiling=" + c[6026] + " preload=" + c[6027]

@@ -1786,8 +1786,9 @@ namespace Ts3Fixes
         // same call found no mailbox / trash can and created a second pair (objects=4 vanilla=2).
         static bool sCbWorldStarted;   // docs/370 §146: EA's WorldBuilderData.StartupComplete ran in this world load
         static bool sCbWbHooked;       // §146: the StartupComplete hook went in (else sCbWorldStarted never turns true)
-        class CbCheck { public bool Defer, Older; public int RowLost, RowExtra; public ulong Id; public int Rc, Passes, WbdLeft, Held, LateLooks; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, Replaying, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; public Dictionary<ulong, bool> SitPre; }
+        class CbCheck { public long Turn; public bool Defer, Older; public int RowLost, RowExtra; public ulong Id; public int Rc, Passes, WbdLeft, Held, LateLooks; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, Replaying, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; public Dictionary<ulong, bool> SitPre; }
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
+        static long sCbTurn;
         // docs/370 §41.11: world-builder data objects first seen while a page-in waits for its replay (ours: vanilla destroyed them at
         // world start) and ones already in the world when a page-in starts with none pending (foreign: never swept)
         static readonly Dictionary<ObjectGuid, bool> sCbWbdOurs = new Dictionary<ObjectGuid, bool>(), sCbWbdForeign = new Dictionary<ObjectGuid, bool>();
@@ -2167,12 +2168,17 @@ namespace Ts3Fixes
             int wbdNotes = 0; long wbdT0 = CbNowUs();
             CbCheck pk = null; long pt = 0;   // docs/384 §7: per-check time of this pass
             long spiT0 = CbNowUs();
-            for (int i = sCbChecks.Count - 1; i >= 0; i--)
+            long[] turns = new long[sCbChecks.Count];
+            for (int j = 0; j < turns.Length; j++) turns[j] = sCbChecks[j].Turn;
+            CbCheck[] listed = sCbChecks.ToArray();   // a copy: a check that joins during the walk waits for the next frame
+            foreach (int j in CloudedSlicedCore.WalkOrder(turns))
             {
                 PcChecks(pk, pt); pk = null;
                 if (SpiOn() && !sSaveBarrier && CbNowUs() - spiT0 > (long)(CloudedSlicedCore.kMaxMs * 1000)) break;   // docs/384 P1: the managed tail stops after kMaxMs a frame
-                CbCheck k = sCbChecks[i];
-                if (k.Parked || k.Replaying) continue;   // docs/384 §13.2: loaded while paused, finishes at unpause (SpiRevealAtUnpause); audit G1: the save flush is replaying it
+                CbCheck k = listed[j];
+                int i = sCbChecks.IndexOf(k);
+                if (i < 0 || k.Parked || k.Replaying) continue;   // docs/384 §13.2: loaded while paused, finishes at unpause (SpiRevealAtUnpause); audit G1: the save flush is replaying it
+                k.Turn = ++sCbTurn;   // before any work: a check that throws does not keep its place at the front
                 pk = k; pt = CbNowUs();
                 // §146: after its twin drop, a pre-start check waits for EA's world start (passes not counted, so the ready test runs again after it)
                 if (k.Replayed && k.PreStart && !sCbWorldStarted && k.Held == 0) k.HeldT0 = CbNowUs();

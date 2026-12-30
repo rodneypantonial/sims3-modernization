@@ -64,7 +64,9 @@ const rv = between(sl, 'static void SpiRevealAtUnpause()', 'static bool SpiPipel
 if (!rv.includes('if (SpiPaused()) return;') || !rv.includes('PatchCounters()[6065] += parked.Count;') || !rv.includes('CloudedSlicedCore.RevealAppendOrder(keys)')) fail('reveal: unpaused only, counter 6065, household-first order');
 if (!between(step, 'PcFrame(tickMs);', 'long mt0').includes('SpiRevealAtUnpause();')) fail('CbStep: reveal before the checks run');
 const rc = between(born, 'static void CbRunChecks()', 'static void CbHomeInventories(');
-if (!/CbCheck k = sCbChecks\[i\];\s+if \(k\.Parked \|\| k\.Replaying\) continue;/.test(rc)) fail('CbRunChecks: a parked check is skipped');
+if (!/CbCheck k = listed\[j\];\s+int i = sCbChecks\.IndexOf\(k\);\s+if \(i < 0 \|\| k\.Parked \|\| k\.Replaying\) continue;/.test(rc)) fail('CbRunChecks: a gone or parked check is skipped');
+if (!rc.includes('foreach (int j in CloudedSlicedCore.WalkOrder(turns))') || !rc.includes('k.Turn = ++sCbTurn;')) fail('CbRunChecks: longest not walked first');
+if (!rv.includes('parked[i].Turn = 0;')) fail('reveal: the parked checks are walked first, in the reveal order');
 const pkAt = rc.indexOf('if (SpiPark(k)) continue;'), rmAt = rc.indexOf('sCbChecks.RemoveAt(i);');
 if (pkAt < 0 || pkAt > rmAt) fail('CbRunChecks: park before the check is removed and CbFinish runs');
 const act = between(sl, 'static void SpiActivate(ulong id, string path)', 'static void SpiFlushAll(');
@@ -127,6 +129,9 @@ if (!/sCbChecks\.Add\(k\);\s+RtIn\(id, why\);[^\n]*\n\s+try \{ FailMemoPageIn\(i
     ['refusal requeued', 'return settling && stillClouded && !queued;', 'return stillClouded && !queued;'],
     ['whole lot requeued', 'return settling && stillClouded && !queued;', 'return settling && !queued;'],
     ['second entry', 'return settling && stillClouded && !queued;', 'return settling && stillClouded;'],
+    ['walk ignores the wait (starved)', 'return c != 0 ? c : b.CompareTo(a);', 'return b.CompareTo(a);'],
+    ['walk longest waiting last', 'int c = turns[a].CompareTo(turns[b]);', 'int c = turns[b].CompareTo(turns[a]);'],
+    ['walk ties oldest first', 'return c != 0 ? c : b.CompareTo(a);', 'return c != 0 ? c : a.CompareTo(b);'],
   ];
   let killed = 0;
   for (const [name, from, to] of mutants) {

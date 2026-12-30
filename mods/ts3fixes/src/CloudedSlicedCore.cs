@@ -55,6 +55,16 @@ namespace Ts3Fixes
 
         // §13.2 reveal at unpause: lower key first (a waiting household Sim -1, then the request class 0..3)
         public static int RevealKey(bool householdWaits, int prio) { return householdWaits ? -1 : prio; }
+        // order to walk the page-in checks: the longest not walked first, ties (new ones: turn 0) newest first. The walk stops at its
+        // frame budget, so a fixed newest-first order left the oldest checks without a pass while newer ones waited.
+        public static int[] WalkOrder(long[] turns)
+        {
+            int[] o = new int[turns.Length];
+            for (int i = 0; i < o.Length; i++) o[i] = i;
+            Array.Sort(o, delegate(int a, int b) { int c = turns[a].CompareTo(turns[b]); return c != 0 ? c : b.CompareTo(a); });
+            return o;
+        }
+
         // order to append the parked checks to sCbChecks: CbRunChecks walks from the end, so the most urgent goes last.
         // Stable: equal keys keep their parked order (the first parked is checked first).
         public static int[] RevealAppendOrder(int[] keys)

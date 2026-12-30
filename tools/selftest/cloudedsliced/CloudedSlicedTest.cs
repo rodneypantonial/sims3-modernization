@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Ts3Fixes;
 
 // Self-check of the sliced page-in's pure half (mods/ts3fixes/src/CloudedSlicedCore.cs, docs/384 P1/P3).
@@ -6,6 +7,33 @@ static class CloudedSlicedTest
 {
     static int sFail;
     static void Check(bool ok, string what) { if (!ok) { sFail++; Console.WriteLine("FAIL " + what); } }
+
+    // 12 checks, budget for 2 a frame, one added every 3rd frame for a while, one of the old ones removed: every one must finish
+    static void Starve()
+    {
+        Check(string.Join(",", Array.ConvertAll(CloudedSlicedCore.WalkOrder(new long[] { 5, 0, 3, 0 }), x => x.ToString())) == "3,1,2,0", "walk order: new newest first, then longest waiting");
+        List<int[]> list = new List<int[]>();   // id, passes
+        List<long> turn = new List<long>();
+        long t = 0; int next = 0, first = -1;
+        for (; next < 12; next++) { list.Add(new[] { next, 0 }); turn.Add(0); }
+        int frame = 0;
+        for (; frame < 400 && list.Count > 0; frame++)
+        {
+            if (frame % 3 == 0 && frame < 90) { list.Add(new[] { next++, 0 }); turn.Add(0); }
+            if (frame == 2) { int r = list.FindIndex(c => c[0] == 1); list.RemoveAt(r); turn.RemoveAt(r); }
+            int[][] listed = list.ToArray();
+            int done = 0;
+            foreach (int j in CloudedSlicedCore.WalkOrder(turn.ToArray()))
+            {
+                if (done++ == 2) break;
+                int i = list.IndexOf(listed[j]);
+                turn[i] = ++t;
+                if (++list[i][1] == 10) { if (list[i][0] == 0) first = frame; list.RemoveAt(i); turn.RemoveAt(i); }
+            }
+        }
+        Check(list.Count == 0, "starve: every check finishes, left " + list.Count);
+        Check(first >= 0 && first < 180, "starve: the first begun finishes within a bound, frame " + first);
+    }
 
     static int Main()
     {
@@ -43,6 +71,7 @@ static class CloudedSlicedTest
         int[] o = CloudedSlicedCore.RevealAppendOrder(new[] { 1, -1, 3, 1 });
         Check(o.Length == 4 && o[0] == 2 && o[1] == 3 && o[2] == 0 && o[3] == 1, "append order: fill, then camera (first parked nearer the end), household last (" + string.Join(",", Array.ConvertAll(o, x => x.ToString())) + ")");
         Check(CloudedSlicedCore.RevealAppendOrder(new int[0]).Length == 0, "reveal order: empty");
+        Starve();
         // stale queued entry (docs/370, 1208t hbdock): the unit partner is queued, then paged whole by its unit
         {
             const ulong A = 0xA1, B = 0xB2, F = 0xF3, L = 0xC4;
