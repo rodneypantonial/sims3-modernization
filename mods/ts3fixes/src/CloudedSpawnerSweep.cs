@@ -130,6 +130,16 @@ namespace Ts3Fixes
             return true;
         }
 
+        // proof line for game tests, once per page-in: stock on the lot as the census sees it (SwStock's test, counter untouched)
+        static void SwStockLine(Lot lot)
+        {
+            if (!SwOn(Instantiator.kCloudedShopStock)) return;
+            int n = 0;
+            foreach (GameObject g in lot.GetObjects<GameObject>())
+                if (g != null && g.Parent is Sims3.Gameplay.Objects.Miscellaneous.Shopping.ObjectPedestal) n++;
+            if (n > 0) DiagLine("clouded-shopstock: lot=0x" + lot.LotId.ToString("X16") + " n=" + n);
+        }
+
         // ---- S24: party homes
         static void SwPartyPage(Sim host, string why)
         {

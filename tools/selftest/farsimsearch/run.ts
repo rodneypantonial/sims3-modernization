@@ -21,6 +21,7 @@ const has = (text: string, part: string, why: string) => assert.ok(text.includes
 has(q, 'List<Sim> r = FindOrig(simType, max, data, targetLTR, disallowedSim); if (sFqBypass || r == null || !ShortcutOn("farsimsearch") || FqAway() == 0) return r;',
   'nobody away or switch off: EA\'s own list, before any other work');
 has(q, 'if (made == null) return r;', 'nothing made live: EA\'s own list');
+has(q, 'DiagLine(FS.LiveLine(s.SimDescription.SimDescriptionId));', 'proof line with the id, shipped logger');
 assert.equal(q.split('FqMakeOne((SocialComponent)').length - 1, 1, 'one wake attempt per call');
 assert.ok(!/RandomUtil|\bRandom\b/.test(q.replace(/\/\/ .*?(?=using|public|static|case)/g, '')) , 'the search code draws no random number');
 has(q, 'return FS.MayWake(IsPlayerDesc(L[i]), L[i].CreatedSim != null, L[i].IsValidDescription);', 'candidate scope = the shared predicate (unknown = player)');

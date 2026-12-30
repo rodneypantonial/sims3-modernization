@@ -72,6 +72,7 @@ static class FarSimSearchTest
         Eq(FS.MayWake(true, false, true), false, "household, selected or unknown");
         Eq(FS.MayWake(false, true, true), false, "has a body");
         Eq(FS.MayWake(false, false, false), false, "deleted description");
+        Eq(FS.LiveLine(0x1AUL), "farsimsearch: 0x000000000000001A made live", "proof line");
 
         // place: never one that pages a lot in
         Eq(FS.Place(false, false, false, false, false), FS.PSpot, "own spot, lot in");

@@ -98,6 +98,7 @@ namespace Ts3Fixes
         }
 
         // the description has a Sim again, by our rebuild or by any EA path
+        static float sFbLogAt = -1f;
         static void FbBack(SimDescription d, List<FbRec> l)
         {
             Sim s = d != null ? d.CreatedSim : null;
@@ -120,6 +121,7 @@ namespace Ts3Fixes
                 d.TravelBuffs = back;
                 s.BuffManager.LoadBuffsFromTravel(d);
                 k[kFb + 3] += back.Count;
+                if (FB.LogDue(now, sFbLogAt)) { sFbLogAt = now; DiagLine(FB.AppliedLine(k[kFb + 3])); }
             }
             catch (Exception) { d.TravelBuffs = null; k[kFb + 5]++; }
         }
