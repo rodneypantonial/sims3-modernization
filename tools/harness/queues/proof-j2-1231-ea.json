@@ -139,7 +139,9 @@
         "^ts3fixes: farsceneyard: cast ": "kFarSceneYard cast",
         "^ts3fixes: farschoolbus: start school=0x": "kFarSchoolBus start",
         "^ts3fixes: farwalk: made sim=0x": "kFarWalk walker",
-        "story wakes [1-9]": "kFarSimNraas story wake"
+        "story wakes [1-9]": "kFarSimNraas story wake",
+        "^ts3fixes: farsimbuffs: applied=[1-9][0-9]*$": "kFarSimBuffs",
+        "^ts3fixes: farsimsearch: 0x[0-9A-F]{16} made live$": "kFarSimSearch"
       },
       "regexCases": {
         "^ts3fixes: clouded-desim: far state .*save-keep=True kept=[1-9]": {
@@ -1018,6 +1020,24 @@
           "noMatch": [
             "ts3fixes: farsceneact: dance-end row=ln-dancefloor why=running released=1 next=none auto=1 same=0 s=12 sim=0x00000000000000AB lot=0x00000000000000CD",
             "ts3fixes: farsceneact: dance-end row=ln-dancefloor why=ended released=0 next=none auto=1 same=0 s=12 sim=0x00000000000000AB lot=0x00000000000000CD",
+            "log_match: none"
+          ]
+        },
+        "^ts3fixes: farsimbuffs: applied=[1-9][0-9]*$": {
+          "match": [
+            "ts3fixes: farsimbuffs: applied=2"
+          ],
+          "noMatch": [
+            "ts3fixes: farsimbuffs: applied=0",
+            "log_match: none"
+          ]
+        },
+        "^ts3fixes: farsimsearch: 0x[0-9A-F]{16} made live$": {
+          "match": [
+            "ts3fixes: farsimsearch: 0x00000000000000AB made live"
+          ],
+          "noMatch": [
+            "ts3fixes: farsimsearch: none made live",
             "log_match: none"
           ]
         }

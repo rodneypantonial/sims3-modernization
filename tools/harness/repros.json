@@ -522826,6 +522826,201 @@
         "waitS": 1,
         "mustMatch": "^clouded-desim: far state on=.* must0=0 (.* )?errors=0( |$)",
         "note": "block check: far state whole, nothing errored"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsimbuffs": true
+        },
+        "waitS": 2,
+        "note": "[far-buffs-bp 0] far stack on + farsimbuffs on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 .* \\| clouded-desim: far buffcensus far-old=[0-9]+ far-new=[0-9]+ buff-end=[0-9]+ buff-other=[0-9]+ buff-carry=[0-9]+ rule-on=1$",
+        "note": "[far-buffs-bp 2] read only, switch read-back (rule-on=1): far-new >= far-old is read from the job log"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1,
+        "note": "[far-buffs-bp 3] the forced go-far and its park run at ultra"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "buff-arm"
+          ]
+        },
+        "waitS": 90,
+        "mustMatch": "^armed: .+ with \\S+ \\(class 1, left [1-9][0-9]* min\\) forced \"accepted\"; .+ with \\S+ \\(class 3\\) forced \"excluded timedBuff\" \\(buff-arm\\)$",
+        "note": "[far-buffs-bp 4] class 1 = carried, class 3 = end effect, as the game's own FbOver reads them (DeclaringType proof); the end-effect Sim is refused, the plain one goes far"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "parked expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "[far-buffs-bp 5] throws unless a forced Sim parked"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "[far-buffs-bp 6] T4 arms and checks at normal speed"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "demote-arm 8"
+          ]
+        },
+        "waitS": 10,
+        "note": "[far-buffs-bp 7] the next 8 demotes skip the dwell"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "buff-held expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: .+ held True, moodlet kept True, has a Sim False, household held 0 \\(buff-held expect fixed\\)$",
+        "note": "[far-buffs-bp 8] no body, the moodlet waits in the hold"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 20,
+        "note": "[far-buffs-bp 9] 20 sim minutes away"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "buff-wake-arm"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^armed: woke .+, has a Sim True \\(buff-wake-arm\\)$",
+        "note": "[far-buffs-bp 10] the wake-first entry of a due alarm (forced, labelled)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "buff-back expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: .+ back True with \\S+ left [1-9][0-9]* min, want [1-9][0-9]* \\(was [1-9][0-9]*, away [1-9][0-9]*\\), put back \\+[1-9][0-9]*, errors \\+0; end-effect Sim kept its body True and its moodlet True, household held 0 \\(buff-back expect fixed\\)$",
+        "note": "[far-buffs-bp 11] minutes left = before minus time away; the end-effect Sim was never taken"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "household expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "[far-buffs-bp 12] NEGATIVE household check: every household Sim is refused as player scope even with the dwell skipped"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "force-arm 4"
+          ]
+        },
+        "waitS": 90,
+        "note": "[farsim-search 4] forced go-far through the real path; their own park points run GF2-GF7 and the FS-8 hold"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "parked expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "[farsim-search 5] on: throws unless at least one forced Sim parked"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "[farsim-search 6] the T4 arms and their checks run at normal speed (1 sim-min per s): at ultra a fixed wait is hours of sim time, in which wake-first (a due alarm) and approach rebuild every placeholder and a rebuilt Sim is demoted again after the 30 sim-min dwell (2026-12-04: the 30 s wait ran >= 110 sim-min, held 10 -> 0, demotes 25 = rebuilds 25)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "demote-arm 4"
+          ]
+        },
+        "waitS": 5,
+        "note": "[farsim-search 7] the next 4 demotes skip the 30 sim-min dwell; every other T4 rule applies (FarHome, home lot, adult, no Medical / LawEnforcement, unseen past R_far + 50 m)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "held expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "[farsim-search 8] on: throws unless at least one placeholder is held and each is whole: no Sim object, EA SimPlaceholder on the home lot carrying the description, no far record, no park, no ownership row; errors 0, off home lot 0"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsimsearch": true
+        },
+        "waitS": 1,
+        "note": "[farsim-search 9] on: the search may make one far Sim live"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimSearchCheck",
+          "args": [
+            "find"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: .+ found 1 \\(EA alone 0\\), live True, unseen True, (?:own spot|footpath), made live 1, must-be-0 0 \\(find\\)$",
+        "note": "[farsim-search 10] the named search through the hook; EA alone is asked first"
       }
     ],
     "regexCases": {
