@@ -334524,7 +334524,7 @@
           "{\"sim\":\"Jamie Jolina\",\"lot\":\"Papyrus Memorial Library\"}"
         ]
       },
-      "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+ moved=0$": {
+      "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0( jigs=0)? sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+ moved=0$": {
         "match": [
           "recloud-auto: counts objects=57/57 classes=same lost=0 sims=260/260 gone=0 new=0 moved=0",
           "recloud-auto: counts objects=58/57 classes=differ lost=0 sims=264/260 gone=0 new=4 moved=0"
@@ -334931,7 +334931,7 @@
             "recloud-auto:counts-diff:7787005354166349920"
           ]
         },
-        "mustMatch": "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+ moved=0$",
+        "mustMatch": "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0( jigs=0)? sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+ moved=0$",
         "note": "no object lost, no Sim gone, residents in the same household and home: after she is back"
       },
       {
@@ -335014,7 +335014,7 @@
             "recloud-auto:counts-diff:7787005354166349920"
           ]
         },
-        "mustMatch": "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+ moved=0$",
+        "mustMatch": "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0( jigs=0)? sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+ moved=0$",
         "note": "no object lost, no Sim gone, residents in the same household and home: after save and reload"
       }
     ]
@@ -335096,7 +335096,7 @@
           "10"
         ]
       },
-      "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+ moved=0$": {
+      "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0( jigs=0)? sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+ moved=0$": {
         "match": [
           "recloud-auto: counts objects=57/57 classes=same lost=0 sims=260/260 gone=0 new=0 moved=0",
           "recloud-auto: counts objects=58/57 classes=differ lost=0 sims=264/260 gone=0 new=4 moved=0"
@@ -335618,7 +335618,7 @@
             "recloud-auto:counts-diff:7787005354166349920"
           ]
         },
-        "mustMatch": "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+ moved=0$",
+        "mustMatch": "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0( jigs=0)? sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+ moved=0$",
         "note": "no object lost, no Sim gone, residents in the same household and home: after a save made with the home out, and reload"
       }
     ]
