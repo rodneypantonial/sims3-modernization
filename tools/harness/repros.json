@@ -523819,7 +523819,7 @@
         "note": "round trip: born lots equal their world-file state with the spawner handling on"
       }
     ],
-    "regexCases": { "0": {"match": ["0"], "noMatch": ["12"]},
+    "regexCases": {
       "cloudedborn: spawner party ok started": {
         "match": [
           "cloudedborn: spawner party ok started"
