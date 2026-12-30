@@ -522,7 +522,9 @@ export async function untilUnlocked(call: () => Promise<any>, r0: any,
 // after maxS. An answer that is not a bool (older agent, reflect error) is logged once and the load goes on as before.
 // a load the agent never sent: the menu-settle poll still waited for its reply (r1f 2026-12-08 bp-clouded-rhhh-steps: "previous
 // request still pending", the until then sat 900 s at the menu with the game alive); repro.ts re-sends it once the agent answers
-export const loadNotSent = (cmd: string, r: any): boolean => (cmd === 'load_world' || cmd === 'load_save') && !r?.ok && /still pending/.test(String(r?.error ?? ''));
+// any command refused with "previous request still pending" was never posted to the mailbox, so it is safe to send again
+// (followfold-chain2 2026-12-26 pet-recreate-dog-off: autopilot refused behind a stalled sim thread)
+export const loadNotSent = (cmd: string, r: any): boolean => !r?.ok && /previous request still pending/.test(String(r?.error ?? ''));
 export const settledVal =(r: any): boolean | null => !r?.ok ? null : r.result === false || r.result === 'False' ? false : r.result === true || r.result === 'True' ? true : null;
 export async function untilMenuSettled(ag: (cmd: string, args?: any) => Promise<any>,
   io: { sleep: (ms: number) => Promise<unknown>; now: () => number; log: (l: string) => void }, maxS = 300): Promise<string | null> {
@@ -625,7 +627,8 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.equal(loadNotSent('load_world', { ok: false, error: 'RPCException: Error: previous request still pending' }), true);
     assert.equal(loadNotSent('load_world', { ok: false, error: "no reply to 'load_world' (game paused, loading or blocked?)" }), false);
     assert.equal(loadNotSent('load_world', { ok: true, result: { loading: 'Bridgeport.world' } }), false);
-    assert.equal(loadNotSent('reflect_call', { ok: false, error: 'RPCException: Error: previous request still pending' }), false); }
+    assert.equal(loadNotSent('autopilot', { ok: false, error: 'RPCException: Error: previous request still pending' }), true);
+    assert.equal(loadNotSent('autopilot', { ok: false, error: "no reply to 'autopilot' (game paused, loading or blocked?)" }), false); }
   // onArm: once per firing, before its steps, with the arm and firing number
   { const s0 = sim(() => 1), seen: string[] = [];
     await runLoop(L({ perArm: 2 }), 30 * 60000, { ...s0.io, onArm: async (a, n) => { seen.push(`${a}${n}:${s0.log.length}`); } });
