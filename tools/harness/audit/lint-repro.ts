@@ -96,10 +96,10 @@ export function saveNames(queue: string, json: any, repros: Map<string, Repro>):
 }
 
 // a log_match step answers "log_match: <line>" or "log_match: none" and is ok either way (repro.ts), so only a mustMatch or a
-// log_match until that rejects "none" makes a missing line fail. A regex that takes "none" and no line says absence is wanted.
-const NONE = 'log_match: none', LINE = 'log_match: x';
-const vacuous = (re: string) => { const r = new RegExp(re); return r.test(NONE) && r.test(LINE); };
-const absence = (re: string) => { const r = new RegExp(re); return r.test(NONE) && !r.test(LINE); };
+// log_match until that rejects "none" makes a missing line fail. Only the literal "^log_match: none$" says absence is wanted; a soft "ok" step only reports.
+const NONE = 'log_match: none';
+const absence = (re: string) => /^\^?log_match: none\$?$/.test(re);
+const vacuous = (re: string) => new RegExp(re).test(NONE) && !absence(re);
 const untilTakesNone = (u: any) => !(u.all ?? []).some((c: any) => typeof c.matches === 'string' && absence(c.matches))
   && untilAll(u.all ?? [], {}, p => p ? undefined : NONE);
 // every step at any depth (loop bodies too); cleanup answers are checked by no runner
@@ -108,6 +108,7 @@ export function logMatchHoles(node: unknown, path = ''): { at: string; why: stri
   const s = node as any, u = s.until?.cmd === 'log_match' ? s.until : null, mm = typeof s.mustMatch === 'string' ? s.mustMatch : null;
   const kids = Object.entries(s).filter(([k]) => !['regexCases', 'cleanup', 'until'].includes(k)).flatMap(([k, v]) => logMatchHoles(v, path ? `${path}.${k}` : k));
   let why = '';
+  if (s.cmd === 'log_match' && s.soft === 'ok') return kids;
   if (s.cmd === 'log_match') {
     const waits = u && JSON.stringify(u.args ?? {}) === JSON.stringify(s.args ?? {}) && !untilTakesNone(u);
     if (mm && vacuous(mm) && !waits) why = `mustMatch /${mm}/ matches "${NONE}"`;
@@ -126,8 +127,8 @@ export function check(queue: string, json: any, repros: Map<string, Repro>, base
     const w = unguardedWaits(r), s = simWaitsBeforeSetup(r), fresh: Finding['kind'] = base && changed ? 'violation' : 'proposal';
     const holes = logMatchHoles(r.steps ?? []);
     // mutant: ["rule 101 removed", "if (holes.length) out.push(", "if (false) out.push("]
-    // mutant: ["vacuous mustMatch passes", "return r.test(NONE) && r.test(LINE);", "return false;"]
-    // mutant: ["absence intent refused", "return r.test(NONE) && !r.test(LINE);", "return false;"]
+    // mutant: ["vacuous mustMatch passes", "new RegExp(re).test(NONE) && !absence(re)", "false"]
+    // mutant: ["absence intent refused", "/^\\^?log_match: none\\$?$/.test(re)", "false"]
     // mutant: ["until not judged", "else if (u && untilTakesNone(u))", "else if (false)"]
     if (holes.length) out.push({ rule: 'log-match-none', kind: fresh, queue, msg: `repro ${id}: log_match passes with the line missing: ${holes.slice(0, 3).map(h => `#${Number(h.at) + 1 || h.at} ${h.why}`).join('; ')}${holes.length > 3 ? ` (+${holes.length - 3})` : ''}; use "mustMatch": "^log_match: (?!none$)", or "^log_match: none$" when absence is wanted${changed ? '' : ' [unchanged since base]'}` });
     const long = (r.steps ?? []).filter(s => s?.cmd === 'dialog_expect' && Number(s.args?.seconds) > 900);
@@ -211,6 +212,9 @@ if (process.argv.includes('--self-check') && /lint-repro\.ts$/.test(process.argv
   assert.deepEqual(holes(lm('^log_match: '), lm(), lm(undefined, till('^log_match: ')), { cmd: 'x', ...till('log_match') }, { loop: [lm('none|a')] }), ['0', '1', '2', '3', '4.loop.0'], 'bad');
   assert.deepEqual(holes(lm('^log_match: (?!none$)'), lm(undefined, till('^log_match: a')), lm('^log_match: ', till('^log_match: a')), { cmd: 'x', ...till('^log_match: a') }), [], 'good');
   assert.deepEqual(holes(lm('^log_match: none$'), lm(undefined, till('^log_match: none$')), { cmd: 'x', ...till('^log_match: none$') }), [], 'absence wanted, said by the regex');
+  assert.deepEqual(holes(lm('^log_match: (none|ok a)$'), lm('none'), lm(undefined, till('^log_match: (none|ok a)$'))), ['0', '1', '2'], '"none" among other answers is no absence check');
+  assert.deepEqual(holes(lm(undefined, { soft: 'ok' }), lm('none', { soft: 'ok' })), [], 'report-only steps');
+  assert.deepEqual(holes(lm(undefined, { soft: true })), ['0'], 'a soft true step still counts');
   assert.deepEqual(holes(lm(undefined, till('^log_match: a', { match: 'b' }))), ['0'], 'an until on another line does not check this step');
   assert.deepEqual(holes({ cmd: 'x', cleanup: [lm()] }), [], 'cleanup answers are not checked');
   const blind = new Map([['r', { id: 'r', steps: [lm('^log_match: ')] }]]);
