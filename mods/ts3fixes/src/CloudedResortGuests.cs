@@ -14,11 +14,11 @@ namespace Ts3Fixes
     // Both survive the resort going out and coming back. docs/handoff/resort-guests-1230.md
     public static partial class Fixes
     {
-        static int sRgKept, sRgRefresh, sRgMoved;
+        static int sRgKept, sRgRefresh, sRgMoved, sRgLocks, sRgPruned;
 
         static bool RgOn() { return ShortcutOn("cloudedresortguests"); }
 
-        static void RgReset() { sRgKept = sRgRefresh = sRgMoved = 0; }
+        static void RgReset() { sRgKept = sRgRefresh = sRgMoved = sRgLocks = sRgPruned = 0; }
 
         static void ApplyCloudedResortGuests()
         {
@@ -76,9 +76,47 @@ namespace Ts3Fixes
             return n;
         }
 
+        // after a page-in (RsfPageIn): the locks follow the check-ins of now, a guest may have left while the lot was out;
+        // doors that did not come back leave their room, except a room of a household, selected or unknown-scope Sim
+        static void RgPageIn(ulong id, bool whole)
+        {
+            if (!ResortGuestCore.MayRepair(RgOn(), whole)) return;
+            try
+            {
+                Lot lot = LotManager.GetLot(id);
+                ResortManager rm = lot == null ? null : lot.ResortManager;
+                IDictionary checkedIn = rm == null || sRzChecked == null ? null : sRzChecked.GetValue(rm) as IDictionary;
+                if (checkedIn == null || rm.VIPRooms == null) return;   // check-ins not readable: nothing is changed
+                foreach (ResortManager.VIPRoomData room in rm.VIPRooms.ToArray())
+                {
+                    if (room == null || room.DoorIds == null) continue;
+                    ulong holder = room.SimDescriptionId;
+                    bool here = holder != 0 && checkedIn.Contains(holder);
+                    SimDescription desc = here ? SimDescription.Find(holder) : null;
+                    bool exempt = ResortGuestCore.RoomExempt(holder, room.GuestIds, v => IsPlayerDesc(SimDescription.Find(v)));
+                    if (ResortGuestCore.ClearGuests(here, exempt)) room.ClearGuestList();
+                    if (ResortGuestCore.LockOwner(here, desc != null) != ResortGuestCore.kLeave)
+                        foreach (ObjectGuid d in room.DoorIds.ToArray())
+                        {
+                            CommonDoor door = d.ObjectFromId<CommonDoor>();
+                            if (door == null) continue;
+                            door.SetLockTypeAndOwner(CommonDoor.tLock.VIPRoom, desc);   // desc is null when the holder is not checked in
+                            sRgLocks++;
+                        }
+                    int gone = ResortGuestCore.Prune(room.DoorIds, exempt, d => d.ObjectFromId<CommonDoor>() != null);
+                    sRgPruned += gone;
+                    bool drop = ResortGuestCore.DropRoom(exempt, room.DoorIds.Count);
+                    if (drop) rm.VIPRooms.Remove(room);
+                    CbDiag("resortguests: page-in lot=0x" + id.ToString("X16") + " room=" + room.GroupId + " holder-in=" + here + " exempt=" + exempt
+                        + " doors=" + room.DoorIds.Count + " gone=" + gone + (drop ? " room removed" : ""));
+                }
+            }
+            catch (Exception x) { DiagLine("resortguests: page-in lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
+        }
+
         static string RgCounts()
         {
-            return "resortguests: on=" + RgOn() + " doors-kept " + sRgKept + " refresh-skipped " + sRgRefresh + " moved " + sRgMoved;
+            return "resortguests: on=" + RgOn() + " doors-kept " + sRgKept + " refresh-skipped " + sRgRefresh + " moved " + sRgMoved + " locks " + sRgLocks + " pruned " + sRgPruned;
         }
 
         public class RgDoorHook

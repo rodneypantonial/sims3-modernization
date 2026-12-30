@@ -32,6 +32,35 @@ static class ResortGuestTest
         Eq("remap", ResortGuestCore.MayMove(true, false), true);
         Eq("old id live at this resort", ResortGuestCore.MayMove(true, true), false);
         Eq("remap, switch off", ResortGuestCore.MayMove(false, false), false);
+        // D
+        Eq("whole page-in", ResortGuestCore.MayRepair(true, true), true);
+        Eq("incomplete page-in", ResortGuestCore.MayRepair(true, false), false);
+        Eq("repair, switch off", ResortGuestCore.MayRepair(false, true), false);
+        Eq("holder checked in, with or without a body", ResortGuestCore.LockOwner(true, true), ResortGuestCore.kHolder);
+        Eq("holder expired", ResortGuestCore.LockOwner(false, true), ResortGuestCore.kNobody);
+        Eq("holder expired and gone", ResortGuestCore.LockOwner(false, false), ResortGuestCore.kNobody);
+        Eq("holder checked in, no description", ResortGuestCore.LockOwner(true, false), ResortGuestCore.kLeave);
+        Eq("expired: guests cleared", ResortGuestCore.ClearGuests(false, false), true);
+        Eq("checked in: guests stay", ResortGuestCore.ClearGuests(true, false), false);
+        Eq("expired household room: guests stay", ResortGuestCore.ClearGuests(false, true), false);
+        // 5 = household, 6 = selected, 7 = no description (IsPlayerDesc answers true for all three); 3 and 4 = other Sims
+        Predicate<ulong> player = v => v >= 5;
+        Eq("NPC room", ResortGuestCore.RoomExempt(3, new List<ulong> { 4 }, player), false);
+        Eq("empty room", ResortGuestCore.RoomExempt(0, null, v => true), false);
+        Eq("no holder, slot 0", ResortGuestCore.RoomExempt(0, new List<ulong> { 0 }, v => true), false);
+        foreach (ulong p in new ulong[] { 5, 6, 7 })
+        {
+            Eq("exempt holder " + p, ResortGuestCore.RoomExempt(p, null, player), true);
+            Eq("exempt guest " + p, ResortGuestCore.RoomExempt(3, new List<ulong> { 4, p }, player), true);
+        }
+        List<ulong> r = new List<ulong> { 1, 2, 3 };
+        Eq("exempt room loses no door", ResortGuestCore.Prune(r, true, v => false), 0);
+        Eq("exempt list", string.Join(",", r), "1,2,3");
+        Eq("missing door goes", ResortGuestCore.Prune(r, false, v => v != 2), 1);
+        Eq("found doors stay", string.Join(",", r), "1,3");
+        Eq("room without doors", ResortGuestCore.DropRoom(false, 0), true);
+        Eq("room with a door", ResortGuestCore.DropRoom(false, 1), false);
+        Eq("exempt room without doors", ResortGuestCore.DropRoom(true, 0), false);
         Console.WriteLine(sFail == 0 ? "PASS ResortGuestCore" : "FAIL ResortGuestCore " + sFail);
         return sFail == 0 ? 0 : 1;
     }

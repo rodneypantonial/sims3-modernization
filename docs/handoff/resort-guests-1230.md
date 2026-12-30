@@ -92,11 +92,11 @@ Built:
 - A. `CloudedResortGuests.cs` `RgDoorHook`: RemoveDoorFromVIPRoom does nothing for an id in `sRsf` (our drop). `sRsf` is filled whatever the staff switch says. DoorGen's hook on the same method stays.
 - B. `RgSkipRefresh`, asked first in the existing `VipRefreshHook` (`VipRoomRefresh.cs`). That hook is always installed; only its own fix is behind `viproomrefresh`, so this is an extension and not a second patch (corrects design B in section 6).
 - C. `RgMove` / `RgMoveTowers` (`CloudedResortGuests.cs`), called first in `RsfMove`, before the staff switch: on every lot with a manager, VIP door ids and `mAssignedTower` follow an object that came back under a new id. New id already listed: the old one only goes. Not on a resort where the old id is now a live door or rabbit hole.
-- Rules in `ResortGuestCore.cs`; selftest `tools/selftest/resortguests/run.ts [--mutate]`, 8 of 8 mutants killed.
+- D. `RgPageIn`, called first in `RsfPageIn`, whole page-in only. Per VIP room: the lock gets the holder when the check-in record has him (body or not), nobody when he left, and stays when he has no description. A holder who left: guest list cleared. Doors that did not come back leave the room, then an empty room goes. A room whose holder or a guest is household, selected or of unknown scope keeps door ids, guest list and room; its lock is still set. Check-ins not readable: nothing changes.
+- Rules in `ResortGuestCore.cs`; selftest `tools/selftest/resortguests/run.ts [--mutate]`, 43 of 43 mutants killed.
 - Log: `resortguests: kept door=0x..`, `resortguests: refresh skipped lot=0x.. rooms=N` (first 20 of each per session). Harness op `resort` also prints `resortguests: on=.. doors-kept N refresh-skipped N`. Session counts, so no registry slot.
 
 Not built, with the facts looked up for it [verified, IL 1.69]:
-- D. Put it at the top of `RsfPageIn`, `if (whole)`, before the early returns; this covers both whole page-ins. Per room, over a copy: holder checked in = key in `mCheckedInSims`; lock = `SetLockTypeAndOwner(tLock.VIPRoom, desc)`. Holder not checked in = clear the guest list, owner null. Holder checked in but without a description = leave the lock alone. Exempt room (holder or any guest has no description, no household, or `IsPlayerDesc`): keep door ids, guest list and room, and log it; the lock is still set. EvictVIP sets the holder to 0 and clears the guest list itself.
 - F. In `RzCatchUp`, before DoUpdate: `mDaysSinceUpdatePerHousehold` (private; Household -> private nested HouseholdUpdateCount with public int DaysSinceUpdate). Add missed-1 when missed > 1, an active household is known, and the key is neither active nor destroyed. DoUpdate adds the last day and holds an inactive owner at the limit (S:2491338).
 - Tests to add: remap (door, tower, new id already listed); holder without a body, expired, household, unknown; days 0, 1, several; mutants for each.
 - Counters still to add: doors remapped, locks restored, days added.
@@ -110,7 +110,14 @@ Follow-up, not this lane: E, `RzResortFact` still keeps any resort with a check-
 - An exception in the refresh check falls through to EA's body and is logged.
 - No household exemption: both hooks only hold back a deletion.
 
+## Static review (C and D)
+- C runs before D and before the staff records: `CiResPageIn` comes before `RsfPageIn` on every path.
+- C needs no exemption: the reference follows the same object, nothing is dropped.
+- D runs while the ids are still in `sRsf`, so a lock change cannot remove a door from its room.
+- C and D catch and log their own exceptions; the staff step after them still runs.
+
 ## Pre-mortem
-- Until D is built: a door that does not come back stays in its room until EA's next refresh, and a holder who leaves while the lot is out stays on the door lock until then. With `viproomrefresh` off, EA's refresh can throw when it removes an empty room.
+- EA's next refresh prunes an exempt room as well; D only does not do it itself. [verified, EA body in VipRoomRefresh.cs]
+- `RgPageIn` does nothing for a room when SetLockTypeAndOwner throws on one of its doors: the walk ends there and the log names the lot.
 - After a short page-in the missing ids stay noted and refresh runs again (the lot is in), so EA prunes them; a later repair does not bring the room back.
 - A world saved while the lot is out keeps the door ids [inferred]; not tested in game.

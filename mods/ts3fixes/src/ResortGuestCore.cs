@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Ts3Fixes
@@ -21,5 +22,30 @@ namespace Ts3Fixes
             if (doors.Contains(to)) doors.RemoveAt(i); else doors[i] = to;
             return true;
         }
+
+        // After a page-in. A lost door says nothing sure about a short one, so only a whole one repairs.
+        public static bool MayRepair(bool on, bool whole) { return on && whole; }
+
+        // Whose name goes on the door locks. A holder may be checked in without a body: the check-in record decides, not the Sim in the world.
+        public const int kLeave = 0, kHolder = 1, kNobody = 2;
+        public static int LockOwner(bool checkedIn, bool descFound) { return !checkedIn ? kNobody : descFound ? kHolder : kLeave; }
+
+        // Holder or guest is household, selected or of unknown scope: door ids, guest list and room stay.
+        public static bool RoomExempt(ulong holder, IEnumerable<ulong> guests, Predicate<ulong> player)
+        {
+            if (holder != 0 && player(holder)) return true;
+            if (guests != null) foreach (ulong g in guests) if (g != 0 && player(g)) return true;
+            return false;
+        }
+
+        public static bool ClearGuests(bool checkedIn, bool exempt) { return !checkedIn && !exempt; }
+
+        // door ids removed because the door is gone
+        public static int Prune<K>(List<K> doors, bool exempt, Predicate<K> found)
+        {
+            return exempt ? 0 : doors.RemoveAll(d => !found(d));
+        }
+
+        public static bool DropRoom(bool exempt, int doorsLeft) { return !exempt && doorsLeft == 0; }
     }
 }

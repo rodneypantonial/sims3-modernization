@@ -32,6 +32,16 @@ const WIRE: [string, string, string][] = [
   ['doors follow', 'CloudedResortGuests.cs', 'ResortGuestCore.MoveDoor(room.DoorIds, old, now)) n++;'],
   ['towers follow', 'CloudedResortGuests.cs', 'n += RgMoveTowers(rm, old, now);'],
   ['only the tower with the old id', 'CloudedResortGuests.cs', '!old.Equals(f.GetValue(info))) continue;'],
+  ['page-in repairs before the staff records are asked', 'CloudedResortStaff.cs', 'RgPageIn(lot, whole);   // CloudedResortGuests.cs, own switch\n            List<ulong> ids = sRsf.In('],
+  ['repair reads the switch and whole', 'CloudedResortGuests.cs', 'if (!ResortGuestCore.MayRepair(RgOn(), whole)) return;'],
+  ['unread check-ins change nothing', 'CloudedResortGuests.cs', 'if (checkedIn == null || rm.VIPRooms == null) return;'],
+  ['the check-in record decides', 'CloudedResortGuests.cs', 'bool here = holder != 0 && checkedIn.Contains(holder);'],
+  ['no name on the lock of a holder who left', 'CloudedResortGuests.cs', 'SimDescription desc = here ? SimDescription.Find(holder) : null;'],
+  ['exemption by description', 'CloudedResortGuests.cs', 'RoomExempt(holder, room.GuestIds, v => IsPlayerDesc(SimDescription.Find(v)));'],
+  ['guest list', 'CloudedResortGuests.cs', 'if (ResortGuestCore.ClearGuests(here, exempt)) room.ClearGuestList();'],
+  ['lock left alone', 'CloudedResortGuests.cs', 'if (ResortGuestCore.LockOwner(here, desc != null) != ResortGuestCore.kLeave)'],
+  ['prune asks for the door', 'CloudedResortGuests.cs', 'ResortGuestCore.Prune(room.DoorIds, exempt, d => d.ObjectFromId<CommonDoor>() != null);'],
+  ['room removal', 'CloudedResortGuests.cs', 'bool drop = ResortGuestCore.DropRoom(exempt, room.DoorIds.Count);'],
 ];
 const MUT: [string, string, string][] = [
   ['every removal held back', 'on && ourDrop', 'on'],
@@ -43,6 +53,20 @@ const MUT: [string, string, string][] = [
   ['remap miss touches the list', 'if (i < 0) return false;', 'if (i < 0) i = 0;'],
   ['door listed twice', 'if (doors.Contains(to)) doors.RemoveAt(i); else doors[i] = to;', 'doors[i] = to;'],
   ['door only dropped', 'else doors[i] = to;', 'else doors.RemoveAt(i);'],
+  ['incomplete page-in repairs', 'on && whole', 'on'],
+  ['repair ignores the switch', 'on && whole', 'whole'],
+  ['expired holder keeps the lock', '!checkedIn ? kNobody : descFound', 'descFound'],
+  ['unknown holder loses the lock', 'descFound ? kHolder : kLeave', 'descFound ? kHolder : kNobody'],
+  ['holder not exempt', 'if (holder != 0 && player(holder)) return true;', ''],
+  ['empty holder asked', 'holder != 0 && player(holder)', 'player(holder)'],
+  ['guests not exempt', 'if (g != 0 && player(g)) return true;', ';'],
+  ['empty guest slot asked', 'g != 0 && player(g)', 'player(g)'],
+  ['guests of a checked-in holder cleared', '!checkedIn && !exempt', '!exempt'],
+  ['household guest list cleared', '!checkedIn && !exempt', '!checkedIn'],
+  ['household doors pruned', 'exempt ? 0 : doors', 'doors'],
+  ['found doors pruned', 'd => !found(d)', 'd => found(d)'],
+  ['household room removed', '!exempt && doorsLeft == 0', 'doorsLeft == 0'],
+  ['room with doors removed', '!exempt && doorsLeft == 0', '!exempt'],
 ];
 
 let bad = 0;

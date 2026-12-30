@@ -94,6 +94,7 @@ namespace Ts3Fixes
         // come back go; a short one removes nothing (a retry or repair may still bring them)
         static void RsfPageIn(ulong lot, bool whole)
         {
+            RgPageIn(lot, whole);   // CloudedResortGuests.cs, own switch
             List<ulong> ids = sRsf.In(lot, whole, v => GameObject.GetObject(new ObjectGuid(v)) != null);
             if (ids.Count == 0 || !RsfOn()) return;
             try
