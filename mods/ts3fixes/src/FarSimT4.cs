@@ -451,6 +451,7 @@ namespace Ts3Fixes
                 if (a == UnloadDesimCore.kPhTake) { try { p.Destroy(); } catch (Exception) { sFt4.Errors++; a = UnloadDesimCore.kPhKeep; } }
                 if (a == UnloadDesimCore.kPhKeep) { keep++; continue; }
                 sFt4Ph.Remove(e.Key); sUhNoPh[e.Key] = true; sFt4PhTakes++;
+                sUhRelease.Taken(e.Key, lot.LotId, CbNowUs());   // as FarTake: a final refusal of this lot wakes it
                 sUhWhy[e.Key] = "placeholder-take";
                 try { Lot h = d != null ? d.LotHome : null; if (UD.VisitorTake(h != null ? h.LotId : 0, lot.LotId)) sUhFrom[e.Key] = lot.LotId; } catch (Exception) { }   // as a visitor take (UhTick)
                 if (sFt4PhLines++ < 60) { string l = "farsimt4: placeholder to take sim=" + (d != null ? d.FullName : "?") + " lot=0x" + lot.LotId.ToString("X16"); ShortcutLog(l); DiagLine(l); }
