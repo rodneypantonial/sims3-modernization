@@ -77,3 +77,9 @@ Queue `spawnclear-late-1230-ea.json` written (packages registered, `--lot` and t
 and "queue NOT written" above. Design, pre-mortem, static review: docs/370 §106.1. No expected-fail control: the old package fails only if
 the baseline lot holds a rock (not verified), and an expectFail job that passes fails the queue.
 Open: not run; the queue does not require a `spawngate cleared` line nor force a refused attempt; born-path `Mark` / `CbStateMk` loss.
+
+## Gate slot spawnclear180 fails (2026-12-30)
+80 PASS, 3 FAIL, all three stale test shapes, no product fault: `cloudedalarmcarry` (RcFinish tail stubs lacked the owed clear),
+`frozenpageout` (a `return` inside a delegate counted as an iterator return), `rhcloud` (expected two trimmed re-censuses, the
+lane removed the one after the old clear). Each new shape fails on a scratch break of its rule. Tests only: packages
+spawnclear-late-1230a and the queue pin stay valid.
