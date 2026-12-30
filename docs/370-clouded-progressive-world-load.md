@@ -5964,6 +5964,9 @@ Pre-mortem:
 - `sSgDue` is session only: after a quit, or a save that carries the page without a page-in, the objects stay (kept, not lost).
 - The page set and the refusal walks now see gated spawns: a lot may be refused where it clouded before [not verified].
 - A spawner off the lot loses its set entry when the drop destroys its spawn; after the page-in it may spawn one extra [inferred].
+- When that page-in's clear is skipped, the next page-out does not owe those off-lot spawns again (the spawner no longer
+  lists them), so an extra spawn may stay; nothing is lost [inferred]. The source comment near `CloudedRecloud.cs:2627`
+  says the next page-out owes anew; it is left as built.
 - The page-in of a session save clears too.
 - A rock made by a meteor inside a clouded lot is likely lost: `Meteor` is a one-shot the gate still destroys [inferred].
 - Born-world replay (`CloudedWorldTypes` meteor step) still disposes uncollected rocks at world start (EA's own call).
@@ -6024,6 +6027,10 @@ done, preload ring off), where the seed answered ok on lot `0x6C1100342B1C14A0` 
 remembers no lot and destroys its AshPile, but a spawner spawn can stay on a rejected lot [verified: read in
 CloudedSpawnGateCheck.cs], so it does not seed literally nothing; a later try reuses that spawn, and the lot census is retaken
 before each try. Job limit 80 min = start 3 + setup 30 + seed retries 12 + hold 10 + save 10 + re-cloud, save, reload 15.
+
+Audit of `spawnclear-proof-merged1-1230-ea` (harness only, not run): another lot than the seeded one is tried only with a
+spawned object of its own, else HOLLOW; a seed on `0x6C1100342B1C14A0` counts as failed (the op takes no lot, so five such
+answers end HOLLOW); both loads list lots paused; a `load_file` naming another save after the refusing save's load FAILs.
 
 Known difference on that lot (worth, `MinorPetBirdLarge` stray, `TreePalmDate`, `WorldBuilderData`): no check is loosened, so
 it can FAIL the job's lot rows or the `census=differs` forbid. It gets its own info row "known BP round-trip difference

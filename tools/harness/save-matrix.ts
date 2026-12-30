@@ -448,19 +448,21 @@ export async function refuseFirst(io: FreeIO, save: () => Promise<boolean>): Pro
   const call = async (op: string, check = 'CloudedBornCheck', timeoutS?: number) => { const r = await io.ag('reflect_call', { path: `Ts3Fixes.Fixes.${check}`, args: [op] }, timeoutS); return String(r?.result ?? r?.error ?? 'no answer'); };
   let pre: Record<string, LotObj[]>, seed = '', tries = 0;
   // one sim-thread call over every spawner, a house walk (about 0.5 s on Bridgeport) per lot it rejects: past the 8 s default. A call with no reply is never repeated (it could seed twice)
+  const SEED_OK = /spawngate check seed ok lot=(0x[0-9A-F]{16}) spawns=[1-9]\d* oneshot=1 /;
   for (;;) {
     pre = await takeLotCensus(io.ag); // the seed picks the lot, so every lot is read first
     // mutant: ["the seed gets the 8 s default","'CloudedSpawnGateCheck', 120)","'CloudedSpawnGateCheck')"]
     seed = await call('seed', 'CloudedSpawnGateCheck', 120);
     // mutant: ["the seed is asked without a bound","++tries >= SEED_TRIES","++tries > SEED_TRIES"]
-    if (++tries >= SEED_TRIES || !SEED_RETRY.test(seed)) break;
-    io.out(`refuse-first: seed found no lot (try ${tries}/${SEED_TRIES}), running ${SEED_WAIT_MS / 1000} s at ultra: ${seed}`);
+    // the seed op takes no lot: a seed on the known-difference lot counts as failed and is asked again
+    if (++tries >= SEED_TRIES || !(SEED_RETRY.test(seed) || SEED_OK.exec(seed)?.[1] === KNOWN_DIFF_LOT)) break;
+    io.out(`refuse-first: seed found no usable lot (try ${tries}/${SEED_TRIES}), running ${SEED_WAIT_MS / 1000} s at ultra: ${seed}`);
     await io.ag('set_speed', { speed: 'ultra' });
     await io.sleep(SEED_WAIT_MS); // selftest-pure-ok: injected clock, the self-check passes a fake one
     await io.ag('set_speed', { speed: 'normal' });
   }
-  const m = /spawngate check seed ok lot=(0x[0-9A-F]{16}) spawns=[1-9]\d* oneshot=1 /.exec(seed);
-  if (!m) return hollow(`seed, ${tries} tries: ${seed}`);
+  const m = SEED_OK.exec(seed);
+  if (!m || m[1] === KNOWN_DIFF_LOT) return hollow(`seed, ${tries} tries: ${seed}`);
   lot = m[1];
   io.out(`refuse-first: ${seed}`);
   let seeded: string[] | undefined;
@@ -475,8 +477,10 @@ export async function refuseFirst(io: FreeIO, save: () => Promise<boolean>): Pro
   // seeded AshPile (class B, the old code cleared it on any lot) is moved to the next lot with the existing move_object
   const pile = (await census()).find(r => ASH.test(r.type))?.id;
   if (!pile) return hollow(`no AshPile on the seeded lot ${lot}`);
+  const spawned = (r: LotObj) => COLLECTIBLE.test(r.type) && !ROCK.test(r.type);
+  // another lot than the seeded one proves something only with a spawned object of its own
   // never the lot with known round-trip differences: its compare after a load fails for another reason
-  const seedLot = lot, lots = [lot, ...Object.keys(pre!).filter(l => l !== lot).sort((x, y) => pre[y].length - pre[x].length)].filter(l => l !== KNOWN_DIFF_LOT).slice(0, CANDIDATES);
+  const seedLot = lot, lots = [lot, ...Object.keys(pre!).filter(l => l !== lot).sort((x, y) => pre[y].length - pre[x].length)].filter(l => l !== KNOWN_DIFF_LOT && (l === seedLot || pre[l].some(spawned))).slice(0, CANDIDATES);
   await io.ag('set_speed', { speed: 'normal' });
   const until = io.now() + 900_000;
   const refusals = new Set<string>();
@@ -523,6 +527,7 @@ export async function refuseFirst(io: FreeIO, save: () => Promise<boolean>): Pro
   }
   // mutant: ["only the last refusal is named","every lot tried: ${[...refusals].join(' | ')}","every lot tried: ${[...refusals].pop()}"]
   if (!held) return hollow(`refused before the old clear point on every lot tried: ${[...refusals].join(' | ')}`);
+  if (lot !== seedLot && !a.some(spawned)) return hollow(`no spawned object on lot ${lot}, only the moved AshPile`);
   io.out(`refuse-first: lot ${lot} held past the old clear point, ${seeded!.length} seeded objects; saving`);
   if (!await save()) return hollow('the cancelling save failed');
   let last = await call('recloud-poll');
@@ -538,6 +543,11 @@ export const KNOWN_DIFF_LOT = '0x6C1100342B1C14A0', KNOWN_DIFF = /MinorPetBirdLa
 export function knownDiffRow(lot: string, lotCheck: Check): Check[] {
   const hit = lot === KNOWN_DIFF_LOT && lotCheck.status === 'fail' ? [...new Set(lotCheck.why.match(KNOWN_DIFF))] : [];
   return hit.length ? [{ name: 'known BP round-trip difference (docs/370)', status: 'info', why: `${hit.join(', ')} on lot ${lot}; the clouded lot objects row stays FAIL` }] : [];
+}
+// load_file is the loaded path; save_name can still name the save just written, so it is not read. No load_file: not judged.
+export function wrongSave(state: any, target: string): string {
+  const f = String(state?.load_file ?? '').split(/[\\/]/).pop()!.replace(/\.sims3$/, '');
+  return f && f !== target ? `loaded ${f}, expected ${target}` : '';
 }
 // A load of a save made with every object on the lot: stable ids equal, the AshPile ids still there, and per class no fewer
 // collectibles. Their ids are not trusted across a load; a paused save and load has no play that could take one.
@@ -869,11 +879,11 @@ if (values['self-check']) {
     assert.match((await fake({ poll: 'recloud: idle' })).v, /hollow repro: .*no refusal line/);
     // two lots: the seeded one (L) is refused for a task, the AshPile moves to the next one
     const L2 = '0x00000000000000BB';
-    const two = async (p: { moved?: string; second?: string; first?: string }) => {
+    const two = async (p: { moved?: string; second?: string; first?: string; bare?: boolean; gone?: boolean }) => {
       let on = L, asked = ''; const out: string[] = [];
       const r = await refuseFirst({ sleep: async () => {}, now: (() => { let t = 0; return () => t += 1000; })(), out: l => out.push(l), log: () => '', ag: async (cmd: string, args: any) => {
         if (cmd === 'list_lots') return { result: [{ id: '170' }, { id: '187' }] };
-        if (cmd === 'list_objects') { const l = BigInt(args.lot) === BigInt(L) ? L : L2; return { result: l === on && asked ? [o('1'), o('2', 'AshPile')] : [o('1')] }; }
+        if (cmd === 'list_objects') { const l = BigInt(args.lot) === BigInt(L) ? L : L2; const gem = l === L2 && !p.bare && !(p.gone && asked) ? [o('3', 'Gem')] : []; return { result: [o('1'), ...gem, ...(l === on && asked ? [o('2', 'AshPile')] : [])] }; }
         if (cmd === 'move_object') { if (!p.moved) on = L2; return { result: { lot: String(BigInt(p.moved ?? L2)) } }; }
         if (cmd === 'object_details') return { result: { position: at, type: 'T' } };
         if (cmd !== 'reflect_call') return { ok: true };
@@ -888,6 +898,12 @@ if (values['self-check']) {
     const next = await two({});
     assert.match(next.v, /^refuse-first: PASS /); assert.deepEqual([next.lot, next.ash], [L2, ['2']]);
     assert.match(next.out, /task object 9 on lot .*"type":"T"/);
+    const bare = await two({ bare: true });
+    assert.match(bare.v, /hollow repro: .*every lot tried: /, 'a next lot without a spawned object is not tried'); assert.equal(bare.lot, L);
+    assert.match((await two({ gone: true })).v, /hollow repro: .*no spawned object on lot /);
+    assert.equal(wrongSave({ load_file: 'C:\\Saves\\Matrix-A-refuse-1.sims3' }, 'Matrix-A-refuse-1'), '');
+    assert.match(wrongSave({ load_file: 'C:/Saves/Other.sims3' }, 'Matrix-A-refuse-1'), /^loaded Other, expected /);
+    assert.match((await fake({ seed: `cloudedborn: spawngate check seed ok lot=${KNOWN_DIFF_LOT} spawns=1 oneshot=1 spawner=S` })).v, /hollow repro: .*seed, 5 tries: /, 'the known-difference lot is no seed lot');
     assert.match((await two({ moved: L })).v, /hollow repro: .*every lot tried: .*runs a script task/);
     assert.match((await two({ second: `recloud: recloud refused lot=${L2}: home` })).v, /every lot tried: .*script task.* \| .*: home$/);
     const out = await two({ first: `recloud: recloud out lot=${L} objects=2 ` });
@@ -1660,6 +1676,7 @@ world = String((await ag('travel_state')).result?.world ?? 'World').replace(/[^A
 if (!vanilla() && !existsSync(LOG)) { console.error(`no ts3native.log at ${LOG} (set TS3_BIN)`); process.exit(2); }
 
 if (values['reload-check']) {
+  await pause(); // Insects can leave between the load and the lot list
   const p = existsSync(PENDING) ? JSON.parse(readFileSync(PENDING, 'utf8')) : null;
   if (!p) { console.error(`no ${PENDING}: run case reload first`); process.exit(2); }
   const alive = watchGame(() => { record({ id: 'reload', desc: 'reload check' }, null, 'game died', null, null); writeMd(`${new Date().toISOString().slice(0, 16)} ${world} reload check, build ${build}`); });
@@ -1765,8 +1782,10 @@ if (values['refuse-first']) {
     const r = await ag('load_save', m.args);
     if (!r.ok && !/still pending|no reply/.test(String(r.error))) throw new Error(`refuse save load: ${r.error}`);
     await until('refuse save load', 600, async () => (await ag('game_state')).result?.sub_state === 'LiveModeState' && !!(await ag('time')).result?.household, 1000);
+    await pause(); // spawns that move can leave the lot before it is listed
     await dialogs(); await pause();
-    const bad = loadedLotChecks('refuse save load', p.lot, before, await rows(), p.ash).filter(c => c.status === 'fail');
+    const wrong = wrongSave((await ag('game_state')).result, refuseName);
+    const bad = wrong ? [{ name: 'loaded the refusing save', why: wrong }] : loadedLotChecks('refuse save load', p.lot, before, await rows(), p.ash).filter(c => c.status === 'fail');
     for (const c of bad) p.v = `FAIL: refuse-first: ${c.name}: ${c.why}`;
     ok = !bad.length;
     log(ok ? `refuse-first: ${refuseName} loaded, lot ${p.lot} equal by id` : p.v);
