@@ -213824,6 +213824,20 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "findclass:Sarcophagus"
+          ]
+        },
+        "keep": {
+          "tombs": "/ n=(\\d+)$/"
+        },
+        "mustMatch": "cloudedborn: findclass Sarcophagus .*n=[1-9]",
+        "note": "game 1, Egypt first visit (every lot loaded): object count, kept"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "markworld"
           ]
         },
@@ -214291,6 +214305,17 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "findclass:Sarcophagus"
+          ]
+        },
+        "mustMatch": "cloudedborn: findclass Sarcophagus .* n={{tombs}}$",
+        "note": "after reload, fill drained: as many sarcophagi as game 1 had with every lot loaded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "status"
           ]
         },
@@ -214311,6 +214336,22 @@
       }
     ],
     "regexCases": {
+      "cloudedborn: findclass Sarcophagus .*n=[1-9]": {
+        "match": [
+          "cloudedborn: findclass Sarcophagus x n=3"
+        ],
+        "noMatch": [
+          "cloudedborn: findclass Sarcophagus n=0"
+        ]
+      },
+      "cloudedborn: findclass Sarcophagus .* n={{tombs}}$": {
+        "match": [
+          "cloudedborn: findclass Sarcophagus x n={{tombs}}"
+        ],
+        "noMatch": [
+          "cloudedborn: findclass Sarcophagus x n=0"
+        ]
+      },
       "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending \\d+": {
         "match": [
           "cloudedborn: roundtrip listed 31 equal 31 differs 0 pending 0",
@@ -214991,13 +215032,15 @@
         "note": "mark trip: Oasis Landing marked (no born lots in the mark game)"
       },
       {
-        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
           "args": [
             "verify"
           ]
+        },
+        "keep": {
+          "statues": "/verify statues (\\d+) /"
         },
         "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
         "note": "game 1 (mark, every lot live): EA built the statues at the arrival pass; the hold logic only reads"
@@ -215243,7 +215286,6 @@
         "note": "page-in check, then the statue replay (after the census check)"
       },
       {
-        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
@@ -215251,7 +215293,7 @@
             "verify"
           ]
         },
-        "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
+        "mustMatch": "cloudedtimestatue: verify statues {{statues}} equal [1-9][0-9]* differs 0 ",
         "note": "page-in: active statues built with the pass holder, one proxy per pass; the inactive one unbuilt"
       },
       {
@@ -215314,7 +215356,6 @@
         "note": "reload the future-world save"
       },
       {
-        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
@@ -215322,11 +215363,19 @@
             "verify"
           ]
         },
-        "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
+        "mustMatch": "cloudedtimestatue: verify statues {{statues}} equal [1-9][0-9]* differs 0 ",
         "note": "reload: statues as saved (no pass this world: no proxy), equal to vanilla"
       }
     ],
     "regexCases": {
+      "cloudedtimestatue: verify statues {{statues}} equal [1-9][0-9]* differs 0 ": {
+        "match": [
+          "cloudedtimestatue: verify statues {{statues}} equal 5 differs 0 held 0"
+        ],
+        "noMatch": [
+          "cloudedtimestatue: verify statues 4 equal 4 differs 1 held 0"
+        ]
+      },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 0 failed 0",
@@ -521881,6 +521930,9 @@
             "findclass:HorseJump"
           ]
         },
+        "keep": {
+          "jumps": "/ n=(\\d+)$/"
+        },
         "mustMatch": "cloudedborn: findclass HorseJump .*n=[1-9]",
         "note": "game 1: the world has horse jumps"
       },
@@ -521997,10 +522049,20 @@
             "findclass:HorseJump"
           ]
         },
-        "mustMatch": "cloudedborn: findclass HorseJump .*n=[1-9]",
+        "mustMatch": "cloudedborn: findclass HorseJump .* n={{jumps}}$",
         "note": "after page-in"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: findclass HorseJump .* n={{jumps}}$": {
+        "match": [
+          "cloudedborn: findclass HorseJump x n={{jumps}}"
+        ],
+        "noMatch": [
+          "cloudedborn: findclass HorseJump x n=0"
+        ]
+      }
+    }
   },
   {
     "id": "sweep-ep1",
