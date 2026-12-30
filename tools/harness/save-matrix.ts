@@ -381,9 +381,11 @@ export function refusedUnchanged(a: SeedObj[], b: SeedObj[], seeded: string[]): 
 export async function refuseFirst(io: FreeIO, save: () => Promise<boolean>): Promise<{ lot: string; ash: string[]; v: string }> {
   let lot = '', ash: string[] = [];
   const end = (v: string) => ({ lot, ash, v }), hollow = (why: string) => end(HOLLOW_R + why);
-  const call = async (op: string, check = 'CloudedBornCheck') => { const r = await io.ag('reflect_call', { path: `Ts3Fixes.Fixes.${check}`, args: [op] }); return String(r?.result ?? r?.error ?? 'no answer'); };
+  const call = async (op: string, check = 'CloudedBornCheck', timeoutS?: number) => { const r = await io.ag('reflect_call', { path: `Ts3Fixes.Fixes.${check}`, args: [op] }, timeoutS); return String(r?.result ?? r?.error ?? 'no answer'); };
   const pre = await takeLotCensus(io.ag); // the seed picks the lot, so every lot is read first
-  const seed = await call('seed', 'CloudedSpawnGateCheck');
+  // one sim-thread call over every spawner, a house walk (about 0.5 s on Bridgeport) per lot it rejects: past the 8 s default. Asked once, never retried (it would seed twice)
+  // mutant: ["the seed gets the 8 s default","'CloudedSpawnGateCheck', 120)","'CloudedSpawnGateCheck')"]
+  const seed = await call('seed', 'CloudedSpawnGateCheck', 120);
   const m = /spawngate check seed ok lot=(0x[0-9A-F]{16}) spawns=[1-9]\d* oneshot=1 /.exec(seed);
   if (!m) return hollow(`seed: ${seed}`);
   lot = m[1];
@@ -400,6 +402,9 @@ export async function refuseFirst(io: FreeIO, save: () => Promise<boolean>): Pro
   await io.ag('set_speed', { speed: 'normal' });
   const until = io.now() + 600_000;
   for (let held = false; !held;) {
+    // a background re-cloud (the WeatherStone lot's, at world load) runs once the clock does: it would take the hold meant for this lot
+    // mutant: ["the hold is asked under another job","/^recloud: running /.test(await call('recloud-poll')) && io.now() < until;","false;"]
+    while (/^recloud: running /.test(await call('recloud-poll')) && io.now() < until) await io.sleep(1000); // selftest-pure-ok: injected clock, the self-check passes a fake one
     await call('recloud-askhold');
     let last = await call(`recloud:${lot}`);
     if (/recloud: begun /.test(last)) do {
@@ -658,15 +663,17 @@ if (values['self-check']) {
     assert.equal(ashCheck(['2'], [o('1')]).status, 'pass');
     assert.equal(ashCheck(['2'], a).status, 'fail');
     assert.equal(ashCheck([], []).status, 'fail');
-    const fake = (p: { seed?: string; poll?: string; hold?: boolean; after?: SeedObj[]; log?: string; saved?: boolean }) => {
-      let saved = false, t = 0, seededNow = false;
-      return refuseFirst({ sleep: async () => {}, now: () => t += 1000, out: () => {}, log: () => p.log ?? '', ag: async (cmd: string, args: any) => {
+    const fake = (p: { seed?: string; poll?: string; hold?: boolean; after?: SeedObj[]; log?: string; saved?: boolean; busy?: number }) => {
+      let saved = false, t = 0, seededNow = false, busy = p.busy ?? 0;
+      return refuseFirst({ sleep: async () => {}, now: () => t += 1000, out: () => {}, log: () => p.log ?? '', ag: async (cmd: string, args: any, timeoutS?: number) => {
         if (cmd === 'list_lots') return { result: [{ id: '170' }] };
         if (cmd === 'list_objects') return { result: !seededNow ? [o('1')] : saved && p.after ? p.after : [o('1'), o('2', 'AshPile')] };
         if (cmd === 'object_details') return { result: { position: at } };
         if (cmd !== 'reflect_call') return { ok: true };
         const op = args.args[0];
-        if (op === 'seed') { seededNow = true; return { result: p.seed ?? `cloudedborn: spawngate check seed ok lot=${L} spawns=1 oneshot=1 spawner=S` }; }
+        if (op === 'seed') { assert.equal(timeoutS, 120); seededNow = true; return { result: p.seed ?? `cloudedborn: spawngate check seed ok lot=${L} spawns=1 oneshot=1 spawner=S` }; }
+        if (op === 'recloud-askhold') assert.equal(busy, 0, 'no hold asked while another job runs');
+        if (op === 'recloud-poll' && busy) { busy--; return { result: 'recloud: running recloud:0x1 (waits: paused)' }; }
         if (op === 'recloud-askstate') return { result: `recloud: askstate armed=0 state=${p.hold === false ? 'none' : 'holding'}` };
         if (op === 'recloud-poll') return { result: p.poll ?? 'recloud: REFUSED frozen lot cancelled (save)' };
         return { result: 'recloud: begun x' };
@@ -675,6 +682,7 @@ if (values['self-check']) {
     const ok = await fake({});
     assert.match(ok.v, /^refuse-first: PASS /);
     assert.deepEqual([ok.lot, ok.ash], [L, ['2']]);
+    assert.match((await fake({ busy: 3 })).v, /^refuse-first: PASS /);
     assert.match((await fake({ after: [o('1')] })).v, /^FAIL: refuse-first: .*missing AshPile 2/);
     assert.match((await fake({ seed: 'cloudedborn: spawngate check seed FAIL no community lot' })).v, /hollow repro: .*seed: .*no community lot/);
     assert.match((await fake({ hold: false, poll: `recloud: recloud refused lot=${L}: a role refers to the lot` })).v, /hollow repro: .*before the old clear point/);
@@ -692,10 +700,10 @@ let deadline = Infinity; // per case; every wait checks it
 async function get(path: string, timeoutMs = 30000): Promise<any> {
   return (await fetch(`${base}/${path}`, { signal: AbortSignal.timeout(timeoutMs) })).json();
 }
-async function ag(cmd: string, args?: object): Promise<any> {
-  const q = new URLSearchParams({ cmd, timeout: '8000' });
+async function ag(cmd: string, args?: object, timeoutS = 8): Promise<any> {
+  const q = new URLSearchParams({ cmd, timeout: String(timeoutS * 1000) });
   if (args) q.set('args', JSON.stringify(args));
-  try { return await get(`agent?${q}`, 20000); } catch (e) { return { ok: false, error: String(e) }; }
+  try { return await get(`agent?${q}`, Math.max(20000, timeoutS * 1000 + 5000)); } catch (e) { return { ok: false, error: String(e) }; }
 }
 // guard: fail-fast check (game-alive.ts stallGuard or a wait's own), run outside check() so its verdict is not swallowed.
 // Default: progress checked every 30 s, two misses fail, instead of only the case timeout (docs/236 #18).

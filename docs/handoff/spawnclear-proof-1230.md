@@ -21,3 +21,8 @@ Branch bugfix/spawnclear-proof-1230, worktree C:/ts3wt/spawnclear-proof-1230. Ba
 
 ## Not verified
 Seed finds a lot on Baseline-BP-Spring (it has only run from a new game in clouded-spawngate-sv; if not, use that save or HOLLOW stays). Explicit recloud:<lot> on a seeded, never-born lot reaches the askhold point.
+
+## Rerun1 (2026-12-30, after chain186 hollow)
+- Cause: harness. `seed` got the 8 s default reply timeout; it walks every spawner (about 0.5 s per rejected lot on Bridgeport). Inferred: the seed itself logs nothing; later sim-thread lines show no hang.
+- Fixed in save-matrix.ts: seed 120 s (asked once), recloud-askhold only when recloud-poll is not "running" (the WeatherStone lot's background re-cloud would take the hold). Queue spawnclear-proof-rerun1-1230-ea.json: refusal logRequire is now the native "frozen cancel ... why=save" line (the poll answer is not logged, read in source).
+- Not verified: live run; steps page-in/save/reload read only partly (recloudFirst retries "REFUSED busy"; save cancels the held job directly via SbPass, so it works paused).
