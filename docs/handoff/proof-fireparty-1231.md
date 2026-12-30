@@ -30,3 +30,10 @@ Queue `tools/harness/queues/proof-fireparty-1231-ea.json` (WRITTEN, NOT RUN, abo
 - Repro `clouded-firedamp-sv`, queue `proof-firedamp-1231-ea.json` (WRITTEN, NOT RUN, about 15 min). fix-repro-check, test-audit write/start, dry run exit 0.
 - Inferred, not seen in game: AddFire works while paused; a lot that is out runs no fire alarms; the home camera after reload does not page the picked lot in before the camera step (else HOLLOW at born=True).
 - Selftests: 64 covering run.ts, 62 exit 0 first pass; householdexempt fixed (firepick line listed in sites.json, rerun 0). rhquery still FAILs its "records written before the list closes" pin: the line it pins (`int listed = CloudedIc.Mark(2,`) is already there at 7a8b2296eb, before this work. Not fixed. No gate, selftest-all, push or game run.
+
+## Fire damp audit fixes (12-31 fourth pass)
+
+- Queue pins `ts3fixes.package.firedamp1231b-ea169` (lineage fireparty-ea169, --no-repin; party queue unchanged).
+- `clouded-firedamp-sv`: 20 s burn before the save; `hold` after the load (keeps the background fill off; `catchuppage` pages directly); last state also needs `firecount=0`.
+- `firepick` moves to the next lot when `AddFire` gives null. Scene is forced / stress (rare in normal play): the lot is loaded and burning at the save and the load leaves it out; a burning lot is never re-clouded.
+- NOT RUN. Inferred: the fire is still burning after the 20 s (else HOLLOW before the save).

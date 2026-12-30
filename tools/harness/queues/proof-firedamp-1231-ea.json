@@ -29,7 +29,7 @@
    "note": "[est 15 min] a fire on a lot left out at save is put out by its page-in.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.firedamp1231-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.firedamp1231b-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "callSites": false,
