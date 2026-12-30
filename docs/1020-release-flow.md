@@ -519,7 +519,8 @@ Change: `recloud-first` asks lots that went out earlier first, then all others (
 - A failed check on a pending reload case (the first run, or the first load) now prints `FAIL:` lines and counts as failed. Before, the later load's PASS hid it. A failed first load still gets the second load. A missing second load stays FAIL.
 - The OFF load is judged against the world at the OFF save (`3d5024aac0`, cherry-picked).
 - `--trip-reload`: after the trip the queue loads travel-home, then travel-away, each against the snapshot taken at its own save. travel-home also compares every stable object of the re-clouded lot, Rocks included.
-- Rerun: `release-0-trip-smoke-rerun2-1230-ea.json` (130 min). The `release-1-matrix-ea.json` trip job has the same case (160 min).
+- Rerun2 (chain195) false alarm: a page-in with rc=-21 (in; a native-only effect is remade by its owner) now passes with `census=equal objects=N/N`. Open: travel-home put no lot out in the 360 s budget; 8 of the refusals were `household`, mixed with jobs that got further, so a household not yet active is not the cause.
+- Rerun: `release-0-trip-smoke-rerun3-1230-ea.json` (130 min). The `release-1-matrix-ea.json` trip job has the same case (160 min).
 - Not covered: a save less than 1 s after `recloud: sliced`. The re-cloud job is polled, so the harness cannot force that timing in a small step.
 
 ### Pre-mortem
