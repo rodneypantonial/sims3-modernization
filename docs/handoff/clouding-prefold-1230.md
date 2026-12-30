@@ -30,7 +30,7 @@ Branch `merge/clouding-prefold-1230`, from master a71324fbe3. Code head 369e9a82
 - Rule review of a71324fbe3..369e9a820a: PASS. Minor: 8 merge commits end in `# Conflicts:` lines (not rewritten, pushed).
 - Self-checks exit 0: hook, input-exists, gate-check, listed-dialogs, live-read, preflight, queue, save-matrix, test-audit, chain, pr-preflight, publish-public, registry, pre-gate, g11-check.
 - `registry.ts check`: exit 1, 5 problems (slot rows, known on master).
-- Queue dry runs: not reported when this was written.
+- Queue dry runs: NOT passing. The first 7 changed queues exit 2 (rest stopped): `V fix-missing` (their old pinned builds lack later ledger fixes, e.g. e33f6c2e92) and `P pending-ledger` rows. Repin to the fold's build set, then rerun all changed queues.
 - NOT run: selftest-all, gate-check, mutants (another agent's gate was alive).
 - Duet request: PR #3 comment 8219410758 (self-checks, mutants, second rule review).
 
