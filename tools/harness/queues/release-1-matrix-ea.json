@@ -43,8 +43,7 @@
     "recloud stage=ids-walk ms=[0-9.]+": 1,
     "recloud in lot=0x[0-9A-F]{16} .* state=(equal|differs) fields=[1-9][0-9]*": 1,
     "^OK +clouded: born version [0-9]+ Born=1 SaveLoad=1 ": 1,
-    "^SKIP clouded: carry-save CarrySave=1 but CarrySaveArmed=0 ": 1,
-    "cloudedsaveload: hold lots [1-9][0-9]* objects": 1
+    "^SKIP clouded: carry-save CarrySave=1 but CarrySaveArmed=0 ": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -96,8 +95,7 @@
     "recloud stage=ids-walk ms=[0-9.]+": 1,
     "recloud in lot=0x[0-9A-F]{16} .* state=(equal|differs) fields=[1-9][0-9]*": 1,
     "^OK +clouded: born version [0-9]+ Born=1 SaveLoad=1 ": 1,
-    "^SKIP clouded: carry-save CarrySave=1 but CarrySaveArmed=0 ": 1,
-    "cloudedsaveload: hold lots [1-9][0-9]* objects": 1
+    "^SKIP clouded: carry-save CarrySave=1 but CarrySaveArmed=0 ": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -258,14 +256,6 @@
    ],
    "noMatch": [
     "OK   clouded: born version 1 Born=1 SaveLoad=1 "
-   ]
-  },
-  "cloudedsaveload: hold lots [1-9][0-9]* objects": {
-   "match": [
-    "ts3fixes: cloudedsaveload: hold lots 3 objects 120"
-   ],
-   "noMatch": [
-    "ts3fixes: cloudedsaveload: hold lots 0 objects 0"
    ]
   }
  }

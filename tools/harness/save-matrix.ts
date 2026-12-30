@@ -539,6 +539,11 @@ export async function lotRows(io: Pick<FreeIO, 'ag' | 'sleep' | 'now' | 'out' | 
   return { rows: r.map((o: any) => ({ id: String(o.id), type: String(o.type) })) };
 }
 export const lotHex = (id: string): string => '0x' + BigInt(id).toString(16).toUpperCase().padStart(16, '0');
+// the ON reload load must itself hold lots (its own ts3native.log): a job-wide logRequire would pass on another load's line
+export function heldAtLoad(log: string): Check {
+  const m = /cloudedsaveload: hold lots ([1-9]\d*) objects/.exec(log);
+  return { name: 'lots held at load', status: m ? 'pass' : 'fail', why: m ? `${m[1]} lots held at this load` : 'hollow repro: this load held no lot (no "cloudedsaveload: hold lots N")' };
+}
 // spawn gate clears (CloudedSpawnGateCore.ClearedLine): the objects our own mod destroys at page-in
 const CLEARED = /spawngate cleared \d+ oneshot \d+ native-drop=\d+ lot=(0x[0-9A-F]{16}) via=(\S+) kept=\d+ hh=\d+ sum=(\d+)/;
 // the ids of one clear (CloudedSpawnGateCore.IdLines); round = the product's clear number
@@ -873,6 +878,8 @@ if (values['self-check']) {
   const assert = (await import('node:assert')).strict;
   assert.equal(probeDone({ sim_gone_load_armed: true, sim_gone_load_done: false }), false, 'probe still running');
   assert.equal(probeDone({ sim_gone_load_done: true }), true);
+  assert.equal(heldAtLoad('ts3fixes: cloudedsaveload: hold lots 3 objects 40\n').status, 'pass');
+  assert.match(heldAtLoad('ts3fixes: cloudedsaveload: hold lots 0 objects 0\n').why, /^hollow repro: /);
   const text = [
     'OK   footprint index: 0x00666488, 0x0082C940, 0x00AAC320 (Mode=1 Verify=0)',
     'footprint: levels 120 entries 5000 matched 5000 calls 40 ms 12 verify ok (mode 1 fallbacks 0 worldSave ms 900)',
@@ -2307,6 +2314,7 @@ if (values['reload-check']) {
   // save_name stays null after load_save until the first save; load_file is the loaded path
   const name = st.result.save_name ?? String(st.result.load_file ?? '').split(/[\\/]/).pop()?.replace(/\.sims3$/, '');
   checks.push({ name: 'loaded the reload save', status: name === target ? 'pass' : 'fail', why: `loaded ${name}, expected ${target}` });
+  if (!values.off && !vanilla()) checks.push(heldAtLoad(logFrom(0)));
   const now = await householdsNow();
   const at = { expected: p[side]?.expected ?? p.expected, census: p[side]?.census ?? p.census }; // the world when this side's save was written
   const miss = at.expected.households.filter((h: string) => !now.households.includes(h)), extra = now.households.filter((h: string) => !at.expected.households.includes(h));
