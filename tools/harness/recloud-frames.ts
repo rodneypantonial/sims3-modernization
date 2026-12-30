@@ -4,9 +4,23 @@
 // A stepped walk's frames between two stage lines have no stage-frame line; only their "hitch:" lines (>= HitchMs) count.
 // Per arm (read from the "settings on:" line: release / new = stamp decides / shadow) it also prints the recloud-commit
 // laps, the native recloud-write split and the longest commit frame per lot, and a verdict; then release against new.
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import assert from 'node:assert';
 
+// mutant: ["ranges of the last walk kept at begin","{ open.clear(); closing = []; }","{ }"]
+// mutant: ["hitch line closes a range","if (frame[1] === undefined) continue;",""]
+// mutant: ["shadow arm read as release","? 'shadow' : /kCloudedRecloudStampDecide","? 'release' : /kCloudedRecloudStampDecide"]
+// mutant: ["disagreement line ignored","stamp.missed ||= 1;",""]
+// mutant: ["no commit passes","if (!commits) fail.push","if (false) fail.push"]
+// mutant: ["lot without a commit frame passes","if (Object.keys(commit).length < Object.keys(laps).length)","if (false)"]
+// mutant: ["missed hit passes","if (stamp.missed) fail.push","if (false) fail.push"]
+// mutant: ["slow hash passes","stamp.maxHash >= HASH_LIMIT_MS","stamp.maxHash > 1e9"]
+// mutant: ["shadow with nothing compared passes","if (!stamp.ok) fail.push","if (false) fail.push"]
+// mutant: ["commit without stamp line passes","if (stamp.ok + stamp.doubt < commits)","if (false)"]
+// mutant: ["failed arm exits 0","if (failed) process.exitCode = 1;",""]
 type Moment = 'walk' | 'statics' | 'commit';
 const RANGES: [Moment, RegExp, RegExp][] = [
   ['walk', /^walk-(route|sliced)$/, /^walk-(house-end|sliced-end)$/],
@@ -122,6 +136,14 @@ if (process.argv[2] === '--self-check') {
   assert.deepStrictEqual([ok.kind, ok.fail, ok.commit, ok.laps['0xA'][0].nativewrite, ok.writes['0xA']], ['shadow', [], { '0xA': 700 }, 200, ['lotsave=5 rest=1']]);
   assert.deepStrictEqual(run('kCloudedRecloudStampShadow', 1, 41).fail, ['1 missed hit(s)', 'hash 41 ms >= 40']);
   assert.strictEqual(run('kCloudedRecloudStampDecide', 0, 2).kind, 'new');
+  assert.deepStrictEqual(frames([s('walk-route'), 'stage-frame: 900 ms', s('begin'), s('walk-route'), s('walk-house-end'), 'stage-frame: 5 ms'].join('\n')).walk, [5]);
+  const commitLine = 'ts3fixes: recloud-commit: lot=0xA ms census=1.0', on = 'ts3fixes: settings on: kCloudedRecloudStampShadow';
+  assert.ok(arm('').fail.includes('no recloud-commit line'));
+  assert.deepStrictEqual(arm([on, s('ids-walk'), commitLine].join('\n')).fail, ['a lot has no commit frame', 'no compared commit', '1 commit(s) without a stamp line']);
+  assert.deepStrictEqual(arm([s('ids-walk'), commitLine, 'recloud-stamp: disagreement', s('destroy'), 'stage-frame: 1 ms'].join('\n')).fail, ['1 missed hit(s)']);
+  const tmp = join(mkdtempSync(join(tmpdir(), 'recloud-frames-')), 'empty.log'); writeFileSync(tmp, '');
+  try { assert.strictEqual(spawnSync(process.execPath, [import.meta.filename, tmp], { windowsHide: true, timeout: 60000 }).status, 1); }
+  finally { rmSync(dirname(tmp), { recursive: true, force: true }); }
   console.log('recloud-frames self-check ok');
 } else if (process.argv.length > 2) {
   report(process.argv.slice(2));
