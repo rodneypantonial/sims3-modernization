@@ -447,7 +447,7 @@ namespace Ts3Fixes
 
         // EA saves on the urn the household the Sim died in (mOriginalHouseholdId) and lets the player move urns of the active
         // one (PlayerMoveable). Own = the active or travel household or any ever played (PlayedHouseholds.cs). Unclear counts as
-        // own: no id, the NPC household, no active household, played list not read
+        // own: no id, the NPC household, no active household, played list not read or not complete
         static bool BuOwnUrn(BuPark p, Urnstone f)
         {
             Urnstone u = p.Logic;   // the parked logic holds the saved fields; the loaded urn may not have them yet
@@ -458,7 +458,10 @@ namespace Ts3Fixes
         static bool BuOwnId(ulong id)
         {
             Household act = Household.ActiveHousehold, away = Sims3.Gameplay.GameStates.TravelHousehold, npc = Household.NpcHousehold;
-            return id == 0 || act == null || !sPlayedKnown || sPlayed.ContainsKey(id) || id == act.HouseholdId
+            // sPlayed is filled from the households that still exist: the store itself is asked about a family that died out. A set not
+            // recorded since the town was new misses families played without the mod. A question that did not go out counts as own
+            return id == 0 || act == null || !sPlayedKnown || !sPlayedComplete || sPlayed.ContainsKey(id) || id == act.HouseholdId
+                || !DiagLine("played: ask " + id) || DiagSend(6, 0)
                 || (away != null && id == away.HouseholdId) || (npc != null && id == npc.HouseholdId);
         }
 
@@ -471,6 +474,8 @@ namespace Ts3Fixes
                 SimDescription d = p.Desc;
                 if (d == null || f == null || f == p.Logic || BuUrnHolds(p, f) || BuOwnUrn(p, f)) return false;
                 if (f.DeadSimsDescription != null && f.DeadSimsDescription != d) return false;   // the urn holds another Sim
+                // an NPC's urn on a home the player plays or played, or on no known lot, stays too
+                if (f.LotCurrent == null || f.LotCurrent.Household == Household.ActiveHousehold || HouseholdPlayed(f.LotCurrent.Household)) return false;
                 if (d.CreatedSim != null || d.Household != null || d.IsPlayableGhost || f.MyGhost != null) return false;
                 if (Household.ActiveHousehold != null)
                     foreach (SimDescription m in Household.ActiveHousehold.AllSimDescriptions)

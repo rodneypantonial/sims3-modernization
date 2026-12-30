@@ -368,9 +368,9 @@ class Id2 { public ulong Value; }
 class WorldBuilderDeathComponent { public Id2 ClaimedGrave = new Id2(); }
 class Sim { public WorldBuilderDeathComponent WorldBuilderDeath; }
 namespace Sims3.Gameplay { public class Queries { public static object[] All = new object[0]; public static X[] GetObjects<X>() where X : class { return Array.ConvertAll(All, o => (X)o); } } }
-class Urnstone { public static SimDescription NoLink; SimDescription desc; public SimDescription DeadSimsDescription { get { return desc; } set { if (value != null && value == NoLink) throw new Exception(); desc = value; } } public IScriptProxy Proxy = new IScriptProxy(); public void CreateAlarmSpawnGhost() {} public object MyGhost; public bool InInventory; public int Destroyed; public void Destroy() { Destroyed++; CloudedIc.Log += "d"; } public ItemComp ItemComp; public bool PlayerMoveable; public ulong mOriginalHouseholdId; }
+class Urnstone { public static SimDescription NoLink; SimDescription desc; public SimDescription DeadSimsDescription { get { return desc; } set { if (value != null && value == NoLink) throw new Exception(); desc = value; } } public IScriptProxy Proxy = new IScriptProxy(); public void CreateAlarmSpawnGhost() {} public object MyGhost; public UrnLot LotCurrent = new UrnLot(); public bool InInventory; public int Destroyed; public void Destroy() { Destroyed++; CloudedIc.Log += "d"; } public ItemComp ItemComp; public bool PlayerMoveable; public ulong mOriginalHouseholdId; }
 class Inventory { public int Removed; public void TryToRemove(Urnstone u) { Removed++; } }
-class ItemComp { public Inventory InventoryParent = new Inventory(); }
+class ItemComp { public Inventory InventoryParent = new Inventory(); } class UrnLot { public Household Household; }
 public class Household { public static Household ActiveHousehold, NpcHousehold; public ulong HouseholdId; public System.Collections.Generic.List<SimDescription> AllSimDescriptions = new System.Collections.Generic.List<SimDescription>(); }
 namespace Sims3.Gameplay { public static class GameStates { public static Household TravelHousehold; } }
 static class Instantiator { public static bool kCloudedUrnTestOps, kCloudedUrnTripDestroy = true; }
@@ -390,7 +390,7 @@ static class CloudedSaveGuardCore { public static string UrnGoneNotice(int n) { 
 static class T {
   static void SaveSleep(uint t) { Simulator.Sleep((int)t); }
   static Dictionary<ulong, BuPark> sBuParked = new Dictionary<ulong, BuPark>(); static bool sBuSaveAttached, sSgOff; static Id sBuProxyId = new Id();
-  static void ShortcutLog(string s) {} static int logs; static string check, left; static bool sPlayedKnown = true; static Dictionary<ulong, bool> sPlayed = new Dictionary<ulong, bool>(); static void DiagLine(string s) { if (s.StartsWith("bornurn: trip check")) check = s; if (s.StartsWith("bornurn: left out")) left = s; if (s.StartsWith("bornurn: detach threw") || s.StartsWith("bornurn: save detach")) logs++; }
+  static void ShortcutLog(string s) {} static int logs; static string check, left; static bool sPlayedKnown = true, sPlayedComplete = true, storeSent = true; static ulong storeId = 77, storeAsked; static Dictionary<ulong, bool> sPlayed = new Dictionary<ulong, bool>(); static bool HouseholdPlayed(Household h) { return h != null && sPlayed.ContainsKey(h.HouseholdId); } static bool DiagSend(int op, uint v) { return op == 6 && storeAsked == storeId; } static bool DiagLine(string s) { if (s.StartsWith("played: ask ")) { storeAsked = ulong.Parse(s.Substring(12)); return storeSent; } if (s.StartsWith("bornurn: trip check")) check = s; if (s.StartsWith("bornurn: left out")) left = s; if (s.StartsWith("bornurn: detach threw") || s.StartsWith("bornurn: save detach")) logs++; return true; }
   static Dictionary<ulong, SimDescription> sCiHeld = new Dictionary<ulong, SimDescription>(); static Alarm sCiGhostAlarm = new Alarm(); static Method sCiUrnMaterial = new Method(); static int sBuIn, sBuFail; static void CbDiag(string s) {}
   const ulong kSgUrnThrew = 1; delegate bool SgCheckFn(); static bool SgChecked(ulong key, string what, bool travel, string kind, SgCheckFn check) { return check(); }   // the rule: tools/selftest/saveguard
   static int sSgSave = 1, told; static bool sSgRefused; static void SgNotice(string s) { told++; } static bool sThOut, sThBack, sThLast; static string sThWhy; static Dictionary<ulong, int> sThCounted = new Dictionary<ulong, int>(); static Dictionary<ulong, bool> sBuWbClaimed = new Dictionary<ulong, bool>();
@@ -514,6 +514,20 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
       left = ""; sSgKeepUrn.Clear(); p.Desc.SimDescriptionId = 0xAB;
       if (BuSaveRefuse(true, "travel") || sSgKeepUrn.Count != 1 || !left.StartsWith("bornurn: left out urn=0x0000000000000001 sim=0x00000000000000AB home=0x")) return 130 + k;
     }
+    // a family that died out is only in the store; a set with gaps or a question that did not go out = own; a home of the player's; no lot
+    sPlayedKnown = true; sPlayed.Clear();
+    for (int k = 0; k < 6; k++) {
+      p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable();
+      if (k == 0) storeId = 99;
+      if (k == 1) sPlayedComplete = false;
+      if (k == 2) storeSent = false;
+      if (k == 3) f.LotCurrent.Household = Household.ActiveHousehold;
+      if (k == 4) { f.LotCurrent.Household = new Household(); f.LotCurrent.Household.HouseholdId = 55; sPlayed[55] = true; }
+      if (k == 5) f.LotCurrent = null;
+      if (Out() || p.Doomed) return 150 + k;
+      p.Doomed = true; Save(); if (f.Destroyed != 0 || !sBuParked.ContainsKey(1)) return 160 + k;
+      storeId = 77; sPlayedComplete = storeSent = true; sPlayed.Clear();
+    }
     // switch off: nothing marked or destroyed, the trip goes
     {
       p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable(); Instantiator.kCloudedUrnTripDestroy = false;
@@ -546,6 +560,8 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
   ['own-destroyed', swap(bu, ' || BuOwnUrn(p, f)) return false;', ') return false;')], ['own-holds-trip', swap(bu, 'else if (BuStaysBroken(p, f)) own++;', '')],
   ['former-goes', swap(bu, 'sPlayed.ContainsKey(id) || ', '')], ['travel-goes', swap(bu, '(away != null && id == away.HouseholdId)', 'false')], ['npc-goes', swap(bu, '(npc != null && id == npc.HouseholdId)', 'false')],
   ['moveable-goes', swap(bu, 'u.PlayerMoveable || ', '')], ['urn-moveable-goes', swap(bu, 'f.PlayerMoveable || ', '')], ['urn-home-goes', swap(bu, '|| (f.mOriginalHouseholdId != 0 && BuOwnId(f.mOriginalHouseholdId))', '')],
+  ['died-out-goes', swap(bu, ' || DiagSend(6, 0)', '')], ['unsent-goes', swap(bu, '!DiagLine("played: ask " + id) || DiagSend(6, 0)', 'DiagLine("played: ask " + id) && DiagSend(6, 0)')], ['gaps-goes', swap(bu, '!sPlayedComplete || ', '')],
+  ['no-lot-goes', swap(bu, 'f.LotCurrent == null || f.LotCurrent.Household == Household.ActiveHousehold || HouseholdPlayed(f.LotCurrent.Household)', 'f.LotCurrent != null && (f.LotCurrent.Household == Household.ActiveHousehold || HouseholdPlayed(f.LotCurrent.Household))')], ['home-goes', swap(bu, 'f.LotCurrent.Household == Household.ActiveHousehold || ', '')], ['played-home-goes', swap(bu, ' || HouseholdPlayed(f.LotCurrent.Household)', '')],
   ['no-id-goes', swap(bu, 'id == 0 || ', '')], ['unread-goes', swap(bu, '!sPlayedKnown || ', '')],
   ['after-save-kept', swap(bu, 'if (sBuWbClaimed.ContainsKey(p.Guid)) return false;', 'if (sBuWbClaimed.ContainsKey(p.Guid) || d.AfterLastSave) return false;')],
   ['kept-refused', swap(bu, 'if (left == 0) return false;', 'if (left == 0) return false; else if (left > 0) return true;')], ['kept-no-copy', swap(bu, 'sSgKeepUrn.Add(p.Guid);', ';')], ['ids-not-logged', swap(bu, 'if (sSgKeepUrn.Contains(p.Guid))', 'if (false)')],
