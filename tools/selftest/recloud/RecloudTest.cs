@@ -368,8 +368,11 @@ static class RecloudTest
         Chk(phBase == " sim=0x000000000000001F household=npc pos=1,2,3 (retry)", "placeholder: EA's short-lived one names Sim, household kind, position and retries");
         Chk(phChild.Contains("household=household") && !phChild.Contains("(retry)"), "placeholder: a child placeholder stays a final refusal");
         Chk(RecloudCore.PlaceholderTail(false, false, false, 0UL, 0f, 0f, 0f).Contains("household=unknown"), "placeholder: unknown household said so");
-        Chk(RecloudCore.LotRefusal(true, true) == "a placeholder Sim" && RecloudCore.LotRefusal(true, false) == "a placeholder Sim", "placeholder: refused with the right current lot too");
-        Chk(RecloudCore.LotRefusal(false, true) == null && RecloudCore.LotRefusal(false, false) == "its current lot is another lot", "placeholder: other objects judged by their lot");
+        Type phB = typeof(Exception), phC = typeof(InvalidOperationException);   // stand-ins: base placeholder, ChildPlaceholder
+        Chk(RecloudCore.LotRefusal(phB, phB, true) == "a placeholder Sim", "placeholder: base refused with the right lot");   // mutant: drop the base test
+        Chk(RecloudCore.LotRefusal(phB, phB, false) == "a placeholder Sim", "placeholder: base refused with a wrong lot");   // mutant: sameLot test first
+        Chk(RecloudCore.LotRefusal(phC, phB, true) == null, "placeholder: child with the right lot goes on");   // mutant: == to IsAssignableFrom
+        Chk(RecloudCore.LotRefusal(phC, phB, false) == "its current lot is another lot", "placeholder: child with a wrong lot, final");   // mutant: null for a child
         Chk(RecloudCore.PlaceholderShort(typeof(Exception), typeof(Exception)) && !RecloudCore.PlaceholderShort(typeof(InvalidOperationException), typeof(Exception)), "placeholder: only the exact base type is short-lived");
         Dictionary<ulong, int> phN = new Dictionary<ulong, int>(); string phW = "a placeholder Sim (retry)";
         for (int i = 0; i < RecloudCore.kPhTries; i++) Chk(RecloudCore.PlaceholderCap(phW, phN, 5) == phW, "placeholder: retries under the cap");

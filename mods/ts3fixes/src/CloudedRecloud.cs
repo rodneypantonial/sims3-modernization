@@ -1164,7 +1164,7 @@ namespace Ts3Fixes
                 bool generic = !RcKnownAsm(g.GetType());
                 if (generic && !GnOn()) return at + "class of unknown scope (" + g.GetType().FullName + ")";
                 if (g.HasBeenDestroyed) return at + "already destroyed";
-                string lr = RecloudCore.LotRefusal(g is Sim.Placeholder, g.LotCurrent == lot);
+                string lr = RecloudCore.LotRefusal(g.GetType(), typeof(Sim.Placeholder), g.LotCurrent == lot);
                 if (lr != null) return at + lr + RcObjText(g) + RcPlaceholderText(g);
                 if (g.InUse) return at + "in use" + RcObjText(g);
                 int hops = 0;
