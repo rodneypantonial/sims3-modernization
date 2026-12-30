@@ -508691,48 +508691,8 @@
     "bug": "born rows lose the script-less count of a lot across a game restart (docs/handoff/born-lists-restart-1230.md)",
     "fix": "count kept in the deferred row of a save load",
     "save": "menu",
-    "note": "Deferred path, job 1 of 2 (fix): load the born save, page the lot in, save again (the save stages the save-load deferred rows), quit.",
+    "note": "Deferred path, job 1 of 2 (fix): load the born save (every lot loaded), move the camera 250 m from every lot, save; the save stages the far lot as a save-load deferred row.",
     "expect": "a new save whose defer list holds the lot",
-    "regexCases": {
-      "^recloud: in asked 1 ": {
-        "match": [
-          "recloud: in asked 1 started 1 pending 1 deferred 0",
-          "recloud: in asked 1 started 0 pending 0 deferred 0"
-        ],
-        "noMatch": [
-          "recloud: REFUSED bad lot id",
-          "recloud: in asked 12 started 1 pending 1 deferred 0"
-        ]
-      },
-      "^[Tt]rue$": {
-        "match": [
-          "True",
-          "true"
-        ],
-        "noMatch": [
-          "False"
-        ]
-      },
-      "^[1-9][0-9]*$": {
-        "match": [
-          "27",
-          "1"
-        ],
-        "noMatch": [
-          "0",
-          "-1"
-        ]
-      },
-      "^recloud: recloud out lot=0x08F3005501B73BF0 objects=[1-9][0-9]* ": {
-        "match": [
-          "recloud: recloud out lot=0x08F3005501B73BF0 objects=412 ms=3"
-        ],
-        "noMatch": [
-          "recloud: recloud out lot=0x08F3005501B73BF0 objects=0 ms=3",
-          "recloud: recloud out lot=0x0908001F397A8970 objects=412 ms=3"
-        ]
-      }
-    },
     "steps": [
       {
         "cmd": "game_state",
@@ -508779,96 +508739,23 @@
       {
         "cmd": "set_speed",
         "args": {
-          "speed": "normal"
-        },
-        "waitS": 5,
-        "note": "page-in runs on unpaused frames only"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-in:0x08F3005501B73BF0"
-          ]
-        },
-        "waitS": 2,
-        "mustMatch": "^recloud: in asked 1 ",
-        "note": "page in the marked lot with script-less objects (started 0 = the fill already did)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.RecloudPending"
-        },
-        "note": "page-in done",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.RecloudPending"
-          },
-          "all": [
-            {
-              "path": "",
-              "equals": 0
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 300
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.sCbEnsureList.ContainsKey",
-          "args": [
-            "644859536745118704"
-          ]
-        },
-        "mustMatch": "^[Tt]rue$",
-        "note": "read-back: the count of 0x08F3005501B73BF0 came from its row"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.sCbEnsureList.get_Item",
-          "args": [
-            "644859536745118704"
-          ]
-        },
-        "note": "read-back: the count itself (noscript=27 in the stereo-due run)",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.sCbEnsureList.get_Item",
-            "args": [
-              "644859536745118704"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^[1-9][0-9]*$"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 20,
-          "hollow": "no script-less object counted on lot 0x08F3005501B73BF0"
-        }
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
           "speed": "pause"
         },
         "waitS": 2,
-        "note": "paused save"
+        "note": "no re-cloud and no visitor before the save: a lot re-clouded this session loads whole, a lot with a Sim on it is not listed"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "world": true
+        },
+        "waitS": 5,
+        "note": "a lot near the camera is never listed (ring 250 m); Paradise Pub is at the start camera"
       },
       {
         "cmd": "save_game",
         "args": {
-          "name": "BornListsDefFix1230"
+          "name": "BornListsDefFix1230r2"
         },
         "waitS": 60,
         "note": "new save name; the deferred rows are staged by this save"
@@ -508960,7 +508847,7 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "BornListsDefFix1230.sims3"
+          "file": "BornListsDefFix1230r2.sims3"
         },
         "waitS": 10,
         "until": {
@@ -508979,7 +508866,7 @@
           "maxS": 600,
           "sameMaxS": 600
         },
-        "note": "new game process: load BornListsDefFix1230.sims3"
+        "note": "new game process: load BornListsDefFix1230r2.sims3"
       },
       {
         "cmd": "reflect_call",
@@ -509107,48 +508994,8 @@
     "bug": "born rows lose the script-less count of a lot across a game restart (docs/handoff/born-lists-restart-1230.md)",
     "fix": "none (control)",
     "save": "menu",
-    "note": "Deferred path, job 1 of 2 (ctl): load the born save, page the lot in, save again (the save stages the save-load deferred rows), quit.",
+    "note": "Deferred path, job 1 of 2 (ctl): load the born save (every lot loaded), move the camera 250 m from every lot, save; the save stages the far lot as a save-load deferred row.",
     "expect": "a new save whose defer list holds the lot",
-    "regexCases": {
-      "^recloud: in asked 1 ": {
-        "match": [
-          "recloud: in asked 1 started 1 pending 1 deferred 0",
-          "recloud: in asked 1 started 0 pending 0 deferred 0"
-        ],
-        "noMatch": [
-          "recloud: REFUSED bad lot id",
-          "recloud: in asked 12 started 1 pending 1 deferred 0"
-        ]
-      },
-      "^[Tt]rue$": {
-        "match": [
-          "True",
-          "true"
-        ],
-        "noMatch": [
-          "False"
-        ]
-      },
-      "^[1-9][0-9]*$": {
-        "match": [
-          "27",
-          "1"
-        ],
-        "noMatch": [
-          "0",
-          "-1"
-        ]
-      },
-      "^recloud: recloud out lot=0x08F3005501B73BF0 objects=[1-9][0-9]* ": {
-        "match": [
-          "recloud: recloud out lot=0x08F3005501B73BF0 objects=412 ms=3"
-        ],
-        "noMatch": [
-          "recloud: recloud out lot=0x08F3005501B73BF0 objects=0 ms=3",
-          "recloud: recloud out lot=0x0908001F397A8970 objects=412 ms=3"
-        ]
-      }
-    },
     "steps": [
       {
         "cmd": "game_state",
@@ -509195,57 +509042,23 @@
       {
         "cmd": "set_speed",
         "args": {
-          "speed": "normal"
-        },
-        "waitS": 5,
-        "note": "page-in runs on unpaused frames only"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-in:0x08F3005501B73BF0"
-          ]
-        },
-        "waitS": 2,
-        "mustMatch": "^recloud: in asked 1 ",
-        "note": "page in the marked lot with script-less objects (started 0 = the fill already did)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.RecloudPending"
-        },
-        "note": "page-in done",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.RecloudPending"
-          },
-          "all": [
-            {
-              "path": "",
-              "equals": 0
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 300
-        }
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
           "speed": "pause"
         },
         "waitS": 2,
-        "note": "paused save"
+        "note": "no re-cloud and no visitor before the save: a lot re-clouded this session loads whole, a lot with a Sim on it is not listed"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "world": true
+        },
+        "waitS": 5,
+        "note": "a lot near the camera is never listed (ring 250 m); Paradise Pub is at the start camera"
       },
       {
         "cmd": "save_game",
         "args": {
-          "name": "BornListsDefCtl1230"
+          "name": "BornListsDefCtl1230r2"
         },
         "waitS": 60,
         "note": "new save name; the deferred rows are staged by this save"
@@ -509337,7 +509150,7 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "BornListsDefCtl1230.sims3"
+          "file": "BornListsDefCtl1230r2.sims3"
         },
         "waitS": 10,
         "until": {
@@ -509356,7 +509169,7 @@
           "maxS": 600,
           "sameMaxS": 600
         },
-        "note": "new game process: load BornListsDefCtl1230.sims3"
+        "note": "new game process: load BornListsDefCtl1230r2.sims3"
       },
       {
         "cmd": "reflect_call",
