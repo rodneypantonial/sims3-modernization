@@ -281,6 +281,8 @@ function doWorktrees(x: Ctx, branch?: string, dropped = false): number {
       if (!x.apply) { x.log(`would remove ${w.path} [${w.branch || 'detached'}] ${gb(sz)}`); freed += sz; continue; }
       salvage(w.path, x.main, x.log);
       const ar = archiveProbe(w.path, basename(w.path), x); if (ar) { x.log(`keep ${w.path}: ${ar}`); bad++; continue; }
+      // read again, uncached: salvage, the archive and PR lookups take minutes and --force follows
+      try { if (dirtyReal(w.path)) throw new Error('uncommitted changes since the first check'); } catch (e) { x.log(`keep ${w.path}: ${(e as Error).message.split('\n')[0]}`); bad++; continue; }
       const r = removeWorktree(repo, w, true);
       if (r === 'ok') { freed += sz; x.log(`removed ${w.path} ${gb(sz)}`); } else { x.log(`REFUSED ${w.path} (${r})`); bad++; if (r === 'stop') return 1; }
     }
@@ -740,6 +742,7 @@ function selfCheck(): number {
       const f = join(r, 'a dir', 'x y.cs'); writeFileSync(f, 'one\n'); writeFileSync(join(r, 'z.cs'), 'zed\n'); g(r, 'add', '.'); g(r, 'commit', '-qm', 'i');
       const is = (want: string, msg: string) => { assert.equal(dirtyReal(r), want, msg); g(r, 'reset', '-q', '--hard'); };
       is('', 'clean repo');
+      assert.match('warning: could not open directory', STATUS_ERR); assert.doesNotMatch('warning: in the working copy of x, LF will be replaced', STATUS_ERR);
       writeFileSync(f, 'two\n'); is(' M a dir/x y.cs', 'lone unstaged edit, path with spaces');
       writeFileSync(f, 'two\n'); g(r, 'add', '.'); is('M  a dir/x y.cs', 'staged edit');
       g(r, 'mv', 'z.cs', 'w w.cs'); is('R  w w.cs', 'rename');
