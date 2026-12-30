@@ -54,3 +54,9 @@ Job shape: recloud a lot with an NPC urn; `urnsref`; urnbreak; save under a new 
 - Checks: seven dry runs exit 0, test-audit 0 V, page-files self-test ok. Not run: save-matrix.ts self-check, gate-check.
 - Gate-ready NO: PLAN.md, fix-ledger and docs/index rows not added.
 - Background runs alive: none.
+
+## Fourth session (2026-12-30): gate needs
+- Exit 0: `save-matrix --self-check`, `queue --self-check` (prints "self-check ok" at the end; slow), `test-audit --at gate` (0 V), dry runs of the seven release queues.
+- The 76 self-checks `selftest-all --list --changed` names, run one by one: all pass except `cleanup.ts --self-check` ("game running: apply refused", a game job was up; not in this diff). `selftest-all --self-check` passed on rerun without a time limit.
+- PLAN.md, fix ledger, docs/index, docs/1020 (static review, pre-mortem) and the ini builds.json row added. Not run: gate-check.
+- Read of the diff: no job passes without its scenario, no non-shipped product setting, no personal paths. Before a run, make sure no `SvOwnQ-1228` save exists (none on 12-30).
