@@ -43,3 +43,22 @@ Branch `test/clouding-off-l2-1231` from 0f5a441107. Worktree has NO `game-copy` 
 - Open: a mechanism name past column 470 would sit on the `+ ` line and be missed; the `threw=` forbid has the same split.
 - ts3fixes compiled with these edits, refs-resolve 0; genericcatchup PASS; queue --dry-run and test-audit --at write/start pass (OLD L1 pins).
 - Generator `build/test-clouding-off-l2-1231/gen.cjs` rebuilds from `head-parent.json` (repros.json of 5ec5bbcb52) copied over repros.json.
+
+## Set built, NOT pinned (2026-12-31, context limit)
+- Done: CbDiag continuation forbids (e5764c9511). `threw=` on a `+ ` line matched in both arms; OFF arm also matches a
+  replayed name on a `+ ` line. Not matched: a cut inside a name, or right after `threw=`.
+- Built from e5764c9511 (EA 1.69; native build.cmd selftest ok via `msvc-dl\ea-build.bat`), sha256 12:
+  - `native/ts3native/out-ea169/ts3native-ea169.asi` b6cdd874c13a
+  - `native/ts3native/out-ea169/ts3native-ea169-rc.ini` 97fee2168f79: byte-equal to clfinal1231d ini after CR strip
+    (SaveLoad=1, CarrySave=1); same hash as the L1 ini. Use this one, not `ts3native-ea169.ini`.
+  - `build/test-clouding-off-l2-1231/set/ts3fixes.package` 56cf55f34415, `ts3agent.package` 5861cf75edf7 (= L1 agent)
+- `queue.ts --dry-run` needs the queue FILE PATH; it ran on the old pins and printed a plan (tail only read).
+
+## Left, in order
+1. Copy the four files to the main checkout `game-copy/` as `ts3native.asi|ts3native.ini|ts3fixes.package|ts3agent.package` + `.clouding-off-l2-1231-ea169`.
+2. `node tools/builds.ts add <file> --name <name> --commit e5764c9511 --lineage clouding-off-l2` (`--kind ini` / `--kind ts3agent` for those two).
+3. Queue: repin `agentPackage`, `asi`, `iniBase`, `fixesPackage`, drop both `pinReason`; add logRequire for the `SaveLoad=1`
+   read-back line (copy the regex + regexCases from a queue in clouding-final-1231) to both jobs. The native version line stays clfinal1231b.
+4. fix-ledger row, PLAN.md entry.
+5. Checks: `genericcatchup`, preflight on the new pins, queue `--dry-run`, `test-audit.ts --at write` and `--at start`,
+   repro-order-check, fixes-require `--self-check`.
