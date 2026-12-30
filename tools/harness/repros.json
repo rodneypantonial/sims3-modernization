@@ -214046,7 +214046,7 @@
             "status"
           ]
         },
-        "note": "born lots right after the arrival (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "note": "born lots right after the arrival (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows) Any re-clouded lot satisfies this step, not only a tomb.",
         "mustMatch": "cloudedborn: status left [1-9]",
         "hollow": "no born lot out before the fill"
       },
@@ -214057,6 +214057,17 @@
         },
         "waitS": 45,
         "note": "first fill pass: kind=advkey lots are due at once, the replay seeds the keys a few passes later"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "mustMatch": "^recloud-auto: off$",
+        "note": "no automatic re-cloud during the wait: re-clouded lots stay in the born list, so CloudedBornLeft would not reach 0"
       },
       {
         "soft": true,
@@ -214301,7 +214312,17 @@
         "waitS": 5
       },
       {
-        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "mustMatch": "^recloud-auto: off$",
+        "note": "no automatic re-cloud during the wait: re-clouded lots stay in the born list, so CloudedBornLeft would not reach 0"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornLeft"
@@ -214401,14 +214422,6 @@
         ],
         "noMatch": [
           "recloud: running recloud"
-        ]
-      },
-      "cloudedborn: status left [0-9]+ marks ": {
-        "match": [
-          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
-        ],
-        "noMatch": [
-          "cloudedborn: hold left 3"
         ]
       },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
@@ -215014,6 +215027,15 @@
         "note": "wait for EA's own portal intro (no harness placement)"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "re-armed: the 900 s cap of the first one can run out before this point"
+      },
+      {
         "cmd": "travel_future",
         "args": {
           "prepare": true
@@ -215239,6 +215261,15 @@
         },
         "mustMatch": "cloudedtimestatue: unresolve type=2 holder=1",
         "note": "game 2, home world before the trip: the Parent of Robotics record holder is one EA cannot find, so that statue stays inactive (unbuilt) at the pass; the other four are active"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "re-armed: the 900 s cap of the first one can run out before this point"
       },
       {
         "cmd": "travel_future",
@@ -522108,6 +522139,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "re-armed: the 900 s cap of the first one can run out before this point"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -522289,6 +522329,17 @@
           "speed": "normal"
         },
         "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "mustMatch": "^recloud-auto: off$",
+        "note": "no automatic re-cloud during the wait: re-clouded lots stay in the born list, so CloudedBornLeft would not reach 0"
       },
       {
         "cmd": "reflect_call",
@@ -525717,6 +525768,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "re-armed: the 900 s cap of the first one can run out before this point"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -525781,6 +525841,17 @@
         },
         "waitS": 10,
         "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "mustMatch": "^recloud-auto: off$",
+        "note": "no automatic re-cloud during the wait: re-clouded lots stay in the born list, so CloudedBornLeft would not reach 0"
       },
       {
         "cmd": "reflect_call",
@@ -526392,6 +526463,16 @@
         ],
         "noMatch": [
           "cloudedborn: roundtrip listed 4 equal 3 differs 1 pending 0"
+        ]
+      },
+      "cloudedborn: native-defer kind=pagein lot={{homeLot}} depth=[1-9][0-9]* src=ourdestroy[\\s\\S]*?(cloudedborn: pagein lot={{homeLot}} why=dgprobe[^\\r\\n]*census=equal|recloud in lot={{homeLot}} census=equal )[^\\r\\n]*": {
+        "match": [
+          "ts3fixes: cloudedborn: native-defer kind=pagein lot={{homeLot}} depth=1 src=ourdestroy\nts3fixes: cloudedborn: pagein lot={{homeLot}} why=dgprobe native-event rc=0 census=equal",
+          "ts3fixes: cloudedborn: native-defer kind=pagein lot={{homeLot}} depth=1 src=ourdestroy\nts3fixes: recloud in lot={{homeLot}} census=equal objects=10/10 same=1"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud in lot={{homeLot}} census=equal objects=10/10 same=1",
+          "ts3fixes: cloudedborn: native-defer kind=pagein lot={{homeLot}} depth=1 src=ourdestroy\nts3fixes: recloud in lot={{homeLot}} census=differs objects=9/10 same=0"
         ]
       }
     }
