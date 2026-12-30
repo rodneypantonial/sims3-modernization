@@ -440402,7 +440402,15 @@
         "cmd": "main_menu",
         "note": "quit so the next new game starts born"
       },
-      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again: the first window can have run out by here"
+      },
       {
         "cmd": "load_world",
         "timeoutS": 900,
@@ -440561,7 +440569,27 @@
         },
         "note": "the trip is queued on a Sim: a paused clock never runs it"
       },
-      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again: the first window can have run out by here"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left ([2-9][0-9]|[1-9][0-9]{2,})\\b",
+        "hollow": "fewer than 20 lots are out at departure",
+        "note": "half-loaded lots need many lots out"
+      },
       {
         "cmd": "travel_vacation",
         "args": {
@@ -440634,7 +440662,15 @@
         },
         "waitS": 30
       },
-      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again: the first window can have run out by here"
+      },
       {
         "cmd": "travel_home",
         "waitS": 5,
@@ -440735,6 +440771,17 @@
           "untilS": 60
         },
         "note": "same script-alive object count as before clouding; short or doubled = FAIL"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed ([2-9][0-9]|[1-9][0-9]{2,}) equal [1-9]\\d* differs \\d+ pending 0 (?!.*(?:pagein differs|page-in created))(?!.*objects (\\d+)\\/(?!\\2\\b))",
+        "note": "every listed born lot (all that were out, at least 20) has equal object counts again (census may differ)"
       },
       {
         "cmd": "value_mark",

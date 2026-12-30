@@ -263,6 +263,30 @@
    "noMatch": [
     "hhcleanup: at cleanup saveId=yes played=known n=1"
    ]
+  },
+  "clouded: hold end lot=0x": {
+   "match": [
+    "clouded: hold end lot=0x0908001FDB5CDC40 age=12 lastbound=-1 unbound=0 ceiling=60 keys="
+   ],
+   "noMatch": [
+    "clouded: unbound-hold steps=60 (ini)"
+   ]
+  },
+  "save-guard: replay before ready": {
+   "match": [
+    "save-guard: replay before ready lot=0x0908001FDB5CDC40 unbound=3 steps=60 state=unbound"
+   ],
+   "noMatch": [
+    "save-guard: replay check lot=0x0908001FDB5CDC40 threw NullReferenceException"
+   ]
+  },
+  "cloudedborn: judge-late": {
+   "match": [
+    "cloudedborn: judge-late lot=0x0908001FDB5CDC40 passes=600"
+   ],
+   "noMatch": [
+    "cloudedborn: judge-ok lot=0x0908001FDB5CDC40"
+   ]
   }
  },
  "iniDiffOk": {
@@ -273,7 +297,7 @@
   {
    "id": "trip-wait-stuck",
    "callSites": false,
-   "note": "Stuck lot: trip goes, lot whole after the return.",
+   "note": "Stuck lot: trip goes, lot whole after the return. Needs a fixes package with the hold-end line (feature pagein-hold-ledger). One hold-end line per born check; each lot pages in once here, so 20 lines = 20 lots.",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
    "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
@@ -295,12 +319,15 @@
    "logRequire": {
     "^save-guard: TEST MODE guard off page-ins refused$": 1,
     "page-in refused by the harness lot=0x0908001FDB5CDC40 ": 1,
-    "^travel-hold: STUCK travel tries=": 1
+    "^travel-hold: STUCK travel tries=": 1,
+    "clouded: hold end lot=0x": 20
    },
    "logForbid": {
     "born pages-missing": 0,
     "cloudedborn: pagein lot=0x0908001FDB5CDC40 .*census=(differs|none|refill)": 0,
-    "cloudedborn: pagein lot=0x0908001FDB5CDC40 .*twins=[1-9]": 0
+    "cloudedborn: pagein lot=0x0908001FDB5CDC40 .*twins=[1-9]": 0,
+    "save-guard: replay before ready": 0,
+    "cloudedborn: judge-late": 0
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
