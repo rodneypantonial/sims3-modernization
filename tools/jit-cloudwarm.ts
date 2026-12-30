@@ -43,6 +43,27 @@ export function shipOf(ini: string): Ship {
 export type Body = { ins: number; splits: number; longest: number; clauses: boolean; cls: string; binder: boolean; cctor: boolean; bcl?: boolean; owned?: boolean; retVt?: boolean };
 export const BCL = new Set(['mscorlib', 'System', 'System.Xml']);
 export const KNOWN_VT = /^(Sims3\.SimIFace\.(Vector[234]|Quaternion|ObjectGuid|ResourceKey|Matrix44|BoundingBox)|.*Enumerator(<.*>)?|System\.Collections\.Generic\.KeyValuePair.*)$/;
+// mutant: ["BCL body warmed", "if (b.bcl) return", "if (false) return"]
+// mutant: ["another switch's row warmed", "if (b.owned) return", "if (false) return"]
+// mutant: ["EA native body warmed", "if (b.binder) return", "if (false) return"]
+// mutant: [".cctor warmed", "if (b.cctor) return", "if (false) return"]
+// mutant: ["clauses warmed with Wide=0", "b.clauses && !ship.wide", "false"]
+// mutant: ["yielding body warmed", "if (b.cls === 'Y')", "if (false)"]
+// mutant: ["delegate Invoke body warmed", "if (b.cls === 'D')", "if (false)"]
+// mutant: ["over-size body warmed", "b.ins > 3000", "b.ins > 3001"]
+// mutant: ["ret.vt body warmed with LazyRetVt=0", "b.retVt && !ship.lrv", "false"]
+// mutant: ["call-bound body warmed", "if (b.longest < 8", "if (false"]
+// mutant: ["op count ignored for call-bound", " && b.ins < 4 * (b.splits + 1))", ")"]
+// mutant: ["settings read outside [MonoJit]", ".exec(ini)?.[1] ?? ''", ".exec(ini)?.input ?? ''"]
+// mutant: ["LazyRetVt without Direct", " && v('Direct')", ""]
+// mutant: ["LazyRetVt without NewVt", " && v('NewVt')", ""]
+// mutant: ["LazyRetVt without VtOps", " && v('VtOps')", ""]
+// mutant: ["nested type keyed by its outer type", "t.split('+').pop()!", "t.split('+')[0]"]
+// mutant: ["generic method keeps its arity", ".replace(/`\\d+$/, '')", ""]
+// mutant: ["unknown row kept without its reason", "!found.length ? 'no signature in the csv'", "false ? ''"]
+// mutant: ["bad signature refreshed", "bad.length ? bad.map", "false ? bad.map"]
+// mutant: ["overload count mismatch refreshed", "next.length !== g.length ?", "false ?"]
+// mutant: ["kept rows deleted", "rows.push(...g); kept.push", "kept.push"]
 export function warmVerdict(b: Body, ship: Ship = { wide: true, lrv: true, tables: [] }): string {
   if (b.bcl) return 'never: BCL body (the general list decides, docs/537)';
   if (b.owned) return 'never: owned by another [MonoJit] switch';
@@ -272,6 +293,8 @@ function selfCheck() {
   ok(s1.wide && s1.lrv && s1.tables.join() === 'kJitRow,kJitYbRow,kJitLrvRow', 'shipOf: the [MonoJit] section only');
   const s0 = shipOf('[MonoJit]\r\nWide=0\r\nLazyRetVt=1\r\nDirect=0\r\n');
   ok(!s0.wide && !s0.lrv && s0.tables.join() === 'kJitRow', 'shipOf: LazyRetVt needs Direct, NewVt, VtOps; CRLF; last section');
+  ok(!shipOf('[A]\nWide=1\n[MonoJit]\nDirect=1\n').wide, 'shipOf: Wide of another section');
+  for (const k of ['Direct', 'NewVt', 'VtOps']) ok(!shipOf('[MonoJit]\n' + ['LazyRetVt', 'Direct', 'NewVt', 'VtOps'].filter(x => x !== k).map(x => x + '=1\n').join('')).lrv, 'shipOf: LazyRetVt needs ' + k);
   ok(KNOWN_VT.test('Sims3.SimIFace.Vector3') && KNOWN_VT.test('System.Collections.Generic.List`1+Enumerator<T>') && !KNOWN_VT.test('Sims3.SimIFace.Vector3[]') && !KNOWN_VT.test('System.String'), 'KNOWN_VT');
   ok(keyOf('Ts3Fixes.Fixes::CloudedFoo(int)') === 'Fixes.CloudedFoo', 'key of a Fixes method');
   ok(keyOf('Ts3Fixes.Fixes+SpiWant::.ctor()') === 'SpiWant..ctor', 'key of a nested type: its own name');
@@ -288,6 +311,9 @@ function selfCheck() {
   const old = [{ key: 'A.a', size: 2, sha: 'o1' }, { key: 'A.b', size: 4, sha: 'o2' }, { key: 'A.c', size: 6, sha: 'o3' }];
   const rf = refreshRows(old, k => k === 'A.c' ? [] : k === 'A.b' ? ['b(int)', 'b(long)'] : ['a()'], id => id === 'a()' ? { key: 'A.a', size: 3, sha: 'n1' } : { key: 'A.b', size: 4, sha: id });
   ok(rf.rows.map(r => r.sha).join() === 'n1,o2,o3' && rf.fresh === 1 && rf.kept.length === 2, 'refresh: new hash; an ambiguous overload and an unknown row stay; no row added');
+  ok(/A\.c 6 x1: no signature in the csv/.test(rf.kept.join('|')), 'refresh: the unknown row says why');
+  const rb = refreshRows([old[0]], () => ['a()'], () => 'method gone');
+  ok(rb.rows.map(r => r.sha).join() === 'o1' && rb.kept[0].endsWith('a(): method gone') && !rb.done.size, 'refresh: a bad signature keeps the old row');
   console.log(fails ? `${fails} FAIL` : 'jit-cloudwarm self-check: all passed');
   process.exitCode = fails ? 1 : 0;
 }
