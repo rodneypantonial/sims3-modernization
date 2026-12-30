@@ -31,3 +31,13 @@ Branch `merge/clouding-final-1231`, from 0f736d15a0. Not pushed, not gated, no s
 - 108 affected selftests run one at a time (`--quick` where accepted); 4 FAIL, all fixed and rerun green: stale anchors in cloudedcensusflags and rhquery, `cloudedini` takes no `--quick`, waitinglocals needed an allow line for the `SepList` local in `SeparateSaveHook::SaveHook` (same proof as its `SaveRun` line).
 - Logs: `%TEMP%\clouding-final-1231-st\` (summary.txt).
 - Not done by this session after that: full TIMING stamp (`TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full`), mutants, fold gate, build set, register, queue repins and dry-runs, chain script, master fast-forward. Check this file's earlier sections for what was already done.
+
+# Second fold, part three, second half (ready lanes)
+
+- Merged: 28af4119aa, 7e0ac964fe, 41ed46bb72, 77dbcd39bc, 890fafe436 (with its own 01b1507d29 only), 0619f600e1, e46ba25294. Then fef0480865: epvenue second new game step 37 marked `"soft": "ok"` (record only).
+- Conflicts: repros.json on 7e0ac964fe spliced by id (+2 rows); release-1-matrix-ea.json on 41ed46bb72 (lane's alarmcarry row, our damaged row, union of regexCases); repro.ts twice (far-repro branch, stepFailText, camera_away hollow all kept). No row lost: 2316 to 2319 repros rows, matrix jobs 2 to 4.
+- Build: ts3fixes and ts3agent build (portalplan-test skipped: monopatcher not unpacked). Selftests of touched files: logs in `%TEMP%\clouding-final-1231-build\`.
+- Open test-audit (--at write): release-3-lotrepair-ea `shortcut-only` x3 (save retry logRequire needs DsTrace); lot-repair-page-1228-ea169 and -steam167 `dialog-window` (clouded-lot-repair-trip-sv arms 1800 s). `save-name` and release 2-5 `dialog-window` are gone.
+- `registry.ts check`: 34 overlap problems; this fold touched no registry file.
+- Not merged: proof-lines-1231, proof-stone-1231, proof j2, j3, j4, j6, proof-errortrap, third fold lanes.
+- Not done: full TIMING stamp, mutants, fold gate, build set, register, repins, chain, master.
