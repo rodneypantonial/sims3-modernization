@@ -318,7 +318,8 @@ export function preflight(queueFile: string, o: Opts = {}): Row[] {
         const t = tuningOf.get(pp), p = t ? timingDiagProblem(measuresMs(queueFile, j), t) : null; if (p) add('FAIL', `pin: fixesPackage ${fp}: ${p}`); } }
     // a5. one pair number on both sides
     { const [ap, fp] = [j.asi, j.fixesPackage].map(p => typeof p === 'string' && p && p !== 'tested' && p !== 'none' && existsSync(pathIn(root, p)) ? pathIn(root, p) : null);
-      if (ap && fp) { const db = o.db ?? loadDb(), p = pairProblem(pairSide(ap, 'native', db), pairSide(fp, 'managed', db)); if (p) add('FAIL', `pin: asi ${j.asi} and fixesPackage ${j.fixesPackage} do not match: ${p}`); } }
+      if (ap && fp) { const db = o.db ?? loadDb(), p = pairProblem(pairSide(ap, 'native', db), pairSide(fp, 'managed', db)); // pairMismatch: the job's reason for testing what a mixed pair does in game
+        if (p) add(j.pairMismatch ? 'WARN' : 'FAIL', `pin: asi ${j.asi} and fixesPackage ${j.fixesPackage} do not match: ${p}${j.pairMismatch ? ' (pairMismatch: intended)' : ''}`); } }
     // b. pins
     let atlasSrcs: Src[] = [], manifest: Manifest | null = null, asiStrings: string[] = [], pkgStrings: string[] = [];
     if (j.extraAsi?.asi) {
@@ -462,7 +463,9 @@ function selfCheck() {
       writeFileSync(join(d, 'p1.asi'), Buffer.from('x\0this file is ts3n-pair=1: y\0', 'latin1')); writeFileSync(join(d, 'p2.asi'), Buffer.from('x\0this file is ts3n-pair=2: y\0', 'latin1'));
       assert.deepEqual([pairSide(join(d, 'p1.asi'), 'native', []).pair, pairSide(join(d, 'p2.asi'), 'native', []).pair], ['1', '2'], 'the mark is read');
       writeFileSync(join(d, 'fx.package'), 'no mark');
-      assert.ok(run([{ id: 'j', asi: 'p2.asi', fixesPackage: 'fx.package' }]).some(r => r.level === 'FAIL' && /do not match: ts3fixes is pair older/.test(r.what)), 'the job refuses'); }
+      assert.ok(run([{ id: 'j', asi: 'p2.asi', fixesPackage: 'fx.package' }]).some(r => r.level === 'FAIL' && /do not match: ts3fixes is pair older/.test(r.what)), 'the job refuses');
+      const meant = run([{ id: 'j', asi: 'p2.asi', fixesPackage: 'fx.package', pairMismatch: 'mixed pair test' }]).find(r => /do not match/.test(r.what));
+      assert.equal(meant?.level, 'WARN', 'an intended mismatch passes'); }
     const lv = (rows: Row[], what: RegExp) => rows.find(r => what.test(r.what))?.level;
     const r1 = run([job({ logRequire: {
       '^atlas 0\\.3\\.21 p1=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$': 1,   // stale: commit field appended
