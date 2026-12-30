@@ -27,3 +27,9 @@ Next (generator: probe-out/proof-j2-1231-build.cjs; it reads the old 8-job queue
 ## Not provable now (point 3)
 - kFarSimBuffs: smallest line `farsimbuffs: applied=N` from FarBuff.cs when a buff is applied to a parked Sim; trigger: any far take, then one sim-hour.
 - kFarSimSearch: smallest line `farsimsearch: <sim> made live` at the go-live in the search path; trigger: a test op that runs the Sim search for one parked Sim.
+
+## Next step: FarSimBuffs and FarSimSearch block (not added)
+Branch feature/proof-lines-buffs-1231 (01b1507d29) gives both switches log lines (do not merge it here). Add both as one block after the reload, steps copied by script from repros `far-buffs-bp` (`buff-arm`, `buff-held`, `buff-wake-arm`, about 20 sim minutes away) and `farsim-search` (`Ts3Fixes.Fixes.FarSimSearchCheck` with `find`). logReport with regexCases:
+- `^ts3fixes: farsimbuffs: applied=[1-9][0-9]*$` (kFarSimBuffs)
+- `^ts3fixes: farsimsearch: 0x[0-9A-F]{16} made live$` (kFarSimSearch)
+The lines exist only from the fold with 01b1507d29 on: a preflight against an older build may say the format is unknown. This replaces "Not provable now" below.
