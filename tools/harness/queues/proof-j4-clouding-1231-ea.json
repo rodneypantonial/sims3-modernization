@@ -6,14 +6,6 @@
   "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
   "rewind": "off",
   "regexCases": {
-    "cloudedborn: status left [1-9]": {
-      "match": [
-        "cloudedborn: status left 3 marks 9"
-      ],
-      "noMatch": [
-        "cloudedborn: status left 0 marks 9"
-      ]
-    },
     "cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 ": {
       "match": [
         "cloudedborn: roundtrip listed 4 equal 4 differs 0 pending 0"
@@ -285,6 +277,14 @@
       "noMatch": [
         "cloudedborn: rules lot=0x08F30052D7B71A60 beaches=0"
       ]
+    },
+    "cloudedborn: horsejump linked lot=0x.* links=[1-9]": {
+      "match": [
+        "cloudedborn: horsejump linked lot=0x08F3 links=2"
+      ],
+      "noMatch": [
+        "cloudedborn: horsejump linked lot=0x08F3 links=0"
+      ]
     }
   },
   "jobs": [
@@ -523,7 +523,6 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBeaches(, |$)": 1,
         "cloudedborn: special state lot=0x[0-9A-F]{16} kind=dive when=pagein": 1,
         "cloudedborn: special state lot=0x[0-9A-F]{16} kind=beach when=pagein": 1,
-        "cloudedborn: status left [1-9]": 1,
         "cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 ": 1,
         "cloudedborn: rules lot=0x.* divesites=[1-9]": 1,
         "cloudedborn: rules lot=0x.* beaches=[1-9]": 1,
@@ -683,7 +682,6 @@
         "^ts3fixes: settings on: (.*, )?kCloudedTombKeys(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedTombTreasure(, |$)": 1,
         "cloudedborn: tomb treasure replay lot=0x": 1,
-        "cloudedborn: status left [1-9]": 1,
         "cloudedborn: rules lot=0x.* tombs=[1-9]": 1,
         "cloudedborn: rules lot=0x.* treasure=[1-9]": 1,
         "cloudedborn: adventure keys marked lot=0x.* keys=[1-9]": 1
@@ -815,8 +813,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedTimeStatue(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedWorldTypes(, |$)": 1,
         "cloudedtimestatue: born statue lots=[1-9]": 1,
-        "cloudedtimestatue: pass served=[1-9]": 1,
-        "cloudedborn: status left [1-9]": 1
+        "cloudedtimestatue: pass served=[1-9]": 1
       },
       "logForbid": {
         "cloudedborn: .* threw": 0,
@@ -919,9 +916,9 @@
       },
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedHorseJump(, |$)": 1,
-        "cloudedborn: status left [1-9]": 1,
         "cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 ": 1,
-        "cloudedborn: findclass HorseJump .* n=[1-9]": 2
+        "cloudedborn: findclass HorseJump .* n=[1-9]": 2,
+        "cloudedborn: horsejump linked lot=0x.* links=[1-9]": 1
       },
       "logForbid": {
         "cloudedborn: .* threw": 0,

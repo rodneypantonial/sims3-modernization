@@ -214000,8 +214000,8 @@
           ]
         },
         "note": "born lots right after the arrival (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
-        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
-        "soft": true
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "hollow": "no born lot out before the fill"
       },
       {
         "cmd": "set_speed",
@@ -214409,6 +214409,14 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "cloudedborn: status left [1-9]": {
+        "match": [
+          "cloudedborn: status left 4 marks 9"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 9"
         ]
       }
     }
@@ -215259,7 +215267,6 @@
         "note": "arrived, live mode"
       },
       {
-        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -215267,7 +215274,9 @@
             "hold"
           ]
         },
-        "note": "stop the fill so the statue lot stays clouded for the reads below (it may already be in: the pass line is the hard proof)"
+        "note": "stop the fill so the statue lot stays clouded for the reads below (it may already be in: the pass line is the hard proof)",
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "hollow": "no born lot out in the future world"
       },
       {
         "soft": true,
@@ -215420,6 +215429,14 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "cloudedborn: hold left [1-9]": {
+        "match": [
+          "cloudedborn: hold left 3"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 0"
         ]
       }
     }
@@ -521939,6 +521956,13 @@
         "note": "the autopilot accepts new-game dialogs"
       },
       {
+        "cmd": "value_mark",
+        "args": {
+          "name": "links",
+          "log": "cloudedborn: horsejump linked lot=0x[0-9A-F]+ links=(\\d+)"
+        }
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -522112,10 +522136,49 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "unhold"
+          ]
+        },
+        "mustMatch": "cloudedborn: unhold left [0-9]+ was held",
+        "note": "end the hold: roundtrip skips pending lots"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 1200
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "roundtrip"
           ]
         },
-        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0 ",
         "note": "page every born lot in and compare"
       },
       {
@@ -522128,6 +522191,15 @@
         },
         "mustMatch": "cloudedborn: findclass HorseJump .* n={{jumps}}$",
         "note": "after page-in"
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "links",
+          "log": "cloudedborn: horsejump linked lot=0x[0-9A-F]+ links=(\\d+)",
+          "atLeast": 1
+        },
+        "hollow": "no connected horse jumps: kCloudedHorseJump linked nothing"
       }
     ],
     "regexCases": {
@@ -522145,6 +522217,30 @@
         ],
         "noMatch": [
           "cloudedborn: findclass HorseJump x n=0"
+        ]
+      },
+      "cloudedborn: unhold left [0-9]+ was held": {
+        "match": [
+          "cloudedborn: unhold left 3 was held"
+        ],
+        "noMatch": [
+          "cloudedborn: unhold left 3 was free"
+        ]
+      },
+      "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0 ": {
+        "match": [
+          "cloudedborn: roundtrip listed 4 equal 4 differs 0 pending 0 ruled 0"
+        ],
+        "noMatch": [
+          "cloudedborn: roundtrip listed 4 equal 4 differs 0 pending 2 ruled 0"
+        ]
+      },
+      "cloudedborn: horsejump linked lot=0x[0-9A-F]+ links=(\\d+)": {
+        "match": [
+          "cloudedborn: horsejump linked lot=0x08F3 links=2"
+        ],
+        "noMatch": [
+          "cloudedborn: horsejump linked lot=0x08F3"
         ]
       }
     }
@@ -526243,46 +526339,14 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
-        },
-        "note": "every born lot paged in (bare int answer: path \"\")",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
-          },
-          "all": [
-            {
-              "path": "",
-              "equals": 0
-            }
-          ],
-          "everyS": 20,
-          "maxS": 1200,
-          "sameMaxS": 1200
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "pairing"
+            "hold"
           ]
         },
-        "mustMatch": "cloudedhouseboats: pairing hulls=[1-9][0-9]* ok=[0-9]+ bad=0 alarm armed=[1-9]",
-        "note": "docs/370 §174: born game filled: every live hull paired (port gangway on its lot, back-ref, lot parented), NPC move alarms armed"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
-          "args": [
-            "ports"
-          ]
-        },
-        "mustMatch": "cloudedhouseboats: ports npc households=[0-9]+ listed=[0-9]+ clouded=0$",
-        "note": "no clouded port is listed (born units filled; baseline)"
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "hollow": "no born lot out to sail from",
+        "note": "sail needs a born deck: hold the fill"
       },
       {
         "cmd": "reflect_call",
@@ -526360,7 +526424,8 @@
           ]
         },
         "mustMatch": "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=[1-9]",
-        "note": "second trip, saved under way"
+        "note": "second trip, saved under way",
+        "hollow": "no second docked NPC unit with a born deck"
       },
       {
         "cmd": "save_game",
@@ -526380,6 +526445,60 @@
         },
         "mustMatch": "^hbsail: status trips=[1-9][0-9]* .* savesnap=[1-9]",
         "note": "save snap counted"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "mustMatch": "cloudedborn: unhold left [0-9]+ was held"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 1200
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+          "args": [
+            "pairing"
+          ]
+        },
+        "mustMatch": "cloudedhouseboats: pairing hulls=[1-9][0-9]* ok=[0-9]+ bad=0 alarm armed=[1-9]",
+        "note": "docs/370 §174: born game filled: every live hull paired (port gangway on its lot, back-ref, lot parented), NPC move alarms armed"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+          "args": [
+            "ports"
+          ]
+        },
+        "mustMatch": "cloudedhouseboats: ports npc households=[0-9]+ listed=[0-9]+ clouded=0$",
+        "note": "no clouded port is listed (born units filled; baseline)"
       },
       {
         "cmd": "main_menu",
@@ -526519,8 +526638,8 @@
           ]
         },
         "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
-        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
-        "soft": true
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "hollow": "no born lot out before the fill"
       },
       {
         "cmd": "set_speed",
@@ -526871,6 +526990,30 @@
         ],
         "noMatch": [
           "hbsail: status trips=2 refused=0 arrived=1 failed=0 savesnap=0 rolls=2"
+        ]
+      },
+      "cloudedborn: status left [1-9]": {
+        "match": [
+          "cloudedborn: status left 4 marks 9"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 9"
+        ]
+      },
+      "cloudedborn: hold left [1-9]": {
+        "match": [
+          "cloudedborn: hold left 3"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 0"
+        ]
+      },
+      "cloudedborn: unhold left [0-9]+ was held": {
+        "match": [
+          "cloudedborn: unhold left 3 was held"
+        ],
+        "noMatch": [
+          "cloudedborn: unhold left 3 was free"
         ]
       }
     }
