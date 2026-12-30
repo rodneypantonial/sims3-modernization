@@ -1,6 +1,5 @@
 {
- "gateBranch": "bugfix/fsbempty-finish-1224",
- "note": "NOT ARMED, NOT RUN. farschoolbus: job 1 two NPC riders, save removes the bus; job 2 a household rider (Goth child) keeps the bus through save and reload and gets off. Native pair copied from the 12-18 bus queue, repin at fold.",
+ "note": "NOT ARMED, NOT RUN. farschoolbus: job 1 two NPC riders, save removes the bus; job 2 a household rider (Goth child) keeps the bus through save and reload and gets off. Pins the follow-up-fold-1224-ea169 set (repinned 2026-12-26; gated on master).",
  "rewind": "off",
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224-ea169",
@@ -178,8 +177,8 @@
  "jobs": [
   {
    "id": "fsbempty-riders",
-   "asi": "game-copy/rc1219-fold2-1218-ea169/ts3native.asi",
-   "iniBase": "game-copy/rc1219-fold2-1218-ea169/ts3native.ini",
+   "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
+   "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.follow-up-fold-1224-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
@@ -219,8 +218,8 @@
   },
   {
    "id": "fsbempty-held",
-   "asi": "game-copy/rc1219-fold2-1218-ea169/ts3native.asi",
-   "iniBase": "game-copy/rc1219-fold2-1218-ea169/ts3native.ini",
+   "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
+   "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.follow-up-fold-1224-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
