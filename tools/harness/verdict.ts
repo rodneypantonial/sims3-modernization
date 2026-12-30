@@ -185,8 +185,10 @@ export function judge(queue: string, row: any, job?: any, log?: string): JobVerd
   const realBesideSoft = failLines.filter(l => !HOLLOW_LINE.test(l) && !EXPLAINED.test(l) && !SOFT_RECAP.test(l));
   if (hollowLine?.startsWith('SOFT FAIL ') && realBesideSoft.length) return mk('FAIL', realBesideSoft.join('; '));
   // precheck.ts (docs/400): the world cannot test the job (offline fact or in-game abort): hollow by harness choice, not a clouding FAIL, no agent
-  if (hollowLine && PRE_RE.test(hollowLine)) return mk('HOLLOW', hollowLine.replace(/^(N\/A|FAIL): /, ''), { pre: true });
-  if (hollowLine) return mk('HOLLOW', hollowLine);
+  // a hard hollow stays HOLLOW (an earlier soft miss often causes it), but the reason names the other failures; added after mk's 160 cut
+  const hollow = (why: string, x: Partial<JobVerdict> = {}) => { const v = mk('HOLLOW', why, x); if (realBesideSoft.length) v.why += ` | also failed: ${realBesideSoft.join('; ').slice(0, 300)}`; return v; };
+  if (hollowLine && PRE_RE.test(hollowLine)) return hollow(hollowLine.replace(/^(N\/A|FAIL): /, ''), { pre: true });
+  if (hollowLine) return hollow(hollowLine);
   if (base.v === 'VOID') {
     const noise = lines.some(quiet), real = failLines.filter(l => !EXPLAINED.test(l));
     if (noise && real.length) return mk('FAIL', real.join('; ')); // noise does not hide a real FAIL
@@ -375,6 +377,9 @@ function selfTest() {
     assert.equal(k([h, sum, 'soft failures (1): step 18 reflect_call: x', 'FAIL: prefix steps 0-19: soft failures: step 18 x']), 'HOLLOW', 'soft HOLLOW + its recaps');
     assert.equal(k([h, 'r: FAIL: 1 stuck (+1 soft step failure(s))']), 'FAIL', 'a FAIL with a soft count is its own FAIL');
     assert.equal(k(['FAIL: hollow repro: no lot']), 'HOLLOW', 'hard HOLLOW alone');
+    const hard = 'FAIL: hollow repro: ' + 'n'.repeat(200), w = J({ pass: false, verdict: [f, hard] });
+    assert.ok(w.kind === 'HOLLOW' && w.why.endsWith(` | also failed: ${f}`), 'hard HOLLOW names the soft failure');
+    assert.doesNotMatch(J({ pass: false, verdict: [hard, sum] }).why, /also failed/);
     for (const x of [{ crashed: true }, { timedOut: true }]) assert.equal(k([h], x), 'FAIL');
     assert.equal(k([h, 'FAIL: forbidden log lines: log /x/ 1 lines (max 0)']), 'FAIL'); }
   // precheck.ts (docs/400): HOLLOW-PRE (in-game abort = FAIL row, offline = N/A row) is hollow + harness, no agent, never a FAIL
