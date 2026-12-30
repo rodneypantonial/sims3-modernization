@@ -9522,6 +9522,12 @@ build with `TS3_REF_DIR=game-copy/assemblies-ea169`). Open: the map-tag path is 
 - **Household.** Unchanged gates: `RkPlan` -> `RecloudKeepGate` (household lot, household / selected / unknown-scope Sim on it or living there), `RecloudDecide`, `HeldGate`, the busy stone. A household Sim heading to the stone pages the lot in through the usual facts (Sim refers, household near).
 - **Tests.** `tools/selftest/keepkinds/run.ts` (scenarios, mutants, glue pins), `cloudinggates`, `householdexempt`, `cloudedhousehold`, `recloud`, `frozenpageout`, `cloudedalarmcarry` pass one by one; `selftest-all` not run (heavy slot taken). Queue draft: `tools/harness/queues/stone-recloud-1213-draft.json` (no save, no travel).
 
+### 215.4 Old-save cleanup narrowed (2026-12-31, `feature/proof-stone-1231`, built, NOT RUN)
+- A stone's lot is household also when the active household holds a deed on it (`HhDeedHolds`); the world lot and an unreadable claim are unknown scope.
+- Nothing is destroyed unless the kept stone was bound before the pass and stands on the saved pin lot (sidecar or mark).
+- Unknown origin counts as household: only a stone the game's own spawn was seen to make this session is destroyed (`sStoneMade`, not saved). Every other extra stone stays, logged once as `stonecleanup: kept stone=... reason=unknown-origin`.
+- Consequence: duplicates already in a save stay. In the normal flow the spawned stone is also the bound, kept one, so the destroy path is close to unreachable [inferred], and no test reaches it. The duplicate itself is prevented by the pin-lot page-in and the spawn hold, which are unchanged.
+
 ## 216. Empty homes born at load, paged in before use (2026-12-11, `feature/clouded-homes-at-load-1211`, built EA ts3fixes, NOT RUN)
 
 (§215 left free for a parallel lane; renumber at merge if unused.)

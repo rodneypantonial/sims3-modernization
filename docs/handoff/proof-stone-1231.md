@@ -1,20 +1,17 @@
 # proof-stone-1231: game proof for kCloudedStoneCleanup
 
-Test-only: agent command `weather_stone_dup` (make / check), repro `cloud-stone-cleanup-sv`, queue `proof-stone-1231-ea.json`. No product code changed, nothing run in game.
+Test-only: agent command `weather_stone_dup` (make / check), repro `cloud-stone-cleanup-sv`, queue `proof-stone-1231-ea.json`. Nothing run in game.
 
 ## Cleanup (CloudedWeatherStone.cs StoneSettle, read in code)
 Runs at every live-mode entry (hook on TrySpawnWeatherStone), needs cloudedborn. Keeps the stone EA's sInstance names (restored from the save), else the first idle one. Destroys other stones that are idle and on a lot with scope kNo. Never destroys the last or kept stone. EA's Dispose clears sInstance only for itself (IL).
 
-## Faults found (not changed here; need a fix or a decision)
-1. `StoneLotScope` does not check property ownership (`RealEstateManager.FindProperty`): an extra stone on a household-owned venue (Household null) is destroyed. Breaks the household rule for save changes.
-2. A stone off any home lot (world lot, Household null) counts as non-household [inferred].
-3. A stone the player placed (debug buy) on a non-household lot is destroyed like an old-save double: no marker tells them apart.
-4. Unbound sInstance (the saved stone's lot failed to page in): an arbitrary first idle stone is bound and others dropped; the saved one can lose at a later entry [inferred].
+## Faults (fixed 2026-12-31, docs/370 §215.4, not run in game)
+All four held in code: property not checked; world lot counted as non-household; unbound pass bound the first idle stone and dropped the rest; no origin marker. The repro now expects the made stone KEPT. The destroy path is not reached by any test: its only proof of origin is the game's own spawn, and that stone is normally the kept one.
 
-## Checks
-repro-wiring --self-check ok (38), fixes-require PASS, build-agent build + --self-check ok, repro-order-check 2 known hits / 0 new, queue dry-run ran, test-audit --at write (rewind V fixed).
+## Checks (2026-12-31)
+ts3fixes and agent built; cloudinggates, keepkinds, savewiring, saveaudit, hhaudit selftests; repro-wiring --self-check, fixes-require, repro-order-check, test-audit --at write. No selftest-all, no builds.json change.
 
 ## Unverified / next step
-- Repin `agentPackage` (queue top and job) to a registered build of this branch: the clfinal1231d pin has no `weather_stone_dup`, so the job would FAIL.
-- Rerun dry-run and `test-audit.ts --at write` after the repin.
-- Not shown: Baseline-SV holds exactly one stone on a non-household lot; CreateObjectOutOfWorld + FindGoodLocationNearby places the second; build mode off re-runs LiveModeState.Startup.
+- Repin `agentPackage` and `fixesPackage` (queue top and job) to registered builds of this branch, then rerun dry-run and `test-audit.ts --at write`.
+- Not shown in game: the baseline holds one stone on a non-household lot and the second one is placed.
+- Rodney: accept that old duplicate stones stay, or persist the spawn-made id in the sidecar (would let the cleanup act after a reload).

@@ -259,7 +259,7 @@ namespace Ts3Fixes
             }
             WeatherStone bnd = WeatherStone.Instance;   // §215: a kept stone is live on its born lot: no page-in needed
             bool boundAtStart = bnd != null && !bnd.HasBeenDestroyed;
-            if (pin != 0 && !boundAtStart && CbIndex(pin) >= 0 && CbPageIn(pin, "weather stone pin")) { c[6167]++; DiagLine("stonepin: paged lot=0x" + pin.ToString("X16") + " n=" + c[6167]); }
+            if (pin != 0 && (bnd == null || bnd.HasBeenDestroyed) && CbIndex(pin) >= 0 && CbPageIn(pin, "weather stone pin")) { c[6167]++; DiagLine("stonepin: paged lot=0x" + pin.ToString("X16") + " n=" + c[6167]); }
             List<WeatherStone> all = new List<WeatherStone>();
             foreach (WeatherStone w in Sims3.Gameplay.Queries.GetObjects<WeatherStone>()) if (w != null && !w.HasBeenDestroyed) all.Add(w);
             if (all.Count == 0 || sStoneInst == null) return;

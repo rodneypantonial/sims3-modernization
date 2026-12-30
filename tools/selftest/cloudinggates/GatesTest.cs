@@ -443,7 +443,7 @@ static class GatesTest
         Eq(U, CloudedCore.StoneScope(false, false, false, false, false), "stone scope: unreadable unknown");
         Eq(Y, CloudedCore.StoneScope(true, false, true, false, false), "stone scope: household lot");
         Eq(Y, CloudedCore.StoneScope(true, false, false, false, true), "stone scope: player Sim on it");
-        Eq("", string.Join(",", CloudedCore.StoneDrops(-1, new bool[] { true, true }, new int[] { N, N }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: none kept = none dropped");
+        Eq("", string.Join(",", CloudedCore.StoneDrops(-1, true, new bool[] { true, true }, new int[] { N, N }, new bool[] { true, true }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: none kept = none dropped");
         Eq("", string.Join(",", CloudedCore.StoneDrops(0, true, new bool[] { true, true }, new int[] { N }, new bool[] { true, true }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: mismatched lists = none");
         // NPC home row (flag 2): only with a known household state and no household / active claim
         f = Open(); f.Residential = CloudedCore.kYes; f.Occupied = CloudedCore.kYes; f.DesimClear = CloudedCore.kYes; Eq(true, CloudedCore.VacantRow(f, false), "vacant row: NPC home under de-sim");
