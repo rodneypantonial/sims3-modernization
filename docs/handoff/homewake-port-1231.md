@@ -5,3 +5,10 @@
 - Step 2 done: homewake-arm / homewake-recloud ops, verdicts, repros far-homewake-on-sv / far-homewake-off-sv and queue homewake-force-1231-ea169.json brought from bugfix/homewake-force-test-1230. The repro already had both steps. rerun24 port dropped. That branch has no gameplay-preconditions row for them.
 - Open for the merger: build set and pins in the queue (every OPEN, pinReason, the version line in logRequire); the queue dry-run refuses until then. No fix-ledger or PLAN row yet. NOT RUN.
 - householdexempt fails on three CloudedBornUrn.cs lines, fixed elsewhere by 7871d151b8.
+
+## Audit fixes (stopped at the context cap)
+
+- Point 1 done (20e357d054): FpoFDrive's kRunCancel branch now calls UhRefused; pinned in unloaddesim. Lot is pre-write and loaded there, a second call finds no takes, RtAfter only cools the lot down. unloaddesim and frozenpageout pass, ts3fixes package builds.
+- Points 2, 3, 4 NOT done.
+- Point 2 findings: job answer is "recloud: ... placeholder taken (retry)" (CloudedRecloud.cs:1842); "desim in flight (retry)" sits before it and RcStep retries that itself, which can cloud the lot out (must read HOLLOW). The release line uses CbLogBoth, the wake line (FarSimT4.cs:310) uses UdLog, capped at 200 lines, so log_match can miss it. log_match takes `[^]*` across lines and answers with the LAST line of the match only. Open: whether the morning wake (T4 kinds, FarSimT4.cs:298) falls inside the 300 s; without line 454 a morning wake inside the 360 s poll would read HOLLOW instead of FAIL, so check the game hour after force-arm first.
+- Point 4: FarReproCore.cs, HomeWakeOn; `bodies == 0` with woke and wakes == 1 should be kHwHollow, with a farrepro selftest case.
