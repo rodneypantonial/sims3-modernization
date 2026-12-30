@@ -20,7 +20,7 @@ const hosts = ['powershell'];
 try { run('pwsh', ['-NoProfile', '-Command', 'exit 0'], { stdio: 'ignore', timeout: 30000 }); hosts.push('pwsh'); } catch { /* PowerShell 7 not installed */ }
 // stderr printed last, so the PowerShell message survives a tailed log
 function ps(host: string, file: string, args: string[], env = process.env) {
-  const r = spawnSync(host, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', file, ...args], { env, stdio: ['ignore', 'inherit', 'pipe'], encoding: 'utf8', timeout: 120000 });
+  const r = spawnSync(host, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', file, ...args], { env, stdio: ['ignore', 'inherit', 'pipe'], encoding: 'utf8', timeout: 120000, windowsHide: true });
   if (r.status === 0) return;
   console.error(`FAIL ${host} ${file} ${args.join(' ')} (exit ${r.status}${r.error ? `, ${r.error.message}` : ''})\n${r.stderr ?? ''}`);
   process.exit(1);

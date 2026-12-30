@@ -49,3 +49,5 @@ Exact next step:
 1. `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full` was started on 34cc55d463; read its stamp or rerun.
 2. 7 waiting queues (fsbempty-riders-1224, lostsim-census-smoke-1224, pet-recreate-rerun9-1226, recloud-boats-rerun1-1226, recloud-scripttask-rerun2-1227, save-audit-1222, save-trip-hold-1222) still dry-run exit 2: one row, `V fix-missing` e33f6c2e92 (in HEAD; the pinned follow-up-fold-1224 builds predate it). Build and register the fold's set, `node tools/harness/repin.ts <set> --include-pinned`, check each (editions ea169 / arrive; repin.ts:49 may pick the wrong variant), dry-run all 7. No pre-fold set was built.
 3. Mutants (`TS3_SELFTEST_FULL=1 node tools/harness/gate-check.ts --run-mutants <file>` per changed core file; the Duet's records are local to its machine), then gate-check --full-timing. No gate has run.
+
+Full selftest with TIMING on 34cc55d463: 860 PASS, 1 FAIL (tools/harness/hide-spawns.ts: kitbench/run.ts:23 had no windowsHide), 0 TIMEOUT, 0 SKIP, 2682 s. Fixed in the next commit (hide-spawns self-check rerun only; the stamp predates it). selftest-all.ts margin: 550 of 900 s. Log was /tmp/st.log.
