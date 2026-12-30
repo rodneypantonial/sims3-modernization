@@ -33,7 +33,7 @@ namespace Ts3Fixes
         // EA refused a player's visit. Menus ask often: no scan and no allocation here, the tick looks for the residents.
         static void VstRefused(Sim a, Lot target)
         {
-            if (!UD.VisitWants(ShortcutOn("cloudedvisit") && DrOn(), false, IsPlayerSim(a), sDs.Count > 0 || sUdRsLater.Count > 0 || sFt4.Count > 0) || CbIndex(target.LotId) < 0) return;
+            if (!UD.VisitWants(ShortcutOn("cloudedvisit") && DrOn(), false, IsPlayerSim(a), sDs.Count > 0 || sUdRsLater.Count > 0 || sFt4.Count > 0) || !UD.VisitRecord(target.LotId, sVstLot, CbIndex(target.LotId) >= 0)) return;
             if (target.LotId == sVstLot && VstLive()) return;
             sVstWants++;
             sVstLot = target.LotId;
@@ -79,7 +79,8 @@ namespace Ts3Fixes
                 ulong hid = home.LotId;
                 bool homeIn = !UD.HomeNotIn(CbIndex(hid) >= 0, SpiLoading(hid));
                 int s = UD.VisitFar(true, DrReturnable(d), d.CreatedSim != null, DrHomeBusy(hid), homeIn, homeIn && UD.LaterReady(CbLive(), SpiPipeline(hid), sCbChecks.Exists(k => k.Id == hid)));
-                if (s == UD.kVfNone || UdAway(d, home)) continue;
+                // the far hold's own placeholder on the home is the resident, not an absence; school, vacation and passport still count
+                if (s == UD.kVfNone || UD.VisitAway(UdAway(d, null), UdAway(d, home), sFt4Ph.ContainsKey(id))) continue;
                 if (s == UD.kVfPageIn)
                 {
                     if (sVstAsked || us < sDrPageAt || CbBackedOff(hid) || SpiPipeline(hid)) return;
@@ -112,14 +113,28 @@ namespace Ts3Fixes
 
         static ulong sVstTest, sVstTestSim;
 
-        // test only, "visittest:<lotId>|claim|again": the selected Sim's menu test of VisitLot, nothing is queued. claim: the clouded home
-        // of a removed resident, so a repro needs no lot id; again: the same lot. Then for later steps: lot (hex), lotid (decimal), who.
+        // test only, "visittest:<lotId>|claim|claimfar|again": the selected Sim's menu test of VisitLot, nothing is queued. claim: the clouded home
+        // of a removed resident, so a repro needs no lot id; claimfar: of a far-held one; again: the same lot. Then for later steps: lot (hex), lotid (decimal), who.
         static string VstHarness(string arg)
         {
             if (arg == "claim")
             {
                 sVstTest = 0;
                 foreach (DsRec rec in sDs.Values) { Lot h = DsHome(rec.D); if (h != null && CbIndex(h.LotId) >= 0 && DrReturnable(rec.D)) { sVstTest = h.LotId; sVstTestSim = rec.D.SimDescriptionId; break; } }
+            }
+            if (arg == "claimfar")   // a resident far-Sim holds, not one the stub removed
+            {
+                sVstTest = 0;
+                Sim me = Sim.ActiveActor;
+                foreach (ulong id in sFt4.Ids())
+                {
+                    Sims3.Gameplay.CAS.SimDescription d;
+                    if (!sFt4Desc.TryGetValue(id, out d) || d == null || d.CreatedSim != null || !DrReturnable(d)) continue;
+                    Lot h = DsHome(d);
+                    if (h == null || me == null || h == me.LotHome || !h.IsResidentialLot || CbIndex(h.LotId) < 0) continue;
+                    sVstTest = h.LotId; sVstTestSim = id; break;
+                }
+                if (sVstTest == 0) return "visittest: no far-held resident";
             }
             if (arg == "lot") return "0x" + sVstTest.ToString("X16");
             if (arg == "lotid") return sVstTest.ToString();
@@ -134,7 +149,7 @@ namespace Ts3Fixes
                 return "visitwho: sim=" + sVstTestSim + " bodies=" + n + " at=" + (here && me.LotCurrent == home ? 1 : 0)
                     + " greeted=" + (here && me.IsGreetedOnLot(home) ? 1 : 0) + " wants=" + sVstWants;
             }
-            List<ulong> ids = arg == "claim" || arg == "again" ? new List<ulong> { sVstTest } : RcParseList(arg);
+            List<ulong> ids = arg == "claim" || arg == "claimfar" || arg == "again" ? new List<ulong> { sVstTest } : RcParseList(arg);
             Lot lot = ids == null || ids.Count != 1 || ids[0] == 0 ? null : LotManager.GetLot(ids[0]);
             Sim a = Sim.ActiveActor;
             if (lot == null || a == null) return "visittest: no " + (lot == null ? "lot" : "selected Sim");

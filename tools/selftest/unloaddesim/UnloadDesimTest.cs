@@ -371,6 +371,14 @@ static class UnloadDesimTest
         Eq(UnloadDesimCore.kRetPageIn, UnloadDesimCore.RetStep(C, false, false, false, false, true, true), "ret step: home pages in");
         foreach (bool on in new[] { false, true }) foreach (bool au in new[] { false, true }) foreach (bool pl in new[] { false, true }) foreach (bool w in new[] { false, true })
             Eq(on && !au && pl && w, UnloadDesimCore.VisitWants(on, au, pl, w), "visit wants " + on + au + pl + w);
+        Eq(true, UnloadDesimCore.VisitRecord(7, 0, true), "visit record, clouded home");
+        Eq(false, UnloadDesimCore.VisitRecord(7, 0, false), "visit record, home in and never wanted");
+        Eq(true, UnloadDesimCore.VisitRecord(7, 7, false), "visit record, last wanted lot renews with the home in");
+        Eq(false, UnloadDesimCore.VisitRecord(7, 6, false), "visit record, other lot in");
+        Eq(false, UnloadDesimCore.VisitAway(false, false, false), "visit away: at home");
+        Eq(true, UnloadDesimCore.VisitAway(false, true, false), "visit away: a placeholder that is not far-Sim's");
+        Eq(false, UnloadDesimCore.VisitAway(false, true, true), "visit away: far-Sim's own placeholder does not count");
+        Eq(true, UnloadDesimCore.VisitAway(true, true, true), "visit away: school, vacation or passport still counts");
         Eq(true, UnloadDesimCore.VisitLive(1, 2), "visit live");
         Eq(false, UnloadDesimCore.VisitLive(2, 2), "visit expired");
         Eq(true, UnloadDesimCore.VisitHome(7, 7, 0), "visit home");

@@ -518704,8 +518704,8 @@
     "bug": "a visit to a clouded home whose residents the unload stub removed stays greyed",
     "fix": "visit-home-1230: cloudedvisit",
     "save": "menu",
-    "note": "UNVERIFIED in game. Fix arm with shipped unloaddesimfar:true: does the fix work for players. Records the claim and the allowed answer, requires neither value. cloudedrecloudauto and cloudedrecloudhomes stay false for isolation; shipped has both true.",
-    "expect": "recorded: a claimed clouded home and allowed=0/1; hollow when no home is claimed",
+    "note": "UNVERIFIED in game. Fix arm with shipped unloaddesimfar:true: does the fix work for players. Claims a far-held resident (hollow when none), requires the far wake and allowed=1 before the camera moves. cloudedrecloudauto and cloudedrecloudhomes stay false for isolation; shipped has both true.",
+    "expect": "far wake for the claimed home and allowed=1 before the camera moves; hollow when no far-held resident",
     "regexCases": {
       "^visittest: lot=0x[0-9A-F]{16} ": {
         "match": [
@@ -518715,20 +518715,28 @@
           "visittest: no lot"
         ]
       },
-      "desimreturn: visit wanted lot=({{vlot}}) for=(.+?)$[^]*desimreturn: pagein home=\\1 for=\\2$$": {
-        "match": [
-          "desimreturn: visit wanted lot={{vlot}} for=A B\ndesimreturn: pagein home={{vlot}} for=A B\ndesimreturn: made sim=A B lot={{vlot}}"
-        ],
-        "noMatch": [
-          "desimreturn: visit wanted lot={{vlot}} for=A B\ndesimreturn: made sim=A B lot={{vlot}}"
-        ]
-      },
       "^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]": {
         "match": [
           "{\"marked\":90,\"missing\":0,\"dupes\":0}"
         ],
         "noMatch": [
           "{\"marked\":90,\"missing\":0,\"dupes\":1}"
+        ]
+      },
+      "desimreturn: visit wanted lot=({{vlot}}) far wake for=": {
+        "match": [
+          "desimreturn: visit wanted lot={{vlot}} far wake for=A B"
+        ],
+        "noMatch": [
+          "desimreturn: visit wanted lot={{vlot}} far for=A B pagein"
+        ]
+      },
+      "^visittest: lot={{vlot}} allowed=1 ": {
+        "match": [
+          "visittest: lot={{vlot}} allowed=1 test=Pass wanted=0 why="
+        ],
+        "noMatch": [
+          "visittest: lot={{vlot}} allowed=0 test=GameObjectDisabled wanted=1 why="
         ]
       }
     },
@@ -518936,7 +518944,7 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "visittest:claim"
+            "visittest:claimfar"
           ]
         },
         "until": {
@@ -518944,7 +518952,7 @@
           "args": {
             "path": "Ts3Fixes.Fixes.CloudedBornCheck",
             "args": [
-              "visittest:claim"
+              "visittest:claimfar"
             ]
           },
           "all": [
@@ -518955,9 +518963,9 @@
           ],
           "everyS": 10,
           "maxS": 60,
-          "hollow": "no clouded home of a removed resident was claimed with unloaddesimfar on: neither the home nor whether the visit is allowed is known"
+          "hollow": "no far-held resident of a clouded home was claimed (no far-held resident): the far path is not tried"
         },
-        "note": "records allowed=; no value required"
+        "note": "a far-held resident of a clouded home; the refused menu test is the first want; records allowed=, no value required"
       },
       {
         "cmd": "reflect_call",
@@ -518985,16 +518993,8 @@
       },
       {
         "cmd": "game_state",
-        "waitS": 60,
-        "note": "time for a wanted visit to page the home in, camera not on it"
-      },
-      {
-        "cmd": "log_match",
-        "args": {
-          "match": "desimreturn: visit wanted lot=({{vlot}}) for=(.+?)$[^]*desimreturn: pagein home=\\1 for=\\2$$"
-        },
-        "optional": true,
-        "note": "record: page-in before the camera move"
+        "waitS": 45,
+        "note": "past the 30 s want: page-in, camera wait"
       },
       {
         "cmd": "reflect_call",
@@ -519004,7 +519004,26 @@
             "visittest:again"
           ]
         },
-        "note": "record before the camera moves: allowed= from the visit want alone"
+        "waitS": 30,
+        "note": "second click: renews an expired want while the home is in"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "desimreturn: visit wanted lot=({{vlot}}) far wake for="
+        },
+        "note": "required: the want woke the far-held resident"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "visittest:again"
+          ]
+        },
+        "mustMatch": "^visittest: lot={{vlot}} allowed=1 ",
+        "note": "before the camera moves: allowed from the visit want alone"
       },
       {
         "cmd": "reflect_call",
