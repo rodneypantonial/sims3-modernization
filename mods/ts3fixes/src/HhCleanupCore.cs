@@ -8,6 +8,32 @@ namespace Ts3Fixes
     // Disposed are only empty normal households and, without World Adventures, the tourist one if it is empty too
     // (EA disposes that one with its Sims; here it stays in the save until World Adventures is back).
     // No Sim ever leaves a normal household; only special and tourist ones lose a Sim another household lists too.
+    // mutant: ["handover accepts a refused move-in","if (!movedIn()) throw","if (false) throw"]
+    // mutant: ["handover never undoes","catch (Exception) { undo(); throw; }","catch (Exception) { throw; }"]
+    // mutant: ["repair lines uncapped","lines++ < kRepairLines","lines++ >= 0"]
+    // mutant: ["beats ignores special","if (bSpecial != aSpecial) return aSpecial;",""]
+    // mutant: ["beats ignores played","if (bPlayed != aPlayed) return bPlayed;",""]
+    // mutant: ["beats ignores member count","if (bCount != aCount) return bCount > aCount;",""]
+    // mutant: ["beats ignores the home pointer","return bHome && !aHome;","return false;"]
+    // mutant: ["unreadable home lists nothing","(broken.ContainsKey(home) || town.Members(home).Contains(s))","town.Members(home).Contains(s)"]
+    // mutant: ["early step removes no nulls","int n = town.Members(h).RemoveAll(delegate (S s) { return s == null; });","int n = 0;"]
+    // mutant: ["run keeps null members","if (m.RemoveAll(delegate (S s) { return s == null; }) > 0)","if (false)"]
+    // mutant: ["run keeps duplicate members","{ seen[m[i]] = true; continue; }","{ seen[m[i]] = true; continue; } continue;"]
+    // mutant: ["missing link not made","town.MakeLink(h);",""]
+    // mutant: ["special household given a link","|| town.Special(h) || town.HasLink(h)","|| town.HasLink(h)"]
+    // mutant: ["unreadable household counts as empty for the link","bool sims = true;","bool sims = false;"]
+    // mutant: ["tourist household can keep a shared Sim","if (broken.ContainsKey(h) || h == tourist) continue;","if (broken.ContainsKey(h)) continue;"]
+    // mutant: ["normal household loses a shared Sim","if (h != tourist && !town.Special(h))","if (false)"]
+    // mutant: ["no heir recorded","heir[h] = k;",""]
+    // mutant: ["listing home overwritten when special gives up","if (!Lists(town, town.HomeOf(s), s, known, broken)) town.SetHome(s, k);","town.SetHome(s, k);"]
+    // mutant: ["re-home moves a listed pointer","if (Lists(town, town.HomeOf(s), s, known, broken)) continue;",""]
+    // mutant: ["re-home ignores played","|| !town.Played(o) ||","||"]
+    // mutant: ["household with Sims disposed","if (town.Members(h).Count > 0) continue;",""]
+    // mutant: ["tourist household with Sims disposed","if (town.Members(h).Count > 0) continue;","if (!drop && town.Members(h).Count > 0) continue;"]
+    // mutant: ["empty special household disposed","if (!drop && town.Special(h)) continue;",""]
+    // mutant: ["tourist household never dropped","bool drop = h == tourist;","bool drop = false;"]
+    // mutant: ["drop not reported","if (drop) dropped = true;",""]
+    // mutant: ["failed dispose logged as disposed","town.Dispose(h, k);","try { town.Dispose(h, k); } catch (Exception) { }"]
     internal interface IHhTown<H, S> where H : class where S : class
     {
         bool Special(H h);

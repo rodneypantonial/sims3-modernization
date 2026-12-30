@@ -9,6 +9,7 @@ class Hh
 {
     public string Name; public bool Special, Link = true, Played, Throws, Disposed, ThrowHome, ThrowDispose;
     public List<Sim> M = new List<Sim>();
+    public Hh Heir;
 }
 
 class Town : IHhTown<Hh, Sim>
@@ -21,7 +22,7 @@ class Town : IHhTown<Hh, Sim>
     public bool Played(Hh h) { return h.Played; }
     public Hh HomeOf(Sim s) { return s.Home; }
     public void SetHome(Sim s, Hh h) { if (h.ThrowHome) throw new Exception("m"); s.Home = h; }
-    public void Dispose(Hh h, Hh heir) { if (h.ThrowDispose) throw new Exception("d"); h.Disposed = true; }
+    public void Dispose(Hh h, Hh heir) { if (h.ThrowDispose) throw new Exception("d"); h.Disposed = true; h.Heir = heir; }
     public void Note(Hh h, string what) { Log.Add(h.Name + ": " + what); }
     public void Error(Hh h, Exception e) { Log.Add(h.Name + ": error"); }
 }
@@ -201,6 +202,33 @@ static class HhCleanupTest
         try { HhCleanupCore.HandOver(delegate { }, delegate { }, delegate { return false; }, delegate { throw new Exception("undo"); }); }
         catch (Exception) { threwOut = true; }
         Check(threwOut, "failed undo: error passed on");
+
+        // two special households share a Sim: played, then more members, then the home pointer decides who keeps it
+        for (int rule = 0; rule < 3; rule++)
+        {
+            Sim s = new Sim();
+            Hh first = rule == 1 ? H("first", s) : H("first", s, new Sim()), second = H("second", s, new Sim());
+            first.Special = second.Special = true; second.Played = rule == 0; s.Home = rule == 2 ? second : first;
+            Run(null, first, second);
+            Check(second.M.Contains(s) && !first.M.Contains(s), "special pair, rule " + rule);
+        }
+        Hh tsp = H("tourist", a), osp = H("sp", a); tsp.Special = osp.Special = true; tsp.Played = true;
+        Run(tsp, tsp, osp);
+        Check(osp.M.Contains(a) && !tsp.M.Contains(a), "tourist never keeps a shared Sim over a special household");
+
+        Hh spl = H("splink", a); spl.Special = true; spl.Link = false; Run(null, spl);
+        Check(!spl.Link, "special household with Sims gets no link");
+        Hh unread = H("unread", a); unread.Throws = true; unread.Link = false; Run(null, unread);
+        Check(unread.Link, "unreadable household counts as having Sims: link made");
+
+        // a home that cannot be read keeps its pointer and does not stop the re-home of the next member
+        Hh dark = H("dark"); dark.Throws = true; Hh mix = H("mix", a, b); a.Home = dark; b.Home = H("gone");
+        Run(null, mix, dark);
+        Check(a.Home == dark && b.Home == mix, "unreadable home kept, next stray pointer repointed");
+
+        Hh keep = H("norm", a), emptied = H("tourist", a); emptied.Special = true;
+        bool did = HhCleanupCore.Run(new List<Hh> { keep, emptied }, emptied, new Town());
+        Check(did && emptied.Disposed && emptied.Heir == keep, "emptied tourist household: dropped, reported, heir named");
 
         Town t = new Town();
         HhCleanupCore.Run(new List<Hh> { H("dup", a, a), H("empty") }, null, t);
