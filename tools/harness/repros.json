@@ -526244,13 +526244,13 @@
       {
         "cmd": "log_match",
         "args": {
-          "match": "cloudedborn: pagein lot={{homeLot}} why=dgprobe[^\\r\\n]*census=equal"
+          "match": "cloudedborn: native-defer kind=pagein lot={{homeLot}} depth=[1-9][0-9]* src=ourdestroy[\\s\\S]*?(cloudedborn: pagein lot={{homeLot}} why=dgprobe[^\\r\\n]*census=equal|recloud in lot={{homeLot}} census=equal )[^\\r\\n]*"
         },
         "mustMatch": "^log_match: (?!none$).*census=equal",
         "until": {
           "cmd": "log_match",
           "args": {
-            "match": "cloudedborn: pagein lot={{homeLot}} why=dgprobe[^\\r\\n]*census=equal"
+            "match": "cloudedborn: native-defer kind=pagein lot={{homeLot}} depth=[1-9][0-9]* src=ourdestroy[\\s\\S]*?(cloudedborn: pagein lot={{homeLot}} why=dgprobe[^\\r\\n]*census=equal|recloud in lot={{homeLot}} census=equal )[^\\r\\n]*"
           },
           "all": [
             {
@@ -526262,7 +526262,7 @@
           "maxS": 120,
           "sameMaxS": 120
         },
-        "note": "the delayed page-in of the NPC home ran with an equal census"
+        "note": "the delayed page-in of the NPC home ran with an equal census. A re-clouded home finishes in CloudedRecloud.cs (line \"recloud in lot= census=\"), a born one with \"cloudedborn: pagein\"; both count only after the ourdestroy defer line (ts3fixes writes at most 50 of those)."
       },
       {
         "cmd": "reflect_call",
