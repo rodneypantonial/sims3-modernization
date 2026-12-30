@@ -26,6 +26,7 @@ Branch `bugfix/pagein-hold-1231` from b9175ca0db (contains `bugfix/pagein-starve
 ## Data object that stays (fixed 2026-12-31, NOT RUN in game)
 - Was: `CbWbdLateKill` never destroys a data object on the active household's lot, so the check waited all 600 visits and finished `wbd-pending` [read in code].
 - Now: `CbWbdStays` (CloudedBorn.cs, `CloudedSlicedCore.WbdStays`) finishes it on its first check after the replay; `CbFinish` logs `wbd-pending lot=` (only when the count differs). Nothing on the lot is destroyed by this. Same for a normal lot's data object that was there before the page-in (never late-killed).
+- Review fix: an object noted in `sCbWbdOurs` is waited for (the world-wide sweep removes it, also on the household lot when lots page in together); the wait ends at the 600 ceiling at the latest. Built 2026-12-31: cloudedsliced, bornensure, cloudedcensus, householdexempt, hhaudit exit 0; package not registered, NOT RUN in game.
 - Still waits: unknown scope (it can become known and then an NPC home's kill is allowed), unknown origin (surplus kill at 600), pre-start before world start (EA's StartupComplete destroys it), made by this page-in on a normal lot, dropped twins, objects already destroyed and still leaving.
 - The world-wide `CbWbdSweep` is unchanged: it can still destroy a data object first seen between a page-in and its replay, on any lot. A sweep postponed by other unreplayed checks still runs; with no check left it waits for the next page-in or the save flush.
 

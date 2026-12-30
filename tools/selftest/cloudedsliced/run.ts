@@ -38,7 +38,9 @@ if ((born.match(/CloudedNative\.PageInSlice\(/g) ?? []).length !== 1 || (sl.spli
 // data object that nothing destroys: the check does not wait for it
 if (!born.includes('!CloudedCore.CheckAfterReplay(k.Passes, k.WbdLeft) && !CbWbdStays(lot, k)) continue;')) fail('CbRunChecks must not wait for a data object that stays');
 const ws = between(born, 'static bool CbWbdStays(', 'static int CbWbdSweep()');
-for (const t of ['CbStillOnLot(lot, k.Dropped) > 0) return false;', 'o.HasBeenDestroyed) return false;', 'known && lot.Household != null && lot.Household == ah', 'CloudedSlicedCore.WbdStays(k.PreStart && !sCbWorldStarted, hh, k.WbdPre != null, made)'])
+for (const t of ['CbStillOnLot(lot, k.Dropped) > 0) return false;', 'o.HasBeenDestroyed) return false;', 'known && lot.Household != null && lot.Household == ah', 'if (sCbWbdOurs.ContainsKey(o.ObjectId)) return false;',
+  'bool made = k.WbdPre != null && !k.WbdPre.ContainsKey(o.ObjectId) && !sCbWbdKept.ContainsKey(o.ObjectId);',
+  'if (!CloudedSlicedCore.WbdStays(k.PreStart && !sCbWorldStarted, hh, k.WbdPre != null, made)) return false;'])
   if (!ws.includes(t)) fail('CbWbdStays needs ' + t);
 if (ws.includes('Destroy(') || ws.includes('CbDestroyGated')) fail('CbWbdStays destroys nothing');
 // P1 freeze wiring

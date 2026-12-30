@@ -2004,6 +2004,7 @@ namespace Ts3Fixes
             foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
             {
                 if (o == null || o.HasBeenDestroyed) return false;
+                if (sCbWbdOurs.ContainsKey(o.ObjectId)) return false;   // the world-wide sweep still takes it
                 bool made = k.WbdPre != null && !k.WbdPre.ContainsKey(o.ObjectId) && !sCbWbdKept.ContainsKey(o.ObjectId);
                 if (!CloudedSlicedCore.WbdStays(k.PreStart && !sCbWorldStarted, hh, k.WbdPre != null, made)) return false;
             }
