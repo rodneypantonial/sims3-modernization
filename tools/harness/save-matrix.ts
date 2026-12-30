@@ -1012,6 +1012,7 @@ if (values['self-check']) {
   assert.deepEqual(caseLines('reload', false, []), ['reload: PASS']);
   assert.match(readFileSync(import.meta.filename, 'utf8'), /const lots = values\['trip-reload'\] \? await takeLotCensus\(ag\) : \{\};.*\s+await beforeSave\('travel-home', values\['trip-reload'\] \? lots : undefined, checks\);/, 'lot objects read before the re-cloud');
   assert.match(readFileSync(import.meta.filename, 'utf8'), /const s2 = await save\('travel-home'\);[^]{0,500}?homeLots = await takeLotCensus\(ag\)/, 'held reference read after the travel-home save');
+  assert.match(readFileSync(import.meta.filename, 'utf8'), /cloud = \{ lot, objects: lots\[lot\] \};\s+\}\s+const s = await save\('reload-on'\);[^]{0,900}?const heldLots = values\['save-held'\] \? await takeLotCensus\(ag\)[^]{0,500}?heldFields\(heldLots, s\.name\)/, 'held reference read after the reload-on save, older compare keeps its own');
   { const born = { ...side([], ['A:2']), expected: ['A:2'] }, later = { ...side([], ['A:2', 'H:1']), expected: ['A:2', 'H:1'] };
     assert.equal(v(compareReload(later, born), 'ON and OFF households'), 'pass', 'born between the saves');
     assert.equal(v(compareReload(later, { ...born, households: [] }), 'ON and OFF households'), 'fail', 'OFF load lost one');
@@ -2202,9 +2203,11 @@ const CASES: Case[] = [
       cloud.ash = seededAsh;
       if (!cloud.cleared!.sum) throw new Error(`hollow repro: refuse-first: the successful re-cloud of ${cloud.lot} cleared 0 objects`);
     }
+    // held reference: what the ON save holds (the clock and the page-in clears are behind it); cloud.objects stays from before putOut
+    const heldLots = values['save-held'] ? await takeLotCensus(ag) : {};
     const exp = await householdsNow();
     writeFileSync(PENDING, JSON.stringify({ world, save: s.name, t: Date.now(), expected: exp, census: await takeCensus(ag), cloud, outAt: [a, s].filter(x => x.lot).map(x => `${x.name} ${x.lot}`), on: { save: s.name }, off,
-      ...heldFields(lots, s.name) }, null, 1));
+      ...heldFields(heldLots, s.name) }, null, 1));
     printReload(s.name, '');
     return { fixes, saves: [a, s], checks: [...availableCheck(fixes), ...ROUTEGATE_NA, ...saveChecks(a), ...saveChecks(s)], pending: true };
   } },
