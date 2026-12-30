@@ -35,6 +35,7 @@
 // Every save is a new Matrix-<world>-<label>-<n> (Baseline-* refused); overwrites only hit the current Matrix-* save.
 // Output: probe-out/save-matrix/<date>.jsonl (one row per case) and docs/data/results/<date>-save-matrix.md (one table per run).
 // Windows-only by nature (game paths); times UTC.
+import { menuReload } from './repro-loop.ts';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, openSync, readSync, closeSync } from 'node:fs';
@@ -331,8 +332,11 @@ export function clearedOn(log: string, lot: string): Cleared {
   }
   const short = [...rounds].filter(([, r]) => r.ids.size < r.total).map(([n, r]) => `round ${n} has ${r.ids.size} of ${r.total} ids`);
   if (rounds.size < hits.length) short.push(`${hits.length} clears, ${rounds.size} id lists`);
+  // total= counts only ids seen destroyed, so the lists are also held against cleared + oneshot
+  const sum = hits.reduce((n, m) => n + +m[3], 0), got = [...rounds.values()].reduce((n, r) => n + r.ids.size, 0);
+  if (got < sum) short.push(`${got} ids for ${sum} cleared`);
   if (/ts3fixes: cloudedborn lines capped at \d+/.test(log)) short.push('cloudedborn lines capped');
-  return { sum: hits.reduce((n, m) => n + +m[3], 0), via: [...new Set(hits.map(m => m[2]))], ids: [...rounds.values()].flatMap(r => [...r.ids]), cut: short.join(', ') };
+  return { sum, via: [...new Set(hits.map(m => m[2]))], ids: [...rounds.values()].flatMap(r => [...r.ids]), cut: short.join(', ') };
 }
 // space rocks stay on the lot. Asked before the MOVING_OBJECT filter: a rock class can carry Gem or Metal in its name
 const ROCK = /(^|[.+])\w*Rock$/;
@@ -471,14 +475,15 @@ export async function refuseFirst(io: FreeIO, save: () => Promise<boolean>): Pro
   // seeded AshPile (class B, the old code cleared it on any lot) is moved to the next lot with the existing move_object
   const pile = (await census()).find(r => ASH.test(r.type))?.id;
   if (!pile) return hollow(`no AshPile on the seeded lot ${lot}`);
-  const lots = [lot, ...Object.keys(pre!).filter(l => l !== lot).sort((x, y) => pre[y].length - pre[x].length)].slice(0, CANDIDATES);
+  // never the lot with known round-trip differences: its compare after a load fails for another reason
+  const seedLot = lot, lots = [lot, ...Object.keys(pre!).filter(l => l !== lot).sort((x, y) => pre[y].length - pre[x].length)].filter(l => l !== KNOWN_DIFF_LOT).slice(0, CANDIDATES);
   await io.ag('set_speed', { speed: 'normal' });
   const until = io.now() + 900_000;
   const refusals = new Set<string>();
   let a: SeedObj[] = [], held = false;
   for (const next of lots) {
     if (io.now() >= until) break;
-    if (next !== lots[0]) {
+    if (next !== seedLot) {
       const r = await io.ag('move_object', { target: pile, near: String(BigInt(next)) });
       // mutant: ["a lot the AshPile did not reach is tried","BigInt(r.result?.lot ?? 0) !== BigInt(next)","false"]
       if (BigInt(r.result?.lot ?? 0) !== BigInt(next)) { io.out(`refuse-first: AshPile not moved to lot ${next}: ${r.error ?? r.result?.lot}`); continue; }
@@ -533,6 +538,21 @@ export const KNOWN_DIFF_LOT = '0x6C1100342B1C14A0', KNOWN_DIFF = /MinorPetBirdLa
 export function knownDiffRow(lot: string, lotCheck: Check): Check[] {
   const hit = lot === KNOWN_DIFF_LOT && lotCheck.status === 'fail' ? [...new Set(lotCheck.why.match(KNOWN_DIFF))] : [];
   return hit.length ? [{ name: 'known BP round-trip difference (docs/370)', status: 'info', why: `${hit.join(', ')} on lot ${lot}; the clouded lot objects row stays FAIL` }] : [];
+}
+// A load of a save made with every object on the lot: stable ids equal, the AshPile ids still there, and per class no fewer
+// collectibles. Their ids are not trusted across a load; a paused save and load has no play that could take one.
+const COLLECTIBLE = /Insect|Bug|Gem|Metal|Fish|Seed/;
+export function loadedLotChecks(label: string, lot: string, before: LotObj[] | undefined, after: LotObj[] | undefined, ash: string[]): Check[] {
+  const c = lotObjectCheck(lot, before, after), here = new Set((after ?? []).map(r => r.id));
+  const count = (rows: LotObj[] = []) => rows.filter(r => COLLECTIBLE.test(r.type) && !ROCK.test(r.type)).reduce((m, r) => m.set(r.type, (m.get(r.type) ?? 0) + 1), new Map<string, number>());
+  const now = count(after), was = count(before);
+  // mutant: ["a lost collectible passes","(now.get(t) ?? 0) < n","false"]
+  const fewer = [...was].filter(([t, n]) => (now.get(t) ?? 0) < n).map(([t, n]) => `${t} ${n} then ${now.get(t) ?? 0}`);
+  // mutant: ["a lost AshPile passes","!here.has(id)","false"]
+  const gone = ash.filter(id => !here.has(id));
+  return [{ ...c, name: `${c.name} (${label})` },
+    { name: `seeded AshPile kept (${label})`, status: gone.length || !ash.length ? 'fail' : 'pass', why: gone.length ? `missing ${gone.join(', ')}` : ash.length ? `${ash.length} present` : 'no seeded id recorded' },
+    { name: `collectibles per class (${label})`, status: fewer.length ? 'fail' : 'pass', why: fewer.length ? fewer.join(', ') : `no class has fewer; ${[...was.values()].reduce((a, b) => a + b, 0)} counted` }];
 }
 // The AshPile is one-time: the clear after the page-in takes it, and the reload must not bring it back.
 export function ashCheck(ash: string[], after: LotObj[]): Check {
@@ -754,6 +774,12 @@ if (values['self-check']) {
     const cut = clearedOn(cl(2) + il('2', 2), L);
     assert.match(lotObjectCheck(L, b, b, false, cut).why, /cleared list cut: round 1 has 1 of 2 ids/); assert.equal(lotObjectCheck(L, b, b, false, cut).status, 'fail');
     assert.match(clearedOn(cl(2), L).cut, /1 clears, 0 id lists/);
+    assert.match(clearedOn(cl(2) + il('2', 1), L).cut, /1 ids for 2 cleared/, 'a short list with a matching total=');
+    { const rows = [o('1'), o('2', 'X.Gem'), o('9', 'AshPile')], run = (after: LotObj[]) => loadedLotChecks('t', L, rows, after, ['9']).map(c => c.status).join();
+      assert.equal(run(rows), 'pass,pass,pass');
+      assert.equal(run([rows[0], o('7', 'X.Gem'), rows[2]]), 'pass,pass,pass', 'a new id of the same class');
+      assert.equal(run([rows[0], rows[2]]), 'pass,pass,fail', 'a gem lost');
+      assert.equal(run([rows[0], rows[1]]), 'fail,fail,pass', 'the AshPile lost'); }
     assert.match(clearedOn('ts3fixes: cloudedborn lines capped at 400\n', L).cut, /capped/);
     assert.equal(lotObjectCheck(L, b, [b[0], b[3]], false, clearedOn(cl(2).replace('via=recloud', 'via=born') + il('8,9'), L)).status, 'fail', 'born clear of other ids');
     assert.match(lotObjectCheck(L, [...b, o('6', 'Seed')], b).why, /1 moving-type objects gone, not judged: Seed 6/);
@@ -1499,7 +1525,8 @@ const CASES: Case[] = [
     await setFixes({});
     const a = await save('reload-off');
     // the OFF load is judged against the world at the OFF save: the re-cloud below runs the game (a household born there is no loss)
-    const off = { save: a.name, expected: (await householdsNow()), census: await takeCensus(ag) };
+    // --refuse-first: the seeded lot by id too, so the OFF load is compared with it
+    const off = { save: a.name, expected: (await householdsNow()), census: await takeCensus(ag), ...(values['refuse-first'] ? { objects: (await takeLotCensus(ag))[LOT!] } : {}) };
     const fixes = await setFixes(allOn);
     // the save before paged the re-clouded lot in: put one out again, or this save holds no clouded lot
     let cloud: { lot: string; objects?: LotObj[]; cleared?: Cleared; ash?: string[] } | undefined, from = 0;
@@ -1658,8 +1685,13 @@ if (values['reload-check']) {
       const after = (await ag('list_objects', { lot: String(BigInt(p.cloud.lot)), limit: 100000, include_sims: false })).result;
       lotCheck = lotObjectCheck(p.cloud.lot, p.cloud.objects, after?.map((o: any) => ({ id: String(o.id), type: String(o.type) })), lotRecloudOut(logFrom(Math.max(0, logSize() - (1 << 24))), p.cloud.lot), p.cloud.cleared);
       checks.push(...knownDiffRow(p.cloud.lot, lotCheck));
+      lotCheck.why += '; on this load a lost Insect, Gem, Fish or Seed is not judged (they come and go in play)';
       if (p.cloud.ash) checks.push(ashCheck(p.cloud.ash, (after ?? []).map((o: any) => ({ id: String(o.id), type: String(o.type) }))));
     }
+  }
+  if (values.off && p.off.objects) {
+    const after = (await ag('list_objects', { lot: String(BigInt(p.cloud.lot)), limit: 100000, include_sims: false })).result;
+    checks.push(...loadedLotChecks('OFF load', p.cloud.lot, p.off.objects, after?.map((o: any) => ({ id: String(o.id), type: String(o.type) })), p.cloud.ash ?? []));
   }
   checks.push(...carryLotFail(p, !!values.off, lotCheck), clearOrderCheck(logFrom(0)));
   writeFileSync(PENDING, JSON.stringify(p, null, 1)); // now: a game that dies in the 60 s play keeps the fail
@@ -1718,10 +1750,27 @@ let seededAsh: string[] = [];
 if (values['refuse-first']) {
   const from = logSize();
   deadline = Date.now() + 1_800_000; // seed retries (720 s), the hold (600 s), the refusing save
-  const p = await refuseFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(from) }, async () => (await save('refuse')).ok);
+  let refuseName = '';
+  const p = await refuseFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(from) }, async () => { const r = await save('refuse'); refuseName = r.name; return r.ok; });
   deadline = Infinity;
   log(p.v);
-  const ok = p.v.startsWith('refuse-first: PASS');
+  let ok = p.v.startsWith('refuse-first: PASS');
+  // the save that cancelled the clouding is loaded and compared by id with the lot as it is now
+  if (ok) {
+    await pause();
+    const rows = async (): Promise<LotObj[]> => ((await ag('list_objects', { lot: String(BigInt(p.lot)), limit: 100000, include_sims: false })).result ?? []).map((o: any) => ({ id: String(o.id), type: String(o.type) }));
+    const before = await rows();
+    const m = await menuReload(ag, 'load_save', { file: `${refuseName}.sims3`, reload: true }, { sleep, now: Date.now, log });
+    if (m.why) throw new Error(`refuse save load: ${m.why}`);
+    const r = await ag('load_save', m.args);
+    if (!r.ok && !/still pending|no reply/.test(String(r.error))) throw new Error(`refuse save load: ${r.error}`);
+    await until('refuse save load', 600, async () => (await ag('game_state')).result?.sub_state === 'LiveModeState' && !!(await ag('time')).result?.household, 1000);
+    await dialogs(); await pause();
+    const bad = loadedLotChecks('refuse save load', p.lot, before, await rows(), p.ash).filter(c => c.status === 'fail');
+    for (const c of bad) p.v = `FAIL: refuse-first: ${c.name}: ${c.why}`;
+    ok = !bad.length;
+    log(ok ? `refuse-first: ${refuseName} loaded, lot ${p.lot} equal by id` : p.v);
+  }
   record({ id: 'refuse-first', desc: 'a refused clouding keeps the seeded objects' }, ok ? { fixes: {}, saves: [], checks: [{ name: 'seeded objects', status: 'pass', why: p.v }] } : null, ok ? null : p.v, null, null);
   if (ok) { LOT = p.lot; seededAsh = p.ash; } else want = [];
 } else if (values['recloud-first']) { // with --refuse-first the first re-cloud is the reload case's own: an earlier one would take the AshPile
