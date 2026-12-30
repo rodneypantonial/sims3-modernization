@@ -518668,6 +518668,902 @@
     ]
   },
   {
+   "id": "urn-destroy-onproof",
+   "bug": "kCloudedUrnTripDestroy ships on without a game proof",
+   "fix": "ts3fixes CloudedBornUrn.cs BuDestroyAtWrite",
+   "save": "menu",
+   "note": "NOT RUN. docs/handoff/clouding-on-proof-1230.md. Needs a test package (not release defaults).",
+   "expect": "broken urns destroyed 1 kept 0; other urns equal after reload; household urn same id",
+   "regexCases": {
+    "cloudedborn: status left [0-9]+ marks [1-9]": {
+     "match": [
+      "cloudedborn: status left 0 marks 1 ok 0 failed 0"
+     ],
+     "noMatch": [
+      "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+     ]
+    },
+    "bornurn: urns ref \\S+ live [1-9]\\d* descs [1-9]": {
+     "match": [
+      "bornurn: urns ref equal live 11 descs 11"
+     ],
+     "noMatch": [
+      "bornurn: urns ref equal live 0 descs 0"
+     ]
+    },
+    "cloudedborn: hold left [1-9]": {
+     "match": [
+      "cloudedborn: hold left 5"
+     ],
+     "noMatch": [
+      "cloudedborn: hold left 0"
+     ]
+    },
+    "bornurn: hhurn mark members [2-9]|bornurn: hhurn mark members [1-9][0-9]": {
+     "match": [
+      "bornurn: hhurn mark members 2"
+     ],
+     "noMatch": [
+      "bornurn: hhurn mark members 0"
+     ]
+    },
+    "cloudedborn: unhold left [1-9]": {
+     "match": [
+      "cloudedborn: unhold left 4 was held"
+     ],
+     "noMatch": [
+      "cloudedborn: unhold left 0 was free"
+     ]
+    },
+    "bornurn: hhurn same id": {
+     "match": [
+      "bornurn: hhurn same id 0x0000000000000001"
+     ],
+     "noMatch": [
+      "bornurn: hhurn CHANGED ref 0x1 now"
+     ]
+    },
+    "bornurn: urns ref \\S+ live [1-9]": {
+     "match": [
+      "bornurn: urns ref equal live 10 descs 10"
+     ],
+     "noMatch": [
+      "bornurn: urns ref equal live 0 descs 0"
+     ]
+    },
+    "bornurn: urns ref equal .* dupdesc 0 .* parked 0 .* failed 0 ": {
+     "match": [
+      "bornurn: urns ref equal live 11 descs 11 dupdesc 0 alarms 11 ghosts 4 held 0 parked 0 in 0 failed 0 hash 0x1"
+     ],
+     "noMatch": [
+      "bornurn: urns ref differs live 10 descs 11 dupdesc 0 alarms 11 ghosts 4 held 0 parked 0 in 0 failed 0 hash 0x1"
+     ]
+    }
+   },
+   "steps": [
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "auto_dialog",
+      "args": {
+       "accept": true
+      },
+      "all": [
+       {
+        "path": "title"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 330
+     },
+     "note": "accept Mod Scripts Found at the main menu"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 1800,
+      "accept_all": true,
+      "all_seconds": 1800
+     },
+     "note": "the autopilot accepts new-game dialogs"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Moonlight Falls.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900
+     },
+     "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "status"
+      ]
+     },
+     "note": "after the mark: no born lots in this game",
+     "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "urnsref"
+      ]
+     },
+     "note": "game 1 (every lot in, vanilla urns): reference hash of every dead Sim's relationships + family tree, alarm count, per-lot urn map",
+     "mustMatch": "bornurn: urns ref \\S+ live [1-9]\\d* descs [1-9]"
+    },
+    {
+     "cmd": "main_menu",
+     "waitS": 5,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": false
+       }
+      ],
+      "everyS": 3,
+      "maxS": 600
+     },
+     "note": "quit to the main menu"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Moonlight Falls.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900
+     },
+     "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "hold"
+      ]
+     },
+     "mustMatch": "cloudedborn: hold left [1-9]",
+     "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "urns"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "urns"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "parked [1-9]"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 60,
+      "hollow": "no urn is parked"
+     }
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "hhurnmark"
+      ]
+     },
+     "mustMatch": "bornurn: hhurn mark members [2-9]|bornurn: hhurn mark members [1-9][0-9]"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "@sim.Household.AllActors[1].Kill",
+      "args": [
+       "Electrocution"
+      ]
+     },
+     "soft": "ok",
+     "note": "household urn (first family needs 2+ Sims)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "hhurnref"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "hhurnref"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "bornurn: hhurn ref id 0x"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 600,
+      "hollow": "household urn not staged"
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "urnbreak"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "urnbreak"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "testbreak urn=0x"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 60,
+      "hollow": "urnbreak found no parked NPC urn"
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "unhold"
+      ]
+     },
+     "mustMatch": "cloudedborn: unhold left [1-9]"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": 0
+       }
+      ],
+      "everyS": 20,
+      "maxS": 1200,
+      "sameMaxS": 660
+     },
+     "note": "fill done"
+    },
+    {
+     "cmd": "save_game",
+     "args": {
+      "name": "OnProofUrn-1231"
+     },
+     "waitS": 90,
+     "note": "the save destroys the broken NPC urn"
+    },
+    {
+     "cmd": "save_result",
+     "args": {},
+     "until": {
+      "cmd": "save_result",
+      "args": {},
+      "all": [
+       {
+        "path": "state",
+        "matches": "^ok$"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 600,
+      "hollow": "the save did not finish"
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "hhurn"
+      ]
+     },
+     "mustMatch": "bornurn: hhurn same id"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "urnsref"
+      ]
+     },
+     "mustMatch": "bornurn: urns ref \\S+ live [1-9]",
+     "note": "urns left after the destroy"
+    },
+    {
+     "cmd": "main_menu",
+     "waitS": 5,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": false
+       }
+      ],
+      "everyS": 3,
+      "maxS": 600
+     }
+    },
+    {
+     "cmd": "load_save",
+     "args": {
+      "file": "OnProofUrn-1231.sims3"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": true
+       },
+       {
+        "path": "sub_state",
+        "equals": "LiveModeState"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 600
+     },
+     "note": "reload the mid-fill save: manifest read, the rest fills"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": 0
+       }
+      ],
+      "everyS": 20,
+      "maxS": 1200,
+      "sameMaxS": 660
+     },
+     "note": "fill done"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "urns"
+      ]
+     },
+     "mustMatch": "bornurn: urns ref equal .* dupdesc 0 .* parked 0 .* failed 0 ",
+     "note": "the other urns and their dead Sims as written"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "hhurn"
+      ]
+     },
+     "mustMatch": "bornurn: hhurn same id",
+     "note": "household urn still there"
+    }
+   ]
+  },
+  {
+   "id": "save-queue-onproof",
+   "bug": "kCloudedSaveQueue ships on without a game proof",
+   "fix": "ts3fixes DisposeSpread.cs SbLater",
+   "save": "menu",
+   "note": "NOT RUN. docs/handoff/clouding-on-proof-1230.md.",
+   "expect": "second save queued, written after the first, loads with every clouded lot complete",
+   "regexCases": {
+    "cloudedborn: status left [0-9]+ marks [1-9]": {
+     "match": [
+      "cloudedborn: status left 0 marks 1 ok 0 failed 0"
+     ],
+     "noMatch": [
+      "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+     ]
+    },
+    "bornurn: urns ref \\S+ live [1-9]\\d* descs [1-9]": {
+     "match": [
+      "bornurn: urns ref equal live 11 descs 11"
+     ],
+     "noMatch": [
+      "bornurn: urns ref equal live 0 descs 0"
+     ]
+    },
+    "cloudedborn: hold left [1-9]": {
+     "match": [
+      "cloudedborn: hold left 5"
+     ],
+     "noMatch": [
+      "cloudedborn: hold left 0"
+     ]
+    },
+    "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": {
+     "match": [
+      "cloudedborn: roundtrip listed 5 equal 5 differs 0 pending 0"
+     ],
+     "noMatch": [
+      "cloudedborn: roundtrip listed 5 equal 4 differs 1 pending 0"
+     ]
+    }
+   },
+   "steps": [
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "auto_dialog",
+      "args": {
+       "accept": true
+      },
+      "all": [
+       {
+        "path": "title"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 330
+     },
+     "note": "accept Mod Scripts Found at the main menu"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 1800,
+      "accept_all": true,
+      "all_seconds": 1800
+     },
+     "note": "the autopilot accepts new-game dialogs"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Moonlight Falls.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900
+     },
+     "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "status"
+      ]
+     },
+     "note": "after the mark: no born lots in this game",
+     "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "urnsref"
+      ]
+     },
+     "note": "game 1 (every lot in, vanilla urns): reference hash of every dead Sim's relationships + family tree, alarm count, per-lot urn map",
+     "mustMatch": "bornurn: urns ref \\S+ live [1-9]\\d* descs [1-9]"
+    },
+    {
+     "cmd": "main_menu",
+     "waitS": 5,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": false
+       }
+      ],
+      "everyS": 3,
+      "maxS": 600
+     },
+     "note": "quit to the main menu"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Moonlight Falls.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900
+     },
+     "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "hold"
+      ]
+     },
+     "mustMatch": "cloudedborn: hold left [1-9]",
+     "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "status"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "status"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "status left [1-9]"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 60,
+      "hollow": "no clouded lot at the save"
+     }
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     }
+    },
+    {
+     "cmd": "save_game",
+     "args": {
+      "name": "OnProofQueueA-1231",
+      "second": "OnProofQueueB-1231"
+     },
+     "note": "B is asked, unable to yield, while A is inside SaveGame"
+    },
+    {
+     "cmd": "save_result",
+     "args": {},
+     "until": {
+      "cmd": "save_result",
+      "args": {},
+      "all": [
+       {
+        "path": "second",
+        "matches": "^asked$"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "hollow": "the first save ended before the second was asked"
+     }
+    },
+    {
+     "cmd": "patches",
+     "until": {
+      "cmd": "patches",
+      "all": [
+       {
+        "path": "",
+        "matches": "save-barrier: queued behind the running save"
+       }
+      ],
+      "everyS": 1,
+      "maxS": 30,
+      "hollow": "the second save was not queued"
+     }
+    },
+    {
+     "cmd": "save_result",
+     "args": {},
+     "until": {
+      "cmd": "save_result",
+      "args": {},
+      "all": [
+       {
+        "path": "state",
+        "matches": "^ok$"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 600,
+      "hollow": "the first save did not finish"
+     }
+    },
+    {
+     "cmd": "game_state",
+     "waitS": 180,
+     "note": "the queued save runs after the first"
+    },
+    {
+     "cmd": "main_menu",
+     "waitS": 5,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": false
+       }
+      ],
+      "everyS": 3,
+      "maxS": 600
+     }
+    },
+    {
+     "cmd": "load_save",
+     "args": {
+      "file": "OnProofQueueB-1231.sims3"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": true
+       },
+       {
+        "path": "sub_state",
+        "equals": "LiveModeState"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 600
+     },
+     "note": "reload the mid-fill save: manifest read, the rest fills"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": 0
+       }
+      ],
+      "everyS": 20,
+      "maxS": 1200,
+      "sameMaxS": 660
+     },
+     "note": "fill done"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "roundtrip"
+      ]
+     },
+     "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
+     "note": "every clouded lot of the queued save is complete"
+    }
+   ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

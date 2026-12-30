@@ -2015,7 +2015,7 @@ function publishAtEnd(queueName: string): void {
 // One line per problem, the whole queue refused up front (a worktree without its junction failed job by job: "asi missing: game-copy/ts3native.asi.x").
 export const PIN_FILE_KEYS = ['asi', 'iniBase', 'fixesPackage', 'agentPackage', 'd3d9Dll', 'defaultIni', 'optionsIni', 's3ppIni'] as const;
 // names a repro's save_game steps write (the dry run counts them as present for later jobs of the same queue)
-export function savesWrittenBy(steps: any[] | undefined): string[] { return (steps ?? []).filter(s => s.cmd === 'save_game' && s.args?.name).map(s => String(s.args.name)); }
+export function savesWrittenBy(steps: any[] | undefined): string[] { return (steps ?? []).filter(s => s.cmd === 'save_game').flatMap(s => [s.args?.name, s.args?.second]).filter(Boolean).map(String); }
 // every save a job writes: its repros' save_game steps and quit-cycle.ts --save-name (a later job of the queue may load it)
 export function writtenSaves(j: Job, repros: { id: string; steps?: any[] }[]): string[] {
   const ids = [j.run.repro, j.run.profile?.repro, ...(j.run.profile?.repros ? reproItems(j.run.profile.repros).map(i => i.id) : [])];

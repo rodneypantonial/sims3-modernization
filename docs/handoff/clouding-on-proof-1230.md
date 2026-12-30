@@ -37,3 +37,10 @@ Ini from the release-queues one. The `bornurn:` lines go to the native log too (
 `node tools/selftest/saveaudit/run.ts`: exit 0 with 6 new mutants killed (died-out, unsent, gaps, no-lot, home, played-home). `build-fixes.ts` compiles. Not run: selftest-all, gate-check, queue dry-run.
 
 fix reaches: needs fold (clouding release, merge/clouding-final-1231).
+
+## Queue written (2026-12-31), not run
+`tools/harness/queues/clouding-on-proof-1230-ea.json`: jobs `urn-destroy` and `save-queue` (repros `urn-destroy-onproof`, `save-queue-onproof`). Agent op: `save_game second=NAME`. Set pins are `RELEASESET`.
+
+**Finding [verified: read]:** at release defaults no urn is ever parked (`BuOn()` is false with `kCloudedKeepObjects` + `kCloudedKeepUrns`; `BuWorldLoaded` returns when `kCloudedBornScriptState`). The save destroy acts only on parked urns, so `kCloudedUrnTripDestroy` looks unreachable in the release. `urn-destroy` therefore needs a package `-urnops` with `kCloudedUrnTestOps=True`, `kCloudedBornScriptState=False`, `kCloudedKeepUrns=False`; it proves the code, not the release.
+
+Checked: repros and queue JSON parse, queue dry-run stops only on the four missing `RELEASESET` pins. Not checked: agent compile, queue.ts selftest, anything in game. Unproven: MF first family has 2+ Sims (else HOLLOW); the save yields inside `SaveGame` so the second request lands (else HOLLOW); `save_result.second` while A runs.
