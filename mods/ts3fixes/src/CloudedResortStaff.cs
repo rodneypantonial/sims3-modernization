@@ -56,9 +56,8 @@ namespace Ts3Fixes
         {
             Dictionary<ObjectGuid, ResortWorker.WorkerInfo> all = RsfRecords(w);
             ResortWorker.WorkerInfo info;
-            if (all == null || !all.TryGetValue(id, out info)) return false;
+            if (!RsfOn() || all == null || !all.TryGetValue(id, out info)) return false;   // off: EA only, no shift ended here
             RsfEndShift(w, info);
-            if (!RsfOn()) return false;
             bool keep = dispose ? sRsf.KeepOnDispose(id.Value) : sRsf.KeepOnPass(GameObject.GetObject(id) != null, CbCount() > 0);
             if (keep && ++sRsfKept <= 20) CbDiag("resortstaff: kept id=0x" + id.Value.ToString("X16") + " hired=0x" + info.DesiredSimDescriptionID.ToString("X16") + (dispose ? " drop" : " pass"));
             return keep;
@@ -342,6 +341,7 @@ namespace Ts3Fixes
             public void DisposeHook(GameObject ownerObject)
             {
                 ResortWorker w = (ResortWorker)(object)this;
+                if (!RsfOn()) { DisposeOrig(ownerObject); return; }
                 if (RsfUnregister(w, ownerObject.ObjectId, true)) return;
                 // not EA's body: it calls the id overload, whose hook would take the sale for a staffing pass
                 Dictionary<ObjectGuid, ResortWorker.WorkerInfo> all = RsfRecords(w);
