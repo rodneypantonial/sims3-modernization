@@ -526507,330 +526507,6 @@
         "note": "quit to the main menu"
       },
       {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "IslaParadiso.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900,
-          "sameMaxS": 900
-        },
-        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
-        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
-          "args": [
-            "ports"
-          ]
-        },
-        "mustMatch": "cloudedhouseboats: ports npc households=[0-9]+ listed=[0-9]+ clouded=[1-9]",
-        "note": "before the fill pages the born lots in: a port lot is clouded, so a lot a near camera loaded cannot PASS",
-        "hollow": "no clouded NPC houseboat port"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 10,
-        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "hold"
-          ]
-        },
-        "mustMatch": "cloudedborn: hold left [1-9]",
-        "hollow": "no born lot out to sail from",
-        "note": "sail needs a born deck: hold the fill"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "mustMatch": "^hbsail: status trips=[0-9]+ refused=[0-9]+ arrived=[0-9]+ ",
-        "note": "baseline counters (docs/394 §15.6)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "helm"
-          ]
-        },
-        "mustMatch": "^hbsail: helm labels defs=[1-9] differ=0 ",
-        "note": "I-812-1: our helm hand-off label equals EA's own name per entry (the line logs both; differ=0 or the labels fell back)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "sail"
-          ]
-        },
-        "mustMatch": "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=[1-9]",
-        "note": "force the stand-in roll on a docked NPC unit: EA LeavePort / SetPortGangway / ReturnToPort driverless on a live hull, deck clouded"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "mustMatch": "^hbsail: status trips=[1-9][0-9]* refused=[0-9]+ arrived=[1-9][0-9]* failed=0 .* running=0$",
-        "note": "the trip ends docked: arrived>=1 failed=0 nothing running",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.HbSailCheck",
-            "args": [
-              "status"
-            ]
-          },
-          "everyS": 20,
-          "maxS": 900,
-          "sameMaxS": 900
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
-          "args": [
-            "pairing"
-          ]
-        },
-        "mustMatch": "cloudedhouseboats: pairing hulls=[1-9][0-9]* ok=[0-9]+ bad=0 alarm armed=[1-9]",
-        "note": "after the trip: every live hull paired (port gangway, back-reference, deck parent), no double booking"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "sail"
-          ]
-        },
-        "mustMatch": "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=[1-9]",
-        "note": "second trip, saved under way",
-        "hollow": "no second docked NPC unit with a born deck"
-      },
-      {
-        "cmd": "save_game",
-        "args": {
-          "name": "Hbsail-mid"
-        },
-        "waitS": 60,
-        "note": "mid-trip save: the hull snaps to its port first (Rodney 12-11)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "mustMatch": "^hbsail: status trips=[1-9][0-9]* .* savesnap=[1-9]",
-        "note": "save snap counted"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "unhold"
-          ]
-        },
-        "mustMatch": "cloudedborn: unhold left [0-9]+ was held"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
-        },
-        "note": "every born lot paged in (bare int answer: path \"\")",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
-          },
-          "all": [
-            {
-              "path": "",
-              "equals": 0
-            }
-          ],
-          "everyS": 20,
-          "maxS": 1200,
-          "sameMaxS": 1200
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
-          "args": [
-            "pairing"
-          ]
-        },
-        "mustMatch": "cloudedhouseboats: pairing hulls=[1-9][0-9]* ok=[0-9]+ bad=0 alarm armed=[1-9]",
-        "note": "docs/370 §174: born game filled: every live hull paired (port gangway on its lot, back-ref, lot parented), NPC move alarms armed"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
-          "args": [
-            "ports"
-          ]
-        },
-        "mustMatch": "cloudedhouseboats: ports npc households=[0-9]+ listed=[0-9]+ clouded=0$",
-        "note": "no clouded port is listed (born units filled; baseline)"
-      },
-      {
-        "cmd": "main_menu",
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600,
-          "sameMaxS": 600
-        },
-        "note": "quit to the main menu"
-      },
-      {
-        "cmd": "load_save",
-        "args": {
-          "file": "Hbsail-mid.sims3"
-        },
-        "waitS": 10,
-        "note": "reload the mid-trip save"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 5
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
-        },
-        "note": "the born rows fill after the reload",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
-          },
-          "all": [
-            {
-              "path": "",
-              "equals": 0
-            }
-          ],
-          "everyS": 20,
-          "maxS": 1200,
-          "sameMaxS": 1200
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
-          "args": [
-            "pairing"
-          ]
-        },
-        "mustMatch": "cloudedhouseboats: pairing hulls=[1-9][0-9]* ok=[0-9]+ bad=0 alarm armed=[0-9]+",
-        "note": "pairing after the reload: the snapped hull is docked at its port"
-      },
-      {
-        "cmd": "main_menu",
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600,
-          "sameMaxS": 600
-        },
-        "note": "quit to the main menu"
-      },
-      {
         "cmd": "dialog_expect",
         "args": {
           "seconds": 900,
@@ -526887,18 +526563,6 @@
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
       {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
-        "mustMatch": "cloudedborn: status left [1-9]",
-        "hollow": "no born lot out before the fill"
-      },
-      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -526935,6 +526599,18 @@
           "sameMaxS": 90
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "hollow": "no born lot out before the fill"
       },
       {
         "cmd": "set_speed",
@@ -527121,9 +526797,388 @@
         "soft": true,
         "note": "save round trip gate: every paged-in skip-listed lot holds its vanilla first-visit content again; pending lots (dive/beach kept out by their switches) are not compared",
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending \\d+"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+          "args": [
+            "ports"
+          ]
+        },
+        "mustMatch": "cloudedhouseboats: ports npc households=[0-9]+ listed=[0-9]+ clouded=[1-9]",
+        "note": "before the fill pages the born lots in: a port lot is clouded, so a lot a near camera loaded cannot PASS",
+        "hollow": "no clouded NPC houseboat port"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [0-9]+",
+        "note": "sail needs a born deck: hold the fill"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-unit-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-unit-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud unit out unit=[0-9]+ houseboat=0x[0-9A-F]{16} port=0x[0-9A-F]{16} "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 150,
+          "sameMaxS": 150,
+          "hollow": "the NPC houseboat unit was not re-clouded in 150 s"
+        },
+        "note": "deck out before the sail; the sail still finds the hull"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "^hbsail: status trips=[0-9]+ refused=[0-9]+ arrived=[0-9]+ ",
+        "note": "baseline counters (docs/394 §15.6)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "helm"
+          ]
+        },
+        "mustMatch": "^hbsail: helm labels defs=[1-9] differ=0 ",
+        "note": "I-812-1: our helm hand-off label equals EA's own name per entry (the line logs both; differ=0 or the labels fell back)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "sail"
+          ]
+        },
+        "mustMatch": "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=[1-9]",
+        "note": "force the stand-in roll on a docked NPC unit: EA LeavePort / SetPortGangway / ReturnToPort driverless on a live hull, deck clouded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "^hbsail: status trips=[1-9][0-9]* refused=[0-9]+ arrived=[1-9][0-9]* failed=0 .* running=0$",
+        "note": "the trip ends docked: arrived>=1 failed=0 nothing running",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.HbSailCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "everyS": 20,
+          "maxS": 900,
+          "sameMaxS": 900
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+          "args": [
+            "pairing"
+          ]
+        },
+        "mustMatch": "cloudedhouseboats: pairing hulls=[1-9][0-9]* ok=[0-9]+ bad=0 alarm armed=[1-9]",
+        "note": "after the trip: every live hull paired (port gangway, back-reference, deck parent), no double booking"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "sail"
+          ]
+        },
+        "mustMatch": "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=([2-9]|[1-9][0-9])",
+        "note": "second trip, saved under way",
+        "hollow": "no second docked NPC unit with a born deck"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Hbsail-mid"
+        },
+        "waitS": 60,
+        "note": "mid-trip save: the hull snaps to its port first (Rodney 12-11)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "^hbsail: status trips=[1-9][0-9]* .* savesnap=[1-9]",
+        "note": "save snap counted"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "mustMatch": "cloudedborn: unhold left [0-9]+ was held"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 1200
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+          "args": [
+            "pairing"
+          ]
+        },
+        "mustMatch": "cloudedhouseboats: pairing hulls=[1-9][0-9]* ok=[0-9]+ bad=0 alarm armed=[1-9]",
+        "note": "docs/370 §174: born game filled: every live hull paired (port gangway on its lot, back-ref, lot parented), NPC move alarms armed"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+          "args": [
+            "ports"
+          ]
+        },
+        "mustMatch": "cloudedhouseboats: ports npc households=[0-9]+ listed=[0-9]+ clouded=0$",
+        "note": "no clouded port is listed (born units filled; baseline)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Hbsail-mid.sims3"
+        },
+        "waitS": 10,
+        "note": "reload the mid-trip save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "the born rows fill after the reload",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 1200
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+          "args": [
+            "pairing"
+          ]
+        },
+        "mustMatch": "cloudedhouseboats: pairing hulls=[1-9][0-9]* ok=[0-9]+ bad=0 alarm armed=[0-9]+",
+        "note": "pairing after the reload: the snapped hull is docked at its port"
       }
     ],
     "regexCases": {
+      "cloudedborn: hold left [0-9]+": {
+        "match": [
+          "cloudedborn: hold left 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0"
+        ]
+      },
+      "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=([2-9]|[1-9][0-9])": {
+        "match": [
+          "hbsail: sail forced hull=0x0908001F397A8970 trips=2",
+          "hbsail: sail forced hull=0x0908001F397A8970 trips=10"
+        ],
+        "noMatch": [
+          "hbsail: sail forced hull=0x0908001F397A8970 trips=1"
+        ]
+      },
       "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending \\d+": {
         "match": [
           "cloudedborn: roundtrip listed 31 equal 31 differs 0 pending 0",
