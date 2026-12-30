@@ -23,11 +23,16 @@ Confirmed by reading: movingType/FIXED_FURNITURE compare is there; the identical
 - Double save: smoke job only (`--double-save`): the held save asks for a second one (`save_result.second`), `secondSaveCheck`, then load `second-check`.
 - Fixed: the reload check used `loadIo` without declaring it (lost in the merge).
 - identical-case fix 74b5f55de6: every added line of 12+ characters is in save-matrix.ts.
-- Open: AlarmCarryAll, the damaged page, ini pins (dry run refuses on StaleRestore and OlderPage), DO NOT RUN note. Cost [estimate]: about 25 extra game minutes; timeoutMin 40 to 70 and 160 to 190.
+- Open: ini pins (dry run refuses on StaleRestore and OlderPage), DO NOT RUN note. Cost [estimate]: about 25 extra game minutes; timeoutMin 40 to 70 and 160 to 190.
 - Not verified, needs a run: the native `born pagein-native` line appears in the held save's log slice; a queued second save writes its own `save:` line; the trip job's home save can be loaded three times.
 
 ## Fourth agent: (a) AlarmCarryAll case, NOT RUN
 - repros.json `clouded-alarmcarry-reload-sv` (the existing `clouded-alarmcarry-sv` steps, then a save while re-clouded, quit, load, re-cloud, page-in); job `release-matrix-alarmcarry-ea` in release-1-matrix-ea.json.
 - HOLLOW also when the picked lot has no alarm that only kCloudedAlarmCarryAll carries (first check right after the first page-in).
-- Open: (b) damaged page (not started). Not verified: that the reloaded lot accepts a second re-cloud; alarm counts before and after are not compared (only growth and CarryAll alarms present).
-- Scratch file C:/ts3wt/release-matrix-1231-mk.cjs (outside the worktree) is left over.
+- Not verified: that the reloaded lot accepts a second re-cloud; alarm counts before and after are not compared (only growth and CarryAll alarms present).
+
+## Fifth agent: (b) damaged page case, NOT RUN
+- repros.json `clouded-lot-damaged-matrix-sv` (copy of `clouded-lot-repair-older-sv`, docs/1074): page AND second copy damaged in the scratch save sidecar (PageCopy stays ON), then a log_match that the page was asked for after the last re-cloud. Job `release-matrix-damaged-ea`.
+- PASS: save and reload succeed, page-refused line, full copy, notice, repaired from older page, object count equal, other two lots byte-equal, damaged page kept. FAIL: any step or log rule misses (a damaged page read but not noticed misses page-refused). HOLLOW: a damage step fails, or no page-in or refusal line after the last re-cloud.
+- No agent change, no package rebuild (page_files is harness-side). Cost [estimate]: up to about 25 game minutes, from alarmcarry timeoutMin 45 and older-page timeoutMin 60.
+- Not checked: damaged lot content is compared by object count only (its `ref` save_lot has no later compare); the pinned clouding-final-1229 builds were not checked for the older-page log lines; the StaleRestore and OlderPage repin is still needed.
