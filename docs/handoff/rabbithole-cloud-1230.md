@@ -1,4 +1,9 @@
 # rabbithole-cloud-1230
+## Thirteenth agent (2026-12-31): count compare fix, set 1231c, NOT RUN
+- c3b1a53614: counts-diff leaves out Sims, carried and random objects (`RecloudCore.PlacedLines`); selftest case fails without the filter.
+- Set `rabbithole-cloud-1231c-ea169` (commit c3b1a53614, full build, pair number 2) replaces 1231b; queue repinned. Build dir `game-copy/rabbithole-cloud-1231c-ea169`.
+- `dialog_expect`: every load_world and load_save in both repros already has a fresh window; repros unchanged.
+- Left: game run, gate, push.
 ## Twelfth agent (2026-12-31): set 1231b built and pinned, offline checks, NOT RUN
 - Set `rabbithole-cloud-1231b-ea169` (commit 1c93c27646, lineage `rabbithole-cloud-ea169`) replaces 1231, which never prints `jigs=`. Queue `rabbithole-cloud-1231-ea` pins it.
 - On-repro now also checks `rh-keep` on the City Hall lot id (`log_match` with `{{hex16:LOT}}`).

@@ -46,7 +46,8 @@ Handoff with the full agent history: `docs/handoff/clouded-rabbithole-1211.md`.
 
 ## 5. Tests
 - `node tools/selftest/rhcloud/run.ts`: shape rows, rules, 11 mutants (CloudedRhCloudCore.cs) killed. `native-mutate.ts`: 11 native mutants of the keep arm killed. clouded-test.h asserts.
-- Queue `tools/harness/queues/rabbithole-cloud-1231-ea.json` (EA, set `rabbithole-cloud-1231b-ea169`, NOT RUN): repros `rhcloud-cityhall-sv-1231` (`RabbitHoleCloud=1`) and `-off` (control, 0). City Hall, Sunset Valley: count snapshot, page-out, `rh-keep` and `recloud out` on that lot id, page-in, compare, save, reload, compare. Read-backs: the born line with `KeepObjects=1 RabbitHoleCloud=1`, `kCloudedRecloud`, `kCloudedKeepObjects`. Not covered: a resort, a forced -7 save, a Sim inside the rabbit hole.
+- Queue `tools/harness/queues/rabbithole-cloud-1231-ea.json` (EA, set `rabbithole-cloud-1231c-ea169`, NOT RUN): repros `rhcloud-cityhall-sv-1231` (`RabbitHoleCloud=1`) and `-off` (control, 0). City Hall, Sunset Valley: count snapshot, page-out, `rh-keep` and `recloud out` on that lot id, page-in, compare, save, reload, compare. Read-backs: the born line with `KeepObjects=1 RabbitHoleCloud=1`, `kCloudedRecloud`, `kCloudedKeepObjects`. Not covered: a resort, a forced -7 save, a Sim inside the rabbit hole.
+- Count compare (commit c3b1a53614): `counts-snap` / `counts-diff` count placed objects only. Sims, anything under a Sim in the slot chain and random objects (`RcRandom`) are left out on both sides (`RecloudCore.PlacedLines`); the answer format is unchanged. Limit: a placed object a Sim holds at one side only still shows (lost=1 or one extra).
 - The 12-11 queue `clouded-rabbithole-1211` and its reruns are archived (`tools/harness/queues/archive/`, old pins); repro `recloud-rabbithole-sv` and the `recloud-rh*` ops stay.
 
 ## 6. First game run 2026-12-13: workers inside refused their own lot
