@@ -43,7 +43,7 @@ public class CbCheck { public ulong Id = 1; public int Rc; }
 public class RcLot { public long OutT = 5; }
 public delegate void CxFail(); public delegate void CxThen();
 static class T {
-  static string log; const int kRcInOk = 0, kRcInDiffer = 1;
+  static string log; static bool equal = true; const int kRcInOk = 0, kRcInDiffer = 1;
   static void DiagLine(string s) { log += "diag "; }
   // docs/370 sec. 106: the owed spawn clear of RcFinish
   static Dictionary<ulong, List<ulong>> sSgDue = new Dictionary<ulong, List<ulong>>(); static string skip;
@@ -71,6 +71,8 @@ ${tail}
     Is("page-in failed", Tail(-7, "page-in rc -7", lot), "");
     Is("no lot", Tail(0, null, null), "");
     sSgDue[1] = new List<ulong>();
+    Is("owed, failed reattach", Tail(0, "kept 0/1", lot), all);
+    equal = false; Is("owed, census differs", Tail(0, null, lot), all); equal = true;
     Is("owed, page-in failed", Tail(-7, "page-in rc -7", lot), "");
     Is("owed", Tail(0, null, lot), "alarms clear placeholder kids catchup season");
     Is("owed only once", Tail(0, null, lot), all);

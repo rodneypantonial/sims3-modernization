@@ -2623,7 +2623,8 @@ namespace Ts3Fixes
             if (live) AcApply(lot, k.Id, r.OutT);   // §4 alarm carry: back under their own handles before the catch-up reads them
             // docs/370 sec. 106: the owed spawn clear, after the census / identity compare and before the catch-up respawns (session-only list)
             List<ulong> owed;
-            if (live && sSgDue.TryGetValue(k.Id, out owed) && sSgDue.Remove(k.Id))
+            // a short or failed page-in destroys nothing: what it lost cannot be told from a spawn (the next page-out owes anew)
+            if (live && equal && why == null && sSgDue.TryGetValue(k.Id, out owed) && sSgDue.Remove(k.Id))
             {
                 string skip = SgClearSkip(lot);
                 if (skip == null) SgClear(lot, null, "recloud", owed);
