@@ -649,7 +649,7 @@
       "run": {
         "repro": "far-homewake-refuse-sv"
       },
-      "timeoutMin": 40,
+      "timeoutMin": 80,
       "scriptErrorsMax": 0,
       "logRequire": {
         "^ts3native OPEN ": 1,

@@ -523145,7 +523145,46 @@
             }
           ],
           "everyS": 5,
-          "maxS": 1500,
+          "maxS": 750,
+          "sameMaxS": 150
+        },
+        "note": "first half of the second-pass wait, so the dialog window can be armed again",
+        "soft": "ok"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "arm again: ts3agent caps the window at 900 s"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 750,
           "sameMaxS": 150
         },
         "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
@@ -523324,6 +523363,17 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "demote-arm 0"
+          ]
+        },
+        "mustMatch": "^armed: the next 0 demotes",
+        "note": "drop unused demote charges: none may hold a woken Sim again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Ts3Fixes.Fixes.FarReproCheck",
           "args": [
             "homewake-refuse"
@@ -523448,6 +523498,14 @@
         ],
         "noMatch": [
           "WRONG: HOLLOW: the armed Sim was not taken; x (homewake-kept)"
+        ]
+      },
+      "^armed: the next 0 demotes": {
+        "match": [
+          "armed: the next 0 demotes skip the dwell (demote-arm)"
+        ],
+        "noMatch": [
+          "armed: the next 4 demotes skip the dwell (demote-arm)"
         ]
       },
       "^armed: refused for good": {
