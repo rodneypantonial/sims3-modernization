@@ -507059,11 +507059,11 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
-        "note": "the autopilot accepts new-game dialogs"
+        "note": "the autopilot accepts new-game dialogs while the world loads"
       },
       {
         "cmd": "load_world",
@@ -507091,6 +507091,15 @@
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "new-game dialogs after Play"
+      },
+      {
         "cmd": "picker_play",
         "args": {},
         "until": {
@@ -507109,6 +507118,14 @@
           "maxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 0
+        },
+        "waitS": 30,
+        "note": "new-game dialogs are over: close the accept-all window, later dialogs are not accepted by it"
       },
       {
         "cmd": "set_speed",
@@ -508547,11 +508564,11 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
-        "note": "the autopilot accepts new-game dialogs"
+        "note": "the autopilot accepts new-game dialogs while the world loads"
       },
       {
         "cmd": "load_world",
@@ -508577,6 +508594,15 @@
           "maxS": 900
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "new-game dialogs after Play"
       },
       {
         "cmd": "picker_play",
@@ -508616,6 +508642,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs while the world loads"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -508641,6 +508676,15 @@
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "new-game dialogs after Play"
+      },
+      {
         "cmd": "picker_play",
         "args": {},
         "until": {
@@ -508660,6 +508704,14 @@
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
         "waitS": 20
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 0
+        },
+        "waitS": 30,
+        "note": "new-game dialogs are over: close the accept-all window, later dialogs are not accepted by it"
       },
       {
         "cmd": "reflect_call",
@@ -509200,11 +509252,11 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
-        "note": "the autopilot accepts new-game dialogs"
+        "note": "the autopilot accepts new-game dialogs while the world loads"
       },
       {
         "cmd": "load_world",
@@ -509230,6 +509282,15 @@
           "maxS": 900
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "new-game dialogs after Play"
       },
       {
         "cmd": "picker_play",
@@ -509269,6 +509330,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs while the world loads"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -509294,6 +509364,15 @@
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "new-game dialogs after Play"
+      },
+      {
         "cmd": "picker_play",
         "args": {},
         "until": {
@@ -509313,6 +509392,14 @@
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
         "waitS": 20
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 0
+        },
+        "waitS": 30,
+        "note": "new-game dialogs are over: close the accept-all window, later dialogs are not accepted by it"
       },
       {
         "cmd": "reflect_call",
