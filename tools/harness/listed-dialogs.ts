@@ -6,6 +6,12 @@ import { resolve } from 'node:path';
 // new game's phone notice (the one new-game dialog with a button in old EA logs). Any other dialog with a button fails the job.
 export const NEW_GAME_DIALOGS = ['Mod Scripts Found', 'Check Out Your Smart Phone!'];
 // The one title check of a --new-game job, start to end. pending_dialogs reads without clicking; auto_dialog only for a listed title.
+// mutant: ["any dialog title accepted","if (!NEW_GAME_DIALOGS.includes(title)) return","if (false) return"]
+// mutant: ["closed dialog answered","if (!d?.open || !buttons.length","if (!buttons.length"]
+// mutant: ["picker dialog ignored as nothing to click","&& !d.dialog?.picker_rows) return",") return"]
+// mutant: ["replaced dialog passes","if (c?.title != null && c.title !== title) return","if (false) return"]
+// mutant: ["autopilot rules left on","{ rules: false }","{ rules: true }"]
+// mutant: ["strict titles never asked","startsWith('--new-game')) ? ['--strict-dialogs']","startsWith('--new-game')) ? []"]
 export async function answerListed(io: { ag: (c: string, a?: object) => Promise<any>; log: (m: string) => void }): Promise<{ bad: string; clicked?: string }> {
   const d = (await io.ag('pending_dialogs')).result;
   const title = String(d?.dialog?.text?.[0] ?? ''), buttons: string[] = d?.dialog?.buttons ?? [];
@@ -26,8 +32,9 @@ async function selfCheck() {
   // fake agent: one open dialog; auto_dialog reports the title it clicked, and every call is recorded
   const run = async (title: string, clickedTitle = title, buttons = ['OK']) => {
     const calls: string[] = [];
-    const ag = async (c: string) => {
+    const ag = async (c: string, a?: object) => {
       calls.push(c);
+      if (c === 'auto_dialog') assert.equal((a as { rules?: boolean }).rules, false);
       return { result: c === 'pending_dialogs' ? { open: true, dialog: { text: [title], buttons } } : { clicked: 'OK', title: clickedTitle } };
     };
     return { ...await answerListed({ ag, log: () => {} }), calls };
@@ -42,6 +49,10 @@ async function selfCheck() {
   }
   assert.ok((await run('Mod Scripts Found', 'Delete Save?')).bad.includes('unknown dialog "Delete Save?" replaced'));
   assert.deepEqual(await run('Loading...', '', []), { bad: '', calls: ['pending_dialogs'] });
+  // a closed dialog is left alone; a picker without buttons still needs a listed title
+  const only = (result: object) => answerListed({ ag: async () => ({ result }), log: () => {} });
+  assert.deepEqual(await only({ open: false, dialog: { text: ['Delete Save?'], buttons: ['OK'] } }), { bad: '' });
+  assert.ok((await only({ open: true, dialog: { text: ['Pick'], picker_rows: 3 } })).bad.includes('unknown dialog "Pick"'));
   assert.deepEqual(strictArgs(['--new-game', 'x.world']), ['--strict-dialogs']);
   assert.deepEqual(strictArgs(), []);
   console.log('listed-dialogs self-check ok');
