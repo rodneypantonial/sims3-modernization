@@ -35,7 +35,8 @@ const MUT: [string, string, string][] = [
   ['trim drops everything', 'return keep.ContainsKey(v);', 'return true;'],
   ['trim without null guard on keep', 'if (vector == null || keep == null || keep.Count == 0) return 0;', 'if (vector == null) return 0;'],
   ['left ignores kept', 'return keptLive > 0 && onLot >= keptLive ? onLot - keptLive : onLot;', 'return onLot;'],
-  ['at the door clouds', ' || atDoor > 0) return kKeep;', ') return kKeep;'],
+  ['at the door clouds', ' || atDoor > 0 ||', ' ||'],
+  ['ceremony clouds', ' || ceremony) return kKeep;', ') return kKeep;'],
   ['hidden with the switch off', 'return on && !player && listed', 'return !player && listed'],
   ['household hidden', 'on && !player && listed', 'on && listed'],
   ['unlisted hidden', '!player && listed && distSq', '!player && distSq'],
@@ -83,6 +84,7 @@ function shape(): [string, boolean][] {
     ['managed reads the switch through native op 15 (IC 14, merge 1212)', /RhCloudOn\(\) \{ return Fixes\.CbLive\(\) && CloudedNative\.Version\(\) >= 14 && CloudedNative\.Mark\(15,/.test(born)
       && /CL_IC_VERSION = (1[4-9]|2[0-9])/.test(cl)],
     ['keep set by type (rabbit hole + door jig), KeepPlan closure', /kind\[i\] = g is RabbitHole \|\| g is Sims3\.Gameplay\.Abstracts\.RabbitHoleDoorJig;/.test(rh) && /CloudedCore\.KeepPlan\(parent, kind, pins\)/.test(rh)],
+    ['City Hall AwardJig read into the refusal, answered "(retry)"', /if \(hall != null && hall\.AwardJig != null\) ceremony = true;/.test(rh) && /keep\.Count, door, ceremony\);/.test(rh) && /"award ceremony at City Hall \(retry\)"/.test(rh)],
     ['household / selected / unknown scope inside keeps the lot', /if \(UdPlayer\(s\) \|\| s == Sim\.ActiveActor\) player\+\+;/.test(rh)],
     ['RkBegin right after the first census, trims after every re-census', /List<string> before = RcCensus\(id, vector\);\s*string rkWhy = RkBegin\(lot, id, vector\);/.test(rc)
       && (rc.match(/before = RcCensus\(id, vector\); RkTrim\(id, vector\);/g) ?? []).length === (rc.match(/(?<!List<string> )before = RcCensus\(/g) ?? []).length && /before = RcCensus\(id, vector\); RkTrim/.test(rc) && /RkTrim\(id, now\);/.test(rc)],

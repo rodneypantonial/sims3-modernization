@@ -105,3 +105,12 @@ Handoff with the full agent history: `docs/handoff/clouded-rabbithole-1211.md`.
 - `FpoEnd` (frozen page-out, stepped mode): kept rabbit holes and the §217.6 keep set stayed on the lot and counted as `extra`, so every such page-out would FAIL; it also read only the first `left` entries of the lot list. Fixed: whole list, kept ids out. [verified in the source and by a text check; not run in the game]
 - `RcPageSet`: nothing unfinished for objects. A kept object parented on or held by a paged one classifies as kept-slotted / kept-inventory (detached and reattached) or the page-out is refused. [verified, `RecloudCore.Classify`] Script fields of a kept object that point at a paged object are not tracked (`RcRefs` reads paged objects' fields only): a design question, not changed. [inferred effect]
 - `TokenPrune` against kept objects: no fault. It drops an id only after EA destroyed the object and no live proxy holds it (`TkpIdDead`), so a live kept object is never pruned even though `Compared` takes kept NPCs out of the lot census. [verified]
+
+## 14. City Hall award ceremony (2026-12-31; rhcloud selftest only, not run in the game)
+
+`CityHall.AwardJig` (a `SocialJigTwoPerson`) is not in the keep set, so a page-out would take it during a ceremony. `RkBegin` now refuses the lot with "award ceremony at City Hall (retry)" while it is set, for every caller and every Sim. [verified, IL of the EA 1.69 Sims3GameplayObjects.dll]:
+
+- Set by `CityHall.CreateCelebration` (called by `TriggerCelebration.Run`), which adds an AlwaysPersisted alarm of 60 sim minutes (`kPreCelebrationTime`) for `GreatSuccessCelebrationStart`. That one adds an AlwaysPersisted alarm of 120 sim minutes (`kMaxCelebrationTime`) for `MissedCelebrationCallback`.
+- Cleared by `GreatSuccessCelebrationCleanup` (from `GiveAward.Cleanup` of the master, `CancelGathering.Run`, `MissedCelebrationCallback`, the last also when the guest has no live Sim) and by `Dispose`.
+
+So the refusal ends at the latest about 180 sim minutes after the ceremony is triggered (both values are the code defaults and tunable). [inferred] It could stay set for good only if a persisted alarm were lost or a callback threw before the cleanup; the lot then just stays loaded, which loses nothing, so no second timeout.
