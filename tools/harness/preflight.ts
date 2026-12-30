@@ -319,7 +319,8 @@ export function preflight(queueFile: string, o: Opts = {}): Row[] {
     // a5. one pair number on both sides
     { const [ap, fp] = [j.asi, j.fixesPackage].map(p => typeof p === 'string' && p && p !== 'tested' && p !== 'none' && existsSync(pathIn(root, p)) ? pathIn(root, p) : null);
       if (ap && fp) { const db = o.db ?? loadDb(), p = pairProblem(pairSide(ap, 'native', db), pairSide(fp, 'managed', db)); // pairMismatch: the job's reason for testing what a mixed pair does in game
-        if (p) add(j.pairMismatch ? 'WARN' : 'FAIL', `pin: asi ${j.asi} and fixesPackage ${j.fixesPackage} do not match: ${p}${j.pairMismatch ? ' (pairMismatch: intended)' : ''}`); } }
+        const meant = !!j.pairMismatch && !!j.run?.repro?.startsWith('pair-mismatch-'); // intended only in the pair-mismatch repros, never a release job
+        if (p) add(meant ? 'WARN' : 'FAIL', `pin: asi ${j.asi} and fixesPackage ${j.fixesPackage} do not match: ${p}${meant ? ' (pairMismatch: intended)' : j.pairMismatch ? ' (pairMismatch is for pair-mismatch- repros only)' : ''}`); } }
     // b. pins
     let atlasSrcs: Src[] = [], manifest: Manifest | null = null, asiStrings: string[] = [], pkgStrings: string[] = [];
     if (j.extraAsi?.asi) {
@@ -464,8 +465,9 @@ function selfCheck() {
       assert.deepEqual([pairSide(join(d, 'p1.asi'), 'native', []).pair, pairSide(join(d, 'p2.asi'), 'native', []).pair], ['1', '2'], 'the mark is read');
       writeFileSync(join(d, 'fx.package'), 'no mark');
       assert.ok(run([{ id: 'j', asi: 'p2.asi', fixesPackage: 'fx.package' }]).some(r => r.level === 'FAIL' && /do not match: ts3fixes is pair older/.test(r.what)), 'the job refuses');
-      const meant = run([{ id: 'j', asi: 'p2.asi', fixesPackage: 'fx.package', pairMismatch: 'mixed pair test' }]).find(r => /do not match/.test(r.what));
-      assert.equal(meant?.level, 'WARN', 'an intended mismatch passes'); }
+      const level = (repro: string) => run([{ id: 'j', asi: 'p2.asi', fixesPackage: 'fx.package', pairMismatch: 'mixed pair test', run: { repro } }]).find(r => /do not match/.test(r.what))?.level;
+      assert.equal(level('pair-mismatch-save-twice'), 'WARN', 'an intended mismatch passes');
+      assert.equal(level('release-verify'), 'FAIL', 'a normal job that carries the key is refused'); }
     const lv = (rows: Row[], what: RegExp) => rows.find(r => what.test(r.what))?.level;
     const r1 = run([job({ logRequire: {
       '^atlas 0\\.3\\.21 p1=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$': 1,   // stale: commit field appended
