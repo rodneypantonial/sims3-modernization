@@ -99,7 +99,10 @@ export async function recloudFirst(io: FreeIO): Promise<string> {
       const id = hex(x.id);
       // mutant: ["the refused pick is asked again at once", "if (id === skip) continue;", ""]
       if (id === skip) continue;
-      if (x.household && !/ accept$/.test(String((await io.ag('reflect_call', { path, args: [`recloud-would:${id}`] }))?.result))) continue;
+      if (x.household) {
+        const would = String((await io.ag('reflect_call', { path, args: [`recloud-would:${id}`] }))?.result);
+        if (!/ accept$/.test(would)) { refused.set(id, would); continue; }
+      }
       return id;
     }
   };
@@ -107,7 +110,7 @@ export async function recloudFirst(io: FreeIO): Promise<string> {
   while (!r.ok) {
     // a job still running is no refusal: one job slot, and asking another lot would lose its late success
     // mutant: ["a running job counts as refused","if (/running recloud/.test(String(r.error)))","if (false)"]
-    if (/running recloud/.test(String(r.error))) return `FAIL: recloud-first: job still running after 600 s: ${[why(), String(r.error).replace(/^hollow: /, '')].filter(Boolean).join('; ')}`;
+    if (/running recloud/.test(String(r.error))) return `FAIL: recloud-first: job still running after 600 s: ${[why(), `${lot ?? 'pick'}: ${String(r.error).replace(/^hollow: /, '')}`].filter(Boolean).join('; ')}`;
     refused.set(lot ?? 'pick', String(r.error).replace(/^hollow: /, ''));
     io.out(`recloud-first: refused (${refused.size} lots): ${lot ?? 'pick'}: ${refused.get(lot ?? 'pick')}`);
     // mutant: ["a refused re-cloud ends the case", "if (io.now() >= end) break;", "break;"]
@@ -475,7 +478,7 @@ if (values['self-check']) {
     '1:03 travel_future direct -> error: TargetInvocationException: y > inner NullReferenceException: z']), ['1:03 travel_future direct -> error: TargetInvocationException: y > inner NullReferenceException: z']);
   assert.equal(tripErrors([], ['1:04 uni_move_in 12 -> error: E: q']).length, 1);
   assert.throws(() => assertSafeName('Baseline-BP')); assert.throws(() => assertSafeName('MySave')); assertSafeName('Matrix-BP-off-1');
-  { const L = '0x08F2B21DABEA34F0', M = '0x6C11001BA64BDAF0', o = (l = L) => `ts3fixes: recloud out lot=${l} objects=4 \n`, i = (l = L) => `ts3fixes: recloud in lot=${l} census=equal \n`;
+  { const L = '0x08F2B21DABEA34F0', M = '0x6C11001BA64BDAF0', o = (l = L) => `ts3fixes: recloud out lot=${l} objects=4 \n`, b = (l = L, n = 4, rc = 0) => `clouded: born pagein-native lot=${l} rc=${rc} objects=${n} vanilla=4 \n`, i = (l = L) => `ts3fixes: recloud in lot=${l} census=equal \n`;
     const S = (n = 1) => `save: start #${n}, travel 0\n`, run = (log: string, off = 0, end = log.length) => lotsInCheck('s', log, off, end);
     assert.match(run(o() + S()).why, new RegExp(`save #1 started with lot ${L} out`));
     assert.equal(run(o() + S()).status, 'fail');
@@ -485,9 +488,9 @@ if (values['self-check']) {
     assert.equal(run(i() + o() + S()).status, 'fail');
     // the re-cloud before each new save point: that save must load that lot back
     for (const at of ['identical on', 'travel-start', 'travel-away', 'travel-home']) {
-      const pg = (x = '') => `ts3fixes: recloud save page-in lot=${L} objects=4 ms=2.0${x}\n`, of = (log: string) => lotsInCheck(at, log, 0, log.length, L);
-      assert.equal(of(o() + i() + pg() + S()).status, 'pass', `${at}: loaded back for the save`);
-      for (const bad of [S(), o() + i() + S(), o() + i() + pg(' rc-fail') + S()]) assert.equal(of(bad).status, 'fail', `${at}: ${bad}`);
+      const of = (log: string) => lotsInCheck(at, log, 0, log.length, L);
+      assert.equal(of(o() + b() + i() + S()).status, 'pass', `${at}: loaded back for the save`);
+      for (const bad of [S(), o() + i() + S(), o() + b() + S()]) assert.equal(of(bad).status, 'fail', `${at}: ${bad}`);
       const own = readFileSync(fileURLToPath(import.meta.url), 'utf8');
       assert.match(own, new RegExp(`await beforeSave\\('${at}'\\);\\s+const \\w+ = await save\\('${at.split(' ').at(-1)}'\\);`), `${at}: re-cloud before the save`);
     }
@@ -501,7 +504,22 @@ if (values['self-check']) {
     const one = run(o() + d + S()); assert.equal(one.status, 'fail'); assert.ok(one.why.includes(L) && one.why.includes('census=differs objects=97/98'));
     assert.equal(run(o() + o(M) + o(N) + d + i(M) + i(N) + S()).status, 'fail');
     assert.equal(run(o() + `ts3fixes: recloud in lot=${L} objects=4 \n` + S()).status, 'fail', 'no census');
-    assert.equal(run(o() + q + S()).status, 'skip'); assert.equal(run(o() + q + o(M) + S()).status, 'fail'); }
+    assert.equal(run(o() + q + S()).status, 'skip'); assert.equal(run(o() + q + o(M) + S()).status, 'fail');
+    const R = `ts3fixes: recloud save page-in lot=${L} objects=0 ms=1.0 rc-fail\n`, K = `ts3fixes: recloud save kept paged lot=${L} \n`;
+    const own = (log: string) => lotsInCheck('s', log, 0, log.length, L).status, all = (log: string) => rcFailCheck(log)?.status;
+    for (const [what, mid] of [['rc-fail only', R], ['success before the rc-fail', b() + i() + R + i()], ['census=differs', R + b() + d + i()], ['other lot', R + o(M) + b(M) + i(M)], ['other lot page-in', R + b(M) + i()],
+      ['wrong count', R + b(L, 3) + i()], ['rc not 0', R + b(L, 4, -21) + i()], ['no census', R + b()], ['kept paged', R + K + b() + i()]]) {
+      assert.equal(own(o() + mid + S()), 'fail', what); assert.equal(all(o() + mid + S()), 'fail', what);
+    }
+    assert.equal(own(o() + R + S() + b() + i()), 'fail', 'success after save start'); assert.equal(all(o() + R + S() + b() + i()), 'fail');
+    assert.equal(all(o() + R + b() + i()), 'fail', 'no save start'); assert.equal(all(o() + b() + i() + S()), undefined);
+    // chain190 (release-0-trip-smoke-rerun1-1230), the lot's lines in log order
+    const T = '0xF5900032D8AD2250', f = (ms: string) => `ts3fixes: recloud save page-in lot=${T} objects=0 ms=${ms} rc-fail\n`, p = `ts3fixes: recloud save paged lot=${T} page=15 beside=0 saved=15\n`;
+    const real = `ts3fixes: recloud out lot=${T} objects=15 census=0x0EFC3C5D same=0 kept=0\n` + `ts3fixes: cloudedborn: pagein-after-flush lot=${T} why=save deferred cause=settle handles=0\n`
+      + p + f('1.0') + p + f('1.0') + p + f('1.3') + p + f('1.0') + p + f('1.0') + p + f('1.0')
+      + `clouded: born pagein-native lot=${T} rc=0 objects=15 vanilla=15 census=ok defer=0x0 left=0\nts3fixes: recloud save keep lot=${T} state=-1 same=0\n`
+      + `ts3fixes: recloud in lot=${T} census=equal objects=15/15 same=0 kept=0/0\nsave: start #5, normal save, uptime 14 min\nsave: end #5 result 0 after 12969 ms\n`;
+    assert.equal(lotsInCheck('s', real, 0, real.length, T).status, 'pass', 'chain190'); assert.equal(all(real), 'pass', 'chain190'); }
   assert.ok(savedWithoutLine(true, false, true, 0)); assert.ok(savedWithoutLine(true, false, false, 1));
   assert.ok(!savedWithoutLine(false, false, true, 2)); assert.ok(!savedWithoutLine(true, true, true, 0)); assert.ok(!savedWithoutLine(true, undefined, true, 0));
   assert.ok(!savedWithoutLine(true, false, false, 0)); // folder of an earlier attempt, save not started yet
@@ -737,7 +755,44 @@ async function save(label: string, o: { overwrite?: string; keepSpeed?: boolean;
 // checks every save gets; strict also fails fallbacks (backup copied by the game, footprint index not used)
 // per save: every lot that went out is back in before the save starts. An end-of-job count of page-ins cannot say that: a Sim
 // going home brings the lot back early. log: the whole ts3native.log; off..end: this save's own part of it.
-// lot: the one re-clouded for this save. It must have its own `recloud save page-in` line: a Sim going home brings it back too.
+// lot: the one re-clouded for this save. It must be paged in by this save (pageInWhy): a Sim going home brings it back too.
+// why this stretch of the log does not show `lot` paged in with all `objects`; '' = it does. rc-fail lines before a success are
+// retries (the save waits out the settle time, chain190 triage 2026-12-30).
+// mutant: ["rc-fail alone accepted","if (!born) return","if (!born) return ''; if (false) return"]
+// mutant: ["success before the last rc-fail accepted","part.slice(Math.max(0, fails.at(-1)?.index ?? 0))","part"]
+// mutant: ["census=differs accepted","if (differs.test(part))","if (false)"]
+// mutant: ["other lot's success accepted","born pagein-native lot=${lot} rc=0","born pagein-native lot=0x[0-9A-F]{16} rc=0"]
+// mutant: ["wrong object count accepted","objects=${objects}(?![0-9])","objects=[0-9]+"]
+// mutant: ["success without census=equal accepted","if (!equal.test(tail.slice(born.index)))","if (false)"]
+// mutant: ["kept paged accepted","if (kept.test(part))","if (false)"]
+export function pageInWhy(part: string, lot: string, objects: string): string {
+  const kept = new RegExp(`save kept paged lot=${lot}(?![0-9A-F])`), differs = new RegExp(`recloud in lot=${lot} census=differs`);
+  if (kept.test(part)) return '`save kept paged`';
+  if (differs.test(part)) return '`census=differs`';
+  const fails = [...part.matchAll(new RegExp(`recloud save page-in lot=${lot} [^\r\n]*rc-fail`, 'g'))];
+  const tail = part.slice(Math.max(0, fails.at(-1)?.index ?? 0));
+  const born = new RegExp(`born pagein-native lot=${lot} rc=0 objects=${objects}(?![0-9])`).exec(tail), equal = new RegExp(`recloud in lot=${lot} census=equal(?![^ \r\n])`);
+  if (!born) return `no \`born pagein-native rc=0 objects=${objects}\`${fails.length ? ' after rc-fail' : ''}`;
+  if (!equal.test(tail.slice(born.index))) return 'no `recloud in census=equal` after the page-in';
+  return '';
+}
+function outObjects(before: string, lot: string): string { return [...before.matchAll(new RegExp(`recloud out lot=${lot} objects=([0-9]+)`, 'g'))].at(-1)?.[1] ?? '?'; }
+// every `rc-fail` page-in in the whole log, travel saves (made by EA, in no case's saves) too: it must succeed before the next save
+// starts. The queues forbid only `threw`: a regex cannot say "followed by success". null = no rc-fail line.
+// mutant: ["rc-fail with no save start accepted","if (!start)","if (false)"]
+export function rcFailCheck(log: string): Check | null {
+  const fails = [...log.matchAll(/recloud save page-in lot=(0x[0-9A-F]{16}) [^\r\n]*rc-fail/g)];
+  if (!fails.length) return null;
+  const bad = new Set<string>();
+  for (const f of fails) {
+    const lot = f[1], start = [...log.slice(f.index).matchAll(/^save: start #(\d+)/gm)][0];
+    if (!start) { bad.add(`lot ${lot}: rc-fail, no \`save: start\` after it`); continue; }
+    const why = pageInWhy(log.slice(f.index, f.index + start.index), lot, outObjects(log.slice(0, f.index), lot));
+    if (why) bad.add(`save #${start[1]}: lot ${lot}: rc-fail, then ${why}`);
+  }
+  const name = 'page-in retries';
+  return bad.size ? { name, status: 'fail', why: [...bad].join('; ') } : { name, status: 'pass', why: `${fails.length} rc-fail lines, each paged in before its save` };
+}
 export function lotsInCheck(save: string, log: string, off: number, end: number, lot?: string): Check {
   const name = `${save} lots in at save`, ev = /recloud (out|in) lot=(0x[0-9A-F]{16}) ([^\r\n]*)/g;
   const starts = [...log.matchAll(/^save: start #(\d+)/gm)], mine = starts.filter(m => m.index >= off && m.index < end);
@@ -754,8 +809,8 @@ export function lotsInCheck(save: string, log: string, off: number, end: number,
     for (const [lot, x] of last) if (x[1] === 'in' && !/(^| )census=equal( |$)/.test(x[3])) bad.push(`save #${m[1]}: lot ${lot} page-in census not equal: ${x[0].trim()}`);
     const back = new Set([...before.slice(Math.max(since, quit)).matchAll(ev)].filter(x => x[1] === 'out').map(x => x[2]));
     proof ||= back.size > 0;
-    if (lot && m === mine[0] && !new RegExp(`recloud save page-in lot=${lot} objects=[1-9][0-9]* ms=[0-9.]+(?![^\r\n]*rc-fail)`).test(before.slice(Math.max(since, quit))))
-      bad.push(`save #${m[1]}: lot ${lot} was put out for this save but not loaded back by it (no \`recloud save page-in\` line)`);
+    const own = lot && m === mine[0] ? pageInWhy(before.slice(Math.max(off, since, quit)), lot, outObjects(before.slice(quit), lot)) : '';
+    if (own) bad.push(`save #${m[1]}: lot ${lot} was put out for this save but not loaded back by it (${own})`);
     seen.push(`save #${m[1]}: ${back.size ? `${[...back].join(', ')} out before it, back in` : 'no lot out since the save before'}`);
   }
   return bad.length ? { name, status: 'fail', why: bad.join('; ') } : { name, status: proof ? 'pass' : 'skip', why: seen.join('; ') };
@@ -1446,6 +1501,9 @@ for (const id of want) {
   record(c, r, err, before, await counters());
   if (err && /case timeout/.test(err)) { log('case timed out: stopping, game state unknown'); break; }
 }
+
+const retries = rcFailCheck(logFrom(0));
+if (retries) record({ id: 'page-in-retries', desc: 'every rc-fail page-in succeeded before its save' }, { checks: [retries], saves: [] } as unknown as Result, null, null, null);
 
 await scriptOn('at the end', false);
 // leave the game as found: fixes, build mode, speed, autopilot
