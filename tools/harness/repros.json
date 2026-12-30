@@ -523286,6 +523286,7 @@
         "args": {
           "match": "recloud refused lot=(0x[0-9A-F]{16}): native begin -7[^\\n]*\\(page-in busy\\) \\(retry\\)[\\s\\S]*?ep-venue recloud lot=\\1 out"
         },
+        "soft": "ok",
         "note": "report only, never fails: a -7 during a page-in retried and the same lot out (not forced; none is normal)"
       },
       {

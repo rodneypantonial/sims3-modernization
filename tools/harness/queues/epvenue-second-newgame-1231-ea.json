@@ -5,7 +5,6 @@
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
   "rewind": "off",
-  "auditWaive": { "101": "clouded-epvenue-second-newgame-sv step 37 is a record only: a page-in busy -7 is not forced and none is normal, so it makes no claim" },
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": {
       "match": [
