@@ -9,7 +9,7 @@
  "jobs": [
   {
    "id": "proof-errortrap-1231",
-   "note": "[est 12 min] NRaas ErrorTrap (player's copy, mod set) + one test object in its silent delete list at the load scan: kept, then save and reload.",
+   "note": "[est 12 min] Stress test with a synthetic queued object. NRaas ErrorTrap (player's copy, mod set) + one test object in its silent delete list at the load scan: kept, then save and reload.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.proof-errortrap-1231",
@@ -38,7 +38,7 @@
     "^ts3fixes: settings on: (.*, )?kCloudedErrorTrap(, |$)": 1,
     "errortrapcloud: ErrorTrap found version=\\d+( \\(not the version read, same members\\))? guard=on ": 1,
     "errortrapcloud: test fired id=0x[0-9A-F]+ type=\\S+ lot=0x[0-9A-F]{16} veto=lot-out": 1,
-    "errortrapcloud: kept \\S+ id=0x[0-9A-F]+ lot=0x[0-9A-F]{16} reason=lot-out": 1
+    "errortrapcloud: kept \\S+ id=0x[0-9A-F]+ lot=0x[0-9A-F]{16} reason=lot-out test=1": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -76,14 +76,6 @@
       "errortrapcloud: test fired id=0x9A0F type=Sims3.Gameplay.Objects.Seating.ChairDining lot=0x0A12BC0000000001 veto=none"
      ]
     },
-    "errortrapcloud: kept \\S+ id=0x[0-9A-F]+ lot=0x[0-9A-F]{16} reason=lot-out": {
-     "match": [
-      "errortrapcloud: kept Sims3.Gameplay.Objects.Seating.ChairDining id=0x9A0F lot=0x0A12BC0000000001 reason=lot-out"
-     ],
-     "noMatch": [
-      "errortrapcloud: kept Sims3.Gameplay.CAS.SimDescription id=0x9A0F lot=none reason=lot-out"
-     ]
-    },
     "errortrapcloud: ErrorTrap version \\d+ has other members": {
      "match": [
       "errortrapcloud: ErrorTrap version 101 has other members, nothing guarded"
@@ -103,10 +95,11 @@
     "errortrapcloud: .*threw": {
      "match": [
       "errortrapcloud: world quit threw Exception",
-      "errortrapcloud: test threw NullReferenceException"
+      "errortrapcloud: read threw NullReferenceException, its lists stay"
      ],
      "noMatch": [
-      "errortrapcloud: test armed, no lot out"
+      "errortrapcloud: test armed, no lot out",
+      "errortrapcloud: test op failed NullReferenceException"
      ]
     },
     "clouded: native fault": {
@@ -139,6 +132,15 @@
      ],
      "noMatch": [
       "recloud: step done"
+     ]
+    },
+    "errortrapcloud: kept \\S+ id=0x[0-9A-F]+ lot=0x[0-9A-F]{16} reason=lot-out test=1": {
+     "match": [
+      "errortrapcloud: kept Sims3.Gameplay.Objects.Seating.ChairDining id=0x9A0F lot=0x0A12BC0000000001 reason=lot-out test=1",
+      "errortrapcloud: kept Sims3.Gameplay.Objects.Seating.ChairDining id=0x9A0F lot=0x0A12BC0000000001 reason=lot-out test=1 (last line of this load)"
+     ],
+     "noMatch": [
+      "errortrapcloud: kept Sims3.Gameplay.Objects.Seating.ChairDining id=0x9A0F lot=0x0A12BC0000000001 reason=lot-out"
      ]
     }
    }

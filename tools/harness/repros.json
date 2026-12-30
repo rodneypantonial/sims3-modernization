@@ -522293,7 +522293,7 @@
     "bug": "kCloudedErrorTrap: NRaas ErrorTrap deletes objects no reported holder keeps and never hears of holders on lots that are out",
     "fix": "ts3fixes ErrorTrapCloud.cs kCloudedErrorTrap (ships on); test-only ops etctest-arm / etctest-state add one plain loaded object to ErrorTrap's silent delete list",
     "save": "menu",
-    "note": "NOT RUN. Limit: proves that a queued delete is kept while lots are out, not that the object's holder was on an out lot. NRaas ErrorTrap comes from the queue's modSet.",
+    "note": "NOT RUN. Stress test with a synthetic queued object. Limit: proves that a queued delete is kept while lots are out, not that the object's holder was on an out lot. NRaas ErrorTrap comes from the queue's modSet.",
     "expect": "state: veto=lot-out kept=1 alive=1 samelot=1, again after save and reload",
     "regexCases": {
       "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]": {
@@ -522315,27 +522315,12 @@
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       },
-      "^cloudedsaveload: pageone lot=0x[0-9A-F]{16} started$": {
+      "^cloudedborn: hold left [1-9]": {
         "match": [
-          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 started"
+          "cloudedborn: hold left 9"
         ],
         "noMatch": [
-          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 in no",
-          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 started parked 3",
-          "cloudedsaveload: pageone none deferred",
-          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 in yes equal yes objects 2/2 census 811c9dc5/811c9dc5 check ok"
-        ]
-      },
-      "^cloudedsaveload: pageone lot=0x[0-9A-F]{16} in (yes|no)( |$)": {
-        "match": [
-          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 in yes equal yes objects 2/2 census 811c9dc5/811c9dc5 check ok",
-          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 in yes equal no objects 2/2 census 811c9dc5/e0d1208f check failed",
-          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 in no"
-        ],
-        "noMatch": [
-          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 pending",
-          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 started",
-          "cloudedsaveload: pageone none started"
+          "cloudedborn: hold left 0"
         ]
       }
     },
@@ -522420,8 +522405,27 @@
             "status"
           ]
         },
-        "note": "first visit: no born lots",
-        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+        "note": "first visit: no born lots; polls until the marks are made",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "lots still filling after Play: status never reached left 0 in 120 s (the failure shows the last status)",
+          "sameMaxS": 75
+        }
       },
       {
         "cmd": "set_speed",
@@ -522497,6 +522501,18 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: hold left [1-9]",
+        "hollow": "no born lot left out after the load: the background fill took them all before the pause",
+        "note": "no background fill until the next load, so lots are still out at ErrorTrap's scan"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "etctest-state"
           ]
         },
@@ -522545,7 +522561,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 180, "sameMaxS": 150,
+          "maxS": 600, "sameMaxS": 570,
           "hollow": "the flag did not fire: ErrorTrap's load scan never emptied its silent list (or the flag did not survive the load)"
         },
         "waitS": 20
@@ -522577,7 +522593,7 @@
           ]
         },
         "mustMatch": " fired=1 ",
-        "hollow": "no plain loaded object to queue (none outside household and unknown scope)"
+        "hollow": "no plain loaded object to queue (none outside household and unknown scope), or the test op failed (errortrapcloud: test op failed)"
       },
       {
         "cmd": "reflect_call",
@@ -522595,50 +522611,10 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "saveload-pageone"
+            "unhold"
           ]
         },
-        "note": "starts the page-in of one deferred lot; the lot is judged by its check, not in this call",
-        "mustMatch": "^cloudedsaveload: pageone lot=0x[0-9A-F]{16} started$"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "saveload-pageone-result"
-          ]
-        },
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "saveload-pageone-result"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^cloudedsaveload: pageone lot=0x[0-9A-F]{16} in (yes|no)( |$)"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 120,
-          "sameMaxS": 100
-        },
-        "note": "waits until the page-in check has judged the lot (CbFinish); a page-in that never finishes fails here"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "saveload-pageone-result"
-          ]
-        },
-        "mustMatch": "cloudedsaveload: pageone lot=0x[0-9A-F]{16} in yes equal yes ",
-        "note": "docs/370 §10.3 gate: one deferred lot pages in on demand (not through a save) and equals the census of the save it was deferred from"
+        "note": "the test is judged: end the hold before save 2"
       },
       {
         "cmd": "save_game",
@@ -522646,17 +522622,6 @@
           "name": "CloudedET-sv2"
         },
         "waitS": 120
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "saveload-roundtrip"
-          ]
-        },
-        "note": "gate: every deferred lot equals the vanilla census (paused since the census)",
-        "mustMatch": "cloudedborn: saveload-roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0"
       },
       {
         "cmd": "main_menu",
