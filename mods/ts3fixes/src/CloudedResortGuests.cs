@@ -100,8 +100,8 @@ namespace Ts3Fixes
                         {
                             CommonDoor door = d.ObjectFromId<CommonDoor>();
                             if (door == null) continue;
-                            door.SetLockTypeAndOwner(CommonDoor.tLock.VIPRoom, desc);   // desc is null when the holder is not checked in
-                            sRgLocks++;
+                            try { door.SetLockTypeAndOwner(CommonDoor.tLock.VIPRoom, desc); sRgLocks++; }   // desc is null when the holder is not checked in
+                            catch (Exception x) { DiagLine("resortguests: lock door=0x" + d.Value.ToString("X16") + " lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
                         }
                     int gone = ResortGuestCore.Prune(room.DoorIds, exempt, d => d.ObjectFromId<CommonDoor>() != null);
                     sRgPruned += gone;

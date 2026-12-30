@@ -41,6 +41,7 @@ const WIRE: [string, string, string][] = [
   ['exemption by description', 'CloudedResortGuests.cs', 'RoomExempt(holder, room.GuestIds, v => IsPlayerDesc(SimDescription.Find(v)));'],
   ['guest list', 'CloudedResortGuests.cs', 'if (ResortGuestCore.ClearGuests(here, exempt)) room.ClearGuestList();'],
   ['lock left alone', 'CloudedResortGuests.cs', 'if (ResortGuestCore.LockOwner(here, desc != null) != ResortGuestCore.kLeave)'],
+  ['one door whose lock throws stops nothing else', 'CloudedResortGuests.cs', 'try { door.SetLockTypeAndOwner(CommonDoor.tLock.VIPRoom, desc); sRgLocks++; }'],
   ['prune asks for the door', 'CloudedResortGuests.cs', 'ResortGuestCore.Prune(room.DoorIds, exempt, d => d.ObjectFromId<CommonDoor>() != null);'],
   ['room removal', 'CloudedResortGuests.cs', 'bool drop = ResortGuestCore.DropRoom(exempt, room.DoorIds.Count);'],
   ['missed days before the one daily update', 'CloudedResort.cs', 'RgMissedDays(rm, n);   // CloudedResortGuests.cs, own switch\n                ((RzVoidFn)Bind('],
