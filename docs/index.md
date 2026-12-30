@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2512-burglar-stuck.md` (2026-12-21, decompiled, built, NOT RUN): `burglarstuck` (ON, 13260-13269): an arrested burglar (BurglarSituation WaitByCar / WaitToBeApprehended) whose police situation ends any way but its own Leave (Ask to Hang Out, cop deleted, EndService) takes EA's SetToLeavingUnsuccessfulState; Leave.OnRoute null guard; world-load sweep for saves where he is already stuck
