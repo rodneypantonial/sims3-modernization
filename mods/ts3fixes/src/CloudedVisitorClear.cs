@@ -574,7 +574,7 @@ namespace Ts3Fixes
             Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>();
             RtMovers m = RtScan(all);
             m.Cancel = RtNcOn(); m.Clear = true;
-            string hold = RtNpcHold(lot, m, t0 + (long)(CloudedSlicedCore.kMaxMs * 1000), "the Sim check ran out of time (retry)");
+            string hold = RtCheckRound("visitorclear", lot, m, t0);
             if (hold != null) return hold;
             if (m.Nc.Count > 0) return RtNcCancel(lot.LotId, m.Nc, p);   // cancel first, remove in a later round
             Dictionary<Sim, bool> carriers = VcCarriers(all);

@@ -127,6 +127,37 @@ namespace Ts3Fixes
 
         // who hangs on whom: Sims and the things that carry them are nodes; one household, selected or unknown-scope member, or one link that
         // cannot be read, makes the whole group household (docs/416 sec. 8). Decided before any distance rule.
+        // docs/416 sec. 10: the Sim check before an act reads every Sim's cheap facts fresh each step; only route reads are carried
+        // over, keyed by the route's own values, so a changed route is read again. A carried entry only ever says "this route does not
+        // hold this lot". No hook: nothing can be missed by a writer.
+        public delegate long Clock();
+        public delegate bool Holds();
+        public sealed class RouteSeen
+        {
+            public const int kClear = 0, kHeld = 1, kLater = 2;
+            public const long kReadMinUs = 2000;   // route reading done in every step before it may stop: each step gets further
+            public const int kMaxSteps = 100;      // then the round gives the lot up; the entries stay for the next try
+            readonly Dictionary<object, string> _seen = new Dictionary<object, string>();
+            ulong _lot;
+            public long ReadUs;
+            public int Steps;                      // steps of the running check that ran out of time
+            public int Count { get { return _seen.Count; } }
+            public void Begin(ulong lot) { if (lot != _lot) { Clear(); _lot = lot; } ReadUs = 0; }
+            public void Clear() { _seen.Clear(); _lot = 0; ReadUs = 0; Steps = 0; }
+            // key null = the route cannot be keyed: read now, every time, never put off
+            public int Ask(object sim, string key, long until, Clock now, Holds read)
+            {
+                string k;
+                if (key != null && _seen.TryGetValue(sim, out k) && k == key) return kClear;
+                long t = now();
+                if (key != null && ReadUs >= kReadMinUs && t >= until) return kLater;
+                bool held = read();
+                ReadUs += now() - t;
+                if (held || key == null) _seen.Remove(sim); else _seen[sim] = key;
+                return held ? kHeld : kClear;
+            }
+        }
+
         public sealed class SimGroups
         {
             readonly List<int> up = new List<int>(); readonly List<bool> hh = new List<bool>();

@@ -148,3 +148,33 @@ Static review of c716db986 + 5ae18a320 against 1b: RcGen reads only UdPlayer/hou
 
 ## 4. Tests
 `node tools/selftest/recloudtrigger/run.ts [--mutate]` (74/74). Queues (dry-run, 0 reachability errors, not armed): recloud-trigger-c1-1211 (out + save/reload), c2 (household 15 min, hh-out=0), c3 (stale walk), hitch (timing ABBA ON/OFF on Baseline-BP-Spring, -pc package with kCloudedBornIdentity off, needs quiet machine; the Baseline-BP-Spring save must be in Saves/). Generator tools/harness/gen/recloud-trigger-1211.mjs. Counters 6279-6284.
+
+## 10. Sim check that gets further (2026-12-30, lane visitorclear-check-resume)
+
+**Fault** (run clouded-visited-lots-1228a-rerun8, `cvl-child-1228`): `pre-refused ... the Sim check ran out of time (retry)` 4 times on the held lot. `VcClearNow`, `RtNcCancelNow` and the commit check `RtNpcHold(lot)` built a new list each try and had to look at the whole town within `kMaxMs` = 8 ms wall clock, list building included; out of time, everything was thrown away [verified, code]. NOT measured: the real duration, and which caller logged the line (same text).
+
+**Hook-and-flag cache (Rodney's idea), evaluated.** Facts the check reads per Sim and who writes them:
+
+| Fact | Writers | Hooked or cached by us | Flag possible |
+|---|---|---|---|
+| destroyed, spawned | EA create and destroy | `kSimDestroyed` listener (DeadRefs.cs:304, VehicleLeaks.cs:80) | not needed: fresh Sim list each step |
+| `LotCurrent` | follows position and parent, natively [inferred] | `Sim.OnLotChangedEvent` exists (EA; named in Batch582fLogic.cs:224), no index of ours | partly |
+| position, vehicle position | native movement every frame [inferred] | none | no |
+| route planned, replanned, cancelled | native planner; managed funnel `OnAboutToStartFollowingRoute` (ActDelay.cs:35), replans and vehicle routes not proven to pass it [inferred] | no route index | not proven complete |
+| queued interaction target | queue funnel `InsertInteraction` (ActDelay.cs:24); a target changed after insert passes no funnel [inferred] | no | not proven complete |
+| exit slot `RouteCurrentObject`, posture `Container` | field writes (read by reflection) | none | no |
+| group scope (household, parent, routing parent, ride) | many, partly native parenting | none | no |
+| rabbit-hole hidden, kept-inside | EA rabbit holes | read per call | read fresh |
+| save load | world load | `RtReset` | cache cleared there |
+
+A missed writer that leaves a flag "clear" can lose objects or Sims, and position, the exit slot and routes have no proven writer set. A flag cannot prove "clear"; a short direct check of "the Sims that matter" needs the same complete writer set to know who matters. No hook, no hot-path cost, no compare mode.
+
+**Built instead.** Every step builds a fresh list and reads lot, queued targets, exit slot, posture, group and distance for every Sim, without a time stop. Only route reads are carried (`RecloudTriggerCore.RouteSeen`): a "does not hold this lot" verdict keyed by the route's own values (household flag, segment count, length, first and last point; Sim's and vehicle's), compared fresh each step. A changed route is read again; a holding Sim is never carried (Deanna Dailey's refusal stays). Every step reads at least 2 ms of routes before it may stop. The two trigger-round callers go on with the same lot in the next step, at most 100 steps; the commit check refuses as before and keeps its reads for the next try. So a "clear" is always reached in one step, the step that acts.
+
+**Frame time, changed rule.** `kMaxMs` now stops route reading only. The list and the cheap facts are one whole pass, so a step can exceed 8 ms when that pass alone does (before, it stopped there and never finished). Log: `recloud sim-check out-of-time|finished caller= lot= list-ms= check-ms= read-ms= checked=k/n late-steps= cached=`.
+
+**Static review.** Callers of `RtNpcHold`: pre-check (cursor, unchanged behaviour), `RtCheckWhole` (commit), `RtCheckRound` (visitorclear, npc-cancel; both reach `RtPreRefusal`, which handles `kRtMore`). No new switch: same paths, same switches. Household rules unchanged. Cache: one lot, at most one entry per Sim, dropped on another lot and at load.
+
+**Pre-mortem.** (1) A route changed in its middle only, same length, count and ends, is taken as the old one [inferred not to happen]. (2) The cheap pass is the slow part on a weak PC: frames over 8 ms; `list-ms`/`check-ms` show it. (3) Routes replanned faster than 2 ms reads them: 100 steps, then refused and retried. (4) Pre-check facts are recomputed at each extra step.
+
+**Seconds-long "frozen cancel step=pre-write ms=..."**: `ms` is the time since the freeze began, over all the job's steps [verified, FpoCancel], not one stall. A commit-check timeout cancels such a job (one cause of the wasted freeze); the duration itself is the job's length. Separate, not changed.
