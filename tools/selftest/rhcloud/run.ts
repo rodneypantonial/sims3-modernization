@@ -120,6 +120,7 @@ if (args.includes('--mutate')) {
 let bad = 0;
 const sh = shape();
 sh.push(['stale check compares without the kept rabbit holes', /RkTrim\(id, now\);[^\n]*\n\s*g = RcGen\(id\);[\s\S]{0,200}SameIds\(census, now\)/.test(readFileSync(join(import.meta.dirname, '../../../mods/ts3fixes/src/CloudedRecloud.cs'), 'utf8'))]);
+sh.push(['short page-in check leaves the kept NPCs out', /r\.Census = CloudedRhCloudCore\.Compared\(r\.Census, r\.RhIds\);[^\n]*\n\s*SgHalve\(k\.Id, r\.Census\);[\s\S]{0,120}e\.Source = r\.Census;/.test(readFileSync(join(import.meta.dirname, '../../../mods/ts3fixes/src/CloudedSaveGuard.cs'), 'utf8'))]);
 for (const [name, ok] of sh) if (!ok) { bad++; console.log('FAIL shape: ' + name); }
 console.log(`rhcloud shape: ${sh.length - bad}/${sh.length}`);
 if (!run(core, '')) bad++;
