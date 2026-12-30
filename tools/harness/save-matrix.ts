@@ -42,6 +42,7 @@
 // Output: probe-out/save-matrix/<date>.jsonl (one row per case) and docs/data/results/<date>-save-matrix.md (one table per run).
 // Windows-only by nature (game paths); times UTC.
 import { menuReload } from './repro-loop.ts';
+import { CAM_CLEAR_M, clearOfLot, farPoses, type V3 } from './camera-pose.ts';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, openSync, readSync, closeSync } from 'node:fs';
@@ -145,7 +146,6 @@ const RECLOUD_ROLE = /a role, situation or service refers to the lot/;
 // `desim in flight` is the one household-lives-here answer that passes at once
 const RECLOUD_HOUSEHOLD = /a household lives here(?! \(desim kept: desim in flight)|frozen lot cancelled \(household\)|: household(?= \(accept |$)/;
 const RECLOUD_HOUSEHOLD_MS = 60_000; // no agent call during this wait
-export const CAM_FAR_M = 700, CAM_CLEAR_M = 600;
 const RECLOUD_NEAR_M = 100; // shortcut: ordering only, no check hangs on it
 export interface LotFacts { was: boolean; sims: number; near: boolean; homed?: boolean; single?: boolean; objects: number }
 // best first: more than one object to compare, clouded earlier this session, no Sim on it, far from household Sims and camera, no household, not empty (cannot pass), fewest objects
@@ -1728,17 +1728,6 @@ export function rcFailCheck(log: string): Check | null {
   const name = 'page-in retries';
   return bad.size ? { name, status: 'fail', why: [...bad].join('; ') } : { name, status: 'pass', why: `${fails.length} rc-fail lines, each paged in before its save` };
 }
-// A re-cloud holds only with the camera outside ts3fixes' ring (lod 300 m * 1.415 + 32 = 456 m, docs/1007) from the lot.
-// Eye and target close together, CAM_FAR_M from the lot centre, toward the middle of the map first.
-type V3 = { x: number; y: number; z: number };
-export function farPoses(c: V3): { pos: V3; target: V3 }[] {
-  const base = Math.atan2(1024 - c.z, 1024 - c.x);
-  return [0, 45, -45, 90, -90, 135, -135, 180].map(deg => {
-    const a = base + deg * Math.PI / 180, at = (m: number, up: number) => ({ x: c.x + Math.cos(a) * m, y: c.y + up, z: c.z + Math.sin(a) * m });
-    return { pos: at(CAM_FAR_M, 80), target: at(CAM_FAR_M + 40, 0) };
-  });
-}
-export function clearOfLot(c: V3, ...p: V3[]) { return p.every(v => Math.hypot(v.x - c.x, v.z - c.z) >= CAM_CLEAR_M); }
 // a page-in the camera already asked for still completes after the camera left
 export function pageInPending(instate: string) { return / (queued|loading)=[1-9]/.test(instate); }
 export function lotsInCheck(save: string, log: string, off: number, end: number, lot?: string): Check {
