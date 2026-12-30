@@ -939,9 +939,36 @@ namespace Ts3Agent
             }));
             sSaveSecond = null;
             if (a.Has("second")) SaveOver(om, a.Str("second"));
+            sSaveUnfail = null;
+            if (a.Has("unfail")) SaveUnfail();
             Dictionary<string, object> r = Util.Obj();
             r["saving"] = name;
             return r;
+        }
+
+        static string sSaveUnfail; // save_result "unfail": cleared | never retried | error: ...
+
+        // unfail (test only, after saveguard-fail): the save's first page-in stays refused and its retry goes through. SgRetry
+        // sets sSgT0 when lots are still out, before its first yield, so this task first sees it between try one and two.
+        static void SaveUnfail()
+        {
+            sSaveUnfail = "waiting";
+            Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(delegate
+            {
+                try
+                {
+                    Type fixes = FindType("Ts3Fixes.Fixes");
+                    System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+                    System.Reflection.FieldInfo t0 = fixes.GetField("sSgT0", f);
+                    while ((sSaveState == "waiting" || sSaveState == "saving") && (int)t0.GetValue(null) == 0) Simulator.Sleep(0);
+                    bool retried = (int)t0.GetValue(null) != 0;
+                    fixes.GetMethod("CloudedBornCheck", f).Invoke(null, new object[] { "saveguard-on" });
+                    sSaveUnfail = retried ? "cleared" : "never retried";
+                }
+                catch (ResetException) { throw; }
+                catch (Exception e) { sSaveUnfail = "error: " + DescribeError(e); }
+                LogAsync("save unfail -> " + sSaveUnfail);
+            }));
         }
 
         static string sSaveSecond; // save_result "second": queued | not queued | not asked: ... | error: ...
@@ -1010,6 +1037,7 @@ namespace Ts3Agent
             r["error"] = sSaveError;
             r["popup"] = sSavePopup;
             r["second"] = sSaveSecond;
+            r["unfail"] = sSaveUnfail;
             r["age_ms"] = System.Environment.TickCount - sSaveReqAt;
             return r;
         }
