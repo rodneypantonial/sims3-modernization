@@ -7,7 +7,7 @@ Proof lines (all from code read, none seen in a new run): see each job's `logReq
 - `clouded-desim: state .* tied-lots=.*:[1-9]`, `farsceneyard: cast`, `farschoolbus: start`, `farwalk: made`, `farsceneact: shown row=ln-`.
 
 ## State 2026-12-31 (current; NOT RUN)
-Dry run green (3 of 3 jobs; 3 preflight WARN rows, 0 FAIL). Three jobs, three game starts, all on the shipped build with every feature ON (minutes are estimates, not measured):
+Dry run green (3 of 3 jobs; 3 preflight WARN rows, 0 FAIL). Four jobs, four game starts (`j2-cars` added later, see the last section), all on the shipped build with every feature ON (minutes are estimates, not measured):
 
 | job | repro | steps | est min | timeoutMin |
 |---|---|---|---|---|
@@ -24,7 +24,7 @@ features ON.
 ## Audit fixes (after 6b5fb1f985)
 j2-all 159 steps, timeoutMin 100 (table above is older): away-on=0 reset and far-away-sv forced re-clouds before away-arm; HOLLOW preconditions (take, held at save, tied setup, rebuild, scene cast); effect checks hard. Lease: feed 1800 s, scene/friend gates, timeoutMin 90. Packs: row "tried" gates, feed 1800 s.
 
-PROVES (hard checks of the effect): kFarTakeTeenElder take, kUnloadDesimFarSave kept and no Sim twice after reload, kFarSimAway venue and visit body, kFarScene built and shown, claim wake, tied, kFarRebuildUnseen, kFarSceneYard, kFarSchoolBus, kFarWalk walkers, kFarSimBuffs, kFarSimSearch, parked and story wake (farsimnraas, EA entry points). DRAW ONLY: visit draw (kFarSimVisitT4). COUNTER ONLY: kFarSimFloor. ONLY REPORTS: act (only asked=), home wake, kFarViewCars (road check: an EA car satisfies it).
+PROVES (hard checks of the effect): kFarTakeTeenElder take, kUnloadDesimFarSave kept and no Sim twice after reload, kFarSimAway venue and visit body, kFarScene built and shown, claim wake, tied, kFarRebuildUnseen, kFarSceneYard, kFarSchoolBus, kFarWalk walkers, kFarSimBuffs, kFarSimSearch, parked and story wake (farsimnraas, EA entry points). DRAW ONLY: visit draw (kFarSimVisitT4). COUNTER ONLY: kFarSimFloor. ONLY REPORTS: act (only asked=), home wake. kFarViewCars is proven by j2-cars only.
 Lease: kFarSceneLease, kFarSceneGroup. Packs: kFarScenePacks (ln-bar, ln-dancefloor).
 
 ## Audit 2 (on 8bb6f68aef)
@@ -34,7 +34,7 @@ Lease: kFarSceneLease, kFarSceneGroup. Packs: kFarScenePacks (ln-bar, ln-dancefl
 - Step 24 / lease / packs HOLLOW lines already print the last status with its counters (repro.ts until timeout, 2000 chars): no edit.
 - Selftest of this lane is incomplete (353 PASS, 0 FAIL, 534 of 887 not run); the big gate on the final build covers it.
 
-Times with every wait at its limit (estimate): j2-all 181 min (timeoutMin 185), j2-lease 123 (130), j2-packs 92 (100).
+Times with every wait at its limit (estimate): j2-all 178 min (timeoutMin 182), j2-cars about 55 (60), j2-lease 123 (130), j2-packs 92 (100).
 
 ## Next
 1. Selftest stopped at --max-hours 1 (exit 3): 353 PASS, 0 FAIL, 534 of 887 not finished (list: probe-out/proof-j2-1231-miss.txt, gitignored). Run those (at most 3 side by side, longer limit) or `node tools/selftest-all.ts` with a higher --max-hours; it predates these edits.
@@ -51,8 +51,8 @@ kFarSceneLease, kFarSceneGroup (job `j2-lease`) and kFarScenePacks (job `j2-pack
 
 ## Follow-up 2026-12-31: tour dialogs, far-view cars (NOT RUN)
 - live-tour.ts no longer arms accept_all: autopilot rules, then safe default. A dialog with no safe button: queue.ts mode guard stops the job (existing), verdict.ts now reads it VOID (needs look), not FAIL; the queue.md row still says FAIL. No new rule: the one known new-game dialog with a button (smart phone) is one-button. live-wait.ts:36 still arms accept_all (not changed).
-- New step, last in far-j2-all-sv: `FarWalkCheck "road expect ours"`. Counts car samples with a Sim that farviewcars sent (driver or passenger). No car = HOLLOW (the whole j2-all reads HOLLOW). Never seen run. The feature makes and removes no car, so there is no left-behind check.
+- The car checks left far-j2-all-sv: they need EA to choose to drive and could make the whole j2-all HOLLOW. Now repro `far-j2-cars-sv`, job `j2-cars` (own game start): 6 tries of at most 240 s at two road views, then `FarWalkCheck "road expect ours"` (car samples with a Sim that farviewcars sent). No car = HOLLOW; switch off or WRONG = FAIL (repro.ts now reads `farwalk check: HOLLOW:` as a hollow repro). Never seen run. The feature makes and removes no car, so there is no left-behind check.
 - Scene it needs: non-city world (not Bridgeport), a far Sim in transit to a community lot whose home-to-lot line crosses a settled road view with no car for 30 real s, and EA choosing to drive it.
-- PROVES (replaces "ONLY REPORTS ... kFarViewCars"): kFarViewCars = a car carrying a Sim it sent is on screen (`our-cars` >= 1), HOLLOW if none.
+- kFarViewCars is proven by j2-cars only: a car carrying a Sim it sent is on screen (`our-cars` >= 1), HOLLOW if none.
 - Build `ts3fixes.package.proof-j2-1231-ea169` registered, NOT pinned: the step needs a package with this source (repin or the fold) or it fails "unknown mode".
 

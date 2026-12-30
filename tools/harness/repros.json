@@ -523073,50 +523073,6 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.FarWalkCheck",
-          "args": [
-            "wait"
-          ]
-        },
-        "waitS": 1,
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.FarWalkCheck",
-            "args": [
-              "wait"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": " cars-seen [1-9]"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 180,
-          "progress": {
-            "cmd": "time",
-            "path": "minutes_total",
-            "maxS": 60
-          }
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.FarWalkCheck",
-          "args": [
-            "road expect fixed"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^as expected: cars-seen [1-9][0-9]* trigger [0-9]+",
-        "note": "an EA car on screen satisfies this too: not proof of farviewcars"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
             "farstate"
@@ -523376,18 +523332,6 @@
         "waitS": 1,
         "mustMatch": "^as expected: .+ found 1 \\(EA alone 0\\), live True, unseen True, (?:own spot|footpath), made live 1, must-be-0 0 \\(find\\)$",
         "note": "[farsim-search 10] the named search through the hook; EA alone is asked first"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.FarWalkCheck",
-          "args": [
-            "road expect ours"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^as expected: our-cars [1-9][0-9]* sent [1-9][0-9]* player 0 made-onscreen 0 errors 0 \\(road expect ours\\)$",
-        "note": "farviewcars: a car with a Sim it sent was on screen on the road view; none in the scene = HOLLOW (last step, so it blocks nothing)"
       }
     ],
     "regexCases": {
@@ -523727,6 +523671,641 @@
           "armed: wait made 2 push 0 cars-seen 0 trigger 0 player 0 made-onscreen 0 errors 0 (wait)"
         ]
       }
+    }
+  },
+  {
+    "id": "far-j2-cars-sv",
+    "bug": "fvcroad stall (docs/handoff/fvcroad-stall-1228.md): farviewcars asked EA for a road (one call took 12 s); the road probes that replaced it must still find a road where our cars steer",
+    "fix": "ts3fixes FarWalk.cs FvcRoad / FarSchoolBus.cs FsbRoadHits: terrain WorldRoad probes, no road search",
+    "save": "menu",
+    "note": "NOT RUN. kFarViewCars alone: setup of farviewcars-road-sv, then 6 tries of at most 240 s at two road views of Sunset Valley until a car with a Sim farviewcars sent is on screen",
+    "expect": "our-cars >= 1; none in 24 min of waits = HOLLOW; switch off or WRONG = FAIL",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "npcpartyhost": true,
+          "farsimfloor": true,
+          "farsimvisitt4": true,
+          "farsimaway": true,
+          "eventcrowd": true,
+          "farwalk": true,
+          "farviewcars": true,
+          "farview": true
+        },
+        "waitS": 1,
+        "note": "farview, farwalk, farviewcars on"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "the hand-off gate is open"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 11
+        },
+        "waitS": 2,
+        "note": "Monday 11:00"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farwalk: status on=1 .* \\| farviewcars: status on=1 city=0 .* \\(arm\\)$",
+        "note": "switch read-back: a dead switch FAILs here; counts our cars from here"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 11
+        },
+        "waitS": 2,
+        "note": "try 1: Monday 11:00"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1026,
+            "y": 73,
+            "z": 996
+          },
+          "target": {
+            "x": 1026,
+            "y": 43,
+            "z": 1026
+          }
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkCheck",
+          "args": [
+            "road expect ours"
+          ]
+        },
+        "waitS": 1,
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarWalkCheck",
+            "args": [
+              "road expect ours"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^as expected: "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "try 1: wait for a car of ours (passes at once when an earlier try saw one)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 17
+        },
+        "waitS": 2,
+        "note": "try 2: Monday 17:00"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1426,
+            "y": 103,
+            "z": 1366
+          },
+          "target": {
+            "x": 1426,
+            "y": 43,
+            "z": 1426
+          }
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkCheck",
+          "args": [
+            "road expect ours"
+          ]
+        },
+        "waitS": 1,
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarWalkCheck",
+            "args": [
+              "road expect ours"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^as expected: "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "try 2: wait for a car of ours (passes at once when an earlier try saw one)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Tuesday",
+          "hour": 8
+        },
+        "waitS": 2,
+        "note": "try 3: Tuesday 8:00"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1026,
+            "y": 73,
+            "z": 996
+          },
+          "target": {
+            "x": 1026,
+            "y": 43,
+            "z": 1026
+          }
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkCheck",
+          "args": [
+            "road expect ours"
+          ]
+        },
+        "waitS": 1,
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarWalkCheck",
+            "args": [
+              "road expect ours"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^as expected: "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "try 3: wait for a car of ours (passes at once when an earlier try saw one)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Tuesday",
+          "hour": 11
+        },
+        "waitS": 2,
+        "note": "try 4: Tuesday 11:00"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1426,
+            "y": 103,
+            "z": 1366
+          },
+          "target": {
+            "x": 1426,
+            "y": 43,
+            "z": 1426
+          }
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkCheck",
+          "args": [
+            "road expect ours"
+          ]
+        },
+        "waitS": 1,
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarWalkCheck",
+            "args": [
+              "road expect ours"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^as expected: "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "try 4: wait for a car of ours (passes at once when an earlier try saw one)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Tuesday",
+          "hour": 17
+        },
+        "waitS": 2,
+        "note": "try 5: Tuesday 17:00"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1026,
+            "y": 73,
+            "z": 996
+          },
+          "target": {
+            "x": 1026,
+            "y": 43,
+            "z": 1026
+          }
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkCheck",
+          "args": [
+            "road expect ours"
+          ]
+        },
+        "waitS": 1,
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarWalkCheck",
+            "args": [
+              "road expect ours"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^as expected: "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "try 5: wait for a car of ours (passes at once when an earlier try saw one)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Wednesday",
+          "hour": 11
+        },
+        "waitS": 2,
+        "note": "try 6: Wednesday 11:00"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1426,
+            "y": 103,
+            "z": 1366
+          },
+          "target": {
+            "x": 1426,
+            "y": 43,
+            "z": 1426
+          }
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkCheck",
+          "args": [
+            "road expect ours"
+          ]
+        },
+        "waitS": 1,
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarWalkCheck",
+            "args": [
+              "road expect ours"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^as expected: "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "try 6: wait for a car of ours (passes at once when an earlier try saw one)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "mustMatch": "farviewcars: status on=1 city=0 ",
+        "note": "switch still on after the tries"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkCheck",
+          "args": [
+            "road expect ours"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: our-cars [1-9][0-9]* sent [1-9][0-9]* player 0 made-onscreen 0 errors 0 \\(road expect ours\\)$",
+        "note": "farviewcars: a car with a Sim it sent was on screen; none in all tries = HOLLOW, WRONG = FAIL"
+      }
+    ],
+    "regexCases": {
+      "^armed: farwalk: status on=1 .* \\| farviewcars: status on=1 city=0 .* \\(arm\\)$": {"match": ["armed: farwalk: status on=1 made=0 | farviewcars: status on=1 city=0 road=4 (arm)"], "noMatch": ["armed: farwalk: status on=1 made=0 | farviewcars: status on=0 city=0 road=4 (arm)"]},
+      "farviewcars: status on=1 city=0 ": {"match": ["farwalk: status on=1 | farviewcars: status on=1 city=0 road=4"], "noMatch": ["farwalk: status on=1 | farviewcars: status on=0 city=0 road=4"]},
+      "^as expected: ": {"match": ["as expected: our-cars 1 sent 2"], "noMatch": ["HOLLOW: no car of ours in view, our-cars 0 sent 0"]},
+      "^as expected: our-cars [1-9][0-9]* sent [1-9][0-9]* player 0 made-onscreen 0 errors 0 \\(road expect ours\\)$": {"match": ["as expected: our-cars 1 sent 2 player 0 made-onscreen 0 errors 0 (road expect ours)"], "noMatch": ["as expected: our-cars 0 sent 2 player 0 made-onscreen 0 errors 0 (road expect ours)"]},
+      "^desimreturn: state on=1 keep=0 ": {"match": ["desimreturn: state on=1 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"], "noMatch": ["desimreturn: state on=1 keep=1 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0", "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"]},
+      "done=True": {"match": ["cloudedborn: secondpass done=True marked=12"], "noMatch": ["cloudedborn: secondpass done=False marked=3"]},
+      "farsim: shadow started, model v": {"match": ["farsim: shadow started, model v7"], "noMatch": ["farsim: shadow already running"]},
+      "^clouded-desim: far state on=True ": {"match": ["clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"], "noMatch": ["clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"]}
     }
   },
   {
