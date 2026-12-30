@@ -108,6 +108,38 @@
      "noMatch": [
       "errortrapcloud: test armed, no lot out"
      ]
+    },
+    "clouded: native fault": {
+     "match": [
+      "clouded: native fault at 0x1"
+     ],
+     "noMatch": [
+      "clouded: no fault"
+     ]
+    },
+    "clouded: fault in": {
+     "match": [
+      "clouded: fault in page-in"
+     ],
+     "noMatch": [
+      "clouded: default"
+     ]
+    },
+    "cloudedborn: .* threw": {
+     "match": [
+      "cloudedborn: finish threw Exception"
+     ],
+     "noMatch": [
+      "cloudedborn: status left 0"
+     ]
+    },
+    "recloud: .* threw": {
+     "match": [
+      "recloud: step threw Exception"
+     ],
+     "noMatch": [
+      "recloud: step done"
+     ]
     }
    }
   }

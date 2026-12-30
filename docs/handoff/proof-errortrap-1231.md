@@ -1,8 +1,11 @@
-# proof-errortrap-1231: prove kCloudedErrorTrap on EA 1.69 (handoff, nothing built)
+# proof-errortrap-1231: prove kCloudedErrorTrap on EA 1.69 (BUILT, not run in game)
 
 Branch `test/proof-errortrap-1231`, worktree `C:\ts3wt\proof-errortrap-1231`, from e46ba25294. `game-copy` is a junction to the main checkout. Only this file is committed. No code, queue or run yet. Stopped on the token limit.
 
 Paths below: `mods/ts3fixes/src/`.
+
+## Built (2026-12-31)
+Flag and ops `etctest-arm` / `etctest-state` (`ErrorTrapCloud.cs` `EtcTestAdd`, `EtcTestPick`, `EtcTestOp`; dispatch in `CloudedBorn.cs` before the born-live gate). Repro `clouded-errortrap-sv`, queue `tools/harness/queues/proof-errortrap-1231-ea.json`, build `ts3fixes.package.proof-errortrap-1231`. Differences from the design below: the test counts lots out itself (none: nothing added, HOLLOW; a veto that misses them FAILs), and the trap's kept line for the test object is written past the 200 line cap (`kept=1` in the state). Open: not run in game; `reflect_call` at the main menu and the flag surviving the load are checked by the job itself (arm step, then `scan=1`), a main-menu refusal would be a FAIL at the arm step. The "Not verified" section below is from before the build.
 
 ## What the trap protects [verified, code read]
 `Instantiator.cs:1411` `kCloudedErrorTrap = true`. NRaas ErrorTrap, one sim-minute after a load, deletes objects that no reported holder keeps. A holder on a lot that is out is never reported. So while any lot is out, or came in since the load, the trap deletes nothing (`ErrorTrapCloud.cs:12-17`):
