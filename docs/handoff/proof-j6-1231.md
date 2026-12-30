@@ -30,3 +30,6 @@ Job `cloud-j6-aged-sv` (tools/harness/repros.json), queue `tools/harness/queues/
 - Unverified in game: the coop needs the Store coop package (else the job goes HOLLOW at `catchupcoop`); the Sunset Valley pick lot having fishing spots (sibling season-jump requires it); holiday-lights ops on Sunset Valley (sibling runs Bridgeport).
 - Camera {0,40,0} is assumed at least 700 m from the picked lot (not measured).
 - Ticks past the first page-in: the lot is paged in once before the coop is placed, then re-clouded.
+
+## Checks
+- `repro-wiring-selftest.ts` without arguments exits 2 as usage only. With `--self-check`: ok, 38 cases, rc 0.
