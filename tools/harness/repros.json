@@ -436199,7 +436199,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "Repro-family-switch-1227"
+          "name": "Repro-family-switch-1227-picker"
         },
         "waitS": 10,
         "note": "house still in: makes the old file the later save has to copy (a new game has none)"
@@ -436388,7 +436388,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "Repro-family-switch-1227"
+          "name": "Repro-family-switch-1227-picker"
         },
         "waitS": 10,
         "note": "the save with the accepted house out goes through: full copy of the old save first, one warning"
@@ -437178,7 +437178,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "Repro-family-switch-1227"
+          "name": "Repro-family-switch-1227-et"
         },
         "waitS": 10,
         "note": "house still in: makes the old file the later save has to copy (a new game has none)"
@@ -437431,7 +437431,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "Repro-family-switch-1227"
+          "name": "Repro-family-switch-1227-et"
         },
         "waitS": 10,
         "note": "first save with the accepted house out: full copy first, one warning"
