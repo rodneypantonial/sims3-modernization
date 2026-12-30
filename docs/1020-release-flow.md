@@ -543,6 +543,6 @@ Change: `recloud-first` asks lots that went out earlier first, then all others (
 ## travel-home re-cloud (2026-12-30)
 
 - `save-matrix.ts --recloud-first` orders the lots by `lot_objects`, the camera and the household Sims; the household's home lot is not asked.
-- A household or role refusal drops the lot. Any other refusal asks the same lot again after 10 s without agent calls, 5 tries.
+- A role refusal drops the lot. A household refusal holds it until the list runs out, then 60 s without agent calls and those lots again. Any other refusal asks the same lot again after 10 s without agent calls, 5 tries.
 - Before travel-home the limit is 900 s; no lot out is HOLLOW with a count per refusal reason. Page-in proof unchanged.
 - The trip smoke job limit is 140 min. Not game-tested. Role Sims are read only as Sims on the lot; owned lots other than the home lot are left to the product.

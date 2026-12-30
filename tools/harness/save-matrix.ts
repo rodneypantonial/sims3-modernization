@@ -22,7 +22,7 @@
 //     cases save with a lot out (save-matrix-recloud-slot 2026-12-19: no lot out, every save-report carried=0). None out = "FAIL:
 //     hollow repro: ..." and exit 1 before any case, never a PASS.
 //     Order: a lot clouded earlier this session, then no Sim on it, far from household Sims and camera, fewest objects. A lasting
-//     refusal drops the lot, any other asks it again (5 tries). Limit 360 s, 900 s before travel-home; refusals counted per reason.
+//     role refusal drops the lot, a household one holds it until the list runs out (then 60 s wait), any other asks it again (5 tries). Limit 360 s, 900 s before travel-home; refusals counted per reason.
 //   --fixes shipped: release mode (queue job key "saveMatrix": {"fixes": "shipped"}). The save fixes stay as the shipped ini and
 //     ts3fixes defaults set them (never switched); "fixes" in every case = the shipped routing features [RouteAsync]
 //     (/native?routeasync) and [Discourage] (counters +0x1074): "all on" = both on, "all off" = both off. [RouteGate] has no
@@ -85,8 +85,11 @@ export const RECLOUD_ACCEPT = '^recloud: recloud out lot=0x[0-9A-F]{16} objects=
 export const RECLOUD_ROUNDS_S = 360, RECLOUD_ROUND_MS = 30_000; // rounds over every lot until this budget; a new round after this wait
 export const RECLOUD_HOME_S = 900; // travel-home only: after the trip no lot went out within 360 s (chain195)
 const RECLOUD_SAME_TRIES = 5, RECLOUD_RETRY_MS = 10_000; // a one-time refusal: the same lot again after this quiet pause
-// refusals that stay: the lot is dropped. `desim in flight` is the one household-lives-here answer that passes
-const RECLOUD_LASTING = /a household lives here(?! \(desim kept: desim in flight)|a role, situation or service refers to the lot|frozen lot cancelled \(household\)|: household(?= \(accept |$)/;
+// a role refusal drops the lot for good. A household refusal can pass after travel: the lot is held until the list has run out
+const RECLOUD_ROLE = /a role, situation or service refers to the lot/;
+// `desim in flight` is the one household-lives-here answer that passes at once
+const RECLOUD_HOUSEHOLD = /a household lives here(?! \(desim kept: desim in flight)|frozen lot cancelled \(household\)|: household(?= \(accept |$)/;
+const RECLOUD_HOUSEHOLD_MS = 60_000; // no agent call during this wait
 const RECLOUD_NEAR_M = 100; // shortcut: ordering only, no check hangs on it
 export interface LotFacts { was: boolean; sims: number; near: boolean; homed?: boolean; objects: number }
 // best first: clouded earlier this session, no Sim on it, far from household Sims and camera, no household, not empty (cannot pass), fewest objects
@@ -96,7 +99,7 @@ export const lotOrder = (a: LotFacts, b: LotFacts): number =>
 export async function recloudFirst(io: FreeIO, budgetS = RECLOUD_ROUNDS_S): Promise<string> {
   const path = 'Ts3Fixes.Fixes.CloudedBornCheck', ask = (op: string) => recloudFree({ path, op, accept: RECLOUD_ACCEPT, maxS: 600 }, io);
   const end = io.now() + budgetS * 1000;
-  const refused = new Map<string, string>(), counts = new Map<string, number>(), dropped = new Set<string>();
+  const refused = new Map<string, string>(), counts = new Map<string, number>(), dropped = new Set<string>(), held = new Set<string>();
   let skip: string | undefined, lots: any[] | null = null;
   const hex = (id: unknown) => '0x' + BigInt(id as string).toString(16).toUpperCase().padStart(16, '0');
   const seen = () => new Set([...io.log().matchAll(/recloud (?:out|in) lot=(0x[0-9A-F]{16})/g)].map(m => m[1]));
@@ -126,7 +129,7 @@ export async function recloudFirst(io: FreeIO, budgetS = RECLOUD_ROUNDS_S): Prom
     for (let x = lots.shift(); x; x = lots.shift()) {
       const id = hex(x.id);
       // mutant: ["the refused pick is asked again at once", "id === skip || ", ""]
-      if (id === skip || dropped.has(id)) continue;
+      if (id === skip || dropped.has(id) || held.has(id)) continue;
       if (x.household) {
         const would = String((await io.ag('reflect_call', { path, args: [`recloud-would:${id}`] }))?.result);
         if (!/ accept$/.test(would)) { refused.set(id, would); continue; }
@@ -151,9 +154,10 @@ export async function recloudFirst(io: FreeIO, budgetS = RECLOUD_ROUNDS_S): Prom
     io.out(`recloud-first: refused (${refused.size} lots): ${lot ?? 'pick'}: ${msg}`);
     // mutant: ["a refused re-cloud ends the case", "if (io.now() >= end) break;", "break;"]
     if (io.now() >= end) break;
-    // mutant: ["a lasting refusal is retried","const lasting = RECLOUD_LASTING.test(msg);","const lasting = false;"]
-    const lasting = RECLOUD_LASTING.test(msg);
-    if (lot && lasting) dropped.add(lot);
+    // mutant: ["a role refusal is retried","const role = RECLOUD_ROLE.test(msg)","const role = false"]
+    const role = RECLOUD_ROLE.test(msg), household = RECLOUD_HOUSEHOLD.test(msg);
+    if (lot && role) dropped.add(lot);
+    else if (lot && household) held.add(lot);
     // mutant: ["a one-time refusal leaves the lot","++tries < RECLOUD_SAME_TRIES","false"]
     // mutant: ["one lot is asked forever","++tries < RECLOUD_SAME_TRIES","true"]
     else if (lot && ++tries < RECLOUD_SAME_TRIES) {
@@ -165,9 +169,12 @@ export async function recloudFirst(io: FreeIO, budgetS = RECLOUD_ROUNDS_S): Prom
     tries = 0;
     let id = await next();
     if (!id) {
-      // every lot had its turn: Sims move while the clock runs, so a new round
+      // every lot had its turn: Sims move while the clock runs, so a new round; none left but role-dropped ones ends it
+      if (![...refused.keys()].some(l => l !== 'pick' && !dropped.has(l))) break;
       // mutant: ["one round only", "lots = null; skip = undefined;", "break;"]
-      await io.sleep(RECLOUD_ROUND_MS); // selftest-pure-ok: injected clock, the self-check passes a fake one
+      // mutant: ["a household lot is dropped for good","held.clear();",""]
+      await io.sleep(held.size ? RECLOUD_HOUSEHOLD_MS : RECLOUD_ROUND_MS); // selftest-pure-ok: injected clock, the self-check passes a fake one
+      held.clear();
       lots = null; skip = undefined;
       id = await next();
       if (!id || io.now() >= end) break;
@@ -626,7 +633,7 @@ if (values['self-check']) {
       if (a.args[0] !== 'recloud-poll') { op = a.args[0]; ops.push(op); return { ok: true, result: 'recloud: begun recloud' }; }
       return { ok: true, result: op === good ? `recloud: recloud out lot=${Q} objects=4 ` : 'recloud: REFUSED frozen lot cancelled (household)' }; } });
     assert.match(await recloudFirst(io(`recloud:${Q}`)), /^recloud-first: PASS /); assert.deepEqual(ops, ['recloud', `recloud:${Q}`]); assert.match(out.join(), /refused \(1 lots\): .*household/);
-    ops.length = 0; assert.match(await recloudFirst(io('none')), /^FAIL: hollow repro: recloud-first: refusals: .*\(household\) x2; lots: /); assert.equal(ops.length, 2, 'a lasting refusal drops the lot'); }
+    ops.length = 0; assert.match(await recloudFirst(io('none')), /^FAIL: hollow repro: recloud-first: refusals: .*\(household\) x\d+; lots: /); assert.ok(ops.length > 2 && ops.length < 40, 'household lots come back until the limit'); }
   { // order, retry against drop, limit
     const P = '0x0000000000000001', Q = '0x0000000000000002', H = '0x0000000000000003', R = '0x0000000000000004';
     const f = (o: Partial<LotFacts>): LotFacts => ({ was: false, sims: 0, near: false, objects: 5, ...o });
@@ -637,8 +644,9 @@ if (values['self-check']) {
       if (cmd === 'list_lots') return { ok: true, result: [P, Q, H, R].map(id => ({ id: BigInt(id).toString(), type: 'community:x' })) };
       if (cmd === 'lot_objects') return { ok: true, result: { sims: 0, objects: a.lot === '1' ? 50 : 10, lot: { centre: { x: a.lot === '4' ? 0 : 500, z: 0 } } } };
       if (cmd === 'list_sims') return { ok: true, result: [] };
-      if (a.path.endsWith('LotHome.LotId')) return { ok: true, result: 3 };
-      if (a.path.endsWith('GetTarget')) return { ok: true, result: { x: 0, z: 0 } };
+      if (cmd === 'situation_clear') return { ok: true, result: { found: 0, refused: 0, errors: 0, listed_types: [] } };
+      if (a.path?.endsWith('LotHome.LotId')) return { ok: true, result: 3 };
+      if (a.path?.endsWith('GetTarget')) return { ok: true, result: { x: 0, z: 0 } };
       if (a.args[0] !== 'recloud-poll') { ops.push(a.args[0]); return { ok: true, result: 'recloud: begun recloud' }; }
       return { ok: true, result: answer(ops.at(-1)!) }; } });
     const out = `recloud: recloud out lot=${Q} objects=4 `, no = (why: string) => `recloud: recloud refused lot=${Q}: ${why}`;
@@ -649,7 +657,10 @@ if (values['self-check']) {
     ops.length = 0; t = 0; assert.match(await recloudFirst(io(() => no('walk stale'))), /refusals: walk stale x\d+; /);
     assert.equal(ops.slice(1, 7).filter(o => o === `recloud:${Q}`).length, 5, 'five tries, then the next lot'); assert.ok(!ops.includes(`recloud:${H}`), 'home lot never asked');
     const short = ops.length; ops.length = 0; t = 0; await recloudFirst(io(() => no('walk stale')), RECLOUD_HOME_S); assert.ok(ops.length > 2 * short, 'the longer limit is used');
-    ops.length = 0; t = 0; await recloudFirst(io(() => 'recloud: REFUSED frozen lot cancelled (household)')); assert.deepEqual(ops, ['recloud', `recloud:${Q}`, `recloud:${P}`, `recloud:${R}`], 'each lot once');
+    ops.length = 0; t = 0; assert.match(await recloudFirst(io(() => ops.length > 4 ? out : 'recloud: REFUSED frozen lot cancelled (household)')), /^recloud-first: PASS /);
+    assert.deepEqual(ops, ['recloud', `recloud:${Q}`, `recloud:${P}`, `recloud:${R}`, `recloud:${Q}`], 'all refuse household in round 1, one goes out in round 2'); assert.ok(t >= RECLOUD_HOUSEHOLD_MS && t < RECLOUD_HOUSEHOLD_MS + 10_000, 'one 60 s wait');
+    ops.length = 0; t = 0; await recloudFirst(io(() => no('a role, situation or service refers to the lot'))); assert.deepEqual(ops, ['recloud', `recloud:${Q}`, `recloud:${P}`, `recloud:${R}`], 'a role lot once');
+    assert.ok(t < RECLOUD_ROUND_MS, 'nothing left to retry: hollow at once');
   }
   { // a household home listed first: the lot without a household is asked before it
     const ops: string[] = [], H = '0x6C11001BA64BDAF2', Q = '0x6C11001BA64BDAF1';
