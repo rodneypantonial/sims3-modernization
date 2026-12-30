@@ -29,3 +29,8 @@ Direct exe runs with a 20 s limit (bornensure, bornreview, clearnpc, cslreader, 
 - resort-staff-1228-ea stays: `resortstaff-off` and `resortstaff-sell` exist nowhere else. Its duplicate save name must be fixed before the final set.
 - slcancel still not merged (gate not done).
 - In the runners that turn any throw into 'fail' (bornensure and alike), a hung mutant counts as killed; the real-source run still ends as FAIL. Unchanged.
+
+## Third agent (2026-12-31): supersedes the second agent's "householdexempt rc=1" and "NOT fast-forwarded" lines
+- d822f75ff4: `sWsRawEnd` row added (harness: proof line count and walk test answers only); four repros moved above the sweep-* block. Final branch moved there and pushed.
+- 0ea2404d67 merged test/proof-fireparty-1231 (2cd19d16d9): repros 2331, builds 3111, none lost; gateBranch of both queues = merge/clouding-final-1231. 67 selftests, fix-repro-check, fixes-require --self-test, check-docs-code, test-audit at write, ts3fixes and ts3agent builds rc=0. No gate or game run. Queue pins left for the final set.
+- slcancel still not merged.
