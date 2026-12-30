@@ -301,6 +301,15 @@ static void TestClSliced() {
         g_clSlL.on = true, g_clSlL.id = 0x1234;
         assert(ClSlCancel("quit"));
         assert(nDead == 2 && dead[0] == 2 && dead[1] == 1 && !g_clSlMadeN);
+        // the lot-gone drop (ClSlDrop) reaps the same way
+        nDead = 0;
+        for (int i = 0; i < 4; i++) ClSlMadeAdd(1, (DWORD)(uintptr_t)o[i]);
+        g_tslN = g_tslGotN = 0;
+        assert(ClSlStart(TslBody, TslServe) == NULL && !ClSlRun(100));
+        memset(&g_clSlL, 0, sizeof g_clSlL);
+        g_clSlL.on = true, g_clSlL.id = 0x1234;
+        ClSlDrop("lot left the world tree");
+        assert(nDead == 2 && dead[0] == 2 && dead[1] == 1 && !g_clSlMadeN);
         g_clBesideOps = ops, g_tslSpinUs = 0;
         ClSlDropFree();
     }
