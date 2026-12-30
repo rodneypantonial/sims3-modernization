@@ -1,6 +1,6 @@
 {
   "note": "L1 of the clouding switched-off test plan (2026-12-31): generic producers, processes and decay in one load on the Sunset Valley non-household lot. FAIL: the per-family logRequire names the family. EA 1.69 (Lenovo). Correctness only, rewind off.",
-  "agentPackage": "game-copy/ts3agent.package.clfinal1231c-ea169",
+  "agentPackage": "game-copy/ts3agent.package.clouding-off-l1-1231-ea169",
   "gateBranch": "test/clouding-off-1231",
   "edition": "ea",
   "rewind": "off",
@@ -417,10 +417,10 @@
     {
       "id": "l1-generic-families",
       "note": "[forced repro] L1: kCloudedGenericProducers, kCloudedGenericProcesses, kCloudedGenericDecay (all default OFF; set and read back per job by the repro). Each family: a required placed object (else hollow repro: <family>), a mechanism step and its own logRequire line. chocolatespoil is best effort. catchupplace arms a test alarm by hand: proves the catch-up call, not that EA's own alarm is carried.",
-      "asi": "game-copy/ts3native.asi.clfinal1231c-ea169",
-      "iniBase": "game-copy/ts3native.ini.clfinal1231c-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.clfinal1231c-ea169",
-      "pinReason": "release candidate build set clfinal1231c-ea169 (lineage clouding-release)",
+      "asi": "game-copy/ts3native.asi.clouding-off-l1-1231-ea169",
+      "iniBase": "game-copy/ts3native.ini.clouding-off-l1-1231-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-off-l1-1231-ea169",
+      "pinReason": "build set clouding-off-l1-1231-ea169 (lineage clouding-off-l1)",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
