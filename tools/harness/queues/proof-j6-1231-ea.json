@@ -121,6 +121,25 @@
     "cloudedborn: wildflower placed lot=0x0123456789ABCDEF ok=0 n=0",
     "cloudedborn: wildflower dropped lot=0x0123456789ABCDEF no flower product"
    ]
+  },
+  "wildflower dropped .* spring=1 same-spring=0 can-spawn=1": {
+   "match": [
+    "cloudedborn: wildflower dropped lot=0x0123456789ABCDEF spring=1 same-spring=0 can-spawn=1"
+   ],
+   "noMatch": [
+    "cloudedborn: wildflower dropped lot=0x0123456789ABCDEF spring=1 same-spring=1 can-spawn=0",
+    "cloudedborn: wildflower dropped lot=0x0123456789ABCDEF spring=0 same-spring=0 can-spawn=1",
+    "cloudedborn: wildflower placed lot=0x0123456789ABCDEF ok=1 n=1"
+   ]
+  },
+  "clouded-catchup: lot=0x[0-9A-F]{16} FAIL ": {
+   "match": [
+    "clouded-catchup: lot=0x0123456789ABCDEF FAIL NullReferenceException: x"
+   ],
+   "noMatch": [
+    "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 cost=off",
+    "cloudedborn: differs lot=0x0123456789ABCDEF rc=0 catchup-fail (clouded-catchup FAIL line above)"
+   ]
   }
  },
  "jobs": [
@@ -157,7 +176,9 @@
    "timeoutMin": 60,
    "pinReason": "J6 proves the shipped clfinal1231d-ea169 build",
    "logForbid": {
-    "(?:clouded-catchup: lot=|ts3fixes: \\+ )[^\\n]* threw=[1-9]": 0
+    "(?:clouded-catchup: lot=|ts3fixes: \\+ )[^\\n]* threw=[1-9]": 0,
+    "wildflower dropped .* spring=1 same-spring=0 can-spawn=1": 0,
+    "clouded-catchup: lot=0x[0-9A-F]{16} FAIL ": 0
    }
   },
   {

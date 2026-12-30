@@ -522477,42 +522477,42 @@
      "args": {
       "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(?=\\S*Plant\\.EvaluatePlantGrowth:[1-9])(?=\\S*Fishing\\S*:[1-9])(?=\\S*ChickenCoopClassic\\S*:[1-9])"
      },
-     "mustMatch": "^log_match: "
+     "mustMatch": "^log_match: (?!none$)"
     },
     {
      "cmd": "log_match",
      "args": {
       "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* dt=(4[89]|[5-9][0-9]|[1-9][0-9]{2,})\\."
      },
-     "mustMatch": "^log_match: "
+     "mustMatch": "^log_match: (?!none$)"
     },
     {
      "cmd": "log_match",
      "args": {
       "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* season-skip=[1-9]"
      },
-     "mustMatch": "^log_match: "
+     "mustMatch": "^log_match: (?!none$)"
     },
     {
      "cmd": "log_match",
      "args": {
       "match": "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*coops=[1-9][0-9]* coop-eggs=[1-9]"
      },
-     "mustMatch": "^log_match: "
+     "mustMatch": "^log_match: (?!none$)"
     },
     {
      "cmd": "log_match",
      "args": {
       "match": "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*cache=hit:[1-9]"
      },
-     "mustMatch": "^log_match: "
+     "mustMatch": "^log_match: (?!none$)"
     },
     {
      "cmd": "log_match",
      "args": {
       "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*FishTank\\.OnIncreaseDirtiness:[1-9]"
      },
-     "mustMatch": "^log_match: "
+     "mustMatch": "^log_match: (?!none$)"
     },
     {
      "cmd": "reflect_call",
@@ -522610,7 +522610,7 @@
      "args": {
       "match": "cloudedborn: wildflower skip lot=0x[0-9A-F]{16} n=[1-9]"
      },
-     "mustMatch": "^log_match: "
+     "mustMatch": "^log_match: (?!none$)"
     },
     {
      "cmd": "reflect_call",
@@ -522630,7 +522630,7 @@
      "args": {
       "match": "cloudedborn: wildflower (placed|dropped) lot=0x[0-9A-F]{16}"
      },
-     "mustMatch": "^log_match: "
+     "mustMatch": "^log_match: (?!none$)"
     },
     {
      "cmd": "test_env",
@@ -522848,7 +522848,7 @@
      "args": {
       "match": "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*slices=([2-9]|[1-9][0-9])( parked=[0-9]+)? cache="
      },
-     "mustMatch": "^log_match: ",
+     "mustMatch": "^log_match: (?!none$)",
      "hollow": "every catch-up run finished in one slice (fast run): slicing not exercised"
     },
     {
@@ -522856,7 +522856,7 @@
      "args": {
       "match": "cloudedborn: wildflower placed lot=0x[0-9A-F]{16} ok=1"
      },
-     "mustMatch": "^log_match: ",
+     "mustMatch": "^log_match: (?!none$)",
      "hollow": "the due wildflower was dropped or found no valid spot (EA's spring / placement conditions)"
     },
     {
@@ -522864,7 +522864,7 @@
      "args": {
       "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*ObjectSpawner\\.TriggerSpawn:[1-9]"
      },
-     "mustMatch": "^log_match: ",
+     "mustMatch": "^log_match: (?!none$)",
      "hollow": "no catch-up line with ObjectSpawner.TriggerSpawn: no spawner was due on a paged-in lot",
      "note": "kCloudedSpawnerCatchUp: EA spawner triggers ran at a page-in"
     }
@@ -523191,6 +523191,14 @@
      ],
      "noMatch": [
       "recloud: instate lot=0x0123456789ABCDEF clouded=0 sliced=1 queued=0"
+     ]
+    },
+    "^log_match: (?!none$)": {
+     "match": [
+      "log_match: cloudedborn: wildflower skip lot=0x0123456789ABCDEF n=1"
+     ],
+     "noMatch": [
+      "log_match: none"
      ]
     }
    }
@@ -523619,7 +523627,7 @@
      "args": {
       "match": "cloudedworldtypes: arrival pass=[12] born=[1-9]"
      },
-     "mustMatch": "^log_match: ",
+     "mustMatch": "^log_match: (?!none$)",
      "hollow": "the second arrival ran no dirty pass over born lots: no cause-effect catch-up can follow"
     }
    ],
@@ -523648,6 +523656,14 @@
      "noMatch": [
       "cloudedworldtypes: arrival pass=0 born=14",
       "cloudedworldtypes: arrival pass=1 born=0"
+     ]
+    },
+    "^log_match: (?!none$)": {
+     "match": [
+      "log_match: cloudedborn: wildflower skip lot=0x0123456789ABCDEF n=1"
+     ],
+     "noMatch": [
+      "log_match: none"
      ]
     }
    }
