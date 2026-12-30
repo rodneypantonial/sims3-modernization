@@ -25,11 +25,17 @@ namespace Ts3Fixes
             Patch(typeof(ResortManager), "RemoveDoorFromVIPRoom", new Type[] { typeof(ObjectGuid) }, typeof(RgDoorHook), "RemoveHook", "RemoveOrig");
         }
 
-        // VipRefreshHook (VipRoomRefresh.cs) asks first: true = the lot is out, the rooms stay as they are until the page-in
+        /// VipRefreshHook (VipRoomRefresh.cs) asks first: true = the lot is out or a door of it is still to come back, the rooms
+        // stay as they are; RgPageIn does the repair at the next whole page-in, and EA's next refresh runs once the doors are there
         static bool RgSkipRefresh(ResortManager rm)
         {
             Lot lot = sRzOwner == null || rm == null ? null : sRzOwner.GetValue(rm) as Lot;
-            if (!ResortGuestCore.SkipRefresh(RgOn(), CbOut(lot))) return false;
+            bool owed = false;
+            if (rm != null && rm.VIPRooms != null)
+                foreach (ResortManager.VIPRoomData room in rm.VIPRooms)
+                    if (room != null && room.DoorIds != null)
+                        owed |= ResortGuestCore.DoorOwed(room.DoorIds, d => sRsf.KeepOnDispose(d.Value), d => d.ObjectFromId<CommonDoor>() != null);
+            if (!ResortGuestCore.SkipRefresh(RgOn(), CbOut(lot) || owed)) return false;
             if (++sRgRefresh <= 20) CbDiag("resortguests: refresh skipped lot=0x" + lot.LotId.ToString("X16") + " rooms=" + rm.VIPRooms.Count);
             return true;
         }

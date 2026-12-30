@@ -120,7 +120,7 @@ Follow-up, not this lane: E, `RzResortFact` still keeps any resort with a check-
 - EA's next refresh prunes an exempt room as well; D only does not do it itself. [verified, EA body in VipRoomRefresh.cs]
 - A door whose SetLockTypeAndOwner throws keeps its old lock; the other doors, rooms and the pruning go on. The log names door and lot.
 - Missed days are counted per session (`sRzMissed`): a quit while the lot is out loses them, as before.
-- After a short page-in the missing ids stay noted and refresh runs again (the lot is in), so EA prunes them; a later repair does not bring the room back.
+- After a short page-in EA's refresh stays skipped while a door of the resort is noted as our drop and not there. D repairs at the next whole page-in; EA's refresh runs again once the doors are there. A door that never returns holds that resort's refresh until a whole page-in or world quit.
 - A world saved while the lot is out keeps the door ids [inferred]; not tested in game.
 
 ## 7a. Game test (WIP, not run)

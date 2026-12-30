@@ -12,6 +12,13 @@ namespace Ts3Fixes
         // EA's refresh drops every door it cannot find; with the lot out it finds none
         public static bool SkipRefresh(bool on, bool lotOut) { return on && lotOut; }
 
+        // After a short page-in a door of the lot is still noted as our drop and not there; EA's refresh would prune it.
+        public static bool DoorOwed<K>(IEnumerable<K> doors, Predicate<K> noted, Predicate<K> found)
+        {
+            foreach (K d in doors) if (noted(d) && !found(d)) return true;
+            return false;
+        }
+
         // An object came back under a new id. False when the old id is a live door or tower of this very resort: the reference is to that one.
         public static bool MayMove(bool on, bool oldLiveHere) { return on && !oldLiveHere; }
 

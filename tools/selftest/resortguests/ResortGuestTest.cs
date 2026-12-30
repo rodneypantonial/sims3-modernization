@@ -18,6 +18,11 @@ static class ResortGuestTest
         c.In(1, true, v => true);
         Eq("door sold after the page-in is removed", ResortGuestCore.KeepDoor(true, c.KeepOnDispose(10)), false);
         // B
+        // short page-in: 10 came back, 11 did not
+        c.Clear(); c.Out(1, new List<ulong> { 10, 11 }); c.In(1, false, v => v == 10);
+        Eq("door still to come back", ResortGuestCore.DoorOwed(new List<ulong> { 10, 11 }, c.KeepOnDispose, v => v == 10), true);
+        Eq("returned door and a sold one", ResortGuestCore.DoorOwed(new List<ulong> { 10, 20 }, c.KeepOnDispose, v => v == 10), false);
+        Eq("noted door that is there", ResortGuestCore.DoorOwed(new List<ulong> { 11 }, c.KeepOnDispose, v => true), false);
         Eq("refresh while out", ResortGuestCore.SkipRefresh(true, true), true);
         Eq("refresh while in", ResortGuestCore.SkipRefresh(true, false), false);
         Eq("refresh, switch off", ResortGuestCore.SkipRefresh(false, true), false);
