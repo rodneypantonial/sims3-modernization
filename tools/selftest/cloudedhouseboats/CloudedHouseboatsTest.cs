@@ -34,6 +34,7 @@ static class CloudedHouseboatsTest
 
         // whole units only
         Check(CloudedHouseboatsCore.Whole(2, 2) && CloudedHouseboatsCore.Whole(1, 1), "whole unit marks");
+        Check(CloudedHouseboatsCore.RowsFit(510, 2) && !CloudedHouseboatsCore.RowsFit(511, 2) && !CloudedHouseboatsCore.RowsFit(512, 1), "a unit is marked only with room for every member");
         Check(!CloudedHouseboatsCore.Whole(2, 1) && !CloudedHouseboatsCore.Whole(2, 0) && !CloudedHouseboatsCore.Whole(0, 0), "part unit never");
 
         // split after load

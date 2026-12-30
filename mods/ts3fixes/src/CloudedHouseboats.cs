@@ -341,7 +341,7 @@ namespace Ts3Fixes
         static void HbDefer(int unit, Lot lot, CbLotState st, uint flags, uint ext) { sHbRows.Add(new HbRow { Unit = unit, Lot = lot, St = st, Flags = flags, Ext = ext }); }
 
         // after the mark loop: mark whole units only (every member deferred), with the unit number in the row ext word (docs/370 §55)
-        static int HbMarkUnits(Dictionary<ulong, bool> markSp)
+        static int HbMarkUnits(Dictionary<ulong, bool> markSp, int rows)
         {
             int added = 0, whole = 0, part = 0;
             Dictionary<int, int> got = new Dictionary<int, int>();
@@ -349,7 +349,12 @@ namespace Ts3Fixes
             foreach (KeyValuePair<int, int> m in sHbMembers)
             {
                 int k; got.TryGetValue(m.Key, out k);
-                if (CloudedHouseboatsCore.Whole(m.Value, k)) whole++;
+                if (CloudedHouseboatsCore.Whole(m.Value, k))
+                {
+                    // every member's row must fit before the first member loses a spawn
+                    if (CloudedHouseboatsCore.RowsFit(rows, m.Value)) { rows += m.Value; whole++; }
+                    else { sHbRows.RemoveAll(r => r.Unit == m.Key); HbLog("cloudedhouseboats: unit=" + m.Key + " mark table full: stays loaded"); }
+                }
                 else { part++; if (k > 0) HbLog("cloudedhouseboats: unit=" + m.Key + " not whole (" + k + " of " + m.Value + " markable): stays loaded"); }
             }
             // the whole units' gated spawns go only now (a unit that stays loaded keeps its objects); the row is then read again

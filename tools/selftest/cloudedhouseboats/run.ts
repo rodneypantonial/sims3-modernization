@@ -30,7 +30,7 @@ const need: [string, string, string][] = [
   [born, 'if (hbUnit > 0) { HbDefer(hbUnit, lot, st, rowFlags, rowExt); continue; }', 'unit members deferred, not marked alone'],
   [glue, 'CloudedIc.MarkExt(Lo(id), Hi(id), CloudedCore.EnsurePack(r.Ext | CloudedHouseboatsCore.UnitBits(r.Unit), r.St.Gate));', 'unit number in the ext word (docs/370 §55)'],
   [glue, 'UnitOf(CloudedIc.Expect(Lo(id), Hi(id), 5))', 'born unit read from the ext word'],
-  [born, 'added += HbMarkUnits(markSp);', 'units marked before the mark closes'],
+  [born, 'added += HbMarkUnits(markSp, added);', 'units marked before the mark closes'],
   [glue, 'FpMark(r.Lot, id, markSp);', 'unit rows get the identity basis (docs/370 §145.7)'],
   // docs/394 I-749-12: pairing from the live hull's own port, in both unit gates, and the conflict refusal
   [glue, 'Houseboat hull = HbHullAt(g, hulls, out twoHulls);', 'mark pairs from the live hull'],
@@ -117,6 +117,7 @@ const mutants: [string, string, string][] = [
   ['half: trigger waits like a harness op', '!UnitUndo(retry && !ours, waitedUs)', '!UnitUndo(retry, waitedUs)'],
   ['household boat allowed', 'if (hull && hullHousehold) return kHouseholdBoat;', ''],
   ['household sails ignored', 'if (householdSails) return kHouseholdSails;', ''],
+  ['a full mark table still takes a unit', 'rows + more <= kMarkRows', 'rows < kMarkRows'],
   ['part unit marks', 'members > 0 && markable == members', 'members > 0 && markable > 0'],
   ['split misses one-of-two', 'born > 0 && born < listed', 'born > 0 && born < listed - 1'],
   ['ports not first', 'if (isPort[i]) o[k++] = i;', 'if (!isPort[i]) o[k++] = i;'],

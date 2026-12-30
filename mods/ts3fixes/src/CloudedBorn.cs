@@ -796,6 +796,7 @@ namespace Ts3Fixes
                     if (!CbShellExt(lot, ref rowExt)) { CbDiag("cloudedborn: penthouse lot=0x" + lot.LotId.ToString("X16") + " kept (no ext room for the shell record)"); continue; }   // §63
                     // docs/370 §106: gated spawns go before the mark (kCloudedSpawnGate), once nothing but the Mark can refuse the lot; a unit
                     // member's spawns go in HbMarkUnits, after the whole-unit test. The row is then read again
+                    if (hbUnit <= 0 && !CloudedHouseboatsCore.RowsFit(added, 1)) { CbDiag("cloudedborn: lot=0x" + lot.LotId.ToString("X16") + " kept (mark table full)"); continue; }
                     if (hbUnit <= 0) SgClear(lot, markSp, "born", null);
                     if (hbUnit <= 0)
                     {
@@ -830,7 +831,7 @@ namespace Ts3Fixes
                 }
                 catch (Exception x) { ShortcutLog("cloudedborn: mark lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (stays loaded)"); }
             }
-            added += HbMarkUnits(markSp);
+            added += HbMarkUnits(markSp, added);
             RhRecMarkAll();   // docs/370 sec. 69.4: every rabbit hole in global query order (CloudedRhQuery.cs)
             if (CloudedIc.Mark(2, 0, 0, 0, 0, 0, 0) >= 0) PatchCounters()[6003]++;
             // why the other lots stay loaded (rerun3 marked 0 with no reason logged): Decide reasons, pins by class, no native count

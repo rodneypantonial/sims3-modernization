@@ -7,6 +7,9 @@ namespace Ts3Fixes
     {
         // the unit number rides in the skip-list / manifest row ext word, bits 0-3 (docs/370 §55; native stores ext as given,
         // clouded.cpp CL_EXT_UNIT): at most 15 units per world (Isla Paradiso needs 12), a port past the cap stays loaded (kUnitsFull)
+        // native CL_MAX: Mark(1) refuses a row past it, so room is asked before anything is destroyed
+        public const int kMarkRows = 512;
+        public static bool RowsFit(int rows, int more) { return rows + more <= kMarkRows; }
         public const uint kUnitMask = 0x0000000Fu;
         public const int kUnitShift = 0, kMaxUnits = 15;
         public static uint UnitBits(int unit) { return unit < 1 || unit > kMaxUnits ? 0u : (uint)unit << kUnitShift; }
