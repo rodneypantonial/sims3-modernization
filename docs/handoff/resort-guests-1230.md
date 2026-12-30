@@ -1,6 +1,6 @@
 # Resort guests over cloud-out and page-in (2026-12-30)
 
-Status: A and B built, tested, compiled, NOT RUN in game. C, D and F are NOT built: section 7 has what is needed to finish them.
+Status: A, B, C, D and F built and selftested, NOT RUN in game (section 7). E (load path) is not built.
 
 S: / O: = line in game-copy/il-ea169 Sims3GameplaySystems.il / Sims3GameplayObjects.il (EA 1.69). Ours = clouding-final-1231 @0252ff0f2e.
 1.67 Steam: ResortManager has the same list of methods; bodies were compared by a script whose result was not read.
@@ -92,7 +92,7 @@ Built:
 - A. `CloudedResortGuests.cs` `RgDoorHook`: RemoveDoorFromVIPRoom does nothing for an id in `sRsf` (our drop). `sRsf` is filled whatever the staff switch says. DoorGen's hook on the same method stays.
 - B. `RgSkipRefresh`, asked first in the existing `VipRefreshHook` (`VipRoomRefresh.cs`). That hook is always installed; only its own fix is behind `viproomrefresh`, so this is an extension and not a second patch (corrects design B in section 6).
 - C. `RgMove` / `RgMoveTowers` (`CloudedResortGuests.cs`), called first in `RsfMove`, before the staff switch: on every lot with a manager, VIP door ids and `mAssignedTower` follow an object that came back under a new id. New id already listed: the old one only goes. Not on a resort where the old id is now a live door or rabbit hole.
-- D. `RgPageIn`, called first in `RsfPageIn`, whole page-in only. Per VIP room: the lock gets the holder when the check-in record has him (body or not), nobody when he left, and stays when he has no description. A holder who left: guest list cleared. Doors that did not come back leave the room, then an empty room goes. A room whose holder or a guest is household, selected or of unknown scope keeps door ids, guest list and room; its lock is still set. Check-ins not readable: nothing changes.
+- D. `RgPageIn`, called first in `RsfPageIn`, whole page-in only. A re-clouded lot returns before `CiPageIn`, so `RcFinish` calls it itself after `CiLotIn` (page-in rc 0, reattach clean). Per VIP room: the lock gets the holder when the check-in record has him (body or not), nobody when he left, and stays when he has no description. A holder who left: guest list cleared. Doors that did not come back leave the room, then an empty room goes. A room whose holder or a guest is household, selected or of unknown scope keeps door ids, guest list and room; its lock is still set. Check-ins not readable: nothing changes.
 - F. `RgMissedDays`, called in `RzCatchUp` before its one DoUpdate: missed days minus one go onto the counter of each owner that is neither the active household nor destroyed; nothing with no active household. No replay per day.
 - Rules in `ResortGuestCore.cs`; selftest `tools/selftest/resortguests/run.ts [--mutate]`, 52 of 52 mutants killed.
 - Log: `resortguests: kept door=0x..`, `resortguests: refresh skipped lot=0x.. rooms=N` (first 20 of each per session), `resortguests: moved ..`, `resortguests: page-in lot=..`. Harness op `resort` also prints `resortguests: on=.. doors-kept N refresh-skipped N moved N locks N pruned N days N`. Session counts, so no registry slot.

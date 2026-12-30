@@ -1336,7 +1336,7 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/lot-repair-followup3-1228.md` (2026-12-28): docs/1074 follow-up 3: partly loaded older page retried from that page and never refuses a save; exempt resident keeps the lot with the notice; own save notice for a whole repair
 - `docs/handoff/lot-page-copy-followup-1228.md` (2026-12-28): PageCopy follow-up handoff: points 1-6, the five review findings, all fixed (busy on a locked page, stamp check fails open, manifest guard and cache, log text), merge points with step 6a; NOT RUN in game.
 - `docs/handoff/resort-staff-dispose-1228.md` (2026-12-28/29): late Dispose lost resort hire records after a re-cloud; fix and limits.
-- `docs/handoff/resort-guests-1230.md` (2026-12-30): VIP rooms, tower check-ins and missed days of a resort that is out; switch `cloudedresortguests`; A and B built, C, D and F open.
+- `docs/handoff/resort-guests-1230.md` (2026-12-30): VIP rooms, tower check-ins and missed days of a resort that is out; switch `cloudedresortguests`; A, B, C, D and F built, E (load path) open, not run in game.
 - `docs/handoff/save-queue-ceiling-1228.md` (2026-12-28/29): queued save ceiling and long note file; its finding 2 is answered as not real in save-queue-frames-1228.
 - `docs/handoff/family-switch-goes-1228.md` (2026-12-28/29): family switch always goes through; no null reaches ActivateSim on our paths.
 - `docs/handoff/lot-copy-minors-1228.md` (2026-12-28/29): two lot page copy review findings: locked newest page, lost older page ids.
