@@ -7,7 +7,13 @@ Proof lines (all from code read, none seen in a new run): see each job's `logReq
 - `clouded-desim: state .* tied-lots=.*:[1-9]`, `farsceneyard: cast`, `farschoolbus: start`, `farwalk: made`, `farsceneact: shown row=ln-`.
 
 ## State 2026-12-31 (current; NOT RUN)
-One job `j2-all` (timeoutMin 70), repro `far-j2-all-sv`, 135 steps (116 + FarSimBuffs and FarSimSearch block at the end, copied from `far-buffs-bp` 0,2-12 and `farsim-search` 4-10; no start step, the driver already runs). Run time unmeasured, about 50 min (estimate).
+Dry run green (3 of 3 jobs; 3 preflight WARN rows, 0 FAIL). Three jobs, three game starts, all on the shipped build with every feature ON (minutes are estimates, not measured):
+
+| job | repro | steps | est min | timeoutMin |
+|---|---|---|---|---|
+| `j2-all` | `far-j2-all-sv` (116 + FarSimBuffs and FarSimSearch block) | 135 | 50 | 75 |
+| `j2-lease` | `farsim-live-lease-group-sv` (own game start: inside j2-all over 60 min) | 33 | 45 | 90 |
+| `j2-packs` | `farscenepacks-latenight-bp` (Bridgeport) | 34 | 35 | 70 |
 
 Checks: test-audit `--at write` exit 0; queue.ts, fixes-require, verdict (`--self-test`, new logReport case), repro-wiring (`--self-check`) and repro-order-check exit 0. `selftest-all` and gate-check not run.
 
@@ -16,11 +22,11 @@ default off; it ships ON since 1047b05f0a (12-24). No J2 check needs it off; thi
 features ON.
 
 ## Next
-1. selftest-all and gate-check before the run.
+1. Read the incremental selftest result (log `C:\ts3wt\proof-j2-1231-selftest.log`, still running at 05:02 PHT), then gate-check before the run.
+2. Then remove only the `game-copy` junction link in this worktree (`cmd /c rmdir game-copy`), never its target.
 
 ## Lease, group, packs rows
-- kFarSceneLease, kFarSceneGroup: repro `farsim-live-lease-group-sv` (Sunset Valley) forces them: `FarSceneLeaseCheck` "arm", `live_tour`, "lease expect fixed", "group expect fixed" (steps 13-30). Not yet in the J2 job.
-- kFarScenePacks (`ln-` rows): repro `farscenepacks-latenight-bp` (Bridgeport.world, `FarSceneActCheck` "expect row ln-bar", "expect released ln-dancefloor"). Needs a second world, so it cannot go into this Sunset Valley job.
+kFarSceneLease, kFarSceneGroup (job `j2-lease`) and kFarScenePacks (job `j2-packs`) are now required lines.
 
 ## Still open
 - kFarSimNraas is not covered (needs NRaas installed).

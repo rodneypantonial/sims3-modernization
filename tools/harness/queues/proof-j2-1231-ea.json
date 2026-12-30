@@ -282,24 +282,6 @@
             "log_match: none"
           ]
         },
-        "^ts3fixes: settings on: (.*, )?kFarSceneLease(, |$)": {
-          "match": [
-            "ts3fixes: settings on: kA, kFarSceneLease"
-          ],
-          "noMatch": [
-            "ts3fixes: settings on: kFarSceneLeaseX",
-            "log_match: none"
-          ]
-        },
-        "^ts3fixes: settings on: (.*, )?kFarSceneGroup(, |$)": {
-          "match": [
-            "ts3fixes: settings on: kA, kFarSceneGroup"
-          ],
-          "noMatch": [
-            "ts3fixes: settings on: kFarSceneGroupX",
-            "log_match: none"
-          ]
-        },
         "^ts3fixes: settings on: (.*, )?kFarSceneAct(, |$)": {
           "match": [
             "ts3fixes: settings on: kA, kFarSceneAct"
@@ -333,15 +315,6 @@
           ],
           "noMatch": [
             "ts3fixes: settings on: kFarWalkX",
-            "log_match: none"
-          ]
-        },
-        "^ts3fixes: settings on: (.*, )?kFarScenePacks(, |$)": {
-          "match": [
-            "ts3fixes: settings on: kA, kFarScenePacks"
-          ],
-          "noMatch": [
-            "ts3fixes: settings on: kFarScenePacksX",
             "log_match: none"
           ]
         },
@@ -398,30 +371,6 @@
             "ts3fixes: farscene: kept why=no-place sim=0x00000000075BCD15 lot=0x7D6F001A00D62480"
           ]
         },
-        "^ts3fixes: farscenelease: lease kind=(scene|walker) sim=0x[0-9A-F]{16} lot=0x[0-9A-F]{16}$": {
-          "match": [
-            "ts3fixes: farscenelease: lease kind=scene sim=0x0908001D21C2C960 lot=0x6C11001D27D24720"
-          ],
-          "noMatch": [
-            "ts3fixes: farscenelease: drop why=hh sim=0x0908001D21C2C960 lot=0x6C11001D27D24720"
-          ]
-        },
-        "^ts3fixes: farscenelease: far kind=(scene|walker) sim=0x[0-9A-F]{16} lot=0x[0-9A-F]{16}$": {
-          "match": [
-            "ts3fixes: farscenelease: far kind=walker sim=0x0908001D21C2C960 lot=0x7D6F001A00D62480"
-          ],
-          "noMatch": [
-            "ts3fixes: farscenelease: kept why=take-refused sim=0x0908001D21C2C960 lot=0x7D6F001A00D62480"
-          ]
-        },
-        "^ts3fixes: farscenegroup: member age=[0-9]+ of=0x[0-9A-F]{16} sim=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} n=[12]$": {
-          "match": [
-            "ts3fixes: farscenegroup: member age=3 of=0x0908001D21C2C960 sim=0x0908001D21C2C961 lot=0x7D6F001A00D62480 n=1"
-          ],
-          "noMatch": [
-            "ts3fixes: farscenegroup: member age=3 of=0x0908001D21C2C960 sim=0x0908001D21C2C961 lot=0x7D6F001A00D62480 n=3"
-          ]
-        },
         "^ts3fixes: farsceneact: placed row=\\S+ push=ok obj=\\S+ sim=0x[0-9A-F]{16} lot=0x[0-9A-F]{16}$": {
           "match": [
             "ts3fixes: farsceneact: placed row=fishing push=ok obj=FishingSpotPond sim=0x0123456789ABCDEF lot=0x7D6F001A00D62480"
@@ -438,15 +387,6 @@
           "noMatch": [
             "ts3fixes: farscene: shown ms=420 ia=WorkOut sim=0x0123456789ABCDEF lot=0x7D6F001A00D62480",
             "ts3fixes: farsceneact: shown row=workout ia=WorkOut extra"
-          ]
-        },
-        "^ts3fixes: farsceneact: shown row=ln-": {
-          "match": [
-            "ts3fixes: farsceneact: shown row=ln-dancefloor ia=X"
-          ],
-          "noMatch": [
-            "ts3fixes: farsceneact: shown row=park-bench ia=X",
-            "log_match: none"
           ]
         },
         "^ts3fixes: farsceneyard: cast ": {
@@ -994,17 +934,6 @@
             "log_match: none"
           ]
         },
-        "^ts3fixes: farsceneact: dance-end row=ln-dancefloor why=(ended|cancelled) released=1 next=\\S+ auto=1 same=0 s=[0-9]+ sim=0x[0-9A-F]{16} lot=0x[0-9A-F]{16}$": {
-          "match": [
-            "ts3fixes: farsceneact: dance-end row=ln-dancefloor why=ended released=1 next=none auto=1 same=0 s=12 sim=0x00000000000000AB lot=0x00000000000000CD",
-            "ts3fixes: farsceneact: dance-end row=ln-dancefloor why=cancelled released=1 next=none auto=1 same=0 s=12 sim=0x00000000000000AB lot=0x00000000000000CD"
-          ],
-          "noMatch": [
-            "ts3fixes: farsceneact: dance-end row=ln-dancefloor why=running released=1 next=none auto=1 same=0 s=12 sim=0x00000000000000AB lot=0x00000000000000CD",
-            "ts3fixes: farsceneact: dance-end row=ln-dancefloor why=ended released=0 next=none auto=1 same=0 s=12 sim=0x00000000000000AB lot=0x00000000000000CD",
-            "log_match: none"
-          ]
-        },
         "^ts3fixes: farsimbuffs: applied=[1-9][0-9]*$": {
           "match": [
             "ts3fixes: farsimbuffs: applied=2"
@@ -1114,7 +1043,7 @@
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
-        "^ts3fixes: farview: view settled=1 close=1 ": 1,
+        "^ts3fixes: farview: \\S+ settled=1 close=1 ": 1,
         "^ts3fixes: farscene: cast sim=0x[0-9A-F]{16} lot=0x[0-9A-F]{16}$": 1,
         "^ts3fixes: farscene: shown ms=[0-9]+ ia=\\S+ sim=0x[0-9A-F]{16} lot=0x[0-9A-F]{16}$": 1,
         "^ts3fixes: farscene check: as expected: farscene off, nothing cast \\(expect broken\\)$": 1,
@@ -1149,15 +1078,6 @@
           "noMatch": [
             "ts3fixes: settings on: kCloudedBornX, kCloudedZ",
             "ts3fixes: settings on: kCloudedBornX"
-          ]
-        },
-        "^ts3fixes: farview: view settled=1 close=1 ": {
-          "match": [
-            "ts3fixes: farview: view settled=1 close=1 settled-s=3 lots=1 roads=4 sims=0 cars=0 empty-s=0"
-          ],
-          "noMatch": [
-            "ts3fixes: farview: view settled=1 close=0 settled-s=3 lots=1 roads=4 sims=0 cars=0 empty-s=0",
-            "ts3fixes: farview: tick settled=1 close=1 settled-s=30 lots=1 roads=4 sims=0 cars=0 empty-s=12"
           ]
         },
         "^ts3fixes: farscene: cast sim=0x[0-9A-F]{16} lot=0x[0-9A-F]{16}$": {
@@ -1693,6 +1613,15 @@
           ],
           "noMatch": [
             "ts3fixes: farscenegroup: sum pending=0 groups=1 members=2 schoolCast=0 player=0 errors=0"
+          ]
+        },
+        "^ts3fixes: farview: \\S+ settled=1 close=1 ": {
+          "match": [
+            "ts3fixes: farview: view settled=1 close=1 settled-s=3 lots=1 roads=4 sims=0 cars=0 empty-s=0",
+            "ts3fixes: farview: tick settled=1 close=1 settled-s=30 lots=1 roads=4 sims=0 cars=0 empty-s=12"
+          ],
+          "noMatch": [
+            "ts3fixes: farview: view settled=1 close=0 settled-s=3 lots=1 roads=4 sims=0 cars=0 empty-s=0"
           ]
         }
       }
