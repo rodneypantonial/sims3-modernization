@@ -2717,6 +2717,10 @@ namespace Ts3Fixes
             if (targets != null && why == "ep venue placement") CiEpTargets(targets, types, GameStates.IsNewGame, sEpAlwaysMissing);   // ids op: EA rebuilds these lots
             if (targets == null) { CbDiag("cloudedborn: " + why + " targets unknown: page all"); CbPageAll(why, false, null); return; }
             int born = 0;
+            // before the page-ins below: they must not count as "not born"
+            List<ulong> unmarked = CloudedReentryCore.EpUnmarked(ShortcutOn("cloudedborn"), sEvrPlacing, GameStates.IsNewGame, why == "ep venue placement", targets, id => CbIndex(id) >= 0);
+            if (unmarked != null) { sEvrKept.AddRange(unmarked); sEvrPlacing = true; }
+            if (unmarked != null) CbDiag("cloudedborn: ep-venue unmarked new game targets=" + unmarked.Count);
             foreach (ulong id in targets) if (CbIndex(id) >= 0) { born++; CbFirst(LotManager.GetLot(id), why); }
             sCbEpBorn += born;
             CbDiag("cloudedborn: " + why + " rows=" + rows + " targets=" + targets.Count + " born=" + born);

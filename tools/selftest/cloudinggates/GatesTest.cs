@@ -227,6 +227,16 @@ static class GatesTest
             Eq(live && free && !saving && 100 >= due, CloudedReentryCore.EpHand(live, free, saving, due, 100), "ep hand m=" + m);
         }
         Eq(true, CloudedReentryCore.EpHand(true, true, false, 100, 100), "ep hand: due reached exactly");
+        // second new game on one world: the list on disk means no mark (nothing kept); the venues EA places are collected at placement
+        List<ulong> ep = new List<ulong> { 1, 2 };
+        List<ulong> late = CloudedReentryCore.EpUnmarked(true, false, true, true, ep, id => false);
+        Eq(true, late != null && late.Count == 2 && CloudedReentryCore.EpQueue(true, true, true, late.Count), "ep unmarked: second new game queues the placed venues");
+        Eq(1, CloudedReentryCore.EpUnmarked(true, false, true, true, ep, id => id == 2).Count, "ep unmarked: born-clouded lot unchanged");
+        Eq(true, CloudedReentryCore.EpUnmarked(true, false, false, true, ep, id => false) == null, "ep unmarked: loaded save unchanged");
+        Eq(true, CloudedReentryCore.EpUnmarked(true, true, true, true, ep, id => false) == null, "ep unmarked: first new game keeps the mark's list");
+        Eq(true, CloudedReentryCore.EpUnmarked(false, false, true, true, ep, id => false) == null, "ep unmarked: switch off");
+        Eq(true, CloudedReentryCore.EpUnmarked(true, false, true, false, ep, id => false) == null, "ep unmarked: wizard placement unchanged");
+        Eq(true, CloudedReentryCore.EpUnmarked(true, false, true, true, null, id => false) == null, "ep unmarked: targets unknown");
         // docs/405 §10 shared sRcJob: each owner reads its own op's answer, whoever holds the slot now
         Eq(3, CloudedReentryCore.EpAfter(true, false, false, false, 1), "ep after: our op runs, wait");
         Eq(3, CloudedReentryCore.EpAfter(true, true, true, true, 0), "ep after: our op runs even if the lot looks out");

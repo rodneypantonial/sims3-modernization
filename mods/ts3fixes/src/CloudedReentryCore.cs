@@ -32,6 +32,14 @@ namespace Ts3Fixes
 
         // §10: queue the kept targets once, only after EA's placement returned on a placing (new game) load, switch on
         public static bool EpQueue(bool switchOn, bool placingLoad, bool returned, int kept) { return switchOn && placingLoad && returned && kept > 0; }
+        // §10: a new game on a world with a born list on disk runs no mark, so the venues EA places now are collected at placement:
+        // every target that is not born (a born one stays as before). null = nothing to add (marked load, save load, wizard, switch off).
+        public static System.Collections.Generic.List<ulong> EpUnmarked(bool switchOn, bool marked, bool newGame, bool placement,
+            System.Collections.Generic.List<ulong> targets, System.Predicate<ulong> born)
+        {
+            if (!switchOn || marked || !newGame || !placement || targets == null) return null;
+            return targets.FindAll(id => !born(id));
+        }
         // hand the next queued lot to the re-cloud job: live mode, job free, no save, its retry gap over
         public static bool EpHand(bool live, bool jobFree, bool saving, long dueUs, long nowUs) { return live && jobFree && !saving && nowUs >= dueUs; }
         // after the hand (sRcJob is shared with the save-complete / second-pass feeds, lane B's trigger and harness ops):
