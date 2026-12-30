@@ -105,7 +105,6 @@
     "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* coops=[1-9][0-9]* coop-eggs=[1-9]": 1,
     "cloudedborn: npc party home lot=0x[0-9A-F]{16} why=.* paged=1 n=[1-9]": 1,
     "cloudedborn: wildflower skip lot=0x[0-9A-F]{16} n=[1-9]": 1,
-    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*ObjectSpawner\\.TriggerSpawn:[1-9]": 1,
     "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*FishTank\\.OnIncreaseDirtiness:[1-9]": 1
    },
    "run": {

@@ -522261,6 +522261,35 @@
      "note": "the re-cloud answer kept by recloud-poll: the until above also stops on a refusal; a refusal is hollow, a re-cloud FAIL goes on and fails at recloud-in"
     },
     {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud-kind:venue"
+      ]
+     },
+     "mustMatch": "^recloud: begun recloud-kind:venue$",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "recloud-poll"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] "
+       }
+      ],
+      "everyS": 2,
+      "maxS": 120,
+      "hollow": "no venue lot re-clouded (the last answer names the refusal)"
+     },
+     "note": "one born venue lot out before the clock jumps: the catch-up at its page-in runs EA spawner triggers"
+    },
+    {
      "cmd": "set_speed",
      "args": {
       "speed": "pause"
@@ -522521,6 +522550,36 @@
     {
      "cmd": "reflect_call",
      "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud-kind:venue"
+      ]
+     },
+     "mustMatch": "^recloud: begun recloud-kind:venue$",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "recloud-poll"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] "
+       }
+      ],
+      "everyS": 2,
+      "maxS": 120,
+      "hollow": "no venue lot re-clouded (the last answer names the refusal)"
+     },
+     "note": "forces a born community lot for the wildflower check (clouded-spawner-sv)",
+     "soft": true
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
       "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
       "args": [
        "wildflower"
@@ -522563,6 +522622,18 @@
      },
      "mustMatch": "^cloudedborn: unhold left \\d+ was held$",
      "note": "end the game-2 hold before the left-0 wait: hold stops the background fill until the world ends, so only must-loads paged lots in and the wait hung (spawner-sv-s9 1208: Maywood Glen, Crystal Springs, Sunnyside Strand left 3 for 1200 s)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud-in"
+      ]
+     },
+     "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+     "waitS": 5,
+     "note": "page in what recloud-kind re-clouded: the background fill never pages a re-clouded lot in"
     },
     {
      "cmd": "reflect_call",
@@ -522739,6 +522810,15 @@
      },
      "mustMatch": "^log_match: ts3fixes: cloudedborn: holidaylights in lot=0x[0-9A-F]{16} (engine=1 |engine=0 recorded=1 reapplied=1)",
      "note": "the holidaylights out (engine=1 recorded=1) and in lines are for the lit lot, in that order (the queue logRequire lines alone also match another lot)"
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*ObjectSpawner\\.TriggerSpawn:[1-9]"
+     },
+     "mustMatch": "^log_match: ",
+     "hollow": "no catch-up line with ObjectSpawner.TriggerSpawn: no spawner was due on a paged-in lot",
+     "note": "kCloudedSpawnerCatchUp: EA spawner triggers ran at a page-in"
     }
    ],
    "regexCases": {
@@ -522978,6 +523058,14 @@
      "noMatch": [
       "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: cloudedborn: holidaylights out lot=0x0908001D21C2C960 engine=1 recorded=1\nts3fixes: cloudedborn: holidaylights in lot=0x0908001D21C2C960 engine=1 recorded=1 reapplied=0",
       "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: cloudedborn: holidaylights out lot=0x0908001F397A8970 engine=1 recorded=1\nts3fixes: cloudedborn: holidaylights in lot=0x0908001F397A8970 engine=0 recorded=1 reapplied=0"
+     ]
+    },
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*ObjectSpawner\\.TriggerSpawn:[1-9]": {
+     "match": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=ObjectSpawner.TriggerSpawn:2 dt=96.0h"
+     ],
+     "noMatch": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h"
      ]
     }
    }
