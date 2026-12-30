@@ -519049,6 +519049,638 @@
    ]
   },
   {
+    "id": "clouded-epvenue-second-newgame-sv",
+    "bug": "docs/405 sec. 10: a second new game on one world has a born list on disk, so no mark ran and the venues EA places were never queued",
+    "fix": "ts3fixes CloudedReentryCore.EpUnmarked (CloudedBorn.cs CbEpVenues) and the page-in busy retry",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-31). Two new games on Sunset Valley in one game process. Game 2: Central Park clouded, then saved while clouded with one entry waiting, reloaded without page files.",
+    "expect": "game 2 queues venues; Central Park out; save goes through; waiting entry answered; reload keeps every object of Central Park",
+    "regexCases": {
+      "cloudedborn: ep-venue recloud queued=[1-9]": {
+        "match": [
+          "cloudedborn: ep-venue recloud queued=2 (EA placement returned)"
+        ],
+        "noMatch": [
+          "cloudedborn: ep-venue recloud queued=0 (EA placement returned)"
+        ]
+      },
+      "clouded: born list Sunset_Valley\\.world\\.txt lots=[1-9][\\s\\S]*?cloudedborn: ep-venue unmarked new game targets=[1-9]": {
+        "match": [
+          "clouded: born list Sunset_Valley.world.txt lots=26\ncloudedborn: ep-venue unmarked new game targets=12"
+        ],
+        "noMatch": [
+          "cloudedborn: ep-venue unmarked new game targets=12\nclouded: born list Sunset_Valley.world.txt lots=26"
+        ]
+      },
+      "cloudedborn: ep-venue unmarked new game targets=[1-9][\\s\\S]*?cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out": {
+        "match": [
+          "cloudedborn: ep-venue unmarked new game targets=2\ncloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out"
+        ],
+        "noMatch": [
+          "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out",
+          "cloudedborn: ep-venue unmarked new game targets=2\ncloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 out"
+        ]
+      },
+      "0x7D6F001A00D62480 out[\\s\\S]*?cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 (out|stays in: )": {
+        "match": [
+          "0x7D6F001A00D62480 out\ncloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 stays in: household"
+        ],
+        "noMatch": [
+          "cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 out\n0x7D6F001A00D62480 out"
+        ]
+      },
+      "recloud refused lot=(0x[0-9A-F]{16}): native begin -7[^\\n]*\\(page-in busy\\) \\(retry\\)[\\s\\S]*?ep-venue recloud lot=\\1 out": {
+        "match": [
+          "recloud refused lot=0x6C11001ADE9027C0: native begin -7 (lot untouched) (page-in busy) (retry)\ncloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 out"
+        ],
+        "noMatch": [
+          "recloud refused lot=0x6C11001ADE9027C0: native begin -7 (lot untouched) (page-in busy) (retry)\ncloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        }
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: ep-venue recloud queued=[1-9]"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "sameMaxS": 60,
+          "hollow": "first new game queued no EP venue"
+        },
+        "note": "game 1 (marks, writes the born list)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        }
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "clouded: born list Sunset_Valley\\.world\\.txt lots=[1-9][\\s\\S]*?cloudedborn: ep-venue unmarked new game targets=[1-9]"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "sameMaxS": 120
+        },
+        "note": "game 2: list on disk, venues queued at placement (the fix)"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrDue",
+          "value": 4000000000000000000
+        }
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "9038443088839058560"
+          ]
+        },
+        "mustMatch": "^false$"
+      },
+      {
+        "cmd": "lot_census",
+        "args": {
+          "lot": "0x7D6F001A00D62480",
+          "label": "venue",
+          "show": "^HarvestPlant"
+        },
+        "note": "live count per object name before the save"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrDue",
+          "value": 0
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: ep-venue unmarked new game targets=[1-9][\\s\\S]*?cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "Central Park clouded in game 2"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrDue",
+          "value": 4000000000000000000
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Add",
+          "args": [
+            "7787005346103437248"
+          ]
+        },
+        "note": "test-added entry: one lot surely waits"
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "waiting",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sEvrQueue.Count"
+            }
+          },
+          "atLeast": 1,
+          "untilS": 1
+        },
+        "hollow": "no venue waiting around the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "9038443088839058560"
+          ]
+        },
+        "mustMatch": "^true$"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-EpVenue2ng1231"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "the save while the venue re-cloud waits"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-EpVenue2ng1231",
+          "world": "Sunset Valley",
+          "lot": "0x7D6F001A00D62480",
+          "label": "venue-file",
+          "show": "HarvestPlant"
+        },
+        "note": "the saved file holds objects of the lot (an empty lot fails)"
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "waiting",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sEvrQueue.Count"
+            }
+          },
+          "atLeast": 1,
+          "untilS": 1
+        },
+        "hollow": "no venue waiting around the save"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrDue",
+          "value": 0
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "0x7D6F001A00D62480 out[\\s\\S]*?cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 (out|stays in: )"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "the waiting entry is answered after the save"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud refused lot=(0x[0-9A-F]{16}): native begin -7[^\\n]*\\(page-in busy\\) \\(retry\\)[\\s\\S]*?ep-venue recloud lot=\\1 out"
+        },
+        "note": "report only, never fails: a -7 during a page-in retried and the same lot out (not forced; none is normal)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "page_files",
+        "args": {
+          "op": "mark",
+          "world": "SunsetValley",
+          "lot": "0x7D6F001A00D62480"
+        },
+        "note": "our page folder of this game, for the reload without it; taken after the venue lot was re-clouded (its page exists then; rerun3 took it 1 s after going live, paused: 0 game folders hold a page, want 1)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "page_files",
+        "args": {
+          "op": "away"
+        },
+        "note": "our page files are gone for this load, as for a player who removed the mod data"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-EpVenue2ng1231.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "the load has only the save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x7D6F001A00D62480"
+          ]
+        },
+        "waitS": 2,
+        "note": "a save load may leave the lot deferred (its objects come from the save file): ask for it now"
+      },
+      {
+        "cmd": "lot_census",
+        "soft": "ok",
+        "args": {
+          "lot": "0x7D6F001A00D62480",
+          "same": "venue",
+          "maxS": 60
+        },
+        "note": "rerun11, diagnostic only: strict, so the names that fell and the names that grew are both printed (rerun10: HarvestPlant 6->0, HarvestPlantFrostable 14->0 at an equal total)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "9038443088839058560"
+          ]
+        },
+        "mustMatch": "^false$",
+        "note": "cleanly loaded after the reload"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-EpVenue2ng1231B"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "rerun11: save the reloaded game again, to compare script classes file against file"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-EpVenue2ng1231B",
+          "world": "Sunset Valley",
+          "lot": "0x7D6F001A00D62480",
+          "same": "venue-file"
+        },
+        "note": "the decider, strict, no fold: script classes, not the live catalog names. Equal = the live names were only renamed at the load; fewer = objects really changed or went"
+      },
+      {
+        "cmd": "lot_census",
+        "args": {
+          "lot": "0x7D6F001A00D62480",
+          "same": "venue",
+          "fold": "^(HarvestPlant|HarvestPlantFrostable|Big Ol' Tree|Ground Vines)$",
+          "maxS": 120
+        },
+        "note": "live names, the four plant names as one (as 0b92a2797): the plant sum and every other name must not shrink"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "page_files",
+        "args": {
+          "op": "back"
+        },
+        "note": "repro.ts does the same at every exit and at its next start"
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-EpVenue2ng1231",
+            "Repro-EpVenue2ng1231B"
+          ]
+        }
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

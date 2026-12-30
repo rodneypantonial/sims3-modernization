@@ -19,3 +19,13 @@ The 1228 branch has a repro and two queues (`epvenue-second-newgame-1228-ea*.jso
 
 ## Merge with homewake-port-1231
 Its `CloudedRecloud.cs` hunk is near line 1830, ours one line near 1994: no conflict expected (not trial-merged).
+
+## Checked 2026-12-31: other re-cloud owners and a page-in -7 (read in code, no change)
+- Stone (`CloudedCore.StoneRecloudRetryUs`): "(retry)" is transient, asked again after 30 s, then 60 s, 8 tries.
+- Save-complete (`CloudedSaveAll.cs:167`) and trigger (`CloudedRecloudTrigger.cs:694`): retried. Houseboat unit: pages back in, `(undone)`.
+- Second pass (`CloudedSecondMark.cs:216-221`) and home go-home re-cloud (`UnloadDesim.cs:469-472`): final for that ask. The lot stays loaded, not lost: the in-play trigger (`cloudedrecloudauto`, homes `cloudedrecloudhomes`, both tunable default on) takes any loaded lot once it is far, unseen and idle. No fix.
+
+## Game test (written, NOT RUN)
+- Repro `clouded-epvenue-second-newgame-sv`, queue `epvenue-second-newgame-1231-ea.json`. DO NOT RUN BEFORE THE REPIN: pinned to clfinal1231d-ea169, which lacks this fix.
+- Proves: game 2 in the same process queues venues at placement; Central Park goes out; a save with it out and one (test-added) entry waiting goes through; the entry is answered; after a reload without page files Central Park has all its objects.
+- Does not prove: the -7 retry (report-only line, not forced), that every venue clouds, or a save during a real page-in wait.
