@@ -34,6 +34,7 @@ const WIRE: [string, string, string][] = [
   ['only the tower with the old id', 'CloudedResortGuests.cs', '!old.Equals(f.GetValue(info))) continue;'],
   ['page-in repairs before the staff records are asked', 'CloudedResortStaff.cs', 'RgPageIn(lot, whole);   // CloudedResortGuests.cs, own switch\n            List<ulong> ids = sRsf.In('],
   ['repair reads the switch and whole', 'CloudedResortGuests.cs', 'if (!ResortGuestCore.MayRepair(RgOn(), whole)) return;'],
+  ['a re-clouded lot repairs its rooms after a whole page-in', 'CloudedRecloud.cs', 'if (k.Rc == 0 && why == null && lot != null) RgPageIn(k.Id, true);'],
   ['unread check-ins change nothing', 'CloudedResortGuests.cs', 'if (checkedIn == null || rm.VIPRooms == null) return;'],
   ['the check-in record decides', 'CloudedResortGuests.cs', 'bool here = holder != 0 && checkedIn.Contains(holder);'],
   ['no name on the lock of a holder who left', 'CloudedResortGuests.cs', 'SimDescription desc = here ? SimDescription.Find(holder) : null;'],
