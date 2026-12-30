@@ -35,6 +35,14 @@ if (!sl.includes('static bool SpiEtaOn() { return Instantiator.kCloudedPageInEta
 // P2 icall only past ic version 5 (3 = M0 PageInCost, 4 = TreeMerge): an unregistered icall jumps to 0 (docs/370 §113)
 if (!born.includes('Fixes.CbLive() && CloudedNative.Version() < 5 ? CloudedNative.PageIn(lo, hi) : Fixes.CbLive() ? CloudedNative.PageInSlice(lo, hi, budgetUs) : -40'))  // docs/384 §14.3: shape the §113 stub guard reads fail('PageInSlice must be gated on ic version 5 with the single-call fallback');
 if ((born.match(/CloudedNative\.PageInSlice\(/g) ?? []).length !== 1 || (sl.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n').match(/CloudedNative\./g) ?? []).length !== 0) fail('only CloudedIc.PageInSlice calls the icall');
+// data object that nothing destroys: the check does not wait for it
+if (!born.includes('!CloudedCore.CheckAfterReplay(k.Passes, k.WbdLeft) && !CbWbdStays(lot, k)) continue;')) fail('CbRunChecks must not wait for a data object that stays');
+const ws = between(born, 'static bool CbWbdStays(', 'static int CbWbdSweep()');
+for (const t of ['CbStillOnLot(lot, k.Dropped) > 0) return false;', 'o.HasBeenDestroyed) return false;', 'known && lot.Household != null && lot.Household == ah', 'if (sCbWbdOurs.ContainsKey(o.ObjectId)) return false;',
+  'bool made = k.WbdPre != null && !k.WbdPre.ContainsKey(o.ObjectId) && !sCbWbdKept.ContainsKey(o.ObjectId);',
+  'if (!CloudedSlicedCore.WbdStays(k.PreStart && !sCbWorldStarted, hh, k.WbdPre != null, made)) return false;'])
+  if (!ws.includes(t)) fail('CbWbdStays needs ' + t);
+if (ws.includes('Destroy(') || ws.includes('CbDestroyGated')) fail('CbWbdStays destroys nothing');
 // P1 freeze wiring
 if (!src('CloudedHousehold.cs').includes('RcSlicing(id) || SpiLoading(id); }')) fail('HpClouded must answer yes for a Loading lot');
 if (!between(born, 'static bool CbFinish(CbCheck k, Lot lot)', 'if (lot != null)').includes('SpiActivate(id, "check");')) fail('CbFinish must activate the lot first');

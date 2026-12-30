@@ -102,6 +102,11 @@ static class CloudedSlicedTest
         Check(!CloudedSlicedCore.WbdKillDue(599, 600, false, false), "origin unknown waits for the ceiling");
         Check(!CloudedSlicedCore.WbdKillDue(599, 600, true, true), "pre-start lot waits before the world start");
         Check(CloudedSlicedCore.WbdKillDue(600, 600, false, false) && CloudedSlicedCore.WbdKillDue(600, 600, true, true), "the ceiling still kills");
+        Check(CloudedSlicedCore.WbdStays(false, true, true, true) && CloudedSlicedCore.WbdStays(false, true, false, false), "household lot: not waited for");
+        Check(!CloudedSlicedCore.WbdStays(false, false, false, false), "origin unknown: waits (surplus kill at the ceiling)");
+        Check(!CloudedSlicedCore.WbdStays(true, true, true, true) && !CloudedSlicedCore.WbdStays(true, false, true, false), "pre-start before world start: waits");
+        Check(!CloudedSlicedCore.WbdStays(false, false, true, true), "normal lot, made by this page-in: waits for the kill");
+        Check(CloudedSlicedCore.WbdStays(false, false, true, false), "there before the page-in: never killed, not waited for");
     }
 
     static int Main()

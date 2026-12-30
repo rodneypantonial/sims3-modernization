@@ -1364,3 +1364,6 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/pagein-starve-1231.md` (2026-12-31, NOT RUN): sliced page-in checks no longer starved; a page-in leftover data object destroyed at once (`WalkOrder`, `WbdKillDue`).
 - `docs/handoff/pagein-hold-1231.md` (2026-12-31, NOT RUN): unbound hold before the replay counted in check-loop calls since the page-in, not visits (`HoldAge`); household lot 600-visit wait open.
 - `docs/handoff/pagein-guard-1231.md` (2026-12-31, NOT RUN): a lot replayed before it was ready gets the bad mark (`SgReplayUnbound`), cleared on a whole verdict only; log `save-guard: replay before ready lot=`
+||||||| 7df0d5a30b
+- `docs/handoff/pagein-hold-1231.md` (2026-12-31, NOT RUN): unbound hold before the replay counted in check-loop calls since the page-in, not visits (`HoldAge`); household lot 600-visit wait open.
+- `docs/handoff/pagein-hold-1231.md` (2026-12-31, NOT RUN): unbound hold before the replay counted in check-loop calls since the page-in, not visits (`HoldAge`); a data object that nothing destroys (household lot) is not waited for (`CbWbdStays`).

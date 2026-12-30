@@ -11,7 +11,7 @@ Branch `bugfix/pagein-hold-1231` from b9175ca0db (contains `bugfix/pagein-starve
 ## Change
 - The hold's age is the number of `CbRunChecks` calls (one per `CbStep`, the simulate step the start-ups run on) since the check was made, not the check's own visits (`CloudedSlicedCore.HoldAge`, `CbCheck.Step`). Ceiling still 60.
 - Frames, not elapsed time: start-up follows simulate steps, so a slow machine keeps the same slack. One lot alone: unchanged.
-- Pre-start and re-cloud rows: still visits. 600 data-object ceiling, household, unknown origin, `CheckReady` (2 passes): unchanged. The save drain does not call this hold.
+- Pre-start and re-cloud rows: still visits. 600 data-object ceiling (see "Data object that stays"), unknown origin, `CheckReady` (2 passes): unchanged. The save drain does not call this hold.
 - The hold is before the replay, so "since the replay ended" does not apply.
 
 ## Expected times (inferred from visit counts, not measured)
@@ -23,13 +23,15 @@ Branch `bugfix/pagein-hold-1231` from b9175ca0db (contains `bugfix/pagein-starve
 - A second data object or twin that appears after a check finished is not caught, is saved, shows as a round-trip difference [inferred]. With many lots this window is now larger (checks finish hundreds of steps sooner); with one lot it is as before.
 - A parked or frozen check ages too; parked ones are already past the replay.
 
-## Household lots (open, not changed)
-- A data object left on a household lot is never destroyed (`CbWbdLateKill` returns 0), so the check waits the whole 600 visits and then finishes `wbd-pending`: the wait buys nothing [read in code; docs/370 §93 says such an object never leaves].
-- Seen by the player [inferred]: a sliced page-in keeps the lot hidden until the finish, unless a reader needs it (`sync`) or a household Sim's edge wait hits its cap (5 s / 30 s). Then it is visible but without the finish steps (mailbox/trash, venue, inventories).
-- Safe fix proposal: for an exempt lot do not wait for the object (finish with `wbd-pending` at once, still no destroy). No save change. Needs a go.
+## Data object that stays (fixed 2026-12-31, NOT RUN in game)
+- Was: `CbWbdLateKill` never destroys a data object on the active household's lot, so the check waited all 600 visits and finished `wbd-pending` [read in code].
+- Now: `CbWbdStays` (CloudedBorn.cs, `CloudedSlicedCore.WbdStays`) finishes it on its first check after the replay; `CbFinish` logs `wbd-pending lot=` (only when the count differs). Nothing on the lot is destroyed by this. Same for a normal lot's data object that was there before the page-in (never late-killed).
+- Review fix: an object noted in `sCbWbdOurs` is waited for (the world-wide sweep removes it, also on the household lot when lots page in together); the wait ends at the 600 ceiling at the latest. Built 2026-12-31: cloudedsliced, bornensure, cloudedcensus, householdexempt, hhaudit exit 0; package not registered, NOT RUN in game.
+- Still waits: unknown scope (it can become known and then an NPC home's kill is allowed), unknown origin (surplus kill at 600), pre-start before world start (EA's StartupComplete destroys it), made by this page-in on a normal lot, dropped twins, objects already destroyed and still leaving.
+- The world-wide `CbWbdSweep` is unchanged: it can still destroy a data object first seen between a page-in and its replay, on any lot. A sweep postponed by other unreplayed checks still runs; with no check left it waits for the next page-in or the save flush.
 
 ## Only a game run can prove
 Times for 20 lots; that start-ups land within 60 steps (`cloudedborn: judge-late`, `ensure-held` / `ensure-late`, `rc=-21`); no second data object after a finish (`cloudedborn: wbd-late`, `wbd-sweep`, `wbd-pending`, round-trip rows `diff extra WorldBuilderDataObject`).
 
 ## Tests (offline)
-All pass: cloudedsliced 25/25 mutants (wiring assert for WbdKillDue fails for both reversions), bornensure 42/42, cloudedcensus, cloudedlotjournal, cloudinggates 183/183 core + 29/29 shape. Package built, sha256 f95cfe6f725be47f..., not registered. docs/51 entry not added (no number reserved).
+All pass: cloudedsliced 25/25 mutants (wiring assert for WbdKillDue fails for both reversions), bornensure 42/42, cloudedcensus, cloudedlotjournal, cloudinggates 183/183 core + 29/29 shape. Data-object-that-stays fix: cloudedsliced, bornensure, cloudedcensus, cloudedlotjournal, hhaudit, householdexempt (2 sites added to sites.json), cloudinggates exit 0; cloudedsliced fails with either the core or the wiring reverted. Package built, sha256 e31152e512beb54b..., not registered. docs/51 entry not added (no number reserved).
