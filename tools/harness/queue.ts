@@ -1909,6 +1909,11 @@ export function reloadLoad(pend: any, side: string): { name: string } | { hollow
   if (side === 'on' || side === 'off') throw new Error(`reload: no ${side} save in reload-pending.json`);
   return { hollow: `FAIL: hollow repro: reload ${side}: no save to load (the load before made none)` };
 }
+// the loads after a failed one do not run: name them, so a missing held compare is not read as checked
+export function skippedLoads(sides: string[], failed: string): string[] {
+  const left = sides.slice(sides.indexOf(failed) + 1);
+  return left.length ? [`FAIL: reload loads not run after the ${failed} load failed: ${left.join(', ')}`] : [];
+}
 // a child that failed with no verdict line gets one naming that (2026-10-16 bp-travel-future: stopped from outside, the md said "-")
 export function silentFail(code: number | null, out: string, timedOut: boolean): string[] {
   const v = verdicts(out);
@@ -3020,6 +3025,8 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     assert.equal(onPend.exitCode, 0); assert.deepEqual(onPend.verdict, ['reload off: reload: PASS']);
     assert.equal(still.exitCode, 1); assert.ok(still.verdict.some(l => /^FAIL: reload off: no "reload: PASS" line, still PENDING/.test(l)));
     assert.equal(reloadFinal(first, 1, [ok('on')]).exitCode, 1);
+    assert.deepEqual(skippedLoads(['on', 'off', 'held'], 'on'), ['FAIL: reload loads not run after the on load failed: off, held']);
+    assert.deepEqual(skippedLoads(['on', 'off'], 'off'), []);
     assert.deepEqual(reloadLoad({ held: { load: 'a' } }, 'held'), { name: 'a' });
     assert.match((reloadLoad({}, 'held-check') as { hollow: string }).hollow, /^FAIL: hollow repro: reload held-check: /);
     assert.throws(() => reloadLoad({}, 'off'), /no off save/);
@@ -5338,7 +5345,7 @@ for (const [n, j] of jobs.entries()) {
           const rc = await node([H('save-matrix.ts'), '--reload-check', ...(side === 'off' ? ['--off'] : side === 'on' ? [] : ['--extra', side]), ...strictArgs(j.run.matrix)], logFile, deadline);
           rcs.push({ side, code: rc.code, timedOut: rc.timedOut, out: rc.out });
           // a failed ON load still gets its OFF load (evidence; reloadFinal keeps the FAIL)
-          if (rc.code !== 0 || rc.timedOut) { row.timedOut ||= rc.timedOut; if (rc.timedOut || !/\breload: PENDING/.test(rc.out)) break; }
+          if (rc.code !== 0 || rc.timedOut) { row.timedOut ||= rc.timedOut; if (rc.timedOut || !/\breload: PENDING/.test(rc.out)) { missing.push(...skippedLoads(sides, side)); break; } }
         }
         const fin = reloadFinal(row.verdict, row.exitCode, rcs); // the final reload result decides, not the first run's PENDING
         row.verdict = [...fin.verdict, ...missing]; row.exitCode = fin.exitCode || (missing.length ? 1 : 0);
