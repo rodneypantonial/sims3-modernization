@@ -145,6 +145,7 @@ const RECLOUD_ROLE = /a role, situation or service refers to the lot/;
 // `desim in flight` is the one household-lives-here answer that passes at once
 const RECLOUD_HOUSEHOLD = /a household lives here(?! \(desim kept: desim in flight)|frozen lot cancelled \(household\)|: household(?= \(accept |$)/;
 const RECLOUD_HOUSEHOLD_MS = 60_000; // no agent call during this wait
+export const CAM_FAR_M = 700, CAM_CLEAR_M = 600;
 const RECLOUD_NEAR_M = 100; // shortcut: ordering only, no check hangs on it
 export interface LotFacts { was: boolean; sims: number; near: boolean; homed?: boolean; single?: boolean; objects: number }
 // best first: more than one object to compare, clouded earlier this session, no Sim on it, far from household Sims and camera, no household, not empty (cannot pass), fewest objects
@@ -921,6 +922,15 @@ if (values['self-check']) {
   const assert = (await import('node:assert')).strict;
   assert.equal(probeDone({ sim_gone_load_armed: true, sim_gone_load_done: false }), false, 'probe still running');
   assert.equal(probeDone({ sim_gone_load_done: true }), true);
+  { const c = { x: 500, y: 10, z: 1500 };
+    assert.ok(farPoses(c).every(p => clearOfLot(c, p.pos, p.target)));
+    assert.ok(!clearOfLot(c, { x: 500 + 250 + 64, y: 10, z: 1500 })); // the old keepClear distance
+    assert.ok(pageInPending('recloud: instate lot=0x1 clouded=1 sliced=1 queued=1 loading=0'));
+    assert.ok(!pageInPending('recloud: instate lot=0x1 clouded=1 sliced=1 queued=0 flight=1 loading=0'));
+    // a lot that came back before the save: HOLLOW, never PASS
+    const L = '0x00000000000000AB', was = `recloud out lot=${L} objects=4 \nrecloud in lot=${L} census=equal \n`;
+    const r = lotsInCheck('s', `${was}save: start #1, travel 0\n`, was.length, was.length + 30, L);
+    assert.equal(r.status, 'fail'); assert.match(r.why, /^hollow repro: lot .* came back before save #1/); }
   assert.equal(heldAtLoad('ts3fixes: cloudedsaveload: hold lots 3 objects 40\n').status, 'pass');
   assert.match(heldAtLoad('ts3fixes: cloudedsaveload: hold lots 0 objects 0\n').why, /^hollow repro: /);
   { const L = '0x0000000000000001', ok = heldAtLoad('cloudedsaveload: hold lots 1 objects 4'), paged = (rc: number) => `clouded: born pagein-native lot=${L} rc=${rc} objects=4\n`;
@@ -1713,6 +1723,19 @@ export function rcFailCheck(log: string): Check | null {
   const name = 'page-in retries';
   return bad.size ? { name, status: 'fail', why: [...bad].join('; ') } : { name, status: 'pass', why: `${fails.length} rc-fail lines, each paged in before its save` };
 }
+// A re-cloud holds only with the camera outside ts3fixes' ring (lod 300 m * 1.415 + 32 = 456 m, docs/1007) from the lot.
+// Eye and target close together, CAM_FAR_M from the lot centre, toward the middle of the map first.
+type V3 = { x: number; y: number; z: number };
+export function farPoses(c: V3): { pos: V3; target: V3 }[] {
+  const base = Math.atan2(1024 - c.z, 1024 - c.x);
+  return [0, 45, -45, 90, -90, 135, -135, 180].map(deg => {
+    const a = base + deg * Math.PI / 180, at = (m: number, up: number) => ({ x: c.x + Math.cos(a) * m, y: c.y + up, z: c.z + Math.sin(a) * m });
+    return { pos: at(CAM_FAR_M, 80), target: at(CAM_FAR_M + 40, 0) };
+  });
+}
+export function clearOfLot(c: V3, ...p: V3[]) { return p.every(v => Math.hypot(v.x - c.x, v.z - c.z) >= CAM_CLEAR_M); }
+// a page-in the camera already asked for still completes after the camera left
+export function pageInPending(instate: string) { return / (queued|loading)=[1-9]/.test(instate); }
 export function lotsInCheck(save: string, log: string, off: number, end: number, lot?: string): Check {
   const name = `${save} lots in at save`, ev = /recloud (out|in) lot=(0x[0-9A-F]{16}) ([^\r\n]*)/g;
   const starts = [...log.matchAll(/^save: start #(\d+)/gm)], mine = starts.filter(m => m.index >= off && m.index < end);
@@ -1724,6 +1747,9 @@ export function lotsInCheck(save: string, log: string, off: number, end: number,
     const before = log.slice(0, m.index), since = starts.filter(x => x.index < m.index).at(-1)?.index ?? 0;
     const quit = Math.max(0, before.lastIndexOf('recloud: world quit with '));   // the quit world's lots are gone
     const last = new Map([...before.slice(quit).matchAll(ev)].map(x => [x[2], x]));
+    // the lot put out for this save was in again before the save was asked for: the save held no clouded lot
+    if (lot && m === mine[0] && [...log.slice(quit, off).matchAll(ev)].filter(x => x[2] === lot).at(-1)?.[1] === 'in')
+      return { name, status: 'fail', why: `hollow repro: lot ${lot} came back before save #${m[1]}: ${pageInWhy(before.slice(quit), lot, outObjects(before.slice(quit), lot)) || 'no page-in reason logged'}` };
     const out = [...last].filter(([, x]) => x[1] === 'out').map(([lot]) => lot);
     if (out.length) bad.push(`save #${m[1]} started with lot ${out.join(', ')} out`);
     for (const [lot, x] of last) if (x[1] === 'in' && !/(^| )census=equal( |$)/.test(x[3])) bad.push(`save #${m[1]}: lot ${lot} page-in census not equal: ${x[0].trim()}`);
@@ -2506,6 +2532,28 @@ await restoreAutonomy(true);
 await until('sim_gone_load watch over', 120, async () => simWatchOver((await ag('sim_gone_load')).result));
 // autopilot clears dialogs (a modal blocks save_game) but must not hold a speed
 await ag('autopilot', { enabled: true, speed: 'none', dialogs: !strict });
+const lotCentres = new Map<string, V3>();
+// false = the camera is not proven outside the ring
+async function cameraOffLot(lot: string): Promise<boolean> {
+  let c = lotCentres.get(lot);
+  if (!c) { // this jumps onto the lot (and pages it in); the move away and the second re-cloud follow
+    const on = await ag('camera', { lot: `lot:${BigInt(lot)}` });
+    if (!on.ok || !(on.result as any)?.lot_centre) { log(`camera away from lots: ${on.error ?? 'no lot_centre'}`); return false; }
+    lotCentres.set(lot, c = (on.result as any).lot_centre as V3);
+  }
+  let clear = false;
+  for (const p of farPoses(c)) {
+    const r = await ag('camera', { pos: p.pos, target: p.target });
+    // the game may keep another target than the one set: judge the read-back
+    if (r.ok && (clear = clearOfLot(c, (r.result as any).pos, (r.result as any).target))) break;
+  }
+  if (!clear) log(`camera away from lots: no kept pose ${CAM_CLEAR_M} m from lot ${lot}`);
+  for (let i = 0; i < 60; i++) {
+    if (!pageInPending(String((await ag('reflect_call', { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: [`recloud-instate:${lot}`] })).result))) break;
+    await sleep(1000);
+  }
+  return clear;
+}
 async function putOut(budgetS?: number, lots?: Record<string, LotObj[]>, first?: string, pos?: Map<string, PosMap>): Promise<string> {
   const reread = lots && (async (lot: string) => {
     if (pos && !pos.has(lot)) pos.set(lot, await readPos(ag, lots[lot] ?? []));
@@ -2513,9 +2561,16 @@ async function putOut(budgetS?: number, lots?: Record<string, LotObj[]>, first?:
     if (now.length) lots[lot] = now.map((o: any) => ({ id: String(o.id), type: String(o.type) }));
   });
   await ag('set_speed', { speed: 'normal' }); // the visits that refuse it end and their Sims route away only while the clock runs
-  const v = await recloudFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) }, budgetS, lots && comparable(lots), reread, first, LOT);
+  const io = { ag, sleep, now: Date.now, out: (l: string) => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) };
+  const picked = /^recloud-first: PASS .*?recloud out lot=(0x[0-9A-F]{16}) /;
+  let v = await recloudFirst(io, budgetS, lots && comparable(lots), reread, first, LOT);
   log(v);
-  cloudOut = /^recloud-first: PASS .*?recloud out lot=(0x[0-9A-F]{16}) /.exec(v)?.[1];
+  const lot = picked.exec(v)?.[1];
+  if (lot) { // camera off the picked lot, then the same lot out again if the camera had paged it in
+    v = !await cameraOffLot(lot) ? `FAIL: hollow repro: recloud-first: camera not proven ${CAM_CLEAR_M} m from lot ${lot}` : await recloudFirst(io, budgetS, undefined, undefined, undefined, lot);
+    log(v);
+  }
+  cloudOut = picked.exec(v)?.[1];
   return v;
 }
 // --save-held: the extra loads of the pending reload, all starting from the ON save
