@@ -11,6 +11,7 @@ static class GenericCatchUpTest
     }
     static int C(bool exempt, params string[] chain) { return GenericCatchUpCore.Classify(new List<string>(chain), exempt); }
 
+    static int Npc(bool a, bool r, bool o, bool p, bool l, bool s, bool sp, int m, int pm) { return GenericCatchUpCore.NpcHome(a, r, o, p, l, s, sp, m, pm) ? 1 : 0; }
     static int Main()
     {
         const int P = GenericCatchUpCore.kPlant, R = GenericCatchUpCore.kProducer, D = GenericCatchUpCore.kDecay, T = GenericCatchUpCore.kProcess,
@@ -76,6 +77,16 @@ static class GenericCatchUpTest
         Eq(0, GenericCatchUpCore.Calls("never", 9, 4, 0.5), "never");
         Eq(-1, GenericCatchUpCore.Calls("once", 9, 4, 0.5), "once = today's path");
         Eq(-1, GenericCatchUpCore.Calls("", 9, 4, 0.5), "no row = today's path");
+        Eq(1, Npc(true, true, true, false, false, false, false, 2, 0), "npc home");
+        Eq(0, Npc(false, true, true, false, false, false, false, 2, 0), "unknown scope");
+        Eq(0, Npc(true, false, true, false, false, false, false, 2, 0), "not residential");
+        Eq(0, Npc(true, true, false, false, false, false, false, 0, 0), "vacant");
+        Eq(0, Npc(true, true, true, true, false, false, false, 2, 0), "household home");
+        Eq(0, Npc(true, true, true, false, true, false, false, 2, 0), "active lot");
+        Eq(0, Npc(true, true, true, false, false, true, false, 2, 0), "selected Sim there");
+        Eq(0, Npc(true, true, true, false, false, false, true, 2, 0), "special household");
+        Eq(0, Npc(true, true, true, false, false, false, false, 0, 0), "no members");
+        Eq(0, Npc(true, true, true, false, false, false, false, 2, 1), "a player member");
         Console.WriteLine(fails == 0 ? "genericcatchup: PASS" : "genericcatchup: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

@@ -169,6 +169,12 @@ namespace Ts3Fixes
             return (int)Math.Floor((dtH - nextH) / periodH) + 1;
         }
 
+        // harness catchuppick-npc: an inhabited NPC home only; the player's home, the active lot, the selected Sim's lot and unknown scope never
+        internal static bool NpcHome(bool activeKnown, bool residential, bool occupied, bool playerHome, bool activeLot, bool selectedThere, bool special, int members, int playerMembers)
+        {
+            return activeKnown && residential && occupied && !playerHome && !activeLot && !selectedThere && !special && members > 0 && playerMembers == 0;
+        }
+
         // calls at page-in per policy (docs/403 §4.4 table); -1 = not a generic policy (today's path decides)
         public static int Calls(string policy, int missed, int steps, double damp)
         {

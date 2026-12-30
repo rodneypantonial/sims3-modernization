@@ -586,6 +586,8 @@ namespace Ts3Fixes
                 DiagLine(r);
                 return r;
             }
+            if (op == "catchuppick-npc") return CpPickNpc();
+            if (op.StartsWith("catchupcontrol:")) return CpControl(op.Substring(15));
             if (op == "catchupcarry") { DiagLine(sAcLast); return sAcLast; }   // docs/clouded-mutations-objtime.md §4
             if (op == "catchupcoop") return CePlace();   // docs/403 §1b
             if (op.StartsWith("catchupalarms:")) return CpAlarms(op.Substring(14));

@@ -186,6 +186,78 @@ namespace Ts3Fixes
 
         static FieldInfo CpRunCycle() { return typeof(Dishwasher).GetField("mRunCycleHandler", kCeAll); }
 
+        static ulong sCxNpcPick;   // the one inhabited NPC home catchupplace may stock (harness only)
+        static readonly Dictionary<string, string> sCpMarks = new Dictionary<string, string>();
+
+        static bool CpNpcHome(Lot l)
+        {
+            Household a = Household.ActiveHousehold, h = l == null ? null : l.Household;
+            if (a == null || h == null) return false;
+            int members = 0, players = 0;
+            foreach (SimDescription d in h.AllSimDescriptions) { members++; if (d == null || IsPlayerDesc(d)) players++; }
+            return GenericCatchUpCore.NpcHome(true, !l.IsWorldLot && l.LotType == LotType.Residential, true, h == a || a.LotHome == l, l == LotManager.ActiveLot,
+                PlumbBob.SelectedActor != null && PlumbBob.SelectedActor.LotCurrent == l, h.IsSpecialHousehold, members, players);
+        }
+
+        // harness op catchuppick-npc: picks only. Lowest-id inhabited NPC home a re-cloud accepts now (homes are never born, so not from the marks)
+        static string CpPickNpc()
+        {
+            List<ulong> ids = new List<ulong>();
+            foreach (Lot l in LotManager.AllLots) if (l != null) ids.Add(l.LotId);
+            ids.Sort();
+            sCxPick = sCxNpcPick = 0;
+            int homes = 0;
+            foreach (ulong id in ids)
+            {
+                Lot l = LotManager.GetLot(id);
+                try
+                {
+                    if (!CpNpcHome(l) || CbIndex(id) >= 0) continue;
+                    homes++;
+                    if (RcHomeRefusal(l, Household.ActiveHousehold) != null) continue;
+                }
+                catch (Exception) { continue; }
+                sCxPick = sCxNpcPick = id;
+                break;
+            }
+            string r = "clouded-catchup: pick lot=" + (sCxPick == 0 ? "none" : "0x" + sCxPick.ToString("X16")) + " npc=1 homes=" + homes;
+            DiagLine(r);
+            return r;
+        }
+
+        // harness op catchupcontrol:<hh|pick>[:mark], read-only. mark keeps the lot's object counts; a later call answers same=1|0 against them.
+        static string CpControl(string arg)
+        {
+            bool mark = arg.EndsWith(":mark");
+            string who = mark ? arg.Substring(0, arg.Length - 5) : arg;
+            Household a = Household.ActiveHousehold;
+            Lot l = who == "hh" ? (a == null ? null : a.LotHome) : who == "pick" && sCxPick != 0 ? LotManager.GetLot(sCxPick) : null;
+            string r = "clouded-catchup: control who=" + who + " lot=" + (l == null ? "none" : "0x" + l.LotId.ToString("X16")) + " mode=" + (mark ? "mark" : "read");
+            if (l != null)
+            {
+                bool clouded = CbIndex(l.LotId) >= 0;
+                r += " clouded=" + clouded;
+                if (!clouded)
+                {
+                    try
+                    {
+                        int dw = 0, running = 0, tr = 0, dirty = 0;
+                        foreach (Dishwasher d in l.GetObjects<Dishwasher>()) { dw++; if (!CpRunCycle().GetValue(d).Equals(AlarmHandle.kInvalidHandle)) running++; }
+                        foreach (MinorPetTerrarium t in l.GetObjects<MinorPetTerrarium>()) { tr++; if (t.Cleanable != null && t.Cleanable.DirtyLevel < 0f) dirty++; }
+                        string facts = l.GetObjects<Sims3.Gameplay.Objects.Gardening.Plant>().Length + "/" + dw + "/" + tr;
+                        string key = who + l.LotId.ToString("X16"), was;
+                        if (mark) sCpMarks[key] = facts;
+                        r += " same=" + (sCpMarks.TryGetValue(key, out was) ? (was == facts ? "1" : "0") : "none")
+                            + " plants/dishwashers/terrariums=" + facts + " running=" + running + " dirty=" + dirty
+                            + " alarms=junkpile:" + CxItemAlarms(l, "junkpile") + ",dishwasher:" + CxItemAlarms(l, "dishwasher") + ",terrariumdirt:" + CxItemAlarms(l, "terrariumdirt");
+                    }
+                    catch (Exception x) { r += " threw " + x.GetType().Name; }
+                }
+            }
+            DiagLine(r);
+            return r;
+        }
+
         static string CpPlace(string item)
         {
             Lot l = sCxPick != 0 ? LotManager.GetLot(sCxPick) : null;
@@ -194,7 +266,7 @@ namespace Ts3Fixes
             string[] hints = null;
             foreach (string[] h in kCpHints) if (h[0] == item) hints = h;
             if (l == null || key == null || hints == null) r = head + " refused no-lot-or-item";
-            else if (l.Household != null || TlHousehold(l) || l == LotManager.ActiveLot
+            else if ((l.Household != null && l.LotId != sCxNpcPick) || TlHousehold(l) || l == LotManager.ActiveLot
                 || (PlumbBob.SelectedActor != null && PlumbBob.SelectedActor.LotCurrent == l)) r = head + " household";   // household, selected-Sim and unknown scope: never touched
             else
             {
