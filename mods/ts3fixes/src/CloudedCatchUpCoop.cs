@@ -5,6 +5,9 @@ using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Interfaces;
+using Sims3.Gameplay.Objects.Appliances;
+using Sims3.Gameplay.Objects.MinorPets;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace.BuildBuy;
 using Sims3.SimIFace;
@@ -145,6 +148,44 @@ namespace Ts3Fixes
             return r;
         }
 
+        // harness op catchupend:dishwasher|terrariumdirt, read-only: what the callback leaves behind on the picked lot's objects.
+        // EA 1.69 IL: DishwasherFinishedCallback resets mRunCycleHandler; OnIncreaseDirtiness lowers DirtyLevel only with a pet inside.
+        static string CpEnd(string item)
+        {
+            Lot l = sCxPick != 0 ? LotManager.GetLot(sCxPick) : null;
+            string r = "clouded-catchup: end item=" + item + " lot=" + (l == null ? "none" : "0x" + sCxPick.ToString("X16"));
+            try
+            {
+                if (l != null && item == "dishwasher")
+                {
+                    int found = 0, running = 0;
+                    foreach (Dishwasher d in l.GetObjects<Dishwasher>())
+                    {
+                        found++;
+                        if (!CpRunCycle().GetValue(d).Equals(AlarmHandle.kInvalidHandle)) running++;
+                    }
+                    r += " found=" + found + " running=" + running;
+                }
+                else if (l != null && item == "terrariumdirt")
+                {
+                    int found = 0, pet = 0, dirty = 0;
+                    foreach (MinorPetTerrarium t in l.GetObjects<MinorPetTerrarium>())
+                    {
+                        found++;
+                        if (t.Inventory == null || t.Inventory.FindAll<MinorPet>(false).Count == 0) continue;
+                        pet++;
+                        if (t.Cleanable != null && t.Cleanable.DirtyLevel < 0f) dirty++;
+                    }
+                    r += " found=" + found + " pet=" + pet + " dirty=" + dirty;
+                }
+            }
+            catch (Exception x) { r += " threw " + x.GetType().Name; }
+            DiagLine(r);
+            return r;
+        }
+
+        static FieldInfo CpRunCycle() { return typeof(Dishwasher).GetField("mRunCycleHandler", kCeAll); }
+
         static string CpPlace(string item)
         {
             Lot l = sCxPick != 0 ? LotManager.GetLot(sCxPick) : null;
@@ -197,12 +238,24 @@ namespace Ts3Fixes
                         if (placed)
                         {
                             o.SetPosition(pos); o.SetForward(fwd); o.AddToWorld();
+                            MinorPetTerrarium tank = item == "terrariumdirt" ? o as MinorPetTerrarium : null;
+                            if (tank != null)
+                            {
+                                // as EA's DebugImmediateStock: an empty terrarium never gets dirty
+                                IGameObject pet = MinorPet.Make(MinorPetSpecies.LizardAnole, true, false);
+                                if (pet != null && !tank.Inventory.TryToAdd(pet)) pet.Destroy();
+                            }
                             if (eaArmed) armed = "ea";   // read later with catchupalarms:<item>, once the lot change is handled
                             else if (m != null)
                             {
                                 AlarmTimerCallback cb = (AlarmTimerCallback)Fixes.Bind(typeof(AlarmTimerCallback), o, m);
-                                if (item == "terrariumdirt") o.AddAlarmRepeating(1f, TimeUnit.Hours, cb, 1f, TimeUnit.Hours, "ts3fixes catchupplace", AlarmType.AlwaysPersisted);
-                                else o.AddAlarm(1f, TimeUnit.Hours, cb, "ts3fixes catchupplace", AlarmType.AlwaysPersisted);
+                                // 8 h: must not fire before the re-cloud is out
+                                if (item == "terrariumdirt") o.AddAlarmRepeating(8f, TimeUnit.Hours, cb, 1f, TimeUnit.Hours, "ts3fixes catchupplace", AlarmType.AlwaysPersisted);
+                                else
+                                {
+                                    AlarmHandle h = o.AddAlarm(8f, TimeUnit.Hours, cb, "ts3fixes catchupplace", AlarmType.AlwaysPersisted);
+                                    if (o is Dishwasher) CpRunCycle().SetValue(o, h);
+                                }
                                 armed = "True";
                             }
                         }
