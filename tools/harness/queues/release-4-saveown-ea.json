@@ -4,9 +4,13 @@
  "rewind": "off",
  "rewindReason": "one job, own load",
  "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
+ "iniDiffOk": {
+  "CrashReport.Enabled": "harness: crash record of a failed run, written only at a crash (docs/135), added by queue.ts"
+ },
  "jobs": [
   {
    "id": "safespot-asleep-save-ea",
+   "callSites": false,
    "note": "[est 10 min] arm the hold, save during it, reload",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
@@ -84,6 +88,7 @@
   },
   {
    "id": "save-own-a",
+   "callSites": false,
    "stopQueueOnFail": true,
    "note": "[est 12 min] fix: household waiting work trip, saved at normal speed",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
@@ -111,6 +116,7 @@
   },
   {
    "id": "save-own-b",
+   "callSites": false,
    "note": "[est 6 min] fix: load SvOwnQ-1230 with the mod, the Sim goes to work",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",

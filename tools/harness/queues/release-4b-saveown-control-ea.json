@@ -40,9 +40,13 @@
    ]
   }
  },
+ "iniDiffOk": {
+  "CrashReport.Enabled": "harness: crash record of a failed run, written only at a crash (docs/135), added by queue.ts"
+ },
  "jobs": [
   {
    "id": "save-own-control",
+   "callSites": false,
    "note": "[est 12 min] control: base package without SaveOwn, the class check must find our class",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
