@@ -143,7 +143,8 @@
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarry(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarryAll(, |$)": 1,
-    "clouded-alarmcarry: out lot=0x[0-9A-F]{16} timers=[0-9]+ captured=[1-9][0-9]* global=": 1
+    "clouded-alarmcarry: out lot=0x[0-9A-F]{16} timers=[0-9]+ captured=[1-9][0-9]* global=": 1,
+    "recloud save page-in lot=0x[0-9A-F]{16} objects=[1-9]": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -161,6 +162,10 @@
   }
  ],
  "regexCases": {
+  "recloud save page-in lot=0x[0-9A-F]{16} objects=[1-9]": {
+   "match": ["recloud save page-in lot=0x0908001D21C2C960 objects=153 ms=12.0"],
+   "noMatch": ["recloud save page-in lot=0x0908001D21C2C960 objects=0 ms=1.0 rc-fail", "recloud save page-in lot=0x0908001D21C2C960 threw X"]
+  },
   "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
    "match": [
     "ts3fixes: settings on: kA, kCloudedBorn, kZ"

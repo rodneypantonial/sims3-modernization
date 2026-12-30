@@ -197641,9 +197641,14 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+              "matches": "^recloud: recloud out lot=0x[0-9A-F]{16}"
             }
           ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*\\(retry\\)",
+            "maxS": 80
+          },
           "everyS": 2,
           "maxS": 90,
           "progress": {
@@ -197783,9 +197788,14 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+              "matches": "^recloud: recloud out lot=0x[0-9A-F]{16}"
             }
           ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*\\(retry\\)",
+            "maxS": 80
+          },
           "everyS": 2,
           "maxS": 90,
           "progress": {
