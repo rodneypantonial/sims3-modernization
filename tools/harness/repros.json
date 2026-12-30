@@ -518695,9 +518695,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -518754,7 +518754,7 @@
       },
       {
         "cmd": "load_world",
-        "timeoutS": 900,
+        "timeoutS": 600,
         "args": {
           "file": "Sunset Valley.world",
           "state": "PlayFlow"
@@ -518773,7 +518773,7 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 600
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -518849,13 +518849,22 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 300
         },
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
         "cmd": "load_world",
-        "timeoutS": 900,
+        "timeoutS": 600,
         "args": {
           "file": "Sunset Valley.world",
           "state": "PlayFlow"
@@ -518874,7 +518883,7 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 600
         },
         "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
       },
@@ -519309,17 +519318,17 @@
       {
         "cmd": "log_match",
         "args": {
-          "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*JunkPile\\.RollForFillUp"
+          "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*JunkPile\\.RollForFillUp.* path=recloud.* pick=1$"
         },
         "until": {
           "cmd": "log_match",
           "args": {
-            "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*JunkPile\\.RollForFillUp"
+            "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*JunkPile\\.RollForFillUp.* path=recloud.* pick=1$"
           },
           "all": [
             {
               "path": "",
-              "matches": "^log_match: .*mechanisms=\\S*JunkPile\\.RollForFillUp"
+              "matches": "^log_match: .*mechanisms=\\S*JunkPile\\.RollForFillUp.* path=recloud.* pick=1$"
             }
           ],
           "everyS": 5,
@@ -519331,17 +519340,17 @@
       {
         "cmd": "log_match",
         "args": {
-          "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*Dishwasher\\.DishwasherFinishedCallback"
+          "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*Dishwasher\\.DishwasherFinishedCallback.* path=recloud.* pick=1$"
         },
         "until": {
           "cmd": "log_match",
           "args": {
-            "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*Dishwasher\\.DishwasherFinishedCallback"
+            "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*Dishwasher\\.DishwasherFinishedCallback.* path=recloud.* pick=1$"
           },
           "all": [
             {
               "path": "",
-              "matches": "^log_match: .*mechanisms=\\S*Dishwasher\\.DishwasherFinishedCallback"
+              "matches": "^log_match: .*mechanisms=\\S*Dishwasher\\.DishwasherFinishedCallback.* path=recloud.* pick=1$"
             }
           ],
           "everyS": 5,
@@ -519353,17 +519362,17 @@
       {
         "cmd": "log_match",
         "args": {
-          "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*MinorPetTerrarium\\.OnIncreaseDirtiness"
+          "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*MinorPetTerrarium\\.OnIncreaseDirtiness.* path=recloud.* pick=1$"
         },
         "until": {
           "cmd": "log_match",
           "args": {
-            "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*MinorPetTerrarium\\.OnIncreaseDirtiness"
+            "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*MinorPetTerrarium\\.OnIncreaseDirtiness.* path=recloud.* pick=1$"
           },
           "all": [
             {
               "path": "",
-              "matches": "^log_match: .*mechanisms=\\S*MinorPetTerrarium\\.OnIncreaseDirtiness"
+              "matches": "^log_match: .*mechanisms=\\S*MinorPetTerrarium\\.OnIncreaseDirtiness.* path=recloud.* pick=1$"
             }
           ],
           "everyS": 5,
@@ -519669,52 +519678,58 @@
           "clouded-catchup: end item=terrariumdirt lot=0x0812000000000123 found=1 pet=1 dirty=1 threw X"
         ]
       },
-      "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*JunkPile\\.RollForFillUp": {
+      "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*JunkPile\\.RollForFillUp.* path=recloud.* pick=1$": {
         "match": [
-          "clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:2 dt=20h"
+          "clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:2 dt=20h path=recloud pick=1"
         ],
         "noMatch": [
-          "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1 dt=20h"
+          "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1 dt=20h",
+          "clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:2 dt=20h path=recloud"
         ]
       },
-      "^log_match: .*mechanisms=\\S*JunkPile\\.RollForFillUp": {
+      "^log_match: .*mechanisms=\\S*JunkPile\\.RollForFillUp.* path=recloud.* pick=1$": {
         "match": [
-          "log_match: clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:2 dt=20h"
+          "log_match: clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:2 dt=20h path=recloud pick=1"
         ],
         "noMatch": [
-          "log_match: clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1 dt=20h"
+          "log_match: clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1 dt=20h",
+          "log_match: clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:2 dt=20h path=recloud"
         ]
       },
-      "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*Dishwasher\\.DishwasherFinishedCallback": {
+      "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*Dishwasher\\.DishwasherFinishedCallback.* path=recloud.* pick=1$": {
         "match": [
-          "clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:2 dt=20h"
+          "clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:2 dt=20h path=recloud pick=1"
         ],
         "noMatch": [
-          "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1 dt=20h"
+          "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1 dt=20h",
+          "clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:2 dt=20h path=recloud"
         ]
       },
-      "^log_match: .*mechanisms=\\S*Dishwasher\\.DishwasherFinishedCallback": {
+      "^log_match: .*mechanisms=\\S*Dishwasher\\.DishwasherFinishedCallback.* path=recloud.* pick=1$": {
         "match": [
-          "log_match: clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:2 dt=20h"
+          "log_match: clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:2 dt=20h path=recloud pick=1"
         ],
         "noMatch": [
-          "log_match: clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1 dt=20h"
+          "log_match: clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1 dt=20h",
+          "log_match: clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:2 dt=20h path=recloud"
         ]
       },
-      "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*MinorPetTerrarium\\.OnIncreaseDirtiness": {
+      "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*MinorPetTerrarium\\.OnIncreaseDirtiness.* path=recloud.* pick=1$": {
         "match": [
-          "clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:2 dt=20h"
+          "clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:2 dt=20h path=recloud pick=1"
         ],
         "noMatch": [
-          "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1 dt=20h"
+          "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1 dt=20h",
+          "clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:2 dt=20h path=recloud"
         ]
       },
-      "^log_match: .*mechanisms=\\S*MinorPetTerrarium\\.OnIncreaseDirtiness": {
+      "^log_match: .*mechanisms=\\S*MinorPetTerrarium\\.OnIncreaseDirtiness.* path=recloud.* pick=1$": {
         "match": [
-          "log_match: clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:2 dt=20h"
+          "log_match: clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:2 dt=20h path=recloud pick=1"
         ],
         "noMatch": [
-          "log_match: clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1 dt=20h"
+          "log_match: clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1 dt=20h",
+          "log_match: clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:2 dt=20h path=recloud"
         ]
       },
       "^ts3fixes: clouded-catchup: page lot=(0x[0-9A-F]{16}) born=True[\\s\\S]*^ts3fixes: recloud out lot=\\1 (?![\\s\\S]*^ts3fixes: recloud out lot=\\1 )[\\s\\S]*?^ts3fixes: recloud: frozen (done|cancel) lot=\\1 .*$": {

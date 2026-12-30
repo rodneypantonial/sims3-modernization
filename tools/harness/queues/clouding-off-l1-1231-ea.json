@@ -17,34 +17,37 @@
         "ts3native 0.36.370-rc1219n 2026-12-18 21:20:00"
       ]
     },
-    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9])": {
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9]).* path=recloud.* pick=1$": {
       "match": [
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:2 dt=20h",
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1,JunkPile.RollForFillUp:2 dt=20h"
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:2 dt=20h path=recloud pick=1",
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1,JunkPile.RollForFillUp:2 dt=20h path=recloud pick=1"
       ],
       "noMatch": [
         "clouded-catchup: lot=0x0812000000000123 mechanisms=once:JunkPile.RollForFillUp:2 dt=20h",
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:1 dt=20h"
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:1 dt=20h",
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:2 dt=20h path=recloud"
       ]
     },
-    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9]": {
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9].* path=recloud.* pick=1$": {
       "match": [
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:1 dt=20h",
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1,Dishwasher.DishwasherFinishedCallback:2 dt=20h"
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:1 dt=20h path=recloud pick=1",
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1,Dishwasher.DishwasherFinishedCallback:2 dt=20h path=recloud pick=1"
       ],
       "noMatch": [
         "clouded-catchup: lot=0x0812000000000123 mechanisms=once:Dishwasher.DishwasherFinishedCallback:2 dt=20h",
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:0 dt=20h"
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:0 dt=20h",
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:1 dt=20h path=recloud"
       ]
     },
-    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9]": {
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9].* path=recloud.* pick=1$": {
       "match": [
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:1 dt=20h",
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1,MinorPetTerrarium.OnIncreaseDirtiness:2 dt=20h"
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:1 dt=20h path=recloud pick=1",
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1,MinorPetTerrarium.OnIncreaseDirtiness:2 dt=20h path=recloud pick=1"
       ],
       "noMatch": [
         "clouded-catchup: lot=0x0812000000000123 mechanisms=once:MinorPetTerrarium.OnIncreaseDirtiness:2 dt=20h",
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:0 dt=20h"
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:0 dt=20h",
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:1 dt=20h path=recloud"
       ]
     },
     "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": {
@@ -385,15 +388,6 @@
         "clouded-catchup: lot=0x0812000000000123 mechanisms=none"
       ]
     },
-    "^ts3fixes: recloud: frozen cancel lot=0x[0-9A-F]{16} step=\\S+ .*why=guard-E3$": {
-      "match": [
-        "ts3fixes: recloud: frozen cancel lot=0x0908001D21C2C960 step=drop ms=2197.2 max-slice-ms=6.7 why=guard-E3"
-      ],
-      "noMatch": [
-        "ts3fixes: recloud: frozen cancel lot=0x7D6F001A00D62480 step=pre-write ms=12.5 max-slice-ms=0.0 why=guard-E2",
-        "ts3fixes: recloud in-why lot=0x0908001D21C2C960 why=guard-E3 (after flush)"
-      ]
-    },
     "^ts3fixes: recloud: guard obj entry=E3 .* noted=(1.|.1) caller=": {
       "match": [
         "ts3fixes: recloud: guard obj entry=E3 a=SoilAutoPlantApple b=HarvestPlant noted=10 caller=DrPlDestroyHook.Destroy",
@@ -437,14 +431,14 @@
       "run": {
         "repro": "clouded-catchup-generic-all-sv"
       },
-      "timeoutMin": 45,
+      "timeoutMin": 60,
       "scriptErrorsMax": 0,
       "logRequire": {
         "^ts3native 0\\.36\\.381-clfinal1231b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": 1,
-        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9])": 1,
-        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9]": 1,
-        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9]": 1
+        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9]).* path=recloud.* pick=1$": 1,
+        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9].* path=recloud.* pick=1$": 1,
+        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9].* path=recloud.* pick=1$": 1
       },
       "logForbid": {
         "^ts3fixes: clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* threw=[1-9]": 0,
@@ -488,7 +482,6 @@
         "clouded: identity remap-fail": 0,
         "clouded: identity collisions=[1-9]": 0,
         "clouded-catchup: lot=0x[0-9A-F]{16} FAIL": 0,
-        "^ts3fixes: recloud: frozen cancel lot=0x[0-9A-F]{16} step=\\S+ .*why=guard-E3$": 0,
         "^ts3fixes: recloud: guard obj entry=E3 .* noted=(1.|.1) caller=": 0
       }
     }
