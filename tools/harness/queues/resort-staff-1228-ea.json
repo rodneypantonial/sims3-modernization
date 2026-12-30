@@ -25,7 +25,7 @@
     {
       "id": "resortstaff-smoke",
       "note": "[est 8 min] smoke: hire on three posts, read back",
-      "asi": "game-copy/ts3native.asi.clouding-final-1229",
+      "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
       "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
       "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229-ea169",
       "pinReason": "the clouding release build",
@@ -44,7 +44,7 @@
     {
       "id": "resortstaff-keep",
       "note": "[est 14 min] fix: out, pass, in, then out, save, load, pass, in",
-      "asi": "game-copy/ts3native.asi.clouding-final-1229",
+      "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
       "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
       "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229-ea169",
       "pinReason": "the clouding release build",
@@ -65,7 +65,7 @@
     {
       "id": "resortstaff-off",
       "note": "[est 9 min] control: switch off, must fail on the lost record",
-      "asi": "game-copy/ts3native.asi.clouding-final-1229",
+      "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
       "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
       "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229-ea169",
       "pinReason": "the clouding release build",
@@ -88,7 +88,7 @@
     {
       "id": "resortstaff-sell",
       "note": "[est 8 min] negative: a sold staffed object loses its record",
-      "asi": "game-copy/ts3native.asi.clouding-final-1229",
+      "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
       "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
       "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229-ea169",
       "pinReason": "the clouding release build",
