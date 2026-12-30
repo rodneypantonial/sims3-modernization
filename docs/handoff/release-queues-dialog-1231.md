@@ -19,7 +19,7 @@ Step numbers count from 1.
 | clouded-damaged-page-copy-sv | 16 (before re-cloud 17) | 21, `clouded=1`, save at 22 |
 | recloud-marker-last-sv | 11, 14 (before re-cloud 12, 15) | log counts, unchanged |
 | family-switch-picker-yes-save-sv | 18 (before re-cloud 19) | step 29 `RcIsOut`, now with `hollow`, save at 30 |
-| family-switch-et-yes-sv | 18 (before re-cloud 19) | step 21 only: the tested lot is the new home, the camera is near it after the switch |
+| family-switch-et-yes-sv | 18 (before re-cloud 19) | steps 21 and 32 `RcIsOut`, both with `hollow` (the new home, before and after the switch), save at 37; step 34 requires the member count kept before the switch |
 
 `save-own-*` stays as is (decided): the save is meant to load the work lot (docs/1070), and the queue requires `out=[1-9]\d* lot-out=0`.
 

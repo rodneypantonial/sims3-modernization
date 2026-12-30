@@ -437170,7 +437170,8 @@
         },
         "keep": {
           "b": "0.home_id_hex",
-          "bdec": "0.home_id"
+          "bdec": "0.home_id",
+          "n": "0.members"
         },
         "mustMatch": "\"home_id_hex\":\"0x[0-9A-F]{16}\""
       },
@@ -437411,7 +437412,8 @@
           ],
           "everyS": 2,
           "maxS": 10,
-          "sameMaxS": 10
+          "sameMaxS": 10,
+          "hollow": "the new home came back before the save"
         }
       },
       {
@@ -437422,6 +437424,14 @@
         },
         "mustMatch": "\"sims\":[1-9]",
         "note": "the family has bodies on the lot"
+      },
+      {
+        "cmd": "list_households",
+        "args": {
+          "name": "Goth"
+        },
+        "mustMatch": "\"members\":{{n}}[,}]",
+        "note": "the family has as many members as before the switch"
       },
       {
         "cmd": "buy_object",
