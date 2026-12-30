@@ -55,6 +55,34 @@ namespace Ts3Fixes
 
         // §13.2 reveal at unpause: lower key first (a waiting household Sim -1, then the request class 0..3)
         public static int RevealKey(bool householdWaits, int prio) { return householdWaits ? -1 : prio; }
+        // order to walk the page-in checks: the longest not walked first, ties (new ones: turn 0) newest first. The walk stops at its
+        // frame budget, so a fixed newest-first order left the oldest checks without a pass while newer ones waited.
+        public static int[] WalkOrder(long[] turns)
+        {
+            int[] o = new int[turns.Length];
+            for (int i = 0; i < o.Length; i++) o[i] = i;
+            Array.Sort(o, delegate(int a, int b) { int c = turns[a].CompareTo(turns[b]); return c != 0 ? c : b.CompareTo(a); });
+            return o;
+        }
+
+        // age of a check for the unbound hold before its replay: CbRunChecks calls since the check was made, not its own visits,
+        // which shrink as more lots load at once (20 lots at 1-2 visits a frame turned 60 into 600+ frames). One lot alone: the same
+        public static int HoldAge(int passes, long steps, bool byVisits) { return byVisits ? passes : (int)Math.Min(steps, int.MaxValue); }
+
+        // may a replayed check's leftover data object be destroyed now? Origin known: at once (nothing else removes it), but not on a
+        // pre-start lot before EA's world start (docs/370 §146). Otherwise only at the ceiling.
+        public static bool WbdKillDue(int passes, int ceiling, bool originKnown, bool preStartWaiting)
+        {
+            return passes >= ceiling || (originKnown && !preStartWaiting);
+        }
+
+        // a live data object after the replay that nothing will ever destroy: not waited for. Before world start on a pre-start lot
+        // EA's StartupComplete still will; origin unknown can still go by the surplus rule at the ceiling.
+        public static bool WbdStays(bool preStartWaiting, bool householdLot, bool originKnown, bool madeByPageIn)
+        {
+            return !preStartWaiting && (householdLot || (originKnown && !madeByPageIn));
+        }
+
         // order to append the parked checks to sCbChecks: CbRunChecks walks from the end, so the most urgent goes last.
         // Stable: equal keys keep their parked order (the first parked is checked first).
         public static int[] RevealAppendOrder(int[] keys)

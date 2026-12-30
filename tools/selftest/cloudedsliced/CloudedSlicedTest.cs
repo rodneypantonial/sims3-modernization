@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Ts3Fixes;
 
 // Self-check of the sliced page-in's pure half (mods/ts3fixes/src/CloudedSlicedCore.cs, docs/384 P1/P3).
@@ -7,8 +8,110 @@ static class CloudedSlicedTest
     static int sFail;
     static void Check(bool ok, string what) { if (!ok) { sFail++; Console.WriteLine("FAIL " + what); } }
 
+    // 12 checks, budget for 2 a frame, one added every 3rd frame for a while, one of the old ones removed: every one must finish
+    static void Starve()
+    {
+        Check(string.Join(",", Array.ConvertAll(CloudedSlicedCore.WalkOrder(new long[] { 5, 0, 3, 0 }), x => x.ToString())) == "3,1,2,0", "walk order: new newest first, then longest waiting");
+        List<int[]> list = new List<int[]>();   // id, passes
+        List<long> turn = new List<long>();
+        long t = 0; int next = 0, first = -1;
+        for (; next < 12; next++) { list.Add(new[] { next, 0 }); turn.Add(0); }
+        int frame = 0;
+        for (; frame < 400 && list.Count > 0; frame++)
+        {
+            if (frame % 3 == 0 && frame < 90) { list.Add(new[] { next++, 0 }); turn.Add(0); }
+            if (frame == 2) { int r = list.FindIndex(c => c[0] == 1); list.RemoveAt(r); turn.RemoveAt(r); }
+            int[][] listed = list.ToArray();
+            int done = 0;
+            foreach (int j in CloudedSlicedCore.WalkOrder(turn.ToArray()))
+            {
+                if (done++ == 2) break;
+                int i = list.IndexOf(listed[j]);
+                turn[i] = ++t;
+                if (++list[i][1] == 10) { if (list[i][0] == 0) first = frame; list.RemoveAt(i); turn.RemoveAt(i); }
+            }
+        }
+        Check(list.Count == 0, "starve: every check finishes, left " + list.Count);
+        Check(first >= 0 && first < 180, "starve: the first begun finishes within a bound, frame " + first);
+    }
+
+    // unbound lots (held before the replay up to 60), perFrame visits a call. born[n] = call the lot's check is made at; calls in
+    // [drainAt, drainAt + 3) visit every check (a burst); calls in [stopAt, stopAt + 200) do not run CbRunChecks at all
+    static int Held(int[] born, int perFrame, bool byVisits, int drainAt, int stopAt, out int earliest)
+    {
+        var list = new List<int[]>(); var turn = new List<long>();   // passes, made at, replayed
+        long t = 0; int step = 0, frame = 0, added = 0; earliest = int.MaxValue;
+        for (; frame < 5000 && (added < born.Length || list.Count > 0); frame++)
+        {
+            for (; added < born.Length && born[added] <= step; added++) { list.Add(new[] { 0, step, 0 }); turn.Add(0); }
+            if (frame >= stopAt && frame < stopAt + 200) continue;
+            step++;
+            int[][] listed = list.ToArray();
+            int left = step >= drainAt && step < drainAt + 3 ? int.MaxValue : perFrame;
+            foreach (int j in CloudedSlicedCore.WalkOrder(turn.ToArray()))
+            {
+                if (left-- == 0) break;
+                int[] c = listed[j]; int i = list.IndexOf(c);
+                turn[i] = ++t; c[0]++;
+                if (c[2] == 1) { list.RemoveAt(i); turn.RemoveAt(i); continue; }
+                if (c[0] < 2 || CloudedSlicedCore.HoldAge(c[0], step - c[1], byVisits) < 60) continue;
+                c[2] = 1; earliest = Math.Min(earliest, step - c[1]);
+            }
+        }
+        Check(list.Count == 0 && added == born.Length, "held: every lot finishes");
+        return frame;
+    }
+
+    static void HoldByAge()
+    {
+        int e, one = Held(new int[1], 1, false, -9, -999, out e);
+        Check(one == 61 && e == 60 && Held(new int[1], 1, true, -9, -999, out e) == one, "hold: one lot alone as before, frame " + one);
+        int[] twenty = new int[20];
+        int slow = Held(twenty, 1, false, -9, -999, out e);
+        Check(slow <= 130 && e >= 60, "hold: 20 lots at 1 visit a frame, frame " + slow);
+        int two = Held(twenty, 2, false, -9, -999, out e);
+        Check(two <= 90 && e >= 60, "hold: 20 lots at 2 visits a frame, frame " + two);
+        int fast = Held(twenty, 1000, false, -9, -999, out e);
+        Check(fast == 61 && e == 60, "hold: 20 lots all visited each frame, as one lot, frame " + fast);
+        int drain = Held(twenty, 1, false, 30, -999, out e);
+        Check(drain <= 130 && e >= 60, "hold: a burst of full walks releases nothing early, frame " + drain);
+        int stop = Held(twenty, 1, false, -9, 30, out e);
+        Check(stop == slow + 200 && e >= 60, "hold: calls not made do not age a check, frame " + stop);
+        Held(new[] { 0, 100 }, 1, false, -9, -999, out e);
+        Check(e >= 60, "hold: a later lot gets its own wait");
+        Check(CloudedSlicedCore.HoldAge(5, 500, true) == 5 && CloudedSlicedCore.HoldAge(5, 500, false) == 500, "hold: pre-start and re-cloud count visits");
+    }
+
+    // 20 lots come back at once, one check a frame, each with a leftover data object that only the kill removes
+    static void ManyLots()
+    {
+        var turn = new List<long>(); var list = new List<int[]>();   // [passes, data object left]
+        for (int n = 0; n < 20; n++) { list.Add(new[] { 0, 1 }); turn.Add(0); }
+        long t = 0; int frame = 0;
+        for (; frame < 2000 && list.Count > 0; frame++)
+        {
+            int i = CloudedSlicedCore.WalkOrder(turn.ToArray())[0];
+            int[] c = list[i];
+            turn[i] = ++t;
+            if (++c[0] == 1) continue;   // the replay
+            if (c[1] > 0 && CloudedSlicedCore.WbdKillDue(c[0], 600, true, false)) { c[1] = 0; continue; }
+            if (c[1] <= 0 || c[0] >= 600) { list.RemoveAt(i); turn.RemoveAt(i); }
+        }
+        Check(list.Count == 0 && frame <= 60, "many lots: all 20 finish within 3 visits each, frame " + frame);
+        Check(CloudedSlicedCore.WbdKillDue(2, 600, true, false), "data object made by this page-in goes at once");
+        Check(!CloudedSlicedCore.WbdKillDue(599, 600, false, false), "origin unknown waits for the ceiling");
+        Check(!CloudedSlicedCore.WbdKillDue(599, 600, true, true), "pre-start lot waits before the world start");
+        Check(CloudedSlicedCore.WbdKillDue(600, 600, false, false) && CloudedSlicedCore.WbdKillDue(600, 600, true, true), "the ceiling still kills");
+        Check(CloudedSlicedCore.WbdStays(false, true, true, true) && CloudedSlicedCore.WbdStays(false, true, false, false), "household lot: not waited for");
+        Check(!CloudedSlicedCore.WbdStays(false, false, false, false), "origin unknown: waits (surplus kill at the ceiling)");
+        Check(!CloudedSlicedCore.WbdStays(true, true, true, true) && !CloudedSlicedCore.WbdStays(true, false, true, false), "pre-start before world start: waits");
+        Check(!CloudedSlicedCore.WbdStays(false, false, true, true), "normal lot, made by this page-in: waits for the kill");
+        Check(CloudedSlicedCore.WbdStays(false, false, true, false), "there before the page-in: never killed, not waited for");
+    }
+
     static int Main()
     {
+        ManyLots();
         // §3 budget: clamp(W x 1.5 / F, 2, 10); F = (deadline - 1 s) / frame
         Check(CloudedSlicedCore.BudgetMs(600, 61000, 16, false, 0, 0, 0) == 2, "far deadline: floor 2 ms");
         double b = CloudedSlicedCore.BudgetMs(400, 3000, 20, false, 0, 0, 0);   // F = 100, 600/100 = 6
@@ -43,6 +146,8 @@ static class CloudedSlicedTest
         int[] o = CloudedSlicedCore.RevealAppendOrder(new[] { 1, -1, 3, 1 });
         Check(o.Length == 4 && o[0] == 2 && o[1] == 3 && o[2] == 0 && o[3] == 1, "append order: fill, then camera (first parked nearer the end), household last (" + string.Join(",", Array.ConvertAll(o, x => x.ToString())) + ")");
         Check(CloudedSlicedCore.RevealAppendOrder(new int[0]).Length == 0, "reveal order: empty");
+        Starve();
+        HoldByAge();
         // stale queued entry (docs/370, 1208t hbdock): the unit partner is queued, then paged whole by its unit
         {
             const ulong A = 0xA1, B = 0xB2, F = 0xF3, L = 0xC4;

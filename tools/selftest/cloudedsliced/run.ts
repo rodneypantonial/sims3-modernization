@@ -35,6 +35,14 @@ if (!sl.includes('static bool SpiEtaOn() { return Instantiator.kCloudedPageInEta
 // P2 icall only past ic version 5 (3 = M0 PageInCost, 4 = TreeMerge): an unregistered icall jumps to 0 (docs/370 §113)
 if (!born.includes('Fixes.CbLive() && CloudedNative.Version() < 5 ? CloudedNative.PageIn(lo, hi) : Fixes.CbLive() ? CloudedNative.PageInSlice(lo, hi, budgetUs) : -40'))  // docs/384 §14.3: shape the §113 stub guard reads fail('PageInSlice must be gated on ic version 5 with the single-call fallback');
 if ((born.match(/CloudedNative\.PageInSlice\(/g) ?? []).length !== 1 || (sl.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n').match(/CloudedNative\./g) ?? []).length !== 0) fail('only CloudedIc.PageInSlice calls the icall');
+// data object that nothing destroys: the check does not wait for it
+if (!born.includes('!CloudedCore.CheckAfterReplay(k.Passes, k.WbdLeft) && !CbWbdStays(lot, k)) continue;')) fail('CbRunChecks must not wait for a data object that stays');
+const ws = between(born, 'static bool CbWbdStays(', 'static int CbWbdSweep()');
+for (const t of ['CbStillOnLot(lot, k.Dropped) > 0) return false;', 'o.HasBeenDestroyed) return false;', 'known && lot.Household != null && lot.Household == ah', 'if (sCbWbdOurs.ContainsKey(o.ObjectId)) return false;',
+  'bool made = k.WbdPre != null && !k.WbdPre.ContainsKey(o.ObjectId) && !sCbWbdKept.ContainsKey(o.ObjectId);',
+  'if (!CloudedSlicedCore.WbdStays(k.PreStart && !sCbWorldStarted, hh, k.WbdPre != null, made)) return false;'])
+  if (!ws.includes(t)) fail('CbWbdStays needs ' + t);
+if (ws.includes('Destroy(') || ws.includes('CbDestroyGated')) fail('CbWbdStays destroys nothing');
 // P1 freeze wiring
 if (!src('CloudedHousehold.cs').includes('RcSlicing(id) || SpiLoading(id); }')) fail('HpClouded must answer yes for a Loading lot');
 if (!between(born, 'static bool CbFinish(CbCheck k, Lot lot)', 'if (lot != null)').includes('SpiActivate(id, "check");')) fail('CbFinish must activate the lot first');
@@ -64,7 +72,11 @@ const rv = between(sl, 'static void SpiRevealAtUnpause()', 'static bool SpiPipel
 if (!rv.includes('if (SpiPaused()) return;') || !rv.includes('PatchCounters()[6065] += parked.Count;') || !rv.includes('CloudedSlicedCore.RevealAppendOrder(keys)')) fail('reveal: unpaused only, counter 6065, household-first order');
 if (!between(step, 'PcFrame(tickMs);', 'long mt0').includes('SpiRevealAtUnpause();')) fail('CbStep: reveal before the checks run');
 const rc = between(born, 'static void CbRunChecks()', 'static void CbHomeInventories(');
-if (!/CbCheck k = sCbChecks\[i\];\s+if \(k\.Parked \|\| k\.Replaying\) continue;/.test(rc)) fail('CbRunChecks: a parked check is skipped');
+if (!/CbCheck k = listed\[j\];\s+int i = sCbChecks\.IndexOf\(k\);\s+if \(i < 0 \|\| k\.Parked \|\| k\.Replaying\) continue;/.test(rc)) fail('CbRunChecks: a gone or parked check is skipped');
+if (!rc.includes('foreach (int j in CloudedSlicedCore.WalkOrder(turns))') || !rc.includes('k.Turn = ++sCbTurn;')) fail('CbRunChecks: longest not walked first');
+if (!born.includes('public long Turn, Step = sCbStep;') || !/static void CbRunChecks\(\)\s+\{\s+sCbStep\+\+;/.test(born) || !rc.includes('int age = CbHoldAge(k)') || !born.includes('return CloudedSlicedCore.HoldAge(k.Passes, sCbStep - k.Step, k.PreStart || RcIsOut(k.Id));')) fail('CbRunChecks: the unbound hold counts calls since the check was made (pre-start, re-cloud: visits)');
+if (!rc.includes('CloudedSlicedCore.WbdKillDue(k.Passes, CloudedCore.kWbdMaxPasses, k.WbdPre != null, k.PreStart && !sCbWorldStarted)')) fail('CbRunChecks: the leftover data object kill goes through WbdKillDue with its origin and pre-start arguments');
+if (!rv.includes('parked[i].Turn = 0;')) fail('reveal: the parked checks are walked first, in the reveal order');
 const pkAt = rc.indexOf('if (SpiPark(k)) continue;'), rmAt = rc.indexOf('sCbChecks.RemoveAt(i);');
 if (pkAt < 0 || pkAt > rmAt) fail('CbRunChecks: park before the check is removed and CbFinish runs');
 const act = between(sl, 'static void SpiActivate(ulong id, string path)', 'static void SpiFlushAll(');
@@ -127,6 +139,17 @@ if (!/sCbChecks\.Add\(k\);\s+RtIn\(id, why\);[^\n]*\n\s+try \{ FailMemoPageIn\(i
     ['refusal requeued', 'return settling && stillClouded && !queued;', 'return stillClouded && !queued;'],
     ['whole lot requeued', 'return settling && stillClouded && !queued;', 'return settling && !queued;'],
     ['second entry', 'return settling && stillClouded && !queued;', 'return settling && stillClouded;'],
+    ['walk ignores the wait (starved)', 'return c != 0 ? c : b.CompareTo(a);', 'return b.CompareTo(a);'],
+    ['walk longest waiting last', 'int c = turns[a].CompareTo(turns[b]);', 'int c = turns[b].CompareTo(turns[a]);'],
+    ['walk ties oldest first', 'return c != 0 ? c : b.CompareTo(a);', 'return c != 0 ? c : a.CompareTo(b);'],
+    ['hold age in visits again', 'return byVisits ? passes : (int)Math.Min(steps, int.MaxValue);', 'return passes;'],
+    ['hold age ignores visit rows', 'return byVisits ? passes : (int)Math.Min(steps, int.MaxValue);', 'return (int)Math.Min(steps, int.MaxValue);'],
+    ['hold never waits', 'return byVisits ? passes : (int)Math.Min(steps, int.MaxValue);', 'return byVisits ? passes : int.MaxValue;'],
+    ['wbd kill only at the ceiling', 'return passes >= ceiling || (originKnown && !preStartWaiting);', 'return passes >= ceiling;'],
+    ['wbd kill of unknown origin', 'return passes >= ceiling || (originKnown && !preStartWaiting);', 'return passes >= ceiling || !preStartWaiting;'],
+    ['wbd kill before the world start', 'return passes >= ceiling || (originKnown && !preStartWaiting);', 'return passes >= ceiling || originKnown;'],
+    ['wbd ceiling lost', 'return passes >= ceiling || (originKnown && !preStartWaiting);', 'return originKnown && !preStartWaiting;'],
+    ['wbd ceiling off by one', 'return passes >= ceiling || (originKnown && !preStartWaiting);', 'return passes > ceiling || (originKnown && !preStartWaiting);'],
   ];
   let killed = 0;
   for (const [name, from, to] of mutants) {

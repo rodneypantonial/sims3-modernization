@@ -1683,12 +1683,48 @@ namespace Ts3Fixes
         }
         static string CbKeyOf(ulong o) { try { return World.ObjectGetProductKey(new ObjectGuid(o)).ToString(); } catch (Exception) { return null; } }
 
+        static int CbHoldAge(CbCheck k) { return CloudedSlicedCore.HoldAge(k.Passes, sCbStep - k.Step, k.PreStart || RcIsOut(k.Id)); }
+
+        static int sHoldBits = -1;
+        // [Clouded] UnboundHoldSteps through UserDiag op 7 (compaction.cpp), asked once; no answer = 60
+        static int CbHoldCeiling(Lot lot)
+        {
+            if (sHoldBits < 0)
+            {
+                int bits = 0;
+                try { for (int b = 0; b <= 12; b++) if (DiagSend(7, 0x20200u + (uint)b)) bits |= 1 << b; } catch (Exception) { bits = 0; }
+                sHoldBits = bits;
+                DiagLine("clouded: unbound-hold steps=" + CloudedCore.HoldCeiling(bits, true) + ((bits & 0x1000) == 0 ? " (no native answer, default)" : " (ini)"));
+            }
+            bool known;
+            Household act = CbScopeHousehold(out known);
+            return CloudedCore.HoldCeiling(sHoldBits, CloudedCore.BornHouseholdPageIn(lot.Household != null, known, lot.Household == act, lot == LotManager.ActiveLot));
+        }
+
+        // one line per check at its first replay, however the hold ended (ready, ceiling, a save, a re-cloud); lastbound -1 = no look saw the count drop
+        static void CbHoldEnd(Lot lot, ulong id)
+        {
+            foreach (CbCheck k in sCbChecks)
+            {
+                if (k.Id != id || k.HoldLogged) continue;
+                k.HoldLogged = true;
+                int n, unbound = 0; string keys = "";
+                foreach (ulong o in CbLotIds(id, out n))
+                    if (CbEnsureNoScript(o) && unbound++ < 5) keys += (keys.Length == 0 ? "" : ",") + (CbKeyOf(o) ?? "?");
+                DiagLine("clouded: hold end lot=0x" + id.ToString("X16") + " age=" + CbHoldAge(k) + " lastbound=" + k.LastBound + " unbound=" + unbound + " ceiling=" + CbHoldCeiling(lot) + " keys=" + keys);
+                // a longer hold must not use up the waits after the replay (they count Passes)
+                if (k.Passes > CloudedCore.kCheckMaxPasses) k.Passes = CloudedCore.kCheckMaxPasses;
+            }
+        }
+
         // docs/370 §31: for each architecture object that was on the born lot before its page-in (the build managers' own,
         // [inferred] the instance their records point to), the layer's copy of the same class at the same spot is destroyed, so the
         // lot holds one, as vanilla does. An unpaired layer copy stays (count + 1: the check reads differs, fails closed). Born lots
         // only; a lot a household moved into after its page-in included (§38 G9); one in use is left (differs).
         static List<ObjectGuid> CbDropArchTwins(Lot lot, ulong id)
         {
+            SgReplayUnbound(lot, id);   // every replay starts here
+            CbHoldEnd(lot, id);
             List<ObjectGuid> dropped = new List<ObjectGuid>(), ids;
             // a household that moved in after the page-in (Lot.MoveIn pre-hook pages in, the drop comes frames later) still gets the
             // drop: the layer copy is an extra object vanilla never has (docs/370 §38 G9); a copy in use stays (busy, differs)
@@ -1786,8 +1822,9 @@ namespace Ts3Fixes
         // same call found no mailbox / trash can and created a second pair (objects=4 vanilla=2).
         static bool sCbWorldStarted;   // docs/370 §146: EA's WorldBuilderData.StartupComplete ran in this world load
         static bool sCbWbHooked;       // §146: the StartupComplete hook went in (else sCbWorldStarted never turns true)
-        class CbCheck { public bool Defer, Older; public int RowLost, RowExtra; public ulong Id; public int Rc, Passes, WbdLeft, Held, LateLooks; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, Replaying, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; public Dictionary<ulong, bool> SitPre; }
+        class CbCheck { public long Turn, Step = sCbStep; public bool Defer, Older; public int RowLost, RowExtra, Unbound; public ulong Id; public int Rc, Passes, WbdLeft, Held, LateLooks; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, Replaying, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public int HoldNs = -1, LastBound = -1; public bool HoldLogged; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; public Dictionary<ulong, bool> SitPre; }
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
+        static long sCbTurn, sCbStep;
         // docs/370 §41.11: world-builder data objects first seen while a page-in waits for its replay (ours: vanilla destroyed them at
         // world start) and ones already in the world when a page-in starts with none pending (foreign: never swept)
         static readonly Dictionary<ObjectGuid, bool> sCbWbdOurs = new Dictionary<ObjectGuid, bool>(), sCbWbdForeign = new Dictionary<ObjectGuid, bool>();
@@ -1987,11 +2024,29 @@ namespace Ts3Fixes
                 if (!CloudedCore.WbdLateKill(origin, origin && !k.WbdPre.ContainsKey(o.ObjectId) && !sCbWbdKept.ContainsKey(o.ObjectId), surplus)) { kept++; continue; }
                 try { CbDestroyGated(o); n++; } catch (Exception) { }
             }
-            if (n > 0 || kept > 0) CbDiag("cloudedborn: wbd-late lot=0x" + k.Id.ToString("X16") + " destroyed=" + n + " kept=" + kept + " basis=" + (origin ? "origin" : "count") + " passes=" + k.Passes);
+            if (n > 0 || (kept > 0 && k.Passes >= CloudedCore.kWbdMaxPasses)) CbDiag("cloudedborn: wbd-late lot=0x" + k.Id.ToString("X16") + " destroyed=" + n + " kept=" + kept + " basis=" + (origin ? "origin" : "count") + " passes=" + k.Passes);
             return n;
         }
 
         // every data object first seen between a page-in and its replay, destroyed (caller: no check waits for its replay)
+        // true: everything the check still waits for is there for good (CbWbdLateKill would refuse it for ever): finish now, destroy
+        // nothing. A destroyed object still leaving or a dropped twin is waited for. Unknown scope can still become known: waits.
+        static bool CbWbdStays(Lot lot, CbCheck k)
+        {
+            if (CbStillOnLot(lot, k.Dropped) > 0) return false;
+            bool known;
+            Household ah = CbScopeHousehold(out known);
+            bool hh = known && lot.Household != null && lot.Household == ah;
+            foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
+            {
+                if (o == null || o.HasBeenDestroyed) return false;
+                if (sCbWbdOurs.ContainsKey(o.ObjectId)) return false;   // the world-wide sweep still takes it
+                bool made = k.WbdPre != null && !k.WbdPre.ContainsKey(o.ObjectId) && !sCbWbdKept.ContainsKey(o.ObjectId);
+                if (!CloudedSlicedCore.WbdStays(k.PreStart && !sCbWorldStarted, hh, k.WbdPre != null, made)) return false;
+            }
+            return true;
+        }
+
         static int CbWbdSweep()
         {
             CbWbdJCost(true);   // docs/389 N2: the window's cost line (none when nothing was noted)
@@ -2152,6 +2207,7 @@ namespace Ts3Fixes
 
         static void CbRunChecks()
         {
+            sCbStep++;
             // docs/370 §41.9: EA's StartupComplete destroys every world-builder data object in the world. Our replay destroys the
             // ones whose LotCurrent is its lot; under play flow (many page-ins, then the replays) some settle on a lot later and stay
             // (gapbc IP 0x08F3005343EB3F30: 7 at the round trip). Once no queued page-in waits for its replay, every data object
@@ -2167,12 +2223,17 @@ namespace Ts3Fixes
             int wbdNotes = 0; long wbdT0 = CbNowUs();
             CbCheck pk = null; long pt = 0;   // docs/384 §7: per-check time of this pass
             long spiT0 = CbNowUs();
-            for (int i = sCbChecks.Count - 1; i >= 0; i--)
+            long[] turns = new long[sCbChecks.Count];
+            for (int j = 0; j < turns.Length; j++) turns[j] = sCbChecks[j].Turn;
+            CbCheck[] listed = sCbChecks.ToArray();   // a copy: a check that joins during the walk waits for the next frame
+            foreach (int j in CloudedSlicedCore.WalkOrder(turns))
             {
                 PcChecks(pk, pt); pk = null;
                 if (SpiOn() && !sSaveBarrier && CbNowUs() - spiT0 > (long)(CloudedSlicedCore.kMaxMs * 1000)) break;   // docs/384 P1: the managed tail stops after kMaxMs a frame
-                CbCheck k = sCbChecks[i];
-                if (k.Parked || k.Replaying) continue;   // docs/384 §13.2: loaded while paused, finishes at unpause (SpiRevealAtUnpause); audit G1: the save flush is replaying it
+                CbCheck k = listed[j];
+                int i = sCbChecks.IndexOf(k);
+                if (i < 0 || k.Parked || k.Replaying) continue;   // docs/384 §13.2: loaded while paused, finishes at unpause (SpiRevealAtUnpause); audit G1: the save flush is replaying it
+                k.Turn = ++sCbTurn;   // before any work: a check that throws does not keep its place at the front
                 pk = k; pt = CbNowUs();
                 // §146: after its twin drop, a pre-start check waits for EA's world start (passes not counted, so the ready test runs again after it)
                 if (k.Replayed && k.PreStart && !sCbWorldStarted && k.Held == 0) k.HeldT0 = CbNowUs();
@@ -2184,7 +2245,12 @@ namespace Ts3Fixes
                 // rc1219 C2: every object still proxy-less drops out of nat, so CheckReady passes before any script started (the
                 // start-up's own objects, SoilAutoPlant's plant + seed, are not there yet): the replay waits for them up to the ceiling
                 int ens;
-                if (lot != null && !k.Replayed && CloudedCore.CheckHoldUnbound(k.Replayed, k.Passes, CbEnsureState(lot, k.Id, out ens))) continue;
+                if (lot != null && !k.Replayed)
+                {
+                    int age = CbHoldAge(k), st = CbEnsureState(lot, k.Id, out ens);
+                    k.LastBound = CloudedCore.LastBound(k.HoldNs, ens, age, k.LastBound); k.HoldNs = ens;
+                    if (CloudedCore.CheckHoldUnbound(k.Replayed, age, st, age < CloudedCore.kCheckMaxPasses ? CloudedCore.kCheckMaxPasses : CbHoldCeiling(lot))) continue;
+                }
                 PcInitDone(k);   // docs/384 §7: no script proxy of the lot pending init any more
                 // docs/370 §27: EA's world-start fixups for this lot's objects once they finished init; the check comes a pass
                 // later, after the destroyed world-builder data objects left the lot
@@ -2201,10 +2267,14 @@ namespace Ts3Fixes
                 // §141: a re-cloud row keeps its data objects (no world-builder step), so only its dropped twins are waited for
                 if (lot != null) k.WbdLeft = (CloudedCore.WbdReplayDue(k.Flags) ? lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>().Length : 0) + CbStillOnLot(lot, k.Dropped);
 
-                // docs/370 §93: a data object that settled on the lot after its replay never leaves; at the ceiling it goes (once:
-                // a destroyed one is not counted again), then the check waits one more cap for it to leave the lot
-                if (lot != null && k.WbdLeft > 0 && k.Passes >= CloudedCore.kWbdMaxPasses && CbWbdLateKill(lot, k) > 0) { k.Passes = CloudedCore.kWbdMaxPasses - CloudedCore.kCheckMaxPasses; continue; }
-                if (lot != null && !CloudedCore.CheckAfterReplay(k.Passes, k.WbdLeft)) continue;
+                // docs/370 §93: a live data object on the lot after its replay never leaves by itself, so one this page-in made goes at once
+                // (as the save drain does); origin unknown waits for the ceiling, then one more cap for it to leave the lot
+                if (lot != null && k.WbdLeft > 0 && CloudedSlicedCore.WbdKillDue(k.Passes, CloudedCore.kWbdMaxPasses, k.WbdPre != null, k.PreStart && !sCbWorldStarted) && CbWbdLateKill(lot, k) > 0)
+                {
+                    if (k.Passes >= CloudedCore.kWbdMaxPasses) k.Passes = CloudedCore.kWbdMaxPasses - CloudedCore.kCheckMaxPasses;
+                    continue;
+                }
+                if (lot != null && !CloudedCore.CheckAfterReplay(k.Passes, k.WbdLeft) && !CbWbdStays(lot, k)) continue;   // stays: CbFinish logs wbd-pending
                 if (SpiPark(k)) continue;   // docs/384 §13.2: a Loading lot done in a pause stays hidden until unpause
                 if (!k.Replayed && wbdNote) { wbdNote = false; wbdNotes++; CbWbdNoteJ(); }   // docs/389 N2: the note from the create journal when on   // S2: leaves unreplayed (lot gone)
                 sCbChecks.RemoveAt(i);
@@ -2524,6 +2594,7 @@ namespace Ts3Fixes
                 catch (Exception x) { DiagLine("cloudedborn: ensure-late lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
                 CbCheck jk;   // rc1219 C2: its born judge waited for this
                 if (sCbJudgeLate.TryGetValue(id, out jk) && CloudedCore.JudgeDue(ready, now, ++jk.LateLooks)) { sCbJudgeLate.Remove(id); CbJudgeLateRun(jk, lot); }
+                if (ready) SgCeilingLate(id);
             }
         }
         // ---- end of the ensure gate ----

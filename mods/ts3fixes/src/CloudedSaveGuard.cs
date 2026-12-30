@@ -10,7 +10,7 @@ using Sims3.SimIFace;
 // mutant: ["a proven loss is not warned before a trip", "if (lost.Count > 0) SgNotice(", "if (false) SgNotice("]
 // mutant: ["no scripts: not warned before a trip", "if (bare.Count > 0) SgNotice(", "if (false) SgNotice("]
 // mutant: ["an unproven lot is warned as lost", "!e.Unproven && e.Kept == null", "e.Kept == null"]
-// mutant: ["an unproven short page-in asks nothing", "else if (e.Unproven && k.Rc == -21) SgUnsure(k.Id);", ""]
+// mutant: ["an unproven short page-in asks nothing", "else if (e.Unproven && (k.Rc == -21 || k.Unbound > 0)) SgUnsure(k.Id);", ""]
 // mutant: ["an unproven lot keeps no bad mark", "SgMarkBad(id, true);   // unproven", ""]
 // mutant: ["an unproven lot is copied for one save name only", "if (!u.Value.Contains(name)) due.Add", "if (u.Value.IndexOf('|') < 0) due.Add"]
 // mutant: ["no copy for an unproven lot", "&& CbLive()) SgUnsureCopy(travel);", "&& CbLive()) { }"]
@@ -109,7 +109,7 @@ using Sims3.SimIFace;
 // mutant: ["household lot refused", "bool hh = CarryExempt(LotManager.GetLot(e.Id));", "bool hh = false;"]
 // mutant: ["travel refused", "Refuses(bad, ignored, hh,", "Refuses(bad, false, hh,"]
 // mutant: ["last lot decides alone", "refuse |= r;", "refuse = r;"]
-// mutant: ["healed lot stays refused", "if (!bad) { sSgShort.RemoveAt(i); sSgAsked.Remove(e.Id); continue; }", "if (!bad) { }"]
+// mutant: ["healed lot stays refused", "if (!bad) { sSgShort.RemoveAt(i); sSgAsked.Remove(e.Id); SgCeilingClear(e); continue; }", "if (!bad) { }"]
 // mutant: ["guard off still refuses", "if (sSgOff) return false;", ""]
 // mutant: ["mark of another source used", "CloudedCore.ClassCensus(cls) == k.C", "true"]
 // mutant: ["mark never used", "CloudedCore.ClassCensus(cls) == k.C", "false"]
@@ -266,7 +266,7 @@ namespace Ts3Fixes
         static void SgTarget(string name, bool there) { sSgName = (name ?? "").ToLowerInvariant(); CloudedSaveGuardCore.TargetGone = !there; }
 
         static readonly Dictionary<ulong, bool> sSgCopyTold = new Dictionary<ulong, bool>();   // one notice per lot and session
-        static readonly Dictionary<ulong, string> sSgUnsure = new Dictionary<ulong, string>();   // unproven first load: "|name|" per save copied for it; "!" = a failed copy was told
+        static readonly Dictionary<ulong, string> sSgUnsure = new Dictionary<ulong, string>();   // unproven first load: see SgUnsureCopy
         static void SgMarkCopied(ulong id, string name)
         {
             string m;
@@ -1064,7 +1064,7 @@ namespace Ts3Fixes
             {
                 e.Source = recloud ?? SgSource(k);
                 if (sSaveBarrier && sSgBeside.TryGetValue(k.Id, out e.Beside)) SgDoubled(e);
-                if (!SgIsShort(e, st, paired)) { if (!e.Unproven && !sSgNoScript.ContainsKey(k.Id)) SgMarkBad(k.Id, false); else if (e.Unproven && k.Rc == -21) SgUnsure(k.Id); SgHealthy(k.Id); return; }
+                if (!SgIsShort(e, st, paired)) { if (!e.Unproven && !sSgNoScript.ContainsKey(k.Id)) SgMarkBad(k.Id, false); else if (e.Unproven && (k.Rc == -21 || k.Unbound > 0)) SgUnsure(k.Id); SgHealthy(k.Id); return; }
                 sSgShort.RemoveAll(o => o.Id == k.Id);   // the newest verdict; an unreadable lot is none, its entry comes beside the old one
             }
             catch (Exception x) { ShortcutLog("save-guard: judge lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }
@@ -1089,12 +1089,19 @@ namespace Ts3Fixes
             if (!sSgUnsure.ContainsKey(id)) sSgUnsure[id] = "";
         }
 
-        // Before a write: one full copy per save name, then a soft notice. Never refuses. A failed copy is tried at every save, told once
+        // Before a write: one full copy per save name, then a soft notice. Never refuses. A failed copy is told once ("*") and tried again at
+        // the next save or trip, until a write of that name succeeded ("?name?"): from then the file holds the short lot, and a later copy
+        // of it could replace a good older one. "|name|" = copied. None of * ? | can be in a save name
+        // shortcut: the lot then has no copy of this name; a copy-or-write-a-new-name route would give one
+        // mutant: ["a failed copy is not retried although nothing was written", "if (!ok && !travel) SaveRun.Cur.sSgCopyLost.AddRange(due);", "if (!ok && !travel) foreach (ulong id in due) sSgUnsure[id] += \"?\" + sSgName + \"?\";"]
+        // mutant: ["a failed copy is taken again from the written file", "foreach (ulong id in SaveRun.Cur.sSgCopyLost)", "foreach (ulong id in new List<ulong>())"]
+        // mutant: ["a written file without a copy counts as copied", "string lost = \"?\" + sSgName + \"?\";", "string lost = \"|\" + sSgName + \"|\";"]
         static void SgUnsureCopy(bool travel)
         {
-            string name = "|" + (travel ? CloudedSaveGuardCore.Bare(SgTripSave()).ToLowerInvariant() : sSgName) + "|";
+            string bare = travel ? CloudedSaveGuardCore.Bare(SgTripSave()).ToLowerInvariant() : sSgName, name = "|" + bare + "|", lost = "?" + bare + "?";
+            SaveRun.Cur.sSgCopyLost.Clear();
             List<ulong> due = new List<ulong>();
-            foreach (KeyValuePair<ulong, string> u in sSgUnsure) if (!u.Value.Contains(name)) due.Add(u.Key);
+            foreach (KeyValuePair<ulong, string> u in sSgUnsure) if (!u.Value.Contains(name) && !u.Value.Contains(lost)) due.Add(u.Key);
             if (due.Count == 0) return;
             int res = -1;
             try
@@ -1105,15 +1112,81 @@ namespace Ts3Fixes
             }
             catch (Exception x) { SgThrew(0, "copy for an unproven lot", x); }
             bool ok = res == 1 || res == 2;
-            bool told = !due.Exists(id => sSgUnsure[id].IndexOf('!') < 0);
-            foreach (ulong id in due) sSgUnsure[id] = sSgUnsure[id].Replace("!", "") + (ok ? name : "!");
+            bool told = !due.Exists(id => sSgUnsure[id].IndexOf('*') < 0);
+            foreach (ulong id in due) sSgUnsure[id] = sSgUnsure[id].Replace("*", "") + (ok ? name : "*");
+            if (!ok && !travel) SaveRun.Cur.sSgCopyLost.AddRange(due);
             string l = "save-guard: unproven lots=" + due.Count + " copy result=" + res;
             ShortcutLog(l); DiagLine(l);
             if (res == 1 || !ok && !told) SgNotice(CloudedSaveGuardCore.UnsureNotice(SgLotNames(due), ok));
         }
+        // EA wrote the file (r == 0): the lots whose copy failed are in it short now
+        static void SgUnsureWritten()
+        {
+            string lost = "?" + sSgName + "?";
+            foreach (ulong id in SaveRun.Cur.sSgCopyLost) if (sSgUnsure.ContainsKey(id)) sSgUnsure[id] += lost;
+            SaveRun.Cur.sSgCopyLost.Clear();
+        }
         static int SgCopyFile(string file) { return file.Length > 0 && CloudedIc.KeepFrom(file) == 1 ? CloudedIc.Carry(19, 0, 0) : -1; }
 
         // a lot that is whole against its newest source. That source may already have the loss in it (lost in play, then re-clouded)
+        // The replay is about to run although the lot is not ready (the hold's ceiling ended, or a save cannot wait): it may stay short, so the
+        // bad mark goes on at once. The judge clears it only on a whole verdict; a census that differs keeps it and gets a full copy (SgUnsure)
+        // mutant: ["ceiling: no mark at the replay", "SgMarkBad(id, true);   // ceiling", ""]
+        // mutant: ["ceiling: a ready lot is marked", "if (st == CloudedCore.kEnsureReady) return;", ""]
+        // mutant: ["ceiling: the check is not flagged", "k.Unbound = Math.Max(1, ns);", ""]
+        // mutant: ["ceiling: a whole lot is marked", "if (SgReplayWhole(lot, k)) return;", ""]
+        // mutant: ["ceiling: count alone is whole", "&& st.Census == k.C;", ";"]
+        // mutant: ["ceiling: marks with the guard off", "if (sSgOff) return;   // ceiling off", ""]
+        // mutant: ["ceiling: a reset is swallowed at the replay", "catch (Sims3.SimIFace.ResetException) { throw; }   // ceiling replay", ""]
+        static void SgReplayUnbound(Lot lot, ulong id)
+        {
+            if (sSgOff) return;   // ceiling off
+            try
+            {
+                int i = CbIndex(id), ns;
+                if (i < 0) return;
+                int st = CbEnsureState(lot, id, out ns);
+                if (st == CloudedCore.kEnsureReady) return;
+                CbCheck k = sCbChecks[i];
+                if (SgReplayWhole(lot, k)) return;
+                k.Unbound = Math.Max(1, ns);
+                SgMarkBad(id, true);   // ceiling
+                string l = "save-guard: replay before ready lot=0x" + id.ToString("X16") + " unbound=" + ns + " steps=" + (sCbStep - k.Step) + " state=" + CloudedCore.EnsureName(st);
+                ShortcutLog(l); DiagLine(l);
+            }
+            catch (Sims3.SimIFace.ResetException) { throw; }   // ceiling replay
+            catch (Exception x) { ShortcutLog("save-guard: replay check lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
+        }
+
+        // only the mark this guard's ceiling case set, and only on a proof: an unproven or script-less lot keeps it
+        // An unproven one gets the unproven first load's copy instead: its entry may go at this save.
+        // mutant: ["ceiling: an unproven lot is cleared", "{ SgUnsure(e.Id); return; }", "{ }"]
+        // mutant: ["ceiling: an unproven lot gets no copy", "{ SgUnsure(e.Id); return; }", "return;"]
+        static void SgCeilingClear(SgEntry e)
+        {
+            if (e.K == null || e.K.Unbound == 0) return;
+            if (e.Unproven) { SgUnsure(e.Id); return; }
+            if (sSgNoScript.ContainsKey(e.Id)) return;
+            SgMarkBad(e.Id, false);
+        }
+
+        // judged while still not ready and found short, its scripts came after all: judged again, so the mark does not outlive the loss
+        // mutant: ["ceiling: a lot completed late stays short", "if (SgIsShort(e, null, 0)) return;", "return;"]
+        // mutant: ["ceiling: a short lot is cleared late", "if (SgIsShort(e, null, 0)) return;", ""]
+        // mutant: ["ceiling: a reset is swallowed late", "catch (Sims3.SimIFace.ResetException) { throw; }   // ceiling late", ""]
+        static void SgCeilingLate(ulong id)
+        {
+            int i = sSgShort.FindIndex(o => o.Id == id && o.K != null && o.K.Unbound > 0);
+            if (i < 0) return;
+            SgEntry e = sSgShort[i];
+            try { if (SgIsShort(e, null, 0)) return; }
+            catch (Sims3.SimIFace.ResetException) { throw; }   // ceiling late
+            catch (Exception x) { ShortcutLog("save-guard: late judge lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); return; }
+            if (e.Unproven) return;
+            sSgShort.RemoveAt(i); sSgAsked.Remove(id);
+            SgCeilingClear(e);
+        }
+
         static void SgHealthy(ulong id)
         {
             if (!sSgAsked.ContainsKey(id) || sSgShort.RemoveAll(e => e.Id == id) == 0) return;   // a loss nobody was asked about stays
@@ -1161,6 +1234,31 @@ namespace Ts3Fixes
             return bad || e.BesideLost.Count > 0;
         }
 
+        static CbLotState SgBornState(Lot lot, ulong id)
+        {
+            CbLotState st = CbStateMk(lot, id, null, null, CbCarryLedger(id));
+            CwtPassAdjust(id, st, true);
+            CbPageInTreeMerged(id, st);
+            CbLeftDuringWait(id, st);
+            return st;
+        }
+
+        // A lot judged by count that already has its count and classes at the replay is all in: what its start-ups add after this is not
+        // loss, so it gets no mark. Any doubt = not whole.
+        // shortcut: the layer's architecture twins are still on the lot here, so a lot with twins is marked as before
+        static bool SgReplayWhole(Lot lot, CbCheck k)
+        {
+            if ((k.Flags & CloudedCore.kFlagRefill) != 0 || k.Older || k.RowLost > 0 || k.RowExtra > 0) return false;
+            try
+            {
+                if (SgSource(k) != null) return false;   // judged by ids: extras never hold its mark
+                CbLotState st = SgBornState(lot, k.Id);
+                return st.Count + SgKeptPieces(k.Id) == k.N && st.Census == k.C;
+            }
+            catch (Sims3.SimIFace.ResetException) { throw; }
+            catch (Exception x) { ShortcutLog("save-guard: replay count lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); return false; }
+        }
+
         static bool SgPageShort(SgEntry e, CbLotState st, int paired)
         {
             if (e.K.RowLost > 0 && (e.K.RowLost = SgRowLost(e.Id)) > 0) { e.What = "saved-ids lost=" + e.K.RowLost + " source=" + e.K.N; return true; }   // the count below hides it behind an extra or uncounted object
@@ -1169,10 +1267,7 @@ namespace Ts3Fixes
             {   // shortcut: a count hides a loss behind an extra object (born rows; a deferred lot was asked by id above)
                 if (st == null)
                 {   // the same corrections as CbFinish, in its order; CbSettleKept is left out, it moves objects
-                    st = CbStateMk(LotManager.GetLot(e.Id), e.Id, null, null, CbCarryLedger(e.Id));
-                    CwtPassAdjust(e.Id, st, true);
-                    CbPageInTreeMerged(e.Id, st);
-                    CbLeftDuringWait(e.Id, st);
+                    st = SgBornState(LotManager.GetLot(e.Id), e.Id);
                 }
                 int n = st.Count;
                 n += Math.Max(0, SgKeptPieces(e.Id) - paired);
@@ -1259,7 +1354,7 @@ namespace Ts3Fixes
                 bool bad;
                 try { bad = SgIsShort(e, null, 0); }
                 catch (Exception x) { bad = true; e.What = "unreadable (" + x.GetType().Name + ")"; }
-                if (!bad) { sSgShort.RemoveAt(i); sSgAsked.Remove(e.Id); continue; }
+                if (!bad) { sSgShort.RemoveAt(i); sSgAsked.Remove(e.Id); SgCeilingClear(e); continue; }
                 bool hh = CarryExempt(LotManager.GetLot(e.Id));
                 int asked;
                 bool before = sSgAsked.TryGetValue(e.Id, out asked) && asked < sSgSave;

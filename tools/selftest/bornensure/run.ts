@@ -55,7 +55,11 @@ need(born.split('sCbEnsureBase.Clear();').length === 3, 'both world resets clear
 need(/List<ulong> nativeOnly = RcNativeOnly\(id, vector\);\s+int rcEnsure = CbEnsureCount\(nativeOnly\);/.test(src('CloudedRecloud.cs')) && /sl\.FxSlots = fxSlots;[^\n]*(?:\s+(?:try \{ sSgDue|catch \(Exception x\) \{ sSgDue)[^\n]*)*\s+CbEnsureStore\(id, rcEnsure\);\s+string dropFail = null;/.test(src('CloudedRecloud.cs')), 'the re-cloud keeps its page-out count, before the drop');
 need(born.includes('sCbMarkGate[lot.LotId] = st.Gate;') && src('CloudedHouseboats.cs').includes('sCbMarkGate[id] = r.St.Gate;') && born.includes('sCbMarkGate.Clear();'), 'the marks keep the gate\'s count in the session too');
 // rc1219 C2: the check holds an unbound lot before its replay (in the check loop), and the late judge runs from CbEnsureLate
-need(/if \(lot != null && !k\.Replayed && CloudedCore\.CheckHoldUnbound\(k\.Replayed, k\.Passes, CbEnsureState\(lot, k\.Id, out ens\)\)\) continue;/.test(born), 'the check loop holds an unbound lot before the replay');
+need(/int age = CbHoldAge\(k\), st = CbEnsureState\(lot, k\.Id, out ens\);\s+k\.LastBound = [^\n]*\s+if \(CloudedCore\.CheckHoldUnbound\(k\.Replayed, age, st, age < CloudedCore\.kCheckMaxPasses \? CloudedCore\.kCheckMaxPasses : CbHoldCeiling\(lot\)\)\) continue;/.test(born), 'the check loop holds an unbound lot before its replay');
+need(/int CbHoldAge\(CbCheck k\) \{ return CloudedSlicedCore\.HoldAge\(k\.Passes, sCbStep - k\.Step, k\.PreStart \|\| RcIsOut\(k\.Id\)\); \}/.test(born), 'the hold age counts steps');
+need(/SgReplayUnbound\(lot, id\);[^\n]*\s+CbHoldEnd\(lot, id\);/.test(born), 'every replay ends the hold with its line');
+need(/if \(k\.Id != id \|\| k\.HoldLogged\) continue;\s+k\.HoldLogged = true;/.test(born) && born.split('"clouded: hold end lot=0x"').length === 2, 'the hold-end line prints once a lot');
+need(/if \(k\.Passes > CloudedCore\.kCheckMaxPasses\) k\.Passes = CloudedCore\.kCheckMaxPasses;/.test(born), 'a longer hold leaves the waits after the replay');
 need(/CloudedCore\.JudgeDue\(ready, now, \+\+jk\.LateLooks\)\) \{ sCbJudgeLate\.Remove\(id\); CbJudgeLateRun\(jk, lot\); \}/.test(born), 'CbEnsureLate judges a deferred lot when due');
 need(/CloudedCore\.JudgeDue\(lot == null \|\| !sCbEnsureHeld\.ContainsKey\(id\), sSaveBarrier, 0\)\)\s+\{\s+sCbJudgeLate\[id\] = k;/.test(born), 'CbFinish defers the judge of a held lot');
 need(born.split('sCbEnsureList.Clear();').length === 3, 'both world resets clear the stored counts');

@@ -125,7 +125,7 @@ namespace Ts3Fixes
         static bool Complete, On, Throws, StationNull; static int PageInAfter, Count; static bool ResetPage, ResetLast;
 
         // ---- stubs ----
-        class CbCheck { public int Rc, RowLost, RowExtra; public ulong Id; public long N; public uint C, Flags; public string Why = "test"; public bool Defer, Older; }
+        class CbCheck { public int Rc, RowLost, RowExtra; public ulong Id; public long N; public uint C, Flags; public string Why = "test"; public bool Defer, Older; public int Unbound; public long Step; }
         static Dictionary<ulong, long> sCbBackoff = new Dictionary<ulong, long>();
         static bool CbBackedOff(ulong id) { long t; return sCbBackoff.TryGetValue(id, out t) && CbNowUs() < t; }
         static Dictionary<ulong, string> sRcDropEnd = new Dictionary<ulong, string>();
@@ -153,6 +153,60 @@ namespace Ts3Fixes
         static List<string> Diag = new List<string>();
         static uint Classes = 1;   // census of the lot now, K() has 1
         static void DiagLine(string l) { Diag.Add(l); }
+        static int Ens, EnsNs; static long sCbStep;   // the lot's ensure state at a replay
+        static bool EnsReset; static int CbEnsureState(Lot lot, ulong id, out int ns) { if (EnsReset) throw new Sims3.SimIFace.ResetException(); ns = EnsNs; return Ens; }
+        // a check whose replay ran at the ceiling (60 steps) with two objects still without scripts
+        static CbCheck Ceil(ulong id, long n) { CbCheck c = K(id, n); Rows.Add(id); sCbChecks.Add(c); Ens = CloudedCore.kEnsureUnbound; EnsNs = 2; sCbStep = 60; Count = (int)n - 1; SgReplayUnbound(null, id); return c; }
+        static void Ceilings(List<string> src)
+        {
+            List<string> shorter = Ls(L(1, "A"), L(2, "B"));
+            int copyWas = CloudedIc.CopyNow; string nameWas = sSgName;
+            Reset(); CloudedIc.Marks.Clear(); CbCheck c = Ceil(10, 3);
+            Ok(c.Unbound == 2 && string.Join(",", CloudedIc.Marks.ToArray()) == "+10" && Logged("replay before ready lot=0x000000000000000A unbound=2 steps=60"), "ceiling: marked and logged at the replay");
+            Live = shorter; SgJudge(c, src, null, 0); SgCeilingLate(10);
+            Ok(sSgShort.Count == 1 && !CloudedIc.Marks.Contains("-10"), "ceiling: stays short, stays marked");
+            Live = src; SgCeilingLate(10);
+            Ok(sSgShort.Count == 0 && CloudedIc.Marks.Contains("-10"), "ceiling: complete later, the mark goes");
+            Reset(); CloudedIc.Marks.Clear(); c = Ceil(10, 3); Live = shorter; SgJudge(c, src, null, 0); sCbChecks.Clear(); Live = src;
+            Ok(!SgRefuse(false, "save") && sSgShort.Count == 0 && CloudedIc.Marks.Contains("-10"), "ceiling: whole at the save, the mark goes");
+            Reset(); CloudedIc.Marks.Clear(); Rows.Add(10); sCbChecks.Add(K(10, 3)); Ens = CloudedCore.kEnsureReady; SgReplayUnbound(null, 10);
+            Ok(sCbChecks[0].Unbound == 0 && CloudedIc.Marks.Count == 0, "ceiling: a ready lot is not marked");
+            Ens = CloudedCore.kEnsurePending; EnsNs = 0; SgReplayUnbound(null, 10);
+            Ok(sCbChecks[0].Unbound == 1 && CloudedIc.Marks.Contains("+10"), "ceiling: start-ups still queued count too");
+            // one lost plus one extra: the count is right, the census is not. Trip and failed copy: still marked, copied first
+            Reset(); SgShortReset(); CloudedIc.Marks.Clear(); c = Ceil(10, 3); Count = 3; Classes = 2; SgJudge(c, null, null, 0); sCbChecks.Clear();
+            Ok(sSgUnsure.Count == 1 && !CloudedIc.Marks.Contains("-10"), "ceiling: lost plus extra stays marked");
+            sSgName = "town"; CloudedIc.Copies = 0; CloudedIc.CopyNow = 1;
+            Ok(SgKeepWrite(true, "travel save", W0) == 0 && CloudedIc.Copies == 1, "ceiling: a trip copies first");
+            Reset(); SgShortReset(); c = Ceil(10, 3); Count = 3; Classes = 2; SgJudge(c, null, null, 0); sCbChecks.Clear(); sSgName = "town"; CloudedIc.Copies = 0; CloudedIc.CopyNow = -1; CloudedIc.Marks.Clear(); Order.Clear();
+            Ok(SgKeepWrite(false, "save", W0) == 0 && Written() && SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 1 && !CloudedIc.Marks.Contains("-10"), "ceiling: a failed copy never refuses, is not taken again from the written file, the mark stays");
+            Reset(); SgShortReset(); c = Ceil(10, 3); Count = 3; Classes = 2; SgJudge(c, null, null, 0); sCbChecks.Clear(); sSgName = "town"; CloudedIc.Copies = 0;
+            Ok(SgKeepWrite(true, "travel save", W0) == 0 && SgKeepWrite(true, "travel save", W0) == 0 && CloudedIc.Copies == 2, "ceiling: a trip tries its failed copy again");
+            Reset(); SgShortReset(); CloudedIc.Marks.Clear(); c = Ceil(10, 3); Count = 3; SgNoScript(10, "t"); SgJudge(c, null, null, 0); SgCeilingClear(new SgEntry { K = c, Id = 10 });
+            Ok(!CloudedIc.Marks.Contains("-10"), "ceiling: a script-less lot keeps the mark");
+            Reset(); SgShortReset(); CloudedIc.Marks.Clear(); c = Ceil(10, 3); Count = 3; Classes = 2;
+            SgCeilingClear(new SgEntry { K = c, Id = 10, Unproven = true }); Ok(!CloudedIc.Marks.Contains("-10") && sSgUnsure.ContainsKey(10), "ceiling: an unproven entry is not cleared, it gets a copy");
+            // short at the judge, right count and other classes at the save: the entry goes, the copy comes first
+            Reset(); SgShortReset(); CloudedIc.Marks.Clear(); c = Ceil(10, 3); Count = 2; SgJudge(c, null, null, 0); sCbChecks.Clear(); Count = 3; Classes = 2; sSgName = "town"; CloudedIc.Copies = 0; CloudedIc.CopyNow = 1;
+            Ok(!SgRefuse(false, "save") && sSgShort.Count == 0 && SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 1 && !CloudedIc.Marks.Contains("-10"), "ceiling: short then other census is copied before the write");
+            // whole at the replay: no mark, whatever the start-ups add later; count alone is not whole
+            Reset(); SgShortReset(); CloudedIc.Marks.Clear(); Rows.Add(10); sCbChecks.Add(c = K(10, 3)); Ens = CloudedCore.kEnsureUnbound; EnsNs = 2; Count = 3; Classes = 1; SgReplayUnbound(null, 10); Count = 5; Classes = 2; SgJudge(c, null, null, 0);
+            Ok(c.Unbound == 0 && !CloudedIc.Marks.Contains("+10") && sSgUnsure.Count == 0, "ceiling: whole at the replay is never marked");
+            CloudedIc.Marks.Clear(); c.Unbound = 0; Count = 3; SgReplayUnbound(null, 10);
+            Ok(c.Unbound == 2 && CloudedIc.Marks.Contains("+10"), "ceiling: right count, other classes is marked");
+            CloudedIc.Marks.Clear(); sSgOff = true; SgReplayUnbound(null, 10); sSgOff = false;
+            Ok(CloudedIc.Marks.Count == 0, "ceiling: guard off marks nothing");
+            bool reset = false; EnsReset = true; try { SgReplayUnbound(null, 10); } catch (Sims3.SimIFace.ResetException) { reset = true; } EnsReset = false;
+            Ok(reset, "ceiling: a reset passes the replay check");
+            Reset(); SgShortReset(); c = Ceil(10, 3); Live = shorter; SgJudge(c, src, null, 0); reset = false; ResetLive = true; try { SgCeilingLate(10); } catch (Sims3.SimIFace.ResetException) { reset = true; } ResetLive = false;
+            Ok(reset, "ceiling: a reset passes the late judge");
+            // twenty lots back together, all replayed at the ceiling, one of them short: only that one stays marked
+            Reset(); SgShortReset(); CloudedIc.Marks.Clear(); List<CbCheck> all = new List<CbCheck>();
+            for (ulong i = 100; i < 120; i++) all.Add(Ceil(i, 3));
+            foreach (CbCheck a in all) { Count = a.Id == 107 ? 2 : 3; SgJudge(a, null, null, 0); }
+            Ok(CloudedIc.Marks.FindAll(m => m[0] == '-').Count == 19 && !CloudedIc.Marks.Contains("-107") && sSgShort.Count == 1 && sSgUnsure.Count == 0, "ceiling: 20 lots, 19 false marks clear by themselves");
+            CloudedIc.CopyNow = copyWas; sSgName = nameWas; Reset(); SgShortReset();
+        }
         static string Unjudged() { List<string> r = Diag.FindAll(l => l.StartsWith("save-guard: not judged by id ")); Diag.Clear(); return string.Join("|", r.ToArray()); }
         static bool ShortcutOn(string s) { return On; }
         static bool Release;   // the real gate under release settings (ReleaseSettings)
@@ -178,8 +232,8 @@ namespace Ts3Fixes
         static bool WaitOnly, Homes, SimPending; // Homes: the lots out are NPC homes and no household is active (CbClearEnsure's rule)
         static bool HomeLoads() { return CloudedCore.BornHouseholdPageIn(true, CloudedCore.PageInScopeKnown(false, false, true, false, SimPending), false, false); }
         static bool CbPageIn(ulong id, string why) { if (sSgLastTry != 0 ? ResetLast : ResetPage) throw new Sims3.SimIFace.ResetException(); if (Homes && !HomeLoads()) { How.Add("wait"); if (!WaitOnly) { int f; sCbFails.TryGetValue(id, out f); sCbFails[id] = f + 1; } return false; } /* WaitOnly: deferred; else the settle wait ran out, a counted failure */ if (sSgLastTry != 0) { How.Add("last" + (sSgLastTry == id ? id : 0)); Rows.Remove(id); return true; } In("cb", id); return true; }
-        static List<string> RcCensus(ulong id, List<ulong> ids)
-        {
+        static bool ResetLive; static List<string> RcCensus(ulong id, List<ulong> ids)
+        { if (ResetLive) throw new Sims3.SimIFace.ResetException();
             if (Throws) throw new InvalidOperationException();
             ulong v;
             if (ids != null) foreach (string s in Live) if (CloudedSaveGuardCore.Id(s, out v)) ids.Add(v);
@@ -290,6 +344,7 @@ namespace Ts3Fixes
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         static string SaveWhenModalExits() { string k = SgSaveKind(); return k + ""; }
 
+        static bool Written() { SgUnsureWritten(); return true; }
         static void Unsure(ulong id) { Reset(); SgShortReset(); SgUnsure(id); sSgName = "town"; CloudedIc.Copies = 0; CloudedIc.CopyNow = 1; CloudedIc.From = null; Notices.Clear(); Order.Clear(); }
         static CbCheck K(ulong id, long n) { return new CbCheck { Id = id, N = n, C = 1 }; }
 
@@ -615,8 +670,8 @@ namespace Ts3Fixes
             int copyWas = CloudedIc.CopyNow; string nameWas = sSgName; Reset(); SgShortReset(); CbCheck un = K(10, 3); Count = 4; SgJudge(un, null, null, 0); Ok(sSgUnsure.Count == 0, "unsure: a native count that is in asks nothing");
             un.Rc = -21; CloudedIc.Marks.Clear(); SgJudge(un, null, null, 0); Ok(CloudedIc.Marks.Contains("+10") && sSgShort.Count == 0 && !SgRefuse(false, "save"), "unsure: marked bad, not short, not refused");
             sSgName = "town"; CloudedIc.Copies = 0; CloudedIc.CopyNow = -1; Notices.Clear(); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "notice,write" && Notices[0].Contains("No copy"), "unsure: a failed copy still writes and warns");
-            Notices.Clear(); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "write" && CloudedIc.Copies == 2, "unsure: tried again, told once");
-            CloudedIc.CopyNow = 1; Notices.Clear(); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "notice,write" && Notices[0].Contains("full copy"), "unsure: copy before the write");
+            SgUnsureWritten(); Notices.Clear(); Order.Clear(); CloudedIc.CopyNow = 1; Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "write" && CloudedIc.Copies == 1, "unsure: not taken again from the written file, told once");
+            SgShortReset(); un = K(10, 3); un.Rc = -21; Count = 4; SgJudge(un, null, null, 0); CloudedIc.Copies = 2; Notices.Clear(); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "notice,write" && Notices[0].Contains("full copy"), "unsure: copy before the write");
             SgJudge(un, null, null, 0); Notices.Clear(); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "write" && CloudedIc.Copies == 3, "unsure: one copy a save name");
             sSgName = "other"; Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 4 && CloudedIc.From == "other.sims3", "unsure: Save As over another file copies it too"); sSgName = "town";
             Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 4, "unsure: a copied name is kept");
@@ -634,9 +689,15 @@ namespace Ts3Fixes
             Unsure(10); sSgName = ""; Sims3.Gameplay.GameStates.LoadFileName = ""; Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 0, "unsure: no name known, the native is not asked"); Sims3.Gameplay.GameStates.LoadFileName = "Loaded.sims3";
             Unsure(10); SgUnsure(11); Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 1 && SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 1, "unsure: one copy serves every lot of it");
             Unsure(10); CloudedIc.CopyNow = -1; SgKeepWrite(false, "save", W0); SgUnsure(11); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "notice,write", "unsure: a lot that came after a told failure is told");
+            // disk full: copy and EA's write both fail, so the next save copies again; after a write that worked, never again
+            Unsure(10); CloudedIc.CopyNow = -1; SgKeepWrite(false, "save", W0); CloudedIc.CopyNow = 1; Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 2, "unsure: a failed copy with no write is taken at the next save");
+            Unsure(10); CloudedIc.CopyNow = -1; SgKeepWrite(false, "save", W0); SgUnsureWritten(); CloudedIc.CopyNow = 1; Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 1, "unsure: a written file is not copied over the good copy");
+            // that failed name is no copy: Save As still asks for the loaded save, and fails as loudly
+            Order.Clear(); sSgName = "other"; CloudedIc.CopyNow = 2; Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 3 && CloudedIc.CopiedFrom == "Loaded.sims3", "unsure: a failed copy does not stand in for the loaded save");
             Unsure(10); sSgUnsure.Clear(); SgNoScript(10, "t"); Live = src; CbCheck pr = K(10, 3); pr.Rc = -21; SgJudge(pr, src, null, 0); Ok(sSgUnsure.Count == 0 && sSgShort.Count == 0, "unsure: a load proven whole by id is not unsure");
             Reset(); Sims3.Gameplay.GameStates.LoadFileName = fileWas;
             SgShortReset(); Ok(sSgUnsure.Count == 0, "unsure: forgotten at world quit"); CloudedIc.CopyNow = copyWas; sSgName = nameWas;
+            Ceilings(src);
             Reset(); SgJudge(K(10, 3), src, null, 0); sSgOff = true; Ok(!SgRefuse(false, "save"), "guard off");
             // a check still waiting at the write is judged there, once
             Reset(); sRcLots[10] = new RcLot { Census = src }; sCbChecks.Add(K(10, 3));

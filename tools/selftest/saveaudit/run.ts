@@ -201,7 +201,7 @@ behaviour('g1-list', (body) => g1stubs(body, g1main), flush, [
   ['live-list', swap(flush, 'leaves the one in replay\n                    foreach (CbCheck k in new List<CbCheck>(sCbChecks))', 'leaves the one in replay\n                    foreach (CbCheck k in sCbChecks)')],
   ['not-marked', swap(flush, 'k.Replayed = k.Replaying = true;', 'k.Replayed = true;')],
 ]);
-wiring('g1-run', (s: string) => method(s, 'static void CbRunChecks()').includes('if (k.Parked || k.Replaying) continue;') ? [] : ['CbRunChecks must skip a check in replay'], fix('CloudedBorn.cs'),
+wiring('g1-run', (s: string) => method(s, 'static void CbRunChecks()').includes('k.Parked || k.Replaying) continue;') ? [] : ['CbRunChecks must skip a check in replay'], fix('CloudedBorn.cs'),
   [['no-skip', swap(fix('CloudedBorn.cs'), 'k.Parked || k.Replaying', 'k.Parked')]]);
 
 // ---- a lot paged in for a save gets its world-start replay once, before the check (refs-lost UberBoxPedestal.mViewIop) ----
