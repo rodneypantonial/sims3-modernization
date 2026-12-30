@@ -14,7 +14,7 @@
  "jobs": [
   {
    "id": "release-matrix-bp-smoke-ea",
-   "note": "[est 10 min] case reload only: save off and on, load each, compare the clouded lot. Shipped CarrySaveArmed=0: no lot stays out during a save, so this proves the page-in path (carried=0, page-in proof per save (save-matrix.ts lots-in-at-save), recloud in census=equal).",
+   "note": "[est 25 min] case reload only: save off and on, load each, compare the clouded lot. Shipped CarrySaveArmed=0: no lot stays out during a save, so this proves the page-in path (carried=0, page-in proof per save (save-matrix.ts lots-in-at-save), recloud in census=equal).",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
@@ -58,15 +58,16 @@
     "matrix": [
      "--recloud-first",
      "--cases",
-     "reload"
+     "reload",
+     "--save-held"
     ]
    },
-   "timeoutMin": 40,
+   "timeoutMin": 70,
    "agentArm": "sim_gone_load"
   },
   {
    "id": "release-matrix-bp-trip-ea",
-   "note": "[est 40 min] control and identical, then the full trip: travel save, save away, travel home, save at home. Shipped CarrySaveArmed=0: no lot stays out during a save, so this proves the page-in path (carried=0, page-in proof per save (save-matrix.ts lots-in-at-save), recloud in census=equal). A lot is re-clouded before the first, identical on, travel-start, away and home saves (5 saves); each must log its own save page-in. --trip-reload: then loads travel-home and travel-away again, each against its own snapshot. timeoutMin 160 = worst case in minutes: first load 12 (cycle.ts waits 600 s + 120 s), first recloud-first 10 (600 s), control and identical cases 15 + 15 (900 s each), travel case cap 60 (timeoutS 3600), two reload loads x (restart 5, estimated + load 12 + check 3) = 40; sum 152.",
+   "note": "[est 50 min] control and identical, then the full trip: travel save, save away, travel home, save at home. Shipped CarrySaveArmed=0: no lot stays out during a save, so this proves the page-in path (carried=0, page-in proof per save (save-matrix.ts lots-in-at-save), recloud in census=equal). A lot is re-clouded before the first, identical on, travel-start, away and home saves (5 saves); each must log its own save page-in. --trip-reload: then loads travel-home and travel-away again, each against its own snapshot. timeoutMin 160 = worst case in minutes: first load 12 (cycle.ts waits 600 s + 120 s), first recloud-first 10 (600 s), control and identical cases 15 + 15 (900 s each), travel case cap 60 (timeoutS 3600), two reload loads x (restart 5, estimated + load 12 + check 3) = 40; sum 152.",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
@@ -112,10 +113,11 @@
      "--travel",
      "--trip-reload",
      "--cases",
-     "control,identical,travel"
+     "control,identical,travel",
+     "--save-held"
     ]
    },
-   "timeoutMin": 160,
+   "timeoutMin": 190,
    "agentArm": "sim_gone_load"
   }
  ],

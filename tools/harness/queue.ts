@@ -1896,6 +1896,19 @@ export function reloadFinal(first: string[], firstCode: number | null, reloads: 
   if (!bad) for (let i = verdict.length - 1; i >= 0; i--) if (/^reload (?!off)\w+: (reload: PENDING|summary: .*pending: (reload|travel)\b)/.test(verdict[i])) verdict.splice(i, 1);
   return { verdict, exitCode: bad || verdict.some(isFail) ? (firstCode || 1) : 0 };
 }
+// each load after the first rewrites ts3native.log: keep the load before's lines for the log rules (the last load's stay in the final copy)
+export function keepLoadLog(log: string, prefix: string, before: string | undefined): string | undefined {
+  if (!before || !existsSync(log)) return undefined;
+  const f = `${prefix}-reload-${before}-ts3native.log`;
+  copyFileSync(log, f);
+  return f;
+}
+export function reloadLoad(pend: any, side: string): { name: string } | { hollow: string } {
+  const name = String(pend[side]?.load ?? pend[side]?.save ?? '');
+  if (name) return { name };
+  if (side === 'on' || side === 'off') throw new Error(`reload: no ${side} save in reload-pending.json`);
+  return { hollow: `FAIL: hollow repro: reload ${side}: no save to load (the load before made none)` };
+}
 // a child that failed with no verdict line gets one naming that (2026-10-16 bp-travel-future: stopped from outside, the md said "-")
 export function silentFail(code: number | null, out: string, timedOut: boolean): string[] {
   const v = verdicts(out);
@@ -3007,6 +3020,16 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     assert.equal(onPend.exitCode, 0); assert.deepEqual(onPend.verdict, ['reload off: reload: PASS']);
     assert.equal(still.exitCode, 1); assert.ok(still.verdict.some(l => /^FAIL: reload off: no "reload: PASS" line, still PENDING/.test(l)));
     assert.equal(reloadFinal(first, 1, [ok('on')]).exitCode, 1);
+    assert.deepEqual(reloadLoad({ held: { load: 'a' } }, 'held'), { name: 'a' });
+    assert.match((reloadLoad({}, 'held-check') as { hollow: string }).hollow, /^FAIL: hollow repro: reload held-check: /);
+    assert.throws(() => reloadLoad({}, 'off'), /no off save/);
+    { const d = mkdtempSync(join(tmpdir(), 'test-release-matrix-1231-')), src = join(d, 'ts3native.log');
+      writeFileSync(src, 'ON load');
+      assert.equal(keepLoadLog(src, join(d, 'job'), undefined), undefined, 'the first load has none before it');
+      const kept = keepLoadLog(src, join(d, 'job'), 'on')!;
+      writeFileSync(src, 'OFF load'); // the restart
+      assert.ok(kept.endsWith('job-reload-on-ts3native.log'));
+      assert.equal(readFileSync(kept, 'utf8'), 'ON load'); }
     assert.equal(reloadFinal(first, 1, [ok('on'), { side: 'off', code: 1, timedOut: false, out: '04:30:00 reload: FAIL' }]).exitCode, 1);
     assert.equal(reloadFinal([...first, 'identical: FAIL'], 1, [ok('on'), ok('off')]).exitCode, 1);
     // save-matrix.ts caseLines of a pending row with a failed check (exit 1): the later PASS does not hide it
@@ -5293,13 +5316,16 @@ for (const [n, j] of jobs.entries()) {
         if (existsSync(LOG)) { const f = join(OUT, `${queueName}-${date}-${j.id}-${t0.slice(11, 16).replace(':', '')}-matrix-ts3native.log`); copyFileSync(LOG, f); row.phaseLogs = [...(row.phaseLogs ?? []), f]; }
         const pend = JSON.parse(readFileSync(join(ROOT, 'probe-out', 'save-matrix', 'reload-pending.json'), 'utf8'));
         const rcs: { side: string; code: number | null; timedOut: boolean; out: string }[] = [];
-        for (const side of ['on', 'off'] as const) {
-          const name = String(pend[side]?.save ?? '');
-          if (!name) throw new Error(`reload: no ${side} save in reload-pending.json`);
+        const sides: string[] = ['on', 'off', ...(pend.extra ?? [])], missing: string[] = [];
+        for (const side of sides) {
+          // an extra load's save is made by an earlier load: read the file again
+          const next = reloadLoad(JSON.parse(readFileSync(join(ROOT, 'probe-out', 'save-matrix', 'reload-pending.json'), 'utf8')), side);
+          if ('hollow' in next) { missing.push(next.hollow); continue; }
+          const name = next.name;
           log(`${j.id}: reload ${side.toUpperCase()}: restart, load ${name}, save-matrix.ts --reload-check`);
           await closeGame(probe?.pid);
-          // the OFF start rewrites ts3native.log: keep the ON load's lines for the log rules (the last load's stay in the final copy)
-          if (side === 'off' && existsSync(LOG)) { const f = join(OUT, `${queueName}-${date}-${j.id}-${t0.slice(11, 16).replace(':', '')}-reload-on-ts3native.log`); copyFileSync(LOG, f); row.phaseLogs = [...(row.phaseLogs ?? []), f]; }
+          const kept = keepLoadLog(LOG, join(OUT, `${queueName}-${date}-${j.id}-${t0.slice(11, 16).replace(':', '')}`), rcs.at(-1)?.side);
+          if (kept) row.phaseLogs = [...(row.phaseLogs ?? []), kept];
           const rr = await restartCycle(j, logFile, deadline);
           if (rr.code !== 0) throw new Error(`reload ${side}: cycle.ts --restart exit ${rr.code}${pinWhy(rr.out)}`);
           installFixesPackage(j); // --restart installs build/ts3fixes.package; a pinned job's package again
@@ -5309,13 +5335,13 @@ for (const [n, j] of jobs.entries()) {
           const ls = await node([H('cycle.ts'), '--save', saveFile(name), ...strictArgs(j.run.matrix)], logFile, deadline);
           if (ls.code !== 0) throw new Error(`reload ${side}: cycle.ts --save exit ${ls.code}${ls.timedOut ? ' (timeout)' : ''}${/unknown dialog ".*/.exec(ls.out)?.[0].replace(/^/, ': ') ?? ''}`);
           logVersionGate();
-          const rc = await node([H('save-matrix.ts'), '--reload-check', ...(side === 'off' ? ['--off'] : []), ...strictArgs(j.run.matrix)], logFile, deadline);
+          const rc = await node([H('save-matrix.ts'), '--reload-check', ...(side === 'off' ? ['--off'] : side === 'on' ? [] : ['--extra', side]), ...strictArgs(j.run.matrix)], logFile, deadline);
           rcs.push({ side, code: rc.code, timedOut: rc.timedOut, out: rc.out });
           // a failed ON load still gets its OFF load (evidence; reloadFinal keeps the FAIL)
           if (rc.code !== 0 || rc.timedOut) { row.timedOut ||= rc.timedOut; if (rc.timedOut || !/\breload: PENDING/.test(rc.out)) break; }
         }
         const fin = reloadFinal(row.verdict, row.exitCode, rcs); // the final reload result decides, not the first run's PENDING
-        row.verdict = fin.verdict; row.exitCode = fin.exitCode;
+        row.verdict = [...fin.verdict, ...missing]; row.exitCode = fin.exitCode || (missing.length ? 1 : 0);
       }
       if (j.run.profile) row.stop = STOP_LINE.exec(r.out)?.[1] ?? null; // loop repro: 'stopped at N events after M min (...)' or the cap line
       // a loop that met its stop rule is not a failure of its own: when the child named a FAIL (e.g. fixes counters), the profile
