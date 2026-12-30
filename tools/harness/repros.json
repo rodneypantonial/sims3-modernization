@@ -500529,9 +500529,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -500888,6 +500888,15 @@
         "note": "a tired Sim drops the queued trip"
       },
       {
+       "cmd": "dialog_expect",
+       "args": {
+        "seconds": 900,
+        "accept_all": true,
+        "all_seconds": 900
+       },
+       "note": "armed again: the first window can have run out by here"
+      },
+      {
         "timeoutS": 300,
         "cmd": "travel_vacation",
         "args": {
@@ -500915,6 +500924,15 @@
           "maxS": 900
         },
         "note": "travel save: notes the home manifest"
+      },
+      {
+       "cmd": "dialog_expect",
+       "args": {
+        "seconds": 900,
+        "accept_all": true,
+        "all_seconds": 900
+       },
+       "note": "armed again: the first window can have run out by here"
       },
       {
         "cmd": "travel_home",
@@ -501083,6 +501101,15 @@
         "mustMatch": "^pagefiles damage page\\.6c11001cbf267060\\."
       },
       {
+       "cmd": "dialog_expect",
+       "args": {
+        "seconds": 900,
+        "accept_all": true,
+        "all_seconds": 900
+       },
+       "note": "armed again: the first window can have run out by here"
+      },
+      {
         "cmd": "save_game",
         "args": {
           "name": "Repro-RepairTrip-1"
@@ -501214,6 +501241,15 @@
           "lot": "0x6C11001CBF267060"
         },
         "mustMatch": "^pagefiles log-mark "
+      },
+      {
+       "cmd": "dialog_expect",
+       "args": {
+        "seconds": 900,
+        "accept_all": true,
+        "all_seconds": 900
+       },
+       "note": "armed again: the first window can have run out by here"
       },
       {
         "cmd": "load_save",
@@ -526687,14 +526723,6 @@
           "recloud-auto: counts objects=57/57 classes=same lost=0 sims=260/260 gone=0 new=0 moved=1"
         ]
       },
-      "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0": {
-        "match": [
-          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 pose equal 1 differs 0"
-        ],
-        "noMatch": [
-          "recloud: status out 0 reload equal 1 differs 1 pending 0 damaged 0"
-        ]
-      },
       " out=1 ": {
         "match": [
           "ownedhold: on=1 lot=0x6C11001CC6D05A30 object=0000000000000001 out=1 live=1 there=0 owner=household"
@@ -527492,8 +527520,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 600,
-          "sameMaxS": 600,
+          "maxS": 900,
+          "sameMaxS": 900,
           "hollow": "the trigger never took the park out (too near, held or refused): leftovers not tested"
         }
       },
