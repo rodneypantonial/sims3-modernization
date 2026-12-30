@@ -33,18 +33,21 @@ Handoff with the full agent history: `docs/handoff/clouded-rabbithole-1211.md`.
 - A kept jig that dies while the lot is out: ClKeptOn counts live ids only; the page-in runs, EA's tail destroys the dead jig's record; census says `differs` (expected, [kRcInDiffer]).
 - Jigs are remade with new ids at world load (hbdock lane owns CbKeptNote); a partial row never outlives a load, so id-based arming is not affected.
 - OFF = byte-identical to before: `Decide` returns the old refusal when the switch is 0.
+- 2026-12-31: the City Hall ceremony guard (sec. 14) refuses for every Sim and changes no save data. `counts-diff` (a test read) now reports lost door jigs as `jigs=K`, apart from `lost=N`: EA remakes them with new ids at each load (docs/370 sec. 56.6). Any other lost object still counts in `lost`, and `objects=N/N classes=same` still has to hold.
 
 ## 4. Pre-mortem [inferred]
 - Sims inside may sit in the native lot vector: RcObjectsRefusal "a Sim" then refuses (lot stays, safe).
 - FpoEnd (frozen page-out) compares census and dropped sets: kept objects may FAIL it (stepped mode only).
 - Churn: a worker's walk-out pages the lot in, so a lot may flap per shift: measure [9247] / [9236].
 - Merge: CloudedBorn.cs (CbScan wrap; hbdock owns CbKeptNote), `kCounterSlots` 10000 (same value as liveness-g), tools/registry.ts MAINT_FIXES comes with world-liveness-g.
+- Test (2026-12-31): a jig that is really lost, not remade, shows as `jigs=K` too; `objects=N/N` and `classes=same` then fail, unless another object of the same class appeared.
+- Test: a Sim on City Hall at 02:00 refuses the page-out with "a Sim" first; the on arm retries, the control goes HOLLOW.
+- Test: the counts snapshot is a static and must survive `load_world` in one process; if not, the compare answers `REFUSED counts, no snapshot` (FAIL, never a false pass).
 
 ## 5. Tests
 - `node tools/selftest/rhcloud/run.ts`: shape rows, rules, 11 mutants (CloudedRhCloudCore.cs) killed. `native-mutate.ts`: 11 native mutants of the keep arm killed. clouded-test.h asserts.
-- Queue `tools/harness/queues/clouded-rabbithole-1211.json` (SV, `sv-rh-on` / `sv-rh-off`, gateBranch set, NOT armed; hold file `probe-out/queue/backlog/34-rabbithole.sh.hold`).
-  ON arm sets `Clouded.KeepObjects=1` and `Clouded.RabbitHoleCloud=1`; read-back regexes for the born line (`KeepObjects=1 RabbitHoleCloud=1`) and for `kCloudedRecloud` and `kCloudedKeepObjects` (settings on), each with regexCases.
-- Repro `recloud-rabbithole-sv`; ops `recloud-rhsnap/rhdiff/rhwork/rhplayer/rhnpc/rhstay/rhstatus`.
+- Queue `tools/harness/queues/rabbithole-cloud-1231-ea.json` (EA, set `rabbithole-cloud-1231b-ea169`, NOT RUN): repros `rhcloud-cityhall-sv-1231` (`RabbitHoleCloud=1`) and `-off` (control, 0). City Hall, Sunset Valley: count snapshot, page-out, `rh-keep` and `recloud out` on that lot id, page-in, compare, save, reload, compare. Read-backs: the born line with `KeepObjects=1 RabbitHoleCloud=1`, `kCloudedRecloud`, `kCloudedKeepObjects`. Not covered: a resort, a forced -7 save, a Sim inside the rabbit hole.
+- The 12-11 queue `clouded-rabbithole-1211` and its reruns are archived (`tools/harness/queues/archive/`, old pins); repro `recloud-rabbithole-sv` and the `recloud-rh*` ops stay.
 
 ## 6. First game run 2026-12-13: workers inside refused their own lot
 - Job `sv-rh-on` of `clouded-rabbithole-1211-rerun1-1212` (0.36.348-int1212c): in 900 s `recloud-rhnpc` answered 60 times: 56 refused, 4 "none inside". The last refused lot was rule 8 (a Sim is on the lot) 53 times and rule 9 (near a household Sim) 3 times, over 5 lots. Workers were there: the sampling counted 24 inside on Tuesday 10:00.
