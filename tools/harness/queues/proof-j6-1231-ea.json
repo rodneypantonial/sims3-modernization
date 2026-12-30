@@ -204,7 +204,7 @@
    "run": {
     "repro": "cloud-j6b-ce-ol"
    },
-   "timeoutMin": 60,
+   "timeoutMin": 90,
    "pinReason": "J6 proves the shipped clfinal1231d-ea169 build"
   }
  ]

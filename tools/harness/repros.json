@@ -522453,7 +522453,8 @@
      },
      "mustMatch": "^recloud: instate lot=0x[0-9A-F]{16} clouded=1 ",
      "hollow": "the venue lot came back before the page-in: no spawner catch-up to read from it",
-     "note": "the venue lot is still out after the clock jumps"
+     "note": "the venue lot is still out after the clock jumps",
+     "soft": true
     },
     {
      "cmd": "reflect_call",
@@ -522477,7 +522478,22 @@
      "args": {
       "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(?=\\S*Plant\\.EvaluatePlantGrowth:[1-9])(?=\\S*Fishing\\S*:[1-9])(?=\\S*ChickenCoopClassic\\S*:[1-9])"
      },
-     "mustMatch": "^log_match: (?!none$)"
+     "mustMatch": "^log_match: (?!none$)",
+     "until": {
+      "cmd": "log_match",
+      "args": {
+       "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(?=\\S*Plant\\.EvaluatePlantGrowth:[1-9])(?=\\S*Fishing\\S*:[1-9])(?=\\S*ChickenCoopClassic\\S*:[1-9])"
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "^log_match: (?!none$)"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     }
     },
     {
      "cmd": "log_match",
@@ -522620,9 +522636,8 @@
        "pagein-due"
       ]
      },
-     "mustMatch": "cloudedborn: spawner pagein-due ok lot=0x[0-9A-F]{16}",
+     "mustMatch": "cloudedborn: spawner pagein-due (ok lot=0x[0-9A-F]{16}|FAIL no lot)",
      "note": "page the lot in: the due flower is placed after the check",
-     "hollow": "no born lot with a due flower to page in",
      "waitS": 20
     },
     {
@@ -522630,7 +522645,22 @@
      "args": {
       "match": "cloudedborn: wildflower (placed|dropped) lot=0x[0-9A-F]{16}"
      },
-     "mustMatch": "^log_match: (?!none$)"
+     "mustMatch": "^log_match: (?!none$)",
+     "until": {
+      "cmd": "log_match",
+      "args": {
+       "match": "cloudedborn: wildflower (placed|dropped) lot=0x[0-9A-F]{16}"
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "^log_match: (?!none$)"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 180,
+      "sameMaxS": 180
+     }
     },
     {
      "cmd": "test_env",
@@ -522687,6 +522717,34 @@
       "maxS": 1200,
       "sameMaxS": 660
      }
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*slices=([2-9]|[1-9][0-9])( parked=[0-9]+)? cache="
+     },
+     "mustMatch": "^log_match: (?!none$)",
+     "hollow": "every catch-up run finished in one slice (fast run): slicing not exercised",
+     "soft": true
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "cloudedborn: wildflower placed lot=0x[0-9A-F]{16} ok=1"
+     },
+     "mustMatch": "^log_match: (?!none$)",
+     "hollow": "the due wildflower was dropped or found no valid spot (EA's spring / placement conditions)",
+     "soft": true
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*ObjectSpawner\\.TriggerSpawn:[1-9]"
+     },
+     "mustMatch": "^log_match: (?!none$)",
+     "hollow": "no catch-up line with ObjectSpawner.TriggerSpawn: no spawner was due on a paged-in lot",
+     "note": "kCloudedSpawnerCatchUp: EA spawner triggers ran at a page-in",
+     "soft": true
     },
     {
      "cmd": "reflect_call",
@@ -522810,6 +522868,29 @@
      "note": "page-in settles"
     },
     {
+     "cmd": "log_match",
+     "args": {
+      "match": "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: holidaylights in lot=\\1 engine="
+     },
+     "mustMatch": "^log_match: (?!none$)",
+     "note": "the page-in of the lit lot reached the holiday-lights step (any engine value)",
+     "until": {
+      "cmd": "log_match",
+      "args": {
+       "match": "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: holidaylights in lot=\\1 engine="
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "^log_match: (?!none$)"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 90,
+      "sameMaxS": 90
+     }
+    },
+    {
      "cmd": "reflect_call",
      "args": {
       "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
@@ -522842,31 +522923,6 @@
      "mustMatch": "^log_match: ts3fixes: cloudedborn: holidaylights in lot=0x[0-9A-F]{16} engine=0 recorded=1 reapplied=1",
      "note": "the holidaylights out (engine=1 recorded=1) and in lines are for the lit lot, in that order (the queue logRequire lines alone also match another lot)",
      "hollow": "engine keeps lights: the page-in found them still on, so the holiday-lights switch had nothing to reapply"
-    },
-    {
-     "cmd": "log_match",
-     "args": {
-      "match": "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*slices=([2-9]|[1-9][0-9])( parked=[0-9]+)? cache="
-     },
-     "mustMatch": "^log_match: (?!none$)",
-     "hollow": "every catch-up run finished in one slice (fast run): slicing not exercised"
-    },
-    {
-     "cmd": "log_match",
-     "args": {
-      "match": "cloudedborn: wildflower placed lot=0x[0-9A-F]{16} ok=1"
-     },
-     "mustMatch": "^log_match: (?!none$)",
-     "hollow": "the due wildflower was dropped or found no valid spot (EA's spring / placement conditions)"
-    },
-    {
-     "cmd": "log_match",
-     "args": {
-      "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*ObjectSpawner\\.TriggerSpawn:[1-9]"
-     },
-     "mustMatch": "^log_match: (?!none$)",
-     "hollow": "no catch-up line with ObjectSpawner.TriggerSpawn: no spawner was due on a paged-in lot",
-     "note": "kCloudedSpawnerCatchUp: EA spawner triggers ran at a page-in"
     }
    ],
    "regexCases": {
@@ -523199,6 +523255,24 @@
      ],
      "noMatch": [
       "log_match: none"
+     ]
+    },
+    "cloudedborn: spawner pagein-due (ok lot=0x[0-9A-F]{16}|FAIL no lot)": {
+     "match": [
+      "cloudedborn: spawner pagein-due ok lot=0x0123456789ABCDEF",
+      "cloudedborn: spawner pagein-due FAIL no lot"
+     ],
+     "noMatch": [
+      "cloudedborn: spawner pagein-due FAIL threw NullReferenceException: x"
+     ]
+    },
+    "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: holidaylights in lot=\\1 engine=": {
+     "match": [
+      "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0123456789ABCDEF recorded=1\nts3fixes: cloudedborn: holidaylights in lot=0x0123456789ABCDEF engine=1 recorded=1 reapplied=0"
+     ],
+     "noMatch": [
+      "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0123456789ABCDEF recorded=1\nts3fixes: cloudedborn: holidaylights in lot=0x0123456789ABCDE0 engine=1 recorded=1 reapplied=0",
+      "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0123456789ABCDEF recorded=1\n"
      ]
     }
    }

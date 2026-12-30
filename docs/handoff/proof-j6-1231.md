@@ -55,3 +55,10 @@ J6 no longer forces the NPC party or a fire; a venue lot is re-clouded (recloud-
 - Should-fix: wildflower placed or dropped (hard), placed `ok=1` (hollow: EA spring / placement conditions); arrival pass hollow step in J6b; hollow texts on `catchuppage` and re-cloud wait; pick note; `recloud-instate` check that the first venue lot (J6; J6b has none) is still out.
 - Risk: if the engine keeps holiday lights on a re-clouded lot, J6 reads HOLLOW and stops before the last steps (slicing, placed, TriggerSpawn).
 - Checks: test-audit --at write rc 0; dry run both jobs OK, reach 0; fixes-require, repro-wiring (38 cases), repro-order-check ok; 2323 repro ids. No selftest-all, gate or game run.
+
+## 12-31 aged-lots audit, second round (no game run)
+- The 12 bare `log_match` steps now need `(?!none$)`. Queue forbids a dropped due wildflower (spring=1 same-spring=0 can-spawn=1) and a `clouded-catchup: ... FAIL` line.
+- Holiday lights block is last, with a hard `holidaylights in` check (same lot, any engine value) before the engine read.
+- soft: venue `recloud-instate`, slices, wildflower placed ok=1, TriggerSpawn. `softVerdict` (repro-loop.ts) turns PASS into FAIL; verdict.ts reads a hollow text as HOLLOW. Never PASS.
+- Caveat: verdict.ts ranks a hollow line above other FAILs, so a soft HOLLOW plus a later real FAIL reads HOLLOW. Read the `soft failures` list. logForbid hits still read FAIL.
+- `pagein-due` accepts `FAIL no lot` (refused or deferred) and the placed|dropped poll (180 s) judges it. First catch-up check polls 300 s. J6b timeoutMin 90.
