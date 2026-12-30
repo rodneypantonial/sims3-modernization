@@ -346,7 +346,7 @@ import { strictArgs } from './listed-dialogs.ts';
 import { BIN, configBin, s3mmFiles, EA_LAUNCHER, EA_URI, GAME_EXE, gameRunning, isSteamGame, killLeftovers, LAUNCH, logUntrackedGame, MACHINE, machineTag, relaunched, seenPids } from './game-exe.ts';
 import { guardExit, killTree as treeKill, track } from '../proctree.ts';
 import { checkCfg as checkFailFast, describe as describeFailFast, routingGuard, type FailFast } from './routing-failfast.ts';
-import { checkRequire, flatDelta, jobRegexKeys, parseRequire, startupDeltaLint, sumDeltas } from './fixes-require.ts';
+import { checkRequire, flatDelta, jobRegexKeys, parseRequire, reproRegexErrors, startupDeltaLint, sumDeltas } from './fixes-require.ts';
 import { liveRead } from './live-read.ts';
 import { failed, preflight, PREFLIGHT_EXIT, report as preflightReport } from './preflight.ts';
 import { parseHitchTasks } from './hitch-tasks.ts';
@@ -1878,6 +1878,11 @@ export const naRow = (row: { pass?: boolean; crashed?: boolean; timedOut?: boole
 export const isFail = (l: string) => !/^SOFT IGNORED /.test(l) && /^(FAIL|UNKNOWN): |^[\w.\- ]+: (FAIL|UNKNOWN)\b/.test(l);
 // isFail plus a soft step's line: its "HH:MM:SS FAIL:" form is no isFail line, but it can be the only place the real failure is named
 export const childFail = (l: string) => isFail(l) || /^SOFT FAIL /.test(l);
+// fixes-require.ts reproRegexErrors over the repros these jobs name (--dry-run)
+export const namedRegexErrors = (jobs: any[], repros: { id: string }[]): string[] => {
+  const ids = new Set(jobs.flatMap(j => [j.run?.repro, j.run?.profile?.repro, ...(j.run?.profile?.repros ?? []).map((i: any) => i?.id ?? i)]));
+  return reproRegexErrors(repros.filter(r => ids.has(r.id)));
+};
 // the last "hang capture: ..." summary a child printed (game-alive.ts captureHang), up to the dump/file part, or null
 export const hangCaptureLine = (out: string): string | null => [...out.matchAll(/hang capture: [^\r\n]*/g)].at(-1)?.[0].replace(/; (dump|probe-out|[A-Z]:\\|\/).*$/, '') ?? null;
 // release-mode reload (bp-rel-reload-1111, 2026-11-10): the first save-matrix.ts run prints "reload: PENDING" + "summary: 0 cases ... pending: reload"
@@ -3017,6 +3022,9 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
   { const soft = 'SOFT FAIL step 2 x: 04:00:00 FAIL: boom', out = [soft, ...Array.from({ length: 9 }, (_, i) => `c${i}: PASS`)].join('\n');
     assert.equal(verdicts(out)[0], soft, 'an early soft FAIL stays in the row');
     const r: any = { pass: false, verdict: [soft] }; expectedFail({ expectFail: true }, r); assert.equal(r.verdict.at(-1), `(failed as expected) ${soft}`, 'no bare SOFT FAIL line in a PASS row'); }
+  { const rs = [{ id: 'bad', steps: [{ cmd: 'c', mustMatch: '(' }] }, { id: 'ok', steps: [] }];
+    for (const run of [{ repro: 'bad' }, { profile: { repro: 'bad' } }, { profile: { repros: ['ok', { id: 'bad' }] } }]) assert.match(namedRegexErrors([{ run }], rs)[0] ?? '', /^bad: c mustMatch: /);
+    assert.deepEqual(namedRegexErrors([{ run: { repro: 'ok' } }], rs), [], 'only the named repros'); }
   assert.ok(isFail('identical: FAIL') && isFail('reload on: FAIL: x') && isFail('FAIL: x') && isFail('bp-x: UNKNOWN: sims_activity answered 1 times (expected: no stuck)'));
   assert.deepEqual(verdicts('12:00:00 bp-x: UNKNOWN: counters missing from /native: a (expected: b)'), ['bp-x: UNKNOWN: counters missing from /native: a (expected: b)']);
   assert.ok(!isFail('summary: 3 PASS, 0 FAIL') && !isFail('control: PASS') && !isFail('PASS: no FAIL lines'));
@@ -3975,6 +3983,7 @@ if (values['dry-run']) {
     }
     for (const n of writtenSaves(j, REPROS)) made.add(saveFile(n));
   }
+  for (const m of namedRegexErrors(jobs, REPROS)) { console.log(`reach: ERROR regex: ${m}`); errs++; }
   console.log(`reach: ${errs} error(s)`); if (errs) process.exit(2);
 }
 
