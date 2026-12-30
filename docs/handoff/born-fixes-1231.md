@@ -1,9 +1,9 @@
-# born-fixes-1231 handoff (context cap)
+# born-fixes-1231 handoff
 
-1. Born clear before Mark: confirmed shape (CloudedBorn.cs:800-809, CloudedHouseboats.cs:365-378). Done: refusal logs only. Clear not moved:
-   Mark(1) refusal not reachable (RowsFit, Mark(0) gate); CbStateMk throw and Mark(2) write failure stay possible; success clears the same
-   objects from the still loaded lot (docs/370 line 5918). Open for Rodney: class B one-shots cleared at the first-visit mark do not come back.
-2. `sCbListOwed = false` before `CbListOpened` (CloudedBorn.cs:585): not looked at.
-3. Unattached urn (CloudedBornUrn.cs:341-368): confirmed any urn, household's own too, is left out if attach fails (null proxy :286,
-   AttachObject throws twice :292-307, stuck, or restore failed with p.Back :354). BuMayDestroy guards destroy only. Old save copied or renamed first.
-   No code change. Next: check whether p.Back + Failed leaves the page-in urn in the world without its description (:242-255).
+1. Born clear before Mark (CloudedBorn.cs:800-809, CloudedHouseboats.cs:365-378): refusal logs only, clear not moved. Checked: after a
+   failed mark (second CbStateMk throw, Mark(1) or Mark(2) refused) the lot stays loaded, as it does in a successful first-visit session.
+   Class A comes back through the spawners' own alarms (Destroy / ClearSpawnedObjects, not bound to the mark); kCloudedSpawnerCatchUp only
+   serves a born page-in; class B one-shots come back in neither case (docs/370 line 5940). Equal, no change. Code reading only.
+2. Owed lot list: fixed. The owed flag is cleared after the steps; the count is kept (native op 32 answers it once), parked urns are not
+   reset by a second run, three throws give up. tools/selftest/cloudedlistowed. Not run in game.
+3. Unattached urn: left to another agent.
