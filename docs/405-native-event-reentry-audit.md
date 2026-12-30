@@ -751,3 +751,21 @@ Draft queue needs a package from this branch merged with `bugfix/stereo-keep-122
 - EA spawns an object of a class outside `MOVING_OBJECT` (puddle, ash) between censuses: a false FAIL, named with class and id; extend the rule from that evidence.
 - The lot goes out again between the load and the census: fails as not compared.
 - A lot census on a big world takes long: inside the 40 min job timeout [inferred].
+
+## 40. Save matrix counted page-in lines (2026-12-30, `bugfix/matrix-pagein-count-1230`, harness only, NOT RUN)
+
+- False FAIL [community-reported: chain162-lot-compare triage, log not re-read here]: the queue required `recloud save page-in` twice, but a Sim going home can bring the lot back before the second save.
+- Fix: `lotsInCheck` in `tools/harness/save-matrix.ts`, one check per save (`lots in at save`). For each `save: start #` of that save, the last `recloud (out|in)` of every lot before it must be `in`. A lot put out but no start line for the save: FAIL. The save's part of the log is `off` to `end` (new `SaveRec.end`), so a later save's start line cannot stand in.
+- PASS names, per start line, the lots out since the start before and back in. A run with no lot out passes this check; the queue's `recloud in lot=... census=equal` count 2 still fails it as hollow.
+- Queue `matrix-pagein-count-1230-ea` (one job, about 10 min): count 2 of `recloud in ... census=equal`, forbids `save-barrier: .*not-settled`.
+- Same count in other branches' queues, change the line the same way (matrix jobs require 2, trip jobs 1): `stereo-keep-savematrix-rerun3-1230-ea`, `recloud-commit-savematrix-rerun1-1230-ea`, `othersims-savematrix-rerun1-ea169-1230`, `matrix-household-pick-1230-savematrix-rerun1-1230`, `quit-reload-join-1229-savematrix-ea`, `release-1-matrix-ea`.
+
+### 40.1 Static review
+
+- Diff: `save-matrix.ts`, the new queue, docs. Test-only; no mods/ or native/ change, no switch or default changes. The log lines read are `CloudedRecloud.cs` `recloud out`/`recloud in` and `userdiag.cpp` `save: start`.
+
+### 40.2 Pre-mortem
+
+- `[UserDiag]` or `[SaveWrite]` off: no start line, so a run with a clouded lot fails as not provable.
+- A lot left `out` in the log by a load of another save inside one game session: a false FAIL, named with lot and save number.
+- A lot goes out again between the start line and the save writing it: not seen by this check [inferred]; the reload's object compare covers the content.
