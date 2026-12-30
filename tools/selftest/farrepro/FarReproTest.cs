@@ -94,6 +94,11 @@ static class FarReproTest
         T(C.HomeWakeOff(35000, false, true, 1, false, 0, false) == H && C.HomeWakeOff(35000, false, true, 0, false, 1, true) == H, "homewake off: another wake proves nothing");
         T(C.HomeWakeOff(35000, false, true, 1, true, 0, false) == F && C.HomeWakeOff(35000, false, true, 2, false, 0, false) == F
             && C.HomeWakeOff(35000, false, true, 0, false, 0, false) == F, "homewake off: home wake with the switch off, twin, lost");
+        // forced final refusal: (refused and lot in, switch, takes, takes the release knows, woken by it, bodies, twins)
+        T(C.HomeWakeRelease(true, true, 2, 2, 2, 2, 0) == P, "homewake refusal: all woken by the release");
+        T(C.HomeWakeRelease(false, true, 2, 2, 2, 2, 0) == H && C.HomeWakeRelease(true, false, 2, 2, 2, 2, 0) == H && C.HomeWakeRelease(true, true, 0, 0, 0, 0, 0) == H, "homewake refusal: not forced, switch off, no takes");
+        T(C.HomeWakeRelease(true, true, 2, 1, 1, 2, 0) == F && C.HomeWakeRelease(true, true, 1, 1, 0, 0, 0) == F && C.HomeWakeRelease(true, true, 1, 1, 1, 1, 1) == F, "homewake refusal: unknown take, lost, twin");
+        T(C.HomeWakeRelease(true, true, 2, 2, 1, 2, 0) == H, "homewake refusal: a body by another wake");
         Console.WriteLine("farrepro: " + sN + " cases ok");
         return 0;
     }

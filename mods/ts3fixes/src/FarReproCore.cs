@@ -136,6 +136,17 @@ namespace Ts3Fixes
             if (wokeAgain || bodies > 1 || (bodies == 0 && !held)) return kHwFail;
             return wakes == 1 ? kHwPass : kHwHollow;
         }
+        // forced final refusal: every Sim taken for the lot must be known to the release (else it is never given back, whatever else
+        // wakes him later: FAIL), then have a body through the release wake. A body by another wake only: nothing proven.
+        // mutant: ["homewake: unforced refusal judged", "!forced || !sw || takes == 0", "!sw || takes == 0"]
+        // mutant: ["homewake: unknown take passes", "known < takes || ", ""]
+        // mutant: ["homewake: other wake is a release", "woke == takes ? kHwPass : kHwHollow", "kHwPass"]
+        public static int HomeWakeRelease(bool forced, bool sw, int takes, int known, int woke, int bodies, int twins)
+        {
+            if (!forced || !sw || takes == 0) return kHwHollow;
+            if (known < takes || twins > 0 || bodies < takes) return kHwFail;
+            return woke == takes ? kHwPass : kHwHollow;
+        }
         public static int HomeWakeOff(int distCm, bool sw, bool lotIn, int bodies, bool woke, int wakes, bool held)
         {
             if (!HomeWakeFar(distCm) || sw || !lotIn) return kHwHollow;

@@ -522891,5 +522891,483 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "far-homewake-refuse-sv",
+    "bug": "recloudrefusalrelease: a far Sim taken as a placeholder of the lot being clouded was not registered, so a final refusal never woke him",
+    "fix": "02ec298385 (Ft4UnloadLot registers the take), 20e357d054 (kRunCancel reaches UhRefused)",
+    "save": "menu",
+    "note": "NOT RUN. FORCED: the second re-cloud ask is cancelled in its frozen phase (recloud-guard:move:F). No take, lot clouded, or no forced refusal reads HOLLOW.",
+    "expect": "every Sim taken for the lot is known to the release and woken by it, household held 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "clear",
+          "name": "far-claims-tied"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "farrebuildunseen": true,
+          "clouddesimwake": true,
+          "clouddesimtied": true,
+          "unloaddesimhomewake": true,
+          "recloudrefusalrelease": true
+        },
+        "waitS": 1,
+        "note": "far stack with recloudrefusalrelease on"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 1500,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True .* wake-home=True/[0-9]+",
+        "note": "switch read-back: unloaddesimhomewake"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Saturday",
+          "hour": 1
+        },
+        "waitS": 2,
+        "note": "Saturday 01:00: residents sleep at home, only parked Sims demote"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "note": "read-back: where the household stands"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "force-arm 4"
+          ]
+        },
+        "waitS": 90,
+        "note": "forced go-far through the real path"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "parked expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "at least one forced Sim parked"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "demote-arm 4"
+          ]
+        },
+        "waitS": 5,
+        "note": "next 4 demotes skip the 30 sim-min dwell"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "homewake-arm"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarReproCheck",
+            "args": [
+              "homewake-arm"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: homewake "
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "sameMaxS": 300,
+          "hollow": "no placeholder 310 m or more from every viewer"
+        },
+        "note": "a resident held as a placeholder, 310 m or more from every viewer"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "op": "homewake-recloud",
+          "accept": "^recloud: .*placeholder taken \\(retry\\)",
+          "maxS": 180,
+          "clearKept": true
+        },
+        "note": "the take: the job ends with placeholder taken (retry), the lot stays in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "homewake-kept"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarReproCheck",
+            "args": [
+              "homewake-kept"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: kept takes=[1-9]"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20,
+          "sameMaxS": 20,
+          "hollow": "no placeholder take for the lot"
+        },
+        "note": "which takes, and which of them the release knows"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "homewake-refuse"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarReproCheck",
+            "args": [
+              "homewake-refuse"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: refused for good"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "sameMaxS": 120,
+          "hollow": "no forced final refusal"
+        },
+        "note": "force the refusal for good"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "homewake-kept"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarReproCheck",
+            "args": [
+              "homewake-kept"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: kept takes=([1-9][0-9]*) known=[0-9]+ woke=\\1 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60,
+          "sameMaxS": 60
+        },
+        "soft": "ok",
+        "note": "the release wakes one a second (the verdict is the next step)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "homewake-release expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: takes=([1-9][0-9]*) known=\\1 releasewoke=\\1 bodies=\\1 twins=0 in=1 refused=1, household held 0 \\(homewake-release expect fixed\\)$"
+      }
+    ],
+    "regexCases": {
+      "^desimreturn: state on=1 keep=0 ": {
+        "match": [
+          "desimreturn: state on=1 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ],
+        "noMatch": [
+          "desimreturn: state on=1 keep=1 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0",
+          "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ]
+      },
+      "done=True": {
+        "match": [
+          "cloudedborn: secondpass done=True marked=12"
+        ],
+        "noMatch": [
+          "cloudedborn: secondpass done=False marked=3"
+        ]
+      },
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v7"
+        ],
+        "noMatch": [
+          "farsim: shadow already running"
+        ]
+      },
+      "^clouded-desim: far state on=True .* wake-home=True/[0-9]+": {
+        "match": [
+          "clouded-desim: far state on=True x wake-home=True/0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True x wake-home=False/0"
+        ]
+      },
+      "^armed: homewake ": {
+        "match": [
+          "armed: homewake Ann Lee lot=0x0000000000000001 dist=340m, household held 0 (homewake-arm)"
+        ],
+        "noMatch": [
+          "WRONG: HOLLOW: nothing armed (homewake-state)"
+        ]
+      },
+      "^recloud: .*placeholder taken \\(retry\\)": {
+        "match": [
+          "recloud: REFUSED lot 0x1: placeholder taken (retry)"
+        ],
+        "noMatch": [
+          "recloud: REFUSED lot 0x1: desim in flight (retry)",
+          "recloud: recloud out lot=0x0000000000000001"
+        ]
+      },
+      "^armed: kept takes=[1-9]": {
+        "match": [
+          "armed: kept takes=1 known=0 woke=0 (homewake-kept)"
+        ],
+        "noMatch": [
+          "WRONG: HOLLOW: the armed Sim was not taken; x (homewake-kept)"
+        ]
+      },
+      "^armed: refused for good": {
+        "match": [
+          "armed: refused for good; recloud: REFUSED frozen lot cancelled (guard-E1) (homewake-refuse)"
+        ],
+        "noMatch": [
+          "armed: waiting (homewake-refuse)"
+        ]
+      },
+      "^armed: kept takes=([1-9][0-9]*) known=[0-9]+ woke=\\1 ": {
+        "match": [
+          "armed: kept takes=2 known=2 woke=2 (homewake-kept)"
+        ],
+        "noMatch": [
+          "armed: kept takes=2 known=2 woke=1 (homewake-kept)"
+        ]
+      },
+      "^as expected: takes=([1-9][0-9]*) known=\\1 releasewoke=\\1 bodies=\\1 twins=0 in=1 refused=1, household held 0 \\(homewake-release expect fixed\\)$": {
+        "match": [
+          "as expected: takes=2 known=2 releasewoke=2 bodies=2 twins=0 in=1 refused=1, household held 0 (homewake-release expect fixed)"
+        ],
+        "noMatch": [
+          "as expected: takes=2 known=2 releasewoke=1 bodies=2 twins=0 in=1 refused=1, household held 0 (homewake-release expect fixed)",
+          "as expected: takes=2 known=2 releasewoke=2 bodies=2 twins=0 in=1 refused=1, household held 1 (homewake-release expect fixed)",
+          "WRONG: takes=1 known=0 releasewoke=0 bodies=0 twins=0 in=1 refused=1, household held 0 (homewake-release expect fixed)"
+        ]
+      }
+    }
   }
 ]

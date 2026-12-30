@@ -20,6 +20,7 @@ namespace Ts3Fixes
             mLot[sim] = lot;
             if (!mSince.ContainsKey(lot)) mSince[lot] = nowUs;
         }
+        public bool Knows(ulong sim) { return mLot.ContainsKey(sim); }
         public int Refused(ulong lot, bool loaded, string answer, bool timedOut, long nowUs)
         {
             return loaded && UnloadDesimCore.FinalRefusal(answer, timedOut) ? Free(lot, nowUs) : 0;

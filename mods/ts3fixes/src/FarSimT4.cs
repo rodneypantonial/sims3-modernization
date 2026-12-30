@@ -307,7 +307,7 @@ namespace Ts3Fixes
                         if (k == T4.KNear) { near = false; sFt4NearUs = us; }
                         if (k == T4.KNear && cld && !hw && !rw) PatchCounters()[kUhWakeCld]++;   // [Steam docs/410 S3]
                         if (hw) { ulong of; sUhWokeFrom[id] = sUhOutFrom.TryGetValue(id, out of) ? of : 0; sUhOutFrom.Remove(id); sUhHomeOut.Remove(id); sUhFrom.Remove(id); PatchCounters()[kUhWakeHome]++; UdLog("clouded-desim: far-wake-home sim=" + (d != null ? d.FullName : "?") + " (home in, unloaddesimhomewake)" + (atHold ? " at-hold" : "") + (sUhWokeFrom[id] != 0 ? " take-lot=0x" + sUhWokeFrom[id].ToString("X16") + " out" : "")); }
-                        if (rw) { sUhRelease.Gone(id); PatchCounters()[kUhRelease + 1]++; UdLog("clouded-desim: refusal-release-wake sim=" + d.FullName); }
+                        if (rw) { sUhRelease.Gone(id); sHwRelWoke[id] = true; PatchCounters()[kUhRelease + 1]++; UdLog("clouded-desim: refusal-release-wake sim=" + d.FullName); }
                         Ft4Wake(d, k);
                         if (d == null) sFt4.Built(id, sFt4Ops);  // no description: nothing to rebuild, the refs go
                     }

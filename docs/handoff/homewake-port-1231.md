@@ -12,3 +12,10 @@
 - Points 2, 3, 4 NOT done.
 - Point 2 findings: job answer is "recloud: ... placeholder taken (retry)" (CloudedRecloud.cs:1842); "desim in flight (retry)" sits before it and RcStep retries that itself, which can cloud the lot out (must read HOLLOW). The release line uses CbLogBoth, the wake line (FarSimT4.cs:310) uses UdLog, capped at 200 lines, so log_match can miss it. log_match takes `[^]*` across lines and answers with the LAST line of the match only. Open: whether the morning wake (T4 kinds, FarSimT4.cs:298) falls inside the 300 s; without line 454 a morning wake inside the 360 s poll would read HOLLOW instead of FAIL, so check the game hour after force-arm first.
 - Point 4: FarReproCore.cs, HomeWakeOn; `bodies == 0` with woke and wakes == 1 should be kHwHollow, with a farrepro selftest case.
+
+## Point 2 done: forced final refusal job
+
+- Repro far-homewake-refuse-sv, job homewake-refuse-1231-ea169 (third job of homewake-force-1231-ea169.json). NOT RUN.
+- Forced: take (re-cloud ends "placeholder taken (retry)"), then recloud-guard:move:F cancels the second ask in its frozen phase. Verdict op homewake-release: PASS = every take known to the release and woken by it; FAIL = a take unknown to the release, lost or twinned; HOLLOW = no take, no forced refusal, or a body by another wake.
+- Passed: farrepro, reprostep, unloaddesim, frozenpageout, repro-order-check, fixes-require --self-check, test-audit --at write (only unregistered-pin), ts3fixes build. preflight and queue dry-run fail on the OPEN pins only as far as shown (output was capped).
+- Not checked: game run, the FAIL reading on a build without 02ec298385, whether the guard cancel fires on the home lot, mutants. Points 3 and 4 still open.
