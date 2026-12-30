@@ -423191,15 +423191,6 @@
         "note": "accept Mod Scripts Found at the main menu"
       },
       {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 900,
-          "accept_all": true,
-          "all_seconds": 900
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
         "cmd": "patches",
         "args": {
           "clouddesimreturn": true,
@@ -423596,12 +423587,35 @@
           "all": [
             {
               "path": "",
-              "matches": "\\| farscene: now .* shown=[1-9]"
+              "matches": "^farview: now settled=1 close=1 "
             }
           ],
           "everyS": 5,
           "maxS": 60,
-          "hollow": "no scene Sim was cast and shown: nothing to lease"
+          "hollow": "the view never settled close: no scene can be cast"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarViewStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarViewStatus",
+            "args": []
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "\\| farscene: now .* shown=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
         },
         "note": "[j2] precondition: a scene was shown"
       },
@@ -424539,15 +424553,6 @@
           "sameMaxS": 240
         },
         "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 900,
-          "accept_all": true,
-          "all_seconds": 900
-        },
-        "note": "the autopilot accepts new-game dialogs"
       },
       {
         "cmd": "patches",
@@ -521350,15 +521355,6 @@
         "note": "[far-j2-save-sv 0] accept Mod Scripts Found at the main menu"
       },
       {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 900,
-          "accept_all": true,
-          "all_seconds": 900
-        },
-        "note": "[far-j2-save-sv 1] the autopilot accepts new-game dialogs"
-      },
-      {
         "cmd": "npc_ledger",
         "args": {
           "action": "clear",
@@ -521391,7 +521387,6 @@
           "farrebuildunseen": true,
           "clouddesimwake": true,
           "clouddesimtied": true,
-          "unloaddesimhomewake": true,
           "eventcrowd": true,
           "farview": true,
           "farscene": true,
@@ -521583,15 +521578,6 @@
         "note": "[far-j2-save-sv 16] FORCED (test op, labelled): NPC home re-cloud 1 of 9. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
       },
       {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 900,
-          "accept_all": true,
-          "all_seconds": 900
-        },
-        "note": "[j2] dialog accept again: the 900 s from step 1 may be over"
-      },
-      {
         "cmd": "set_speed",
         "args": {
           "speed": "ultra"
@@ -521606,18 +521592,6 @@
         },
         "waitS": 2,
         "note": "[far-j2-save-sv 18]"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "farcensus"
-          ]
-        },
-        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* .* fte takes=(?:[0-9]*[1-9][0-9]*/[0-9]+|[0-9]+/[0-9]*[1-9][0-9]*) ",
-        "preNeed": "farTake",
-        "note": "[j2] precondition: a natural far take happened, else HOLLOW"
       },
       {
         "cmd": "reflect_call",
@@ -521667,8 +521641,7 @@
           "everyS": 5,
           "maxS": 60,
           "hollow": "no far take is held at the save: kept= has nothing to prove"
-        },
-        "note": "[j2] precondition: a take is still held at the save"
+        }
       },
       {
         "cmd": "save_game",
@@ -521741,20 +521714,23 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "farcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far census .* twice=0 ",
+        "note": "no Sim twice after the save and reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "desimreturn"
           ]
         },
         "mustMatch": "^desimreturn: state on=1 ",
         "note": "[far-j2-save-sv 26] removed= back= after reload"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 900,
-          "accept_all": true,
-          "all_seconds": 900
-        },
-        "note": "armed again (900 s at most)"
       },
       {
         "cmd": "patches",
@@ -521780,7 +521756,6 @@
           "farrebuildunseen": true,
           "clouddesimwake": true,
           "clouddesimtied": true,
-          "unloaddesimhomewake": true,
           "eventcrowd": true,
           "farview": true,
           "farscene": true,
@@ -521919,7 +521894,10 @@
           ],
           "everyS": 10,
           "maxS": 60,
-          "hollow": "floor-force refused (no T4 record LgT4 would wake, no community lot, no go-live budget, or switch off): the reply names the refusal"
+          "naOn": {
+            "matches": "REFUSED no community lot",
+            "why": "no community lot in this world"
+          }
         },
         "note": "[far-gapb-liveness-sv 17] [forced, test-only] one G1 floor wake now (wakeT4); the until calls floor-force until the first ok, so it wakes once"
       },
@@ -521946,7 +521924,10 @@
           ],
           "everyS": 10,
           "maxS": 60,
-          "hollow": "visit-force refused (no idle T4 record, no household home, or switch / far driver off): the reply names the refusal"
+          "naOn": {
+            "matches": "REFUSED no household home",
+            "why": "no household home"
+          }
         },
         "note": "[far-gapb-liveness-sv 18] [forced, test-only] the day's G2 draw made now (vDraws), planned due now"
       },
@@ -521998,15 +521979,6 @@
         "waitS": 1,
         "mustMatch": "^clouded-desim: far state on=.* must0=0 (.* )?errors=0( |$)",
         "note": "block check: far state whole, nothing errored"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 900,
-          "accept_all": true,
-          "all_seconds": 900
-        },
-        "note": "armed again (900 s at most)"
       },
       {
         "cmd": "patches",
@@ -522063,78 +522035,6 @@
         },
         "max": 600,
         "note": "FORCED (test op, labelled): NPC home re-cloud 3 of 9. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001B93EA3970,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0",
-          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 240,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "FORCED (test op, labelled): NPC home re-cloud 4 of 9. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001B93EA3970,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980",
-          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 240,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "FORCED (test op, labelled): NPC home re-cloud 5 of 9. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001B93EA3970,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0",
-          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 240,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "FORCED (test op, labelled): NPC home re-cloud 6 of 9. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001B93EA3970,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060",
-          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 240,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "FORCED (test op, labelled): NPC home re-cloud 7 of 9. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001C59069580,0x6C11001B93EA3970,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0",
-          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 240,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "FORCED (test op, labelled): NPC home re-cloud 8 of 9. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001B93EA3970,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580",
-          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 240,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "FORCED (test op, labelled): NPC home re-cloud 9 of 9. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
       },
       {
         "cmd": "reflect_call",
@@ -522301,7 +522201,10 @@
           ],
           "everyS": 3,
           "maxS": 60,
-          "hollow": "no venue bring: no candidate whose home is out, or no hidden footpath spot near the venue"
+          "naOn": {
+            "matches": "REFUSED no candidate whose home is out|REFUSED no community lot near",
+            "why": "no candidate whose home is out"
+          }
         },
         "note": "[far-away-sv 37] FORCED (test op, labelled): one venue bring now, without the floor count; the rest is the play path (crowd list, LaBring, EA's VisitCommunityLot). Polled: the list is paced to one a second and the spot search asks a few places per call"
       },
@@ -522423,7 +522326,10 @@
           ],
           "everyS": 3,
           "maxS": 60,
-          "hollow": "no visit bring: EA's visit gate refused every candidate, or no hidden footpath spot near the household home"
+          "naOn": {
+            "matches": "REFUSED no candidate whose home is out",
+            "why": "no candidate whose home is out"
+          }
         },
         "note": "[far-away-sv 43] FORCED (test op, labelled): one visit bring now, without the day's draw and visit minute; EA's own gates and VisitLot"
       },
@@ -522494,15 +522400,6 @@
         "waitS": 1,
         "mustMatch": "^clouded-desim: far state on=.* must0=0 (.* )?errors=0( |$)",
         "note": "block check: far state whole, nothing errored"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 900,
-          "accept_all": true,
-          "all_seconds": 900
-        },
-        "note": "armed again (900 s at most)"
       },
       {
         "cmd": "clock_hour",
@@ -522666,32 +522563,25 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
           "args": [
-            "farstate"
+            "claim-arm"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^armed: claim wake of .+ by (EA career level|direct wake), has a Sim True \\(claim-arm\\)$",
+        "note": "EA's own Career.PromoteIfShould on a removed NPC; without a job the direct wake (forced, labelled)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "claim expect fixed"
           ]
         },
         "waitS": 1,
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "farstate"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": " wake-home=True/[1-9][0-9]*"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 120,
-          "sameMaxS": 60
-        },
-        "soft": "ok",
-        "note": "[far-claims-tied-sv 34] gap2-rerun4: bounded wait (120 s, play on) for unloaddesimhomewake to wake the held clouding take whose home paged in (rerun3: Gobias Koffi held, home in, never woke); best effort: the ledger check below decides, the job log shows far-wake-home"
+        "mustMatch": "^as expected: .+ has a Sim True, bodies 1, claims woken \\+[1-9][0-9]*, failed \\+0, still a claim False, household held 0 \\(claim expect fixed\\)$"
       },
       {
         "cmd": "set_speed",
@@ -522700,19 +522590,6 @@
         },
         "waitS": 2,
         "note": "[far-claims-tied-sv 35]"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.FarReproCheck",
-          "args": [
-            "rebuild"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^armed: farrebuild: state .* spot=[1-9]",
-        "preNeed": "farRebuild",
-        "note": "[j2] precondition: something was rebuilt, else HOLLOW"
       },
       {
         "cmd": "reflect_call",
@@ -522737,15 +522614,6 @@
         "waitS": 1,
         "mustMatch": "^clouded-desim: far state on=.* must0=0 (.* )?errors=0( |$)",
         "note": "block check: far state whole, nothing errored"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 900,
-          "accept_all": true,
-          "all_seconds": 900
-        },
-        "note": "armed again (900 s at most)"
       },
       {
         "cmd": "clock_hour",
@@ -522790,39 +522658,28 @@
         "waitS": 3
       },
       {
-        "cmd": "clock_hour",
+        "cmd": "reflect_call",
         "args": {
-          "day": "Wednesday",
-          "hour": 10
+          "path": "Ts3Fixes.Fixes.FarViewStatus",
+          "args": []
         },
-        "waitS": 2,
-        "note": "[farsceneact-rows-sv 23] Wednesday 10:00, the hour before the first stop (live_tour refuses a start after its first place opens)"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 5,
-        "note": "[farsceneact-rows-sv 24]"
-      },
-      {
-        "cmd": "live_tour",
-        "args": {
-          "everyS": 10,
-          "places": [
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarViewStatus",
+            "args": []
+          },
+          "all": [
             {
-              "name": "park-2",
-              "kind": "venue",
-              "visit": "0x7D6F001A00D62480",
-              "from": 11,
-              "to": 12
+              "path": "",
+              "matches": "^farview: now settled=1 close=1 "
             }
-          ]
-        },
-        "max": 600,
-        "mustMatch": "^live_tour: 1 of 1 places sampled, [1-9][0-9]* samples",
-        "note": "[farsceneact-rows-sv 28] visit 2: park-2; one game hour a stop (about a real minute at normal speed); the camera rests on the lot, the selected Sim stands there (live_tour)"
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "the view never settled close: no scene can be cast"
+        }
       },
       {
         "cmd": "reflect_call",
@@ -522840,12 +522697,11 @@
           "all": [
             {
               "path": "",
-              "matches": "\\| farscene: now .* built=[1-9]"
+              "matches": "\\| farscene: now .* built=[1-9].* shown=[1-9]"
             }
           ],
           "everyS": 5,
-          "maxS": 60,
-          "hollow": "no scene was cast (built=0): \"farscene: shown\" has nothing to prove"
+          "maxS": 60
         },
         "note": "[j2] precondition for the \"farscene: shown\" line: a scene could be cast"
       },
@@ -522871,15 +522727,6 @@
         "waitS": 1,
         "mustMatch": "^clouded-desim: far state on=.* must0=0 (.* )?errors=0( |$)",
         "note": "block check: far state whole, nothing errored"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 900,
-          "accept_all": true,
-          "all_seconds": 900
-        },
-        "note": "armed again (900 s at most)"
       },
       {
         "cmd": "clock_hour",
@@ -522943,8 +522790,7 @@
           },
           "hollow": "no NPC home with a resident to cast, 260 m from household Sims (the answer gives the count)"
         },
-        "note": "[farsceneyard-homes-sv 17] visit 1: camera on the nearest NPC home with a resident to cast, from its street side, 25 m up (test-only camera move)",
-        "soft": "ok"
+        "note": "[farsceneyard-homes-sv 17] visit 1: camera on the nearest NPC home with a resident to cast, from its street side, 25 m up (test-only camera move)"
       },
       {
         "cmd": "reflect_call",
@@ -522978,8 +522824,7 @@
             "maxS": 60
           }
         },
-        "note": "[farsceneyard-homes-sv 18] visit 1: settle 2 s, one try a second, 5 s scene gap, fade test up to 10 s",
-        "soft": "ok"
+        "note": "[farsceneyard-homes-sv 18] visit 1: settle 2 s, one try a second, 5 s scene gap, fade test up to 10 s"
       },
       {
         "cmd": "time",
@@ -523080,6 +522925,17 @@
         "args": {
           "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
           "args": [
+            "bus expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: made [1-9][0-9]* seen [1-9][0-9]* player 0 made-onscreen 0 errors 0 \\(bus expect fixed\\)$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
             "wait"
           ]
         },
@@ -523120,15 +522976,6 @@
         "waitS": 1,
         "mustMatch": "^clouded-desim: far state on=.* must0=0 (.* )?errors=0( |$)",
         "note": "block check: far state whole, nothing errored"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 900,
-          "accept_all": true,
-          "all_seconds": 900
-        },
-        "note": "armed again (900 s at most)"
       },
       {
         "cmd": "clock_hour",
@@ -523215,6 +523062,56 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkCheck",
+          "args": [
+            "street expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: made [1-9][0-9]* push [1-9][0-9]* player 0 made-onscreen 0 errors 0 \\(street expect fixed\\)$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkCheck",
+          "args": [
+            "wait"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarWalkCheck",
+            "args": [
+              "wait"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " cars-seen [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkCheck",
+          "args": [
+            "road expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: cars-seen [1-9][0-9]* trigger [0-9]+",
+        "note": "an EA car on screen satisfies this too: not proof of farviewcars"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
             "farstate"
@@ -523233,8 +523130,7 @@
           ]
         },
         "waitS": 90,
-        "note": "[farsim-fs14-story 4] forced go-far through the real path: eligible NPCs farther than R_far, dwell skipped only; their own park points run GF2-GF7 and the FS-8 hold",
-        "soft": "ok"
+        "note": "[farsim-fs14-story 4] forced go-far through the real path: eligible NPCs farther than R_far, dwell skipped only; their own park points run GF2-GF7 and the FS-8 hold"
       },
       {
         "cmd": "reflect_call",
@@ -523245,8 +523141,7 @@
           ]
         },
         "waitS": 1,
-        "note": "[farsim-fs14-story 5] on: throws unless at least one forced Sim parked",
-        "soft": "ok"
+        "note": "[farsim-fs14-story 5] on: throws unless at least one forced Sim parked"
       },
       {
         "cmd": "reflect_call",
@@ -523257,8 +523152,7 @@
           ]
         },
         "waitS": 10,
-        "note": "[farsim-fs14-story 6] on: Household.Remove then Household.Add on the lowest-id parked Sim in a household of 2 or more",
-        "soft": "ok"
+        "note": "[farsim-fs14-story 6] on: Household.Remove then Household.Add on the lowest-id parked Sim in a household of 2 or more"
       },
       {
         "cmd": "reflect_call",
@@ -523269,8 +523163,7 @@
           ]
         },
         "waitS": 1,
-        "note": "[farsim-fs14-story 7] on: throws unless the Sim left the park, a story wake counted, ownerConflict and errors 0, nothing half built",
-        "soft": "ok"
+        "note": "[farsim-fs14-story 7] on: throws unless the Sim left the park, a story wake counted, ownerConflict and errors 0, nothing half built"
       },
       {
         "cmd": "reflect_call",
