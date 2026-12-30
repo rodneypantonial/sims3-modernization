@@ -79,36 +79,53 @@ type Fix = typeof SAVE_FIXES[number] | typeof ROUTE_FIXES[number];
 export const scriptNotOn = (names: string[], p: any) => names.filter(n => p?.[n] !== true);
 // --recloud-first: the verdict line; a lot out with objects>=1 is the only PASS
 export const RECLOUD_ACCEPT = '^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ';
-export const RECLOUD_MORE = 4; // further lots asked after the pick is refused
+export const RECLOUD_ROUNDS_S = 360, RECLOUD_ROUND_MS = 30_000; // rounds over every lot until this budget; a new round after this wait
 export async function recloudFirst(io: FreeIO): Promise<string> {
   const path = 'Ts3Fixes.Fixes.CloudedBornCheck', ask = (op: string) => recloudFree({ path, op, accept: RECLOUD_ACCEPT, maxS: 600 }, io);
+  const end = io.now() + RECLOUD_ROUNDS_S * 1000;
   let r = await ask('recloud');
-  const refused: string[] = [], picked = [...io.log().matchAll(/recloud pick lot=(0x[0-9A-F]{16})/g)].at(-1)?.[1];
-  let lots: any[] | null = null;
-  // the next lot the product may let out: community lots without a household first, then homes recloud-would accepts (RcOut's own refusals still apply)
+  const refused = new Map<string, string>(), picked = [...io.log().matchAll(/recloud pick lot=(0x[0-9A-F]{16})/g)].at(-1)?.[1];
+  let lot = picked, skip = picked, lots: any[] | null = null;
+  const hex = (id: unknown) => '0x' + BigInt(id as string).toString(16).toUpperCase().padStart(16, '0');
+  // the next lot the product may let out: lots that went out earlier in this game, then community lots without a household, then homes
+  // recloud-would accepts (RcOut's own refusals still apply)
   const next = async (): Promise<string | undefined> => {
-    if (!lots) { const l = (await io.ag('list_lots', { args: [] }))?.result; lots = Array.isArray(l) ? [...l.filter(x => !x.household && String(x.type).startsWith('community')), ...l.filter(x => x.household)] : []; }
+    if (!lots) {
+      const l = (await io.ag('list_lots', { args: [] }))?.result, was = new Set([...io.log().matchAll(/recloud out lot=(0x[0-9A-F]{16})/g)].map(m => m[1]));
+      const rank = (x: any) => was.has(hex(x.id)) ? 0 : !x.household ? 1 : 2;
+      lots = Array.isArray(l) ? l.filter(x => x.household || String(x.type).startsWith('community') || was.has(hex(x.id))).sort((x, y) => rank(x) - rank(y)) : [];
+    }
     for (let x = lots.shift(); x; x = lots.shift()) {
-      const id = '0x' + BigInt(x.id).toString(16).toUpperCase().padStart(16, '0');
-      // mutant: ["the refused pick is asked again", "if (id === picked) continue;", ""]
-      if (id === picked) continue;
+      const id = hex(x.id);
+      // mutant: ["the refused pick is asked again at once", "if (id === skip) continue;", ""]
+      if (id === skip) continue;
       if (x.household && !/ accept$/.test(String((await io.ag('reflect_call', { path, args: [`recloud-would:${id}`] }))?.result))) continue;
       return id;
     }
   };
+  const why = () => [...refused].map(([l, w]) => `${l}: ${w}`).join('; ');
   while (!r.ok) {
     // a job still running is no refusal: one job slot, and asking another lot would lose its late success
     // mutant: ["a running job counts as refused","if (/running recloud/.test(String(r.error)))","if (false)"]
-    if (/running recloud/.test(String(r.error))) return `FAIL: recloud-first: job still running after 600 s: ${[...refused, String(r.error).replace(/^hollow: /, '')].join('; ')}`;
-    refused.push(String(r.error).replace(/^hollow: /, ''));
-    io.out(`recloud-first: refused (${refused.length}): ${refused.at(-1)}`);
-    // mutant: ["a refused re-cloud ends the case", "refused.length > RECLOUD_MORE", "true"]
-    const id = refused.length > RECLOUD_MORE ? undefined : await next();
-    if (!id) break;
+    if (/running recloud/.test(String(r.error))) return `FAIL: recloud-first: job still running after 600 s: ${[why(), String(r.error).replace(/^hollow: /, '')].filter(Boolean).join('; ')}`;
+    refused.set(lot ?? 'pick', String(r.error).replace(/^hollow: /, ''));
+    io.out(`recloud-first: refused (${refused.size} lots): ${lot ?? 'pick'}: ${refused.get(lot ?? 'pick')}`);
+    // mutant: ["a refused re-cloud ends the case", "if (io.now() >= end) break;", "break;"]
+    if (io.now() >= end) break;
+    let id = await next();
+    if (!id) {
+      // every lot refused: Sims move while the clock runs, so a new round
+      // mutant: ["one round only", "lots = null; skip = undefined;", "break;"]
+      await io.sleep(RECLOUD_ROUND_MS); // selftest-pure-ok: injected clock, the self-check passes a fake one
+      lots = null; skip = undefined;
+      id = await next();
+      if (!id || io.now() >= end) break;
+    }
+    lot = id;
     r = await ask(`recloud:${id}`);
   }
   // mutant: ["a refused re-cloud passes", "r.ok ?", "true ?"]
-  return r.ok ? `recloud-first: PASS ${r.result}` : `FAIL: hollow repro: recloud-first: ${refused.join('; ')}`;
+  return r.ok ? `recloud-first: PASS ${r.result}` : `FAIL: hollow repro: recloud-first: ${why()}`;
 }
 // mutant: ["a switch that stayed off passes","names.filter(n => p?.[n] !== true)","names.filter(n => false)"]
 // a re-cloud before `save`; refused = the job fails with the product's reasons, never a save without its lot
@@ -510,12 +527,20 @@ if (values['self-check']) {
     for (const m of [[{ name: 'Ann Bo' }], []]) assert.match(await recloudFirst(io(tied, m)), /^FAIL: hollow repro: .*not cancelled/, 'household or unknown scope: hollow, untouched'); }
   { // a household cancel on the pick: the next lot that may go out is asked, the refusal is logged
     let op = ''; const out: string[] = [], ops: string[] = [], P = '0x6C11001BA64BDAF0', Q = '0x6C11001BA64BDAF1';
-    const io = (good: string): FreeIO => ({ now: () => 0, sleep: async () => {}, out: l => out.push(l), log: () => `recloud pick lot=${P} `, ag: async (cmd, a: any) => {
+    let t = 0;
+    const io = (good: string): FreeIO => ({ now: () => t, sleep: async ms => { t += ms; }, out: l => out.push(l), log: () => `recloud pick lot=${P} `, ag: async (cmd, a: any) => {
       if (cmd === 'list_lots') return { ok: true, result: [P, Q].map(id => ({ id: BigInt(id).toString(), type: 'community:x' })) };
       if (a.args[0] !== 'recloud-poll') { op = a.args[0]; ops.push(op); return { ok: true, result: 'recloud: begun recloud' }; }
       return { ok: true, result: op === good ? `recloud: recloud out lot=${Q} objects=4 ` : 'recloud: REFUSED frozen lot cancelled (household)' }; } });
-    assert.match(await recloudFirst(io(`recloud:${Q}`)), /^recloud-first: PASS /); assert.deepEqual(ops, ['recloud', `recloud:${Q}`]); assert.match(out.join(), /refused \(1\): .*household/);
-    ops.length = 0; assert.match(await recloudFirst(io('none')), /^FAIL: hollow repro: recloud-first: .*household.*; .*household/); assert.equal(ops.length, 2, 'each lot once'); }
+    assert.match(await recloudFirst(io(`recloud:${Q}`)), /^recloud-first: PASS /); assert.deepEqual(ops, ['recloud', `recloud:${Q}`]); assert.match(out.join(), /refused \(1 lots\): .*household/);
+    ops.length = 0; assert.match(await recloudFirst(io('none')), /^FAIL: hollow repro: recloud-first: .*household.*; .*household/); assert.ok(ops.length > 2 && ops.length < 40, 'rounds, bounded by the clock'); t = 0;
+    ops.length = 0; const late = await recloudFirst(io('none'));
+    assert.equal(late.match(/household/g)!.length, 2, 'one reason per lot');
+    // a lot refused in round 1 goes out in round 2
+    ops.length = 0; t = 0; let asked = 0;
+    const base = io('none'), again: FreeIO = { ...base, ag: async (c, a: any) => { if (a?.args?.[0] === `recloud:${Q}`) asked++;
+      return c === 'reflect_call' && a.args[0] === 'recloud-poll' && asked > 1 ? { ok: true, result: `recloud: recloud out lot=${Q} objects=4 ` } : base.ag(c, a); } };
+    assert.match(await recloudFirst(again), /^recloud-first: PASS /); }
   { // a household home listed first: the lot without a household is asked before it
     const ops: string[] = [], H = '0x6C11001BA64BDAF2', Q = '0x6C11001BA64BDAF1';
     const io: FreeIO = { now: () => 0, sleep: async () => {}, out: () => {}, log: () => '', ag: async (cmd, a: any) => {
