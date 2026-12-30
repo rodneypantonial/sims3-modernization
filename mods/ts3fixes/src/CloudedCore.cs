@@ -589,6 +589,12 @@ namespace Ts3Fixes
             if (idle != null) for (int i = 0; i < idle.Length; i++) if (idle[i]) return i;
             return -1;
         }
+        // a stone's lot: unreadable or the world lot = unknown scope; any household claim or property = household
+        public static int StoneScope(bool readable, bool worldLot, bool householdLot, bool householdProperty, bool playerSimOnIt)
+        {
+            if (!readable || worldLot) return kUnknown;
+            return householdLot || householdProperty || playerSimOnIt ? kYes : kNo;
+        }
         // the stones to Destroy(): never the kept one, never a busy one (summoning, in use, a user), never one whose lot scope is
         // not a known non-household lot (lotScope kNo; household, selected-Sim lot or unknown scope = anything else). No kept
         // stone: none (a world never loses its last stone to this).

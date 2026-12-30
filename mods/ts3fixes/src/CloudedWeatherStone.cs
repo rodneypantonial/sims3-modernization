@@ -204,18 +204,24 @@ namespace Ts3Fixes
             if (w.ActorsUsingMe != null) foreach (Sim s in w.ActorsUsingMe) if (s != null) return false;
             return true;
         }
-        // kNo only for a known lot with no household claim; household, active lot, a household / selected Sim on it, unknown: not kNo
+        // kNo only for a known lot with no household claim; household, owned property, active lot, a household / selected Sim
+        // on it, world lot, unreadable: not kNo
         static int StoneLotScope(Lot lot)
         {
-            Household a = Household.ActiveHousehold;
-            if (a == null || lot == null) return CloudedCore.kUnknown;
-            if (lot.Household != null || a.LotHome == lot || lot == LotManager.ActiveLot) return CloudedCore.kYes;
-            foreach (Sim s in lot.GetObjects<Sim>()) if (s != null && (HouseholdExempt(s) || IsPlayerSim(s))) return CloudedCore.kYes;
-            return CloudedCore.kNo;
+            try
+            {
+                Household a = Household.ActiveHousehold;
+                if (a == null || lot == null || lot.IsWorldLot) return CloudedCore.kUnknown;
+                bool home = lot.Household != null || a.LotHome == lot || lot == LotManager.ActiveLot;
+                bool owned = HhDeedHolds(a, lot.LotId), player = false;
+                foreach (Sim s in lot.GetObjects<Sim>()) if (s != null && (HouseholdExempt(s) || IsPlayerSim(s))) player = true;
+                return CloudedCore.StoneScope(true, false, home, owned, player);
+            }
+            catch (Exception) { return CloudedCore.kUnknown; }
         }
 
         // docs/370 §215.8: the lot's live stones (at least one) are calm and idle, and the lot has no household, selected or
-        // unknown-scope claim; a read that throws reaches CbScan's catch (unknown fact: the lot pages in)
+        // unknown-scope claim; a claim read that fails is not kNo, any other throw reaches CbScan's catch (both: the lot pages in)
         static bool StoneRowCalm(Lot lot)
         {
             if (!CbKeepStoneOn() || StoneLotScope(lot) != CloudedCore.kNo) return false;
