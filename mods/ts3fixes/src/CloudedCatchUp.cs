@@ -556,21 +556,28 @@ namespace Ts3Fixes
                 sCxPick = 0;
                 foreach (ulong id in ids)
                 {
-                    Lot l = LotManager.GetLot(id);
-                    // an untagged venue is must-load at world load (docs/376): its page-in never waits, so the lot is never clouded in game 2
-                    if (l != null && l.Household == null && !(l.LotType != LotType.Residential && l.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined)
-                        && (item == null ? l.GetObjects<Plant>().Length > 0 : CxItemAlarms(l, item) > 0) && !CxRefused(l) && !(noSpawner && CxSpiritSpawner(l))) { sCxPick = id; break; }
+                    if (CxPickOk(LotManager.GetLot(id), item, noSpawner)) { sCxPick = id; break; }
                 }
                 string r = "clouded-catchup: pick lot=" + (sCxPick == 0 ? "none" : "0x" + sCxPick.ToString("X16")) + " marked=" + ids.Count;
                 DiagLine(r);
                 return r;
             }
-            if (op == "catchuppage")
+            if (op == "catchuppage" || op == "catchuppage-repick")
             {
+                // catchuppage-repick (gapb2-rerun4 generic-decay): the weather stone spawn draws any community lot and pages it in before
+                // the repro (CbStoneSpawn); a repro that places its own items takes the next still-born lot that passes the same pick test
+                string from = "";
+                if (op == "catchuppage-repick" && sCxPick != 0 && CbIndex(sCxPick) < 0)
+                {
+                    List<ulong> ids = new List<ulong>(sCbMarkClasses.Keys);
+                    ids.Sort();
+                    foreach (ulong id in ids)
+                        if (CbIndex(id) >= 0 && CxPickOk(LotManager.GetLot(id), null, false)) { from = " repick-from=0x" + sCxPick.ToString("X16"); sCxPick = id; break; }
+                }
                 Lot l = sCxPick != 0 ? LotManager.GetLot(sCxPick) : null;
                 bool born = l != null && CbIndex(sCxPick) >= 0;
                 if (born) CbFirst(l, "catchup");
-                string r = "clouded-catchup: page lot=0x" + sCxPick.ToString("X16") + " born=" + born + " left " + CbCount();
+                string r = "clouded-catchup: page lot=0x" + sCxPick.ToString("X16") + " born=" + born + " left " + CbCount() + from;
                 DiagLine(r);
                 return r;
             }
@@ -582,8 +589,12 @@ namespace Ts3Fixes
                 DiagLine(r);
                 return r;
             }
+            if (op == "catchuppick-npc") return CpPickNpc();
+            if (op.StartsWith("catchupcontrol:")) return CpControl(op.Substring(15));
             if (op == "catchupcarry") { DiagLine(sAcLast); return sAcLast; }   // docs/clouded-mutations-objtime.md §4
             if (op == "catchupcoop") return CePlace();   // docs/403 §1b
+            if (op.StartsWith("catchupalarms:")) return CpAlarms(op.Substring(14));
+            if (op.StartsWith("catchupend:")) return CpEnd(op.Substring(11));
             if (op.StartsWith("catchupplace:")) return CpPlace(op.Substring(13));   // docs/403 §4.8 generic families
             return "clouded-catchup: unknown op " + op;
         }
@@ -629,6 +640,13 @@ namespace Ts3Fixes
                         if (CloudedCore.CatchUpItem(t.Name + "." + cb.Method.Name) == item) { n++; break; }
                 }
             return n;
+        }
+
+        // an untagged venue is must-load at world load (docs/376): its page-in never waits, so the lot is never clouded in game 2
+        static bool CxPickOk(Lot l, string item, bool noSpawner)
+        {
+            return l != null && l.Household == null && !(l.LotType != LotType.Residential && l.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined)
+                && (item == null ? l.GetObjects<Plant>().Length > 0 : CxItemAlarms(l, item) > 0) && !CxRefused(l) && !(noSpawner && CxSpiritSpawner(l));
         }
 
         // the pick must be a lot the re-cloud accepts (1209f sv-clouded-alarmcarry: a rabbit-hole lot was picked, refused, the job hollow)

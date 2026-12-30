@@ -284,3 +284,22 @@ Rerun2 verdict for `clouded-gapa2-statue-ol`: hollow repro plus verify timing ra
 
 ## gapa2-protest-lights4-1220 (2026-12-20, bugfix/gapa2-protest-lights4-1220)
 Rerun3 verdicts: `gapa2-holidaylights` FAIL was a harness bug (log_match drops the `ts3fixes: ` prefix, the until regex required it: now optional, 3 sites + regexCases); `gapa2-protestpage` HOLLOW because the protest lot pin was missing. The pin commits 0744d6d06..f6dad52fb lived only on the never-merged gapa2-rerun-1219 lane (not a merge drop); ported (`sGa2Pin`, ops `gapa2-pin:`/`gapa2-unpin`, `CbBackedOff`/fill scan `Ga2Held`, unpin at protest start). Build `ts3fixes.package.gapa2-protest-lights4-1220-ea169` sha256 fbc3555e949b. Queue `tools/harness/queues/clouding-gap-a2-rerun4-1220.json` (new logRequire: unpin line); handoff `docs/handoff/gapa2-protest-lights4-1220.md`.
+
+## L1 switched-off test: end reads and build set (2026-12-31, `test/clouding-off-1231`, built, NOT RUN)
+
+Test plan lane L1: `kCloudedGenericProducers`, `kCloudedGenericProcesses`, `kCloudedGenericDecay` (all stay default OFF; the queue's repro sets them and reads them back). Queue `clouding-off-l1-1231-ea`, set `clouding-off-l1-1231-ea169`.
+
+Test-only additions, reached only by a harness step: `catchuppage-repick`, `catchupalarms:<item>`, `catchupend:dishwasher|terrariumdirt`, and `catchupalarms:junkpile` counting the alarm EA arms itself.
+
+### Static review (diff 8958879b72..head)
+
+- `CloudedCatchUp.cs`: the pick test moved unchanged into `CxPickOk`; `catchuppage` behaves as before. `catchuppage-repick` picks again only when the earlier pick is no longer clouded.
+- `CloudedCatchUpCoop.cs`: `catchupalarms` and `catchupend` only read and log. No switch, default or save-data path changed. Native and agent sources unchanged.
+- Compiles against the EA 1.69 reference assemblies with no error; pair mark `ts3n-pair=2` in both `ts3native.asi` and `Ts3Fixes.dll`.
+
+### Pre-mortem
+
+- A required object cannot be bought or placed, or no lizard fits the terrarium: the repro reports hollow, not PASS.
+- The end reads pass even with the switch off, because an alarm EA fires by itself also clears the dishwasher: the `mechanisms=` logRequire lines carry the switch evidence.
+- `catchupplace` arms the dishwasher and terrarium alarms by hand: a PASS does not prove EA's own alarm is carried, nor the exact caps.
+- The dishwasher handle or the pet does not survive the re-cloud: FAIL at the end read.

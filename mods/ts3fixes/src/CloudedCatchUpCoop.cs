@@ -5,6 +5,9 @@ using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Interfaces;
+using Sims3.Gameplay.Objects.Appliances;
+using Sims3.Gameplay.Objects.MinorPets;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace.BuildBuy;
 using Sims3.SimIFace;
@@ -122,9 +125,9 @@ namespace Ts3Fixes
 
         // harness op catchupplace:<item> (docs/403 §4.8 generic families): no shipped world holds these objects on a non-household lot, so the
         // repro buys one from the catalog onto the picked lot (refused on a household lot) and arms EA's own callback by hand as an
-        // AlwaysPersisted alarm (the alarm carry keeps it over the re-cloud). Test-only: only a harness step reaches it.
+        // AlwaysPersisted alarm (the alarm carry keeps it over the re-cloud); sunflower and junkpile keep the one EA arms itself. Test-only: only a harness step reaches it.
         static readonly string[][] kCpHints = {
-            new string[] { "junkpile", "junk" }, new string[] { "sunflower", "sunflower" }, new string[] { "tiberium", "tiberium" },
+            new string[] { "junkpile", "junkpile" }, new string[] { "sunflower", "sunflower" }, new string[] { "tiberium", "tiberium" },
             new string[] { "terrariumdirt", "terrarium" }, new string[] { "chocolatespoil", "chocolate" }, new string[] { "icecreamspoil", "icecream", "ice cream" },
             new string[] { "dishwasher", "dishwasher" }, new string[] { "clothesline", "clothesline", "clothes line" },
         };
@@ -136,6 +139,125 @@ namespace Ts3Fixes
             return null;
         }
 
+        // harness op catchupalarms:<item>, read-only: the item's alarms on the picked lot's own manager
+        static string CpAlarms(string item)
+        {
+            Lot l = sCxPick != 0 ? LotManager.GetLot(sCxPick) : null;
+            string r = "clouded-catchup: alarms item=" + item + " lot=" + (l == null ? "none" : "0x" + sCxPick.ToString("X16") + " alarms=" + CxItemAlarms(l, item));
+            DiagLine(r);
+            return r;
+        }
+
+        // harness op catchupend:dishwasher|terrariumdirt, read-only: what the callback leaves behind on the picked lot's objects.
+        // EA 1.69 IL: DishwasherFinishedCallback resets mRunCycleHandler; OnIncreaseDirtiness lowers DirtyLevel only with a pet inside.
+        static string CpEnd(string item)
+        {
+            Lot l = sCxPick != 0 ? LotManager.GetLot(sCxPick) : null;
+            string r = "clouded-catchup: end item=" + item + " lot=" + (l == null ? "none" : "0x" + sCxPick.ToString("X16"));
+            try
+            {
+                if (l != null && item == "dishwasher")
+                {
+                    int found = 0, running = 0;
+                    foreach (Dishwasher d in l.GetObjects<Dishwasher>())
+                    {
+                        found++;
+                        if (!CpRunCycle().GetValue(d).Equals(AlarmHandle.kInvalidHandle)) running++;
+                    }
+                    r += " found=" + found + " running=" + running;
+                }
+                else if (l != null && item == "terrariumdirt")
+                {
+                    int found = 0, pet = 0, dirty = 0;
+                    foreach (MinorPetTerrarium t in l.GetObjects<MinorPetTerrarium>())
+                    {
+                        found++;
+                        if (t.Inventory == null || t.Inventory.FindAll<MinorPet>(false).Count == 0) continue;
+                        pet++;
+                        if (t.Cleanable != null && t.Cleanable.DirtyLevel < 0f) dirty++;
+                    }
+                    r += " found=" + found + " pet=" + pet + " dirty=" + dirty;
+                }
+            }
+            catch (Exception x) { r += " threw " + x.GetType().Name; }
+            DiagLine(r);
+            return r;
+        }
+
+        static FieldInfo CpRunCycle() { return typeof(Dishwasher).GetField("mRunCycleHandler", kCeAll); }
+
+        static ulong sCxNpcPick;   // the one inhabited NPC home catchupplace may stock (harness only)
+        static readonly Dictionary<string, string> sCpMarks = new Dictionary<string, string>();
+
+        static bool CpNpcHome(Lot l)
+        {
+            Household a = Household.ActiveHousehold, h = l == null ? null : l.Household;
+            if (a == null || h == null) return false;
+            int members = 0, players = 0;
+            foreach (SimDescription d in h.AllSimDescriptions) { members++; if (d == null || IsPlayerDesc(d)) players++; }
+            return GenericCatchUpCore.NpcHome(true, !l.IsWorldLot && l.LotType == LotType.Residential, true, h == a || a.LotHome == l, l == LotManager.ActiveLot,
+                PlumbBob.SelectedActor != null && PlumbBob.SelectedActor.LotCurrent == l, h.IsSpecialHousehold, members, players);
+        }
+
+        // harness op catchuppick-npc: picks only. Lowest-id inhabited NPC home a re-cloud accepts now (homes are never born, so not from the marks)
+        static string CpPickNpc()
+        {
+            List<ulong> ids = new List<ulong>();
+            foreach (Lot l in LotManager.AllLots) if (l != null) ids.Add(l.LotId);
+            ids.Sort();
+            sCxPick = sCxNpcPick = 0;
+            int homes = 0;
+            foreach (ulong id in ids)
+            {
+                Lot l = LotManager.GetLot(id);
+                try
+                {
+                    if (!CpNpcHome(l) || CbIndex(id) >= 0) continue;
+                    homes++;
+                    if (RcHomeRefusal(l, Household.ActiveHousehold) != null) continue;
+                }
+                catch (Exception) { continue; }
+                sCxPick = sCxNpcPick = id;
+                break;
+            }
+            string r = "clouded-catchup: pick lot=" + (sCxPick == 0 ? "none" : "0x" + sCxPick.ToString("X16")) + " npc=1 homes=" + homes;
+            DiagLine(r);
+            return r;
+        }
+
+        // harness op catchupcontrol:<hh|pick>[:mark], read-only. mark keeps the lot's object counts; a later call answers same=1|0 against them.
+        static string CpControl(string arg)
+        {
+            bool mark = arg.EndsWith(":mark");
+            string who = mark ? arg.Substring(0, arg.Length - 5) : arg;
+            Household a = Household.ActiveHousehold;
+            Lot l = who == "hh" ? (a == null ? null : a.LotHome) : who == "pick" && sCxPick != 0 ? LotManager.GetLot(sCxPick) : null;
+            string r = "clouded-catchup: control who=" + who + " lot=" + (l == null ? "none" : "0x" + l.LotId.ToString("X16")) + " mode=" + (mark ? "mark" : "read");
+            if (l != null)
+            {
+                bool clouded = CbIndex(l.LotId) >= 0;
+                r += " clouded=" + clouded;
+                if (!clouded)
+                {
+                    try
+                    {
+                        int dw = 0, running = 0, tr = 0, dirty = 0;
+                        foreach (Dishwasher d in l.GetObjects<Dishwasher>()) { dw++; if (!CpRunCycle().GetValue(d).Equals(AlarmHandle.kInvalidHandle)) running++; }
+                        foreach (MinorPetTerrarium t in l.GetObjects<MinorPetTerrarium>()) { tr++; if (t.Cleanable != null && t.Cleanable.DirtyLevel < 0f) dirty++; }
+                        string facts = l.GetObjects<Sims3.Gameplay.Objects.Gardening.Plant>().Length + "/" + dw + "/" + tr;
+                        string key = who + l.LotId.ToString("X16"), was;
+                        if (mark) sCpMarks[key] = facts;
+                        r += " same=" + (sCpMarks.TryGetValue(key, out was) ? (was == facts ? "1" : "0") : "none")
+                            + " plants/dishwashers/terrariums=" + facts + " running=" + running + " dirty=" + dirty
+                            + " alarms=junkpile:" + CxItemAlarms(l, "junkpile") + ",dishwasher:" + CxItemAlarms(l, "dishwasher") + ",terrariumdirt:" + CxItemAlarms(l, "terrariumdirt");
+                    }
+                    catch (Exception x) { r += " threw " + x.GetType().Name; }
+                }
+            }
+            DiagLine(r);
+            return r;
+        }
+
         static string CpPlace(string item)
         {
             Lot l = sCxPick != 0 ? LotManager.GetLot(sCxPick) : null;
@@ -144,8 +266,8 @@ namespace Ts3Fixes
             string[] hints = null;
             foreach (string[] h in kCpHints) if (h[0] == item) hints = h;
             if (l == null || key == null || hints == null) r = head + " refused no-lot-or-item";
-            else if (l.Household != null || TlHousehold(l) || l == LotManager.ActiveLot
-                || (PlumbBob.SelectedActor != null && PlumbBob.SelectedActor.LotCurrent == l)) r = head + " household";   // household, selected-Sim and unknown scope: never touched
+            else if ((l.Household != null && !(l.LotId == sCxNpcPick && CpNpcHome(l))) || TlHousehold(l) || l == LotManager.ActiveLot
+                || (PlumbBob.SelectedActor == null || PlumbBob.SelectedActor.LotCurrent == l)) r = head + " household";   // household, selected-Sim and unknown scope: never touched
             else
             {
                 string tn = key.Substring(0, key.IndexOf('.')), mn = key.Substring(key.IndexOf('.') + 1);
@@ -154,7 +276,8 @@ namespace Ts3Fixes
                 string made = "none";
                 try
                 {
-                    foreach (object po in UserToolUtils.GetObjectProductListFiltered(3221225471u, 4026531839u, ulong.MaxValue, ulong.MaxValue, ulong.MaxValue, 0, uint.MaxValue, 0, 0))
+                    // all buy categories: junk piles are debug-only (bit 30)
+                    foreach (object po in UserToolUtils.GetObjectProductListFiltered(uint.MaxValue, 4026531839u, ulong.MaxValue, ulong.MaxValue, ulong.MaxValue, 0, uint.MaxValue, 0, 0))
                     {
                         BuildBuyProduct p = po as BuildBuyProduct;
                         string n = p == null ? null : ((p.ObjectInstanceName ?? "") + " " + (p.CatalogName ?? "")).ToLowerInvariant();
@@ -181,16 +304,31 @@ namespace Ts3Fixes
                         bool placed = GlobalFunctions.FindGoodLocationNearby(o, ref pos, ref fwd) && LotManager.GetLotAtPoint(pos) == l;
                         MethodInfo m = null;
                         for (Type t = o.GetType(); t != null && m == null; t = t.BaseType) m = t.GetMethod(mn, kCeAll | BindingFlags.DeclaredOnly, null, Type.EmptyTypes, null);
-                        bool armed = false;
+                        // docs/handoff/clouding-b2-producers-1219.md: EA arms these two itself in OnCreation and moves the alarm to the lot; a second one would fake the count
+                        bool eaArmed = item == "sunflower" || item == "junkpile";
+                        string armed = "False";
                         if (placed)
                         {
                             o.SetPosition(pos); o.SetForward(fwd); o.AddToWorld();
-                            if (m != null)
+                            MinorPetTerrarium tank = item == "terrariumdirt" ? o as MinorPetTerrarium : null;
+                            if (tank != null)
+                            {
+                                // as EA's DebugImmediateStock: an empty terrarium never gets dirty
+                                IGameObject pet = MinorPet.Make(MinorPetSpecies.LizardAnole, true, false);
+                                if (pet != null && !tank.Inventory.TryToAdd(pet)) pet.Destroy();
+                            }
+                            if (eaArmed) armed = "ea";   // read later with catchupalarms:<item>, once the lot change is handled
+                            else if (m != null)
                             {
                                 AlarmTimerCallback cb = (AlarmTimerCallback)Fixes.Bind(typeof(AlarmTimerCallback), o, m);
-                                if (item == "terrariumdirt") o.AddAlarmRepeating(1f, TimeUnit.Hours, cb, 1f, TimeUnit.Hours, "ts3fixes catchupplace", AlarmType.AlwaysPersisted);
-                                else o.AddAlarm(1f, TimeUnit.Hours, cb, "ts3fixes catchupplace", AlarmType.AlwaysPersisted);
-                                armed = true;
+                                // 8 h: must not fire before the re-cloud is out
+                                if (item == "terrariumdirt") o.AddAlarmRepeating(8f, TimeUnit.Hours, cb, 1f, TimeUnit.Hours, "ts3fixes catchupplace", AlarmType.AlwaysPersisted);
+                                else
+                                {
+                                    AlarmHandle h = o.AddAlarm(8f, TimeUnit.Hours, cb, "ts3fixes catchupplace", AlarmType.AlwaysPersisted);
+                                    if (o is Dishwasher) CpRunCycle().SetValue(o, h);
+                                }
+                                armed = "True";
                             }
                         }
                         else o.Destroy();
