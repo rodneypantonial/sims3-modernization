@@ -213716,14 +213716,15 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "sameMaxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
           "all_seconds": 1800
         },
@@ -213750,7 +213751,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -213770,7 +213772,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -213807,7 +213810,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "game 1: first visit of Egypt from a .world file: every lot loads, cloudedborn writes the skip list (mark) and the adventure keys"
       },
@@ -213858,7 +213862,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 90
+          "maxS": 90,
+          "sameMaxS": 90
         },
         "note": "wait for the first-visit mark of the vacation world (it runs at the end of EA's world start, as at a new game)"
       },
@@ -213896,7 +213901,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "quit to the main menu"
       },
@@ -213921,7 +213927,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -213941,7 +213948,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -213978,7 +213986,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "game 2: Egypt from the skip list: tomb lots and adventure-key lots born"
       },
@@ -214027,7 +214036,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "sameMaxS": 90
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -214076,6 +214086,7 @@
           ],
           "everyS": 5,
           "maxS": 120,
+          "sameMaxS": 120,
           "hollow": "the household Sim never accepted an Egypt adventure in 120 s (opp_state names the phase and error)"
         },
         "note": "the selected household Sim accepts an available Egypt adventure through EA's opportunity manager (AddOpportunityNow): the pre / post acceptance setup reads the AdventureKeys, so the born tomb lots page in (keys-ready=yes); opp_state reports its id"
@@ -214244,7 +214255,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "quit to the main menu"
       },
@@ -214267,7 +214279,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "reload: manifest read, born lots stay out or fill"
       },
@@ -214296,7 +214309,8 @@
             }
           ],
           "everyS": 20,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "the fill runs from slack (bare int answer: path \"\")"
       },
@@ -214890,14 +214904,15 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "sameMaxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
           "all_seconds": 1800
         },
@@ -214924,7 +214939,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "new game 1 on Sunset Valley (home world; its own born list is game 1 mark)"
       },
@@ -214944,7 +214960,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "Play on the first family (player new-game path)"
       },
@@ -214974,6 +214991,7 @@
           ],
           "everyS": 15,
           "maxS": 1500,
+          "sameMaxS": 1500,
           "hollow": "EA placed no time portal in 25 min (intro alarm)"
         },
         "note": "wait for EA's own portal intro (no harness placement)"
@@ -214997,7 +215015,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 1200
+          "maxS": 1200,
+          "sameMaxS": 1200
         },
         "note": "trip 1 to Oasis Landing through the portal (queued portal Travel; first arrival of this save = a .world load)"
       },
@@ -215016,7 +215035,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "arrived, live mode"
       },
@@ -215062,7 +215082,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 1200
+          "maxS": 1200,
+          "sameMaxS": 1200
         },
         "note": "back through the portal (agent prepares it first)"
       },
@@ -215081,7 +215102,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "home, live mode"
       },
@@ -215097,7 +215119,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "quit to the main menu"
       },
@@ -215122,7 +215145,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "new game 2 on Sunset Valley (home world; its own born list is game 2 born)"
       },
@@ -215142,7 +215166,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "Play on the first family (player new-game path)"
       },
@@ -215172,6 +215197,7 @@
           ],
           "everyS": 15,
           "maxS": 1500,
+          "sameMaxS": 1500,
           "hollow": "EA placed no time portal in 25 min (intro alarm)"
         },
         "note": "wait for EA's own portal intro (no harness placement)"
@@ -215207,7 +215233,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 1200
+          "maxS": 1200,
+          "sameMaxS": 1200
         },
         "note": "trip 2 to Oasis Landing through the portal (queued portal Travel; first arrival of this save = a .world load)"
       },
@@ -215226,7 +215253,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "arrived, live mode"
       },
@@ -215327,7 +215355,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "quit to the main menu"
       },
@@ -215350,7 +215379,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "reload the future-world save"
       },
@@ -521769,14 +521799,15 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "sameMaxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
           "all_seconds": 1800
         },
@@ -521803,7 +521834,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -521823,7 +521855,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -521863,6 +521896,7 @@
           ],
           "everyS": 3,
           "maxS": 90,
+          "sameMaxS": 90,
           "hollow": "no born-lot mark within 90 s of picker_play"
         },
         "note": "the mark ran"
@@ -521890,14 +521924,15 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "sameMaxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
           "all_seconds": 1800
         },
@@ -521924,7 +521959,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -521944,7 +521980,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -521985,7 +522022,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "quit to the main menu"
       },
@@ -522010,7 +522048,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
       },
@@ -522052,7 +522091,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -525316,14 +525356,15 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "sameMaxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
           "all_seconds": 1800
         },
@@ -525350,7 +525391,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -525370,7 +525412,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -525397,7 +525440,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "quit to the main menu"
       },
@@ -525422,7 +525466,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
       },
@@ -525442,7 +525487,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -525537,7 +525583,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "sameMaxS": 120
         }
       },
       {
@@ -525612,7 +525659,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         }
       },
       {
@@ -525650,7 +525698,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "quit to the main menu"
       },
@@ -525675,7 +525724,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
       },
@@ -525706,7 +525756,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -526023,14 +526074,15 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "sameMaxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
           "all_seconds": 1800
         },
@@ -526057,7 +526109,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -526077,7 +526130,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -526104,7 +526158,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "quit to the main menu"
       },
@@ -526129,7 +526184,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
       },
@@ -526149,7 +526205,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -526201,7 +526258,8 @@
             }
           ],
           "everyS": 20,
-          "maxS": 1200
+          "maxS": 1200,
+          "sameMaxS": 1200
         }
       },
       {
@@ -526278,7 +526336,8 @@
             ]
           },
           "everyS": 20,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         }
       },
       {
@@ -526334,7 +526393,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "quit to the main menu"
       },
@@ -526371,7 +526431,8 @@
             }
           ],
           "everyS": 20,
-          "maxS": 1200
+          "maxS": 1200,
+          "sameMaxS": 1200
         }
       },
       {
@@ -526397,7 +526458,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "quit to the main menu"
       },
@@ -526422,7 +526484,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -526442,7 +526505,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -526491,7 +526555,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "sameMaxS": 90
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -526517,6 +526582,7 @@
           ],
           "everyS": 10,
           "maxS": 300,
+          "sameMaxS": 300,
           "hollow": "the household Sim never reached a dive lot with a scuba buoy in 300 s (scuba_state names its lot): GoTo a dive lot did not work, see docs/370 sec. 59.6"
         },
         "note": "household Sim goes to the first dive lot (player-directed GoTo): destination page-in of a born dive lot, so its scuba buoy exists (scuba_dive phase visit)"
@@ -526535,6 +526601,7 @@
           ],
           "everyS": 5,
           "maxS": 300,
+          "sameMaxS": 300,
           "hollow": "no Scuba interaction ran in 300 s (scuba_state current / interaction name what the Sim did)"
         },
         "note": "the household Sim scuba-dives at the dive site through EA's own ScubaBuoy ProxyScubaDiveHere interaction (scuba_dive phase queued); seen = it ran"
@@ -526597,7 +526664,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "quit to the main menu"
       },
@@ -526620,7 +526688,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "reload: manifest read, born lots stay out or fill"
       },
@@ -526649,7 +526718,8 @@
             }
           ],
           "everyS": 20,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "the fill runs from slack (bare int answer: path \"\")"
       },
