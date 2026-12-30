@@ -12,6 +12,7 @@ using Sims3.SimIFace;
 // mutant: ["an unproven lot is warned as lost", "!e.Unproven && e.Kept == null", "e.Kept == null"]
 // mutant: ["an unproven short page-in asks nothing", "else if (e.Unproven && k.Rc == -21) SgUnsure(k.Id);", ""]
 // mutant: ["an unproven lot keeps no bad mark", "SgMarkBad(id, true);   // unproven", ""]
+// mutant: ["an unproven lot is copied for one save name only", "if (!u.Value.Contains(name)) due.Add", "if (u.Value.IndexOf('|') < 0) due.Add"]
 // mutant: ["no copy for an unproven lot", "&& CbLive()) SgUnsureCopy(travel);", "&& CbLive()) { }"]
 // mutant: ["stuck graves of a lot that is in are not short", "if (left && isIn && !sSgShort", "if (false && !sSgShort"]
 // mutant: ["guard off lists plain rows", "if (sSgOff ? def : ", "if ("]
@@ -265,7 +266,7 @@ namespace Ts3Fixes
         static void SgTarget(string name, bool there) { sSgName = (name ?? "").ToLowerInvariant(); CloudedSaveGuardCore.TargetGone = !there; }
 
         static readonly Dictionary<ulong, bool> sSgCopyTold = new Dictionary<ulong, bool>();   // one notice per lot and session
-        static readonly Dictionary<ulong, int> sSgUnsure = new Dictionary<ulong, int>();   // unproven first load: 0 copy due, 1 copy failed and told, 2 copied
+        static readonly Dictionary<ulong, string> sSgUnsure = new Dictionary<ulong, string>();   // unproven first load: "|name|" per save copied for it; "!" = a failed copy was told
         static void SgMarkCopied(ulong id, string name)
         {
             string m;
@@ -1072,25 +1073,27 @@ namespace Ts3Fixes
         static void SgUnsure(ulong id)
         {
             SgMarkBad(id, true);   // unproven
-            if (!sSgUnsure.ContainsKey(id)) sSgUnsure[id] = 0;
+            if (!sSgUnsure.ContainsKey(id)) sSgUnsure[id] = "";
         }
 
-        // Before the next write: one full copy of the save on disk, then a soft notice. Never refuses. A failed copy is tried at every save, told once
+        // Before a write: one full copy per save name, then a soft notice. Never refuses. A failed copy is tried at every save, told once
         static void SgUnsureCopy(bool travel)
         {
+            string name = "|" + (travel ? CloudedSaveGuardCore.Bare(SgTripSave()).ToLowerInvariant() : sSgName) + "|";
             List<ulong> due = new List<ulong>();
-            foreach (KeyValuePair<ulong, int> u in sSgUnsure) if (u.Value < 2) due.Add(u.Key);
+            foreach (KeyValuePair<ulong, string> u in sSgUnsure) if (!u.Value.Contains(name)) due.Add(u.Key);
             if (due.Count == 0) return;
             int res = -1;
             try
             {
                 res = travel || sSgName.Length == 0 ? 2 : SgCopyFile(sSgName + ".sims3");
-                if (res == 2) res = SgCopyFile(SgTripSave());   // no file of that name yet: the loaded save
+                // no file of that name yet: the loaded save, unless a copy was made for these lots already
+                if (res == 2 && due.Exists(id => sSgUnsure[id].IndexOf('|') < 0)) res = SgCopyFile(SgTripSave());
             }
             catch (Exception x) { SgThrew(0, "copy for an unproven lot", x); }
             bool ok = res == 1 || res == 2;
-            bool told = !due.Exists(id => sSgUnsure[id] == 0);
-            foreach (ulong id in due) sSgUnsure[id] = ok ? 2 : 1;
+            bool told = !due.Exists(id => sSgUnsure[id].IndexOf('!') < 0);
+            foreach (ulong id in due) sSgUnsure[id] = sSgUnsure[id].Replace("!", "") + (ok ? name : "!");
             string l = "save-guard: unproven lots=" + due.Count + " copy result=" + res;
             ShortcutLog(l); DiagLine(l);
             if (res == 1 || !ok && !told) SgNotice(CloudedSaveGuardCore.UnsureNotice(SgLotNames(due), ok));
