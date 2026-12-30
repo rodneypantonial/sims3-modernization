@@ -4388,7 +4388,7 @@ static ClU64 g_clRemapOld[CL_REMAP_MAX], g_clRemapNew[CL_REMAP_MAX];
 static int g_clRemapN;
 static ClU64 g_clRemapFail[CL_REMAP_MAX];  // saved ids whose remap failed (object stayed out), this page-in (cleared at its start)
 static int g_clRemapFailN;
-static LONG g_clRedraws, g_clRemapFails, g_clCollisions;  // g_clCollisions: stream creates whose saved id was live (expected 0 with the reserve)
+static LONG g_clRedraws, g_clRemapFails, g_clCollisions, g_clIdColl0, g_clIdFail0;  // g_clCollisions: stream creates whose saved id was live (expected 0 with the reserve)
 static bool g_clReserveLive, g_clRemapMgr;  // g_clRemapMgr: ts3fixes asked for the pairs (ops 5, 10, 13), so it drains them
 static_assert(CL_RES_CAP == 1 << 16, "ClResSlot takes the top 16 bits");
 static DWORD ClResSlot(ClU64 v) { return (DWORD)((v * 0x9E3779B97F4A7C15ULL) >> 48); }
@@ -4683,11 +4683,13 @@ static int ClReserveImpl(int op, DWORD lo, DWORD hi) {
 }
 static int __cdecl ClIcReserve(int op, DWORD lo, DWORD hi) { CL_GUARDED(ClReserveImpl(op, lo, hi)) }
 static int ClPageInBody(ClU64 id);
+static void ClIdSummary(ClU64 id);
 static int ClPageInImpl(ClU64 id) {  // shortcut: a fault inside leaves g_clInPageIn set until its Done (-99) or the next page-in (the fault is logForbid)
     if (ClPageInBusy()) return g_clSwap = ClSrcSwap{}, -2;  // before g_clInPageIn: it belongs to the load that runs; no load, no switch
     g_clInPageIn = id, g_clRemapFailN = 0, ClRemapDrainNative();
+    g_clIdColl0 = g_clCollisions, g_clIdFail0 = g_clRemapFails;
     const int r = ClPageInBody(id);
-    Log("clouded: identity collisions=%ld fails=%ld already-there=%d (page-in lot=0x%016I64X; expected 0)", g_clCollisions, g_clRemapFails, g_clBesideN, id);
+    ClIdSummary(id);
     g_clInPageIn = 0;
     return r;
 }

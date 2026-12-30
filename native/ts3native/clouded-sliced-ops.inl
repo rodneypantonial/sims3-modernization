@@ -75,6 +75,43 @@ static DWORD ClSlUnhideAll() {  // restored count
     g_clSlHidN = 0;
     return n;
 }
+// A page-in that is abandoned (quit cancel, lot gone) leaves its objects live in EA's id table: the loader 0xC70320 hands them to
+// the lot only after its record loop, so neither the lot nor the world teardown destroys them (docs/384 §17). Kept here to destroy.
+struct ClSlMade { DWORD svc, obj, lo, hi; };
+static ClSlMade* g_clSlMade;
+static DWORD g_clSlMadeN, g_clSlMadeCap;
+static void ClSlMadeAdd(DWORD svc, DWORD obj) {
+    if (g_clSlMadeN == g_clSlMadeCap) {
+        const DWORD cap = g_clSlMadeCap ? g_clSlMadeCap * 2 : 1024;
+        void* p = g_clSlMade ? HeapReAlloc(GetProcessHeap(), 0, g_clSlMade, cap * sizeof(ClSlMade)) : HeapAlloc(GetProcessHeap(), 0, cap * sizeof(ClSlMade));
+        if (!p) return;  // shortcut: no memory = this object is left behind, as before the fix
+        g_clSlMade = (ClSlMade*)p, g_clSlMadeCap = cap;
+    }
+    g_clSlMade[g_clSlMadeN++] = {svc, obj, CL_RD(obj + 8), CL_RD(obj + 0xC)};  // the object's own id: a remapped record's id names another object
+}
+// Destroys only what is still ours: the id still finds the same object, and its manager (obj+0x30, set by the lot's add
+// [verified 1.69 0xACD710 / 0x5134D0]) is none or this lot.
+static void ClSlReap(ClU64 lotId, DWORD lot) {
+    DWORD gone = 0, kept = 0;
+    __try {
+        for (DWORD i = g_clSlMadeN; i--;) {
+            const ClSlMade& m = g_clSlMade[i];
+            const ClU64 id = m.lo | (ClU64)m.hi << 32;
+            if (g_clBesideOps.find(m.svc, id) != m.obj) continue;  // destroyed since
+            const DWORD mgr = CL_RD(m.obj + 0x30);
+            if (mgr && mgr != lot) kept++;
+            else g_clBesideOps.destroy(m.svc, id), gone++;
+        }
+    } __except (ClFault(GetExceptionInformation())) {
+    }
+    Log("sliced-pagein: leftovers lot=0x%016I64X made=%lu destroyed=%lu owned-elsewhere=%lu", lotId, g_clSlMadeN, gone, kept);
+    g_clSlMadeN = 0;
+}
+// per page-in, so the line names the lot the collisions belong to; the session totals stay for op 12 / 14
+static void ClIdSummary(ClU64 id) {
+    Log("clouded: identity collisions=%ld fails=%ld already-there=%d (page-in lot=0x%016I64X; expected 0) session=%ld", g_clCollisions - g_clIdColl0,
+        g_clRemapFails - g_clIdFail0, g_clBesideN, id, g_clCollisions);
+}
 static void ClSlBodyLot() {  // on the fiber: EA's lot load through the lot's slot +0x24 (our thunk passes the loaded world's lot to EA)
     ClLayerState& s = g_clSlL.ls;
     s.r = CL_T4(CL_VT(s.lot, 0x24), s.lot, g_clIo.ctx, g_clIo.table, g_clIo.set, &s.flag);
@@ -93,7 +130,7 @@ static DWORD ClSlServeEa(int kind, const DWORD* a) {  // on the main fiber: the 
     case CL_SL_CREATE:
         skipped = g_clBesideN + g_rkStepN;  // §57.9: a RecordSkip step-over is no failure either
         r = ClCreateBody(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11]);
-        if (r) ClSlHide(a[3], a[4]);
+        if (r) ClSlHide(a[3], a[4]), ClSlMadeAdd(a[0], r);
         ClSlStressCollect();  // [Clouded] SlicedGcStress: a collection with the fiber dormant (its stack and spilled registers pushed)
         if (!r && g_clBesideN + g_rkStepN == skipped) {  // EA's missing-object Send 0x7E44AD3 then runs on the fiber (docs/384 §15.1: native handler 0x835300): counted
             InterlockedIncrement(&ts3native_counters.spCreateFailFiber);
@@ -146,6 +183,8 @@ static void ClSlDrop(const char* why) {
         g_clSlTeardown(L.ls);
     } __except (ClFault(GetExceptionInformation())) {
     }
+    ClSlReap(L.id, L.ls.lot);
+    ClIdSummary(L.id);
     g_clSlHidN = 0, g_clInPageIn = 0;
     L.on = false, L.rc = CL_PI_LOTGONE, L.rcReady = !L.quit;
     Log("sliced-pagein: dropped lot=0x%016I64X why=%s (lot not touched)", L.id, why);
@@ -189,6 +228,7 @@ static void ClSlFinish(bool fault) {  // main fiber: the fiber ended (or faulted
         }
         rc = ok ? ClPageInEnd(id, L.p, L.ls.r, L.ls.ctxOk, L.ls.err) : -99;
     }
+    ClIdSummary(id);
     g_clInPageIn = 0;
     L.ticks += ClQpc() - t;
     InterlockedIncrement(&ts3native_counters.spDone);
@@ -263,6 +303,8 @@ static bool ClSlCancel(const char* why) {
         ClLayerTeardown(L.ls);
     } __except (ClFault(GetExceptionInformation())) {
     }
+    ClSlReap(L.id, L.ls.lot);  // after the teardown: the context vtables and gates are EA's again
+    ClIdSummary(L.id);
     g_clSlHidN = 0;
     g_clInPageIn = 0;
     L.on = L.held = L.rcReady = false;
@@ -306,6 +348,7 @@ static int ClSlBeginImpl(ClU64 id, DWORD budgetUs) {
     memset(&L, 0, sizeof L);
     L.frameT0 = t;  // docs/1056 step 1: the begin call (prep + pre + the first slice)
     g_clInPageIn = id, g_clRemapFailN = 0, ClRemapDrainNative();
+    g_clSlMadeN = 0, g_clIdColl0 = g_clCollisions, g_clIdFail0 = g_clRemapFails;
     int rc = ClPageInPrep(id, L.p);
     if (rc) return g_clInPageIn = 0, rc;
     ClLayerState& s = L.ls;
