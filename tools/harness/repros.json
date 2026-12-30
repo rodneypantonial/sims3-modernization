@@ -518170,53 +518170,6 @@
           "cloudedborn: status left 0 marks 0"
         ]
       },
-      "cloudedborn: status left [1-9][0-9]* marks [1-9]": {
-        "match": [
-          "cloudedborn: status left 12 marks 88"
-        ],
-        "noMatch": [
-          "cloudedborn: status left 0 marks 88",
-          "cloudedborn: status left 12 marks 0"
-        ]
-      },
-      "^recloud: in asked 1 ": {
-        "match": [
-          "recloud: in asked 1 started 1 pending 1 deferred 0",
-          "recloud: in asked 1 started 0 pending 0 deferred 0"
-        ],
-        "noMatch": [
-          "recloud: REFUSED bad lot id",
-          "recloud: in asked 12 started 1 pending 1 deferred 0"
-        ]
-      },
-      "^[Tt]rue$": {
-        "match": [
-          "True",
-          "true"
-        ],
-        "noMatch": [
-          "False"
-        ]
-      },
-      "^[1-9][0-9]*$": {
-        "match": [
-          "27",
-          "1"
-        ],
-        "noMatch": [
-          "0",
-          "-1"
-        ]
-      },
-      "^recloud: recloud out lot=0x08F3005501B73BF0 objects=[1-9][0-9]* ": {
-        "match": [
-          "recloud: recloud out lot=0x08F3005501B73BF0 objects=412 ms=3"
-        ],
-        "noMatch": [
-          "recloud: recloud out lot=0x08F3005501B73BF0 objects=0 ms=3",
-          "recloud: recloud out lot=0x0908001F397A8970 objects=412 ms=3"
-        ]
-      },
       "^([Tt]rue|[Ff]alse)$": {
         "match": [
           "True",
@@ -519261,22 +519214,6 @@
           "recloud: recloud out lot=0x08F3005501B73BF0 objects=0 ms=3",
           "recloud: recloud out lot=0x0908001F397A8970 objects=412 ms=3"
         ]
-      },
-      "cloudedborn: ensure-held lot=0x08F3005501B73BF0 .*via=none": {
-        "match": [
-          "ts3fixes: cloudedborn: ensure-held lot=0x08F3005501B73BF0 at=recloud-in state=unbound noscript=27 base=-1 via=none"
-        ],
-        "noMatch": [
-          "ts3fixes: cloudedborn: ensure-held lot=0x08F3005501B73BF0 at=recloud-in state=unbound noscript=27 base=20 via=list"
-        ]
-      },
-      "^log_match: .*ensure-held": {
-        "match": [
-          "log_match: ts3fixes: cloudedborn: ensure-held lot=0x08F3005501B73BF0"
-        ],
-        "noMatch": [
-          "log_match: no match"
-        ]
       }
     },
     "steps": [
@@ -519546,25 +519483,6 @@
           "False"
         ]
       },
-      "^[1-9][0-9]*$": {
-        "match": [
-          "27",
-          "1"
-        ],
-        "noMatch": [
-          "0",
-          "-1"
-        ]
-      },
-      "^recloud: recloud out lot=0x08F3005501B73BF0 objects=[1-9][0-9]* ": {
-        "match": [
-          "recloud: recloud out lot=0x08F3005501B73BF0 objects=412 ms=3"
-        ],
-        "noMatch": [
-          "recloud: recloud out lot=0x08F3005501B73BF0 objects=0 ms=3",
-          "recloud: recloud out lot=0x0908001F397A8970 objects=412 ms=3"
-        ]
-      },
       "cloudedborn: ensure-held lot=0x08F3005501B73BF0 .*via=none": {
         "match": [
           "ts3fixes: cloudedborn: ensure-held lot=0x08F3005501B73BF0 at=recloud-in state=unbound noscript=27 base=-1 via=none"
@@ -519753,6 +519671,14 @@
         "noMatch": [
           "recloud: recloud out lot=0x6C11001BA64BDBA0 objects=55",
           "recloud: running recloud:0x6C11001BA64BDBA0"
+        ]
+      },
+      "born-second-pass feed done": {
+        "match": [
+          "ts3fixes: cloudedborn: born-second-pass feed done"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: born-second-pass feed sims=3"
         ]
       }
     },
@@ -520116,6 +520042,14 @@
         "noMatch": [
           "recloud: recloud out lot=0x6C11001FE4606BD0 objects=55",
           "recloud: running recloud:0x6C11001FE4606BD0"
+        ]
+      },
+      "born-second-pass feed done": {
+        "match": [
+          "ts3fixes: cloudedborn: born-second-pass feed done"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: born-second-pass feed sims=3"
         ]
       }
     },

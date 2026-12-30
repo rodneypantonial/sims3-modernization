@@ -240,6 +240,9 @@ export function reproRegexErrors(entries: any[]): string[] {
         // its until conditions and mustMatch see logMatch output (2026-12-20 rerun6 HOLLOW: until wanted 'ts3fixes: ' that args.match never returns)
         if (f) for (const p of [...[...(o.all ?? []), ...(o.any ?? [])].filter((c: any) => !c?.path).map((c: any) => c?.matches), o.mustMatch]) if (typeof p === 'string') lmChecks.push([re, p]);
       }
+      if (o.cmd === 'recloud_free' && typeof o.args?.accept === 'string') {
+        try { new RegExp(o.args.accept); if (live) res.add(o.args.accept); } catch (x) { errs.push(`${e.id}: recloud_free accept: ${(x as Error).message}`); }
+      }
       for (const [k, v] of Object.entries(o)) if (k !== 'regexCases') walk(v, live && k !== 'cleanup');
     };
     walk(e);
