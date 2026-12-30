@@ -22,7 +22,7 @@ import { COMBASE_KEPT, rewindExeState, rewindReady, rewindSession, SETTLE_S, ste
 import { recloudFree } from './recloud-free.ts';
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
-import { logMatchAnswer, mustMatchFail, mustMatchOnPoll, mustMatchRetry, valueWindowStep, verdictFail } from './fixes-require.ts';
+import { logMatchAnswer, mustMatchFail, stepFailText, mustMatchOnPoll, mustMatchRetry, valueWindowStep, verdictFail } from './fixes-require.ts';
 import { armWait, menuReload, classifyRefusal, hollowTag, ignoredKeys, showKeys as show, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, loadNotSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
 import { runTiers, TIER_HOLLOW } from './tiers.ts';
 import { deleteScratch, keepSave, stageSave } from './scratch-files.ts';
@@ -34,6 +34,7 @@ import { routeSave, saveHashStep } from './save-hash.ts';
 import { carryDiffStep } from './carry-diff.ts';
 import { lotCensusStep, saveLotStep, type LotStore } from './lot-check.ts';
 import { missingSave, startSave } from './save-written.ts';
+import { alarmcarryStep } from './alarmcarry-check.ts';
 import { hhStep } from './hhcleanup-check.ts';
 import { pageFilesBack, pageFilesStep, type PageMark } from './page-files.ts';
 const saveHashes = new Map<string, string>(); // save_hash labels (clouded carry-save queue e)
@@ -285,6 +286,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
     ? await routeSave(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), args ?? {}, { ag, sleep, now: Date.now, log: l => console.log(`${stamp()} ${l}`) })
     : s.cmd === 'lot_census' ? await lotCensusStep(args, lotCounts, { ag, sleep, now: Date.now }) // test-only, read-only (lot-check.ts)
     : s.cmd === 'save_lot' ? saveLotStep(USER, args, lotCounts)
+    : s.cmd === 'alarmcarry_check' ? alarmcarryStep(logTail(1 << 24, logStart)) // alarmcarry-check.ts
     : s.cmd.startsWith('hh_') ? await hhStep(s.cmd, args, ag, USER, l => console.log(`${stamp()} ${l}`), () => logTail(1 << 24, logStart)) // test-only (hhcleanup-check.ts)
     : s.cmd === 'page_files' // test-only (page-files.ts): our page files away for one load; the game must not be in a world then
     ? (args?.op === 'away' || args?.op === 'defer-guid') && (await ag('game_state')).result?.in_world !== false ? { ok: false, error: 'page_files away / defer-guid: the game is in a world (or does not answer)' } : pageFilesStep(USER, args, pageMark, startedAt, () => logTail(1 << 24, logStart))
@@ -336,7 +338,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
   // mutant: ["a lot FAIL under a missing venue reads hollow", "!res.rows?.some((x: any) => x.kind === 'FAIL')", "true"]
   const sweepHollow = s.cmd === 'clouded_sweep' && !res.rows?.some((x: any) => x.kind === 'FAIL');
   const walkHollow = ((s.cmd === 'walk_target' || s.cmd === 'recloud_free' || sweepHollow) && /^hollow: /.test(String(res.error))) || (!!s.tiers && TIER_HOLLOW.test(String(res.error)));
-  if (!res.ok && (!s.optional || s.tiers) && !s.until) { if ((s.cmd === 'value_check' || s.cmd === 'save_lot') && /^hollow repro: /.test(String(res.error))) await bad(s, stepNo, `FAIL: ${res.error}`); else if (walkHollow) await bad(s, stepNo, s.tiers ? `FAIL: ${String(res.error)}` : `FAIL: hollow repro: ${String(res.error).slice(8)}`); else if (/far repro check: WRONG: HOLLOW: /.test(String(res.error))) await bad(s, stepNo, `FAIL: hollow repro: ${String(res.error).replace(/^.*?WRONG: HOLLOW: /, '')}`); else await bad(s, stepNo, 'FAIL: step failed'); }
+  if (!res.ok && (!s.optional || s.tiers) && !s.until) { if ((s.cmd === 'value_check' || s.cmd === 'save_lot') && /^hollow repro: /.test(String(res.error))) await bad(s, stepNo, `FAIL: ${res.error}`); else if (walkHollow) await bad(s, stepNo, s.tiers ? `FAIL: ${String(res.error)}` : `FAIL: hollow repro: ${String(res.error).slice(8)}`); else if (/far repro check: WRONG: HOLLOW: /.test(String(res.error))) await bad(s, stepNo, `FAIL: hollow repro: ${String(res.error).replace(/^.*?WRONG: HOLLOW: /, '')}`); else await bad(s, stepNo, stepFailText(s, res.error)); }
   if (!res.ok && !s.optional && s.until && saveRefused(s, res)) await bad(s, stepNo, 'FAIL: step failed'); // a refused save is not waited for (setup-retry.ts)
   // "mustMatch": the answer must match (as profile-world.ts), e.g. a read-back of a value
   const onPoll = mustMatchOnPoll(s, args); // the until re-sends this step: mustMatch is checked on the answer that met it

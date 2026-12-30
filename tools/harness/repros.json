@@ -197269,8 +197269,8 @@
     "bug": "the carried alarms live in memory only while a lot is re-clouded: a save then, or after the page-in, could lose them for good",
     "fix": "kCloudedAlarmCarry (CloudedAlarmCarry.cs): carry the persisted alarms through the re-cloud under their own handles; the catch-up replays them from the page-out clock; kCloudedAlarmCarryAll; the save pages in or keeps the lot",
     "save": "menu",
-    "note": "clouded-alarmcarry-sv (page-in, growth alarms fire) then a save while the lot is re-clouded, quit, load, re-cloud and page in again. PASS: both catchupcarry lines. FAIL: a growth line missing. HOLLOW: a precondition or the CarryAll-only alarms absent. NOT RUN.",
-    "expect": "after reload: clouded-alarmcarry: in ... restored>0 Plant.EvaluatePlantGrowth:N and global= or wide= above 0",
+    "note": "clouded-alarmcarry-sv (page-in, growth alarms fire) then a save while the lot is re-clouded, quit, load, re-cloud and page in again. PASS: both catchupcarry lines. FAIL: a growth line missing. HOLLOW: a precondition or the bought Sprinkler absent. FAIL also: Sprinkler.UpdateLTR missing or twice. NOT RUN.",
+    "expect": "after reload: clouded-alarmcarry: in ... restored>0 Plant.EvaluatePlantGrowth:N and Sprinkler.UpdateLTR:1",
     "steps": [
       {
         "cmd": "game_state",
@@ -197367,7 +197367,7 @@
             "catchuppick"
           ]
         },
-        "mustMatch": "clouded-catchup: pick lot=0x[0-9A-F]{16}",
+        "mustMatch": "clouded-catchup: pick lot=0x0908001D21C2C960",
         "note": "game 1 (the mark, every lot loaded = vanilla control): the lowest marked non-household lot with plants"
       },
       {
@@ -197385,6 +197385,15 @@
           "maxS": 600
         },
         "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again: the agent caps it at 900 s"
       },
       {
         "cmd": "load_world",
@@ -197482,6 +197491,65 @@
         "note": "state before the re-cloud (stages at page-in)"
       },
       {
+        "cmd": "buy_object",
+        "args": {
+          "type": "Sprinkler",
+          "name": "sprinkler",
+          "near": "lot:650770271275501920",
+          "free": true,
+          "must_place": true
+        },
+        "mustMatch": "\"in_lot\":true",
+        "waitS": 3,
+        "hollow": "no Sprinkler could be put on the picked lot: no Global alarm to carry",
+        "note": "a plain GameObject, no IRoleGiver, so the lot can re-cloud [verified, IL]; keeps the object id for the next step",
+        "keep": {
+          "sprinkler": "id"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@obj:{{sprinkler}}.TryStartLTRAlarm"
+        },
+        "mustMatch": "^false$",
+        "note": "forced call: arms the repeating AlwaysPersisted Global alarm Sprinkler.UpdateLTR; only the PlayWithSprinkler interaction calls this in EA code, so load and page-in do not re-arm it; it returns false also when it armed [verified, IL]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@obj:{{sprinkler}}.TryStopLTRAlarm"
+        },
+        "mustMatch": "^true$",
+        "hollow": "the forced TryStartLTRAlarm armed no alarm on the bought sprinkler",
+        "note": "true only when it removed an armed alarm [verified, IL]: proves the arming"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@obj:{{sprinkler}}.TryStartLTRAlarm"
+        },
+        "mustMatch": "^false$",
+        "note": "forced call again: arm the alarm the stop just removed"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1700,
+            "y": 300,
+            "z": 560
+          },
+          "target": {
+            "x": 1700,
+            "y": 100,
+            "z": 600
+          }
+        },
+        "waitS": 3,
+        "note": "far from the picked lot (about 849,1545; this is 1270 m): lots within 456 m stay loaded"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -197515,6 +197583,14 @@
           }
         },
         "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop"
+      },
+      {
+        "cmd": "native_log",
+        "args": {
+          "match": "^ts3fixes: clouded-alarmcarry: out lot=0x0908001D21C2C960"
+        },
+        "mustMatch": "global=[1-9]",
+        "note": "the alarm exists at the page-out"
       },
       {
         "cmd": "set_speed",
@@ -197583,7 +197659,7 @@
             "catchupcarry"
           ]
         },
-        "mustMatch": "^clouded-alarmcarry: in lot=0x[0-9A-F]{16} captured=[1-9][0-9]* restored=[1-9][0-9]* .*(Plant|B13PtHook)[.]EvaluatePlantGrowth:[1-9]",
+        "mustMatch": "^clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=[1-9][0-9]* restored=[1-9][0-9]* .*replayed=[1-9][0-9]* .*(Plant|B13PtHook)[.]EvaluatePlantGrowth:[1-9]",
         "note": "the carried growth alarms are back (restored > 0, the plant growth mechanism named)"
       },
       {
@@ -197617,9 +197693,25 @@
             "catchupcarry"
           ]
         },
-        "mustMatch": "^clouded-alarmcarry: in lot=0x[0-9A-F]{16} captured=[1-9][0-9]* restored=[1-9][0-9]* .* (global|wide)=[1-9]",
-        "note": "AlarmCarryAll: alarms only the sibling switch carries came back",
-        "hollow": "the picked lot has no Global, owner-less, DeleteOnReset, component or helper alarm: kCloudedAlarmCarryAll not exercised"
+        "mustMatch": "^clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=[1-9][0-9]* restored=[1-9][0-9]* .*mechanisms=(?:[^ ]*,)?Sprinkler[.]UpdateLTR:1(?:,|$)",
+        "note": "the Sprinkler alarm came back, exactly once"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1700,
+            "y": 300,
+            "z": 560
+          },
+          "target": {
+            "x": 1700,
+            "y": 100,
+            "z": 600
+          }
+        },
+        "waitS": 3,
+        "note": "far from the picked lot (about 849,1545; this is 1270 m): lots within 456 m stay loaded"
       },
       {
         "cmd": "reflect_call",
@@ -197641,9 +197733,14 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+              "matches": "^recloud: recloud out lot=0x[0-9A-F]{16}"
             }
           ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*\\(retry\\)",
+            "maxS": 80
+          },
           "everyS": 2,
           "maxS": 90,
           "progress": {
@@ -197721,6 +197818,15 @@
         }
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again: the agent caps it at 900 s"
+      },
+      {
         "cmd": "load_save",
         "args": {
           "file": "AlarmReload-sv.sims3"
@@ -197764,6 +197870,23 @@
         "note": "the page-in check passes run (the fill stays held)"
       },
       {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1700,
+            "y": 300,
+            "z": 560
+          },
+          "target": {
+            "x": 1700,
+            "y": 100,
+            "z": 600
+          }
+        },
+        "waitS": 3,
+        "note": "far from the picked lot (about 849,1545; this is 1270 m): lots within 456 m stay loaded"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -197783,9 +197906,14 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+              "matches": "^recloud: recloud out lot=0x[0-9A-F]{16}"
             }
           ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*\\(retry\\)",
+            "maxS": 80
+          },
           "everyS": 2,
           "maxS": 90,
           "progress": {
@@ -197867,7 +197995,7 @@
             "catchupcarry"
           ]
         },
-        "mustMatch": "^clouded-alarmcarry: in lot=0x[0-9A-F]{16} captured=[1-9][0-9]* restored=[1-9][0-9]* .*(Plant|B13PtHook)[.]EvaluatePlantGrowth:[1-9]",
+        "mustMatch": "^clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=[1-9][0-9]* restored=[1-9][0-9]* .*replayed=[1-9][0-9]* .*(Plant|B13PtHook)[.]EvaluatePlantGrowth:[1-9]",
         "note": "after save and reload: the growth alarms were in the save and fire in the replay (none = lost)"
       },
       {
@@ -197878,9 +198006,8 @@
             "catchupcarry"
           ]
         },
-        "mustMatch": "^clouded-alarmcarry: in lot=0x[0-9A-F]{16} captured=[1-9][0-9]* restored=[1-9][0-9]* .* (global|wide)=[1-9]",
-        "note": "after save and reload: the CarryAll alarms are still there",
-        "hollow": "the picked lot has no Global, owner-less, DeleteOnReset, component or helper alarm: kCloudedAlarmCarryAll not exercised"
+        "mustMatch": "^clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=[1-9][0-9]* restored=[1-9][0-9]* .*mechanisms=(?:[^ ]*,)?Sprinkler[.]UpdateLTR:1(?:,|$)",
+        "note": "after save and reload: the Sprinkler alarm is still there, exactly once"
       },
       {
         "cmd": "reflect_call",
@@ -197892,6 +198019,11 @@
         },
         "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=[1-9].* dead=0 weeds=0",
         "note": "after the page-in: stages moved by the replayed days (compare with the state before), no dead plants or weeds"
+      },
+      {
+        "cmd": "alarmcarry_check",
+        "args": {},
+        "note": "alarmcarry-check.ts: Global captures before the save against after the reload"
       }
     ],
     "regexCases": {
@@ -197904,35 +198036,70 @@
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       },
-      "^clouded-alarmcarry: in lot=0x[0-9A-F]{16} captured=[1-9][0-9]* restored=[1-9][0-9]* .*(Plant|B13PtHook)[.]EvaluatePlantGrowth:[1-9]": {
+      "^clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=[1-9][0-9]* restored=[1-9][0-9]* .*replayed=[1-9][0-9]* .*(Plant|B13PtHook)[.]EvaluatePlantGrowth:[1-9]": {
         "match": [
-          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 mechanisms=Plant.EvaluatePlantGrowth:9",
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 mechanisms=Plant.EvaluatePlantGrowth:9",
           "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=12 startup=0 owner-gone=0 target-skip=0 replayed=4 mechanisms=B13PtHook.EvaluatePlantGrowth:8,HarvestPlant.DeleteHarvestables:4"
         ],
         "noMatch": [
+          "clouded-alarmcarry: in lot=0xAE66004AF0707DB0 captured=13 restored=13 startup=0 owner-gone=0 target-skip=0 replayed=5 global=1 wide=1 mechanisms=Plant.EvaluatePlantGrowth:8",
           "clouded-alarmcarry: none",
-          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=0 off-or-scope",
-          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=3 restored=3 startup=0 owner-gone=0 target-skip=0 replayed=0 mechanisms=JunkPile.RollForFillUp:3",
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=0 off-or-scope",
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=3 restored=3 startup=0 owner-gone=0 target-skip=0 replayed=0 mechanisms=JunkPile.RollForFillUp:3",
           "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=12 startup=0 owner-gone=0 target-skip=0 replayed=4 mechanisms=B13PtHook.EvaluatePlantGrowth:0,HarvestPlant.DeleteHarvestables:4"
-        ]
-      },
-      "^clouded-alarmcarry: in lot=0x[0-9A-F]{16} captured=[1-9][0-9]* restored=[1-9][0-9]* .* (global|wide)=[1-9]": {
-        "match": [
-          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 global=2 wide=0 mechanisms=none",
-          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 global=0 wide=3 mechanisms=none"
-        ],
-        "noMatch": [
-          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 mechanisms=none",
-          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 global=0 wide=0 mechanisms=none",
-          "clouded-alarmcarry: none"
         ]
       },
       "^clouded-catchup: page lot=0x[0-9A-F]{16} born=(True|False)": {
         "match": [
-          "clouded-catchup: page lot=0x0123456789ABCDEF born=False left 3"
+          "clouded-catchup: page lot=0x0908001D21C2C960 born=False left 3"
         ],
         "noMatch": [
           "clouded-catchup: page lot=none"
+        ]
+      },
+      "\"in_lot\":true": {
+        "match": [
+          "{\"ok\":true,\"result\":{\"in_lot\":true}}"
+        ],
+        "noMatch": [
+          "{\"ok\":true,\"result\":{\"in_lot\":false}}"
+        ]
+      },
+      "global=[1-9]": {
+        "match": [
+          "ts3fixes: clouded-alarmcarry: out lot=0x0908001D21C2C960 timers=9 captured=3 global=1 stale-removed=0 left=0"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-alarmcarry: out lot=0x0908001D21C2C960 timers=9 captured=3 global=0 stale-removed=0 left=0"
+        ]
+      },
+      "^ts3fixes: clouded-alarmcarry: out lot=0x0908001D21C2C960": {
+        "match": [
+          "ts3fixes: clouded-alarmcarry: out lot=0x0908001D21C2C960 timers=9 captured=3 global=1"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=3"
+        ]
+      },
+      "^clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=[1-9][0-9]* restored=[1-9][0-9]* .*mechanisms=(?:[^ ]*,)?Sprinkler[.]UpdateLTR:1(?:,|$)": {
+        "match": [
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=12 startup=0 owner-gone=0 target-skip=0 replayed=4 global=2 wide=0 mechanisms=Sprinkler.UpdateLTR:1",
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=12 startup=0 owner-gone=0 target-skip=0 replayed=4 global=2 wide=0 mechanisms=B13PtHook.EvaluatePlantGrowth:8,Sprinkler.UpdateLTR:1,Stove.Cook:1"
+        ],
+        "noMatch": [
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=12 startup=0 owner-gone=0 target-skip=0 replayed=4 global=2 wide=0 mechanisms=Sprinkler.UpdateLTR:2",
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=12 startup=0 owner-gone=0 target-skip=0 replayed=4 global=2 wide=0 mechanisms=Sprinkler.UpdateLTR:12",
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=12 startup=0 owner-gone=0 target-skip=0 replayed=4 global=2 wide=0 mechanisms=Plant.EvaluatePlantGrowth:8",
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=12 startup=0 owner-gone=0 target-skip=0 replayed=4 global=2 wide=0 mechanisms=none",
+          "clouded-alarmcarry: none"
+        ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
         ]
       }
     }

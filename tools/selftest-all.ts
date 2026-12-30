@@ -94,6 +94,7 @@ const ARGS: Record<string, string[]> = {
   'tools/harness/repro-loop.ts': [],           // also validates every loop in repros.json
   'tools/harness/tiers.ts': ['--self-check'],   // repro step key tiers: run-time pick, hard-coded fallback, else HOLLOW
   'tools/harness/repro-order-check.ts': ['--self-check'], // scratch names and ledger order of every repro in repros.json
+  'tools/harness/alarmcarry-check.ts': ['--self-check'],
   'tools/harness/session-reuse.ts': [],
   'tools/spawnclear-order-selftest.ts': [],    // no args = offline source-order check
   'tools/harness/story-census.ts': [],
