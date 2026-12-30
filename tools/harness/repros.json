@@ -520931,5 +520931,6 @@
         }
       }
     ]
-  }
+  },
+  {"id": "pair-mismatch-save-twice", "bug": "A ts3fixes package of one pair with a ts3native.asi of an older pair must leave the mod off and still save (NativeGate, clouding-final-prep-1230)", "fix": "ts3fixes NativeGate", "save": "Baseline-BP", "steps": [{"cmd": "save_game", "args": {"name": "Matrix-PairMismatch1230-twice-1"}, "waitS": 30}, {"cmd": "save_game", "args": {"name": "Matrix-PairMismatch1230-twice-1"}, "waitS": 30}], "watch": {"kind": "stuck", "sims": [], "minutes": 1}, "expect": "native gate logs MOD OFF; both saves under one new name pass the save check (fresh, changed files)", "switches": []}
 ]
