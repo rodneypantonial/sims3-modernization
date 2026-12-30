@@ -98,6 +98,7 @@ namespace Ts3Fixes
         public bool sSgMove;
         public bool sSgTrip;
         public string sSgName = "";
+        public readonly List<ulong> sSgCopyLost = new List<ulong>();   // unproven lots whose copy failed for this write
         public int sSgManifest;
         public bool sCarryRedo;
         public string sLsRefused;   // LostSim.cs

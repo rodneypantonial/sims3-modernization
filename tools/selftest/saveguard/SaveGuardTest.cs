@@ -179,7 +179,7 @@ namespace Ts3Fixes
             sSgName = "town"; CloudedIc.Copies = 0; CloudedIc.CopyNow = 1;
             Ok(SgKeepWrite(true, "travel save", W0) == 0 && CloudedIc.Copies == 1, "ceiling: a trip copies first");
             Reset(); SgShortReset(); c = Ceil(10, 3); Count = 3; Classes = 2; SgJudge(c, null, null, 0); sCbChecks.Clear(); sSgName = "town"; CloudedIc.Copies = 0; CloudedIc.CopyNow = -1; CloudedIc.Marks.Clear(); Order.Clear();
-            Ok(SgKeepWrite(false, "save", W0) == 0 && SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 1 && !CloudedIc.Marks.Contains("-10"), "ceiling: a failed copy never refuses, is not taken again from the written file, the mark stays");
+            Ok(SgKeepWrite(false, "save", W0) == 0 && Written() && SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 1 && !CloudedIc.Marks.Contains("-10"), "ceiling: a failed copy never refuses, is not taken again from the written file, the mark stays");
             Reset(); SgShortReset(); c = Ceil(10, 3); Count = 3; Classes = 2; SgJudge(c, null, null, 0); sCbChecks.Clear(); sSgName = "town"; CloudedIc.Copies = 0;
             Ok(SgKeepWrite(true, "travel save", W0) == 0 && SgKeepWrite(true, "travel save", W0) == 0 && CloudedIc.Copies == 2, "ceiling: a trip tries its failed copy again");
             Reset(); SgShortReset(); CloudedIc.Marks.Clear(); c = Ceil(10, 3); Count = 3; SgNoScript(10, "t"); SgJudge(c, null, null, 0); SgCeilingClear(new SgEntry { K = c, Id = 10 });
@@ -344,6 +344,7 @@ namespace Ts3Fixes
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         static string SaveWhenModalExits() { string k = SgSaveKind(); return k + ""; }
 
+        static bool Written() { SgUnsureWritten(); return true; }
         static void Unsure(ulong id) { Reset(); SgShortReset(); SgUnsure(id); sSgName = "town"; CloudedIc.Copies = 0; CloudedIc.CopyNow = 1; CloudedIc.From = null; Notices.Clear(); Order.Clear(); }
         static CbCheck K(ulong id, long n) { return new CbCheck { Id = id, N = n, C = 1 }; }
 
@@ -669,7 +670,7 @@ namespace Ts3Fixes
             int copyWas = CloudedIc.CopyNow; string nameWas = sSgName; Reset(); SgShortReset(); CbCheck un = K(10, 3); Count = 4; SgJudge(un, null, null, 0); Ok(sSgUnsure.Count == 0, "unsure: a native count that is in asks nothing");
             un.Rc = -21; CloudedIc.Marks.Clear(); SgJudge(un, null, null, 0); Ok(CloudedIc.Marks.Contains("+10") && sSgShort.Count == 0 && !SgRefuse(false, "save"), "unsure: marked bad, not short, not refused");
             sSgName = "town"; CloudedIc.Copies = 0; CloudedIc.CopyNow = -1; Notices.Clear(); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "notice,write" && Notices[0].Contains("No copy"), "unsure: a failed copy still writes and warns");
-            Notices.Clear(); Order.Clear(); CloudedIc.CopyNow = 1; Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "write" && CloudedIc.Copies == 1, "unsure: not taken again from the written file, told once");
+            SgUnsureWritten(); Notices.Clear(); Order.Clear(); CloudedIc.CopyNow = 1; Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "write" && CloudedIc.Copies == 1, "unsure: not taken again from the written file, told once");
             SgShortReset(); un = K(10, 3); un.Rc = -21; Count = 4; SgJudge(un, null, null, 0); CloudedIc.Copies = 2; Notices.Clear(); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "notice,write" && Notices[0].Contains("full copy"), "unsure: copy before the write");
             SgJudge(un, null, null, 0); Notices.Clear(); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "write" && CloudedIc.Copies == 3, "unsure: one copy a save name");
             sSgName = "other"; Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 4 && CloudedIc.From == "other.sims3", "unsure: Save As over another file copies it too"); sSgName = "town";
@@ -688,6 +689,11 @@ namespace Ts3Fixes
             Unsure(10); sSgName = ""; Sims3.Gameplay.GameStates.LoadFileName = ""; Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 0, "unsure: no name known, the native is not asked"); Sims3.Gameplay.GameStates.LoadFileName = "Loaded.sims3";
             Unsure(10); SgUnsure(11); Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 1 && SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 1, "unsure: one copy serves every lot of it");
             Unsure(10); CloudedIc.CopyNow = -1; SgKeepWrite(false, "save", W0); SgUnsure(11); Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "notice,write", "unsure: a lot that came after a told failure is told");
+            // disk full: copy and EA's write both fail, so the next save copies again; after a write that worked, never again
+            Unsure(10); CloudedIc.CopyNow = -1; SgKeepWrite(false, "save", W0); CloudedIc.CopyNow = 1; Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 2, "unsure: a failed copy with no write is taken at the next save");
+            Unsure(10); CloudedIc.CopyNow = -1; SgKeepWrite(false, "save", W0); SgUnsureWritten(); CloudedIc.CopyNow = 1; Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 1, "unsure: a written file is not copied over the good copy");
+            // that failed name is no copy: Save As still asks for the loaded save, and fails as loudly
+            Order.Clear(); sSgName = "other"; CloudedIc.CopyNow = 2; Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 3 && CloudedIc.CopiedFrom == "Loaded.sims3", "unsure: a failed copy does not stand in for the loaded save");
             Unsure(10); sSgUnsure.Clear(); SgNoScript(10, "t"); Live = src; CbCheck pr = K(10, 3); pr.Rc = -21; SgJudge(pr, src, null, 0); Ok(sSgUnsure.Count == 0 && sSgShort.Count == 0, "unsure: a load proven whole by id is not unsure");
             Reset(); Sims3.Gameplay.GameStates.LoadFileName = fileWas;
             SgShortReset(); Ok(sSgUnsure.Count == 0, "unsure: forgotten at world quit"); CloudedIc.CopyNow = copyWas; sSgName = nameWas;

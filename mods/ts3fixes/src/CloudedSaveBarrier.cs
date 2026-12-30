@@ -819,7 +819,7 @@ namespace Ts3Fixes
                 broke = carried > 0 ? CarryBroke() : -1;
                 if (!SaveGate.Shared()) CarryReset();   // docs/1001: the marks are the running saves' together; the last one drops them
             }
-            if (r == 0) { sCn.Written(); sSbWrote++; }
+            if (r == 0) { sCn.Written(); sSbWrote++; SgUnsureWritten(); }
             if (over) { carried = 0; go = copy = false; }   // refused as gone over: not written again, and go / copy are the other save's
             if (blocked) carried = 0;   // told in the write, or SaveHook writes a new name
             if (r == 0 && warn != null && kind != CloudedSaveGuardCore.kHold) { SgNotice(SbWho(warn) + " could not be put back in the world. The game was saved anyway, but " + SbWho(warn) + " may be missing from this save." + SbCopyText(copied)); DsTold(); SaveRun.Cur.sSgWarned = true; }

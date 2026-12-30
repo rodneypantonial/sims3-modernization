@@ -266,7 +266,7 @@ namespace Ts3Fixes
         static void SgTarget(string name, bool there) { sSgName = (name ?? "").ToLowerInvariant(); CloudedSaveGuardCore.TargetGone = !there; }
 
         static readonly Dictionary<ulong, bool> sSgCopyTold = new Dictionary<ulong, bool>();   // one notice per lot and session
-        static readonly Dictionary<ulong, string> sSgUnsure = new Dictionary<ulong, string>();   // unproven first load: "|name|" per save copied for it; "!" = a failed copy was told
+        static readonly Dictionary<ulong, string> sSgUnsure = new Dictionary<ulong, string>();   // unproven first load: see SgUnsureCopy
         static void SgMarkCopied(ulong id, string name)
         {
             string m;
@@ -1089,15 +1089,19 @@ namespace Ts3Fixes
             if (!sSgUnsure.ContainsKey(id)) sSgUnsure[id] = "";
         }
 
-        // Before a write: one full copy per save name, then a soft notice. Never refuses. A failed copy is told once. A trip tries it again;
-        // a save does not: it writes over the file, so a later copy would hold the short lot and could replace a good older copy
+        // Before a write: one full copy per save name, then a soft notice. Never refuses. A failed copy is told once ("*") and tried again at
+        // the next save or trip, until a write of that name succeeded ("?name?"): from then the file holds the short lot, and a later copy
+        // of it could replace a good older one. "|name|" = copied. None of * ? | can be in a save name
         // shortcut: the lot then has no copy of this name; a copy-or-write-a-new-name route would give one
-        // mutant: ["a failed copy is taken again from the written file", "\"!\" + (travel ? \"\" : name)", "\"!\""]
+        // mutant: ["a failed copy is not retried although nothing was written", "if (!ok && !travel) SaveRun.Cur.sSgCopyLost.AddRange(due);", "if (!ok && !travel) foreach (ulong id in due) sSgUnsure[id] += \"?\" + sSgName + \"?\";"]
+        // mutant: ["a failed copy is taken again from the written file", "foreach (ulong id in SaveRun.Cur.sSgCopyLost)", "foreach (ulong id in new List<ulong>())"]
+        // mutant: ["a written file without a copy counts as copied", "string lost = \"?\" + sSgName + \"?\";", "string lost = \"|\" + sSgName + \"|\";"]
         static void SgUnsureCopy(bool travel)
         {
-            string name = "|" + (travel ? CloudedSaveGuardCore.Bare(SgTripSave()).ToLowerInvariant() : sSgName) + "|";
+            string bare = travel ? CloudedSaveGuardCore.Bare(SgTripSave()).ToLowerInvariant() : sSgName, name = "|" + bare + "|", lost = "?" + bare + "?";
+            SaveRun.Cur.sSgCopyLost.Clear();
             List<ulong> due = new List<ulong>();
-            foreach (KeyValuePair<ulong, string> u in sSgUnsure) if (!u.Value.Contains(name)) due.Add(u.Key);
+            foreach (KeyValuePair<ulong, string> u in sSgUnsure) if (!u.Value.Contains(name) && !u.Value.Contains(lost)) due.Add(u.Key);
             if (due.Count == 0) return;
             int res = -1;
             try
@@ -1108,11 +1112,19 @@ namespace Ts3Fixes
             }
             catch (Exception x) { SgThrew(0, "copy for an unproven lot", x); }
             bool ok = res == 1 || res == 2;
-            bool told = !due.Exists(id => sSgUnsure[id].IndexOf('!') < 0);
-            foreach (ulong id in due) sSgUnsure[id] = sSgUnsure[id].Replace("!", "") + (ok ? name : "!" + (travel ? "" : name));
+            bool told = !due.Exists(id => sSgUnsure[id].IndexOf('*') < 0);
+            foreach (ulong id in due) sSgUnsure[id] = sSgUnsure[id].Replace("*", "") + (ok ? name : "*");
+            if (!ok && !travel) SaveRun.Cur.sSgCopyLost.AddRange(due);
             string l = "save-guard: unproven lots=" + due.Count + " copy result=" + res;
             ShortcutLog(l); DiagLine(l);
             if (res == 1 || !ok && !told) SgNotice(CloudedSaveGuardCore.UnsureNotice(SgLotNames(due), ok));
+        }
+        // EA wrote the file (r == 0): the lots whose copy failed are in it short now
+        static void SgUnsureWritten()
+        {
+            string lost = "?" + sSgName + "?";
+            foreach (ulong id in SaveRun.Cur.sSgCopyLost) if (sSgUnsure.ContainsKey(id)) sSgUnsure[id] += lost;
+            SaveRun.Cur.sSgCopyLost.Clear();
         }
         static int SgCopyFile(string file) { return file.Length > 0 && CloudedIc.KeepFrom(file) == 1 ? CloudedIc.Carry(19, 0, 0) : -1; }
 
