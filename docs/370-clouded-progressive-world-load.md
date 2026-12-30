@@ -5894,10 +5894,8 @@ a package turns it on with `build-fixes.ts --on ...,kCloudedSpawnGate`. Counters
    object a spawner placed (R2b ids), i.e. `CbSpawned()`, minus the exact class C list `CloudedSpawnGateCore.kExclude`: `Spirit`,
    `ScenarioMoth` / `ScenarioRoach` (InsectSwarms scenario jigs), `TreasureSpawnPoint`. Interaction, situation and rabbit-hole jigs
    and festival props are never spawner-placed, so they are no candidates. Class B: 106.8.
-2. **Clear, on every cloud path, before the mark / census**: born mark `CbMark` (`SgClear(lot, markSp, "born")` right before
-   `CbStateMk(..., "mark")`) and re-cloud / page-out `RcOut` (after `RecloudDecide` says cloudable, so a refused lot keeps its spawns;
-   the census, pose and field refs are taken again when anything was cleared, all before `RcPageSet` and `OutBegin`; the houseboat
-   unit op goes through `RcOut` too). Position inside the lot (`World.GetLotLocation`). Skipped and counted `kept=`: in an inventory,
+2. **Clear** (current order: 106.1): born mark `CbMark` (`SgClear(lot, markSp, "born", null)` once nothing but the `Mark` can refuse the
+   lot); a re-cloud clears only in the page-in check of its written row. Position inside the lot (`World.GetLotLocation`). Skipped and counted `kept=`: in an inventory,
    with a parent (held, carried, slotted), `InUse`, or a `Fixes.HouseholdExempt` Sim on the reference list (`hh=`), EA's own test
    (`DeleteOldestUntakenObject` :533). Cause-effect spawners on the lot clear through EA's `ClearSpawnedObjects` (:358), only when
    every member passes the test (its InUse branch resets the users, so such a spawner is kept whole); a crystal-plant soil goes
@@ -5946,6 +5944,36 @@ a package turns it on with `build-fixes.ts --on ...,kCloudedSpawnGate`. Counters
      later (docs/381).
    - Queue `tools/harness/queues/clouded-spawngate-1207b.json`: OL spawner-ol-s5-s6 first (requires a `spawngate cleared` line with
      `native-drop` = `sum`, forbids any line where they differ), BP bp-publicroom no-camera second; no GIF.
+### 106.1 No destroy during a re-cloud attempt (2026-12-30, `bugfix/spawnclear-late-1230`, built, not run)
+
+Fault [verified in code]: the re-cloud cleared the lot's spawns before the page write and before later refusal points, so a
+refused attempt had already destroyed them. The log of 2026-12-30 shows 3 meteor rocks cleared, then a refusal; the save missed them.
+
+Design:
+- A re-cloud attempt destroys nothing; the page holds every object. With the row written, `RcOut` puts the lot and the owed
+  object ids in the session list `sSgDue`. A failed drop removes the entry, a world change empties the list.
+- `RcFinish` runs `SgClear` for that lot after the census / identity compare and before the spawner catch-up, only if the lot
+  is live.
+- Uncollected space rocks always stay (Rodney 2026-12-30), on every clear path.
+- No clear on the active household's home lot, the active lot or a held lot, nor when the household is unknown (`SgClearSkip`).
+- The born path clears only once nothing but the `Mark` can refuse the lot; a houseboat unit member clears in `HbMarkUnits`
+  after the whole-unit test.
+
+Pre-mortem:
+- Open: on the born path a refused `Mark`, or a throwing `CbStateMk`, can still lose spawns.
+- `sSgDue` is session only: after a quit, or a save that carries the page without a page-in, the objects stay (kept, not lost).
+- The page set and the refusal walks now see gated spawns: a lot may be refused where it clouded before [not verified].
+- A spawner off the lot loses its set entry when the drop destroys its spawn; after the page-in it may spawn one extra [inferred].
+- The page-in of a session save clears too.
+- A rock made by a meteor inside a clouded lot is likely lost: `Meteor` is a one-shot the gate still destroys [inferred].
+- Born-world replay (`CloudedWorldTypes` meteor step) still disposes uncollected rocks at world start (EA's own call).
+
+Static review [verified in code]: no destroy precedes the commit, so no clear, yield or refusal lies between a destroy and
+the commit; the only new state is `sSgDue`, removed on a failed drop and on reset. A keep op no longer re-reads its drop list.
+
+Run: `tools/harness/queues/spawnclear-late-1230-ea.json` (one smoke save matrix on lot 0xF5900033F11ED680; lot object compare
+and the `spawngate clear order` check of `save-matrix.ts`). It does not force a refused attempt.
+
 ## 107. Tree twin lost across save and reload: native save and load paths (2026-12-07, static only, TS3W Steam 1.67, ledger §690)
 
 Input: section 102 (tree cause open) and the bp-rerun4 log (queue `clouded-bp-rerun4-1206`, Bridgeport): lot `0xF59000345CBEA780`

@@ -5,7 +5,7 @@ Fault [verified in code]: `CloudedRecloud.cs` ran `SgClear` before the page writ
 keep register, native begin, seed, keep arm, write). The log of 2026-12-30 shows 3 meteor rocks cleared, then a refusal.
 
 Design: the re-cloud calls no clear. The page holds every object. At the commit (row written) the lot goes on `sSgDue`;
-`RcFinish` runs `SgClear` for it after the census / identity compare, before the catch-up (SgPagedIn was wrong: it runs before the check). Same object list, same household exemptions. No new switch.
+`RcFinish` runs `SgClear` for it after the census / identity compare, before the catch-up. Same object list, same household exemptions. No new switch.
 
 Alternatives not taken: clear just before the write (the write can still fail); clear after the write with the objects
 left out of the page (native omit needs a keep row and a native change, and the spawner sets would point at missing records).
@@ -70,3 +70,10 @@ Findings for the next agent (read in code, not run):
 
 Left: the above, queue `spawnclear-late-1230-ea.json`, PLAN.md, fix ledger, docs/370 pre-mortem and static review, index line,
 checks (save-matrix --self-check, check-docs-code, gate-check docs, test-audit --at gate).
+
+## Gate docs session (2026-12-30)
+
+Queue `spawnclear-late-1230-ea.json` written (packages registered, `--lot` and the lot compare are in the branch); this replaces "Left to do"
+and "queue NOT written" above. Design, pre-mortem, static review: docs/370 §106.1. No expected-fail control: the old package fails only if
+the baseline lot holds a rock (not verified), and an expectFail job that passes fails the queue.
+Open: not run; the queue does not require a `spawngate cleared` line nor force a refused attempt; born-path `Mark` / `CbStateMk` loss.
