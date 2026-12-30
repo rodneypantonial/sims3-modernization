@@ -3067,3 +3067,6 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-28 | 04:31 | 5h -, 7d 68% | G | v037-plain-smoke-sv-steam | |
 | 2026-12-28 | 04:40 | 5h -, 7d 68% | G | v037-plain-smoke-bp-steam | |
 | 2026-12-27 | 17:08 | 5h 72%, 7d 23% | G | frb-claims-tied | |
+| 2026-12-30 | 19:24 | 5h 8%, 7d 96% | G | save-join-overwrite3-sv | |
+| 2026-12-30 | 19:29 | 5h 8%, 7d 96% | G | save-join-saveas3-sv | |
+| 2026-12-30 | 19:33 | 5h 8%, 7d 96% | G | save-join-travel3-sv | |

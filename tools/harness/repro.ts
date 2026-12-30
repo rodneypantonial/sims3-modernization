@@ -246,7 +246,9 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
   }
   const gone = s.cmd === 'load_save' ? missingSave(args?.file) : ''; // a hard stop, soft or not: every later step would run in the wrong world
   if (gone) await fail(`${stamp()} FAIL: step ${stepNo} load_save: ${gone}`);
-  const save = s.cmd === 'save_game' ? startSave({ ag, sleep }) : null;
+  // Save As writes only after later steps answer its dialogs, so the disk check (10 s dialog limit) would stop the job before them
+  // mutant: ["Save As waits on the disk check", "s.cmd === 'save_game' && !args?.save_as ?", "s.cmd === 'save_game' ?"]
+  const save = s.cmd === 'save_game' && !args?.save_as ? startSave({ ag, sleep }) : null;
   // "clouded_sweep" runs here too: the per-world page-in / re-cloud loop over every clouded lot (clouded-sweep.ts, docs/370 §81)
   // "waitUntil" (+ minS, maxS, sameMaxS): repro-loop.ts armWait, counted from before the step; a cap is a FAIL here
   const guardW = s.waitUntil ? stallGuard(`${s.cmd} waitUntil`) : null;

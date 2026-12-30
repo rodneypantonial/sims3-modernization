@@ -7,7 +7,7 @@
  "gateBranch": "bugfix/save-join-1228",
  "rewind": "off",
  "rewindReason": "each job starts from a fresh load or a new game",
- "stopQueueOnFail": true,
+ "stopQueueOnFail": false,
  "repin": false,
  "agentPackage": "game-copy/ts3agent.package.save-join-1228-ea169",
  "jobs": [
