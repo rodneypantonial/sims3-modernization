@@ -519124,6 +519124,363 @@
     ]
   },
   {
+    "id": "resortguest-ctl-ip",
+    "switches": [
+      "cloudedresortguests",
+      "cloudedresort"
+    ],
+    "bug": "VIP room guest (check-in, room, holder, door lock) while the resort lot is clouded",
+    "save": "menu",
+    "fix": "harness control (no clouding)",
+    "note": "NOT RUN. Control: the same without clouding. If this fails, a resortguest-ip FAIL proves nothing.",
+    "expect": "same=yes throughout",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
+        "waitS": 20
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
+        "waitS": 20
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort"
+          ]
+        },
+        "mustMatch": "^cloudedresort: on=True ",
+        "note": "switch read-back; also logs resortguests: on="
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-in"
+          ]
+        },
+        "waitS": 10,
+        "note": "page the first resort in"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 30
+      },
+      {
+        "cmd": "resort_guest",
+        "args": {
+          "op": "setup"
+        },
+        "until": {
+          "cmd": "resort_guest",
+          "args": {
+            "op": "read"
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "^(?!.*:gone,).*:VIPRoom:"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "sameMaxS": 120,
+          "hollow": "the VIP room could not be set up (no resort door or no NPC off the lot)"
+        },
+        "note": "guest = NPC teen+ not on the lot (the op filters that)"
+      },
+      {
+        "cmd": "resort_guest",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "^lot=0x[0-9A-F]{16} guest=[1-9][0-9]* checkedin=yes days=7 .*room=[1-9][0-9]* holder=[1-9][0-9]* doors=[0-9]+:VIPRoom:",
+        "note": "checked in with a VIP room and door"
+      },
+      {
+        "cmd": "resort_guest",
+        "args": {
+          "op": "snap"
+        },
+        "mustMatch": "checkedin=yes",
+        "note": "snapshot (agent static)"
+      },
+      {
+        "cmd": "resort_guest",
+        "args": {
+          "op": "same"
+        },
+        "mustMatch": "^same=yes ",
+        "note": "sanity"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 0
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 0
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-daily"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-daily"
+          ]
+        }
+      },
+      {
+        "cmd": "resort_guest",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "^(?!.*:gone,)",
+        "note": "control: the resort never went out"
+      },
+      {
+        "cmd": "resort_guest",
+        "args": {
+          "op": "same"
+        },
+        "mustMatch": "^same=yes guest=[1-9][0-9]* checkedin=yes days=7 ",
+        "note": "control: after the days"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "ResortGuestCtl-1230"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "ResortGuestCtl-1230.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 900
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-in"
+          ]
+        },
+        "waitS": 10,
+        "note": "page in again if the save left the resort out"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 20,
+        "until": {
+          "cmd": "resort_guest",
+          "args": {
+            "op": "read"
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "^(?!.*:gone,)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "sameMaxS": 180
+        }
+      },
+      {
+        "cmd": "resort_guest",
+        "args": {
+          "op": "same"
+        },
+        "mustMatch": "^same=yes guest=[1-9][0-9]* checkedin=yes days=7 ",
+        "note": "control: after save and reload"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
