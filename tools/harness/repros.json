@@ -518475,7 +518475,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 180
+          "maxS": 180,
+          "sameMaxS": 170
         }
       },
       {
@@ -518548,7 +518549,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 890
         },
         "mustMatch": " bodies=1 at=1 greeted=1",
         "note": "the Sim arrived and was let in"
@@ -518589,6 +518591,7 @@
           ],
           "everyS": 5,
           "maxS": 420,
+          "sameMaxS": 410,
           "hollow": "the selected Sim never got home, so the re-cloud was not tried"
         },
         "note": "a household Sim near the lot refuses the re-cloud; a clock jump moves nobody, so wait for the walk"
@@ -518633,7 +518636,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "sameMaxS": 110
         },
         "mustMatch": "^recloud: recloud out lot={{vlot}}"
       }
