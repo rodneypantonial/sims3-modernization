@@ -24,6 +24,7 @@ namespace Ts3Agent
             Dispatcher.Register("setup_sims", SetupSims);
             Dispatcher.Register("sim_go_home", SimGoHome);
             Dispatcher.Register("npc_home_recloud", NpcHomeRecloud);   // docs/405 §5 native-defer repro (test-only)
+            Dispatcher.Register("weather_stone_dup", WeatherStoneDup);   // kCloudedStoneCleanup proof (test-only)
             Dispatcher.Register("sim_strand", SimStrand);
             Dispatcher.Register("sim_where", SimWhere);
             Dispatcher.Register("strand_box", StrandBox);          // TEST-ONLY STRESS: counter ring room (bp-idle-unroutable v8)
@@ -787,6 +788,52 @@ namespace Ts3Agent
         }
 
         // sim_go_home {sim}: the game's own Sim.MakeSimGoHome (GoHome, or the virtual-home trip for homeless townies)
+        // weather_stone_dup {phase: "make" | "check"} (test-only, cloud-stone-cleanup-sv): make = one more WeatherStone (EA's own creation
+        // call in TrySpawnWeatherStone) on the lot of the only one; EA's sInstance stays on the original. check = which of the two still exist.
+        static ulong sWsOrig, sWsExtra;
+        static object WeatherStoneDup(Args a)
+        {
+            List<GameObject> all = new List<GameObject>();
+            foreach (GameObject g in Sims3.Gameplay.Queries.GetObjects<GameObject>())
+                if (g != null && !g.HasBeenDestroyed && g.GetType().Name == "WeatherStone") all.Add(g);
+            Dictionary<string, object> r = Util.Obj();
+            if (a.Str("phase", "make") == "check")
+            {
+                if (sWsExtra == 0) throw new McpException("weather_stone_dup: nothing made yet (hollow)");
+                r["stones"] = all.Count;
+                r["original"] = all.Exists(delegate(GameObject g) { return g.ObjectId.Value == sWsOrig; });
+                r["extra"] = all.Exists(delegate(GameObject g) { return g.ObjectId.Value == sWsExtra; });
+                return r;
+            }
+            if (all.Count != 1) throw new McpException("weather_stone_dup: need exactly one WeatherStone, found " + all.Count + " (hollow)");
+            GameObject stone = all[0];
+            Lot lot = stone.LotCurrent;
+            Household hh = Household.ActiveHousehold;
+            Sim selected = PlumbBob.SelectedActor;
+            if (hh == null || selected == null || lot == null || lot.IsWorldLot || lot.Household != null || lot == hh.LotHome || lot == LotManager.ActiveLot
+                || lot == selected.LotCurrent || hh.RealEstateManager.FindProperty(lot) != null)
+                throw new McpException("weather_stone_dup: stone lot refused (household, selected, camera or unknown scope) (hollow)");
+            foreach (Sim s in lot.GetObjects<Sim>())
+                if (s != null && (s.Household == null || s.Household == hh || s.IsSelectable))
+                    throw new McpException("weather_stone_dup: household or unknown Sim on the stone lot (hollow)");
+            GameObject made = Sims3.Gameplay.GlobalFunctions.CreateObjectOutOfWorld("WeatherStone", (ProductVersion)0x8000) as GameObject;
+            if (made == null) throw new McpException("weather_stone_dup: CreateObjectOutOfWorld(WeatherStone) gave nothing");
+            Vector3 pos = stone.Position, fwd = stone.ForwardVector;
+            if (!Sims3.Gameplay.GlobalFunctions.FindGoodLocationNearby(made, ref pos, ref fwd) || LotManager.GetLotAtPoint(pos) != lot)
+            {
+                made.Destroy();
+                throw new McpException("weather_stone_dup: no free spot on the stone lot");
+            }
+            made.SetPosition(pos);
+            made.SetForward(fwd);
+            made.AddToWorld();
+            sWsOrig = stone.ObjectId.Value; sWsExtra = made.ObjectId.Value;
+            r["original"] = Util.Id(sWsOrig);
+            r["extra"] = Util.Id(sWsExtra);
+            r["lot"] = Util.Id(lot.LotId);
+            return r;
+        }
+
         // npc_home_recloud {phase: "choose" | "recloud" | "recloud-here", sim?} (docs/405 §5, test-only): the native-event-defer repro needs a visitor NPC whose home is
         // clouded while it walks off another lot. choose: of the pick_sims picks, the first NPC (not in the active household, not selectable,
         // with its own home lot that is not the household's) becomes picked:1. recloud: asks the harness op "recloud:0x<its home>" (every

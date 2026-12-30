@@ -521674,6 +521674,65 @@
     ]
   },
   {
+   "id": "cloud-stone-cleanup-sv",
+   "bug": "kCloudedStoneCleanup ships ON and destroys extra WeatherStones; never shown in game that it removes only the extra one (docs/924 §4.4)",
+   "fix": "ts3fixes CloudedWeatherStone.cs StoneSettle (kCloudedStoneCleanup, needs cloudedborn)",
+   "save": "Baseline-SV",
+   "note": "Needs Seasons (EA spawns the stone at live-mode entry). HOLLOW/FAIL when the world has no stone, more than one, or its lot is household / selected / camera. The camera stays at home: LotManager.ActiveLot is never dropped.",
+   "expect": "make: a second stone; after build -> live: stones 1, original true, extra false; log 'stonecleanup: destroyed'.",
+   "steps": [
+    {
+     "cmd": "weather_stone_dup",
+     "args": {
+      "phase": "make"
+     },
+     "waitS": 5,
+     "note": "second stone on the stone's lot"
+    },
+    {
+     "cmd": "weather_stone_dup",
+     "args": {
+      "phase": "check"
+     },
+     "mustMatch": "\"stones\":\\s*2,\\s*\"original\":\\s*true,\\s*\"extra\":\\s*true",
+     "note": "precondition: both stones exist before the trigger"
+    },
+    {
+     "cmd": "build_mode",
+     "args": {
+      "on": true
+     },
+     "waitS": 10
+    },
+    {
+     "cmd": "build_mode",
+     "args": {
+      "on": false
+     },
+     "waitS": 15,
+     "until": {
+      "cmd": "cas_state",
+      "all": [
+       {
+        "path": "state",
+        "equals": "LiveModeState"
+       }
+      ],
+      "maxS": 180
+     },
+     "note": "live-mode entry runs TrySpawnWeatherStone (the cleanup's trigger)"
+    },
+    {
+     "cmd": "weather_stone_dup",
+     "args": {
+      "phase": "check"
+     },
+     "mustMatch": "\"stones\":\\s*1,\\s*\"original\":\\s*true,\\s*\"extra\":\\s*false",
+     "note": "exactly the extra stone gone, the original kept with its id"
+    }
+   ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

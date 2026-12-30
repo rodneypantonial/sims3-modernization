@@ -1,0 +1,133 @@
+{
+ "note": "EA. Game proof that kCloudedStoneCleanup destroys only the extra WeatherStone (docs/handoff/proof-stone-1231.md).",
+ "gateBranch": "feature/proof-stone-1231",
+ "edition": "ea",
+ "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
+ "stopQueueOnFail": false,
+ "iniDiffOk": {
+  "ProbeSnap.CallSites": "harness: call-site coverage count (docs/133 s7), added by queue.ts",
+  "CrashReport.Enabled": "harness: crash record of a failed run, written only at a crash (docs/135), added by queue.ts",
+  "UserDiag.LinesPerPrefix": "harness: the shipped cap of 400 log lines per prefix would cut the per-lot lines the checks read; logging only"
+ },
+ "regexCases": {
+  "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kCloudedBorn"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedBornX"
+   ]
+  },
+  "^ts3fixes: settings on: (.*, )?kCloudedStoneCleanup(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kCloudedBorn, kCloudedStoneCleanup"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedStoneCleanupX"
+   ]
+  },
+  "stonecleanup: destroyed stone=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} kept=0x[0-9A-F]{16} n=1$": {
+   "match": [
+    "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=1"
+   ],
+   "noMatch": [
+    "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=2"
+   ]
+  },
+  "stonecleanup: destroyed .* n=([2-9]|[1-9][0-9]+)$": {
+   "match": [
+    "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=2"
+   ],
+   "noMatch": [
+    "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=1"
+   ]
+  },
+  "stonepin: settle threw": {
+   "match": [
+    "ts3fixes: stonepin: settle threw NullReferenceException: x"
+   ],
+   "noMatch": [
+    "ts3fixes: stonepin: lot=0x1 src=mark"
+   ]
+  }
+ },
+ "jobs": [
+  {
+   "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
+   "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
+   "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
+   "id": "cloud-stone-cleanup",
+   "note": "[est 10 min] kCloudedStoneCleanup removes only the extra WeatherStone.",
+   "pinReason": "placeholder pin clfinal1231d-ea169: its agent package has no weather_stone_dup; repin agentPackage to a build of this branch before the run",
+   "releaseDefaults": true,
+   "save": "Baseline-SV",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "ini": {
+    "Startup.DxDiagCache": 1
+   },
+   "scriptErrorsMax": 0,
+   "timeoutMin": 30,
+   "run": {
+    "repro": "cloud-stone-cleanup-sv"
+   },
+   "logRequire": {
+    "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedStoneCleanup(, |$)": 1,
+    "stonecleanup: destroyed stone=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} kept=0x[0-9A-F]{16} n=1$": 1
+   },
+   "logForbid": {
+    "stonecleanup: destroyed .* n=([2-9]|[1-9][0-9]+)$": 0,
+    "stonepin: settle threw": 0
+   },
+   "regexCases": {
+    "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
+     "match": [
+      "ts3fixes: settings on: kCloudedBorn"
+     ],
+     "noMatch": [
+      "ts3fixes: settings on: kCloudedBornX"
+     ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedStoneCleanup(, |$)": {
+     "match": [
+      "ts3fixes: settings on: kCloudedBorn, kCloudedStoneCleanup"
+     ],
+     "noMatch": [
+      "ts3fixes: settings on: kCloudedStoneCleanupX"
+     ]
+    },
+    "stonecleanup: destroyed stone=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} kept=0x[0-9A-F]{16} n=1$": {
+     "match": [
+      "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=1"
+     ],
+     "noMatch": [
+      "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=2"
+     ]
+    },
+    "stonecleanup: destroyed .* n=([2-9]|[1-9][0-9]+)$": {
+     "match": [
+      "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=2"
+     ],
+     "noMatch": [
+      "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=1"
+     ]
+    },
+    "stonepin: settle threw": {
+     "match": [
+      "ts3fixes: stonepin: settle threw NullReferenceException: x"
+     ],
+     "noMatch": [
+      "ts3fixes: stonepin: lot=0x1 src=mark"
+     ]
+    }
+   },
+   "rewind": false
+  }
+ ],
+ "rewind": "off",
+ "rewindReason": "one job, one fresh load of the baseline save; no save written"
+}
