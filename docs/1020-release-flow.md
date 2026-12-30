@@ -512,3 +512,29 @@ Change: `recloud-first` asks lots that went out earlier first, then all others (
 - The case deadline (`save-matrix.ts:1441`) is checked in `until` waits (`:601`), not inside `recloudFirst`.
 - A job still running after 600 s ends the rounds with FAIL (`save-matrix.ts:110`). The clock checks are `:114` and `:122`. The reason map keeps one entry per lot (`:111`).
 - `save-matrix.ts:87` takes the pick from the newest `recloud pick` log line. If the first ask is refused without a new pick line, the reason can carry an older lot id (label only, the verdict does not change) [inferred].
+
+## Trip smoke: rc-fail judge, reload verdict and travel reload (2026-12-30, `c8f1cc4b6b` and later, NOT RUN in game)
+
+- `c8f1cc4b6b`: the chain190 FAIL was a harness fault. A travel home logged `rc-fail` page-ins and a later `born pagein-native rc=0` with `census=equal`. `save-matrix.ts` now asks for that success before the save that follows, and the queues forbid only `threw`.
+- A failed check on a pending reload case (the first run, or the first load) now prints `FAIL:` lines and counts as failed. Before, the later load's PASS hid it. A failed first load still gets the second load. A missing second load stays FAIL.
+- The OFF load is judged against the world at the OFF save (`3d5024aac0`, cherry-picked).
+- `--trip-reload`: after the trip the queue loads travel-home, then travel-away, each against the snapshot taken at its own save. travel-home also compares every stable object of the re-clouded lot, Rocks included.
+- Rerun: `release-0-trip-smoke-rerun2-1230-ea.json` (130 min). The `release-1-matrix-ea.json` trip job has the same case (160 min).
+- Not covered: a save less than 1 s after `recloud: sliced`. The re-cloud job is polled, so the harness cannot force that timing in a small step.
+
+### Pre-mortem
+
+- The vacation save does not load, or the agent does not answer in the vacation world: the job FAILs. Loading a vacation save is untested.
+- An error that only the home load has (not the vacation load) FAILs "new errors with fixes on", although the fix is on in both loads.
+- Lot objects change while the re-cloud waits for a free lot: the object compare FAILs although nothing was lost.
+- The re-clouded lot is not in `list_lots`: the compare has 0 objects and FAILs.
+
+### Static review
+
+- `tools/harness/save-matrix.ts:1393`: the ScriptError compare of the two loads spans two worlds (marked `shortcut:`).
+- `save-matrix.ts:1375`: lot objects are read before the re-cloud, which can run the game for up to 960 s before the save.
+- `save-matrix.ts:1380`: without `--recloud-first` there is no lot, and the object compare is a `skip`, not a FAIL. Both trip queues pass the flag.
+- `save-matrix.ts:1365`: `--stay` returns before the snapshots, so `--trip-reload` then does nothing and says nothing.
+- `save-matrix.ts:1369` and `:1379`: with `--trips` above 1 only the last trip's saves are reloaded.
+- `tools/harness/queue.ts:5278`: the reload loads run unpinned. No timing is measured there.
+- The 130 and 160 min limits use an estimated 5 min per restart. A slower run fails on time, it does not pass.

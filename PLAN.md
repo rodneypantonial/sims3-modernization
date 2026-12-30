@@ -6241,3 +6241,4 @@ bugfix/saveas-keep-old-1228 (docs/1071): a written save cancels every note of it
 Built on bugfix/selftest-select-1230, needs fold. A changed file now selects every check that scans its folder (`SCANS` in tools/selftest-lock.ts); a one-file ts3fixes change selects 101 checks instead of 8. Details: docs/1015-pipeline-gaps.md.
 
 - 2026-12-30 `feature/release-queues-1230` trip smoke (queue only, NOT RUN in game): `release-0-trip-smoke-ea.json` pinned to the EA set of `matrix-pagein-count-1230-ea` (game PASS); the final release build gets its own pins later.
+- 2026-12-30 `feature/release-queues-1230` trip smoke (harness only, NOT RUN in game): a failed check on a pending reload case now fails the job; `--trip-reload` loads travel-home and travel-away again, each against its own snapshot; rerun `release-0-trip-smoke-rerun2-1230-ea.json` (docs/1020).
