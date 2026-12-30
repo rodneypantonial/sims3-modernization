@@ -1,6 +1,8 @@
 # Handoff: spawnclear-proof-1230 (2026-12-30)
 
-**BUILT (supersedes "Next" below):** harness 9914ce57eb, queue d23a3ee8cf, docs docs/370 §106.2. Left: gate, then the live run. Nothing running.
+**RERUN2 BUILT (2026-12-30): --setup-repro + rerun2 queue, docs/370 §106.2; left: gate, live run.**
+
+**Earlier build:** harness 9914ce57eb, queue d23a3ee8cf, docs docs/370 §106.2. Left: gate, then the live run. Nothing running.
 
 Branch bugfix/spawnclear-proof-1230, worktree C:/ts3wt/spawnclear-proof-1230. Base 5b7ce3833a + cherry-picks of 3d5024aac0, ad9149db5a. No code of the repro written yet. Nothing running.
 

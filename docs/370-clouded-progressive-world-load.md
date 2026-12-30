@@ -6012,6 +6012,29 @@ Pre-mortem (rerun):
 - Another job stays `running` for the whole 600 s wait: the hold is asked anyway and can be taken by that job, HOLLOW.
 - The second job runs after a hollow first job: its PASS says nothing about the refusal; read both verdicts.
 
+chain188 (ended 14:59 PHT 2026-12-30) was HOLLOW too: the seed answered "FAIL no community lot" on Baseline-BP-Spring (why per
+lot is not logged); job 2, the save matrix, PASSED. Rerun2 (`spawnclear-proof-rerun2-1230-ea.json`, refuse-first job only,
+`save: "menu"`, not run): `--setup-repro bp-new-born-live` (steps 0-12 of `clouded-modguard-ops`: new born Bridgeport game, fill
+done, preload ring off), where the seed answered ok on lot `0x6C1100342B1C14A0` (chain-morning2-1214 [verified: log]). A
+"no community lot" reply is asked again after 60 s at ultra, 5 tries, then HOLLOW; any other reply is final. Such a FAIL
+remembers no lot and destroys its AshPile, but a spawner spawn can stay on a rejected lot [verified: read in
+CloudedSpawnGateCheck.cs], so it does not seed literally nothing; a later try reuses that spawn, and the lot census is retaken
+before each try. Job limit 80 min = start 3 + setup 30 + seed retries 12 + hold 10 + save 10 + re-cloud, save, reload 15.
+
+Known difference on that lot (worth, `MinorPetBirdLarge` stray, `TreePalmDate`, `WorldBuilderData`): no check is loosened, so
+it can FAIL the job's lot rows or the `census=differs` forbid. It gets its own info row "known BP round-trip difference
+(docs/370)". The proof rows are separate and strict: "seeded objects" (same id, position, count after the refusal), cleared > 0
+and "seeded AshPile cleared after page-in".
+
+Pre-mortem (rerun2):
+- The seed picks another lot than `0x6C1100342B1C14A0` (first qualifying spawner): fine for the proof, the known row stays empty.
+- A setup step fails (new-game dialog, fill past 20 min): HOLLOW `setup repro ... failed`.
+- The new born game refuses `recloud-askhold`'s lot, or the save of a never-saved game differs: HOLLOW or FAIL, read the line.
+- Game objects that appear on the lot between the census and the seed count as seeded and could move: FAIL to read by hand.
+
+Static review (rerun2): harness, one repro entry and one queue only; no product or mod code. The repro changes no Sim; the
+seed keeps its household, selected and unknown-scope refusal; only new `Matrix-*` saves are written.
+
 ## 107. Tree twin lost across save and reload: native save and load paths (2026-12-07, static only, TS3W Steam 1.67, ledger §690)
 
 Input: section 102 (tree cause open) and the bp-rerun4 log (queue `clouded-bp-rerun4-1206`, Bridgeport): lot `0xF59000345CBEA780`
