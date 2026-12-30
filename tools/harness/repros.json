@@ -521694,16 +521694,17 @@
        }
       ],
       "everyS": 2,
-      "maxS": 330
+      "maxS": 330,
+      "sameMaxS": 330
      },
      "note": "accept Mod Scripts Found at the main menu"
     },
     {
      "cmd": "dialog_expect",
      "args": {
-      "seconds": 1800,
+      "seconds": 900,
       "accept_all": true,
-      "all_seconds": 1800
+      "all_seconds": 900
      },
      "note": "the autopilot accepts new-game dialogs"
     },
@@ -522122,7 +522123,8 @@
        }
       ],
       "everyS": 2,
-      "maxS": 90
+      "maxS": 90,
+      "sameMaxS": 90
      },
      "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop"
     },
