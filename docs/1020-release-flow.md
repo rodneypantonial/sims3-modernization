@@ -546,3 +546,19 @@ Change: `recloud-first` asks lots that went out earlier first, then all others (
 - A role refusal drops the lot. A household refusal holds it until the list runs out, then 60 s without agent calls and those lots again. Any other refusal asks the same lot again after 10 s without agent calls, 5 tries.
 - Before travel-home the limit is 900 s; no lot out is HOLLOW with a count per refusal reason. Page-in proof unchanged.
 - The trip smoke job limit is 140 min. Not game-tested. Role Sims are read only as Sims on the lot; owned lots other than the home lot are left to the product.
+
+## Trip smoke rerun3: a lot with nothing to compare (2026-12-30, harness only, NOT RUN in game)
+
+- Rerun3 (chain205) FAIL "0 objects before, 0 after": no object loss. Lot `0xF5900033F11ED760` had 1 object, a `Wildflower` (stored in `reload-pending.json`); `MOVING_OBJECT` excludes it, so both counts were 0. The page-ins logged `objects=1/1`.
+- Before travel-home and reload-on, `recloudFirst` now passes over a lot with no comparable object in the census taken before the re-cloud. No such lot left is HOLLOW. `lotObjectCheck` is unchanged: 0 comparable objects is still a FAIL.
+- Rerun: `release-0-trip-smoke-rerun4-1230-ea.json`.
+
+### Pre-mortem
+
+- Every other lot is refused at the first pick (for example a household near): the save is HOLLOW at once, without the later rounds that wait for Sims to move.
+- The only stable object leaves the lot while the re-cloud waits: the compare FAILs, as before.
+
+### Static review
+
+- `save-matrix.ts` `recloudFirst`: with `compare` given the product's own pick is never used, since it cannot be held to the filter.
+- The travel-away lot is not compared by id (that load is the OFF side), so it is not filtered.

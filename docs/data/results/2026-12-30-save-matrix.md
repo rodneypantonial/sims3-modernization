@@ -57,3 +57,28 @@ Tool: `tools/harness/save-matrix.ts` (docs/TESTING.md). Times UTC. Save ms = ts3
 | 08:51:42 | travel | **FAIL** | Matrix-NewDowntownWorld-travel-start-1, Matrix-NewDowntownWorld-travel-away-1 | 12069, 25825 | Matrix-NewDowntownWorld-travel-start-1 lots in at save: save #1: lot 0xF5900033F11ED680 was put out for this save but not loaded back by it (no `born pagein-native rc=0 objects=160`)<br>trip back: Error: travel-home: no lot could be put out: FAIL: hollow repro: recloud-first: 0xF59000345CBEAE40: recloud: REFUSED frozen lot cancelled (household) (accept ^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ); 0xF5900033F11ED680: recloud: REFUSED frozen lot cancelled (household) (accept ^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ); 0x6C11003475223B90: recloud: REFUSED frozen lot cancelled (household) (accept ^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ); 0xF59000345CBEA790: recloud: recloud refused lot=0xF59000345CBEA790: a Sim is on the lot (accept ^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ); 0x6C110033E84B4190: recloud: recloud |
 
 1 cases, 0 passed, 1 failed (travel)
+
+## 2026-12-30T10:20 UTC NewDowntownWorld, start save null, build de7e9cd247+dirty
+
+| time | case | result | saves | save ms | failed checks / notes |
+|---|---|---|---|---|---|
+| 10:27:28 | travel | pending | Matrix-NewDowntownWorld-travel-start-1, Matrix-NewDowntownWorld-travel-away-1, Matrix-NewDowntownWorld-travel-home-1 | 14840, 24325, 14918 | info trip route: travel_vacation: queued car on the world lot<br>info travel saves target:  untouched (travel saves went to the Matrix save) |
+| 10:27:28 | page-in-retries | PASS |  |  | all checks pass |
+
+1 cases, 1 passed, 0 failed, pending: travel
+
+## 2026-12-30T10:31 NewDowntownWorld reload check of Matrix-NewDowntownWorld-travel-home-1 (ON), build de7e9cd247+dirty
+
+| time | case | result | saves | save ms | failed checks / notes |
+|---|---|---|---|---|---|
+| 10:31:01 | reload | **FAIL** |  |  | clouded lot objects: not compared: lot 0xF5900033F11ED760 has 0 objects before, 0 after |
+
+1 cases, 0 passed, 1 failed (reload)
+
+## 2026-12-30T10:34 France reload check of Matrix-NewDowntownWorld-travel-away-1 (OFF), build de7e9cd247+dirty
+
+| time | case | result | saves | save ms | failed checks / notes |
+|---|---|---|---|---|---|
+| 10:34:28 | reload | PASS |  |  | info sims in world: 72 before save, 72 after load (NPCs come and go)<br>info Sims reset at load: household 0, others 0 (known limit, not a FAIL)<br>info lost other Sims: 0 of 48 not in the world after load (NPCs come and go)<br>info ScriptError files (OFF): none since the save at 10:27:27<br>info ScriptError files per save: ON 0, OFF 0 |
+
+1 cases, 1 passed, 0 failed
