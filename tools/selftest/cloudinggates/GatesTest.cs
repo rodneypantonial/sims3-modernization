@@ -432,10 +432,14 @@ static class GatesTest
         Eq("", string.Join(",", CloudedCore.StoneDrops(0, true, new bool[] { true, true }, new int[] { N, U }, new bool[] { true, true }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: unknown scope never");
         Eq("", string.Join(",", CloudedCore.StoneDrops(0, true, new bool[] { true, false }, new int[] { N, N }, new bool[] { true, true }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: busy never");
         Eq("", string.Join(",", CloudedCore.StoneDrops(0, false, new bool[] { true, true }, new int[] { N, N }, new bool[] { true, true }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: kept stone not proven, none");
-        Eq(true, CloudedCore.StoneKeptProven(true, 7, 7), "stone proven: bound on the pin lot");
-        Eq(false, CloudedCore.StoneKeptProven(false, 7, 7), "stone proven: unbound at start");
-        Eq(false, CloudedCore.StoneKeptProven(true, 8, 7), "stone proven: not on the pin lot");
-        Eq(false, CloudedCore.StoneKeptProven(true, 0, 0), "stone proven: no pin");
+        Eq(true, CloudedCore.StoneKeptProven(true, true, 7, 7), "stone proven: bound on the pin lot");
+        Eq(false, CloudedCore.StoneKeptProven(true, false, 7, 7), "stone proven: the kept stone is not the bound one");
+        Eq(false, CloudedCore.StonesKept(2, 1), "stone lift: one live stone not kept");
+        Eq(false, CloudedCore.StonesKept(0, 0), "stone lift: no live stone");
+        Eq(true, CloudedCore.StonesKept(2, 2), "stone lift: every live stone kept");
+        Eq(false, CloudedCore.StoneKeptProven(false, true, 7, 7), "stone proven: unbound at start");
+        Eq(false, CloudedCore.StoneKeptProven(true, true, 8, 7), "stone proven: not on the pin lot");
+        Eq(false, CloudedCore.StoneKeptProven(true, true, 0, 0), "stone proven: no pin");
         Eq("2", string.Join(",", CloudedCore.StoneDrops(0, true, new bool[] { true, true, true }, new int[] { N, N, N }, new bool[] { false, false, true }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: unknown origin kept, world-made dropped");
         Eq(N, CloudedCore.StoneScope(true, false, false, false, false), "stone scope: plain lot");
         Eq(Y, CloudedCore.StoneScope(true, false, false, true, false), "stone scope: owned property is household");

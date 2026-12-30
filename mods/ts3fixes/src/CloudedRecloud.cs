@@ -1758,7 +1758,7 @@ namespace Ts3Fixes
                 string pre = null;
                 // the owner test last, and before the freeze resets anything; a keep op drops less than the census: its test is at the write
                 RcWalk keep = sRcOp; if (sw != null) sRcOp = sw.W;
-                try { pre = RcPreDecide(lot, vector); if (pre == null && !sRcKeepWant.ContainsKey(id) && !sHsKeepPort.ContainsKey(id)) pre = OhRefusal(lot, vector, null, ohSeen); }
+                try { pre = RcPreDecide(lot, vector); if (pre == null && !sRcKeepWant.ContainsKey(id) && !StRcKeepLot(lot) && !sHsKeepPort.ContainsKey(id)) pre = OhRefusal(lot, vector, null, ohSeen); }
                 catch (Exception x) { pre = "check threw " + x.GetType().Name + " (unknown scope)"; }
                 finally { sRcOp = keep; }
                 if (pre != null)
@@ -1792,7 +1792,7 @@ namespace Ts3Fixes
             }
             // docs/370 §217.5 (a) / §217.6: a §187 keep lot re-clouds with its keep set, read now (null = not a keep op)
             Dictionary<ulong, bool> rkKept = null; string rkKinds = null, kpWhy = null;   // merge 1212: rkWhy is the docs/1003 RkBegin answer above
-            if (sRcKeepWant.ContainsKey(id))
+            if (sRcKeepWant.ContainsKey(id) || StRcKeepLot(lot))
             {
                 try { kpWhy = RkPlan(lot, vector, out rkKept, out rkKinds); } catch (Exception x) { kpWhy = "keep plan threw " + x.GetType().Name + " (unknown scope)"; }
                 if (kpWhy != null) { c[kRcRefused]++; string kl = "recloud refused lot=0x" + id.ToString("X16") + ": " + kpWhy; DiagLine(kl); ans[0] = "recloud: " + kl; yield break; }
@@ -1816,7 +1816,7 @@ namespace Ts3Fixes
             try
             {
                 CloudedCore.LotFacts rf = RcFacts(lot, vector, RkStoneOnly(rkKept));   // §215.7: the kept stone only; a kept urn or vehicle the household walk reaches still holds the lot
-                if (rkKept != null) rf.StoneLot = CloudedCore.RecloudStoneFact(rf.StoneLot, RkStoneKept(rkKept), rkKinds);   // docs/370 §215.3: only a keep op that keeps the live stone
+                if (rkKept != null) rf.StoneLot = CloudedCore.RecloudStoneFact(rf.StoneLot, RkStonesKept(lot, rkKept), rkKinds);   // docs/370 §215.3: only a keep op that keeps the live stone
                 if (sRcUnitHb != 0 && id == sRcUnitHb) rf.Houseboat = CloudedCore.kNo;   // docs/370 §78.2: the unit op lifts the houseboat-lot rule
                 int r = CloudedCore.RecloudDecide(rf);
                 if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, Household.ActiveHousehold, false));   // docs/370 §167 hard check; household things: OhRefusal

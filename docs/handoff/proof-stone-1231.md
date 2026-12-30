@@ -15,3 +15,17 @@ ts3fixes and agent built; cloudinggates, keepkinds, savewiring, saveaudit, hhaud
 - Repin `agentPackage` and `fixesPackage` (queue top and job) to registered builds of this branch, then rerun dry-run and `test-audit.ts --at write`.
 - Not shown in game: the baseline holds one stone on a non-household lot and the second one is placed.
 - Rodney: accept that old duplicate stones stay, or persist the spawn-made id in the sidecar (would let the cleanup act after a reload).
+
+## Review fixes, WIP (2026-12-31, context limit reached)
+
+Done in code, package NOT built, NOT RUN:
+- Major 1: `StoneKeptProven(boundAtStart, keptIsBound, keptLot, pin)`; `sInstance` rebound only when null or destroyed. Script DLL IL: `sInstance` is written by `TrySpawnWeatherStone`, `PostWorldInit` / `PostWorldShutdown`, `Dispose` (only when it is this stone), `.cctor` and the persist restore at load (docs/924 §1.1); no placement writer. Not checked: whether native `GetObjects` returns inventory stones (the code now handles both).
+- Major 2: `RkStonesKept` (every live stone of the lot kept) lifts the StoneLot fact, and `StRcKeepLot` makes any re-cloud of a lot with a live stone a keep op. The second part was needed: only `sRcKeepWant` lots got a keep plan, so the lift alone changed nothing for a duplicate's lot. It also lets the bound stone's lot cloud again through the generic paths, not only once per load.
+- Minor 8: only the stone snapshot is in a `try`; after a throw nothing counts as spawned.
+- `proven=` added to the `stonecleanup: kept` line.
+
+Open:
+- Major 3: queue and repro. The kept line now ends ` proven=True|False`, so the regex `reason=unknown-origin$` in `proof-stone-1231-ea.json` and its regexCases no longer match: update them. Pin state needs a sidecar line: repro make -> `save_game` -> `load_save` (reload) -> live entry; `StoneSettle` then reads the sidecar. Require `reason=unknown-origin proven=True$`; a log with only `proven=False` must read HOLLOW (see `HOLLOW_MARK` in tools/harness/queue.ts). Add the out-and-back step for the stone lot with two stones (`recloud:0x<lot>`, page in, `weather_stone_dup` check, `stonesame`), plus a save while it is out.
+- Point 2 evidence still needs that game run: page-in twinning of the second stone's record is read for the bound stone only (docs/370 §215, "Loss and duplication"), [inferred] for a second one.
+- Minors 4, 5, 6 (mutants; `StonesKept` and `keptIsBound` have asserts), 7, 9.
+- Checks not run: package build, savewiring, saveaudit, hhaudit, test-audit, queue dry run; design note and ledger row not updated.

@@ -124,10 +124,12 @@ namespace Ts3Fixes
                 {
                     // EA's body only creates (no page-in), so a new bound stone after it is one the game made
                     List<ulong> before = new List<ulong>();
-                    if (!bound) foreach (WeatherStone w in Sims3.Gameplay.Queries.GetObjects<WeatherStone>()) if (w != null) before.Add(w.ObjectId.Value);
+                    bool seen = !bound;   // a snapshot that throws: nothing counts as spawned by the game, EA's spawn still runs
+                    if (seen) try { foreach (WeatherStone w in Sims3.Gameplay.Queries.GetObjects<WeatherStone>()) if (w != null) before.Add(w.ObjectId.Value); }
+                        catch (Exception x) { seen = false; DiagLine("stonecleanup: snapshot threw " + x.GetType().Name); }
                     SpawnOrig();
                     WeatherStone m = WeatherStone.Instance;
-                    if (!bound && m != null && !before.Contains(m.ObjectId.Value)) sStoneMade.Add(m.ObjectId.Value);
+                    if (seen && m != null && !before.Contains(m.ObjectId.Value)) sStoneMade.Add(m.ObjectId.Value);
                 }
                 // 1208z fix: c4de5b063 retired this with the stone patch stack, but a stone EA spawns on a lot whose born check is
                 // still pending is then counted as an extra object; the pin below stays (both intents: pin the lot, keep the spawn)
@@ -273,14 +275,14 @@ namespace Ts3Fixes
             }
             int keep = CloudedCore.StoneKeep(bound, idle);
             if (keep < 0) return;
-            if (bound < 0)
+            if (bound < 0 && (inst == null || inst.HasBeenDestroyed))   // a live sInstance GetObjects does not list (inventory) stays bound
             {
                 sStoneInst.SetValue(null, all[keep]); c[6167]++;
                 DiagLine("stonepin: bound stone=0x" + all[keep].ObjectId.Value.ToString("X16") + " of " + all.Count + " n=" + c[6167]);
             }
             StonePinLive("settle");
             if (!Instantiator.kCloudedStoneCleanup) return;
-            bool proven = CloudedCore.StoneKeptProven(boundAtStart, all[keep].LotCurrent != null ? all[keep].LotCurrent.LotId : 0, pin);
+            bool proven = CloudedCore.StoneKeptProven(boundAtStart, bound >= 0, all[keep].LotCurrent != null ? all[keep].LotCurrent.LotId : 0, pin);
             bool[] made = new bool[all.Count];
             for (int i = 0; i < all.Count; i++) made[i] = sStoneMade.Contains(all[i].ObjectId.Value);
             List<int> drops = CloudedCore.StoneDrops(keep, proven, idle, scope, made);
@@ -288,7 +290,7 @@ namespace Ts3Fixes
             {
                 if (i == keep || drops.Contains(i) || sStoneKeptLogged.Contains(all[i].ObjectId.Value)) continue;
                 sStoneKeptLogged.Add(all[i].ObjectId.Value);
-                DiagLine("stonecleanup: kept stone=0x" + all[i].ObjectId.Value.ToString("X16") + " reason=" + (made[i] ? "claim-busy-or-unproven" : "unknown-origin"));
+                DiagLine("stonecleanup: kept stone=0x" + all[i].ObjectId.Value.ToString("X16") + " reason=" + (made[i] ? "claim-busy-or-unproven" : "unknown-origin") + " proven=" + proven);
             }
             foreach (int i in drops)
             {

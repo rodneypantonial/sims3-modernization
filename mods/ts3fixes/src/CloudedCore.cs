@@ -595,10 +595,11 @@ namespace Ts3Fixes
             if (!readable || worldLot) return kUnknown;
             return householdLot || householdProperty || playerSimOnIt ? kYes : kNo;
         }
-        // the kept stone is the saved one only if it was bound before this pass touched anything and stands on the saved pin lot
-        public static bool StoneKeptProven(bool boundAtStart, ulong keptLot, ulong savedPinLot)
+        // the kept stone is the saved one only if a stone was bound before this pass touched anything, the kept stone is that bound
+        // one (keptIsBound) and it stands on the saved pin lot
+        public static bool StoneKeptProven(bool boundAtStart, bool keptIsBound, ulong keptLot, ulong savedPinLot)
         {
-            return boundAtStart && savedPinLot != 0 && keptLot == savedPinLot;
+            return boundAtStart && keptIsBound && savedPinLot != 0 && keptLot == savedPinLot;
         }
         // the stones to Destroy(): never the kept one, never a busy one (summoning, in use, a user), never one the game's
         // spawn was not seen to make (unknown origin = household: the player may have placed it), never one whose lot scope is
@@ -1018,6 +1019,8 @@ namespace Ts3Fixes
         {
             return stoneKept ? StoneKeptLift(stoneLot, kinds) : stoneLot;
         }
+        // a re-cloud may take a stone lot out only when each of its live stones (at least one) stays loaded in the kept set
+        public static bool StonesKept(int live, int inKept) { return live > 0 && inKept == live; }
         // EA's stone spawn (CbStoneSpawn): a drawn lot that is born (out) is used only when its page-in brought it in
         public static bool StoneSpawnLotOk(bool born, bool pagedIn) { return !born || pagedIn; }
         // no spawn at this live-mode entry: a stone lot is pinned, no stone is bound and the pin lot is still out (its page-in failed)
