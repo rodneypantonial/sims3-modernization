@@ -1,27 +1,29 @@
-# proof-npccancel-1231: NPC walk cancel and far route proof jobs (not run)
+# proof-npccancel-1231: NPC walk cancel proof job (not run)
 
-Queue `tools/harness/queues/proof-npccancel-1231-ea.json` (two jobs, about 25 min each, estimate only).
+Queue `tools/harness/queues/proof-npccancel-1231-ea.json`, one job `sv-proof-npccancel` (repro `proof-npccancel-recloud-sv`, about 25 min, estimate only).
 
-| job | repro | trigger | PASS |
-|---|---|---|---|
-| sv-proof-npccancel | proof-npccancel-recloud-sv | drain lots, off, camera away, `sim_go_home` Jamie from the library, `recloud-auto:on` + `now` | `recloud npc-cancel cancelled ... sim=Jamie Jolina`, home out, Jamie goes home again and pages it in |
-| sv-proof-farroute | proof-farroute-recloud-sv | same drain, household Sim walks to the library, `on` + `now` | `recloud far-route end folded lot=0x6C11001CBF267060`, home out, walker arrives |
+Order: camera away, drain with Jamie at home (occupied lot waits), trigger off, Jamie to the library, `sim_go_home`, on + `now`, then the cancel.
 
-Jamie is shown non-household by a `look` step (not a member of the active household); the cancel line itself needs known scope.
+| outcome | verdict |
+|---|---|
+| Jamie not routing at fire, no round reached her lot, or a `blocked` line for her | HOLLOW |
+| she walked, the round reached her lot, neither `cancelled` nor `blocked` | FAIL |
+| `cancelled`, home out, she goes home again and pages it in | PASS |
 
-## Far route: what the switch decides
-- Lot stamp (CloudedRecloud.cs `RcGenSim`, called for household-scope Sims only): a far route end counts as none, so a household Sim starting or ending a far walk does not make the re-cloud stale. New DiagLine there (max 20, no behaviour change).
-- `RtRouteTo` (CloudedRecloudTrigger.cs): for a household Sim's far route it also walks route and queue references; a hit holds the lot. No line of its own; not proven by this job.
+Her home as only or first candidate rests on the drain taking every other ready lot (inferred); the `pre-refused|start lot=<hers>` wait shows the round got to it. The 300 s home-out wait covers the 30 s retry cooldown (inferred).
 
-## Checks (2026-12-31)
-- test-audit --at write: exit 0 (P repro-sim-wait, pre-existing pending-ledger rows).
-- queue dry run: exit 0, reach 0 errors, one WARN (cancel line format joins run-time pieces).
-- ts3fixes package build (tools/setup/build-fixes.ts): ok, refs check clean.
-- No selftest-all, no gate, no push, nothing run in game.
+## Far route: proof job removed
+Its `end folded` line could not prove a saved take-out; the line is removed from `CloudedRecloud.cs` (**rebuild the ts3fixes package at the fold**). The walk-hold comparison `recloud-walk-stale-forced-{control,fix}-sv` is in repros.json but only in `queues/drafts/recloud-walk-stale-forced-1229-ea.json.draft`: no release or clouding-on queue runs it.
+
+## Lint gap
+`reproRegexErrors` (fixes-require.ts) does catch a log_match wait that can never match, but only `fix-repro-check.ts` (selftest-all) and `pr-preflight.ts` call it; `queue.ts --dry-run` and test-audit do not. Smallest fix, not done: call it in the dry run for the repros the queue names.
+
+## Checks
+- test-audit `--at write` and `--at start`: exit 0 (P rows: repro-sim-wait, pending-ledger; start also 4 flake candidates).
+- queue dry run: exit 0, reach 0 errors. WARN: cancel line format joins run-time pieces. WARN: pinned `ts3fixes.package.proof-npccancel-1231-ea169` is older than the source change.
+- No build, selftest-all, gate, push or game run.
 
 ## Open
-- RUN FIRST: repin. Only `ts3fixes.package.proof-npccancel-1231-ea169` holds the far-route line; asi/ini/agent stay clfinal1231d-ea169, and this branch has native changes newer than that asi, so a version mismatch can turn the mod off. Use a build set from one commit.
-- Drain is a fixed 8 min wait (no "nothing left" signal found). Too short reads HOLLOW.
-- A held lot without any `npc-cancel` line for Jamie also reads HOLLOW, not FAIL; read `recloud-auto:sum`.
-- Jamie taking a car reads HOLLOW (blocked).
+- RUN FIRST: repin to a build set from one commit; asi/ini/agent are clfinal1231d-ea169 and this branch has newer native changes.
+- Drain is a fixed 8 min wait.
 - Fix ledger / PLAN.md not updated. Scratch files `proof-npccancel-1231*` in the worktree root are untracked.
