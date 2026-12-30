@@ -615,7 +615,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedTokenPrune value="False" />
     <kCloudedModGuardG1 value="True" />
     <kCloudedModGuardG2 value="True" />
-    <kCloudedCensus value="True" />
+    <kCloudedCensus value="False" />
     <kWindowReachMemo value="True" />
     <kWindowReachMemoHh value="False" />
     <kWindowReachMemoMinutes value="30" />
