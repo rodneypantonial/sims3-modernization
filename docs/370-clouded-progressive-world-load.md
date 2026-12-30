@@ -5974,6 +5974,30 @@ the commit; the only new state is `sSgDue`, removed on a failed drop and on rese
 Run: `tools/harness/queues/spawnclear-late-1230-ea.json` (one smoke save matrix on lot 0xF5900033F11ED680; lot object compare
 and the `spawngate clear order` check of `save-matrix.ts`). It does not force a refused attempt.
 
+### 106.2 In-game proof of a refused clouding (2026-12-30, `bugfix/spawnclear-proof-1230`, built, not run)
+
+Test harness only: no product hook, command or build. `save-matrix.ts --refuse-first` seeds a spawner spawn and an AshPile
+(`CloudedSpawnGateCheck("seed")`), holds the re-cloud with `recloud-askhold` (past the point the old code cleared at
+[verified: read in CloudedRecloud.cs]), cancels it by a save ("REFUSED frozen lot cancelled (save)") and compares the lot
+(id, count, seeded positions). Then that lot goes out in the reload case: cleared > 0, page-in, save, reload, AshPile gone.
+Queue `tools/harness/queues/spawnclear-proof-1230-ea.json`.
+
+Lines to look for in the first live run: `cloudedborn: spawngate check seed ok lot=`, `refuse-first: lot 0x.. held past the old
+clear point`, `recloud: REFUSED frozen lot cancelled (save)`, `refuse-first: PASS`, `recloud out lot=`, `recloud in lot=.. census=equal`,
+`spawngate cleared .. oneshot 1`.
+
+Pre-mortem:
+- Seed finds no lot on Baseline-BP-Spring (it has only run in clouded-spawngate-sv): HOLLOW, move the job to that save.
+- The seeded, never-born lot is refused before the hold (tied or routing Sim): HOLLOW; no Sim is cancelled here.
+- The automatic scheduler clouds and pages the lot between the refusal and the reload case: cleared = 0, HOLLOW.
+- The spawner already held its spawn before the seed and the spawn is of a moving type (gem, metal, insect, seed): it is not
+  in the id diff and is filtered; the AshPile (class B) still proves the clear did not run.
+- `--recloud-first` alone would take the AshPile before the reload case, so `--refuse-first` skips that first re-cloud.
+
+Static review (diff against this section and the lane handoff): no shipped code, switch, ini or save format changed; the seed
+refuses household, selected and unknown scope in the existing check; the harness only writes new `Matrix-*` saves; missing rocks
+still fail; the existing comparisons are unchanged, the AshPile check is an addition.
+
 ## 107. Tree twin lost across save and reload: native save and load paths (2026-12-07, static only, TS3W Steam 1.67, ledger §690)
 
 Input: section 102 (tree cause open) and the bp-rerun4 log (queue `clouded-bp-rerun4-1206`, Bridgeport): lot `0xF59000345CBEA780`

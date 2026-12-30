@@ -1454,6 +1454,8 @@ Downloads: public pages directly; MTS downloads that need login only through Rod
 
 - route-frames-c-1228 (group C): four sleeping frames cleared of our types on bugfix/route-frames-c-1228; 1.67/1.69 builds, waitinglocals, saveaudit, householdexempt and feature selftests pass, ledger rows added, not run in game or pushed; hookbodies still fails on 10 RouteBackoffHook bodies from the base, docs/handoff/route-frames-c-1228.md.
 
+**2026-12-30 spawnclear-proof-1230 (release blocker, not run):** in-game proof built (`save-matrix.ts --refuse-first`, docs/370 §106.2). Queue `spawnclear-proof-1230-ea` (est 25 min): smoke forced refusal RUN FIRST, then the save matrix rerun.
+
 **2026-12-30 spawnclear-late-1230 (release blocker, not run):** a refused re-cloud no longer destroys a lot's spawns; uncollected space rocks stay. Packages built, EA queue `spawnclear-late-1230-ea.json` waits for the gate; open: born-path `Mark` / `CbStateMk` loss (docs/370 §106.1).
 
 ## Clouding release build (2026-12-28): merged, built, not run in game
