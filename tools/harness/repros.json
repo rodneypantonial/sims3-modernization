@@ -518949,7 +518949,7 @@
           "hollow": "the resort did not cloud",
           "retryOn": {
             "path": "",
-            "matches": "^recloud: (recloud refused .*(\\(retry\\)|walk stale|route|near |in flight)|REFUSED a save is in progress)",
+            "matches": "^recloud: (recloud refused .*(\\(retry\\)|walk stale|route|near |in flight|in use|interaction targets)|REFUSED a save is in progress)",
             "maxS": 240
           }
         },
