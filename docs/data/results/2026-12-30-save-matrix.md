@@ -41,3 +41,11 @@ Tool: `tools/harness/save-matrix.ts` (docs/TESTING.md). Times UTC. Save ms = ts3
 | 06:56:48 | reload | PASS |  |  | info sims in world: 276 before save, 276 after load (NPCs come and go)<br>info Sims reset at load: household 0, others 0 (known limit, not a FAIL)<br>info lost other Sims: 0 of 104 not in the world after load (NPCs come and go)<br>info ScriptError files (OFF): none since the save at 06:50:05<br>info ScriptError files per save: ON 0, OFF 0 |
 
 1 cases, 1 passed, 0 failed
+
+## 2026-12-30T07:29 UTC NewDowntownWorld, start save null, build b66deab530
+
+| time | case | result | saves | save ms | failed checks / notes |
+|---|---|---|---|---|---|
+| 07:29:55 | refuse-first | **FAIL** |  |  | case ran: FAIL: hollow repro: refuse-first: refused before the old clear point, lot 0x6C1100342B1C14A0: recloud: recloud refused lot=0x6C1100342B1C14A0: objects not started (ensure held) |
+
+1 cases, 0 passed, 1 failed (refuse-first)
