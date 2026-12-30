@@ -9,7 +9,7 @@
  "jobs": [
   {
    "id": "proof-j5-1231-guards",
-   "note": "[est 12 min] modguard G1/G2 ops with NRaas ErrorTrap installed for this job. kept=0 means ErrorTrap queued nothing: read as HOLLOW.",
+   "note": "[est 14 min] modguard G1/G2 ops and the dirty-why line (ModGuardLog). ErrorTrap has its own job.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -31,21 +31,17 @@
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
    ],
-   "modSet": "game-copy/mod-sets/proof-j5-1231-errortrap",
    "run": {
     "repro": "clouded-modguard-ops"
    },
    "logRequire": {
     "^ts3fixes: settings on: (.*, )?kCloudedModGuardG1(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedModGuardG2(, |$)": 1,
-    "^ts3fixes: settings on: (.*, )?kCloudedErrorTrap(, |$)": 1,
     "recloud: guard act=cancel entry=E2 by=\\S+ phase=F lot=0x[0-9A-F]{16}": 1,
     "recloud: guard act=flush entry=E2 by=\\S+ phase=D lot=0x[0-9A-F]{16}": 1,
     "recloud: guard act=cancel entry=E5 by=\\S+ phase=F lot=0x[0-9A-F]{16}": 1,
     "recloud: guard act=tombstone entry=E5 by=\\S+ phase=D lot=0x[0-9A-F]{16}": 1,
-    "recloud: guard tombstone lot=0x[0-9A-F]{16} ids=[1-9][0-9]* destroyed=[1-9]": 1,
-    "errortrapcloud: ErrorTrap found version=\\d+.* guard=on": 1,
-    "errortrapcloud: load scan done, kept=[1-9]": 1
+    "recloud: guard tombstone lot=0x[0-9A-F]{16} ids=[1-9][0-9]* destroyed=[1-9]": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -158,14 +154,6 @@
     "ts3fixes: settings on: kCloudedModGuardG2X"
    ]
   },
-  "^ts3fixes: settings on: (.*, )?kCloudedErrorTrap(, |$)": {
-   "match": [
-    "ts3fixes: settings on: kCloudedBorn, kCloudedErrorTrap"
-   ],
-   "noMatch": [
-    "ts3fixes: settings on: kCloudedErrorTrapX"
-   ]
-  },
   "recloud: guard act=cancel entry=E2 by=\\S+ phase=F lot=0x[0-9A-F]{16}": {
    "match": [
     "ts3fixes: recloud: guard act=cancel entry=E2 by=op phase=F lot=0x6C11001A7E037850"
@@ -204,22 +192,6 @@
    ],
    "noMatch": [
     "ts3fixes: recloud: guard tombstone lot=0x6C11001A7E037850 ids=1 destroyed=0"
-   ]
-  },
-  "errortrapcloud: ErrorTrap found version=\\d+.* guard=on": {
-   "match": [
-    "ts3fixes: errortrapcloud: ErrorTrap found version=19 guard=on lots-out=3"
-   ],
-   "noMatch": [
-    "ts3fixes: errortrapcloud: ErrorTrap not loaded, nothing guarded"
-   ]
-  },
-  "errortrapcloud: load scan done, kept=[1-9]": {
-   "match": [
-    "ts3fixes: errortrapcloud: load scan done, kept=4 objects=4 sims=0 listeners=0 reason=lot-out"
-   ],
-   "noMatch": [
-    "ts3fixes: errortrapcloud: load scan done, kept=0 objects=0 sims=0 listeners=0 reason=none"
    ]
   },
   "^ts3fixes: settings on: (.*, )?kCloudedMasterPush(, |$)": {
