@@ -55,6 +55,8 @@ static class CloudedHouseboatsTest
         Check(CloudedHouseboatsCore.UnitUndo(false, 0), "a final port refusal pages the houseboat lot back in");
         // B5: half a unit out comes back; only a harness op waits with it
         Check(CloudedHouseboatsCore.UnitKeepsHalf(true, false, 0) && !CloudedHouseboatsCore.UnitKeepsHalf(true, true, 0), "a harness retry waits, the trigger does not");
+        string busy = "native begin -7 (lot untouched) (page-in busy) (retry)";   // CloudedReentryCore.kPageInBusy
+        Check(!CloudedHouseboatsCore.UnitKeepsHalf(busy.Contains(" in flight"), false, 0) && CloudedHouseboatsCore.UndoneAnswer(busy).EndsWith("(undone)"), "port refused for a page-in: houseboat lot back at once");
         Check(!CloudedHouseboatsCore.UnitKeepsHalf(false, false, 0) && !CloudedHouseboatsCore.UnitKeepsHalf(true, false, CloudedHouseboatsCore.kUnitRetryUs), "final answer or wait over: nothing held");
         Check(!CloudedHouseboatsCore.UnitUndo(true, 1000000L) && CloudedHouseboatsCore.UnitUndo(true, CloudedHouseboatsCore.kUnitRetryUs), "a retry keeps it out until the retry ceiling");
 
