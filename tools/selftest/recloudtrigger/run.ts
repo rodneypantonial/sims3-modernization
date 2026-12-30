@@ -33,7 +33,7 @@ const xml = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8')
 const arr = readFileSync(join(SRC, 'CloudedArrive.cs'), 'utf8').replace(/\r\n/g, '\n');
 const ven = readFileSync(join(SRC, 'CloudedVenues.cs'), 'utf8').replace(/\r\n/g, '\n');
 const ud = readFileSync(join(SRC, 'UnloadDesim.cs'), 'utf8').replace(/\r\n/g, '\n');
-function shapes(S: Record<string, string>): [string, boolean][] { const { rt, nc, born, rcl, fpo, fpoc, arr, inst, fx, xml, ud, ven, dr, stn, hbl } = S; return [
+function shapes(S: Record<string, string>): [string, boolean][] { const { rt, nc, born, rcl, fpo, fpoc, arr, inst, fx, xml, ud, ven, dr, stn, hbl, sli } = S; return [
   ['distance settings: defaults 370 / 390 in code and TUNING_XML', /float kCloudedRecloudDistance = 370f;/.test(inst) && /float kCloudedRecloudCamDistance = 390f;/.test(inst) && /<kCloudedRecloudDistance value="370" \/>/.test(xml) && /<kCloudedRecloudCamDistance value="390" \/>/.test(xml)],
   ['distance: household setting with its ring', /RtDistM\(0, Instantiator\.kCloudedRecloudDistance, RecloudTriggerCore\.kOutM, RecloudTriggerCore\.RingM\(kCldFarM\)\)/.test(rt)],
   ['distance: camera setting with the live ring', /RtDistM\(1, Instantiator\.kCloudedRecloudCamDistance, RecloudTriggerCore\.kCamOutM, RecloudTriggerCore\.CamRingM\(kCldFarM, CldCamNearM\(\)\)\)/.test(rt)],
@@ -76,6 +76,8 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, nc
   ['skip tally walks objects only with NPC homes on', /if \(homes && RtSkipAdd\(/.test(rt)],
   ['test counts: residents keep household and home', /h\.LotHome\.LotId == id\) res\[d\.SimDescriptionId\] = h\.HouseholdId;/.test(rt) && /if \(!res\.TryGetValue\(e\.Key, out now\) \|\| now != e\.Value\) moved\+\+;/.test(rt)],
   ['test counts: lost = snapped objects now missing, so an added object is no failure', /" lost=" \+ RecloudCore\.Missing\(sRtSnapObjs, objs\)\.Count/.test(rt)],
+  ['test ids-diff: another lot, a lot out or a page-in in flight is HOLLOW, never judged', /if \(sRtSnapObjs != null && sRtSnapLot != id\) return head \+ \"HOLLOW /.test(rt) && /CbIndex\(id\) >= 0 \|\| RcIsOut\(id\) \|\| SpiPipeline\(id\)\) return head \+ \"HOLLOW lot not loaded\";/.test(rt)],
+  ['test quitwant: a chosen lot must be out, not household scope, not busy', /if \(CbIndex\(qb\) < 0\) return qh \+ \"not out\";/.test(sli) && /if \(FarLotExempt\(LotManager\.GetLot\(qb\)\)\) return qh \+ /.test(sli) && /if \(SpiPipeline\(qb\) \|\| CbBackedOff\(qb\) \|\| HbUnitBorn\(qb\) > 0\) return qh \+ /.test(sli) && /if \(arg == \"drain\"\) sSpiQuitTicks = 0;/.test(sli)],
   ['no Sim on the lot or heading there: pre-check, before the facts act, at the commit', /string hold = RtNpcHold\(lot, p\.Movers, [^\n]*\); if \(hold != null\) return hold;/.test(rt) && /if \(RtGameOp\(id\)\) why = RtStay\(id, RtNpcHold\(lot\)\);[^\n]*\n\s*if \(why == null && KoOurs\(id\)\) why = KoHold\(lot\);[^\n]*\n\s*if \(why == null && rf\.DesimClear == CloudedCore\.kYes\) why = RcBeforeTakes\(id\);[^\n]*\n(?:\s*if \(why == null && rf\.DesimClear == CloudedCore\.kYes && UhOn\(\)\) RcRouteCancelEarly\(lot\);[^\n]*\n)?\s*if \(why != null\) \{ \}\s*\n\s*else if \([^\n]*!ClearArea\(lot, "recloud"/.test(rcl) && /ans\[0\] = st; yield break; \}\s*\n(?:\s*RcLap\("\w+"\);)*\s*why = RtStay\(id, RtNpcHold\(lot\)\);[^\n]*\n(?:\s*RcLap\("\w+"\);)*\s*\}\s*\n(?:\s*if \(ci != null\)(?:(?!yield return|FpoGlobalRelease)[\s\S])*?)?\s*if \(why == null\) FpoGlobalRelease/.test(rcl)],
   ['hold: on the lot, mid-use or queued target, planned route; threw = hold', /s\.LotCurrent == lot \? "on the lot" : RcSimUses\(s, lot\);\s*\n/.test(rt) && /RtRouteTo\(x, lot, until\)\) r = "route";/.test(rt) && /catch \(Exception x\) \{ return "Sim check threw "/.test(rt)],
   ['our job never cancels an NPC: routes, object users, arrivals', /if \(RtGameOp\(lot\.LotId\)\) return "a Sim routes to the lot:"/.test(rcl) && /if \(RtOurs\(lot\.LotId\)\) foreach \(GameObject g in busy\)/.test(fpo) && /if \(!player && !RtOurs\(lot\.LotId\)\) return false;/.test(fpo) && /if \(RtOurs\(lot\.LotId\) && !IsPlayerSim\(sim\) && FpoArriveCancel\(lot, sim\)\) return;/.test(arr)],
@@ -144,8 +146,8 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, nc
   ['npc cancel: job checks only ask (RtMovers.Cancel set by the pre-check and RtNcCancelNow alone)', ((rt + nc).match(/\.Cancel = /g) ?? []).length === 2 && /m\.Cancel = true;/.test(nc)],
 ]; }
 const rd = (n: string) => readFileSync(join(SRC, n), 'utf8').replace(/\r\n/g, '\n');
-const dr = rd('DesimReturn.cs'), stn = rd('CloudedStoneRecloud.cs'), hbl = rd('CloudedHouseboatsLive.cs');
-const files: Record<string, string> = { dr, stn, hbl, rt, nc, born, rcl, fpo, fpoc, arr, inst, fx, xml, ud, ven };
+const dr = rd('DesimReturn.cs'), stn = rd('CloudedStoneRecloud.cs'), hbl = rd('CloudedHouseboatsLive.cs'), sli = rd('CloudedSliced.cs');
+const files: Record<string, string> = { dr, stn, hbl, sli, rt, nc, born, rcl, fpo, fpoc, arr, inst, fx, xml, ud, ven };
 const shape = shapes(files);
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }
@@ -405,6 +407,11 @@ if (process.argv.includes('--mutate')) {
     ['rt', 'skip tally walks objects with homes off', 'if (homes && RtSkipAdd(', 'if (RtSkipAdd('],
     ['rt', 'a moved resident is not counted', '|| now != e.Value) moved++;', ') moved++;'],
     ['rt', 'lost counts added objects', 'RecloudCore.Missing(sRtSnapObjs, objs)', 'RecloudCore.Missing(objs, sRtSnapObjs)'],
+    ['rt', 'ids-diff judges a page-in in flight', ' || SpiPipeline(id)) return head', ') return head'],
+    ['rt', 'ids-diff judges a snapshot of another lot', 'if (sRtSnapObjs != null && sRtSnapLot != id) return head', 'if (false) return head'],
+    ['sli', 'quitwant takes a household lot', 'if (FarLotExempt(LotManager.GetLot(qb))) return qh', 'if (false) return qh'],
+    ['sli', 'quitwant takes a busy lot', 'if (SpiPipeline(qb) || CbBackedOff(qb)', 'if (CbBackedOff(qb)'],
+    ['sli', 'quitwant drain holds after slices', 'if (arg == "drain") sSpiQuitTicks = 0; else ', ''],
     ['rt', 'round cost not counted', 'finally { RtMax(kRt2, CbNowUs() - t0); }', 'finally { }'],
   ];
   for (const [f, n, a, b] of wire) {

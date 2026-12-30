@@ -49,6 +49,11 @@ execFileSync(loopExe, [], { stdio: 'inherit' });
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
+  ['ids-diff: a lost object passes', '(lost + added == 0 ? "PASS"', '(added == 0 ? "PASS"'],
+  ['ids-diff: a new object passes', '(lost + added == 0 ? "PASS"', '(lost == 0 ? "PASS"'],
+  ['ids-diff: loose objects are judged', 'if (l) loose++; else lost++;', 'lost++;'],
+  ['ids-diff: no snapshot judged', 'if (was == null) return "HOLLOW no snapshot";', 'if (was == null) was = new List<string>();'],
+  ['ids-diff: nothing to judge passes', 'if (judged == 0) return', 'if (judged < 0) return'],
   ['stereo: a replay wipes every mark', 'else map.Remove(id);', 'else map.Clear();'],
   ['stereo: a tolerated ref on any stereo', '&& switchedOff(id);', '&& (switchedOff(id) || id != 0);'],
   ['stereo: alarm at the page-out counts again', 'if (gap <= 0) gap += 24;', 'if (gap < 0) gap += 24;'],

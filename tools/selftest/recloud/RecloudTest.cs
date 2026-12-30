@@ -295,7 +295,7 @@ static class RecloudTest
         Chk(RecloudCore.IdDiff(idWas, new List<string> { idWas[0], idWas[1] }, new List<string>()) == "PASS matched=2/2 lost=0 new=0 loose=2", "id diff: a car and a native-only object are loose");
         Chk(RecloudCore.IdDiff(idWas, new List<string> { idWas[0] }, new List<string>()).StartsWith("FAIL matched=1/2 lost=1 new=0"), "id diff: a lost object FAILs");
         Chk(RecloudCore.IdDiff(idWas, new List<string> { idWas[0], idWas[1], idBug[0] }, new List<string>()).StartsWith("FAIL matched=2/2 lost=0 new=1"), "id diff: an extra object FAILs");
-        Chk(RecloudCore.IdDiff(null, idWas, idD).StartsWith("HOLLOW"), "id diff: no snapshot is HOLLOW");
+        Chk(RecloudCore.IdDiff(null, idWas, idD) == "HOLLOW no snapshot", "id diff: no snapshot is HOLLOW");
         Chk(RecloudCore.IdDiff(new List<string>(), new List<string>(), idD).StartsWith("HOLLOW") && RecloudCore.IdDiff(new List<string> { idWas[2], idWas[3] }, idWas, idD).StartsWith("HOLLOW"), "id diff: nothing to match is HOLLOW");
         // §86 a refused save page-in: the page's census plus the native-only objects beside it (c1205c8 reload-in 154/2)
         List<string> pg = new List<string> { RecloudCore.CensusLine(0x10, "S.Fridge"), RecloudCore.CensusLine(0x11, null) };
