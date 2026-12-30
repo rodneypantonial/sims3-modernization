@@ -48,3 +48,10 @@ J6 no longer forces the NPC party or a fire; a venue lot is re-clouded (recloud-
 | kCloudedCatchUpFireDamp (OPEN) | fire block removed from the aged job | job cloud-j6-fire-sv: start_fire on the out lot, no clock jumps, recloud-in, require `fires-out=[1-9]`, hollow; fire on an out lot is inferred |
 | kCloudedMeteorSkip (OPEN) | hold, recloud and meteor steps removed from J6b | no job forces it now |
 - 12-31 after the audit fixes: repro-wiring --self-check, repro-order-check, fixes-require, queue.ts and walk-target self-checks ok; queue regexCases ok; test-audit --at write rc 0; dry-run both jobs OK, reach 0 errors. No game run, selftest-all or gate.
+
+## 12-31 second audit: fixed (no game run)
+- Blockers: wildflower step needs `can-spawn True` and a hard `wildflower skip` step follows; cost needs `cache=hit` (hard) and 2+ slices (hollow); holiday lights proof is only `engine=0 recorded=1 reapplied=1`, else HOLLOW; queue forbids `threw=`; last `catchupstate` needs dirt and eggs; fish tank line has its own hard step.
+- Found while fixing: three J6 `catchupstate` mustMatch used `season=Summer .*` / `Winter .*`, but CxState prints `season=Winter/frost0.00`: they could never match.
+- Should-fix: wildflower placed or dropped (hard), placed `ok=1` (hollow: EA spring / placement conditions); arrival pass hollow step in J6b; hollow texts on `catchuppage` and re-cloud wait; pick note; `recloud-instate` check that the first venue lot (J6; J6b has none) is still out.
+- Risk: if the engine keeps holiday lights on a re-clouded lot, J6 reads HOLLOW and stops before the last steps (slicing, placed, TriggerSpawn).
+- Checks: test-audit --at write rc 0; dry run both jobs OK, reach 0; fixes-require, repro-wiring (38 cases), repro-order-check ok; 2323 repro ids. No selftest-all, gate or game run.

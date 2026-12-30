@@ -521679,7 +521679,7 @@
    "fix": "none (test only)",
    "save": "menu",
    "note": "Lot with plants and fishing spots gets a coop, is re-clouded, clock +4 days with summer to winter, paged in; then holiday lights out and back. docs/handoff/proof-j6-1231.md",
-   "expect": "lot born=True before the clock moves and before page-in; catch-up line with plant, fishing spot and coop mechanisms, dt>=48h, season-skip>=1, coop-eggs>=1, slices>=1; plants>0 born=False after; lights reapplied",
+   "expect": "lot born=True before the clock moves and before page-in; catch-up line with plant, fishing spot and coop mechanisms, dt>=48h, season-skip>=1, coop-eggs>=1, catch-up cache hits and 2+ slices, dirt>0 and eggs>0 after, wildflower placed; plants>0 born=False after; lights reapplied (engine=0; else HOLLOW)",
    "steps": [
     {
      "cmd": "game_state",
@@ -521794,7 +521794,7 @@
       ]
      },
      "mustMatch": "clouded-catchup: pick lot=0x[0-9A-F]{16}",
-     "note": "game 1 (the mark, every lot loaded = vanilla control): the lowest marked non-household lot holding a fishingspot alarm",
+     "note": "game 1 (the mark, every lot loaded = vanilla control): the lowest marked non-household lot holding plants",
      "keep": {
       "pickLot": "/pick lot=(0x[0-9A-F]{16})/#dec"
      }
@@ -522138,7 +522138,8 @@
       ]
      },
      "mustMatch": "clouded-catchup: page lot=0x[0-9A-F]{16} born=True",
-     "note": "page the picked lot in once so the coop can be placed on it"
+     "note": "page the picked lot in once so the coop can be placed on it",
+     "hollow": "the picked lot was not born when the page step ran (a must-load paged it in first)"
     },
     {
      "cmd": "set_speed",
@@ -522245,7 +522246,8 @@
       ],
       "everyS": 2,
       "maxS": 90,
-      "sameMaxS": 90
+      "sameMaxS": 90,
+      "hollow": "no re-cloud answer for the picked lot in 90 s (slow drop)"
      },
      "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop"
     },
@@ -522290,6 +522292,20 @@
       "sameMaxS": 120
      },
      "note": "one born venue lot out before the clock jumps: the catch-up at its page-in runs EA spawner triggers"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud-poll"
+      ]
+     },
+     "mustMatch": "recloud: recloud out lot=0x[0-9A-F]{16} ",
+     "keep": {
+      "venueLot": "/out lot=(0x[0-9A-F]{16})/"
+     },
+     "note": "the venue lot just re-clouded"
     },
     {
      "cmd": "set_speed",
@@ -522426,6 +522442,18 @@
      },
      "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=0 .* season=Winter/.* born=True",
      "hollow": "lot not out, or the season did not change, just before the page-in"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud-instate:{{venueLot}}"
+      ]
+     },
+     "mustMatch": "^recloud: instate lot=0x[0-9A-F]{16} clouded=1 ",
+     "hollow": "the venue lot came back before the page-in: no spawner catch-up to read from it",
+     "note": "the venue lot is still out after the clock jumps"
     },
     {
      "cmd": "reflect_call",
@@ -522594,7 +522622,15 @@
      },
      "mustMatch": "cloudedborn: spawner pagein-due ok lot=0x[0-9A-F]{16}",
      "note": "page the lot in: the due flower is placed after the check",
-     "hollow": "no born lot with a due flower to page in"
+     "hollow": "no born lot with a due flower to page in",
+     "waitS": 20
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "cloudedborn: wildflower (placed|dropped) lot=0x[0-9A-F]{16}"
+     },
+     "mustMatch": "^log_match: "
     },
     {
      "cmd": "test_env",
@@ -522814,6 +522850,14 @@
      },
      "mustMatch": "^log_match: ",
      "hollow": "every catch-up run finished in one slice (fast run): slicing not exercised"
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "cloudedborn: wildflower placed lot=0x[0-9A-F]{16} ok=1"
+     },
+     "mustMatch": "^log_match: ",
+     "hollow": "the due wildflower was dropped or found no valid spot (EA's spring / placement conditions)"
     },
     {
      "cmd": "log_match",
@@ -523114,6 +523158,40 @@
      "noMatch": [
       "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h"
      ]
+    },
+    "cloudedborn: wildflower (placed|dropped) lot=0x[0-9A-F]{16}": {
+     "match": [
+      "cloudedborn: wildflower placed lot=0x0123456789ABCDEF ok=0 n=0",
+      "cloudedborn: wildflower dropped lot=0x0123456789ABCDEF spring=0 same-spring=0 can-spawn=1"
+     ],
+     "noMatch": [
+      "cloudedborn: wildflower skip lot=0x0123456789ABCDEF n=1"
+     ]
+    },
+    "cloudedborn: wildflower placed lot=0x[0-9A-F]{16} ok=1": {
+     "match": [
+      "cloudedborn: wildflower placed lot=0x0123456789ABCDEF ok=1 n=1"
+     ],
+     "noMatch": [
+      "cloudedborn: wildflower placed lot=0x0123456789ABCDEF ok=0 n=0",
+      "cloudedborn: wildflower dropped lot=0x0123456789ABCDEF no flower product"
+     ]
+    },
+    "recloud: recloud out lot=0x[0-9A-F]{16} ": {
+     "match": [
+      "recloud: recloud out lot=0x0123456789ABCDEF objects=12 census=0x0000ABCD same=1 "
+     ],
+     "noMatch": [
+      "recloud: recloud refused lot=0x0123456789ABCDEF why"
+     ]
+    },
+    "^recloud: instate lot=0x[0-9A-F]{16} clouded=1 ": {
+     "match": [
+      "recloud: instate lot=0x0123456789ABCDEF clouded=1 sliced=1 queued=0"
+     ],
+     "noMatch": [
+      "recloud: instate lot=0x0123456789ABCDEF clouded=0 sliced=1 queued=0"
+     ]
     }
    }
   },
@@ -523122,7 +523200,7 @@
    "bug": "clouding on-proof J6b: kCloudedCeCatchUp ships ON and was never shown acting",
    "fix": "ts3fixes CloudedSpawnerSweep.cs (kCloudedCeCatchUp) on kCloudedWorldTypes",
    "save": "menu",
-   "note": "Forced: ce-dirty (Ts3Fixes.Fixes.CloudedSpawnerCheck) marks the timeline changed before trip 2, so the arrival runs EA's dirty pass. Not forced: which spawners the base camp holds (ce-catchup spawners>=1 changed=1 required, no hollow pass).",
+   "note": "Forced: ce-dirty (Ts3Fixes.Fixes.CloudedSpawnerCheck) marks the timeline changed before trip 2, so the arrival runs EA's dirty pass. Not forced: which spawners the base camp holds (ce-catchup spawners>=1 changed=1 required, no hollow pass). A FAIL can still mean no cause-effect spawner stood on a born lot: nothing is logged then.",
    "expect": "ce-catchup line with spawners>=1 changed=1",
    "steps": [
     {
@@ -523535,6 +523613,14 @@
      },
      "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
      "note": "round trip: born lots equal their world-file state with the spawner handling on"
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "cloudedworldtypes: arrival pass=[12] born=[1-9]"
+     },
+     "mustMatch": "^log_match: ",
+     "hollow": "the second arrival ran no dirty pass over born lots: no cause-effect catch-up can follow"
     }
    ],
    "regexCases": {
@@ -523553,6 +523639,15 @@
      ],
      "noMatch": [
       "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+     ]
+    },
+    "cloudedworldtypes: arrival pass=[12] born=[1-9]": {
+     "match": [
+      "cloudedworldtypes: arrival pass=1 born=14"
+     ],
+     "noMatch": [
+      "cloudedworldtypes: arrival pass=0 born=14",
+      "cloudedworldtypes: arrival pass=1 born=0"
      ]
     }
    }

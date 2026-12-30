@@ -103,6 +103,24 @@
     "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=1 cost=off",
     "cloudedborn: ce-catchup lot=0x0123456789ABCDEF threw InvalidOperationException: x"
    ]
+  },
+  "cloudedborn: wildflower (placed|dropped) lot=0x[0-9A-F]{16}": {
+   "match": [
+    "cloudedborn: wildflower placed lot=0x0123456789ABCDEF ok=0 n=0",
+    "cloudedborn: wildflower dropped lot=0x0123456789ABCDEF spring=0 same-spring=0 can-spawn=1"
+   ],
+   "noMatch": [
+    "cloudedborn: wildflower skip lot=0x0123456789ABCDEF n=1"
+   ]
+  },
+  "cloudedborn: wildflower placed lot=0x[0-9A-F]{16} ok=1": {
+   "match": [
+    "cloudedborn: wildflower placed lot=0x0123456789ABCDEF ok=1 n=1"
+   ],
+   "noMatch": [
+    "cloudedborn: wildflower placed lot=0x0123456789ABCDEF ok=0 n=0",
+    "cloudedborn: wildflower dropped lot=0x0123456789ABCDEF no flower product"
+   ]
   }
  },
  "jobs": [
@@ -144,7 +162,7 @@
   },
   {
    "id": "cloud-j6b-ce-ol",
-   "note": "[est 15 min] stress: Cause-effect spawner catch-up in Oasis Landing.",
+   "note": "[est 15 min] stress: Cause-effect spawner catch-up in Oasis Landing. A FAIL can still mean no cause-effect spawner stood on a born lot: nothing is logged then.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
