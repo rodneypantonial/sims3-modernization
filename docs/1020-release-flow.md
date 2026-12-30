@@ -562,3 +562,21 @@ Change: `recloud-first` asks lots that went out earlier first, then all others (
 
 - `save-matrix.ts` `recloudFirst`: with `compare` given the product's own pick is never used, since it cannot be held to the filter.
 - The travel-away lot is not compared by id (that load is the OFF side), so it is not filtered.
+
+## Trip smoke rerun4: rounds for a compared save, travel-away by id (2026-12-30, harness only, NOT RUN in game)
+
+Replaces the first pre-mortem point and the travel-away point of the section above.
+
+- With the lot compare on, a first pick with every candidate refused now waits and asks again in rounds until the step's time limit. Only object-less lots and role refusals are dropped for good.
+- Of lots that are equally free, one with more than one comparable object is asked first.
+- The travel-away lot is census-read before the re-cloud and compared by id on the `--off` load.
+- The reload check writes a `lots by id` info line: saves with a lot out, and loads compared by id with their result. travel-start has a lot out and is never reloaded.
+
+### Pre-mortem
+
+- No lot with an object is let out within the limit: the step is HOLLOW with each lot's last reason.
+- The away world has only object-less lots: travel-away is HOLLOW, where it passed before without a compare.
+
+### Static review
+
+- `save-matrix.ts` `recloudFirst`: first pick and later picks share `nextRound`; it ends when nothing but dropped lots was refused, or at the limit.
