@@ -715,3 +715,39 @@ Expected: end frame about 12-20 ms (end total minus static-ms) plus one 10 ms sc
 Static review: one argument at one call site. Pre-mortem: a page-in during the pending scan reads statics the same way as after
 a normal end; a world quit drops the scan as before.
 Draft queue needs a package from this branch merged with `bugfix/stereo-keep-1229` (the repro ops are there).
+
+## 38. Save matrix asked for a line that cannot appear (2026-12-30, `bugfix/stereo-matrix-keepline-1230`, harness only, NOT RUN)
+
+- Cause [verified]: `RecloudCore.Unchanged` returns false (docs/370 §75.10), so every re-clouded lot is a page row and `RcSaveLoad` pages it in before a save. `recloud save keep` is never written.
+- Second fault [verified]: no job armed the Sims-gone-at-load census, so the reload case failed with "save_census gave no armed counter".
+- Fix: queue `stereo-keep-savematrix-rerun3-1230-ea` requires `recloud save page-in`; `save-matrix.ts` arms `sim_gone_load` and re-clouds before the reload case's ON save, failing by name when no lot is out. No shipped code, switch or default changes.
+
+### 38.1 Static review
+
+- Diff: `tools/harness/save-matrix.ts`, the new queue, docs. Test-only; no game-side code. The re-cloud runs only with `recloud-first` set and reuses the put-out step the run already starts with.
+
+### 38.2 Pre-mortem
+
+- No lot can be put out again after the save (visitor, reservation): the job fails by name, not hollow.
+- Only the reload case re-clouds; the other cases still save with the lot already paged in.
+- The clouded lot's objects are not compared after reload (open).
+- Also (triage of chain142): `recloudFirst` counted a re-cloud still running at 180 s as refused and asked another lot, so a late success was lost. Now waits 600 s, and a job still running then fails the case with no further lot asked (self-check added). Job timeout 40 min still covers it.
+
+## 39. Save matrix did not compare the clouded lot (2026-12-30, `bugfix/matrix-lot-compare-1230`, harness only, NOT RUN)
+
+- Gap [verified]: the reload case's "missing objects" reads the selected Sim's lot (`takeCensus` with lot `''`), never the clouded one. A save that dropped or doubled that lot's objects passed.
+- Fix: with `--recloud-first` the reload case takes `list_objects` (id, class) of every lot before its put-out (which lot goes out is known only after the pick), and again of that lot right after loading the ON save. Check `clouded lot objects`: FAIL on a missing, extra or doubled id, lot id and at most 10 named.
+- Tolerated: the lot census rule, `MOVING_OBJECT` classes (Sims, vehicles, food, dishes, carried and collectable items, pets) may go, come or double. Every other new id fails, also one EA spawned at load (not seen yet, no run holds both censuses).
+- Not compared (FAIL): no objects before or after, or the lot still out at the second census. Without `--recloud-first` no lot goes out: status `skip`, "not compared".
+- Not covered: inventories and objects not in world (`list_objects` gives neither); the OFF load.
+- Queue `matrix-lot-compare-1230-ea` (one job, about 10 min). The first run also measures the all-lots census time.
+
+### 39.1 Static review
+
+- Diff: `tools/harness/save-matrix.ts`, the new queue, docs. Test-only, read-only agent commands already registered; no mods/ or native/ change, no switch or default changes.
+
+### 39.2 Pre-mortem
+
+- EA spawns an object of a class outside `MOVING_OBJECT` (puddle, ash) between censuses: a false FAIL, named with class and id; extend the rule from that evidence.
+- The lot goes out again between the load and the census: fails as not compared.
+- A lot census on a big world takes long: inside the 40 min job timeout [inferred].

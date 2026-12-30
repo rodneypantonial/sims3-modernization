@@ -78,10 +78,36 @@ type Fix = typeof SAVE_FIXES[number] | typeof ROUTE_FIXES[number];
 export const scriptNotOn = (names: string[], p: any) => names.filter(n => p?.[n] !== true);
 // --recloud-first: the verdict line; a lot out with objects>=1 is the only PASS
 export const RECLOUD_ACCEPT = '^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ';
+export const RECLOUD_MORE = 4; // further lots asked after the pick is refused
 export async function recloudFirst(io: FreeIO): Promise<string> {
-  const r = await recloudFree({ path: 'Ts3Fixes.Fixes.CloudedBornCheck', op: 'recloud', accept: RECLOUD_ACCEPT, maxS: 600 }, io); // 600: a slow re-cloud is not a refusal
+  const path = 'Ts3Fixes.Fixes.CloudedBornCheck', ask = (op: string) => recloudFree({ path, op, accept: RECLOUD_ACCEPT, maxS: 600 }, io);
+  let r = await ask('recloud');
+  const refused: string[] = [], picked = [...io.log().matchAll(/recloud pick lot=(0x[0-9A-F]{16})/g)].at(-1)?.[1];
+  let lots: any[] | null = null;
+  // the next lot the product may let out: homes recloud-would accepts first, then community lots (RcOut's own refusals still apply)
+  const next = async (): Promise<string | undefined> => {
+    if (!lots) { const l = (await io.ag('list_lots', { args: [] }))?.result; lots = Array.isArray(l) ? [...l.filter(x => x.household), ...l.filter(x => !x.household && String(x.type).startsWith('community'))] : []; }
+    for (let x = lots.shift(); x; x = lots.shift()) {
+      const id = '0x' + BigInt(x.id).toString(16).toUpperCase().padStart(16, '0');
+      // mutant: ["the refused pick is asked again", "if (id === picked) continue;", ""]
+      if (id === picked) continue;
+      if (x.household && !/ accept$/.test(String((await io.ag('reflect_call', { path, args: [`recloud-would:${id}`] }))?.result))) continue;
+      return id;
+    }
+  };
+  while (!r.ok) {
+    // a job still running is no refusal: one job slot, and asking another lot would lose its late success
+    // mutant: ["a running job counts as refused","if (/running recloud/.test(String(r.error)))","if (false)"]
+    if (/running recloud/.test(String(r.error))) return `FAIL: recloud-first: job still running after 600 s: ${[...refused, String(r.error).replace(/^hollow: /, '')].join('; ')}`;
+    refused.push(String(r.error).replace(/^hollow: /, ''));
+    io.out(`recloud-first: refused (${refused.length}): ${refused.at(-1)}`);
+    // mutant: ["a refused re-cloud ends the case", "refused.length > RECLOUD_MORE", "true"]
+    const id = refused.length > RECLOUD_MORE ? undefined : await next();
+    if (!id) break;
+    r = await ask(`recloud:${id}`);
+  }
   // mutant: ["a refused re-cloud passes", "r.ok ?", "true ?"]
-  return r.ok ? `recloud-first: PASS ${r.result}` : `FAIL: hollow repro: recloud-first: ${String(r.error).replace(/^hollow: /, '')}`;
+  return r.ok ? `recloud-first: PASS ${r.result}` : `FAIL: hollow repro: recloud-first: ${refused.join('; ')}`;
 }
 // mutant: ["a switch that stayed off passes","names.filter(n => p?.[n] !== true)","names.filter(n => false)"]
 export function fixSet(shipped: boolean): readonly Fix[] { return shipped ? ROUTE_FIXES : SAVE_FIXES; }
@@ -265,6 +291,28 @@ export function censusChecks(before: Census, after: Census, c: { resets_armed?: 
   out.push({ name: 'missing objects', status: objs.length ? 'fail' : 'pass', why: objs.length ? `${objs.length} of ${before.objects.length} stable objects gone: ${objs.slice(0, 8).join(', ')}` : `${before.objects.length} stable objects all present` });
   return out;
 }
+// the clouded lot, object by object (the lot census above reads the selected Sim's lot). before: taken with the lot in, before it
+// was put out; after: right after loading the ON save. Same tolerance as above: MOVING_OBJECT types may go, come or double (a new
+// id of any other class is a FAIL, EA-spawned ones too). Ids as list_objects gives them: InWorld objects only, no inventories.
+export type LotObj = { id: string; type: string };
+export const lotRecloudOut = (log: string, lot: string): boolean =>
+  [...log.matchAll(new RegExp(`recloud (out|in) lot=${lot} `, 'g'))].at(-1)?.[1] === 'out';
+export const lotHex = (id: string): string => '0x' + BigInt(id).toString(16).toUpperCase().padStart(16, '0');
+export function lotObjectCheck(lot: string, before: LotObj[] | undefined, after: LotObj[] | undefined, out = false): Check {
+  const name = 'clouded lot objects', kept = (rows: LotObj[] = []) => rows.filter(r => !MOVING_OBJECT.test(r.type));
+  const b = kept(before), a = kept(after);
+  // mutant: ["an empty census passes","!b.length || !a.length || out","false"]
+  if (!b.length || !a.length || out) return { name, status: 'fail', why: `not compared: lot ${lot || '-'} ${out ? 'is still out at the second census' : `has ${b.length} objects before, ${a.length} after`}` };
+  const count = (rows: LotObj[]) => rows.reduce((m, r) => m.set(r.id, (m.get(r.id) ?? 0) + 1), new Map<string, number>());
+  const bn = count(b), an = count(a), type = new Map([...b, ...a].map(r => [r.id, r.type]));
+  // mutant: ["a doubled object passes","n > was","false"]
+  const diffs = [...new Set([...bn.keys(), ...an.keys()])].flatMap(id => {
+    const was = bn.get(id) ?? 0, n = an.get(id) ?? 0;
+    const what = !n ? 'missing' : !was ? 'extra' : n > was ? 'doubled' : '';
+    return what ? [`${what} ${type.get(id)} ${id}`] : [];
+  });
+  return { name, status: diffs.length ? 'fail' : 'pass', why: diffs.length ? `lot ${lot}: ${diffs.length} differences: ${diffs.slice(0, 10).join(', ')}` : `lot ${lot}: ${b.length} stable objects equal` };
+}
 // reads the census through the agent: list_lots, list_objects on the lot given (or the selected Sim's), sims_activity
 async function takeCensus(agent: (cmd: string, args?: object) => Promise<any>, lot?: string): Promise<Census & { lot: string }> {
   const lots: any[] = (await agent('list_lots')).result ?? [];
@@ -273,6 +321,13 @@ async function takeCensus(agent: (cmd: string, args?: object) => Promise<any>, l
   const sims: any[] = (await agent('sims_activity')).result ?? [];
   return { lot: where, lots: lots.map(l => String(l.id)).sort(), objects: stableObjects(objs.map(o => ({ id: String(o.id), type: String(o.type) }))),
     simsHh: sims.filter(s => s.active_household).map(s => String(s.name)).sort(), simsOther: sims.filter(s => !s.active_household).map(s => String(s.name)).sort() };
+}
+
+// every lot's objects: which lot goes out is known only after the pick
+async function takeLotCensus(agent: (cmd: string, args?: object) => Promise<any>): Promise<Record<string, LotObj[]>> {
+  const all: Record<string, LotObj[]> = {};
+  for (const l of (await agent('list_lots')).result ?? []) all[lotHex(l.id)] = ((await agent('list_objects', { lot: String(l.id), limit: 100000, include_sims: false })).result ?? []).map((o: any) => ({ id: String(o.id), type: String(o.type) }));
+  return all;
 }
 
 const probeDone = (r: any) => r?.sim_gone_load_done === true;
@@ -380,6 +435,18 @@ if (values['self-check']) {
     '1:03 travel_future direct -> error: TargetInvocationException: y > inner NullReferenceException: z']), ['1:03 travel_future direct -> error: TargetInvocationException: y > inner NullReferenceException: z']);
   assert.equal(tripErrors([], ['1:04 uni_move_in 12 -> error: E: q']).length, 1);
   assert.throws(() => assertSafeName('Baseline-BP')); assert.throws(() => assertSafeName('MySave')); assertSafeName('Matrix-BP-off-1');
+  { const L = '0x08F2B21DABEA34F0', M = '0x6C11001BA64BDAF0', o = (l = L) => `ts3fixes: recloud out lot=${l} objects=4 \n`, i = (l = L) => `ts3fixes: recloud in lot=${l} census=equal \n`;
+    const S = (n = 1) => `save: start #${n}, travel 0\n`, run = (log: string, off = 0, end = log.length) => lotsInCheck('s', log, off, end);
+    assert.match(run(o() + S()).why, new RegExp(`save #1 started with lot ${L} out`));
+    assert.equal(run(o() + S()).status, 'fail');
+    const good = run(o() + i() + S()); assert.equal(good.status, 'pass'); assert.ok(good.why.includes(`save #1: ${L} out before it, back in`));
+    assert.equal(run(i() + o() + S()).status, 'fail');
+    assert.equal(run(o() + `ts3fixes: recloud in-why lot=${L} why=x\n` + S()).status, 'fail', 'in-why is not in');
+    const two = run(o() + o(M) + i(M) + S()); assert.equal(two.status, 'fail'); assert.ok(two.why.includes(L) && !two.why.includes(M));
+    const first = o() + i() + S(1), log = first + o(M) + S(2);
+    assert.equal(run(log, 0, first.length).status, 'pass'); assert.match(run(log, first.length).why, new RegExp(`save #2 .*${M}`));
+    assert.equal(run(o() + i() + S(2), 0, o().length).status, 'fail', 'no start line of its own, a later save has one');
+    assert.equal(run(i()).status, 'pass'); assert.equal(run(o() + i()).status, 'fail'); }
   assert.ok(savedWithoutLine(true, false, true, 0)); assert.ok(savedWithoutLine(true, false, false, 1));
   assert.ok(!savedWithoutLine(false, false, true, 2)); assert.ok(!savedWithoutLine(true, true, true, 0)); assert.ok(!savedWithoutLine(true, undefined, true, 0));
   assert.ok(!savedWithoutLine(true, false, false, 0)); // folder of an earlier attempt, save not started yet
@@ -403,6 +470,22 @@ if (values['self-check']) {
     assert.match(await recloudFirst(io(`recloud: recloud refused ${L}: household`)), /^FAIL: hollow repro: /);
     const tied = `recloud: recloud refused ${L}: a tied Sim routes to the lot: sim=Ann Bo route=near (retry)`;
     for (const m of [[{ name: 'Ann Bo' }], []]) assert.match(await recloudFirst(io(tied, m)), /^FAIL: hollow repro: .*not cancelled/, 'household or unknown scope: hollow, untouched'); }
+  { // a household cancel on the pick: the next lot that may go out is asked, the refusal is logged
+    let op = ''; const out: string[] = [], ops: string[] = [], P = '0x6C11001BA64BDAF0', Q = '0x6C11001BA64BDAF1';
+    const io = (good: string): FreeIO => ({ now: () => 0, sleep: async () => {}, out: l => out.push(l), log: () => `recloud pick lot=${P} `, ag: async (cmd, a: any) => {
+      if (cmd === 'list_lots') return { ok: true, result: [P, Q].map(id => ({ id: BigInt(id).toString(), type: 'community:x' })) };
+      if (a.args[0] !== 'recloud-poll') { op = a.args[0]; ops.push(op); return { ok: true, result: 'recloud: begun recloud' }; }
+      return { ok: true, result: op === good ? `recloud: recloud out lot=${Q} objects=4 ` : 'recloud: REFUSED frozen lot cancelled (household)' }; } });
+    assert.match(await recloudFirst(io(`recloud:${Q}`)), /^recloud-first: PASS /); assert.deepEqual(ops, ['recloud', `recloud:${Q}`]); assert.match(out.join(), /refused \(1\): .*household/);
+    ops.length = 0; assert.match(await recloudFirst(io('none')), /^FAIL: hollow repro: recloud-first: .*household.*; .*household/); assert.equal(ops.length, 2, 'each lot once'); }
+  { // a job still running is waited for past 180 s; one that never ends fails and no other lot is asked
+    const io = (doneMs: number, ops: string[]): FreeIO => { let t = 0; return { now: () => t, sleep: async ms => { t += ms; }, out: () => {}, log: () => '', ag: async (_c, a: any) => {
+      if (a.args[0] !== 'recloud-poll') { ops.push(a.args[0]); return { ok: true, result: 'recloud: begun recloud' }; }
+      return { ok: true, result: t > doneMs ? 'recloud: recloud out lot=0x6C11001BA64BDAF0 objects=179 ' : 'recloud: running recloud' }; } }; };
+    const ops: string[] = [];
+    assert.match(await recloudFirst(io(200_000, ops)), /^recloud-first: PASS /);
+    assert.match(await recloudFirst(io(Infinity, ops)), /^FAIL: recloud-first: job still running after 600 s: /);
+    assert.deepEqual(ops, ['recloud', 'recloud']); }
   assert.deepEqual(scriptNotOn(['a', 'b', 'c'], { a: true, b: false }), ['b', 'c']); assert.deepEqual(scriptNotOn(['a'], undefined), ['a']); assert.deepEqual(scriptNotOn(['a'], { a: true }), []);
   { // keepSaves copies the folder where save-diff.ts looks under TS3_USER; a missing save is skipped
     const d = join(tmpdir(), `sm-keep-${process.pid}`), src = join(d, 'src');
@@ -411,6 +494,19 @@ if (values['self-check']) {
     assert.equal(readFileSync(join(d, 'out', 'Saves', 'Matrix-X-off-1.sims3', 'w.nhd'), 'utf8'), 'x');
     rmSync(d, { recursive: true, force: true });
   }
+  { const L = '0x08F3005501B73BF0', o = (id: string, type = 'Chair') => ({ id, type }), b = [o('1'), o('2', 'Bed'), o('3', 'Plate')];
+    const run = (after?: LotObj[], out = false, before: LotObj[] | undefined = b) => lotObjectCheck(L, before, after, out);
+    assert.equal(run(b).status, 'pass', 'equal');
+    assert.match(run([o('1'), o('3', 'Plate')]).why, /0x08F3005501B73BF0: 1 differences: missing Bed 2$/);
+    assert.match(run([...b, o('4', 'Sink')]).why, /extra Sink 4/);
+    assert.match(run([...b, o('2', 'Bed')]).why, /doubled Bed 2/);
+    assert.equal(run([o('1'), o('2', 'Bed'), o('9', 'Plate'), o('9', 'Plate')]).status, 'pass', 'moving types come, go and double');
+    const many = run([...b, ...Array.from({ length: 12 }, (_, i) => o(String(100 + i)))]);
+    assert.ok(many.why.includes('12 differences') && many.why.split('extra ').length === 11, 'at most 10 named');
+    for (const c of [run(undefined), run([]), run(b, true), run(b, false, []), lotObjectCheck(L, undefined, b)]) { assert.equal(c.status, 'fail'); assert.match(c.why, /^not compared/); }
+    assert.equal(lotHex('644859536745118704'), L);
+    assert.ok(lotRecloudOut(`recloud in lot=${L} x\nrecloud out lot=${L} objects=4 `, L));
+    assert.ok(!lotRecloudOut(`recloud out lot=${L} objects=4 \nrecloud in lot=${L} census=equal `, L)); }
   console.log('self-check ok');
   process.exit(0);
 }
@@ -513,7 +609,7 @@ const allOn = Object.fromEntries(FIXES.map(f => [f, true])) as Record<Fix, boole
 
 // ---------------------------------------------------------------- saves
 
-type SaveRec = { name: string; ok: boolean; error?: string; wallMs: number; ev?: SaveEv; before: Counters; after: Counters; off: number };
+type SaveRec = { name: string; ok: boolean; error?: string; wallMs: number; ev?: SaveEv; before: Counters; after: Counters; off: number; end?: number };
 let world = '';
 function nextName(label: string): string {
   let n = 1;
@@ -563,16 +659,35 @@ async function save(label: string, o: { overwrite?: string; keepSpeed?: boolean;
   } catch (e) { log(`save ${name}: ${e}`); }
   const wallMs = Date.now() - t0, after = await counters();
   log(`saved ${name}: ${ev ? `result ${ev.result} travel ${ev.travel} total ${ev.totalMs} ms, backup ${ev.backup}, flush ${ev.flush ? `${ev.flush.fails} fails` : ev.deferred ? 'pending' : 'none'}` : fileDone ? 'save folder written, no save line ([SaveWrite] off), result not logged' : 'NO save line in ts3native.log'} (${(wallMs / 1000).toFixed(1)} s)`);
-  return { name, ok: ev ? ev.result === 0 : fileDone, ev, wallMs, before, after, off };
+  return { name, ok: ev ? ev.result === 0 : fileDone, ev, wallMs, before, after, off, end: logSize() };
 }
 
 // checks every save gets; strict also fails fallbacks (backup copied by the game, footprint index not used)
+// per save: every lot that went out is back in before the save starts. An end-of-job count of page-ins cannot say that: a Sim
+// going home brings the lot back early. log: the whole ts3native.log; off..end: this save's own part of it.
+export function lotsInCheck(save: string, log: string, off: number, end: number): Check {
+  const name = `${save} lots in at save`, ev = /recloud (out|in) lot=(0x[0-9A-F]{16}) /g;
+  const starts = [...log.matchAll(/^save: start #(\d+)/gm)], mine = starts.filter(m => m.index >= off && m.index < end);
+  if (!mine.length) return /recloud out lot=0x[0-9A-F]{16} /.test(log)
+    ? { name, status: 'fail', why: 'a lot was put out, but this save has no `save: start #` line: not provable' } : { name, status: 'pass', why: 'no lot was ever out' };
+  const bad: string[] = [], seen: string[] = [];
+  for (const m of mine) {
+    const before = log.slice(0, m.index), since = starts.filter(x => x.index < m.index).at(-1)?.index ?? 0;
+    const last = new Map([...before.matchAll(ev)].map(x => [x[2], x[1]]));
+    const out = [...last].filter(([, w]) => w === 'out').map(([lot]) => lot);
+    if (out.length) bad.push(`save #${m[1]} started with lot ${out.join(', ')} out`);
+    const back = new Set([...before.slice(since).matchAll(ev)].filter(x => x[1] === 'out').map(x => x[2]));
+    seen.push(`save #${m[1]}: ${back.size ? `${[...back].join(', ')} out before it, back in` : 'no lot out since the save before'}`);
+  }
+  return bad.length ? { name, status: 'fail', why: bad.join('; ') } : { name, status: 'pass', why: seen.join('; ') };
+}
 function saveChecks(s: SaveRec, strict = false): Check[] {
   const c: Check[] = [];
   const ev = s.ev;
   c.push({ name: `${s.name} result 0`, status: s.ok ? 'pass' : 'fail', why: s.error ?? (ev ? `result ${ev.result}` : s.ok ? (vanilla() ? 'save folder written, agent save_in_progress went false (vanilla: no ts3native save line, no result code)' : 'save folder written; [SaveWrite] off, so no save line and no result code') : 'no save line in ts3native.log') });
   // vanilla (docs/236): compress, flush, footprint and the save fallback counters are ts3native's; N/A, never PASS
   if (vanilla()) { c.push({ name: `${s.name} compress/flush/footprint/fallback checks`, status: 'skip', why: 'N/A: vanilla (no ts3native log or counters)' }); return c; }
+  c.push(lotsInCheck(s.name, logFrom(0), s.off, s.end ?? logSize()));
   const cm = delta(s.before, s.after, 'compressMismatches') + (ev?.compressMismatches ?? 0) + (ev?.mismatchLines ?? 0);
   c.push({ name: `${s.name} compress mismatches`, status: cm ? 'fail' : 'pass', why: `counter +${delta(s.before, s.after, 'compressMismatches')}, log ${ev?.compressMismatches ?? '-'} / ${ev?.mismatchLines ?? 0} lines` });
   const ff = delta(s.before, s.after, 'flushFails') + (ev?.flush?.fails ?? 0);
@@ -1019,9 +1134,17 @@ const CASES: Case[] = [
     await setFixes({});
     const a = await save('reload-off');
     const fixes = await setFixes(allOn);
+    // the save before paged the re-clouded lot in: put one out again, or this save holds no clouded lot
+    let cloud: { lot: string; objects?: LotObj[] } | undefined;
+    if (values['recloud-first']) {
+      const lots = await takeLotCensus(ag); // the save before left every lot in
+      const v = await putOut(); log(v); if (!v.startsWith('recloud-first: PASS')) throw new Error(v);
+      const lot = /recloud out lot=(0x[0-9A-F]{16}) /.exec(v)![1];
+      cloud = { lot, objects: lots[lot] };
+    }
     const s = await save('reload-on');
     const exp = await householdsNow();
-    writeFileSync(PENDING, JSON.stringify({ world, save: s.name, t: Date.now(), expected: exp, census: await takeCensus(ag), on: { save: s.name }, off: { save: a.name } }, null, 1));
+    writeFileSync(PENDING, JSON.stringify({ world, save: s.name, t: Date.now(), expected: exp, census: await takeCensus(ag), cloud, on: { save: s.name }, off: { save: a.name } }, null, 1));
     printReload(s.name, '');
     return { fixes, saves: [a, s], checks: [...availableCheck(fixes), ...ROUTEGATE_NA, ...saveChecks(a), ...saveChecks(s)], pending: true };
   } },
@@ -1153,6 +1276,13 @@ if (values['reload-check']) {
   checks.push({ name: 'sims in world', status: 'info', why: `${p.expected.sims_in_world} before save, ${now.sims_in_world} after load (NPCs come and go)` });
   { const c = (await ag('save_census')).result; // right after the load, before the 60 s play
     if (p.census) checks.push(...censusChecks(p.census, await takeCensus(ag, p.census.lot), c)); else checks.push({ name: 'reload census', status: 'fail', why: 'pending file has no census (saved by an older tool): run case reload again' }); }
+  if (!values.off) {
+    if (!p.cloud) checks.push({ name: 'clouded lot objects', status: 'skip', why: 'not compared: the reload case ran without --recloud-first, no lot put out' });
+    else {
+      const after = (await ag('list_objects', { lot: String(BigInt(p.cloud.lot)), limit: 100000, include_sims: false })).result;
+      checks.push(lotObjectCheck(p.cloud.lot, p.cloud.objects, after?.map((o: any) => ({ id: String(o.id), type: String(o.type) })), lotRecloudOut(logFrom(Math.max(0, logSize() - (1 << 24))), p.cloud.lot)));
+    }
+  }
   const before = await counters();
   log('running 60 s at speed 3');
   await ag('autopilot', { enabled: true, speed: 'ultra', dialogs: true });
@@ -1198,11 +1328,14 @@ log(`cases: ${want.join(', ')}`);
 // a killed earlier run (queue timeout) can leave Sims with autonomy off in this game: take back what the agent tracked
 await restoreAutonomy(true);
 await until('sim_gone_load watch over', 120, async () => simWatchOver((await ag('sim_gone_load')).result));
+async function putOut(): Promise<string> {
+  await ag('set_speed', { speed: 'normal' }); // the visits that refuse it end and their Sims route away only while the clock runs
+  return recloudFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) });
+}
 // autopilot clears dialogs (a modal blocks save_game) but must not hold a speed
 await ag('autopilot', { enabled: true, speed: 'none', dialogs: true });
 if (values['recloud-first']) {
-  await ag('set_speed', { speed: 'normal' }); // the visits that refuse it end and their Sims route away only while the clock runs
-  const v = await recloudFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) });
+  const v = await putOut();
   log(v);
   // no case runs: the job is hollow, a FAIL row (writeMd exit 1), never a PASS; the restore block below still runs (--script-on off, autopilot, speed)
   if (!v.startsWith('recloud-first: PASS')) { record({ id: 'recloud-first', desc: 'a lot out before the first case' }, null, v, null, null); want = []; }
