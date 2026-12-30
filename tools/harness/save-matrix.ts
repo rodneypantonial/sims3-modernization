@@ -11,6 +11,7 @@
 //     leak-travel-roundtrip-x3): base + mem_gc before trip 1, then per trip marks away / home and a mem_gc at home; same tags
 //     every trip, so node tools/mem-report.ts report shows per-trip deltas (gc-after = per trip after GC)
 //   node tools/harness/save-matrix.ts --list            cases and what each checks
+//   --trip-reload: case travel then loads its travel-home save and its travel-away save again, each against its own snapshot (two restarts)
 //   node tools/harness/save-matrix.ts --reload-check    second half of case `reload`, after loading its ON save (printed commands)
 //   node tools/harness/save-matrix.ts --reload-check --off   same for its OFF save in a second load; the later check compares both
 //   --script-on savestackmap[,name]   turns ts3fixes switches on before the first case and reads them back there and at the end: a
@@ -49,7 +50,7 @@ import { fileURLToPath } from 'node:url';
 
 const { values } = parseArgs({ options: {
   cases: { type: 'string' }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, travel: { type: 'boolean' },
-  to: { type: 'string', default: 'france' }, direct: { type: 'boolean' }, stay: { type: 'boolean' }, 'reload-check': { type: 'boolean' }, off: { type: 'boolean' }, 'case-timeout': { type: 'string', default: '900' },
+  to: { type: 'string', default: 'france' }, direct: { type: 'boolean' }, stay: { type: 'boolean' }, 'reload-check': { type: 'boolean' }, 'trip-reload': { type: 'boolean' }, off: { type: 'boolean' }, 'case-timeout': { type: 'string', default: '900' },
   trips: { type: 'string', default: '1' }, 'mem-marks': { type: 'boolean' }, port: { type: 'string', default: '47891' }, 'clear-recovery': { type: 'boolean' }, fixes: { type: 'string', default: 'all' }, 'script-on': { type: 'string', default: '' },
   'recloud-first': { type: 'boolean' },
 } });
@@ -456,6 +457,7 @@ if (values['self-check']) {
   assert.deepEqual(caseLines('travel', true, ['lots: x']), ['reload: PENDING (reload commands above; case travel)', 'FAIL: travel: lots: x']);
   assert.deepEqual(caseLines('reload', true, []), ['reload: PENDING (reload commands above)']);
   assert.deepEqual(caseLines('reload', false, []), ['reload: PASS']);
+  assert.match(readFileSync(import.meta.filename, 'utf8'), /const lots = values\['trip-reload'\] \? await takeLotCensus\(ag\) : \{\};.*\s+await beforeSave\('travel-home'\);/, 'lot objects read before the re-cloud');
   { const born = { ...side([], ['A:2']), expected: ['A:2'] }, later = { ...side([], ['A:2', 'H:1']), expected: ['A:2', 'H:1'] };
     assert.equal(v(compareReload(later, born), 'ON and OFF households'), 'pass', 'born between the saves');
     assert.equal(v(compareReload(later, { ...born, households: [] }), 'ON and OFF households'), 'fail', 'OFF load lost one');
@@ -1334,6 +1336,8 @@ const CASES: Case[] = [
     checks.push({ name: 'trip route', status: 'info', why: `${trip[0]}: ${route}` });
     const saves = [s0];
     let leg = 'trip out';
+    // --trip-reload: each travel save's world as written; on = travel-home (loaded first), off = travel-away
+    let away: object | undefined, home2: { save: string; expected: any; census: Census } | undefined, cloud: { lot: string; objects?: LotObj[] } | undefined;
     // --mem-marks: a failed mark or GC fails the case (the samples are the point of the run)
     const mark = async (tag: string) => { const r = await ag('mem_mark', { tag }); if (!r.ok || !r.result?.accepted) throw new Error(`mem_mark ${tag}: ${r.error ?? 'not accepted ([MemDiag] / [UserDiag] off?)'}`); };
     // at normal speed: each GC round sleeps 2 sim ticks for the finalizer drain; save() leaves the game paused
@@ -1362,13 +1366,19 @@ const CASES: Case[] = [
         if (values['mem-marks']) await mark('away');
         await beforeSave('travel-away');
         const s1 = await save('travel-away'); saves.push(s1); checks.push(...saveChecks(s1));
+        if (values['trip-reload']) away = { save: s1.name, expected: await householdsNow(), census: await takeCensus(ag) };
         leg = `trip back${nth}`;
         // away, the household is the travellers; --direct future also returns without the portal interaction (agent direct: true)
         const back = await enterWorld('travel_home', fut && direct ? { direct } : {}, out.world, 'household');
         checks.push(...travelSaveChecks(leg, back.travelEvs), { name: `back home${nth}`, status: sameWorld(back.world, home) ? 'pass' : 'fail', why: `${back.world} (home ${home})` });
         if (values['mem-marks']) await mark('home');
+        const lots = values['trip-reload'] ? await takeLotCensus(ag) : {}; // before the re-cloud: a lot out lists no objects
         await beforeSave('travel-home');
         const s2 = await save('travel-home'); saves.push(s2); checks.push(...saveChecks(s2));
+        if (values['trip-reload']) {
+          home2 = { save: s2.name, expected: await householdsNow(), census: await takeCensus(ag) };
+          cloud = s2.lot ? { lot: s2.lot, objects: lots[s2.lot] } : undefined;
+        }
         if (values['mem-marks']) { leg = `mem gc${nth}`; await memGc(); } // gc-before / gc-after marks (agent)
       }
     } catch (e) {
@@ -1379,7 +1389,12 @@ const CASES: Case[] = [
     }
     const nowM = existsSync(startDir) ? statSync(startDir).mtimeMs : 0;
     checks.push({ name: 'travel saves target', status: 'info', why: nowM === startM ? `${start} untouched (travel saves went to the Matrix save)` : `${start} was rewritten by the travel saves (its .backup has the previous version)` });
-    return { fixes, saves, checks };
+    if (home2) {
+      // shortcut: compareReload also compares ScriptErrors of the two loads, here in two worlds: an error only home's load has is a FAIL
+      writeFileSync(PENDING, JSON.stringify({ world, save: home2.save, t: Date.now(), expected: home2.expected, census: home2.census, cloud, on: home2, off: away }, null, 1));
+      printReload(home2.save, '');
+    }
+    return { fixes, saves, checks, pending: !!home2 };
   } },
 ];
 
