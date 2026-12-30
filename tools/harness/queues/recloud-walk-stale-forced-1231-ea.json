@@ -27,7 +27,7 @@
       },
       "logRequire": {
         "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: walk stale, ": 1,
-        "^ts3fixes: recloud: stale lot=0x[0-9A-F]{16} changed: .*route-end=(none|far).* -> .*route-end=(far|none)": 1
+        "^ts3fixes: recloud: stale lot=0x[0-9A-F]{16} changed: .*sim 0x[0-9A-F]+ \\[[^\\]]*route-end=none\\] -> \\[[^\\]]*route-end=far\\]": 1
       },
       "regexCases": {
         "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: walk stale, ": {
@@ -46,14 +46,15 @@
             "cloudedborn: ok"
           ]
         },
-        "^ts3fixes: recloud: stale lot=0x[0-9A-F]{16} changed: .*route-end=(none|far).* -> .*route-end=(far|none)": {
+        "^ts3fixes: recloud: stale lot=0x[0-9A-F]{16} changed: .*sim 0x[0-9A-F]+ \\[[^\\]]*route-end=none\\] -> \\[[^\\]]*route-end=far\\]": {
           "match": [
-            "ts3fixes: recloud: stale lot=0x0908001F397A8970 changed: sim 0x1 [near=0 route-end=none] -> [near=0 route-end=far]",
-            "ts3fixes: recloud: stale lot=0x0908001F397A8970 changed: sim 0x1 [near=0 route-end=far] -> [near=0 route-end=none]"
+            "ts3fixes: recloud: stale lot=0x0908001F397A8970 changed: sim 0x1A2B [near=0 on-lot=0 target=0 posture=0 route-end=none] -> [near=0 on-lot=0 target=0 posture=0 route-end=far]"
           ],
           "noMatch": [
-            "ts3fixes: recloud: stale lot=0x0908001F397A8970 changed: sim 0x1 [near=0 route-end=near] -> [near=0 route-end=far]",
-            "ts3fixes: recloud: stale lot=0x0908001F397A8970 changed: sim 0x1 [near=0 route-end=none] -> [near=0 route-end=near]"
+            "ts3fixes: recloud: stale lot=0x0908001F397A8970 changed: sim 0x1A2B [near=0 on-lot=0 target=0 posture=0 route-end=none] -> [near=0 on-lot=0 target=0 posture=0 route-end=none]",
+            "ts3fixes: recloud: stale lot=0x0908001F397A8970 changed: sim 0x1A2B [near=0 on-lot=0 target=0 posture=0 route-end=far] -> [near=0 on-lot=0 target=0 posture=0 route-end=none]",
+            "ts3fixes: recloud: stale lot=0x0908001F397A8970 changed: sim 0x1A2B [near=0 on-lot=0 target=0 posture=0 route-end=near] -> [near=0 on-lot=0 target=0 posture=0 route-end=far]",
+            "ts3fixes: recloud: stale lot=0x0908001F397A8970 changed: sim 0x1A2B [near=0 on-lot=0 target=0 posture=0 route-end=none] -> [near=0 on-lot=0 target=0 posture=0 route-end=near]"
           ]
         }
       }

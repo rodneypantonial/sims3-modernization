@@ -512600,18 +512600,6 @@
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
       {
-        "soft": "ok",
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "npcpick"
-          ]
-        },
-        "mustMatch": "cloudedborn: npcpick lot ",
-        "note": "EA NPC move-in pick: every vacant born lot pages in first (forced count > 0 only when the world has a furnished vacant home without a mailbox)"
-      },
-      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -512697,7 +512685,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 60
+          "maxS": 60,
+          "hollow": "no born lot held for the save"
         }
       },
       {
@@ -512764,7 +512753,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^walk: held lot="
+              "matches": "^walk: held lot=0x[0-9A-F]{16} route=none$"
             }
           ],
           "everyS": 2,
@@ -512772,7 +512761,7 @@
           "hollow": "no far lot was held",
           "sameMaxS": 300
         },
-        "mustMatch": "^walk: held lot=",
+        "mustMatch": "^walk: held lot=0x[0-9A-F]{16} route=none$",
         "note": "a walk of a lot far from the selected Sim is held (60 s cap)",
         "hollow": "no far lot was held"
       },
@@ -512784,7 +512773,8 @@
           "autonomous": false
         },
         "mustMatch": "\"queued\":true",
-        "note": "a long trip: the route must still be on at the stale check"
+        "note": "a long trip: the route must still be on at the stale check",
+        "hollow": "the visit was not queued"
       },
       {
         "cmd": "reflect_call",
@@ -512844,7 +512834,7 @@
           "all": [
             {
               "path": "",
-              "matches": " queued=0 running=0 reclouded=[1-9][0-9]* "
+              "matches": " queued=0 running=0 "
             }
           ],
           "everyS": 5,
@@ -512889,74 +512879,6 @@
             "recloud-status"
           ]
         }
-      },
-      {
-        "cmd": "main_menu",
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600
-        }
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 900,
-          "accept_all": true,
-          "all_seconds": 900
-        }
-      },
-      {
-        "cmd": "load_save",
-        "args": {
-          "file": "Repro-WalkStaleCtl-1229.sims3"
-        },
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": true
-            },
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 600
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "status"
-          ]
-        }
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "roundtrip"
-          ]
-        },
-        "soft": "ok"
       }
     ],
     "regexCases": {
@@ -512977,12 +512899,13 @@
           "walk: released"
         ]
       },
-      "^walk: held lot=": {
+      "^walk: held lot=0x[0-9A-F]{16} route=none$": {
         "match": [
           "walk: held lot=0x0908001F397A8970 route=none"
         ],
         "noMatch": [
-          "walk: waiting"
+          "walk: held lot=0x0908001F397A8970 route=far",
+          "walk: armed"
         ]
       },
       "^walk: held lot=0x[0-9A-F]{16} route=far$": {
@@ -513301,18 +513224,6 @@
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
       {
-        "soft": "ok",
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "npcpick"
-          ]
-        },
-        "mustMatch": "cloudedborn: npcpick lot ",
-        "note": "EA NPC move-in pick: every vacant born lot pages in first (forced count > 0 only when the world has a furnished vacant home without a mailbox)"
-      },
-      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -513398,7 +513309,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 60
+          "maxS": 60,
+          "hollow": "no born lot held for the save"
         }
       },
       {
@@ -513465,7 +513377,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^walk: held lot="
+              "matches": "^walk: held lot=0x[0-9A-F]{16} route=none$"
             }
           ],
           "everyS": 2,
@@ -513473,7 +513385,7 @@
           "hollow": "no far lot was held",
           "sameMaxS": 300
         },
-        "mustMatch": "^walk: held lot=",
+        "mustMatch": "^walk: held lot=0x[0-9A-F]{16} route=none$",
         "note": "a walk of a lot far from the selected Sim is held (60 s cap)",
         "hollow": "no far lot was held"
       },
@@ -513485,7 +513397,8 @@
           "autonomous": false
         },
         "mustMatch": "\"queued\":true",
-        "note": "a long trip: the route must still be on at the stale check"
+        "note": "a long trip: the route must still be on at the stale check",
+        "hollow": "the visit was not queued"
       },
       {
         "cmd": "reflect_call",
@@ -513545,7 +513458,7 @@
           "all": [
             {
               "path": "",
-              "matches": " queued=0 running=0 reclouded=[1-9][0-9]* "
+              "matches": " queued=0 running=0 "
             }
           ],
           "everyS": 5,
@@ -513589,74 +513502,6 @@
             "recloud-status"
           ]
         }
-      },
-      {
-        "cmd": "main_menu",
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600
-        }
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 900,
-          "accept_all": true,
-          "all_seconds": 900
-        }
-      },
-      {
-        "cmd": "load_save",
-        "args": {
-          "file": "Repro-WalkStaleFix-1229.sims3"
-        },
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": true
-            },
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 600
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "status"
-          ]
-        }
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "roundtrip"
-          ]
-        },
-        "soft": "ok"
       }
     ],
     "regexCases": {
@@ -513677,12 +513522,13 @@
           "walk: released"
         ]
       },
-      "^walk: held lot=": {
+      "^walk: held lot=0x[0-9A-F]{16} route=none$": {
         "match": [
           "walk: held lot=0x0908001F397A8970 route=none"
         ],
         "noMatch": [
-          "walk: waiting"
+          "walk: held lot=0x0908001F397A8970 route=far",
+          "walk: armed"
         ]
       },
       "^walk: held lot=0x[0-9A-F]{16} route=far$": {
@@ -523006,13 +522852,18 @@
           "{\"household\":\"Jolina\",\"members\":[\"Jamie Jolina\"]}"
         ]
       },
-      "recloud-auto: (?:pre-refused|start) lot=0x6C11001CBF267060 ": {
+      "recloud-auto: (?:start lot=0x6C11001CBF267060 |pre-refused lot=0x6C11001CBF267060 (?:npc cancel|a Sim is on|a planned route))": {
         "match": [
           "recloud-auto: start lot=0x6C11001CBF267060 d-m=812",
-          "recloud-auto: pre-refused lot=0x6C11001CBF267060 npc cancel"
+          "recloud-auto: pre-refused lot=0x6C11001CBF267060 npc cancel lot=0x6C11001CBF267060 sent=1 waiting=0 timedout=0 (retry)",
+          "recloud-auto: pre-refused lot=0x6C11001CBF267060 a Sim is on the lot or heads there: A B (retry)",
+          "recloud-auto: pre-refused lot=0x6C11001CBF267060 a planned route crosses the lot: A B held=0 (retry)"
         ],
         "noMatch": [
-          "recloud-auto: start lot=0x1 d-m=1"
+          "recloud-auto: start lot=0x1 d-m=1",
+          "recloud-auto: pre-refused lot=0x6C11001CBF267060 the Sim check ran out of time (retry)",
+          "recloud-auto: pre-refused lot=0x6C11001CBF267060 check threw NullReferenceException (unknown scope)",
+          "recloud-auto: pre-refused lot=0x0000000000000001 npc cancel"
         ]
       },
       "^log_match: recloud-auto: (?:pre-refused|start) lot=": {
@@ -523455,12 +523306,12 @@
       {
         "cmd": "log_match",
         "args": {
-          "match": "recloud-auto: (?:pre-refused|start) lot=0x6C11001CBF267060 "
+          "match": "recloud-auto: (?:start lot=0x6C11001CBF267060 |pre-refused lot=0x6C11001CBF267060 (?:npc cancel|a Sim is on|a planned route))"
         },
         "until": {
           "cmd": "log_match",
           "args": {
-            "match": "recloud-auto: (?:pre-refused|start) lot=0x6C11001CBF267060 "
+            "match": "recloud-auto: (?:start lot=0x6C11001CBF267060 |pre-refused lot=0x6C11001CBF267060 (?:npc cancel|a Sim is on|a planned route))"
           },
           "all": [
             {

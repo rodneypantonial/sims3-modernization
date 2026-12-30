@@ -24,6 +24,12 @@ Regex lint: `^log_match: none$` (absence check) is now allowed in fixes-require.
 
 Inferred: the long visit is still under way at the stale check (the `far=` step voids it otherwise); `sameMaxS` 300 on the held-walk wait is long enough; the drain leaves her home first.
 
+## Second audit list applied (2026-12-31)
+- NPC job: the round wait accepts only `start` or a `pre-refused` for `npc cancel`, `a Sim is on` or `a planned route`; any other refusal times out as HOLLOW. A PASS proves only a CANCELLED clouding; the refused half is still unproven.
+- Walk pair: it counts only as a pair (a fix PASS beside a HOLLOW control proves nothing). It is a forced stress test. Before reading `stale=1` in the fix arm as a failure of the switch, read the `recloud: stale lot=` line: an NPC arriving gives the same result.
+- Walk arms end at `recloud-status` (the save is made before the switch is set; reload and `roundtrip` cut), `npcpick` cut, drain waits for `queued=0 running=0` only, missing setup reads HOLLOW.
+- fixes-require.ts: `^log_match: none$` is excepted for `mustMatch` only, not for `until`.
+
 ## Lint gap
 `reproRegexErrors` (fixes-require.ts) does catch a log_match wait that can never match, but only `fix-repro-check.ts` (selftest-all) and `pr-preflight.ts` call it; `queue.ts --dry-run` and test-audit do not. Smallest fix, not done: call it in the dry run for the repros the queue names.
 
