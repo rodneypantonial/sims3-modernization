@@ -35,7 +35,8 @@ namespace Ts3Fixes
         // 22 (2026-12-11): IdLedger / NRowLeft (docs/1000 §4); CountNow takes the N rows left; HiddenNow, HiddenLeft, CarriedHidden gone
         // 23 (2026-12-11, merge 1208z; 21 on stone-pin): StoneLot fact + kWeatherStoneLot rule, StonePinLot, StoneKeep / StoneDrops (docs/924 §4, docs/370 §212)
         // 24 (2026-12-11, merge 1208z; 22 on stone-pin): KeepStone / StoneCalm / StoneKeptLift: the stone lot is born as a keep row (docs/414, docs/370 §215 rework)
-        public const int kApiVersion = 24;
+        // 25 (2026-12-31): StoneKeptProven, StonesKept; StoneDrops takes keptProven and madeByWorld (docs/370 §215.10)
+        public const int kApiVersion = 25;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -568,7 +569,7 @@ namespace Ts3Fixes
 
         // docs/924 §4 stone pin. Source of the pinned lot, in order: the per-save sidecar (ts3native played store, written at save from
         // WeatherStone.Instance.LotCurrent), then the first-visit mark ids. The native pre-skip row scan of docs/924 §4.1 is not built
-        // (no pre-skip row reader exists): no source = today's behaviour (EA may spawn a second stone; StoneDrops cleans it up).
+        // (no pre-skip row reader exists): no source = today's behaviour (EA may spawn a second stone; StoneDrops destroys none without a saved pin lot).
         public const int kStoneSrcNone = 0, kStoneSrcSidecar = 1, kStoneSrcMark = 2;
         public static ulong StonePinLot(ulong sidecarLot, ulong markLot, out int src)
         {
@@ -589,15 +590,29 @@ namespace Ts3Fixes
             if (idle != null) for (int i = 0; i < idle.Length; i++) if (idle[i]) return i;
             return -1;
         }
-        // the stones to Destroy(): never the kept one, never a busy one (summoning, in use, a user), never one whose lot scope is
+        // a stone's lot: unreadable or the world lot = unknown scope; any household claim or property = household
+        public static int StoneScope(bool readable, bool worldLot, bool householdLot, bool householdProperty, bool playerSimOnIt)
+        {
+            if (!readable || worldLot) return kUnknown;
+            return householdLot || householdProperty || playerSimOnIt ? kYes : kNo;
+        }
+        // the kept stone is the saved one only if a stone was bound before this pass touched anything, the kept stone is that bound
+        // one (keptIsBound) and it stands on the saved pin lot
+        public static bool StoneKeptProven(bool boundAtStart, bool keptIsBound, ulong keptLot, ulong savedPinLot)
+        {
+            return boundAtStart && keptIsBound && savedPinLot != 0 && keptLot == savedPinLot;
+        }
+        // the stones to Destroy(): never the kept one, never a busy one (summoning, in use, a user), never one the game's
+        // spawn was not seen to make (unknown origin = household: the player may have placed it), never one whose lot scope is
         // not a known non-household lot (lotScope kNo; household, selected-Sim lot or unknown scope = anything else). No kept
         // stone: none (a world never loses its last stone to this).
-        public static List<int> StoneDrops(int keep, bool[] idle, int[] lotScope)
+        public static List<int> StoneDrops(int keep, bool keptProven, bool[] idle, int[] lotScope, bool[] madeByWorld)
         {
             List<int> r = new List<int>();
-            if (keep < 0 || idle == null || lotScope == null || idle.Length != lotScope.Length) return r;
+            if (keep < 0 || !keptProven || idle == null || lotScope == null || idle.Length != lotScope.Length
+                || madeByWorld == null || idle.Length != madeByWorld.Length) return r;
             for (int i = 0; i < idle.Length; i++)
-                if (i != keep && idle[i] && lotScope[i] == kNo) r.Add(i);
+                if (i != keep && madeByWorld[i] && idle[i] && lotScope[i] == kNo) r.Add(i);
             return r;
         }
 
@@ -1005,6 +1020,8 @@ namespace Ts3Fixes
         {
             return stoneKept ? StoneKeptLift(stoneLot, kinds) : stoneLot;
         }
+        // a re-cloud may take a stone lot out only when each of its live stones (at least one) stays loaded in the kept set
+        public static bool StonesKept(int live, int inKept) { return live > 0 && inKept == live; }
         // EA's stone spawn (CbStoneSpawn): a drawn lot that is born (out) is used only when its page-in brought it in
         public static bool StoneSpawnLotOk(bool born, bool pagedIn) { return !born || pagedIn; }
         // no spawn at this live-mode entry: a stone lot is pinned, no stone is bound and the pin lot is still out (its page-in failed)

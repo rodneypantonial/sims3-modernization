@@ -38,6 +38,28 @@ namespace Ts3Fixes
             catch (Exception) { return false; }
         }
 
+        static int StoneCount(Lot lot, Dictionary<ulong, bool> inSet)
+        {
+            int n = 0;
+            foreach (WeatherStone w in lot.GetObjects<WeatherStone>()) if (w != null && !w.HasBeenDestroyed && (inSet == null || inSet.ContainsKey(w.ObjectId.Value))) n++;
+            return n;
+        }
+
+        // docs/370 §215.3: every live stone of the lot is in the op's kept set; a walk that throws = no
+        static bool RkStonesKept(Lot lot, Dictionary<ulong, bool> kept)
+        {
+            try { return kept != null && CloudedCore.StonesKept(StoneCount(lot, null), StoneCount(lot, kept)); }
+            catch (Exception) { return false; }
+        }
+
+        // a lot holding a live stone (bound or a kept duplicate) re-clouds as a keep op whoever asks: RkPlan then keeps its calm
+        // stones or refuses. Without this only StRcTry (the bound stone's lot, once per load) ever lifted the StoneLot fact
+        static bool StRcKeepLot(Lot lot)
+        {
+            try { return StRcOn() && StoneCount(lot, null) > 0; }
+            catch (Exception) { return false; }   // no keep op: the StoneLot fact keeps the lot whole
+        }
+
         // docs/370 §215.7: the one kept id a household reference may pass through: the live stone (EA's map tag sits on it). The op's
         // other kept objects (urnstones, vehicles, gangway) are not in it, so a family grave on the stone lot holds the lot as before.
         static Dictionary<ulong, bool> RkStoneOnly(Dictionary<ulong, bool> kept)

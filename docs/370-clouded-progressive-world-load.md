@@ -9267,6 +9267,12 @@ Builds docs/924 §4. Static only; no game run.
   no users) and on a known non-household lot. Never touched: household lots, the active lot, the active household's home, a lot with a
   `HouseholdExempt` or player Sim on it, and unknown scope (no active household). With no keepable stone, nothing is dropped.
   Counter 6168, line `stonecleanup: destroyed stone=... lot=... kept=...`.
+- **Cleanup narrowed (2026-12-31, `feature/proof-stone-1231`, not run in game)**: unknown origin counts as household, so old duplicate
+  stones stay. Destroyed only: a stone the game's spawn was seen to make, idle, on a known non-household lot, with the kept stone proven
+  to be the saved one. A lot whose live stones are all kept re-clouds as a keep op. Queue `proof-stone-1231-ea` (`cloud-stone-cleanup-sv`):
+  second stone, re-cloud, page-in, save, reload, both matched by object id. Static review (own read): the destroy path is reached by no
+  test. Pre-mortem: object ids change over a reload (check FAILs, not silent) [inferred stable]; the lot is refused and never goes out
+  (HOLLOW); a second stone is created again by the page-in (`stonercl: ERROR`, forbidden in the queue).
 - **Retired** (deleted): `kWeatherStoneBind` (CatchupTimed rank 5, its `CatchupTimedCore.StoneBind`, CheckLiveMap case; counters 6167/6168
   reassigned in docs/registry.md), the §194 `sWsTags` stone-made tagging, the §202 `StonePair` / `CbPageInStonePaired` / `StonePairedLine`,
   the harness stone tag `sCbHarnessStones` and `RecloudCore.HarnessMade`, and the §90 `CbKeepLate` call for stones. `CbKeepLate` stays for its
@@ -9521,6 +9527,12 @@ build with `TS3_REF_DIR=game-copy/assemblies-ea169`). Open: the map-tag path is 
 - **Loss and duplication, read in code [verified unless marked].** Page-out: the stone is on the op's kept list, never on the drop list (`RecloudKeepDrop`), and `RcSliceEnd` logs `FAIL keep set lost` when a kept id is gone after the drop. A re-cloud of the stone lot that is not a keep op holding the live stone is refused (`RecloudStoneFact` -> `kWeatherStoneLot`): plain rounds, the houseboat sail keep, a keep op whose plan left the stone out (busy stone). `WeatherStone.sInstance` stays bound, so EA's spawn returns at its guard and `StoneSettle` pages nothing in. Page-in: EA's lot save writes the kept stone's record into the page too (only the sail keep has an omit list, `clouded.cpp` `ClOmits`); the page-in must twin that record with the live stone instead of creating it (§56 gate 2, as for kept vehicles and urns) [inferred for the stone, ledger §862: the first run must show `stonesame n=1` after a page-in]. Failed page-in: the lot stays out and the stone stays live. The op's row is a page, not a `.world` row, because the spawned stone is in no born census [inferred: `RecloudCore.Unchanged` not read for this case]. Save: every page row loads before EA writes (unchanged keep path); the stone is written once, by EA; the sidecar gets its lot. After a reload the lot is whole and the step runs again. After a page-in during play the lot stays whole for the session (the step runs once per load; other rounds are refused).
 - **Household.** Unchanged gates: `RkPlan` -> `RecloudKeepGate` (household lot, household / selected / unknown-scope Sim on it or living there), `RecloudDecide`, `HeldGate`, the busy stone. A household Sim heading to the stone pages the lot in through the usual facts (Sim refers, household near).
 - **Tests.** `tools/selftest/keepkinds/run.ts` (scenarios, mutants, glue pins), `cloudinggates`, `householdexempt`, `cloudedhousehold`, `recloud`, `frozenpageout`, `cloudedalarmcarry` pass one by one; `selftest-all` not run (heavy slot taken). Queue draft: `tools/harness/queues/stone-recloud-1213-draft.json` (no save, no travel).
+
+### 215.10 Old-save cleanup narrowed (2026-12-31, `feature/proof-stone-1231`, built, NOT RUN)
+- A stone's lot is household also when the active household holds a deed on it (`HhDeedHolds`); the world lot and an unreadable claim are unknown scope.
+- Nothing is destroyed unless the kept stone was bound before the pass and stands on the saved pin lot (sidecar or mark).
+- Unknown origin counts as household: only a stone the game's own spawn was seen to make this session is destroyed (`sStoneMade`, not saved). Every other extra stone stays, logged once as `stonecleanup: kept stone=... reason=unknown-origin`.
+- Consequence: duplicates already in a save stay. In the normal flow the spawned stone is also the bound, kept one, so the destroy path is close to unreachable [inferred], and no test reaches it. The duplicate itself is prevented by the pin-lot page-in and the spawn hold, which are unchanged.
 
 ## 216. Empty homes born at load, paged in before use (2026-12-11, `feature/clouded-homes-at-load-1211`, built EA ts3fixes, NOT RUN)
 
