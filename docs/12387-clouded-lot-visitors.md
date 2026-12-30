@@ -290,3 +290,10 @@ the resident is away from home (not picked); a visitor has no loaded home (stays
 Static review: no product code changed on this branch (builds.json row, queue pin, this section).
 
 Pre-mortem: (1) the waiting chain in the old census worktree still pins r3, stop it before starting this queue; (2) the new row supersedes r3 in lineage cvl-make-pick-r2, other queues pinning r3 need a repin; (3) the pinned asi and ini stay r3, unchanged from r2.
+## rerun9 (2026-12-30, NOT RUN): make picks a resident with a body
+
+Cause of hollow `cvl-townie-1228` in rerun8 [verified in its log]: `make` picked Agnes Crumplebottom after she had already been taken far (`farsimt4: placeholder to take`), so clouding her home made no desim record and desim-return never brought her back. 402 s later far scene built her (`farrebuild`, `farsimt4: golive`, `farscene: cast`), `make` answered `ready`, and `put` refused her as `never-taken:far-scene-cast`.
+Now: `VcPick` takes only a resident with a body (at home first; else `VcForce` puts that NPC at its home entry before the re-cloud).
+Not verified: whether a resident taken as a far placeholder should get a body when its home pages in (no `far-wake-home` line in that log; `unloaddesimhomewake` defaults off in code).
+
+- rerun9 `cvl-townie-1228` hollow: put refused the made Sim as `never-taken:far-scene-cast` (farscene, default on, cast him during the make wait). The visitorclear repros now switch `farscene` off. Harness only.

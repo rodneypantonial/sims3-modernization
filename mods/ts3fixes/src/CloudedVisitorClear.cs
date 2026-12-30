@@ -325,6 +325,7 @@ namespace Ts3Fixes
         {
             SimDescription best = null;
             int npc = 0, loaded = 0, bed = 0;
+            bool bestIn = false;
             foreach (Household h in Household.sHouseholdList)
                 if (h != Household.ActiveHousehold) foreach (SimDescription x in h.AllSimDescriptions)
                 {
@@ -333,12 +334,15 @@ namespace Ts3Fixes
                     npc++;
                     Lot home = DsHome(x);
                     if (home == null || home == LotManager.ActiveLot || sVcForceNo.ContainsKey(home.LotId) || VcLotOutNow(home.LotId)) continue;
-                    if (x.CreatedSim != null && (x.CreatedSim.LotCurrent != home || VcPlayer(x.CreatedSim))) continue;
+                    // a body is needed: a resident already taken far has no desim record, so desim-return never makes him (rerun8, Agnes)
+                    Sim b = x.CreatedSim;
+                    if (b == null || b.HasBeenDestroyed || VcPlayer(b)) continue;
                     if (RcHomeRefusal(home, Household.ActiveHousehold) != null) continue;
                     loaded++;
                     if (!VcHasBed(x, home)) continue;
                     bed++;
-                    if (best == null || string.CompareOrdinal(x.FullName, best.FullName) < 0) best = x;
+                    bool atHome = b.LotCurrent == home;   // at home first; else VcForce brings him home
+                    if (best == null || (atHome != bestIn ? atHome : string.CompareOrdinal(x.FullName, best.FullName) < 0)) { best = x; bestIn = atHome; }
                 }
             counts = "npcs=" + npc + " home-loaded-and-takable=" + loaded + " with-bed=" + bed + " tried=" + sVcForceNo.Count + " last=" + sVcForceLast;
             return best;
@@ -363,6 +367,12 @@ namespace Ts3Fixes
             SimDescription d = VcPick(child, out counts);
             if (d == null || sVcForceNo.Count >= 8) { answer = "visitorclear make: REFUSED no NPC home can be clouded " + counts; return null; }
             Lot home = DsHome(d);
+            Sim body = d.CreatedSim;
+            if (body.LotCurrent != home)
+            {   // make the state, do not wait for him to walk home (NPC: VcPick dropped household and unknown scope)
+                if (body.InteractionQueue != null) body.InteractionQueue.CancelAllInteractions();
+                body.SetPosition(home.EntryPoint());
+            }
             string r = RcHarness("recloud:0x" + home.LotId.ToString("X16"));
             if (r == null || !r.StartsWith("recloud: begun")) { answer = "visitorclear make: REFUSED re-cloud not begun: " + r; return null; }
             sVcForced = d; sVcForceLot = home.LotId;

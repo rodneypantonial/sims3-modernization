@@ -488729,7 +488729,8 @@
     "cmd": "patches",
     "timeoutS": 60,
     "args": {
-     "cloudedvisitorclear": true
+     "cloudedvisitorclear": true,
+     "farscene": false
     },
     "mustMatch": "\"cloudedvisitorclear\":true",
     "note": "switch on"
@@ -489399,7 +489400,8 @@
     "cmd": "patches",
     "timeoutS": 60,
     "args": {
-     "cloudedvisitorclear": true
+     "cloudedvisitorclear": true,
+     "farscene": false
     },
     "mustMatch": "\"cloudedvisitorclear\":true",
     "note": "switch on"
@@ -490129,7 +490131,8 @@
     "cmd": "patches",
     "timeoutS": 60,
     "args": {
-     "cloudedvisitorclear": true
+     "cloudedvisitorclear": true,
+     "farscene": false
     },
     "mustMatch": "\"cloudedvisitorclear\":true",
     "note": "switch on"
@@ -490494,7 +490497,8 @@
     "until": {"cmd":"patches","args":{"cloudedvisitorclear":true},"all":[{"path":"unlisted.cloudedvisitorclear","equals":true}],"everyS":10,"maxS":600,"timeoutS":120,"progress":{"cmd":"time","path":"minutes_total","maxS":300}},
     "timeoutS": 120,
     "args": {
-     "cloudedvisitorclear": true
+     "cloudedvisitorclear": true,
+     "farscene": false
     },
     "mustMatch": "\"cloudedvisitorclear\":true",
     "note": "switch on"
@@ -490698,7 +490702,8 @@
     "cmd": "patches",
     "timeoutS": 60,
     "args": {
-     "cloudedvisitorclear": true
+     "cloudedvisitorclear": true,
+     "farscene": false
     },
     "mustMatch": "\"cloudedvisitorclear\":true",
     "note": "switch on"
@@ -491409,7 +491414,8 @@
     "cmd": "patches",
     "timeoutS": 60,
     "args": {
-     "cloudedvisitorclear": true
+     "cloudedvisitorclear": true,
+     "farscene": false
     },
     "mustMatch": "\"cloudedvisitorclear\":true",
     "note": "switch on"
@@ -492194,7 +492200,8 @@
     "cmd": "patches",
     "timeoutS": 60,
     "args": {
-     "cloudedvisitorclear": true
+     "cloudedvisitorclear": true,
+     "farscene": false
     },
     "mustMatch": "\"cloudedvisitorclear\":true",
     "note": "switch on"
