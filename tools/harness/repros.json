@@ -510140,6 +510140,18 @@
         "note": "home again"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "hollow": "no lot is clouded before the save",
+        "note": "the reload must have born lots to bring back"
+      },
+      {
         "cmd": "save_game",
         "args": {
           "name": "Repro-ReloadWorld1229"
@@ -510189,6 +510201,57 @@
         "cmd": "travel_state",
         "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
         "note": "the reload opened the home world"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "filled",
+          "log": "(?!)"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "filled",
+          "log": "born pagein-native [^\\n]*vanilla=([0-9]+) [^\\n]*left=0\\b",
+          "atLeast": 1,
+          "untilS": 900
+        },
+        "note": "the background fill brings every out lot back (no forced page-in)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0",
+        "note": "every out lot came in"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed [1-9]\\d* equal [1-9]\\d* differs \\d+ pending 0 (?!.*(?:pagein differs|page-in created))(?!.*objects (\\d+)\\/(?!\\2\\b))",
+        "note": "every listed born lot has equal object counts again after the reload (census may differ)"
       }
     ],
     "expect": "log line 'load_save reload: route main menu, leaving to the main menu first'; all three travel_state checks Bridgeport and away false"

@@ -297,7 +297,7 @@
   {
    "id": "trip-wait-stuck",
    "callSites": false,
-   "note": "Stuck lot: trip goes, lot whole after the return. Needs a fixes package with the hold-end line (feature pagein-hold-ledger). One hold-end line per born check; each lot pages in once here, so 20 lines = 20 lots.",
+   "note": "Stuck lot: trip goes, lot whole after the return. Needs a fixes package with the hold-end line (feature pagein-hold-ledger). One hold-end line per born check; each lot pages in once here, so 20 lines = 20 lots. Replay-before-ready is forbidden outright: a later `clouded: bad-lot cleared lot=` does not excuse it, logForbid judges single lines.",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
    "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",

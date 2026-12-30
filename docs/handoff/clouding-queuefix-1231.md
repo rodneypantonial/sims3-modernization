@@ -2,12 +2,12 @@
 ## Release-queue tightening (audit, 2026-12-31)
 
 Done: point 1 (trip-wait-stuck / repro trip-wait-stuck-1228): `status left` >= 20 before departure (hollow), 20 `clouded: hold end lot=0x`
-lines, forbids `save-guard: replay before ready` (outright: clearing a lot logs no line, so "unless cleared" cannot be checked) and
+lines, forbids `save-guard: replay before ready` (outright: clearing logs `clouded: bad-lot cleared lot=`, but logForbid judges single lines, so "unless cleared" cannot be expressed) and
 `cloudedborn: judge-late`, `CloudedBornCheck roundtrip` over every listed born lot (>= 20) after the fill. Never run. The hold-end line
 exists only on feature pagein-hold-ledger-1231 (CloudedBorn.cs CbHoldEnd): the final fixes package needs it, else the job FAILs.
 
 Open:
-2. reload-world-1229-ea job bp-reload-world-1229 (repro in repros.json): add status left [1-9] (hollow) before the save, CloudedBornLeft == 0
+2. DONE: reload-world-1229-ea job bp-reload-world-1229 (repro in repros.json): added status left [1-9] (hollow) before the save, CloudedBornLeft == 0
    wait and the roundtrip step (regex as in trip-wait-stuck-1228, listed >= 1) after the reload. Unchecked whether Baseline-BP-Spring has any born lot.
 3. a) release-1-matrix-ea alarmcarry logRequire `... global=` to `global=[1-9]` (+ regexCases). b) `carried=0 pagedin=[0-9]+` to `pagedin=[1-9][0-9]*`
    in release-1-matrix-ea and release-0-trip-smoke-rerun4-1230-ea (save-matrix.ts has no `pagedin` text: find its check). c) clouding-on-proof-1230-ea

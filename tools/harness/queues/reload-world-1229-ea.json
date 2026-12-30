@@ -84,7 +84,7 @@
  "jobs": [
   {
    "id": "bp-reload-world-1229",
-   "note": "[est 12 min] repro bp-reload-world-1229. Pass: exit 0, the three travel_state checks, no script errors, .nhd open lines logged.",
+   "note": "[est 27 min] repro bp-reload-world-1229. Pass: exit 0, the three travel_state checks, born lots out before the save (else HOLLOW), all back after the reload with equal object counts, no script errors, .nhd open lines logged.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
@@ -102,7 +102,7 @@
      "repro": "bp-reload-world-1229"
     }
    },
-   "timeoutMin": 25,
+   "timeoutMin": 40,
    "logRequire": {
     "saveload source open Bridgeport_0x[0-9a-f]+\\.nhd \\(read, no world up\\)": 2
    },
