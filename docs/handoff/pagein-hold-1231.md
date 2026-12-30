@@ -32,4 +32,4 @@ Branch `bugfix/pagein-hold-1231` from b9175ca0db (contains `bugfix/pagein-starve
 Times for 20 lots; that start-ups land within 60 steps (`cloudedborn: judge-late`, `ensure-held` / `ensure-late`, `rc=-21`); no second data object after a finish (`cloudedborn: wbd-late`, `wbd-sweep`, `wbd-pending`, round-trip rows `diff extra WorldBuilderDataObject`).
 
 ## Tests (offline)
-cloudedsliced, bornensure 42/42, cloudedcensus, cloudedlotjournal, cloudinggates: see the last commit message. docs/51 entry not added (no number reserved).
+All pass: cloudedsliced 25/25 mutants (wiring assert for WbdKillDue fails for both reversions), bornensure 42/42, cloudedcensus, cloudedlotjournal, cloudinggates 183/183 core + 29/29 shape. Package built, sha256 f95cfe6f725be47f..., not registered. docs/51 entry not added (no number reserved).
