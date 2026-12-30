@@ -1,5 +1,5 @@
 {
- "note": "visit-home-1230: greyed visit to a clouded home (control arm, fix arm) and the arrival hitch measurement. New game per job, nothing is saved. -disablestoryprogression (not a player default) stops EA story progression moving or changing NPC households mid-job, so the claimed home keeps its resident; these jobs do not cover story progression.",
+ "note": "visit-home-1230: greyed visit to a clouded home (control arm, fix arm) and the arrival hitch measurement. New game per job, nothing is saved. The jobs list -disablestoryprogression in gameArgs, but TS3_LAUNCH=ea cannot pass game arguments, so story progression stays on: it can move or change NPC households mid-job, including the claimed home's resident.",
  "gateBranch": "bugfix/visit-home-1230",
  "edition": "ea",
  "agentPackage": "game-copy/ts3agent.package.visit-home-1230c-ea169",

@@ -518709,11 +518709,22 @@
           "log_match: none"
         ]
       },
+      "^visittest: lot=0x[0-9A-F]{16} allowed=0 ": {
+        "match": [
+          "visittest: lot=0x00000000000000AB allowed=0 test=GameObjectDisabled wanted=1 why=",
+          "visittest: lot=0x00000000000000AB allowed=0 test=GameObjectDisabled wanted=0 why="
+        ],
+        "noMatch": [
+          "visittest: no lot",
+          "visittest: lot=0x00000000000000AB allowed=1 test=Pass wanted=0 why="
+        ]
+      },
       "^visittest: lot=0x[0-9A-F]{16} allowed=0 .*wanted=1": {
         "match": [
           "visittest: lot=0x00000000000000AB allowed=0 test=GameObjectDisabled wanted=1 why="
         ],
         "noMatch": [
+          "visittest: lot=0x00000000000000AB allowed=0 test=GameObjectDisabled wanted=0 why=",
           "visittest: no lot",
           "visittest: lot=0x00000000000000AB allowed=1 test=Pass wanted=0 why="
         ]
@@ -518961,13 +518972,14 @@
           "all": [
             {
               "path": "",
-              "matches": "^visittest: lot=0x[0-9A-F]{16} allowed=0 .*wanted=1"
+              "matches": "^visittest: lot=0x[0-9A-F]{16} allowed=0 "
             }
           ],
           "everyS": 10,
           "maxS": 60,
           "hollow": "no far-held resident of a clouded home was claimed greyed and wanted: the far path is not tried"
         },
+        "mustMatch": "^visittest: lot=0x[0-9A-F]{16} allowed=0 .*wanted=1",
         "note": "a far-held resident of a clouded home; the refused menu test is the first want; must read greyed (allowed=0) with wanted=1"
       },
       {
