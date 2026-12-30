@@ -4169,6 +4169,8 @@ namespace Ts3Fixes
                 case "metricskillmissing": return Instantiator.kMetricSkillMissing;
                 case "fireworksfizzle": return Instantiator.kFireworksFizzle;
                 case "boatroutenull": return Instantiator.kBoatRouteNull;
+                case "boatgone": return Instantiator.kBoatGone;  // BoatGone.cs (docs/974 s2): a Sim seated in a destroyed boat is freed and reset
+                case "boatgonehh": return Instantiator.kBoatGoneHh;  // BoatGone.cs: household and selected Sims too
                 case "unseenrelax": return Instantiator.kUnseenRelax;
                 case "iafailmemo": return Instantiator.kIaFailMemo;
                 case "boattrip": return Instantiator.kBoatTrip;
@@ -5851,6 +5853,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
