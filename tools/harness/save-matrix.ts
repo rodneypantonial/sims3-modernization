@@ -23,6 +23,9 @@
 //     cleared first, non-household Sims only; household and unknown scope never touched) until a lot is out (objects>=1), so the
 //     cases save with a lot out (save-matrix-recloud-slot 2026-12-19: no lot out, every save-report carried=0). None out = "FAIL:
 //     hollow repro: ..." and exit 1 before any case, never a PASS.
+//   --new-game <file.world>: the job starts at the main menu (queue save "menu") and makes a new game on that world first; only the
+//     NEW_GAME_DIALOGS titles are clicked there, any other dialog with a button fails the job and is named.
+//     --strict-dialogs (set by queue.ts on both reload loads of such a job, also cycle.ts --save): the same title check, no new game.
 //   --fixes shipped: release mode (queue job key "saveMatrix": {"fixes": "shipped"}). The save fixes stay as the shipped ini and
 //     ts3fixes defaults set them (never switched); "fixes" in every case = the shipped routing features [RouteAsync]
 //     (/native?routeasync) and [Discourage] (counters +0x1074): "all on" = both on, "all off" = both off. [RouteGate] has no
@@ -49,6 +52,8 @@ import { matchKnown } from './known-script-errors.ts';
 import { BIN } from './game-exe.ts';
 import { vanilla } from './vanilla.ts';
 import { recloudFree, type FreeIO, TRANSIENT } from './recloud-free.ts';
+import { answerListed, NEW_GAME_DIALOGS, strictArgs } from './listed-dialogs.ts';
+export { answerListed, NEW_GAME_DIALOGS };
 
 const { values } = parseArgs({ options: {
   cases: { type: 'string' }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, travel: { type: 'boolean' },
@@ -58,6 +63,7 @@ const { values } = parseArgs({ options: {
   lot: { type: 'string' }, // with --recloud-first: cloud this lot only, never another
   'setup-repro': { type: 'string' }, // repros.json id run first in the loaded game (repro.ts run --no-load), before the world check
   'refuse-first': { type: 'boolean' }, // with --recloud-first --cases reload: seed a lot and have its clouding refused before the case
+  'new-game': { type: 'string' }, 'strict-dialogs': { type: 'boolean' },
 } });
 if (values['refuse-first'] && (!values['recloud-first'] || values.lot !== undefined || values.cases !== 'reload')) { console.error('--refuse-first needs --recloud-first --cases reload and no --lot'); process.exit(2); }
 if (values.lot !== undefined && (!values['recloud-first'] || !/^0x[0-9a-f]{16}$/i.test(values.lot))) { console.error(`--lot needs --recloud-first and 0x plus 16 hex digits, not ${values.lot}`); process.exit(2); }
@@ -80,6 +86,40 @@ const stamp = () => new Date().toISOString().slice(11, 19);
 const log = (m: string) => console.log(`${stamp()} ${m}`);
 
 // ---------------------------------------------------------------- pure parts (covered by --self-check)
+
+// null = in the new game in live mode, else what did not happen.
+export async function newGame(file: string, io: { ag: (c: string, a?: object) => Promise<any>; sleep: (ms: number) => Promise<unknown>; now: () => number; log: (m: string) => void }): Promise<string | null> {
+  let bad = '', menu = false, silent = ''; // silent: the newest reply was missing or slow
+  const ag = async (c: string, a?: object) => {
+    const t0 = io.now(), r = await io.ag(c, a), s = Math.round((io.now() - t0) / 1000);
+    silent = r?.ok === false ? `no answer from ${c}: ${r.error}` : s >= 10 ? `late answer: ${c} took ${s} s` : '';
+    return r;
+  };
+  const fail = (what: string) => bad || (silent ? `${what} (${silent})` : what);
+  const answer = async () => {
+    const r = await answerListed({ ag, log: io.log });
+    bad = r.bad;
+    if (r.clicked === NEW_GAME_DIALOGS[0]) menu = true;
+  };
+  const until = async (what: string, maxS: number, probe: () => Promise<boolean>) => {
+    for (const t0 = io.now(); io.now() - t0 < maxS * 1000; await io.sleep(5000)) {
+      await ag('dialog_expect', { seconds: 900 }); // no accept: the in-game autopilot leaves every dialog to this loop
+      await answer();
+      if (bad) return false;
+      if (await probe()) { io.log(`new-game: ${what}`); return true; }
+    }
+    return false;
+  };
+  const picker = async (...keys: string[]) => { const r = (await ag('picker_state')).result; return keys.every(k => r?.[k] === true); };
+  await ag('autopilot', { dialogs: false }); // the in-game autopilot clicks unknown dialogs: off for the whole job
+  if (!await until('menu', 330, async () => menu)) return fail('no main menu');
+  await ag('load_world', { file, state: 'PlayFlow' }); // the answer can be lost to the load: the picker state decides
+  if (!await until('family picker', 600, () => picker('controller', 'model_ready'))) return fail(`no family picker for ${file}`);
+  await ag('picker_play');
+  if (!await until('live', 300, () => picker('live', 'target_active'))) return fail('picker_play did not reach live mode');
+  await ag('dialog_expect', { seconds: 0 });
+  return null;
+}
 
 const SAVE_FIXES = ['fastreftable', 'cachedreflection', 'footprint', 'compress', 'flush'] as const;
 const ROUTE_FIXES = ['routeasync', 'discourage'] as const; // --fixes shipped
@@ -920,6 +960,59 @@ if (values['self-check']) {
     assert.match(out.v, /hollow repro: .*recloud out/); assert.equal(out.lot, L);
     assert.match((await fake({ saved: false })).v, /hollow repro: .*save failed/);
     assert.match((await fake({ log: `spawngate cleared 1 oneshot 0 native-drop=1 lot=${L} via=recloud kept=0 hh=0 sum=1` })).v, /^FAIL: refuse-first: .*without a page-in/); }
+  { const game = async (title: string, buttons = ['OK'], at = 'pending_dialogs') => { // --new-game: what gets a click
+      let t = 0; const clicks: string[] = [], cmds: string[] = []; let shown = '';
+      const e = await newGame('X.world', { now: () => t, sleep: async ms => { t += ms; }, log: () => {}, ag: async (c, a: any) => {
+        cmds.push(c);
+        if (c === 'load_world') shown = 'load';
+        if (c === 'auto_dialog') clicks.push(shown === 'load' ? title : 'Mod Scripts Found');
+        if (c === 'dialog_expect') assert.ok(!a.accept && !a.accept_all, 'nothing in the game may accept a dialog');
+        if (c === at) return { result: shown !== 'load' ? { open: true, dialog: { text: ['Mod Scripts Found'], buttons: ['OK'] } }
+          : { open: !clicks.includes(title), dialog: { text: [title], buttons } } };
+        return { result: { controller: true, model_ready: true, live: true, target_active: true } };
+      } });
+      return { e, clicks, cmds };
+    };
+    const no = await game('Delete save?');
+    assert.equal(no.e, 'unknown dialog "Delete save?" (buttons OK), not answered');
+    assert.deepEqual(no.clicks, ['Mod Scripts Found'], 'an unknown dialog gets no click');
+    assert.ok(!no.cmds.includes('picker_play'), 'and the job stops there');
+    const yes = await game('Check Out Your Smart Phone!');
+    assert.equal(yes.e, null);
+    assert.deepEqual(yes.clicks, ['Mod Scripts Found', 'Check Out Your Smart Phone!'], 'a listed dialog is clicked once');
+    const loading = await game('Loading...', []);
+    assert.equal(loading.e, null, 'no buttons: not an unknown dialog');
+    assert.deepEqual(loading.clicks, ['Mod Scripts Found'], 'no buttons: nothing to click');
+    const stuck = async (ms: number, reply: object) => { let t = 0; return newGame('X.world', { now: () => t, sleep: async d => { t += d; }, log: () => {}, ag: async c => { if (c === 'pending_dialogs') t += ms; return c === 'pending_dialogs' ? reply : { result: {} }; } }); };
+    assert.equal(await stuck(0, { ok: false, error: 'timeout' }), 'no main menu (no answer from pending_dialogs: timeout)');
+    assert.equal(await stuck(400_000, { ok: true, result: { open: false } }), 'no main menu (late answer: pending_dialogs took 400 s)');
+    let t = 0; const seen: string[] = [];
+    assert.match((await newGame('X.world', { now: () => t, sleep: async ms => { t += ms; }, log: () => {}, ag: async c => { seen.push(c); return { result: { open: true, dialog: { text: ['Delete save?'], buttons: ['Yes'] } } }; } }))!, /^unknown dialog "Delete save\?"/, 'at the menu too');
+    assert.ok(!seen.includes('auto_dialog') && !seen.includes('load_world'), 'unknown menu dialog: no click, no load');
+    assert.ok(yes.cmds.indexOf('autopilot') === 0, 'autopilot dialogs off before anything else');
+    const src = readFileSync(import.meta.filename, 'utf8');
+    assert.ok(!/ag\('autopilot'[^)]*dialogs: true/.test(src), 'no step turns autopilot dialogs back on in a --new-game job');
+    assert.match(src, /async function dialogs\(accept = false\) \{ if \(strict\) return newGameDialogs\(\);/, 'late dialogs go through the title check');
+    assert.match(src, /if \(newGameBad\) record\(/, 'an unlisted dialog fails the job');
+    const late: string[] = [];
+    assert.match((await answerListed({ log: () => {}, ag: async c => { late.push(c); return { result: { open: true, dialog: { text: ['Delete save?'], buttons: ['Yes'] } } }; } })).bad, /"Delete save\?"/);
+    assert.deepEqual(late, ['pending_dialogs'], 'late unknown dialog: read, not clicked');
+    const sent: any[] = [];
+    const swap = await answerListed({ log: () => {}, ag: async (c, a) => c === 'pending_dialogs' ? { result: { open: true, dialog: { text: ['Mod Scripts Found'], buttons: ['OK'] } } }
+      : (sent.push(a), { result: { open: true, title: 'Delete save?', clicked: '#1 ok (only button)' } }) });
+    assert.deepEqual(sent, [{ rules: false }], 'the click never asks to accept');
+    assert.match(swap.bad, /^unknown dialog "Delete save\?" replaced "Mod Scripts Found"/, 'a swapped dialog fails the job by name');
+    assert.match(readFileSync(join(ROOT, 'mods', 'ts3agent', 'src', 'plugin', 'Handlers', 'ControlHandlers.cs'), 'utf8'), /Register\("pending_dialogs"[\s\S]*d\["text"\] = texts;[\s\S]*d\["buttons"\] = buttons;/, 'the fields newGame reads');
+    // the reload case's two loads of a --new-game job (queue.ts): the same title check, every other job as before
+    assert.deepEqual(strictArgs(['--cases', 'reload', '--new-game', 'X.world']), ['--strict-dialogs']);
+    assert.deepEqual(strictArgs(['--cases', 'reload']), []);
+    const q = readFileSync(join(ROOT, 'tools', 'harness', 'queue.ts'), 'utf8'), c = readFileSync(join(ROOT, 'tools', 'harness', 'cycle.ts'), 'utf8');
+    assert.match(q, /H\('cycle\.ts'\), '--save', saveFile\(name\), \.\.\.strictArgs\(j\.run\.matrix\)/, 'reload load');
+    assert.match(q, /'--reload-check', [^\n]*\.\.\.strictArgs\(j\.run\.matrix\)\]/, 'reload check');
+    assert.equal(c.match(/agent\('auto_dialog'/g)!.length, c.match(/(strict \?|else \{|^ {8})[^\n]*agent\('auto_dialog'/gm)!.length, 'no auto_dialog of a strict load skips the title check');
+    assert.match(c, /dialogs: !strict \}/, 'autopilot dialogs off in a strict load');
+    assert.match(src, /if \(strict\) \{ const r = await answerListed[^\n]*'only listed dialogs'/, 'reload check names a waiting dialog');
+  }
   console.log('self-check ok');
   process.exit(0);
 }
@@ -1034,7 +1127,11 @@ function nextName(label: string): string {
 // accept: a dialog this step opened itself (trip confirm, PlayFlow venue prompt); else the agent's safe button (docs/236 #3)
 // accept also arms the in-game accept-on-match for 60 s (dialog_expect accept:true, ts3agent 413f985: the agent clicks it the frame it opens,
 // kDialogRules still apply); older agents ignore accept and leave the dialog to this call (03e2bfe)
-async function dialogs(accept = false) { if (accept) await ag('dialog_expect', { seconds: 60, accept: true }); const d = await ag('auto_dialog', accept ? { accept: true } : {}); if (d.ok && d.result?.open) log(`dialog "${String(d.result.title ?? '').slice(0, 60)}" -> ${d.result.clicked}`); }
+// --new-game, or a reload load of such a job: no default accept anywhere
+const strict = !!(values['new-game'] || values['strict-dialogs']);
+let newGameBad = '';
+async function newGameDialogs() { const r = await answerListed({ ag, log }); if (r.bad) throw new Error(newGameBad = r.bad); }
+async function dialogs(accept = false) { if (strict) return newGameDialogs(); if (accept) await ag('dialog_expect', { seconds: 60, accept: true }); const d = await ag('auto_dialog', accept ? { accept: true } : {}); if (d.ok && d.result?.open) log(`dialog "${String(d.result.title ?? '').slice(0, 60)}" -> ${d.result.clicked}`); }
 async function pause() { await ag('set_speed', { speed: 'pause' }); }
 
 // label: new save Matrix-<world>-<label>-<n>; overwrite: that existing Matrix-* name again. Always by name: a nameless
@@ -1424,7 +1521,8 @@ async function householdsNow() {
 }
 
 function printReload(name: string, flag: string) {
-  console.log(`\nreload: run these yourself (restart closes the game):\n  node tools/harness/cycle.ts --restart\n  python tools/probe/ts3probe.py serve --launch\n  node tools/harness/cycle.ts --save ${name}.sims3\n  node tools/harness/save-matrix.ts --reload-check${flag}\n`);
+  const s = strict ? ' --strict-dialogs' : '';
+  console.log(`\nreload: run these yourself (restart closes the game):\n  node tools/harness/cycle.ts --restart\n  python tools/probe/ts3probe.py serve --launch\n  node tools/harness/cycle.ts --save ${name}.sims3${s}\n  node tools/harness/save-matrix.ts --reload-check${flag}${s}\n`);
 }
 
 const CASES: Case[] = [
@@ -1585,7 +1683,7 @@ const CASES: Case[] = [
     const checks = [...(values.stay ? [] : availableCheck(fixes, false)), ...saveChecks(s0)];
     if (!s0.ok) return { fixes, saves: [s0], checks };
     const home = (await ag('travel_state')).result?.world;
-    await ag('autopilot', { enabled: true, speed: 'none', dialogs: true });
+    await ag('autopilot', { enabled: true, speed: 'none', dialogs: !strict });
     // --to university | future use their own trip actions (same save function, different data); anything else is a vacation world.
     // Default the real queued trip (moving van / portal Travel) after prepTrip; --direct skips the interaction (agent direct: true)
     const uni = values.to === 'university', fut = values.to === 'future', direct = !!values.direct && (uni || fut);
@@ -1679,6 +1777,10 @@ function writeMd(title: string) {
 }
 
 const { watchGame } = await import('./game-alive.ts');
+if (values['new-game']) {
+  const e = await newGame(values['new-game'], { ag, sleep, now: Date.now, log });
+  if (e) { console.error(`new-game: ${e}`); process.exit(2); }
+}
 if (values['setup-repro']) { const why = setupRepro(values['setup-repro']); if (why) { console.log(why); process.exit(1); } }
 const st = await ag('game_state');
 if (!st.ok || !st.result?.in_world) { console.error(`not in a world: ${JSON.stringify(st)}`); process.exit(2); }
@@ -1724,10 +1826,11 @@ if (values['reload-check']) {
   writeFileSync(PENDING, JSON.stringify(p, null, 1)); // now: a game that dies in the 60 s play keeps the fail
   const before = await counters();
   log('running 60 s at speed 3');
-  await ag('autopilot', { enabled: true, speed: 'ultra', dialogs: true });
+  await ag('autopilot', { enabled: true, speed: 'ultra', dialogs: !strict });
   await sleep(60000);
   const t = (await ag('time')).result;
   await ag('autopilot', { enabled: false }); await pause();
+  if (strict) { const r = await answerListed({ ag, log }); checks.push({ name: 'only listed dialogs', status: r.bad ? 'fail' : 'pass', why: r.bad || 'no unknown dialog open' }); }
   checks.push({ name: 'sim clock runs', status: t?.minutes_total ? 'pass' : 'fail', why: t ? `day ${t.day_number} ${t.clock}` : 'time: no answer' });
   // files since the save, minus those the other load already counted (both loads come after the save)
   const errs = await settledList(() => readdirSync(USER_DIR).filter(f => /^ScriptError_.*\.xml$/i.test(f) && statSync(join(USER_DIR, f)).mtimeMs > p.t && !(p[other]?.files ?? []).includes(f)).sort());
@@ -1768,7 +1871,7 @@ log(`cases: ${want.join(', ')}`);
 await restoreAutonomy(true);
 await until('sim_gone_load watch over', 120, async () => simWatchOver((await ag('sim_gone_load')).result));
 // autopilot clears dialogs (a modal blocks save_game) but must not hold a speed
-await ag('autopilot', { enabled: true, speed: 'none', dialogs: true });
+await ag('autopilot', { enabled: true, speed: 'none', dialogs: !strict });
 async function putOut(): Promise<string> {
   await ag('set_speed', { speed: 'normal' }); // the visits that refuse it end and their Sims route away only while the clock runs
   return recloudFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) }, LOT);
@@ -1825,6 +1928,12 @@ for (const id of want) {
   deadline = Infinity;
   record(c, r, err, before, await counters());
   if (err && /case timeout/.test(err)) { log('case timed out: stopping, game state unknown'); break; }
+  if (newGameBad) break;
+}
+// a dialog no step polled, or a throw a case swallowed: the job still fails and names the title
+if (strict) {
+  await newGameDialogs().catch(() => {});
+  if (newGameBad) record({ id: 'dialog', desc: 'only listed dialogs' }, null, newGameBad, null, null);
 }
 
 await scriptOn('at the end', false);
@@ -1839,7 +1948,7 @@ try {
   if (ready.routeasync) await get('native?routeasync=1').catch(() => null); // ready = on at start
   if (ready.discourage) await nx('name=ts3native_counters&offset=0x1074&value=1');
   await restoreAutonomy(true);
-  if (ap0) await ag('autopilot', { enabled: ap0.enabled, speed: ap0.speed, dialogs: ap0.dialogs });
+  if (ap0) await ag('autopilot', { enabled: ap0.enabled, speed: ap0.speed, dialogs: !strict && ap0.dialogs });
   const sp: Record<string, string> = { Normal: 'normal', Double: 'fast', Triple: 'ultra' };
   await ag('set_speed', { speed: sp[speed0] ?? 'pause' });
 } catch (e) { log(`restore: ${e}`); }

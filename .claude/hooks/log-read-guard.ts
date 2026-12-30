@@ -35,7 +35,10 @@ const COPIERS = new Set('cp mv copy move copy-item move-item cpi mi ren rename'.
 const LISTERS = new Set('ls dir stat wc du find test get-childitem gci test-path get-item cd pushd set-location file sha256sum sha1sum md5sum get-filehash'.split(' '));
 const WRAPPERS = new Set(['timeout', 'rtk', 'proxy', 'sudo', 'command', 'nohup', 'time', 'env', 'exec']);
 // A loop that names a guarded path and reads inside its body: the body segment alone carries no path (PowerShell foreach / ForEach-Object, shell for / while).
-const LOOP_READ = /(ForEach-Object|\bforeach\b|%)\s*[({][\s\S]*\b(Get-Content|gc|cat|type|Select-String|sls|ReadAll\w*)\b|\b(for|while)\b[\s\S]*\bdo\b[\s\S]*\b(cat|head|tail|sed|awk|grep|rg|less|more)\b/i;
+// (12-30) not a loop or reader: git's %(format) and HEAD, the word for-each-ref, and a reader after the last done (cat > list.txt)
+const LOOP_READ = /(ForEach-Object|\bforeach\b|(?<![\w"'=:])%(?=\s*\{))\s*[({][\s\S]*\b(Get-Content|gc|cat|type|Select-String|sls|ReadAll\w*)\b|(?<![-\w])(for|while)(?![-\w])[\s\S]*\bdo\b[\s\S]*\b(cat|head|tail|sed|awk|grep|rg|less|more)\b[\s\S]*\bdone\b|(?<![-\w])(for|while)(?![-\w])[\s\S]*\bdo\b[\s\S]*\bdone\b[\s\S]*\b(xargs|read|mapfile|readarray)\b[\s\S]*\b(cat|head|tail|sed|awk|grep|rg|less|more)\b/i;
+// A work folder of the cleanup lists (never probe-out/cleanup itself, where the cleanup logs are): a script may name it
+const WORK_DIR = /(^|\/)probe-out\/cleanup(\/[\w-]+)+\/?$/i;
 const CODE_READ = /readFile|createReadStream|\bopen\s*\(|read_text|readlines|ReadAll|ReadLines|Get-Content|\b(cat|grep|head|tail|sed|awk|rg)\b/;
 
 export function loadCfg(file = process.env.LOG_GUARD_CONFIG || resolve(import.meta.dirname, '../../tools/harness/log-guard.config.json')): Cfg { return JSON.parse(readFileSync(file, 'utf8')); }
@@ -178,8 +181,17 @@ export function decide(input: Input, ctx: Ctx): Verdict {
       const operands = args.slice(lead(args).i + 1).filter(x => !/^-|^\d+$/.test(x)).slice(/^(sed|awk|gawk|jq)$/.test(verb) ? 1 : 0);
       return verb === 'tr' || !operands.length ? [] : [s];
     }).join('\n');
-    if (!mut?.has('loop') && LOOP_READ.test(loopText) && tokens(code).some(t => isLog(t) || isDir(t))) return deny();
     const items = pipeSegs(code, mut?.has('quote'));
+    // the paths a loop could read: not a grep pattern, not what ls or grep -l/-c only names (unless that goes on into a pipe, a file or $( ))
+    // names can leave a compound (done | while, $( ), $_): then every operand counts
+    const escapes = !mut?.has('escape') && /\\\r?\n\s*\||\$_|\$\(\s*(for|while|if)\b|(\bdone|\bfi|\besac|\})\s*(>|[^;\n]*\|\s*(while|xargs|read|mapfile|readarray|foreach|%|\{))/i.test(code.replace(/2>(&1|\/dev\/null)/g, ''));
+    const loopPaths = items.flatMap(({ s }, k) => {
+      const body = s.replace(/^\s*(do|then|else)\s+/, ''), w = words(body), { i, verb } = lead(w), grep = /^(grep|egrep|fgrep|rg)$/.test(verb);
+      const names = !mut?.has('names') && !escapes && !items[k + 1]?.pipe && !/\$\(|\x60|<\(|>/.test(body.replace(/2>(&1|\/dev\/null)/g, ''))
+        && (LISTERS.has(verb) && !/^(cd|pushd|set-location)$/.test(verb) || grep && /\s-[a-zA-Z]*[lcL][a-zA-Z]*\b|--count|--files-with/.test(' ' + body));
+      return names ? [] : tokens(grep ? noPattern(w, i, verb) : s);
+    });
+    if (!mut?.has('loop') && LOOP_READ.test(loopText.replace(/\bHEAD\b(?![ \t]+-[n\d])/g, '')) && loopPaths.some(t => isLog(t) || isDir(t))) return deny();
     for (let idx = 0; idx < items.length; idx++) {
       const seg = items[idx].s;
       const w = words(seg), { i, verb } = lead(w);
@@ -199,6 +211,7 @@ export function decide(input: Input, ctx: Ctx): Verdict {
       if (!mut?.has('script') && RUNNERS.has(verb)) {
         const script = w.slice(i + 1).find(x => !x.startsWith('-') && x !== 'tsx');
         if (script && scrR.some(r => r.test(norm(rv(script)))) && !/\s-(e|c|p|command)\b|--eval|--print/i.test(' ' + w.slice(i + 1, i + 3).join(' '))) continue;
+        if (!mut?.has('workdir') && !logToks.length && dirToks.every(t => WORK_DIR.test(norm(t))) && !CODE_READ.test(seg)) continue;
         return deny();
       }
       if (COPIERS.has(verb)) continue; // cp/mv of any file is never blocked (Rodney 2026-12-14); writing into the Lenovo drop is refused above
@@ -408,6 +421,37 @@ function selfCheck() {
     B('after heredoc', `cat > x <<'EOF'\ny\nEOF\ncat ${L}`, false),
     B('loop cat in pipe', `for f in probe-out/queue/*.log; do cat "$f" | head -5; done`, false), B('loop grep on file in pipe', `for f in probe-out/queue/*.log; do true | grep x "$f"; done`, false),
     B('grep -f log', `grep -f ${L} tools/a.ts`, false), B('grep --include on dir', `grep -rn --include "*.log" x probe-out/queue`, false), B('rg -g on dir', `rg -n -g "*.log" x probe-out/queue`, false), B('rg -tlog on log', `rg -tlog ERR ${L}`, false),
+    // wrong refusals of 12-30: they print names, sizes and counts, or write lists
+    B('loop names only', 'for id in 1 2; do ls probe-out/dumps/*-$id-* 2>/dev/null; git grep -l "ts3w-$id" $(git for-each-ref) -- docs | head -4; grep -lE "ts3w-$id" docs/*.md docs/data/*.jsonl probe-out/chain/attention.json | head -5; done 2>&1 | cut -c1-200', true),
+    B('loop grep pattern names a dump', 'for w in a b; do cd /c/ts3wt/$w; grep -rniE "crash|dump" docs/handoff/* | cut -c1-400; done; grep -rniE "13640|\\.dmp" docs/handoff/* | head', true),
+    B('format percent then list write', 'git for-each-ref --format=\'%(objectname)\' > probe-out/cleanup/h/tips.txt\ncat > probe-out/cleanup/h/s.sh <<\'E\'\ngit grep -o x -- docs\nE', true),
+    B('loop then list write', 'for w in $(git worktree list); do git -C $w rev-parse HEAD; done >> probe-out/cleanup/h/tips.txt; cat > probe-out/cleanup/h/scan.mjs <<\'E\'\nx\nE', true),
+    B('search saved result, pattern of words', 'grep -nE "for|do|cat|probe-out" C:/u/tool-results/a.txt', true),
+    B('grep cleanup tsv', 'grep -E " out-" probe-out/cleanup/h/main-tokens.tsv | head', true), B('cat keep list', 'cat probe-out/cleanup/h/keep-saves.txt', true),
+    B('cat queue hold', 'cat probe-out/queue/hold', true), B('cat queue state files', 'cat C:/r/probe-out/queue/hold C:/r/probe-out/queue/job-running probe-out/queue/publish-failed probe-out/queue/saveslim-next', true),
+    B('node writes cleanup lists', 'node -e \'const O="probe-out/cleanup/h/";require("fs").writeFileSync(O+"delete.txt","")\'', true),
+    // ... and what hides a read behind them stays refused
+    B('loop ls then cat', 'for f in a b; do ls probe-out/queue; cat probe-out/queue/$f.log; done', false),
+    B('ls into pipe loop', 'ls probe-out/queue/*.log | while read f; do cat "$f"; done', false),
+    B('ls into list then loop', 'ls probe-out/queue/* > l.txt; for f in $(cat l.txt); do cat "$f"; done', false),
+    B('ls in subst then loop', 'x=$(ls probe-out/queue/*); for f in $x; do cat $f; done', false),
+    B('grep -l into pipe loop', 'grep -l x probe-out/queue/* | while read f; do cat $f; done', false),
+    B('cd then loop cat', 'cd probe-out/queue; for f in *; do cat $f; done', false),
+    B('loop stacks', 'for s in w/probe-out/dumps/*-stacks.txt; do head -n 12 $s; done', false),
+    B('nested loop read after inner done', 'for a in probe-out/queue/*; do for b in 1; do :; done; cat $a; done', false),
+    B('names loop then cat log', `for i in 1; do ls probe-out/dumps; done; cat ${L}`, false),
+    P('PS percent loop', 'ls probe-out/queue | %{ gc $_ }', false),
+    B('ls in loop piped to while', 'for i in 1; do ls probe-out/queue/*.log; done | while read f; do cat "$f"; done', false), B('ls in if piped to while', 'if true; then ls probe-out/queue/*.log; fi | while read f; do cat "$f"; done', false),
+    B('loop names to xargs', 'for f in probe-out/queue/*.log; do echo $f; done | xargs cat', false), B('ls then $_', 'ls probe-out/queue/x.log; for i in 1; do cat $_; done', false),
+    B('node builds log name', 'node -e \'process.stdout.write(require("fs").readFileSync("probe-out/cleanup/h/"+"x.log","utf8"))\'', false), B('cleanup parent escape', 'cat probe-out/cleanup/../queue/delete-x.txt', false),
+    B('ls continued to while', 'ls probe-out/queue/*.log \\\n| while read f; do cat "$f"; done', false),
+    B('hold plus log', 'cat probe-out/queue/hold probe-out/queue/x.log', false), B('hold then jsonl', 'cat probe-out/queue/hold; cat probe-out/queue/x.jsonl', false), B('hold plus stacks', 'cat probe-out/queue/hold probe-out/queue/x-stacks.txt', false),
+    B('hold plus dump', 'cat probe-out/queue/hold probe-out/queue/x.dmp', false), B('hold glob', 'cat probe-out/queue/hold*', false), B('nested hold', 'cat probe-out/queue/x/hold', false),
+    B('cat cleanup log', 'cat probe-out/cleanup/2026-12-30.log', false), B('cat cleanup txt', 'cat probe-out/cleanup/h/out.txt', false), B('cat crash tsv in cleanup', 'cat probe-out/cleanup/crash-1.tsv', false),
+    B('tsv outside cleanup', 'grep x probe-out/queue/a.tsv', false),
+    B('node reads cleanup top', 'node -e \'r("probe-out/cleanup/")\'', false), B('node work dir and log', 'node -e \'r("probe-out/cleanup/h/","probe-out/cleanup/2026-12-30.log")\'', false),
+    B('node work dir and queue', 'node -e \'r("probe-out/cleanup/h/","probe-out/queue")\'', false), B('node parent escape', 'node -e \'r("probe-out/cleanup/h/../../queue")\'', false),
+    B('grep -r work dir', 'grep -r x probe-out/cleanup/h', false),
   ];
   const run = (mut?: string) => table.filter(([name, tool, ti, allow, agent]) => {
     const v = decide({ tool_name: tool, tool_input: ti, agent_id: agent || undefined, cwd: 'C:/r' }, { cfg, grants, now, mut: mut ? new Set([mut]) : undefined });
@@ -422,7 +466,7 @@ function selfCheck() {
   for (const c of [`Get-Content -Path ${L} -TotalCount 60`, `Get-Content -LiteralPath '${L}'`, `gc ${L} | Select-Object -First 60`, `type ${L}`, `cat ${L}`, `[IO.File]::ReadAllLines('${L}')`, `Select-String -Path ${L} -Pattern x`, `sls x ${L}`, `Get-Content probe-out\\queue\\a.log`, `Get-Content probe-out/sm/job.log`, `Get-Content C:/ts3-exchange/${'to-' + 'lenovo'}/x/a.md`, `Get-ChildItem probe-out/queue | ForEach-Object { Get-Content $_.FullName }`, `foreach ($f in Get-ChildItem probe-out/queue) { cat $f }`])
     assert.equal(PS(c), false, 'PowerShell allowed: ' + c);
   for (const c of ['Get-Content probe-out/specs/q1.json', 'Get-Content probe-out/sm/run-1.sh', 'Get-ChildItem probe-out/queue']) assert.equal(PS(c), true, 'PowerShell refused: ' + c);
-  for (const m of ['approve', 'reader', 'grant', 'script', 'grepmode', 'quote', 'drop', 'dropfirst', 'loop', 'piece', 'heredoc', 'run', 'filter', 'output']) assert.ok(run(m).length > 0, `mutant ${m} survived`);
+  for (const m of ['approve', 'reader', 'grant', 'script', 'grepmode', 'quote', 'drop', 'dropfirst', 'loop', 'piece', 'heredoc', 'run', 'filter', 'output', 'names', 'workdir']) assert.ok(run(m).length > 0, `mutant ${m} survived`);
   // weekly cap and the 6-pieces ceiling (their own cases: they need ctx state)
   const mem = new Map<string, number>(), key = (a: string, f: string) => a + '|' + f;
   const pieces: Pieces = { count: (a, f) => mem.get(key(a, f)) ?? 0, note: (a, f) => mem.set(key(a, f), (mem.get(key(a, f)) ?? 0) + 1) };
@@ -449,7 +493,7 @@ function selfCheck() {
   const r = decide({ tool_name: 'Read', tool_input: { file_path: L } }, { cfg, grants: [], now }); assert.ok(!r.allow && r.reason.includes('log-request.ts ask'));
   // no per-machine off switch (Rodney 2026-12-21): neither the env nor the file may gate the hook again
   assert.ok(!/process\.env\.LOG_GUARD_OFF|existsSync\([^)]*log-guard-off/.test(readFileSync(import.meta.filename, "utf8")), "log guard must have no off path");
-  console.log(`log-read-guard self-check ok (${table.length} cases, 14 table mutants + cap/max killed)`);
+  console.log(`log-read-guard self-check ok (${table.length} cases, 16 table mutants + cap/max killed)`);
 }
 
 if (process.argv.includes('--self-check')) selfCheck();

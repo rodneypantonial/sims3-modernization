@@ -342,10 +342,12 @@ import { defaultBranch } from '../default-branch.ts';
 import { ATLAS_KIT_INI, selfCheck as atlasKitSelfCheck } from '../release/atlas-kit.ts';
 import { checkAtlasSet, install as atlasSetInstall, planLine as atlasSetPlan, selfCheck as atlasSetSelfCheck, setWorld, stage as atlasSetStage, stagedWorldPath, type AtlasSet } from './atlas-set.ts';
 import { BLOCKED as EXTRA_BLOCKED, extraAsiInstall, extraIni, extraLog, extraMarker, extraOwned, extraPending, extraSweep, strayAsi, INI_BAK, iniBackupRestore, iniBackupWrite, iniLine, selfCheck as extraAsiSelfCheck } from './extra-asi.ts';
+import { strictArgs } from './listed-dialogs.ts';
 import { BIN, configBin, s3mmFiles, EA_LAUNCHER, EA_URI, GAME_EXE, gameRunning, isSteamGame, killLeftovers, LAUNCH, logUntrackedGame, MACHINE, machineTag, relaunched, seenPids } from './game-exe.ts';
 import { guardExit, killTree as treeKill, track } from '../proctree.ts';
 import { checkCfg as checkFailFast, describe as describeFailFast, routingGuard, type FailFast } from './routing-failfast.ts';
 import { checkRequire, flatDelta, jobRegexKeys, parseRequire, startupDeltaLint, sumDeltas } from './fixes-require.ts';
+import { liveRead } from './live-read.ts';
 import { failed, preflight, PREFLIGHT_EXIT, report as preflightReport } from './preflight.ts';
 import { parseHitchTasks } from './hitch-tasks.ts';
 import { timingDeferredProblem, treeStamp } from '../selftest-lock.ts';
@@ -1350,6 +1352,7 @@ export function guardedSaves(save: string): string[] {
   const f = (x: string) => (/\.sims3$/i.test(x) ? x : `${x}.sims3`);
   return [...new Set([save, 'ApexTest-Town'].filter(x => /^(baseline|story)-/i.test(x) || /^apextest-town(\.sims3)?$/i.test(x)).map(f))];
 }
+// no skip here: a hash over fewer files would be wrong, so a file that vanishes mid-walk throws (dry run: see the save guard line)
 export function hashSave(dir: string): string { // a save is a folder; 'missing' when absent
   if (!existsSync(dir)) return 'missing';
   const h = createHash('sha256');
@@ -3763,6 +3766,7 @@ const LOG = join(BIN, 'ts3native.log');
 // saves an age job would overwrite: <name>.sims3 and <name>-day*.sims3
 const ageClash = (j: Job) => { const n = ageName(j).toLowerCase(); return existsSync(SAVES) ? readdirSync(SAVES).filter(f => f.toLowerCase() === `${n}.sims3` || f.toLowerCase().startsWith(`${n}-day`)) : []; };
 const DEFAULT_INI = join(configBin(), 'Default.ini'), DEFAULT_INIS = [...new Set([DEFAULT_INI, join(BIN, 'Default.ini')])], S3PP_INI = join(BIN, 'Sims3Performance.ini'), S3SS_TOML = join(USER, 'S3SS', 'S3SS.toml'), DXVK_CONF = join(BIN, 'dxvk.conf'), OPTIONS_INI = join(USER, 'Options.ini'), D3D9_DLL = join(BIN, 'd3d9.dll'), D3D9_BAK = join(BIN, 'd3d9.dll.dxvk-bak'), D3D9_PROXY_LOG = join(BIN, 'd3d9on12-proxy.log');
+// sha and asiVersion read pinned builds: unguarded on purpose, unreadable must fail the dry run and the real run
 const sha = (p: string) => (existsSync(p) ? createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 12) : 'missing');
 // the Apex asi in Bin, read back for every job (row apexAsi, log line, dry-run line): tests run on our fork build (Rodney 11-19),
 // told by the fork install's fork.json asi sha256 (tools/turbo-compat.ts install-copy)
@@ -3894,7 +3898,7 @@ if (values['dry-run']) {
     const ids = [j.run.repro, j.run.profile?.repro, ...(itemsOf(j) ?? []).map(it => it.id)].filter((x): x is string => !!x);
     const sv = saveOf(j);
     for (const id of ids.length ? ids : [undefined]) {
-      for (const r of reachProblems(sv, id ? REPROS.find(x => x.id === id)?.steps : undefined, { agentOps, saveOk: n => hashSave(join(SAVES, saveFile(n))) !== 'missing' || existsSync(join(SAVE_STORE, saveFile(n))) /* staged at the start */ || made.has(saveFile(n)),
+      for (const r of reachProblems(sv, id ? REPROS.find(x => x.id === id)?.steps : undefined, { agentOps, saveOk: n => existsSync(join(SAVES, saveFile(n))) || existsSync(join(SAVE_STORE, saveFile(n))) /* staged at the start */ || made.has(saveFile(n)),
         worldOk: w => worldInstalled(w, USER, dirname(dirname(BIN))) || existsSync(join(WORLD_STORE, w)) || (!!j.atlasSet && w === setWorld(j.atlasSet)) })) {
         console.log(`reach: ${r.level} ${j.id}${id ? ` (${id})` : ''}: ${r.msg}`); if (r.level === 'ERROR' && !(pinsOptional && /^world .* not installed/.test(r.msg))) errs++;
       }
@@ -3969,7 +3973,7 @@ if (values['dry-run']) {
   for (const [di, j] of jobs.entries()) {
     const a = asiPath(j), s = saveOf(j)!, r = runArgs(j);
     console.log(`\n${j.id}${j.note ? ` - ${j.note}` : ''} (timeout ${j.timeoutMin ?? 60} min)`);
-    console.log(`  0 Bin ApexRadiance.asi now: ${binApex()} (the chain sets the queue's Bin state before the run)`);
+    console.log(`  0 Bin ApexRadiance.asi now: ${liveRead('Bin ApexRadiance.asi', true, binApex)} (the chain sets the queue's Bin state before the run)`);
     // docs/170: the game of the job before is taken over when both have reuse on, the same game start and the window budget left
     const rg = rwGroups.get(j), plan = rwPlan(j, jobs[di - 1]), rwPrev = plan !== 'fresh', rwNext = rwPlan(jobs[di + 1], j) !== 'fresh';
     if (rwCutOf(j)) console.log(`  0 snapshot plan (docs/270 §51): needs ${rwSnapName(j)} (steps 0-${rwCutOf(j) - 1}); start: ${plan === 'rewind' ? `rewind to ${rwSnapName(jobs[di - 1])}` : plan === 'derive' || plan === 'leave' ? `rewind to ${rwSnapName(jobs[di - 1])} + steps ${rwCutOf(jobs[di - 1])}-${rwCutOf(j) - 1} (${plan}), drop ${rwSnapName(jobs[di - 1])}${plan === 'leave' ? ' first' : ''}` : `fresh + steps 0-${rwCutOf(j) - 1}`}; after: ${rwNext ? `${plan === 'rewind' ? 'keep' : 'take'} snapshot ${rwSnapName(j)} for ${jobs[di + 1].id} (${rwPlan(jobs[di + 1], j)})` : 'no snapshot kept (the next job starts fresh)'}`);
@@ -4028,7 +4032,7 @@ if (values['dry-run']) {
     try { if (inst) instT = packageTuning(inst).digest.slice(0, 12); } catch (e: any) { instT = e.message; }
     console.log(`  2 build check: ts3fixes expected ${j.fixesBuild ?? j.fixesPackage ?? 'build/ts3fixes.package'} tuning ${fc.expected?.slice(0, 12) ?? '?'}; ${j.fixesPackage ? 'package' : 'build/'} tuning ${fc.digest?.slice(0, 12) ?? 'missing'} (${fc.names.join(', ') || 'not in DB'}); installed now ${instT}${fc.fails.length ? `  ** once cycle.ts installs build/: ${fc.fails.join('; ')}: the job refuses **` : ''}`);
     }
-    console.log(`  2 save guard: ${Object.entries(hashSaves(SAVES, guardedSaves(s))).map(([k, v]) => `${k} ${v}`).join(', ')} hashed before and after; a change FAILs the job and stops the queue`);
+    console.log(`  2 save guard: ${guardedSaves(s).map(n => `${n} ${liveRead(`hash of save ${n}`, true, () => hashSave(join(SAVES, n)))}`).join(', ')} hashed before and after; a change FAILs the job and stops the queue`);
     const ji = jobIni(j);
     if (callSitesOffNote(j)) console.log(`  3 ${callSitesOffNote(j)}`);
     if (!noOurs(j)) console.log(`  3 Bin/ts3native.ini = ${j.iniBase ? `iniBase ${j.iniBase}` : dogfoodOn(j) ? `repo ini, dogfood base (${DOGFOOD!.id})` : 'repo ini'}${Object.keys(ji ?? {}).length ? ` + ${Object.entries(ji!).map(([k, v]) => `${k}=${v}`).join(', ')}` : ' (unchanged)'}`);
@@ -4062,7 +4066,7 @@ if (values['dry-run']) {
       console.log(`  7 repro ${k + 1}/${items.length} ${it.id} -> tag ${subTag(profileTag(j), it.id)}, cap ${p.minutes} min${l ? `, stop rule ${ruleText(l.until)}` : ''}${it.nativeRequire ? `, nativeRequire ${it.nativeRequire}` : ''}${p.fixesRequire ? `, fixesRequire ${p.fixesRequire}` : ''}${p.hitchTasks ? `, hitchTasks ${JSON.stringify(p.hitchTasks)}` : ''}${p.frameLead ? `, frameLead ${JSON.stringify(p.frameLead)}` : ''}`);
       if (k < items.length - 1) console.log(`    carry-over check (switches back, drift within ${JSON.stringify(ro ?? REUSE_DEFAULTS)}), reload on failure`);
     });
-    if (j.run.age) { const c = ageClash(j); console.log(`  7 saves ${ageName(j)}-dayN every ${j.run.age.checkpoint} sim days, final ${ageName(j)}; per checkpoint size/types/save ms/memory -> ${queueName}-<date>-${j.id}-age.csv${c.length ? `  ** REFUSED: would overwrite ${c.join(', ')} **` : ''}`); }
+    if (j.run.age) { let c: string[] = []; liveRead('saves listing', true, () => { c = ageClash(j); return ''; }); console.log(`  7 saves ${ageName(j)}-dayN every ${j.run.age.checkpoint} sim days, final ${ageName(j)}; per checkpoint size/types/save ms/memory -> ${queueName}-<date>-${j.id}-age.csv${c.length ? `  ** REFUSED: would overwrite ${c.join(', ')} **` : ''}`); }
     if (!items) console.log(`  7 ${r ? `node ${r.map(x => x.replace(ROOT + '\\', '').replace(/\\/g, '/')).join(' ')}` : j.run.soak ? `soak ${j.run.soak.minutes} min at ${j.run.soak.speed ?? 'ultra'} (autopilot + watchdog.ts)`
       : j.run.routelock ? `routelock ${j.run.routelock.minutes} min at ${j.run.routelock.speed ?? 'ultra'}: autopilot, /routelock?start=1, watchdog.ts, /routelock?stop=1 -> row.routelock`
       : j.run.rewindGames ? `rewindGames: refuse unless rewindReady (NvRemixBridge.exe, bridge.conf rewindMode = True, [Rewind] Park/Offline on); park, pause, probe agent out, rewindSession snapshot (queue-rewind.ts), agent back${existsSync(REWIND_EXE) ? '' : '  ** rewind-spike.exe MISSING: tools\\harness\\rewind\\build.cmd; the job refuses **'}`
@@ -5265,10 +5269,10 @@ for (const [n, j] of jobs.entries()) {
           copyFileSync(asiPath(j), join(BIN, 'ts3native.asi')); // --restart installs the source build; the job's asi and ini again
           writeFileSync(join(BIN, 'ts3native.ini'), mergeIni(baseIni(j), jobIni(j)));
           startProbe(j); // shortcut: the pinner watched the first TS3W.exe only; the reload loads run unpinned (no timing measured there)
-          const ls = await node([H('cycle.ts'), '--save', saveFile(name)], logFile, deadline);
-          if (ls.code !== 0) throw new Error(`reload ${side}: cycle.ts --save exit ${ls.code}${ls.timedOut ? ' (timeout)' : ''}`);
+          const ls = await node([H('cycle.ts'), '--save', saveFile(name), ...strictArgs(j.run.matrix)], logFile, deadline);
+          if (ls.code !== 0) throw new Error(`reload ${side}: cycle.ts --save exit ${ls.code}${ls.timedOut ? ' (timeout)' : ''}${/unknown dialog ".*/.exec(ls.out)?.[0].replace(/^/, ': ') ?? ''}`);
           logVersionGate();
-          const rc = await node([H('save-matrix.ts'), '--reload-check', ...(side === 'off' ? ['--off'] : [])], logFile, deadline);
+          const rc = await node([H('save-matrix.ts'), '--reload-check', ...(side === 'off' ? ['--off'] : []), ...strictArgs(j.run.matrix)], logFile, deadline);
           rcs.push({ side, code: rc.code, timedOut: rc.timedOut, out: rc.out });
           if (rc.code !== 0 || rc.timedOut) { row.timedOut ||= rc.timedOut; break; }
         }

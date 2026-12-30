@@ -19,7 +19,7 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { reapLine } from './reap-watchers.ts';
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { isAbsolute, join, resolve } from 'node:path';
+import { basename, isAbsolute, join, resolve } from 'node:path';
 import { QUEUE_DIR } from './hold.ts';
 import { readDeferred } from './skip-fixed.ts';
 import { failed, preflight, PREFLIGHT_EXIT, report as preflightReport } from './preflight.ts';
@@ -48,11 +48,28 @@ export function cutoffArg(rest: string[]): { cutoff?: string; error?: string } {
   const v = rest.splice(i, 2)[1];
   return !/^\d\d:\d\d$/.test(v ?? '') ? { error: '--cutoff needs HH:MM' } : { cutoff: v };
 }
-// the queue as test-audit.ts takes it: absolute path plus the spec's --only / --from, so jobs the chain leaves out never block it
+// test-audit.ts exits 0 (clean) or 2 (V line, usage); null (timeout, signal, spawn error) and a crash (1) mean unaudited: refuse
+// mutant: ["unaudited chain armed", "status === 0 ? ''", "status !== 2 ? ''"]
+export function auditRefusal(status: number | null): string {
+  return status === 0 ? '' : status === 2 ? 'test-audit V line(s) above (fix them, or a queue-level "auditWaive": { "<rule>": "<reason>" }; a chain line: "chain:<rule>")'
+    : `test-audit did not finish (exit ${status}), the chain is not audited`;
+}
+// the queue as test-audit.ts takes it: absolute path plus the spec's --only / --from and its worktree, so jobs the chain leaves out never block it
 // mutant: ["audit sees every job", "f.length ? `?${f.join('&')}` : ''", "''"]
-export function auditSpec(q: { cwd: string; queue: string; flags?: string[] }): string {
+export function auditSpec(q: { cwd: string; queue: string; flags?: string[] }, root = ROOT): string {
   const f = (q.flags ?? []).flatMap((k, i, a) => k === '--only' || k === '--from' ? [`${k}=${a[i + 1]}`] : []);
+  if (resolve(q.cwd) !== resolve(root)) f.push(`--repo=${resolve(q.cwd)}`); // test-audit reads that worktree's repros.json, not main's
   return resolve(q.cwd, q.queue) + (f.length ? `?${f.join('&')}` : '');
+}
+// the whole arm-time audit of `start`, in one function so the self-test runs what start runs; '' = armable
+// mutant: ["map index passed as root", "queues.map(q => auditSpec(q))", "queues.map(auditSpec)"]
+// mutant: ["same name accepted", "if (twin) return", "if (false) return"]
+export function auditChain(queues: { cwd: string; queue: string; flags?: string[] }[], cutoff?: string, run: typeof spawnSync = spawnSync): string {
+  // test-audit.ts matches findings and auditWaive by queue name: two files of one name would share a waiver
+  const files = new Map<string, string>(), twin = queues.find(q => { const f = resolve(q.cwd, q.queue), n = basename(f, '.json'), had = files.get(n); files.set(n, f); return had !== undefined && had !== f; });
+  if (twin) return `two different queue files are named ${basename(twin.queue)}, rename one`;
+  const au = run(process.execPath, [join(HERE, 'test-audit.ts'), '--at', 'start', '--repo', ROOT, ...(cutoff ? ['--cutoff', cutoff] : []), ...queues.map(q => auditSpec(q))], { stdio: 'inherit', windowsHide: true, timeout: 300000 });
+  return auditRefusal(au.status);
 }
 export function splitFlags(spec: string): { base: string; flags: string[] } {
   const i = spec.indexOf('?'); if (i < 0) return { base: spec, flags: [] };
@@ -83,6 +100,12 @@ const paths = (name: string, dir = QUEUE_DIR) => ({ state: join(dir, `chain-${na
 const readState = (f: string): State | null => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 const writeState = (f: string, s: State) => { writeFileSync(f + '.tmp', JSON.stringify(s, null, 1)); renameSync(f + '.tmp', f); };
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e: any) { return e.code === 'EPERM'; } };
+
+// every release of chain-run.lock goes through here: only the holder's own pid removes it (a dead holder's lock is taken over in lock())
+export function releaseLock(lock: string, pid: number) {
+  let holder = 0; try { holder = Number(readFileSync(join(lock, 'pid'), 'utf8').trim()); } catch { return; }
+  if (pid && holder === pid) rmSync(lock, { recursive: true, force: true });
+}
 
 export type Deps = { afterBusy?: (names: string[]) => string; idle: () => string; runQueue: (q: Q, onPid: (pid: number) => void) => Promise<number>; sleep: (ms: number) => Promise<void>; log: (m: string) => void; save: (s: State) => void; lock: () => boolean; unlock: () => void; pollMs: number; preflight?: (q: Q) => string; propagate?: (q: Q) => string; triage?: (q: Q) => string; attend?: (chain: string, queue: string, kind: Att['kind'], why: string) => void; repinNext?: (q: Q) => Q | undefined };
 // a failed propagation = the queue runs on its old pin (STALE-PIN: verdict.ts labels its jobs, the attention file lists it)
@@ -155,8 +178,8 @@ function killPid(pid: number) { // by PID only, with its children
   try { return killTree(pid); } catch { return false; }
 }
 
-function realDeps(name: string): Deps {
-  const p = paths(name);
+function realDeps(name: string, dir?: string): Deps {
+  const p = paths(name, dir);
   return {
     afterBusy: names => names.filter(n => { const o = readState(paths(n).state); return o && !o.ended && !o.stopped && alive(o.pid); }).join(' '),
     pollMs: 30000, sleep, save: s => writeState(p.state, s), log: m => console.log(`${stamp()} chain ${name}: ${m}`),
@@ -170,7 +193,7 @@ function realDeps(name: string): Deps {
       }
       writeFileSync(join(p.lock, 'pid'), String(process.pid)); return true;
     },
-    unlock: () => rmSync(p.lock, { recursive: true, force: true }),
+    unlock: () => releaseLock(p.lock, process.pid),
     propagate: q => propagateHook(q),
     attend: (chain, queue, kind, why) => { try { addAttention(chain, queue, kind, why); } catch { /* attention is a hint, never stops a chain */ } },
     triage: q => triageHook(q),
@@ -296,9 +319,23 @@ if (cmd === '--self-test') {
   { // state file + lock round trip in a temp queue dir
     const d = join(QUEUE_DIR, '..', `chain-selftest-${process.pid}`); mkdirSync(d, { recursive: true });
     try { const p = paths('t', d); writeState(p.state, mkS(false)); assert.equal(readState(p.state)!.queues.length, 3); assert.equal(readState(join(d, 'none.json')), null);
-      mkdirSync(p.lock); writeFileSync(join(p.lock, 'pid'), String(process.pid)); assert.ok(existsSync(p.lock)); } finally { rmSync(d, { recursive: true, force: true }); } }
-  assert.equal(auditSpec({ cwd: '/r', queue: 'q.json', flags: ['--only', 'a,b', '--no-smoke', '--from', 'a'] }), `${resolve('/r', 'q.json')}?--only=a,b&--from=a`);
-  assert.equal(auditSpec({ cwd: '/r', queue: 'q.json' }), resolve('/r', 'q.json'));
+      mkdirSync(p.lock); writeFileSync(join(p.lock, 'pid'), String(process.pid)); assert.ok(existsSync(p.lock));
+      releaseLock(p.lock, process.pid + 1); releaseLock(p.lock, 0); assert.ok(existsSync(p.lock), 'stop of a waiting chain keeps a foreign lock');
+      releaseLock(p.lock, process.pid); assert.ok(!existsSync(p.lock), 'the owner releases its lock');
+      const dead = spawnSync(process.execPath, ['-e', ''], { windowsHide: true }).pid!;
+      mkdirSync(p.lock); writeFileSync(join(p.lock, 'pid'), String(dead));
+      assert.ok(realDeps('t', d).lock(), 'a dead holder is taken over'); assert.equal(readFileSync(join(p.lock, 'pid'), 'utf8'), String(process.pid));
+      releaseLock(p.lock, process.pid); mkdirSync(p.lock); writeFileSync(join(p.lock, 'pid'), String(dead));
+      releaseLock(p.lock, dead); assert.ok(!existsSync(p.lock), 'stop of a dead chain releases its own lock'); } finally { rmSync(d, { recursive: true, force: true }); } }
+  assert.equal(auditSpec({ cwd: '/r', queue: 'q.json', flags: ['--only', 'a,b', '--no-smoke', '--from', 'a'] }, '/r'), `${resolve('/r', 'q.json')}?--only=a,b&--from=a`);
+  assert.equal(auditSpec({ cwd: '/r', queue: 'q.json' }, '/r'), resolve('/r', 'q.json'));
+  assert.equal(auditSpec({ cwd: '/w', queue: 'q.json' }, '/r'), `${resolve('/w', 'q.json')}?--repo=${resolve('/w')}`, 'a lane queue names its worktree');
+  { let argv: string[] = []; const fake = ((_: string, a: string[]) => { argv = a; return { status: 0 }; }) as any;
+    assert.equal(auditChain([{ cwd: ROOT, queue: 'a.json' }, { cwd: '/w', queue: 'b.json' }], '07:00', fake), '');
+    assert.deepEqual(argv.slice(1), ['--at', 'start', '--repo', ROOT, '--cutoff', '07:00', resolve(ROOT, 'a.json'), `${resolve('/w', 'b.json')}?--repo=${resolve('/w')}`], 'the argv start runs');
+    assert.match(auditChain([{ cwd: ROOT, queue: 'a.json' }, { cwd: '/w', queue: 'a.json' }], undefined, fake), /named a\.json/);
+    assert.equal(auditChain([{ cwd: ROOT, queue: 'a.json' }, { cwd: ROOT, queue: 'a.json', flags: ['--only', 'x'] }], undefined, fake), '', 'one file twice is fine'); }
+  assert.equal(auditRefusal(0), ''); for (const s of [2, 1, null]) assert.ok(auditRefusal(s), `exit ${s} refuses to arm`);
   { const r = ['x', '--cutoff', '07:45', 'q.json']; assert.deepEqual(cutoffArg(r), { cutoff: '07:45' }); assert.deepEqual(r, ['x', 'q.json'], 'pair removed');
     assert.ok(cutoffArg(['x', '--cutoff', '7:45']).error, 'HH:MM only'); assert.ok(cutoffArg(['x', '--cutoff']).error, 'value missing'); assert.deepEqual(cutoffArg(['x']), {}); }
   console.log('chain self-test ok');
@@ -323,8 +360,7 @@ if (cmd === '--self-test') {
   // preflight.ts at arm time: a FAIL refuses to arm the chain (--no-preflight skips; the run still checks each queue before it starts)
   if (!noPreflight) for (const q of queues) { const rows = preflight(resolve(q.cwd, q.queue), { cwd: q.cwd }); if (failed(rows)) { console.error(`refusing to arm ${name}: preflight FAIL in ${q.queue}`); for (const l of preflightReport(rows)) console.error(`  ${l}`); process.exit(2); } }
   // test-audit.ts at arm time (docs/1011 §3.2, chain-start rules over all queues in order): a V line refuses to arm; no flag skips it
-  const au = spawnSync(process.execPath, [join(HERE, 'test-audit.ts'), '--at', 'start', '--repo', ROOT, ...(cutoff ? ['--cutoff', cutoff] : []), ...queues.map(auditSpec)], { stdio: 'inherit', windowsHide: true, timeout: 300000 });
-  if (au.status === 2) { console.error(`refusing to arm ${name}: test-audit V line(s) above (fix them, or a queue-level "auditWaive": { "<rule>": "<reason>" }; a chain line: "chain:<rule>")`); process.exit(2); }
+  { const why = auditChain(queues, cutoff); if (why) { console.error(`refusing to arm ${name}: ${why}`); process.exit(2); } }
   mkdirSync(QUEUE_DIR, { recursive: true });
   { const l = reapLine(); if (l) console.log(l); }
   writeState(p.state, { name, pid: 0, stopOnFail, ...(after.length ? { after } : {}), started: stamp(), queues });
@@ -355,7 +391,7 @@ if (cmd === '--self-test') {
 } else if (cmd === 'stop') {
   const p = paths(rest[0] ?? ''), s = readState(p.state); if (!s) { console.error(`no chain "${rest[0]}"`); process.exit(2); }
   const did = [s.child ? `queue ${s.child}: ${killPid(s.child) ? 'killed' : 'not running'}` : '', s.pid ? `chain ${s.pid}: ${killPid(s.pid) ? 'killed' : 'not running'}` : ''].filter(Boolean);
-  markStopped(s, stamp()); writeState(p.state, s); rmSync(p.lock, { recursive: true, force: true });
+  markStopped(s, stamp()); writeState(p.state, s); releaseLock(p.lock, s.pid);
   { const l = reapLine(); if (l) did.push(l); }
   console.log(did.join('; ') || 'nothing running'); console.log('a running game is not closed here: node tools/harness/track.ts stop --after-job is the clean stop');
 } else { console.error('usage: node tools/harness/chain.ts start <name> [--stop-on-fail] [--after <chain>[,<chain>]] [--cutoff HH:MM] <queue-spec>[?--only=a,b]... | status <name> | stop <name> | resume <name> | --self-test'); process.exit(2); }

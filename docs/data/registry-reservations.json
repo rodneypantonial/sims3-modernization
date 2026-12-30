@@ -19302,6 +19302,36 @@
       "what": "batch-tooling-1229",
       "at": "2026-12-29T05:36:09.186Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12397",
+      "kind": "doc",
+      "from": 12397,
+      "to": 12397,
+      "by": "bugfix/trip-reload-world-1229",
+      "what": "trip-reload-world-1229",
+      "at": "2026-12-29T09:51:07.463Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12398",
+      "kind": "doc",
+      "from": 12398,
+      "to": 12398,
+      "by": "reset-save-fix-1229",
+      "what": "reset-save-fix-1229",
+      "at": "2026-12-29T09:59:20.238Z",
+      "worktree": "C:\\ts3wt\\reset-save-fix-1229"
+    },
+    {
+      "id": "ledger-885",
+      "kind": "ledger",
+      "from": 885,
+      "to": 885,
+      "by": "msp-join-1230",
+      "what": "msp-reroll-saved-id",
+      "at": "2026-12-30T08:39:13.828Z",
+      "worktree": "C:\\ts3wt\\msp-audit-1230"
     }
   ]
 }

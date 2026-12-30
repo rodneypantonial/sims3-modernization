@@ -18,7 +18,7 @@ using Sims3.Gameplay.Core;
 // mutant: ["refused with no new name to come", "int c = SbSafeOld(!SgNewNameFollows(kind));", "int c = SbSafeOld(false);"]
 // mutant: ["no hook in the stack is not seen", " && SaveRun.SepHas(Simulator.CurrentTask.Value)", ""]
 // mutant: ["a late owner is left unwritten", " && !SbLate()", ""]
-// mutant: ["a world change is left unwritten", "&& !CloudedSaveGuardCore.WorldChange(", "&& null != (object)("]
+// mutant: ["a world change is left unwritten", "&& !CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.WorldMoveRequested ? GameStates.MovingWorldName : null);", ";"]
 // mutant: ["a new town in Edit Town counts as a move", "GameStates.WorldMoveRequested ? GameStates.MovingWorldName : null", "GameStates.MovingWorldName"]
 // mutant: ["a failed write told as saved", "res == -2 && w == 0", "res == -2"]
 // mutant: ["the old save is not kept", "SgNotWritten();   // SaveHook writes", "SgSay(kSgNotSaved);   // SaveHook writes"]

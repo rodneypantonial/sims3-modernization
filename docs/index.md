@@ -4,6 +4,7 @@
 - `docs/handoff/save-lock-native-1229.md` (2026-12-29, merged into `bugfix/save-lock-retry-1229`): native half of the write retry; its "op 33" is now op 36.
 - `docs/handoff/managed-save-review-1229.md` (2026-12-29, branch `bugfix/managed-save-review-1229`, NOT RUN in game): review fixes for destroyed save tasks (ResetException passes up) and the save retry stop; which fixes have behaviour proof, known limit.
 - `docs/handoff/clouded-lot-visitors-1227.md` (2026-12-28, branch `feature/clouded-lot-visitors-1227`, NOT RUN in game): visitor counter handoff; review PASS, queue `clouded-lot-visitors-1227`, open minors, gate left.
+- `docs/handoff/log-guard-refusals-1230.md`: log-read-guard false refusals (2026-12-30): loop rule narrowed, cleanup lists and queue state files readable; raw log, jsonl, stack and dump reads stay refused.
 - `docs/handoff/travelhold-minors-1225.md` (2026-12-25, branch `bugfix/travelhold-minors-1225`, NOT RUN in game): three trip hold fixes in `CloudedTravelHold.cs` (each held trip beats its own fare; the last trip out clears EA's travel flag; a held trip that is off drops it); switch `kCloudedTravelHold` (default ON), no new switch, counter or queue; refused second trip vs boarded trip checked: no gap, EA's `finally` in every trip caller clears `TravelUtil.PlayerMadeTravelRequest` itself
 - `docs/data/fn-names-lane-G1.md`: Function names, lane G1 (2026-12-24).
 - `docs/data/fn-names-lane-G2.md`: Lane G2: last 15 of the second 30 of lane F (2026-12-24).
@@ -1357,3 +1358,5 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/12396-batch-tooling-1229.md` (2026-12-29, harness and hooks only): question batch, report batch (off until enabled), queued chain resume rechecks supersession: pre-mortem, static review.
 - `docs/handoff/spawnclear-late-1230.md` (2026-12-30, NOT RUN): a refused re-cloud destroyed gated spawns; clear now runs after the page-in compare, rocks stay; docs/370 §106.1, queue `spawnclear-late-1230-ea.json`
 - [12394-save-join.md](12394-save-join.md): save join design, save order, switches, pre-mortem, static review against "never refused", mutant list; not run in game (`bugfix/save-join-1228`).
+- `docs/handoff/dryrun-crash-guards-1226.md` (2026-12-26): gate dry run keeps the crash output and skips busy live-file reads (`tools/harness/live-read.ts`); crash cause not proven.
+- `handoff/followfold-chain2-1226.md`: owed clouding game queues on build set follow-up-fold-1224: chain 2 table and start command (TS3_PROPAGATE=0, TS3_NO_PUBLISH=1), queues waiting for the far-Sim fix.

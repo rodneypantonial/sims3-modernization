@@ -92,6 +92,25 @@ export function checkPush(remote: string, url: string, refs: string[], publish: 
   return p;
 }
 
+// Compare with the pushed remote's master (the default origin/main is stale or absent). The private dev repo takes maintainer
+// numbers, so contributor ranges are off there only; every other remote keeps them.
+export function preflightArgs(remote: string, url: string, hasRef: (ref: string) => boolean): string[] {
+  return ['--no-prs', '--no-checks', ...(hasRef(`refs/remotes/${remote}/master`) ? ['--base', `${remote}/master`] : []),
+    ...(/rodneypantonial\/sims3-modernization-dev(\.git)?\/?$/i.test(url) ? ['--maintainer'] : [])];
+}
+/** What the push output says about a preflight run; null = it ran and found nothing. */
+export function preflightNote(r: { error?: NodeJS.ErrnoException; status: number | null; stdout?: string; stderr?: string }, args: string[]): string | null {
+  const out = (r.stdout || '').trim(), end = out.split('\n').pop() ?? '';
+  if (!r.error && end.startsWith('needs review:')) // the report's last line: without it the run did not finish
+    return r.status ? `pre-push: pr-preflight warns (push goes on):\n${out.length > 1500 ? `${out.slice(0, 1500)}\n  ...\n${end}` : out}` : null;
+  const why = r.error?.code === 'ETIMEDOUT' ? `timed out after ${PREFLIGHT_MS / 1000} s` : r.error ? r.error.message
+    : `crashed, exit ${r.status}: ${(r.stderr || '').split('\n').find(l => /Error|fatal/.test(l))?.slice(0, 200) ?? 'no report'}`;
+  return ['pre-push: !!! PR-PREFLIGHT DID NOT RUN !!!', `  ${why}`,
+    '  NOT checked: doc numbers, docs/51 sections, counter slots and versions, ts3native version strings, merge conflicts with the base, regexCases',
+    `  The push goes on. Run by hand: node tools/pr-preflight.ts ${args.join(' ')}`].join('\n');
+}
+const PREFLIGHT_MS = 60_000;
+
 // ---- plumbing ----
 const mainCheckout = () => resolve(git(['rev-parse', '--path-format=absolute', '--git-common-dir']), '..');
 function privateWords(): RegExp | null {
@@ -122,9 +141,9 @@ function main(argv: string[]) {
     const p = checkPush(rest[0] ?? '', rest[1] ?? '', refs, process.env.TS3_PUBLISH === '1');
     if (p.length) fail('pre-push', p);
     if (existsSync('tools/pr-preflight.ts')) { // warn only: a lane's counters are settled at the merge
-      const r = spawnSync('node', ['tools/pr-preflight.ts', '--no-prs', '--no-checks'], { encoding: 'utf8', windowsHide: true, timeout: 20_000 }); // selftest-pure-ok: child timeout only, not exercised by the self-check
-      if (r.error) console.error('pre-push: pr-preflight skipped (timeout or error)');
-      else if (r.status) console.error(`pre-push: pr-preflight warns (push goes on):\n${(r.stdout || '').trim().slice(0, 1500)}`);
+      const args = preflightArgs(rest[0] ?? '', rest[1] ?? '', ref => spawnSync('git', ['rev-parse', '-q', '--verify', ref], { windowsHide: true }).status === 0);
+      const note = preflightNote(spawnSync('node', ['tools/pr-preflight.ts', ...args], { encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 26, timeout: PREFLIGHT_MS }), args); // selftest-pure-ok: child timeout only, not exercised by the self-check
+      if (note) console.error(note);
     }
   } else if (hook === 'check-range') {
     const bad: string[] = [];
@@ -178,6 +197,17 @@ function selfCheck() {
   assert.equal(checkPush('pub', 'https://github.com/rodneypantonial/sims3-modernization.git', [], true).length, 0, 'TS3_PUBLISH lets it through');
   assert.ok(checkPush('dev', 'u', ['refs/heads/Weird'], false).length, 'bad branch');
   assert.equal(checkPush('dev', 'u', ['refs/heads/master', 'refs/tags/v1'], false).length, 0, 'master and tags ok');
+  // pre-push preflight
+  const devUrl = 'https://github.com/rodneypantonial/sims3-modernization-dev.git', base = ['--no-prs', '--no-checks'];
+  assert.deepEqual(preflightArgs('dev', devUrl, r => r === 'refs/remotes/dev/master'), [...base, '--base', 'dev/master', '--maintainer'], 'dev: its master, maintainer');
+  assert.deepEqual(preflightArgs('pub', 'https://github.com/rodneypantonial/sims3-modernization.git', () => true), [...base, '--base', 'pub/master'], 'public: ranges stay on');
+  assert.deepEqual(preflightArgs('origin', 'https://github.com/x/sims3-modernization.git', () => false), base, 'no <remote>/master: default base');
+  const rep = 'pr-preflight: b vs dev/master: 1 problem\n  doc: x\nneeds review: 1 item (doc)\n';
+  assert.equal(preflightNote({ status: 0, stdout: 'pr-preflight: ok\nneeds review: none\n' }, base), null, 'clean is quiet');
+  assert.match(preflightNote({ status: 1, stdout: rep }, base)!, /warns \(push goes on\)[\s\S]*needs review: 1 item/, 'problems warn');
+  assert.match(preflightNote({ status: 1, stdout: rep.replace('doc: x', 'x'.repeat(3000)) }, base)!, /\.\.\.\nneeds review: 1 item/, 'long report keeps its summary');
+  assert.match(preflightNote({ status: null, error: Object.assign(new Error('t'), { code: 'ETIMEDOUT' }) }, base)!, /DID NOT RUN[\s\S]*timed out[\s\S]*NOT checked: doc numbers/, 'timeout is loud');
+  assert.match(preflightNote({ status: 1, stdout: '', stderr: 'x\nError: boom\n  at y' }, base)!, /DID NOT RUN[\s\S]*crashed, exit 1: Error: boom/, 'crash is loud');
   console.log('githooks hook self-check ok');
 }
 

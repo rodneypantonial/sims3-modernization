@@ -72,6 +72,7 @@ export function userStrings(img: Buffer): string[] {
   }
   return out;
 }
+// unguarded on purpose: every caller reads a pinned build, unreadable must fail (node's message names the file)
 function source(file: string, kind: 'native' | 'managed'): Src {
   const st = statSync(file), k = `${kind}:${file}:${st.size}:${st.mtimeMs}`; let s = cache.get(k);
   if (!s) {

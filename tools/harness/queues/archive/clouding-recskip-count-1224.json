@@ -1,7 +1,6 @@
 {
- "note": "Count only (RecordSkip player path): records and serialized record bytes skipped. New game 1 (first visit) writes the list, new game 2 skips. No save. Needs builds ts3native.asi / ts3fixes.package .recskip-player-1224. Read \"pick-written rows= bytes=\" and \"recskip: player skipped= ... bytes=\". Not armed.",
- "agentPackage": "game-copy/ts3agent.package.second-fold-1223-steam167",
- "gateBranch": "feature/recskip-player-path-1224",
+ "note": "Count only (RecordSkip player path): records and serialized record bytes skipped. New game 1 (first visit) writes the list, new game 2 skips. No save. Needs builds ts3native.asi / ts3fixes.package .recskip-player-1224. Read \"pick-written rows= bytes=\" and \"recskip: player skipped= ... bytes=\". Not armed. gateBranch removed: pins the gated set follow-up-fold-1224 (gate PASS 955fc05bdd)",
+ "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
  "edition": "steam",
  "rewind": "off",
  "regexCases": {
@@ -74,11 +73,12 @@
     "recskip: player list lots=0 records=0 written=0"
    ]
   },
-  "recskip: player skipped=\\d+ pagedin=\\d+ rejected=\\d+ left=\\d+ bytes=\\d+": {
+  "recskip: player skipped=[1-9]\\d* pagedin=\\d+ rejected=\\d+ left=\\d+ bytes=\\d+": {
    "match": [
-    "recskip: player skipped=0 pagedin=0 rejected=0 left=0 bytes=0"
+    "recskip: player skipped=12 pagedin=0 rejected=0 left=12 bytes=4096"
    ],
    "noMatch": [
+    "recskip: player skipped=0 pagedin=0 rejected=0 left=0 bytes=0",
     "recskip: player list lots=3 records=1 written=1"
    ]
   },
@@ -108,10 +108,9 @@
   {
    "id": "recskip-count-1224",
    "note": "count records and bytes skipped",
-   "asi": "game-copy/ts3native.asi.recskip-player-1224",
-   "iniBase": "game-copy/ts3native.ini.second-fold-1223-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.recskip-player-1224",
-   "pinReason": "recskip-player-1224 lane build",
+   "asi": "game-copy/ts3native.asi.follow-up-fold-1224",
+   "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224",
+   "fixesPackage": "game-copy/ts3fixes.package.follow-up-fold-1224",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -129,7 +128,7 @@
    "logRequire": {
     "clouded: recskip pick-written rows=[1-9][0-9]* lots=0 bytes=[1-9]": 1,
     "recskip: player list lots=[1-9][0-9]* records=[1-9][0-9]* written=[1-9]": 1,
-    "recskip: player skipped=\\d+ pagedin=\\d+ rejected=\\d+ left=\\d+ bytes=\\d+": 1,
+    "recskip: player skipped=[1-9]\\d* pagedin=\\d+ rejected=\\d+ left=\\d+ bytes=\\d+": 1,
     "clouded: recskip world .* index rows [1-9][0-9]* pick [1-9]": 1,
     "clouded: recskip open rows=[1-9][0-9]* .*skipped-bytes=\\d+": 2
    },
@@ -142,6 +141,5 @@
     "[/]Users[/][^<]": 0
    }
   }
- ],
- "repin": false
+ ]
 }

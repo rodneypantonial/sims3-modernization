@@ -308,12 +308,22 @@ function mailboxValid(p) {
 }
 
 let lastScan = { at: 0, ms: 0, ranges: 0, bytes: 0 };
+// --- scanfault begin
+// One note per mailbox scan with a failed range, to compare with esi in a ts3native exception line (docs/1050).
+function scanFaultNote(failed) {
+  if (!failed.length) return null;
+  const shown = failed.slice(0, 5).map(f => `${f.base} +${f.size}: ${f.error}`).join('; ');
+  return `mailbox scan failed on ${failed.length} range(s): ${shown}${failed.length > 5 ? ` (+${failed.length - 5} more)` : ''}`;
+}
+// --- scanfault end
 function findMailbox() {
   if (mailbox && mailboxValid(mailbox)) return mailbox;
   mailbox = null;
   if (Date.now() - lastScan.at < 5000) return null; // a full scan costs seconds; never queue them up
   const t0 = Date.now();
   lastScan = { at: t0, ms: 0, ranges: 0, bytes: 0 };
+  const failed = [];
+  const logFailed = () => { const message = scanFaultNote(failed); if (message) pushEvent({ kind: 'note', message }); };
   const pattern = Array.from(MBX_MAGIC).map(c => c.charCodeAt(0).toString(16).padStart(2, '0')).join(' ');
   for (const r of Process.enumerateRanges('rw-')) {
     if (r.size < MBX.capacity) continue; // the buffer is one 1 MB array
@@ -322,13 +332,15 @@ function findMailbox() {
     try { hits = Memory.scanSync(r.base, r.size, pattern); } catch (e) { // range freed or reprotected while scanning, or a debug register (docs/537 §12)
       lastScan.failed = (lastScan.failed || 0) + 1;
       lastScan.error = `${r.base} +${r.size}: ${e.message}`;
+      failed.push({ base: r.base, size: r.size, error: e.message });
       continue;
     }
     for (const m of hits) {
-      if (mailboxValid(m.address)) { mailbox = m.address; lastScan.ms = Date.now() - t0; return mailbox; }
+      if (mailboxValid(m.address)) { mailbox = m.address; lastScan.ms = Date.now() - t0; logFailed(); return mailbox; }
     }
   }
   lastScan.ms = Date.now() - t0;
+  logFailed();
   return null;
 }
 

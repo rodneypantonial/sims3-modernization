@@ -94,3 +94,23 @@ save/reload is what the queue tests.
 
 Selftests: `cloudedleftovers` 42/0, mutants 36/0 [verified]. A take made while the active household is unknown is kept as household 0 = ours (memory only). Queue `tools/harness/queues/household-leftovers-1224.json` (repro
 `cloudedleftovers-sv`), not armed. Not covered in game: delete path, books, spoiled food.
+
+### Test hook: forcing a thing of unknown owner (2026-12-27, branch `bugfix/cloudedleftovers-unknown-1227`)
+
+`CloudedOwnedHoldCheck("unknown")` (`OhPickUnknown`, `CloudedOwnedHold.cs`) is a test-only op. rerun1 failed at step 22: on a
+freshly loaded world nothing qualified as unknown (the sidecar record is whole and ownerless things are skipped). The hook now marks
+one lot-owned thing as made, so it counts as unknown. It changes no hold, take-out or page-out rule.
+
+Game run 2026-12-26 (queue `household-leftovers-rerun2-1227`, job `sv-cloudedleftovers`, build 6282f2bc60, Sunset Valley):
+PASS [verified], [results](data/results/2026-12-26-queue-household-leftovers-rerun2-1227.md). The household guitar went to the
+family inventory and the park then paged out; the unknown-owner thing (the test hook's case) kept its id and owner after page-in
+and after save and reload; the guitar was still in the family inventory after the reload. Correctness only, timing invalid. Not run
+in game: the delete path (trash, spoiled food), books, and a thing that is unknown without the hook.
+
+Static review: the mark is written only from this check op, which normal play does not call; it picks only a lot the re-cloud pick
+accepts and a thing owned by that lot.
+Pre-mortem: (1) the mark is kept in memory for the rest of the session, so that thing counts as made after the test; with
+`cloudedleftovers` off, `HmRecorded` also counts it, so `HmSave` (`CloudedHouseholdMade.cs`) writes it to the sidecar record, which
+outlives the session; that errs toward holding the lot and loses nothing; (2) a marked
+thing is not the same as a naturally unknown one, so a pass shows how unknown things are handled, not how they arise; (3) no lot may
+offer such a thing, and the op then answers `ownedhold: none unknown`.

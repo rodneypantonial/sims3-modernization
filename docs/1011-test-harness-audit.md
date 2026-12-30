@@ -372,3 +372,36 @@ see the chain-start wiring refuse and pass on the real machine. Nothing else.
 Pre-mortem: a seed result that is wrongly strict would let a dead log rule pass preflight (fewer pieces can only raise the cover, so this should not happen); a different walk order can reach the search budget on another input, giving `unsupported` where a verdict came before; the run time depends on which strings the seeds pick.
 
 Static review (diff read by the gate starter, 2026-12-28): the prefilter returns only `strict`, under the same cover limit as the full search and behind the same anchor test (`mayJoin`); `Unsupported` from the seed search falls through to the full search, other errors are thrown. The self-check compares verdicts with and without the prefilter. No game, save or build file is touched.
+
+## Chain-start audit reads the queue's worktree (2026-12-26)
+
+Problem. `chain.ts start` audited every queue against the main checkout. A `save_game` repro that existed only in a
+lane's `repros.json` gave a false `V input-exists` and refused the chain.
+
+Change (verified in the diff). A queue from another worktree carries `--repo=` in its audit spec. Only `input-exists`
+uses it, and only for `tools/harness/repros.json`; an unreadable file is a violation for that queue. Other rules and the
+saves stay on main. A chain audit that ends with anything but exit 0 (timeout, crash, violation) refuses to arm, and so do
+two different queue files with the same name.
+
+Pre-mortem (inferred).
+- Another rule needs lane data and still reads main: a false violation or a missed one on a lane queue.
+- A lane's `repros.json` claims a `save_game` that never happens: the chain arms and that job fails at run time.
+- The audit takes longer than its 300 s limit: the chain is refused with "did not finish".
+
+Static review. Read: the diff of `input-exists.ts`, `types.ts` and `chain.ts` against bfdb19e1a. Self-test cases for
+these paths are in the diff. Not run for this note: any self-check or self-test, mutants, a chain, the game.
+## 5. Dry-run crash guards (2026-12-26)
+
+**Problem.** One gate dry run (v037final4) died once and its error text was lost. The cause is **not proven**; a read of a
+file that a running game queue was changing (Saves, game Bin) is one candidate.
+
+**Change.** A failed dry run keeps its whole output. Dry-run reads of live files (Bin package, save hashes, saves listing)
+skip on ENOENT, EBUSY, EPERM and EACCES with a printed line (`tools/harness/live-read.ts`). The build+queues gate row names
+the skipped reads and stays PASS. Real runs are unchanged and still throw.
+
+**Pre-mortem.** A dry run passes although a file is really missing: the gate row now shows the read, and a real run still
+fails. The crash had another cause: the saved output shows it next time. A new unguarded read can still crash a dry run.
+
+**Static review.** Checked: the guarded call sites in `queue.ts`, the error codes, the gate row text; self-checks of
+`live-read.ts`, `gate-check.ts` and `queue.ts`. Not run: selftest-all, a gate, mutants, the game. No reproduction of the
+v037final4 crash.
