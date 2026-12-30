@@ -285,6 +285,30 @@
       "noMatch": [
         "cloudedborn: horsejump linked lot=0x08F3 links=0"
       ]
+    },
+    "cloudedborn: adventure keys lot=0x": {
+      "match": [
+        "cloudedborn: adventure keys lot=0x08F3 rebuilt=yes keys 1->2"
+      ],
+      "noMatch": [
+        "cloudedborn: adventure keys marked lot=0x08F3 keys=1/1"
+      ]
+    },
+    "cloudedworldtypes: pass-delta snap lots=[1-9]": {
+      "match": [
+        "cloudedworldtypes: pass-delta snap lots=2 pending=2"
+      ],
+      "noMatch": [
+        "cloudedworldtypes: pass-delta snap lots=0 pending=0"
+      ]
+    },
+    "cloudedborn: rules lot=0x.* gangways=[1-9]": {
+      "match": [
+        "cloudedborn: rules lot=0x08F3 gangways=1"
+      ],
+      "noMatch": [
+        "cloudedborn: rules lot=0x08F3 vacant=1"
+      ]
     }
   },
   "jobs": [
@@ -528,7 +552,8 @@
         "cloudedborn: rules lot=0x.* beaches=[1-9]": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHbSail(, |$)": 1,
-        "cloudedhouseboats: mark units whole=[1-9]": 1
+        "cloudedhouseboats: mark units whole=[1-9]": 1,
+        "cloudedborn: rules lot=0x.* gangways=[1-9]": 1
       },
       "logForbid": {
         "cloudedborn: .* threw": 0,
@@ -582,14 +607,6 @@
           ],
           "noMatch": [
             "cloudedborn: special state lot=0x08F30052D7B71A60 kind=beach when=mark"
-          ]
-        },
-        "cloudedborn: status left [1-9]": {
-          "match": [
-            "cloudedborn: status left 3 marks 9"
-          ],
-          "noMatch": [
-            "cloudedborn: status left 0 marks 9"
           ]
         },
         "cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 ": {
@@ -647,6 +664,14 @@
           "noMatch": [
             "cloudedhouseboats: mark units whole=0 not whole=3 lots=0"
           ]
+        },
+        "cloudedborn: rules lot=0x.* gangways=[1-9]": {
+          "match": [
+            "cloudedborn: rules lot=0x08F3 gangways=1"
+          ],
+          "noMatch": [
+            "cloudedborn: rules lot=0x08F3 vacant=1"
+          ]
         }
       }
     },
@@ -684,7 +709,9 @@
         "cloudedborn: tomb treasure replay lot=0x": 1,
         "cloudedborn: rules lot=0x.* tombs=[1-9]": 1,
         "cloudedborn: rules lot=0x.* treasure=[1-9]": 1,
-        "cloudedborn: adventure keys marked lot=0x.* keys=[1-9]": 1
+        "cloudedborn: adventure keys marked lot=0x.* keys=[1-9]": 1,
+        "cloudedborn: adventure keys lot=0x": 1,
+        "cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 ": 1
       },
       "logForbid": {
         "cloudedborn: .* threw": 0,
@@ -748,14 +775,6 @@
             "cloudedborn: tomb treasure replay missing x"
           ]
         },
-        "cloudedborn: status left [1-9]": {
-          "match": [
-            "cloudedborn: status left 3 marks 9"
-          ],
-          "noMatch": [
-            "cloudedborn: status left 0 marks 9"
-          ]
-        },
         "cloudedborn: .* threw": {
           "match": [
             "cloudedborn: step threw NullReferenceException"
@@ -779,6 +798,22 @@
           "noMatch": [
             "ts3fixes: cloudedborn: pagein lot=0x08F30052D7B71A60 why=x census=equal"
           ]
+        },
+        "cloudedborn: adventure keys lot=0x": {
+          "match": [
+            "cloudedborn: adventure keys lot=0x08F3 rebuilt=yes keys 1->2"
+          ],
+          "noMatch": [
+            "cloudedborn: adventure keys marked lot=0x08F3 keys=1/1"
+          ]
+        },
+        "cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 ": {
+          "match": [
+            "cloudedborn: roundtrip listed 4 equal 4 differs 0 pending 0"
+          ],
+          "noMatch": [
+            "cloudedborn: roundtrip listed 4 equal 3 differs 1 pending 0"
+          ]
         }
       }
     },
@@ -794,7 +829,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 75,
+      "timeoutMin": 120,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,
@@ -813,7 +848,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedTimeStatue(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedWorldTypes(, |$)": 1,
         "cloudedtimestatue: born statue lots=[1-9]": 1,
-        "cloudedtimestatue: pass served=[1-9]": 1
+        "cloudedtimestatue: pass served=[1-9]": 1,
+        "cloudedworldtypes: pass-delta snap lots=[1-9]": 1
       },
       "logForbid": {
         "cloudedborn: .* threw": 0,
@@ -853,14 +889,6 @@
             "cloudedtimestatue: pass served=0 born-lots=1"
           ]
         },
-        "cloudedborn: status left [1-9]": {
-          "match": [
-            "cloudedborn: status left 3 marks 9"
-          ],
-          "noMatch": [
-            "cloudedborn: status left 0 marks 9"
-          ]
-        },
         "cloudedborn: .* threw": {
           "match": [
             "cloudedborn: step threw NullReferenceException"
@@ -883,6 +911,14 @@
           ],
           "noMatch": [
             "ts3fixes: cloudedborn: pagein lot=0x08F30052D7B71A60 why=x census=equal"
+          ]
+        },
+        "cloudedworldtypes: pass-delta snap lots=[1-9]": {
+          "match": [
+            "cloudedworldtypes: pass-delta snap lots=2 pending=2"
+          ],
+          "noMatch": [
+            "cloudedworldtypes: pass-delta snap lots=0 pending=0"
           ]
         }
       }
@@ -934,14 +970,6 @@
             "ts3fixes: settings on: kCloudedHorseJumpAuto"
           ]
         },
-        "cloudedborn: status left [1-9]": {
-          "match": [
-            "cloudedborn: status left 3 marks 9"
-          ],
-          "noMatch": [
-            "cloudedborn: status left 0 marks 9"
-          ]
-        },
         "cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 ": {
           "match": [
             "cloudedborn: roundtrip listed 4 equal 4 differs 0 pending 0"
@@ -980,6 +1008,14 @@
           ],
           "noMatch": [
             "cloudedborn: findclass HorseJump n=0"
+          ]
+        },
+        "cloudedborn: horsejump linked lot=0x.* links=[1-9]": {
+          "match": [
+            "cloudedborn: horsejump linked lot=0x08F3 links=2"
+          ],
+          "noMatch": [
+            "cloudedborn: horsejump linked lot=0x08F3 links=0"
           ]
         }
       }

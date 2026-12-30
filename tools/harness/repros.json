@@ -213907,6 +213907,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -215133,6 +215142,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -215307,6 +215325,17 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
           "args": [
+            "state"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: state statues .* held [1-9]",
+        "hollow": "no born statue lot out (pagein would read lots 0)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
             "pagein"
           ]
         },
@@ -215437,6 +215466,14 @@
         ],
         "noMatch": [
           "cloudedborn: hold left 0"
+        ]
+      },
+      "cloudedtimestatue: state statues .* held [1-9]": {
+        "match": [
+          "cloudedtimestatue: state statues 2 equal 2 differs 0 held 1 served 2"
+        ],
+        "noMatch": [
+          "cloudedtimestatue: state statues 2 equal 2 differs 0 held 0 served 2"
         ]
       }
     }
@@ -522086,7 +522123,8 @@
           ]
         },
         "mustMatch": "cloudedborn: hold left [1-9]",
-        "note": "born at load: the marked non-vacant lots (venues, lots no rule must-loads) stay born through the play flow (only vacant rows page in there), so left > 0 here is the born-at-load count; hold: no background fill, must-loads still run"
+        "note": "born at load: the marked non-vacant lots (venues, lots no rule must-loads) stay born through the play flow (only vacant rows page in there), so left > 0 here is the born-at-load count; hold: no background fill, must-loads still run",
+        "hollow": "no born lot at load"
       },
       {
         "cmd": "reflect_call",
@@ -522097,7 +522135,8 @@
           ]
         },
         "mustMatch": "cloudedborn: findclass HorseJump .* n=(?!{{jumps}}$)[0-9]+$",
-        "note": "held: fewer jumps than game 1, so a jump lot is out; a near camera that loaded every one fails here"
+        "note": "held: fewer jumps than game 1, so a jump lot is out; a near camera that loaded every one fails here",
+        "hollow": "no jump lot is out"
       },
       {
         "cmd": "picker_play",
@@ -522129,7 +522168,8 @@
           ]
         },
         "mustMatch": "cloudedborn: status left [1-9]",
-        "note": "born lots are out before the page-in"
+        "note": "born lots are out before the page-in",
+        "hollow": "no born lot out before the page-in"
       },
       {
         "cmd": "reflect_call",
@@ -525800,6 +525840,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -525834,7 +525883,8 @@
           ]
         },
         "mustMatch": "cloudedborn: hold left [1-9]",
-        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)",
+        "hollow": "no born lot at load"
       },
       {
         "cmd": "picker_play",
@@ -526038,6 +526088,37 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 600,
+          "sameMaxS": 600
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
             "status"
@@ -526145,6 +526226,14 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 ": {
+        "match": [
+          "cloudedborn: roundtrip listed 4 equal 4 differs 0 pending 0"
+        ],
+        "noMatch": [
+          "cloudedborn: roundtrip listed 4 equal 3 differs 1 pending 0"
         ]
       }
     }
@@ -526326,7 +526415,8 @@
           ]
         },
         "mustMatch": "cloudedhouseboats: ports npc households=[0-9]+ listed=[0-9]+ clouded=[1-9]",
-        "note": "before the fill pages the born lots in: a port lot is clouded, so a lot a near camera loaded cannot PASS"
+        "note": "before the fill pages the born lots in: a port lot is clouded, so a lot a near camera loaded cannot PASS",
+        "hollow": "no clouded NPC houseboat port"
       },
       {
         "cmd": "set_speed",
@@ -526583,6 +526673,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -526837,8 +526936,8 @@
             }
           ],
           "everyS": 20,
-          "maxS": 300,
-          "sameMaxS": 300
+          "maxS": 1200,
+          "sameMaxS": 1200
         },
         "note": "the fill runs from slack (bare int answer: path \"\")"
       },

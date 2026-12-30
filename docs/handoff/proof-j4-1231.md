@@ -61,3 +61,17 @@ pre-spawn (needs a spawner on a born vacation lot); horsejump linked (needs conn
 `cloudedborn: time portal replay lot=0x.* portals=N` (CloudedTimePortal.cs:69), written at page-in of a born lot
 whose portal lifts it; in Oasis Landing the j4 statue repro holds the fill after arrival, so the page-in is not
 certain.
+
+## Audit fixes (2026-12-31)
+
+- Horse: unhold, fill wait, then roundtrip `differs 0 pending 0`; `horsejump linked` required, a `value_check` reads HOLLOW
+  when no jumps connect.
+- Agent replies do not reach ts3native.log (only `DiagLine` does), so the four `status left [1-9]` logRequires are gone;
+  step `mustMatch` + `hollow` instead (IP and Egypt game 2, statue `hold`, new statue `state ... held [1-9]`).
+- IP: hold before helm/sail, both sails and the mid-trip save run with the deck clouded, then unhold and fill. Not run.
+- SV: fill wait + roundtrip after the destroygate probe. `dialog_expect` re-armed before block 2 / game 2.
+- Added logRequire: `adventure keys lot=0x`, Egypt roundtrip equal/differs 0, `pass-delta snap`, IP `gangways=`
+  (docs/370: 8 empty ports in IP).
+- Read from the first run, not required (world data): `ownables=`, `vehicles=` rule lines, `festivals=` (SV).
+- Estimate now about 101 min: j4-smoke 8, sv-gates 22, ip-water 20, tombs 18, timestatue 15 (timeout 120), horsejump 18.
+- Dry run rc=0; preflight FAIL on the lines the pinned clfinal1231d build lacks (now also `gangways`), until the repin.
