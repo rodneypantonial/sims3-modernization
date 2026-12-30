@@ -161,14 +161,26 @@ export function keepLoad(file: string): Record<string, string> {
   try { return JSON.parse(readFileSync(file, 'utf8')); } catch { throw new Error(`hollow repro: no kept values at ${file} (the repro with this keepTo has to run first)`); }
 }
 // a step: only args, until and mustMatch are filled (a note may name {{name}} in its text)
+<<<<<<< HEAD
 // mutant: ["the note is filled too", "for (const k of ['args', 'until', 'mustMatch', 'cameraFarFrom'])", "for (const k of Object.keys(s))"]
+||||||| bb1c255654
+// mutant: ["the note is filled too", "for (const k of ['args', 'until', 'mustMatch'])", "for (const k of Object.keys(s))"]
+=======
+// mutant: ["the note is filled too", "for (const k of ['args', 'until', 'mustMatch', 'farFrom'])", "for (const k of Object.keys(s))"]
+>>>>>>> test/rabbithole-resort-1231
 export function fillStep<T extends Record<string, any>>(s: T, vars: Record<string, string>): T {
   const out: Record<string, any> = { ...s };
+<<<<<<< HEAD
   for (const k of ['args', 'until', 'mustMatch', 'cameraFarFrom']) if (k in s) out[k] = fillVars(s[k], vars);
+||||||| bb1c255654
+  for (const k of ['args', 'until', 'mustMatch']) if (k in s) out[k] = fillVars(s[k], vars);
+=======
+  for (const k of ['args', 'until', 'mustMatch', 'farFrom']) if (k in s) out[k] = fillVars(s[k], vars);
+>>>>>>> test/rabbithole-resort-1231
   return out as T;
 }
 export function fillVars<T>(o: T, vars: Record<string, string>): T {
-  const one = (v: any): any => typeof v === 'string' ? v.replace(/\{\{(\w+)\}\}/g, (_, k: string) => { if (!(k in vars)) throw new Error(`{{${k}}} was not kept by an earlier step`); return vars[k]; })
+  const one = (v: any): any => typeof v === 'string' ? v.replace(/\{\{(hex(?:16)?:)?(\w+)\}\}/g, (_, hex: string, k: string) => { if (!(k in vars)) throw new Error(`{{${k}}} was not kept by an earlier step`); return hex ? `0x${BigInt(vars[k]).toString(16).toUpperCase().padStart(hex === 'hex16:' ? 16 : 0, '0')}` : vars[k]; })
     : Array.isArray(v) ? v.map(one) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, one(x)])) : v;
   return one(o);
 }
@@ -256,6 +268,8 @@ async function selfCheck() {
     assert.equal(keepVars({ lot: 'lot_id', name: 'lot' }, { lot_id: '123456789012345678', lot: '5 Main St' }, vars), 'lot=123456789012345678 name=5 Main St');
     assert.deepEqual(fillVars({ cmd: 'x', args: { lotId: '{{lot}}', n: 3, l: ['a{{name}}'] }, until: { all: [{ path: 'lot', equals: '{{name}}' }] }, mustMatch: '"lot":"{{lot}}"' }, vars),
       { cmd: 'x', args: { lotId: '123456789012345678', n: 3, l: ['a5 Main St'] }, until: { all: [{ path: 'lot', equals: '5 Main St' }] }, mustMatch: '"lot":"123456789012345678"' });
+    assert.equal(fillVars('{{hex:id}}', { id: '255' }), '0xFF');
+    assert.equal(fillVars('{{hex16:id}}', { id: '255' }), '0x00000000000000FF'); // recloud lines print lot ids as X16
     assert.throws(() => fillVars({ a: '{{nope}}' }, vars), /\{\{nope\}\} was not kept/);
     assert.throws(() => keepVars({ x: 'missing' }, { lot: 1 }, vars), /keep x: no value at missing/);
     assert.throws(() => keepVars({ x: 'o' }, { o: { a: 1 } }, vars), /no value at o/);
