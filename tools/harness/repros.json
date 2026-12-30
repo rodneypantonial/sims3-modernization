@@ -215266,7 +215266,6 @@
         "note": "BuildTimeStatues while the statue lot is clouded: no duplicate, no reset on live statues; held lots buffed from the row"
       },
       {
-        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
@@ -215274,8 +215273,8 @@
             "pagein"
           ]
         },
-        "mustMatch": "cloudedtimestatue: pagein lots [0-9]+ in [0-9]+",
-        "note": "page the held statue lot in (0 when the fill got it first)"
+        "mustMatch": "cloudedtimestatue: pagein lots [1-9][0-9]* in [1-9]",
+        "note": "page the held statue lot in; lots counts only clouded ones, so it must be clouded here"
       },
       {
         "cmd": "set_speed",
@@ -215368,6 +215367,14 @@
       }
     ],
     "regexCases": {
+      "cloudedtimestatue: pagein lots [1-9][0-9]* in [1-9]": {
+        "match": [
+          "cloudedtimestatue: pagein lots 1 in 1"
+        ],
+        "noMatch": [
+          "cloudedtimestatue: pagein lots 0 in 0"
+        ]
+      },
       "cloudedtimestatue: verify statues {{statues}} equal [1-9][0-9]* differs 0 ": {
         "match": [
           "cloudedtimestatue: verify statues {{statues}} equal 5 differs 0 held 0"
@@ -318222,6 +318229,14 @@
     "note": "NOT RUN (2026-12-11, feature/clouded-hb-sailing-1211). Isla Paradiso born game as clouded-hbdock-ip, then: helm label check (I-812-1), one forced trip to completion, pairing, a second trip saved under way (snap), reload, pairing.",
     "expect": "hbsail: helm labels differ=0; sail forced x2; status arrived>=1 failed=0 running=0; pairing bad=0 x3; savesnap>=1 after the mid-trip save",
     "regexCases": {
+      "cloudedhouseboats: ports npc households=[0-9]+ listed=[0-9]+ clouded=[1-9]": {
+        "match": [
+          "cloudedhouseboats: ports npc households=4 listed=9 clouded=3"
+        ],
+        "noMatch": [
+          "cloudedhouseboats: ports npc households=4 listed=9 clouded=0"
+        ]
+      },
       "cloudedhouseboats: pairing hulls=[1-9][0-9]* ok=[0-9]+ bad=0 alarm armed=[1-9]": {
         "match": [
           "cloudedhouseboats: pairing hulls=12 ok=12 bad=0 alarm armed=10"
@@ -318458,6 +318473,17 @@
         },
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
         "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+          "args": [
+            "ports"
+          ]
+        },
+        "mustMatch": "cloudedhouseboats: ports npc households=[0-9]+ listed=[0-9]+ clouded=[1-9]",
+        "note": "before the fill pages the born lots in: a port lot is clouded, so a lot a near camera loaded cannot PASS"
       },
       {
         "cmd": "set_speed",
@@ -522000,6 +522026,17 @@
         "note": "born at load: the marked non-vacant lots (venues, lots no rule must-loads) stay born through the play flow (only vacant rows page in there), so left > 0 here is the born-at-load count; hold: no background fill, must-loads still run"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "findclass:HorseJump"
+          ]
+        },
+        "mustMatch": "cloudedborn: findclass HorseJump .* n=(?!{{jumps}}$)[0-9]+$",
+        "note": "held: fewer jumps than game 1, so a jump lot is out; a near camera that loaded every one fails here"
+      },
+      {
         "cmd": "picker_play",
         "args": {},
         "until": {
@@ -522054,6 +522091,14 @@
       }
     ],
     "regexCases": {
+      "cloudedborn: findclass HorseJump .* n=(?!{{jumps}}$)[0-9]+$": {
+        "match": [
+          "cloudedborn: findclass HorseJump x n=1"
+        ],
+        "noMatch": [
+          "cloudedborn: findclass HorseJump x n={{jumps}}"
+        ]
+      },
       "cloudedborn: findclass HorseJump .* n={{jumps}}$": {
         "match": [
           "cloudedborn: findclass HorseJump x n={{jumps}}"

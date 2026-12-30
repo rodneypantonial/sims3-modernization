@@ -30,20 +30,20 @@
         "cloudedborn: findclass HorseJump n=0"
       ]
     },
-    "cloudedborn: special state lot=0x[0-9A-F]{16} kind=dive ": {
+    "cloudedborn: special state lot=0x[0-9A-F]{16} kind=dive when=pagein": {
       "match": [
         "cloudedborn: special state lot=0x08F30052D7B71A60 kind=dive when=pagein"
       ],
       "noMatch": [
-        "cloudedborn: special state lot=0x08F30052D7B71A60 kind=beach when=pagein"
+        "cloudedborn: special state lot=0x08F30052D7B71A60 kind=dive when=mark"
       ]
     },
-    "cloudedborn: special state lot=0x[0-9A-F]{16} kind=beach ": {
+    "cloudedborn: special state lot=0x[0-9A-F]{16} kind=beach when=pagein": {
       "match": [
         "cloudedborn: special state lot=0x08F30052D7B71A60 kind=beach when=pagein"
       ],
       "noMatch": [
-        "cloudedborn: special state lot=0x08F30052D7B71A60 kind=dive when=pagein"
+        "cloudedborn: special state lot=0x08F30052D7B71A60 kind=beach when=mark"
       ]
     },
     "cloudedhouseboats: mark units whole=[1-9]": {
@@ -655,8 +655,8 @@
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedDiveSites(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBeaches(, |$)": 1,
-        "cloudedborn: special state lot=0x[0-9A-F]{16} kind=dive ": 1,
-        "cloudedborn: special state lot=0x[0-9A-F]{16} kind=beach ": 1,
+        "cloudedborn: special state lot=0x[0-9A-F]{16} kind=dive when=pagein": 1,
+        "cloudedborn: special state lot=0x[0-9A-F]{16} kind=beach when=pagein": 1,
         "cloudedborn: status left [1-9]": 1,
         "cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 ": 1,
         "cloudedborn: rules lot=0x.* divesites=[1-9]": 1,
@@ -684,20 +684,20 @@
             "ts3fixes: settings on: kCloudedBeachesAuto"
           ]
         },
-        "cloudedborn: special state lot=0x[0-9A-F]{16} kind=dive ": {
+        "cloudedborn: special state lot=0x[0-9A-F]{16} kind=dive when=pagein": {
           "match": [
             "cloudedborn: special state lot=0x08F30052D7B71A60 kind=dive when=pagein"
           ],
           "noMatch": [
-            "cloudedborn: special state lot=0x08F30052D7B71A60 kind=beach when=pagein"
+            "cloudedborn: special state lot=0x08F30052D7B71A60 kind=dive when=mark"
           ]
         },
-        "cloudedborn: special state lot=0x[0-9A-F]{16} kind=beach ": {
+        "cloudedborn: special state lot=0x[0-9A-F]{16} kind=beach when=pagein": {
           "match": [
             "cloudedborn: special state lot=0x08F30052D7B71A60 kind=beach when=pagein"
           ],
           "noMatch": [
-            "cloudedborn: special state lot=0x08F30052D7B71A60 kind=dive when=pagein"
+            "cloudedborn: special state lot=0x08F30052D7B71A60 kind=beach when=mark"
           ]
         },
         "cloudedborn: status left [1-9]": {
