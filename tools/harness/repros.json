@@ -233807,16 +233807,21 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -233891,9 +233896,23 @@
           ],
           "everyS": 15,
           "maxS": 1500,
-          "hollow": "EA placed no time portal in 25 min (intro alarm)"
+          "hollow": "EA placed no time portal in 25 min (intro alarm)",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         },
         "note": "wait for EA's own portal intro (no harness placement)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "re-arm: one window covers 900 s at most (trip 1)"
       },
       {
         "cmd": "travel_future",
@@ -233933,7 +233952,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 300
+          }
         },
         "note": "arrived, live mode"
       },
@@ -233984,7 +234008,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 300
+          }
         },
         "note": "home, live mode"
       },
@@ -234003,6 +234032,15 @@
           "maxS": 600
         },
         "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "re-arm: one window covers 900 s at most (new game 2)"
       },
       {
         "cmd": "load_world",
@@ -234075,7 +234113,12 @@
           ],
           "everyS": 15,
           "maxS": 1500,
-          "hollow": "EA placed no time portal in 25 min (intro alarm)"
+          "hollow": "EA placed no time portal in 25 min (intro alarm)",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         },
         "note": "wait for EA's own portal intro (no harness placement)"
       },
@@ -234098,6 +234141,15 @@
         "mustMatch": "^log_match: cloudedborn: spawner ce-dirty ok",
         "hollow": "no cause-effect data, so trip 2 runs no dirty pass",
         "note": "missing data reads HOLLOW; any other ce-dirty failure already failed the step before"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "re-arm: one window covers 900 s at most (trip 2)"
       },
       {
         "cmd": "travel_future",
@@ -234137,7 +234189,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 300
+          }
         },
         "note": "arrived, live mode"
       },
@@ -234177,7 +234234,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 75
+          }
         },
         "note": "a born row for the meteor draw whatever the fill left: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why and the meteor step then fails with born 0"
       },
@@ -524025,9 +524087,17 @@
             "party"
           ]
         },
-        "mustMatch": "cloudedborn: spawner party ok started",
-        "note": "EA starts an NPC bonfire party now (host at a born home)",
-        "hollow": "EA found no host"
+        "mustMatch": "^cloudedborn: spawner party (ok started|FAIL no host)",
+        "note": "EA starts an NPC bonfire party now (host at a born home)"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedborn: spawner party ok started"
+        },
+        "mustMatch": "^log_match: cloudedborn: spawner party ok started",
+        "hollow": "EA found no host",
+        "note": "no host reads HOLLOW; a throw already failed the step before"
       },
       {
         "cmd": "set_speed",
