@@ -520485,13 +520485,24 @@
           "cloudedborn: ep-venue unmarked new game targets=12\nclouded: born list Sunset_Valley.world.txt lots=26"
         ]
       },
-      "cloudedborn: ep-venue unmarked new game targets=[1-9][\\s\\S]*?cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out": {
+      "cloudedborn: ep-venue unmarked new game targets=[1-9][\\s\\S]*?cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: recloud: recloud refused lot=0x7D6F001A00D62480: festival (window|kick pending|notice pending|active job))": {
         "match": [
-          "cloudedborn: ep-venue unmarked new game targets=2\ncloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out"
+          "cloudedborn: ep-venue unmarked new game targets=2\ncloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out",
+          "cloudedborn: ep-venue unmarked new game targets=2\ncloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: recloud refused lot=0x7D6F001A00D62480: festival window"
         ],
         "noMatch": [
           "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out",
-          "cloudedborn: ep-venue unmarked new game targets=2\ncloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 out"
+          "cloudedborn: ep-venue unmarked new game targets=2\ncloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 out",
+          "cloudedborn: ep-venue unmarked new game targets=2\ncloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: recloud refused lot=0x7D6F001A00D62480: native begin -7 (lot untouched) (page-in busy) (retry)",
+          "cloudedborn: ep-venue unmarked new game targets=2\ncloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: recloud refused lot=0x7D6F001A00D62480: festival check threw (unknown)"
+        ]
+      },
+      "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out": {
+        "match": [
+          "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out"
+        ],
+        "noMatch": [
+          "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: recloud refused lot=0x7D6F001A00D62480: festival window"
         ]
       },
       "0x7D6F001A00D62480 out[\\s\\S]*?cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 (out|stays in: )": {
@@ -520566,6 +520577,14 @@
           "maxS": 900
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrDue",
+          "value": 4000000000000000000
+        },
+        "note": "hold in game 1: its venues wait, so the park leaves no page folder of this game (world quit resets sEvrDue, CbWorldQuit EvrReset)"
       },
       {
         "cmd": "picker_play",
@@ -520667,7 +520686,7 @@
           "everyS": 10,
           "maxS": 900
         },
-        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+        "note": "new game 2 (same process): every lot loads, the list is already on disk"
       },
       {
         "cmd": "game_state",
@@ -520736,6 +520755,34 @@
         "note": "live count per object name before the save"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Contains",
+          "args": [
+            "9038443088839058560"
+          ]
+        },
+        "mustMatch": "^true$",
+        "note": "the fix queued Central Park"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Clear",
+          "args": []
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Add",
+          "args": [
+            "9038443088839058560"
+          ]
+        },
+        "note": "the festival park alone, not behind the other venues"
+      },
+      {
         "cmd": "reflect_set",
         "args": {
           "path": "Ts3Fixes.Fixes.sEvrDue",
@@ -520760,7 +520807,7 @@
         "until": {
           "cmd": "log_match",
           "args": {
-            "match": "cloudedborn: ep-venue unmarked new game targets=[1-9][\\s\\S]*?cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out"
+            "match": "cloudedborn: ep-venue unmarked new game targets=[1-9][\\s\\S]*?cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: recloud: recloud refused lot=0x7D6F001A00D62480: festival (window|kick pending|notice pending|active job))"
           },
           "all": [
             {
@@ -520772,7 +520819,27 @@
           "maxS": 600,
           "sameMaxS": 600
         },
-        "note": "Central Park clouded in game 2"
+        "note": "Central Park answered in game 2 (out, or a legitimate festival refusal: next step)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 5,
+          "hollow": "Central Park (festival lot) stays in for a festival reason"
+        },
+        "note": "reached only with out or a festival refusal logged"
       },
       {
         "cmd": "set_speed",
@@ -520785,6 +520852,13 @@
         "args": {
           "path": "Ts3Fixes.Fixes.sEvrDue",
           "value": 4000000000000000000
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Clear",
+          "args": []
         }
       },
       {

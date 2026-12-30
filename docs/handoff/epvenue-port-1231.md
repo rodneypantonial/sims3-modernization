@@ -28,4 +28,6 @@ Its `CloudedRecloud.cs` hunk is near line 1830, ours one line near 1994: no conf
 ## Game test (written, NOT RUN)
 - Repro `clouded-epvenue-second-newgame-sv`, queue `epvenue-second-newgame-1231-ea.json`. DO NOT RUN BEFORE THE REPIN: pinned to clfinal1231d-ea169, which lacks this fix.
 - Proves: game 2 in the same process queues venues at placement; Central Park goes out; a save with it out and one (test-added) entry waiting goes through; the entry is answered; after a reload without page files Central Park has all its objects.
+- Audit fixes (2026-12-31): game 1 holds `sEvrDue` so it leaves no park page; game 2 reads that the fix queued the park, then queues it alone. A festival refusal of the park (window, kick or notice pending, active job) reads HOLLOW; any other refusal, household included, stays FAIL.
+- A FAIL exit leaves the `Repro-EpVenue2ng1231*` saves: `delete_scratch` is a step only, `cleanup` sends agent commands.
 - Does not prove: the -7 retry (report-only line, not forced), that every venue clouds, or a save during a real page-in wait.
