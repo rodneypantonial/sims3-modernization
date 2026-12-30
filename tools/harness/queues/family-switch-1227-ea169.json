@@ -1,5 +1,7 @@
 {
  "note": "NOT ARMED, NOT RUN. Family switch onto a clouded home, picker and Edit Town paths (handoff family-switch-1227), EA 1.69. Correctness; writes only the harness save Repro-family-switch-1227.",
+ "repin": false,
+ "repinReason": "belongs to another lane, only merged here; pins stay as authored (clouding-final-1229-ea169).",
  "rewind": "off",
  "rewindGroupBySave": true,
  "gateBranch": "bugfix/family-switch-fix-1227",
@@ -10,7 +12,7 @@
   {
    "id": "sv-famswitch-loads",
    "note": "no dialog, Goth active, house in with the same object count",
-   "asi": "game-copy/ts3native.asi.family-switch3-1227-ea169",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.family-switch3-1227-ea169-eacrash",
    "fixesPackage": "game-copy/ts3fixes.package.family-switch3-1227-ea169",
    "releaseDefaults": true,
@@ -66,7 +68,7 @@
   {
    "id": "sv-famswitch-no",
    "note": "dialog, No: old family stays, lot out; Play again asks again",
-   "asi": "game-copy/ts3native.asi.family-switch3-1227-ea169",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.family-switch3-1227-ea169-eacrash",
    "fixesPackage": "game-copy/ts3fixes.package.family-switch3-1227-ea169",
    "releaseDefaults": true,
@@ -131,7 +133,7 @@
   {
    "id": "sv-famswitch-yes",
    "note": "dialog, Yes: Goth active on an empty lot; after saveguard-on the house returns with the same object count",
-   "asi": "game-copy/ts3native.asi.family-switch3-1227-ea169",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.family-switch3-1227-ea169-eacrash",
    "fixesPackage": "game-copy/ts3fixes.package.family-switch3-1227-ea169",
    "releaseDefaults": true,
@@ -196,7 +198,7 @@
   {
    "id": "sv-famswitch-yes-save",
    "note": "the save with the accepted house out goes through: full copy of the old save first, one warning",
-   "asi": "game-copy/ts3native.asi.family-switch3-1227-ea169",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.family-switch3-1227-ea169-eacrash",
    "fixesPackage": "game-copy/ts3fixes.package.family-switch3-1227-ea169",
    "releaseDefaults": true,
@@ -289,7 +291,7 @@
   {
    "id": "sv-famswitch-et-no",
    "note": "Edit Town, No: old family stays",
-   "asi": "game-copy/ts3native.asi.family-switch3-1227-ea169",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.family-switch3-1227-ea169-eacrash",
    "fixesPackage": "game-copy/ts3fixes.package.family-switch3-1227-ea169",
    "releaseDefaults": true,
@@ -345,7 +347,7 @@
   {
    "id": "sv-famswitch-et-yes",
    "note": "Edit Town, Yes: bodies, chair, first save with full copy, house loads beside it",
-   "asi": "game-copy/ts3native.asi.family-switch3-1227-ea169",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.family-switch3-1227-ea169-eacrash",
    "fixesPackage": "game-copy/ts3fixes.package.family-switch3-1227-ea169",
    "releaseDefaults": true,

@@ -1,5 +1,7 @@
 {
  "note": "trip-hold-port-1228: EA 1.69. NOT RUN, asi, ini and agent NOT PINNED. docs/1001 section 11.",
+ "repin": false,
+ "repinReason": "not run; belongs to the trip-hold-port lane, only merged here; that lane repins before a run.",
  "stopQueueOnFail": false,
  "gateBranch": "feature/trip-hold-port-1228",
  "edition": "ea",
@@ -58,8 +60,8 @@
   {
    "id": "trip-hold-port-trip",
    "note": "Correctness: vacation trip and home, clouded lots whole, no loss warning. Not for a Traveler trip.",
-   "asi": "tested",
-   "fixesPackage": "game-copy/ts3fixes.package.trip-hold-port-1228-ea169",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.trip-hold-port-1228c-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",

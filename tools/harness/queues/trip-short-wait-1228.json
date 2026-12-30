@@ -1,5 +1,7 @@
 {
  "note": "NOT RUN, NOT PINNED (no asi, ini, packages or agent: pin the lane builds first). Needs EA 1.69. docs/1073.",
+ "repin": false,
+ "repinReason": "not run; belongs to the trip-short-wait lane, only merged here; that lane pins its build before a run.",
  "stopQueueOnFail": false,
  "gateBranch": "bugfix/trip-short-wait-1228",
  "edition": "ea",
@@ -66,7 +68,7 @@
   {
    "id": "trip-wait-stuck",
    "note": "Stuck lot: trip goes, lot whole after the return.",
-   "asi": "tested",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -103,7 +105,7 @@
   {
    "id": "trip-wait-slow",
    "note": "Slow but steady page-ins: all in the home save.",
-   "asi": "tested",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
