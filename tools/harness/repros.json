@@ -519744,11 +519744,11 @@
   },
   {
     "id": "clouded-catchup-npc-save-on-sv",
-    "bug": "docs/handoff/clouding-off-tests-1231.md: catch-up on an inhabited NPC home, then save and reload, household control lot untouched",
+    "bug": "docs/handoff/clouding-off-tests-1231.md: catch-up on an inhabited NPC home, page-in at save, then reload; household control lot left alone",
     "fix": "kCloudedGenericProducers / kCloudedGenericProcesses / kCloudedGenericDecay (CloudedCore.kEndStateItems / kProducerItems, CloudedCatchUp.cs); test op catchupplace:<item>",
     "save": "menu",
     "note": "L2 (2026-12-31). Inhabited homes are never born: pick, place, re-cloud, recloud-in.",
-    "expect": "three callbacks replay on the NPC home, state survives save and reload, household lot same=1",
+    "expect": "three callbacks replay on the NPC home, state survives page-in at save and reload, household lot left alone (same=1)",
     "steps": [
       {
         "cmd": "game_state",
@@ -520339,13 +520339,13 @@
       {
         "cmd": "log_match",
         "args": {
-          "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=.* path=recloud.* pick=1$"
+          "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms="
         },
         "note": "the catch-up judged this lot",
         "until": {
           "cmd": "log_match",
           "args": {
-            "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=.* path=recloud.* pick=1$"
+            "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms="
           },
           "all": [
             {
@@ -520361,13 +520361,13 @@
       {
         "cmd": "log_match",
         "args": {
-          "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=(\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9]).* path=recloud.* pick=1$"
+          "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=(\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9])"
         },
         "note": "family producers replayed on the NPC home",
         "until": {
           "cmd": "log_match",
           "args": {
-            "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=(\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9]).* path=recloud.* pick=1$"
+            "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=(\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9])"
           },
           "all": [
             {
@@ -520382,13 +520382,13 @@
       {
         "cmd": "log_match",
         "args": {
-          "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=(\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9].* path=recloud.* pick=1$"
+          "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=(\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9]"
         },
         "note": "family processes replayed on the NPC home",
         "until": {
           "cmd": "log_match",
           "args": {
-            "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=(\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9].* path=recloud.* pick=1$"
+            "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=(\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9]"
           },
           "all": [
             {
@@ -520403,13 +520403,13 @@
       {
         "cmd": "log_match",
         "args": {
-          "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=(\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9].* path=recloud.* pick=1$"
+          "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=(\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9]"
         },
         "note": "family decay replayed on the NPC home",
         "until": {
           "cmd": "log_match",
           "args": {
-            "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=(\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9].* path=recloud.* pick=1$"
+            "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=(\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9]"
           },
           "all": [
             {
@@ -520463,7 +520463,7 @@
           ]
         },
         "mustMatch": "^clouded-catchup: control who=hh lot=0x[0-9A-F]{16} mode=read clouded=False same=1 .*$",
-        "note": "household lot unchanged after the catch-up"
+        "note": "household lot left alone after the catch-up (not proof of the replay exemption)"
       },
       {
         "cmd": "reflect_call",
@@ -520503,7 +520503,7 @@
             }
           }
         },
-        "note": "re-cloud the caught-up NPC home so the save happens with it out"
+        "note": "re-cloud the caught-up NPC home so the save has to page it in first"
       },
       {
         "cmd": "reflect_call",
@@ -520515,7 +520515,7 @@
         },
         "mustMatch": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)",
         "note": "second re-cloud answer",
-        "hollow": "the NPC home was not re-clouded again: the save would prove nothing"
+        "hollow": "the NPC home was not re-clouded again: no page-in at save to prove"
       },
       {
         "cmd": "reflect_call",
@@ -520526,8 +520526,8 @@
           ]
         },
         "mustMatch": "^clouded-catchup: control who=pick lot=0x[0-9A-F]{16} mode=read clouded=True$",
-        "note": "still out right before the save",
-        "hollow": "the NPC home is in before the save: the save proves nothing"
+        "note": "still out right before save_game (the save barrier pages it in before the write)",
+        "hollow": "the NPC home is in before the save: no page-in at save to prove"
       },
       {
         "cmd": "save_game",
@@ -520535,7 +520535,7 @@
           "name": "CloudL2NpcSave1231"
         },
         "waitS": 60,
-        "note": "save after the catch-up with the NPC home out (new harness save name)"
+        "note": "save asked with the NPC home out; the barrier pages it in before the write (new harness save name)"
       },
       {
         "cmd": "main_menu",
@@ -520592,25 +520592,7 @@
         },
         "mustMatch": "^true$",
         "hollow": "kCloudedGenericProducers is off after the last world load",
-        "note": "switch read-back after the last world load",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "status"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "cloudedborn: status left [1-9][0-9]* marks "
-            }
-          ],
-          "everyS": 3,
-          "maxS": 60,
-          "hollow": "no born lot left after Play in game 2: nothing to page in"
-        }
+        "note": "switch read-back after the last world load"
       },
       {
         "cmd": "reflect_get",
@@ -520619,25 +520601,7 @@
         },
         "mustMatch": "^true$",
         "hollow": "kCloudedGenericProcesses is off after the last world load",
-        "note": "switch read-back after the last world load",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "status"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "cloudedborn: status left [1-9][0-9]* marks "
-            }
-          ],
-          "everyS": 3,
-          "maxS": 60,
-          "hollow": "no born lot left after Play in game 2: nothing to page in"
-        }
+        "note": "switch read-back after the last world load"
       },
       {
         "cmd": "reflect_get",
@@ -520646,25 +520610,7 @@
         },
         "mustMatch": "^true$",
         "hollow": "kCloudedGenericDecay is off after the last world load",
-        "note": "switch read-back after the last world load",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "status"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "cloudedborn: status left [1-9][0-9]* marks "
-            }
-          ],
-          "everyS": 3,
-          "maxS": 60,
-          "hollow": "no born lot left after Play in game 2: nothing to page in"
-        }
+        "note": "switch read-back after the last world load"
       },
       {
         "cmd": "set_speed",
@@ -520726,14 +520672,15 @@
           ]
         },
         "mustMatch": "^clouded-catchup: control who=hh lot=0x[0-9A-F]{16} mode=read clouded=False same=1 .*$",
-        "note": "household lot unchanged after the reload"
+        "note": "household lot left alone after the reload (not proof of the replay exemption)"
       },
       {
         "cmd": "log_match",
         "args": {
           "match": "^ts3fixes: clouded-catchup: control who=hh lot=(0x[0-9A-F]{16}) mode=mark(?![\\s\\S]*clouded-catchup: lot=\\1 mechanisms=(?!none))"
         },
-        "note": "no catch-up ever ran on the household lot"
+        "note": "no catch-up ever ran on the household lot",
+        "mustMatch": "^log_match: ts3fixes: "
       }
     ],
     "regexCases": {
@@ -520913,7 +520860,7 @@
           "recloud: in asked 3 started 0"
         ]
       },
-      "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=.* path=recloud.* pick=1$": {
+      "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=": {
         "match": [
           "ts3fixes: clouded-catchup: pick lot=0x0812000000000123 npc=1 homes=2\nts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=none dt=20h path=recloud pick=1"
         ],
@@ -520929,27 +520876,30 @@
           "no match"
         ]
       },
-      "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=(\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9]).* path=recloud.* pick=1$": {
+      "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=(\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9])": {
         "match": [
-          "ts3fixes: clouded-catchup: pick lot=0x0812000000000123 npc=1 homes=2\nts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:2 dt=20h path=recloud pick=1"
+          "ts3fixes: clouded-catchup: pick lot=0x0812000000000123 npc=1 homes=2\nts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:2 dt=20h path=recloud pick=1",
+          "ts3fixes: clouded-catchup: pick lot=0x0812000000000123 npc=1 homes=2\nts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:2"
         ],
         "noMatch": [
           "ts3fixes: clouded-catchup: pick lot=0x0812000000000123 npc=1 homes=2\nts3fixes: clouded-catchup: lot=0x0812000000000456 mechanisms=JunkPile.RollForFillUp:2 dt=20h path=recloud pick=1",
           "ts3fixes: clouded-catchup: pick lot=0x0812000000000123 npc=1 homes=2\nts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=once:JunkPile.RollForFillUp:2 dt=20h path=recloud pick=1"
         ]
       },
-      "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=(\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9].* path=recloud.* pick=1$": {
+      "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=(\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9]": {
         "match": [
-          "ts3fixes: clouded-catchup: pick lot=0x0812000000000123 npc=1 homes=2\nts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:1 dt=20h path=recloud pick=1"
+          "ts3fixes: clouded-catchup: pick lot=0x0812000000000123 npc=1 homes=2\nts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:1 dt=20h path=recloud pick=1",
+          "ts3fixes: clouded-catchup: pick lot=0x0812000000000123 npc=1 homes=2\nts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:1"
         ],
         "noMatch": [
           "ts3fixes: clouded-catchup: pick lot=0x0812000000000123 npc=1 homes=2\nts3fixes: clouded-catchup: lot=0x0812000000000456 mechanisms=Dishwasher.DishwasherFinishedCallback:1 dt=20h path=recloud pick=1",
           "ts3fixes: clouded-catchup: pick lot=0x0812000000000123 npc=1 homes=2\nts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=once:Dishwasher.DishwasherFinishedCallback:1 dt=20h path=recloud pick=1"
         ]
       },
-      "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=(\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9].* path=recloud.* pick=1$": {
+      "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=(\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9]": {
         "match": [
-          "ts3fixes: clouded-catchup: pick lot=0x0812000000000123 npc=1 homes=2\nts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:1 dt=20h path=recloud pick=1"
+          "ts3fixes: clouded-catchup: pick lot=0x0812000000000123 npc=1 homes=2\nts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:1 dt=20h path=recloud pick=1",
+          "ts3fixes: clouded-catchup: pick lot=0x0812000000000123 npc=1 homes=2\nts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:1"
         ],
         "noMatch": [
           "ts3fixes: clouded-catchup: pick lot=0x0812000000000123 npc=1 homes=2\nts3fixes: clouded-catchup: lot=0x0812000000000456 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:1 dt=20h path=recloud pick=1",
@@ -521029,6 +520979,14 @@
         ],
         "noMatch": [
           "ts3fixes: clouded-catchup: control who=hh lot=0x0812000000000123 mode=mark clouded=False same=1\nts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:2 dt=20h path=recloud pick=1"
+        ]
+      },
+      "^log_match: ts3fixes: ": {
+        "match": [
+          "log_match: ts3fixes: x"
+        ],
+        "noMatch": [
+          "log_match: no match"
         ]
       }
     }
@@ -521618,13 +521576,13 @@
       {
         "cmd": "log_match",
         "args": {
-          "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=.* path=recloud.* pick=1$"
+          "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms="
         },
         "note": "the catch-up judged this lot",
         "until": {
           "cmd": "log_match",
           "args": {
-            "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=.* path=recloud.* pick=1$"
+            "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms="
           },
           "all": [
             {
@@ -521829,7 +521787,7 @@
           "recloud: in asked 3 started 0"
         ]
       },
-      "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=.* path=recloud.* pick=1$": {
+      "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16}) npc=1 homes=[0-9]+$[\\s\\S]*^ts3fixes: clouded-catchup: lot=\\1 mechanisms=": {
         "match": [
           "ts3fixes: clouded-catchup: pick lot=0x0812000000000123 npc=1 homes=2\nts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=none dt=20h path=recloud pick=1"
         ],

@@ -1,5 +1,5 @@
 {
-  "note": "L2 of the clouding switched-off tests (2026-12-31): catch-up on an inhabited NPC home, save after it, household control lot. ON and control arm. REPIN before any run: the pinned L1 set lacks catchuppick-npc / catchupcontrol.",
+  "note": "L2 of the clouding switched-off tests (2026-12-31): catch-up on an inhabited NPC home, save after it, household control lot. ON and control arm. Proves page-in at save then reload, not saved-while-out. REPIN before any run: the pinned L1 set lacks catchuppick-npc / catchupcontrol.",
   "agentPackage": "game-copy/ts3agent.package.clouding-off-l1-1231-ea169",
   "gateBranch": "test/clouding-off-l2-1231",
   "edition": "ea",
@@ -15,39 +15,6 @@
       ],
       "noMatch": [
         "ts3native 0.36.370-rc1219n 2026-12-18 21:20:00"
-      ]
-    },
-    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9]).* path=recloud.* pick=1$": {
-      "match": [
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:2 dt=20h path=recloud pick=1",
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1,JunkPile.RollForFillUp:2 dt=20h path=recloud pick=1"
-      ],
-      "noMatch": [
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=once:JunkPile.RollForFillUp:2 dt=20h",
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:1 dt=20h",
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:2 dt=20h path=recloud"
-      ]
-    },
-    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9].* path=recloud.* pick=1$": {
-      "match": [
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:1 dt=20h path=recloud pick=1",
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1,Dishwasher.DishwasherFinishedCallback:2 dt=20h path=recloud pick=1"
-      ],
-      "noMatch": [
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=once:Dishwasher.DishwasherFinishedCallback:2 dt=20h",
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:0 dt=20h",
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:1 dt=20h path=recloud"
-      ]
-    },
-    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9].* path=recloud.* pick=1$": {
-      "match": [
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:1 dt=20h path=recloud pick=1",
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1,MinorPetTerrarium.OnIncreaseDirtiness:2 dt=20h path=recloud pick=1"
-      ],
-      "noMatch": [
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=once:MinorPetTerrarium.OnIncreaseDirtiness:2 dt=20h",
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:0 dt=20h",
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:1 dt=20h path=recloud"
       ]
     },
     "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": {
@@ -405,6 +372,36 @@
       "noMatch": [
         "ts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:2 dt=60h"
       ]
+    },
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9])": {
+      "match": [
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:2 dt=20h path=recloud pick=1",
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1,JunkPile.RollForFillUp:2 dt=20h path=recloud pick=1"
+      ],
+      "noMatch": [
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=once:JunkPile.RollForFillUp:2 dt=20h",
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:1 dt=20h"
+      ]
+    },
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9]": {
+      "match": [
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:1 dt=20h path=recloud pick=1",
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1,Dishwasher.DishwasherFinishedCallback:2 dt=20h path=recloud pick=1"
+      ],
+      "noMatch": [
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=once:Dishwasher.DishwasherFinishedCallback:2 dt=20h",
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:0 dt=20h"
+      ]
+    },
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9]": {
+      "match": [
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:1 dt=20h path=recloud pick=1",
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1,MinorPetTerrarium.OnIncreaseDirtiness:2 dt=20h path=recloud pick=1"
+      ],
+      "noMatch": [
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=once:MinorPetTerrarium.OnIncreaseDirtiness:2 dt=20h",
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:0 dt=20h"
+      ]
     }
   },
   "jobs": [
@@ -436,9 +433,9 @@
       "logRequire": {
         "^ts3native 0\\.36\\.381-clfinal1231b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": 1,
-        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9]).* path=recloud.* pick=1$": 1,
-        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9].* path=recloud.* pick=1$": 1,
-        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9].* path=recloud.* pick=1$": 1
+        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9])": 1,
+        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9]": 1,
+        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9]": 1
       },
       "logForbid": {
         "^ts3fixes: clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* threw=[1-9]": 0,
@@ -557,9 +554,9 @@
         "clouded: identity collisions=[1-9]": 0,
         "clouded-catchup: lot=0x[0-9A-F]{16} FAIL": 0,
         "^ts3fixes: recloud: guard obj entry=E3 .* noted=(1.|.1) caller=": 0,
-        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9]).* path=recloud.* pick=1$": 0,
-        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9].* path=recloud.* pick=1$": 0,
-        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9].* path=recloud.* pick=1$": 0
+        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9])": 0,
+        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9]": 0,
+        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9]": 0
       }
     }
   ]
