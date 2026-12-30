@@ -77,7 +77,7 @@
    "id": "bp-farviewcars-road",
    "asi": "game-copy/ts3native.asi.cvl-make-pick-r3-1230",
    "iniBase": "game-copy/ts3native.ini.cvl-make-pick-r3-1230",
-   "fixesPackage": "game-copy/ts3fixes.package.cvl-make-pick-r3-1230",
+   "fixesPackage": "game-copy/ts3fixes.package.visitorclear-check-resume-1230",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
