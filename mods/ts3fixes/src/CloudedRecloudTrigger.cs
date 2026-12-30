@@ -755,7 +755,10 @@ namespace Ts3Fixes
             catch (Exception) { return "recloud-auto: REFUSED counts lot " + lot; }
             Lot l = LotManager.GetLot(id);
             if (l == null || CbIndex(id) >= 0 || RcIsOut(id)) return "recloud-auto: REFUSED counts, lot not loaded " + lot;
-            List<string> objs = RcCensus(id, null);   // id:class lines: ids are kept by a page-in and by EA's lot load (docs/370 D1)
+            // placed objects only, the same rule at snap and compare: a visitor, what it carries or a random object may arrive between them
+            List<ulong> ids = new List<ulong>(); RcCensus(id, ids);
+            List<string> objs = RecloudCore.PlacedLines(ids, RtIsSim, o => Slots.GetParentId(new ObjectGuid(o)).Value,
+                o => RcNoContent(o) || RcRandom(o), RcLine);   // id:class lines: ids are kept by a page-in and by EA's lot load (docs/370 D1)
             Dictionary<ulong, bool> sims = new Dictionary<ulong, bool>();
             Dictionary<ulong, ulong> res = new Dictionary<ulong, ulong>();   // resident of this lot -> household
             foreach (Household h in Household.sHouseholdList)
@@ -778,6 +781,12 @@ namespace Ts3Fixes
             foreach (KeyValuePair<ulong, ulong> e in sRtSnapRes) if (!res.TryGetValue(e.Key, out now) || now != e.Value) moved++;
             return "recloud-auto: counts objects=" + objs.Count + "/" + sRtSnapObjs.Count + " classes=" + (RecloudCore.SameLines(RecloudCore.Classes(sRtSnapObjs), RecloudCore.Classes(objs)) ? "same" : "differ")
                 + " " + RecloudCore.LossText(sRtSnapObjs, objs) + " sims=" + sims.Count + "/" + sRtSnapSims.Count + " gone=" + gone + " new=" + added + " moved=" + moved;
+        }
+
+        static bool RtIsSim(ulong o)
+        {
+            IScriptProxy p = Simulator.GetProxy(new ObjectGuid(o));
+            return p != null && p.Target is Sims3.Gameplay.Actors.Sim;
         }
 
         static string RtHarness(string op)

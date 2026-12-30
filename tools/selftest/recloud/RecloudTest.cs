@@ -285,6 +285,11 @@ static class RecloudTest
         List<string> j1 = new List<string>(new string[] { "01:Sims3.Gameplay.Abstracts.RabbitHoleDoorJig", "02:Sims3.Gameplay.Objects.Chair" });
         List<string> j2 = new List<string>(new string[] { "03:Sims3.Gameplay.Abstracts.RabbitHoleDoorJig" });
         Chk(RecloudCore.LossText(j1, j2) == "lost=1 jigs=1", "jig loss counted apart, every other loss stays in lost");
+        // counts compare: 10 = a Sim, 11 carried by it, 12 random; 1 and 2 placed
+        Converter<List<ulong>, List<string>> placed = v => RecloudCore.PlacedLines(v, o => o == 10, o => o == 11 ? 10UL : 0UL, o => o == 12, o => RecloudCore.CensusLine(o, "S.Chair"));
+        List<string> snap = placed(new List<ulong> { 1, 2 });
+        Chk(snap.Count == 2 && RecloudCore.SameLines(snap, placed(new List<ulong> { 1, 2, 10, 11, 12 })), "a visitor arrives: equal");
+        Chk(RecloudCore.LossText(snap, placed(new List<ulong> { 1, 10, 11, 12 })) == "lost=1 jigs=0", "a placed object is missing: lost=1");
         Chk(!RecloudCore.SameLines(c1, new List<string> { c1[0], c1[0] }), "a twin is not the same census");
         Chk(!RecloudCore.SameLines(c1, new List<string> { c1[0] }), "one object fewer differs");
         Chk(RecloudCore.Missing(new List<string> { "a", "a", "b" }, new List<string> { "a", "b" }).Count == 1, "multiset difference");

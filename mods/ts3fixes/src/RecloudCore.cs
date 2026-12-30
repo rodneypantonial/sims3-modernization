@@ -244,6 +244,21 @@ namespace Ts3Fixes
             return "lost=" + (miss.Count - jigs) + " jigs=" + jigs;
         }
 
+        // docs/1003: the lot-vector lines of a counts compare without Sims, anything under a Sim (parent 0 = none) and `skip` objects
+        public static List<string> PlacedLines(List<ulong> ids, Predicate<ulong> sim, Converter<ulong, ulong> parent, Predicate<ulong> skip, Converter<ulong, string> line)
+        {
+            List<string> lines = new List<string>();
+            foreach (ulong o in ids)
+            {
+                bool held = false;
+                ulong at = o;
+                for (int depth = 0; !held && at != 0 && depth < 8; depth++, at = parent(at)) held = sim(at);   // slot chains are short
+                if (!held && !skip(o)) lines.Add(line(o));
+            }
+            lines.Sort(string.CompareOrdinal);
+            return lines;
+        }
+
         public static bool SameLines(List<string> a, List<string> b)
         {
             return a != null && b != null && a.Count == b.Count && Missing(a, b).Count == 0;
