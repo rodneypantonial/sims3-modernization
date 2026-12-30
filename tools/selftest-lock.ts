@@ -252,6 +252,7 @@ const SCAN_GLOBS: Record<string, string[]> = {
   'tools/check-log-paths.ts': ['native/ts3native/**/*.{cpp,h}'],
   'tools/harness/meteor-target-core.ts': ['**', '.claude/**'], // git grep over the whole repo
   'tools/local-re/prep.ts': ['docs/*.md'],
+  'tools/selftest/oldframes/run.ts': ['mods/ts3fixes/src/*.cs'],
   'tools/selftest/cloudedcache/native-mutate.ts': ['native/ts3native/**'],
   'tools/selftest/rhcloud/native-mutate.ts': ['native/ts3native/**'],
   'tools/claude-clear-probe/driver/drive.ts': ['.claude/hooks/*.ts', '.claude/skills/**'],
@@ -264,10 +265,10 @@ export const NO_SCAN: Record<string, string[]> = {
   ],
   'reads the game, user, Mods or backup folders': [
     'tools/cc-lot-gen.ts', 'tools/clouded-world-scan.ts', 'tools/harness/apex-run.ts', 'tools/harness/atlas-set.ts', 'tools/harness/backup-docs.ts', 'tools/harness/carry-diff.ts', 'tools/harness/cleanup.ts', 'tools/harness/crash-buckets.ts', 'tools/harness/crash-ledger.ts', 'tools/harness/extra-asi.ts', 'tools/harness/game-alive.ts', 'tools/harness/lot-check.ts', 'tools/harness/player-baseline.ts', 'tools/harness/save-hash.ts', 'tools/harness/save-lock.ts', 'tools/harness/save-matrix.ts', 'tools/harness/save-names.ts', 'tools/harness/save-stats.ts', 'tools/harness/save-written.ts', 'tools/harness/scratch-files.ts', 'tools/harness/srm3-scan.ts', 'tools/harness/vanilla.ts', 'tools/imposter-count.ts', 'tools/install-lot.ts', 'tools/mod-set.ts', 'tools/offload-override-scan.ts', 'tools/pet-idle-clips.ts', 'tools/product-names.ts', 'tools/report-crash.ts', 'tools/script-leak-scan.ts', 'tools/setup/content-health.ts', 'tools/static/game-data-check.ts', 'tools/turbo-compat.ts', 'tools/usb-backup.ts',
-    'tools/harness/repro.ts', 'tools/harness/save-diff.ts', 'tools/harness/save-sources.ts', 'tools/harness/warm-cache.ts', 'tools/setup/check-conflicts.ts', 'tools/setup/install-fixes.ts',
+    'tools/harness/repro.ts', 'tools/harness/save-diff.ts', 'tools/harness/save-sources.ts', 'tools/harness/warm-cache.ts', 'tools/harness/hhcleanup-check.ts', 'tools/setup/check-conflicts.ts', 'tools/setup/install-fixes.ts',
   ],
   'reads only paths the caller gives (decompiled code, dumps, other checkouts)': [
-    'tools/autonomy-entry-list.ts', 'tools/cc-mesh-scan.ts', 'tools/clouded-asm-behaviour.ts', 'tools/clouded-mutation-census.ts', 'tools/clouded-static-coverage.ts', 'tools/ghidra/names/pairing.ts', 'tools/harness/audit/input-exists.ts', 'tools/mod-method-diff.ts', 'tools/mts-helper/cli/mts.ts', 'tools/nraas-source-map.ts', 'tools/save-objs.ts', 'tools/static/ui-subscription-scan.ts', 'tools/world-query-census.ts',
+    'tools/autonomy-entry-list.ts', 'tools/cc-mesh-scan.ts', 'tools/clouded-asm-behaviour.ts', 'tools/save-has-class.ts', 'tools/clouded-mutation-census.ts', 'tools/clouded-static-coverage.ts', 'tools/ghidra/names/pairing.ts', 'tools/harness/audit/input-exists.ts', 'tools/mod-method-diff.ts', 'tools/mts-helper/cli/mts.ts', 'tools/nraas-source-map.ts', 'tools/save-objs.ts', 'tools/static/ui-subscription-scan.ts', 'tools/world-query-census.ts',
     'tools/ic-safety-classify.ts', 'tools/static/desc-writer-scan.ts', 'tools/ci/sandbox-run.ts',
   ],
   'reads Claude session, hook state or worktree folders': [
