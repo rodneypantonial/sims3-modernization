@@ -56,7 +56,7 @@ namespace Ts3Fixes
         // it, else the drop destroys them on the live hole. parentOf: 0 = none. A child is counted like its parent (keep's value).
         public static int Grow(List<ulong> vector, Dictionary<ulong, bool> keep, Converter<ulong, ulong> parentOf)
         {
-            if (vector == null || keep == null || keep.Count == 0) return 0;
+            if (vector == null || keep == null) return 0;
             int n = keep.Count;
             for (bool grew = true; grew;)
             {
