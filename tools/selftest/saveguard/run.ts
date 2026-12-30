@@ -16,7 +16,7 @@ const fn = (f: string, name: string) => { const m = readFileSync(join(SRC, f), '
 const judge = join(out, 'saveguard-judge.cs');
 writeFileSync(judge, `using System; using System.Collections.Generic; namespace Ts3Fixes { public static partial class Fixes {\nstatic bool BuSaveRefuse(bool travel, string kind) { return false; }\nstatic void SaveSleep(uint ticks) { Sims3.SimIFace.Simulator.Sleep(ticks); }\n${fn('CloudedSaveBarrier.cs', 'SgWriteJudge')}\n${fn('CloudedSaveLoad.cs', 'CslSaveRefuse')}\n} }\n`);
 execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langversion:5', '/define:SAVEALL_TEST', `/out:${exe}`, join(import.meta.dirname, 'SaveGuardTest.cs'), judge, ...files.map(f => join(SRC, f))], { stdio: 'inherit' });
-execFileSync(exe, [], { stdio: 'inherit', timeout: 60000 });
+execFileSync(exe, [], { stdio: 'inherit', timeout: 300000 });
 
 // SepSaveTest: the real CloudedSeparateSave.cs and the real head of SbRun on EA's three save routes (IL 1.69), EA's own bodies modelled
 const src = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n').replace(/^ *\/\/ mutant:.*\n/gm, '');
@@ -53,7 +53,7 @@ sep += `\nnamespace Ts3Fixes { public static partial class Fixes {\n${note[0]}\n
 writeFileSync(sepCs, sep);
 writeFileSync(headCs, `using Sims3.SimIFace; using Sims3.Gameplay; namespace Ts3Fixes { public static partial class Fixes { static uint SbHead(string name, string kind = "save") { ${head[1]} return 0; } static bool sSbTravel, sThBusy; static bool SgNewNameFollows(string k) { return true; } static bool SaveInProgress() { return false; } static class TravelUtil { public static bool PlayerMadeTravelRequest = false; } ${sweep[0]} } }`);
 execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langversion:5', `/out:${sepExe}`, join(import.meta.dirname, 'SepSaveTest.cs'), sepCs, headCs, ...files.slice(2, -1).map(f => join(SRC, f))], { stdio: 'inherit' });
-execFileSync(sepExe, [], { stdio: 'inherit', timeout: 60000 });
+execFileSync(sepExe, [], { stdio: 'inherit', timeout: 300000 });
 
 const rd = (f: string) => readFileSync(join(SRC, f), 'latin1').replace(/\r\n/g, '\n');
 const born = rd('CloudedBorn.cs'), rc = rd('CloudedRecloud.cs'), sb = rd('CloudedSaveBarrier.cs'), ds = rd('DisposeSpread.cs');

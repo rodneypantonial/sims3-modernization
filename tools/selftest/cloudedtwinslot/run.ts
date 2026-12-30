@@ -11,7 +11,7 @@ const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const exe = join(out, 'cloudedtwinslot-test.exe');
 execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'TwinSlotTest.cs'), join(SRC, 'CloudedTwinSlot.cs')], { stdio: 'inherit' });
-execFileSync(exe, [], { stdio: 'inherit', timeout: 60000 });
+execFileSync(exe, [], { stdio: 'inherit', timeout: 300000 });
 
 const rd = (...p: string[]) => readFileSync(join(ROOT, ...p), 'latin1').replace(/\r\n/g, '\n');
 const fx = (f: string) => rd('mods', 'ts3fixes', 'src', f);

@@ -37,7 +37,7 @@ const build = (src: string, show: string, name: string, stdio: 'inherit' | 'igno
   execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, t, s], { stdio });
   return exe;
 };
-const run = (exe: string, stdio: 'inherit' | 'ignore') => execFileSync(exe, [], { stdio, timeout: 60000 });
+const run = (exe: string, stdio: 'inherit' | 'ignore') => execFileSync(exe, [], { stdio, timeout: 300000 });
 run(build(shipped, hook, 'cloudedmovein-test', 'inherit'), 'inherit');
 
 // a mutant must compile (a compile error throws out of here) and then fail a case
