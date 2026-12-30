@@ -228,7 +228,7 @@ namespace Ts3Fixes
                 Vector3 end;
                 string why;
                 int step = CcPlan(sim, r, saved, plant.Position, plant.LotCurrent,
-                    plant,
+                    delegate(GameObject o) { return CcIsTarget(o, plant); },
                     kTcNear, TendClipCore.kEndMax, ignored, doors, k18 == TendClipCore.kLaneEnd, out end, out why);
                 if (step == TendClipCore.kGrace)
                 {
@@ -239,7 +239,7 @@ namespace Ts3Fixes
                 if (step == TendClipCore.kClip)
                 {
                     c[kTcClip]++;
-                    TcLine(head + ": walks through " + ignored.Count + " object(s) to " + BuAt(end));
+                    TcLine(head + ": walks through " + ignored.Count + " object(s) to " + BuAt(end) + " (" + why + ")");
                     bool walked = sim.DoRoute(r);
                     if (!walked) c[kTcStopped]++;
                     return TcAnswer(sim, plantObj, walked);

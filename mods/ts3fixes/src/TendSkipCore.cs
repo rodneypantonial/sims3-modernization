@@ -4,7 +4,7 @@ namespace Ts3Fixes
 {
     // Game-independent rule of tendskip / tendskiphh (TendSkip.cs, docs/895). Self-check: tools/selftest/tendskip.
     // A short memo of failed targets per Sim and scope: the scope is a run (the interaction instance that wraps the chores)
-    // or any other key the caller picks. A later route of the same scope to a remembered target is skipped; another scope
+    // or any other key the caller picks (rakeskip: the sim hour). A later route of the same scope to a remembered target is skipped; another scope
     // or a route that reached the target forgets it.
     public sealed class TendSkipCore
     {
@@ -84,6 +84,25 @@ namespace Ts3Fixes
             r.N--;
             if (r.N == 0) mRecs.Remove(sim);
         }
+
+        // rakeskip: one leaf tile as a memo key (lot, tile x/z, level); never 0
+        public static ulong TileKey(ulong lotId, int x, int z, int level)
+        {
+            unchecked
+            {
+                ulong k = lotId * 1000003UL;
+                k ^= ((ulong)(uint)x << 32) | ((ulong)(ushort)z << 8) | (byte)(sbyte)level;
+                return k == 0 ? 1UL : k;
+            }
+        }
+
+        // rakeskip: the scope of a memo entry is the sim hour (1-based, so never 0): a failed tile is left alone for the
+        // rest of that hour (0-60 sim minutes), then tried again
+        public static int HourScope(long ticks, long ticksPerHour)
+        {
+            if (ticksPerHour <= 0 || ticks < 0) return 1;
+            return (int)((ticks / ticksPerHour) % 1000000L) + 1;
+        }
     }
 
     // Game-independent rules of tendclip / tendcliphh (TendSkip.cs, docs/895 §2). Self-check: tools/selftest/tendskip.
@@ -147,6 +166,69 @@ namespace Ts3Fixes
         {
             return resultType == kPortalLocked || (resultType >= 10 && resultType <= 15);
         }
+    }
+
+    // Game-independent rules of choreclip / chorecliphh (ChoreClip.cs, docs/895 §9). Self-check: tools/selftest/tendskip.
+    // The clip engine of tendclip for the other chores whose route is a ring or a jig, not an object's routing slot (those
+    // are blockeduse's): a failed plan waits the shared grace and is planned again, then planned with only the objects that
+    // block it ignored (TendClipCore.Ignorable, at most 3) and walked only when it ends where the chore is done from.
+    public static class ChoreClipCore
+    {
+        public const int kNone = 0, kFloor = 1, kSmall = 2, kRake = 3, kFirePit = 4;
+        public const int kKinds = 5;
+
+        public static int Scope(bool kind, bool human, bool player, bool on, bool hhOn) { return HhSharedCore.Scope(kind, human, player, on, on && hhOn); }
+
+        // The kind of a failed plan. slotRoute: the plan went to routing slots; rakeJig: a rake's route to its own jig's
+        // slot; fire / floor / small / plant: reachuse's kinds of the running interaction; toy: a toy-box toy as target;
+        // firePit: a fire pit as target.
+        //   floor    mop a puddle or a burnt tile (Terrain.Mopping: a ring from 1 m)
+        //   small    pick up or clean away a thing on the floor (trash, ash, newspaper, dishes, toys: a ring from 0.5 m)
+        //   rake     rake a leaf tile (LeafPile.Rake: the slot of the jig the rake placed on the tile)
+        //   firepit  any fire pit chore (FirePit.RouteToFireplace: a ring at 1.1 m)
+        // Not: plants (tendclip's), fires (reachuse's 4 m reach), other routing slots (blockeduse's).
+        // A failed plan choreclip takes: reachuse's kinds (no destination, places all obstructed, no path, a Sim on the
+        // place) and an 18 that is an occupied lane end (TendClipCore.PortalLock kLaneEnd); a locked 18 stays EA's.
+        public static bool PlanKind(int resultType, int portalLock)
+        {
+            return ReachUseCore.PlanKind(resultType) || (resultType == TendClipCore.kPortalLocked && portalLock == TendClipCore.kLaneEnd);
+        }
+
+        public static int Kind(bool slotRoute, bool rakeJig, bool fire, bool floor, bool small, bool plant, bool toy, bool firePit)
+        {
+            if (rakeJig) return slotRoute ? kRake : kNone;
+            if (slotRoute || fire || plant) return kNone;
+            if (floor) return kFloor;
+            if (small || toy) return kSmall;
+            return firePit ? kFirePit : kNone;
+        }
+
+        // Farthest a clip walk may end from where the chore is done (flat, metres). Ring kinds: EA's ring starts at
+        // 0.5-1.1 m, so 1.6 m is the ring plus a step, as tendclip. The rake: its jig's slot itself.
+        public static float EndMax(int kind)
+        {
+            switch (kind)
+            {
+                case kFloor: case kSmall: case kFirePit: return 1.6f;
+                case kRake: return 0.5f;
+                default: return 0f;
+            }
+        }
+
+        public static string Name(int kind)
+        {
+            switch (kind)
+            {
+                case kFloor: return "floor";
+                case kSmall: return "small";
+                case kRake: return "rake";
+                case kFirePit: return "firepit";
+                default: return "none";
+            }
+        }
+
+        // the clip walk's end: within endMax (flat) of the place, on its level, on no Sim, in no crib
+        public static bool EndOk(float flat, float dy, bool simThere, bool crib, float endMax) { return TendClipCore.EndOk(flat, dy, simThere, crib, endMax); }
     }
 }
 // mutant: ["household skipped without the hh switch","if (player && !hhOn) return kExempt;",""]
