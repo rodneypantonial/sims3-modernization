@@ -21,9 +21,13 @@
    ]
   }
  },
+ "iniDiffOk": {
+  "CrashReport.Enabled": "harness: crash record of a failed run, written only at a crash (docs/135), added by queue.ts"
+ },
  "jobs": [
   {
    "id": "resortstaff-smoke",
+   "callSites": false,
    "note": "[est 8 min] smoke: hire on three posts, read back",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
@@ -47,6 +51,7 @@
   },
   {
    "id": "resortstaff-keep",
+   "callSites": false,
    "note": "[est 14 min] fix: out, pass, in, then out, save, load, pass, in",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",

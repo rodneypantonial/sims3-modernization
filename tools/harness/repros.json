@@ -436000,9 +436000,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -436081,6 +436081,7 @@
         },
         "note": "quit to the main menu"
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_world",
         "timeoutS": 900,
@@ -436198,7 +436199,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "Repro-family-switch-1227"
+          "name": "Repro-family-switch-1227-picker"
         },
         "waitS": 10,
         "note": "house still in: makes the old file the later save has to copy (a new game has none)"
@@ -436210,6 +436211,13 @@
         },
         "waitS": 3,
         "optional": true
+      },
+      {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "{{b}}"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
       },
       {
         "cmd": "reflect_call",
@@ -436381,13 +436389,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 10
+          "maxS": 10,
+          "hollow": "the new home came back before the save"
         }
       },
       {
         "cmd": "save_game",
         "args": {
-          "name": "Repro-family-switch-1227"
+          "name": "Repro-family-switch-1227-picker"
         },
         "waitS": 10,
         "note": "the save with the accepted house out goes through: full copy of the old save first, one warning"
@@ -436978,9 +436987,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -437059,6 +437068,7 @@
         },
         "note": "quit to the main menu"
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_world",
         "timeoutS": 900,
@@ -437160,7 +437170,8 @@
         },
         "keep": {
           "b": "0.home_id_hex",
-          "bdec": "0.home_id"
+          "bdec": "0.home_id",
+          "n": "0.members"
         },
         "mustMatch": "\"home_id_hex\":\"0x[0-9A-F]{16}\""
       },
@@ -437176,7 +437187,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "Repro-family-switch-1227"
+          "name": "Repro-family-switch-1227-et"
         },
         "waitS": 10,
         "note": "house still in: makes the old file the later save has to copy (a new game has none)"
@@ -437188,6 +437199,13 @@
         },
         "waitS": 3,
         "optional": true
+      },
+      {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "{{b}}"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
       },
       {
         "cmd": "reflect_call",
@@ -437394,7 +437412,8 @@
           ],
           "everyS": 2,
           "maxS": 10,
-          "sameMaxS": 10
+          "sameMaxS": 10,
+          "hollow": "the new home came back before the save"
         }
       },
       {
@@ -437405,6 +437424,14 @@
         },
         "mustMatch": "\"sims\":[1-9]",
         "note": "the family has bodies on the lot"
+      },
+      {
+        "cmd": "list_households",
+        "args": {
+          "name": "Goth"
+        },
+        "mustMatch": "\"members\":{{n}}[,}]",
+        "note": "the family has as many members as before the switch"
       },
       {
         "cmd": "buy_object",
@@ -437429,7 +437456,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "Repro-family-switch-1227"
+          "name": "Repro-family-switch-1227-et"
         },
         "waitS": 10,
         "note": "first save with the accepted house out: full copy first, one warning"
@@ -438500,9 +438527,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -438610,6 +438637,7 @@
         "cmd": "main_menu",
         "note": "quit so the next new game starts born"
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_world",
         "timeoutS": 900,
@@ -438768,6 +438796,7 @@
         },
         "note": "the trip is queued on a Sim: a paused clock never runs it"
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "travel_vacation",
         "args": {
@@ -438840,6 +438869,7 @@
         },
         "waitS": 30
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "travel_home",
         "waitS": 5,
@@ -498135,9 +498165,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -498378,6 +498408,13 @@
         "note": "one job slot for the whole game"
       },
       {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "0x6C11001CBF267060"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -498560,6 +498597,13 @@
         "note": "one job slot for the whole game"
       },
       {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "0x6C11001CBF267060"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -498628,6 +498672,34 @@
           "lot": "0x6C11001CBF267060"
         },
         "mustMatch": "^pagefiles damage copy\\.6c11001cbf267060\\."
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-instate:0x6C11001CBF267060"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-instate:0x6C11001CBF267060"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "instate lot=0x6C11001CBF267060 clouded=1 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10,
+          "hollow": "the lot came back before the save"
+        },
+        "note": "the save below must find the lot out"
       },
       {
         "cmd": "save_game",
@@ -498762,6 +498834,7 @@
         },
         "mustMatch": "^pagefiles log-mark "
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_save",
         "args": {
@@ -498881,6 +498954,14 @@
       }
     ],
     "regexCases": {
+      "instate lot=0x6C11001CBF267060 clouded=1 ": {
+        "match": [
+          "recloud: instate lot=0x6C11001CBF267060 clouded=1 sliced=1 queued=0 loading=0"
+        ],
+        "noMatch": [
+          "recloud: instate lot=0x6C11001CBF267060 clouded=0 sliced=1 queued=0 loading=0"
+        ]
+      },
       "\"objects\":[1-9]": {
         "match": [
           "{\"objects\":412,\"wall_objects\":3}"
@@ -500489,9 +500570,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -500584,6 +500665,7 @@
         },
         "note": "quit to the main menu"
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_world",
         "timeoutS": 900,
@@ -501346,9 +501428,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -501441,6 +501523,7 @@
         },
         "note": "quit to the main menu"
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_world",
         "timeoutS": 900,
@@ -502090,9 +502173,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -502199,6 +502282,13 @@
         "note": "page the lot in if EA's venue take left it clouded"
       },
       {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "0x7D6F001A00D62480"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -502219,6 +502309,13 @@
         },
         "waitS": 90,
         "note": "page back in"
+      },
+      {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "0x7D6F001A00D62480"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
       },
       {
         "cmd": "reflect_call",
@@ -502935,9 +503032,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -503178,6 +503275,13 @@
         "note": "one job slot for the whole game"
       },
       {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "0x6C11001CBF267060"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -503360,6 +503464,13 @@
         "note": "one job slot for the whole game"
       },
       {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "0x6C11001CBF267060"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -503457,6 +503568,34 @@
           "maxS": 10,
           "hollow": "kCloudedLotRepair did not read back"
         }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-instate:0x6C11001CBF267060"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-instate:0x6C11001CBF267060"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "instate lot=0x6C11001CBF267060 clouded=1 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10,
+          "hollow": "the lot came back before the save"
+        },
+        "note": "the save below must find the lot out"
       },
       {
         "cmd": "save_game",
@@ -503710,6 +503849,7 @@
         },
         "mustMatch": "^pagefiles log-mark "
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_save",
         "args": {
@@ -503837,6 +503977,14 @@
       }
     ],
     "regexCases": {
+      "instate lot=0x6C11001CBF267060 clouded=1 ": {
+        "match": [
+          "recloud: instate lot=0x6C11001CBF267060 clouded=1 sliced=1 queued=0 loading=0"
+        ],
+        "noMatch": [
+          "recloud: instate lot=0x6C11001CBF267060 clouded=0 sliced=1 queued=0 loading=0"
+        ]
+      },
       "\"objects\":[1-9]": {
         "match": [
           "{\"objects\":412,\"wall_objects\":3}"
@@ -504526,9 +504674,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -504731,6 +504879,13 @@
         "note": "one job slot for the whole game"
       },
       {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "0x6C11001CBF267060"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -504790,6 +504945,34 @@
           "lot": "0x6C11001CBF267060"
         },
         "mustMatch": "^pagefiles damage page\\.6c11001cbf267060\\."
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-instate:0x6C11001CBF267060"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-instate:0x6C11001CBF267060"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "instate lot=0x6C11001CBF267060 clouded=1 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10,
+          "hollow": "the lot came back before the save"
+        },
+        "note": "the save below must find the lot out"
       },
       {
         "cmd": "save_game",
@@ -504868,6 +505051,7 @@
         },
         "mustMatch": "^pagefiles log-mark "
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_save",
         "args": {
@@ -504955,6 +505139,14 @@
       }
     ],
     "regexCases": {
+      "instate lot=0x6C11001CBF267060 clouded=1 ": {
+        "match": [
+          "recloud: instate lot=0x6C11001CBF267060 clouded=1 sliced=1 queued=0 loading=0"
+        ],
+        "noMatch": [
+          "recloud: instate lot=0x6C11001CBF267060 clouded=0 sliced=1 queued=0 loading=0"
+        ]
+      },
       "\"objects\":[1-9]": {
         "match": [
           "{\"objects\":412,\"wall_objects\":3}"
@@ -505601,9 +505793,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -505669,6 +505861,7 @@
         },
         "note": "quit to the main menu"
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_world",
         "timeoutS": 900,
@@ -505889,9 +506082,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -505957,6 +506150,7 @@
         },
         "note": "quit to the main menu"
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_world",
         "timeoutS": 900,
@@ -506139,6 +506333,7 @@
         "mustMatch": "post=bar record=True same=True found=True.*post=desk record=True same=True found=True.*post=stand record=True same=True found=True",
         "note": "records read back"
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "switch_household",
         "args": {
@@ -506332,6 +506527,7 @@
         "waitS": 10,
         "note": "new harness test save name"
       },
+      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
       {
         "cmd": "load_save",
         "args": {
