@@ -705,6 +705,6 @@
 {"file":"CloudedVisitorCheck.cs","text":"if (VcPlayer(o) || !Core.BedKeep(DsPlayer(o.SimDescription))) continue;","cls":"exempt","test":"pin (test op: no household, selected or unknown-scope visitor is sent home)"},
 {"file":"CloudedVisitorClear.cs","text":"if (h != Household.ActiveHousehold) foreach (SimDescription x in h.AllSimDescriptions)","cls":"exempt","test":"pin (test op: the make pick skips the active household)"},
 {"file":"CloudedVisitorClear.cs","text":"if (!Core.BedKeep(DsPlayer(x)) || VcRelsOf(x).Count == 0) continue;","cls":"exempt","test":"pin (test op: the make pick takes no household or unknown-scope Sim)"},
-{"file":"CloudedVisitorClear.cs","text":"if (x.CreatedSim != null && (x.CreatedSim.LotCurrent != home || VcPlayer(x.CreatedSim))) continue;","cls":"exempt","test":"pin (test op: the make pick takes no household, selected or unknown-scope body)"},
+{"file":"CloudedVisitorClear.cs","text":"if (b == null || b.HasBeenDestroyed || VcPlayer(b)) continue;","cls":"exempt","test":"pin (test op: the make pick takes no household, selected or unknown-scope body)"},
 {"file":"CloudedVisitorClear.cs","text":"if (RcHomeRefusal(home, Household.ActiveHousehold) != null) continue;","cls":"read","test":"pin (input of the home refusal, changes nothing)"}
 ]

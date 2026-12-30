@@ -12,3 +12,5 @@ Finished, replaced or old-build queues. Table with class and proof: docs/data/qu
 | queue | why archived | replaced by |
 |---|---|---|
 | clouded-visited-lots-1228a-rerun8-20261230 | run 2026-12-30 on cvl-make-pick-r3-1230, build since superseded | clouded-visited-lots-1228a-vcr-1230 |
+
+- 2026-12-30: clouded-visited-lots-1228a-rerun10-20261230.json, clouded-visited-lots-1228a-census-rerun9-20261230.json, clouded-visited-lots-1228a-vcr-1230.json: superseded by clouded-visited-lots-1228a-combined-1230.json (one combined pin), never run from this branch.
