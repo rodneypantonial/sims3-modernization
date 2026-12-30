@@ -75,9 +75,9 @@
  "jobs": [
   {
    "id": "bp-farviewcars-road",
-   "asi": "game-copy/ts3native.asi.follow-up-fold-1224",
-   "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224",
-   "fixesPackage": "game-copy/ts3fixes.package.follow-up-fold-1224",
+   "asi": "game-copy/ts3native.asi.cvl-make-pick-r3-1230",
+   "iniBase": "game-copy/ts3native.ini.cvl-make-pick-r3-1230",
+   "fixesPackage": "game-copy/ts3fixes.package.cvl-make-pick-r3-1230",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",

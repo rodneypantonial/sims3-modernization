@@ -1,6 +1,6 @@
 {
  "note": "FORCED, NOT RUN: household-less visitor (review fix, build 1229b). docs/1024.",
- "gateBranch": "bugfix/cvl-townie-lost-1229",
+ "gateBranch": "bugfix/cvl-make-pick-r2-1230",
  "rewind": "off",
  "rewindReason": "each job starts a new game",
  "independentJobs": true,
@@ -40,9 +40,9 @@
     "ts3fixes: visitor-clear: switch=False"
    ]
   },
-  "^ts3native 0[.]36[.]376-followfold1224b ": {
+  "^ts3native 0[.]36[.]377-v037into ": {
    "match": [
-    "ts3native 0.36.376-followfold1224b 2026-12-24 00:00:00"
+    "ts3native 0.36.377-v037into 2026-12-24 00:00:00"
    ],
    "noMatch": [
     "ts3native 0.0.0 2026-12-24 00:00:00"
@@ -190,9 +190,9 @@
   {
    "id": "cvl-nohh-ea-1229b",
    "note": "[est 10-20 min, not measured] CONTROL, visitor clear off: the same household-less Sim is read from the save and disposed by the game at world load (loaded=True, alive=False). Born and re-cloud off.",
-   "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229b",
-   "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229b",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1229d",
+   "asi": "game-copy/ts3native.asi.cvl-make-pick-r3-1230",
+   "iniBase": "game-copy/ts3native.ini.cvl-make-pick-r3-1230",
+   "fixesPackage": "game-copy/ts3fixes.package.cvl-make-pick-r3-1230",
    "releaseDefaults": true,
    "noiseCheck": false,
    "rewind": false,
@@ -228,9 +228,9 @@
   {
    "id": "cvl-nohh-bp-1229b",
    "note": "[est 15-30 min, not measured] FORCED (put). A household-less visitor leaves by nohh-fade after 60 game minutes, its lot goes out, then save and reload; visitorclear id follows it by id. Gone after the reload, as in the control job: EA's own load sweep drops it.",
-   "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229b",
-   "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229b",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1229d",
+   "asi": "game-copy/ts3native.asi.cvl-make-pick-r3-1230",
+   "iniBase": "game-copy/ts3native.ini.cvl-make-pick-r3-1230",
+   "fixesPackage": "game-copy/ts3fixes.package.cvl-make-pick-r3-1230",
    "releaseDefaults": true,
    "noiseCheck": false,
    "rewind": false,
@@ -260,7 +260,7 @@
     "desimsave: held [0-9]+ made [0-9]+ refused 0 ": 1,
     "^ts3fixes: visitor-clear: switch=True": 1,
     "^ts3fixes: visitor-clear: lot-out lot=0x[0-9A-F]{16} ": 1,
-    "^ts3native 0[.]36[.]376-followfold1224b ": 1,
+    "^ts3native 0[.]36[.]377-v037into ": 1,
     "visitorclear id: id=[1-9][0-9]* described=False bodies=0 alive=False loaded=True": 1,
     "visitorclear id: id=[1-9][0-9]* described=False bodies=0 alive=False loaded=none": 1
    },

@@ -1,6 +1,6 @@
 {
  "note": "docs/12387 natural visited-lots run, NOT RUN: do visited lots cloud with the switch ON and nobody moved by the test, and why do the others stay. Numbers only, no share limit.",
- "gateBranch": "bugfix/cvl-townie-lost-1229",
+ "gateBranch": "bugfix/cvl-make-pick-r2-1230",
  "rewind": "off",
  "rewindReason": "each job starts a new game",
  "independentJobs": true,
@@ -8,9 +8,9 @@
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
  "regexCases": {
-  "^ts3native 0[.]36[.]376-followfold1224b ": {
+  "^ts3native 0[.]36[.]377-v037into ": {
    "match": [
-    "ts3native 0.36.376-followfold1224b 2026-12-24 00:00:00"
+    "ts3native 0.36.377-v037into 2026-12-24 00:00:00"
    ],
    "noMatch": [
     "ts3native 0.0.0 2026-12-24 00:00:00"
@@ -91,9 +91,9 @@
   {
    "id": "clv-natural-bp-1229",
    "note": "MEASUREMENT + CORRECTNESS (~40 min, not measured), NATURAL: no put, no hold, visitor autonomy on. Bridgeport born clouded, 32 min idle, cloudedvisitorclear ON (read back). Result: last visitor-count: line (lots still held by visitors; hh, tied, other, scripted, reason = not counted) and the last visitor-clear: lot-out or blocked line (taken, lots-cleared, lots-out, kept reasons). No sample, clouded=0 or under 15 samples = HOLLOW. No lot-out line = no visited lot clouded: FAIL. Compare with clv-bp-1227 (switch off).",
-   "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229b",
-   "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229b",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1229d",
+   "asi": "game-copy/ts3native.asi.cvl-make-pick-r3-1230",
+   "iniBase": "game-copy/ts3native.ini.cvl-make-pick-r3-1230",
+   "fixesPackage": "game-copy/ts3fixes.package.cvl-make-pick-r3-1230",
    "releaseDefaults": true,
    "noiseCheck": false,
    "rewind": false,
@@ -119,7 +119,7 @@
    ],
    "logRequire": {
     "^ts3fixes: visitor-count: sample=[0-9]+ clouded=[1-9][0-9]* ": 15,
-    "^ts3native 0[.]36[.]376-followfold1224b ": 1,
+    "^ts3native 0[.]36[.]377-v037into ": 1,
     "^ts3fixes: visitor-clear: switch=True": 1,
     "^ts3fixes: visitor-clear: lot-out lot=0x[0-9A-F]{16} ": 1
    },
