@@ -401,6 +401,30 @@
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0
       },
       "regexCases": {
+        "cloudedborn: rules lot=0x.* vacant=[1-9]": {
+          "match": [
+            "cloudedborn: rules lot=0x08F30052D7B71A60 vacant=2"
+          ],
+          "noMatch": [
+            "cloudedborn: rules lot=0x08F30052D7B71A60 vacant=0"
+          ]
+        },
+        "cloudedborn: rules lot=0x.* keepobj=[1-9]": {
+          "match": [
+            "cloudedborn: rules lot=0x08F30052D7B71A60 keepobj=2"
+          ],
+          "noMatch": [
+            "cloudedborn: rules lot=0x08F30052D7B71A60 keepobj=0"
+          ]
+        },
+        "cloudedborn: destroy-gate kCloudedDestroyGate deferred n=": {
+          "match": [
+            "cloudedborn: destroy-gate kCloudedDestroyGate deferred n=1 lot=0x08F30052D7B71A60"
+          ],
+          "noMatch": [
+            "cloudedborn: native-defer kind=pagein"
+          ]
+        },
         "^ts3fixes: settings on: (.*, )?kCloudedDestroyGate(, |$)": {
           "match": [
             "ts3fixes: settings on: kCloudedBorn, kCloudedDestroyGate"
@@ -513,6 +537,22 @@
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0
       },
       "regexCases": {
+        "cloudedborn: rules lot=0x.* divesites=[1-9]": {
+          "match": [
+            "cloudedborn: rules lot=0x08F30052D7B71A60 divesites=2"
+          ],
+          "noMatch": [
+            "cloudedborn: rules lot=0x08F30052D7B71A60 divesites=0"
+          ]
+        },
+        "cloudedborn: rules lot=0x.* beaches=[1-9]": {
+          "match": [
+            "cloudedborn: rules lot=0x08F30052D7B71A60 beaches=2"
+          ],
+          "noMatch": [
+            "cloudedborn: rules lot=0x08F30052D7B71A60 beaches=0"
+          ]
+        },
         "^ts3fixes: settings on: (.*, )?kCloudedDiveSites(, |$)": {
           "match": [
             "ts3fixes: settings on: kCloudedBorn, kCloudedDiveSites"
@@ -654,6 +694,30 @@
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0
       },
       "regexCases": {
+        "cloudedborn: rules lot=0x.* tombs=[1-9]": {
+          "match": [
+            "cloudedborn: rules lot=0x08F30052D7B71A60 tombs=2"
+          ],
+          "noMatch": [
+            "cloudedborn: rules lot=0x08F30052D7B71A60 tombs=0"
+          ]
+        },
+        "cloudedborn: rules lot=0x.* treasure=[1-9]": {
+          "match": [
+            "cloudedborn: rules lot=0x08F30052D7B71A60 treasure=2"
+          ],
+          "noMatch": [
+            "cloudedborn: rules lot=0x08F30052D7B71A60 treasure=0"
+          ]
+        },
+        "cloudedborn: adventure keys marked lot=0x.* keys=[1-9]": {
+          "match": [
+            "cloudedborn: adventure keys marked lot=0x08F30052D7B71A60 keys=2/2"
+          ],
+          "noMatch": [
+            "cloudedborn: adventure keys marked lot=0x08F30052D7B71A60 keys=0/2"
+          ]
+        },
         "^ts3fixes: settings on: (.*, )?kCloudedTombs(, |$)": {
           "match": [
             "ts3fixes: settings on: kCloudedBorn, kCloudedTombs"
