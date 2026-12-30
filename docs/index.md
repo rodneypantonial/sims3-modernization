@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/10701-trip-start.md` (2026-12-22, decompiled, built, NOT RUN): from the travel call to the car: `tripwarnreal` (94030-94032, ON), `tripnannytell` (94033-94035, ON), `tripflagfree` (94036-94038, ON), `tripplanlast` (94039-94041, ON), `tripfundstell` (94042-94044, ON). Repros `<switch>-force`, queues `force-<switch>-1222`.
