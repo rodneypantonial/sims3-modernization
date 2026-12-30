@@ -992,7 +992,7 @@ namespace Ts3Fixes
         // The passes also scan with List.Contains, O(H^2 n m). Fix (switch on, HhCleanupCore.cs; Rodney
         // 2026-12-29): a normal household with Sims is never disposed. Duplicate and null entries are removed, a missing
         // Proxy is made again, a Sim listed in two normal households stays in both (only a special or tourist household
-        // gives it up), and only empty households (and the tourist one without EP1) go. A household that throws is kept.
+        // gives it up), and only empty households (the tourist one only without EP1) go. A household that throws is kept.
         // No household exemption: all households alike. Counters: [2965] cleanups run fixed, [2966] loads with a member in two
         // households seen with the switch off, [2967] errors.
         static readonly FieldInfo sHdLotHome = typeof(Household).GetField("mLotHome", kInstAll);

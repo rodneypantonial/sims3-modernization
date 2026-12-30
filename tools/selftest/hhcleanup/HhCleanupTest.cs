@@ -126,7 +126,10 @@ static class HhCleanupTest
 
         Hh tour = H("tourist", c); tour.Special = true;
         all = Run(tour, tour);
-        Check(tour.Disposed, "tourist household without World Adventures disposed as before");
+        Check(!tour.Disposed && tour.M.Contains(c), "tourist household with Sims kept without World Adventures");
+        tour = H("tourist"); tour.Special = true;
+        all = Run(tour, tour);
+        Check(tour.Disposed, "empty tourist household without World Adventures disposed as before");
         Hh norm = H("norm", a); tour = H("tourist", c); tour.Special = true; tour.M.Add(a);
         all = Run(tour, norm, tour);
         Check(norm.M.Contains(a) && a.Home == norm && !tour.M.Contains(a), "shared with the tourist household: the normal one keeps the Sim");
@@ -149,7 +152,7 @@ static class HhCleanupTest
         {
             Hh norm2 = H("norm", a), tour2 = H("tourist", b, c, d); tour2.Special = true; tour2.Played = true; tour2.M.Add(a);
             all = order == 0 ? Run(tour2, norm2, tour2) : Run(tour2, tour2, norm2);
-            Check(norm2.M.Contains(a) && !tour2.M.Contains(a) && a.Home == norm2 && tour2.Disposed, "tourist never wins, order " + order);
+            Check(norm2.M.Contains(a) && !tour2.M.Contains(a) && a.Home == norm2 && !tour2.Disposed, "tourist never wins, order " + order);
             Hh threw = H("threw", a); threw.Throws = true; tour2 = H("tourist", c); tour2.Special = true; tour2.M.Add(a);
             all = order == 0 ? Run(tour2, threw, tour2) : Run(tour2, tour2, threw);
             Check(!tour2.Disposed, "tourist kept while the other owner cannot be read, order " + order);
