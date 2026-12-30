@@ -1792,7 +1792,7 @@ namespace Ts3Fixes
             }
             // docs/370 §217.5 (a) / §217.6: a §187 keep lot re-clouds with its keep set, read now (null = not a keep op)
             Dictionary<ulong, bool> rkKept = null; string rkKinds = null, kpWhy = null;   // merge 1212: rkWhy is the docs/1003 RkBegin answer above
-            if (sRcKeepWant.ContainsKey(id) || StRcKeepLot(lot))
+            if (sRcKeepWant.ContainsKey(id) || !sHsKeepPort.ContainsKey(id) && StRcKeepLot(lot))
             {
                 try { kpWhy = RkPlan(lot, vector, out rkKept, out rkKinds); } catch (Exception x) { kpWhy = "keep plan threw " + x.GetType().Name + " (unknown scope)"; }
                 if (kpWhy != null) { c[kRcRefused]++; string kl = "recloud refused lot=0x" + id.ToString("X16") + ": " + kpWhy; DiagLine(kl); ans[0] = "recloud: " + kl; yield break; }
