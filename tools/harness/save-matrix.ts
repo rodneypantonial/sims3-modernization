@@ -212,7 +212,10 @@ export function errSig(xml: string): string {
 }
 // reload verdict: an error that also appears after loading the OFF save is the game's, not ours (2026-10-14 ReadBook)
 // known: ids of known EA errors (known-script-errors.json) found on this side; their files are left out of sigs
-export type ReloadSide = { save: string; households: string[]; files: string[]; sigs: string[]; known?: string[] };
+export type ReloadSide = { save: string; households: string[]; files: string[]; sigs: string[]; known?: string[]; expected?: string[] };
+// what a load changed against the households at its own save (the game runs between the two saves with --recloud-first)
+const without = (a: string[], b: string[]) => { const c = [...b]; return a.filter(x => { const i = c.indexOf(x); if (i < 0) return true; c.splice(i, 1); return false; }); };
+const hhDelta = (s: ReloadSide) => s.expected ? [...without(s.expected, s.households).map(h => `-${h}`), ...without(s.households, s.expected).map(h => `+${h}`)] : s.households;
 // NRaas ErrorTrap also writes its cleanup report ("-- Correction Logs --": out-of-world or destroyed objects it fixed) as a
 // ScriptError file. What it lists changes from load to load, so one side having it is no new error (2026-11-04 #208 matrix:
 // a CarHatchback out of world after the ON load, compaction not run)
@@ -241,9 +244,9 @@ export async function settledList(list: () => string[], sleepFn: (ms: number) =>
 const countIds = (ids: string[]) => [...new Set(ids)].map(id => `${id} x${ids.filter(x => x === id).length}`).join(', ');
 export function compareReload(on: ReloadSide, off: ReloadSide): Check[] {
   const offSigs = new Set(off.sigs), fresh = [...new Set(on.sigs.filter(x => !offSigs.has(x)))];
-  const same = JSON.stringify(on.households) === JSON.stringify(off.households);
+  const dOn = hhDelta(on), dOff = hhDelta(off), same = JSON.stringify(dOn) === JSON.stringify(dOff);
   return [
-    { name: 'ON and OFF households', status: same ? 'pass' : 'fail', why: same ? `${on.households.length} households in both` : `ON only ${on.households.filter(h => !off.households.includes(h)).join(', ') || '-'}; OFF only ${off.households.filter(h => !on.households.includes(h)).join(', ') || '-'}` },
+    { name: 'ON and OFF households', status: same ? 'pass' : 'fail', why: same ? `ON ${on.households.length}, OFF ${off.households.length} households, same load changes` : `ON only ${without(dOn, dOff).join(', ') || '-'}; OFF only ${without(dOff, dOn).join(', ') || '-'}` },
     { name: 'ScriptError files per save', status: 'info', why: `ON ${on.files.length}, OFF ${off.files.length}` },
     ...(on.known?.length || off.known?.length ? [{ name: 'known EA errors', status: 'info' as const, why: `known EA error ${countIds([...(on.known ?? []), ...(off.known ?? [])])} (ignored): ON ${on.known?.length ?? 0}, OFF ${off.known?.length ?? 0}` }] : []),
     { name: 'new errors with fixes on', status: fresh.length ? 'fail' : 'pass', why: fresh.length ? `${fresh.length} not seen with OFF: ${fresh.map(x => x.slice(0, 150)).join('; ')}` : `0 (ON ${new Set(on.sigs).size} distinct, all also with OFF)` },
@@ -426,6 +429,10 @@ if (values['self-check']) {
   assert.equal(v(compareReload(side([book]), side([book, book])), 'new errors with fixes on'), 'pass');
   assert.equal(v(compareReload(side([book, ours]), side([book])), 'new errors with fixes on'), 'fail');
   assert.equal(v(compareReload(side([]), side([], ['B:1'])), 'ON and OFF households'), 'fail');
+  { const born = { ...side([], ['A:2']), expected: ['A:2'] }, later = { ...side([], ['A:2', 'H:1']), expected: ['A:2', 'H:1'] };
+    assert.equal(v(compareReload(later, born), 'ON and OFF households'), 'pass', 'born between the saves');
+    assert.equal(v(compareReload(later, { ...born, households: [] }), 'ON and OFF households'), 'fail', 'OFF load lost one');
+    assert.equal(v(compareReload({ ...later, households: ['A:2'] }, born), 'ON and OFF households'), 'fail', 'ON load lost the new one'); }
   // known EA error (wedding NRE, all-EA stack): ignored and reported; same stack with a ts3fixes frame stays new
   const wedFrames = ['Sims3.Gameplay.Situations.Sims3.Gameplay.Situations.WeddingCeremony:CleanUp', 'Sims3.Gameplay.Autonomy.Sims3.Gameplay.Autonomy.Situation:Exit', 'Sims3.Gameplay.Situations.Sims3.Gameplay.Situations.WeddingCeremony+RouteToWeddingArch:OnRouteFailed', 'ScriptCore.ScriptCore.ScriptProxy:Simulate'];
   const wed = (fr: string[]) => xe(`System.NullReferenceException: A null value was found\n${fr.map((f, i) => `#${i}: 0x00031 callvirt   in ${f} () ()`).join('\n')}`);
@@ -1182,6 +1189,8 @@ const CASES: Case[] = [
   { id: 'reload', desc: 'paused: save all off, then all on; load each (two restarts): households match, 60 s at speed 3, game alive; FAIL only on ScriptErrors with ON that OFF does not have', run: async () => {
     await setFixes({});
     const a = await save('reload-off');
+    // the OFF load is judged against the world at the OFF save: the re-cloud below runs the game (a household born there is no loss)
+    const off = { save: a.name, expected: (await householdsNow()), census: await takeCensus(ag) };
     const fixes = await setFixes(allOn);
     // the save before paged the re-clouded lot in: put one out again, or this save holds no clouded lot
     let cloud: { lot: string; objects?: LotObj[]; cleared?: Cleared } | undefined, from = 0;
@@ -1195,7 +1204,7 @@ const CASES: Case[] = [
     const s = await save('reload-on');
     if (cloud) cloud.cleared = clearedOn(logFrom(from).slice(0, (s.end ?? logSize()) - from), cloud.lot);
     const exp = await householdsNow();
-    writeFileSync(PENDING, JSON.stringify({ world, save: s.name, t: Date.now(), expected: exp, census: await takeCensus(ag), cloud, on: { save: s.name }, off: { save: a.name } }, null, 1));
+    writeFileSync(PENDING, JSON.stringify({ world, save: s.name, t: Date.now(), expected: exp, census: await takeCensus(ag), cloud, on: { save: s.name }, off }, null, 1));
     printReload(s.name, '');
     return { fixes, saves: [a, s], checks: [...availableCheck(fixes), ...ROUTEGATE_NA, ...saveChecks(a), ...saveChecks(s)], pending: true };
   } },
@@ -1322,11 +1331,12 @@ if (values['reload-check']) {
   const name = st.result.save_name ?? String(st.result.load_file ?? '').split(/[\\/]/).pop()?.replace(/\.sims3$/, '');
   checks.push({ name: 'loaded the reload save', status: name === target ? 'pass' : 'fail', why: `loaded ${name}, expected ${target}` });
   const now = await householdsNow();
-  const miss = p.expected.households.filter((h: string) => !now.households.includes(h)), extra = now.households.filter((h: string) => !p.expected.households.includes(h));
+  const at = { expected: p[side]?.expected ?? p.expected, census: p[side]?.census ?? p.census }; // the world when this side's save was written
+  const miss = at.expected.households.filter((h: string) => !now.households.includes(h)), extra = now.households.filter((h: string) => !at.expected.households.includes(h));
   checks.push({ name: 'households and members', status: miss.length || extra.length ? 'fail' : 'pass', why: miss.length || extra.length ? `missing ${miss.join(', ') || '-'}; new ${extra.join(', ') || '-'}` : `${now.households.length} households match` });
-  checks.push({ name: 'sims in world', status: 'info', why: `${p.expected.sims_in_world} before save, ${now.sims_in_world} after load (NPCs come and go)` });
+  checks.push({ name: 'sims in world', status: 'info', why: `${at.expected.sims_in_world} before save, ${now.sims_in_world} after load (NPCs come and go)` });
   { const c = (await ag('save_census')).result; // right after the load, before the 60 s play
-    if (p.census) checks.push(...censusChecks(p.census, await takeCensus(ag, p.census.lot), c)); else checks.push({ name: 'reload census', status: 'fail', why: 'pending file has no census (saved by an older tool): run case reload again' }); }
+    if (at.census) checks.push(...censusChecks(at.census, await takeCensus(ag, at.census.lot), c)); else checks.push({ name: 'reload census', status: 'fail', why: 'pending file has no census (saved by an older tool): run case reload again' }); }
   let lotCheck: Check | undefined;
   if (!values.off) {
     if (!p.cloud) lotCheck = { name: 'clouded lot objects', status: 'skip', why: 'not compared: the reload case ran without --recloud-first, no lot put out' };
@@ -1349,7 +1359,7 @@ if (values['reload-check']) {
   checks.push({ name: `ScriptError files (${side.toUpperCase()})`, status: 'info', why: errs.length ? errs.join(', ') : `none since the save at ${new Date(p.t).toISOString().slice(11, 19)}` });
   await alive.check();
   checks.push({ name: 'game alive', status: (await ag('game_state')).ok ? 'pass' : 'fail', why: 'agent answers' });
-  p[side] = { save: target, households: now.households, files: errs, ...reloadErrors(errs.map(f => readFileSync(join(USER_DIR, f), 'utf8'))) };
+  p[side] = { ...p[side], save: target, expected: at.expected.households, households: now.households, files: errs, ...reloadErrors(errs.map(f => readFileSync(join(USER_DIR, f), 'utf8'))) };
   writeFileSync(PENDING, JSON.stringify(p, null, 1));
   const done = !!p[other]?.sigs;
   if (done) checks.push(...compareReload(p.on, p.off));
