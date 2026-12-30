@@ -518761,6 +518761,15 @@
         "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "arm again: ts3agent caps the window at 900 s"
+      },
+      {
         "cmd": "picker_play",
         "args": {},
         "until": {
@@ -518807,6 +518816,15 @@
         "waitS": 2
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "arm again: ts3agent caps the window at 900 s"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -518834,6 +518852,15 @@
           "sameMaxS": 150
         },
         "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "arm again: ts3agent caps the window at 900 s"
       },
       {
         "cmd": "reflect_call",
@@ -518958,6 +518985,15 @@
           "clearKept": true
         },
         "note": "his home lot goes out: the placeholder becomes a take"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "arm again: ts3agent caps the window at 900 s"
       },
       {
         "cmd": "reflect_call",
@@ -519321,6 +519357,15 @@
         "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "arm again: ts3agent caps the window at 900 s"
+      },
+      {
         "cmd": "picker_play",
         "args": {},
         "until": {
@@ -519367,6 +519412,15 @@
         "waitS": 2
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "arm again: ts3agent caps the window at 900 s"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -519394,6 +519448,15 @@
           "sameMaxS": 150
         },
         "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "arm again: ts3agent caps the window at 900 s"
       },
       {
         "cmd": "reflect_call",
@@ -519518,6 +519581,15 @@
           "clearKept": true
         },
         "note": "his home lot goes out: the placeholder becomes a take"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "arm again: ts3agent caps the window at 900 s"
       },
       {
         "cmd": "reflect_call",
@@ -522986,6 +523058,15 @@
         "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "arm again: ts3agent caps the window at 900 s"
+      },
+      {
         "cmd": "picker_play",
         "args": {},
         "until": {
@@ -523032,6 +523113,15 @@
         "waitS": 2
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "arm again: ts3agent caps the window at 900 s"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -523059,6 +523149,15 @@
           "sameMaxS": 150
         },
         "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "arm again: ts3agent caps the window at 900 s"
       },
       {
         "cmd": "reflect_call",
@@ -523183,6 +523282,15 @@
           "clearKept": true
         },
         "note": "the take: the job ends with placeholder taken (retry), the lot stays in"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "arm again: ts3agent caps the window at 900 s"
       },
       {
         "cmd": "reflect_call",
