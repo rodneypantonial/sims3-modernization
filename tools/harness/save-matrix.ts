@@ -277,7 +277,7 @@ export function censusChecks(before: Census, after: Census, c: { resets_armed?: 
   out.push({ name: 'lost household Sims', status: hh.length ? 'fail' : 'pass', why: hh.length ? `gone after load: ${hh.join(', ')}` : `${before.simsHh.length} household Sims all present` });
   out.push({ name: 'lost other Sims', status: 'info', why: `${oth.length} of ${before.simsOther.length} not in the world after load (NPCs come and go)${oth.length ? ': ' + oth.slice(0, 8).join(', ') : ''}` });
   const lost = miss(before.lots, after.lots);
-  out.push({ name: 'lost lots', status: false ? 'fail' : 'pass', why: lost.length ? `${lost.length} lot ids gone: ${lost.slice(0, 8).join(', ')}` : `${before.lots.length} lots all present` });
+  out.push({ name: 'lost lots', status: lost.length ? 'fail' : 'pass', why: lost.length ? `${lost.length} lot ids gone: ${lost.slice(0, 8).join(', ')}` : `${before.lots.length} lots all present` });
   const objs = miss(before.objects, after.objects);
   out.push({ name: 'missing objects', status: objs.length ? 'fail' : 'pass', why: objs.length ? `${objs.length} of ${before.objects.length} stable objects gone: ${objs.slice(0, 8).join(', ')}` : `${before.objects.length} stable objects all present` });
   return out;
