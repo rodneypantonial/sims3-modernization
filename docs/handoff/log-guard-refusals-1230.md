@@ -6,7 +6,7 @@ Cause (replayed from the two refused transcripts):
 - Still refused on purpose: `grep -o` over `probe-out/queue/*.jsonl`, `head` over `*-stacks.txt` in a loop, `probe-out/cleanup/*.log`.
 - "Stored tool result of cleanup.ts source": no such refusal found in the transcripts; covered by the likeliest form (grep pattern holding `for|do|cat|probe-out`) [inferred].
 
-Done: self-check ok (383 cases); the 8 allow cases fail on the master hook; `node tools/selftest-all.ts` 5 PASS 0 FAIL (6 TIMING deferred).
+Done: self-check ok (397 cases); the 8 allow cases fail on the master hook; `node tools/selftest-all.ts` 5 PASS 0 FAIL (6 TIMING deferred).
 
 Also allowed (12-30): the exact state file names hold, publish-failed, saveslim-next in the queue folder (job-running, ai-pause-pct, *.lock already passed).
 
