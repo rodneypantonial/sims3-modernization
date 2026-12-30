@@ -36,4 +36,4 @@ About 10 page-ins in a resort world (world-builder data lots), game running: not
 ## Only a game run can prove
 Times for many lots; that a reload after a save shows no diff on the early-killed lots; that no second data object settles after a finish (`wbd-wait` / round-trip rows).
 
-Note: the fix changed `CbRunChecks`; `cloudedcensus`, `bornensure`, `cloudedlotjournal`, package build results are in the lane report.
+Note: the fix changed `CbRunChecks`; `cloudedcensus`, `bornensure`, `cloudedlotjournal`, package build passed (build needs `TS3_REF_DIR` = the main checkout's `game-copy/assemblies` in this worktree; package sha256 f44e1c74df22c16f..., not registered).
