@@ -504,7 +504,7 @@ if (values['self-check']) {
     '1:03 travel_future direct -> error: TargetInvocationException: y > inner NullReferenceException: z']), ['1:03 travel_future direct -> error: TargetInvocationException: y > inner NullReferenceException: z']);
   assert.equal(tripErrors([], ['1:04 uni_move_in 12 -> error: E: q']).length, 1);
   assert.throws(() => assertSafeName('Baseline-BP')); assert.throws(() => assertSafeName('MySave')); assertSafeName('Matrix-BP-off-1');
-  { const L = '0x08F2B21DABEA34F0', M = '0x6C11001BA64BDAF0', o = (l = L) => `ts3fixes: recloud out lot=${l} objects=4 \n`, b = (l = L, n = 4, rc = 0) => `clouded: born pagein-native lot=${l} rc=${rc} objects=${n} vanilla=4 \n`, i = (l = L) => `ts3fixes: recloud in lot=${l} census=equal \n`;
+  { const L = '0x08F2B21DABEA34F0', M = '0x6C11001BA64BDAF0', o = (l = L) => `ts3fixes: recloud out lot=${l} objects=4 \n`, b = (l = L, n = 4, rc = 0) => `clouded: born pagein-native lot=${l} rc=${rc} objects=${n} vanilla=4 \n`, i = (l = L, k = 4, m = 4) => `ts3fixes: recloud in lot=${l} census=equal objects=${k}/${m} \n`;
     const S = (n = 1) => `save: start #${n}, travel 0\n`, run = (log: string, off = 0, end = log.length) => lotsInCheck('s', log, off, end);
     assert.match(run(o() + S()).why, new RegExp(`save #1 started with lot ${L} out`));
     assert.equal(run(o() + S()).status, 'fail');
@@ -534,9 +534,11 @@ if (values['self-check']) {
     const R = `ts3fixes: recloud save page-in lot=${L} objects=0 ms=1.0 rc-fail\n`, K = `ts3fixes: recloud save kept paged lot=${L} \n`;
     const own = (log: string) => lotsInCheck('s', log, 0, log.length, L).status, all = (log: string) => rcFailCheck(log)?.status;
     for (const [what, mid] of [['rc-fail only', R], ['success before the rc-fail', b() + i() + R + i()], ['census=differs', R + b() + d + i()], ['other lot', R + o(M) + b(M) + i(M)], ['other lot page-in', R + b(M) + i()],
-      ['wrong count', R + b(L, 3) + i()], ['rc not 0', R + b(L, 4, -21) + i()], ['no census', R + b()], ['kept paged', R + K + b() + i()]]) {
+      ['wrong count', R + b(L, 3) + i()], ['rc not 0 or -21', R + b(L, 4, -20) + i()], ['rc=-21 short census', R + b(L, 3, -21) + i(L, 3, 4)], ['rc=-21 fewer objects', R + b(L, 3, -21) + i(L, 3, 3)], ['rc=-21 no in line', R + b(L, 3, -21)], ['no census', R + b()], ['kept paged', R + K + b() + i()]]) {
       assert.equal(own(o() + mid + S()), 'fail', what); assert.equal(all(o() + mid + S()), 'fail', what);
     }
+    assert.equal(own(o() + b(L, 3, -21) + i() + S()), 'pass', 'rc=-21, census complete');
+    assert.equal(pageInWhy(o() + b(L, 3, -21) + i(), L, '4'), ''); assert.notEqual(pageInWhy(b() + i() + o(), L, '4'), '', 'page-in before the put-out');
     assert.equal(own(o() + R + S() + b() + i()), 'fail', 'success after save start'); assert.equal(all(o() + R + S() + b() + i()), 'fail');
     assert.equal(all(o() + R + b() + i()), 'fail', 'no save start'); assert.equal(all(o() + b() + i() + S()), undefined);
     // chain190 (release-0-trip-smoke-rerun1-1230), the lot's lines in log order
@@ -785,10 +787,13 @@ async function save(label: string, o: { overwrite?: string; keepSpeed?: boolean;
 // why this stretch of the log does not show `lot` paged in with all `objects`; '' = it does. rc-fail lines before a success are
 // retries (the save waits out the settle time, chain190 triage 2026-12-30).
 // mutant: ["rc-fail alone accepted","if (!born) return","if (!born) return ''; if (false) return"]
-// mutant: ["success before the last rc-fail accepted","part.slice(Math.max(0, fails.at(-1)?.index ?? 0))","part"]
+// mutant: ["success before the last rc-fail accepted","fails.at(-1)?.index ?? 0,","0,"]
 // mutant: ["census=differs accepted","if (differs.test(part))","if (false)"]
-// mutant: ["other lot's success accepted","born pagein-native lot=${lot} rc=0","born pagein-native lot=0x[0-9A-F]{16} rc=0"]
-// mutant: ["wrong object count accepted","objects=${objects}(?![0-9])","objects=[0-9]+"]
+// mutant: ["other lot's success accepted","born pagein-native lot=${lot} rc=","born pagein-native lot=0x[0-9A-F]{16} rc="]
+// mutant: ["wrong born count accepted at rc=0","0 objects=${objects}(?![0-9])","0 objects=[0-9]+"]
+// mutant: ["short census accepted","census=equal objects=${objects}/${objects}(?![0-9])","census=equal"]
+// mutant: ["any rc accepted","(?:0 objects=${objects}(?![0-9])|-21 )","-?[0-9]+ "]
+// mutant: ["page-in before the put-out accepted","part.lastIndexOf(`recloud out lot=${lot} `)","0"]
 // mutant: ["success without census=equal accepted","if (!equal.test(tail.slice(born.index)))","if (false)"]
 // mutant: ["kept paged accepted","if (kept.test(part))","if (false)"]
 export function pageInWhy(part: string, lot: string, objects: string): string {
@@ -796,10 +801,11 @@ export function pageInWhy(part: string, lot: string, objects: string): string {
   if (kept.test(part)) return '`save kept paged`';
   if (differs.test(part)) return '`census=differs`';
   const fails = [...part.matchAll(new RegExp(`recloud save page-in lot=${lot} [^\r\n]*rc-fail`, 'g'))];
-  const tail = part.slice(Math.max(0, fails.at(-1)?.index ?? 0));
-  const born = new RegExp(`born pagein-native lot=${lot} rc=0 objects=${objects}(?![0-9])`).exec(tail), equal = new RegExp(`recloud in lot=${lot} census=equal(?![^ \r\n])`);
-  if (!born) return `no \`born pagein-native rc=0 objects=${objects}\`${fails.length ? ' after rc-fail' : ''}`;
-  if (!equal.test(tail.slice(born.index))) return 'no `recloud in census=equal` after the page-in';
+  const tail = part.slice(Math.max(0, fails.at(-1)?.index ?? 0, part.lastIndexOf(`recloud out lot=${lot} `)));
+  // rc=-21: the lot is in (CloudedIc.LotIn), native-only effects are remade by their owners after the native count; the census counts them
+  const born = new RegExp(`born pagein-native lot=${lot} rc=(?:0 objects=${objects}(?![0-9])|-21 )`).exec(tail), equal = new RegExp(`recloud in lot=${lot} census=equal objects=${objects}/${objects}(?![0-9])`);
+  if (!born) return `no \`born pagein-native rc=0 objects=${objects}\` or \`rc=-21\`${fails.length ? ' after rc-fail' : ''}`;
+  if (!equal.test(tail.slice(born.index))) return `no \`recloud in census=equal objects=${objects}/${objects}\` after the page-in`;
   return '';
 }
 function outObjects(before: string, lot: string): string { return [...before.matchAll(new RegExp(`recloud out lot=${lot} objects=([0-9]+)`, 'g'))].at(-1)?.[1] ?? '?'; }
