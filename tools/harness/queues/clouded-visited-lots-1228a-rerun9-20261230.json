@@ -175,9 +175,9 @@
   {
    "id": "cvl-townie-1228",
    "note": "FORCED: the harness makes the state (a picked townie) and teleports him; PASS is no evidence of natural clearing. CORRECTNESS: put on a far lot, the lot clouds, both lots return, check OK",
-   "asi": "game-copy/ts3native.asi.cvl-make-pick-r4-1230",
-   "iniBase": "game-copy/ts3native.ini.cvl-make-pick-r4-1230",
-   "fixesPackage": "game-copy/ts3fixes.package.cvl-make-pick-r4-1230",
+   "asi": "game-copy/ts3native.asi.cvl-make-body-1230",
+   "iniBase": "game-copy/ts3native.ini.cvl-make-body-1230",
+   "fixesPackage": "game-copy/ts3fixes.package.cvl-make-body-1230",
    "releaseDefaults": true,
    "noiseCheck": false,
    "rewind": false,
