@@ -1,5 +1,8 @@
 # Handoff: spawnclear-proof-1230 (2026-12-30)
 
+**RERUN4 BUILT (2026-12-30): chain194 hollow = seeded lot 0x6C1100342B1C14A0 refused for a script task at the job start (CloudedRecloud.cs ~1750, before the old clear point); the harness now moves the seeded AshPile to further lots (move_object) until one is held; no build; queue spawnclear-proof-rerun4-1230-ea.json; left: live run.**
+The task object FFD200F6D140D920 is of unknown type (in no log); the next run logs object_details for it. A lot refused at the job start never reached the old clear: the loss needed a later refusal (save cancel, or the second task test at the write, ~1944).
+
 **RERUN3 BUILT (2026-12-30): chain191 hollow = lot held "ensure held" from the fill page-in; setup now saves+loads first; left: gate, live run.**
 
 **RERUN2 BUILT (2026-12-30): --setup-repro + rerun2 queue, docs/370 §106.2; left: gate, live run.**
