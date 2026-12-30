@@ -402,6 +402,47 @@
         "clouded-catchup: lot=0x0812000000000123 mechanisms=once:MinorPetTerrarium.OnIncreaseDirtiness:2 dt=20h",
         "clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:0 dt=20h"
       ]
+    },
+    "^ts3fixes: \\+ ((.* )?threw|hrew|rew|ew|w)=[1-9]": {
+      "match": [
+        "ts3fixes: + lost=0 threw=1 path=recloud pick=1",
+        "ts3fixes: + threw=2",
+        "ts3fixes: + rew=1 path=recloud"
+      ],
+      "noMatch": [
+        "ts3fixes: + lost=0 path=recloud pick=1",
+        "ts3fixes: + threw=0"
+      ]
+    },
+    "^ts3fixes: \\+ (\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9]).* fires=": {
+      "match": [
+        "ts3fixes: + JunkPile.RollForFillUp:2 dt=20h fires=3 moved=1",
+        "ts3fixes: + ,Other.Cb:1,JunkPile.RollForFillUp:2 dt=20h fires=3 moved=1"
+      ],
+      "noMatch": [
+        "ts3fixes: + once:JunkPile.RollForFillUp:2 dt=20h fires=3 moved=1",
+        "ts3fixes: + JunkPile.RollForFillUp:2 captured=1"
+      ]
+    },
+    "^ts3fixes: \\+ (\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9].* fires=": {
+      "match": [
+        "ts3fixes: + Dishwasher.DishwasherFinishedCallback:1 dt=20h fires=3 moved=1",
+        "ts3fixes: + ,Other.Cb:1,Dishwasher.DishwasherFinishedCallback:1 dt=20h fires=3 moved=1"
+      ],
+      "noMatch": [
+        "ts3fixes: + once:Dishwasher.DishwasherFinishedCallback:1 dt=20h fires=3 moved=1",
+        "ts3fixes: + Dishwasher.DishwasherFinishedCallback:1 captured=1"
+      ]
+    },
+    "^ts3fixes: \\+ (\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9].* fires=": {
+      "match": [
+        "ts3fixes: + MinorPetTerrarium.OnIncreaseDirtiness:1 dt=20h fires=3 moved=1",
+        "ts3fixes: + ,Other.Cb:1,MinorPetTerrarium.OnIncreaseDirtiness:1 dt=20h fires=3 moved=1"
+      ],
+      "noMatch": [
+        "ts3fixes: + once:MinorPetTerrarium.OnIncreaseDirtiness:1 dt=20h fires=3 moved=1",
+        "ts3fixes: + MinorPetTerrarium.OnIncreaseDirtiness:1 captured=1"
+      ]
     }
   },
   "jobs": [
@@ -479,7 +520,8 @@
         "clouded: identity remap-fail": 0,
         "clouded: identity collisions=[1-9]": 0,
         "clouded-catchup: lot=0x[0-9A-F]{16} FAIL": 0,
-        "^ts3fixes: recloud: guard obj entry=E3 .* noted=(1.|.1) caller=": 0
+        "^ts3fixes: recloud: guard obj entry=E3 .* noted=(1.|.1) caller=": 0,
+        "^ts3fixes: \\+ ((.* )?threw|hrew|rew|ew|w)=[1-9]": 0
       }
     },
     {
@@ -556,7 +598,11 @@
         "^ts3fixes: recloud: guard obj entry=E3 .* noted=(1.|.1) caller=": 0,
         "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9])": 0,
         "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9]": 0,
-        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9]": 0
+        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9]": 0,
+        "^ts3fixes: \\+ ((.* )?threw|hrew|rew|ew|w)=[1-9]": 0,
+        "^ts3fixes: \\+ (\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9]).* fires=": 0,
+        "^ts3fixes: \\+ (\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9].* fires=": 0,
+        "^ts3fixes: \\+ (\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9].* fires=": 0
       }
     }
   ]
