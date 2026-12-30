@@ -299,6 +299,7 @@ export function verdictQueue(name: string, jsonl: string | undefined, qj: any, p
     const cf = def.crashFix && v.kind === 'PASS' ? crashFixNote(cur, rows) : '';
     if (cf) { v.suggest = 'RERUN'; v.why = `${cf}; ${v.why}`.slice(0, 200); v.unclear = true; }
     if (stale) { v.stale = true; v.why = `STALE-PIN (propagate: ${stale.slice(0, 120)}; the queue ran on its old pin, a fix may be missing: propagate.ts status) ${v.why}`.slice(0, 400); if (v.kind !== 'PASS') v.unclear = true; }
+    if (r?.report?.length) v.why = `${v.why} | ${r.report.join('; ')}`; // queue.ts logReport: report only, kind unchanged
     if (sw.length) v.sweep = sw; // clouded_sweep jobs (clouded-sweep.ts): the per-lot PASS / FAIL / SKIP table
     out.push(v);
   }
