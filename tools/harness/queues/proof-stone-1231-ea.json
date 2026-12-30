@@ -2,7 +2,7 @@
  "note": "EA. Game check of kCloudedStoneCleanup: a WeatherStone of unknown origin is kept, the one noted as made by the spawn (stand-in) is destroyed (docs/370 §215.10).",
  "gateBranch": "feature/proof-stone-1231",
  "edition": "ea",
- "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
+ "agentPackage": "game-copy/ts3agent.package.proof-stone1231-ea169",
  "stopQueueOnFail": false,
  "iniDiffOk": {
   "ProbeSnap.CallSites": "harness: call-site coverage count (docs/133 s7), added by queue.ts",
@@ -65,11 +65,11 @@
   {
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
-   "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.proof-stone1231-ea169",
+   "agentPackage": "game-copy/ts3agent.package.proof-stone1231-ea169",
    "id": "cloud-stone-cleanup",
    "note": "[est 15 min] kCloudedStoneCleanup keeps an extra WeatherStone of unknown origin over re-cloud, page-in, save and reload, then destroys only the one noted as made.",
-   "pinReason": "placeholder pin clfinal1231d-ea169: its agent package has no weather_stone_dup; repin agentPackage to a build of this branch before the run",
+   "pinReason": "asi and ini: clfinal1231d-ea169 (native unchanged here); packages: this branch (weather_stone_dup made, proven= log lines)",
    "releaseDefaults": true,
    "save": "Baseline-SV",
    "gameArgs": [
