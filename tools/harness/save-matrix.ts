@@ -565,6 +565,7 @@ export function heldSaveChecks(held: Check, before: number | undefined, save: { 
     : after !== 0 ? `${after ?? 'unknown'} lots still deferred after the save` : '';
   if (why) return { ids, checks: [held, { name: 'page-in at save', status: 'fail', why }] };
   if (!ids.length) return hollow(`${before} lots held, but the save logged no page-in`);
+  if (ids.length < before) return hollow(`${before} lots held at the start, but the save logged a page-in for only ${ids.length}`);
   return { ids, checks: [held, { name: 'page-in at save', status: 'pass', why: `page-in at save: ${before} lots held at the start, paged in ${ids.join(', ')}` }] };
 }
 // the objects of every lot the held save paged in, by id, on a load of that save
@@ -925,6 +926,9 @@ if (values['self-check']) {
   { const c = { x: 500, y: 10, z: 1500 };
     assert.ok(farPoses(c).every(p => clearOfLot(c, p.pos, p.target)));
     assert.ok(!clearOfLot(c, { x: 500 + 250 + 64, y: 10, z: 1500 })); // the old keepClear distance
+    const src = readFileSync(import.meta.filename, 'utf8');
+    assert.match(src, /const on = await ag\('lot_objects', \{ lot: String\(BigInt\(lot\)\), samples: 0 \}\)/, 'the lot centre is read without a camera jump');
+    assert.match(src, /await recloudFirst\(io, budgetS, undefined, reread, undefined, lot\)/, 'the second re-cloud reads the lot list again');
     assert.ok(pageInPending('recloud: instate lot=0x1 clouded=1 sliced=1 queued=1 loading=0'));
     assert.ok(!pageInPending('recloud: instate lot=0x1 clouded=1 sliced=1 queued=0 flight=1 loading=0'));
     // a lot that came back before the save: HOLLOW, never PASS
@@ -940,6 +944,7 @@ if (values['self-check']) {
     assert.match(run(1, { ok: true }, 0, paged(0), heldAtLoad('')).why, /^hollow repro: /, 'no lot held at load');
     assert.match(run(0, undefined, undefined, '').why, /^hollow repro: no lot held when/);
     assert.match(run(1, { ok: true }, 0, '').why, /^hollow repro: .*no page-in/);
+    assert.match(run(2, { ok: true }, 0, paged(0)).why, /^hollow repro: 2 lots held .* only 1$/, 'fewer page-ins than lots held');
     assert.match(run(1, { ok: false }, 0, paged(0)).why, /^save refused/);
     assert.match(run(1, { ok: true }, 0, paged(3)).why, /^page-in failed/);
     assert.match(run(1, { ok: true }, 1, paged(0)).why, /still deferred/);
@@ -2536,10 +2541,10 @@ const lotCentres = new Map<string, V3>();
 // false = the camera is not proven outside the ring
 async function cameraOffLot(lot: string): Promise<boolean> {
   let c = lotCentres.get(lot);
-  if (!c) { // this jumps onto the lot (and pages it in); the move away and the second re-cloud follow
-    const on = await ag('camera', { lot: `lot:${BigInt(lot)}` });
-    if (!on.ok || !(on.result as any)?.lot_centre) { log(`camera away from lots: ${on.error ?? 'no lot_centre'}`); return false; }
-    lotCentres.set(lot, c = (on.result as any).lot_centre as V3);
+  if (!c) { // read, not jumped to: a jump onto the clouded lot pages it in while the clock runs
+    const on = await ag('lot_objects', { lot: String(BigInt(lot)), samples: 0 }), at = (on.result as any)?.lot?.centre;
+    if (!on.ok || !at) { log(`camera away from lots: ${on.error ?? 'no lot centre'}`); return false; }
+    lotCentres.set(lot, c = at as V3);
   }
   let clear = false;
   for (const p of farPoses(c)) {
@@ -2566,8 +2571,8 @@ async function putOut(budgetS?: number, lots?: Record<string, LotObj[]>, first?:
   let v = await recloudFirst(io, budgetS, lots && comparable(lots), reread, first, LOT);
   log(v);
   const lot = picked.exec(v)?.[1];
-  if (lot) { // camera off the picked lot, then the same lot out again if the camera had paged it in
-    v = !await cameraOffLot(lot) ? `FAIL: hollow repro: recloud-first: camera not proven ${CAM_CLEAR_M} m from lot ${lot}` : await recloudFirst(io, budgetS, undefined, undefined, undefined, lot);
+  if (lot) { // camera off the picked lot, then the same lot out again if it came back in
+    v = !await cameraOffLot(lot) ? `FAIL: hollow repro: recloud-first: camera not proven ${CAM_CLEAR_M} m from lot ${lot}` : await recloudFirst(io, budgetS, undefined, reread, undefined, lot);
     log(v);
   }
   cloudOut = picked.exec(v)?.[1];
