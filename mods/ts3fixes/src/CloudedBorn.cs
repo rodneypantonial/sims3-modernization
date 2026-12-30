@@ -1786,9 +1786,9 @@ namespace Ts3Fixes
         // same call found no mailbox / trash can and created a second pair (objects=4 vanilla=2).
         static bool sCbWorldStarted;   // docs/370 §146: EA's WorldBuilderData.StartupComplete ran in this world load
         static bool sCbWbHooked;       // §146: the StartupComplete hook went in (else sCbWorldStarted never turns true)
-        class CbCheck { public long Turn; public bool Defer, Older; public int RowLost, RowExtra; public ulong Id; public int Rc, Passes, WbdLeft, Held, LateLooks; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, Replaying, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; public Dictionary<ulong, bool> SitPre; }
+        class CbCheck { public long Turn, Step = sCbStep; public bool Defer, Older; public int RowLost, RowExtra; public ulong Id; public int Rc, Passes, WbdLeft, Held, LateLooks; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, Replaying, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; public Dictionary<ulong, bool> SitPre; }
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
-        static long sCbTurn;
+        static long sCbTurn, sCbStep;
         // docs/370 §41.11: world-builder data objects first seen while a page-in waits for its replay (ours: vanilla destroyed them at
         // world start) and ones already in the world when a page-in starts with none pending (foreign: never swept)
         static readonly Dictionary<ObjectGuid, bool> sCbWbdOurs = new Dictionary<ObjectGuid, bool>(), sCbWbdForeign = new Dictionary<ObjectGuid, bool>();
@@ -2153,6 +2153,7 @@ namespace Ts3Fixes
 
         static void CbRunChecks()
         {
+            sCbStep++;
             // docs/370 §41.9: EA's StartupComplete destroys every world-builder data object in the world. Our replay destroys the
             // ones whose LotCurrent is its lot; under play flow (many page-ins, then the replays) some settle on a lot later and stay
             // (gapbc IP 0x08F3005343EB3F30: 7 at the round trip). Once no queued page-in waits for its replay, every data object
@@ -2190,7 +2191,7 @@ namespace Ts3Fixes
                 // rc1219 C2: every object still proxy-less drops out of nat, so CheckReady passes before any script started (the
                 // start-up's own objects, SoilAutoPlant's plant + seed, are not there yet): the replay waits for them up to the ceiling
                 int ens;
-                if (lot != null && !k.Replayed && CloudedCore.CheckHoldUnbound(k.Replayed, k.Passes, CbEnsureState(lot, k.Id, out ens))) continue;
+                if (lot != null && !k.Replayed && CloudedCore.CheckHoldUnbound(k.Replayed, CloudedSlicedCore.HoldAge(k.Passes, sCbStep - k.Step, k.PreStart || RcIsOut(k.Id)), CbEnsureState(lot, k.Id, out ens))) continue;
                 PcInitDone(k);   // docs/384 §7: no script proxy of the lot pending init any more
                 // docs/370 §27: EA's world-start fixups for this lot's objects once they finished init; the check comes a pass
                 // later, after the destroyed world-builder data objects left the lot

@@ -35,6 +35,53 @@ static class CloudedSlicedTest
         Check(first >= 0 && first < 180, "starve: the first begun finishes within a bound, frame " + first);
     }
 
+    // unbound lots (held before the replay up to 60), perFrame visits a call. born[n] = call the lot's check is made at; calls in
+    // [drainAt, drainAt + 3) visit every check (a burst); calls in [stopAt, stopAt + 200) do not run CbRunChecks at all
+    static int Held(int[] born, int perFrame, bool byVisits, int drainAt, int stopAt, out int earliest)
+    {
+        var list = new List<int[]>(); var turn = new List<long>();   // passes, made at, replayed
+        long t = 0; int step = 0, frame = 0, added = 0; earliest = int.MaxValue;
+        for (; frame < 5000 && (added < born.Length || list.Count > 0); frame++)
+        {
+            for (; added < born.Length && born[added] <= step; added++) { list.Add(new[] { 0, step, 0 }); turn.Add(0); }
+            if (frame >= stopAt && frame < stopAt + 200) continue;
+            step++;
+            int[][] listed = list.ToArray();
+            int left = step >= drainAt && step < drainAt + 3 ? int.MaxValue : perFrame;
+            foreach (int j in CloudedSlicedCore.WalkOrder(turn.ToArray()))
+            {
+                if (left-- == 0) break;
+                int[] c = listed[j]; int i = list.IndexOf(c);
+                turn[i] = ++t; c[0]++;
+                if (c[2] == 1) { list.RemoveAt(i); turn.RemoveAt(i); continue; }
+                if (c[0] < 2 || CloudedSlicedCore.HoldAge(c[0], step - c[1], byVisits) < 60) continue;
+                c[2] = 1; earliest = Math.Min(earliest, step - c[1]);
+            }
+        }
+        Check(list.Count == 0 && added == born.Length, "held: every lot finishes");
+        return frame;
+    }
+
+    static void HoldByAge()
+    {
+        int e, one = Held(new int[1], 1, false, -9, -999, out e);
+        Check(one == 61 && e == 60 && Held(new int[1], 1, true, -9, -999, out e) == one, "hold: one lot alone as before, frame " + one);
+        int[] twenty = new int[20];
+        int slow = Held(twenty, 1, false, -9, -999, out e);
+        Check(slow <= 130 && e >= 60, "hold: 20 lots at 1 visit a frame, frame " + slow);
+        int two = Held(twenty, 2, false, -9, -999, out e);
+        Check(two <= 90 && e >= 60, "hold: 20 lots at 2 visits a frame, frame " + two);
+        int fast = Held(twenty, 1000, false, -9, -999, out e);
+        Check(fast == 61 && e == 60, "hold: 20 lots all visited each frame, as one lot, frame " + fast);
+        int drain = Held(twenty, 1, false, 30, -999, out e);
+        Check(drain <= 130 && e >= 60, "hold: a burst of full walks releases nothing early, frame " + drain);
+        int stop = Held(twenty, 1, false, -9, 30, out e);
+        Check(stop == slow + 200 && e >= 60, "hold: calls not made do not age a check, frame " + stop);
+        Held(new[] { 0, 100 }, 1, false, -9, -999, out e);
+        Check(e >= 60, "hold: a later lot gets its own wait");
+        Check(CloudedSlicedCore.HoldAge(5, 500, true) == 5 && CloudedSlicedCore.HoldAge(5, 500, false) == 500, "hold: pre-start and re-cloud count visits");
+    }
+
     // 20 lots come back at once, one check a frame, each with a leftover data object that only the kill removes
     static void ManyLots()
     {
@@ -95,6 +142,7 @@ static class CloudedSlicedTest
         Check(o.Length == 4 && o[0] == 2 && o[1] == 3 && o[2] == 0 && o[3] == 1, "append order: fill, then camera (first parked nearer the end), household last (" + string.Join(",", Array.ConvertAll(o, x => x.ToString())) + ")");
         Check(CloudedSlicedCore.RevealAppendOrder(new int[0]).Length == 0, "reveal order: empty");
         Starve();
+        HoldByAge();
         // stale queued entry (docs/370, 1208t hbdock): the unit partner is queued, then paged whole by its unit
         {
             const ulong A = 0xA1, B = 0xB2, F = 0xF3, L = 0xC4;

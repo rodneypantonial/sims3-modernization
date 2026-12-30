@@ -65,6 +65,10 @@ namespace Ts3Fixes
             return o;
         }
 
+        // age of a check for the unbound hold before its replay: CbRunChecks calls since the check was made, not its own visits,
+        // which shrink as more lots load at once (20 lots at 1-2 visits a frame turned 60 into 600+ frames). One lot alone: the same
+        public static int HoldAge(int passes, long steps, bool byVisits) { return byVisits ? passes : (int)Math.Min(steps, int.MaxValue); }
+
         // may a replayed check's leftover data object be destroyed now? Origin known: at once (nothing else removes it), but not on a
         // pre-start lot before EA's world start (docs/370 §146). Otherwise only at the ceiling.
         public static bool WbdKillDue(int passes, int ceiling, bool originKnown, bool preStartWaiting)

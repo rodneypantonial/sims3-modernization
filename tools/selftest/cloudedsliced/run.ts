@@ -66,6 +66,7 @@ if (!between(step, 'PcFrame(tickMs);', 'long mt0').includes('SpiRevealAtUnpause(
 const rc = between(born, 'static void CbRunChecks()', 'static void CbHomeInventories(');
 if (!/CbCheck k = listed\[j\];\s+int i = sCbChecks\.IndexOf\(k\);\s+if \(i < 0 \|\| k\.Parked \|\| k\.Replaying\) continue;/.test(rc)) fail('CbRunChecks: a gone or parked check is skipped');
 if (!rc.includes('foreach (int j in CloudedSlicedCore.WalkOrder(turns))') || !rc.includes('k.Turn = ++sCbTurn;')) fail('CbRunChecks: longest not walked first');
+if (!born.includes('public long Turn, Step = sCbStep;') || !/static void CbRunChecks\(\)\s+\{\s+sCbStep\+\+;/.test(born) || !rc.includes('CloudedSlicedCore.HoldAge(k.Passes, sCbStep - k.Step, k.PreStart || RcIsOut(k.Id))')) fail('CbRunChecks: the unbound hold counts calls since the check was made (pre-start, re-cloud: visits)');
 if (!rv.includes('parked[i].Turn = 0;')) fail('reveal: the parked checks are walked first, in the reveal order');
 const pkAt = rc.indexOf('if (SpiPark(k)) continue;'), rmAt = rc.indexOf('sCbChecks.RemoveAt(i);');
 if (pkAt < 0 || pkAt > rmAt) fail('CbRunChecks: park before the check is removed and CbFinish runs');
@@ -132,6 +133,9 @@ if (!/sCbChecks\.Add\(k\);\s+RtIn\(id, why\);[^\n]*\n\s+try \{ FailMemoPageIn\(i
     ['walk ignores the wait (starved)', 'return c != 0 ? c : b.CompareTo(a);', 'return b.CompareTo(a);'],
     ['walk longest waiting last', 'int c = turns[a].CompareTo(turns[b]);', 'int c = turns[b].CompareTo(turns[a]);'],
     ['walk ties oldest first', 'return c != 0 ? c : b.CompareTo(a);', 'return c != 0 ? c : a.CompareTo(b);'],
+    ['hold age in visits again', 'return byVisits ? passes : (int)Math.Min(steps, int.MaxValue);', 'return passes;'],
+    ['hold age ignores visit rows', 'return byVisits ? passes : (int)Math.Min(steps, int.MaxValue);', 'return (int)Math.Min(steps, int.MaxValue);'],
+    ['hold never waits', 'return byVisits ? passes : (int)Math.Min(steps, int.MaxValue);', 'return byVisits ? passes : int.MaxValue;'],
     ['wbd kill only at the ceiling', 'return passes >= ceiling || (originKnown && !preStartWaiting);', 'return passes >= ceiling;'],
     ['wbd kill of unknown origin', 'return passes >= ceiling || (originKnown && !preStartWaiting);', 'return passes >= ceiling || !preStartWaiting;'],
     ['wbd kill before the world start', 'return passes >= ceiling || (originKnown && !preStartWaiting);', 'return passes >= ceiling || originKnown;'],
