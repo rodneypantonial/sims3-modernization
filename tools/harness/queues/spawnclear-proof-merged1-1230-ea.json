@@ -9,7 +9,7 @@
  "jobs": [
   {
    "id": "smoke-refuse-first-spawnclear-proof-merged1-1230-ea",
-   "note": "[est 25 min] --setup-repro bp-new-born-live, --refuse-first, case reload. timeoutMin 90 = start 3 + setup 30 (new game twice, fill cap 20, save and load; ~7 measured without them, ~3 for them) + seed retries 12 + hold 15 (up to 40 lots) + 5 spare + save 10 + re-cloud, save, reload 15. HOLLOW lines start \"FAIL: hollow repro:\".",
+   "note": "[est 28 min] --setup-repro bp-new-born-live, --refuse-first, case reload. timeoutMin 95 = start 3 + setup 30 (new game twice, fill cap 20, save and load; ~7 measured without them, ~3 for them) + seed retries 12 + hold 15 (up to 40 lots) + 5 spare + save 10 + re-cloud, save, reload 15 + the in-game load of the refusing save 5. Lot 0x6C1100342B1C14A0 is never picked (known round-trip differences, docs/370). Moving types: judged per class on the refusing-save and OFF loads, not on the ON load. HOLLOW lines start \"FAIL: hollow repro:\".",
    "asi": "game-copy/ts3native.asi.clouding-final-prep-1230-ea169",
    "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clouding-final-prep-1230-ea169",
@@ -38,7 +38,7 @@
     "recloud: frozen cancel lot=0x[0-9A-F]{16} step=pre-write .* why=save$": 1,
     "recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": 1,
     "recloud in lot=0x[0-9A-F]{16} census=equal ": 1,
-    "spawngate cleared [0-9]+ oneshot [1-9][0-9]* .* lot=0x[0-9A-F]{16} ": 1,
+    "spawngate cleared [1-9][0-9]* oneshot [1-9][0-9]* .* lot=0x[0-9A-F]{16} via=recloud ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedFrozenPageOut(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedOwnedHold(, |$)": 1
    },
@@ -61,7 +61,7 @@
      "bp-new-born-live"
     ]
    },
-   "timeoutMin": 90,
+   "timeoutMin": 95,
    "agentArm": "sim_gone_load",
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
@@ -207,12 +207,13 @@
     "recloud in lot=0x00000000000000AA census=differs "
    ]
   },
-  "spawngate cleared [0-9]+ oneshot [1-9][0-9]* .* lot=0x[0-9A-F]{16} ": {
+  "spawngate cleared [1-9][0-9]* oneshot [1-9][0-9]* .* lot=0x[0-9A-F]{16} via=recloud ": {
    "match": [
-    "spawngate cleared 1 oneshot 1 native-drop=2 lot=0x00000000000000AA via=recloud"
+    "cloudedborn: spawngate cleared 1 oneshot 1 native-drop=2 lot=0x00000000000000AA via=recloud kept=0 hh=0 sum=2"
    ],
    "noMatch": [
-    "spawngate cleared 0 oneshot 0 native-drop=0 lot=0x00000000000000AA via=recloud"
+    "cloudedborn: spawngate cleared 0 oneshot 1 native-drop=1 lot=0x00000000000000AA via=recloud kept=0 hh=0 sum=1",
+    "cloudedborn: spawngate cleared 1 oneshot 1 native-drop=2 lot=0x00000000000000AA via=born kept=0 hh=0 sum=2"
    ]
   },
   "recloud: frozen cancel lot=0x[0-9A-F]{16} step=pre-write .* why=save$": {
