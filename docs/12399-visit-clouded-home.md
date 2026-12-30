@@ -12,7 +12,7 @@ Paths are under mods/ts3fixes/src. [code] = read in source. [inferred] / [unveri
 - Left over: a resident with no Sim from a save load (sUdRsLater, no claim: never pages his home in), a claim from an
   earlier removal (harness op, save cycle), then `clouddesimkeep` off (DesimReturn.cs:157-166) [code].
 - How often a player meets this in normal play is [unverified]. It is likely much rarer than the problem statement says.
-- Far-Sim residents (DrFar, DesimReturn.cs:88): NOT covered in step 1.
+- Far-Sim residents (DrFar): covered by step 7 below.
 
 ## A. Design: a "visit wanted" flag, the existing desim return does the work
 1. Hook `VisitLot.Definition.Test(Sim, Lot, bool, ref GreyedOutTooltipCallback)`. Same patch as cae608db0 VisitHold.cs:36.
@@ -26,7 +26,13 @@ Paths are under mods/ts3fixes/src. [code] = read in source. [inferred] / [unveri
 6. Switch `cloudedvisit`, ON by default (Instantiator.cs ~1307, Fixes.cs ~3002). Off = today (control arm).
 
 Result: the first menu is still greyed. A second opening, a few seconds later, is enabled, judged by EA's own test.
-No block, dialog, wait, faked result or teleport of household or selected Sims (they are never on the list).
+7. Far-held resident (shipped `unloaddesimfar`). `RetClaim` refuses his claim, so steps 2-3 never see him. `VstFar`
+   (VisitWant.cs, from DrTick while a want lives) pages the wanted home in (`UD.VisitFar`), then ends the hold with
+   far-Sim's own `Ft4Wake(d, KNear)`: far-Sim drops its record and builds the Sim at its stored spot. No new return
+   path or switch. Needed because `unloaddesimhomewake` ships OFF; the only other wake is the camera radius [code].
+
+No block, dialog, wait, faked result or teleport of household or selected Sims (they are never on the list;
+`DrReturnable` refuses household, selected and unknown scope in step 7).
 
 Why not in the same call: the make needs LaterReady (UnloadDesimCore.cs:487), false until the post-page-in checks
 (sCbChecks, CloudedBorn.cs:1907/2192) are done. Making a Sim inside Test right after a synchronous page-in skips that
@@ -42,7 +48,7 @@ waits. FrbWaits gives up after kFrbWaitS (UnloadDesimCore.cs:574) and builds at 
 | Apartments | only if the unit uses VisitLot.Definition [unverified]; other definitions stay as today |
 | Resident at work | has no claim (or EA's test refuses him): greyed, which is true |
 | Away (boarding school, passport, placeholder) | UdAway: wait-away, stays greyed |
-| Far-Sim holds him | excluded, stays as today. Step 2 if the repro shows it matters |
+| Far-Sim holds him | step 7: home pages in, far-Sim wakes him; a take still fading is met on a later pass |
 | Page-in or make fails | existing backoff, DrFail retries; flag expires; greyed as today |
 | Paused / build mode | DrHeld: nothing happens until unpause; menu opened in pause stays greyed |
 | Menu on a second home | the last one wins (one flag) |
@@ -50,7 +56,10 @@ waits. FrbWaits gives up after kFrbWaitS (UnloadDesimCore.cs:574) and builds at 
 
 ## Pre-mortem (it shipped and failed)
 - "Still greyed": players do not reopen the menu. Log line "visit wanted" / "made ... " shows the delay.
-- "Still greyed": the cause was a far-held resident, or another refusal (nobody answers, asleep is not a refusal).
+- "Still greyed": another refusal (nobody answers, asleep is not a refusal).
+- Far wake: the spot stored at the take is not on the home (taken away from it): he is built there and stays greyed, as in EA.
+- Far wake: the Sim is made twice. Guarded by `Ft4Wake` (`HasSim`, `Going`) being the only maker used.
+- Far wake: every spot seen (`farrebuildunseen`) delays it up to 20 s of the 30 s want.
 - Sim appears at the door on screen after the kFrbWaitS give-up.
 - Patch of a nested Definition.Test fails to install: TunedLog must report it; the repro asserts the hook ran.
 
@@ -131,3 +140,7 @@ Missing: `visittest` op, a read of a Sim's id / needs / career (not searched), j
 
 ## Static review
 Result of the review of 004ca897f8: rules PASS, tests strengthened (proving repros). Open: everything marked [unverified] above; no in-game run; steps never tried before this queue are the camera-on-home arrival wait and the re-cloud after a visit (the latter waits for the selected Sim to walk home first).
+
+Step 7 (far-held resident), static review by the author only: scope via `DrReturnable`, hold ended only by `Ft4Wake`,
+returns at once without a live want, memory only. Selftest cases "visit far" pass. NOT run in game; queue
+visit-home-1230-ea does not assert a far-held resident [unverified].
