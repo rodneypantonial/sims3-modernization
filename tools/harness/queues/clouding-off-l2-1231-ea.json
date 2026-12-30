@@ -1,5 +1,5 @@
 {
-  "note": "L2 of the clouding switched-off tests (2026-12-31): catch-up on an inhabited NPC home, save after it, household control lot. ON and control arm. cloudedrecloudauto is off in both arms (queue.ts default for a job without recloudAuto; test state only, ships ON), so the trigger cannot take the home out between steps. Proves page-in at save then reload, not saved-while-out. REPIN before any run: the pinned L1 set lacks catchuppick-npc / catchupcontrol.",
+  "note": "L2 of the clouding switched-off tests (2026-12-31): catch-up on an inhabited NPC home, save after it, household control lot. ON and control arm. cloudedrecloudauto is off in both arms (queue.ts default for a job without recloudAuto; test state only, ships ON), so the trigger cannot take the home out between steps. The save is asked with the home out, then reloaded; no step asserts the page-in at save, and saved-while-out is not covered. The junk pile replay on the NPC home is proven by the repro step bound to the pick lot; the logRequire counts any lot. REPIN before any run: the pinned L1 set lacks catchuppick-npc / catchupcontrol.",
   "agentPackage": "game-copy/ts3agent.package.clouding-off-l2-1231-ea169",
   "gateBranch": "test/clouding-off-l2-1231",
   "edition": "ea",
@@ -9,7 +9,15 @@
     "wait-progress": "polls are bounded by maxS (<=330 s each); the stuck-poll guard needs a progress signal these catch-up / arrival steps do not print; a stall costs at most the step cap, then FAIL"
   },
   "regexCases": {
-    "^OK   clouded: born version [0-9]+ Born=1 SaveLoad=1 ": {"match":["OK   clouded: born version 9 Born=1 SaveLoad=1 Verbose=0 KeepObjects=0 RabbitHoleCloud=0: x"],"noMatch":["SKIP clouded: born version 9 Born=0 SaveLoad=1 Verbose=0","OK   clouded: born version 9 Born=1 SaveLoad=0 Verbose=0"]},
+    "^OK   clouded: born version [0-9]+ Born=1 SaveLoad=1 ": {
+      "match": [
+        "OK   clouded: born version 9 Born=1 SaveLoad=1 Verbose=0 KeepObjects=0 RabbitHoleCloud=0: x"
+      ],
+      "noMatch": [
+        "SKIP clouded: born version 9 Born=0 SaveLoad=1 Verbose=0",
+        "OK   clouded: born version 9 Born=1 SaveLoad=0 Verbose=0"
+      ]
+    },
     "^ts3native 0\\.36\\.381-clfinal1231b ": {
       "match": [
         "ts3native 0.36.381-clfinal1231b 2026-12-30 16:04:25"
@@ -404,15 +412,20 @@
         "clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:0 dt=20h"
       ]
     },
-    "^ts3fixes: \\+ ((.* )?threw|hrew|rew|ew|w)=[1-9]": {
+    "^ts3fixes: \\+ (((.* )?threw|hrew)=[1-9]|(rew|ew|w)=[1-9](?![0-9]* season-upd=).* pick=1$)": {
       "match": [
         "ts3fixes: + lost=0 threw=1 path=recloud pick=1",
         "ts3fixes: + threw=2",
-        "ts3fixes: + rew=1 path=recloud"
+        "ts3fixes: + rew=1 path=recloud pick=1",
+        "ts3fixes: + w=2 path=recloud pick=1"
       ],
       "noMatch": [
         "ts3fixes: + lost=0 path=recloud pick=1",
-        "ts3fixes: + threw=0"
+        "ts3fixes: + threw=0",
+        "ts3fixes: + new=3",
+        "ts3fixes: + ew=3",
+        "ts3fixes: + lost=0 new=3",
+        "ts3fixes: + w=3 season-upd=4 path=recloud pick=1"
       ]
     },
     "^ts3fixes: \\+ (\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9]).* fires=": {
@@ -522,7 +535,7 @@
         "clouded: identity collisions=[1-9]": 0,
         "clouded-catchup: lot=0x[0-9A-F]{16} FAIL": 0,
         "^ts3fixes: recloud: guard obj entry=E3 .* noted=(1.|.1) caller=": 0,
-        "^ts3fixes: \\+ ((.* )?threw|hrew|rew|ew|w)=[1-9]": 0
+        "^ts3fixes: \\+ (((.* )?threw|hrew)=[1-9]|(rew|ew|w)=[1-9](?![0-9]* season-upd=).* pick=1$)": 0
       }
     },
     {
@@ -600,7 +613,7 @@
         "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9])": 0,
         "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9]": 0,
         "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9]": 0,
-        "^ts3fixes: \\+ ((.* )?threw|hrew|rew|ew|w)=[1-9]": 0,
+        "^ts3fixes: \\+ (((.* )?threw|hrew)=[1-9]|(rew|ew|w)=[1-9](?![0-9]* season-upd=).* pick=1$)": 0,
         "^ts3fixes: \\+ (\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9]).* fires=": 0,
         "^ts3fixes: \\+ (\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9].* fires=": 0,
         "^ts3fixes: \\+ (\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9].* fires=": 0
