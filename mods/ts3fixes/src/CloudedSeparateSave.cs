@@ -242,6 +242,17 @@ namespace Ts3Fixes
                 || sSgUiOff != null && (bool)sSgUiOff.GetValue(m);
         }
 
+        // The refused save's own dialog or screen capture can still be open, and EA would refuse the second write for it.
+        static int sSgRetryMs = 10000;
+        static int SgRetryWait(OptionsModel m)
+        {
+            int t0 = System.Environment.TickCount;
+            // mutant: ["the retry does not wait", "while (SgSaveRefused(m) &&", "while (false &&"]
+            // mutant: ["the retry waits for ever", "&& System.Environment.TickCount - t0 < sSgRetryMs", ""]
+            while (SgSaveRefused(m) && !SbLate() && System.Environment.TickCount - t0 < sSgRetryMs && Simulator.CheckYieldingContext(false)) SaveSleep(0);
+            return System.Environment.TickCount - t0;
+        }
+
         public class SeparateSaveHook
         {
             public bool SaveHook(bool forceUseSaveName, bool forceSaveAs)
@@ -330,6 +341,9 @@ namespace Ts3Fixes
                 // mutant: ["save as names the new file after the old one", "forceSaveAs && !string.IsNullOrEmpty(typed) ? typed :", ""]
                 string from = forceSaveAs && !string.IsNullOrEmpty(typed) ? typed :
                     forceUseSaveName || forceSaveAs || string.IsNullOrEmpty(GameStates.LoadFileName) ? old : GameStates.LoadFileName;
+                int waited = SgRetryWait(m);
+                // mutant: ["an owner given up on in the wait writes", "if (SbLate() || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) { DiagLine", "if (false) { DiagLine"]
+                if (SbLate() || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) { DiagLine("separatesave: ERROR not written, given up in the wait, waited=" + waited); SgReplacedDone(false, ""); SgNotice(CloudedSaveGuardCore.kSepFailed); return false; }
                 List<ulong> missing = null;
                 try { missing = SgMissing();   // ours again if nothing is lost by it, else a free name (not EA's test: hooked)
                     name = (SgSameName(from, sSgOursFrom) || SgSameName(from, sSgOurs)) && SgNothingLost(missing) ? sSgOurs : CloudedSaveGuardCore.SepNameIn(from, CnAny); }
@@ -346,7 +360,8 @@ namespace Ts3Fixes
                     saved = SaveOrig(true, false);
                 }
                 finally { SaveRun.SepTake(task); SgReplacedDone(saved, ""); if (!saved && !SbLate()) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
-                ShortcutLog("separatesave: " + (saved ? "written under a new name" : "ERROR not written"));
+                string rl = "separatesave: " + (saved ? "written under a new name" : "ERROR not written") + " waited=" + waited;
+                ShortcutLog(rl); DiagLine(rl);
                 if (saved) { sSgOursFrom = CloudedSaveGuardCore.Bare(from); sSgOurs = name; sSgOursLots = missing.FindAll(SgMissing().Contains); }
                 // mutant: ["the move's second try claims a failed copy", "run.sSgMoveFailed ? CloudedSaveGuardCore.MoveNewNameNotice(name) :", ""]
                 SgNotice(!saved ? CloudedSaveGuardCore.kSepFailed : run.sSgMoveFailed ? CloudedSaveGuardCore.MoveNewNameNotice(name) : CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(SgOutChecked()), name));

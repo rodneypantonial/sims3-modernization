@@ -7,7 +7,7 @@ using Sims3.Gameplay.UI;
 using Sims3.SimIFace;
 using Ts3Fixes;
 
-namespace Sims3.SimIFace { public class ResetException : Exception { } public struct ObjectGuid { public ulong Value; } public static class GameUtils { } public static class Simulator {  public static ObjectGuid CurrentTask; public static object GetTask(ObjectGuid g) { return g.Value != 0 ? new object() : null; } } }
+namespace Sims3.SimIFace { public class ResetException : Exception { } public struct ObjectGuid { public ulong Value; } public static class GameUtils { } public static class Simulator {  public static ObjectGuid CurrentTask; public static bool CheckYieldingContext(bool b) { return true; } public static object GetTask(ObjectGuid g) { return g.Value != 0 ? new object() : null; } } }
 namespace Sims3.UI
 {
     public static class TwoButtonDialog { public static bool Yes; public static bool Show(string a, string b, string c) { return Yes; } }
@@ -118,6 +118,23 @@ namespace Ts3Fixes
         static ulong sSgRedone, sSgMoveRedo;
         static void SgNotice(string t) { sNotice += t; }
         static void ShortcutLog(string s) { }
+        static string sDiag; static int sSlept; static Action sOnSlept;
+        static void DiagLine(string s) { sDiag += s + "\n"; }
+        static void SaveSleep(uint t) { sSlept++; if (sOnSlept != null) sOnSlept(); System.Threading.Thread.Sleep(1); if (sSlept > 3000) throw new InvalidOperationException("the wait has no end"); }
+        static void RetryWaits()
+        {
+            Action<object> modal = delegate(object o) { Sims3.UI.UIManager.Modal = o; };
+            Action begin = delegate { New("lot"); sSlept = 0; sDiag = ""; sNotice = null; SepWorld.InSync = delegate { modal(new object()); }; };
+            begin(); sOnSlept = delegate { if (sSlept == 5) modal(null); };
+            Ok(SepWorld.Save(true) && Kept && sSlept == 5 && SepWorld.Files.ContainsKey("old - separate") && sDiag.Contains("separatesave: written under a new name"), "retry: waits for the open dialog, then writes, and native's log has the result");
+            begin(); sOnSlept = null; sSgRetryMs = 60;
+            bool saved = true; try { saved = SepWorld.Save(true); } catch (InvalidOperationException) { }
+            Ok(!saved && Kept && sSlept > 0 && sSlept <= 61 && sNotice.Contains(CloudedSaveGuardCore.kSepFailed) && sDiag.Contains("separatesave: ERROR not written"), "retry: the wait ends at its limit, told and logged");
+            sSgRetryMs = 10000; modal(null);
+            begin(); ulong t = Simulator.CurrentTask.Value; sOnSlept = delegate { sSbGone.Add(t); modal(null); };
+            Ok(!SepWorld.Save(true) && Kept && SepWorld.Files.Count == 2 && sDiag.Contains("given up in the wait"), "retry: an owner given up on in the wait writes nothing");
+            sSbGone.Remove(t); sOnSlept = null; modal(null); SepWorld.InSync = null; New("");
+        }
         static void ScAfterSave(List<ulong> l, bool t, uint rc, int n) { sReclouded += l.Count; }
         static bool Patch(Type t, string n, Type[] a, Type h, string x, string y) { return true; }
         static bool CnThere(string n) { return SepWorld.There(n); }
@@ -363,6 +380,7 @@ namespace Ts3Fixes
             sCbSaveHooked = false; CloudedSaveGuardCore.Separate = false; ApplySeparateSave(); Ok(!CloudedSaveGuardCore.Separate, "switch off, no save guard: not installed");
             sCbSaveHooked = true; Instantiator.kCloudedSeparateSave = true; CloudedSaveGuardCore.Separate = false;
             TenAutosaves();
+            RetryWaits();
             if (sFails == 0) Console.WriteLine("sepsave ok (" + sN + " checks)");
             return sFails;
         }
