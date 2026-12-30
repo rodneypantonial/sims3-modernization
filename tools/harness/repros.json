@@ -197889,8 +197889,7 @@
           ]
         },
         "mustMatch": "^clouded-alarmcarry: in lot=0x[0-9A-F]{16} captured=[1-9][0-9]* restored=[1-9][0-9]* .* (global|wide)=[1-9]",
-        "note": "after save and reload: the CarryAll alarms are still there",
-        "hollow": "the picked lot has no Global, owner-less, DeleteOnReset, component or helper alarm: kCloudedAlarmCarryAll not exercised"
+        "note": "after save and reload: the CarryAll alarms are still there"
       },
       {
         "cmd": "reflect_call",
