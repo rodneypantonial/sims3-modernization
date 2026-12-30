@@ -1,6 +1,6 @@
 {
  "note": "One forced frozen re-cloud timeout on lot 0xF59000345CBEAE40 of Baseline-BP-Spring (harness op recloud-tmo), then the born second pass requeue must cloud it. PASS needs the cancel (frozen-timeout), the requeue and recloud out for that lot within the requeue cap; a drop FAILs with its reason. No timeout on it = HOLLOW. Save during the freeze not covered. Replaces clouded-frozen-requeue-contract-1230 (same checks, build with master 6465db8bd5). NOT RUN.",
- "gateBranch": "bugfix/frozen-requeue-contract-r2-1230",
+ "gateBranch": "bugfix/frozen-requeue-asi-commit-1230",
  "rewind": "off",
  "rewindReason": "one job from a fresh load",
  "stopQueueOnFail": true,

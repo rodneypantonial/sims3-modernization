@@ -16,3 +16,5 @@ Open: queue not run. Born-lot mark-list bug untouched (bugfix/stereo-keep-1229).
 ## r2 (2026-12-30, branch `bugfix/frozen-requeue-contract-r2-1230`)
 
 Master 6465db8bd5 merged in (road-ask fix f29f7f5d00, SimNoTexture e33f6c2e92). Builds `*.frozen-requeue-contract-r2-1230` and queue `clouded-frozen-requeue-contract-r2-1230` replace the 1230 ones above. NOT RUN, needs fold.
+
+Run 1 of clouded-frozen-requeue-contract-r2-1230 did not start the game: queue.ts refused, the asi row in builds.json had no `commit`. Fixed on `bugfix/frozen-requeue-asi-commit-1230` (commit 23c24ddc added; queue gateBranch moved). No product result yet.
