@@ -166,6 +166,8 @@ Sources: A = AGENTS.md "Rules"; M = session memory rule (name in brackets); D = 
 | # | Rule | Source | Why it cannot be code |
 |---|---|---|---|
 | 86 | Each cap, skip, throttle or fake site really exempts household Sims | A | The gate finds the missing predicate nearby; whether the site needs one is a reading of the code |
+| 87 | No `save: "menu"` repro under `run.profile` in a job that loads a save | A (grave-save-1231 audit) | CODE | `audit/lint-repro.ts`, violation at write / start |
+| 88 | No `run.profile` window shorter than the repro's fixed waits (`waitS` + `minS`) | A (grave-save-1231 audit) | CODE | `audit/lint-repro.ts`, violation at write / start |
 | 87 | The pre-mortem and static review say something | A | Presence is checked; content is not |
 | 88 | Root cause of a flaky check, a crash or a hang | A, M | Diagnosis |
 | 89 | Verified vs inferred marks are right | A | Needs the cited source read |
