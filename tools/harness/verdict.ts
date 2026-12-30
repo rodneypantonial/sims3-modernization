@@ -147,6 +147,10 @@ const BAD_LINE = /^(FAIL|STOP)\b|FAIL:|(?<!\b(?:no|0|without) )ERROR/, NOT_A_FAI
 // a hollow line names the case that never happened ("hollow repro: <text>", a "HOLLOW" tool verdict); a bare /hollow/i also hit
 // world names ("Midnight Hollow.world") and switch names (deadsimhollow_sims)
 export const EMPTY_SWEEP = /^summary: clouded-sweep .*: lots 0 PASS /;
+// a repro's recap of its soft steps: it only repeats the SOFT FAIL lines ("FAIL: N stuck (+N soft ...)" is its own FAIL and stays)
+const SOFT_RECAP = /FAIL: \d+ soft step failure\(s\):|\bsoft failures(?: before this stop)? \(\d+\):|: soft failures: /;
+// queue.ts window head lines and its repro stop line name no failure: the child's own FAIL lines follow them
+const HEAD = /^(FAIL: (?:[\w.-]+: |game \d+(?: (?:on|off))?: )?profile (?:\d+ min|stopped at |loop (?:cap|window end) reached)|STOP: \S+ failed: \d+ repros not run )/;
 const quiet = (s: string) => /noisy machine|machine load|cancel/i.test(s);
 const EXPLAINED = /noisy machine|machine load|NOT comparable|^FAIL: profile \d+ min|\brun void\b|child stopped|cancel|events not fired|log rules not checked/i; // FAIL lines a noise stop writes itself
 const same = (a: unknown, b: unknown) => String(a).replace(/\\/g, '/') === String(b).replace(/\\/g, '/');
@@ -177,9 +181,17 @@ export function judge(queue: string, row: any, job?: any, log?: string): JobVerd
   const base = classify(row);
   const emptySweep = lines.find(l => EMPTY_SWEEP.test(l));   // PASS with 0 lots compared nothing (china-rb / france-rb 12-18)
   const hollowLine = lines.find(l => HOLLOW_LINE.test(l) && !/^(\S+: )?PASS\b/.test(l)) ?? (emptySweep && `hollow repro: ${emptySweep.slice(0, 90)} (a sweep that compared no lot)`);
+  // a soft step goes on after it fails: a hollow one does not hide a real FAIL of the same run
+  // mutant: ["a soft hollow hides a real fail", "&& realBesideSoft.length) return", "&& false) return"]
+  // mutant: ["a window head counts as a real fail", "&& !HEAD.test(l)", ""]
+  // mutant: ["the soft recap counts as a real fail", "!SOFT_RECAP.test(l)", "true"]
+  const realBesideSoft = failLines.filter(l => !HOLLOW_LINE.test(l) && !EXPLAINED.test(l) && !SOFT_RECAP.test(l) && !HEAD.test(l));
+  if (hollowLine?.startsWith('SOFT FAIL ') && realBesideSoft.length) return mk('FAIL', realBesideSoft.join('; '));
   // precheck.ts (docs/400): the world cannot test the job (offline fact or in-game abort): hollow by harness choice, not a clouding FAIL, no agent
-  if (hollowLine && PRE_RE.test(hollowLine)) return mk('HOLLOW', hollowLine.replace(/^(N\/A|FAIL): /, ''), { pre: true });
-  if (hollowLine) return mk('HOLLOW', hollowLine);
+  // a hard hollow stays HOLLOW (an earlier soft miss often causes it), but the reason names the other failures; added after mk's 160 cut
+  const hollow = (why: string, x: Partial<JobVerdict> = {}) => { const v = mk('HOLLOW', why, x); if (realBesideSoft.length) v.why += ` | also failed: ${realBesideSoft.join('; ').slice(0, 300)}`; return v; };
+  if (hollowLine && PRE_RE.test(hollowLine)) return hollow(hollowLine.replace(/^(N\/A|FAIL): /, ''), { pre: true });
+  if (hollowLine) return hollow(hollowLine);
   if (base.v === 'VOID') {
     const noise = lines.some(quiet), real = failLines.filter(l => !EXPLAINED.test(l));
     if (noise && real.length) return mk('FAIL', real.join('; ')); // noise does not hide a real FAIL
@@ -360,6 +372,24 @@ function selfTest() {
   { const c = J({ pass: false, error: 'session disconnected from console (another user is active); no display for D3D; refused before the game started', verdict: ['VOID: console inactive, no data (rerun): x', 'FAIL: UNKNOWN: no ts3native.log copy'] }); assert.deepEqual([c.kind, c.suggest, !!c.voidErr, !!c.unclear, needsAgent([c])], ['VOID', SUGGEST.VOID, false, false, false], 'console refusal: RERUN, no triage'); }
   assert.equal(J({ na: true, verdict: ['N/A: vanilla'] }).kind, 'VOID');
   assert.equal(J({ pass: false, verdict: ['FAIL: hollow repro: the P4 internal calls were never registered'] }).kind, 'HOLLOW');
+  { const h = 'SOFT FAIL step 18 reflect_call: FAIL: hollow repro: no lot', f = 'SOFT FAIL step 20 npc_ledger: FAIL: answer does not match /x/', sum = 'r: FAIL: 2 soft step failure(s): step 18 reflect_call: x | step 20 npc_ledger: y (expected: z)';
+    const k = (verdict: string[], x: any = {}) => J({ pass: false, verdict, ...x }).kind;
+    assert.equal(k([h, 'FAIL: 2 new script errors (max 0)']), 'FAIL', 'soft HOLLOW + hard FAIL');
+    assert.equal(k([h, f, sum]), 'FAIL', 'soft HOLLOW + another soft FAIL');
+    assert.equal(k([f, h]), 'FAIL', 'order does not matter');
+    assert.equal(k([h, sum, 'soft failures (1): step 18 reflect_call: x', 'FAIL: prefix steps 0-19: soft failures: step 18 x']), 'HOLLOW', 'soft HOLLOW + its recaps');
+    assert.equal(k([h, 'r: FAIL: 1 stuck (+1 soft step failure(s))']), 'FAIL', 'a FAIL with a soft count is its own FAIL');
+    assert.equal(k(['FAIL: hollow repro: no lot']), 'HOLLOW', 'hard HOLLOW alone');
+    const hard = 'FAIL: hollow repro: ' + 'n'.repeat(200), w = J({ pass: false, verdict: [f, hard] });
+    assert.ok(w.kind === 'HOLLOW' && w.why.endsWith(` | also failed: ${f}`), 'hard HOLLOW names the soft failure');
+    assert.doesNotMatch(J({ pass: false, verdict: [hard, sum] }).why, /also failed/);
+    for (const head of ['FAIL: w1: profile 10 min, first window after load', 'FAIL: w1: profile stopped at 20 events after 15.3 min (x), cap 20 min, reused session (#1 since load)', 'FAIL: game 1: profile 10 min, first game after the load', 'FAIL: game 2 off: profile 10 min, after a rewind',
+      'FAIL: profile stopped at 20 events after 15.3 min (x), cap 20 min, unseeded (rng-compare.ts)', 'FAIL: profile loop cap reached: 4 events after 20.1 min, rule not met, cap 20 min, seed 1 (rng-compare.ts)', 'STOP: w1 failed: 3 repros not run (daytime rule; x)'])
+      assert.equal(k([head, h]), 'HOLLOW', head);
+    assert.equal(k(['FAIL: w1: profile 10 min, first window after load', h, 'FAIL: w1: fixes on: x not read back']), 'FAIL', 'a real FAIL beside a head line');
+    assert.equal(k([h, 'FAIL: w1: profile-world crashed']), 'FAIL', 'only the head forms are skipped');
+    for (const x of [{ crashed: true }, { timedOut: true }]) assert.equal(k([h], x), 'FAIL');
+    assert.equal(k([h, 'FAIL: forbidden log lines: log /x/ 1 lines (max 0)']), 'FAIL'); }
   // precheck.ts (docs/400): HOLLOW-PRE (in-game abort = FAIL row, offline = N/A row) is hollow + harness, no agent, never a FAIL
   { const a = J({ pass: false, verdict: ['FAIL: HOLLOW-PRE deferrableHomes>=1: got 0 (cloudedsaveload: mark source=save lots=0 vacant=0); child stopped'] }), b = J({ na: true, verdict: ['N/A: HOLLOW-PRE PRECHECK-FAIL wbData Sunset Valley.world: no world-builder data (x)'] });
     for (const v of [a, b]) { assert.equal(v.kind, 'HOLLOW'); assert.equal(v.pre, true); assert.ok(!needsAgent([v]), 'no agent for a pre-check abort'); assert.ok(!/^(FAIL|N[/]A): /.test(v.why)); }
