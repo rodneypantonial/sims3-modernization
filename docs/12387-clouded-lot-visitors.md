@@ -279,3 +279,9 @@ visitor moves skip the tested Sim, household, selected and unknown scope Sims, c
 
 Pre-mortem: no loaded NPC home has relationships plus a bed (REFUSED with counts); the re-cloud refuses all 8 (REFUSED with `last=`);
 the resident is away from home (not picked); a visitor has no loaded home (stays, visitor clear decides); the 600 s step limit ends a slow second pass.
+
+## rerun9 (2026-12-30, NOT RUN): make picks a resident with a body
+
+Cause of hollow `cvl-townie-1228` in rerun8 [verified in its log]: `make` picked Agnes Crumplebottom after she had already been taken far (`farsimt4: placeholder to take`), so clouding her home made no desim record and desim-return never brought her back. 402 s later far scene built her (`farrebuild`, `farsimt4: golive`, `farscene: cast`), `make` answered `ready`, and `put` refused her as `never-taken:far-scene-cast`.
+Now: `VcPick` takes only a resident with a body (at home first; else `VcForce` puts that NPC at its home entry before the re-cloud).
+Not verified: whether a resident taken as a far placeholder should get a body when its home pages in (no `far-wake-home` line in that log; `unloaddesimhomewake` defaults off in code).
