@@ -19,6 +19,7 @@ Household exemption: owner household, no active household, check-ins and unknown
 - Selftest (`tools/selftest/cloudedcensus/run.ts`): skip predicate, mark fact, catch-up order (Remove before Invoke), 11 mutants killed.
 - Queue jobs: `ip-resort-daily` (resort-ip: mark yes, DailyUpdate while out skipped, unhold, fill, catch-up once, closed=False), `ip-resort-owned` (`resort-own` op: test world buys the first resort; fact keep, skip False, DailyUpdate skipped 0), `sv-venuetype`. BP 10 min not needed (world runs). Chain: `probe-out/queue/backlog/26-cloud-venues.sh`.
 - Gap: "advance a day" is EA's own `DailyUpdate` called by the harness (`resort-daily`), not a sleep over midnight; the owned case is the predicate in a test world (a save with a household-owned resort does not exist).
+<<<<<<< HEAD
 
 ## 4. Resort guests over cloud-out and page-in (branch bugfix/resort-guests-1230)
 Full record: `docs/handoff/resort-guests-1230.md`. Switch `cloudedresortguests` (default ON; off = EA behaviour, the control arm).
@@ -45,3 +46,23 @@ Reading of the code [inferred unless marked]; never run in game.
 - The id move runs before the page-in repair and before the staff records, and drops nothing.
 - The page-in repair runs while the ids are still noted as our drop, so a lock change cannot remove a door from its room.
 - Both catch and log their own exceptions; the staff step after them still runs.
+||||||| de7e9cd247
+=======
+
+## Resort staff records on bugfix/resortstaff-retry-1230 (1d7ba868f3..d8a549723d, written 2026-12-31)
+
+Feature: switch `cloudedresortstaff`, design notes in `docs/handoff/resort-staff-1228.md`. This range changes the test harness, the harness ops in `CloudedBorn.cs` / `CloudedResortStaff.cs`, and one log cap in the hook path.
+
+Pre-mortem (what could go wrong with this range):
+- The split counter changes what the hook keeps. Guard: `keep` is computed before the counter and returned unchanged.
+- `resort-own-free` destroys rabbit holes, a save change. Guard: a harness op; keep it to test worlds and never save over a player's save.
+- The status line `kept N` no longer counts harness-hired records; a check reading it for those would report hollow. The resortstaff repros read `held=`.
+
+Static review (2026-12-31, diff of the two `.cs` files and `householdexempt/sites.json` read):
+- `RsfDrop`: only the log cap differs (`sRsfHeld` for harness-hired ids, `sRsfKept` for the rest). The loop over `sRsfHires` is empty without harness hires.
+- `resort-pass` `held=` now counts harness-hired ids only, so other resorts do not add to it.
+- `RsfOwn(free)`: null and zero-post cases are refused before the destroy loop. Rabbit holes stay destroyed even if `RzOwn` then refuses (harness only).
+- `sRsfHires` is not cleared by `RsfWorld` (harness only, not changed in this range).
+- `sites.json`: pins follow code already in the base; no exemption changed in this range.
+- Not reviewed line by line: `repros.json`, the queue files, `builds.json`. No game run claimed here.
+>>>>>>> bugfix/resortstaff-retry-1230
