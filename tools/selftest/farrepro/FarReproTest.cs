@@ -82,6 +82,7 @@ static class FarReproTest
             && C.HomeWakeOn(35000, true, false, 1, true, 1, false) == H, "homewake on: near, switch off, lot not in");
         T(C.HomeWakeOn(35000, true, true, 2, true, 1, false) == F && C.HomeWakeOn(35000, true, true, 0, false, 0, false) == F, "homewake on: twin, lost");
         T(C.HomeWakeOn(35000, true, true, 0, false, 0, true) == F, "homewake on: never woken");
+        T(C.HomeWakeOn(35000, true, true, 0, true, 1, true) == H, "homewake on: woken, parked again");
         T(C.HomeWakeOn(35000, true, true, 1, false, 0, false) == H && C.HomeWakeOn(35000, true, true, 1, true, 2, false) == H, "homewake on: other wake");
         T(C.HomeWakeStay(31000, true, true, 1, false, 1, false) == P && C.HomeWakeStay(35000, true, true, 0, false, 1, true) == P, "homewake stay: body, or parked again");
         T(C.HomeWakeStay(30999, true, true, 1, false, 1, false) == H && C.HomeWakeStay(35000, false, true, 1, false, 1, false) == H

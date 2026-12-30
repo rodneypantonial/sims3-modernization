@@ -114,7 +114,7 @@ namespace Ts3Fixes
         // forced unloaddesimhomewake test (FarReproChecks.cs homewake-*). Under 310 m a near wake explains the result: harness, no verdict.
         // mutant: ["homewake: 310 m gone", "return distCm >= 31000;", "return distCm >= 0;"]
         // mutant: ["homewake: on twin passes", "bodies > 1 || (bodies == 0 && !held)) return kHwFail;   // twin", "bodies == 0 && !held) return kHwFail;   // twin"]
-        // mutant: ["homewake: on never woken not a fail", "if (bodies == 0) return kHwFail;", "if (bodies == 0) return kHwHollow;"]
+        // mutant: ["homewake: on never woken not a fail", "woke && wakes == 1 ? kHwHollow : kHwFail", "kHwHollow"]
         // mutant: ["homewake: on other wake passes", "woke && wakes == 1 ? kHwPass", "wakes <= 2 ? kHwPass"]
         // mutant: ["homewake: second wake passes", "wokeAgain || bodies > 1", "bodies > 1"]
         // mutant: ["homewake: off home wake passes", "woke || bodies > 1", "bodies > 1"]
@@ -126,7 +126,7 @@ namespace Ts3Fixes
         {
             if (!HomeWakeFar(distCm) || !sw || !lotIn) return kHwHollow;
             if (bodies > 1 || (bodies == 0 && !held)) return kHwFail;   // twin, or lost at the rebuild
-            if (bodies == 0) return kHwFail;                            // never woken
+            if (bodies == 0) return woke && wakes == 1 ? kHwHollow : kHwFail;   // woken and parked again, else never woken
             return woke && wakes == 1 ? kHwPass : kHwHollow;            // a body by another wake proves nothing
         }
         // a later park and placeholder of the woken Sim is fine; a second home wake is the loop
