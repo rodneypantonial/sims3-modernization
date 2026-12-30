@@ -234818,16 +234818,21 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 300
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -234902,9 +234907,23 @@
           ],
           "everyS": 15,
           "maxS": 1500,
-          "hollow": "EA placed no time portal in 25 min (intro alarm)"
+          "hollow": "EA placed no time portal in 25 min (intro alarm)",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         },
         "note": "wait for EA's own portal intro (no harness placement)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "re-arm: one window covers 900 s at most (trip 1)"
       },
       {
         "cmd": "travel_future",
@@ -234944,7 +234963,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 300
+          }
         },
         "note": "arrived, live mode"
       },
@@ -234995,7 +235019,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 300
+          }
         },
         "note": "home, live mode"
       },
@@ -235014,6 +235043,15 @@
           "maxS": 600
         },
         "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "re-arm: one window covers 900 s at most (new game 2)"
       },
       {
         "cmd": "load_world",
@@ -235086,7 +235124,12 @@
           ],
           "everyS": 15,
           "maxS": 1500,
-          "hollow": "EA placed no time portal in 25 min (intro alarm)"
+          "hollow": "EA placed no time portal in 25 min (intro alarm)",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
         },
         "note": "wait for EA's own portal intro (no harness placement)"
       },
@@ -235098,8 +235141,26 @@
             "ce-dirty"
           ]
         },
-        "mustMatch": "cloudedborn: spawner ce-dirty ok",
+        "mustMatch": "^cloudedborn: spawner ce-dirty (ok|FAIL no cause-effect data)",
         "note": "timeline marked changed so trip 2 arrival runs EA's dirty pass (hollow if no cause-effect data)"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedborn: spawner ce-dirty ok"
+        },
+        "mustMatch": "^log_match: cloudedborn: spawner ce-dirty ok",
+        "hollow": "no cause-effect data, so trip 2 runs no dirty pass",
+        "note": "missing data reads HOLLOW; any other ce-dirty failure already failed the step before"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "re-arm: one window covers 900 s at most (trip 2)"
       },
       {
         "cmd": "travel_future",
@@ -235139,7 +235200,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 300
+          }
         },
         "note": "arrived, live mode"
       },
@@ -235179,7 +235245,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 75
+          }
         },
         "note": "a born row for the meteor draw whatever the fill left: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why and the meteor step then fails with born 0"
       },
@@ -235189,6 +235260,18 @@
           "speed": "pause"
         },
         "note": "no page-in between the re-cloud and the meteor draw"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "hold left [1-9]",
+        "note": "paused: a lot must still be out for the meteor draw",
+        "hollow": "no lot out"
       },
       {
         "cmd": "reflect_call",
@@ -235218,7 +235301,19 @@
           ]
         },
         "mustMatch": "^cloudedborn: unhold left [0-9]+ was held$",
-        "note": "end the hold so the fill pages the re-clouded lot back in"
+        "note": "end the hold; the fill skips every lot that is out (CloudedBorn.cs:3058-3060), the next step pages the re-clouded lot in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "page in the re-clouded lot: the fill never does, so the left-0 wait stalls without this"
       },
       {
         "cmd": "reflect_call",
@@ -235256,14 +235351,6 @@
       }
     ],
     "regexCases": {
-      "cloudedborn: spawner ce-dirty ok": {
-        "match": [
-          "cloudedborn: spawner ce-dirty ok from kUtopiaState"
-        ],
-        "noMatch": [
-          "cloudedborn: spawner ce-dirty FAIL no cause-effect data"
-        ]
-      },
       "^cloudedborn: spawner meteor ok born [1-9][0-9]* ": {
         "match": [
           "cloudedborn: spawner meteor ok born 12 draws 3",
@@ -235316,6 +235403,39 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^cloudedborn: spawner ce-dirty (ok|FAIL no cause-effect data)": {
+        "match": [
+          "cloudedborn: spawner ce-dirty ok from kUtopiaState",
+          "cloudedborn: spawner ce-dirty FAIL no cause-effect data"
+        ],
+        "noMatch": [
+          "cloudedborn: spawner ce-dirty FAIL threw X: y"
+        ]
+      },
+      "cloudedborn: spawner ce-dirty ok": {
+        "match": [
+          "cloudedborn: spawner ce-dirty ok from kUtopiaState"
+        ],
+        "noMatch": [
+          "cloudedborn: spawner ce-dirty FAIL no cause-effect data"
+        ]
+      },
+      "^log_match: cloudedborn: spawner ce-dirty ok": {
+        "match": [
+          "log_match: cloudedborn: spawner ce-dirty ok from kUtopiaState"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "hold left [1-9]": {
+        "match": [
+          "cloudedborn: hold left 3"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 0"
         ]
       }
     }
@@ -532531,6 +532651,1116 @@
         ]
       }
     }
+  },
+  {
+    "id": "cloud-fp-party-br",
+    "bug": "clouding on-proof: kCloudedNpcParty ships ON with no game proof",
+    "fix": "ts3fixes CloudedSpawnerSweep.cs (kCloudedNpcParty)",
+    "save": "menu",
+    "note": "Bridgeport, clouded-spawner-npc plus: switch read back, loaded NPC homes re-clouded before the party (EA picks the host at random), party homes checked after it. Trigger missing (no party, no born host) is HOLLOW; a live party with a born home is FAIL.",
+    "expect": "npc party home paged=1; party-state ok, born-homes 0; roundtrip differs 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "re-arm before the next load"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "born at load: the marked non-vacant lots (venues, lots no rule must-loads) stay born through the play flow (only vacant rows page in there), so left > 0 here is the born-at-load count; hold: no background fill, must-loads still run"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedNpcParty"
+        },
+        "mustMatch": "^true$",
+        "note": "the switch ships ON"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90, "sameMaxS": 90
+        },
+        "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "CbPageIn defers within 1 s of a re-cloud flush"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
+          "args": [
+            "party"
+          ]
+        },
+        "mustMatch": "^cloudedborn: spawner party (ok started|FAIL no host)",
+        "note": "EA starts an NPC bonfire party now (host at a born home)"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedborn: spawner party ok started"
+        },
+        "mustMatch": "^log_match: cloudedborn: spawner party ok started",
+        "hollow": "EA found no host",
+        "note": "no host reads HOLLOW; a throw already failed the step before"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
+          "args": [
+            "party-state"
+          ]
+        },
+        "mustMatch": "party-state (ok|FAIL) parties [1-9]",
+        "hollow": "no live NPC party after the start call"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
+          "args": [
+            "party-state"
+          ]
+        },
+        "mustMatch": "^cloudedborn: spawner party-state ok parties [1-9][0-9]* born-homes 0",
+        "note": "a party whose host home is still born is a FAIL"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: unhold left \\d+ was held$",
+        "note": "end the game-2 hold before the left-0 wait: hold stops the background fill until the world ends, so only must-loads paged lots in and the wait hung (spawner-sv-s9 1208: Maywood Glen, Crystal Springs, Sunnyside Strand left 3 for 1200 s)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-tail-1209: page in the lot the recloud-kind step re-clouded; the background fill never pages a re-clouded lot in, so the left-0 wait hung at 1 (spawner-sv-s9 1208o: Maywood Glen 0x090800218A79BDF0, roundtrip pending 1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "fill the remaining born lots (bare int answer)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        },
+        "soft": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
+        "note": "round trip: born lots equal their world-file state with the spawner handling on"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedborn: npc party home lot=0x[0-9A-F]{16} why=.* paged=1"
+        },
+        "mustMatch": "^log_match: cloudedborn: npc party home lot=",
+        "hollow": "the party host's home was not born (no paged=1 line)"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: spawner party ok started": {
+        "match": [
+          "cloudedborn: spawner party ok started"
+        ],
+        "noMatch": [
+          "cloudedborn: spawner party FAIL no host"
+        ]
+      },
+      "^cloudedborn: unhold left \\d+ was held$": {
+        "match": [
+          "cloudedborn: unhold left 9 was held"
+        ],
+        "noMatch": [
+          "cloudedborn: unhold left 9 was free"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "party-state (ok|FAIL) parties [1-9]": {
+        "match": [
+          "cloudedborn: spawner party-state FAIL parties 1 born-homes 1 0x0123456789ABCDEF"
+        ],
+        "noMatch": [
+          "cloudedborn: spawner party-state ok parties 0 born-homes 0"
+        ]
+      },
+      "^cloudedborn: spawner party-state ok parties [1-9][0-9]* born-homes 0": {
+        "match": [
+          "cloudedborn: spawner party-state ok parties 1 born-homes 0 0x0123456789ABCDEF"
+        ],
+        "noMatch": [
+          "cloudedborn: spawner party-state FAIL parties 1 born-homes 1 0x0123456789ABCDEF"
+        ]
+      },
+      "cloudedborn: npc party home lot=0x[0-9A-F]{16} why=.* paged=1": {
+        "match": [
+          "cloudedborn: npc party home lot=0x0123456789ABCDEF why=bonfire party paged=1 n=1"
+        ],
+        "noMatch": [
+          "cloudedborn: npc party home lot=0x0123456789ABCDEF why=bonfire party paged=0 n=1"
+        ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x0000000000000001",
+          "recloud: REFUSED no loaded NPC home"
+        ],
+        "noMatch": [
+          "recloud: running recloud-npc",
+          "recloud: idle"
+        ]
+      },
+      "^log_match: cloudedborn: npc party home lot=": {
+        "match": [
+          "log_match: cloudedborn: npc party home lot=0x0000000000000001 why=x paged=1"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-firedamp-sv",
+    "bug": "docs/370 §54.7: forced / stress scene: a lot loaded and burning at the save, left out by the load, keeps burning after its page-in unless the catch-up puts the fire out",
+    "fix": "ts3fixes CloudedCatchUp.cs CxFireDamp (kCloudedCatchUpFireDamp)",
+    "save": "menu",
+    "note": "NOT RUN. Forced / stress scene, rare in normal play. Test-only op firepick starts one fire on a far empty lot, which burns about 20 s; the lot is loaded and burning at the save and the load leaves it out (a burning lot is never re-clouded); page in, the catch-up line of that lot says fires-out and the lot holds no fire.",
+    "regexCases": {
+      "^clouded-catchup: firepick lot=0x[0-9A-F]{16} ": {
+        "match": [
+          "clouded-catchup: firepick lot=0x0123456789ABCDEF marked=40"
+        ],
+        "noMatch": [
+          "clouded-catchup: firepick lot=none marked=40"
+        ]
+      },
+      "^clouded-catchup: state lot=0x[0-9A-F]{16} .* fires=[1-9]": {
+        "match": [
+          "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none fires=1 born=False day=1.00 on=True"
+        ],
+        "noMatch": [
+          "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none fires=0 born=False day=1.00 on=True"
+        ]
+      },
+      "^clouded-catchup: state lot=0x[0-9A-F]{16} .*born=True": {
+        "match": [
+          "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none fires=1 born=True day=1.00 on=True"
+        ],
+        "noMatch": [
+          "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none fires=1 born=False day=1.00 on=True"
+        ]
+      },
+      "^clouded-catchup: page lot=0x[0-9A-F]{16} born=True ": {
+        "match": [
+          "clouded-catchup: page lot=0x0123456789ABCDEF born=True left 3"
+        ],
+        "noMatch": [
+          "clouded-catchup: page lot=0x0123456789ABCDEF born=False left 3"
+        ]
+      },
+      "log_match: .*fires-out=[1-9]": {
+        "match": [
+          "log_match: 12:00:00 ts3fixes: + head=1 fires-out=1 pick=1"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "clouded-catchup: firepick lot=(0x[0-9A-F]{16}) [^]*?clouded-catchup: lot=\\1 (?:[^\\n]|\\n[^\\n]*?\\+ )*?fires-out=[1-9]": {
+        "match": [
+          "a ts3fixes: clouded-catchup: firepick lot=0x0123456789ABCDEF marked=4\nb ts3fixes: clouded-catchup: lot=0x0123456789ABCDEF dt=1\nb ts3fixes: + x fires-out=1"
+        ],
+        "noMatch": [
+          "a ts3fixes: clouded-catchup: firepick lot=0x0123456789ABCDEF marked=4\nb ts3fixes: clouded-catchup: lot=0x0123456789ABCDE0 dt=1\nb ts3fixes: + x fires-out=1",
+          "a ts3fixes: clouded-catchup: firepick lot=0x0123456789ABCDEF marked=4\nb ts3fixes: clouded-catchup: lot=0x0123456789ABCDEF dt=1\nb ts3fixes: + x fires=1"
+        ]
+      },
+      "^clouded-catchup: state lot=0x[0-9A-F]{16} .* fires=0 .*firecount=0 .*born=False": {
+        "match": [
+          "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none fires=0 firecount=0 born=False day=1.00 on=True"
+        ],
+        "noMatch": [
+          "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none fires=1 firecount=1 born=False day=1.00 on=True",
+          "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none fires=0 firecount=0 born=True day=1.00 on=True",
+          "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none fires=0 firecount=2 born=False day=1.00 on=True"
+        ]
+      },
+      "cloudedborn: hold left [1-9]": {
+        "match": [
+          "cloudedborn: hold left 40"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game (first visit): every lot loads; cloudedborn marks the skip list, nothing born in this game"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "first visit: no born lots; polls until the fill is done (sv-saveload 1209f: left 1 marks 1, 17 s after Play)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "lots still filling after Play: status never reached left 0 in 120 s (the failure shows the last status)",
+          "sameMaxS": 75
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "hollow": "missed precondition: first-visit fill not done"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 100,
+            "y": 150,
+            "z": 40
+          },
+          "target": {
+            "x": 100,
+            "y": 0,
+            "z": 100
+          }
+        },
+        "waitS": 2,
+        "note": "firepick takes a lot far from this spot; stay here so it is not paged in by proximity"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "firepick"
+          ]
+        },
+        "mustMatch": "^clouded-catchup: firepick lot=0x[0-9A-F]{16} ",
+        "hollow": "missed precondition: no far empty marked lot for a fire"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupstate"
+          ]
+        },
+        "mustMatch": "^clouded-catchup: state lot=0x[0-9A-F]{16} .* fires=[1-9]",
+        "hollow": "missed precondition: no fire on the picked lot"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "let the fire burn and spread before the save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupstate"
+          ]
+        },
+        "mustMatch": "^clouded-catchup: state lot=0x[0-9A-F]{16} .* fires=[1-9]",
+        "hollow": "missed precondition: no fire on the picked lot"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "re-arm before a load or save"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedFD-sv"
+        },
+        "waitS": 60,
+        "note": "paused save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupstate"
+          ]
+        },
+        "mustMatch": "^clouded-catchup: state lot=0x[0-9A-F]{16} .* fires=[1-9]",
+        "hollow": "missed precondition: fire gone at the save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "re-arm before a load or save"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedFD-sv.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "save load 1: the listed lots are deferred (empty), their reader objects held until page-in"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "hollow": "missed precondition: no lot left out to hold after the load",
+        "note": "hold the background fill until the world ends (catchuppage still pages the picked lot in)"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 100,
+            "y": 150,
+            "z": 40
+          },
+          "target": {
+            "x": 100,
+            "y": 0,
+            "z": 100
+          }
+        },
+        "waitS": 2,
+        "note": "firepick takes a lot far from this spot; stay here so it is not paged in by proximity"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupstate"
+          ]
+        },
+        "mustMatch": "^clouded-catchup: state lot=0x[0-9A-F]{16} .*born=True",
+        "hollow": "missed precondition: the lot was not left out by the load (not listed, or paged in)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "catch-up returns early at dt <= 0 (CloudedCatchUp.cs:191); sliced catch-up finishes"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchuppage"
+          ]
+        },
+        "mustMatch": "^clouded-catchup: page lot=0x[0-9A-F]{16} born=True ",
+        "hollow": "missed precondition: the lot was already in at the page-in"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "catch-up returns early at dt <= 0 (CloudedCatchUp.cs:191); sliced catch-up finishes"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "clouded-catchup: firepick lot=(0x[0-9A-F]{16}) [^]*?clouded-catchup: lot=\\1 (?:[^\\n]|\\n[^\\n]*?\\+ )*?fires-out=[1-9]"
+        },
+        "mustMatch": "log_match: .*fires-out=[1-9]",
+        "note": "the catch-up line of the firepick lot put at least one fire out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupstate"
+          ]
+        },
+        "mustMatch": "^clouded-catchup: state lot=0x[0-9A-F]{16} .* fires=0 .*firecount=0 .*born=False",
+        "note": "no fire left on the lot (scan and FireManager count)"
+      }
+    ]
   },
   {
     "id": "sweep-ep1",

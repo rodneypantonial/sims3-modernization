@@ -231,6 +231,17 @@ namespace Ts3Fixes
                     return sSwCheckLot != 0 && CbPageIn(sSwCheckLot, "spawner check") ? "ok lot=0x" + sSwCheckLot.ToString("X16") : "FAIL no lot";
                 case "party":
                     return NpcBonfireParty.StartNpcBonfireParty(SimClock.CurrentTime(), true) ? "ok started" : "FAIL no host";
+                case "party-state":   // test-only (queue proof-fireparty-1231): the home of every live NPC party must no longer be born
+                {
+                    int n = 0, born = 0; string homes = "";
+                    foreach (Sims3.Gameplay.Autonomy.Situation v in Sims3.Gameplay.Autonomy.Situation.sAllSituations)
+                    {
+                        NpcParty p = v as NpcParty; Lot h = p != null && p.Host != null ? p.Host.LotHome : null;
+                        if (h == null) continue;
+                        n++; if (CbIndex(h.LotId) >= 0) born++; homes += " 0x" + h.LotId.ToString("X16");
+                    }
+                    return (born == 0 ? "ok" : "FAIL") + " parties " + n + " born-homes " + born + homes;
+                }
                 case "party-costume": return NpcCostumeParty.StartNpcCostumeParty(SimClock.CurrentTime()) ? "ok started" : "FAIL no host";   // docs/404 rank 1: EA starts the other party types on demand
                 case "party-feast": return NpcFeastParty.StartNpcFeastParty(SimClock.CurrentTime()) ? "ok started" : "FAIL no host";
                 case "party-pool": return NpcPoolParty.StartNpcPoolParty(SimClock.CurrentTime()) ? "ok started" : "FAIL no host";
