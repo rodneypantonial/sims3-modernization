@@ -6,34 +6,6 @@ using Ts3Fixes;
 static class TriggerTest
 {
     static int fails;
-    // docs/416 sec. 10, a model of the caller: 20 routing Sims, each read costs 3 ms of clock, 8 ms per step
-    static long clock; static int reads; static bool onLot, newRouteHolds;
-    static string Step(RecloudTriggerCore.RouteSeen seen, int sims, string key0)
-    {
-        long until = clock + 8000; seen.Begin(1);
-        if (onLot) return "on the lot";   // read fresh every step, never carried
-        for (int i = 0; i < sims; i++)
-        {
-            bool holds = i == 0 && newRouteHolds;
-            int a = seen.Ask(i, i == 0 ? key0 : "r" + i, until, delegate { return clock; }, delegate { clock += 3000; reads++; return holds; });
-            if (a == RecloudTriggerCore.RouteSeen.kLater) return "later";
-            if (a == RecloudTriggerCore.RouteSeen.kHeld) return "crosses";
-        }
-        return null;
-    }
-    static void SlowClock()
-    {
-        var seen = new RecloudTriggerCore.RouteSeen();
-        string r = "later"; int n = 0;
-        while (r == "later" && n < 50) { n++; r = Step(seen, 20, "r0"); }
-        Eq(null, r, "slow clock: finishes"); Eq(7, n, "slow clock: steps"); Eq(20, reads, "slow clock: each route read once");
-        Eq(20, seen.Count, "cache size");
-        onLot = true; Eq("on the lot", Step(seen, 20, "r0"), "a Sim that entered between steps"); onLot = false;
-        newRouteHolds = true; Eq("crosses", Step(seen, 20, "r0b"), "a changed route is read again");
-        Eq("crosses", Step(seen, 20, "r0"), "a held route is not carried as clear"); newRouteHolds = false;
-        int before = reads; Eq(null, Step(seen, 1, null), "no key"); Eq(null, Step(seen, 1, null), "no key"); Eq(before + 2, reads, "no key: read every time");
-        seen.Begin(2); Eq(0, seen.Count, "other lot: cache dropped");
-    }
     static void Eq(object want, object got, string what) { if (!Equals(want, got)) { fails++; Console.WriteLine("FAIL " + what + ": want " + want + " got " + got); } }
 
     static bool Scope(bool[] household, int ask, params int[] links)
@@ -243,7 +215,6 @@ static class TriggerTest
             sk["near"] = new System.Collections.Generic.Dictionary<ulong, int>(); sk["near"][3] = 7;
             Eq(" skipped lots/objects: near=1/7; view=2/150", RecloudTriggerCore.SkipLine(sk), "skip line");
         }
-        SlowClock();
         Eq("ready", RecloudTriggerCore.Name(R), "name");
         if (fails == 0) Console.WriteLine("recloudtrigger rules ok");
         return fails == 0 ? 0 : 1;

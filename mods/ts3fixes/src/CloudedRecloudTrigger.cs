@@ -93,7 +93,7 @@ namespace Ts3Fixes
         static string RtDistText() { return " out-m=" + (int)RtOutM() + " cam-m=" + (int)RtCamM(); }
 
         // RcWorldLoaded: a new world forgets every clock (a re-entered lot starts idle from its first scan)
-        static void RtReset() { VcReset(); sRtSeen.Clear(); sRtSum.Clear(); sRtSkip.Clear(); sRtSumAt = 0; sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtLots.Clear(); sRtDist[0] = sRtDist[1] = 0; sRtPending = 0; sRtFresh = null; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; RvReset(); }
+        static void RtReset() { VcReset(); sRtSum.Clear(); sRtSkip.Clear(); sRtSumAt = 0; sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtLots.Clear(); sRtDist[0] = sRtDist[1] = 0; sRtPending = 0; sRtFresh = null; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; RvReset(); }
 
         static void RtMax(int slot, long us)
         {
@@ -370,7 +370,7 @@ namespace Ts3Fixes
             f.SelectedNear = CldB(CldNear(selected.Position, lot));
             p.Movers.Cancel = RtNcOn() && !p.Cancelled;
             p.Movers.Clear = !p.Cancelled && p.Census == null && VcOn() && RcFestivalRefusal(lot) == null;
-            if (p.Census == null) { string hold = RtNpcHold(lot, p.Movers, CbNowUs() + (long)(CloudedSlicedCore.kMinMs * 1000), kRtMore, true); if (hold != null) return hold; }
+            if (p.Census == null) { string hold = RtNpcHold(lot, p.Movers, CbNowUs() + (long)(CloudedSlicedCore.kMinMs * 1000), kRtMore); if (hold != null) return hold; }
             bool hhRoute = false;
             foreach (Sim s in p.Sims)
             {
@@ -436,59 +436,26 @@ namespace Ts3Fixes
                 Household hh = Household.ActiveHousehold;
                 if (hh == null || Cb2HomeGate(lot, CloudedCore.kCloudable, hh) != CloudedCore.kCloudable || RkExemptSimOn(lot)) return "home: household-scope or unknown at the commit";
             }
-            return RtCheckWhole("commit", lot, sRtFresh, t0, "the Sim check ran out of time (retry)");
+            return RtCheckWhole("commit", lot, sRtFresh, t0);
         }
 
-        // docs/416 sec. 10: the check an act follows, over a list built in this step. null = every Sim was looked at in this step. Out of
-        // time (only route reads stop it) = over; the reads done stay in sRtSeen, so the next try gets further.
-        static readonly RecloudTriggerCore.RouteSeen sRtSeen = new RecloudTriggerCore.RouteSeen();
-        static string RtCheckWhole(string caller, Lot lot, RtMovers m, long t0, string over)
+        // docs/416 sec. 10: the check an act follows looks at every Sim and reads every route in this step, so it has no time stop (the
+        // old 8 ms stop threw all of it away on every try). Nothing is carried: a route verdict also rests on the Sim's position.
+        static long sRtReadUs, sRtCheckWorstUs;
+        static string RtCheckWhole(string caller, Lot lot, RtMovers m, long t0)
         {
             long t1 = CbNowUs();
-            sRtSeen.Begin(lot.LotId);
-            string hold = RtNpcHold(lot, m, t0 + (long)(CloudedSlicedCore.kMaxMs * 1000), over, false);
-            bool late = hold == over;
-            if (late) sRtSeen.Steps++;
-            // one line for the first step out of time, the give-up and the end of a check that needed more steps
-            if (late ? sRtSeen.Steps == 1 || sRtSeen.Steps >= RecloudTriggerCore.RouteSeen.kMaxSteps || caller == "commit" : sRtSeen.Steps > 0)
-                DiagLine("recloud sim-check " + (late ? "out-of-time" : "finished") + " caller=" + caller + " lot=0x" + lot.LotId.ToString("X16") + " list-ms=" + (t1 - t0) / 1000.0
-                    + " check-ms=" + (CbNowUs() - t1) / 1000.0 + " read-ms=" + sRtSeen.ReadUs / 1000.0 + " checked=" + m.At + "/" + m.L.Count + " late-steps=" + sRtSeen.Steps + " cached=" + sRtSeen.Count);
-            if (!late) sRtSeen.Steps = 0;
+            sRtReadUs = 0;
+            string hold = RtNpcHold(lot, m, t0 + (long)(CloudedSlicedCore.kMaxMs * 1000), null);
+            long t2 = CbNowUs();
+            sRtCheckWorstUs = Math.Max(sRtCheckWorstUs, t2 - t0);
+            DiagLine("recloud sim-check caller=" + caller + " lot=0x" + lot.LotId.ToString("X16") + " held=" + (hold == null ? 0 : 1) + " list-ms=" + (t1 - t0) / 1000.0
+                + " check-ms=" + (t2 - t1 - sRtReadUs) / 1000.0 + " route-ms=" + sRtReadUs / 1000.0 + " total-ms=" + (t2 - t0) / 1000.0 + " worst-ms=" + sRtCheckWorstUs / 1000.0 + " sims=" + m.At + "/" + m.L.Count);
             return hold;
         }
-        // the two callers inside a trigger round: out of time = the same lot again in the next step (kRtMore), up to kMaxSteps
-        static string RtCheckRound(string caller, Lot lot, RtMovers m, long t0)
-        {
-            string hold = RtCheckWhole(caller, lot, m, t0, kRtMore);
-            if (hold != kRtMore || sRtSeen.Steps < RecloudTriggerCore.RouteSeen.kMaxSteps) return hold;
-            sRtSeen.Steps = 0;
-            return "the Sim check ran out of time (retry)";
-        }
 
-        // what a route verdict rests on, as values; null = unreadable
-        static string RtRouteKey(RtMover x)
-        {
-            try
-            {
-                SimRoutingComponent rc = x.S.SimRoutingComponent;
-                if (rc == null) return null;
-                bool veh = x.V != null && x.V.RoutingComponent != null && x.V.RoutingComponent.IsRouting;
-                return (x.Hh ? "h" : "n") + RtPathKey(rc.IsRouting ? rc.GetCurrentRoute() : null) + "/" + RtPathKey(veh ? x.V.RoutingComponent.GetCurrentRoute() : null);
-            }
-            catch (Exception) { return null; }
-        }
-        static string RtPathKey(Route r)
-        {
-            if (r == null) return "-";
-            uint n = r.GetNumSegments();
-            Vector3 a, b;
-            if (n == 0 || !r.GetSegmentStartPoint(0, out a) || !r.GetSegmentEndPoint(n - 1, out b)) return n.ToString();
-            return n + ":" + r.GetRouteLength() + ":" + a.x + "," + a.z + "," + b.x + "," + b.z;
-        }
-
-        // cursor = the pre-check, which only asks: it stops anywhere and goes on behind the last Sim asked (over = kRtMore).
-        // Not cursor: a list built in this step, looked at whole; only a route read may be put off (sRtSeen, docs/416 sec. 10)
-        static string RtNpcHold(Lot lot, RtMovers m, long until, string over, bool cursor)
+        // over = the answer when the time is up; the next call for the same lot goes on behind the last Sim asked. null = no time stop
+        static string RtNpcHold(Lot lot, RtMovers m, long until, string over)
         {
             try
             {
@@ -501,23 +468,15 @@ namespace Ts3Fixes
                 }
                 for (bool first = true; m.At < m.L.Count; first = false)
                 {
-                    if (cursor && !first && CbNowUs() >= until) return over;
+                    if (over != null && !first && CbNowUs() >= until) return over;
                     RtMover x = m.L[m.At++]; Sim s = x.S;
                     if (s.HasBeenDestroyed) continue;
                     if (CloudedRhCloudCore.StaysInside(RkHiddenOn(s, lot), RtOurs(lot.LotId) && RkOn(lot.LotId), RkStays(lot.LotId, s))) continue;
                     string r = s.LotCurrent == lot ? "on the lot" : RcSimUses(s, lot);
                     bool far = r == null && RtFar(x, m.Box);
-                    bool crosses = false;
-                    if (r == null && !far)
-                    {
-                        int read = sRtSeen.Ask(s, !cursor && RtCrossOn() && (x.Routing || x.V != null) ? RtRouteKey(x) : null, until, CbNowUs, delegate
-                        {
-                            if (RtRouteTo(x, lot, until)) r = "route";
-                            crosses = r == null && (RtCrossOn() || x.Hh) && RtCrosses(x, m.Box);   // docs/416 sec. 8
-                            return r != null || crosses;
-                        });
-                        if (read == RecloudTriggerCore.RouteSeen.kLater) { m.At--; return over; }
-                    }
+                    long read = CbNowUs();
+                    if (r == null && !far && RtRouteTo(x, lot, until)) r = "route";
+                    bool crosses = r == null && !far && (RtCrossOn() || x.Hh) && RtCrosses(x, m.Box); sRtReadUs += CbNowUs() - read;   // docs/416 sec. 8
                     if (r == null && !crosses) { RtNcFree(s, lot.LotId); continue; }
                     int vcWhy;
                     if (!x.Hh && r == "on the lot" && m.Clear && VcAsk(s, lot, VcCarriers(Sims3.Gameplay.Queries.GetObjects<Sim>()), out vcWhy) != null) { m.Vc.Add(s); continue; }
