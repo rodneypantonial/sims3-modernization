@@ -2,9 +2,9 @@
 // The marker lives in Bin (shared by every checkout); the originals go to a folder of this run alone, so no later run
 // (a smoke child included, it shares bin-before) can overwrite the only copy.
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 export const BIN_FILES = ['ts3native.asi', 'ts3native.ini', 'Sims3Performance.ini', 'dxvk.conf']; // Default.ini has its own .queue-bak
 const MARKER = 'bin-restore.queue.json';
@@ -72,7 +72,7 @@ export function binDone(bin: string, pid: number): void {
 }
 
 export function selfCheck(): void {
-  const ok = (c: unknown, s: string) => { if (!c) throw new Error(`bin-marker self-check: ${s}`); };
+  const ok = (c: unknown, s: string) => { if (!c) throw new Error(`bin-marker self-check: ${s} ${logs.join(" | ")}`); };
   const root = mkdtempSync(join(tmpdir(), 'bin-marker-')), owner = [{ pid: 7, start: 'a' }];
   try {
     let n = 0;
@@ -88,6 +88,14 @@ export function selfCheck(): void {
     const logs: string[] = [], log = (s: string) => { logs.push(s); };
     const restored = (bin: string) => get(bin, 'ts3native.asi') === 'orig ts3native.asi' && get(bin, 'ts3native.ini') === 'orig ts3native.ini';
 
+    const none = join(root, 'none');
+    mkdirSync(none);
+    ok(!read(none) && !binStale(none, []) && binRecover(none, [], log) && !logs.length, 'no marker');
+    binDone(none, 7); binNote(none, 'ts3native.ini', 'x'); ok(!existsSync(join(none, MARKER)), 'no marker stays none');
+    const w = fresh(), mark = read(w.bin)!;
+    ok(mark.pid === 7 && mark.start === 'a' && mark.orig['ts3native.ini'] === sha('orig ts3native.ini') && mark.test['ts3native.ini'].includes(sha('test ts3native.ini')), 'marker read back');
+    writeFileSync(join(w.bin, MARKER), '{"pid":'); ok(binStale(w.bin, owner) && binRecover(w.bin, owner, log), 'damaged marker goes on');
+    ok(!existsSync(join(w.bin, MARKER)) && readdirSync(w.bin).some(f => f.startsWith(`${MARKER}.unrestored-`)) && get(w.bin, 'ts3native.ini') === 'test ts3native.ini' && existsSync(w.dir) && /unreadable/.test(logs.join()), 'damaged marker set aside, nothing restored');
     let t = fresh(); binRecover(t.bin, [], log); ok(restored(t.bin) && !read(t.bin) && !existsSync(t.dir), 'killed after swap');
     t = fresh(); writeFileSync(join(t.bin, 'ts3native.asi'), 'orig ts3native.asi'); binRecover(t.bin, [], log); ok(restored(t.bin), 'killed during restore');
     t = fresh(); binRecover(t.bin, owner, log); binHold(t.bin, root, 8, owner); binDone(t.bin, 8);
@@ -102,4 +110,9 @@ export function selfCheck(): void {
     for (const f of ['ts3native.asi', 'ts3native.ini']) writeFileSync(join(t.bin, f), `orig ${f}`);
     binDone(t.bin, 7); ok(!read(t.bin) && !existsSync(t.dir), 'complete end clears');
   } finally { rmSync(root, { recursive: true, force: true }); }
+}
+
+if (process.argv.includes('--self-check') && import.meta.filename === resolve(process.argv[1] ?? '')) {
+  selfCheck();
+  console.log('bin-marker self-check ok');
 }
