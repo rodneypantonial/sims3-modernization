@@ -74,6 +74,26 @@ static class FarReproTest
         T(C.CensusFar(FarBuffCore.kCarry, false, false, true) == 2, "census: switch off, the new rule lets it through");
         T(C.CensusFar(FarBuffCore.kCarry, true, true, false) == 2, "census: switch on, the old rule refused it");
         T(C.CensusFar(FarBuffCore.kCarry, false, false, false) == 0 && C.CensusFar(FarBuffCore.kCarry, true, false, false) == 0, "census: the tie still refuses under the new rule");
+        // homewake-* verdicts: (dist cm, switch read back, lot in, bodies, woke by home wake, home wakes, still held)
+        int P = C.kHwPass, F = C.kHwFail, H = C.kHwHollow;
+        T(C.HomeWakeFar(31000) && !C.HomeWakeFar(30999), "homewake: 310 m");
+        T(C.HomeWakeOn(31000, true, true, 1, true, 1, false) == P, "homewake on: woken at home");
+        T(C.HomeWakeOn(30999, true, true, 1, true, 1, false) == H && C.HomeWakeOn(35000, false, true, 1, true, 1, false) == H
+            && C.HomeWakeOn(35000, true, false, 1, true, 1, false) == H, "homewake on: near, switch off, lot not in");
+        T(C.HomeWakeOn(35000, true, true, 2, true, 1, false) == F && C.HomeWakeOn(35000, true, true, 0, false, 0, false) == F, "homewake on: twin, lost");
+        T(C.HomeWakeOn(35000, true, true, 0, false, 0, true) == F, "homewake on: never woken");
+        T(C.HomeWakeOn(35000, true, true, 1, false, 0, false) == H && C.HomeWakeOn(35000, true, true, 1, true, 2, false) == H, "homewake on: other wake");
+        T(C.HomeWakeStay(31000, true, true, 1, false, 1, false) == P && C.HomeWakeStay(35000, true, true, 0, false, 1, true) == P, "homewake stay: body, or parked again");
+        T(C.HomeWakeStay(30999, true, true, 1, false, 1, false) == H && C.HomeWakeStay(35000, false, true, 1, false, 1, false) == H
+            && C.HomeWakeStay(35000, true, false, 1, false, 1, false) == H && C.HomeWakeStay(35000, true, true, 1, false, 2, false) == H, "homewake stay: near, switch off, lot out, wake count");
+        T(C.HomeWakeStay(35000, true, true, 1, true, 1, false) == F && C.HomeWakeStay(35000, true, true, 2, false, 1, false) == F
+            && C.HomeWakeStay(35000, true, true, 0, false, 1, false) == F, "homewake stay: second wake, twin, lost");
+        T(C.HomeWakeOff(31000, false, true, 0, false, 0, true) == P, "homewake off: stays held");
+        T(C.HomeWakeOff(30999, false, true, 0, false, 0, true) == H && C.HomeWakeOff(35000, true, true, 0, false, 0, true) == H
+            && C.HomeWakeOff(35000, false, false, 0, false, 0, true) == H, "homewake off: near, switch on, lot not in");
+        T(C.HomeWakeOff(35000, false, true, 1, false, 0, false) == H && C.HomeWakeOff(35000, false, true, 0, false, 1, true) == H, "homewake off: another wake proves nothing");
+        T(C.HomeWakeOff(35000, false, true, 1, true, 0, false) == F && C.HomeWakeOff(35000, false, true, 2, false, 0, false) == F
+            && C.HomeWakeOff(35000, false, true, 0, false, 0, false) == F, "homewake off: home wake with the switch off, twin, lost");
         Console.WriteLine("farrepro: " + sN + " cases ok");
         return 0;
     }

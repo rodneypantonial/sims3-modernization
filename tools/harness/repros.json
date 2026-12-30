@@ -518668,6 +518668,1045 @@
     ]
   },
   {
+    "id": "far-homewake-on-sv",
+    "bug": "unloaddesimhomewake: a far resident taken as a placeholder with her home lot never got a forced off/on test",
+    "fix": "none (test only): ts3fixes FarReproChecks.cs homewake-* ops, docs/handoff/homewake-force-test-1230.md",
+    "save": "menu",
+    "note": "NOT RUN. FORCED (harness re-cloud and page-in). unloaddesimhomewake=1; a wake by another cause or a viewer within 310 m reads HOLLOW, never PASS.",
+    "expect": "one home wake within 30 s of the page-in, no second wake for 120 s, household held 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "clear",
+          "name": "far-claims-tied"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "farrebuildunseen": true,
+          "clouddesimwake": true,
+          "clouddesimtied": true,
+          "unloaddesimhomewake": true,
+          "recloudrefusalrelease": false
+        },
+        "waitS": 1,
+        "note": "far stack; the two homewake repros differ only in unloaddesimhomewake=true"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 1500,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True .* wake-home=True/[0-9]+",
+        "note": "switch read-back: unloaddesimhomewake"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Saturday",
+          "hour": 1
+        },
+        "waitS": 2,
+        "note": "Saturday 01:00: residents sleep at home, only parked Sims demote"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "note": "read-back: where the household stands"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "force-arm 4"
+          ]
+        },
+        "waitS": 90,
+        "note": "forced go-far through the real path"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "parked expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "at least one forced Sim parked"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "demote-arm 4"
+          ]
+        },
+        "waitS": 5,
+        "note": "next 4 demotes skip the 30 sim-min dwell"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "homewake-arm"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarReproCheck",
+            "args": [
+              "homewake-arm"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: homewake "
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "sameMaxS": 300,
+          "hollow": "no placeholder 310 m or more from every viewer"
+        },
+        "note": "a resident held as a placeholder, 310 m or more from every viewer"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "op": "homewake-recloud",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16}",
+          "maxS": 180,
+          "clearKept": true
+        },
+        "note": "his home lot goes out: the placeholder becomes a take"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "homewake-state"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarReproCheck",
+            "args": [
+              "homewake-state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " in=0 noph=1 seenout=1 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "sameMaxS": 120,
+          "hollow": "the lot did not go out with a placeholder take"
+        },
+        "note": "lot out, take without placeholder"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "homewake-taken"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: .+, household held 0 why=placeholder-take \\(homewake-taken\\)$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "homewake-pagein"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: recloud",
+        "note": "page the lot back in, camera untouched"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "homewake-state"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarReproCheck",
+            "args": [
+              "homewake-state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " in=1 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "sameMaxS": 120,
+          "hollow": "the lot did not page back in"
+        },
+        "note": "lot back in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "homewake-state"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarReproCheck",
+            "args": [
+              "homewake-state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " bodies=1 woke=1 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "sameMaxS": 30
+        },
+        "soft": "ok",
+        "note": "woken at home within 30 s (the verdict is the next step)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "homewake-on expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: .+ switch=1 in=1 .+ bodies=1 woke=1 wakes=1 .*, household held 0 \\(homewake-on expect fixed\\)$"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "far repro check: armed: homewake (.+?) lot=0x[^]*farsimt4: golive sim=\\1 kind=3 "
+        },
+        "mustMatch": "^log_match: .*farsimt4: golive sim=.+ kind=3 ",
+        "note": "go-live of that Sim by the near wake"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "watch for a second wake"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "homewake-stay expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: .+ switch=1 in=1 .+ wakes=1 .*, household held 0 \\(homewake-stay expect fixed\\)$"
+      }
+    ],
+    "regexCases": {
+      "^desimreturn: state on=1 keep=0 ": {
+        "match": [
+          "desimreturn: state on=1 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ],
+        "noMatch": [
+          "desimreturn: state on=1 keep=1 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0",
+          "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ]
+      },
+      "done=True": {
+        "match": [
+          "cloudedborn: secondpass done=True marked=12"
+        ],
+        "noMatch": [
+          "cloudedborn: secondpass done=False marked=3"
+        ]
+      },
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v7"
+        ],
+        "noMatch": [
+          "farsim: shadow already running"
+        ]
+      },
+      "^clouded-desim: far state on=True .* wake-home=True/[0-9]+": {
+        "match": [
+          "clouded-desim: far state on=True x wake-home=True/0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True x wake-home=False/0"
+        ]
+      },
+      "^armed: homewake ": {
+        "match": [
+          "armed: homewake Ann Lee lot=0x0000000000000001 dist=340m, household held 0 (homewake-arm)"
+        ],
+        "noMatch": [
+          "WRONG: HOLLOW: nothing armed (homewake-state)"
+        ]
+      },
+      " in=0 noph=1 seenout=1 ": {
+        "match": [
+          "armed: homewake Ann Lee switch=1 in=0 noph=1 seenout=1 bodies=0"
+        ],
+        "noMatch": [
+          "armed: homewake Ann Lee switch=1 in=1 noph=1 seenout=1 bodies=0"
+        ]
+      },
+      "^as expected: .+, household held 0 why=placeholder-take \\(homewake-taken\\)$": {
+        "match": [
+          "as expected: Ann Lee switch=1 in=0 noph=1 seenout=1 bodies=0 woke=0 wakes=0 held=1 dist=340m, household held 0 why=placeholder-take (homewake-taken)"
+        ],
+        "noMatch": [
+          "as expected: Ann Lee switch=1 in=0 noph=1 seenout=1 bodies=0 woke=0 wakes=0 held=1 dist=340m, household held 0 why=none (homewake-taken)",
+          "as expected: Ann Lee switch=1 in=0 noph=1 seenout=1 bodies=0 woke=0 wakes=0 held=1 dist=340m, household held 1 why=placeholder-take (homewake-taken)"
+        ]
+      },
+      "^armed: recloud": {
+        "match": [
+          "armed: recloud: in asked 1 started 1 (homewake-pagein)"
+        ],
+        "noMatch": [
+          "WRONG: HOLLOW: nothing armed (homewake-pagein)"
+        ]
+      },
+      " in=1 ": {
+        "match": [
+          "armed: homewake Ann Lee switch=1 in=1 noph=1"
+        ],
+        "noMatch": [
+          "armed: homewake Ann Lee switch=1 in=0 noph=1"
+        ]
+      },
+      " bodies=1 woke=1 ": {
+        "match": [
+          "armed: homewake Ann Lee in=1 bodies=1 woke=1 wakes=1"
+        ],
+        "noMatch": [
+          "armed: homewake Ann Lee in=1 bodies=0 woke=0 wakes=0"
+        ]
+      },
+      "^as expected: .+ switch=1 in=1 .+ bodies=1 woke=1 wakes=1 .*, household held 0 \\(homewake-on expect fixed\\)$": {
+        "match": [
+          "as expected: Ann Lee switch=1 in=1 noph=1 seenout=1 bodies=1 woke=1 wakes=1 held=0 dist=340m, household held 0 (homewake-on expect fixed)"
+        ],
+        "noMatch": [
+          "as expected: Ann Lee switch=1 in=1 noph=1 seenout=1 bodies=1 woke=0 wakes=0 held=1 dist=340m, household held 0 (homewake-on expect fixed)",
+          "as expected: Ann Lee switch=1 in=1 noph=1 seenout=1 bodies=1 woke=1 wakes=1 held=0 dist=340m, household held 1 (homewake-on expect fixed)"
+        ]
+      },
+      "far repro check: armed: homewake (.+?) lot=0x[^]*farsimt4: golive sim=\\1 kind=3 ": {
+        "match": [
+          "far repro check: armed: homewake Ann Lee lot=0x1\nfarsimt4: golive sim=Ann Lee kind=3 wakes=1"
+        ],
+        "noMatch": [
+          "far repro check: armed: homewake Ann Lee lot=0x1\nfarsimt4: golive sim=Bo Lee kind=3 wakes=1"
+        ]
+      },
+      "^log_match: .*farsimt4: golive sim=.+ kind=3 ": {
+        "match": [
+          "log_match: ts3fixes: farsimt4: golive sim=Ann Lee kind=3 wakes=1"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "^as expected: .+ switch=1 in=1 .+ wakes=1 .*, household held 0 \\(homewake-stay expect fixed\\)$": {
+        "match": [
+          "as expected: Ann Lee switch=1 in=1 noph=1 seenout=0 bodies=1 woke=0 wakes=1 held=0 dist=340m, household held 0 (homewake-stay expect fixed)"
+        ],
+        "noMatch": [
+          "as expected: Ann Lee switch=1 in=1 noph=1 seenout=0 bodies=1 woke=1 wakes=2 held=0 dist=340m, household held 0 (homewake-stay expect fixed)",
+          "as expected: Ann Lee switch=1 in=1 noph=1 seenout=0 bodies=1 woke=0 wakes=1 held=0 dist=340m, household held 2 (homewake-stay expect fixed)"
+        ]
+      }
+    }
+  },
+  {
+    "id": "far-homewake-off-sv",
+    "bug": "unloaddesimhomewake: a far resident taken as a placeholder with her home lot never got a forced off/on test",
+    "fix": "none (test only): ts3fixes FarReproChecks.cs homewake-* ops, docs/handoff/homewake-force-test-1230.md",
+    "save": "menu",
+    "note": "NOT RUN. FORCED (harness re-cloud and page-in). unloaddesimhomewake=0; a wake by another cause or a viewer within 310 m reads HOLLOW, never PASS.",
+    "expect": "no body for 120 s after the page-in, household held 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "clear",
+          "name": "far-claims-tied"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "farrebuildunseen": true,
+          "clouddesimwake": true,
+          "clouddesimtied": true,
+          "unloaddesimhomewake": false,
+          "recloudrefusalrelease": false
+        },
+        "waitS": 1,
+        "note": "far stack; the two homewake repros differ only in unloaddesimhomewake=false"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 1500,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True .* wake-home=False/[0-9]+",
+        "note": "switch read-back: unloaddesimhomewake"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Saturday",
+          "hour": 1
+        },
+        "waitS": 2,
+        "note": "Saturday 01:00: residents sleep at home, only parked Sims demote"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "note": "read-back: where the household stands"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "force-arm 4"
+          ]
+        },
+        "waitS": 90,
+        "note": "forced go-far through the real path"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "parked expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "at least one forced Sim parked"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "demote-arm 4"
+          ]
+        },
+        "waitS": 5,
+        "note": "next 4 demotes skip the 30 sim-min dwell"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "homewake-arm"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarReproCheck",
+            "args": [
+              "homewake-arm"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: homewake "
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "sameMaxS": 300,
+          "hollow": "no placeholder 310 m or more from every viewer"
+        },
+        "note": "a resident held as a placeholder, 310 m or more from every viewer"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "op": "homewake-recloud",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16}",
+          "maxS": 180,
+          "clearKept": true
+        },
+        "note": "his home lot goes out: the placeholder becomes a take"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "homewake-state"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarReproCheck",
+            "args": [
+              "homewake-state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " in=0 noph=1 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "sameMaxS": 120,
+          "hollow": "the lot did not go out with a placeholder take"
+        },
+        "note": "lot out, take without placeholder"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "homewake-taken"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: .+, household held 0 why=placeholder-take \\(homewake-taken\\)$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "homewake-pagein"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: recloud",
+        "note": "page the lot back in, camera untouched"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "homewake-state"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarReproCheck",
+            "args": [
+              "homewake-state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " in=1 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "sameMaxS": 120,
+          "hollow": "the lot did not page back in"
+        },
+        "note": "lot back in"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "no body may appear"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "homewake-off expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: .+ switch=0 in=1 .+ bodies=0 woke=0 wakes=0 .*, household held 0 \\(homewake-off expect fixed\\)$"
+      }
+    ],
+    "regexCases": {
+      "^desimreturn: state on=1 keep=0 ": {
+        "match": [
+          "desimreturn: state on=1 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ],
+        "noMatch": [
+          "desimreturn: state on=1 keep=1 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0",
+          "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ]
+      },
+      "done=True": {
+        "match": [
+          "cloudedborn: secondpass done=True marked=12"
+        ],
+        "noMatch": [
+          "cloudedborn: secondpass done=False marked=3"
+        ]
+      },
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v7"
+        ],
+        "noMatch": [
+          "farsim: shadow already running"
+        ]
+      },
+      "^clouded-desim: far state on=True .* wake-home=False/[0-9]+": {
+        "match": [
+          "clouded-desim: far state on=True x wake-home=False/0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True x wake-home=True/0"
+        ]
+      },
+      "^armed: homewake ": {
+        "match": [
+          "armed: homewake Ann Lee lot=0x0000000000000001 dist=340m, household held 0 (homewake-arm)"
+        ],
+        "noMatch": [
+          "WRONG: HOLLOW: nothing armed (homewake-state)"
+        ]
+      },
+      " in=0 noph=1 ": {
+        "match": [
+          "armed: homewake Ann Lee switch=1 in=0 noph=1 seenout=1 bodies=0"
+        ],
+        "noMatch": [
+          "armed: homewake Ann Lee switch=1 in=1 noph=1 seenout=1 bodies=0"
+        ]
+      },
+      "^as expected: .+, household held 0 why=placeholder-take \\(homewake-taken\\)$": {
+        "match": [
+          "as expected: Ann Lee switch=1 in=0 noph=1 seenout=1 bodies=0 woke=0 wakes=0 held=1 dist=340m, household held 0 why=placeholder-take (homewake-taken)"
+        ],
+        "noMatch": [
+          "as expected: Ann Lee switch=1 in=0 noph=1 seenout=1 bodies=0 woke=0 wakes=0 held=1 dist=340m, household held 0 why=none (homewake-taken)",
+          "as expected: Ann Lee switch=1 in=0 noph=1 seenout=1 bodies=0 woke=0 wakes=0 held=1 dist=340m, household held 1 why=placeholder-take (homewake-taken)"
+        ]
+      },
+      "^armed: recloud": {
+        "match": [
+          "armed: recloud: in asked 1 started 1 (homewake-pagein)"
+        ],
+        "noMatch": [
+          "WRONG: HOLLOW: nothing armed (homewake-pagein)"
+        ]
+      },
+      " in=1 ": {
+        "match": [
+          "armed: homewake Ann Lee switch=1 in=1 noph=1"
+        ],
+        "noMatch": [
+          "armed: homewake Ann Lee switch=1 in=0 noph=1"
+        ]
+      },
+      "^as expected: .+ switch=0 in=1 .+ bodies=0 woke=0 wakes=0 .*, household held 0 \\(homewake-off expect fixed\\)$": {
+        "match": [
+          "as expected: Ann Lee switch=0 in=1 noph=1 seenout=0 bodies=0 woke=0 wakes=0 held=1 dist=340m, household held 0 (homewake-off expect fixed)"
+        ],
+        "noMatch": [
+          "as expected: Ann Lee switch=0 in=1 noph=1 seenout=0 bodies=1 woke=1 wakes=1 held=1 dist=340m, household held 0 (homewake-off expect fixed)",
+          "as expected: Ann Lee switch=0 in=1 noph=1 seenout=0 bodies=0 woke=0 wakes=0 held=1 dist=340m, household held 1 (homewake-off expect fixed)"
+        ]
+      }
+    }
+  },
+  {
    "id": "save-queue-onproof",
    "bug": "kCloudedSaveQueue ships on without a game proof",
    "fix": "ts3fixes DisposeSpread.cs SbLater",

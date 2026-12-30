@@ -75,7 +75,7 @@ export async function recloudFree(a: { path: string; op: string; accept: string;
     const b = await io.ag('reflect_call', { path: a.path, args: [op] });
     // another re-cloud holds the single slot (the release ep-venue job retries and frees it between tries): wait, then ask again
     // mutant: ["a busy slot ends the step at once", "if (busy) {", "if (false) {"]
-    const busy = /^recloud: REFUSED busy with (\S+)/.exec(String(b?.result))?.[1];
+    const busy = /^(?:armed: )?recloud: REFUSED busy with (\S+)/.exec(String(b?.result))?.[1];
     if (busy) { holder = busy; await io.sleep(1000); continue; } // selftest-pure-ok: injected clock, the self-check passes a fake one
     holder = '';
     if (!b?.ok || !/recloud: begun /.test(String(b.result))) return hollow(`re-cloud not begun: ${b?.result ?? b?.error}`);
@@ -260,6 +260,7 @@ async function selfCheck() {
   x = await run([`recloud: recloud refused lot=${L}: a household lives here (desim kept: far in flight 2)`], { accept: '^recloud: recloud out ', clearKept: true }); assert.match(x.r.error!, /^hollow: .*far in flight/, 'not a keep line: no clear');
   const busy = 'recloud: REFUSED busy with recloud:0x7D6F001A00D62480'; // real line, gap2-destroy-gate 2026-12-19
   x = await run([out], { begins: [busy, busy, busy] }); assert.equal(x.r.result, out, 'a busy slot is waited out'); assert.equal(x.asked.length, 1);
+  x = await run([out], { begins: ['armed: ' + busy] }); assert.equal(x.r.result, out, 'a busy slot behind an armed: prefix is waited out');
   x = await run([out], { begins: Array(100).fill(busy) }); assert.match(x.r.error!, /^hollow: slot held by recloud:0x7D6F001A00D62480 /);
   // real lines, gap2-far-away 2026-12-19: Miraj Alvi's GoHereWithSituation sits on a community lot (no household), the clear is refused
   const L2 = '0x6C11001B93EA37D0', goHere = `recloud: recloud refused lot=${L}: a Sim a running situation names routes to the lot: sim=Miraj Alvi route=near (retry)`;

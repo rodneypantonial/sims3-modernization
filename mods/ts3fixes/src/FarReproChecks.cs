@@ -541,7 +541,76 @@ namespace Ts3Fixes
                 return (ok ? "as expected: " : "WRONG: ") + (d != null ? d.FullName : "?") + " back " + (s != null) + " with " + sFnrPlain + " left " + (int)left + " min, want " + (int)(sFnrLeft0 - away) + " (was " + (int)sFnrLeft0 + ", away " + (int)away
                     + "), put back +" + (k[kFb + 3] - sFnrBase) + ", errors +" + (k[kFb + 5] - sFnrBase2) + "; end-effect Sim kept its body " + bBody + " and its moodlet " + bBuff + hh;
             }
+            // ---- forced unloaddesimhomewake test (docs/handoff/homewake-force-test-1230.md): a far resident held as a placeholder on
+            // the home lot, the lot clouded (the placeholder becomes a take without one) and paged in again, camera and household far
+            if (mode.StartsWith("homewake-")) return FnrHomeWake(mode, what);
+
             return "WRONG: unknown mode " + mode;
+        }
+
+        static Vector3 sHwAt;
+        static int sHwWakes;
+
+        static int HwWakes(ulong id) { int n; return sFt4Wakes.TryGetValue(id, out n) ? n : 0; }   // golive lines of this Sim
+
+        static string FnrHomeWake(string mode, string what)
+        {
+            if (sFsViewers.Count == 0) return "WRONG: HOLLOW: no boundary pass yet (no viewer points)";
+            if (mode == "homewake-arm")
+            {
+                Household act = Household.ActiveHousehold;
+                int held = 0, near = 0, refused = 0;
+                List<ulong> ids = new List<ulong>(sFt4.Ids());
+                ids.Sort();
+                foreach (ulong id in ids)
+                {
+                    SimDescription d;
+                    Sim.Placeholder p;
+                    if (!sFt4Desc.TryGetValue(id, out d) || d == null || d.CreatedSim != null || sUhNoPh.ContainsKey(id) || IsPlayerDesc(d) || !Ft4AgeOk(d)
+                        || !sFt4Ph.TryGetValue(id, out p) || p == null || p.HasBeenDestroyed || d.LotHome == null || p.LotCurrent != d.LotHome || d.Household == null || d.Household.IsSpecialHousehold) continue;
+                    held++;
+                    int cm = FsDistCm(p.Position);
+                    if (!FRC.HomeWakeFar(cm)) { near++; continue; }
+                    if (RcHomeRefusal(d.LotHome, act) != null) { refused++; continue; }
+                    sFnrId = id; sFnrLot = d.LotHome.LotId; sHwAt = p.Position;
+                    return "armed: homewake " + d.FullName + " lot=0x" + sFnrLot.ToString("X16") + " dist=" + cm / 100 + "m, household held " + FnrHouseholdHeld();
+                }
+                return "WRONG: HOLLOW: no placeholder to use: eligible " + held + ", under 310 m " + near + ", home refuses a re-cloud " + refused;
+            }
+            if (sFnrId == 0) return "WRONG: HOLLOW: nothing armed";
+            if ((mode == "homewake-recloud" || mode == "homewake-pagein") && (SimDescription.Find(sFnrId) == null || IsPlayerDesc(SimDescription.Find(sFnrId))))
+                return "WRONG: HOLLOW: armed Sim gone or household";
+            if (mode == "homewake-recloud") return "armed: " + RcHarness("recloud:0x" + sFnrLot.ToString("X16"));
+            if (mode == "homewake-pagein")
+            {
+                sUhWokeFrom.Remove(sFnrId);
+                sHwWakes = HwWakes(sFnrId);
+                return "armed: " + RcHarness("recloud-in:0x" + sFnrLot.ToString("X16"));
+            }
+
+            SimDescription t = SimDescription.Find(sFnrId);
+            Sim s = t == null ? null : t.CreatedSim;
+            bool sw = ShortcutOn("unloaddesimhomewake"), noph = sUhNoPh.ContainsKey(sFnrId), woke = sUhWokeFrom.ContainsKey(sFnrId);
+            bool lotIn = !UD.HomeNotIn(CbIndex(sFnrLot) >= 0, SpiLoading(sFnrLot)), heldNow = sFt4.Has(sFnrId) || sDs.ContainsKey(sFnrId) || Fp.Parked(sFnrId);
+            int bodies = FnrBodies(sFnrId), wakes = HwWakes(sFnrId) - sHwWakes, dist = FsDistCm(sHwAt);
+            if (s != null && s.HasBeenDestroyed) s = null;
+            string line = (t != null ? t.FullName : "?") + " switch=" + (sw ? 1 : 0) + " in=" + (lotIn ? 1 : 0) + " noph=" + (noph ? 1 : 0) + " seenout=" + (sUhHomeOut.ContainsKey(sFnrId) ? 1 : 0)
+                + " bodies=" + bodies + " woke=" + (woke ? 1 : 0) + " wakes=" + wakes + " held=" + (heldNow ? 1 : 0) + " dist=" + dist / 100 + "m, household held " + FnrHouseholdHeld();
+            if (mode == "homewake-state") return "armed: homewake " + line;   // never throws: the queue polls it
+            if (mode == "homewake-taken")
+            {
+                string why;
+                sUhWhy.TryGetValue(sFnrId, out why);
+                if (!FRC.HomeWakeFar(dist)) return "WRONG: HOLLOW: harness: a viewer came near; " + line;
+                return (!lotIn && noph && why == "placeholder-take" && bodies == 0 && (!sw || sUhHomeOut.ContainsKey(sFnrId)) ? "as expected: " : "WRONG: HOLLOW: ") + line + " why=" + (why ?? "none");
+            }
+            if (t != null && IsPlayerDesc(t)) return "WRONG: the picked Sim counts as household now; " + line;
+            int v = mode == "homewake-on" ? FRC.HomeWakeOn(dist, sw, lotIn, bodies, woke, wakes, heldNow)
+                : mode == "homewake-stay" ? FRC.HomeWakeStay(dist, sw, lotIn, bodies, woke, wakes, heldNow)
+                : mode == "homewake-off" ? FRC.HomeWakeOff(dist, sw, lotIn, bodies, woke, wakes, heldNow) : -1;
+            if (v < 0) return "WRONG: unknown mode " + mode;
+            if (mode == "homewake-on") sUhWokeFrom.Remove(sFnrId);   // homewake-stay: an entry again = a second home wake
+            return (v == FRC.kHwPass ? "as expected: " : v == FRC.kHwHollow ? "WRONG: HOLLOW: " : "WRONG: ") + line;
         }
     }
 }

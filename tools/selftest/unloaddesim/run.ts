@@ -63,10 +63,12 @@ const shape: [string, boolean][] = [
   ['G2: unreadable scope stays household; IsPlayerDesc itself unchanged', /static bool DsPlayer\(SimDescription d\)\s*\{\s*try \{[^}]*\}\s*catch \(Exception\) \{ return true; \}/.test(ds)
     && rdn(join(SRC, 'PlayerScopeCore.cs'), 'utf8').includes('return descNull || householdNull || activeNull || sameHousehold || simSelectedOrSelectable;')],
   ['G2: detection: counter and log tail', ds.includes('if (noActive) { sDsNoActive += n.Made; PatchCounters()[kDsNoActive] = sDsNoActive; }') && ds.includes('(noActive ? " no-active-household=1" : "")')],
+  ['G1: a placeholder taken by ClearArea answers (retry) before the object walk', /int phTakes = sFt4PhTakes;[\s\S]{0,900}ClearArea\(lot, "recloud"[\s\S]{0,900}else if \(sFt4PhTakes != phTakes\) why = "placeholder taken \(retry\)";\s*else why = RtStay\(id, RcRouteClear\(lot\)\) \?\? RcObjectsRefusal/.test(rcl)],
   ['G1: ClearArea asks the placeholder rule last', /if \(!FarSurface\.UnloadConfirmed\(lot\.LotId, out far\)\) \{ refs \+= "far in flight " \+ far; return false; \}\r?\n(\s*\/\/[^\n]*\n)*\s*return Ft4UnloadLot\(lot, ref refs\);\r?\n        \}/.test(ud)],
   ['G1: take = placeholder destroyed, record marked no-placeholder, counted; scope and unreadable keep the lot', t4.includes('a = UnloadDesimCore.PlaceholderOnUnload(live, live && p.LotCurrent == lot, IsPlayerDesc(d)); }')
     && t4.includes('catch (Exception) { a = UnloadDesimCore.kPhKeep; }') && t4.includes('if (a == UnloadDesimCore.kPhKeep) { keep++; continue; }\n                sFt4Ph.Remove(e.Key); sUhNoPh[e.Key] = true; sFt4PhTakes++;')
     && t4.includes('return keep == 0;')],
+  ['refusal release: a placeholder turned take is registered for the lot it was taken for', t4.includes('sFt4Ph.Remove(e.Key); sUhNoPh[e.Key] = true; sFt4PhTakes++;\n                sUhRelease.Taken(e.Key, lot.LotId, CbNowUs());')],
   ['G1 belt: orphan rule with exact type, own object, age-up, Sim or record, scope', t4.includes('if (!UnloadDesimCore.PlaceholderOrphan(p.GetType() == typeof(Sim.Placeholder), d != null, d != null && sFt4Ph.TryGetValue(id, out own) && own == p,')
     && t4.includes('d != null && Ft4AgeUpNamed(d), d != null && d.CreatedSim != null, rec, IsPlayerDesc(d))) continue;') && t4.includes('if (rec) { sFt4Ph.Remove(id); sUhNoPh[id] = true; UhHomeOutAtHold(id); }')],
   ['G1 belt: after both page-in checks and before the load pass asks UdAway', born.includes('PcFinish(k, pf0, pf1, pfr, pfr); if (lot != null) Ft4Orphans(lot, "page-in"); return true; }')
