@@ -266,7 +266,7 @@ namespace Ts3Fixes
             string[] hints = null;
             foreach (string[] h in kCpHints) if (h[0] == item) hints = h;
             if (l == null || key == null || hints == null) r = head + " refused no-lot-or-item";
-            else if ((l.Household != null && l.LotId != sCxNpcPick) || TlHousehold(l) || l == LotManager.ActiveLot
+            else if ((l.Household != null && !(l.LotId == sCxNpcPick && CpNpcHome(l))) || TlHousehold(l) || l == LotManager.ActiveLot
                 || (PlumbBob.SelectedActor != null && PlumbBob.SelectedActor.LotCurrent == l)) r = head + " household";   // household, selected-Sim and unknown scope: never touched
             else
             {
