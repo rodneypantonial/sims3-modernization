@@ -4,7 +4,7 @@
   "jobs": [
     {
       "id": "j2-all",
-      "note": "[J2, NOT RUN] one job for every J2 far-Sim switch; REQ = logRequire, the rest is logReport (proven / not proven). PROVES (hard checks): kFarTakeTeenElder take, kUnloadDesimFarSave kept, kFarSimFloor, visit draw, kFarSimAway, kFarScene shown, claims/tied, kFarRebuildUnseen, kFarSceneYard, kFarSchoolBus, kFarWalk, kFarSimBuffs, kFarSimSearch. ONLY REPORTS: act (only asked= is checked), home wake, story/NRaas, kFarViewCars. PASS does not prove a reported switch.",
+      "note": "[J2, NOT RUN] one job for every J2 far-Sim switch; REQ = logRequire, the rest is logReport (proven / not proven). PROVES (hard checks of the effect): kFarTakeTeenElder take, kUnloadDesimFarSave kept and no Sim twice after reload, kFarSimAway venue and visit body, kFarScene built and shown, claim wake, tied, kFarRebuildUnseen, kFarSceneYard, kFarSchoolBus, kFarWalk walkers, kFarSimBuffs, kFarSimSearch, parked and story wake (farsimnraas, EA entry points). DRAW ONLY: visit draw (kFarSimVisitT4). COUNTER ONLY: kFarSimFloor. ONLY REPORTS: act (only asked=), home wake, kFarViewCars (road check: an EA car satisfies it). PASS does not prove a reported switch.",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -84,7 +84,7 @@
       },
       "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
       "pinReason": "clfinal1231d-ea169 stands in until the final set exists: repin before the run",
-      "timeoutMin": 100,
+      "timeoutMin": 185,
       "run": {
         "repro": "far-j2-all-sv"
       },
@@ -1026,7 +1026,7 @@
       },
       "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
       "pinReason": "clfinal1231d-ea169 stands in until the final set exists: repin before the run",
-      "timeoutMin": 90,
+      "timeoutMin": 130,
       "run": {
         "repro": "farsim-live-lease-group-sv"
       },
@@ -1710,7 +1710,7 @@
       },
       "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
       "pinReason": "clfinal1231d-ea169 stands in until the final set exists: repin before the run",
-      "timeoutMin": 70,
+      "timeoutMin": 100,
       "run": {
         "repro": "farscenepacks-latenight-bp"
       },

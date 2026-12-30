@@ -523094,7 +523094,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 180
+          "maxS": 180,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
         }
       },
       {
@@ -523612,15 +523617,6 @@
           "WRONG: tie cleared on Ann Bee why=romance on lot True (tied-clear-arm)",
           "WRONG: tie cleared on Ann Bee why=none on lot False (tied-clear-arm)",
           "WRONG: the tied Sim is gone (tied-clear-arm)"
-        ]
-      },
-      " wake-home=True/[1-9][0-9]*": {
-        "match": [
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0 wake-home=True/2"
-        ],
-        "noMatch": [
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0 wake-home=True/0",
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0 wake-home=False/3"
         ]
       },
       "^armed: farrebuild: state unseen=1 wake=1 tied=1 spot=[1-9][0-9]* .* claim-failed=0 .* household-held=0 \\(rebuild\\)$": {

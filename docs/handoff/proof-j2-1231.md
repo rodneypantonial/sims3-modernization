@@ -24,8 +24,17 @@ features ON.
 ## Audit fixes (after 6b5fb1f985)
 j2-all 159 steps, timeoutMin 100 (table above is older): away-on=0 reset and far-away-sv forced re-clouds before away-arm; HOLLOW preconditions (take, held at save, tied setup, rebuild, scene cast); effect checks hard. Lease: feed 1800 s, scene/friend gates, timeoutMin 90. Packs: row "tried" gates, feed 1800 s.
 
-PROVES (hard checks): kFarTakeTeenElder, kUnloadDesimFarSave, kFarSimFloor, visit draw, kFarSimAway, kFarScene shown, claims/tied, kFarRebuildUnseen, kFarSceneYard, kFarSchoolBus, kFarWalk, kFarSimBuffs, kFarSimSearch, kFarSceneLease, kFarSceneGroup, kFarScenePacks (ln-bar, ln-dancefloor).
-ONLY REPORTS: act rows in j2-all (only asked=), home wake, story/NRaas, kFarViewCars.
+PROVES (hard checks of the effect): kFarTakeTeenElder take, kUnloadDesimFarSave kept and no Sim twice after reload, kFarSimAway venue and visit body, kFarScene built and shown, claim wake, tied, kFarRebuildUnseen, kFarSceneYard, kFarSchoolBus, kFarWalk walkers, kFarSimBuffs, kFarSimSearch, parked and story wake (farsimnraas, EA entry points). DRAW ONLY: visit draw (kFarSimVisitT4). COUNTER ONLY: kFarSimFloor. ONLY REPORTS: act (only asked=), home wake, kFarViewCars (road check: an EA car satisfies it).
+Lease: kFarSceneLease, kFarSceneGroup. Packs: kFarScenePacks (ln-bar, ln-dancefloor).
+
+## Audit 2 (on 8bb6f68aef)
+- Bus, walk, road, claim, save-keep (twice=0), story checks hard; soft dropped on yard aim/state.
+- All `dialog_expect accept_all` steps removed (3 jobs): the autopilot rules and safe default handle dialogs. Not run: a new-game dialog without a rule would stop the job. `tools/harness/live-tour.ts:84` still arms accept_all per tour place (shared tool, not changed): standing-rule breach, needs its own fix.
+- unloaddesimhomewake left at its shipped value (off), its wait step removed. 3 forced re-clouds, second park tour cut.
+- Step 24 / lease / packs HOLLOW lines already print the last status with its counters (repro.ts until timeout, 2000 chars): no edit.
+- Selftest of this lane is incomplete (353 PASS, 0 FAIL, 534 of 887 not run); the big gate on the final build covers it.
+
+Times with every wait at its limit (estimate): j2-all 181 min (timeoutMin 185), j2-lease 123 (130), j2-packs 92 (100).
 
 ## Next
 1. Selftest stopped at --max-hours 1 (exit 3): 353 PASS, 0 FAIL, 534 of 887 not finished (list: probe-out/proof-j2-1231-miss.txt, gitignored). Run those (at most 3 side by side, longer limit) or `node tools/selftest-all.ts` with a higher --max-hours; it predates these edits.
