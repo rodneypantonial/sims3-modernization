@@ -122,3 +122,15 @@ Follow-up, not this lane: E, `RzResortFact` still keeps any resort with a check-
 - Missed days are counted per session (`sRzMissed`): a quit while the lot is out loses them, as before.
 - After a short page-in the missing ids stay noted and refresh runs again (the lot is in), so EA prunes them; a later repair does not bring the room back.
 - A world saved while the lot is out keeps the door ids [inferred]; not tested in game.
+
+## 7a. Game test (WIP, not run)
+Done: agent op `resort_guest` op=setup|read|snap|same (ResortGuestHandlers.cs; first resort lot; result `checkedin=yes days= vip= room= holder= doors=id:lock:owner`), registered, csv row. Compile: NOT checked (no build command found before the context limit); compile ts3agent first.
+TODO, repros `resortguest-ip` and `resortguest-ctl-ip` (above `sweep-*` in repros.json), after template `resortstaff-keep-ip` (same IP load steps, without resort-own):
+1. reflect_call CloudedBornCheck resort-in; resort_guest setup; snap; same (`^same=yes checkedin`/room + `:VIPRoom:`).
+2. resort-out, until recloud-poll `^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9]`, hollow "the resort did not cloud"; then resort_guest read must show `:gone,`.
+3. clock_hour {hour:0},{hour:10} twice; resort-daily twice.
+4. resort-in; wait; resort_guest same (mustMatch `^same=yes `); CloudedBornCheck resort: catch-up line `missed=[1-9]`, `caught-up 1`-style count unchanged by a second resort-in.
+5. save_game ResortGuest-1230 / load_save reload; resort_guest same. Control: same steps without resort-out/in, own save name ResortGuestCtl-1230.
+Queue `resort-guests-1230-ea.json`: copy resort-staff-1228-ea.json; gateBranch feature branch; asi/fixesPackage/agentPackage = `game-copy/...SET-PLACEHOLDER-resort-guests`.
+Watch: expected diff at step 4 is door owner (part D sets owner = holder; EA's UpdateVIPCheckIn already does so for the first door, [inferred] so no diff). Days/holder compare is exact.
+Not testable with an unowned resort: double payment (no owner, no payment).
