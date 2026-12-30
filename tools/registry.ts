@@ -291,7 +291,11 @@ function resolveSlots(files: [string, Parsed][]): Slots {
 }
 export const srcSlots = (texts: string[]): Set<number> => resolveSlots(texts.map((t, i) => [`${i}.cs`, parseSrc(t)])).used;
 const csFiles = (root: string): string[] => { const d = join(root, 'mods', 'ts3fixes', 'src'); return existsSync(d) ? readdirSync(d).filter(f => f.endsWith('.cs')).map(f => join(d, f)) : []; };
-const srcOf = (roots: string[]) => resolveSlots(roots.flatMap(csFiles).map(f => [basename(f), parseSrc(readFileSync(f, 'utf8'))]));
+// One checkout at a time: a k-constant with another value on another branch must count with both values.
+const srcOf = (roots: string[]): Slots => {
+  const all = roots.map(r => resolveSlots(csFiles(r).map(f => [basename(f), parseSrc(readFileSync(f, 'utf8'))])));
+  return { used: new Set(all.flatMap(a => [...a.used])), named: new Set(all.flatMap(a => [...a.named])), open: new Set(all.flatMap(a => [...a.open])), warns: new Map(all.flatMap(a => [...a.warns])) };
+};
 const warnText = (w: Map<string, number>) => [...w].map(([k, line]) => `warning: slot index not fully resolved: ${k.replace(': ', `:${line}: `)}`).join('\n');
 // `git cat-file <mode>` over many names in one process; each answer goes to `on` as it arrives, nothing is kept here.
 function catFile(main: string, mode: '--batch' | '--batch-check', names: string[], on: (i: number, type: string, sha: string, body: Buffer) => void): Promise<void> {
@@ -696,6 +700,9 @@ function list(args: string[]) {
 
 async function selfCheck() {
   const d = mkdtempSync(join(tmpdir(), 'registry-check-'));
+  // TEMP may sit inside a checkout: without this the --at runs scan every real worktree of it
+  delete process.env.GIT_DIR; delete process.env.GIT_WORK_TREE;
+  process.env.GIT_CEILING_DIRECTORIES = dirname(d);
   const ok = (c: unknown, m: string) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok  ', m); };
   ok(shownPath('C:\\Users\\bob\\AppData\\Local\\Temp\\claude\\C--Users-bob-x\\s') === '<scratchpad>', 'shownPath: temp path stored as <scratchpad>');
   ok(shownPath('C:\\Users\\bob\\IdeaProjects\\x') === 'C:\\Users\\<user>\\IdeaProjects\\x', 'shownPath: home path keeps the rest, user masked');

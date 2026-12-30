@@ -1265,9 +1265,6 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 9668-9670 | reserved (gap2-faraway15-1221, `fixes-9668`; ported to the cancel-first and fte-routewait lanes 12-22, same meaning) | cloudedrecloudroutewait: waits, cleared, ended in a retry |
 | 9678-9679 | reserved (far-claims-tied-rerun13-1222, `fixes-9678`) | re-cloud final refusal: far takes of the lot released (releases, Sims woken) |
 | 9680-9687 | reserved (lostsim-recreate, `fixes-9680`) | desimsave recreatelostsim and lost-Sim drop/refusal counters (DesimSave.cs kDsRe) |
-| 9688-9690 | reserved (save-trip-hold-1222, `fixes-9688`) | urn trip hold: trips cancelled, urns without proxy, restores failed |
-| 9691-9693 | reserved (save-trip-hold-1222, `fixes-9691`) | trip hold: visa days held back, urn check gave way on the trip home, travel fare refunded |
-| 9694-9696 | reserved (save-trip-hold-1222, `fixes-9694`) | urn trip home last try: urns repaired, left broken, deleted |
 | 9708-9710 | reserved (recskip-player-path-1224, `fixes-9708`) | RecordSkip player path: records skipped at load / paged in later / rejected (counts) |
 | 9831-9837 | reserved (duet/farsim-live-view-scene, `fixes-9831`) | farview (FarView.cs, F1 far-Sim liveness): FarViewCore.K mirrored, kVwSlots; picked past every origin branch (highest 9830, redemptor/clouding-1217-fixes) |
 | 119131-119152 | reserved (duet/farsim-live-view-scene, `fixes-119131`) | farscene (FarScene.cs, F2 far-Sim liveness): FarSceneCore.K mirrored (21 + held), kScnSlots (moved from 9838-9859, slot collision at the v0.3.7 merge) |
