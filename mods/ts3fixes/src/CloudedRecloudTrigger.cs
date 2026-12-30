@@ -455,7 +455,7 @@ namespace Ts3Fixes
                     string r = s.LotCurrent == lot ? "on the lot" : RcSimUses(s, lot);
                     bool far = r == null && RtFar(x, m.Box);
                     if (r == null && !far && RtRouteTo(x, lot, until)) r = "route";
-                    bool crosses = r == null && !far && (RtCrossOn() || x.Hh) && RtCrosses(x, m.Box);   // docs/416 sec. 8
+                    bool crosses = r == null && !far && (RtCrossOn() || x.Hh) && RtCrosses(x, m.Box); RtPfCross(x, r == null && !crosses);   // docs/416 sec. 8
                     if (r == null && !crosses) { RtNcFree(s, lot.LotId); continue; }
                     if (!x.Hh && r != "on the lot" && m.Cancel)
                     {

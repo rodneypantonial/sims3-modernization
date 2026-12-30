@@ -853,6 +853,7 @@ namespace Ts3Fixes
             // route across the lot's box), so a far route starting or ending decides nothing here
             sWsRawEnd = end;
             end = RecloudTriggerCore.StampEnd(end, ShortcutOn("cloudedrecloudfarroute"));
+            if (end != sWsRawEnd) sPfFar++;
             bool targets = false;
             InteractionQueue q = s.InteractionQueue;
             if (q != null) foreach (InteractionInstance i in q.InteractionList) { GameObject t = i == null ? null : i.Target as GameObject; if (t != null && t.LotCurrent == lot) targets = true; }
@@ -2345,9 +2346,22 @@ namespace Ts3Fixes
         // the end of the out, after the last slice: drop-born effects, the left / outside / kept checks, the row's bookkeeping
         static string RcSliceEnd(RcSlice s) { return RcSliceEnd(s, false); }
 
+        // proof lines (docs/handoff/proof-lines-1231.md B): far route ends folded and routes found not crossing, counted since the last line
+        static int sPfFar, sPfCross;
+        static void RtPfCross(RtMover x, bool kept) { if (kept && !x.Hh && RtCrossOn() && x.S.SimRoutingComponent.IsRouting) sPfCross++; }
+        static void RcProofLine(RcSlice s, bool defer)
+        {
+            if (defer && (s.Cancel == "limit" || s.Cancel == "frozen-timeout"))
+                DiagLine("recloud proof: kCloudedTakeoutEndDefer lot=0x" + s.Id.ToString("X16") + " why=" + s.Cancel + " end-scan-deferred=1");
+            if (sPfFar == 0 && sPfCross == 0) return;
+            DiagLine("recloud proof: lot=0x" + s.Id.ToString("X16") + (sPfFar == 0 ? "" : " kCloudedRecloudFarRoute=" + sPfFar) + (sPfCross == 0 ? "" : " kCloudedRecloudRouteCross=" + sPfCross));
+            sPfFar = sPfCross = 0;
+        }
+
         // defer: the static-holder scan resumes in RcStep slices after the end (RcSliceStep and the time-cap flushes; the one-call and other flush ends scan at once)
         static string RcSliceEnd(RcSlice s, bool defer)
         {
+            RcProofLine(s, defer);
             int[] c = PatchCounters();
             long m0 = CbNowUs();
             ulong id = s.Id;

@@ -1,6 +1,6 @@
 # proof-lines-1231: log lines that prove clouding ON switches did their work (part one)
 
-Base `60c113beb5` (merge/clouding-final-1231). Part two (keep rules, re-cloud counts, far counts) not started. Code read only; nothing run in game.
+Base `60c113beb5` (merge/clouding-final-1231). Part two A (keep rules) and B (re-cloud counts) below. Code read only; nothing run in game.
 Lines through `ShortcutLog` alone reach the log only with the ds trace on; those below also use `DiagLine`/`CbDiag`, except where noted.
 
 | switch | line pattern | where (mods/ts3fixes/src) | what makes it appear | new |
@@ -33,4 +33,21 @@ All lines below are `CbDiag`/`DiagLine` (written without the ds trace). `rules` 
 
 Limits: houseboat units are marked in CloudedHouseboats.cs:375 and get no `rules` line. `keepobj` = rabbit-hole and role-giver objects; urnstone and weather stone belong to other switches. `horsejump` also counts links made on a new game.
 
-Part two B (re-cloud counts) and part three (far counts) not started.
+## Part two B: re-cloud counts (8 switches, the "B re-cloud switches" of the proof plan)
+
+Lines are `DiagLine` (written without the ds trace). All 8 can act as shipped: each defaults ON, the prerequisites (kCloudedRecloud, kCloudedRecloudAuto, kCloudedSecondMark, kCloudedKeepObjects) are ON and ts3native.ini has `RecloudKeep=1`.
+
+| switch | line pattern | where (mods/ts3fixes/src) | what makes it appear | new |
+|---|---|---|---|---|
+| kCloudedRecloudFarRoute | `recloud proof: lot=0x.* kCloudedRecloudFarRoute=[1-9]` | CloudedRecloud.cs RcProofLine | a take-out ends after a far route end was folded out of the stamp | yes |
+| kCloudedRecloudRouteCross | `recloud proof: lot=0x.* kCloudedRecloudRouteCross=[1-9]` | same | a take-out ends after an NPC's route was judged not to cross | yes |
+| kCloudedTakeoutEndDefer | `recloud proof: kCloudedTakeoutEndDefer lot=0x.* end-scan-deferred=1` | same | a time-cap flush (limit, frozen-timeout) ends a take-out; rare | yes |
+| kCloudedRecloudNpcCancel | `recloud npc-cancel .* reason=` / `recloud npc-cancel lot-out .* sims=[1-9]` | CloudedRecloudNpcCancel.cs:193, 202 | the trigger cancels an unseen NPC's use of a lot (200 per outcome) | no |
+| kCloudedLeftovers | `cloudedleftovers: (returned\|deleted\|done)` | CloudedLeftovers.cs:81-95 | a take-out finds household things of unknown owner | no |
+| kCloudedOwnedHold | `recloud refused lot=0x.*: the household's` (with leftovers on, mostly `cloudedleftovers:` instead) | CloudedOwnedHold.cs OhRefusal | a household thing holds a lot | no |
+| kCloudedRecloudKeep | `born-second-pass candidate lot=0x.* keep=` then `born-second-pass recloud lot=0x` | CloudedSecondMark.cs:159, 188, 221 | new game, lot pinned only by keep kinds | no |
+| kCloudedRecloudState | `recloud in lot=0x.* state=(equal\|differs)` | CloudedRecloud.cs RsStateIn | page-in of a re-clouded lot | no |
+
+FarRoute and RouteCross counts run since the previous line, not per lot: they count stamp reads and route asks, not distinct Sims, and reach the log only when some take-out ends.
+
+Part three (far counts) is another agent's.
