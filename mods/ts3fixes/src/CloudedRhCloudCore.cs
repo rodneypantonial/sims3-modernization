@@ -76,6 +76,13 @@ namespace Ts3Fixes
         // shortcut: no lot with both sets clouds; when that matters, let native add its identity count to the fixed one
         public static bool PairRefused(bool keepOp, bool rhArmed) { return keepOp && rhArmed; }
 
+        // keep's value for object i of the plan: false = a Sim or on / carried by one (it leaves by itself), true = lot content
+        public static bool Content(int[] parent, bool[] sim, int i)
+        {
+            for (int hops = 0; i >= 0 && hops <= parent.Length; i = parent[i], hops++) if (sim[i]) return false;
+            return true;
+        }
+
         // objects left on the lot after the drop that the drop did not explain: kept objects still live are expected
         public static int Left(int onLot, int keptLive) { return keptLive > 0 && onLot >= keptLive ? onLot - keptLive : onLot; }
     }

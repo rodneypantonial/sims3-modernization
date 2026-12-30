@@ -62,6 +62,10 @@ static class RhCloudTest
 
         Ok(R.PairRefused(true, true) && !R.PairRefused(true, false) && !R.PairRefused(false, true), "two keep sets on one lot: whole; one of them: goes out");
 
+        // rabbit hole 0, the NPC inside 1 (parented to it), its phone 2, a slotted child 3 of the hole
+        int[] cp = new int[] { -1, 0, 1, 0 }; bool[] cs = new bool[] { false, true, false, false };
+        Ok(R.Content(cp, cs, 0) && !R.Content(cp, cs, 1) && !R.Content(cp, cs, 2) && R.Content(cp, cs, 3), "kept NPC and what it carries are no lot content");
+
         // left after the drop: live kept objects are expected, anything else still fails the drop
         Ok(R.Left(0, 0) == 0, "left: empty lot");
         Ok(R.Left(3, 3) == 0, "left: only kept");

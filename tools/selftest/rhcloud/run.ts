@@ -57,6 +57,7 @@ const MUT: [string, string, string][] = [
   ['a late child of a kept object is dropped', 'keep[v] = own; grew = true;', 'continue;'],
   ['only direct late children are kept', 'keep[v] = own; grew = true;', 'keep[v] = own;'],
   ['two keep sets go out', 'return keepOp && rhArmed;', 'return false;'],
+  ['what a kept NPC carries is content', 'i = parent[i], hops++', 'i = -1, hops++'],
   ['left can go negative', 'keptLive > 0 && onLot >= keptLive ?', 'keptLive > 0 ?'],
 ];
 

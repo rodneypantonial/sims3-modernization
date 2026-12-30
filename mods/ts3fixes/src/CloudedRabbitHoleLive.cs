@@ -317,21 +317,6 @@ namespace Ts3Fixes
             Dictionary<Sim, bool> inside = new Dictionary<Sim, bool>();
             try
             {
-                int n = vector.Count;
-                int[] parent = new int[n];
-                bool[] kind = new bool[n], pins = new bool[n];
-                Dictionary<ulong, int> at = new Dictionary<ulong, int>();
-                for (int i = 0; i < n; i++) at[vector[i]] = i;
-                for (int i = 0; i < n; i++)
-                {
-                    GameObject g = RcObj(vector[i]);
-                    ulong pg = RkParent(vector[i]);
-                    kind[i] = g is RabbitHole || g is Sims3.Gameplay.Abstracts.RabbitHoleDoorJig;   // by type, never by id
-                    int pi;
-                    parent[i] = pg == 0 ? -1 : at.TryGetValue(pg, out pi) ? pi : -2;   // a parent off the lot: -2 (refuses if kept)
-                }
-                bool[] plan = CloudedCore.KeepPlan(parent, kind, pins);
-                if (plan != null) for (int i = 0; i < n; i++) if (plan[i]) keep[vector[i]] = true;
                 // inside = the rabbit hole's and its proxy's users (RabbitHole.cs:5303 add on entry, :5436 remove on exit)
                 foreach (RabbitHole rh in rhs)
                 {
@@ -346,6 +331,24 @@ namespace Ts3Fixes
                                 else door++;   // entering or leaving, visible: retry later
                             }
                 }
+                int n = vector.Count;
+                int[] parent = new int[n];
+                bool[] kind = new bool[n], pins = new bool[n], sim = new bool[n];
+                Dictionary<ulong, int> at = new Dictionary<ulong, int>();
+                for (int i = 0; i < n; i++) at[vector[i]] = i;
+                for (int i = 0; i < n; i++)
+                {
+                    GameObject g = RcObj(vector[i]);
+                    ulong pg = RkParent(vector[i]);
+                    kind[i] = g is RabbitHole || g is Sims3.Gameplay.Abstracts.RabbitHoleDoorJig;   // by type, never by id
+                    // an NPC left inside sits in the lot vector too (docs/370 §59): kept, with what it carries, else "a Sim" refuses the lot
+                    sim[i] = g is Sim && inside.ContainsKey((Sim)g);
+                    if (sim[i]) kind[i] = true;
+                    int pi;
+                    parent[i] = pg == 0 ? -1 : at.TryGetValue(pg, out pi) ? pi : -2;   // a parent off the lot: -2 (refuses if kept)
+                }
+                bool[] plan = CloudedCore.KeepPlan(parent, kind, pins);
+                if (plan != null) for (int i = 0; i < n; i++) if (plan[i]) keep[vector[i]] = CloudedRhCloudCore.Content(parent, sim, i);
             }
             catch (Exception) { known = false; PatchCounters()[kRkErrors]++; }
             int carry = 0;
