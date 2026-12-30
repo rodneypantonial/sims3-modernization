@@ -944,7 +944,7 @@ namespace Ts3Agent
             return r;
         }
 
-        static string sSaveSecond; // save_result "second": asked | not asked: ... | error: ...
+        static string sSaveSecond; // save_result "second": queued | not queued | not asked: ... | error: ...
 
         // second=NAME (test only): asks for another save, from a context that cannot yield, while the first is inside EA's
         // SaveGame, as a menu click would. This task only runs when the save yields, so state "saving" means it is still running.
@@ -954,14 +954,21 @@ namespace Ts3Agent
             Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(delegate
             {
                 while (sSaveState == "waiting") Simulator.Sleep(0);
-                if (sSaveState != "saving") { sSaveSecond = "not asked: the first save had ended"; LogAsync("save second " + sSaveSecond); return; }
+                if (sSaveState != "saving" || !om.SaveGameInProgress) { sSaveSecond = "not asked: the first save had ended"; LogAsync("save second " + sSaveSecond); return; }
                 string keep = om.SaveName;
                 bool oldYd = Simulator.YieldingDisabled;
                 try
                 {
                     om.SaveName = second;
                     Simulator.YieldingDisabled = true;
-                    sSaveSecond = om.SaveGame(false, true, false) ? "asked" : "error: the game refused the save";
+                    // the queued line is read here: ts3fixes.recent holds only the last 40; the mark skips older lines
+                    const string mark = "agent: save second";
+                    List<object> recent = AppDomain.CurrentDomain.GetData("ts3fixes.recent") as List<object>;
+                    if (recent != null) recent.Add(mark);
+                    om.SaveGame(false, true, false);
+                    recent = AppDomain.CurrentDomain.GetData("ts3fixes.recent") as List<object>;
+                    sSaveSecond = recent != null && recent.IndexOf("save-barrier: queued behind the running save", recent.LastIndexOf(mark) + 1) >= 0 ? "queued" : "not queued";
+                    if (recent != null) recent.Remove(mark);
                 }
                 catch (Exception e) { sSaveSecond = "error: " + DescribeError(e); }
                 finally

@@ -1,5 +1,5 @@
 {
- "note": "EA. Game proof for kCloudedUrnTripDestroy and kCloudedSaveQueue. NOT ARMED: replace RELEASESET with the release set of merge/clouding-final-1231 (agent package rebuilt: save_game second=).",
+ "note": "EA. Game proof for kCloudedSaveQueue. NOT ARMED: replace RELEASESET with the release set of merge/clouding-final-1231 (agent package rebuilt: save_game second=).",
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.clouded-1207r1d",
  "regexCases": {
@@ -276,111 +276,6 @@
  },
  "jobs": [
   {
-   "id": "urn-destroy",
-   "note": "Forced, NOT release defaults: the package sets kCloudedUrnTestOps=True, kCloudedBornScriptState=False, kCloudedKeepUrns=False (else no urn is ever parked). kCloudedUrnTripDestroy stays at its default.",
-   "asi": "game-copy/ts3native.asi.RELEASESET",
-   "iniBase": "game-copy/ts3native.ini.RELEASESET",
-   "fixesPackage": "game-copy/ts3fixes.package.RELEASESET-urnops",
-   "noiseCheck": false,
-   "save": "menu",
-   "gameArgs": [
-    "-disablestoryprogression"
-   ],
-   "scriptErrorsMax": 0,
-   "timeoutMin": 75,
-   "ini": {
-    "Clouded.Born": 1,
-    "Startup.DxDiagCache": 1,
-    "Clouded.Verbose": 0
-   },
-   "agentPackage": "game-copy/ts3agent.package.RELEASESET",
-   "releaseDefaults": false,
-   "clearUserDirs": [
-    "ts3native/lw/clouded/skip"
-   ],
-   "run": {
-    "repro": "urn-destroy-onproof"
-   },
-   "logRequire": {
-    "^ts3fixes: settings on: (.*, )?kCloudedUrnTripDestroy(, |$)": 1,
-    "^ts3fixes: settings on: (.*, )?kCloudedUrnTestOps(, |$)": 1,
-    "bornurn: broken urns destroyed 1 kept 0": 1
-   },
-   "logForbid": {
-    "clouded: native fault": 0,
-    "clouded: fault in": 0,
-    "cloudedborn: .* threw": 0,
-    "^ts3fixes: settings on: (.*, )?kCloudedBornScriptState(, |$)": 0,
-    "^ts3fixes: settings on: (.*, )?kCloudedKeepUrns(, |$)": 0
-   },
-   "regexCases": {
-    "^ts3fixes: settings on: (.*, )?kCloudedUrnTripDestroy(, |$)": {
-     "match": [
-      "ts3fixes: settings on: kCloudedBorn, kCloudedUrnTripDestroy"
-     ],
-     "noMatch": [
-      "ts3fixes: settings on: kCloudedUrnTripDestroyOps"
-     ]
-    },
-    "^ts3fixes: settings on: (.*, )?kCloudedUrnTestOps(, |$)": {
-     "match": [
-      "ts3fixes: settings on: kCloudedBorn, kCloudedUrnTestOps"
-     ],
-     "noMatch": [
-      "ts3fixes: settings on: kCloudedUrnTestOpsOps"
-     ]
-    },
-    "^ts3fixes: settings on: (.*, )?kCloudedBornScriptState(, |$)": {
-     "match": [
-      "ts3fixes: settings on: kCloudedBorn, kCloudedBornScriptState"
-     ],
-     "noMatch": [
-      "ts3fixes: settings on: kCloudedBornScriptStateOps"
-     ]
-    },
-    "^ts3fixes: settings on: (.*, )?kCloudedKeepUrns(, |$)": {
-     "match": [
-      "ts3fixes: settings on: kCloudedBorn, kCloudedKeepUrns"
-     ],
-     "noMatch": [
-      "ts3fixes: settings on: kCloudedKeepUrnsOps"
-     ]
-    },
-    "bornurn: broken urns destroyed 1 kept 0": {
-     "match": [
-      "ts3fixes: bornurn: broken urns destroyed 1 kept 0"
-     ],
-     "noMatch": [
-      "ts3fixes: bornurn: broken urns destroyed 0 kept 1"
-     ]
-    },
-    "clouded: native fault": {
-     "match": [
-      "clouded: native fault at 0x1"
-     ],
-     "noMatch": [
-      "clouded: native ok"
-     ]
-    },
-    "clouded: fault in": {
-     "match": [
-      "clouded: fault in pagein"
-     ],
-     "noMatch": [
-      "clouded: no fault"
-     ]
-    },
-    "cloudedborn: .* threw": {
-     "match": [
-      "ts3fixes: cloudedborn: fill threw X"
-     ],
-     "noMatch": [
-      "ts3fixes: cloudedborn: status left 0"
-     ]
-    }
-   }
-  },
-  {
    "id": "save-queue",
    "note": "Release package: a second save asked while the first runs.",
    "asi": "game-copy/ts3native.asi.RELEASESET",
@@ -414,7 +309,11 @@
     "clouded: native fault": 0,
     "clouded: fault in": 0,
     "cloudedborn: .* threw": 0,
-    "save-barrier: passes=.* r=[1-9]": 0
+    "save-barrier: passes=.* r=[1-9]": 0,
+    "save-barrier: refused": 0,
+    "save-guard: refused": 0,
+    "bornurn: .*threw": 0,
+    "clouded: born (manifest|mark)-fail": 0
    },
    "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedSaveQueue(, |$)": {
@@ -464,8 +363,41 @@
      "noMatch": [
       "ts3fixes: cloudedborn: status left 0"
      ]
+    },
+    "save-barrier: refused": {
+     "match": [
+      "ts3fixes: save-barrier: refused, another save is still running kind=save"
+     ],
+     "noMatch": [
+      "ts3fixes: save-barrier: passes=1 kind=save r=0"
+     ]
+    },
+    "save-guard: refused": {
+     "match": [
+      "ts3fixes: save-guard: refused once, no full copy could be armed kind=save"
+     ],
+     "noMatch": [
+      "ts3fixes: save-guard: page-in refused by keepout lot=0x1"
+     ]
+    },
+    "bornurn: .*threw": {
+     "match": [
+      "ts3fixes: bornurn: park threw NullReferenceException urn=0x1"
+     ],
+     "noMatch": [
+      "ts3fixes: bornurn: urns ref equal live 1"
+     ]
+    },
+    "clouded: born (manifest|mark)-fail": {
+     "match": [
+      "clouded: born manifest-fail lots=-1 result=0"
+     ],
+     "noMatch": [
+      "clouded: born mark-written lots=3 x"
+     ]
     }
    }
   }
- ]
+ ],
+ "rewind": "auto"
 }

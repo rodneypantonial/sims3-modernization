@@ -39,8 +39,10 @@ Ini from the release-queues one. The `bornurn:` lines go to the native log too (
 fix reaches: needs fold (clouding release, merge/clouding-final-1231).
 
 ## Queue written (2026-12-31), not run
-`tools/harness/queues/clouding-on-proof-1230-ea.json`: jobs `urn-destroy` and `save-queue` (repros `urn-destroy-onproof`, `save-queue-onproof`). Agent op: `save_game second=NAME`. Set pins are `RELEASESET`.
+`tools/harness/queues/clouding-on-proof-1230-ea.json`: job `save-queue` (repro `save-queue-onproof`). Agent op: `save_game second=NAME`; `save_result.second` is `queued`, `not queued` (FAIL) or `not asked: ...` (A had finished: HOLLOW). Set pins are `RELEASESET`.
 
-**Finding [verified: read]:** at release defaults no urn is ever parked (`BuOn()` is false with `kCloudedKeepObjects` + `kCloudedKeepUrns`; `BuWorldLoaded` returns when `kCloudedBornScriptState`). The save destroy acts only on parked urns, so `kCloudedUrnTripDestroy` looks unreachable in the release. `urn-destroy` therefore needs a package `-urnops` with `kCloudedUrnTestOps=True`, `kCloudedBornScriptState=False`, `kCloudedKeepUrns=False`; it proves the code, not the release.
+**No `urn-destroy` job [verified: read]:** at release defaults no gravestone is ever parked, so the delete is unreachable (`BuOn()` is false with `kCloudedKeepObjects` + `kCloudedKeepUrns`, CloudedBornUrn.cs:35; `BuWorldLoaded` returns when `kCloudedBornScriptState`, :140). Its rules are covered by the `saveaudit` selftest. This replaces items 1 and 2 under "Next". Product code and switches are unchanged.
 
-Checked: repros and queue JSON parse, queue dry-run stops only on the four missing `RELEASESET` pins. Not checked: agent compile, queue.ts selftest, anything in game. Unproven: MF first family has 2+ Sims (else HOLLOW); the save yields inside `SaveGame` so the second request lands (else HOLLOW); `save_result.second` while A runs.
+Limits: the `roundtrip ... differs 0` check covers every listed lot (the op takes no lot filter), so an unrelated lot can fail it. The `save-barrier: refused before its pre-work` line is not written to the native log, so `logForbid` does not see it.
+
+Not checked: anything in game. Unproven: MF first family has 2+ Sims (else HOLLOW); the save yields inside `SaveGame` so the second request lands (else HOLLOW).
