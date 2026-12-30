@@ -522306,7 +522306,7 @@
        "catchupstate"
       ]
      },
-     "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=0 .* season=Summer .* born=True",
+     "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=0 .* season=Summer/.* born=True",
      "hollow": "lot not out (or not summer) before the clock moves"
     },
     {
@@ -522424,7 +522424,7 @@
        "catchupstate"
       ]
      },
-     "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=0 .* season=Winter .* born=True",
+     "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=0 .* season=Winter/.* born=True",
      "hollow": "lot not out, or the season did not change, just before the page-in"
     },
     {
@@ -522475,7 +522475,14 @@
     {
      "cmd": "log_match",
      "args": {
-      "match": "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*slices=[1-9]"
+      "match": "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*cache=hit:[1-9]"
+     },
+     "mustMatch": "^log_match: "
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*FishTank\\.OnIncreaseDirtiness:[1-9]"
      },
      "mustMatch": "^log_match: "
     },
@@ -522487,7 +522494,7 @@
        "catchupstate"
       ]
      },
-     "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=[1-9].* fruit-off-harvest=0 .* season=Winter .* spots=[0-9]+/[1-9].* born=False",
+     "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=[1-9].* fruit-off-harvest=0 .* season=Winter/.* spots=[0-9]+/[1-9].* dirt=[1-9][0-9]* .* eggs=[1-9][0-9]* .*born=False",
      "note": "after the page-in: plants and spots back, no off-season fruit"
     },
     {
@@ -522566,9 +522573,16 @@
        "wildflower"
       ]
      },
-     "mustMatch": "cloudedborn: spawner wildflower (ok|FAIL) lot=0x",
+     "mustMatch": "cloudedborn: spawner wildflower (ok|FAIL) lot=0x[0-9A-F]{16} can-spawn True",
      "note": "EA's grow handler on one born community lot: must be skipped, not paged in",
      "hollow": "no born community lot for the wildflower grow handler"
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "cloudedborn: wildflower skip lot=0x[0-9A-F]{16} n=[1-9]"
+     },
+     "mustMatch": "^log_match: "
     },
     {
      "cmd": "reflect_call",
@@ -522748,7 +522762,7 @@
      },
      "mustMatch": "^recloud: in asked [1-9][0-9]* started [0-9]+ ",
      "hollow": "recloud-in found no re-clouded lot to page in (asked 0): the lit home never went out, holidaylights in cannot be logged",
-     "note": "page the re-clouded lot in: holidaylights in (engine=1 or reapplied=1) is the proof; asked 0 = nothing was re-clouded = HOLLOW",
+     "note": "page the re-clouded lot in: holidaylights in (engine=0 recorded=1 reapplied=1) is the proof; asked 0 = nothing was re-clouded = HOLLOW",
      "waitS": 20
     },
     {
@@ -522773,24 +522787,33 @@
     {
      "cmd": "log_match",
      "args": {
-      "match": "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: holidaylights out lot=\\1 engine=1 recorded=1$[^]*cloudedborn: holidaylights in lot=\\1 (?:engine=1 |engine=0 recorded=1 reapplied=1)"
+      "match": "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: holidaylights out lot=\\1 engine=1 recorded=1$[^]*cloudedborn: holidaylights in lot=\\1 engine=0 recorded=1 reapplied=1"
      },
      "until": {
       "cmd": "log_match",
       "args": {
-       "match": "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: holidaylights out lot=\\1 engine=1 recorded=1$[^]*cloudedborn: holidaylights in lot=\\1 (?:engine=1 |engine=0 recorded=1 reapplied=1)"
+       "match": "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: holidaylights out lot=\\1 engine=1 recorded=1$[^]*cloudedborn: holidaylights in lot=\\1 engine=0 recorded=1 reapplied=1"
       },
       "all": [
        {
         "path": "",
-        "matches": "^log_match: ts3fixes: cloudedborn: holidaylights in lot=0x[0-9A-F]{16} (engine=1 |engine=0 recorded=1 reapplied=1)"
+        "matches": "^log_match: ts3fixes: cloudedborn: holidaylights in lot=0x[0-9A-F]{16} engine=0 recorded=1 reapplied=1"
        }
       ],
       "everyS": 2,
       "maxS": 20
      },
-     "mustMatch": "^log_match: ts3fixes: cloudedborn: holidaylights in lot=0x[0-9A-F]{16} (engine=1 |engine=0 recorded=1 reapplied=1)",
-     "note": "the holidaylights out (engine=1 recorded=1) and in lines are for the lit lot, in that order (the queue logRequire lines alone also match another lot)"
+     "mustMatch": "^log_match: ts3fixes: cloudedborn: holidaylights in lot=0x[0-9A-F]{16} engine=0 recorded=1 reapplied=1",
+     "note": "the holidaylights out (engine=1 recorded=1) and in lines are for the lit lot, in that order (the queue logRequire lines alone also match another lot)",
+     "hollow": "engine keeps lights: the page-in found them still on, so the holiday-lights switch had nothing to reapply"
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*slices=([2-9]|[1-9][0-9])( parked=[0-9]+)? cache="
+     },
+     "mustMatch": "^log_match: ",
+     "hollow": "every catch-up run finished in one slice (fast run): slicing not exercised"
     },
     {
      "cmd": "log_match",
@@ -522835,40 +522858,6 @@
      "noMatch": [
       "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=2.0h fires=0 season-skip=0 coops=1 coop-eggs=0 cost=off",
       "ts3fixes: + coops=1 coop-eggs=0"
-     ]
-    },
-    "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*slices=[1-9]": {
-     "match": [
-      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishingSpot.ActivateSpawner:1,ChickenCoopClassic.AddEggs:2,Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 moved=3 plants=5 season-skip=2 season-grow=2 season-upd=5 coops=1 coop-eggs=2 slices=3",
-      "ts3fixes: + moved=3 slices=3"
-     ],
-     "noMatch": [
-      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=2.0h fires=0 season-skip=0 coops=1 coop-eggs=0 cost=off",
-      "ts3fixes: + moved=3 slices=0"
-     ]
-    },
-    "clouded-catchup: state lot=0x[0-9A-F]{16} plants=0 .* season=Winter .* born=True": {
-     "match": [
-      "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none season=Winter seasonlog=2 born=True day=5.00 on=True"
-     ],
-     "noMatch": [
-      "clouded-catchup: state lot=0x0123456789ABCDEF plants=3 stages=1 season=Summer seasonlog=1 born=False day=1.00 on=True"
-     ]
-    },
-    "clouded-catchup: state lot=0x[0-9A-F]{16} plants=0 .* season=Summer .* born=True": {
-     "match": [
-      "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none season=Summer seasonlog=1 born=True day=1.00 on=True"
-     ],
-     "noMatch": [
-      "clouded-catchup: state lot=0x0123456789ABCDEF plants=4 stages=2 season=Summer seasonlog=1 born=False day=1.00 on=True"
-     ]
-    },
-    "clouded-catchup: state lot=0x[0-9A-F]{16} plants=[1-9].* fruit-off-harvest=0 .* season=Winter .* spots=[0-9]+/[1-9].* born=False": {
-     "match": [
-      "clouded-catchup: state lot=0x0123456789ABCDEF plants=4 stages=2 fruit=0 fruit-off-harvest=0 dormant=1 season=Winter seasonlog=2 spots=1/2 born=False"
-     ],
-     "noMatch": [
-      "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none fruit-off-harvest=0 season=Winter spots=0/0 born=True"
      ]
     },
     "^clouded-catchup: coop .*placed=True alarms=[1-9]": {
@@ -523027,24 +523016,6 @@
       "cloudedborn: spawner lights-read ok lot=0x0908001F397A8970 engine=0"
      ]
     },
-    "^log_match: ts3fixes: cloudedborn: holidaylights in lot=0x[0-9A-F]{16} (engine=1 |engine=0 recorded=1 reapplied=1)": {
-     "match": [
-      "log_match: ts3fixes: cloudedborn: holidaylights in lot=0x0908001F397A8970 engine=1 recorded=1 reapplied=0"
-     ],
-     "noMatch": [
-      "log_match: none",
-      "log_match: ts3fixes: cloudedborn: holidaylights in lot=0x0908001F397A8970 engine=0 recorded=1 reapplied=0"
-     ]
-    },
-    "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: holidaylights out lot=\\1 engine=1 recorded=1$[^]*cloudedborn: holidaylights in lot=\\1 (?:engine=1 |engine=0 recorded=1 reapplied=1)": {
-     "match": [
-      "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: cloudedborn: holidaylights out lot=0x0908001F397A8970 engine=1 recorded=1\nts3fixes: x\nts3fixes: cloudedborn: holidaylights in lot=0x0908001F397A8970 engine=0 recorded=1 reapplied=1"
-     ],
-     "noMatch": [
-      "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: cloudedborn: holidaylights out lot=0x0908001D21C2C960 engine=1 recorded=1\nts3fixes: cloudedborn: holidaylights in lot=0x0908001D21C2C960 engine=1 recorded=1 reapplied=0",
-      "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: cloudedborn: holidaylights out lot=0x0908001F397A8970 engine=1 recorded=1\nts3fixes: cloudedborn: holidaylights in lot=0x0908001F397A8970 engine=0 recorded=1 reapplied=0"
-     ]
-    },
     "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*ObjectSpawner\\.TriggerSpawn:[1-9]": {
      "match": [
       "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=ObjectSpawner.TriggerSpawn:2 dt=96.0h"
@@ -523053,13 +523024,95 @@
       "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h"
      ]
     },
-    "cloudedborn: spawner wildflower (ok|FAIL) lot=0x": {
+    "clouded-catchup: state lot=0x[0-9A-F]{16} plants=0 .* season=Winter/.* born=True": {
      "match": [
-      "cloudedborn: spawner wildflower ok lot=0x0123456789ABCDEF",
-      "cloudedborn: spawner wildflower FAIL lot=0x0123456789ABCDEF"
+      "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none season=Winter/frost0.00 seasonlog=3 seasonlog=2 born=True day=5.00 on=True"
      ],
      "noMatch": [
+      "clouded-catchup: state lot=0x0123456789ABCDEF plants=3 stages=1 season=Summer/frost0.00 seasonlog=3 seasonlog=1 born=False day=1.00 on=True"
+     ]
+    },
+    "clouded-catchup: state lot=0x[0-9A-F]{16} plants=0 .* season=Summer/.* born=True": {
+     "match": [
+      "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none season=Summer/frost0.00 seasonlog=3 seasonlog=1 born=True day=1.00 on=True"
+     ],
+     "noMatch": [
+      "clouded-catchup: state lot=0x0123456789ABCDEF plants=4 stages=2 season=Summer/frost0.00 seasonlog=3 seasonlog=1 born=False day=1.00 on=True"
+     ]
+    },
+    "cloudedborn: spawner wildflower (ok|FAIL) lot=0x[0-9A-F]{16} can-spawn True": {
+     "match": [
+      "cloudedborn: spawner wildflower ok lot=0x0123456789ABCDEF can-spawn True",
+      "cloudedborn: spawner wildflower FAIL lot=0x0123456789ABCDEF can-spawn True"
+     ],
+     "noMatch": [
+      "cloudedborn: spawner wildflower FAIL lot=0x0123456789ABCDEF can-spawn False",
       "cloudedborn: spawner wildflower FAIL no born community lot"
+     ]
+    },
+    "cloudedborn: wildflower skip lot=0x[0-9A-F]{16} n=[1-9]": {
+     "match": [
+      "cloudedborn: wildflower skip lot=0x0123456789ABCDEF n=1"
+     ],
+     "noMatch": [
+      "cloudedborn: wildflower skip lot=0x0123456789ABCDEF n=0"
+     ]
+    },
+    "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*cache=hit:[1-9]": {
+     "match": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 slices=1 cache=hit:4,read:9,evict:0,size:3/3 cache-leak=0",
+      "ts3fixes: + moved=3 slices=3 cache=hit:12,read:9,evict:0,size:3/3 cache-leak=0"
+     ],
+     "noMatch": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 slices=3 cache=hit:0,read:9,evict:0,size:3/3 cache-leak=0",
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 cost=off"
+     ]
+    },
+    "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*slices=([2-9]|[1-9][0-9])( parked=[0-9]+)? cache=": {
+     "match": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 slices=2 cache=hit:4,read:9,evict:0,size:3/3 cache-leak=0",
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 slices=12 parked=3 cache=hit:4,read:9",
+      "ts3fixes: + moved=3 slices=3 cache=hit:1,read:9,evict:0,size:3/3 cache-leak=0"
+     ],
+     "noMatch": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 slices=1 cache=hit:4,read:9,evict:0,size:3/3 cache-leak=0",
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 cost=off"
+     ]
+    },
+    "^log_match: ts3fixes: cloudedborn: holidaylights in lot=0x[0-9A-F]{16} engine=0 recorded=1 reapplied=1": {
+     "match": [
+      "log_match: ts3fixes: cloudedborn: holidaylights in lot=0x0908001F397A8970 engine=0 recorded=1 reapplied=1"
+     ],
+     "noMatch": [
+      "log_match: ts3fixes: cloudedborn: holidaylights in lot=0x0908001F397A8970 engine=1 recorded=1 reapplied=0",
+      "log_match: none",
+      "log_match: ts3fixes: cloudedborn: holidaylights in lot=0x0908001F397A8970 engine=0 recorded=1 reapplied=0"
+     ]
+    },
+    "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: holidaylights out lot=\\1 engine=1 recorded=1$[^]*cloudedborn: holidaylights in lot=\\1 engine=0 recorded=1 reapplied=1": {
+     "match": [
+      "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: cloudedborn: holidaylights out lot=0x0908001F397A8970 engine=1 recorded=1\nts3fixes: x\nts3fixes: cloudedborn: holidaylights in lot=0x0908001F397A8970 engine=0 recorded=1 reapplied=1"
+     ],
+     "noMatch": [
+      "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: cloudedborn: holidaylights out lot=0x0908001D21C2C960 engine=1 recorded=1\nts3fixes: cloudedborn: holidaylights in lot=0x0908001D21C2C960 engine=1 recorded=1 reapplied=0",
+      "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: cloudedborn: holidaylights out lot=0x0908001F397A8970 engine=1 recorded=1\nts3fixes: cloudedborn: holidaylights in lot=0x0908001F397A8970 engine=0 recorded=1 reapplied=0"
+     ]
+    },
+    "clouded-catchup: state lot=0x[0-9A-F]{16} plants=[1-9].* fruit-off-harvest=0 .* season=Winter/.* spots=[0-9]+/[1-9].* dirt=[1-9][0-9]* .* eggs=[1-9][0-9]* .*born=False": {
+     "match": [
+      "clouded-catchup: state lot=0x0123456789ABCDEF plants=5 stages=Planted:5 dead=0 weeds=0 fruit=0 fruit-off-harvest=0 dormant=0 leafless=0 season=Winter/frost0.00 seasonlog=3 food=0 spoiled=0 spots=1/2 tanks=1 dirt=40 fires=0 coops=1 eggs=2 chicks=0 born=False day=5.00 on=True"
+     ],
+     "noMatch": [
+      "clouded-catchup: state lot=0x0123456789ABCDEF plants=5 stages=Planted:5 dead=0 weeds=0 fruit=0 fruit-off-harvest=0 dormant=0 leafless=0 season=Winter/frost0.00 seasonlog=3 food=0 spoiled=0 spots=1/2 tanks=1 dirt=0 fires=0 coops=1 eggs=2 chicks=0 born=False day=5.00 on=True",
+      "clouded-catchup: state lot=0x0123456789ABCDEF plants=5 stages=Planted:5 dead=0 weeds=0 fruit=0 fruit-off-harvest=0 dormant=0 leafless=0 season=Winter/frost0.00 seasonlog=3 food=0 spoiled=0 spots=1/2 tanks=1 dirt=40 fires=0 coops=1 eggs=0 chicks=0 born=False day=5.00 on=True"
+     ]
+    },
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*FishTank\\.OnIncreaseDirtiness:[1-9]": {
+     "match": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishTank.OnIncreaseDirtiness:4 dt=96.0h"
+     ],
+     "noMatch": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h"
      ]
     }
    }
