@@ -17,6 +17,7 @@ namespace Ts3Fixes
         const long kVstUs = 30000000;
         static ulong sVstLot;    // shortcut: the last refused home only; a list when a player reports a second home left grey
         static long sVstUntil;
+        static int sVstWants;   // harness: wants taken this world
         static bool sVstAsked, sVstLogged, sVstThrew;   // one page-in request and one log line per want
 
         static void ApplyVisitWant()
@@ -24,7 +25,7 @@ namespace Ts3Fixes
             TunedLog("kCloudedVisit", Patch(typeof(VisitLot.Definition), "Test", new Type[] { typeof(Sim), typeof(Lot), typeof(bool), typeof(GreyedOutTooltipCallback).MakeByRefType() }, typeof(VstTestHook), "TestHook", "TestOrig"), "VisitLot.Definition.Test");
         }
 
-        static void VstReset() { sVstLot = 0; sVstUntil = 0; sVstAsked = sVstLogged = sVstThrew = false; }
+        static void VstReset() { sVstWants = 0; sVstLot = 0; sVstUntil = 0; sVstAsked = sVstLogged = sVstThrew = false; }
         static bool VstLive() { return sVstLot != 0 && UD.VisitLive(CbNowUs(), sVstUntil); }
         static string VstHold(ulong id) { return id == sVstLot && VstLive() ? "visit wanted" : null; }
 
@@ -33,12 +34,16 @@ namespace Ts3Fixes
         {
             if (!UD.VisitWants(ShortcutOn("cloudedvisit") && DrOn(), false, IsPlayerSim(a), sDs.Count > 0 || sUdRsLater.Count > 0) || CbIndex(target.LotId) < 0) return;
             if (target.LotId == sVstLot && VstLive()) return;
+            sVstWants++;
             sVstLot = target.LotId;
             sVstUntil = CbNowUs() + kVstUs;
             sVstAsked = sVstLogged = false;
         }
 
         static ulong VstVirtual(Sims3.Gameplay.CAS.SimDescription d) { Lot v = d.VirtualLotHome; return v == null ? 0 : v.LotId; }
+        // The wanted home gets no stricter camera rule: its spots are at the home, so a player watching it would never get the resident.
+        // DrOne's gate stays (FrbWaits: after kFrbWaitS it builds at the least visible spot, maybe in view).
+        // NRaas GoHere's VisitLotEx.Definition.Test calls base.Test, so the patch above covers it.
         // shortcut: DrOne pages in DsHome; a menu on the other lot of a two-lot home is matched but that lot is not asked for
         static bool VstKeeps(Sims3.Gameplay.CAS.SimDescription d, ulong home) { return !sVstAsked && VstLive() && UD.VisitHome(sVstLot, home, VstVirtual(d)); }
 
@@ -72,16 +77,29 @@ namespace Ts3Fixes
             public bool TestOrig(Sim a, Lot target, bool isAutonomous, ref GreyedOutTooltipCallback greyedOutTooltipCallback) { return false; } // receives VisitLot.Definition.Test
         }
 
-        static ulong sVstTest;
+        static ulong sVstTest, sVstTestSim;
 
         // test only, "visittest:<lotId>|claim|again": the selected Sim's menu test of VisitLot, nothing is queued. claim: the clouded home
-        // of a removed resident, so a repro needs no lot id; again: the same lot.
+        // of a removed resident, so a repro needs no lot id; again: the same lot. Then for later steps: lot (hex), lotid (decimal), who.
         static string VstHarness(string arg)
         {
             if (arg == "claim")
             {
                 sVstTest = 0;
-                foreach (DsRec rec in sDs.Values) { Lot h = DsHome(rec.D); if (h != null && CbIndex(h.LotId) >= 0 && DrReturnable(rec.D)) { sVstTest = h.LotId; break; } }
+                foreach (DsRec rec in sDs.Values) { Lot h = DsHome(rec.D); if (h != null && CbIndex(h.LotId) >= 0 && DrReturnable(rec.D)) { sVstTest = h.LotId; sVstTestSim = rec.D.SimDescriptionId; break; } }
+            }
+            if (arg == "lot") return "0x" + sVstTest.ToString("X16");
+            if (arg == "lotid") return sVstTest.ToString();
+            if (arg == "who")
+            {
+                int n = 0;
+                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                    if (s != null && !s.HasBeenDestroyed && s.SimDescription != null && s.SimDescription.SimDescriptionId == sVstTestSim) n++;
+                Lot home = LotManager.GetLot(sVstTest);
+                Sim me = Sim.ActiveActor;
+                bool here = me != null && home != null;
+                return "visitwho: sim=" + sVstTestSim + " bodies=" + n + " at=" + (here && me.LotCurrent == home ? 1 : 0)
+                    + " greeted=" + (here && me.IsGreetedOnLot(home) ? 1 : 0) + " wants=" + sVstWants;
             }
             List<ulong> ids = arg == "claim" || arg == "again" ? new List<ulong> { sVstTest } : RcParseList(arg);
             Lot lot = ids == null || ids.Count != 1 || ids[0] == 0 ? null : LotManager.GetLot(ids[0]);

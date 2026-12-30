@@ -513535,8 +513535,8 @@
     "bug": "a visit to a clouded home whose residents the unload stub removed stays greyed",
     "fix": "visit-home-1230: cloudedvisit",
     "save": "menu",
-    "note": "UNVERIFIED in game. Design case A, control arm: one NPC home clouds, the menu test of VisitLot is asked (visittest), then again after the page-in.",
-    "expect": "refused both times, nothing remembered",
+    "note": "UNVERIFIED in game. Design case A, control arm (cloudedvisit off). No command opens the click menu (missing: pie_menu_open).",
+    "expect": "greyed throughout, sim_visit_lot refused, no visit wanted line, no page-in",
     "steps": [
       {
         "cmd": "game_state",
@@ -513684,6 +513684,13 @@
         "waitS": 30
       },
       {
+        "cmd": "sim_census",
+        "args": {
+          "mark": true
+        },
+        "note": "every Sim id before the clouding"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -513717,6 +513724,71 @@
           }
         },
         "note": "a loaded NPC home with a Sim on it clouds out; the pick passes the 250 m household rule (RecloudDecide); a refusal is hollow at the count below"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "removed=[1-9][\\s\\S]*home-pageins=0 ",
+        "note": "removed>=1 before any visit test; no page-in yet"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "note": "control: household and NPC autonomy"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 12
+        },
+        "note": "control: 6 sim hours"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Tuesday",
+          "hour": 6
+        },
+        "waitS": 30,
+        "note": "control: on to the next morning, residents at home"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "visittest:who"
+          ]
+        },
+        "mustMatch": " wants=0$",
+        "note": "control: autonomy alone wants nothing"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "home-pageins=0 ",
+        "note": "control: page-in count unchanged"
       },
       {
         "cmd": "reflect_call",
@@ -513727,18 +513799,35 @@
           ]
         },
         "mustMatch": "^visittest: lot=0x[0-9A-F]{16} allowed=0 .*wanted=0",
-        "note": "greyed in both arms; wanted=1 also proves the hook ran"
+        "note": "greyed; wanted=0: the switch is off"
       },
       {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "desimreturn"
+            "visittest:lot"
           ]
         },
-        "waitS": 20,
-        "note": "record removed / back"
+        "keep": {
+          "vlot": ""
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "visittest:lotid"
+          ]
+        },
+        "keep": {
+          "vlotid": ""
+        }
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 60
       },
       {
         "cmd": "reflect_call",
@@ -513748,8 +513837,29 @@
             "visittest:again"
           ]
         },
-        "mustMatch": "^visittest: lot=0x[0-9A-F]{16} allowed=0 ",
-        "note": "still greyed"
+        "waitS": 1,
+        "mustMatch": "^visittest: lot=0x[0-9A-F]{16} allowed=0 .*wanted=0",
+        "note": "still greyed after a minute"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "lot:{{vlotid}}",
+          "autonomous": false
+        },
+        "mustMatch": "\"queued\": ?false",
+        "note": "the real visit is refused too"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "visittest:who"
+          ]
+        },
+        "mustMatch": " wants=0$",
+        "note": "nothing wanted"
       },
       {
         "cmd": "reflect_call",
@@ -513758,17 +513868,74 @@
           "args": [
             "desimreturn"
           ]
-        }
+        },
+        "mustMatch": "home-pageins=0 "
+      },
+      {
+        "cmd": "sim_census",
+        "args": {},
+        "mustMatch": "^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]",
+        "note": "no Sim gone or doubled"
       }
-    ]
+    ],
+    "regexCases": {
+      " wants=0$": {
+        "match": [
+          "visitwho: sim=0 bodies=0 at=0 greeted=0 wants=0"
+        ],
+        "noMatch": [
+          "visitwho: sim=0 bodies=0 at=0 greeted=0 wants=1"
+        ]
+      },
+      "^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]": {
+        "match": [
+          "{\"marked\":90,\"missing\":0,\"dupes\":0}"
+        ],
+        "noMatch": [
+          "{\"marked\":90,\"missing\":0,\"dupes\":1}"
+        ]
+      },
+      "removed=[1-9][\\s\\S]*home-pageins=0 ": {
+        "match": [
+          "removed=2 back=0 load-made=0 home-pageins=0 homes-kept=0"
+        ],
+        "noMatch": [
+          "removed=0 back=0 home-pageins=0 "
+        ]
+      },
+      "home-pageins=0 ": {
+        "match": [
+          "load-made=0 home-pageins=0 homes-kept=0"
+        ],
+        "noMatch": [
+          "load-made=0 home-pageins=1 homes-kept=0"
+        ]
+      },
+      "^visittest: lot=0x[0-9A-F]{16} allowed=0 .*wanted=0": {
+        "match": [
+          "visittest: lot=0x00000000000000AB allowed=0 test=Def_TestFailed wanted=0 why="
+        ],
+        "noMatch": [
+          "visittest: lot=0x00000000000000AB allowed=0 test=Def_TestFailed wanted=1 why="
+        ]
+      },
+      "\"queued\": ?false": {
+        "match": [
+          "{\"queued\":false,\"test\":\"Def_TestFailed\"}"
+        ],
+        "noMatch": [
+          "{\"queued\":true}"
+        ]
+      }
+    }
   },
   {
     "id": "visit-home-on-1230",
     "bug": "a visit to a clouded home whose residents the unload stub removed stays greyed",
     "fix": "visit-home-1230: cloudedvisit",
     "save": "menu",
-    "note": "UNVERIFIED in game. Design case A, fix arm: one NPC home clouds, the menu test of VisitLot is asked (visittest), then again after the page-in.",
-    "expect": "first test refused and remembered, a later test allowed",
+    "note": "UNVERIFIED in game. Design case A, fix arm, camera on the home. Queue job: scriptErrorsMax 0. Missing: pie_menu_open (screenshot of the click menu).",
+    "expect": "refused and remembered, paged in, one resident made, allowed, visit arrives and is let in, home clouds again",
     "steps": [
       {
         "cmd": "game_state",
@@ -513914,6 +514081,13 @@
           "speed": "normal"
         },
         "waitS": 30
+      },
+      {
+        "cmd": "sim_census",
+        "args": {
+          "mark": true
+        },
+        "note": "every Sim id before the clouding"
       },
       {
         "cmd": "reflect_call",
@@ -513955,11 +514129,54 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "visittest:claim"
+            "desimreturn"
           ]
         },
-        "mustMatch": "^visittest: lot=0x[0-9A-F]{16} allowed=0 .*wanted=1",
-        "note": "greyed in both arms; wanted=1 also proves the hook ran"
+        "mustMatch": "removed=[1-9][\\s\\S]*home-pageins=0 ",
+        "note": "removed>=1 before any visit test; no page-in yet"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "note": "control: household and NPC autonomy"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 12
+        },
+        "note": "control: 6 sim hours"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Tuesday",
+          "hour": 6
+        },
+        "waitS": 30,
+        "note": "control: on to the next morning, residents at home"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "visittest:who"
+          ]
+        },
+        "mustMatch": " wants=0$",
+        "note": "control: autonomy alone wants nothing"
       },
       {
         "cmd": "reflect_call",
@@ -513969,8 +514186,98 @@
             "desimreturn"
           ]
         },
-        "waitS": 20,
-        "note": "record removed / back"
+        "mustMatch": "home-pageins=0 ",
+        "note": "control: page-in count unchanged"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "visittest:claim"
+          ]
+        },
+        "mustMatch": "^visittest: lot=0x[0-9A-F]{16} allowed=0 .*wanted=1",
+        "note": "greyed; wanted=1 is the read-back that the Test hook is live (only the hook sets it)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "visittest:lot"
+          ]
+        },
+        "keep": {
+          "vlot": ""
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "visittest:lotid"
+          ]
+        },
+        "keep": {
+          "vlotid": ""
+        }
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:{{vlotid}}"
+        },
+        "note": "the player watches the clicked home: the resident may be built in view after 20 s (known)"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "desimreturn: visit wanted lot=({{vlot}}) for=(.+?)$[^]*desimreturn: pagein home=\\1 for=\\2$[^]*desimreturn: made sim=\\2 lot=\\1$"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "desimreturn: visit wanted lot=({{vlot}}) for=(.+?)$[^]*desimreturn: pagein home=\\1 for=\\2$[^]*desimreturn: made sim=\\2 lot=\\1$"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "visittest:who"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "visittest:who"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " bodies=1 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        },
+        "mustMatch": " bodies=1 ",
+        "note": "one body for the claimed SimDescriptionId"
       },
       {
         "cmd": "reflect_call",
@@ -513981,26 +514288,190 @@
           ]
         },
         "mustMatch": "^visittest: lot=0x[0-9A-F]{16} allowed=1 ",
-        "note": "the resident is back, EA allows"
+        "note": "EA allows"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "lot:{{vlotid}}",
+          "autonomous": false
+        },
+        "mustMatch": "\"queued\": ?true"
       },
       {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "desimreturn"
+            "visittest:who"
           ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "visittest:who"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " at=1 greeted=1"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "mustMatch": " bodies=1 at=1 greeted=1",
+        "note": "the Sim arrived and was let in"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "visit-home-arrived"
+        },
+        "optional": true,
+        "note": "the arrival; the click menu cannot be opened (missing: pie_menu_open)"
+      },
+      {
+        "cmd": "sim_census",
+        "args": {},
+        "mustMatch": "^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]",
+        "note": "no Sim gone or doubled"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {},
+        "waitS": 1
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "home"
         }
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Tuesday",
+          "hour": 20
+        },
+        "note": "household back home; the 30 s hold is long over"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:{{vlot}}"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:",
+        "note": "the home can cloud again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "mustMatch": "^recloud: recloud out lot={{vlot}}"
       }
-    ]
+    ],
+    "regexCases": {
+      " wants=0$": {
+        "match": [
+          "visitwho: sim=0 bodies=0 at=0 greeted=0 wants=0"
+        ],
+        "noMatch": [
+          "visitwho: sim=0 bodies=0 at=0 greeted=0 wants=1"
+        ]
+      },
+      "^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]": {
+        "match": [
+          "{\"marked\":90,\"missing\":0,\"dupes\":0}"
+        ],
+        "noMatch": [
+          "{\"marked\":90,\"missing\":0,\"dupes\":1}"
+        ]
+      },
+      "removed=[1-9][\\s\\S]*home-pageins=0 ": {
+        "match": [
+          "removed=2 back=0 load-made=0 home-pageins=0 homes-kept=0"
+        ],
+        "noMatch": [
+          "removed=0 back=0 home-pageins=0 "
+        ]
+      },
+      "home-pageins=0 ": {
+        "match": [
+          "load-made=0 home-pageins=0 homes-kept=0"
+        ],
+        "noMatch": [
+          "load-made=0 home-pageins=1 homes-kept=0"
+        ]
+      },
+      " bodies=1 ": {
+        "match": [
+          "visitwho: sim=5 bodies=1 at=0 greeted=0 wants=1"
+        ],
+        "noMatch": [
+          "visitwho: sim=5 bodies=2 at=0 greeted=0 wants=1"
+        ]
+      },
+      " bodies=1 at=1 greeted=1": {
+        "match": [
+          "visitwho: sim=5 bodies=1 at=1 greeted=1 wants=1"
+        ],
+        "noMatch": [
+          "visitwho: sim=5 bodies=1 at=1 greeted=0 wants=1"
+        ]
+      },
+      "\"queued\": ?true": {
+        "match": [
+          "{\"queued\":true}"
+        ],
+        "noMatch": [
+          "{\"queued\":false}"
+        ]
+      },
+      "desimreturn: visit wanted lot=({{vlot}}) for=(.+?)$[^]*desimreturn: pagein home=\\1 for=\\2$[^]*desimreturn: made sim=\\2 lot=\\1$": {
+        "match": [
+          "desimreturn: visit wanted lot={{vlot}} for=A B\ndesimreturn: pagein home={{vlot}} for=A B\ndesimreturn: made sim=A B lot={{vlot}}"
+        ],
+        "noMatch": [
+          "desimreturn: visit wanted lot={{vlot}} for=A B\ndesimreturn: made sim=A B lot={{vlot}}"
+        ]
+      }
+    }
   },
   {
     "id": "arrive-hitch-1230",
     "bug": "hitch when the selected Sim arrives on a clouded lot (measurement only)",
     "fix": "visit-home-1230: measure B",
     "save": "menu",
-    "note": "UNVERIFIED in game. Design case B: 5 forced arrivals of a household Sim on clouded lots; read the clouded-arrive: ms lines. The mod picks the lot; frame times and the real trip are manual.",
-    "expect": "each arrival logs a clouded-arrive: line with its ms",
+    "note": "UNVERIFIED in game. Design case B: 5 forced arrivals (SetPosition, not a trip: sim_visit_lot cannot aim at a clouded lot nobody named, missing: a kept lot id per arrival) of a household Sim; read the ms of the clouded-arrive: lines. Frame times are manual.",
+    "expect": "five clouded-arrive: lines with ms on five different clouded lots",
     "steps": [
       {
         "cmd": "game_state",
@@ -514155,8 +514626,8 @@
             "arrive hh"
           ]
         },
-        "mustMatch": "cloudedborn: arrive who=household lot=0x",
-        "waitS": 2
+        "mustMatch": "^cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=clouded .*on-lot=True",
+        "waitS": 15
       },
       {
         "cmd": "reflect_call",
@@ -514166,8 +514637,7 @@
             "arrive-poll"
           ]
         },
-        "waitS": 15,
-        "soft": true
+        "mustMatch": "sim-on-lot=True"
       },
       {
         "cmd": "reflect_call",
@@ -514177,8 +514647,8 @@
             "arrive hh"
           ]
         },
-        "mustMatch": "cloudedborn: arrive who=household lot=0x",
-        "waitS": 2
+        "mustMatch": "^cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=clouded .*on-lot=True",
+        "waitS": 15
       },
       {
         "cmd": "reflect_call",
@@ -514188,8 +514658,7 @@
             "arrive-poll"
           ]
         },
-        "waitS": 15,
-        "soft": true
+        "mustMatch": "sim-on-lot=True"
       },
       {
         "cmd": "reflect_call",
@@ -514199,8 +514668,8 @@
             "arrive hh"
           ]
         },
-        "mustMatch": "cloudedborn: arrive who=household lot=0x",
-        "waitS": 2
+        "mustMatch": "^cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=clouded .*on-lot=True",
+        "waitS": 15
       },
       {
         "cmd": "reflect_call",
@@ -514210,8 +514679,7 @@
             "arrive-poll"
           ]
         },
-        "waitS": 15,
-        "soft": true
+        "mustMatch": "sim-on-lot=True"
       },
       {
         "cmd": "reflect_call",
@@ -514221,8 +514689,8 @@
             "arrive hh"
           ]
         },
-        "mustMatch": "cloudedborn: arrive who=household lot=0x",
-        "waitS": 2
+        "mustMatch": "^cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=clouded .*on-lot=True",
+        "waitS": 15
       },
       {
         "cmd": "reflect_call",
@@ -514232,8 +514700,7 @@
             "arrive-poll"
           ]
         },
-        "waitS": 15,
-        "soft": true
+        "mustMatch": "sim-on-lot=True"
       },
       {
         "cmd": "reflect_call",
@@ -514243,8 +514710,8 @@
             "arrive hh"
           ]
         },
-        "mustMatch": "cloudedborn: arrive who=household lot=0x",
-        "waitS": 2
+        "mustMatch": "^cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=clouded .*on-lot=True",
+        "waitS": 15
       },
       {
         "cmd": "reflect_call",
@@ -514254,10 +514721,51 @@
             "arrive-poll"
           ]
         },
-        "waitS": 15,
-        "soft": true
+        "mustMatch": "sim-on-lot=True"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "clouded-arrive: clouded why=[^\\n]*? lot=(0x[0-9A-F]{16}) scope=household [^\\n]*ms=[0-9.]+[^]*?clouded-arrive: clouded why=[^\\n]*? lot=(?!\\1)(0x[0-9A-F]{16}) scope=household [^\\n]*ms=[0-9.]+[^]*?clouded-arrive: clouded why=[^\\n]*? lot=(?!\\1)(?!\\2)(0x[0-9A-F]{16}) scope=household [^\\n]*ms=[0-9.]+[^]*?clouded-arrive: clouded why=[^\\n]*? lot=(?!\\1)(?!\\2)(?!\\3)(0x[0-9A-F]{16}) scope=household [^\\n]*ms=[0-9.]+[^]*?clouded-arrive: clouded why=[^\\n]*? lot=(?!\\1)(?!\\2)(?!\\3)(?!\\4)(0x[0-9A-F]{16}) scope=household [^\\n]*ms=[0-9.]+"
+        },
+        "mustMatch": "^log_match: (?!none)",
+        "note": "5 different lots that were clouded, each with its ms"
       }
-    ]
+    ],
+    "regexCases": {
+      "^cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=clouded .*on-lot=True": {
+        "match": [
+          "cloudedborn: arrive who=household lot=0x00000000000000AB state-before=clouded state-after=loaded on-lot=True"
+        ],
+        "noMatch": [
+          "cloudedborn: arrive who=household lot=0x00000000000000AB state-before=loading state-after=loaded on-lot=True"
+        ]
+      },
+      "sim-on-lot=True": {
+        "match": [
+          "arrive-poll lot=0x1 state=loaded sim-on-lot=True"
+        ],
+        "noMatch": [
+          "arrive-poll lot=0x1 state=loaded sim-on-lot=False"
+        ]
+      },
+      "clouded-arrive: clouded why=[^\\n]*? lot=(0x[0-9A-F]{16}) scope=household [^\\n]*ms=[0-9.]+[^]*?clouded-arrive: clouded why=[^\\n]*? lot=(?!\\1)(0x[0-9A-F]{16}) scope=household [^\\n]*ms=[0-9.]+[^]*?clouded-arrive: clouded why=[^\\n]*? lot=(?!\\1)(?!\\2)(0x[0-9A-F]{16}) scope=household [^\\n]*ms=[0-9.]+[^]*?clouded-arrive: clouded why=[^\\n]*? lot=(?!\\1)(?!\\2)(?!\\3)(0x[0-9A-F]{16}) scope=household [^\\n]*ms=[0-9.]+[^]*?clouded-arrive: clouded why=[^\\n]*? lot=(?!\\1)(?!\\2)(?!\\3)(?!\\4)(0x[0-9A-F]{16}) scope=household [^\\n]*ms=[0-9.]+": {
+        "match": [
+          "clouded-arrive: clouded why=x sim=A lot=0x0000000000000001 scope=household action=pagein ms=3.1\nclouded-arrive: clouded why=x sim=A lot=0x0000000000000002 scope=household action=pagein ms=3.1\nclouded-arrive: clouded why=x sim=A lot=0x0000000000000003 scope=household action=pagein ms=3.1\nclouded-arrive: clouded why=x sim=A lot=0x0000000000000004 scope=household action=pagein ms=3.1\nclouded-arrive: clouded why=x sim=A lot=0x0000000000000005 scope=household action=pagein ms=3.1"
+        ],
+        "noMatch": [
+          "clouded-arrive: clouded why=x sim=A lot=0x0000000000000001 scope=household action=pagein ms=3.1\nclouded-arrive: clouded why=x sim=A lot=0x0000000000000002 scope=household action=pagein ms=3.1\nclouded-arrive: clouded why=x sim=A lot=0x0000000000000003 scope=household action=pagein ms=3.1\nclouded-arrive: clouded why=x sim=A lot=0x0000000000000004 scope=household action=pagein ms=3.1\nclouded-arrive: clouded why=x sim=A lot=0x0000000000000001 scope=household action=pagein ms=3.1"
+        ]
+      },
+      "^log_match: (?!none)": {
+        "match": [
+          "log_match: clouded-arrive: x"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      }
+    }
   },
   {
     "id": "sweep-ep1",

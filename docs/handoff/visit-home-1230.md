@@ -4,7 +4,12 @@ Design: visit-home-design-1230.md (case A). Built, compiled, offline tests run, 
 
 - `VisitWant.cs`: menu test hook, one wanted lot for 30 s, `visittest:<lotId>|claim|again` op.
 - Hold: `RtNpcHold(lot)` answers "visit wanted" (game-started re-clouds only, via `RtStay`).
-- Repros: `visit-home-off-1230`, `visit-home-on-1230`, `arrive-hitch-1230`. Never run; they skip the design's
-  `sim_visit_lot` step, identity checks and the on-camera control.
+- Camera: no stricter rule for a wanted home. Its spots (entry, footpath) are at the home, so a player watching it would never
+  get the resident. `FrbWaits` waits 20 s, then builds at the least visible spot, maybe in view.
+- NRaas GoHere: `VisitLotEx.Definition.Test` calls `base.Test` [verified: NRaas source], so the hook covers it; no extra hook.
+- Repros: `visit-home-off-1230`, `visit-home-on-1230`, `arrive-hitch-1230`. Never run. Test ops `visittest:lot|lotid|who`.
+  `scriptErrorsMax: 0` goes on the queue job.
+- Missing harness commands: open the click (pie) menu for a screenshot; a real trip to a chosen clouded lot that logs an
+  arrival ms (arrivals are forced by `arrive hh`).
 
 Left: build registration, queue, game run.

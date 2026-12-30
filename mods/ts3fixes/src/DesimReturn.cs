@@ -19,7 +19,7 @@ namespace Ts3Fixes
     //   kCloudedHomesKeepOccupied (clouddesimkeep): the re-clouds the game starts itself (second mark pass, save-complete, docked
     //     houseboats, the in-play trigger) leave a home loaded while a resident is on it or a removed one waits; a home that is out
     //     with a waiting resident pages in, one per kRetPageGapS. Harness re-clouds are not asked.
-    // Only a claim (sDs) keeps a home loaded or pages one in. EA makes no resident at a load (docs/324 sec. 5.3), so one that the file
+    // Only a claim (sDs) or a refused visit (cloudedvisit, VisitWant.cs: 30 s) keeps a home loaded or pages one in. EA makes no resident at a load (docs/324 sec. 5.3), so one that the file
     // holds without a Sim has none in vanilla either: it waits until somebody else brings its home in (desim-return-1212.md, Vanilla).
     // Household, selected and unknown-scope Sims: never on the list (UdRsDecide -> IsPlayerDesc, errors = household). Nothing is
     // written to a save: the claims are memory only, and DsBeforeSave makes or arms every claim before EA writes, as before.
