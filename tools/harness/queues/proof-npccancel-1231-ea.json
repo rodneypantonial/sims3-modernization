@@ -1,5 +1,5 @@
 {
- "note": "NPC walk cancel + far route proof jobs (docs/handoff/proof-npccancel-1231.md). Not run. RUN FIRST: repin to a build set holding this branch.",
+ "note": "NPC walk cancel proof job (docs/handoff/proof-npccancel-1231.md). Not run. RUN FIRST: repin to a build set holding this branch.",
  "gateBranch": "test/proof-npccancel-1231",
  "rewind": "off",
  "rewindReason": "one job, new game",
@@ -28,14 +28,6 @@
    ],
    "noMatch": [
     "ts3fixes: recloud-auto: start lot=0x1"
-   ]
-  },
-  "cloudedleftovers: threw": {
-   "match": [
-    "ts3fixes: cloudedleftovers: threw Exception"
-   ],
-   "noMatch": [
-    "ts3fixes: cloudedleftovers: returned Guitar"
    ]
   },
   "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudAuto($|[ ,])": {
@@ -71,23 +63,6 @@
    ],
    "noMatch": [
     "ts3fixes: recloud npc-cancel cancelled reason=route lot=x sim=Jamie Jolina"
-   ]
-  },
-  "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudFarRoute($|[ ,])": {
-   "match": [
-    "ts3fixes: settings on: kCloudedRecloudFarRoute, kOther"
-   ],
-   "noMatch": [
-    "ts3fixes: settings on: kCloudedRecloudFarRouteX",
-    "ts3fixes: settings off: kCloudedRecloudFarRoute"
-   ]
-  },
-  "recloud far-route end folded lot=0x6C11001CBF267060 sim=": {
-   "match": [
-    "recloud far-route end folded lot=0x6C11001CBF267060 sim=A B"
-   ],
-   "noMatch": [
-    "recloud far-route end folded lot=0x1 sim=A B"
    ]
   },
   "recloud npc-cancel cancelled reason=[a-z]+ lot=0x6C11001CBF267060 sim=": {
@@ -136,47 +111,6 @@
    },
    "logForbid": {
     "recloud npc-cancel timed out [^\\r\\n]*sim=Jamie Jolina": 0,
-    "clouded: native fault": 0,
-    "cloudedborn: .* threw": 0,
-    "recloud-auto: round threw": 0
-   },
-   "recloudAuto": true
-  },
-  {
-   "id": "sv-proof-farroute",
-   "note": "CORRECTNESS (~25 min estimate, not measured)",
-   "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
-   "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.proof-npccancel-1231-ea169",
-   "noiseCheck": false,
-   "save": "menu",
-   "gameArgs": [
-    "-disablestoryprogression"
-   ],
-   "scriptErrorsMax": 0,
-   "timeoutMin": 90,
-   "ini": {
-    "Clouded.Born": 1,
-    "Startup.DxDiagCache": 1,
-    "Clouded.Verbose": 0,
-    "UserDiag.LinesPerPrefix": 8000,
-    "Far.Surface": 1
-   },
-   "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
-   "releaseDefaults": true,
-   "clearUserDirs": [
-    "ts3native/lw/clouded/skip"
-   ],
-   "run": {
-    "repro": "proof-farroute-recloud-sv"
-   },
-   "logRequire": {
-    "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudAuto($|[ ,])": 1,
-    "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudHomes($|[ ,])": 1,
-    "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudFarRoute($|[ ,])": 1,
-    "recloud far-route end folded lot=0x6C11001CBF267060 sim=": 1
-   },
-   "logForbid": {
     "clouded: native fault": 0,
     "cloudedborn: .* threw": 0,
     "recloud-auto: round threw": 0

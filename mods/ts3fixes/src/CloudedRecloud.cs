@@ -821,7 +821,7 @@ namespace Ts3Fixes
             catch (Exception) { return 0; }
         }
 
-        static bool sWsHold; static ulong sWsLot; static int sWsStale, sWsRawEnd; static int sRtFarLines;
+        static bool sWsHold; static ulong sWsLot; static int sWsStale, sWsRawEnd;
         // test only (CloudedBornCheck): walk-hold, walk-status, walk-release. route= is the selected Sim's route end as read, before StampEnd
         static string WsCheck(string op)
         {
@@ -853,8 +853,6 @@ namespace Ts3Fixes
             // route across the lot's box), so a far route starting or ending decides nothing here
             sWsRawEnd = end;
             end = RecloudTriggerCore.StampEnd(end, ShortcutOn("cloudedrecloudfarroute"));
-            // diagnostic: the switch decided something here (only household-scope Sims reach this)
-            if (end != sWsRawEnd && sRtFarLines < 20) { sRtFarLines++; DiagLine("recloud far-route end folded lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(s)); }
             bool targets = false;
             InteractionQueue q = s.InteractionQueue;
             if (q != null) foreach (InteractionInstance i in q.InteractionList) { GameObject t = i == null ? null : i.Target as GameObject; if (t != null && t.LotCurrent == lot) targets = true; }
