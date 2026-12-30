@@ -307,6 +307,10 @@ namespace Ts3Fixes
             Ok(CloudedIc.Copies == 1 && CloudedIc.Bytes == "old" && CloudedIc.Asides == 0 && copied, "new name fails: one copy, made before the write");
             Ok(sNotice.Contains("saved as \"Old\"") && sNotice.Contains("Old.sims3.keep-") && !sNotice.Contains(CloudedSaveGuardCore.kSepFailed), "new name fails: told, got " + sNotice);
             Ok(sSgOursFrom == null && !sSaveBarrier && sSgPrePaged.Count == 0, "new name fails: no redirect and no freeze left");
+            run(false, false); sSgReplacedOld = "Old"; sSgReplacedTask = Simulator.CurrentTask.Value; sNotice = null;
+            Ok(SepWorld.Save(true) && !sNotice.Contains("The new save was not written") && sSgReplacedOld == null, "replace, written over after all: not told as unwritten, got " + sNotice);
+            run(true, false); sSgReplacedOld = "Old"; sSgReplacedTask = Simulator.CurrentTask.Value; sNotice = null;
+            Ok(!SepWorld.Save(true) && sNotice.Contains("The new save was not written") && sSgReplacedOld == null, "replace, nothing written: told, got " + sNotice);
             run(true, true);
             Ok(SepWorld.Save(true) && SepWorld.Files["old"] == "new" && SepWorld.Files["old.keep"] == "old" && CloudedIc.Asides == 1 && sNotice.Contains("renamed"), "new name and copy fail: the old save is set aside, then written");
             run(true, true); SepWorld.WriteFails = true; sNotice = null;

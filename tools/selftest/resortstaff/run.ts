@@ -28,8 +28,9 @@ const wiring = (s: Src): [string, boolean][] => {
   const rs = s['CloudedResortStaff.cs'], id = s['CloudedIdentity.cs'], rc = s['CloudedRecloud.cs'];
   const unreg = rs.slice(rs.indexOf('static bool RsfUnregister('), rs.indexOf('static List<ResortWorker> RsfServices('));
   return [
-    ['the shift ends before any answer, so EA\'s body finds none', before(unreg, 'RsfEndShift(w, info);', 'if (!RsfOn()) return false;')],
-    ['the Sim leaves in EA\'s one-shot task, never in our frame', rs.includes('OneShotFunctionTask(s.SetToLeave)') && !/SetToLeave\(\)|DisposeOrig\(ownerObject\);/.test(rs)],
+    ['the shift ends before any answer, so EA\'s body finds none', before(unreg, 'RsfEndShift(w, info);', 'bool keep = dispose')],
+    ['switch off: EA only, no shift ended and no record touched by us', before(unreg, '!RsfOn() ||', 'RsfEndShift(w, info);') && rs.includes('if (!RsfOn()) { DisposeOrig(ownerObject); return; }')],
+    ['the Sim leaves in EA\'s one-shot task, never in our frame', rs.includes('OneShotFunctionTask(s.SetToLeave)') && !rs.includes('SetToLeave()') && rs.split('DisposeOrig(ownerObject);').length === 2],
     ['ids noted before the drop', before(rc, 'sRsf.Out(id, vector);', 'RcSliceIndex(sl);')],
     ['a broken drop names what stayed', rc.includes('sRsf.StillLive(s.Id, s.Vector.FindAll(o => RcObj(o) != null));')],
     ['only the page-in that passed is whole', id.includes('RsfPageIn(id, false);') && /CiResPageIn\(id\);[^\n]*\n\s*RsfPageIn\(id, true\);/.test(id)],
@@ -75,7 +76,9 @@ const MUT: [string, string, string][] = [
 ];
 const WMUT: [string, string, string, string][] = [
   ['EA leave call in our frame', 'CloudedResortStaff.cs', 'Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(s.SetToLeave))', 's.SetToLeave()'],
-  ['shift not ended', 'CloudedResortStaff.cs', '            RsfEndShift(w, info);\n            if (!RsfOn())', '            if (!RsfOn())'],
+  ['shift not ended', 'CloudedResortStaff.cs', '            RsfEndShift(w, info);\n            bool keep', '            bool keep'],
+  ['switch off ends the shift', 'CloudedResortStaff.cs', 'if (!RsfOn() || all', 'if (all'],
+  ['switch off skips EA on a sale', 'CloudedResortStaff.cs', 'if (!RsfOn()) { DisposeOrig(ownerObject); return; }', ''],
   ['ids not noted', 'CloudedRecloud.cs', 'sRsf.Out(id, vector);', ''],
   ['broken drop not reported', 'CloudedRecloud.cs', 'sRsf.StillLive(s.Id,', 'sRsf.Count.ToString(s.Id,'],
   ['short page-in taken as whole', 'CloudedIdentity.cs', 'RsfPageIn(id, false);', 'RsfPageIn(id, true);'],

@@ -729,7 +729,7 @@ namespace Ts3Fixes
             string warn = null;   // written without these Sims
             if (noSim != null)
             {
-                if (!copy && !go && ignored) DsRefuse(noSim);   // its notices only
+                if (!copy && !go && ignored) { if (kind != CloudedSaveGuardCore.kHold) DsRefuse(noSim); }   // its notices only; the hold writes nothing
                 else if (!SbNameFree(kind)) { warn = noSim; copy = go = false; }
                 else if (!copy && !go) { SbNewName(kind, noSim); if (saves == SaveRun.Saves && !SaveGate.Shared()) DvClear(); SaveThaw(); return 11; }   // the direct-save list is the running saves' together
             }
@@ -783,7 +783,7 @@ namespace Ts3Fixes
                         if (over || own != null && (over = !own())) return 11;
                         sSgMove = ownMove; sSgTrip = trip;
                         bool moveOnly = kind == CloudedSaveGuardCore.kMove && !go;
-                        string unmade = DvRecheck(travel || ownMove || kind == CloudedSaveGuardCore.kHold, moveOnly, there);
+                        string unmade = DvRecheck(travel || ownMove || kind == CloudedSaveGuardCore.kHold, moveOnly, there, kind);
                         if (unmade != null) { if (moveOnly) return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; if (SbNewName(kind, unmade)) return 11; warn = unmade; }
                         if (own != null && (over = !own())) return 11;
                         sSgMove = ownMove; sSgTrip = trip;

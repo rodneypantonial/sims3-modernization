@@ -189,6 +189,7 @@ over.push(
   ['a town move with a lost Sim asks for no new name', 'sb', 'SaveRun.Cur.sSgKeepOld = true;\n            return true;', 'return true;'],
   ['a failed copy is told as made', 'sb', 'return c == 1 ? " A safety', 'return c != 2 ? " A safety'],
   ['no older save is told as a failed copy', 'sb', 'c == 2 ? "" :', 'c == 3 ? "" :'],
+  ['a hold with a lost Sim gives a notice', 'sb', 'if (kind != CloudedSaveGuardCore.kHold) DsRefuse(noSim);', 'DsRefuse(noSim);'],
 );
 let okOver = 0;
 for (const [name, where, from, to] of over) {
@@ -224,7 +225,7 @@ const dsAll = strip('DisposeSpread.cs'), sepAll = strip('CloudedSeparateSave.cs'
 const sites: [string, string, RegExp][] = [
   ['options save claims before EA, sidecars before the name goes back', dsAll, /back = SbLend\([^\n]*out mine\);\s*saved = SaveOrig\([^]{0,200}SaveThaw\(\)[^]*?FarSaveDone\(saved\)[^]*?StoneSidecarSave\(\)[^]*?finally[^]{0,400}SbGiveBack\([^\n]*back, mine\)/],
   ['worker write claims', dsAll, /bool mine = SbClaim\(\);[^]{0,600}m\.SaveGame\(true,[^]{0,400}SbRelease\(mine\)/],
-  ['separate save claims before EA and releases after the retry', sepAll, /back = SbLend\([^\n]*out mine\);[^]*?saved = SaveOrig\(forceUseSaveName, forceSaveAs\)[^]*?saved = SaveOrig\(true, false\)[^]*?finally \{ SbGiveBack\(/],
+  ['separate save claims before EA and releases after the retry', sepAll, /back = SbLend\([^\n]*out mine\);[^]*?saved = SaveOrig\(forceUseSaveName, forceSaveAs\)[^]*?saved = SaveOrig\(true, false\)[^]*?finally \{ (?:SgReplacedDone\([^\n]*\); )?SbGiveBack\(/],
   ['separate save temporary names are recorded', sepAll, /SbSet\([^\n]*fresh \+ "\.sims3"\)[^]*?SbSet\([^\n]*name \+ "\.sims3"\)/],
   ['travel and move wait for the owner', sbAll, /if \(SbBusy\(\) \|\| SbLent\(\)\)\s*\{\s*if \(mustWrite\) SbWait/],
   ['reset gives the name back', sbAll, /static void SbReset\(\) \{ SbRestore\(\); sSbGone\.Clear\(\);/],
