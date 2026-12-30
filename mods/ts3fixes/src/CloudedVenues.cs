@@ -488,11 +488,18 @@ namespace Ts3Fixes
             public void SyncHook(IEvent e) { string p = sCbNativeEv.Enter("sacs"); try { SyncOrig(e); } finally { sCbNativeEv.Leave(p); } }
             public void SyncOrig(IEvent e) { }  // receives StateMachineClient.OnSynchronousEvent (fallback only)
         }
+        static int sDgLines;
+        // proof line: an ask inside one of our gated destroys waited (only kCloudedDestroyGate raises that source)
+        static void DgLine(ulong id)
+        {
+            if (sDgLines >= 5) return;
+            DiagLine("cloudedborn: destroy-gate kCloudedDestroyGate deferred n=" + ++sDgLines + " lot=0x" + id.ToString("X16"));
+        }
         // CbPageIn: true = the page-in waits in sCbAfterFlush (drained by CbStep); the caller answers "not in yet"
         static bool NevDeferPageIn(ulong id, string why)
         {
             PatchCounters()[kNevDeferred]++;
-            if (CloudedReentryCore.OurDestroy(sCbNativeEv.Src)) PatchCounters()[kDgDeferred]++;   // docs/405 §9
+            if (CloudedReentryCore.OurDestroy(sCbNativeEv.Src)) { PatchCounters()[kDgDeferred]++; DgLine(id); }   // docs/405 §9
             if (CloudedVenuesCore.ExtendedSrc(sCbNativeEv.Src)) PatchCounters()[kNevExtended]++;
             if (sNevPaged.Count < kNevMax) sNevPaged[id] = true;
             if (sCbAfterFlush.Defer(id, why + " native-event") && sNevLines++ < 50) DiagLine("cloudedborn: native-defer kind=pagein lot=0x" + id.ToString("X16") + " depth=" + sCbNativeEv.Depth + " src=" + sCbNativeEv.Src);
@@ -502,7 +509,7 @@ namespace Ts3Fixes
         static void NevDeferFlush(ulong id, string why)
         {
             PatchCounters()[kNevDeferred]++;
-            if (CloudedReentryCore.OurDestroy(sCbNativeEv.Src)) PatchCounters()[kDgDeferred]++;   // docs/405 §9
+            if (CloudedReentryCore.OurDestroy(sCbNativeEv.Src)) { PatchCounters()[kDgDeferred]++; DgLine(id); }   // docs/405 §9
             if (CloudedVenuesCore.ExtendedSrc(sCbNativeEv.Src)) PatchCounters()[kNevExtended]++;
             foreach (KeyValuePair<ulong, string> q in sNevFlush) if (q.Key == id) return;
             if (sNevFlush.Count >= kNevMax) { DiagLine("cloudedborn: ERROR native-defer flush list full, not queued lot=0x" + id.ToString("X16") + " why=" + why + " (the drop goes on in slices)"); return; }

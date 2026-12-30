@@ -387,6 +387,7 @@ namespace Ts3Fixes
             FieldInfo prev = hj.GetField("mPreviousConnectingJump", kCbAny), next = hj.GetField("mNextConnectingJump", kCbAny);
             PropertyInfo ss = hj.GetProperty("StartSlots", kCbAny), es = hj.GetProperty("EndSlots", kCbAny);
             Sims3.Gameplay.Objects.HobbiesSkills.HorseJump[] all = lot.GetObjects<Sims3.Gameplay.Objects.HobbiesSkills.HorseJump>();
+            int links = 0;
             foreach (Sims3.Gameplay.Objects.HobbiesSkills.HorseJump me in all)
             {
                 if (me == null) continue;
@@ -395,10 +396,11 @@ namespace Ts3Fixes
                 {
                     if (prev.GetValue(me) != null && next.GetValue(me) != null) break;
                     if (o == null || o == me || o.IsCavaletti != me.IsCavaletti) continue;
-                    if (o.GetSlotPosition(((Slot[])es.GetValue(o, null))[0]).IsSimilarTo(meStart, 0.05f)) { prev.SetValue(me, o); next.SetValue(o, me); }
-                    else if (o.GetSlotPosition(((Slot[])ss.GetValue(o, null))[0]).IsSimilarTo(meEnd, 0.05f)) { next.SetValue(me, o); prev.SetValue(o, me); }
+                    if (o.GetSlotPosition(((Slot[])es.GetValue(o, null))[0]).IsSimilarTo(meStart, 0.05f)) { prev.SetValue(me, o); next.SetValue(o, me); links++; }
+                    else if (o.GetSlotPosition(((Slot[])ss.GetValue(o, null))[0]).IsSimilarTo(meEnd, 0.05f)) { next.SetValue(me, o); prev.SetValue(o, me); links++; }
                 }
             }
+            if (links > 0) DiagLine("cloudedborn: horsejump linked lot=0x" + lot.LotId.ToString("X16") + " links=" + links);
         }
 
         // docs/370 §48: the per-object world-start statics of StereoCommunity, BuffetTable, PoolBar, BarProfessional and
