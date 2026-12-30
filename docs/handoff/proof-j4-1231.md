@@ -128,3 +128,10 @@ Apply (queue = proof-j4 queue json; step numbers 0-based):
    - Queue: remove logRequire `gangways=[1-9]`, put it in the job's `report`; timeoutMin 100 to 120. Line ranges:
      `node probe-out/proof-j4-1231-loc.cjs <repro> <from> <to>` (untracked helper).
 Then: test-audit, regex cases, dry run, queue-wiring-selftest (420 s).
+
+## Fourth agent (2026-12-31): edits applied (head f8864616a7)
+
+- 3059a176b5 (B1-B3), f8864616a7 (C). B4 needs no change. No game run, gate, push, selftest-all or package build.
+- Checked: test-audit at write rc 0 (P lines only), 250 regex cases, repro count 2319 unchanged, queue dry run rc 0, queue-wiring-selftest --self-check rc 0.
+- `gangways=[1-9]` is in the j4-ip-water note: the queue `report` key only takes /native counters.
+- Open: the dry run prints preflight FAIL for keepobj, destroy-gate, divesites and beaches against the pinned clfinal1231d build (repin to the built package before a run). Not checked whether hbsail counters reset per world now that the special half runs first.
