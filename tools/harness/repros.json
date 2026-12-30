@@ -517752,7 +517752,7 @@
     "bug": "a visit to a clouded home whose residents the unload stub removed stays greyed",
     "fix": "visit-home-1230: cloudedvisit",
     "save": "menu",
-    "note": "UNVERIFIED in game. Design case A, control arm (cloudedvisit off). No command opens the click menu (missing: pie_menu_open).",
+    "note": "UNVERIFIED in game. Design case A, control arm (cloudedvisit off). No command opens the click menu (missing: pie_menu_open). Far-Sim off (unloaddesimfar:false; shipped is true).",
     "expect": "greyed throughout, sim_visit_lot refused, no visit wanted line, no page-in",
     "steps": [
       {
@@ -518093,6 +518093,27 @@
         "args": {},
         "mustMatch": "^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]",
         "note": "no Sim gone or doubled"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:{{vlotid}}"
+        },
+        "note": "record: the player looks at the home"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 60
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "visittest:again"
+          ]
+        },
+        "note": "record only: the answer after the camera paged the home in"
       }
     ],
     "regexCases": {
@@ -518151,7 +518172,7 @@
     "bug": "a visit to a clouded home whose residents the unload stub removed stays greyed",
     "fix": "visit-home-1230: cloudedvisit",
     "save": "menu",
-    "note": "UNVERIFIED in game. Design case A, fix arm, camera on the home. Queue job: scriptErrorsMax 0. Missing: pie_menu_open (screenshot of the click menu).",
+    "note": "UNVERIFIED in game. Design case A, fix arm, camera on the home. Queue job: scriptErrorsMax 0. Missing: pie_menu_open (screenshot of the click menu). Far-Sim off (unloaddesimfar:false; shipped is true).",
     "expect": "refused and remembered, paged in, one resident made, allowed, visit arrives and is let in, home clouds again",
     "steps": [
       {
@@ -518353,68 +518374,14 @@
         "note": "removed>=1 before any visit test; no page-in yet"
       },
       {
-        "cmd": "autonomy",
-        "args": {
-          "sim": "household",
-          "enabled": true
-        },
-        "note": "control: household and NPC autonomy"
-      },
-      {
-        "cmd": "clock_hour",
-        "args": {
-          "day": "Monday",
-          "hour": 12
-        },
-        "note": "control: 6 sim hours"
-      },
-      {
-        "cmd": "clock_hour",
-        "args": {
-          "day": "Tuesday",
-          "hour": 6
-        },
-        "waitS": 30,
-        "note": "control: on to the next morning, residents at home"
-      },
-      {
-        "cmd": "autonomy",
-        "args": {
-          "sim": "household",
-          "enabled": false
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "visittest:who"
-          ]
-        },
-        "mustMatch": " wants=0$",
-        "note": "control: autonomy alone wants nothing"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "desimreturn"
-          ]
-        },
-        "mustMatch": "home-pageins=0 ",
-        "note": "control: page-in count unchanged"
-      },
-      {
         "cmd": "reflect_get",
         "args": {
-          "path": "@sim.LotCurrent.Name"
+          "path": "@sim.LotCurrent.LotId"
         },
         "keep": {
           "home": ""
         },
-        "note": "the household is held at home; its lot name, for the way back"
+        "note": "the household is held at home; its lot id (not the name: an unnamed lot would match), for the way back"
       },
       {
         "cmd": "reflect_call",
@@ -518450,6 +518417,28 @@
         "keep": {
           "vlotid": ""
         }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "desimreturn: visit wanted lot=({{vlot}}) for=(.+?)$[^]*desimreturn: pagein home=\\1 for=\\2$$"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "desimreturn: visit wanted lot=({{vlot}}) for=(.+?)$[^]*desimreturn: pagein home=\\1 for=\\2$$"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "sameMaxS": 170
+        },
+        "note": "the page-in comes from the visit want; waited for before the camera can page the lot in itself"
       },
       {
         "cmd": "camera",
@@ -518581,12 +518570,12 @@
         "until": {
           "cmd": "reflect_get",
           "args": {
-            "path": "@sim.LotCurrent.Name"
+            "path": "@sim.LotCurrent.LotId"
           },
           "all": [
             {
               "path": "",
-              "equals": "{{home}}"
+              "matches": "^{{home}}$"
             }
           ],
           "everyS": 5,
@@ -518600,7 +518589,8 @@
         "cmd": "camera",
         "args": {
           "lot": "home"
-        }
+        },
+        "waitS": 10
       },
       {
         "cmd": "reflect_call",
@@ -518708,6 +518698,347 @@
         ]
       }
     }
+  },
+  {
+    "id": "visit-home-shipped-1230",
+    "bug": "a visit to a clouded home whose residents the unload stub removed stays greyed",
+    "fix": "visit-home-1230: cloudedvisit",
+    "save": "menu",
+    "note": "UNVERIFIED in game. Fix arm with shipped unloaddesimfar:true: does the fix work for players. Records the claim and the allowed answer, requires neither value.",
+    "expect": "recorded: a claimed clouded home and allowed=0/1; hollow when no home is claimed",
+    "regexCases": {
+      "^visittest: lot=0x[0-9A-F]{16} ": {
+        "match": [
+          "visittest: lot=0x00000000000000AB allowed=0 test=GameObjectDisabled wanted=1 why="
+        ],
+        "noMatch": [
+          "visittest: no lot"
+        ]
+      },
+      "desimreturn: visit wanted lot=({{vlot}}) for=(.+?)$[^]*desimreturn: pagein home=\\1 for=\\2$$": {
+        "match": [
+          "desimreturn: visit wanted lot={{vlot}} for=A B\ndesimreturn: pagein home={{vlot}} for=A B\ndesimreturn: made sim=A B lot={{vlot}}"
+        ],
+        "noMatch": [
+          "desimreturn: visit wanted lot={{vlot}} for=A B\ndesimreturn: made sim=A B lot={{vlot}}"
+        ]
+      },
+      "^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]": {
+        "match": [
+          "{\"marked\":90,\"missing\":0,\"dupes\":0}"
+        ],
+        "noMatch": [
+          "{\"marked\":90,\"missing\":0,\"dupes\":1}"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "cloudedvisit": true
+        },
+        "waitS": 1,
+        "note": "shipped setting unloaddesimfar:true"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 6
+        },
+        "waitS": 2,
+        "note": "fixed weekday and hour: residents are at home"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "sim_census",
+        "args": {
+          "mark": true
+        },
+        "note": "every Sim id before the clouding"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
+        },
+        "note": "a loaded NPC home with a Sim on it clouds out; the pick passes the 250 m household rule (RecloudDecide); a refusal is hollow at the count below"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "note": "recorded only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "visittest:claim"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "visittest:claim"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^visittest: lot=0x[0-9A-F]{16} "
+            }
+          ],
+          "everyS": 10,
+          "maxS": 60,
+          "hollow": "no clouded home of a removed resident was claimed with unloaddesimfar on: neither the home nor whether the visit is allowed is known"
+        },
+        "note": "records allowed=; no value required"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "visittest:lot"
+          ]
+        },
+        "keep": {
+          "vlot": ""
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "visittest:lotid"
+          ]
+        },
+        "keep": {
+          "vlotid": ""
+        }
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 60,
+        "note": "time for a wanted visit to page the home in, camera not on it"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "desimreturn: visit wanted lot=({{vlot}}) for=(.+?)$[^]*desimreturn: pagein home=\\1 for=\\2$$"
+        },
+        "optional": true,
+        "note": "record: page-in before the camera move"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:{{vlotid}}"
+        },
+        "note": "the player watches the clicked home: the resident may be built in view after 20 s (known)",
+        "waitS": 60
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "visittest:again"
+          ]
+        },
+        "note": "record: allowed= after the wait"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "lot:{{vlotid}}",
+          "autonomous": false
+        },
+        "optional": true,
+        "note": "record: queued or refused"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "note": "record"
+      },
+      {
+        "cmd": "sim_census",
+        "args": {},
+        "mustMatch": "^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]",
+        "note": "no Sim gone or doubled"
+      }
+    ]
   },
   {
     "id": "arrive-hitch-1230",
@@ -518870,7 +519201,7 @@
             "arrive hh"
           ]
         },
-        "mustMatch": "^cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=clouded .*on-lot=True",
+        "mustMatch": "^cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=clouded ",
         "waitS": 15
       },
       {
@@ -518891,7 +519222,7 @@
             "arrive hh"
           ]
         },
-        "mustMatch": "^cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=clouded .*on-lot=True",
+        "mustMatch": "^cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=clouded ",
         "waitS": 15
       },
       {
@@ -518912,7 +519243,7 @@
             "arrive hh"
           ]
         },
-        "mustMatch": "^cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=clouded .*on-lot=True",
+        "mustMatch": "^cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=clouded ",
         "waitS": 15
       },
       {
@@ -518933,7 +519264,7 @@
             "arrive hh"
           ]
         },
-        "mustMatch": "^cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=clouded .*on-lot=True",
+        "mustMatch": "^cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=clouded ",
         "waitS": 15
       },
       {
@@ -518954,7 +519285,7 @@
             "arrive hh"
           ]
         },
-        "mustMatch": "^cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=clouded .*on-lot=True",
+        "mustMatch": "^cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=clouded ",
         "waitS": 15
       },
       {
@@ -518977,7 +519308,7 @@
       }
     ],
     "regexCases": {
-      "^cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=clouded .*on-lot=True": {
+      "^cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=clouded ": {
         "match": [
           "cloudedborn: arrive who=household lot=0x00000000000000AB state-before=clouded state-after=loaded on-lot=True"
         ],

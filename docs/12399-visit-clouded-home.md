@@ -98,6 +98,16 @@ may page the home in by itself and spoil the control. A greyed menu entry is nev
    Control for pop-in: step 4 once with the camera on the home; record the make time and the screen.
 7. If step 3 leaves no claim (far-Sim took him), set unloaddesimfar off for both arms and say so.
 
+## Queue visit-home-1230-ea (what a run answers)
+- Off and on arm, both far-Sim off (`unloaddesimfar:false`; shipped is true): with the same removed resident, the visit
+  stays greyed without `cloudedvisit` and is paged in, allowed and visited with it. The on arm waits for `pagein home=`
+  before the camera moves, so the camera cannot be the cause. The off arm ends by moving the camera to the home and
+  recording `visittest:again` (no required value).
+- `visit-home-shipped-1230` (`unloaddesimfar:true`): does the fix work for players. It records whether
+  `visittest:claim` finds a home and the `allowed=` answer, and requires neither. No home claimed: HOLLOW, not PASS.
+  A PASS means "recorded": read the step log for the answer.
+- The home-again check compares `LotId` (read as a JSON number, so ids closer than double precision would look equal).
+
 ## EA job B (measure only, no code)
 CaArrive already logs the page-in time in ms (CloudedArrive.cs:67, `clouded-arrive:` line) [code].
 1. Clouded Sunset Valley. 5 times: put the selected Sim on a clouded lot (`cloudedborn arrive hh`, `arrive-poll`: in

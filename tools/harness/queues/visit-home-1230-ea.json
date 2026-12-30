@@ -10,9 +10,9 @@
  "jobs": [
   {
    "id": "visit-home-off-1230",
-   "note": "[est 22 min] control arm: cloudedvisit off, the visit stays greyed",
+   "note": "[est 22 min] control arm: cloudedvisit off, the visit stays greyed, far-Sim off",
    "asi": "game-copy/ts3native.asi.visit-home-1230-ea169",
-   "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
+   "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.visit-home-1230-ea169",
    "pinReason": "visit-home-1230 pair and agent, registered, built from 5bc4361bda",
    "releaseDefaults": true,
@@ -23,7 +23,6 @@
    "noiseCheck": false,
    "rewind": false,
    "ini": {
-    "Clouded.Born": 1,
     "UserDiag.LinesPerPrefix": 8000
    },
    "scriptErrorsMax": 0,
@@ -37,9 +36,9 @@
   },
   {
    "id": "visit-home-on-1230",
-   "note": "[est 30 min] fix arm: greyed, paged in, allowed, arrives, home clouds again",
+   "note": "[est 30 min] fix arm: greyed, paged in, allowed, arrives, home clouds again, far-Sim off",
    "asi": "game-copy/ts3native.asi.visit-home-1230-ea169",
-   "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
+   "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.visit-home-1230-ea169",
    "pinReason": "visit-home-1230 pair and agent, registered, built from 5bc4361bda",
    "releaseDefaults": true,
@@ -50,7 +49,6 @@
    "noiseCheck": false,
    "rewind": false,
    "ini": {
-    "Clouded.Born": 1,
     "UserDiag.LinesPerPrefix": 8000
    },
    "scriptErrorsMax": 0,
@@ -63,10 +61,10 @@
    ]
   },
   {
-   "id": "arrive-hitch-1230",
-   "note": "[est 22 min] measurement only: five forced arrivals on clouded lots",
+   "id": "visit-home-shipped-1230",
+   "note": "[est 25 min] fix arm, shipped unloaddesimfar:true: records whether a home is claimed and the visit allowed (hollow when none)",
    "asi": "game-copy/ts3native.asi.visit-home-1230-ea169",
-   "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
+   "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.visit-home-1230-ea169",
    "pinReason": "visit-home-1230 pair and agent, registered, built from 5bc4361bda",
    "releaseDefaults": true,
@@ -77,7 +75,32 @@
    "noiseCheck": false,
    "rewind": false,
    "ini": {
-    "Clouded.Born": 1,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "scriptErrorsMax": 0,
+   "run": {
+    "repro": "visit-home-shipped-1230"
+   },
+   "timeoutMin": 50,
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ]
+  },
+  {
+   "id": "arrive-hitch-1230",
+   "note": "[est 22 min] measurement only: five forced arrivals on clouded lots",
+   "asi": "game-copy/ts3native.asi.visit-home-1230-ea169",
+   "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.visit-home-1230-ea169",
+   "pinReason": "visit-home-1230 pair and agent, registered, built from 5bc4361bda",
+   "releaseDefaults": true,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "rewind": false,
+   "ini": {
     "UserDiag.LinesPerPrefix": 8000
    },
    "scriptErrorsMax": 0,
