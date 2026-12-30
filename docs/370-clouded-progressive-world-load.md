@@ -5974,6 +5974,10 @@ the commit; the only new state is `sSgDue`, removed on a failed drop and on rese
 Run: `tools/harness/queues/spawnclear-late-1230-ea.json` (one smoke save matrix on lot 0xF5900033F11ED680; lot object compare
 and the `spawngate clear order` check of `save-matrix.ts`). It does not force a refused attempt.
 
+Known limits, both very rare and left unfixed by decision (2026-12-30): spawned objects can still be lost if the census
+re-read throws after the spawn clear, or if the skip list cannot be written (`CloudedIc.Mark(2, ...)` in
+`mods/ts3fixes/src/CloudedBorn.cs`, near line 837).
+
 ### 106.2 In-game proof of a refused clouding (2026-12-30, `bugfix/spawnclear-proof-1230`, built, not run)
 
 Test harness only: no product hook, command or build. `save-matrix.ts --refuse-first` seeds a spawner spawn and an AshPile
