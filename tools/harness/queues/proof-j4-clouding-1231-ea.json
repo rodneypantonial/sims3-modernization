@@ -925,7 +925,7 @@
     },
     {
       "id": "j4-horsejump-ap",
-      "note": "Appaloosa Plains horse jumps. ~12 min.",
+      "note": "Appaloosa Plains horse jumps: saved with lots out, reloaded, connected jumps counted. ~17 min.",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -953,8 +953,7 @@
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedHorseJump(, |$)": 1,
         "cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 ": 1,
-        "cloudedborn: findclass HorseJump .* n=[1-9]": 2,
-        "cloudedborn: horsejump linked lot=0x.* links=[1-9]": 1
+        "cloudedborn: findclass HorseJump .* n=[1-9]": 2
       },
       "logForbid": {
         "cloudedborn: .* threw": 0,
@@ -1008,14 +1007,6 @@
           ],
           "noMatch": [
             "cloudedborn: findclass HorseJump n=0"
-          ]
-        },
-        "cloudedborn: horsejump linked lot=0x.* links=[1-9]": {
-          "match": [
-            "cloudedborn: horsejump linked lot=0x08F3 links=2"
-          ],
-          "noMatch": [
-            "cloudedborn: horsejump linked lot=0x08F3 links=0"
           ]
         }
       }

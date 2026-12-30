@@ -521963,7 +521963,7 @@
     "fix": "ts3fixes CloudedBorn.cs CbLinkHorseJumps",
     "save": "menu",
     "note": "NOT RUN (2026-12-31, docs/handoff/proof-j4-1231.md). Appaloosa Plains new games; horse jumps counted with findclass.",
-    "expect": "lots out, then roundtrip differs 0 and the same jump count as game 1",
+    "expect": "lots saved while out, reloaded, then roundtrip differs 0 and the same jump and connected-jump counts as game 1",
     "steps": [
       {
         "cmd": "game_state",
@@ -521991,13 +521991,6 @@
           "all_seconds": 1800
         },
         "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "value_mark",
-        "args": {
-          "name": "links",
-          "log": "cloudedborn: horsejump linked lot=0x[0-9A-F]+ links=(\\d+)"
-        }
       },
       {
         "cmd": "load_world",
@@ -522059,6 +522052,32 @@
         },
         "mustMatch": "cloudedborn: findclass HorseJump .*n=[1-9]",
         "note": "game 1: the world has horse jumps"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "jumplinks"
+          ]
+        },
+        "keep": {
+          "linked": "/ linked=(\\d+)$/"
+        },
+        "mustMatch": "cloudedborn: jumplinks n=[1-9][0-9]* linked=[0-9]+$",
+        "note": "game 1: EA's new-game link, the count to get back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "jumplinks"
+          ]
+        },
+        "mustMatch": "cloudedborn: jumplinks n=[0-9]+ linked=[1-9]",
+        "note": "game 1 has connected jumps",
+        "hollow": "no connected horse jumps in game 1"
       },
       {
         "cmd": "reflect_call",
@@ -522172,6 +522191,88 @@
         "hollow": "no born lot out before the page-in"
       },
       {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedHJ-ap"
+        },
+        "waitS": 60,
+        "note": "saved with the born lots held out: they were never linked"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedHJ-ap.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 900
+        },
+        "note": "reload the future-world save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "after the reload (a save load, not a new game): hold before the fill",
+        "hollow": "no born lot after the reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "jumplinks"
+          ]
+        },
+        "mustMatch": "cloudedborn: jumplinks n=[0-9]+ linked=(?!{{linked}}$)[0-9]+$",
+        "note": "fewer connected jumps than game 1, so a connected jump lot is out",
+        "hollow": "no connected jump lot is out after the reload"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -522233,13 +522334,15 @@
         "note": "after page-in"
       },
       {
-        "cmd": "value_check",
+        "cmd": "reflect_call",
         "args": {
-          "name": "links",
-          "log": "cloudedborn: horsejump linked lot=0x[0-9A-F]+ links=(\\d+)",
-          "atLeast": 1
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "jumplinks"
+          ]
         },
-        "hollow": "no connected horse jumps: kCloudedHorseJump linked nothing"
+        "mustMatch": "cloudedborn: jumplinks n=[1-9][0-9]* linked={{linked}}$",
+        "note": "page-in linked them again (kCloudedHorseJump)"
       }
     ],
     "regexCases": {
@@ -522275,12 +522378,44 @@
           "cloudedborn: roundtrip listed 4 equal 4 differs 0 pending 2 ruled 0"
         ]
       },
-      "cloudedborn: horsejump linked lot=0x[0-9A-F]+ links=(\\d+)": {
+      "cloudedborn: jumplinks n=[1-9][0-9]* linked=[0-9]+$": {
         "match": [
-          "cloudedborn: horsejump linked lot=0x08F3 links=2"
+          "cloudedborn: jumplinks n=6 linked=0"
         ],
         "noMatch": [
-          "cloudedborn: horsejump linked lot=0x08F3"
+          "cloudedborn: jumplinks n=0 linked=0"
+        ]
+      },
+      "cloudedborn: jumplinks n=[0-9]+ linked=[1-9]": {
+        "match": [
+          "cloudedborn: jumplinks n=6 linked=4"
+        ],
+        "noMatch": [
+          "cloudedborn: jumplinks n=6 linked=0"
+        ]
+      },
+      "cloudedborn: jumplinks n=[0-9]+ linked=(?!{{linked}}$)[0-9]+$": {
+        "match": [
+          "cloudedborn: jumplinks n=6 linked=2"
+        ],
+        "noMatch": [
+          "cloudedborn: jumplinks n=6 linked={{linked}}"
+        ]
+      },
+      "cloudedborn: jumplinks n=[1-9][0-9]* linked={{linked}}$": {
+        "match": [
+          "cloudedborn: jumplinks n=6 linked={{linked}}"
+        ],
+        "noMatch": [
+          "cloudedborn: jumplinks n=6 linked=0"
+        ]
+      },
+      "cloudedborn: hold left [1-9]": {
+        "match": [
+          "cloudedborn: hold left 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 0"
         ]
       }
     }

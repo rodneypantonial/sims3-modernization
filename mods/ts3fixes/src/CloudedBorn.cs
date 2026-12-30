@@ -3184,6 +3184,7 @@ namespace Ts3Fixes
                 return r;
             }
             if (op.StartsWith("nevforce:")) return NevForce(op.Substring(9));   // docs/405 §7 native-event gate repro (CloudedVenues.cs)
+            if (op == "jumplinks") return CbJumpLinks();   // J4 proof harness: read-only
             if (op.StartsWith("findclass:")) return CslFindClass(op.Substring(10));   // docs/370 §212 harness: where a class lives
             if (op == "stonesame") return StRcSame(); if (op == "stoneback") return StRcBackStatus(); if (op == "stonespawn") return StRcSpawn(); if (op == "stonerecloud") return StRcStatus();   // docs/370 §215.3 harness: the live stone vs the first one this session saw
             if (op == "roundtrip") return CbRoundTrip();
