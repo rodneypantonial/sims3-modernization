@@ -491,3 +491,24 @@ Branch `feature/release-queues-1230`: seven `tools/harness/queues/release-*-ea.j
 ### Static review
 
 - Harness, queue and docs only. Each required log string is present in the source of both pinned package commits.
+
+## Trip smoke chain187 and the re-cloud rounds (2026-12-30, `1a34ec5852`, `8ccff38413`, NOT RUN in game)
+
+chain187 (14:34 PHT) was HOLLOW back in the home world: 32-78 s after arrival the first ask and 4 more of 82 lots were refused, and the case ended. France worked (1 lot out and loaded back). 2 of 5 matrix saves are proven (travel-start, travel-away).
+
+Change: `recloud-first` asks lots that went out earlier first, then all others (community lots, accepted homes), in new rounds every 30 s until 360 s. HOLLOW lists one reason per lot. `release-1-matrix-ea.json` uses the same `save-matrix.ts` code. Rerun: `release-0-trip-smoke-rerun1-1230-ea.json`.
+
+### Pre-mortem
+
+- One ask can hold up to 600 s (`maxS: 600`). The 360 s budget is checked between asks only, so one re-cloud can take about 960 s.
+- No lot is free within 360 s: the job FAILs as hollow with one reason per lot.
+- The lot that is out is not the one its save loads back: the save must log `recloud save page-in` for that lot, so the job FAILs.
+- Queue time limit: several slow re-clouds in one job can pass `timeoutMin`. The job then fails on time, it does not pass.
+
+### Static review
+
+- One re-cloud, 360 + 600 = 960 s: covered. Smoke job `timeoutMin` is 90 (`release-0-trip-smoke-rerun1-1230-ea.json`, 5400 s), trip case budget `timeoutS` is 3600 (`tools/harness/save-matrix.ts:1233`).
+- Every re-cloud at the 960 s worst: the smoke job has 4 (`save-matrix.ts:1427`, `:1239`, `:1282`, `:1289`), 3840 s plus est 14 min = 4680 s of 5400 s, covered. `release-matrix-bp-trip-ea` has 5 (also `:1111`), 4800 s plus est 25 min = 6300 s, NOT covered by its `timeoutMin` 90 (`release-1-matrix-ea.json`). It needs all five to use the full 960 s and still pass.
+- The case deadline (`save-matrix.ts:1441`) is checked in `until` waits (`:601`), not inside `recloudFirst`.
+- A job still running after 600 s ends the rounds with FAIL (`save-matrix.ts:110`). The clock checks are `:114` and `:122`. The reason map keeps one entry per lot (`:111`).
+- `save-matrix.ts:87` takes the pick from the newest `recloud pick` log line. If the first ask is refused without a new pick line, the reason can carry an older lot id (label only, the verdict does not change) [inferred].
