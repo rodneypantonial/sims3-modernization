@@ -20,3 +20,7 @@ Dry run: **FAILS, exit 2**: `fixesPackage game-copy/ts3fixes.package.clfinal1231
 ## Lease, group, packs rows
 - kFarSceneLease, kFarSceneGroup: repro `farsim-live-lease-group-sv` (Sunset Valley) forces them: `FarSceneLeaseCheck` "arm", `live_tour`, "lease expect fixed", "group expect fixed" (steps 13-30). Not yet in the J2 job.
 - kFarScenePacks (`ln-` rows): repro `farscenepacks-latenight-bp` (Bridgeport.world, `FarSceneActCheck` "expect row ln-bar", "expect released ln-dancefloor"). Needs a second world, so it cannot go into this Sunset Valley job.
+
+## Still open
+- kFarSimNraas is not covered (needs NRaas installed).
+- Not checked: that repros written for older builds pass with switches ON by default; that `kept=` is reached (takes must be held at save time); that adults and held placeholders are available for the FarSim block in a new Sunset Valley game.
