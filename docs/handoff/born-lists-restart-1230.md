@@ -108,3 +108,11 @@ The stored script-less count is reused in later sessions without comparing mods 
 
 ## 2026-12-30 (suite-fix agent)
 - Ported from merge/clouding-final-1229: 6d679460a2 (keeps released CbVenueTypeHook.UpdateHook_v037) and 6e6d0a7498 (drops unused oldframes lines). mods/ changed: ts3fixes rebuilt; queue pins now `born-lists-restart-1230b-ea169` (Steam set `-1230b-steam167`; asi files unchanged, re-registered under the new tag).
+
+## 2026-12-30 (rerun gate-ready agent)
+- Rerun `born-lists-restart-1230-rerun1-1230` (5 jobs, about 25 min by history): def-save now pauses, moves the camera 250 m off every lot, saves as `BornListsDef{Fix,Ctl}1230r2`. No visitor guard: no cheap read of the list before the save; def-load fails on `CslDeferred` if the lot was not listed.
+- Control reaches the bug [verified in logs of other lanes]: `ensure-held lot=0x08F3005501B73BF0 at=check state=unbound noscript=27 base=-1 via=none` (stereo-keep-1229, pagein-check-stuck-1220). Fix def-load requires the list count >= 1 and `recloud out ... objects>=1`, forbids `via=none`.
+- Reach [verified, code read]: releases v0.3.6 and v0.3.7 cannot (Born=0, kCloudedBorn=false). The clouding line can: native/ts3native/ts3native.ini:3250 Born=1, :3285 SaveLoad=1, Instantiator.cs kCloudedBorn :1304, kCloudedSaveLoad :1463, kCloudedRecloudAuto :1465. So it blocks a clouding release, not the released builds.
+- chain157 fix-savematrix PASS ran with `Born=0 SaveLoad=0` (its ts3native log), save-barrier paged=0 carried=0: it proves saves work with clouding off only. A matrix job with `Clouded.Born=1`, `Clouded.SaveLoad=1` is still missing (not added).
+- Dry run exit 0; test-audit gate base 7179e1350c with both queues exit 0 (one P flake line). With the rerun queue alone it gives V save-matrix.
+- BornLists{Fix,Ctl}1230.sims3 are in game-copy/harness-saves (staged by the queue), not in live Saves.

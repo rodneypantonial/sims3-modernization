@@ -3071,3 +3071,13 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-29 | 22:08 | 5h 1%, 7d 80% | G | stereo-kept | |
 | 2026-12-29 | 22:19 | 5h -, 7d 70% | G | stereo-kept-off | |
 | 2026-12-29 | 22:27 | 5h -, 7d 70% | G | stereo-due | |
+| 2026-12-30 | 07:38 | 5h 26%, 7d 87% | G | smoke | |
+| 2026-12-30 | 07:48 | 5h 26%, 7d 87% | G | fix-save | |
+| 2026-12-30 | 07:53 | 5h 30%, 7d 88% | G | fix-load | |
+| 2026-12-30 | 07:56 | 5h 26%, 7d 87% | G | fix-def-save | |
+| 2026-12-30 | 07:58 | 5h 26%, 7d 87% | G | fix-def-load | |
+| 2026-12-30 | 08:08 | 5h 1%, 7d 88% | G | control-save | |
+| 2026-12-30 | 08:16 | 5h -, 7d 87% | G | control-load | |
+| 2026-12-30 | 08:21 | 5h -, 7d 87% | G | control-def-save | |
+| 2026-12-30 | 08:25 | 5h 2%, 7d 88% | G | control-def-load | |
+| 2026-12-30 | 08:44 | 5h -, 7d 87% | G | fix-savematrix | |
