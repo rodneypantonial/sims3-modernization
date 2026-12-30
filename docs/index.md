@@ -1148,6 +1148,7 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [handoff/hookframes-review-1224.md](handoff/hookframes-review-1224.md): third-fold hook frame review fixes (2026-12-24), v0.3.5/v0.3.6 saved frames dropped on load
 - `docs/handoff/oldsave-lend-1224.md` (2026-12-24, static reading, no game run): can a v0.3.5 / v0.3.6 save hold job state lent by the RhHh hooks that a dropped frame never gives back; no for the shipped releases (`CloudedRabbitHoleHousehold.cs`).
 - `docs/handoff/hookbodies-oldframes-1224.md` (2026-12-24, static): released frames that drop on load, counts per release, once-or-every-reload question (shared checksums), possible permanent harm; table `docs/data/old-frames-drops.tsv`, tool `tools/old-frames-table.ts`
+<<<<<<< HEAD
 - `docs/handoff/fix-ledger-wide-base-1224.md` (2026-12-24, read-only list, no row changed): fix-ledger rows whose `base` is too wide, proposed bases from `propagate.ts` `fixStart`; check rows 252/255/258/261 for unmerged lane code before editing.
 - `docs/handoff/lot-retry-refs-1224.md` (2026-12-24, not run in game): short lot retry keeps script references (`kCloudedRetryRefs`); set and queue `lot-retry-refs-1224(b)`, test op `recloud-race`; review findings fixed, not folded. Safety copy fails on a travel save = save written with a warning, only EA's `.backup` protects the old world; live sibling staying bound is proven by selftest `cloudedretryrefs` only, not by the queue
 - `docs/handoff/household-leftovers-1224.md` (2026-12-24, built, not run in game; docs/2016 part 3, queue `household-leftovers-1224`): what the household-owned lot hold really matches, leftover kinds (return / delete / leave), design for switch `cloudedleftovers`
@@ -1370,3 +1371,11 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/pagein-hold-1231.md` (2026-12-31, NOT RUN): unbound hold before the replay counted in check-loop calls since the page-in, not visits (`HoldAge`); a data object that nothing destroys (household lot) is not waited for (`CbWbdStays`).
 - `docs/12399-visit-clouded-home.md` (2026-12-30, branch `bugfix/visit-home-1230`, NOT RUN in game): design, pre-mortem and static review of `cloudedvisit`, the arrival hitch measurement and the new-game start.
 - [12397-clouding-off-l2-tests.md](12397-clouding-off-l2-tests.md): clouding switched-off tests L2 (2026-12-31, NOT RUN in game): catch-up switches `kCloudedGeneric*` on an inhabited NPC home, save and reload after it, household control; test ops `catchuppick-npc`, `catchupcontrol`; queue `clouding-off-l2-1231-ea`; how jobs fail, pre-mortem, static review
+||||||| 0a2614b4f0
+=======
+- `docs/1060-save-no-page-in.md` (2026-12-26, design; offline merge tool and sample op built; 2026-12-31: one real page merged offline, §11.16; remaining steps §12; never loaded in game): a save never pages a clouded lot in: every page-in at a save today (`RcSaveLoad`, `ScPageInAll`, `SgRetry`), carry writer extended to page files, gate at page-out, refusal and travel fallback, `kCloudedCarryPaged`, v0.3.6 / v0.3.7 status, save matrix
+- `docs/handoff/save-no-page-in-1226.md` (2026-12-26): sample save with a lot out: op `saveguard-nopagein`, queue `save-nopagein-sample-1226`
+- `docs/handoff/save-no-page-in-step2-1226.md` (2026-12-26): `tools/save-page-merge.ts` handoff, docs/1060 §11.4 step 2
+- `docs/handoff/save-nobj-1226.md` (2026-12-26): `NOBJ` trailing section of a lot record
+- `docs/handoff/save-nobj-merge-step3-1226.md` (2026-12-26): offline merge of real pages into `saveload-source.nhd`, docs/1060 §11.11
+>>>>>>> feature/save-no-page-in-1226

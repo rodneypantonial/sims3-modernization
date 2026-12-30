@@ -2631,6 +2631,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 - Triage every crash against the change ledger; never enter credentials; never commit EA files, decompiled code, saves or captures (the repo is published on GitHub).
 
 ## Where things stand
+<<<<<<< HEAD
 - 2026-12-31 `bugfix/pagein-hold-ledger-1231` (offline only, NOT RUN, not folded): short-lot guard review fixes: unproven ceiling lots get a copy before their entry goes, lots whole at the replay are not marked, no second copy from an already written file, ResetException rethrown (`docs/handoff/pagein-guard-1231.md`). OPEN: no automatic repair of a lot already in and short.
 - 2026-12-31 `bugfix/pagein-starve-1231` (offline only, NOT RUN in game, not folded; release blocker): page-in checks were starved (newest first, 8 ms a frame), lots stayed half loaded; now longest waiting first. The 600-visit data-object wait is fixed too (a page-in's leftover data object goes at once); left: the 60-visit unbound hold, about 12 to 40 s for 20 lots [inferred], `docs/handoff/pagein-starve-1231.md`.
 - 2026-12-30 `feature/release-queues-1230` (queues and harness only, NOT RUN in game): EA release queues for the clouding release (`release-*-ea`, `docs/handoff/release-queues-1230.md`, docs/1020 "Release queues 2026-12-30"). Placeholder `clouding-final-1229` pins: repin asi, fixes, agent and `iniBase` to the final set first. Missing-grave job not written.
@@ -2678,6 +2679,11 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 - 12-24 recloud-cancel-npc-1224 (branch, not merged, not run): the re-cloud trigger cancels unseen NPC routes and object use (`cloudedrecloudnpccancel`, ON); docs/handoff/recloud-cancel-npc-1224.md
 - 2026-12-22 lostsim-recreate (bugfix/lostsim-recreate-1222): `repairlostsim` review fixes (strict body drop keeps claim, items, car; drop only after the safety copy), a short body repaired in the session once the copy exists, and `recreatelostsim` (default off; borrowed outfit, job/school dropped). Selftests only, NOT RUN in game; `// mutant:` lines of ClearNpcCore.cs for the merger (docs/handoff/lostsim-recreate-1222.md).
 - 2026-12-26 function names merged (`feature/fn-names-merge-1225`, `merge/fn-names-1226`; data, docs and naming tools only, no game behaviour): naming stopped. Open: 8 addresses with two names, 5 names on several addresses, `docs/handoff/fn-names-merge-1225.md`.
+||||||| 0a2614b4f0
+=======
+- 2026-12-31 (`feature/save-no-page-in-1226`): the merge tool writes a whole save, optionally without the merged lot's routing cache; load queue `save-no-page-in-load-1231-ea` (B, C, A) is NOT RUN (docs/1060 §12.1).
+- 2026-12-26 (`feature/save-no-page-in-1226`): test-only `saveguard-nopagein` and queue `save-nopagein-sample-1226` (a real save with a lot out, sample for the merge tool; docs/1060 11.15). Built, not run. Review fixes (same day): the sample write keeps the household/unknown-scope lot refusal, `SgRefuse` and `SgKeepWrite`, only kind `save`; build `ts3fixes.package.save-no-page-in-1226c-ea169`, both queues (sample, save matrix) repinned to it; dry-runs only. Now pinned: ts3fixes 1226d and an EA 1.69 asi of this branch; sample written only under a Repro-* save name. Gate not run.
+>>>>>>> feature/save-no-page-in-1226
 - 2026-12-20 gapa2-timeportal (bugfix/gapa2-timeportal-1219, docs/405 §18, docs/handoff/gapa2-timeportal-1219.md): time-statue HOLLOW was our test op calling EA TrySpawnTimePortal inline; repro game 1 and op `gapa2-portal` (game 2) now force the intro via kPortalIntroStartTime=0 + EA ClearIntroAlarm/SetupIntroAlarm (spawn on EA task); package ts3fixes.package.gapa2-timeportal-1219-ea169 (c889c9b9), queue clouding-gap-a2-rerun2-1219 repinned, dry run 0 fail, NOT RUN; next: selftest-all --base 75a37317a, gate, chain --after savematrix-slot-1219.
 - 2026-12-19 repro pickers base bugfix/repro-pickers-1219 (docs/handoff/repro-pickers-1219.md): tiers + stepFailText + agent pick_lot / household:N, package pickers-1219 registered (no repin); recloud-homes and gap repro conversions open.
 
@@ -5609,6 +5615,8 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 **showerpee household scope fix 2026-12-19 (`bugfix/showerpee-household-1219`, for v0.3.6, docs/686 §15):** `showerpee` / `showerpeeplan` filled the bladder (a faked result) of household and selected Sims because `ShlScope` is always true; now `ShowerShareCore.PeeScope(hhSwitch, IsPlayerSim)`, so they stay out without `showerpeehh` / `showerpeeplanhh` (both ON in v0.3.6 by Rodney exception 2026-12-19; `showerpeeplan` ON in rc3; `rhexitshare` base now exempts player Sims by its own scope, `rhexitsharehh` OFF). `rhexitshare` read: no teleport of ours, unchanged. docs/2030 corrected: `newbornparentltrhh` is off in the v036rc1 Steam build. Selftest showershare 59 ok (fails without the fix). Not built into a release set; the release merge rebuilds.
 
 **Clouding switched off, to fix** (open list; a clouding lane never ends at "off", Rodney 2026-12-13; AGENTS.md Hard constraints):
+
+`saveguard-nopagein` (`feature/save-no-page-in-1226`) is a test op that makes one merge sample, not the fix for saving without page-in; that fix is still to build (docs/1060).
 
 | Switch | Fault | Fix | Owner | Date |
 |---|---|---|---|---|

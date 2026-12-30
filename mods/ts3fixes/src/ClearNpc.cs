@@ -53,12 +53,22 @@ namespace Ts3Fixes
         static string sCnAsked;   // "" = unreadable
         static void CnSave(LoadSaveFileInfo info)
         {
+<<<<<<< HEAD
             try { sCnAsked = info.ID ?? ""; } catch (Exception) { sCnAsked = ""; }
         }
         static void CnApply(string name, bool gone)
         {
             sCnName = string.IsNullOrEmpty(name) ? null : name;
             SgTarget(sCnName, !gone);
+||||||| 0a2614b4f0
+            if ((!CnOn() && !HhbOn() && !ShortcutOn("repairlostsim")) || SbBusy()) return;
+            sCnAttempt++;
+            try { sCnName = info.ID; } catch (Exception) { sCnName = null; }
+=======
+            if ((!CnOn() && !HhbOn() && !ShortcutOn("repairlostsim") && !sSgNoPageIn) || SbBusy()) return;
+            sCnAttempt++;
+            try { sCnName = info.ID; } catch (Exception) { sCnName = null; }
+>>>>>>> feature/save-no-page-in-1226
         }
 
         // as EA's LiveModeState.SaveFileNameExists

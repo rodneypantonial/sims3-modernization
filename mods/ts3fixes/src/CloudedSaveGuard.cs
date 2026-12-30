@@ -179,7 +179,14 @@ using Sims3.SimIFace;
 // mutant: ["the half load is forced on every lot", "if (id != sSgHalf) return;", "if (sSgHalf == 0) return;"]
 // mutant: ["the half load is forced again on the retry", "sSgHalf = 0;   // one load", "// one load"]
 // mutant: ["the half load takes every object", "|| i++ % 3 != 0) continue;", ") continue;"]
+<<<<<<< HEAD
 // mutant: ["saveguard-on leaves the half load armed", "{ sSgOff = sSgFailIn = sSgThrow = false; sSgHalf = sKoLot = 0; }", "sSgOff = sSgFailIn = sSgThrow = false;"]
+||||||| 0a2614b4f0
+// mutant: ["saveguard-on leaves the half load armed", "{ sSgOff = sSgFailIn = false; sSgHalf = 0; }", "sSgOff = sSgFailIn = false;"]
+=======
+// mutant: ["a sample under a player's save name", "name == null || !name.StartsWith(\"Repro-\", StringComparison.Ordinal)", "name == null"]
+// mutant: ["saveguard-on leaves the half load armed", "{ sSgOff = sSgFailIn = sSgNoPageIn = false; sSgHalf = 0; }", "sSgOff = sSgFailIn = sSgNoPageIn = false;"]
+>>>>>>> feature/save-no-page-in-1226
 // mutant: ["load line always", "if (ScOn()) return;", ""]
 // mutant: ["an older native is asked for saved ids", "if (CloudedIc.Version() < 19) return 0;\n            uint all = CloudedIc.DeferRow(Lo(id), Hi(id), 5), on = CloudedIc.DeferRow(Lo(id), Hi(id), 4);\n            return", "uint all = CloudedIc.DeferRow(Lo(id), Hi(id), 5), on = CloudedIc.DeferRow(Lo(id), Hi(id), 4);\n            return"]
 // mutant: ["a born row is asked for saved ids", "if (k.Defer && (rc == 0 || rc == -21)) k.RowLost", "if (rc == 0 || rc == -21) k.RowLost"]
@@ -233,8 +240,43 @@ namespace Ts3Fixes
     // (rule 12-27, SgWriteJudge); it is logged and counted. Rules: CloudedSaveGuardCore.
     public static partial class Fixes
     {
+<<<<<<< HEAD
         static bool sSgOff, sSgFailIn, sSgThrow;   // harness only (saveguard-off / -fail / -throw), cleared by saveguard-on; every save logs them
         static ulong sKoLot;   // harness only (saveguard-keepout:<lot>): every page-in of this lot is refused, in a save or not; 0 = off, cleared by saveguard-on
+||||||| 0a2614b4f0
+        static bool sSgOff, sSgFailIn;   // harness only (saveguard-off / -fail), cleared by saveguard-on; every save logs them
+=======
+        static bool sSgOff, sSgFailIn;   // harness only (saveguard-off / -fail), cleared by saveguard-on; every save logs them
+        // TEST ONLY (saveguard-nopagein, default off, no ini key, one save only, also cleared by saveguard-on and world quit; docs/1060 §11.15): a save keeps the lots that
+        // are out as they are, so the written file LACKS their contents. A sample for the offline merge tool, never to be played
+        static bool sSgNoPageIn, sSbNoPageIn;   // sSbNoPageIn: the running save is the armed game save
+        static bool SgNoPageIn(string kind) { return sSgNoPageIn && kind == CloudedSaveGuardCore.kGame; }
+        // the armed save has ended, written, failed or refused. No other kind of save uses the flag
+        static void SgNoPageInDone(string kind) { if (kind == CloudedSaveGuardCore.kGame) sSgNoPageIn = false; }
+        // the sample leaves out lots that nothing but clouding protects: never a household or unknown-scope one, never a lot half in or
+        // without its saved scripts, never with the guard off (SgRefuse would be a no-op)
+        static bool SgSampleRefuses()
+        {
+            sSgAskNoScript = 0; sSgKeepNoScript.Clear();   // this write (SgOutRefuse does not run)
+            if (sSgOff || sSgPartial.Count + sSgNoScript.Count > 0) return true;
+            foreach (ulong id in SgOut()) if (CarryExempt(LotManager.GetLot(id))) return true;
+            return false;
+        }
+        // the armed save's write instead of the normal one. Only under a Repro-* name (name = EA's name of the save being written, null =
+        // unknown): any other name is a player's save, refused. The TEST SAMPLE line means the file was written
+        static uint SgSampleWrite(bool travel, string kind, string name, SgWriteFn ea)
+        {
+            string why = null;
+            if (name == null || !name.StartsWith("Repro-", StringComparison.Ordinal)) why = "the save is not named Repro-*";
+            else if (CbLive() && SgSampleRefuses()) why = "guard off, a half loaded or script-less lot, or a household or unknown-scope lot out";
+            else if (CbLive() && (SgRefuse(travel, kind) | BuSaveRefuse(travel, kind))) why = "a short lot or a lost urn";
+            int n = why == null ? SgOut().Count : 0;
+            uint r = why != null ? 11u : SgManifestWrite(travel, kind, delegate { return SgKeepWrite(travel, kind, ea); });
+            DiagLine(r == 0 ? "save-nopagein: TEST SAMPLE, never load it or copy it to a player's Saves; lot contents are not in this file, kind=" + kind + " out=" + n
+                : "save-nopagein: refused, no sample written kind=" + kind + " name=" + (name ?? "?") + ": " + (why ?? "write=" + r));
+            return r;
+        }
+>>>>>>> feature/save-no-page-in-1226
         static ulong sSgHalf;   // harness only (saveguard-half:<lot>): the next page-in of this re-clouded lot loses every third object
         static int sSgT0 { get { return SaveRun.Cur.sSgT0; } set { SaveRun.Cur.sSgT0 = value; } }
         // Source = census lines of the page-in's source, null = only the object count N is known; Lost = what was lost at the first look
@@ -275,7 +317,13 @@ namespace Ts3Fixes
             foreach (SgEntry e in sSgShort) if (e.Id == id) e.Kept += name;
         }
         public delegate uint SgWriteFn();
+<<<<<<< HEAD
         static void SgShortReset() { sSgUnsure.Clear(); sSgRepair.Clear(); sSgNoOlderTold.Clear(); sSgOlderTold.Clear(); sSgRepairHeld.Clear(); sSgRepairWait.Clear(); sSgRepairTries.Clear(); sSgRepairWaits.Clear(); sSgRepairDue.Clear(); sSgRepairDueWait.Clear(); sSgRepairTold.Clear(); sSgRepairLocked.Clear(); sSgFromOlder.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sFsAccepted.Clear(); sSgTripTold = false; sSgUrnTold.Clear(); sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
+||||||| 0a2614b4f0
+        static void SgShortReset() { sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgSaved = null; }   // sSgSaved: another save of the world may load next
+=======
+        static void SgShortReset() { sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgSaved = null; sSgNoPageIn = false; }   // sSgSaved: another save of the world may load next
+>>>>>>> feature/save-no-page-in-1226
 
         // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
         // file that has them whole. Also when their row has ended. Nothing brings their scripts back before the world is loaded again, so
@@ -1679,6 +1727,7 @@ namespace Ts3Fixes
         {
             if (op == "saveguard-off") sSgOff = true;
             else if (op == "saveguard-fail") sSgFailIn = true;
+<<<<<<< HEAD
             else if (op == "saveguard-on") { sSgOff = sSgFailIn = sSgThrow = false; sSgHalf = sKoLot = 0; }
             else if (op == "saveguard-throw")
             {
@@ -1687,6 +1736,12 @@ namespace Ts3Fixes
                 DiagLine(t);
                 return t;
             }
+||||||| 0a2614b4f0
+            else if (op == "saveguard-on") { sSgOff = sSgFailIn = false; sSgHalf = 0; }
+=======
+            else if (op == "saveguard-nopagein") sSgNoPageIn = true;
+            else if (op == "saveguard-on") { sSgOff = sSgFailIn = sSgNoPageIn = false; sSgHalf = 0; }
+>>>>>>> feature/save-no-page-in-1226
             else if (op.StartsWith("saveguard-half:") && ulong.TryParse(op.Substring(15).Replace("0x", ""), System.Globalization.NumberStyles.HexNumber, null, out sSgHalf) && sSgHalf != 0)
             {
                 string h = "save-guard: half load armed lot=0x" + sSgHalf.ToString("X16");
@@ -1700,7 +1755,7 @@ namespace Ts3Fixes
                 return k;
             }
             else return "save-guard: unknown op " + op;
-            string r = "save-guard: off=" + (sSgOff ? 1 : 0) + " fail=" + (sSgFailIn ? 1 : 0);
+            string r = "save-guard: off=" + (sSgOff ? 1 : 0) + " fail=" + (sSgFailIn ? 1 : 0) + (sSgNoPageIn ? " nopagein=1" : "");
             DiagLine(r);
             return r;
         }

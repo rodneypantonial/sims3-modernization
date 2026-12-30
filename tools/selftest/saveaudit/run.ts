@@ -100,10 +100,20 @@ ${runStubs(false)}
 namespace Sims3.SimIFace { public class ResetException : Exception {} }
 ${method(sbs, 'public static class SaveGate')}
 static class T {
+<<<<<<< HEAD
   static bool sSbTravel, sSaveBarrier, sSbDead; static void SaveThaw() {}
   ${runMembers}
   static bool ThOn() { return true; } static bool ThTry(string k) { return true; }
   static bool SbLent() { return false; } static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); } static bool SbHung(string kind, int t0) { return false; }
+||||||| 0a2614b4f0
+  static bool sSbTravel, sSaveBarrier, sSbDead; static void SaveThaw() {}
+  static bool sThMoveCancel; static bool ThOn() { return true; } static bool ThTry(string k) { return true; }
+  static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
+=======
+  static bool sSbTravel, sSaveBarrier, sSbDead; static void SaveThaw() {} static void SgNoPageInDone(string k) {}
+  static bool sThMoveCancel; static bool ThOn() { return true; } static bool ThTry(string k) { return true; }
+  static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
+>>>>>>> feature/save-no-page-in-1226
   static void ShortcutLog(string s) {} static void DiagLine(string s) {}
   static ulong sSbRelisted; static void SbLateRetry(bool t, string k, string a) {} static bool SbSaveOff() { return false; } static void SbOwe(string kind, string n) {} static bool SbLate() { return false; } static string SbNewFile(string a) { return null; } static void SbBusyTell(string k, string n, bool a, bool f) {} static string SbAsked() { return null; } static void SbDestroyed(string k, string w) {}
   static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write w, SbOwnFn own) { return w(); }
@@ -314,11 +324,21 @@ ${runStubs(true)}
 static class SaveBarrierCore { public delegate uint Write(); }
 ${method(sbs, 'public static class SaveGate')}
 static class T {
+<<<<<<< HEAD
   static bool sSaveBarrier, sSbTravel, sSbDead, boom; static int wrote; ${runMembers}
   struct Owner { public ulong Value; } static Owner sSbBy;
   static void SaveSleep(uint t) { Simulator.Sleep((int)t); }
   static bool ThOn() { return false; } static bool ThTry(string s) { return true; } static void ShortcutLog(string s) {} static void DiagLine(string s) {}
   static bool SbLent() { return false; } static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); } static bool SbHung(string kind, int t0) { return false; }
+||||||| 0a2614b4f0
+  static bool sSaveBarrier, sSbTravel, sThMoveCancel, sSbDead, boom; static int wrote;
+  static bool ThOn() { return false; } static bool ThTry(string s) { return true; } static void ShortcutLog(string s) {} static void DiagLine(string s) {}
+  static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
+=======
+  static bool sSaveBarrier, sSbTravel, sThMoveCancel, sSbDead, boom; static int wrote;
+  static bool ThOn() { return false; } static bool ThTry(string s) { return true; } static void SgNoPageInDone(string k) {} static void ShortcutLog(string s) {} static void DiagLine(string s) {}
+  static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
+>>>>>>> feature/save-no-page-in-1226
   ${method(sbs, 'static void SaveThaw()')}
   static bool drop, late, off, offLater; static int told; static ulong sSbRelisted;
   static bool SbSaveOff() { return off; } static void SbOwe(string kind, string n) {} static bool SbLate() { return late; } static string SbNewFile(string a) { return null; } static void SbBusyTell(string k, string n, bool a, bool f) { told++; } static string SbAsked() { return null; } static void SbDestroyed(string k, string w) {}
@@ -439,6 +459,7 @@ behaviour('bu-attach', (body) => buStubs(body) + `
   }
 }`, bu, [['link-after-copy', swap(bu, 'f.DeadSimsDescription = p.Desc;\n                    foreach', 'foreach')], ['holds-warned', swap(bu, 'if (p.Doomed || !p.Failed && BuUrnHolds(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)))) { if (!p.Doomed) SgUrnBack(p.Guid); continue; }', 'if (p.Doomed) continue;')], ['no-copy', swap(bu, 'sSgKeepUrn.Add(p.Guid);', ';')],
   ['detach-forgets', swap(bu, 'return;\n            }\n            p.In = p.Stuck = false;', '}\n            p.In = p.Stuck = false;')], ['no-undo', swap(bu, '                        BuUnattach(p);\n', '')], ['no-retry', swap(bu, 'i < 2', 'i < 1')],
+<<<<<<< HEAD
   ['log-every-frame', swap(bu, 'if (!p.Logged) {', '{')], ['reattach-forgets', swap(bu, 'if (p.Stuck) continue; }', '}')], ['freed-not-moved', swap(bu, 'if (freed) BuReattach();', '')], ['refused', swap(bu, 'if (left == 0) return false;', 'if (left == 0) return false; else if (left > 0) return true;')],
   ['twice', swap(bu, 'if (p.In || p.Back) continue;', 'if (p.Back) continue;').replace('i < 2 && !p.In &&', 'i < 2 &&')],
   ['park-gone-first', swap(bu, 'p.Back = true;', 'p.Back = true; sBuParked.Remove(p.Guid);')], ['attach-beside', swap(bu, '|| p.Back) continue;', ') continue;')], ['restore-logged-always', swap(bu, 'if (p.Failed) return;', '')],
@@ -668,6 +689,17 @@ ${body}
   } }`, wr, [['unjudged', swap(wr, 'if (CbLive()) SgWriteJudge(travel, kind, notSettled); if ((warn != null || kept) && kind != CloudedSaveGuardCore.kHold) { copied = SbCopyOld(travel); if (blocked = copied == -1 && !travel && CbLive() && sSgName.Length > 0 && !CloudedSaveGuardCore.TargetGone) { SgNotWritten(); return 11; } } return SgKeepWrite', 'return SgKeepWrite')], ['keep-on-copy', swap(wr, 'return CnCopy(ea);', 'return SgKeepWrite(travel, kind, ea);')]]);
 wiring('bu-destroy-only', (s: string) => (s.match(/BuDestroyAtWrite\(\);/g) || []).length === 0 && (fix('CloudedSaveGuard.cs').match(/BuDestroyAtWrite\(\);/g) || []).length === 1 && !fix('CloudedTravelHold.cs').includes('BuDestroy') ? [] : ['one call, in SgKeepWrite'], sbs,
   [['second-call', sbs + '\nBuDestroyAtWrite();']]);
+||||||| 0a2614b4f0
+  ['log-every-frame', swap(bu, 'if (!p.Logged) {', '{')], ['reattach-forgets', swap(bu, 'if (p.Stuck) continue; }', '}')], ['freed-not-moved', swap(bu, 'if (freed) BuReattach();', '')], ['never-refused', swap(bu, 'return refuse;', 'return false;')],
+  ['twice', swap(bu, '|| p.In) continue;', ') continue;').replace('i < 2 && !p.In &&', 'i < 2 &&')]]);
+wiring('bu-write', (s: string) => method(s, SB_RUN_ONCE).split('| BuSaveRefuse(travel, kind)').length === 3 ? [] : ['both write delegates must refuse a lost urn'], sbs,
+  [['not-asked', swap(sbs, ' | BuSaveRefuse(travel, kind)', '')]]);
+=======
+  ['log-every-frame', swap(bu, 'if (!p.Logged) {', '{')], ['reattach-forgets', swap(bu, 'if (p.Stuck) continue; }', '}')], ['freed-not-moved', swap(bu, 'if (freed) BuReattach();', '')], ['never-refused', swap(bu, 'return refuse;', 'return false;')],
+  ['twice', swap(bu, '|| p.In) continue;', ') continue;').replace('i < 2 && !p.In &&', 'i < 2 &&')]]);
+wiring('bu-write', (s: string) => method(s, SB_RUN_ONCE).split('| BuSaveRefuse(travel, kind)').length === 3 && method(fix('CloudedSaveGuard.cs'), 'static uint SgSampleWrite(').includes('| BuSaveRefuse(travel, kind)') ? [] : ['all three writes must refuse a lost urn'], sbs,
+  [['not-asked', swap(sbs, ' | BuSaveRefuse(travel, kind)', '')]]);
+>>>>>>> feature/save-no-page-in-1226
 
 // ---- a travel save whose copy failed or could not be armed does not count as copied: the old save is still there ----
 const keep = method(fix('CloudedSaveGuard.cs'), 'static uint SgKeepWrite(bool travel, string kind, SgWriteFn ea)');

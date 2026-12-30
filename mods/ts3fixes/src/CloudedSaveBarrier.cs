@@ -534,6 +534,7 @@ namespace Ts3Fixes
             }
             CnApply(name ?? last, gone);   // the town move's dry run reads it
             bool move = kind == CloudedSaveGuardCore.kMove && ThOn();
+<<<<<<< HEAD
             if (move) run.MoveBegin(Simulator.CurrentTask.Value);   // stays refused when the save is refused or throws
             // mutant: ["a hold that fails stops a move", "if (move) ThTry(kind);", "if (move && !ThTry(kind) && !gone) return 11;"]
             if (move) ThTry(kind);   // never stops the move (ThHold returns true on every path)
@@ -544,8 +545,47 @@ namespace Ts3Fixes
                 if (mustWrite) SbWait(kind, t0, false, asked); else SbQueue(kind, asked);
             }
             if (SbBusy() && !mustWrite)
+||||||| 0a2614b4f0
+            if (move && !ThTry(kind)) { sThMoveCancel = true; return 11; }   // EA shows its save error, MoveHook stops the move
+            if (SbBusy() && !CloudedSaveGuardCore.Ignored(travel, kind))
+=======
+            if (move && !ThTry(kind)) { sThMoveCancel = true; SgNoPageInDone(kind); return 11; }   // EA shows its save error, MoveHook stops the move
+            if (SbBusy() && !CloudedSaveGuardCore.Ignored(travel, kind))
+>>>>>>> feature/save-no-page-in-1226
             {   // 11 = eLoadSaveErrorCode.kPreSaveCallbackFailure, as the guard's refusal: EA keeps the old file
                 string l = "save-barrier: refused, another save is still running kind=" + kind;
+<<<<<<< HEAD
+||||||| 0a2614b4f0
+                ShortcutLog(l); DiagLine(l); return 11;
+            }
+            if (SbBusy())
+            {
+                while (SaveGate.Wait(System.Environment.TickCount, t0)) { try { Simulator.Sleep(0); }
+                    catch (Sims3.SimIFace.ResetException)
+                    {   // audit J3b-1: this task was destroyed, do not write
+                        sSbDead = true;
+                        string d = "save-barrier: a waiting save was destroyed, nothing written kind=" + kind;
+                        ShortcutLog(d); DiagLine(d); throw;
+                    }
+                    catch (Exception) { break; }   // not in a task: the other save cannot go on
+                }
+                string l = "save-barrier: travel save waited for another save ms=" + unchecked(System.Environment.TickCount - t0) + " still-running=" + (SbBusy() ? 1 : 0);
+=======
+                ShortcutLog(l); DiagLine(l); SgNoPageInDone(kind); return 11;
+            }
+            if (SbBusy())
+            {
+                while (SaveGate.Wait(System.Environment.TickCount, t0)) { try { Simulator.Sleep(0); }
+                    catch (Sims3.SimIFace.ResetException)
+                    {   // audit J3b-1: this task was destroyed, do not write
+                        sSbDead = true; SgNoPageInDone(kind);
+                        string d = "save-barrier: a waiting save was destroyed, nothing written kind=" + kind;
+                        ShortcutLog(d); DiagLine(d); throw;
+                    }
+                    catch (Exception) { break; }   // not in a task: the other save cannot go on
+                }
+                string l = "save-barrier: travel save waited for another save ms=" + unchecked(System.Environment.TickCount - t0) + " still-running=" + (SbBusy() ? 1 : 0);
+>>>>>>> feature/save-no-page-in-1226
                 ShortcutLog(l); DiagLine(l);
                 SbBusyTell(kind, asked, false, false);
                 return 11;
@@ -589,8 +629,13 @@ namespace Ts3Fixes
             finally
             {
                 SaveGate.Leave(token);
+<<<<<<< HEAD
                 // mutant: ["a late save that throws is not tried again", "if (!done) SbLateRetry(travel, kind, asked);", ""]
                 if (!done) SbLateRetry(travel, kind, asked);
+||||||| 0a2614b4f0
+=======
+                SgNoPageInDone(kind);   // test only: the save that was armed for is over, however it ended
+>>>>>>> feature/save-no-page-in-1226
                 // audit F2: a travel save that threw or was destroyed writes nothing more, and nothing else ever thaws its freeze
                 if (travel && !done) { if (!keepTravel) sSbTravel = false; if (!SbBusy()) SaveThaw(); }
             }
@@ -698,11 +743,18 @@ namespace Ts3Fixes
             CbListRetry();   // an owed lot list is tried again before this save; still owed, the save goes through
             try { CloudedIc.Carry(13, 1, 0); } catch (Exception) { }   // no keep arm left over from a save that never reached EA's write
             SaveFreeze(kind);
+<<<<<<< HEAD
             bool ownMove = !travel && CloudedSaveGuardCore.Written(travel, kind), over = false;
             sSgMove = ownMove;
             bool trip = travel || ownMove || kind == CloudedSaveGuardCore.kHold || sThEdit;
             sSgTrip = trip;
             int wrote = sSbWrote;
+||||||| 0a2614b4f0
+            sSgMove = !travel && CloudedSaveGuardCore.Written(travel, kind);
+=======
+            sSbNoPageIn = SgNoPageIn(kind);
+            sSgMove = !travel && CloudedSaveGuardCore.Written(travel, kind);
+>>>>>>> feature/save-no-page-in-1226
             string noSim = null;
             // a direct LoadSaveManager.SaveGame skips OptionsModel's flush; before DsBeforeSave, which makes the taken Sims again. Empty lists: nothing
             // mutant: ["no scene flush in the barrier", "try { ScnSaveFlush(); } catch (Exception) { }", ""]
@@ -752,9 +804,26 @@ namespace Ts3Fixes
             SaveBarrierCore.Write ea = delegate { return DsWriteLinked(raw); };
             // warned before: written, behind a safety copy of the old save (armed right at EA's call, so no refusal leaves it armed)
             SaveBarrierCore.Write linked = ea;
+<<<<<<< HEAD
             if (go) ea = delegate { int res = 0; try { return sCn.GoRun(sCnLostNow, sCnName, CnCarry(), delegate { return linked(); }, out res); } finally { sCnGoRes = res; } };
             // hh-allow: docs/1024 "Save write gate": writes the whole save, exempts no Sim
             write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive()) SgWriteJudge(travel, kind, notSettled); if ((warn != null || kept) && kind != CloudedSaveGuardCore.kHold) { copied = SbCopyOld(travel); if (blocked = copied == -1 && !travel && CbLive() && sSgName.Length > 0 && !CloudedSaveGuardCore.TargetGone) { SgNotWritten(); return 11; } } return SgKeepWrite(travel, kind, delegate { return SgManifestWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
+||||||| 0a2614b4f0
+            if (go) ea = delegate { return sCn.GoRun(sCnLostNow, sCnName, CnCarry(), delegate { return linked(); }, out sCnGoRes); };
+            // hh-allow: docs/1024 "Save write gate": refuses or writes the whole save, exempts no Sim
+            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind))) return 11; return SgManifestWrite(travel, kind, delegate { return SgKeepWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
+=======
+            if (go) ea = delegate { return sCn.GoRun(sCnLostNow, sCnName, CnCarry(), delegate { return linked(); }, out sCnGoRes); };
+            // hh-allow: docs/1024 "Save write gate": refuses or writes the whole save, exempts no Sim
+            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind))) return 11; return SgManifestWrite(travel, kind, delegate { return SgKeepWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
+            // hh-allow: test only (saveguard-nopagein): skips the out-lot refusal; SgSampleRefuses keeps household and unknown-scope lots
+            if (SgNoPageIn(kind)) write = delegate
+            {
+                if (CbLive()) RsSaveCheck();
+                // lots that are in keep the short-lot and urn refusals and the full copy
+                return SgSampleWrite(travel, kind, sCnName, delegate { return FcL1SaveWrite(ea); });
+            };
+>>>>>>> feature/save-no-page-in-1226
             // never SgKeepWrite: it would write the save without the Sim
             if (copy) write = delegate { asked = true; if (!CbLive()) return 11; RsSaveCheck(); SgWriteJudge(travel, kind, notSettled); return CnCopy(ea); };
             uint r = 1;
@@ -891,13 +960,18 @@ namespace Ts3Fixes
             if (sFpoIt != null || sRcSlice != null) { work++; RcSliceFlushAny(travel ? "travel" : "save"); }
             if (sSpiFlight != 0 || sSpiLoading.Count > 0) { work++; SpiFlushAll(travel ? "travel" : "save"); }
             // b. page-ins per policy: deferred lots, changed re-clouded pages (keep rows for the rest), save-complete lots
-            work += CslPageInDeferred(travel ? "travel save" : "save");
-            work += RecloudSavePageInCount();
-            work += ScPageInAll(paged);
+            bool noPageIn = sSbNoPageIn;   // test only
+            if (!noPageIn)
+            {
+                work += CslPageInDeferred(travel ? "travel save" : "save");
+                work += RecloudSavePageInCount();
+                work += ScPageInAll(paged);
+            }
             // c. checks (replay, twins, data-object sweep, late kills, kept spawns), d. catch-up runs
             work += CbSaveFlush(travel, sSbPassN == 1);
             if (sCxJobs.Count > 0) { work += sCxJobs.Count; CxDrainAll(travel ? "travel" : "save"); }
             // d. every lot still out, for whatever reason its page-in was refused; never settled while one is
+            if (noPageIn) return work > 0;
             work += SgRetry(travel, paged);
             return work > 0 || (!sSgOff && SgOut().Count > 0);
         }

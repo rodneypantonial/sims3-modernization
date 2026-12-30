@@ -3035,6 +3035,7 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-25 | 03:43 | 5h -, 7d 5% | G | oldsave-make-035 | |
 | 2026-12-25 | 03:43 | 5h -, 7d 5% | G | oldsave-load-035 | |
 | 2026-12-25 | 03:43 | 5h -, 7d 5% | G | oldsave-reload-035 | |
+<<<<<<< HEAD
 | 2026-12-23 | 08:10 | 5h -, 7d 91% | G | pet-recreate-dog-on | |
 | 2026-12-23 | 08:30 | 5h -, 7d 97% | G | pet-recreate-dog-off | |
 | 2026-12-23 | 09:21 | 5h -, 7d 97% | G | pet-recreate-dog-on | |
@@ -3125,3 +3126,7 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-30 | 19:29 | 5h 8%, 7d 96% | G | save-join-saveas3-sv | |
 | 2026-12-30 | 19:33 | 5h 8%, 7d 96% | G | save-join-travel3-sv | |
 | 2026-12-27 | 03:07 | 5h -, 7d 59% | G | sv-cloudedleftovers | |
+||||||| 0a2614b4f0
+=======
+| 2026-12-27 | 10:52 | 5h 30%, 7d 11% | G | save-nopagein-sample | |
+>>>>>>> feature/save-no-page-in-1226

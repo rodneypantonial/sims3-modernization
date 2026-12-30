@@ -10698,6 +10698,7 @@ Read in the decompiled ScriptCore `PersistedClass.Init`, `PersistedClassDB.GetPe
 | I-873-4 | 1016 | Compiler closure classes: `Init` accepts a `<`-named class only when its declaring type has at most one compiler class; otherwise refused. Delegates are persistable by the BCL formatter in `Init`, but their target is a closure or a class of ours. The check refuses closures, delegates and enumerators without relying on the single-closure case | `PersistedClass.Init` head, Delegate branch | planted `BadClosure`, `BadDelegate`, `BadEnumerator` | found | missed | verified in code for Init; the delegate and enumerator refusal is a conservative rule (inferred, matches the rc4 fix) |
 | I-873-5 | 1016 | A hook class that declares a `*Orig` stub is a swap host: its instance is the game object at run time, so `this` and arguments of that type are not our objects | hook swap design (docs/1016); 1648 -> 321 findings when applied | planted: none (own fixture has no swap host) | n/a | n/a | inferred from the swap design; the runtime detector (save-fail-detector lane) is the test |
 | I-873-6 | 1016 | Locals/arguments/stack values are checked by DECLARED type; a value typed `object` or an interface that holds an object of ours at run time is not seen | IL carries declared types only | the runtime detector | n/a | n/a | open (limit of a static check) |
+<<<<<<< HEAD
 
 ## RecordSkip copy-fail refusal: where a refusal is safe (recskip-copyfail-1220, 2026-12-20)
 - [verified, read in the script code] EA ignores the result of SaveTravel at its three call sites in the game-state code. [inferred] A refused travel save therefore lets the trip go on with the unsaved progress lost. Rule: a travel save is never refused; with RecordSkip on its copy is not armed strict, a failed copy is written, warned (notice, log line `written with a warning, not refused`) and counted (`fixes-9582`).
@@ -10967,3 +10968,20 @@ Addresses are Steam 1.67; EA 1.69 in brackets, matched by a unique masked 32-byt
 - Guard added after I-887-3 (pagein-guard-1231, offline only): every replay that runs before the lot is ready (hold ceiling, or a save that cannot wait) sets the bad mark at once (`SgReplayUnbound`, called from `CbDropArchTwins`); the judge clears it on a whole verdict only, and a born lot with the right count and another class census keeps it and gets a full copy (`SgUnsure`). Corrections to I-887-3 [verified, source]: a travel save does copy (`SgKeepWrite`, lots written as they are); a failed copy fails a normal save's write, while a trip, a town move and an unproven lot are written and the copy is tried again at the next save, the lot's pages staying under the mark.
 - Join (pagein-join-1231, offline): the "failed copy is not retried" rule is replaced. A failed copy of an unproven lot is retried at each save until a write of that name returned 0; only then is it left alone, and it never reads as a copy.
 - Step 3 (pagein-step3-1231, offline): `[Clouded] UnboundHoldSteps` (60..600, default 60) sets the hold ceiling for NPC lots; the log line `clouded: hold end` gives age, lastbound and the unbound product keys, to size it and to test I-887-2.
+||||||| 0a2614b4f0
+=======
+| I-1060-1 | 1060 | A page's task states must be merged into the save's own `TaskStateCollection`; a second record is never read | `BeginLoadObjects` takes one via `PersistReader.GetObjectByType`, first match | IL read | n/a | n/a | verified in code |
+| I-1060-2 | 1060 | The managed part of the collection can be merged with computed numbers (task, method, reference, class, offsets) | `TaskStateCollection.Write`/`WriteTask`/`Read`/`ReadTask` | run a parser on the page copies: every record must end exactly | n/a | n/a | parser run (1060 §11.9): 4965 of 4965 collections exact, 119 task bodies (save only; pages have none); the merge itself not built |
+| I-1060-3 | 1060 | The native yield number in a task body points into native data outside the script stream and needs its own relocation | `TaskControl_SaveNativeYieldObject(writer handle, call)` returns it | read both native bodies; count tasks with a number other than -1 in the pages | n/a | n/a | counted (1060 §11.9): 0 numbers other than -1 in 4964 pages and 1 save; native bodies not read; open only for a lot that has one |
+| I-1060-4 | 1060 | `ScriptObjectGroup.mStackIndices` holds task numbers as plain boxed Int32 records, which the relocation must change too | `PreSave` / `PostLoad` store and use them; how the group record writes the table was not read | follow the group's reference in a page | n/a | n/a | inferred |
+
+## 1060. A static named by a paged lot is the record its live owners share (2026-12-31, docs/1060 §11.16; offline, not loaded in game)
+
+- [inferred] One distinct target under the same field path from the save's records of the owner's class is what the page object pointed at. Confirm: load a merged sample and compare with the full save (docs/1060 §12 step 2).
+
+## 1060. The merged lot's cached routing 046A7235 (2026-12-31, docs/1060 §12.1; Steam 1.67, EA 1.69 not checked)
+
+- [verified, static 1.67] A load with the cached routing resource suppresses object footprints (`0x829A60`), so EA does not rebuild that lot's routing: the empty lot's cache stays in a merged save.
+- [verified, static 1.67] A missing `046A7235` clears world+0x976 (`0x82CA10`) and EA builds the routing of this lot and later ones itself.
+- [inferred] A save with cached and uncached lots mixed loads correctly. Confirm: job C of queue `save-no-page-in-load-1231-ea`.
+>>>>>>> feature/save-no-page-in-1226
