@@ -1,0 +1,97 @@
+using System;
+using System.Collections.Generic;
+using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.Autonomy;
+using Sims3.Gameplay.Interactions;
+using Sims3.Gameplay.Core;
+using Sims3.SimIFace;
+using UD = Ts3Fixes.UnloadDesimCore;
+
+namespace Ts3Fixes
+{
+    // cloudedvisit: EA greys a visit when no resident Sim is at home, which on a home our unload stub emptied is our doing. The refused
+    // menu test only remembers the lot; clouddesimreturn's own pass then pages it in and makes the resident, and the next menu is
+    // judged by EA's test. The answer is never changed. Memory only.
+    public static partial class Fixes
+    {
+        const long kVstUs = 30000000;
+        static ulong sVstLot;    // shortcut: the last refused home only; a list when a player reports a second home left grey
+        static long sVstUntil;
+        static bool sVstAsked, sVstLogged, sVstThrew;   // one page-in request and one log line per want
+
+        static void ApplyVisitWant()
+        {
+            TunedLog("kCloudedVisit", Patch(typeof(VisitLot.Definition), "Test", new Type[] { typeof(Sim), typeof(Lot), typeof(bool), typeof(GreyedOutTooltipCallback).MakeByRefType() }, typeof(VstTestHook), "TestHook", "TestOrig"), "VisitLot.Definition.Test");
+        }
+
+        static void VstReset() { sVstLot = 0; sVstUntil = 0; sVstAsked = sVstLogged = sVstThrew = false; }
+        static bool VstLive() { return sVstLot != 0 && UD.VisitLive(CbNowUs(), sVstUntil); }
+        static string VstHold(ulong id) { return id == sVstLot && VstLive() ? "visit wanted" : null; }
+
+        // EA refused a player's visit. Menus ask often: no scan and no allocation here, the tick looks for the residents.
+        static void VstRefused(Sim a, Lot target)
+        {
+            if (!UD.VisitWants(ShortcutOn("cloudedvisit") && DrOn(), false, IsPlayerSim(a), sDs.Count > 0 || sUdRsLater.Count > 0) || CbIndex(target.LotId) < 0) return;
+            if (target.LotId == sVstLot && VstLive()) return;
+            sVstLot = target.LotId;
+            sVstUntil = CbNowUs() + kVstUs;
+            sVstAsked = sVstLogged = false;
+        }
+
+        static ulong VstVirtual(Sims3.Gameplay.CAS.SimDescription d) { Lot v = d.VirtualLotHome; return v == null ? 0 : v.LotId; }
+        // shortcut: DrOne pages in DsHome; a menu on the other lot of a two-lot home is matched but that lot is not asked for
+        static bool VstKeeps(Sims3.Gameplay.CAS.SimDescription d, ulong home) { return !sVstAsked && VstLive() && UD.VisitHome(sVstLot, home, VstVirtual(d)); }
+
+        // DrTick: a resident of the wanted home goes first
+        static void VstFront()
+        {
+            if (!VstLive()) return;
+            for (int i = 0; i < sUdRsLater.Count; i++)
+            {
+                KeyValuePair<Sims3.Gameplay.CAS.SimDescription, Lot> e = sUdRsLater[i];
+                Lot home = DsHome(e.Key);
+                if (home == null) continue;
+                if (!UD.VisitHome(sVstLot, home.LotId, VstVirtual(e.Key))) continue;
+                sUdRsLater.RemoveAt(i);
+                sUdRsLater.Insert(0, e);
+                if (!sVstLogged) { sVstLogged = true; DrLog("visit wanted lot=0x" + sVstLot.ToString("X16") + " for=" + e.Key.FullName); }
+                return;
+            }
+        }
+
+        public class VstTestHook
+        {
+            public bool TestHook(Sim a, Lot target, bool isAutonomous, ref GreyedOutTooltipCallback greyedOutTooltipCallback)
+            {
+                bool ea = TestOrig(a, target, isAutonomous, ref greyedOutTooltipCallback);
+                if (ea || isAutonomous) return ea;
+                try { if (a != null && target != null) VstRefused(a, target); }
+                catch (Exception x) { if (!sVstThrew) { sVstThrew = true; DiagLine("desimreturn: visit test threw " + x.GetType().Name + " (logged once)"); } }
+                return ea;
+            }
+            public bool TestOrig(Sim a, Lot target, bool isAutonomous, ref GreyedOutTooltipCallback greyedOutTooltipCallback) { return false; } // receives VisitLot.Definition.Test
+        }
+
+        static ulong sVstTest;
+
+        // test only, "visittest:<lotId>|claim|again": the selected Sim's menu test of VisitLot, nothing is queued. claim: the clouded home
+        // of a removed resident, so a repro needs no lot id; again: the same lot.
+        static string VstHarness(string arg)
+        {
+            if (arg == "claim")
+            {
+                sVstTest = 0;
+                foreach (DsRec rec in sDs.Values) { Lot h = DsHome(rec.D); if (h != null && CbIndex(h.LotId) >= 0 && DrReturnable(rec.D)) { sVstTest = h.LotId; break; } }
+            }
+            List<ulong> ids = arg == "claim" || arg == "again" ? new List<ulong> { sVstTest } : RcParseList(arg);
+            Lot lot = ids == null || ids.Count != 1 || ids[0] == 0 ? null : LotManager.GetLot(ids[0]);
+            Sim a = Sim.ActiveActor;
+            if (lot == null || a == null) return "visittest: no " + (lot == null ? "lot" : "selected Sim");
+            InteractionInstanceParameters p = new InteractionInstanceParameters(new InteractionObjectPair(VisitLot.Singleton, lot), a, new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true);
+            GreyedOutTooltipCallback why = null;
+            InteractionTestResult r = VisitLot.Singleton.Test(ref p, ref why);
+            return "visittest: lot=0x" + lot.LotId.ToString("X16") + " allowed=" + (r == InteractionTestResult.Pass ? 1 : 0) + " test=" + r + " wanted=" + (VstHold(lot.LotId) != null ? 1 : 0)
+                + " why=" + (why == null ? "" : why());
+        }
+    }
+}

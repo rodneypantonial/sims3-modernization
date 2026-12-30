@@ -618,6 +618,10 @@ namespace Ts3Fixes
             return null;
         }
         public static bool RetLoadsHome(bool keep, bool claim) { return keep && claim; }
+        // cloudedvisit: a refused menu test is remembered only for a player's own look at a home somebody may be owed to
+        public static bool VisitWants(bool on, bool autonomous, bool player, bool waiting) { return on && !autonomous && player && waiting; }
+        public static bool VisitLive(long nowUs, long untilUs) { return nowUs < untilUs; }
+        public static bool VisitHome(ulong wanted, ulong home, ulong virtualHome) { return wanted != 0 && (home == wanted || virtualHome == wanted); }
         // one list entry per pass. rs = RetDecide's answer now (scope first: household, selected, unknown = drop). busy: the home is
         // being clouded or queued for it; ready = LaterReady; rate: no make yet this pass and its retry time has come; keep =
         // RetLoadsHome (a waiting resident pages its home in); pageOk: the page-in gap is over and the home is not loading already.

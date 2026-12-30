@@ -49,6 +49,7 @@ namespace Ts3Fixes
         static void DrReset()
         {
             sDrTries.Clear(); sDrDue.Clear(); sKoKept.Clear(); sDrMaking = 0; sDrPageAt = 0; sDrLast = null; sDrLines = 0; sDrRecover.Clear(); sDrRecoverHits = sDrRecoverBody = 0;
+            VstReset();
             Array.Clear(sDrN, 0, sDrN.Length); PatchCounters()[kDr + kDrWaiting] = 0;
         }
 
@@ -119,6 +120,7 @@ namespace Ts3Fixes
                 if (!UD.RetClaim(DrFar(e.Value), listed.ContainsKey(id), n, DrReturnable(d))) continue;
                 UdReinstateLater(d, DsHome(d));
             }
+            VstFront();
             int[] wait = new int[UD.kRetSteps];
             bool made = false;
             SimDescription paged = null;
@@ -155,11 +157,12 @@ namespace Ts3Fixes
             long due; sDrDue.TryGetValue(id, out due);
             int rs = DrDecide(d, d.CreatedSim != null, CbIndex(hid) >= 0);
             bool busy = DrHomeBusy(hid), ready = UD.LaterReady(CbLive(), SpiPipeline(hid), sCbChecks.Exists(k => k.Id == hid)), rate = !made && us >= due;
-            int s = UD.RetStep(rs, busy, ready, rate && rs == UD.kRsYes && !busy && ready && (FrbOn() ? !FrbWaits(d, home.EntryPoint(), true) : DrUnseen(home)), rate, UD.RetLoadsHome(KoOn(), sDs.ContainsKey(id)), us >= sDrPageAt && !CbBackedOff(hid) && !SpiPipeline(hid));
+            int s = UD.RetStep(rs, busy, ready, rate && rs == UD.kRsYes && !busy && ready && (FrbOn() ? !FrbWaits(d, home.EntryPoint(), true) : DrUnseen(home)), rate, UD.RetLoadsHome(KoOn(), sDs.ContainsKey(id)) || VstKeeps(d, hid), us >= sDrPageAt && !CbBackedOff(hid) && !SpiPipeline(hid));
             if ((s == UD.kRetPageIn || s == UD.kRetMake) && UdAway(d, home)) return UD.kRetAway;
             if (s == UD.kRetPageIn)
             {
                 sDrPageAt = us + UD.kRetPageGapS * 1000000L;
+                if (VstKeeps(d, hid)) sVstAsked = true;
                 DrAdd(kDrPageIn);
                 DrLog("pagein home=0x" + hid.ToString("X16") + " for=" + d.FullName);
                 if (SpiOn() && !CslDeferred(hid)) SpiWantLot(hid, CloudedSlicedCore.kPrioRing, us, 0, false, "desim return"); else CbPageIn(hid, "desim return");

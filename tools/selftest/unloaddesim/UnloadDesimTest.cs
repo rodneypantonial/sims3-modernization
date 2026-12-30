@@ -369,6 +369,14 @@ static class UnloadDesimTest
         Eq(UnloadDesimCore.kRetSeen, UnloadDesimCore.RetStep(Y, false, true, false, true, true, true), "ret step: seen");
         Eq(UnloadDesimCore.kRetRate, UnloadDesimCore.RetStep(Y, false, true, true, false, true, true), "ret step: one per pass");
         Eq(UnloadDesimCore.kRetPageIn, UnloadDesimCore.RetStep(C, false, false, false, false, true, true), "ret step: home pages in");
+        foreach (bool on in new[] { false, true }) foreach (bool au in new[] { false, true }) foreach (bool pl in new[] { false, true }) foreach (bool w in new[] { false, true })
+            Eq(on && !au && pl && w, UnloadDesimCore.VisitWants(on, au, pl, w), "visit wants " + on + au + pl + w);
+        Eq(true, UnloadDesimCore.VisitLive(1, 2), "visit live");
+        Eq(false, UnloadDesimCore.VisitLive(2, 2), "visit expired");
+        Eq(true, UnloadDesimCore.VisitHome(7, 7, 0), "visit home");
+        Eq(true, UnloadDesimCore.VisitHome(7, 6, 7), "visit virtual home");
+        Eq(false, UnloadDesimCore.VisitHome(7, 6, 0), "visit other home");
+        Eq(false, UnloadDesimCore.VisitHome(0, 0, 0), "visit nothing wanted");
         Eq(UnloadDesimCore.kRetHome, UnloadDesimCore.RetStep(C, false, false, false, true, false, true), "ret step: keep off, waits for the home");
         Eq(UnloadDesimCore.kRetHome, UnloadDesimCore.RetStep(C, false, false, false, true, true, false), "ret step: page-in gap");
         Eq(true, UnloadDesimCore.RetLoadsHome(true, true), "ret home: a Sim we removed"); Eq(false, UnloadDesimCore.RetLoadsHome(true, false), "ret home: no Sim in the file = none in vanilla");

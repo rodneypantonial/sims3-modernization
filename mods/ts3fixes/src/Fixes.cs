@@ -651,6 +651,7 @@ namespace Ts3Fixes
             ApplyFood();  // docs/2044 (FoodFix.cs): foodenhancekeep, menumavenbuff, naturalcooklearn, vegretchtest, foodstandveg, culinarydiscount, nectarmealstack, restaurantcompanionmeal, butlerfridge (+ hh), favfoodrange; Restaurant.GetCostForSim is swapped once (RhHhCostHook): ApplyCloudedRabbitHoleHousehold (ApplyTuned, later) skips its own swap when sFodCostOwn
             ApplyCloudedRabbitHoleLive();   // docs/370 sec. 68 (CloudedRabbitHoleLive.cs): rabbit-hole query / job-list page-in, GetJob held-Sim guard (inert while no rabbit-hole row is out)
             ApplyShowFix1215();  // docs/2063 (ShowFix1215.cs): giganorphan, ON (EA bug, hh twin ON)
+            ApplyVisitWant();  // cloudedvisit (VisitWant.cs), ON: a refused visit menu pages the home in
             ApplyUnloadDesim();    // docs/370 sec. 42 (UnloadDesim.cs): unloaddesim, off; pre-hooks SimDescription.Instantiate(Lot|Vector3)/InstantiateOffScreen(Lot), Sim.MakeSimGoHome (inert without born lots)
             ApplyCloudedSaveLoad();  // docs/370 10.1 (CloudedSaveLoad.cs): cloudedsaveload, off; pre-hooks ScriptCore.LoadSaveManager.EndLoadObjects, LoadSaveManager.SaveGame/SaveTravel (pass-through without deferred lots)
             ApplyLiveCensus();  // docs/1002 §4 (LiveCensus.cs): livecensus, off, test-only; world-liveness census, read-only alarms
@@ -2999,6 +3000,7 @@ namespace Ts3Fixes
                 case "familybathhh": return Instantiator.kFamilyBathHh;  // FamilyBath.cs: the same for the active household (stands alone), ON (2026-11-28 import)
                 case "familybathlog": return Instantiator.kFamilyBathLog;  // FamilyBath.cs: one line per new answer; counts the would-be passes with the switches off
                 case "unloaddesim": return Instantiator.kCloudedDesimStub;  // UnloadDesim.cs: Sim-blocked unload stub (docs/370 sec. 42)
+                case "cloudedvisit": return Instantiator.kCloudedVisit;  // VisitWant.cs: a refused visit brings the resident back
                 case "clouddesimreturn": return Instantiator.kCloudedDesimReturn;  // DesimReturn.cs: NPCs the unload stub removed come back
                 case "farrebuildunseen": return Instantiator.kFarRebuildUnseen;  // FarSimRebuild.cs
                 case "clouddesimwake": return Instantiator.kCloudedDesimWake;  // FarSimRebuild.cs
