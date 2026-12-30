@@ -22,7 +22,7 @@ Possible smaller proof (needs a decision, not built): a test flag set at the mai
 - kCloudedErrorTrap (above).
 - A script mod that throws in a handler: no fixture exists. The faults are the harness ops standing in for a mod's outside write. Own mod package not built.
 - A refused guard-test op reads HOLLOW at its `log_match` step.
-- Whether a HOLLOW step's verdict wins over the queue's missing `logRequire` lines was not checked.
+- queue.ts:1291-1292 and 5547 plus verdict.ts:181-182 return HOLLOW for missing logRequire lines (read in source, not run).
 
 ## Next step
 Run the queue.

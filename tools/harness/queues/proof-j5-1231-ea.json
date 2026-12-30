@@ -9,7 +9,7 @@
  "jobs": [
   {
    "id": "proof-j5-1231-guards",
-   "note": "[est 14 min] modguard G1/G2 ops and the dirty-why line (ModGuardLog). ErrorTrap has its own job.",
+   "note": "[est 14 min] modguard G1/G2 ops and the dirty-why line (ModGuardLog). ErrorTrap has no proof yet; a job of its own is planned.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -53,7 +53,8 @@
     "cloudedborn: .* threw": 0,
     "recloud: .* threw": 0,
     "FAIL frozen-check": 0,
-    "recloud: FAIL": 0
+    "recloud: FAIL": 0,
+    "recloud: out lot=.* FAIL ": 0
    }
   },
   {
@@ -373,6 +374,14 @@
    ],
    "noMatch": [
     "ts3fixes: recloud: frozen dirty-why lot=0x6C11001A7E037850 threw NullReferenceException"
+   ]
+  },
+  "recloud: out lot=.* FAIL ": {
+   "match": [
+    "ts3fixes: recloud: out lot=0x6C11001A7E037850 FAIL write -20 tokens 5"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud: out lot=0x6C11001A7E037850 fail write -3 (lot stays loaded, script tasks may have ended)"
    ]
   }
  }

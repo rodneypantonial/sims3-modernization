@@ -290381,9 +290381,25 @@
           }
         },
         "note": "arm 5: a household-marked lot is re-clouded, so the freeze ends dirty (dirty-why line)"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud: frozen dirty-why lot=0x[0-9A-F]{16} why=(mark|both) "
+        },
+        "mustMatch": "^log_match: .*recloud: frozen dirty-why lot=0x[0-9A-F]{16} why=(mark|both) ",
+        "hollow": "arm 5 setup missed: the re-cloud did not take the dirty path of a marked lot (no dirty-why mark/both line)"
       }
     ],
     "regexCases": {
+      "recloud: frozen dirty-why lot=0x[0-9A-F]{16} why=(mark|both) ": {
+        "match": [
+          "ts3fixes: recloud: frozen dirty-why lot=0x6C11001A7E037850 why=mark mark=arrive base=1"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud: frozen dirty-why lot=0x6C11001A7E037850 why=census mark=- base=1"
+        ]
+      },
       "recloud: guard-test kind=destroy phase=D lot=0x[0-9A-F]{16} obj=": {
         "match": [
           "ts3fixes: recloud: guard-test kind=destroy phase=D lot=0x6C11001A7E037850 obj=Chair"
