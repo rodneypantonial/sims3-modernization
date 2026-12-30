@@ -29,4 +29,4 @@ Queue `tools/harness/queues/proof-fireparty-1231-ea.json` (WRITTEN, NOT RUN, abo
 - Package `ts3fixes.package.firedamp1231-ea169` (lineage fireparty-ea169, registered with --no-repin so the party queue keeps its pin), built with assemblies-ea169 refs, refs check 0 unresolved.
 - Repro `clouded-firedamp-sv`, queue `proof-firedamp-1231-ea.json` (WRITTEN, NOT RUN, about 15 min). fix-repro-check, test-audit write/start, dry run exit 0.
 - Inferred, not seen in game: AddFire works while paused; a lot that is out runs no fire alarms; the home camera after reload does not page the picked lot in before the camera step (else HOLLOW at born=True).
-- Open: 64 covering selftests were still running at handoff (logs /tmp/proof-fireparty-1231-t-*.log). No gate, selftest-all, push or game run.
+- Selftests: 64 covering run.ts, 62 exit 0 first pass; householdexempt fixed (firepick line listed in sites.json, rerun 0). rhquery still FAILs its "records written before the list closes" pin: the line it pins (`int listed = CloudedIc.Mark(2,`) is already there at 7a8b2296eb, before this work. Not fixed. No gate, selftest-all, push or game run.
