@@ -49,3 +49,11 @@ Tool: `tools/harness/save-matrix.ts` (docs/TESTING.md). Times UTC. Save ms = ts3
 | 07:18:36 | travel | **FAIL** | Matrix-NewDowntownWorld-travel-start-1, Matrix-NewDowntownWorld-travel-away-1, Matrix-NewDowntownWorld-travel-home-1 | 11461, 21006, 12972 | Matrix-NewDowntownWorld-travel-home-1 lots in at save: save #5: lot 0xF5900032D8AD2250 was put out for this save but not loaded back by it (no `recloud save page-in` line) |
 
 1 cases, 0 passed, 1 failed (travel)
+
+## 2026-12-30T08:40 UTC NewDowntownWorld, start save null, build 256d5de9c5+dirty
+
+| time | case | result | saves | save ms | failed checks / notes |
+|---|---|---|---|---|---|
+| 08:51:42 | travel | **FAIL** | Matrix-NewDowntownWorld-travel-start-1, Matrix-NewDowntownWorld-travel-away-1 | 12069, 25825 | Matrix-NewDowntownWorld-travel-start-1 lots in at save: save #1: lot 0xF5900033F11ED680 was put out for this save but not loaded back by it (no `born pagein-native rc=0 objects=160`)<br>trip back: Error: travel-home: no lot could be put out: FAIL: hollow repro: recloud-first: 0xF59000345CBEAE40: recloud: REFUSED frozen lot cancelled (household) (accept ^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ); 0xF5900033F11ED680: recloud: REFUSED frozen lot cancelled (household) (accept ^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ); 0x6C11003475223B90: recloud: REFUSED frozen lot cancelled (household) (accept ^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ); 0xF59000345CBEA790: recloud: recloud refused lot=0xF59000345CBEA790: a Sim is on the lot (accept ^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ); 0x6C110033E84B4190: recloud: recloud |
+
+1 cases, 0 passed, 1 failed (travel)
