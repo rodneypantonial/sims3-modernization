@@ -1861,17 +1861,6 @@ namespace Ts3Fixes
                 }
             }
             if (stepped && why == null) yield return true;   // F step 4: the facts / desim answer
-            // docs/370 §106 kCloudedSpawnGate: a lot that will page out loses its gated spawns first, then the census is taken again
-            if (why == null && SgClear(lot, null, "recloud") > 0)
-            {
-                vector.Clear(); before = RcCensus(id, vector); RkTrim(id, vector); pose = RcPose(id, sHsKeepPort.ContainsKey(id) ? rkKept : null); fieldRefs = RcRefs(vector);
-                // a keep op has its own drop list: read it again too, else the frozen-check counts an object SgClear destroyed as a game destroy
-                if (rkKept != null)
-                {
-                    rkDrop = CloudedCore.RecloudKeepDrop(vector, rkKept);
-                    if (vector.Count - rkDrop.Count != rkKept.Count) why = "kept object gone after the spawn gate (retry)";
-                }
-            }
             List<RcKept> kept = new List<RcKept>();
             Dictionary<ulong, int> kinds = null;
             RcStage("pageset");
@@ -2055,6 +2044,7 @@ namespace Ts3Fixes
             sl.Id = id; sl.Lot = lot; sl.RhKept = RkOn(id); sl.Vector = ShortcutOn("cloudedrecloudmarkerlast") ? RecloudCore.MoveLast(rkDrop, RcIsMarker) : rkDrop; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
             sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.State = rsState;
             sl.FxSlots = fxSlots;   // docs/370 §217.7
+            sSgDue[id] = true;   // docs/370 sec. 106: gated spawns go only once the attempt is certain, after the page-in of this row
             sCbEnsureBase[id] = rcEnsure;   // the row is written from here on: its page-in brings these back without script, as they left
             string dropFail = null;
             try

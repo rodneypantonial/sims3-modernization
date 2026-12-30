@@ -112,7 +112,9 @@ namespace Ts3Fixes
             return CloudedSpawnGateCore.Clearable(g.InInventory, g.Parent != null, g.InUse, hh);
         }
 
-        // before the mark / census of a lot that is about to cloud: destroy its spawns. spawned = CbSpawned() of this pass or null.
+        static readonly Dictionary<ulong, bool> sSgDue = new Dictionary<ulong, bool>();   // re-clouded lots whose clear waits for the page-in
+
+        // before the born mark, or after the page-in of a re-clouded lot (never before a re-cloud can be refused): destroy its spawns. spawned = CbSpawned() of this pass or null.
         static int SgClear(Lot lot, Dictionary<ulong, bool> spawned, string via)
         {
             if (!SgOn() || lot == null) return 0;
@@ -343,12 +345,14 @@ namespace Ts3Fixes
         }
 
         // world quit (CdQuit): a clean slate
-        static void SgReset() { sSgPending.Clear(); sSgMade.Clear(); sSgBlocked.Clear(); sSgLast.Clear(); sSgPagedBlocked.Clear(); sSgVerdict.Clear(); sSgChkLot = 0; sSgBlockLot = 0; sSgBlockWorldDelta = -1; sSgKeepLot = 0; sSgKeepAsh = null; }
+        static void SgReset() { sSgPending.Clear(); sSgMade.Clear(); sSgBlocked.Clear(); sSgLast.Clear(); sSgDue.Clear(); sSgPagedBlocked.Clear(); sSgVerdict.Clear(); sSgChkLot = 0; sSgBlockLot = 0; sSgBlockWorldDelta = -1; sSgKeepLot = 0; sSgKeepAsh = null; }
 
         // CbPageIn, the lot is in: how many spawns (A) and one-shots (B) the gate blocked while it was clouded (one line per lot, also 0)
         static void SgPagedIn(ulong id)
         {
             if (!SgOn()) return;
+            // the re-cloud committed, the page-in gave every object back and its check ran: now the clear (session-only list)
+            if (sSgDue.Remove(id)) SgClear(LotManager.GetLot(id), null, "recloud");
             int[] k; sSgBlocked.TryGetValue(id, out k); sSgBlocked.Remove(id);
             sSgPagedBlocked[id] = new int[] { k == null ? 0 : k[0], k == null ? 0 : k[1] };
             CbDiag(CloudedSpawnGateCore.BlockedLine(id, k == null ? 0 : k[0], k == null ? 0 : k[1]));
