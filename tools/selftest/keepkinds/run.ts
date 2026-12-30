@@ -187,7 +187,7 @@ must(rc.includes('if (rkKept != null) rf.StoneLot = CloudedCore.RecloudStoneFact
 must(/if \(!CloudedCore\.StoneSpawnLotOk\(born, inNow\)\)\s*\{[^}]*list\.Remove\(lot\);\s*continue;/.test(stone) && stone.includes('bool born = CbIndex(lot.LotId) >= 0, inNow = born && CbPageIn(lot.LotId, "weather stone");'), 'stone spawn skips a drawn lot whose page-in failed (before FindGoodLocation)');
 must(/CloudedCore\.StoneSpawnHold\(sStonePin, bound, sStonePin != 0 && CbCount\(\) > 0 && CbIndex\(sStonePin\) >= 0\)\)\s*\{[^}]*return;/.test(stone) && stone.indexOf('CloudedCore.StoneSpawnHold(') < stone.indexOf('SpawnOrig();') && stone.indexOf('StoneSettle(); }') < stone.indexOf('CloudedCore.StoneSpawnHold(')
   // the original spawn sits inside the !done branch; the lazy match stops at SpawnHook's end (before SpawnOrig's declaration)
-  && /if \(!done\)\s*\{(?:(?!public static void)[\s\S])*?SpawnOrig\(\);/.test(stone), 'no spawn (ours or EA\'s) while the pinned stone lot is out, decided after the settle');
+  && /if \(!done\)\s*\{(?:(?!public static void)[\s\S])*?SpawnOrig\(\);(?:(?!public static void)[\s\S])*?sStoneMade\.Add/.test(stone) && stone.split('SpawnOrig();').length === 2, 'no spawn (ours or EA\'s) while the pinned stone lot is out, decided after the settle');
 // docs/990 §3.6 named-warp step 1: own switch, named check, household gate, one keepkind line per warp lot
 const special = readFileSync(join(SRC, 'CloudedSpecial.cs'), 'utf8');
 must(/kCloudedNamedWarpTargets = true;/.test(inst) && tuning.includes('<kCloudedNamedWarpTargets value="True" />'), 'kCloudedNamedWarpTargets on with clouding (switch + tuning XML)');
