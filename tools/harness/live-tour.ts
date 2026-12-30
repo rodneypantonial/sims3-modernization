@@ -81,7 +81,6 @@ export async function liveTour(args: any, ag: Ag, io: Io): Promise<{ ok: boolean
     for (const p of places) {
       const lot = lotArg(p.visit), at = p.at;
       const setCam = () => ag('camera', at ? { pos: { x: at[0], y: at[1] + 30, z: at[2] - 30 }, target: { x: at[0], y: at[1], z: at[2] } } : { lot });
-      await ag('dialog_expect', { seconds: 900, accept_all: true, all_seconds: 900 }); // an open dialog stops the clock; ts3agent caps the window at 900 s, so once per place
       const atLot = await ag('camera', { lot }), spot = atLot?.result?.lot_centre, cam = at ? await setCam() : atLot;
       if (!spot || !cam?.ok) throw new Error(`camera ${p.name}: ${atLot?.error ?? cam?.error ?? 'no lot centre'}`);
       const want = at ? { x: at[0], z: at[2] } : cam.result.lot_centre;

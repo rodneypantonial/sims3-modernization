@@ -174,6 +174,9 @@ export function judge(queue: string, row: any, job?: any, log?: string): JobVerd
   // mutant: ["a hollow run hides a forbidden line", "if (forbidden.length) return mk('FAIL'", "if (false) return mk('FAIL'"]
   const forbidden = failLines.filter(l => /^FAIL: forbidden (apex )?log lines: /.test(l));
   if (forbidden.length) return mk('FAIL', forbidden.join('; '));
+  // the autopilot would not answer an unknown dialog (queue.ts mode guard stopped the job): nothing was tested, VOID with a look, not a switch FAIL
+  const noRule = lines.find(l => /autopilot: dialog with no safe button/.test(l));
+  if (noRule) return mk('VOID', noRule.replace(/^FAIL: /, ''), { voidErr: true });
   const base = classify(row);
   const emptySweep = lines.find(l => EMPTY_SWEEP.test(l));   // PASS with 0 lots compared nothing (china-rb / france-rb 12-18)
   const hollowLine = lines.find(l => HOLLOW_LINE.test(l) && !/^(\S+: )?PASS\b/.test(l)) ?? (emptySweep && `hollow repro: ${emptySweep.slice(0, 90)} (a sweep that compared no lot)`);
@@ -471,6 +474,7 @@ function selfTest() {
   // F10 killed / cancelled rows are VOID, never data; a real FAIL of a killed row stays FAIL
   assert.equal(J({ killed: 'fail-fast guard', verdict: ['PASS: a'] }).kind, 'VOID');
   assert.equal(J({ cancelled: true, verdict: ['PASS: a'] }).kind, 'VOID');
+  { const w = 'autopilot: dialog with no safe button, nothing clicked (x)', c = J({ pass: false, killed: w, error: w, verdict: [`FAIL: ${w}; child stopped`] }); assert.deepEqual([c.kind, c.voidErr], ['VOID', true], 'unknown dialog: VOID, not a switch FAIL'); }
   assert.equal(J({ killed: '', verdict: ['PASS: a'] }).kind, 'PASS', 'empty killed = not killed');
   assert.equal(J({ pass: false, killed: 'guard', verdict: ['FAIL: 2 new script errors (max 0)'] }).kind, 'FAIL');
   // H1 crash fix: two clean runs of one asi sha

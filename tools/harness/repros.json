@@ -523376,6 +523376,18 @@
         "waitS": 1,
         "mustMatch": "^as expected: .+ found 1 \\(EA alone 0\\), live True, unseen True, (?:own spot|footpath), made live 1, must-be-0 0 \\(find\\)$",
         "note": "[farsim-search 10] the named search through the hook; EA alone is asked first"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkCheck",
+          "args": [
+            "road expect ours"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: our-cars [1-9][0-9]* sent [1-9][0-9]* player 0 made-onscreen 0 errors 0 \\(road expect ours\\)$",
+        "note": "farviewcars: a car with a Sim it sent was on screen on the road view; none in the scene = HOLLOW (last step, so it blocks nothing)"
       }
     ],
     "regexCases": {

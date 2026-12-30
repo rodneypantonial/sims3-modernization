@@ -248,7 +248,9 @@ namespace Ts3Fixes
             {
                 if (v == null || v.HasBeenDestroyed || !v.InWorld) continue;
                 bool taxi = v is CarNpcWithNoDriver;
-                if ((taxi || v.Driver != null) && World.IsObjectOnScreen(v.ObjectId)) cars++;   // a car on the road: EA's taxi or a driven car
+                if (!(taxi || v.Driver != null) || !World.IsObjectOnScreen(v.ObjectId)) continue;   // a car on the road: EA's taxi or a driven car
+                cars++;
+                if (FvcOurs(v)) sFvcOursSeen++;
             }
             if (cars > 0) sFwk.K[FarWalkCore.CCarsSeen]++;
             if (!sFwk.CarTick(true, cars, us)) return;
@@ -346,7 +348,7 @@ namespace Ts3Fixes
                 sFwk.K[FarWalkCore.CTransit]++;
                 if (IsPlayerSim(s)) { sFwk.K[FarWalkCore.Player]++; return "player"; }   // must be 0
                 bool ok = FsvPush(s, to);
-                if (ok) sFwk.K[FarWalkCore.CTransitPush]++;
+                if (ok) { sFwk.K[FarWalkCore.CTransitPush]++; sFvcSent[r.Id] = true; }
                 return "transit sim=0x" + r.Id.ToString("X16") + " lot=0x" + to.LotId.ToString("X16") + " push=" + (ok ? 1 : 0);
             }
             sFwk.K[FarWalkCore.CNoTransit]++;
@@ -368,16 +370,31 @@ namespace Ts3Fixes
         // "expect broken": both switches off, nothing made; "wait": the counts since arm, never throws (a step's until polls it).
         // Every mode: player, made-onscreen and errors stay 0 since arm.
         // A WRONG answer throws, so the repro step fails.
+        // Harness only (FarWalkCheck "road expect ours"): the Sims FvcTransit sent and the car samples with one aboard. Memory only,
+        // never saved; kept over FwkReset so a later step of the same game process can still read it.
+        static readonly Dictionary<ulong, bool> sFvcSent = new Dictionary<ulong, bool>();
+        static long sFvcOursSeen, sFvcOursArm;
+        static bool FvcOurs(Vehicle v)
+        {
+            if (sFvcSent.Count == 0) return false;
+            if (FvcSent(v.Driver)) return true;
+            foreach (Sim s in v.ActorsUsingMe) if (FvcSent(s)) return true;   // a passenger, e.g. in EA's taxi
+            return false;
+        }
+        static bool FvcSent(Sim s) { return s != null && s.SimDescription != null && sFvcSent.ContainsKey(s.SimDescription.SimDescriptionId); }
+
         static long FwkSince(int i) { return sFwk.K[i] - sFwkArm[i]; }
         public static string FarWalkCheck(string what)
         {
             string r;
             long[] k = sFwk.K;
             bool clean = FwkSince(FarWalkCore.Player) == 0 && FwkSince(FarWalkCore.MadeOnScreen) == 0 && FwkSince(FarWalkCore.Errors) == 0;
-            if (what == "arm") { Array.Copy(k, sFwkArm, k.Length); r = "armed: " + FarWalkStatus(); }
+            if (what == "arm") { Array.Copy(k, sFwkArm, k.Length); sFvcOursArm = sFvcOursSeen; r = "armed: " + FarWalkStatus(); }
             else if (what == "wait") r = "armed: wait made " + FwkSince(FarWalkCore.Made) + " push " + FwkSince(FarWalkCore.Push) + " cars-seen " + FwkSince(FarWalkCore.CCarsSeen) + " trigger " + FwkSince(FarWalkCore.CTrigger);
             else if (what == "street expect fixed") r = (FwkSince(FarWalkCore.Made) > 0 && FwkSince(FarWalkCore.Push) > 0 && clean ? "as expected: " : "WRONG: ") + "made " + FwkSince(FarWalkCore.Made) + " push " + FwkSince(FarWalkCore.Push);
             else if (what == "road expect fixed") r = (FwkSince(FarWalkCore.CCarsSeen) > 0 && clean ? "as expected: " : "WRONG: ") + "cars-seen " + FwkSince(FarWalkCore.CCarsSeen) + " trigger " + FwkSince(FarWalkCore.CTrigger);
+            else if (what == "road expect ours")   // no car seen = the scene gave none (EA decides whether a sent Sim drives): HOLLOW, not a fault
+                r = (!clean ? "WRONG: " : sFvcOursSeen > sFvcOursArm ? "as expected: " : "HOLLOW: no car of ours in view, ") + "our-cars " + (sFvcOursSeen - sFvcOursArm) + " sent " + sFvcSent.Count;
             else if (what == "expect broken") r = (!FwkOn() && !FvcOn() && FwkSince(FarWalkCore.Made) == 0 && FwkSince(FarWalkCore.CTransit) == 0 ? "as expected: " : "WRONG: ") + "switches off";
             else r = "WRONG: unknown mode";
             r += " player " + FwkSince(FarWalkCore.Player) + " made-onscreen " + FwkSince(FarWalkCore.MadeOnScreen) + " errors " + FwkSince(FarWalkCore.Errors) + " (" + what + ")";

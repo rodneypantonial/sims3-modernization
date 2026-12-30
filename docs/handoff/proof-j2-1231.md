@@ -48,3 +48,11 @@ kFarSceneLease, kFarSceneGroup (job `j2-lease`) and kFarScenePacks (job `j2-pack
 ## Still open
 - kFarSimNraas is not covered (needs NRaas installed).
 - Not checked: that repros written for older builds pass with switches ON by default; that `kept=` is reached (takes must be held at save time); that adults and held placeholders are available for the FarSim block in a new Sunset Valley game.
+
+## Follow-up 2026-12-31: tour dialogs, far-view cars (NOT RUN)
+- live-tour.ts no longer arms accept_all: autopilot rules, then safe default. A dialog with no safe button: queue.ts mode guard stops the job (existing), verdict.ts now reads it VOID (needs look), not FAIL; the queue.md row still says FAIL. No new rule: the one known new-game dialog with a button (smart phone) is one-button. live-wait.ts:36 still arms accept_all (not changed).
+- New step, last in far-j2-all-sv: `FarWalkCheck "road expect ours"`. Counts car samples with a Sim that farviewcars sent (driver or passenger). No car = HOLLOW (the whole j2-all reads HOLLOW). Never seen run. The feature makes and removes no car, so there is no left-behind check.
+- Scene it needs: non-city world (not Bridgeport), a far Sim in transit to a community lot whose home-to-lot line crosses a settled road view with no car for 30 real s, and EA choosing to drive it.
+- PROVES (replaces "ONLY REPORTS ... kFarViewCars"): kFarViewCars = a car carrying a Sim it sent is on screen (`our-cars` >= 1), HOLLOW if none.
+- Build `ts3fixes.package.proof-j2-1231-ea169` registered, NOT pinned: the step needs a package with this source (repin or the fold) or it fails "unknown mode".
+
