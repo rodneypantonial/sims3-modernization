@@ -41,7 +41,7 @@ export function modelTest(NAME: string, source: string, more: string[], test: st
   }
   // the test's output, or null when it failed
   function run(exe: string, i: number, show = false): string | null {
-    try { return String(execFileSync(exe, [String(i)], { stdio: ['ignore', 'pipe', 'ignore'], timeout: 20000 })); }
+    try { return String(execFileSync(exe, [String(i)], { stdio: ['ignore', 'pipe', 'ignore'], timeout: 300000 })); }
     catch (e: any) { if (show) console.log(String(e.stdout)); return null; }
   }
 

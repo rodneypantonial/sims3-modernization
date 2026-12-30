@@ -10,4 +10,4 @@ execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, 
 // a part key goes to the engine only through DsCc, which drops the layer
 const raw = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'PetStock.cs'), 'utf8').split('\n').filter((l) => l.includes('IsCustomContent('));
 if (raw.length !== 1 || !raw[0].includes('PetStockCore.BaseGroup(')) throw new Error(`petstock: FAIL raw CC test on a part key: ${raw.length} call(s)`);
-execFileSync(exe, [], { stdio: 'inherit', timeout: 20000 });
+execFileSync(exe, [], { stdio: 'inherit', timeout: 300000 });

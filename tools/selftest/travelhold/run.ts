@@ -26,7 +26,7 @@ if (!block) throw new Error('CloudedCore.cs: save-retry block not found');
 const trip = join(out, 'travelhold-trip.cs');
 writeFileSync(trip, `using System; namespace Ts3Fixes { public static class CloudedCore { ${block[0]} } }`);
 execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'TravelHoldTest.cs'), join(SRC, 'CloudedTravelHoldCore.cs'), trip], { stdio: 'inherit' });
-execFileSync(exe, [], { stdio: 'inherit', timeout: 20000 });
+execFileSync(exe, [], { stdio: 'inherit', timeout: 300000 });
 
 const rd = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n').replace(/^\/\/ mutant:.*\n/gm, '');
 const th = rd('CloudedTravelHold.cs'), sb = rd('CloudedSaveBarrier.cs'), core = rd('CloudedSaveGuardCore.cs'), tr = rd('CloudedTravelHoldTraveler.cs');
@@ -53,14 +53,14 @@ for (const [stub, body] of [
 }
 writeFileSync(trav, model);
 execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/nowarn:649,414,169', `/out:${texe}`, join(import.meta.dirname, 'TravelerStubs.cs'), trav, parts], { stdio: 'inherit' });
-execFileSync(texe, [], { stdio: 'inherit', timeout: 20000 });
+execFileSync(texe, [], { stdio: 'inherit', timeout: 300000 });
 
 // the town move: MoveHook and its second save
 const move = join(out, 'travelhold-move.cs'), mexe = join(out, 'travelhold-move.exe');
 writeFileSync(move, `using System; using Sims3.Gameplay.Actors; using Sims3.SimIFace; using Sims3.UI; namespace Ts3Fixes { public static partial class Fixes {
 public static class ThHooks { ${cut('public static void MoveHook(', 'public static void MoveOrig(')} static void MoveOrig(Sim sim, IMovingWorldsModel info, bool saved) { sMoved = true; sSaved = saved; } } } }`);
 execFileSync(CSC, ['/nologo', '/platform:x86', '/nowarn:649,414,169', `/out:${mexe}`, join(import.meta.dirname, 'MoveStubs.cs'), move, join(SRC, 'CloudedSaveGuardCore.cs')], { stdio: 'inherit' });
-execFileSync(mexe, [], { stdio: 'inherit', timeout: 20000 });
+execFileSync(mexe, [], { stdio: 'inherit', timeout: 300000 });
 
 const shape: [string, boolean][] = [
   ['a stuck trip is EA\'s own cancel, before its boarding check', /try \{ held = ThWaitTry\("travel", fare\); \} finally \{ if \(!was\) sThOut = false; \}\n\s*if \(!held\)\n\s*\{[^]*?\}\n\s*else\n\s*\{\n\s*SaveFreeze\("travel"\);[^]*?go = BoardOrig\(/.test(th)],

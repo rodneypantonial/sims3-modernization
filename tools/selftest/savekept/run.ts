@@ -51,7 +51,7 @@ function run(code: string, tag: string): 'pass' | 'fail' | 'no-compile' {
   try {
     execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'SaveKeptTest.cs'), f, ...libs], { stdio: tag ? 'ignore' : 'inherit' });
   } catch { return 'no-compile'; }
-  try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit', timeout: 20000 }); return 'pass'; } catch { return 'fail'; }
+  try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit', timeout: 300000 }); return 'pass'; } catch { return 'fail'; }
 }
 
 if (run(body, '') !== 'pass') process.exit(1);

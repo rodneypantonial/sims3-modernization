@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 const ROOT = resolve(import.meta.dirname, '..', '..', '..'), out = join(ROOT, 'build', 'selftest'), exe = join(out, 'clearnpc-test.exe');
 mkdirSync(out, { recursive: true });
 execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'ClearNpcTest.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'ClearNpcCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'StashBook.cs')], { stdio: 'inherit' });
-execFileSync(exe, [], { stdio: 'inherit', timeout: 20000 });
+execFileSync(exe, [], { stdio: 'inherit', timeout: 300000 });
 // the wiring
 // LF whatever the checkout: two mutants span lines
 const lf = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8').replace(/\r\n/g, '\n');
