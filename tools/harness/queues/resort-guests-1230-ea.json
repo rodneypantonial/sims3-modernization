@@ -1,7 +1,7 @@
 {
-  "note": "docs/handoff/resort-guests-1230.md 7a: VIP room guest survives a clouded resort. NOT RUN; SET-PLACEHOLDER pins must be replaced (build with the resort_guest op). Correctness. Minutes are estimates. A control FAIL means a resortguest FAIL proves nothing (EA loses it by itself). The resort is unowned, so it pays nothing: missed-day payments are not tested.",
+  "note": "docs/handoff/resort-guests-1230.md 7a: VIP room guest survives a clouded resort. NOT RUN. Correctness. Minutes are estimates. A control FAIL means a resortguest FAIL proves nothing (EA loses it by itself). The resort is unowned, so it pays nothing: missed-day payments are not tested.",
   "gateBranch": "bugfix/resort-guests-1230",
-  "agentPackage": "game-copy/ts3agent.package.SET-PLACEHOLDER-resort-guests",
+  "agentPackage": "game-copy/ts3agent.package.resort-guests-1230-ea169",
   "rewind": "off",
   "regexCases": {
     "resortguests: on=True ": {
@@ -147,10 +147,10 @@
     {
       "id": "resortguest",
       "note": "[est 16 min] cloud, days pass, page in, save, reload",
-      "asi": "game-copy/ts3native.asi.SET-PLACEHOLDER-resort-guests",
-      "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
-      "fixesPackage": "game-copy/ts3fixes.package.SET-PLACEHOLDER-resort-guests",
-      "pinReason": "placeholder: set the clouding build with resort_guest before the run",
+      "asi": "game-copy/ts3native.asi.resort-guests-1230-ea169",
+      "iniBase": "game-copy/ts3native.ini.resort-guests-1230-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.resort-guests-1230-ea169",
+      "pinReason": "the resort-guests-1230 set (resort_guest op)",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
@@ -176,10 +176,10 @@
     {
       "id": "resortguest-ctl",
       "note": "[est 13 min] control: the same without clouding",
-      "asi": "game-copy/ts3native.asi.SET-PLACEHOLDER-resort-guests",
-      "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
-      "fixesPackage": "game-copy/ts3fixes.package.SET-PLACEHOLDER-resort-guests",
-      "pinReason": "placeholder: set the clouding build with resort_guest before the run",
+      "asi": "game-copy/ts3native.asi.resort-guests-1230-ea169",
+      "iniBase": "game-copy/ts3native.ini.resort-guests-1230-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.resort-guests-1230-ea169",
+      "pinReason": "the resort-guests-1230 set (resort_guest op)",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"

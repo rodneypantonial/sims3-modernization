@@ -124,7 +124,7 @@ Follow-up, not this lane: E, `RzResortFact` still keeps any resort with a check-
 - A world saved while the lot is out keeps the door ids [inferred]; not tested in game.
 
 ## 7a. Game test (WIP, not run)
-Done: agent op `resort_guest` op=setup|read|snap|same (ResortGuestHandlers.cs; first resort lot; result `checkedin=yes days= vip= room= holder= doors=id:lock:owner`), registered, csv row. Compile: NOT checked (no build command found before the context limit); compile ts3agent first.
+Done: agent op `resort_guest` op=setup|read|snap|same (ResortGuestHandlers.cs; first resort lot; result `checkedin=yes days= vip= room= holder= doors=id:lock:owner`), registered, csv row. Compile: OK (build-agent.ts, TS3_REF_DIR=game-copy/assemblies-ea169, 2026-12-31). Audit fixes: `lot=` arg (Hobart 0x08F30054A57E8950), rabbit holes destroyed in both arms, set resort-guests-1230-ea169 (lineage resort-guests), queue pinned. Still not run in game; no gate.
 TODO, repros `resortguest-ip` and `resortguest-ctl-ip` (above `sweep-*` in repros.json), after template `resortstaff-keep-ip` (same IP load steps, without resort-own):
 1. reflect_call CloudedBornCheck resort-in; resort_guest setup; snap; same (`^same=yes checkedin`/room + `:VIPRoom:`).
 2. resort-out, until recloud-poll `^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9]`, hollow "the resort did not cloud"; then resort_guest read must show `:gone,`.
