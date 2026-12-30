@@ -140,4 +140,4 @@ Still to do in this step: fixes for the above with a selftest each, the ts3fixes
 - City Hall ON repro: `dialog_expect` armed again before the night walk, `counts-snap` retaken after it (later diffs use it; the steps after moved by 2). ON and OFF: `until` on the steps 5 and 10 status.
 - Open: `marks` (counter 6003, kept in AppDomain data, never cleared) carries from game 1, so step 10 does not prove game 2 is a born game, despite its note.
 - Not run: game, gate, selftest-all. Not pushed.
-- recloud selftest: stale anchor of mutant 4 ("counts: a visitor is counted") updated; repro-order-check, fixes-require self-check, preflight, queue dry-run, test-audit, recloudtrigger passed; recloud rerun after the anchor fix was still running at this commit.
+- recloud selftest: stale anchor of mutant 4 ("counts: a visitor is counted") updated; repro-order-check, fixes-require self-check, preflight, queue dry-run, test-audit, recloudtrigger passed. recloud after the anchor fix: PASS, 254 of 254 mutants caught, wiring 50 of 50.
