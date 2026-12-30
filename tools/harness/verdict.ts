@@ -499,7 +499,7 @@ function selfTest() {
   const t = fs.mkdtempSync(join(os.tmpdir(), 'verdict-'));
   try {
     for (const d of ['probe-out/queue', 'docs/data/results', 'tools/harness/queues']) fs.mkdirSync(join(t, d), { recursive: true });
-    const rows = [{ job: 'a', pass: true, exitCode: 0, start: 1, verdict: ['PASS: x', 'ts3fixes activity: k 0->2'] }, { job: 'b', pass: false, exitCode: 1, start: 1, verdict: ['FAIL: boom'] }, { job: 'b', pass: true, exitCode: 0, start: 1, verdict: ['PASS: rerun'] }];
+    const rows = [{ job: 'a', pass: true, exitCode: 0, start: 1, verdict: ['PASS: x', 'ts3fixes activity: k 0->2'], report: ['proven kX', 'not proven kY'] }, { job: 'b', pass: false, exitCode: 1, start: 1, verdict: ['FAIL: boom'] }, { job: 'b', pass: true, exitCode: 0, start: 1, verdict: ['PASS: rerun'] }];
     fs.writeFileSync(join(t, 'probe-out/queue/qq-2026-11-29.jsonl'), rows.map(r => JSON.stringify(r)).join('\n') + '\n');
     fs.writeFileSync(join(t, 'probe-out/queue/qq-2026-11-28.jsonl'), '{"job":"a","pass":false,"verdict":["FAIL: old"]}\n');
     fs.writeFileSync(join(t, 'docs/data/results/2026-11-29-queue-qq.md'), '# q');
@@ -510,6 +510,8 @@ function selfTest() {
     const r = resolve3(join(t, 'docs/data/results/2026-11-29-queue-qq.md'));
     const v = verdictQueue(r.name, r.queues[0].jsonl, r.queues[0].queueJson);
     assert.deepEqual(v.map(x => `${x.job}:${x.kind}`), ['a:PASS', 'b:PASS', 'c:VOID']); // last row per job; c has no row
+    assert.ok(v[0].kind === 'PASS' && v[0].why.endsWith('| proven kX; not proven kY'), v[0].why); // logReport: present and missing line, kind unchanged
+    assert.doesNotMatch(v[1].why, /proven/);
     assert.equal(newestJsonl('qq', [t]), join(t, 'probe-out/queue/qq-2026-11-29.jsonl'));
     assert.deepEqual(chainQueues('nightx', [t]), ['qq', 'qq2']);
     fs.writeFileSync(join(t, 'probe-out/queue/chain-nighty.json'), JSON.stringify({ queues: [{ spec: 'tools/harness/queues/qq.json?only=a', queue: 'tools/harness/queues/qq.json' }] }));
