@@ -89,12 +89,14 @@ namespace Ts3Fixes
             sThOut = true;
             try
             {
-                if (ThWork() && Simulator.CheckYieldingContext(false)) fare = ThFareStart(h, 0);   // its watcher clears the flag behind a waiter that is gone
+                bool work = ThWork();
+                if (work && Simulator.CheckYieldingContext(false)) fare = ThFareStart(h, 0);   // its watcher clears the flag behind a waiter that is gone
                 ThWaitTry("travel", fare);
                 // the wait takes minutes and Traveler sends whoever is active then. Its call takes no household, so select h again, else warn and go on
                 if (h != null && !ThReselect(h)) ThWarnChanged();
                 else foreach (ulong id in mine)
                         if (!ThHasSim(h, id)) { ThLog("travel: a traveller left the household during the hold, goes anyway"); break; }
+                if (work) ThLog("traveler released sims=" + mine.Count);
             }
             catch (Sims3.SimIFace.ResetException) { throw; }
             catch (Exception x) { ThLog("STUCK travel threw " + x.GetType().Name + ": " + x.Message + ", goes anyway"); }   // GoOrig still runs

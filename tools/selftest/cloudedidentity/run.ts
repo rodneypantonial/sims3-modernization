@@ -5,6 +5,11 @@ import { execFileSync, CSC } from '../csc-shim.ts';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+{   // on-proof line (docs/handoff/proof-lines-1231.md): it must stay in the gated branch
+  const { readFileSync: rd } = await import('node:fs');
+  const src = rd(new URL('../../../mods/ts3fixes/src/CloudedBorn.cs', import.meta.url), 'utf8');
+  if (!/if \(fpMark != null && fpNow != null && sFpProof < 5\) CbDiag\("clouded-identity: kCloudedBornIdentity/.test(src)) { console.log('FAIL proof line missing or ungated in CloudedBorn.cs'); process.exit(1); }
+}
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 // Own folder per process and own files per mutant, as keepkinds: 71 csc runs over one just-run exe failed now and then (a held exe = CS0016).

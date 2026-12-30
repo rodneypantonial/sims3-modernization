@@ -1378,6 +1378,20 @@ static class CloudedCensusTest
         // docs/990 §3.6 named-warp step 1
         Check(CloudedCore.WarpHolds(true, true, true, false) && !CloudedCore.WarpHolds(true, true, false, false) && CloudedCore.WarpHolds(false, true, false, false) && CloudedCore.WarpHolds(true, true, false, true) && !CloudedCore.WarpHolds(true, false, true, false), "named warp: named targets hold, sources stop; switch off / exempt lot hold as before; no link no hold");
         Check(CloudedCore.KeepKindLine(0x1AUL, "vehicle", 3, 40) == "keepkind: lot=0x000000000000001A kind=vehicle kept=3 clouded=40" && CloudedCore.KeepKindLine(1, null, 0, 0).Contains("kind=-"), "keepkind line");
+        {   // rules proof line: zero rules left out, none = no line, the longest form fits one diag line
+            int[] h = new int[CloudedCore.kHits];
+            Check(CloudedCore.RulesLine(0x1A, h) == null, "rules line: nothing hit");
+            h[CloudedCore.kHitVehicles] = 2; h[CloudedCore.kHitShell] = 1;
+            Check(CloudedCore.RulesLine(0x1A, h) == "cloudedborn: rules lot=0x000000000000001A vehicles=2 shell=1", "rules line");
+            for (int i = 0; i < h.Length; i++) h[i] = 999999;
+            Check(CloudedCore.RulesLine(ulong.MaxValue, h).Length < CloudedCore.kDiagMax, "rules line fits one diag line");
+            Check(CloudedCore.KeepHit("vehicle") == CloudedCore.kHitVehicles && CloudedCore.KeepHit("rabbit hole") == CloudedCore.kHitKeepObj
+                && CloudedCore.KeepHit("urnstone") == -1 && CloudedCore.KeepHit(null) == -1, "keep hit");
+            bool was = CloudedCore.OwnablesLift;
+            CloudedCore.OwnablesLift = false; Check(CloudedCore.PinHit("Crib") == -1, "pin hit off");
+            CloudedCore.OwnablesLift = true; Check(CloudedCore.PinHit("Crib") == CloudedCore.kHitOwnables && CloudedCore.PinHit("Bed") == -1, "pin hit on");
+            CloudedCore.OwnablesLift = was;
+        }
         // §31: architecture objects (Stairs, Pool) made before the page-in pair with the layer copy of the same class at the same spot
         {
             string St = "Sims3.Gameplay.Core.Stairs", Po = "Sims3.Gameplay.Pools.Pool";

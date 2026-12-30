@@ -4,6 +4,16 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+{   // on-proof line (docs/handoff/proof-lines-1231.md): it must stay in the gated branch
+  const { readFileSync: rd } = await import('node:fs');
+  const src = rd(new URL('../../../mods/ts3fixes/src/CloudedTravelHold.cs', import.meta.url), 'utf8');
+  if (!/ThHooks\.ThHomeGo\(traveler\); ok = true; \}\r?\n[^\n]*\n\s*if \(traveler\) ThLog\("traveler home released"\);/.test(src)) { console.log('FAIL proof line missing or ungated in CloudedTravelHold.cs'); process.exit(1); }
+}
+{   // on-proof line (docs/handoff/proof-lines-1231.md): it must stay in the gated branch
+  const { readFileSync: rd } = await import('node:fs');
+  const src = rd(new URL('../../../mods/ts3fixes/src/CloudedTravelHoldTraveler.cs', import.meta.url), 'utf8');
+  if (!/bool work = ThWork\(\);[\s\S]*?ThWaitTry\("travel", fare\);[\s\S]*?if \(work\) ThLog\("traveler released sims=/.test(src)) { console.log('FAIL proof line missing or ungated in CloudedTravelHoldTraveler.cs'); process.exit(1); }
+}
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');

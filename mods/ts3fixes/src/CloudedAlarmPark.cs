@@ -25,6 +25,8 @@ namespace Ts3Fixes
     // the active household's lot and an unknown scope (CxRun). Alarms of controlled Sims are never touched.
     public static partial class Fixes
     {
+        static int sApFired;   // proof line cap (first 5 per session)
+
         internal static bool ApOn() { return Instantiator.kCloudedAlarmPark && CxOn(); }
 
         static readonly Dictionary<MethodBase, string> sApVerdict = new Dictionary<MethodBase, string>();   // "" = local
