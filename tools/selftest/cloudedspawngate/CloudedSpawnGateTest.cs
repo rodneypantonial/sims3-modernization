@@ -24,6 +24,14 @@ static class CloudedSpawnGateTest
         Check(!CloudedSpawnGateCore.Clearable(false, true, false, false), "held / carried / slotted: never");
         Check(!CloudedSpawnGateCore.Clearable(false, false, true, false), "InUse: never (EA's test)");
         Check(!CloudedSpawnGateCore.Clearable(false, false, false, true), "household Sim on the reference list: never");
+        // the shell's decisions (CloudedSpawnGate.cs): one kept member keeps the spawner; page-in ops are never blocked
+        Check(!CloudedSpawnGateCore.MemberKeeps(false, true) && CloudedSpawnGateCore.MemberKeeps(true, true) && CloudedSpawnGateCore.MemberKeeps(false, false), "excluded or kept member keeps the spawner");
+        Check(CloudedSpawnGateCore.ClearWhole(true, true) && !CloudedSpawnGateCore.ClearWhole(false, true) && !CloudedSpawnGateCore.ClearWhole(true, false), "EA clear only when every member passes");
+        Check(!CloudedSpawnGateCore.SpawnKept(true, false, false) && !CloudedSpawnGateCore.SpawnKept(true, true, true) && CloudedSpawnGateCore.SpawnKept(false, false, false) && CloudedSpawnGateCore.SpawnKept(true, true, false), "a kept plant keeps its soil");
+        Check(CloudedSpawnGateCore.OneShotPick(true, false, false) && CloudedSpawnGateCore.OneShotPick(true, true, true) && !CloudedSpawnGateCore.OneShotPick(true, true, false) && !CloudedSpawnGateCore.OneShotPick(false, false, true), "made-only kinds need this session");
+        Check(CloudedSpawnGateCore.OneShotClearable(false, true, true, false, false) && !CloudedSpawnGateCore.OneShotClearable(false, true, false, false, false) && !CloudedSpawnGateCore.OneShotClearable(false, false, false, false, true), "class B: only weeds ignore the parent, household kept");
+        Check(CloudedSpawnGateCore.Blocks(false, 1, true) && !CloudedSpawnGateCore.Blocks(true, 1, true) && !CloudedSpawnGateCore.Blocks(false, 0, true) && !CloudedSpawnGateCore.Blocks(false, 1, false), "blocked only in a clouded lot, never our own op");
+        Check(CloudedSpawnGateCore.StepWait(false, false, 1, 3) && !CloudedSpawnGateCore.StepWait(false, false, 3, 3) && !CloudedSpawnGateCore.StepWait(true, false, 1, 3) && !CloudedSpawnGateCore.StepWait(false, true, 1, 3), "wait only for an object not yet placed, to maxAge");
         // §105 class B (Rodney 2026-12-07): exact list, newspapers never
         foreach (string k in new[] { "TrashPile", "VomitPile", "LitterPile", "ServoBotOilPuddle", "AshPile", "FireRubblePile", "LeafPile", "Snowman", "HayPile", "Weeds", "Meteor" })
             Check(CloudedSpawnGateCore.OneShot(L(k, "GameObject")), k + " is class B");

@@ -5,6 +5,31 @@ namespace Ts3Fixes
 {
     // docs/370 §106 kCloudedSpawnGate, the pure half (self-test tools/selftest/cloudedspawngate): which spawned objects the gate
     // clears and blocks, and its log lines. No game types, so the self-test compiles it alone.
+    // mutant: ["clears an inventory object","return !inInventory &&","return"]
+    // mutant: ["clears a held or slotted object","&& !hasParent &&","&&"]
+    // mutant: ["clears an object in use","&& !inUse &&","&&"]
+    // mutant: ["clears a household Sim's object","&& !householdRef;",";"]
+    // mutant: ["unknown household not skipped","!householdKnown ? \"household unknown\"","false ? \"household unknown\""]
+    // mutant: ["household home lot cleared",": home ? \"household home lot\"",": false ? \"household home lot\""]
+    // mutant: ["active lot cleared",": active ? \"active lot\"",": false ? \"active lot\""]
+    // mutant: ["held lot cleared",": held ? \"held\"",": false ? \"held\""]
+    // mutant: ["owed takes objects that are no spawns","spawned.ContainsKey(id) && ",""]
+    // mutant: ["owed takes space rocks"," && !spaceRock(id)",""]
+    // mutant: ["collected space rock counts","!collected && ",""]
+    // mutant: ["class C not excluded","if (Array.IndexOf(kExclude, c) >= 0) return true;","if (Array.IndexOf(kExclude, c) >= 0) return false;"]
+    // mutant: ["one-shot ignores class C","!Excluded(classChain) && ",""]
+    // mutant: ["one-shot ignores the B exceptions","!Any(classChain, kOneShotNot) && ",""]
+    // mutant: ["builder hay piles cleared","{ \"TrashPile\", \"HayPile\" }","{ \"TrashPile\" }"]
+    // mutant: ["cached verdict loses class C","v.Excluded = Excluded(classChain);","v.Excluded = false;"]
+    // mutant: ["kept member does not keep the spawner","return excluded || !clearable;","return excluded && !clearable;"]
+    // mutant: ["EA clear with a kept member","return allPass && hasClear;","return hasClear;"]
+    // mutant: ["crystal plant ignored"," || (hasPlant && !plantClearable)",""]
+    // mutant: ["made-only picked though not made this session","(!madeOnly || madeThisSession)","true"]
+    // mutant: ["one-shot clear ignores the parent","hasParent && !isWeeds","false"]
+    // mutant: ["one-shot clear ignores the household","isWeeds, inUse, householdRef);","isWeeds, inUse, false);"]
+    // mutant: ["blocks our own page-in","return !ownOp && lot","return lot"]
+    // mutant: ["blocks outside a clouded lot","lot != 0 && clouded;","lot != 0;"]
+    // mutant: ["step waits for ever"," && age < maxAge",""]
     public static class CloudedSpawnGateCore
     {
         // §105.4 class A = every ObjectSpawner set member (and every object a spawner placed, §104 R2b), so the rule is set
