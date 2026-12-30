@@ -1689,6 +1689,7 @@ namespace Ts3Fixes
         // only; a lot a household moved into after its page-in included (§38 G9); one in use is left (differs).
         static List<ObjectGuid> CbDropArchTwins(Lot lot, ulong id)
         {
+            SgReplayUnbound(lot, id);   // every replay starts here
             List<ObjectGuid> dropped = new List<ObjectGuid>(), ids;
             // a household that moved in after the page-in (Lot.MoveIn pre-hook pages in, the drop comes frames later) still gets the
             // drop: the layer copy is an extra object vanilla never has (docs/370 §38 G9); a copy in use stays (busy, differs)
@@ -1786,7 +1787,7 @@ namespace Ts3Fixes
         // same call found no mailbox / trash can and created a second pair (objects=4 vanilla=2).
         static bool sCbWorldStarted;   // docs/370 §146: EA's WorldBuilderData.StartupComplete ran in this world load
         static bool sCbWbHooked;       // §146: the StartupComplete hook went in (else sCbWorldStarted never turns true)
-        class CbCheck { public long Turn, Step = sCbStep; public bool Defer, Older; public int RowLost, RowExtra; public ulong Id; public int Rc, Passes, WbdLeft, Held, LateLooks; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, Replaying, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; public Dictionary<ulong, bool> SitPre; }
+        class CbCheck { public long Turn, Step = sCbStep; public bool Defer, Older; public int RowLost, RowExtra, Unbound; public ulong Id; public int Rc, Passes, WbdLeft, Held, LateLooks; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, Replaying, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; public Dictionary<ulong, bool> SitPre; }
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
         static long sCbTurn, sCbStep;
         // docs/370 §41.11: world-builder data objects first seen while a page-in waits for its replay (ours: vanilla destroyed them at
@@ -2535,6 +2536,7 @@ namespace Ts3Fixes
                 catch (Exception x) { DiagLine("cloudedborn: ensure-late lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
                 CbCheck jk;   // rc1219 C2: its born judge waited for this
                 if (sCbJudgeLate.TryGetValue(id, out jk) && CloudedCore.JudgeDue(ready, now, ++jk.LateLooks)) { sCbJudgeLate.Remove(id); CbJudgeLateRun(jk, lot); }
+                if (ready) SgCeilingLate(id);
             }
         }
         // ---- end of the ensure gate ----

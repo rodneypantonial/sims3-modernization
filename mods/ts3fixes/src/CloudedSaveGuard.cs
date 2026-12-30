@@ -10,7 +10,7 @@ using Sims3.SimIFace;
 // mutant: ["a proven loss is not warned before a trip", "if (lost.Count > 0) SgNotice(", "if (false) SgNotice("]
 // mutant: ["no scripts: not warned before a trip", "if (bare.Count > 0) SgNotice(", "if (false) SgNotice("]
 // mutant: ["an unproven lot is warned as lost", "!e.Unproven && e.Kept == null", "e.Kept == null"]
-// mutant: ["an unproven short page-in asks nothing", "else if (e.Unproven && k.Rc == -21) SgUnsure(k.Id);", ""]
+// mutant: ["an unproven short page-in asks nothing", "else if (e.Unproven && (k.Rc == -21 || k.Unbound > 0)) SgUnsure(k.Id);", ""]
 // mutant: ["an unproven lot keeps no bad mark", "SgMarkBad(id, true);   // unproven", ""]
 // mutant: ["an unproven lot is copied for one save name only", "if (!u.Value.Contains(name)) due.Add", "if (u.Value.IndexOf('|') < 0) due.Add"]
 // mutant: ["no copy for an unproven lot", "&& CbLive()) SgUnsureCopy(travel);", "&& CbLive()) { }"]
@@ -109,7 +109,7 @@ using Sims3.SimIFace;
 // mutant: ["household lot refused", "bool hh = CarryExempt(LotManager.GetLot(e.Id));", "bool hh = false;"]
 // mutant: ["travel refused", "Refuses(bad, ignored, hh,", "Refuses(bad, false, hh,"]
 // mutant: ["last lot decides alone", "refuse |= r;", "refuse = r;"]
-// mutant: ["healed lot stays refused", "if (!bad) { sSgShort.RemoveAt(i); sSgAsked.Remove(e.Id); continue; }", "if (!bad) { }"]
+// mutant: ["healed lot stays refused", "if (!bad) { sSgShort.RemoveAt(i); sSgAsked.Remove(e.Id); SgCeilingClear(e); continue; }", "if (!bad) { }"]
 // mutant: ["guard off still refuses", "if (sSgOff) return false;", ""]
 // mutant: ["mark of another source used", "CloudedCore.ClassCensus(cls) == k.C", "true"]
 // mutant: ["mark never used", "CloudedCore.ClassCensus(cls) == k.C", "false"]
@@ -1064,7 +1064,7 @@ namespace Ts3Fixes
             {
                 e.Source = recloud ?? SgSource(k);
                 if (sSaveBarrier && sSgBeside.TryGetValue(k.Id, out e.Beside)) SgDoubled(e);
-                if (!SgIsShort(e, st, paired)) { if (!e.Unproven && !sSgNoScript.ContainsKey(k.Id)) SgMarkBad(k.Id, false); else if (e.Unproven && k.Rc == -21) SgUnsure(k.Id); SgHealthy(k.Id); return; }
+                if (!SgIsShort(e, st, paired)) { if (!e.Unproven && !sSgNoScript.ContainsKey(k.Id)) SgMarkBad(k.Id, false); else if (e.Unproven && (k.Rc == -21 || k.Unbound > 0)) SgUnsure(k.Id); SgHealthy(k.Id); return; }
                 sSgShort.RemoveAll(o => o.Id == k.Id);   // the newest verdict; an unreadable lot is none, its entry comes beside the old one
             }
             catch (Exception x) { ShortcutLog("save-guard: judge lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }
@@ -1114,6 +1114,51 @@ namespace Ts3Fixes
         static int SgCopyFile(string file) { return file.Length > 0 && CloudedIc.KeepFrom(file) == 1 ? CloudedIc.Carry(19, 0, 0) : -1; }
 
         // a lot that is whole against its newest source. That source may already have the loss in it (lost in play, then re-clouded)
+        // The replay is about to run although the lot is not ready (the hold's ceiling ended, or a save cannot wait): it may stay short, so the
+        // bad mark goes on at once. The judge clears it only on a whole verdict; a census that differs keeps it and gets a full copy (SgUnsure)
+        // mutant: ["ceiling: no mark at the replay", "SgMarkBad(id, true);   // ceiling", ""]
+        // mutant: ["ceiling: a ready lot is marked", "if (st == CloudedCore.kEnsureReady) return;", ""]
+        // mutant: ["ceiling: the check is not flagged", "k.Unbound = Math.Max(1, ns);", ""]
+        static void SgReplayUnbound(Lot lot, ulong id)
+        {
+            try
+            {
+                int i = CbIndex(id), ns;
+                if (i < 0) return;
+                int st = CbEnsureState(lot, id, out ns);
+                if (st == CloudedCore.kEnsureReady) return;
+                CbCheck k = sCbChecks[i];
+                k.Unbound = Math.Max(1, ns);
+                SgMarkBad(id, true);   // ceiling
+                string l = "save-guard: replay before ready lot=0x" + id.ToString("X16") + " unbound=" + ns + " steps=" + (sCbStep - k.Step) + " state=" + CloudedCore.EnsureName(st);
+                ShortcutLog(l); DiagLine(l);
+            }
+            catch (Exception x) { ShortcutLog("save-guard: replay check lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
+        }
+
+        // only the mark this guard's ceiling case set, and only on a proof: an unproven or script-less lot keeps it
+        // mutant: ["ceiling: an unproven lot is cleared", "|| e.Unproven || sSgNoScript", "|| sSgNoScript"]
+        static void SgCeilingClear(SgEntry e)
+        {
+            if (e.K == null || e.K.Unbound == 0 || e.Unproven || sSgNoScript.ContainsKey(e.Id)) return;
+            SgMarkBad(e.Id, false);
+        }
+
+        // judged while still not ready and found short, its scripts came after all: judged again, so the mark does not outlive the loss
+        // mutant: ["ceiling: a lot completed late stays short", "if (SgIsShort(e, null, 0)) return;", "return;"]
+        // mutant: ["ceiling: a short lot is cleared late", "if (SgIsShort(e, null, 0)) return;", ""]
+        static void SgCeilingLate(ulong id)
+        {
+            int i = sSgShort.FindIndex(o => o.Id == id && o.K != null && o.K.Unbound > 0);
+            if (i < 0) return;
+            SgEntry e = sSgShort[i];
+            try { if (SgIsShort(e, null, 0)) return; }
+            catch (Exception x) { ShortcutLog("save-guard: late judge lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); return; }
+            if (e.Unproven) return;
+            sSgShort.RemoveAt(i); sSgAsked.Remove(id);
+            SgCeilingClear(e);
+        }
+
         static void SgHealthy(ulong id)
         {
             if (!sSgAsked.ContainsKey(id) || sSgShort.RemoveAll(e => e.Id == id) == 0) return;   // a loss nobody was asked about stays
@@ -1259,7 +1304,7 @@ namespace Ts3Fixes
                 bool bad;
                 try { bad = SgIsShort(e, null, 0); }
                 catch (Exception x) { bad = true; e.What = "unreadable (" + x.GetType().Name + ")"; }
-                if (!bad) { sSgShort.RemoveAt(i); sSgAsked.Remove(e.Id); continue; }
+                if (!bad) { sSgShort.RemoveAt(i); sSgAsked.Remove(e.Id); SgCeilingClear(e); continue; }
                 bool hh = CarryExempt(LotManager.GetLot(e.Id));
                 int asked;
                 bool before = sSgAsked.TryGetValue(e.Id, out asked) && asked < sSgSave;

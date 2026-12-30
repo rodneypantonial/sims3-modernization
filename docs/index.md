@@ -1363,3 +1363,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `handoff/followfold-chain2-1226.md`: owed clouding game queues on build set follow-up-fold-1224: chain 2 table and start command (TS3_PROPAGATE=0, TS3_NO_PUBLISH=1), queues waiting for the far-Sim fix.
 - `docs/handoff/pagein-starve-1231.md` (2026-12-31, NOT RUN): sliced page-in checks no longer starved; a page-in leftover data object destroyed at once (`WalkOrder`, `WbdKillDue`).
 - `docs/handoff/pagein-hold-1231.md` (2026-12-31, NOT RUN): unbound hold before the replay counted in check-loop calls since the page-in, not visits (`HoldAge`); household lot 600-visit wait open.
+- `docs/handoff/pagein-guard-1231.md` (2026-12-31, NOT RUN): a lot replayed before it was ready gets the bad mark (`SgReplayUnbound`), cleared on a whole verdict only; log `save-guard: replay before ready lot=`

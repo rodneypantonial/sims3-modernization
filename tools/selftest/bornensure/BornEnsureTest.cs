@@ -66,6 +66,7 @@ namespace Ts3Fixes
         static ulong[] CbLotIds(ulong id, out int n) { List<ulong> l = new List<ulong>(); foreach (O o in W[id].List) l.Add(o.Id); n = l.Count; return l.ToArray(); }
         static bool CbTransientNative(ulong id) { return Find(id).Transient; }
         static void DiagLine(string s) { Log.Add(s); }
+        static void SgCeilingLate(ulong id) { }   // the save guard: tools/selftest/saveguard
 
         // one frame: the script tick starts every queued start-up unless the model says the tick does not come; our step runs either way
         static void Frame(bool tick) { if (tick) foreach (L l in W.Values) foreach (O o in l.List) if (o.Script == 2) o.Script = 1; CbEnsureLate("step", false); }

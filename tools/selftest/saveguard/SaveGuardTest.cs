@@ -125,7 +125,7 @@ namespace Ts3Fixes
         static bool Complete, On, Throws, StationNull; static int PageInAfter, Count; static bool ResetPage, ResetLast;
 
         // ---- stubs ----
-        class CbCheck { public int Rc, RowLost, RowExtra; public ulong Id; public long N; public uint C, Flags; public string Why = "test"; public bool Defer, Older; }
+        class CbCheck { public int Rc, RowLost, RowExtra; public ulong Id; public long N; public uint C, Flags; public string Why = "test"; public bool Defer, Older; public int Unbound; public long Step; }
         static Dictionary<ulong, long> sCbBackoff = new Dictionary<ulong, long>();
         static bool CbBackedOff(ulong id) { long t; return sCbBackoff.TryGetValue(id, out t) && CbNowUs() < t; }
         static Dictionary<ulong, string> sRcDropEnd = new Dictionary<ulong, string>();
@@ -153,6 +153,44 @@ namespace Ts3Fixes
         static List<string> Diag = new List<string>();
         static uint Classes = 1;   // census of the lot now, K() has 1
         static void DiagLine(string l) { Diag.Add(l); }
+        static int Ens, EnsNs; static long sCbStep;   // the lot's ensure state at a replay
+        static int CbEnsureState(Lot lot, ulong id, out int ns) { ns = EnsNs; return Ens; }
+        // a check whose replay ran at the ceiling (60 steps) with two objects still without scripts
+        static CbCheck Ceil(ulong id, long n) { CbCheck c = K(id, n); Rows.Add(id); sCbChecks.Add(c); Ens = CloudedCore.kEnsureUnbound; EnsNs = 2; sCbStep = 60; SgReplayUnbound(null, id); return c; }
+        static void Ceilings(List<string> src)
+        {
+            List<string> shorter = Ls(L(1, "A"), L(2, "B"));
+            int copyWas = CloudedIc.CopyNow; string nameWas = sSgName;
+            Reset(); CloudedIc.Marks.Clear(); CbCheck c = Ceil(10, 3);
+            Ok(c.Unbound == 2 && string.Join(",", CloudedIc.Marks.ToArray()) == "+10" && Logged("replay before ready lot=0x000000000000000A unbound=2 steps=60"), "ceiling: marked and logged at the replay");
+            Live = shorter; SgJudge(c, src, null, 0); SgCeilingLate(10);
+            Ok(sSgShort.Count == 1 && !CloudedIc.Marks.Contains("-10"), "ceiling: stays short, stays marked");
+            Live = src; SgCeilingLate(10);
+            Ok(sSgShort.Count == 0 && CloudedIc.Marks.Contains("-10"), "ceiling: complete later, the mark goes");
+            Reset(); CloudedIc.Marks.Clear(); c = Ceil(10, 3); Live = shorter; SgJudge(c, src, null, 0); sCbChecks.Clear(); Live = src;
+            Ok(!SgRefuse(false, "save") && sSgShort.Count == 0 && CloudedIc.Marks.Contains("-10"), "ceiling: whole at the save, the mark goes");
+            Reset(); CloudedIc.Marks.Clear(); Rows.Add(10); sCbChecks.Add(K(10, 3)); Ens = CloudedCore.kEnsureReady; SgReplayUnbound(null, 10);
+            Ok(sCbChecks[0].Unbound == 0 && CloudedIc.Marks.Count == 0, "ceiling: a ready lot is not marked");
+            Ens = CloudedCore.kEnsurePending; EnsNs = 0; SgReplayUnbound(null, 10);
+            Ok(sCbChecks[0].Unbound == 1 && CloudedIc.Marks.Contains("+10"), "ceiling: start-ups still queued count too");
+            // one lost plus one extra: the count is right, the census is not. Trip and failed copy: still marked, copied first
+            Reset(); SgShortReset(); CloudedIc.Marks.Clear(); c = Ceil(10, 3); Count = 3; Classes = 2; SgJudge(c, null, null, 0); sCbChecks.Clear();
+            Ok(sSgUnsure.Count == 1 && !CloudedIc.Marks.Contains("-10"), "ceiling: lost plus extra stays marked");
+            sSgName = "town"; CloudedIc.Copies = 0; CloudedIc.CopyNow = 1;
+            Ok(SgKeepWrite(true, "travel save", W0) == 0 && CloudedIc.Copies == 1, "ceiling: a trip copies first");
+            Reset(); SgShortReset(); c = Ceil(10, 3); Count = 3; Classes = 2; SgJudge(c, null, null, 0); sCbChecks.Clear(); sSgName = "town"; CloudedIc.Copies = 0; CloudedIc.CopyNow = -1; CloudedIc.Marks.Clear(); Order.Clear();
+            Ok(SgKeepWrite(false, "save", W0) == 0 && SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Copies == 2 && !CloudedIc.Marks.Contains("-10"), "ceiling: a failed copy never refuses, is tried again, the mark stays");
+            Reset(); SgShortReset(); CloudedIc.Marks.Clear(); c = Ceil(10, 3); Count = 3; SgNoScript(10, "t"); SgJudge(c, null, null, 0); SgCeilingClear(new SgEntry { K = c, Id = 10 });
+            Ok(!CloudedIc.Marks.Contains("-10"), "ceiling: a script-less lot keeps the mark");
+            Reset(); SgShortReset(); CloudedIc.Marks.Clear(); c = Ceil(10, 3); Count = 3; Classes = 2;
+            SgCeilingClear(new SgEntry { K = c, Id = 10, Unproven = true }); Ok(!CloudedIc.Marks.Contains("-10"), "ceiling: an unproven entry is not cleared");
+            // twenty lots back together, all replayed at the ceiling, one of them short: only that one stays marked
+            Reset(); SgShortReset(); CloudedIc.Marks.Clear(); List<CbCheck> all = new List<CbCheck>();
+            for (ulong i = 100; i < 120; i++) all.Add(Ceil(i, 3));
+            foreach (CbCheck a in all) { Count = a.Id == 107 ? 2 : 3; SgJudge(a, null, null, 0); }
+            Ok(CloudedIc.Marks.FindAll(m => m[0] == '-').Count == 19 && !CloudedIc.Marks.Contains("-107") && sSgShort.Count == 1 && sSgUnsure.Count == 0, "ceiling: 20 lots, 19 false marks clear by themselves");
+            CloudedIc.CopyNow = copyWas; sSgName = nameWas; Reset(); SgShortReset();
+        }
         static string Unjudged() { List<string> r = Diag.FindAll(l => l.StartsWith("save-guard: not judged by id ")); Diag.Clear(); return string.Join("|", r.ToArray()); }
         static bool ShortcutOn(string s) { return On; }
         static bool Release;   // the real gate under release settings (ReleaseSettings)
@@ -637,6 +675,7 @@ namespace Ts3Fixes
             Unsure(10); sSgUnsure.Clear(); SgNoScript(10, "t"); Live = src; CbCheck pr = K(10, 3); pr.Rc = -21; SgJudge(pr, src, null, 0); Ok(sSgUnsure.Count == 0 && sSgShort.Count == 0, "unsure: a load proven whole by id is not unsure");
             Reset(); Sims3.Gameplay.GameStates.LoadFileName = fileWas;
             SgShortReset(); Ok(sSgUnsure.Count == 0, "unsure: forgotten at world quit"); CloudedIc.CopyNow = copyWas; sSgName = nameWas;
+            Ceilings(src);
             Reset(); SgJudge(K(10, 3), src, null, 0); sSgOff = true; Ok(!SgRefuse(false, "save"), "guard off");
             // a check still waiting at the write is judged there, once
             Reset(); sRcLots[10] = new RcLot { Census = src }; sCbChecks.Add(K(10, 3));
