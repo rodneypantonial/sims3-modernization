@@ -10,3 +10,7 @@
   naming every refusal. No world gate on re-cloud was found in `CloudedRecloud.cs`.
 - Risk: the clock runs while a lot is put out, so the identical bracket sees a slightly moved world (it fails only when
   `on` differs from both `off` saves, so this can report `world-moved-while-off` more often).
+
+## Trip smoke, chain187 (2026-12-30 14:34 PHT)
+
+HOLLOW, not a product result. France passed: 1 lot out (objects=2) and loaded back by the away save. The failure was back in the home world (82 lots): 5 lots asked, all refused (household cancel on CBEAE40 after 3 "walk stale" refusals, a Sim refers to the lot, 2x a Sim on the lot, near a household Sim). Proven with a lot out and loaded back: travel-start and travel-away; travel-home was not taken. The two game travel saves had no lot out (carried=0 pagedin=0), so they prove no page-in. The harness now asks every candidate lot in rounds for 360 s (commit 1a34ec5852); the final matrix queue uses the same code.
