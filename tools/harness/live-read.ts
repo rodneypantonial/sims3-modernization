@@ -2,6 +2,13 @@
 // dry run died once, its error lost). Skips only in a dry run, only for BUSY codes, always with a printed line; everything else throws.
 //   node tools/harness/live-read.ts --self-check
 import { resolve } from 'node:path';
+// mutant: ["a real run skips a busy file","if (!dryRun || !BUSY.test(code ?? '')) throw e;","if (!BUSY.test(code ?? '')) throw e;"]
+// mutant: ["any error swallowed in a dry run","if (!dryRun || !BUSY.test(code ?? '')) throw e;","if (!dryRun) throw e;"]
+// mutant: ["skip printed nowhere","log(`dry-run: skipped","void (`dry-run: skipped"]
+// mutant: ["error line dropped for the tail","if (!err) return","if (true) return"]
+// mutant: ["error code lost","code && !err.includes(code) ?","false ?"]
+// mutant: ["secret written to the saved log","t.split(v).join(`<${k}>`) : t)","t : t)"]
+// mutant: ["every variable redacted","&& /TOKEN|SECRET|PASSWORD|API_?KEY|_PAT$/i.test(k)",""]
 export const BUSY = /^(ENOENT|EBUSY|EPERM|EACCES)$/;
 export function liveRead(what: string, dryRun: boolean, read: () => string, log: (m: string) => void = console.log): string {
   try { return read(); } catch (e) {
@@ -51,6 +58,8 @@ async function selfCheck() {
     assert.match(row.detail[0], /Error: EBUSY: resource busy or locked, open 'x'; full output: gate\/q\/a\.json\.log/);
     assert.equal(saved[0], crash, 'whole output saved');
     assert.equal(errorLine('a\nb\nc'), 'b | c');
+    assert.equal(errorLine("Error: locked\n  code: 'EPERM',\n}"), 'Error: locked (code EPERM)');
+    assert.equal(redact('dir=/srv/shared1', { PLAIN_DIR: '/srv/shared1' }), 'dir=/srv/shared1', 'only secret names are redacted');
     assert.equal(redact('t=abcdefgh123', { MY_TOKEN: 'abcdefgh123', HOME: '/home/user' }), 't=<MY_TOKEN>');
   } finally { rmSync(d, { recursive: true, force: true }); }
   console.log('live-read self-check ok');
