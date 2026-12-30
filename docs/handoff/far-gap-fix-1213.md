@@ -24,6 +24,9 @@ for what is verified and what is inferred. No new switch: both fixes sit inside 
   - An orphan on the lot of the active household is left (scope rule). It is an invisible object; decide whether to lift this.
   - If `ClearArea` answers yes and the page-out is then refused for another reason (route, object in use), the record stays a take
     on a loaded home. It is rebuilt by the same paths as every other take (wake radius, flush, save).
+- 2026-12-31 fix of the same-pass case (read from code and the homewake-force-1230 log, fix NOT RUN in game): the lot census
+  is listed before `ClearArea`, so `RcObjectsRefusal` saw the just-destroyed placeholder and refused as final. The re-cloud
+  now answers `placeholder taken (retry)` when `sFt4PhTakes` moved during `ClearArea`; the next ask lists the lot again.
 
 ## G2: a save with no active household skipped every NPC we removed
 - `UnloadDesimCore.SaveScope`: with no active household only a description with no household (or none at all) counts as unknown
