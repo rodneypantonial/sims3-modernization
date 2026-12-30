@@ -302,6 +302,8 @@ namespace Ts3Fixes
                 CloudedIc.RenameFail = !aside; CloudedIc.Copies = CloudedIc.Asides = 0; copied = false;
                 SepWorld.AfterWrite = delegate { copied = SaveRun.Cur.sSgCopied; };
             };
+            New("throw"); sSgOursFrom = "Old"; sSgOurs = "Old - separate"; sSgOursLots = new List<ulong>(); SepWorld.Files["old - separate"] = "ours"; M.SaveName = "Old.sims3";
+            SepWorld.Save(false); Ok(SepWorld.Files["old - separate"] == "ours" && M.SaveName == "Old - separate 2.sims3", "copy first throws: our own separate save is not written over, got " + M.SaveName);
             run(false, false); sSgOursFrom = "Old"; sSgOurs = "Old - separate"; sSgOursLots = null;
             Ok(SepWorld.Save(true) && SepWorld.Files["old"] == "new" && M.SaveName == "Old.sims3", "new name fails: written over the old save");
             Ok(CloudedIc.Copies == 1 && CloudedIc.Bytes == "old" && CloudedIc.Asides == 0 && copied, "new name fails: one copy, made before the write");

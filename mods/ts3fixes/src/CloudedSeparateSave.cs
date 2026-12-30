@@ -192,7 +192,7 @@ namespace Ts3Fixes
         // our own file may be written over without a copy: only missing lots it is already without
         // mutant: ["our own file is written over whatever it holds", "return sSgOursLots != null && lots.TrueForAll", "return true || lots.TrueForAll"]
         static bool SgNothingLost(List<ulong> lots) { return sSgOursLots != null && lots.TrueForAll(sSgOursLots.Contains); }
-        // the damaged lots after one settle pass; copy: 0 = nothing to copy or no file, 1 = copied now, -1 = failed
+        // the damaged lots after one settle pass; copy: 0 = nothing to copy or no file, 1 = copied now, -1 = failed, -2 = threw, the list is unknown
         static List<ulong> SgCopyFirst(string file, out int copy)
         {
             copy = 0;
@@ -223,7 +223,7 @@ namespace Ts3Fixes
                 finally { SaveRun.Back(held); }
             }
             catch (ResetException) { throw; }
-            catch (Exception x) { copy = -1; ShortcutLog("save-guard: ERROR copy first threw " + x.GetType().Name); }   // unknown state: protect the old save
+            catch (Exception x) { copy = -2; ShortcutLog("save-guard: ERROR copy first threw " + x.GetType().Name); }   // unknown state: protect the old save
             finally { SaveGate.Leave(token); }
             return lots;
         }
@@ -310,7 +310,8 @@ namespace Ts3Fixes
                         int copy;
                         lots = SgCopyFirst(ours ? sSgOurs : over, out copy);
                         failed = copy < 0; copied = copy == 1;
-                        if (ours && (copy >= 0 || SgNothingLost(lots))) fresh = sSgOurs;
+                        // mutant: ["a throw reads as nothing lost", "copy == -1 && SgNothingLost", "SgNothingLost"]
+                        if (ours && (copy >= 0 || copy == -1 && SgNothingLost(lots))) fresh = sSgOurs;
                         // mutant: ["a failed copy still writes the old name", "else if (copy < 0) fresh", "else if (false) fresh"]
                         else if (copy < 0) fresh = CloudedSaveGuardCore.SepNameIn(over, CnAny);
                         SaveRun.SepCopy(task, copy == 1 || fresh != null, fresh != null);
