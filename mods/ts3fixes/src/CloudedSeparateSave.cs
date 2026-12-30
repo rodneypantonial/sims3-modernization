@@ -341,7 +341,11 @@ namespace Ts3Fixes
                 // mutant: ["save as names the new file after the old one", "forceSaveAs && !string.IsNullOrEmpty(typed) ? typed :", ""]
                 string from = forceSaveAs && !string.IsNullOrEmpty(typed) ? typed :
                     forceUseSaveName || forceSaveAs || string.IsNullOrEmpty(GameStates.LoadFileName) ? old : GameStates.LoadFileName;
-                int waited = SgRetryWait(m);
+                int waited;
+                // a world quit in the wait resets the task: the replaced state is settled and the thaw still runs
+                // mutant: ["a reset in the wait keeps the freeze", "SgReplacedDone(false, \"\"); SgPreEnd(false); throw;", "throw;"]
+                try { waited = SgRetryWait(m); }
+                catch (ResetException) { SgReplacedDone(false, ""); SgPreEnd(false); throw; }
                 // mutant: ["an owner given up on in the wait writes", "if (SbLate() || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) { DiagLine", "if (false) { DiagLine"]
                 if (SbLate() || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) { DiagLine("separatesave: ERROR not written, given up in the wait, waited=" + waited); SgReplacedDone(false, ""); SgNotice(CloudedSaveGuardCore.kSepFailed); return false; }
                 List<ulong> missing = null;

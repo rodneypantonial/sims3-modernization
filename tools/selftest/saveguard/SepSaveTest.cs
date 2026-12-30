@@ -133,7 +133,11 @@ namespace Ts3Fixes
             sSgRetryMs = 10000; modal(null);
             begin(); ulong t = Simulator.CurrentTask.Value; sOnSlept = delegate { sSbGone.Add(t); modal(null); };
             Ok(!SepWorld.Save(true) && Kept && SepWorld.Files.Count == 2 && sDiag.Contains("given up in the wait"), "retry: an owner given up on in the wait writes nothing");
-            sSbGone.Remove(t); sOnSlept = null; modal(null); SepWorld.InSync = null; New("");
+            sSbGone.Remove(t); modal(null);
+            begin(); sOnSlept = delegate { sSaveBarrier = true; modal(null); throw new ResetException(); };
+            bool up = false; try { SepWorld.Save(true); } catch (ResetException) { up = true; }
+            Ok(up && !sSaveBarrier && Kept, "retry: a world quit in the wait still ends the freeze");
+            sOnSlept = null; modal(null); SepWorld.InSync = null; New("");
         }
         static void ScAfterSave(List<ulong> l, bool t, uint rc, int n) { sReclouded += l.Count; }
         static bool Patch(Type t, string n, Type[] a, Type h, string x, string y) { return true; }
