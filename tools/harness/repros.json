@@ -214672,7 +214672,8 @@
           ]
         },
         "keep": {
-          "tombs": "/ n=(\\d+)$/"
+          "tombs": "/ n=(\\d+)$/",
+          "tomblot": "/ lot=(0x[0-9A-F]{16}) inworld=/"
         },
         "mustMatch": "cloudedborn: findclass Sarcophagus .*n=[1-9]",
         "note": "game 1, Egypt first visit (every lot loaded): object count, kept"
@@ -214854,7 +214855,7 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud"
+            "recloud:{{tomblot}}"
           ]
         },
         "mustMatch": "^recloud: begun recloud$",
@@ -214876,19 +214877,19 @@
           "maxS": 90,
           "sameMaxS": 90
         },
-        "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
+        "note": "born row for the later steps: the first Sarcophagus lot of game 1; a refusal names why"
       },
       {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "status"
+            "recloud-poll"
           ]
         },
-        "note": "born lots right after the arrival (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows) Any re-clouded lot satisfies this step, not only a tomb.",
-        "mustMatch": "cloudedborn: status left [1-9]",
-        "hollow": "no born lot out before the fill"
+        "mustMatch": "^recloud: recloud out lot={{tomblot}} ",
+        "hollow": "the Sarcophagus lot under test was not re-clouded",
+        "note": "only the lot under test counts, another born lot does not"
       },
       {
         "cmd": "set_speed",
@@ -215271,14 +215272,6 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
-        ]
-      },
-      "cloudedborn: status left [1-9]": {
-        "match": [
-          "cloudedborn: status left 4 marks 9"
-        ],
-        "noMatch": [
-          "cloudedborn: status left 0 marks 9"
         ]
       }
     }

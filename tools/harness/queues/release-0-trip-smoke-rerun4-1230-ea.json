@@ -35,7 +35,7 @@
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^ts3fixes: clouded-ids: walk lot=0x[0-9A-F]{16} steps=": 1,
-    "save-report: kind=\\S+ carried=0 pagedin=[0-9]+ sims=[0-9]+>[0-9]+ r=0": 1
+    "save-report: kind=\\S+ carried=0 pagedin=[1-9][0-9]* sims=[0-9]+>[0-9]+ r=0": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -131,11 +131,12 @@
     "ts3fixes: clouded-ids: first lot=0x7D6F0014C9E07310 when=pagein"
    ]
   },
-  "save-report: kind=\\S+ carried=0 pagedin=[0-9]+ sims=[0-9]+>[0-9]+ r=0": {
+  "save-report: kind=\\S+ carried=0 pagedin=[1-9][0-9]* sims=[0-9]+>[0-9]+ r=0": {
    "match": [
-    "ts3fixes: save-report: kind=save carried=0 pagedin=0 sims=40>40 r=0"
+    "ts3fixes: save-report: kind=save carried=0 pagedin=2 sims=40>40 r=0"
    ],
    "noMatch": [
+    "ts3fixes: save-report: kind=save carried=0 pagedin=0 sims=40>40 r=0",
     "ts3fixes: save-report: kind=save carried=1 pagedin=1 sims=40>40 r=0",
     "ts3fixes: save-report: kind=save carried=0 pagedin=0 sims=40>40 r=11"
    ]

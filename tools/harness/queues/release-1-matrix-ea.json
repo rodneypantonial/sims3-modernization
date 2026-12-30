@@ -39,7 +39,7 @@
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^ts3fixes: clouded-ids: walk lot=0x[0-9A-F]{16} steps=": 1,
-    "save-report: kind=\\S+ carried=0 pagedin=[0-9]+ sims=[0-9]+>[0-9]+ r=0": 2,
+    "save-report: kind=\\S+ carried=0 pagedin=[1-9][0-9]* sims=[0-9]+>[0-9]+ r=0": 2,
     "recloud stage=ids-walk ms=[0-9.]+": 1,
     "recloud in lot=0x[0-9A-F]{16} .* state=(equal|differs) fields=[1-9][0-9]*": 1,
     "^OK +clouded: born version [0-9]+ Born=1 SaveLoad=1 ": 1,
@@ -93,7 +93,7 @@
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^ts3fixes: clouded-ids: walk lot=0x[0-9A-F]{16} steps=": 1,
-    "save-report: kind=\\S+ carried=0 pagedin=[0-9]+ sims=[0-9]+>[0-9]+ r=0": 1,
+    "save-report: kind=\\S+ carried=0 pagedin=[1-9][0-9]* sims=[0-9]+>[0-9]+ r=0": 1,
     "recloud stage=ids-walk ms=[0-9.]+": 1,
     "recloud in lot=0x[0-9A-F]{16} .* state=(equal|differs) fields=[1-9][0-9]*": 1,
     "^OK +clouded: born version [0-9]+ Born=1 SaveLoad=1 ": 1,
@@ -143,7 +143,7 @@
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarry(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarryAll(, |$)": 1,
-    "clouded-alarmcarry: out lot=0x[0-9A-F]{16} timers=[0-9]+ captured=[1-9][0-9]* global=": 1,
+    "clouded-alarmcarry: out lot=0x[0-9A-F]{16} timers=[0-9]+ captured=[1-9][0-9]* global=[1-9]": 1,
     "recloud save page-in lot=0x[0-9A-F]{16} objects=[1-9]": 1
    },
    "logForbid": {
@@ -380,11 +380,12 @@
     "ts3fixes: clouded-ids: first lot=0x7D6F0014C9E07310 when=pagein"
    ]
   },
-  "save-report: kind=\\S+ carried=0 pagedin=[0-9]+ sims=[0-9]+>[0-9]+ r=0": {
+  "save-report: kind=\\S+ carried=0 pagedin=[1-9][0-9]* sims=[0-9]+>[0-9]+ r=0": {
    "match": [
-    "ts3fixes: save-report: kind=save carried=0 pagedin=0 sims=40>40 r=0"
+    "ts3fixes: save-report: kind=save carried=0 pagedin=2 sims=40>40 r=0"
    ],
    "noMatch": [
+    "ts3fixes: save-report: kind=save carried=0 pagedin=0 sims=40>40 r=0",
     "ts3fixes: save-report: kind=save carried=1 pagedin=1 sims=40>40 r=0",
     "ts3fixes: save-report: kind=save carried=0 pagedin=0 sims=40>40 r=11"
    ]
@@ -466,11 +467,12 @@
     "ts3fixes: settings on: kCloudedAlarmCarryAllHh"
    ]
   },
-  "clouded-alarmcarry: out lot=0x[0-9A-F]{16} timers=[0-9]+ captured=[1-9][0-9]* global=": {
+  "clouded-alarmcarry: out lot=0x[0-9A-F]{16} timers=[0-9]+ captured=[1-9][0-9]* global=[1-9]": {
    "match": [
     "clouded-alarmcarry: out lot=0x0123456789ABCDEF timers=20 captured=12 global=2 stale-removed=2 left=0"
    ],
    "noMatch": [
+    "ts3fixes: clouded-alarmcarry: out lot=0x0908001FDB5CDC40 timers=900 captured=3 global=0 stale-removed=0 left=0",
     "clouded-alarmcarry: out lot=0x0123456789ABCDEF timers=20 captured=12",
     "clouded-alarmcarry: out lot=0x0123456789ABCDEF captured=0 scope=unknown"
    ]

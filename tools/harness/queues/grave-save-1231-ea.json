@@ -6,6 +6,14 @@
  "rewind": "off",
  "rewindReason": "one job from the baseline save",
  "regexCases": {
+  "bornurn: mark pin obj=0x": {
+   "match": [
+    "ts3fixes: bornurn: mark pin obj=0x8C41002E8A3EC4D0 urnstone: resident"
+   ],
+   "noMatch": [
+    "ts3fixes: bornurn: mark lifted=2 pinned=0"
+   ]
+  },
   "save-guard: ERROR graves": {
    "match": [
     "ts3fixes: save-guard: ERROR graves lot=0x8C41002E8A3EC4D0 a dead Sim has no live urn and is in no save"
@@ -89,7 +97,8 @@
    },
    "timeoutMin": 75,
    "logRequire": {
-    "clouded-ids: urn out lot=0x": 1
+    "clouded-ids: urn out lot=0x": 1,
+    "bornurn: mark pin obj=0x": 1
    },
    "logForbid": {
     "clouded-ids: .* threw": 0,
