@@ -18,6 +18,7 @@ namespace Ts3Agent
             RegisterBuild();
             RegisterSaver();
             RegisterForceResortWorkerMotive();
+            RegisterForceSimbotWater(); // ForceSimbotWaterHandlers.cs, repros forcedtraitroom-force / simbotwatergate-force / hydrophobicwaterplay-force / mermaidhydrophobic-force (docs/2025)
             RegisterHarness();
             RegisterPets(); // PetHandlers.cs
             RegisterSocialRound(); // SocialRoundHandlers.cs
