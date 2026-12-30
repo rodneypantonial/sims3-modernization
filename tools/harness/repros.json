@@ -197265,6 +197265,679 @@
     }
   },
   {
+    "id": "clouded-alarmcarry-reload-sv",
+    "bug": "the carried alarms live in memory only while a lot is re-clouded: a save then, or after the page-in, could lose them for good",
+    "fix": "kCloudedAlarmCarry (CloudedAlarmCarry.cs): carry the persisted alarms through the re-cloud under their own handles; the catch-up replays them from the page-out clock; kCloudedAlarmCarryAll; the save pages in or keeps the lot",
+    "save": "menu",
+    "note": "clouded-alarmcarry-sv (page-in, growth alarms fire) then a save while the lot is re-clouded, quit, load, re-cloud and page in again. PASS: both catchupcarry lines. FAIL: a growth line missing. HOLLOW: a precondition or the CarryAll-only alarms absent. NOT RUN.",
+    "expect": "after reload: clouded-alarmcarry: in ... restored>0 Plant.EvaluatePlantGrowth:N and global= or wide= above 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchuppick"
+          ]
+        },
+        "mustMatch": "clouded-catchup: pick lot=0x[0-9A-F]{16}",
+        "note": "game 1 (the mark, every lot loaded = vanilla control): the lowest marked non-household lot with plants"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchuppage"
+          ]
+        },
+        "mustMatch": "clouded-catchup: page lot=0x[0-9A-F]{16} born=True",
+        "preNeed": "targetLotClouded",
+        "note": "page the picked lot in (why=catchup): census check, day replay, then the catch-up of its own alarms"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "the page-in check passes run (the fill stays held)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupstate"
+          ]
+        },
+        "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=[1-9].* born=False",
+        "note": "state before the re-cloud (stages at page-in)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchuprecloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x[0-9A-F]{16}$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
+        },
+        "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "paused through the clock jumps up to the recloud-in ask (synchronous CbPageIn): 1209f paged the lot in naturally during the unpaused sweeps (`clouded: in lot=... from its page` before recloud-in, `asked 0 started 0`)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4
+        },
+        "waitS": 5,
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 12
+        },
+        "waitS": 5,
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4
+        },
+        "waitS": 5,
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 12
+        },
+        "waitS": 5,
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [0-9]+ started [1-9]",
+        "note": "page the re-clouded lot back in"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "the page-in check passes run"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupcarry"
+          ]
+        },
+        "mustMatch": "^clouded-alarmcarry: in lot=0x[0-9A-F]{16} captured=[1-9][0-9]* restored=[1-9][0-9]* .*(Plant|B13PtHook)[.]EvaluatePlantGrowth:[1-9]",
+        "note": "the carried growth alarms are back (restored > 0, the plant growth mechanism named)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupstate"
+          ]
+        },
+        "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=[1-9].* dead=0 weeds=0",
+        "note": "after the page-in: stages moved by the replayed days (compare with the state before), no dead plants or weeds"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status ",
+        "note": "switch read-back and the born set after the round trip",
+        "soft": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupcarry"
+          ]
+        },
+        "mustMatch": "^clouded-alarmcarry: in lot=0x[0-9A-F]{16} captured=[1-9][0-9]* restored=[1-9][0-9]* .* (global|wide)=[1-9]",
+        "note": "AlarmCarryAll: alarms only the sibling switch carries came back",
+        "hollow": "the picked lot has no Global, owner-less, DeleteOnReset, component or helper alarm: kCloudedAlarmCarryAll not exercised"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchuprecloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x[0-9A-F]{16}$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
+        },
+        "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop",
+        "hollow": "the lot could not be re-clouded again"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "paused through the clock jumps up to the recloud-in ask (synchronous CbPageIn): 1209f paged the lot in naturally during the unpaused sweeps (`clouded: in lot=... from its page` before recloud-in, `asked 0 started 0`)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4
+        },
+        "waitS": 5,
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 12
+        },
+        "waitS": 5,
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4
+        },
+        "waitS": 5,
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 12
+        },
+        "waitS": 5,
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "AlarmReload-sv"
+        },
+        "waitS": 60,
+        "note": "save while the lot is re-clouded (two growth days missed)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "AlarmReload-sv.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload: the carried alarms in memory are gone, only the save has them"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchuppage"
+          ]
+        },
+        "mustMatch": "^clouded-catchup: page lot=0x[0-9A-F]{16} born=(True|False)",
+        "hollow": "the picked lot was not found after the reload",
+        "note": "a born row is paged in first"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "the page-in check passes run (the fill stays held)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchuprecloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x[0-9A-F]{16}$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
+        },
+        "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop",
+        "hollow": "the lot could not be re-clouded again"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "paused through the clock jumps up to the recloud-in ask (synchronous CbPageIn): 1209f paged the lot in naturally during the unpaused sweeps (`clouded: in lot=... from its page` before recloud-in, `asked 0 started 0`)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4
+        },
+        "waitS": 5,
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 12
+        },
+        "waitS": 5,
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4
+        },
+        "waitS": 5,
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 12
+        },
+        "waitS": 5,
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [0-9]+ started [1-9]",
+        "note": "page the re-clouded lot back in",
+        "hollow": "the re-clouded lot did not start to page in"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "the page-in check passes run"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupcarry"
+          ]
+        },
+        "mustMatch": "^clouded-alarmcarry: in lot=0x[0-9A-F]{16} captured=[1-9][0-9]* restored=[1-9][0-9]* .*(Plant|B13PtHook)[.]EvaluatePlantGrowth:[1-9]",
+        "note": "after save and reload: the growth alarms were in the save and fire in the replay (none = lost)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupcarry"
+          ]
+        },
+        "mustMatch": "^clouded-alarmcarry: in lot=0x[0-9A-F]{16} captured=[1-9][0-9]* restored=[1-9][0-9]* .* (global|wide)=[1-9]",
+        "note": "after save and reload: the CarryAll alarms are still there",
+        "hollow": "the picked lot has no Global, owner-less, DeleteOnReset, component or helper alarm: kCloudedAlarmCarryAll not exercised"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupstate"
+          ]
+        },
+        "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=[1-9].* dead=0 weeds=0",
+        "note": "after the page-in: stages moved by the replayed days (compare with the state before), no dead plants or weeds"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^clouded-alarmcarry: in lot=0x[0-9A-F]{16} captured=[1-9][0-9]* restored=[1-9][0-9]* .*(Plant|B13PtHook)[.]EvaluatePlantGrowth:[1-9]": {
+        "match": [
+          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 mechanisms=Plant.EvaluatePlantGrowth:9",
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=12 startup=0 owner-gone=0 target-skip=0 replayed=4 mechanisms=B13PtHook.EvaluatePlantGrowth:8,HarvestPlant.DeleteHarvestables:4"
+        ],
+        "noMatch": [
+          "clouded-alarmcarry: none",
+          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=0 off-or-scope",
+          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=3 restored=3 startup=0 owner-gone=0 target-skip=0 replayed=0 mechanisms=JunkPile.RollForFillUp:3",
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=12 startup=0 owner-gone=0 target-skip=0 replayed=4 mechanisms=B13PtHook.EvaluatePlantGrowth:0,HarvestPlant.DeleteHarvestables:4"
+        ]
+      },
+      "^clouded-alarmcarry: in lot=0x[0-9A-F]{16} captured=[1-9][0-9]* restored=[1-9][0-9]* .* (global|wide)=[1-9]": {
+        "match": [
+          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 global=2 wide=0 mechanisms=none",
+          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 global=0 wide=3 mechanisms=none"
+        ],
+        "noMatch": [
+          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 mechanisms=none",
+          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 global=0 wide=0 mechanisms=none",
+          "clouded-alarmcarry: none"
+        ]
+      },
+      "^clouded-catchup: page lot=0x[0-9A-F]{16} born=(True|False)": {
+        "match": [
+          "clouded-catchup: page lot=0x0123456789ABCDEF born=False left 3"
+        ],
+        "noMatch": [
+          "clouded-catchup: page lot=none"
+        ]
+      }
+    }
+  },
+  {
     "id": "clouded-alarmcarry-st",
     "bug": "a re-cloud loses every AlwaysPersisted alarm set outside OnLoad / OnStartup for good (Dispose clears the lot AlarmManager, the page-in runs no OnCreation): NPC gardens stop growing, honey, eggs, spoil, venue shows",
     "fix": "kCloudedAlarmCarry (CloudedAlarmCarry.cs): carry the persisted alarms through the re-cloud under their own handles; the catch-up replays them from the page-out clock",
