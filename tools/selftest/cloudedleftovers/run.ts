@@ -1,6 +1,7 @@
 // Offline self-check of the household-leftover rules (mods/ts3fixes/src/CloudedLeftoversCore.cs, docs/2016 part 3).
 //   node tools/selftest/cloudedleftovers/run.ts [--quick]   (--quick: without the mutations)
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -13,7 +14,10 @@ const run = (core: string, exe: string, quiet: boolean) => {
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, TEST, core], { windowsHide: true, stdio: quiet ? 'pipe' : 'inherit' });
   execFileSync(exe, [], { windowsHide: true, stdio: quiet ? 'pipe' : 'inherit' });
 };
-run(CORE, join(out, 'cloudedleftovers-test.exe'), false);
+// the mutants run in SHARDS child processes (--shard=k): one csc per mutant in turn came close to the 120 s limit under load
+const SHARDS = 4;
+const shard = process.argv.find(a => a.startsWith('--shard='))?.slice(8);
+if (shard === undefined) run(CORE, join(out, 'cloudedleftovers-test.exe'), false);
 
 if (!process.argv.includes('--quick')) {
   const mutants: [string, string, string][] = [
@@ -69,15 +73,23 @@ if (!process.argv.includes('--quick')) {
     ['CloudedHouseholdMade.cs', 'CloudedLeftoversCore.Ours(by, Household.ActiveHousehold == null ? 0 : Household.ActiveHousehold.HouseholdId)'],
     ['CloudedHouseholdMade.cs', 'ah.SharedFridgeInventory.Inventory.Owner == owner'],
   ];
-  for (const [f, s] of pins) if (!readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8').includes(s)) { console.log(`FAIL wiring: ${f}: ${s}`); process.exit(1); }
+  if (shard === undefined) for (const [f, s] of pins) if (!readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8').includes(s)) { console.log(`FAIL wiring: ${f}: ${s}`); process.exit(1); }
   const src = readFileSync(CORE, 'utf8');
-  let survived = 0;
-  for (const [name, a, b] of mutants) {
-    if (!src.includes(a)) { console.log(`FAIL mutant anchor missing: ${name}`); process.exit(1); }
-    const m = join(out, 'cloudedleftovers-mutant.cs');
-    writeFileSync(m, src.replace(a, b));
-    try { run(m, join(out, 'cloudedleftovers-mutant.exe'), true); survived++; console.log(`FAIL mutant survived: ${name}`); } catch { /* killed */ }
+  if (shard === undefined) {
+    const codes = await Promise.all(Array.from({ length: SHARDS }, (_, k) => new Promise<number>(done =>
+      spawn(process.execPath, [...process.execArgv, import.meta.filename, `--shard=${k}`], { stdio: 'inherit', windowsHide: true }).on('error', () => done(-1)).on('close', c => done(c ?? -1)))));
+    if (codes.some(c => c !== 0)) { console.log('FAIL mutant shards exit ' + codes.join(',')); process.exit(1); }
+    console.log(`cloudedleftovers mutants: ${mutants.length} killed, 0 survived`);
+    process.exit(0);
   }
-  console.log(`cloudedleftovers mutants: ${mutants.length - survived} killed, ${survived} survived`);
+  let survived = 0;
+  for (const [i, [name, a, b]] of mutants.entries()) {
+    if (i % SHARDS !== Number(shard)) continue;
+    if (!src.includes(a)) { console.log(`FAIL mutant anchor missing: ${name}`); process.exit(1); }
+    const m = join(out, `cloudedleftovers-mutant${shard}.cs`);
+    writeFileSync(m, src.replace(a, b));
+    try { run(m, join(out, `cloudedleftovers-mutant${shard}.exe`), true); survived++; console.log(`FAIL mutant survived: ${name}`); } catch { /* killed */ }
+  }
+  console.log(`cloudedleftovers shard ${shard}: ${survived} survived`);
   if (survived) process.exit(1);
 }

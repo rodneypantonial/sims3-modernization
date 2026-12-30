@@ -27,7 +27,14 @@ const MAP = join(ROOT, 'tools', 'harness', 'feature-repros.json');
 const VERIFIED = join(ROOT, 'docs', 'data', 'verified-switches.json');
 const EVDIR = join(ROOT, 'docs', 'data', 'evidence');
 const BASELINE = join(EVDIR, 'uncovered-baseline.json');
-const git = (...a: string[]) => execFileSync('git', ['-C', ROOT, ...a], { windowsHide: true, encoding: 'utf8', maxBuffer: 256 << 20 });
+// read-only calls only, cached: sync asks for the same range once per switch, and a git process costs 100+ ms on Windows
+const gitSeen = new Map<string, string>();
+const git = (...a: string[]) => {
+  const k = a.join('\0');
+  let out = gitSeen.get(k);
+  if (out === undefined) gitSeen.set(k, out = execFileSync('git', ['-C', ROOT, ...a], { windowsHide: true, encoding: 'utf8', maxBuffer: 256 << 20 }));
+  return out;
+};
 
 export type Gain = { kind: 'counter' | 'crash' | 'memory' | 'timing' | 'offload' | 'none'; counter?: string; min?: number; offZero?: boolean; repro?: string;
   cleanRuns?: number; metric?: string; minDelta?: number; floor?: string; minDeltaPct?: number; maxLossPct?: number; why?: string; inferred?: boolean };
@@ -157,9 +164,9 @@ function resolveRevOrBuild(x: string): { rev: string; digest?: string; name: str
 // mutant: ["carryRange same commit always", "sameCommit: A === B", "sameCommit: true"]
 // mutant: ["digest match without digests", "sameDigest: !!a.digest && a.digest === b.digest", "sameDigest: a.digest === b.digest"]
 export function carryRange(map: FeatureMap, feature: string, from: string, to: string): CarryOut {
-  const a = resolveRevOrBuild(from), b = resolveRevOrBuild(to), A = git('rev-parse', a.rev).trim(), B = git('rev-parse', b.rev).trim();
-  const range = `${A}..${B}`, files = git('diff', '--name-only', range).split('\n').filter(Boolean);
-  const added = git('diff', '--name-only', '--diff-filter=A', range).split('\n').filter(Boolean);
+  const a = resolveRevOrBuild(from), b = resolveRevOrBuild(to), [A, B] = git('rev-parse', a.rev, b.rev).split('\n');
+  const range = `${A}..${B}`, status = git('diff', '--name-status', range).split('\n').filter(Boolean).map(l => l.split('\t'));
+  const files = status.map(s => s.at(-1)!), added = status.filter(s => s[0] === 'A').map(s => s[1]);   // a rename lists the new path
   const sharedLines = changedLines(git('diff', '-U0', range, '--', ...map.shared));
   return carryCheck({ map, feature, files, added, sharedLines, depFiles: files, sameCommit: A === B, sameDigest: !!a.digest && a.digest === b.digest });
 }
