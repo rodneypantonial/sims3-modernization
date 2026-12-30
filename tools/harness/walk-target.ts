@@ -132,13 +132,23 @@ export function movesSeen(s: MoveState, m: Moves, res: any, now: number): boolea
 export function keepVars(keep: Record<string, string>, result: unknown, vars: Record<string, string>): string {
   const got: string[] = [];
   for (const [name, path] of Object.entries(keep ?? {})) {
-    const re = /^\/(.*)\/$/.exec(path);
-    const v = re ? new RegExp(re[1]).exec(String(result))?.[1] : path ? at(result, path) : result;
+    const re = /^\/(.*)\/(#dec)?$/.exec(path); // #dec: a 0x lot id from a reflect answer, as the decimal id lot_info takes
+    let v: any = re ? new RegExp(re[1]).exec(String(result))?.[1] : path ? at(result, path) : result;
+    if (re?.[2] && v !== undefined) v = BigInt(v).toString();
     if (v === undefined || v === null || typeof v === 'object') throw new Error(`keep ${name}: no value at ${path || '(answer)'}`);
     vars[name] = String(v);
     got.push(`${name}=${vars[name]}`);
   }
   return got.join(' ');
+}
+// "farFrom": {x, z, minM} on a camera step: eye and target read back must be at least minM metres (ground plane) from the point; unknown fails.
+export function farFail(far: { x: unknown; z: unknown; minM: number }, result: any): string | null {
+  for (const k of ['pos', 'target']) {
+    const d = Math.hypot(Number(result?.[k]?.x ?? NaN) - Number(far.x), Number(result?.[k]?.z ?? NaN) - Number(far.z));
+    if (!Number.isFinite(d)) return `camera ${k} distance to the lot unknown`;
+    if (d < far.minM) return `camera ${k} is ${Math.round(d)} m from the lot, under ${far.minM} m`;
+  }
+  return null;
 }
 // Kept values for the next game process (docs/512 §7: the Sim id of an age-up saved by one job, judged by the next; a save must not carry it).
 // Repro key "keepTo": <name> writes probe-out/repro-keep/<name>.json after each kept value and drops an older file at the start;
@@ -151,7 +161,7 @@ export function keepLoad(file: string): Record<string, string> {
   try { return JSON.parse(readFileSync(file, 'utf8')); } catch { throw new Error(`hollow repro: no kept values at ${file} (the repro with this keepTo has to run first)`); }
 }
 // a step: only args, until and mustMatch are filled (a note may name {{name}} in its text)
-// mutant: ["the note is filled too", "for (const k of ['args', 'until', 'mustMatch'])", "for (const k of Object.keys(s))"]
+// mutant: ["the note is filled too", "for (const k of ['args', 'until', 'mustMatch', 'farFrom'])", "for (const k of Object.keys(s))"]
 export function fillStep<T extends Record<string, any>>(s: T, vars: Record<string, string>): T {
   const out: Record<string, any> = { ...s };
   for (const k of ['args', 'until', 'mustMatch']) if (k in s) out[k] = fillVars(s[k], vars);
@@ -268,6 +278,10 @@ async function selfCheck() {
     const g = game({ draws: [P(20, 0)] }); await walkTarget(A, g.io);
     assert.deepEqual([...new Set(g.calls.map(c => c.cmd))].sort(), [...WALK_OPS].sort());
   }
+  assert.equal(farFail({ x: '1000', z: '0', minM: 700 }, { pos: { x: 0, z: 0 }, target: { x: -200, z: 0 } }), null);
+  assert.match(farFail({ x: '500', z: '0', minM: 700 }, { pos: { x: 0, z: 0 }, target: { x: -200, z: 0 } })!, /pos is 500 m/);
+  assert.match(farFail({ x: '1000', z: '0', minM: 700 }, { pos: { x: 0, z: 0 } })!, /target distance to the lot unknown/);
+  { const v: Record<string, string> = {}; keepVars({ lot: '/lot=(0x[0-9A-F]+)/#dec' }, 'lot=0xB0000000000000F1', v); assert.equal(v.lot, '12682136550675316977'); }
   console.log('walk-target self-check ok');
 }
 

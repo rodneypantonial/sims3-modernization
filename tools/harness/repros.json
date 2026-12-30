@@ -521773,7 +521773,10 @@
       ]
      },
      "mustMatch": "clouded-catchup: pick lot=0x[0-9A-F]{16}",
-     "note": "game 1 (the mark, every lot loaded = vanilla control): the lowest marked non-household lot holding a fishingspot alarm"
+     "note": "game 1 (the mark, every lot loaded = vanilla control): the lowest marked non-household lot holding a fishingspot alarm",
+     "keep": {
+      "pickLot": "/pick lot=(0x[0-9A-F]{16})/#dec"
+     }
     },
     {
      "cmd": "test_env",
@@ -522098,6 +522101,28 @@
      },
      "waitS": 5,
      "note": "camera outside the map corner, far from every lot (lots within 456 m stay loaded)"
+    },
+    {
+     "cmd": "lot_info",
+     "args": {
+      "lot": "{{pickLot}}"
+     },
+     "keep": {
+      "lotX": "lot.centre.x",
+      "lotZ": "lot.centre.z"
+     },
+     "note": "picked lot centre, read without moving the camera"
+    },
+    {
+     "cmd": "camera",
+     "args": {},
+     "waitS": 2,
+     "farFrom": {
+      "x": "{{lotX}}",
+      "z": "{{lotZ}}",
+      "minM": 700
+     },
+     "note": "eye and target read back after settle: 700 m or more from the picked lot, else HOLLOW"
     },
     {
      "cmd": "reflect_call",
