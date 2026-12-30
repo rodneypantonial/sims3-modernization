@@ -82,6 +82,10 @@ Sources: A = AGENTS.md "Rules"; M = session memory rule (name in brackets); D = 
 | 25 | Save-path changes run the full save matrix | M [save-change-test-matrix] | CODIFY | G: diff touches the save path (path list) and no queue with `saveMatrix` names the build = violation |
 | 26 | The pre-test backup runs first | CLAUDE.md | CODE | `queue.ts` and `apex-run.ts` call `backup-docs.ts` |
 | 27 | A job never overwrites the player baseline | M [player-setup-reset-1205] | CODE | `player-baseline.ts`, content stash and restore in `queue.ts` |
+| 97 | No `save: "menu"` repro under `run.profile` in a job that loads a save | A (grave-save-1231 audit) | CODE | `audit/lint-repro.ts`, violation at write / start |
+| 98 | No `run.profile` window that cuts an `until` / `waitUntil` step (`waitS`, on a `waitUntil` step `minS`) | A (grave-save-1231 audit) | CODE | `audit/lint-repro.ts`, violation at write / start; only fixed waits cut: proposal |
+| 99 | No `dialog_expect` over 900 s (the agent caps the window) | A (grave-save-1231 audit) | CODE | `audit/lint-repro.ts`, violation at write / start for a new or changed repro, else proposal |
+| 100 | No two jobs of one queue saving under one save name | A (grave-save-1231 audit) | CODE | `audit/lint-repro.ts`, violation at write / start |
 
 ### 2.2 Anticipation: fold, trim, drop, budget
 
@@ -166,8 +170,6 @@ Sources: A = AGENTS.md "Rules"; M = session memory rule (name in brackets); D = 
 | # | Rule | Source | Why it cannot be code |
 |---|---|---|---|
 | 86 | Each cap, skip, throttle or fake site really exempts household Sims | A | The gate finds the missing predicate nearby; whether the site needs one is a reading of the code |
-| 87 | No `save: "menu"` repro under `run.profile` in a job that loads a save | A (grave-save-1231 audit) | CODE | `audit/lint-repro.ts`, violation at write / start |
-| 88 | No `run.profile` window shorter than the repro's fixed waits (`waitS` + `minS`) | A (grave-save-1231 audit) | CODE | `audit/lint-repro.ts`, violation at write / start |
 | 87 | The pre-mortem and static review say something | A | Presence is checked; content is not |
 | 88 | Root cause of a flaky check, a crash or a hang | A, M | Diagnosis |
 | 89 | Verified vs inferred marks are right | A | Needs the cited source read |
@@ -179,7 +181,7 @@ Sources: A = AGENTS.md "Rules"; M = session memory rule (name in brackets); D = 
 | 95 | Which worlds answer a question for a feature that has no coverage map yet | M | Until rule 31's `covers` tags exist for it |
 | 96 | All static gaps are closed before the next game test | M [find-all-gaps-before-testing] | Open-ended |
 
-Counts: CODE 47 (9 of them with a CODIFY extension listed in the same row), PENDING 7, CODIFY 31, JUDGE 11. Total 96. With the
+Counts: CODE 51 (9 of them with a CODIFY extension listed in the same row), PENDING 7, CODIFY 31, JUDGE 11. Total 100. With the
 9 extensions, 40 checks are left to write; 7 more arrive by merging.
 
 ## 3. Design: one deterministic entry point

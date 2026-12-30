@@ -1,7 +1,8 @@
 // Repro-step lint of docs/1011 §2.1, moment write/start, for the repros a queue runs: 21 a repro that needs Sims sets them up with
 // `setup_sims` and never waits for them (WARN = proposal), 22 every long `until` wait carries a progress guard (violation);
-// 87 no `save: "menu"` repro under run.profile in a job that loads a save, 88 no run.profile window shorter than the repro's fixed waits
-// (both violations, no ratchet: the steps stop at the window end, so save / reload / compare can be skipped while the job passes).
+// 97 no `save: "menu"` repro under run.profile in a job that loads a save (violation), 98 no run.profile window that cuts an until /
+// waitUntil step (violation; only fixed waits cut = proposal), 99 no dialog_expect over 900 s (the agent caps it; ratchet as below),
+// 100 no two jobs of a queue saving under one save name (violation: the later check can pass on the earlier file).
 // The repro library is old: only repros that are new or changed against the base ref are judged (ratchet); without a readable
 // base ref everything is a proposal. Pure over repros.json; prints nothing.
 import assert from 'node:assert/strict';
@@ -15,8 +16,10 @@ import { envFor, finding, type Env } from './env.ts';
 export const rules = [
   { id: 'repro-sim-wait', n: 21, moments: 'write,start', source: 'AGENTS.md (Repro Sim setup)' },
   { id: 'wait-progress', n: 22, moments: 'write,start', source: 'memory fail-fast-tests' },
-  { id: 'profile-menu', n: 87, moments: 'write,start', source: 'grave-save-1231 audit' },
-  { id: 'profile-window', n: 88, moments: 'write,start', source: 'grave-save-1231 audit' },
+  { id: 'profile-menu', n: 97, moments: 'write,start', source: 'grave-save-1231 audit' },
+  { id: 'profile-window', n: 98, moments: 'write,start', source: 'grave-save-1231 audit' },
+  { id: 'dialog-window', n: 99, moments: 'write,start', source: 'AutopilotHandlers.cs dialog_expect cap' },
+  { id: 'save-name', n: 100, moments: 'write,start', source: 'grave-save-1231 audit' },
 ];
 
 // mutant: ["rule 21 removed","if (s.length) out.push(","if (false) out.push("]
@@ -43,8 +46,13 @@ export const simWaitsBeforeSetup = (r: Repro): string[] => {
 
 // mutant: ["menu repro allowed","r.save === 'menu' && j.save","false && j.save"]
 // mutant: ["menu job refused too","j.save !== 'menu'","true"]
-// mutant: ["short window allowed","if (need > min * 60)","if (false)"]
-// mutant: ["exact fit refused","need > min * 60","need >= min * 60"]
+// mutant: ["short window allowed","if (lost.length)","if (false)"]
+// mutant: ["waitS counted on waitUntil","s?.waitUntil ? s.minS : s?.waitS","s?.waitS ?? s?.minS"]
+// mutant: ["until past the end allowed","start >= win || ",""]
+// mutant: ["wait reaching the end allowed","(t >= win && i","(false && i"]
+// mutant: ["last step judged as followed"," && i < steps.length - 1",""]
+// mutant: ["cut waits refused","the last waits are cut`, 'proposal'","the last waits are cut`, 'violation'"]
+// mutant: ["exact fit reported","else if (t > win)","else if (t >= win)"]
 // mutant: ["per-repro minutes ignored","x?.minutes ?? p.minutes","p.minutes"]
 export function profileWindows(queue: string, json: any, repros: Map<string, Repro>): Finding[] {
   return jobsOf(json).flatMap(j => {
@@ -52,24 +60,51 @@ export function profileWindows(queue: string, json: any, repros: Map<string, Rep
     return [p.repro, ...(p.repros ?? [])].filter(Boolean).flatMap((x: any) => {
       const id = typeof x === 'string' ? x : x.id, r = repros.get(id), min = x?.minutes ?? p.minutes, out: Finding[] = [];
       if (!r) return out;
-      const say = (rule: string, m: string) => out.push({ rule, kind: 'violation', queue, msg: `job ${j.id}: repro ${id} ${m}; use "run": { "repro": "${id}" }` });
+      const say = (rule: string, m: string, kind: Finding['kind'] = 'violation') => out.push({ rule, kind, queue, msg: `job ${j.id}: repro ${id} ${m}; use "run": { "repro": "${id}" }` });
       if (r.save === 'menu' && j.save && j.save !== 'menu') say('profile-menu', `starts at the menu (save "menu") but runs under run.profile in a job that loads save ${j.save}`);
-      const need = (r.steps ?? []).reduce((n, s) => n + (Number(s?.waitS) || 0) + (Number(s?.minS) || 0), 0);
-      if (need > min * 60) say('profile-window', `waits ${need} s, the run.profile window is ${min * 60} s: the last steps are cut`);
+      const steps = r.steps ?? [], win = min * 60; let t = 0;
+      // runSteps still runs fixed-wait steps after the window (without their waits), but an until / waitUntil there is lost
+      const lost = steps.filter((s, i) => {
+        const start = t; t += Number(s?.waitUntil ? s.minS : s?.waitS) || 0;
+        return (s?.until || s?.waitUntil) && (start >= win || (t >= win && i < steps.length - 1));
+      });
+      if (lost.length) say('profile-window', `waits ${t} s, the run.profile window is ${win} s: a step with until / waitUntil is cut`);
+      else if (t > win) say('profile-window', `waits ${t} s, the run.profile window is ${win} s: the last waits are cut`, 'proposal');
       return out;
     });
   });
 }
 
+// mutant: ["save-name rule dead","if (dup.size)","if (false)"]
+// mutant: ["same job refused","first !== j.id","first !== null"]
+// mutant: ["second save name ignored","s.args?.second","undefined"]
+// mutant: ["save name case kept",".toLowerCase()",""]
+export function saveNames(queue: string, json: any, repros: Map<string, Repro>): Finding[] {
+  const by = new Map<string, unknown>(), dup = new Map<string, string>();
+  for (const j of jobsOf(json)) for (const id of reproIds(j)) for (const s of repros.get(id)?.steps ?? []) {
+    if (s?.cmd !== 'save_game') continue; // the names queue.ts savesWrittenBy reads
+    for (const n of [s.args?.name, s.args?.second].filter(Boolean).map(String)) {
+      const k = n.toLowerCase(), first = by.get(k);
+      if (first === undefined) by.set(k, j.id); else if (first !== j.id) dup.set(k, `${n} (jobs ${first}, ${j.id})`);
+    }
+  }
+  if (dup.size) return [{ rule: 'save-name', kind: 'violation', queue, msg: `two jobs save under one name: ${[...dup.values()].slice(0, 3).join('; ')}; give each job's repro its own save name` }];
+  return [];
+}
+
+// mutant: ["dialog limit off by one","Number(s.args?.seconds) > 900","Number(s.args?.seconds) >= 900"]
+// mutant: ["unchanged long dialog refused","rule: 'dialog-window', kind: fresh","rule: 'dialog-window', kind: 'violation'"]
 export function check(queue: string, json: any, repros: Map<string, Repro>, base: Map<string, string> | null, e: Pick<Env, 'now'>): Finding[] {
-  const out: Finding[] = profileWindows(queue, json, repros);
+  const out: Finding[] = [...profileWindows(queue, json, repros), ...saveNames(queue, json, repros)];
   for (const id of new Set(jobsOf(json).flatMap(reproIds))) {
     const r = repros.get(id); if (!r) continue;
     const changed = base ? base.get(id) !== JSON.stringify(r) : true;
-    const w = unguardedWaits(r), s = simWaitsBeforeSetup(r);
+    const w = unguardedWaits(r), s = simWaitsBeforeSetup(r), fresh: Finding['kind'] = base && changed ? 'violation' : 'proposal';
+    const long = (r.steps ?? []).filter(s => s?.cmd === 'dialog_expect' && Number(s.args?.seconds) > 900);
+    if (long.length) out.push({ rule: 'dialog-window', kind: fresh, queue, msg: `repro ${id}: dialog_expect seconds ${long[0].args.seconds}, the agent caps the window at 900 s${changed ? '' : ' [unchanged since base]'}` });
     // rule 22 through finding(): a violation is a P line until PROMOTE_AT like every promoted rule
     // mutant: ["wait-progress skips PROMOTE_AT", "out.push(finding('wait-progress'", "out.push(((r: string, k: Finding['kind'], q: string, m: string, _e: unknown) => ({ rule: r, kind: k, queue: q, msg: m }))('wait-progress'"]
-    if (w.length) out.push(finding('wait-progress', base && changed ? 'violation' : 'proposal', queue, `repro ${id}: wait without a progress guard (until.progress or sameMaxS) over 60 s: ${w.slice(0, 3).join('; ')}${w.length > 3 ? ` (+${w.length - 3})` : ''}${changed ? '' : ' [unchanged since base]'}`, e));
+    if (w.length) out.push(finding('wait-progress', fresh, queue, `repro ${id}: wait without a progress guard (until.progress or sameMaxS) over 60 s: ${w.slice(0, 3).join('; ')}${w.length > 3 ? ` (+${w.length - 3})` : ''}${changed ? '' : ' [unchanged since base]'}`, e));
     if (s.length) out.push({ rule: 'repro-sim-wait', kind: 'proposal', queue, msg: `repro ${id}: waits on Sims with no setup_sims before: ${s.slice(0, 3).join('; ')}; use setup_sims unless the walk is what is tested` });
   }
   return out;
@@ -88,15 +123,22 @@ function load(ctx: AuditCtx) {
 export function audit(ctx: AuditCtx): Finding[] { const l = load(ctx); return l ? ctx.queues.flatMap(q => check(q.name, q.json, l.repros, l.base, envFor(ctx))) : []; }
 
 if (process.argv.includes('--self-check') && /lint-repro\.ts$/.test(process.argv[1] ?? '')) {
-  const pw = (job: any, repro: any = {}) => profileWindows('q', [{ id: 'j', save: 'BP', ...job }], new Map([['r', { id: 'r', steps: [{ waitS: 100 }, { waitS: 10, minS: 10 }], ...repro }]])).map(f => f.rule);
+  const pw = (job: any, repro: any = {}) => profileWindows('q', [{ id: 'j', save: 'BP', ...job }], new Map([['r', { id: 'r', steps: [{ waitS: 100 }, { waitUntil: {}, minS: 20, waitS: 500 }], ...repro }]])).map(f => `${f.kind}:${f.rule}`);
   const prof = (minutes: number, extra: any = {}) => ({ run: { profile: { minutes, repro: 'r', ...extra } } });
   assert.deepEqual(pw(prof(2)), [], '120 s of waits fit 2 min exactly');
-  assert.deepEqual(pw(prof(1)), ['profile-window']);
-  assert.deepEqual(pw(prof(5), { save: 'menu' }), ['profile-menu']);
+  const V = ['violation:profile-window'], P = ['proposal:profile-window'], u = { until: {} };
+  assert.deepEqual(pw(prof(1)), V, 'waitUntil starts past the end');
+  const steps = (...s: any[]) => pw(prof(1), { steps: s });
+  assert.deepEqual(steps({ waitS: 90 }, u), V, 'last until starts past the end');
+  assert.deepEqual(steps({ waitS: 60, ...u }, {}), V, 'until wait reaches the end, a step follows');
+  assert.deepEqual(steps({ waitS: 60, ...u }), [], 'until wait ends with the window, nothing follows');
+  assert.deepEqual(steps({ waitS: 90, ...u }), P, 'only the last wait is cut');
+  assert.deepEqual(steps({ waitS: 50 }, { waitS: 50 }, {}), P, 'fixed waits only');
+  assert.deepEqual(pw(prof(5), { save: 'menu' }), ['violation:profile-menu']);
   assert.deepEqual(pw({ ...prof(5), save: 'menu' }, { save: 'menu' }), [], 'a job that starts at the menu');
   assert.deepEqual(pw({ run: { repro: 'r' } }, { save: 'menu' }), [], 'run.repro has no window');
-  assert.deepEqual(pw({ run: { profile: { minutes: 5, repros: [{ id: 'r', minutes: 1 }] } } }), ['profile-window']);
-  assert.deepEqual(pw({ run: { profile: { minutes: 1, repros: ['r'] } } }), ['profile-window']);
+  assert.deepEqual(pw({ run: { profile: { minutes: 5, repros: [{ id: 'r', minutes: 1 }] } } }), V);
+  assert.deepEqual(pw({ run: { profile: { minutes: 1, repros: ['r'] } } }), V);
   const U = (u: any, cmd = 'reflect_call') => ({ cmd, until: u });
   const R = (...steps: any[]): Repro => ({ id: 'r', steps });
   assert.equal(unguardedWaits(R(U({ cmd: 'x', maxS: 60 }))).length, 0, 'exactly 60 s is fine');
@@ -121,5 +163,17 @@ if (process.argv.includes('--self-check') && /lint-repro\.ts$/.test(process.argv
   assert.equal(check('q', q, repros, new Map(), B)[0].kind, 'proposal', 'before PROMOTE_AT a new-repro violation is a proposal (via finding())');
   assert.match(check('q', q, repros, new Map(), B)[0].msg, /\(violation from /);
   assert.deepEqual(check('q', [{ id: 'j', run: { repro: 's' } }], new Map([['s', { id: 's', steps: [simWait] }]]), null, A).map(f => `${f.kind}:${f.rule}`), ['proposal:repro-sim-wait'], 'rule 21 reported (docs/1014 rule 21)');
+  const kinds = (fs: Finding[]) => fs.map(f => `${f.kind}:${f.rule}`);
+  const dlg = (seconds: number) => ({ id: 'r', steps: [{ cmd: 'dialog_expect', args: { seconds } }] });
+  const long = new Map([['r', dlg(901)]]);
+  assert.deepEqual(kinds(check('q', q, new Map([['r', dlg(900)]]), new Map(), A)), []);
+  assert.deepEqual(kinds(check('q', q, long, new Map(), A)), ['violation:dialog-window']);
+  assert.deepEqual(kinds(check('q', q, long, new Map([['r', JSON.stringify(dlg(901))]]), A)), ['proposal:dialog-window']);
+  const save = (args: any) => ({ id: 'r', steps: [{ cmd: 'save_game', args }] });
+  const sn = (b: any, jb = 'b') => kinds(saveNames('q', [{ id: 'a', run: { repro: 'x' } }, { id: jb, run: { repro: 'y' } }], new Map([['x', save({ name: 'Scratch' })], ['y', save(b)]])));
+  assert.deepEqual(sn({ name: 'scratch' }), ['violation:save-name']);
+  assert.deepEqual(sn({ name: 'O', second: 'Scratch' }), ['violation:save-name']);
+  assert.deepEqual(sn({ name: 'Other' }), []);
+  assert.deepEqual(sn({ name: 'Scratch' }, 'a'), [], 'one job may save one name again');
   console.log('lint-repro self-check ok');
 }

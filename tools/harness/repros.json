@@ -519138,7 +519138,7 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
           "all_seconds": 1800
         },
