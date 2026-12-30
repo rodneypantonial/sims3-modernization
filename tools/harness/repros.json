@@ -512769,7 +512769,8 @@
           ],
           "everyS": 2,
           "maxS": 600,
-          "hollow": "no far lot was held"
+          "hollow": "no far lot was held",
+          "sameMaxS": 300
         },
         "mustMatch": "^walk: held lot=",
         "note": "a walk of a lot far from the selected Sim is held (60 s cap)",
@@ -513469,7 +513470,8 @@
           ],
           "everyS": 2,
           "maxS": 600,
-          "hollow": "no far lot was held"
+          "hollow": "no far lot was held",
+          "sameMaxS": 300
         },
         "mustMatch": "^walk: held lot=",
         "note": "a walk of a lot far from the selected Sim is held (60 s cap)",

@@ -6,7 +6,6 @@ All files in `tools/harness/queues/drafts`. NOT RUN in game. Fill all once the E
 | queue (`.json.draft`) | jobs | asi | ini (`iniBase`) | fixes (`fixesPackage`) | agent (`agentPackage`, top) | other |
 |---|---|---|---|---|---|---|
 | `fade-save-switch-forced-1229-ea` | 1: sv-fade-save-switch | fill | fill | fill | fill | `gateBranch` |
-| `recloud-walk-stale-forced-1229-ea` | 2: sv-walkstale-control, sv-walkstale-fix | fill | fill | fill | fill | `gateBranch` |
 | `save-ceiling-forced-1229-ea` | 1: sv-save-ceiling | fill | fill | fill | fill | `gateBranch` |
 | `save-same-clock-forced-1229-ea` | 1: sv-save-same-clock | fill | fill | fill | fill | `gateBranch` |
 | `release-forced-repros-1229` | 1: route-save-names | fill | fill | fill | fill | `pinReason`; `gateBranch` already set |
