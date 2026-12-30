@@ -953,15 +953,17 @@ namespace Ts3Agent
         static void SaveUnfail()
         {
             sSaveUnfail = "waiting";
+            // sSgT0 is a property of the current save run, and still holds the previous save's value until this one begins
+            Type fixes = FindType("Ts3Fixes.Fixes");
+            System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+            System.Reflection.PropertyInfo t0 = fixes.GetProperty("sSgT0", f);
+            t0.SetValue(null, 0, null);
             Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(delegate
             {
                 try
                 {
-                    Type fixes = FindType("Ts3Fixes.Fixes");
-                    System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
-                    System.Reflection.FieldInfo t0 = fixes.GetField("sSgT0", f);
-                    while ((sSaveState == "waiting" || sSaveState == "saving") && (int)t0.GetValue(null) == 0) Simulator.Sleep(0);
-                    bool retried = (int)t0.GetValue(null) != 0;
+                    while ((sSaveState == "waiting" || sSaveState == "saving") && (int)t0.GetValue(null, null) == 0) Simulator.Sleep(0);
+                    bool retried = (int)t0.GetValue(null, null) != 0;
                     fixes.GetMethod("CloudedBornCheck", f).Invoke(null, new object[] { "saveguard-on" });
                     sSaveUnfail = retried ? "cleared" : "never retried";
                 }
