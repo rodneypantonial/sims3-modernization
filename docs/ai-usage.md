@@ -3099,3 +3099,5 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-30 | 00:01 | 5h 13%, 7d 82% | G | quit-reload-join-world-compaction | |
 | 2026-12-30 | 01:05 | 5h 20%, 7d 83% | G | quit-reload-join-world | |
 | 2026-12-30 | 01:25 | 5h 22%, 7d 83% | G | quit-reload-join-world-compaction | |
+| 2026-12-30 | 04:42 | 5h 8%, 7d 85% | G | quit-reload-join-world | |
+| 2026-12-30 | 05:00 | 5h 9%, 7d 85% | G | quit-reload-join-world-compaction | |
