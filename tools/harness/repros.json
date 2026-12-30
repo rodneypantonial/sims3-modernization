@@ -522643,13 +522643,13 @@
     {
      "cmd": "log_match",
      "args": {
-      "match": "cloudedborn: wildflower (placed|dropped) lot=0x[0-9A-F]{16}"
+      "match": "cloudedborn: spawner wildflower ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: wildflower (placed|dropped) lot=\\1"
      },
      "mustMatch": "^log_match: (?!none$)",
      "until": {
       "cmd": "log_match",
       "args": {
-       "match": "cloudedborn: wildflower (placed|dropped) lot=0x[0-9A-F]{16}"
+       "match": "cloudedborn: spawner wildflower ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: wildflower (placed|dropped) lot=\\1"
       },
       "all": [
        {
@@ -522730,7 +522730,7 @@
     {
      "cmd": "log_match",
      "args": {
-      "match": "cloudedborn: wildflower placed lot=0x[0-9A-F]{16} ok=1"
+      "match": "cloudedborn: spawner wildflower ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: wildflower placed lot=\\1 ok=1"
      },
      "mustMatch": "^log_match: (?!none$)",
      "hollow": "the due wildflower was dropped or found no valid spot (EA's spring / placement conditions)",
@@ -523215,22 +523215,20 @@
       "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h"
      ]
     },
-    "cloudedborn: wildflower (placed|dropped) lot=0x[0-9A-F]{16}": {
+    "cloudedborn: spawner wildflower ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: wildflower (placed|dropped) lot=\\1": {
      "match": [
-      "cloudedborn: wildflower placed lot=0x0123456789ABCDEF ok=0 n=0",
-      "cloudedborn: wildflower dropped lot=0x0123456789ABCDEF spring=0 same-spring=0 can-spawn=1"
+      "cloudedborn: spawner wildflower ok lot=0x0123456789ABCDEF can-spawn True\ncloudedborn: wildflower placed lot=0x0123456789ABCDEF ok=0 n=0"
      ],
      "noMatch": [
-      "cloudedborn: wildflower skip lot=0x0123456789ABCDEF n=1"
+      "cloudedborn: spawner wildflower ok lot=0x0123456789ABCDEF can-spawn True\ncloudedborn: wildflower placed lot=0xFEDCBA9876543210 ok=0 n=0"
      ]
     },
-    "cloudedborn: wildflower placed lot=0x[0-9A-F]{16} ok=1": {
+    "cloudedborn: spawner wildflower ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: wildflower placed lot=\\1 ok=1": {
      "match": [
-      "cloudedborn: wildflower placed lot=0x0123456789ABCDEF ok=1 n=1"
+      "cloudedborn: spawner wildflower ok lot=0x0123456789ABCDEF can-spawn True\ncloudedborn: wildflower placed lot=0x0123456789ABCDEF ok=1 n=1"
      ],
      "noMatch": [
-      "cloudedborn: wildflower placed lot=0x0123456789ABCDEF ok=0 n=0",
-      "cloudedborn: wildflower dropped lot=0x0123456789ABCDEF no flower product"
+      "cloudedborn: spawner wildflower ok lot=0x0123456789ABCDEF can-spawn True\ncloudedborn: wildflower placed lot=0xFEDCBA9876543210 ok=1 n=1"
      ]
     },
     "recloud: recloud out lot=0x[0-9A-F]{16} ": {
