@@ -510,7 +510,7 @@ namespace Ts3Fixes
             {
                 ulong g = LoadSaveManager.GetCurrentGameGuid(); long t = SimClock.CurrentTicks;
                 n = CloudedIc.Open(GameUtils.GetCurrentWorld().ToString(), Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t));
-                sCbListOwed = n == -3; sCbListNextUs = 0; sCbListBadTold = false;
+                sCbListOwed = n == -3; sCbListNextUs = 0; sCbListBadTold = false; sCbListGot = sCbListTries = 0;
                 // docs/1074 trips: after the open; only a trip or return load may take the page history noted at the travel save.
                 // A first arrival in a vacation world has IsNewGame set too (docs/370, ObjectSpawner): the carry asks IsTravelling alone
                 bool trip = GameStates.IsTravelling;
@@ -545,6 +545,7 @@ namespace Ts3Fixes
 
         // ---- the owed lot list (native -3: it would not open at load) ----
         static bool sCbListOwed;
+        static int sCbListGot, sCbListTries;   // the late read's count while its steps are unfinished; failed tries
         static long sCbListNextUs;
         static bool sCbListLate;   // a save could not write its list or owed mark: native keeps it (op 36)
 
@@ -556,7 +557,7 @@ namespace Ts3Fixes
             if (n > 0 && !GameStates.IsNewGame) PatchCounters()[6008]++;
             if (n > 0 && GameStates.IsNewGame) sCbBornT0 = t;   // §54: a new game's born lots are born from this load (a save's: since its day 0)
             CbAdvKeysLoad(n);   // §70.5 the mark's adventure keys, seeded before any opportunity runs
-            BuWorldLoaded(n);   // docs/370 §71.4: world-file urns stranded on born lots parked (kCloudedBornUrns)
+            if (sBuParked.Count == 0) BuWorldLoaded(n);   // docs/370 §71.4: world-file urns stranded on born lots parked (kCloudedBornUrns); a second run would forget parked ones
         }
 
         static void CbListStep(long nowUs)
@@ -580,16 +581,24 @@ namespace Ts3Fixes
             if (!sCbListOwed) return;
             try
             {
-                int r = CloudedIc.Carry(32, 0, 0);   // native ClReread: one try, no wait
+                // native ClReread: one try, no wait. It answers the count once (0 after), so a retry of the steps keeps it
+                int r = sCbListGot > 0 ? sCbListGot : CloudedIc.Carry(32, 0, 0);
                 if (r == -3) { CbListBadTell(); return; }   // held at the load, damaged once it could be read
-                sCbListOwed = false;
+                sCbListGot = r;
                 CbListOpened(r, SimClock.CurrentTicks);
-                if (r <= 0) return;
-                CbVenueLate();   // at a load EA asks these two itself, through our hooks
-                MtListLate();
-                SgNotice("The list of clouded lots was opened, so those lots are back.");
+                if (r > 0)
+                {
+                    CbVenueLate();   // at a load EA asks these two itself, through our hooks
+                    MtListLate();
+                    SgNotice("The list of clouded lots was opened, so those lots are back.");
+                }
+                sCbListOwed = false;   // last: a throw above runs the steps again
             }
-            catch (Exception x) { ShortcutLog("cloudedborn: list retry threw " + x.GetType().Name + ": " + x.Message); }
+            catch (Exception x)
+            {
+                if (++sCbListTries >= 3) sCbListOwed = false;   // a step that always throws must not repeat for the whole session
+                ShortcutLog("cloudedborn: list retry " + sCbListTries + " threw " + x.GetType().Name + ": " + x.Message);
+            }
         }
         static bool sCbListBadTold;
         // true = the owed list is damaged (native op 37; an older native answers -1), told once per load
@@ -828,12 +837,15 @@ namespace Ts3Fixes
                         if (added <= kCbRefusedLines) CbDiag("cloudedborn: marked lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " random=" + st.Rand + " classes " + CloudedCore.ClassList(st.Classes));
                         if (lot.LotType != LotType.Residential) CbDiag("cloudedborn: marked-venue lot=0x" + lot.LotId.ToString("X16") + " sub=" + lot.CommercialLotSubType + " type=" + lot.GetMetaAutonomyType);   // §43.4
                     }
+                    else CbDiag("cloudedborn: mark refused lot=0x" + lot.LotId.ToString("X16") + " (stays loaded)");
                 }
                 catch (Exception x) { ShortcutLog("cloudedborn: mark lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (stays loaded)"); }
             }
             added += HbMarkUnits(markSp, added);
             RhRecMarkAll();   // docs/370 sec. 69.4: every rabbit hole in global query order (CloudedRhQuery.cs)
-            if (CloudedIc.Mark(2, 0, 0, 0, 0, 0, 0) >= 0) PatchCounters()[6003]++;
+            int listed = CloudedIc.Mark(2, 0, 0, 0, 0, 0, 0);
+            if (listed >= 0) PatchCounters()[6003]++;
+            else CbDiag("cloudedborn: mark list refused rc=" + listed + " (every lot stays loaded)");
             // why the other lots stay loaded (rerun3 marked 0 with no reason logged): Decide reasons, pins by class, no native count
             string mix = "";
             for (int i = 0; i < why.Length; i++) if (why[i] > 0 && i != CloudedCore.kCloudable) mix += (mix.Length > 0 ? ", " : "") + CloudedCore.Name(i) + " " + why[i];
