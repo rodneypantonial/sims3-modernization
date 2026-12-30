@@ -436213,6 +436213,13 @@
         "optional": true
       },
       {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "{{b}}"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -436382,7 +436389,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 10
+          "maxS": 10,
+          "hollow": "the new home came back before the save"
         }
       },
       {
@@ -437190,6 +437198,13 @@
         },
         "waitS": 3,
         "optional": true
+      },
+      {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "{{b}}"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
       },
       {
         "cmd": "reflect_call",
@@ -498383,6 +498398,13 @@
         "note": "one job slot for the whole game"
       },
       {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "0x6C11001CBF267060"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -498565,6 +498587,13 @@
         "note": "one job slot for the whole game"
       },
       {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "0x6C11001CBF267060"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -498633,6 +498662,34 @@
           "lot": "0x6C11001CBF267060"
         },
         "mustMatch": "^pagefiles damage copy\\.6c11001cbf267060\\."
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-instate:0x6C11001CBF267060"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-instate:0x6C11001CBF267060"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "instate lot=0x6C11001CBF267060 clouded=1 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10,
+          "hollow": "the lot came back before the save"
+        },
+        "note": "the save below must find the lot out"
       },
       {
         "cmd": "save_game",
@@ -498887,6 +498944,14 @@
       }
     ],
     "regexCases": {
+      "instate lot=0x6C11001CBF267060 clouded=1 ": {
+        "match": [
+          "recloud: instate lot=0x6C11001CBF267060 clouded=1 sliced=1 queued=0 loading=0"
+        ],
+        "noMatch": [
+          "recloud: instate lot=0x6C11001CBF267060 clouded=0 sliced=1 queued=0 loading=0"
+        ]
+      },
       "\"objects\":[1-9]": {
         "match": [
           "{\"objects\":412,\"wall_objects\":3}"
@@ -502207,6 +502272,13 @@
         "note": "page the lot in if EA's venue take left it clouded"
       },
       {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "0x7D6F001A00D62480"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -502227,6 +502299,13 @@
         },
         "waitS": 90,
         "note": "page back in"
+      },
+      {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "0x7D6F001A00D62480"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
       },
       {
         "cmd": "reflect_call",
@@ -503186,6 +503265,13 @@
         "note": "one job slot for the whole game"
       },
       {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "0x6C11001CBF267060"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -503368,6 +503454,13 @@
         "note": "one job slot for the whole game"
       },
       {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "0x6C11001CBF267060"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -503465,6 +503558,34 @@
           "maxS": 10,
           "hollow": "kCloudedLotRepair did not read back"
         }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-instate:0x6C11001CBF267060"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-instate:0x6C11001CBF267060"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "instate lot=0x6C11001CBF267060 clouded=1 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10,
+          "hollow": "the lot came back before the save"
+        },
+        "note": "the save below must find the lot out"
       },
       {
         "cmd": "save_game",
@@ -503846,6 +503967,14 @@
       }
     ],
     "regexCases": {
+      "instate lot=0x6C11001CBF267060 clouded=1 ": {
+        "match": [
+          "recloud: instate lot=0x6C11001CBF267060 clouded=1 sliced=1 queued=0 loading=0"
+        ],
+        "noMatch": [
+          "recloud: instate lot=0x6C11001CBF267060 clouded=0 sliced=1 queued=0 loading=0"
+        ]
+      },
       "\"objects\":[1-9]": {
         "match": [
           "{\"objects\":412,\"wall_objects\":3}"
@@ -504740,6 +504869,13 @@
         "note": "one job slot for the whole game"
       },
       {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "0x6C11001CBF267060"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -504799,6 +504935,34 @@
           "lot": "0x6C11001CBF267060"
         },
         "mustMatch": "^pagefiles damage page\\.6c11001cbf267060\\."
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-instate:0x6C11001CBF267060"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-instate:0x6C11001CBF267060"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "instate lot=0x6C11001CBF267060 clouded=1 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10,
+          "hollow": "the lot came back before the save"
+        },
+        "note": "the save below must find the lot out"
       },
       {
         "cmd": "save_game",
@@ -504965,6 +505129,14 @@
       }
     ],
     "regexCases": {
+      "instate lot=0x6C11001CBF267060 clouded=1 ": {
+        "match": [
+          "recloud: instate lot=0x6C11001CBF267060 clouded=1 sliced=1 queued=0 loading=0"
+        ],
+        "noMatch": [
+          "recloud: instate lot=0x6C11001CBF267060 clouded=0 sliced=1 queued=0 loading=0"
+        ]
+      },
       "\"objects\":[1-9]": {
         "match": [
           "{\"objects\":412,\"wall_objects\":3}"
