@@ -307,6 +307,7 @@
     "save-barrier: passes=[0-9]+ .*kind=save r=0": 2
    },
    "logForbid": {
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
     "clouded: native fault": 0,
     "clouded: fault in": 0,
     "cloudedborn: .* threw": 0,

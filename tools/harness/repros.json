@@ -517527,9 +517527,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -517898,9 +517898,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -518736,9 +518736,9 @@
     {
      "cmd": "dialog_expect",
      "args": {
-      "seconds": 1800,
+      "seconds": 900,
       "accept_all": true,
-      "all_seconds": 1800
+      "all_seconds": 900
      },
      "note": "the autopilot accepts new-game dialogs"
     },
@@ -518824,6 +518824,15 @@
       "maxS": 600
      },
      "note": "quit to the main menu"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 900,
+      "accept_all": true,
+      "all_seconds": 900
+     },
+     "note": "the autopilot accepts new-game dialogs"
     },
     {
      "cmd": "load_world",
@@ -518983,6 +518992,15 @@
       "everyS": 3,
       "maxS": 600
      }
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 900,
+      "accept_all": true,
+      "all_seconds": 900
+     },
+     "note": "the autopilot accepts new-game dialogs"
     },
     {
      "cmd": "load_save",
