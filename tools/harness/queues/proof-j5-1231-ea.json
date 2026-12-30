@@ -122,7 +122,7 @@
     "ts3native/lw/clouded/skip"
    ],
    "run": {
-    "repro": "clouded-recskip-sv-fixed"
+    "repro": "clouded-recskip-sv-fixed-proof"
    },
    "logRequire": {
     "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 1,
@@ -136,7 +136,8 @@
     "cloudedborn: .* threw": 0,
     "recloud: .* threw": 0,
     "recskip: .* threw": 0,
-    "recskip: census .* differs=[1-9]": 0
+    "recskip: census .* differs=[1-9]": 0,
+    "recskip: pagein .* fail=[1-9]": 0
    }
   }
  ],
@@ -347,6 +348,14 @@
    ],
    "noMatch": [
     "recskip: census lots=3 equal=3 differs=0"
+   ]
+  },
+  "recskip: pagein .* fail=[1-9]": {
+   "match": [
+    "ts3fixes: recskip: pagein lots=3 created=40 fail=1"
+   ],
+   "noMatch": [
+    "ts3fixes: recskip: pagein lots=3 created=40 fail=0"
    ]
   }
  }
