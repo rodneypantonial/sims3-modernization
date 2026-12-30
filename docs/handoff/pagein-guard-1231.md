@@ -38,9 +38,12 @@ Pre-mortem (A): player enters or saves while the lot is held (a save already for
 - Offline: saveguard, bornensure, cloudedsliced, cloudedlotjournal, savewiring, cloudedidentity, householdexempt exit 0. ts3fixes package (ref dir from the main checkout) sha256 ecf8959e6afbe9e1. NOT RUN in game.
 - NOT RUN here: cloudedcensus on the joined head, hhaudit, saveaudit (check the last commit / rerun), ini and registry checks.
 
-## Step 3 NOT BUILT (context cap): next agent
-- Ini `[Clouded] UnboundHoldSteps=60` in native/ts3native/ts3native.ini, clamp 60..600; read in compaction.cpp next to `PreloadCap`, log it, answer it through UserDiag op 7 at lo `0x20200|bit` (bits 0-11 value, bit 12 answered), add the case in `CpOp` before the mode gate; managed reads it once like `PlCap()` (CloudedPreload.cs), default 60.
-- `CloudedCore.CheckHoldUnbound` gets a `ceiling` argument (mutant strings above it name `kCheckMaxPasses`); household home lot and unknown household keep 60 (predicate as at CloudedBorn.cs `hhLot =`).
-- After the hold, clamp `k.Passes` to `kCheckMaxPasses` so the wbd / after-replay waits (60 and 600 passes) stay as today.
-- At CloudedBorn.cs hold line (`CheckHoldUnbound` call): keep last `ns` and the age at which it last dropped in `CbCheck`; log from `CbDropArchTwins` (every replay) for lots that had unbound objects: `clouded: hold end lot=0x<id> age=<n> lastbound=<n|-1> unbound=<n> ceiling=<n> keys=<up to 5 CbKeyOf>`.
-- Class names are not available: a script-less object has no proxy. Log product keys (`CbKeyOf`).
+## Step 3 built (pagein-step3-1231, offline only, not run in game)
+- `[Clouded] UnboundHoldSteps=60` (60..600), native `compaction.cpp` op 7 lo `0x20200|bit`, managed `CbHoldCeiling`, `CloudedCore.HoldCeiling`. Household lots, the active lot and an unknown household keep 60. Native log `clouded: UnboundHoldSteps=N` at load; managed `clouded: unbound-hold steps=N (ini|no native answer, default)` once, at the first replay. No `docs/registry.md` row: that file lists no ini keys or UserDiag lo ranges.
+- Line: `clouded: hold end lot=0x<16 hex> age=<n> lastbound=<n|-1> unbound=<n> ceiling=<n> keys=<up to 5 product keys, ? if none>`.
+- Printed once per check at its first replay, so also for lots that were never held (unbound=0, lastbound=-1) and for holds ended early by a save or a re-cloud. None for: a lot with no check, a lot gone before its replay.
+- lastbound = hold age at the last look that saw fewer unbound objects than the look before; -1 = none seen. A save or re-cloud replay is no look.
+- `Passes` is clamped to 60 at the replay, so the waits after it are unchanged by a longer hold.
+- Game run to size it: read `age` and `lastbound` on lines with `unbound>0` (ceiling reached) and `lastbound>0`.
+- Checks, pagein-step3-1231. Exit 0 on the final code: cloudinggates (mutants included), bornensure, cloudedsliced, saveguard, cloudedcensus, householdexempt (a comment block moved in CloudedBorn.cs afterwards). Exit 0 before the last CloudedBorn.cs variable rename: cloudedini, savewiring, cloudedidentity, cloudedlotjournal, hhaudit, saveaudit, ts3fixes package build (sha256 0cd4cb98ec35fc4a...), native build and selftest (sources unchanged since).
+- NOT FINISHED (stopped on request): rerun of saveaudit and hhaudit, ts3fixes package rebuild, registry check (`node tools/registry.ts check` did not run: the first script dropped its line), hand breaks of the once-per-lot guard and of the Passes clamp (bornensure shape).
