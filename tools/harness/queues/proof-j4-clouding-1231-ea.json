@@ -359,8 +359,8 @@
       }
     },
     {
-      "id": "j4-destroygate",
-      "note": "kCloudedDestroyGate (Sunset Valley). ~12 min.",
+      "id": "j4-sv-gates",
+      "note": "Sunset Valley: kCloudedSpawnGate, then kCloudedDestroyGate on a new game in the same process. ~18 min (estimate).",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -370,7 +370,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 75,
+      "timeoutMin": 100,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,
@@ -383,14 +383,17 @@
         "ts3native/lw/clouded/skip"
       ],
       "run": {
-        "repro": "clouded-destroy-gate-run-sv"
+        "repro": "clouded-j4-sv-gates"
       },
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedDestroyGate(, |$)": 1,
         "cloudedborn: native-defer kind=pagein lot=0x[0-9A-F]{16} depth=[1-9][0-9]* src=ourdestroy": 1,
         "cloudedborn: rules lot=0x.* vacant=[1-9]": 1,
         "cloudedborn: rules lot=0x.* keepobj=[1-9]": 1,
-        "cloudedborn: destroy-gate kCloudedDestroyGate deferred n=": 1
+        "cloudedborn: destroy-gate kCloudedDestroyGate deferred n=": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
+        "cloudedborn: spawngate check verify-clear ok ": 1,
+        "cloudedborn: spawngate check verify-block ok ": 1
       },
       "logForbid": {
         "cloudedborn: .* threw": 0,
@@ -437,47 +440,7 @@
           "noMatch": [
             "ts3fixes: cloudedborn: pagein lot=0x08F30052D7B71A60 why=x census=equal"
           ]
-        }
-      }
-    },
-    {
-      "id": "j4-spawngate",
-      "note": "kCloudedSpawnGate (Sunset Valley). ~12 min.",
-      "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
-      "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
-      "noiseCheck": false,
-      "save": "menu",
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "scriptErrorsMax": 0,
-      "timeoutMin": 75,
-      "ini": {
-        "Clouded.Born": 1,
-        "Startup.DxDiagCache": 1,
-        "Clouded.Verbose": 0,
-        "UserDiag.LinesPerPrefix": 8000
-      },
-      "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
-      "releaseDefaults": true,
-      "clearUserDirs": [
-        "ts3native/lw/clouded/skip"
-      ],
-      "run": {
-        "repro": "clouded-spawngate-sv"
-      },
-      "logRequire": {
-        "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
-        "cloudedborn: spawngate check verify-clear ok ": 1,
-        "cloudedborn: spawngate check verify-block ok ": 1
-      },
-      "logForbid": {
-        "cloudedborn: .* threw": 0,
-        "clouded: (native fault|fault in|ERROR slot-lost)": 0,
-        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0
-      },
-      "regexCases": {
+        },
         "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": {
           "match": [
             "ts3fixes: settings on: kCloudedBorn, kCloudedSpawnGate"
@@ -501,36 +464,12 @@
           "noMatch": [
             "cloudedborn: spawngate check verify-block FAIL lot=0x08F30052D7B71A60"
           ]
-        },
-        "cloudedborn: .* threw": {
-          "match": [
-            "cloudedborn: step threw NullReferenceException"
-          ],
-          "noMatch": [
-            "cloudedborn: status left 0"
-          ]
-        },
-        "clouded: (native fault|fault in|ERROR slot-lost)": {
-          "match": [
-            "clouded: fault in teardown"
-          ],
-          "noMatch": [
-            "clouded: born list x lots=1"
-          ]
-        },
-        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": {
-          "match": [
-            "ts3fixes: cloudedborn: pagein lot=0x08F30052D7B71A60 why=x census=differs"
-          ],
-          "noMatch": [
-            "ts3fixes: cloudedborn: pagein lot=0x08F30052D7B71A60 why=x census=equal"
-          ]
         }
       }
     },
     {
-      "id": "j4-hbsail-ip",
-      "note": "Isla Paradiso houseboats. ~15 min.",
+      "id": "j4-ip-water",
+      "note": "Isla Paradiso: houseboats, then dive sites and beaches on a new game in the same process. ~20 min (estimate).",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -540,7 +479,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 75,
+      "timeoutMin": 100,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,
@@ -553,104 +492,7 @@
         "ts3native/lw/clouded/skip"
       ],
       "run": {
-        "repro": "clouded-hbsail"
-      },
-      "logRequire": {
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedHbSail(, |$)": 1,
-        "cloudedhouseboats: mark units whole=[1-9]": 1,
-        "cloudedborn: status left [1-9]": 1
-      },
-      "logForbid": {
-        "cloudedborn: .* threw": 0,
-        "clouded: (native fault|fault in|ERROR slot-lost)": 0,
-        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0
-      },
-      "regexCases": {
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": {
-          "match": [
-            "ts3fixes: settings on: kCloudedBorn, kCloudedHouseboats"
-          ],
-          "noMatch": [
-            "ts3fixes: settings on: kCloudedHouseboatsAuto"
-          ]
-        },
-        "^ts3fixes: settings on: (.*, )?kCloudedHbSail(, |$)": {
-          "match": [
-            "ts3fixes: settings on: kCloudedBorn, kCloudedHbSail"
-          ],
-          "noMatch": [
-            "ts3fixes: settings on: kCloudedHbSailAuto"
-          ]
-        },
-        "cloudedhouseboats: mark units whole=[1-9]": {
-          "match": [
-            "cloudedhouseboats: mark units whole=3 not whole=0 lots=3"
-          ],
-          "noMatch": [
-            "cloudedhouseboats: mark units whole=0 not whole=3 lots=0"
-          ]
-        },
-        "cloudedborn: status left [1-9]": {
-          "match": [
-            "cloudedborn: status left 3 marks 9"
-          ],
-          "noMatch": [
-            "cloudedborn: status left 0 marks 9"
-          ]
-        },
-        "cloudedborn: .* threw": {
-          "match": [
-            "cloudedborn: step threw NullReferenceException"
-          ],
-          "noMatch": [
-            "cloudedborn: status left 0"
-          ]
-        },
-        "clouded: (native fault|fault in|ERROR slot-lost)": {
-          "match": [
-            "clouded: fault in teardown"
-          ],
-          "noMatch": [
-            "clouded: born list x lots=1"
-          ]
-        },
-        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": {
-          "match": [
-            "ts3fixes: cloudedborn: pagein lot=0x08F30052D7B71A60 why=x census=differs"
-          ],
-          "noMatch": [
-            "ts3fixes: cloudedborn: pagein lot=0x08F30052D7B71A60 why=x census=equal"
-          ]
-        }
-      }
-    },
-    {
-      "id": "j4-special-ip",
-      "note": "Isla Paradiso dive sites and beaches. ~15 min.",
-      "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
-      "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
-      "noiseCheck": false,
-      "save": "menu",
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "scriptErrorsMax": 0,
-      "timeoutMin": 75,
-      "ini": {
-        "Clouded.Born": 1,
-        "Startup.DxDiagCache": 1,
-        "Clouded.Verbose": 0,
-        "UserDiag.LinesPerPrefix": 8000
-      },
-      "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
-      "releaseDefaults": true,
-      "clearUserDirs": [
-        "ts3native/lw/clouded/skip"
-      ],
-      "run": {
-        "repro": "clouded-special-ip"
+        "repro": "clouded-j4-ip-water"
       },
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedDiveSites(, |$)": 1,
@@ -660,7 +502,10 @@
         "cloudedborn: status left [1-9]": 1,
         "cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 ": 1,
         "cloudedborn: rules lot=0x.* divesites=[1-9]": 1,
-        "cloudedborn: rules lot=0x.* beaches=[1-9]": 1
+        "cloudedborn: rules lot=0x.* beaches=[1-9]": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHbSail(, |$)": 1,
+        "cloudedhouseboats: mark units whole=[1-9]": 1
       },
       "logForbid": {
         "cloudedborn: .* threw": 0,
@@ -738,6 +583,30 @@
           ],
           "noMatch": [
             "ts3fixes: cloudedborn: pagein lot=0x08F30052D7B71A60 why=x census=equal"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kCloudedBorn, kCloudedHouseboats"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kCloudedHouseboatsAuto"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kCloudedHbSail(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kCloudedBorn, kCloudedHbSail"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kCloudedHbSailAuto"
+          ]
+        },
+        "cloudedhouseboats: mark units whole=[1-9]": {
+          "match": [
+            "cloudedhouseboats: mark units whole=3 not whole=0 lots=3"
+          ],
+          "noMatch": [
+            "cloudedhouseboats: mark units whole=0 not whole=3 lots=0"
           ]
         }
       }
