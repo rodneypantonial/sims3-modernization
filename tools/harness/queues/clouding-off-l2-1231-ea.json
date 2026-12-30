@@ -1,6 +1,6 @@
 {
   "note": "L2 of the clouding switched-off tests (2026-12-31): catch-up on an inhabited NPC home, save after it, household control lot. ON and control arm. cloudedrecloudauto is off in both arms (queue.ts default for a job without recloudAuto; test state only, ships ON), so the trigger cannot take the home out between steps. Proves page-in at save then reload, not saved-while-out. REPIN before any run: the pinned L1 set lacks catchuppick-npc / catchupcontrol.",
-  "agentPackage": "game-copy/ts3agent.package.clouding-off-l1-1231-ea169",
+  "agentPackage": "game-copy/ts3agent.package.clouding-off-l2-1231-ea169",
   "gateBranch": "test/clouding-off-l2-1231",
   "edition": "ea",
   "rewind": "off",
@@ -9,6 +9,7 @@
     "wait-progress": "polls are bounded by maxS (<=330 s each); the stuck-poll guard needs a progress signal these catch-up / arrival steps do not print; a stall costs at most the step cap, then FAIL"
   },
   "regexCases": {
+    "^OK   clouded: born version [0-9]+ Born=1 SaveLoad=1 ": {"match":["OK   clouded: born version 9 Born=1 SaveLoad=1 Verbose=0 KeepObjects=0 RabbitHoleCloud=0: x"],"noMatch":["SKIP clouded: born version 9 Born=0 SaveLoad=1 Verbose=0","OK   clouded: born version 9 Born=1 SaveLoad=0 Verbose=0"]},
     "^ts3native 0\\.36\\.381-clfinal1231b ": {
       "match": [
         "ts3native 0.36.381-clfinal1231b 2026-12-30 16:04:25"
@@ -449,10 +450,9 @@
     {
       "id": "l2-npc-save-on",
       "note": "[forced repro] L2 ON: generic producers, processes, decay on; NPC home, save, reload, household control. N/A when no NPC home accepts, a placement fails or the reload loses the marks.",
-      "asi": "game-copy/ts3native.asi.clouding-off-l1-1231-ea169",
-      "iniBase": "game-copy/ts3native.ini.clouding-off-l1-1231-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-off-l1-1231-ea169",
-      "pinReason": "placeholder L1 set: repin to a build with the L2 ops",
+      "asi": "game-copy/ts3native.asi.clouding-off-l2-1231-ea169",
+      "iniBase": "game-copy/ts3native.ini.clouding-off-l2-1231-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-off-l2-1231-ea169",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -473,6 +473,7 @@
       "scriptErrorsMax": 0,
       "logRequire": {
         "^ts3native 0\\.36\\.381-clfinal1231b ": 1,
+        "^OK   clouded: born version [0-9]+ Born=1 SaveLoad=1 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": 1,
         "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9])": 1,
         "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9]": 1,
@@ -527,10 +528,9 @@
     {
       "id": "l2-npc-save-off",
       "note": "[forced repro] L2 control: the three switches off (shipped); no callback may replay.",
-      "asi": "game-copy/ts3native.asi.clouding-off-l1-1231-ea169",
-      "iniBase": "game-copy/ts3native.ini.clouding-off-l1-1231-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-off-l1-1231-ea169",
-      "pinReason": "placeholder L1 set: repin to a build with the L2 ops",
+      "asi": "game-copy/ts3native.asi.clouding-off-l2-1231-ea169",
+      "iniBase": "game-copy/ts3native.ini.clouding-off-l2-1231-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-off-l2-1231-ea169",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -551,6 +551,7 @@
       "scriptErrorsMax": 0,
       "logRequire": {
         "^ts3native 0\\.36\\.381-clfinal1231b ": 1,
+        "^OK   clouded: born version [0-9]+ Born=1 SaveLoad=1 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": 1
       },
       "logForbid": {
