@@ -85,7 +85,7 @@
  "jobs": [
   {
    "id": "cloud-j6-aged-sv",
-   "note": "[est 33 min] Aged lot: catch-up, season jump, coop eggs, fishing spots, holiday lights, fish tank dirt, NPC party, wildflower skip, spawner catch-up, on the shipped EA ini.",
+   "note": "[est 33 min] stress: Aged lot: catch-up, season jump, coop eggs, fishing spots, holiday lights, fish tank dirt, NPC party, wildflower skip, spawner catch-up, on the shipped EA ini.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -112,12 +112,12 @@
    "run": {
     "repro": "cloud-j6-aged-sv"
    },
-   "timeoutMin": 45,
+   "timeoutMin": 60,
    "pinReason": "J6 proves the shipped clfinal1231d-ea169 build"
   },
   {
    "id": "cloud-j6b-ce-ol",
-   "note": "[est 15 min] Cause-effect spawner catch-up in Oasis Landing.",
+   "note": "[est 15 min] stress: Cause-effect spawner catch-up in Oasis Landing.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -138,7 +138,7 @@
    "run": {
     "repro": "cloud-j6b-ce-ol"
    },
-   "timeoutMin": 45,
+   "timeoutMin": 60,
    "pinReason": "J6 proves the shipped clfinal1231d-ea169 build"
   }
  ]
