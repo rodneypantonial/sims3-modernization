@@ -92,9 +92,9 @@
   {
    "id": "clouded-frozen-requeue-bp-rerun2-1230",
    "note": "[est 15 min] forced timeout, requeue, the lot must go out",
-   "asi": "game-copy/ts3native.asi.frozen-requeue-contract-r2-1230",
-   "iniBase": "game-copy/ts3native.ini.frozen-requeue-contract-r2-1230",
-   "fixesPackage": "game-copy/ts3fixes.package.frozen-requeue-contract-r2-1230",
+   "asi": "game-copy/ts3native.asi.frozen-requeue-asi-commit-1230",
+   "iniBase": "game-copy/ts3native.ini.frozen-requeue-asi-commit-1230",
+   "fixesPackage": "game-copy/ts3fixes.package.frozen-requeue-asi-commit-1230",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "gameArgs": [
