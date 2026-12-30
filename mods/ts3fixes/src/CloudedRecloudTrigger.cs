@@ -787,7 +787,7 @@ namespace Ts3Fixes
             if (!lot.StartsWith("0x") || !ulong.TryParse(lot.Substring(2), System.Globalization.NumberStyles.HexNumber, null, out id)) return "recloud-auto: ids REFUSED bad lot " + lot;
             string head = "recloud-auto: ids lot=0x" + id.ToString("X16") + " ";
             if (sRtSnapObjs != null && sRtSnapLot != id) return head + "HOLLOW snapshot is of lot 0x" + sRtSnapLot.ToString("X16");
-            if (LotManager.GetLot(id) == null || CbIndex(id) >= 0 || RcIsOut(id)) return head + "HOLLOW lot not loaded";
+            if (LotManager.GetLot(id) == null || CbIndex(id) >= 0 || RcIsOut(id) || SpiPipeline(id)) return head + "HOLLOW lot not loaded";
             List<string> detail = new List<string>();
             string r = RecloudCore.IdDiff(sRtSnapObjs, RcCensus(id, null), detail);
             for (int i = 0; i < detail.Count && i < 200; i++) DiagLine(head + detail[i]);

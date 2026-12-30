@@ -71,3 +71,26 @@ Plan, built on repros.json `quit-sliced-ip` (IslaParadiso.world, EA), new entry(
 4. Lots: primary IP library 0x08F30052956C2A90 (original fault; object and slice count not checked). Fallback 0xF59000345CBEAE40 (97 objects): residential, Bridgeport.world, so swap the world; `quitwant` today takes community lots only.
 5. Old build: no control job, set clouding-final-prep2-1230-ea169 lacks `quitwant:<n>`/`drain`/`quithex`/`quitid`. By log pattern it would fail: old cancel line has no `destroyed=`.
 6. Queue: tools/harness/queues/, shape of quit-reload-join-1229-reload-ea-rerun3-1230.json; gateBranch bugfix/slcancel-leftover-1230; iniBase game-copy/ts3native.ini.release-queues-1230-ea169; regexCases; then dry run, repro-wiring, test-audit --at gate, check-docs-code.
+
+## State 2026-12-30, sixth agent (stopped at context cap; replaces the fifth agent's plan where they differ)
+Written: the two harness ops and their selftest cases. NOT written: repros, queue. NOT done: compile of ts3fixes with these edits, new EA set (the registered set slcancel-leftover-1230-ea169 at 9806fb9ad9 lacks the ops), dry run, audit, gate, push.
+
+Ops (reflect_call, test only; no new agent command, so no gameplay-preconditions row):
+- `Ts3Fixes.Fixes.SlicedPageInCheck quitwant:<n|drain>@0x<lot>`: that lot, homes too. Answers `sliced-pagein: quitwant lot=0x<X16> objects=N` or `sliced-pagein: quitwant HOLLOW lot=0x<X16> not out|household scope or unknown|busy or backed off|no objects`.
+- `Ts3Fixes.Fixes.CloudedBornCheck recloud-auto:ids-diff:0x<lot>`: compares by id with the last `recloud-auto:counts-snap:0x<lot>`. Answers `recloud-auto: ids lot=0x<X16> PASS|FAIL matched=a/b lost=N new=N loose=N` or `... HOLLOW <reason>`; each difference is a log line. Cars, food, litter, Sims, native-only objects are loose: printed, not judged.
+- Offline proof of FAIL: RecloudTest.cs "id diff" cases (same classes, fresh ids must FAIL; the class compare calls that case equal). Native mutants without `ClSlReap` already fail (fourth agent).
+
+Lot changed, with reason: `0x6C11001CC6D05A30`, Papyrus Memorial Library, Sunset Valley.world: normal community lot, 227 objects, 95-143 slices on EA set fix2l (repro clouded-sliced-nested-flush-sv, docs/51 l.9489). The Isla Paradiso library was never checked for object or slice count. It departs from the IP / SV split between EA and Steam tests.
+
+Two repros above `sweep-*` in tools/harness/repros.json: `slcancel-leftover-mid-sv` (`quitwant:30@..`) and `slcancel-leftover-drain-sv` (`quitwant:drain@..`). Copy steps 0-11 of `clouded-sliced-nested-flush-sv`, then (LOT = the 16 hex digits):
+1. Game 1, after picker_play: `counts-snap:0xLOT`, mustMatch `counts snap objects=[1-9]`, preNeed `targetLotIn`.
+2. Game 2, after `hold`, Play, normal speed: soft `CloudedBornCheck recloud:0xLOT` (refused = already out), waitS 8; then quitwant, mustMatch `quitwant lot=0xLOT objects=[1-9]`, preNeed `targetLotClouded`.
+3. Wait for `quitstate lot=0xLOT ticks=([3-9]\d|\d{3,}) hold=1$` (until with `hollow`); drain repro: log_match `holding after drain lot=0xLOT` instead. Then main_menu.
+4. log_match `cancelled lot=0xLOT why=quit`: first mustMatch, preNeed `quitMidSlice`: `why=quit slices=[1-9]\d* (?!made=0 |.*when=before-create)` (an old build's line passes this one, so it reaches the FAIL below). Drain repro also needs `when=after-drain|\(fiber dropped`. Then, a plain mustMatch (FAIL): `made=([1-9]\d*) destroyed=\1 zero-record-skips=\d+ owned-elsewhere=0 faults=0 when=(mid-create|after-drain)`.
+5. Game 3: load, `hold`, Play, normal speed, soft recloud, then `want:0xLOT`. log_match `cancelled lot=0xLOT [^]*identity collisions=\d+ .*page-in lot=0xLOT` (the order rules out an older page-in line): none = HOLLOW, mustMatch `identity collisions=0 `. That count is per page-in; never use the `session=` value.
+6. `ids-diff:0xLOT`, until the answer is not `lot not loaded` (maxS 180, `hollow`); mustMatch ` PASS `; ` HOLLOW ` must end as hollow, not FAIL: use a first step with preNeed.
+7. Mid repro only: save_game `{task:true,name:"Repro-slcancel-leftover-1230"}`, load_save `reload:true`, soft `want:`, steps 5 and 6 again. The name was in no repro and not in this machine's Saves; check the EA laptop too. A rerun needs a new name: nothing in the harness was found that refuses an existing one [search only].
+[inferred] the snapshot survives the quit (ts3fixes statics); if not, ids-diff answers `HOLLOW no snapshot`.
+
+Queue `tools/harness/queues/slcancel-leftover-1230-ea.json`: shape of quit-reload-join-1229-reload-ea-rerun3-1230.json; `save: "menu"`, `run: {repro}` as job ip-quit-sliced-1208w-ea169 (archive/ea-1208w-proof-1210.json); edition ea; iniBase game-copy/ts3native.ini.release-queues-1230-ea169, no feature switch off; logForbid `identity collisions=[1-9]\d* .*page-in lot=0xLOT`; scriptErrorsMax 0; regexCases for each regex.
+Then: build the set from one commit (recipe used last time: `C:\ts3wt\_selftest-logs\slcancel-leftover-1230-ea.cmd`), register, dry run, repro-wiring, test-audit --at gate, check-docs-code, docs/384 §17 (check that pre-mortem and static review are there), PLAN.md, ledger.
