@@ -19,14 +19,15 @@ Branch `test/clouding-off-l2-1231` from 0f5a441107. Worktree has NO `game-copy` 
 - Re-clouding an occupied home needs what `RcPickOk` needs (de-sim, D10). If `homes>0` but `lot=none`, set
   `kCloudedUnloadDesim` or whatever `UdOn()` reads in the repro (name not checked).
 
+## Done later (2026-12-31)
+- ts3fixes compiles (refs-resolve 0 unresolved); `genericcatchup` PASS, 19/19 mutations. `catchupplace` now rechecks the NPC home at place time.
+- Repros `clouded-catchup-npc-save-on-sv` / `-off-sv`, queue `clouding-off-l2-1231-ea.json` (generator: `build/test-clouding-off-l2-1231/gen.cjs`, untracked).
+- repro-order-check 0 not known, fixes-require --self-check, queue --dry-run, test-audit --at write: pass (against the OLD L1 pins).
+- De-sim: `kCloudedDesimStub` and `kCloudedRecloudHomes` ship ON; the repro sets neither.
+
 ## Left
-1. Compile ts3fixes (find the builder: `tools/build-fixes.ts` does not exist), commit.
-2. Repro(s) ON and OFF arm, queue `clouding-off-l2-1231-ea.json`, per the step list in `clouding-off-tests-1231.md` and:
-   `run.repro` (not run.profile); `control who=pick .. clouded=True` before `save_game`; lines bound to the lot under test;
-   `dialog_expect` 900 s before each load; own save name per job; caps within timeoutMin; refusal retry list from the
-   resort repro (`C:\ts3wt\rabbithole-resort-1231`, read only).
-   Household proof: `catchupcontrol:hh:mark` after Play, `catchupcontrol:hh` at the end expects `same=1`, and a
-   `log_match` `^ts3fixes: clouded-catchup: control who=hh lot=(0x[0-9A-F]{16}) mode=mark(?![\s\S]*clouded-catchup: lot=\1 mechanisms=(?!none))`.
-   `sCpMarks` surviving `load_save` is unproven; `same=none` means it did not.
-3. Set build (all files from one build, pair number 2), pin, fix-ledger row, then repro-order-check, fixes-require
-   --self-check, preflight, queue --dry-run, test-audit --at write and --at start, swap-stack-audit.
+1. Set build from this branch (the pinned L1 set lacks the new ops), pin both jobs, builds.json rows, fix-ledger row, PLAN.md.
+2. preflight, queue --dry-run, test-audit --at start, swap-stack-audit, test auditor, gate, slot, game run.
+3. Unproven until run: an NPC home is accepted by the re-cloud; its household objects do not trip the catch-up; `sCxPick` / `sCpMarks`
+   survive `load_save` (else hollow); the re-clouded lot stays out across the save; hh object counts stay equal over the clock jumps.
+4. OFF arm keeps `kCloudedCatchUp` on (only the three generic switches off), so a catch-up line still proves the lot was judged.
