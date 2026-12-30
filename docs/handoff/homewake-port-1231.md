@@ -1,6 +1,7 @@
 # homewake-port-1231 handoff
 
 - Done: re-cloud placeholder retry merged (f2f1b3336a), unloaddesim pin updated for RtStay.
-- Not done: port of the rerun24 home wake repro. 14eb3f7ca9 conflicts in CloudedBorn.cs, CloudedOwnedHold.cs, FarTake.cs, recloud-free.ts, householdexempt/sites.json; 7257fc9085 and d7ffd2f63d build on it. Commits: ad4408c809 c454543257 6db2aeee97 3ea8d12bd3 14eb3f7ca9 7257fc9085 d7ffd2f63d, then the far-claims-tied entry of repros.json at d7ffd2f63d.
-- Open: homewake-recloud / homewake-arm exist only on dev/bugfix/homewake-force-test-1230, not in the rerun24 repro. Decide which repro gets the two re-cloud steps.
-- Gap (not fixed): FarSimT4.cs:453 take not registered with sUhRelease.Taken.
+- Step 1 done (02ec298385, foldable alone): Ft4UnloadLot registers a placeholder turned take with sUhRelease.Taken for the lot being cleared; pinned in unloaddesim (failed without the fix). Other sUhNoPh sites (DirectSave load-direct, FarScene take, FarTake load hold, orphan placeholder) are not takes of a lot being cleared; FarTake confirm already registered at the take.
+- Step 2 done: homewake-arm / homewake-recloud ops, verdicts, repros far-homewake-on-sv / far-homewake-off-sv and queue homewake-force-1231-ea169.json brought from bugfix/homewake-force-test-1230. The repro already had both steps. rerun24 port dropped. That branch has no gameplay-preconditions row for them.
+- Open for the merger: build set and pins in the queue (every OPEN, pinReason, the version line in logRequire); the queue dry-run refuses until then. No fix-ledger or PLAN row yet. NOT RUN.
+- householdexempt fails on three CloudedBornUrn.cs lines, fixed elsewhere by 7871d151b8.
