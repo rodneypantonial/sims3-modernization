@@ -28,8 +28,16 @@ const gate = src('CloudedSpawnGate.cs');
 if (!gate.includes('Instantiator.kCloudedSpawnGate && ShortcutOn("cloudedborn")')) fail('gate must need cloudedborn');
 // order on the born path: clear, then the mark census
 const mark = between(src('CloudedBorn.cs'), 'static void CbMark()', 'static void CbDiag(');
-const clr = mark.indexOf('SgClear(lot, markSp, "born", null);'), mk = mark.indexOf('CbStateMk(lot, lot.LotId, markSp, "mark")');
-if (!(clr >= 0 && clr < mk)) fail('CbMark: SgClear must run right before the mark census');
+const markOk = (m: string, hb: string) => {
+  const shell = m.indexOf('if (!CbShellExt(lot, ref rowExt))'), clr = m.indexOf('if (hbUnit <= 0) SgClear(lot, markSp, "born", null);'), mk = m.indexOf('CbStateMk(lot, lot.LotId, markSp, "mark")');
+  const f = between(hb, 'static int HbMarkUnits(', 'static int HbUnitBorn(');
+  const whole = f.indexOf('if (!CloudedHouseboatsCore.Whole('), uc = f.indexOf('SgClear(r.Lot, markSp, "born", null); r.St = CbStateMk(r.Lot, r.Lot.LotId, markSp, "mark");');
+  return shell >= 0 && shell < clr && clr < mk && whole >= 0 && uc > whole && uc < f.indexOf('CloudedIc.Mark(1,');
+};
+const hbSrc = src('CloudedHouseboats.cs');
+if (!markOk(mark, hbSrc)) fail('CbMark: no clear before the shell test or for a unit member; HbMarkUnits clears whole units and takes the census again');
+if (markOk(mark.replace('if (hbUnit <= 0) SgClear', 'SgClear'), hbSrc)) fail('mutant not caught: unit member cleared before the whole-unit test');
+if (markOk(mark, hbSrc.replace('r.St = CbStateMk', 'CbStateMk'))) fail('mutant not caught: unit census not taken again');
 // re-cloud: no clear before the write (tools/spawnclear-order-selftest.ts pins where the owed clear runs)
 const rc = between(src('CloudedRecloud.cs'), 'static string RcOut(ulong id)', 'static Dictionary<object, bool> RcDeadOutside()');
 if (/\bSgClear\s*\(/.test(rc)) fail('RcOut: a re-cloud that can still be refused must destroy nothing');
