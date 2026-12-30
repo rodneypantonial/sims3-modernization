@@ -123,7 +123,7 @@ namespace Ts3Fixes
         static bool DsCheckThrew(string what, Exception x, bool household) { Console.WriteLine("FAIL [" + sRow + "] " + what + " threw " + x); sBad++; return true; }
         static void LsRecordThrown() { }
         static void DsThrowCleanup() { }
-        static string DvRecheck(bool b, bool move, bool there) { return sWantUnmade.Contains(sRunning) ? "Ann" : null; }
+        static string DvRecheck(bool b, bool move, bool there, string kind) { return sWantUnmade.Contains(sRunning) ? "Ann" : null; }
         static readonly List<string> sWantUnmade = new List<string>();
         static int SbSims() { return 1; }
         static uint DsWriteLinked(SaveBarrierCore.Write w) { return w(); }
@@ -549,8 +549,11 @@ namespace Ts3Fixes
             a = Start("A", false, CloudedSaveGuardCore.kGame); Resume(a); SaveRun.SepTake('A');
             Check("held copy: " + a.Result, a.Result == 0 && !string.Join(" ", sNotices.ToArray()).Contains("No safety copy"));
             // finding 6: the hold writes nothing, so nothing is called saved; a trip copies the save of the trip
-            World("hold"); sWantRefuse.Add("A"); a = Start("A", false, CloudedSaveGuardCore.kHold); Resume(a);
+            World("hold"); sWantRefuse.Add("A"); sRefusedTexts = 0; a = Start("A", false, CloudedSaveGuardCore.kHold); Resume(a);
             Check("hold, nothing called saved: " + string.Join(" ", sNotices.ToArray()), !string.Join(" ", sNotices.ToArray()).Contains("was saved"));
+            Is("hold, a lost Sim: no written or lost notice", sRefusedTexts.ToString(), "0");
+            World("trip, lost Sim"); sWantRefuse.Add("A"); sRefusedTexts = 0; a = Start("A", true, "travel"); Resume(a);
+            Is("a real trip keeps its notice", sRefusedTexts.ToString(), "1");
             World("trip, kept name"); SepKept.Keep("A", "a0"); CloudedIc.sCopy = -1;
             a = Start("A", true, "travel"); Resume(a);
             Check("trip copies the trip's save, is written, never moved aside: " + CloudedIc.sFrom, CloudedIc.sFrom == "trip.sims3" && a.Result == 0 && CloudedIc.sMoved == 0 && string.Join(" ", sNotices.ToArray()).Contains("No safety copy"));

@@ -224,7 +224,7 @@ const dsAll = strip('DisposeSpread.cs'), sepAll = strip('CloudedSeparateSave.cs'
 const sites: [string, string, RegExp][] = [
   ['options save claims before EA, sidecars before the name goes back', dsAll, /back = SbLend\([^\n]*out mine\);\s*saved = SaveOrig\([^]{0,200}SaveThaw\(\)[^]*?FarSaveDone\(saved\)[^]*?StoneSidecarSave\(\)[^]*?finally[^]{0,400}SbGiveBack\([^\n]*back, mine\)/],
   ['worker write claims', dsAll, /bool mine = SbClaim\(\);[^]{0,600}m\.SaveGame\(true,[^]{0,400}SbRelease\(mine\)/],
-  ['separate save claims before EA and releases after the retry', sepAll, /back = SbLend\([^\n]*out mine\);[^]*?saved = SaveOrig\(forceUseSaveName, forceSaveAs\)[^]*?saved = SaveOrig\(true, false\)[^]*?finally \{ SbGiveBack\(/],
+  ['separate save claims before EA and releases after the retry', sepAll, /back = SbLend\([^\n]*out mine\);[^]*?saved = SaveOrig\(forceUseSaveName, forceSaveAs\)[^]*?saved = SaveOrig\(true, false\)[^]*?finally \{ (?:SgReplacedDone\([^\n]*\); )?SbGiveBack\(/],
   ['separate save temporary names are recorded', sepAll, /SbSet\([^\n]*fresh \+ "\.sims3"\)[^]*?SbSet\([^\n]*name \+ "\.sims3"\)/],
   ['travel and move wait for the owner', sbAll, /if \(SbBusy\(\) \|\| SbLent\(\)\)\s*\{\s*if \(mustWrite\) SbWait/],
   ['reset gives the name back', sbAll, /static void SbReset\(\) \{ SbRestore\(\); sSbGone\.Clear\(\);/],
