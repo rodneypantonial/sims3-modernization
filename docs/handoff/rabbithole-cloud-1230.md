@@ -8,6 +8,26 @@ Branch `test/rabbithole-cloud-1230` from bb1c255654, worktree C:/ts3wt/rabbithol
 - Third fault, docs/1003 §8 [verified in the source]: `RcStale` always refused a rabbit-hole lot in the in-play trigger. Fixed in `CloudedRecloud.cs`, not compiled.
 - Pins in use now: `clouding-final-prep2-1230-ea169` (native 0.36.379-rcm1230, commit 0d349b5f79). mods and native do not differ between that commit and bb1c255654, so its asi and agent can stay; ts3fixes must be rebuilt with the fix.
 
+## Reading step, second agent (2026-12-30): stopped at the context limit, NOTHING BUILT, no source changed
+Paths: `CloudedRecloud.cs` = RC, `CloudedRabbitHoleLive.cs` = RH, `native/ts3native/clouded.cpp` = CL. Read these line ranges only; the whole files cost ~100k tokens.
+
+Settled:
+- Compare by id: the census `before` is taken before `RkBegin` (RC 1747-1749), so it holds the kept rabbit hole. `RcFinish` compares it with a full census again. The kept hole does not count as missing or as grown. [verified]
+- Created twice at page-in: no. A live id gives `ClGateAct` = 2 (CL 1674, 1738-1739): the page record loads under a new id as a twin. [verified] EA's tail then destroys that twin without running the rabbit hole's Dispose. [inferred from the comments CL 1594-1597, not read]
+- Double count of kept objects: no. `ClRhKeepArm` clears the lot's older identity (CL 1603), so `KeptOn` counts only the ids of this rabbit-hole set; `RkKept` comes from the trimmed vector. `left` (RC 2365-2370) subtracts two separate sets. [verified]
+- `RkTrim` selftest: with the line in `RcStale` removed, `rhcloud` fails (23/24, exit 1); with it 24/24 and 39 rules pass. It is a text check of the source, not a run of the logic. [verified]
+
+Suspected faults, read and decide in this order:
+1. **Kept objects in the native-only drop list.** `RcNativeOnly(id, vector)` (RC 1965, body 1186) gets the trimmed vector. `rkKept` ids are taken out again at about RC 2045, the rabbit-hole set is not. If the body returns every lot id without a script that is not in the vector, script-less children in the keep set are destroyed with the drop. Check this before any game run.
+2. **Both keep sets on one lot.** `RkRegister` sends only `rkKept.Count` (RC 1984). The page-in prefers that number over the identity count (CL 2689-2692), so the rabbit hole is left over and the page-in can answer -7. Reachable only when the rabbit hole is on the keep op's cloud list; else `RkPlan` refuses. [inferred] Possible fix: refuse the pair, or register the sum.
+3. **Effects of the kept rabbit hole.** `KeepIds` is set from `s.RkKept` only (RC 2322). An effect of the live hole that starts or ends while the lot is out then reads as `differs` or `grew`, a false FAIL. `RcDropBorn` (RC 2364, body 2421) does not get the rabbit-hole ids either.
+4. **Sims in the native lot vector.** If NPCs inside are in it, `RcObjectsRefusal` (RC 1126) refuses, or `left` is not 0, or the page-in answers -7 (before - kept > 0, CL 2692). Comments in `CbClearEnsure` name "vector Sims", so check it.
+5. **Script-task refusal.** `RcTaskPre(id)` (RC 1752, body 246) gets no keep set, and `RcTaskRefusal` (RC 1946, body 197) gets one only for a houseboat. Not read: whether a rabbit hole has a task that refuses.
+
+Not read at all: the pair number / interface match, the save path with a lot partly out, `FpoEnd` (CloudedFrozenPageOut.cs 433), `RcPageSet` for references from a kept to a paged object.
+
+Still to do in this step: fixes for the above with a selftest each, the ts3fixes build and its builds.json row, selftests `recloudtrigger` and `saveguard`. The queue agent must not start before that.
+
 ## Next
 1. Read what docs/1003 §8 lists as unread: `ClKeptOn` against `RkKept` in `RcDropEnd` (left counted twice?), `RcTaskPre` on a rabbit hole, the rest of `RcFinish` (compare by id), pair number check, the save path of a CL_KEEPS lot.
 2. Build ts3fixes for EA 1.69, register it (branch, commit, lineage clouding-release).
