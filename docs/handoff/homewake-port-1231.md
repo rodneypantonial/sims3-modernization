@@ -19,3 +19,5 @@
 - Forced: take (re-cloud ends "placeholder taken (retry)"), then recloud-guard:move:F cancels the second ask in its frozen phase. Verdict op homewake-release: PASS = every take known to the release and woken by it; FAIL = a take unknown to the release, lost or twinned; HOLLOW = no take, no forced refusal, or a body by another wake.
 - Passed: farrepro, reprostep, unloaddesim, frozenpageout, repro-order-check, fixes-require --self-check, test-audit --at write (only unregistered-pin), ts3fixes build. preflight and queue dry-run fail on the OPEN pins only as far as shown (output was capped).
 - Not checked: game run, the FAIL reading on a build without 02ec298385, whether the guard cancel fires on the home lot, mutants. Points 3 and 4 still open.
+
+2026-12-31 test fixes: `HomeWakeOn` woken-then-parked reads HOLLOW (cf695d3903); the three jobs arm `dialog_expect` again before repros steps picker_play, secondpass, shadow start and `homewake-state` (8c83d53093). Open: the secondpass step alone can take 1500 s, longer than one 900 s window.
