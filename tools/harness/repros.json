@@ -517796,6 +517796,16 @@
           "recloud-auto: REFUSED counts, no snapshot 5"
         ]
       },
+      "^log_match: ts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=[1-9][0-9]* ": {
+        "match": [
+          "log_match: ts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0"
+        ],
+        "noMatch": [
+          "log_match: ts3fixes: recloud rh-keep lot=0x08F300536B484CF0 kept=3 inside-npc=0",
+          "log_match: ts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=0 inside-npc=0",
+          "log_match: none"
+        ]
+      },
       "^recloud: recloud out lot={{hex16:LOT}} objects=[1-9][0-9]* ": {
         "match": [
           "recloud: recloud out lot={{hex16:LOT}} objects=40 census=0x1A2B3C4D same=0 kept=3"
@@ -518138,6 +518148,12 @@
         },
         "mustMatch": "^recloud: recloud out lot={{hex16:LOT}} objects=[1-9][0-9]* ",
         "note": "the lot id in the answer is City Hall"
+      },
+      {
+        "cmd": "log_match",
+        "args": {"match": "ts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=[1-9][0-9]* "},
+        "mustMatch": "^log_match: ts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=[1-9][0-9]* ",
+        "note": "the rabbit hole was kept on this lot, not on another one (the queue pattern is not bound to the lot)"
       },
       {
         "cmd": "reflect_call",
