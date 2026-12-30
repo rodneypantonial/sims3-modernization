@@ -1,7 +1,7 @@
 # 12399 visit a clouded home (cloudedvisit), arrival hitch, new-game start
 
 Branch `bugfix/visit-home-1230`, 2026-12-30. Status: built, offline tests run, NOT run in game. Design base 5daaec4581; the text below is the design as written, before the code.
-As built: `mods/ts3fixes/src/VisitWant.cs`, notes in `docs/handoff/visit-home-1230.md`, queue `tools/harness/queues/visit-home-1230-ea.json`, set `visit-home-1230b-ea169`.
+As built: `mods/ts3fixes/src/VisitWant.cs`, notes in `docs/handoff/visit-home-1230.md`, queue `tools/harness/queues/visit-home-1230-ea.json`, set `visit-home-1230c-ea169`.
 
 
 Paths are under mods/ts3fixes/src. [code] = read in source. [inferred] / [unverified] = not proven.
@@ -144,3 +144,23 @@ Result of the review of 004ca897f8: rules PASS, tests strengthened (proving repr
 Step 7 (far-held resident), static review by the author only: scope via `DrReturnable`, hold ended only by `Ft4Wake`,
 returns at once without a live want, memory only. Selftest cases "visit far" pass. NOT run in game; queue
 visit-home-1230-ea does not assert a far-held resident [unverified].
+
+### 2026-12-30 review fixes (set `visit-home-1230c-ea169`)
+
+Design:
+- The last wanted lot takes a new want while its home is in (`VisitRecord`): page-in plus the camera wait can outlast
+  30 s. `sVstLot` is cleared by `VstReset` (via `UdReset`) at both world resets (load / travel) [verified: CloudedBorn.cs].
+- A far hold's own placeholder on the home no longer counts as away (`VisitAway`); school, vacation and passport do.
+  A clouded home normally has none, because unload takes NPC placeholders [verified: `PlaceholderOnUnload` caller],
+  so this guards a rare case.
+- Test op `visittest:claimfar` (argument of the existing `reflect_call`, no new agent command). `visit-home-shipped-1230`
+  now requires the `far wake for=` line and `visittest:again` `allowed=1` for the same lot id before the camera moves,
+  after a second click. No far-held resident: HOLLOW. This replaces "requires neither" above.
+
+Pre-mortem: (1) a home EA refuses for another reason renews the want every 30 s and keeps it from game-started
+re-clouds while the player keeps opening that menu; (2) the renewed want wakes a far-held resident of that home, which is
+what the click asked for; (3) the claimed resident wakes before the second click, so the far wake line is from the first
+want: the log match still holds; (4) `IsResidentialLot` filter claims nothing: HOLLOW, not PASS.
+
+Static review (author): scope unchanged (`DrReturnable`, hold ended only by `Ft4Wake`), cheap early return kept,
+no allocation added to the menu test, memory only. Selftest unloaddesim passes. NOT run in game.
