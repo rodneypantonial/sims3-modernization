@@ -162,6 +162,44 @@ namespace Ts3Fixes
                 f.Set(obj, index);
             }
 
+            // ItemHook as released in v0.3.7 (same in v0.3.5), kept unused (docs/1021). Frozen.
+            public int ItemHook_v037(object obj)
+            {
+                if (obj == null) return 0;
+                FastRefTable f = sRefTableOk ? mHashBuckets as FastRefTable : null;
+                if (f == null) return ItemOrig(obj);
+                int index;
+                if (f.TryGet(obj, out index)) return index;
+                throw new ArgumentException("Object not found.");
+            }
+
+            // TryGetValueHook as released in v0.3.7 (same in v0.3.5), kept unused (docs/1021). Frozen.
+            public bool TryGetValueHook_v037(object obj, out int index)
+            {
+                FastRefTable f = sRefTableOk ? mHashBuckets as FastRefTable : null;
+                if (f == null) return TryGetValueOrig(obj, out index);
+                return f.TryGet(obj, out index);
+            }
+
+            // TryAddHook as released in v0.3.7 (same in v0.3.5), kept unused (docs/1021). Frozen.
+            public bool TryAddHook_v037(object obj, out int index)
+            {
+                FastRefTable f = sRefTableOk ? mHashBuckets as FastRefTable : null;
+                if (f == null && (f = Convert()) == null) return TryAddOrig(obj, out index);
+                int next = mElementCount + 1;
+                if (!f.TryAdd(obj, next, out index)) return false;
+                mElementCount = next;
+                return true;
+            }
+
+            // AddHook as released in v0.3.7 (same in v0.3.5), kept unused (docs/1021). Frozen.
+            public void AddHook_v037(object obj, int index)
+            {
+                FastRefTable f = sRefTableOk ? mHashBuckets as FastRefTable : null;
+                if (f == null && (f = Convert()) == null) { AddOrig(obj, index); return; }
+                f.Set(obj, index);
+            }
+
             // tokens-used count of the re-cloud write probe: one static read when the probe is not counting
             static void RwpLookup(object table, object key, int index) { if (sRwpCounting && table == sRwpVisited) RwpSeen(key, index); }
 
