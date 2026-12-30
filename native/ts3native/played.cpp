@@ -117,12 +117,13 @@ static int PlOwnOf(const char* txt, size_t len, u64* ids, int max, u64* nhd) {
 
 // The mark of the loaded save. Reading it uses up the noted path, and "ownsame" and "sealis" both need it, in either order: the first
 // one to ask keeps it for the other. Each gets it once per load, else 0.
-// mutant: ["the first question uses the mark up for the other", "g_plLoadMark[0] = g_plLoadMark[1] = g_plLoadMark[2] = m;", "g_plLoadMark[who] = m;"]
+// mutant: ["the first question uses the mark up for the other", "for (u64& k : g_plLoadMark) k = m;", "g_plLoadMark[who] = m;"]
 // mutant: ["a question gets the mark twice", "g_plLoadMark[who] = 0;", ""]
-enum { kPlForOwn, kPlForSeal, kPlForLost };
-static u64 g_plLoadMark[3];
+enum { kPlForOwn, kPlForSeal, kPlForLost, kPlForRows, kPlAskers };
+static u64 g_plLoadMark[kPlAskers];
 static u64 PlLoadedMark(int who) {
-    if (const u64 m = ClLoadedMark()) g_plLoadMark[0] = g_plLoadMark[1] = g_plLoadMark[2] = m;
+    if (const u64 m = ClLoadedMark())
+        for (u64& k : g_plLoadMark) k = m;
     const u64 mark = g_plLoadMark[who];
     g_plLoadMark[who] = 0;
     return mark;
@@ -157,12 +158,15 @@ static bool PlPathIn(const wchar_t* base, const char* key, wchar_t* out) {  // b
     CreateDirectoryW(dir, NULL);
     return PathFmt(out, MAX_PATH, L"%s\\%S.txt", dir, key);
 }
+static wchar_t g_plTestDir[MAX_PATH];  // set by the selftest only: its own folder in place of the player's
 static bool PlPath(const char* key, wchar_t* out) {
     wchar_t base[MAX_PATH];
-    UserSims3Dir(base);  // apex.cpp
+    if (g_plTestDir[0]) WCpy(base, g_plTestDir);
+    else UserSims3Dir(base);  // apex.cpp
     return PlPathIn(base, key, out);
 }
 
+<<<<<<< HEAD
 static bool g_plBlind;  // the open key's file is there but could not be read: never written over
 static const wchar_t* g_plTestBase;  // selftest only
 // Save As while the open key's file was unreadable: the key of that file. Its households are still missing here, and the current file
@@ -229,11 +233,35 @@ static void PlLoadFile(const char* key) {
     g_plFrom[0] = 0;
     g_plPartial = false;
     g_plHops = 0;
+||||||| 65a8bec6a6
+static void PlLoad(const char* key) {
+=======
+#include "lostsim.cpp"  // "played: lost..." lines: the lost-Sim list
+static bool PlSave();
+#include "simrows.cpp"  // "played: row..." lines: the per-save rows
+
+static void PlLoad(const char* key) {
+>>>>>>> bugfix/othersims-tie-1230
     g_plN = 0;
     g_plStone = 0;
     g_plSeal = g_plSealNhd = 0;
     g_plOwnN = 0;
     g_plOwnNhd = 0;
+<<<<<<< HEAD
+||||||| 65a8bec6a6
+    wchar_t path[MAX_PATH];
+    if (!PlPath(key, path)) { Log("played: %s: no path, empty set", key); return; }
+    HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) { Log("played: %s: no file yet, empty set", key); return; }
+    static char buf[256 * 1024];
+=======
+    g_rowSavedN = 0;
+    wchar_t path[MAX_PATH];
+    if (!PlPath(key, path)) { Log("played: %s: no path, empty set", key); return; }
+    HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) { Log("played: %s: no file yet, empty set", key); return; }
+    static char buf[256 * 1024];
+>>>>>>> bugfix/othersims-tie-1230
     DWORD got = 0;
     const DWORD e = PlRead(key, &got);
     if (e) {
@@ -253,11 +281,13 @@ static void PlLoadFile(const char* key) {
     g_plPartial = g_plPartial || PlPartialIn(buf, got);
     g_plOwnN = PlOwnOf(buf, got, g_plOwn, kPlOwnMax, &g_plOwnNhd);
     Log("played: %s: %d household things on foreign lots, save mark %016llX", key, g_plOwnN, g_plOwnNhd);
+    RowParse(buf, got);
     if (g_plStone) Log("played: %s: stone lot 0x%016llX", key, g_plStone);
     Log("played: %s: %d households read%s", key, g_plN, bad ? " (bad lines skipped)" : "");
     if (bad) Log("played: %s: %d lines were not household ids", key, bad);
 }
 
+<<<<<<< HEAD
 // <key>.txt.add: households the played file could not take (unread or not writable). Only ever appended to, so no read is needed
 // to keep them; every load adds them to the set. An unread .add leaves the set unknown. What the .add cannot take either stays
 // pending in memory and is tried again at every line.
@@ -368,9 +398,20 @@ static void PlRetryPend() {
 // mutant: ["partial is not saved", "if (ok && g_plPartial) {", "if (false) {"]
 // mutant: ["whole ignores partial", "&& !g_plPartial;", ";"]
 static bool PlSave() {
+||||||| 65a8bec6a6
+static void PlSave() {
+=======
+static bool PlSave() {
+>>>>>>> bugfix/othersims-tie-1230
     wchar_t path[MAX_PATH], tmp[MAX_PATH];
+<<<<<<< HEAD
     if (g_plBlind) { Log("played: %s: not written, the file could not be read", g_plKey); return false; }
     if ((g_plTestBase ? !PlPathIn(g_plTestBase, g_plKey, path) : !PlPath(g_plKey, path)) || !PathFmt(tmp, L"%s.tmp", path)) { Log("played: %s: no path, not written", g_plKey); return false; }
+||||||| 65a8bec6a6
+    if (!PlPath(g_plKey, path) || !PathFmt(tmp, L"%s.tmp", path)) { Log("played: %s: no path, not written", g_plKey); return; }
+=======
+    if (!PlPath(g_plKey, path) || !PathFmt(tmp, L"%s.tmp", path)) { Log("played: %s: no path, not written", g_plKey); return false; }
+>>>>>>> bugfix/othersims-tie-1230
     HANDLE h = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
     if (h == INVALID_HANDLE_VALUE) { Log("played: %s: cannot write (%lu)", g_plKey, GetLastError()); return false; }
     SYSTEMTIME st;
@@ -403,6 +444,7 @@ static bool PlSave() {
         n = SFmt(line, "# ownnhd %llu\r\n", g_plOwnNhd);
         ok = n > 0 && WriteFile(h, line, (DWORD)n, &w, NULL);
     }
+    ok = ok && RowWrite(h);
     for (int i = 0; ok && i < g_plN; i++) {
         n = SFmt(line, "%llu\r\n", g_plIds[i]);
         ok = n > 0 && WriteFile(h, line, (DWORD)n, &w, NULL);
@@ -417,6 +459,7 @@ static bool PlSave() {
     }
     ok = ok && FlushFileBuffers(h);  // on disk before it replaces the old file
     CloseHandle(h);
+<<<<<<< HEAD
     if (!ok || !MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING)) { Log("played: %s: write failed (%lu)", g_plKey, GetLastError()); DeleteFileW(tmp); return false; }
     return true;
 }
@@ -474,6 +517,12 @@ static void PlFromMerge() {
     if (next[0] && g_plHops >= 15) g_plPartial = true;  // the chain is cut here
     SCpy(g_plFrom, ++g_plHops < 16 ? next : "");
     PlSave();
+||||||| 65a8bec6a6
+    if (!ok || !MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING)) { Log("played: %s: write failed (%lu)", g_plKey, GetLastError()); DeleteFileW(tmp); }
+=======
+    if (!ok || !MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING)) { Log("played: %s: write failed (%lu)", g_plKey, GetLastError()); DeleteFileW(tmp); return false; }
+    return true;
+>>>>>>> bugfix/othersims-tie-1230
 }
 
 // "<key> <world>" -> g_plKey / g_plWorld; false for a bad key.
@@ -491,8 +540,6 @@ static bool PlKeyWorld(const char* arg) {
 
 // ts3fixes sends "unsaved_<world>" for a game that has no save yet: kept in memory only, written at the first save (saveas).
 static bool PlUnsaved(const char* key) { return !strncmp(key, "unsaved_", 8); }
-
-#include "lostsim.cpp"  // "played: lost..." lines: the lost-Sim list
 
 static bool g_plLostLine;  // the last line was a lost-list one: its answer needs no open played file
 
@@ -530,6 +577,7 @@ static void PlLine(const char* s) {
     u64 id;
     g_plAnswer = 0;  // unknown or rejected: never the answer to the line before
     g_plLostLine = !strncmp(s, "lost", 4);
+<<<<<<< HEAD
     if (g_plLostLine) {
         wchar_t base[MAX_PATH];
         UserSims3Dir(base);
@@ -539,12 +587,26 @@ static void PlLine(const char* s) {
     PlRetryPend();
     if (g_plBlind && g_plOpen) PlRetry();  // a brief lock is usually gone by the next line
     if (g_plFrom[0] && !g_plBlind && g_plOpen) PlFromMerge();
+||||||| 65a8bec6a6
+    if (g_plLostLine) { g_plAnswer = PlLostLine(s); return; }
+=======
+    if (g_plLostLine) { g_plAnswer = PlLostLine(s); return; }
+    if (!strncmp(s, "row", 3)) { g_plAnswer = RowLine(s); return; }
+>>>>>>> bugfix/othersims-tie-1230
     if (!strncmp(s, "open ", 5)) {
         char old[104];
         SCpy(old, g_plKey);
         if (!PlKeyWorld(s + 5)) { g_plOpen = false; g_plAnswer = 0; Log("played: bad key in '%s'", s); return; }
+<<<<<<< HEAD
         if (PlUnsaved(g_plKey) || strcmp(old, g_plKey)) g_plLoadMark[0] = g_plLoadMark[1] = g_plLoadMark[2] = 0;  // left from another load
         if (PlUnsaved(g_plKey)) { g_plBlind = g_plPartial = false; g_plFrom[0] = 0; g_plN = 0; g_plStone = 0; g_plSeal = g_plSealNhd = 0; g_plOwnN = 0; g_plOwnNhd = 0; Log("played: %s: game not saved yet, set kept in memory until the first save", g_plKey); }
+||||||| 65a8bec6a6
+        if (PlUnsaved(g_plKey) || strcmp(old, g_plKey)) g_plLoadMark[0] = g_plLoadMark[1] = g_plLoadMark[2] = 0;  // left from another load
+        if (PlUnsaved(g_plKey)) { g_plN = 0; g_plStone = 0; g_plSeal = g_plSealNhd = 0; g_plOwnN = 0; g_plOwnNhd = 0; Log("played: %s: game not saved yet, set kept in memory until the first save", g_plKey); }
+=======
+        if (PlUnsaved(g_plKey) || strcmp(old, g_plKey)) memset(g_plLoadMark, 0, sizeof(g_plLoadMark));  // left from another load
+        if (PlUnsaved(g_plKey)) { g_plN = 0; g_plStone = 0; g_plSeal = g_plSealNhd = 0; g_plOwnN = 0; g_plOwnNhd = 0; g_rowSavedN = 0; Log("played: %s: game not saved yet, set kept in memory until the first save", g_plKey); }
+>>>>>>> bugfix/othersims-tie-1230
         else PlLoad(g_plKey);
         g_plOpen = true;
         g_plAnswer = 1;

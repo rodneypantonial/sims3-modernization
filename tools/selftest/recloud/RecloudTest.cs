@@ -668,6 +668,7 @@ static class RecloudTest
         Chk(RecloudCore.WalkFields(typeof(LeafMix)).Length == RecloudCore.Fields(typeof(LeafMix)).Length - 3, "walk: the three leaf-only fields are left out");
         Chk(!RecloudCore.Children(lm, kids, 3) && RecloudCore.Children(lm, kids, 4), "walk: same budget answer at the edge (4 children)");
         Chk(RecloudCore.Children(new Derived(), kids, 10) && kids.Count == 2, "fields up the class chain");
+<<<<<<< HEAD
         // a bucket chain costs no depth: both entries of a collided bucket are expanded, a chain loop ends, other Next fields cost depth
         FakeBcl.Dictionary<int, Plain>.Slot b1 = new FakeBcl.Dictionary<int, Plain>.Slot(), b2 = new FakeBcl.Dictionary<int, Plain>.Slot();
         b1.Value = new Holder { O = new object() }; b2.Value = new Holder { O = new object() }; b1.Next = b2; b2.Next = b1;
@@ -680,6 +681,21 @@ static class RecloudTest
         Node n3 = new Node { Next = new Node { Next = new Node { Next = new Node() } } };
         got = DepthWalk(new object[] { n3 }, 2);
         Chk(got.ContainsKey(n3.Next) && !got.ContainsKey(n3.Next.Next), "walk: a Next that is not a bucket chain costs depth");
+||||||| 65a8bec6a6
+=======
+        // a bucket chain costs no depth: both entries of a collided bucket are expanded, a chain loop ends, other Next fields cost depth
+        FakeBcl.Dictionary<int, Plain>.Slot s1 = new FakeBcl.Dictionary<int, Plain>.Slot(), s2 = new FakeBcl.Dictionary<int, Plain>.Slot();
+        s1.Value = new Holder { O = new object() }; s2.Value = new Holder { O = new object() }; s1.Next = s2; s2.Next = s1;
+        Dictionary<object, bool> got = DepthWalk(new object[] { s1 }, 3);
+        Chk(got.ContainsKey(((Holder)s1.Value).O) && got.ContainsKey(((Holder)s2.Value).O) && got.Count == 7, "walk: both entries of one bucket reached, the chain loop ends (" + got.Count + ")");
+        Dictionary<object, bool> own = new Dictionary<object, bool>();
+        List<int> at = new List<int>();
+        ChainStep(s1, 3, own, at);
+        Chk(own.ContainsKey(s2) && at.Count == 2 && at[0] == 4 && at[1] == 4, "walk: own-queue walk queues both entries of one bucket at one depth, the loop ends (" + at.Count + ")");
+        Node n3 = new Node { Next = new Node { Next = new Node { Next = new Node() } } };
+        got = DepthWalk(new object[] { n3 }, 2);   // table 0, n3 1, n3.Next 2
+        Chk(got.ContainsKey(n3.Next) && !got.ContainsKey(n3.Next.Next.Next), "walk: a Next that is not a bucket chain costs depth");
+>>>>>>> bugfix/othersims-tie-1230
         // timing self-check: a 60000-node walk (the household walk's cap) must stay well under a frame budget per 1000 nodes
         Node root = new Node(), cur = root;
         for (int i = 0; i < 60000; i++) { cur.Next = new Node(); cur = cur.Next; }
@@ -708,9 +724,9 @@ static class RecloudTest
         RecloudCore.FieldScan scan = new RecloudCore.FieldScan();
         Predicate<FieldInfo> strings = delegate(FieldInfo f) { return f.FieldType == typeof(string); };
         System.Reflection.Assembly[] one = { typeof(RecloudTest).Assembly };
-        List<FieldInfo> s1 = scan.Get(one, strings), s2 = scan.Get(one, strings);
-        Chk(scan.Builds == 1 && ReferenceEquals(s1, s2), "statics scanned once, reused at the next re-cloud");
-        Chk(s1.Exists(delegate(FieldInfo f) { return f.Name == "sScanProbe"; }) && !s1.Exists(delegate(FieldInfo f) { return f.Name == "kScanConst"; }), "scan keeps static fields, skips literals");
+        List<FieldInfo> sc1 = scan.Get(one, strings), sc2 = scan.Get(one, strings);
+        Chk(scan.Builds == 1 && ReferenceEquals(sc1, sc2), "statics scanned once, reused at the next re-cloud");
+        Chk(sc1.Exists(delegate(FieldInfo f) { return f.Name == "sScanProbe"; }) && !sc1.Exists(delegate(FieldInfo f) { return f.Name == "kScanConst"; }), "scan keeps static fields, skips literals");
         scan.Get(new System.Reflection.Assembly[] { typeof(RecloudTest).Assembly, typeof(object).Assembly }, strings);
         Chk(scan.Builds == 2, "a new assembly set rescans");
         // rc1k root cause (docs/370 §78): EA writer model. Records sit at 0-based slots; mVisited (TryAdd) gives 1-based indexes; an

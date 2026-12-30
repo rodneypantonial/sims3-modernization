@@ -762,6 +762,7 @@ namespace Ts3Fixes
             int step = CloudedIdentityCore.Step(on, player);
             if (step == CloudedIdentityCore.kStepRefuse) { refuse = "household or unknown Sim holds " + key; return; }
             if (step == CloudedIdentityCore.kStepHit) { if (!hits.Contains(key)) hits.Add(key); return; }
+<<<<<<< HEAD
             if (g != null || v is Lot || v is SimDescription || v is Household) return;   // other roots walk themselves
             if (seen.ContainsKey(v))
             {
@@ -771,6 +772,14 @@ namespace Ts3Fixes
             // a dictionary bucket chain costs no depth (as RecloudCore.Enqueue). shortcut: one stack frame per chained slot, loop it if a chain ever runs to thousands
             object next = RecloudCore.ChainNext(v, seen);
             if (next != null) CiStep(lot, next, depth, key, player, hits, seen, q, ref refuse);
+||||||| 65a8bec6a6
+            if (g != null || v is Lot || v is SimDescription || v is Household || seen.ContainsKey(v)) return;   // other roots walk themselves
+=======
+            if (g != null || v is Lot || v is SimDescription || v is Household || seen.ContainsKey(v)) return;   // other roots walk themselves
+            // a dictionary bucket chain costs no depth (as RecloudCore.Enqueue). shortcut: one stack frame per chained slot, loop it if a chain ever runs to thousands
+            object next = RecloudCore.ChainNext(v, seen);
+            if (next != null) CiStep(lot, next, depth, key, player, hits, seen, q, ref refuse);
+>>>>>>> bugfix/othersims-tie-1230
             if (!v.GetType().IsValueType) seen[v] = true;
             object[] entry = new object[] { v, depth + 1, key, player };
             if (sCiAt != null) sCiAt[v] = entry;

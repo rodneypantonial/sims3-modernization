@@ -2010,8 +2010,17 @@ static ClU64 ClTakeMark(wchar_t* path) {  // once: the path is used up, so the n
     path[0] = 0;
     return m;
 }
+<<<<<<< HEAD
 // mutant: ["the first question about a save uses its mark up", "return g_swDone[0] ? ClFileMark(g_swDone) : 0;", "return ClTakeMark(g_swDone);"]
 static ClU64 ClSavedMark() { return g_swDone[0] ? ClFileMark(g_swDone) : 0; }  // "seal", "ownend" and "lostsave" all ask; the next save empties the path
+||||||| 65a8bec6a6
+static ClU64 ClSavedMark() { return ClTakeMark(g_swDone); }
+static ClU64 ClSavedMarkPeek() { return g_swDone[0] ? ClFileMark(g_swDone) : 0; }  // leaves the path for ClSavedMark
+=======
+static ClU64 ClSavedMark() { return ClTakeMark(g_swDone); }
+static ClU64 ClSavedMarkPeek() { return g_swDone[0] ? ClFileMark(g_swDone) : 0; }  // leaves the path for ClSavedMark
+static const wchar_t* ClSavedPath() { return g_swDone; }
+>>>>>>> bugfix/othersims-tie-1230
 static ClU64 ClLoadedMark() { return ClTakeMark(g_clLoadNhd); }
 
 // docs/370 §236: the lot load call of our own page-in (ClLayerRun calls the slot) always goes to EA. Load-now runs before the world
@@ -5246,6 +5255,13 @@ static void RkCopied() {}
 static bool ClSaveInfo(const wchar_t*, bool) { return false; }
 static void ClSavePost(DWORD, const wchar_t*) {}
 static unsigned __int64 ClSavedMark() { return 0; }   // no mark: the household things list never counts as whole
+<<<<<<< HEAD
+||||||| 65a8bec6a6
+static unsigned __int64 ClSavedMarkPeek() { return 0; }
+=======
+static unsigned __int64 ClSavedMarkPeek() { return 0; }
+static const wchar_t* ClSavedPath() { return L""; }
+>>>>>>> bugfix/othersims-tie-1230
 static unsigned __int64 ClLoadedMark() { return 0; }
 static bool IcClLive() { return false; }
 static u8 RkGatesMsg(DWORD) { return 0; }  // no RecordSkip on retail

@@ -133,6 +133,7 @@ namespace Ts3Fixes
         {
             sRcNative = -1;
             CbWarpWorldReset();   // docs/370 §234: every link is unknown again
+            OsReset();   // docs/12392
             RtReset();   // docs/416
             sSpMadeBy.Clear(); sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcStereoOff.Clear(); sRcBorn.Clear(); RkWorldReset(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcAnswers.Clear(); sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); sRcDropEnd.Clear(); sRcKeepWant.Clear(); sRcKeptCancel.Clear(); sRtNc.Clear(); Array.Clear(sRtNcN, 0, sRtNcN.Length); AcWorldReset(); MrpWorldReset(); FlWorldReset();
             ulong g = 0; long t = 0; bool trip = false;
@@ -671,6 +672,7 @@ namespace Ts3Fixes
                     }
                     if (e.Value >= maxDepth) continue;
                     if (!RecloudCore.Children(e.Key, kids, cap - nodes - q.Count)) return 0;
+                    if (!lotObjects) OppWalkDrop(e.Key, kids);
                     foreach (object v in kids)
                     {
                         RecloudCore.Enqueue(v, e.Value + 1, seen, q);
@@ -3091,6 +3093,7 @@ namespace Ts3Fixes
         static void RcSaveFinish(RcSaveIn s)
         {
             ulong id = s.Id; CbCheck k = s.K; Lot lot = s.Lot; RcLot r = s.R;
+<<<<<<< HEAD
             // §231: a lot paged in for a save still owes EA's world-start steps; CbFinish's lost-reference check needs them (refs-lost mViewIop)
             if (k != null && !k.Replayed && !k.PreStart && lot != null && sCbChecks.Contains(k))
             {
@@ -3110,6 +3113,11 @@ namespace Ts3Fixes
                 finally { k.Replaying = false; sCdOwn--; }
             }
             if (k != null && sCbChecks.Remove(k)) { try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } if (s.Ends) MpQueue(k.Id, lot); SmLateRun(k.Id, "finish"); }   // the task may have finished this check in the yield
+||||||| 65a8bec6a6
+            if (k != null && sCbChecks.Remove(k)) { try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } if (s.Ends) MpQueue(k.Id, lot); SmLateRun(k.Id, "finish"); }   // the task may have finished this check in the yield
+=======
+            if (k != null && sCbChecks.Remove(k)) { try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } if (s.Ends) MpQueue(k.Id, lot); SmLateRun(k.Id, "finish"); MuDue(); }   // the task may have finished this check in the yield
+>>>>>>> bugfix/othersims-tie-1230
             int n = CloudedIc.LotCount(Lo(id), Hi(id));
             sRcSaved[id] = RcCensus(id, null);
             if (RecloudCore.SavePageIn(CloudedIc.PagedState(Lo(id), Hi(id))))   // §86: refused (objects beside): saved as its page

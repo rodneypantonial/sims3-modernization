@@ -2060,6 +2060,7 @@ function publishAtEnd(queueName: string): void {
 // One line per problem, the whole queue refused up front (a worktree without its junction failed job by job: "asi missing: game-copy/ts3native.asi.x").
 export const PIN_FILE_KEYS = ['asi', 'iniBase', 'fixesPackage', 'agentPackage', 'd3d9Dll', 'defaultIni', 'optionsIni', 's3ppIni'] as const;
 // names a repro's save_game steps write (the dry run counts them as present for later jobs of the same queue)
+<<<<<<< HEAD
 export function savesWrittenBy(steps: any[] | undefined): string[] { return (steps ?? []).filter(s => s.cmd === 'save_game').flatMap(s => [s.args?.name, s.args?.second]).filter(Boolean).map(String); }
 // every save a job writes: its repros' save_game steps and quit-cycle.ts --save-name (a later job of the queue may load it)
 export function writtenSaves(j: Job, repros: { id: string; steps?: any[] }[]): string[] {
@@ -2074,6 +2075,13 @@ export function unwrittenSave(save: string, earlier: string[], mtimeMs: number |
   return earlier.some(e => n(e) === n(save)) && !(mtimeMs! >= queueT0) ? `VOID: save ${save} was not written by the earlier job of this queue` : '';
 }
 export function preflightProblems(jobs: Job[], o: { root: string; mainRoot: string; exists: (p: string) => boolean; link: (target: string, path: string) => void; reproIds: (j: Job) => string[]; knownRepros: Set<string>; log?: (m: string) => void; kind?: (p: string) => 'none' | 'link' | 'other'; real?: (p: string) => string; unlink?: (p: string) => void; mkdir?: (p: string) => void; vanilla?: boolean; edition?: string; read?: (p: string) => Buffer }): string[] {
+||||||| 65a8bec6a6
+export function savesWrittenBy(steps: any[] | undefined): string[] { return (steps ?? []).filter(s => s.cmd === 'save_game' && s.args?.name).map(s => String(s.args.name)); }
+export function preflightProblems(jobs: Job[], o: { root: string; mainRoot: string; exists: (p: string) => boolean; link: (target: string, path: string) => void; reproIds: (j: Job) => string[]; knownRepros: Set<string>; log?: (m: string) => void; kind?: (p: string) => 'none' | 'link' | 'other'; real?: (p: string) => string; unlink?: (p: string) => void; mkdir?: (p: string) => void; vanilla?: boolean }): string[] {
+=======
+export function savesWrittenBy(steps: any[] | undefined): string[] { return (steps ?? []).filter(s => s.cmd === 'save_game' && s.args?.name).map(s => String(s.args.name)); }
+export function preflightProblems(jobs: Job[], o: { root: string; mainRoot: string; exists: (p: string) => boolean; link: (target: string, path: string) => void; reproIds: (j: Job) => string[]; knownRepros: Set<string>; log?: (m: string) => void; kind?: (p: string) => 'none' | 'link' | 'other'; real?: (p: string) => string; unlink?: (p: string) => void; mkdir?: (p: string) => void; vanilla?: boolean; edition?: string; read?: (p: string) => Buffer }): string[] {
+>>>>>>> bugfix/othersims-tie-1230
   const out: string[] = [], gc = resolve(o.root, 'game-copy'), mainGc = resolve(o.mainRoot, 'game-copy'), wt = resolve(o.root) !== resolve(o.mainRoot);
   // 2026-12-05: 62 worktrees lost their game-copy junction, 26 their build/ -> every job died in 0 min on copyfile. Heal both before the first job.
   if (wt) {

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Save matrix 2026-12-30
 
 Tool: `tools/harness/save-matrix.ts` (docs/TESTING.md). Times UTC. Save ms = ts3native `save:` total per save.
@@ -161,3 +162,26 @@ Tool: `tools/harness/save-matrix.ts` (docs/TESTING.md). Times UTC. Save ms = ts3
 | 10:34:28 | reload | PASS |  |  | info sims in world: 72 before save, 72 after load (NPCs come and go)<br>info Sims reset at load: household 0, others 0 (known limit, not a FAIL)<br>info lost other Sims: 0 of 48 not in the world after load (NPCs come and go)<br>info ScriptError files (OFF): none since the save at 10:27:27<br>info ScriptError files per save: ON 0, OFF 0 |
 
 1 cases, 1 passed, 0 failed
+||||||| 65a8bec6a6
+=======
+# Save matrix 2026-12-30
+
+Tool: `tools/harness/save-matrix.ts` (docs/TESTING.md). Times UTC. Save ms = ts3native `save:` total per save.
+
+## 2026-12-30T09:06 UTC NewDowntownWorld, start save null, build 16e98d136f+dirty
+
+| time | case | result | saves | save ms | failed checks / notes |
+|---|---|---|---|---|---|
+| 09:06:01 | other-left | **FAIL** |  |  | case ran: FAIL: hollow repro: other-left: no other Sim left a lot in 180 s after the 120 s harness quiet; other-sims lines in the log: 11, last: ts3fixes: other-sims: type=none sim=Jett Atkins id=F1B500F43F9960A0 lot=6C110033E84B4190 act=pass why=not one of these types |
+| 09:06:05 | tunables-end | **FAIL** |  |  | case ran: not on at the end: kCloudedOtherSims, kCloudedOtherSimsOwnPass |
+
+2 cases, 0 passed, 2 failed (other-left, tunables-end)
+
+## 2026-12-30T12:25 UTC NewDowntownWorld, start save null, build d6933c2ee4+dirty
+
+| time | case | result | saves | save ms | failed checks / notes |
+|---|---|---|---|---|---|
+| 12:25:24 | other-place | **FAIL** |  |  | case ran: FAIL: hollow repro: other-place: no answer from os_role : hollow: os_role: no Sim for tourist |
+
+1 cases, 0 passed, 1 failed (other-place)
+>>>>>>> bugfix/othersims-tie-1230
