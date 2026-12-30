@@ -1,10 +1,10 @@
 {
- "note": "proof-j6-1231-ea (WRITTEN, NOT RUN): EA, clouding on-proof J6, one job, about 25 min estimated. Correctness only.",
+ "note": "proof-j6-1231-ea (WRITTEN, NOT RUN): EA, clouding on-proof J6, two jobs, about 50 min estimated. Correctness only.",
  "edition": "ea",
  "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
  "gateBranch": "feature/proof-j6-1231",
  "rewind": "off",
- "rewindReason": "one job from the menu save",
+ "rewindReason": "each job starts from the menu save",
  "regexCases": {
   "cloudedborn: holidaylights in lot=0x[0-9A-F]{16} (engine=1 recorded=1 reapplied=0|engine=0 recorded=1 reapplied=1)": {
    "match": [
@@ -37,12 +37,60 @@
    "noMatch": [
     "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=2.0h fires=0 season-skip=0 coops=1 coop-eggs=0 cost=off"
    ]
+  },
+  "cloudedborn: npc party home lot=0x[0-9A-F]{16} why=.* paged=1 n=[1-9]": {
+   "match": [
+    "cloudedborn: npc party home lot=0x0123456789ABCDEF why=happening paged=1 n=1"
+   ],
+   "noMatch": [
+    "cloudedborn: npc party home lot=0x0123456789ABCDEF why=happening paged=0 n=1"
+   ]
+  },
+  "cloudedborn: wildflower skip lot=0x[0-9A-F]{16} n=[1-9]": {
+   "match": [
+    "cloudedborn: wildflower skip lot=0x0123456789ABCDEF n=1"
+   ],
+   "noMatch": [
+    "cloudedborn: wildflower skip lot=0x0123456789ABCDEF n=0"
+   ]
+  },
+  "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*ObjectSpawner\\.TriggerSpawn:[1-9]": {
+   "match": [
+    "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=ObjectSpawner.TriggerSpawn:2 dt=96.0h"
+   ],
+   "noMatch": [
+    "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h"
+   ]
+  },
+  "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*FishTank\\.OnIncreaseDirtiness:[1-9]": {
+   "match": [
+    "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishTank.OnIncreaseDirtiness:4 dt=96.0h"
+   ],
+   "noMatch": [
+    "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h"
+   ]
+  },
+  "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* fires-out=[1-9]": {
+   "match": [
+    "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 fires-out=1"
+   ],
+   "noMatch": [
+    "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 fires-out=0"
+   ]
+  },
+  "cloudedborn: ce-catchup lot=0x[0-9A-F]{16} spawners=[1-9]": {
+   "match": [
+    "cloudedborn: ce-catchup lot=0x0123456789ABCDEF spawners=2 changed=1 n=1"
+   ],
+   "noMatch": [
+    "cloudedborn: ce-catchup lot=0x0123456789ABCDEF threw X: y"
+   ]
   }
  },
  "jobs": [
   {
    "id": "cloud-j6-aged-sv",
-   "note": "[est 25 min] Aged lot: catch-up, season jump, coop eggs, fishing spots, holiday lights, on the shipped EA ini.",
+   "note": "[est 33 min] Aged lot: catch-up, season jump, coop eggs, fishing spots, holiday lights, fish tank dirt, NPC party, wildflower skip, spawner catch-up, fire damping, on the shipped EA ini.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -61,10 +109,41 @@
     "cloudedborn: holidaylights in lot=0x[0-9A-F]{16} (engine=1 recorded=1 reapplied=0|engine=0 recorded=1 reapplied=1)": 1,
     "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(?=\\S*Plant\\.EvaluatePlantGrowth:[1-9])(?=\\S*Fishing\\S*:[1-9])(?=\\S*ChickenCoopClassic\\S*:[1-9])": 1,
     "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* season-skip=[1-9]": 1,
-    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* coops=[1-9][0-9]* coop-eggs=[1-9]": 1
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* coops=[1-9][0-9]* coop-eggs=[1-9]": 1,
+    "cloudedborn: npc party home lot=0x[0-9A-F]{16} why=.* paged=1 n=[1-9]": 1,
+    "cloudedborn: wildflower skip lot=0x[0-9A-F]{16} n=[1-9]": 1,
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*ObjectSpawner\\.TriggerSpawn:[1-9]": 1,
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*FishTank\\.OnIncreaseDirtiness:[1-9]": 1,
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* fires-out=[1-9]": 1
    },
    "run": {
     "repro": "cloud-j6-aged-sv"
+   },
+   "timeoutMin": 45,
+   "pinReason": "J6 proves the shipped clfinal1231d-ea169 build"
+  },
+  {
+   "id": "cloud-j6b-ce-ol",
+   "note": "[est 15 min] Cause-effect spawner catch-up in Oasis Landing.",
+   "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
+   "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "callSites": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "ini": {
+    "UserDiag.Enabled": 1
+   },
+   "logRequire": {
+    "cloudedborn: ce-catchup lot=0x[0-9A-F]{16} spawners=[1-9]": 1
+   },
+   "run": {
+    "repro": "cloud-j6b-ce-ol"
    },
    "timeoutMin": 45,
    "pinReason": "J6 proves the shipped clfinal1231d-ea169 build"

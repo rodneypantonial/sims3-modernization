@@ -521729,7 +521729,8 @@
        }
       ],
       "everyS": 10,
-      "maxS": 900
+      "maxS": 900,
+      "sameMaxS": 900
      },
      "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
     },
@@ -521749,7 +521750,8 @@
        }
       ],
       "everyS": 5,
-      "maxS": 300
+      "maxS": 300,
+      "sameMaxS": 300
      },
      "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
     },
@@ -521779,7 +521781,8 @@
       ],
       "everyS": 5,
       "maxS": 120,
-      "hollow": "no cloudedborn status 120 s after picker_play"
+      "hollow": "no cloudedborn status 120 s after picker_play",
+      "sameMaxS": 120
      }
     },
     {
@@ -521937,7 +521940,8 @@
        }
       ],
       "everyS": 3,
-      "maxS": 600
+      "maxS": 600,
+      "sameMaxS": 600
      },
      "note": "quit to the main menu"
     },
@@ -521962,7 +521966,8 @@
        }
       ],
       "everyS": 10,
-      "maxS": 900
+      "maxS": 900,
+      "sameMaxS": 900
      },
      "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
     },
@@ -521993,7 +521998,8 @@
        }
       ],
       "everyS": 5,
-      "maxS": 300
+      "maxS": 300,
+      "sameMaxS": 300
      },
      "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
     },
@@ -522023,7 +522029,8 @@
       ],
       "everyS": 5,
       "maxS": 120,
-      "hollow": "no cloudedborn status 120 s after picker_play"
+      "hollow": "no cloudedborn status 120 s after picker_play",
+      "sameMaxS": 120
      }
     },
     {
@@ -522075,6 +522082,46 @@
      "hollow": "kCloudedHolidayLights is off after the world load"
     },
     {
+     "cmd": "reflect_get",
+     "args": {
+      "path": "Ts3Fixes.Instantiator.kCloudedNpcParty"
+     },
+     "mustMatch": "^true$",
+     "hollow": "kCloudedNpcParty is off after the world load"
+    },
+    {
+     "cmd": "reflect_get",
+     "args": {
+      "path": "Ts3Fixes.Instantiator.kCloudedWildflowerSkip"
+     },
+     "mustMatch": "^true$",
+     "hollow": "kCloudedWildflowerSkip is off after the world load"
+    },
+    {
+     "cmd": "reflect_get",
+     "args": {
+      "path": "Ts3Fixes.Instantiator.kCloudedSpawnerCatchUp"
+     },
+     "mustMatch": "^true$",
+     "hollow": "kCloudedSpawnerCatchUp is off after the world load"
+    },
+    {
+     "cmd": "reflect_get",
+     "args": {
+      "path": "Ts3Fixes.Instantiator.kCloudedCatchUpFireDamp"
+     },
+     "mustMatch": "^true$",
+     "hollow": "kCloudedCatchUpFireDamp is off after the world load"
+    },
+    {
+     "cmd": "reflect_get",
+     "args": {
+      "path": "Ts3Fixes.Instantiator.kCloudedCatchUpFishTankDirt"
+     },
+     "mustMatch": "^true$",
+     "hollow": "kCloudedCatchUpFishTankDirt is off after the world load"
+    },
+    {
      "cmd": "set_speed",
      "args": {
       "speed": "normal"
@@ -522109,6 +522156,18 @@
      },
      "mustMatch": "^clouded-catchup: coop .*placed=True alarms=[1-9]",
      "hollow": "no coop placed on the picked lot (Store coop package missing?)"
+    },
+    {
+     "soft": true,
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "catchupplace:fishtankdirt"
+      ]
+     },
+     "mustMatch": "item=fishtankdirt .*placed=True .*alarms=[1-9]",
+     "note": "a fish tank on the picked lot, so its dirt alarm is replayed"
     },
     {
      "cmd": "test_env",
@@ -522401,6 +522460,100 @@
      "note": "after the page-in: plants and spots back, no off-season fruit"
     },
     {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 10,
+     "note": "re-cloud and page-in run on unpaused frames only",
+     "soft": true
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
+      "args": [
+       "party"
+      ]
+     },
+     "mustMatch": "cloudedborn: spawner party ok started",
+     "note": "EA starts an NPC bonfire party now (host at a born home)",
+     "soft": true
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 20,
+     "note": "re-cloud and page-in run on unpaused frames only",
+     "soft": true
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "mode": "fixed",
+      "season": "spring",
+      "weather": "sunny",
+      "weather_hours": 12,
+      "hour": 10
+     },
+     "waitS": 3,
+     "note": "season spring, sunny, 10:00 (EA's wildflower growth needs Spring; stays on after the pick)",
+     "until": {
+      "cmd": "test_env",
+      "args": {
+       "mode": "read"
+      },
+      "all": [
+       {
+        "path": "weather",
+        "equals": "Sunny"
+       }
+      ],
+      "everyS": 3,
+      "maxS": 90,
+      "hollow": "the weather never turned Sunny (an umbrella posture blocks the idle check)",
+      "sameMaxS": 90
+     },
+     "soft": true
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
+      "args": [
+       "wildflower"
+      ]
+     },
+     "mustMatch": "cloudedborn: spawner wildflower ok lot=0x[0-9A-F]{16}",
+     "note": "EA's grow handler on one born community lot: must be skipped, not paged in",
+     "soft": true
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
+      "args": [
+       "pagein-due"
+      ]
+     },
+     "mustMatch": "cloudedborn: spawner pagein-due ok lot=0x[0-9A-F]{16}",
+     "note": "page the lot in: the due flower is placed after the check",
+     "soft": true
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "mode": "fixed",
+      "season": "winter",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "winter again for the holiday lights"
+    },
+    {
      "cmd": "reflect_call",
      "args": {
       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -522586,6 +522739,115 @@
      },
      "mustMatch": "^log_match: ts3fixes: cloudedborn: holidaylights in lot=0x[0-9A-F]{16} (engine=1 |engine=0 recorded=1 reapplied=1)",
      "note": "the holidaylights out (engine=1 recorded=1) and in lines are for the lit lot, in that order (the queue logRequire lines alone also match another lot)"
+    },
+    {
+     "soft": true,
+     "cmd": "start_fire",
+     "args": {
+      "x": "{{lotX}}",
+      "z": "{{lotZ}}"
+     },
+     "note": "fire at the picked lot centre (born=False after the page-in)"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 2
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "catchuprecloud"
+      ]
+     },
+     "mustMatch": "^recloud: begun recloud:0x[0-9A-F]{16}$",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "recloud-poll"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 90,
+      "sameMaxS": 90
+     },
+     "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop",
+     "soft": true
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud-poll"
+      ]
+     },
+     "mustMatch": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)",
+     "hollow": "the picked lot was not re-clouded: nothing was out while the clock moved",
+     "note": "the re-cloud answer kept by recloud-poll: the until above also stops on a refusal; a refusal is hollow, a re-cloud FAIL goes on and fails at recloud-in",
+     "soft": true
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "pause"
+     },
+     "waitS": 2
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "hour": 4,
+      "mode": "fixed",
+      "season": "winter",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "clock forward while the burning lot is out"
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "hour": 12,
+      "mode": "fixed",
+      "season": "winter",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "clock forward while the burning lot is out"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud-in"
+      ]
+     },
+     "mustMatch": "recloud: in asked [0-9]+ started [1-9]",
+     "soft": true
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 30,
+     "note": "page-in of the burning lot"
     }
    ],
    "regexCases": {
@@ -522825,6 +523087,568 @@
      "noMatch": [
       "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: cloudedborn: holidaylights out lot=0x0908001D21C2C960 engine=1 recorded=1\nts3fixes: cloudedborn: holidaylights in lot=0x0908001D21C2C960 engine=1 recorded=1 reapplied=0",
       "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: cloudedborn: holidaylights out lot=0x0908001F397A8970 engine=1 recorded=1\nts3fixes: cloudedborn: holidaylights in lot=0x0908001F397A8970 engine=0 recorded=1 reapplied=0"
+     ]
+    }
+   }
+  },
+  {
+   "id": "cloud-j6b-ce-ol",
+   "bug": "clouding on-proof J6b: kCloudedCeCatchUp ships ON and was never shown acting",
+   "fix": "ts3fixes CloudedSpawnerSweep.cs (kCloudedCeCatchUp, kCloudedMeteorSkip) on kCloudedWorldTypes",
+   "save": "menu",
+   "note": "Forced: ce-dirty (Ts3Fixes.Fixes.CloudedSpawnerCheck) marks the timeline changed before trip 2, so the arrival runs EA's dirty pass; meteor op calls EA's SpawnMeteorShowerOnRandomLot after hold + one re-cloud, so a born row is listed whatever the fill left. Not forced: which spawners the base camp holds (ce-catchup spawners>=1 required, no hollow pass).",
+   "expect": "ce-catchup line with spawners>=1",
+   "steps": [
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "auto_dialog",
+      "args": {
+       "accept": true
+      },
+      "all": [
+       {
+        "path": "title"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 330,
+      "sameMaxS": 330
+     },
+     "note": "accept Mod Scripts Found at the main menu"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 900,
+      "accept_all": true,
+      "all_seconds": 900
+     },
+     "note": "the autopilot accepts new-game dialogs"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 900
+     },
+     "note": "new game 1 on Sunset Valley (home world; its own born list is game 1 mark)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     },
+     "note": "Play on the first family (player new-game path)"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "ultra"
+     },
+     "waitS": 5,
+     "note": "EA spawns the time portal (TimePortal intro) from 12:00 of day 1, once CanRunIntroSpawn holds (14:00 at the latest)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": true
+       }
+      ],
+      "everyS": 15,
+      "maxS": 1500,
+      "hollow": "EA placed no time portal in 25 min (intro alarm)",
+      "sameMaxS": 1500
+     },
+     "note": "wait for EA's own portal intro (no harness placement)"
+    },
+    {
+     "cmd": "travel_future",
+     "args": {
+      "prepare": true
+     },
+     "waitS": 30,
+     "until": {
+      "cmd": "travel_state",
+      "all": [
+       {
+        "path": "world_type",
+        "equals": "Future"
+       },
+       {
+        "path": "in_travel",
+        "equals": false
+       }
+      ],
+      "everyS": 10,
+      "maxS": 1200,
+      "sameMaxS": 1200
+     },
+     "note": "trip 1 to Oasis Landing through the portal (queued portal Travel; first arrival of this save = a .world load)"
+    },
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": true
+       },
+       {
+        "path": "sub_state",
+        "equals": "LiveModeState"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 600,
+      "sameMaxS": 600
+     },
+     "note": "arrived, live mode"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "status"
+      ]
+     },
+     "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+     "note": "mark trip: Oasis Landing marked (no born lots in the mark game)"
+    },
+    {
+     "cmd": "travel_home",
+     "args": {},
+     "waitS": 30,
+     "until": {
+      "cmd": "travel_state",
+      "all": [
+       {
+        "path": "world_type",
+        "equals": "Base"
+       },
+       {
+        "path": "in_travel",
+        "equals": false
+       }
+      ],
+      "everyS": 10,
+      "maxS": 1200,
+      "sameMaxS": 1200
+     },
+     "note": "back through the portal (agent prepares it first)"
+    },
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": true
+       },
+       {
+        "path": "sub_state",
+        "equals": "LiveModeState"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 600,
+      "sameMaxS": 600
+     },
+     "note": "home, live mode"
+    },
+    {
+     "cmd": "main_menu",
+     "waitS": 5,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": false
+       }
+      ],
+      "everyS": 3,
+      "maxS": 600,
+      "sameMaxS": 600
+     },
+     "note": "quit to the main menu"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 900
+     },
+     "note": "new game 2 on Sunset Valley (home world; its own born list is game 2 born)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     },
+     "note": "Play on the first family (player new-game path)"
+    },
+    {
+     "cmd": "reflect_get",
+     "args": {
+      "path": "Ts3Fixes.Instantiator.kCloudedCeCatchUp"
+     },
+     "mustMatch": "^true$",
+     "hollow": "kCloudedCeCatchUp is off after the world load",
+     "until": {
+      "cmd": "reflect_get",
+      "args": {
+       "path": "Ts3Fixes.Instantiator.kCloudedCeCatchUp"
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "."
+       }
+      ],
+      "everyS": 5,
+      "maxS": 120,
+      "hollow": "no switch read 120 s after picker_play",
+      "sameMaxS": 120
+     }
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "ultra"
+     },
+     "waitS": 5,
+     "note": "EA spawns the time portal (TimePortal intro) from 12:00 of day 1, once CanRunIntroSpawn holds (14:00 at the latest)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": true
+       }
+      ],
+      "everyS": 15,
+      "maxS": 1500,
+      "hollow": "EA placed no time portal in 25 min (intro alarm)",
+      "sameMaxS": 1500
+     },
+     "note": "wait for EA's own portal intro (no harness placement)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
+      "args": [
+       "ce-dirty"
+      ]
+     },
+     "mustMatch": "cloudedborn: spawner ce-dirty ok",
+     "note": "timeline marked changed so trip 2 arrival runs EA's dirty pass (hollow if no cause-effect data)"
+    },
+    {
+     "cmd": "travel_future",
+     "args": {
+      "prepare": true
+     },
+     "waitS": 30,
+     "until": {
+      "cmd": "travel_state",
+      "all": [
+       {
+        "path": "world_type",
+        "equals": "Future"
+       },
+       {
+        "path": "in_travel",
+        "equals": false
+       }
+      ],
+      "everyS": 10,
+      "maxS": 1200,
+      "sameMaxS": 1200
+     },
+     "note": "trip 2 to Oasis Landing through the portal (queued portal Travel; first arrival of this save = a .world load)"
+    },
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": true
+       },
+       {
+        "path": "sub_state",
+        "equals": "LiveModeState"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 600,
+      "sameMaxS": 600
+     },
+     "note": "arrived, live mode"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "hold"
+      ]
+     },
+     "mustMatch": "^cloudedborn: hold left [0-9]+$",
+     "note": "stop the background fill (must-loads still run): cost1208 1208j olfxjig/olrerun1 had the fill page the last of 28 born lots in during the 50 s arrival wait, so the meteor op ran with born 0 and drew nothing (hollow)"
+    },
+    {
+     "soft": true,
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud"
+      ]
+     },
+     "mustMatch": "^recloud: begun recloud$",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "recloud-poll"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 90,
+      "sameMaxS": 90
+     },
+     "note": "a born row for the meteor draw whatever the fill left: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why and the meteor step then fails with born 0"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "pause"
+     },
+     "note": "no page-in between the re-cloud and the meteor draw"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
+      "args": [
+       "meteor"
+      ]
+     },
+     "mustMatch": "^cloudedborn: spawner meteor ok born [1-9][0-9]* ",
+     "note": "EA's random-lot meteor shower with born lots listed: the loaded-only draw must run; born 0 answers ok too but is a hollow draw, so born>=1 is required (pagein-due dropped: it needs the wildflower op's lot, never set here, so it always read FAIL no lot)"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 10,
+     "note": "re-cloud and page-in run on unpaused frames only"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "unhold"
+      ]
+     },
+     "mustMatch": "^cloudedborn: unhold left [0-9]+ was held$",
+     "note": "end the hold so the fill pages the re-clouded lot back in"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+     },
+     "note": "fill the remaining born lots (bare int answer)",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": 0
+       }
+      ],
+      "everyS": 20,
+      "maxS": 1200,
+      "sameMaxS": 660
+     },
+     "soft": true
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "roundtrip"
+      ]
+     },
+     "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
+     "note": "round trip: born lots equal their world-file state with the spawner handling on"
+    }
+   ],
+   "regexCases": {
+    "cloudedborn: spawner ce-dirty ok": {
+     "match": [
+      "cloudedborn: spawner ce-dirty ok from kUtopiaState"
+     ],
+     "noMatch": [
+      "cloudedborn: spawner ce-dirty FAIL no cause-effect data"
+     ]
+    },
+    "^cloudedborn: spawner meteor ok born [1-9][0-9]* ": {
+     "match": [
+      "cloudedborn: spawner meteor ok born 12 draws 3",
+      "cloudedborn: spawner meteor ok born 1 draws 1"
+     ],
+     "noMatch": [
+      "cloudedborn: spawner meteor FAIL born 12 draws 0",
+      "cloudedborn: spawner meteor ok born 0 draws 0"
+     ]
+    },
+    "^cloudedborn: hold left [0-9]+$": {
+     "match": [
+      "cloudedborn: hold left 8",
+      "cloudedborn: hold left 0"
+     ],
+     "noMatch": [
+      "cloudedborn: unhold left 0 was held"
+     ]
+    },
+    "^recloud: begun recloud$": {
+     "match": [
+      "recloud: begun recloud"
+     ],
+     "noMatch": [
+      "recloud: begun recloud:0x6C1100337D1DB570,*",
+      "recloud: REFUSED bad lot id"
+     ]
+    },
+    "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
+     "match": [
+      "recloud: recloud out lot=0xF5900033F6B258B0 objects=48 census=0xD30611CC same=0 kept=0 (detached 0, layout 0) destroyed=48 native-only=0 orphan-fx=0 gone=0",
+      "recloud: REFUSED bad lot id"
+     ],
+     "noMatch": [
+      "recloud: begun recloud"
+     ]
+    },
+    "^cloudedborn: unhold left [0-9]+ was held$": {
+     "match": [
+      "cloudedborn: unhold left 1 was held"
+     ],
+     "noMatch": [
+      "cloudedborn: unhold left 1 was free"
+     ]
+    },
+    "cloudedborn: status left [0-9]+ marks [1-9]": {
+     "match": [
+      "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+      "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+     ],
+     "noMatch": [
+      "cloudedborn: status left 1 marks 0 ok 0 failed 0"
      ]
     }
    }
