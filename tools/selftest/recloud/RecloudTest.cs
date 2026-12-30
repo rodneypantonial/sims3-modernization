@@ -364,6 +364,21 @@ static class RecloudTest
         Chk(RecloudCore.PinReason(true, false, true) == "pinned: rabbit hole", "pin: a rabbit hole always pins");
         Chk(RecloudCore.PinReason(false, true, false) == "pinned: urnstone" && RecloudCore.PinReason(false, true, true) == null, "pin: an urnstone pins only without stable ids");
         Chk(RecloudCore.PinReason(false, false, false) == null, "pin: an ordinary object does not pin");
+        string phBase = RecloudCore.PlaceholderTail(false, true, false, 0x1FUL, 1.9f, 2f, 3f), phChild = RecloudCore.PlaceholderTail(true, true, true, 1UL, 0f, 0f, 0f);
+        Chk(phBase == " sim=0x000000000000001F household=npc pos=1,2,3 (retry)", "placeholder: EA's short-lived one names Sim, household kind, position and retries");
+        Chk(phChild.Contains("household=household") && !phChild.Contains("(retry)"), "placeholder: a child placeholder stays a final refusal");
+        Chk(RecloudCore.PlaceholderTail(false, false, false, 0UL, 0f, 0f, 0f).Contains("household=unknown"), "placeholder: unknown household said so");
+        Type phB = typeof(Exception), phC = typeof(InvalidOperationException);   // stand-ins: base placeholder, ChildPlaceholder
+        Chk(RecloudCore.LotRefusal(phB, phB, true) == "a placeholder Sim", "placeholder: base refused with the right lot");   // mutant: drop the base test
+        Chk(RecloudCore.LotRefusal(phB, phB, false) == "a placeholder Sim", "placeholder: base refused with a wrong lot");   // mutant: sameLot test first
+        Chk(RecloudCore.LotRefusal(phC, phB, true) == null, "placeholder: child with the right lot goes on");   // mutant: == to IsAssignableFrom
+        Chk(RecloudCore.LotRefusal(phC, phB, false) == "its current lot is another lot", "placeholder: child with a wrong lot, final");   // mutant: null for a child
+        Chk(RecloudCore.PlaceholderShort(typeof(Exception), typeof(Exception)) && !RecloudCore.PlaceholderShort(typeof(InvalidOperationException), typeof(Exception)), "placeholder: only the exact base type is short-lived");
+        Dictionary<ulong, int> phN = new Dictionary<ulong, int>(); string phW = "a placeholder Sim (retry)";
+        for (int i = 0; i < RecloudCore.kPhTries; i++) Chk(RecloudCore.PlaceholderCap(phW, phN, 5) == phW, "placeholder: retries under the cap");
+        Chk(RecloudCore.PlaceholderCap(phW, phN, 5) == "a placeholder Sim" && RecloudCore.PlaceholderCap(phW, phN, 5) == "a placeholder Sim", "placeholder: over the cap the normal refusal");
+        Chk(RecloudCore.PlaceholderCap(phW, phN, 6) == phW, "placeholder: the count is per lot");
+        Chk(RecloudCore.PlaceholderCap("lot on fire (retry)", phN, 5) == "lot on fire (retry)" && RecloudCore.PlaceholderCap(phW, phN, 5) == phW, "placeholder: another answer resets");
         // script-task objects: the save ends their task (docs/handoff/recloud-scripttask-refuse-1222.md); the contained one is id 2 after its container 1
         Chk(RecloudCore.TaskRefusal(new ulong[] { 7 }, o => o == 7, null) == "object 0000000000000007 (id 7) runs a script task the save would end", "task: a threaded object refuses, not a (retry)");
         Chk(RecloudCore.TaskRefusal(new ulong[] { 1, 2 }, o => o == 2, null) == "object 0000000000000002 (id 2) runs a script task the save would end", "task: a contained threaded object refuses");

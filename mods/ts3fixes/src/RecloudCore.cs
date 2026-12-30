@@ -445,6 +445,24 @@ namespace Ts3Fixes
         public const int kFxOwned = 0, kFxOrphanDrop = 1, kFxOwnerOffLot = 2;
         // the object pins of a re-cloud refusal (one source: RcObjectsRefusal and the catch-up pick, 1209f hollow sv-clouded-alarmcarry)
         public static string PinReason(bool rabbitHole, bool urnstone, bool idsOn) { return rabbitHole ? "pinned: rabbit hole" : urnstone && !idsOn ? "pinned: urnstone" : null; }
+        // docs/clouded-mutations-objtime.md §4.6: the tail of the "another lot" refusal of a Sim.Placeholder. EA's base one belongs to
+        // AgeUpNpcSituation and goes after a few sim seconds: "(retry)", last on the line. A child placeholder stays for hours: final.
+        // The base class refuses whatever its current lot: it names a Sim from outside the page. A subclass (ChildPlaceholder: alarm
+        // carried and restarted, §4.4) is judged by its lot like any object. mutant: drop the base test; base test for `is`
+        public static string LotRefusal(Type actual, Type baseType, bool sameLot) { return PlaceholderShort(actual, baseType) ? "a placeholder Sim" : sameLot ? null : "its current lot is another lot"; }
+        // only EA's exact base class is short-lived; any subclass is final. mutant: == to !=
+        public static bool PlaceholderShort(Type actual, Type baseType) { return actual == baseType; }
+        // A base placeholder refusal asks again in 30 s at most kPhTries times per lot, then loses "(retry)": the normal 600 s refusal,
+        // asked again at that pace. Any other answer of the lot starts the count again.
+        public const int kPhTries = 8;
+        public static string PlaceholderCap(string why, Dictionary<ulong, int> tries, ulong lot)
+        {
+            if (why == null || why.IndexOf("a placeholder Sim") < 0 || !why.EndsWith(" (retry)")) { tries.Remove(lot); return why; }
+            int n; tries.TryGetValue(lot, out n); tries[lot] = ++n;
+            return n > kPhTries ? why.Substring(0, why.Length - 8) : why;   // mutant: > to >=
+        }
+        public static string PlaceholderTail(bool child, bool known, bool household, ulong sim, float x, float y, float z)
+        { return " sim=0x" + sim.ToString("X16") + " household=" + (!known ? "unknown" : household ? "household" : "npc") + " pos=" + (int)x + "," + (int)y + "," + (int)z + (child ? "" : " (retry)"); }
         // The lot save ends the script task of every Threaded object it writes, so a page-out that fails after it leaves the lot
         // loaded without them: refuse before the save. Not a "(retry)" reason. A probe that throws refuses (unknown scope).
         // `inside` (null = none): what an object holds, inventory items and slot children; walked to any depth, each id once.

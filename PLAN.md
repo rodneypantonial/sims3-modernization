@@ -2593,6 +2593,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 - Triage every crash against the change ledger; never enter credentials; never commit EA files, decompiled code, saves or captures (the repo is published on GitHub).
 
 ## Where things stand
+- 2026-12-30 `bugfix/placeholder-lot-1230`: re-cloud refusal for EA age-up `Sim.Placeholder` ("current lot is another lot") now "(retry)" with sim id, household kind and position; suites only, not run in game (docs/clouded-mutations-objtime.md §4.6).
 - 2026-12-30 `merge/clouding-final-1229`: `bugfix/quit-reload-join-1229` (907becc981: one-pass Sim reset at quit, main-menu reload) merged, `quitsimreset` now ON (EA game PASS; Steam NOT RUN). No packages or gate yet, queue draft pins still unfilled; one household-cleanup load job is owed on the final build (19004f0f23).
 - 2026-12-30 `merge/clouding-final-1229`: `bugfix/hhnull-early-1230` (b6f273189c: household cleanup keeps real households, null entries removed at load) and the selftest temp-folder fix are merged; release queue drafts not pinned, no release packages, full selftest or gate yet.
 
