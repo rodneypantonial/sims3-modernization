@@ -17,3 +17,12 @@ Branch `merge/clouding-final-1231`, from 0f736d15a0. Not pushed, not gated, no s
 - Checks: unloaddesim, visitorcount, householdexempt, farrepro, reprostep, recloud, savebarrier, contribfix1210, player-baseline self-check, repro-order-check exit 0.
 - Dry-runs: recloud-commit-savematrix-rerun1-1230-ea and stereo-keep-savematrix-rerun3-1230-ea exit 0; homewake-force-1231-ea169 exit 2 (OPEN pins only).
 - Open: save-join-rerun3-1230 dry-run exit 2, three `V dialog-window` lines (save-join-overwrite-sv, save-join-saveas3-sv, save-join-travel-sv: dialog_expect 1800 s, the agent caps at 900 s). Same values in repros.json at 28d6f8eea1.
+
+# Fold part three, first half
+
+- Merged: e7985807cd, 47fe2188e4 (not contained in e7985807cd). All 7 release queue files present.
+- Conflicts: repros.json by id (11 rows from 47fe2188e4, none changed on both sides); save-matrix.ts, queue.ts, release-1-matrix-ea.json kept ours (the trip-pagein port descends from 47fe2188e4; page-in wait is lotRows); builds.json and change ledger union; PLAN.md and save matrix results both sides; selftest-lock.ts longer glob list.
+- save-join repros: window 900 s, armed again before each reload and travel home. rerun3 audit and dry-run exit 0.
+- Checks ok: save-matrix, queue, repro-wiring, fixes-require, player-baseline self-checks, repro-order-check (2 hits, 0 not known).
+- Open: release queues 2, 3, 4, 4b, 5, resortstaff fail test-audit `dialog-window` (repros arm 1800 s); release 2 also `save-name` (Repro-family-switch-1227 used by two jobs). Release queue dry-runs exit 2: inis differ from shipped (StaleRestore, OlderPage, and in some ProbeSnap.CallSites, CrashReport.Enabled, UserDiag.LinesPerPrefix); recheck once the final set is pinned. release-1 audit exit 0.
+- Not merged: release-matrix-1231 (newer), release-matrix-alarmfix-1231, homewake-port-1231, proof-lines-1231, gcmark-flake-1231.
