@@ -284,6 +284,19 @@ static class RecloudTest
         Chk(!RecloudCore.SameLines(c1, new List<string> { c1[0], c1[0] }), "a twin is not the same census");
         Chk(!RecloudCore.SameLines(c1, new List<string> { c1[0] }), "one object fewer differs");
         Chk(RecloudCore.Missing(new List<string> { "a", "a", "b" }, new List<string> { "a", "b" }).Count == 1, "multiset difference");
+        // docs/384 §17 quit repro: the unfixed quit re-identified the lot's objects (same classes, fresh ids) = must FAIL by id
+        List<string> idWas = new List<string> { RecloudCore.CensusLine(0x10, "S.Fridge"), RecloudCore.CensusLine(0x11, "S.Mailbox"), RecloudCore.CensusLine(0x12, "S.Vehicles.CarSports"), RecloudCore.CensusLine(0x13, null) };
+        List<string> idBug = new List<string> { RecloudCore.CensusLine(0x90, "S.Fridge"), idWas[1], idWas[2], idWas[3] };
+        List<string> idD = new List<string>();
+        Chk(RecloudCore.SameLines(RecloudCore.Classes(idWas), RecloudCore.Classes(idBug)), "id diff: the class compare cannot see the bug");
+        Chk(RecloudCore.IdDiff(idWas, idBug, idD) == "FAIL matched=1/2 lost=1 new=1 loose=0", "id diff: a fresh id FAILs");
+        Chk(idD.Count == 2 && idD[0] == "lost " + idWas[0] + " loose=0" && idD[1] == "new " + idBug[0] + " loose=0", "id diff: names both ids");
+        Chk(RecloudCore.IdDiff(idWas, new List<string>(idWas), new List<string>()) == "PASS matched=2/2 lost=0 new=0 loose=0", "id diff: same ids pass");
+        Chk(RecloudCore.IdDiff(idWas, new List<string> { idWas[0], idWas[1] }, new List<string>()) == "PASS matched=2/2 lost=0 new=0 loose=2", "id diff: a car and a native-only object are loose");
+        Chk(RecloudCore.IdDiff(idWas, new List<string> { idWas[0] }, new List<string>()).StartsWith("FAIL matched=1/2 lost=1 new=0"), "id diff: a lost object FAILs");
+        Chk(RecloudCore.IdDiff(idWas, new List<string> { idWas[0], idWas[1], idBug[0] }, new List<string>()).StartsWith("FAIL matched=2/2 lost=0 new=1"), "id diff: an extra object FAILs");
+        Chk(RecloudCore.IdDiff(null, idWas, idD).StartsWith("HOLLOW"), "id diff: no snapshot is HOLLOW");
+        Chk(RecloudCore.IdDiff(new List<string>(), new List<string>(), idD).StartsWith("HOLLOW") && RecloudCore.IdDiff(new List<string> { idWas[2], idWas[3] }, idWas, idD).StartsWith("HOLLOW"), "id diff: nothing to match is HOLLOW");
         // §86 a refused save page-in: the page's census plus the native-only objects beside it (c1205c8 reload-in 154/2)
         List<string> pg = new List<string> { RecloudCore.CensusLine(0x10, "S.Fridge"), RecloudCore.CensusLine(0x11, null) };
         List<string> bes = new List<string> { RecloudCore.CensusLine(0xA0, "S.WeatherStone"), RecloudCore.CensusLine(0xA1, null) };

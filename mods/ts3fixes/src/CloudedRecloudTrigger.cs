@@ -780,11 +780,27 @@ namespace Ts3Fixes
                 + " lost=" + RecloudCore.Missing(sRtSnapObjs, objs).Count + " sims=" + sims.Count + "/" + sRtSnapSims.Count + " gone=" + gone + " new=" + added + " moved=" + moved;
         }
 
+        // docs/384 §17 (test only, read-only): the lot of the last counts-snap, object by object by id; every difference goes to the log
+        static string RtIdDiff(string lot)
+        {
+            ulong id;
+            if (!lot.StartsWith("0x") || !ulong.TryParse(lot.Substring(2), System.Globalization.NumberStyles.HexNumber, null, out id)) return "recloud-auto: ids REFUSED bad lot " + lot;
+            string head = "recloud-auto: ids lot=0x" + id.ToString("X16") + " ";
+            if (sRtSnapObjs != null && sRtSnapLot != id) return head + "HOLLOW snapshot is of lot 0x" + sRtSnapLot.ToString("X16");
+            if (LotManager.GetLot(id) == null || CbIndex(id) >= 0 || RcIsOut(id)) return head + "HOLLOW lot not loaded";
+            List<string> detail = new List<string>();
+            string r = RecloudCore.IdDiff(sRtSnapObjs, RcCensus(id, null), detail);
+            for (int i = 0; i < detail.Count && i < 200; i++) DiagLine(head + detail[i]);
+            DiagLine(head + r);
+            return head + r;
+        }
+
         static string RtHarness(string op)
         {
             if (op == "off" || op == "on") { sRtHarnessOff = op == "off"; return "recloud-auto: " + op; }
             if (op == "now") { sRtNow = true; return "recloud-auto: now asked"; }
             if (op == "sum") { RtSumFlush(CbNowUs()); return "recloud-auto: sum written"; }
+            if (op.StartsWith("ids-diff:")) return RtIdDiff(op.Substring(9));
             if (op.StartsWith("counts-snap:") || op.StartsWith("counts-diff:")) return RtCounts(op.StartsWith("counts-snap:"), op.Substring(12));
             // stale-probe (test only, docs/416 §4 C3): no job = ask a scan; a job = move the camera onto its lot once (the camera band
             // flips while the walk runs: the job must answer "walk stale ... (retry)"); then the status. cam-home: back to the selected Sim
