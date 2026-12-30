@@ -788,10 +788,12 @@ namespace Ts3Agent
         }
 
         // sim_go_home {sim}: the game's own Sim.MakeSimGoHome (GoHome, or the virtual-home trip for homeless townies)
-        // weather_stone_dup {phase: "make" | "check" | "recloud" | "pagein"} (test-only, cloud-stone-cleanup-sv): make = one more WeatherStone (EA's own creation
+        // weather_stone_dup {phase: "make" | "check" | "recloud" | "pagein" | "made"} (test-only, cloud-stone-cleanup-sv): make = one more WeatherStone (EA's own creation
         // call in TrySpawnWeatherStone) on the lot of the only one; EA's sInstance stays on the original. Not made by the spawn, so the cleanup must keep it (origin unknown). check = which exist, by object id.
+        // made (the destroy path): one more stone on the same non-household lot, its id put in Fixes.sStoneMade (stands in for the game's spawn: a
+        // stone EA spawns is the bound, kept one), and one placed on the household lot (a new test object, never saved). check then answers both by id.
         // recloud / pagein = the mod's own re-cloud op / page-in for the lot make chose (refused there for household or unknown scope).
-        static ulong sWsOrig, sWsExtra, sWsLot;
+        static ulong sWsOrig, sWsExtra, sWsLot, sWsMade, sWsHouse;
         static object WeatherStoneDup(Args a)
         {
             List<GameObject> all = new List<GameObject>();
@@ -822,6 +824,32 @@ namespace Ts3Agent
                 r["stones"] = all.Count;
                 r["original"] = all.Exists(delegate(GameObject g) { return g.ObjectId.Value == sWsOrig; });
                 r["extra"] = all.Exists(delegate(GameObject g) { return g.ObjectId.Value == sWsExtra; });
+                if (sWsMade != 0)
+                {
+                    r["house"] = all.Exists(delegate(GameObject g) { return g.ObjectId.Value == sWsHouse; });
+                    r["made"] = all.Exists(delegate(GameObject g) { return g.ObjectId.Value == sWsMade; });
+                }
+                return r;
+            }
+            if (phase == "made")
+            {
+                GameObject orig = all.Find(delegate(GameObject g) { return g.ObjectId.Value == sWsOrig; });
+                Household own = Household.ActiveHousehold;
+                if (all.Count != 2 || orig == null || own == null || own.LotHome == null || orig.LotCurrent == null || orig.LotCurrent.LotId != sWsLot)
+                    throw new McpException("weather_stone_dup: need the two stones of make and a home lot (hollow)");
+                FieldInfo list = null;
+                foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
+                {
+                    Type t = asm.GetType("Ts3Fixes.Fixes", false);
+                    if (t != null && list == null) list = t.GetField("sStoneMade", BindingFlags.NonPublic | BindingFlags.Static);
+                }
+                if (list == null) throw new McpException("weather_stone_dup: Ts3Fixes.Fixes.sStoneMade not found");
+                GameObject gen = StonePut(orig.LotCurrent, orig.Position, orig.ForwardVector);
+                GameObject house = StonePut(own.LotHome, own.LotHome.Position, own.LotHome.ForwardVector);
+                sWsMade = gen.ObjectId.Value; sWsHouse = house.ObjectId.Value;
+                ((List<ulong>)list.GetValue(null)).Add(sWsMade);
+                r["stones"] = all.Count + 2;
+                r["made"] = "0x" + sWsMade.ToString("X16");   // the form of the stonecleanup log line
                 return r;
             }
             if (all.Count != 1) throw new McpException("weather_stone_dup: need exactly one WeatherStone, found " + all.Count + " (hollow)");
@@ -835,22 +863,27 @@ namespace Ts3Agent
             foreach (Sim s in lot.GetObjects<Sim>())
                 if (s != null && (s.Household == null || s.Household == hh || s.IsSelectable))
                     throw new McpException("weather_stone_dup: household or unknown Sim on the stone lot (hollow)");
-            GameObject made = Sims3.Gameplay.GlobalFunctions.CreateObjectOutOfWorld("WeatherStone", (ProductVersion)0x8000) as GameObject;
-            if (made == null) throw new McpException("weather_stone_dup: CreateObjectOutOfWorld(WeatherStone) gave nothing");
-            Vector3 pos = stone.Position, fwd = stone.ForwardVector;
-            if (!Sims3.Gameplay.GlobalFunctions.FindGoodLocationNearby(made, ref pos, ref fwd) || LotManager.GetLotAtPoint(pos) != lot)
-            {
-                made.Destroy();
-                throw new McpException("weather_stone_dup: no free spot on the stone lot");
-            }
-            made.SetPosition(pos);
-            made.SetForward(fwd);
-            made.AddToWorld();
+            GameObject made = StonePut(lot, stone.Position, stone.ForwardVector);
             sWsOrig = stone.ObjectId.Value; sWsExtra = made.ObjectId.Value; sWsLot = lot.LotId;
             r["original"] = Util.Id(sWsOrig);
             r["extra"] = Util.Id(sWsExtra);
             r["lot"] = Util.Id(lot.LotId);
             return r;
+        }
+
+        static GameObject StonePut(Lot lot, Vector3 pos, Vector3 fwd)
+        {
+            GameObject made = Sims3.Gameplay.GlobalFunctions.CreateObjectOutOfWorld("WeatherStone", (ProductVersion)0x8000) as GameObject;
+            if (made == null) throw new McpException("weather_stone_dup: CreateObjectOutOfWorld(WeatherStone) gave nothing");
+            if (!Sims3.Gameplay.GlobalFunctions.FindGoodLocationNearby(made, ref pos, ref fwd) || LotManager.GetLotAtPoint(pos) != lot)
+            {
+                made.Destroy();
+                throw new McpException("weather_stone_dup: no free spot on the stone lot (hollow)");
+            }
+            made.SetPosition(pos);
+            made.SetForward(fwd);
+            made.AddToWorld();
+            return made;
         }
 
         // npc_home_recloud {phase: "choose" | "recloud" | "recloud-here", sim?} (docs/405 §5, test-only): the native-event-defer repro needs a visitor NPC whose home is
