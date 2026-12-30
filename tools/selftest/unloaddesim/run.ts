@@ -92,6 +92,7 @@ const shape: [string, boolean][] = [
     && (t4.match(/sUhWokeFrom\[/g) ?? []).length === 3],
   ['refusal release: every try, the ended wait, the frozen cancel and the pre-check', rcl13.includes('while (it.MoveNext()) yield return it.Current;\n            UhRefused(id, ans[0], false);') && rcl13.includes('UhRefused(CloudedLimits.LimitLot(op, r), r, true);')
     && fpo13.includes('sFpoIt = RcOutTry(') && fpo13.includes('UhRefused(id, "recloud: REFUSED frozen lot cancelled (') && trg13.includes('UhRefused(id, "refused: " + why, false);')],
+  ['refusal release: a cancel between two F steps gives the takes back', fpo13.includes('string gone = "recloud: REFUSED frozen lot cancelled (" + why + ")";\n                UhRefused(id, gone, false);')],
   ['refusal release: asked before the takes, cleared per Sim and per world', rcl13.indexOf('why = RcBeforeTakes(id);') > 0 && rcl13.indexOf('why = RcBeforeTakes(id);') < rcl13.indexOf('!ClearArea(lot, "recloud"')
     && ft.includes('sUhRelease.Taken(id, lotId, CbNowUs());') && ft.includes('sUhRelease.Reset();') && t4.includes('sUhFrom.Remove(id); sUhOutFrom.Remove(id); sUhRelease.Gone(id);') && t4.includes('if (rw) { sUhRelease.Gone(id);') && inst.includes('kRecloudRefusalRelease = true;')],
   ['refusal release: stale takes asked once a second, never beside a job', t4.includes('Ft4DropHomeLost(); UhStale(us); }') && ft.includes('if (sRcJob != null || sRcSlice != null || sFpoIt != null || !ShortcutOn("recloudrefusalrelease")) return;\n            foreach (ulong lot in sUhRelease.Lots())')],

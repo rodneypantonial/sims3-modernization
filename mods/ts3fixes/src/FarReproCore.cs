@@ -114,7 +114,7 @@ namespace Ts3Fixes
         // forced unloaddesimhomewake test (FarReproChecks.cs homewake-*). Under 310 m a near wake explains the result: harness, no verdict.
         // mutant: ["homewake: 310 m gone", "return distCm >= 31000;", "return distCm >= 0;"]
         // mutant: ["homewake: on twin passes", "bodies > 1 || (bodies == 0 && !held)) return kHwFail;   // twin", "bodies == 0 && !held) return kHwFail;   // twin"]
-        // mutant: ["homewake: on never woken not a fail", "if (bodies == 0) return kHwFail;", "if (bodies == 0) return kHwHollow;"]
+        // mutant: ["homewake: on never woken not a fail", "woke && wakes == 1 ? kHwHollow : kHwFail", "kHwHollow"]
         // mutant: ["homewake: on other wake passes", "woke && wakes == 1 ? kHwPass", "wakes <= 2 ? kHwPass"]
         // mutant: ["homewake: second wake passes", "wokeAgain || bodies > 1", "bodies > 1"]
         // mutant: ["homewake: off home wake passes", "woke || bodies > 1", "bodies > 1"]
@@ -126,7 +126,7 @@ namespace Ts3Fixes
         {
             if (!HomeWakeFar(distCm) || !sw || !lotIn) return kHwHollow;
             if (bodies > 1 || (bodies == 0 && !held)) return kHwFail;   // twin, or lost at the rebuild
-            if (bodies == 0) return kHwFail;                            // never woken
+            if (bodies == 0) return woke && wakes == 1 ? kHwHollow : kHwFail;   // woken and parked again, else never woken
             return woke && wakes == 1 ? kHwPass : kHwHollow;            // a body by another wake proves nothing
         }
         // a later park and placeholder of the woken Sim is fine; a second home wake is the loop
@@ -135,6 +135,31 @@ namespace Ts3Fixes
             if (!HomeWakeFar(distCm) || !sw || !lotIn) return kHwHollow;
             if (wokeAgain || bodies > 1 || (bodies == 0 && !held)) return kHwFail;
             return wakes == 1 ? kHwPass : kHwHollow;
+        }
+        // forced final refusal: every Sim taken for the lot must be known to the release (else it is never given back, whatever else
+        // wakes him later: FAIL), then have a body through the release wake. A body by another wake only: nothing proven.
+        // what "recloud-poll" answers to the refusal job ("recloud-status" holds counters only): the job's own end line
+        public const int kHwAskOther = 0, kHwAskRetry = 1, kHwAskRefused = 2, kHwAskRunning = 3;
+        // mutant: ["homewake: guard cancel not seen", "return kHwAskRefused;", "return kHwAskOther;"]
+        public static int HomeWakeAnswer(string poll)
+        {
+            if (poll.StartsWith("recloud: running ")) return kHwAskRunning;
+            if (poll.Contains("REFUSED frozen lot cancelled (guard")) return kHwAskRefused;
+            return poll.Contains("placeholder taken (retry)") ? kHwAskRetry : kHwAskOther;
+        }
+        // a take given back before the guard ask (stale release, another final refusal) makes the forced refusal prove nothing
+        // mutant: ["homewake: early release asked", "knownNow >= knownKept", "true"]
+        public static bool HomeWakeMayAsk(int knownNow, int knownKept) { return knownNow >= knownKept; }
+        // stuck = takes the release still knew at the first poll that saw the final refusal (it releases before the answer)
+        // mutant: ["homewake: stuck take passes", "|| stuck > 0 ", ""]
+        // mutant: ["homewake: unforced refusal judged", "!forced || !sw || takes == 0", "!sw || takes == 0"]
+        // mutant: ["homewake: unknown take passes", "known < takes || ", ""]
+        // mutant: ["homewake: other wake is a release", "woke == takes ? kHwPass : kHwHollow", "kHwPass"]
+        public static int HomeWakeRelease(bool forced, bool sw, int takes, int known, int woke, int bodies, int twins, int stuck)
+        {
+            if (!forced || !sw || takes == 0) return kHwHollow;
+            if (known < takes || stuck > 0 || twins > 0 || bodies < takes) return kHwFail;
+            return woke == takes ? kHwPass : kHwHollow;
         }
         public static int HomeWakeOff(int distCm, bool sw, bool lotIn, int bodies, bool woke, int wakes, bool held)
         {
