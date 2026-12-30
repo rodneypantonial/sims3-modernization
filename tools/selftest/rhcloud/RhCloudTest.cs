@@ -66,6 +66,11 @@ static class RhCloudTest
         int[] cp = new int[] { -1, 0, 1, 0 }; bool[] cs = new bool[] { false, true, false, false };
         Ok(R.Content(cp, cs, 0) && !R.Content(cp, cs, 1) && !R.Content(cp, cs, 2) && R.Content(cp, cs, 3), "kept NPC and what it carries are no lot content");
 
+        // compare: the live hole's effect and the kept NPC are out, the hole itself and paged content stay in
+        Dictionary<ulong, bool> ck = new Dictionary<ulong, bool>(); ck[0xA] = true; ck[0xB] = false;
+        List<string> cl = R.Compared(new List<string>(new string[] { "000000000000000A:Hole", "FX000000000000000A.1:x", "000000000000000B:Sim", "000000000000000C:Chair", "FX000000000000000C.1:x", "odd" }), ck);
+        Ok(cl.Count == 4 && cl[0] == "000000000000000A:Hole" && cl[1] == "000000000000000C:Chair" && cl[2] == "FX000000000000000C.1:x" && cl[3] == "odd", "compared census lines");
+
         // left after the drop: live kept objects are expected, anything else still fails the drop
         Ok(R.Left(0, 0) == 0, "left: empty lot");
         Ok(R.Left(3, 3) == 0, "left: only kept");

@@ -83,6 +83,21 @@ namespace Ts3Fixes
             return true;
         }
 
+        // census lines ("<id16>:class", "FX<owner16>...") to compare around a partial page-out: no effect on a kept object and no kept NPC
+        // or carried thing (keep's value false), they come and go on the live lot. Kept content stays in: a rabbit hole that died shows.
+        public static List<string> Compared(List<string> lines, Dictionary<ulong, bool> keep)
+        {
+            if (lines == null || keep == null) return lines;
+            return lines.FindAll(delegate (string s)
+            {
+                bool fx = s.StartsWith("FX", StringComparison.Ordinal), content;
+                int at = fx ? 2 : 0;
+                ulong id;
+                if (s.Length < at + 16 || !ulong.TryParse(s.Substring(at, 16), System.Globalization.NumberStyles.HexNumber, null, out id)) return true;
+                return !keep.TryGetValue(id, out content) || (content && !fx);
+            });
+        }
+
         // objects left on the lot after the drop that the drop did not explain: kept objects still live are expected
         public static int Left(int onLot, int keptLive) { return keptLive > 0 && onLot >= keptLive ? onLot - keptLive : onLot; }
     }

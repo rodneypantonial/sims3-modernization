@@ -58,6 +58,8 @@ const MUT: [string, string, string][] = [
   ['only direct late children are kept', 'keep[v] = own; grew = true;', 'keep[v] = own;'],
   ['two keep sets go out', 'return keepOp && rhArmed;', 'return false;'],
   ['what a kept NPC carries is content', 'i = parent[i], hops++', 'i = -1, hops++'],
+  ['effects of the live hole are compared', '(content && !fx)', 'content'],
+  ['a dead rabbit hole is hidden', '(content && !fx)', 'false'],
   ['left can go negative', 'keptLive > 0 && onLot >= keptLive ?', 'keptLive > 0 ?'],
 ];
 
