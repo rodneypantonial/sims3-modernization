@@ -829,7 +829,7 @@ tools/selftest/bornensure/run.ts TIMING
 tools/selftest/cslreader/run.ts SLOW
 tools/selftest/namedwarphold/run.ts TIMING
 tools/selftest/playwait/run.ts
-tools/selftest/savewiring/run.ts
+tools/selftest/savewiring/run.ts TIMING
 # savemark-1214 (keep_save self-test compares file mtimes with Date.now): not PURE
 tools/harness/scratch-files.ts TIMING
 tools/selftest/playpick/run.ts SLOW

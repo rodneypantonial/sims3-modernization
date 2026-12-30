@@ -3121,3 +3121,6 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-30 | 14:56 | 5h -, 7d 91% | G | savematrix-spawnclear-proof-rerun1-1230-ea | |
 | 2026-12-30 | 15:29 | 5h -, 7d 91% | G | smoke-refuse-first-spawnclear-proof-rerun2-1230-ea | |
 | 2026-12-30 | 16:29 | 5h 11%, 7d 93% | G | smoke-refuse-first-spawnclear-proof-rerun3-1230-ea | |
+| 2026-12-30 | 19:24 | 5h 8%, 7d 96% | G | save-join-overwrite3-sv | |
+| 2026-12-30 | 19:29 | 5h 8%, 7d 96% | G | save-join-saveas3-sv | |
+| 2026-12-30 | 19:33 | 5h 8%, 7d 96% | G | save-join-travel3-sv | |

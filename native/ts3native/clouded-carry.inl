@@ -426,9 +426,14 @@ static int ClCarryImpl(int op, ClU64 id) {
     // A copy-only request stays. An older native answers its last result and drops nothing.
     if (op == 13 && id == 1) {
         if (g_swKeepStrict != 2) g_swKeepArm = g_swKeepStrict = 0, g_swKeepName[0] = 0;
+        g_swRkRes = 0;
+        // mutant: ["a dropped new-name arm refuses a later save", "g_swMustBeNew = g_swTaken = false;  // op 13", ";  // op 13"]
+        g_swMustBeNew = g_swTaken = false;  // op 13 id 3 of a save that never reached its write
         return 0;
     }
-    if (op == 12 || op == 13) return SwKeep(op == 12, id == 1 || id == 2 ? (int)id : 0);
+    // op 13 id 3 = the next save's name must be new, 4 = was it taken
+    // mutant: ["the new-name arm and answer never reach SwKeep", "id <= (op == 13 ? 4u : 2u)", "id <= 2u"]
+    if (op == 12 || op == 13) return SwKeep(op == 12, id <= (op == 13 ? 4u : 2u) ? (int)id : 0);
     if (op == 14) return g_swKeepRefused;  // refused saves (copy failed)
     if (op == 15) return g_clPendRes = 0, g_clPendStrict = id == 1, 1;  // the next save: id 1 = refused when its born manifest cannot be written
     if (op == 16) return g_clPendRes;  // its result: 1 / 0 no problem, -1 refused, -2 written without its manifest
@@ -450,7 +455,14 @@ static int ClCarryImpl(int op, ClU64 id) {
     if (op == 25) return SwKeepNow(ClRoot() ? g_clRoot : L"", true);  // the replaced save kept under a .keep name, docs/1071
     if (op == 33) return SwUrnMiss(id);  // a save without a grave urn: keep the file it is written over
     if (op == 34 || op == 35) return SwUrnKeep(ClRoot() ? g_clRoot : L"", op, (int)id);
+    // op 26 id 1 / 3: ts3fixes told that answer already (from op 13 or 28), so it is not told again; any other answer stays
+    // mutant: ["a told rename is told again", "if (g_swKept == (int)id) g_swKept = 0;", ";"]
+    // mutant: ["a split save is dropped as told", "if (g_swKept == (int)id) g_swKept = 0;", "g_swKept = 0;"]
+    if (op == 26 && id) { if (g_swKept == (int)id) g_swKept = 0; return 0; }
+    if (op == 26) { const int k = g_swKept; g_swKept = 0; return k; }  // the old save was kept aside: told once
+    if (op == 27) return id < MAX_PATH ? (int)g_swKeptName[(size_t)id] : 0;  // the kept folder's name
     if (op == 19) return SwKeepNow(ClRoot() ? g_clRoot : L"");  // the named save's full copy now, before a trip destroys an urn
+    if (op == 28) { const int r = g_swRkRes; g_swRkRes = 0; return r; }  // what the backstop did by itself (3 renamed, -2 not written), once
     if (!g_clCarryOn || !g_clSaveLoad) return -1;
     switch (op) {
     case 0: return ClFind(g_clSet, g_clSetN, id) >= 0 ? ClCarryPrepare(id) : 0;

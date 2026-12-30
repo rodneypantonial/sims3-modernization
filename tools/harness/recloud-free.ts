@@ -56,7 +56,7 @@ export function keptAt(log: string, sim: string): { type: string; lot: string } 
   return r;
 }
 
-export async function recloudFree(a: { path: string; op: string; accept: string; maxS?: number; clearKept?: boolean; settleS?: number; held?: boolean }, io: FreeIO): Promise<{ ok: boolean; result?: string; error?: string }> {
+export async function recloudFree(a: { path: string; op: string; accept: string; maxS?: number; clearKept?: boolean; settleS?: number; held?: boolean; alreadyOut?: boolean }, io: FreeIO): Promise<{ ok: boolean; result?: string; error?: string }> {
   const end = io.now() + (a.maxS ?? 60) * 1000, hollow = (why: string) => ({ ok: false, error: `hollow: ${why}` });
   let last = 'no answer', why = '', asks = 0, holder = '', op = a.op;
   const skipped: string[] = [];
@@ -108,7 +108,10 @@ export async function recloudFree(a: { path: string; op: string; accept: string;
     const routes = ROUTES.exec(last) ?? (a.clearKept ? KEPT.exec(last) : null);
     // mutant: ["a blocked re-cloud passes", "if (!onLot && !routes)", "if (true)"]
     // mutant: ["a retry refusal ends the step", "RETRY.test(last) && !new RegExp(a.accept).test(last)", "false"]
-    if (!onLot && !routes && RETRY.test(last) && !new RegExp(a.accept).test(last)) { why = 'retry refusal'; await io.sleep(1000); continue; } // selftest-pure-ok: injected clock
+    const already = a.alreadyOut && /REFUSED lot (0x[0-9A-F]{16}) is clouded already/g;
+    const out1 = already && [...last.matchAll(already)].find(m => op.startsWith('recloud:') && op.slice(8).split(',').includes(m[1]))?.[1];
+    if (out1) return { ok: true, result: last };
+    if (!onLot && !routes && (RETRY.test(last) || /^recloud: REFUSED every candidate/.test(last)) && !new RegExp(a.accept).test(last)) { why = 'retry refusal'; await io.sleep(1000); continue; } // selftest-pure-ok: injected clock
     if (!onLot && !routes) {
       const out = /^recloud: recloud out lot=(0x[0-9A-F]{16})/.exec(last)?.[1];
       if (out && a.settleS) {
@@ -194,9 +197,9 @@ async function selfCheck() {
   const near = `recloud: recloud refused lot=${L}: a Sim a running situation names routes to the lot: sim=Xander Clavell route=near (retry)`;
   const kept = (t: string) => `ts3fixes: desimrefs: kept sim=Xander Clavell situation=${t} lot=${H} home=1\n`;
   const ok = { found: 1, exited: 1, still_listed: 0, refused: 0, refused_why: [], errors: 0, errors_what: [], listed: 1, listed_types: ['VisitSituation'], guests_on_lot: 1 };
-  const run = async (answers: string[], o: { clear?: object; log?: string | (() => string); settleS?: number; held?: boolean; quit?: string[]; accept?: string; members?: object[]; begins?: string[]; op?: string; clearKept?: boolean } = {}) => {
+  const run = async (answers: string[], o: { clear?: object; log?: string | (() => string); settleS?: number; held?: boolean; quit?: string[]; accept?: string; members?: object[]; begins?: string[]; op?: string; clearKept?: boolean; alreadyOut?: boolean } = {}) => {
     let t = 0, i = -1; const calls: any[] = [], asked: number[] = [], ops: string[] = [];
-    const r = await recloudFree({ path: 'P', op: o.op ?? 'op', accept: o.accept ?? '^recloud: recloud out ', maxS: 30, clearKept: o.clearKept, settleS: o.settleS, held: o.held }, { now: () => t, out: () => {}, log: () => typeof o.log === 'function' ? o.log() : o.log ?? '', sleep: async ms => { t += ms; },
+    const r = await recloudFree({ path: 'P', op: o.op ?? 'op', accept: o.accept ?? '^recloud: recloud out ', maxS: 30, clearKept: o.clearKept, settleS: o.settleS, held: o.held, alreadyOut: o.alreadyOut }, { now: () => t, out: () => {}, log: () => typeof o.log === 'function' ? o.log() : o.log ?? '', sleep: async ms => { t += ms; },
       ag: async (cmd, args: any) => {
         if (cmd === 'situation_clear') { calls.push(args); return { ok: true, result: { ...ok, ...o.clear, ...(args.poll ? { exited: 0 } : {}) } }; }
         if (cmd === 'household_where') return { ok: true, result: { members: o.members ?? [{ name: 'Nick Alto' }] } };
@@ -307,6 +310,11 @@ async function selfCheck() {
   x = await run([g2]); assert.match(x.r.error!, /^hollow: recloud: REFUSED frozen lot cancelled \(guard-E2\) \(accept /, 'three cancels: hollow'); assert.equal(x.ops.length, 3);
   x = await run([fn, out]); assert.equal(x.r.result, out, 'an npc pick cancel is asked again'); assert.equal(x.ops.length, 2);
   x = await run([gh, out]); assert.match(x.r.error!, /^hollow: recloud: REFUSED frozen lot cancelled \(household\)/, 'a household cancel is never asked again'); assert.equal(x.ops.length, 1);
+  const gone = (l: string) => `recloud: REFUSED lot ${l} is clouded already`, every = (w: string) => `recloud: REFUSED every candidate: ${w}`, two = `recloud:${L},${H}`;
+  x = await run([every('a; b; c'), out]); assert.equal(x.r.result, out, 'every candidate refused is asked again');
+  x = await run([every(gone(H).slice(9))], { op: two, alreadyOut: true }); assert.ok(x.r.ok, 'a compared lot that is out counts'); assert.equal(x.ops.length, 1);
+  x = await run([gone(H)], { op: `recloud:${L}`, alreadyOut: true }); assert.match(x.r.error!, /^hollow: /, 'another lot does not count');
+  x = await run([gone(L)], { op: two }); assert.match(x.r.error!, /^hollow: /, 'only with alreadyOut');
   console.log('recloud-free self-check OK');
 }
 if (import.meta.main) { if (process.argv.includes('--self-check')) await selfCheck(); else { console.error('usage: recloud-free.ts --self-check'); process.exit(2); } }

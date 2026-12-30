@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
@@ -457,6 +458,65 @@ namespace Ts3Fixes
 
         // one save, one notice of a kind: the write under a new name (sSgNewName) repeats nothing the refused write of this save said
         // mutant: ["the retry shows the notice twice", "SaveRun.Cur.sSgNewName && SaveRun.Cur.sSgSaid.Contains(t)", "false"]
+        const string kSgNotSaved = "Not saved under this name: no safety copy of your previous save could be made and it could not be moved aside, so it was not changed. Your game goes on. Save under a new name.";
+
+        // native op 19: a full copy of Saves\<file>, or with aside = 1 the save itself renamed to the copy's name
+        static int SbKeepOld(string file, uint aside)
+        {
+            int c = -1;
+            try { if (file.Length > 0 && CloudedIc.KeepFrom(file) == 1) c = CloudedIc.Carry(aside == 1 ? 25 : 19, 0, 0); }
+            catch (Exception x) { ShortcutLog("save: copy threw " + x.GetType().Name); }
+            if (c == 1) SaveRun.Cur.sSgCopied = true;
+            // the write may still fail: the player must know where the old save is
+            if (c == 1 && aside == 1) SgSay(SgRenamed(file));
+            return c;
+        }
+
+        static string SgRenamed(string file) { return "Your previous save could not be copied, so it was renamed instead. It is in your Saves folder as " + file + ".keep- and the date. To load it, give it a name ending in .sims3."; }
+
+        // native's result is told here: SgReplaced must not tell the same again (op 26: 1 = renamed, 3 = nothing kept; a split save, 4, stays to tell)
+        // mutant: ["a rename is told twice", "try { CloudedIc.Carry(26, res == 3 ? 1u : 3u, 0); }", "try { }"]
+        static void SgKeptTold(int res) { try { CloudedIc.Carry(26, res == 3 ? 1u : 3u, 0); } catch (Exception x) { SgThrew(0, "kept told", x); } }
+
+        // the native backstop set the old save aside or wrote nothing on its own arm: the player is told here (native opens no dialog)
+        // mutant: ["the backstop is not told", "r = CloudedIc.Carry(28, 0, 0);", ";"]
+        static void SgBackstopTell(string kind)
+        {
+            int r = 0;
+            try { r = CloudedIc.Carry(28, 0, 0); } catch (Exception x) { SgThrew(0, "backstop result", x); }
+            if (r == 3) { SgSay(SgRenamed(sSgName + ".sims3")); SaveRun.Cur.sSgCopied = true; SgKeptTold(r); }
+            if (r != -2) return;
+            SgKeptTold(r);
+            PatchCounters()[9581]++;
+            string l = "save-guard: not written over, no copy and no setting aside (backstop) kind=" + kind;
+            ShortcutLog(l); DiagLine(l);
+            SgNotWritten();
+        }
+
+        // the old save stays and nothing was written over it: SaveHook writes a free name instead, a town move too (docs/12392 §1).
+        // With no SaveHook to follow (direct SaveGame, a trip) it is listed for a new name (SbListLost). Not during a town move: the
+        // world's end drops the list, so the player is only told.
+        static void SgNotWritten()
+        {
+            // mutant: ["a save not written asks for no new name", "MovingWorldName : null)) SaveRun.Cur.sSgKeepOld = true;", "MovingWorldName : null)) { }"]
+            // EA keeps the moving name until live mode starts: in the new town's Edit Town the player can save, and gets the retry
+            // mutant: ["a save after a town move gets no retry", "GameStates.WorldMoveRequested ? GameStates.MovingWorldName : null", "GameStates.MovingWorldName"]
+            if (CloudedSaveGuardCore.Separate && SaveRun.SepHas(Simulator.CurrentTask.Value) && !SbLate() && !CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.WorldMoveRequested ? GameStates.MovingWorldName : null)) SaveRun.Cur.sSgKeepOld = true;
+            // mutant: ["a direct save during a town move is listed", "GameStates.WorldMoveRequested || !SbListLost()", "!SbListLost()"]
+            // mutant: ["a direct save not written is only told", "|| !SbListLost()) SgSay", "|| true) SgSay"]
+            else if (GameStates.WorldMoveRequested || !SbListLost()) SgSay(kSgNotSaved);
+        }
+
+        // before a write over Saves\<sSgName>: the copy that stands, else a copy now, else (aside) the old save set aside. -1 = none of these
+        // mutant: ["a second copy per save", "if (SaveRun.Cur.sSgCopied || SaveRun.Cur.sSgCopyHeld && !SaveRun.Cur.sSgNewName) return 1;\n            string file = sSgName", "string file = sSgName"]
+        static int SbSafeOld(bool aside)
+        {
+            if (SaveRun.Cur.sSgCopied || SaveRun.Cur.sSgCopyHeld && !SaveRun.Cur.sSgNewName) return 1;
+            string file = sSgName.Length == 0 ? "" : sSgName + ".sims3";
+            int c = SbKeepOld(file, 0);
+            return c == -1 && aside ? SbKeepOld(file, 1) : c;
+        }
+
         static void SgSay(string t)
         {
             if (SaveRun.Cur.sSgNewName && SaveRun.Cur.sSgSaid.Contains(t)) return;
@@ -1224,7 +1284,9 @@ namespace Ts3Fixes
             string target = sSgName.Length > 0 ? sSgName + ".sims3" : "";
             bool refusable = !CloudedSaveGuardCore.Written(travel, kind);   // EA ignores the result of a trip and of the town move and goes on (docs/51)
             // no SaveHook (Separate false): nothing can write under a new name, so nothing is refused and native must not fail the write
-            bool allowed = CloudedSaveGuardCore.RefuseAllowed(kind);
+            // allowed = SaveHook writes a new name after the refusal; a direct SaveGame, a world change or a town move has none (rule 12-27)
+            // mutant: ["a save with no new name to come is refused", "bool allowed = SgNewNameFollows(kind);", "bool allowed = CloudedSaveGuardCore.RefuseAllowed(kind);"]
+            bool allowed = SgNewNameFollows(kind);
             int urnCopy = 0;
             if (rule)
             {
@@ -1280,6 +1342,7 @@ namespace Ts3Fixes
             if (sh.Count + ns.Count + ouNew.Count == 0 || kind == CloudedSaveGuardCore.kHold || !CbLive())   // not live: SgRefuse did not run, the lists are a refused write's
             {
                 uint r = ea();
+                SgBackstopTell(kind);
                 if (r == 0 && kind != CloudedSaveGuardCore.kHold && CbLive()) SgOutWarn(ou, earlier);
                 // mutant: ["a later save without the urn is silent", "if (r == 0 && urnOnly) SgSayUrn", "if (false) SgSayUrn"]
                 if (r == 0 && urnOnly) SgSayUrn(name, all, SgUrnState(travel, urnCopy), urnSave, travel, "");
@@ -1302,17 +1365,29 @@ namespace Ts3Fixes
             // has no such call and would copy the working folder, so it is not armed.
             try { if (!travel || CloudedIc.KeepFrom(SgTripSave()) == 1) armed = CloudedIc.Carry(12, strict ? 1u : 0u, 0); } catch (Exception x) { SgThrew(0, "keep arm", x); }
             bool damaged = (ouNew.Count > 0 || sh.Count > 0 || ns.Count > t) && refusable && (armed != 1 || sSgNoRun || !SgStrictNative());
-            // no refusal possible: a full copy made here and now where the armed one cannot be relied on; without one the save is still written
+            // no refusal possible: a full copy made here and now where the armed one cannot be relied on, else the old save set aside
+            // (not on a trip: its write is not that file; not for the hold, which writes nothing). Neither: not written over
             bool now = false, copyFailed = false;
             // mutant: ["no separate save: a possible copy is not tried", "if (!strict && (damaged", "if (false && (damaged"]
             if (!strict && (damaged || CloudedSaveGuardCore.UnarmedRefuses(refusable, armed, kind)))
             {
-                int c = -1;
+                // shortcut: with no name nothing can be copied or set aside and it is written as before; refuse if such a write is ever seen
+                bool over = !travel && kind != CloudedSaveGuardCore.kHold && sSgName.Length > 0;
+                int c = SbSafeOld(over);
                 // mutant: ["a failed copy counts as made", "if (c == 1 || c == 2)", "if (c != 0)"]
-                try { if (sSgName.Length > 0 && CloudedIc.KeepFrom(sSgName + ".sims3") == 1) c = CloudedIc.Carry(19, 0, 0); } catch (Exception x) { SgThrew(0, "copy now", x); }
                 if (c == 1 || c == 2) { SgDisarm(); now = true; armed = 1; res = c; }
+                // mutant: ["a save with no copy is written over", "else if (over)", "else if (false)"]
+                else if (over)
+                {
+                    SgDisarm();
+                    PatchCounters()[9581]++;
+                    string bl = "save-guard: not written over, no copy and no setting aside kind=" + kind;
+                    ShortcutLog(bl); DiagLine(bl);
+                    SgNotWritten();
+                    return 11;
+                }
                 copyFailed = c == -1;
-                damaged = false;   // written either way; KeepNotice, OutWritten and kKeepFailed below warn
+                damaged = false;   // a trip or the hold goes on; KeepNotice, OutWritten and kKeepFailed below warn
             }
             // lots out, short or without scripts: no copy, no save, at every try (Rodney 2026-12-24); what EA cannot stop is written and warned.
             // Checks that threw (t) are refused once only, below; urns (us) alone are never refused (no room: a new name, above)
@@ -1341,9 +1416,32 @@ namespace Ts3Fixes
             int restored = sh.FindAll(e => e.Whole).Count;   // restored whole: said as that, not as damage
             // mutant: ["a whole repair is told as damage", "int restored = sh.FindAll(e => e.Whole).Count;", "int restored = 0;"]
             if (!urnOnly && sh.Count + ns.Count + urns > 0) SgSay(CloudedSaveGuardCore.KeepNotice(sh.Count - restored, ns.Count - t, armed == 1, urns, t, restored) + (armed == 1 && sSgNoCopy.ContainsKey(name) ? " " + CloudedSaveGuardCore.kEarlierNoCopy : ""));
-            uint w = ea();
+            // mutant: ["the list write does not see the armed copy", "SaveRun.Cur.sSgArmed = armed == 1 && !now;", ""]
+            SaveRun.Cur.sSgArmed = armed == 1 && !now;
+            uint w;
+            // a new name: native refuses at the write itself if its folder is there, listed or not
+            bool fresh = SaveRun.Cur.sSgFresh;
+            // mutant: ["a new name is written with no check at the write", "if (fresh) try { CloudedIc.Carry(13, 3, 0); }", "if (false) try { CloudedIc.Carry(13, 3, 0); }"]
+            if (fresh) try { CloudedIc.Carry(13, 3, 0); } catch (Exception x) { SgThrew(0, "new name arm", x); }
+            try { w = ea(); } finally { SaveRun.Cur.sSgArmed = false; }
+            // mutant: ["a taken name is not tried again", "SaveRun.Cur.sSgTaken = SaveRun.Cur.sSgKeepOld = true;", ""]
+            if (fresh && w != 0) try { if (CloudedIc.Carry(13, 4, 0) == 1) { SaveRun.Cur.sSgTaken = SaveRun.Cur.sSgKeepOld = true; return w; } } catch (Exception x) { SgThrew(0, "new name result", x); }
+            SgBackstopTell(kind);
             // mutant: ["a copy made here is read as the hook's", "armed == 1 && !now) try", "armed == 1) try"]
             if (armed == 1 && !now) try { res = CloudedIc.Carry(13, 0, 0); } catch (Exception x) { SgThrew(0, "keep result", x); }
+            // native with strict off and no copy: the old save set aside and then written (3), or neither worked and nothing written (-2)
+            // mutant: ["native's set aside is not told", "if (res == 3) {", "if (res == -9) {"]
+            if (res == 3) { SgSay(SgRenamed(sSgName + ".sims3")); SaveRun.Cur.sSgCopied = true; SgKeptTold(res); res = 1; }
+            // mutant: ["native's unwritten save is not told", "if (res == -2)\n            {\n                SgKeptTold(res);", "if (res == -9)\n            {\n                SgKeptTold(res);"]
+            if (res == -2)
+            {
+                SgKeptTold(res);
+                PatchCounters()[9581]++;
+                string nw = "save-guard: not written over, no copy and no setting aside (native) kind=" + kind;
+                ShortcutLog(nw); DiagLine(nw);
+                SgNotWritten();
+                return w;
+            }
             if (armed == 1 && res == 0 && w == 0) sSgNoRun = true;   // armed, written, never reached: the save hook is not ours now
             string l = "save-guard: full copy before the write kind=" + kind + (travel ? " travel" : "") + " short=" + sh.Count + " no-scripts=" + ns.Count + (urns > 0 ? " urns=" + urns : "") + ": " + CloudedSaveGuardCore.KeepResult(armed, res) + " write=" + w;
             ShortcutLog(l); DiagLine(l);
@@ -1499,7 +1597,7 @@ namespace Ts3Fixes
 // mutant: ["a lot still loading is let go", "&& id != sSpiFlight &&", "&&"]
 // mutant: ["a save refusal lets a trip go", "asked = trip ? sSgOutHeld : sSgOutAsked;", "asked = sSgOutAsked;"]
 // mutant: ["a load in between keeps the permission", "SgOutForget(k.Id);   // in", "// in"]
-// mutant: ["no copy possible still writes the out lot", "&& refusable && (armed != 1 || sSgNoRun || !SgStrictNative());", "&& false;"]
+// mutant: ["no copy possible still writes the out lot", "&& refusable && (armed != 1 || sSgNoRun || !SgStrictNative());", "&& refusable && false;"]
 // mutant: ["later saves with a lot out are silent", "SgOutWarn(ou, earlier);", ";"]
 // mutant: ["every later save copies again", "sSgOutKept[id] = m + name;", ""]
 // mutant: ["an out lot's copy counts for every name", "sSgOutKept.TryGetValue(o, out m) && m.Contains(name)", "sSgOutKept.TryGetValue(o, out m)"]

@@ -39,3 +39,11 @@ assert.equal(check('x.ts', "import { startSave } from './save-written.ts';", ['s
 assert.equal(check('x.ts', "import { saveAndCheck } from './save-written.ts'; await agent('save_game', {});", ['saveAndCheck']).length, 1);
 assert.equal(check('x.ts', "await ag('load_save', {}); missingSave(x)", []).length, 1);
 console.log('savewiring ok (6 tools)');
+
+// Save As test path (save-join-saveas-sv): the agent passes forceSaveAs, and every click on EA's two dialogs names its dialog.
+const cs = readFileSync(join(H, '..', '..', 'mods/ts3agent/src/plugin/Handlers/ControlHandlers.cs'), 'utf8');
+assert.ok(cs.includes('a.Bool("save_as", false)') && cs.includes('asNew, task, saveAs)') && cs.includes('om.SaveGame(!task, asNew, saveAs)'), 'save_game save_as is not wired');
+const steps: any[] = JSON.parse(src('repros.json')).find((e: any) => e.id === 'save-join-saveas-sv').steps;
+const at = steps.findIndex(s => s.args?.save_as);
+const clicks = steps.slice(at, at + 6).filter(s => s.cmd === 'auto_dialog');
+assert.ok(at > 0 && clicks.length === 2 && clicks.every(s => s.args.key), 'Save As answers must name their dialog');

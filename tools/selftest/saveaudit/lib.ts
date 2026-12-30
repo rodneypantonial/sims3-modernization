@@ -17,8 +17,10 @@ export const failures = () => bad;
 export function method(s: string, sig: string): string {
   const i = s.indexOf(sig);
   if (i < 0) throw new Error('method not found: ' + sig);
-  let d = 0, j = s.indexOf('{', i);
-  for (; j < s.length; j++) { if (s[j] === '{') d++; else if (s[j] === '}' && --d === 0) break; }
+  // braces in strings, chars and comments (mutant lines) do not count; same length, so the index holds
+  const m = s.replace(/\/\/.*|\/\*[\s\S]*?\*\/|@"(?:[^"]|"")*"|"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'/g, (x) => ' '.repeat(x.length));
+  let d = 0, j = m.indexOf('{', i);
+  for (; j < m.length; j++) { if (m[j] === '{') d++; else if (m[j] === '}' && --d === 0) break; }
   return s.slice(i, j + 1);
 }
 // the anchor must occur exactly once (tools/selftest/mutant.ts)

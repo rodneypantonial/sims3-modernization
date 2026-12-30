@@ -22,7 +22,7 @@ using Sims3.SimIFace;
 // mutant: ["travel waits without a ceiling", "return Busy(now) && unchecked(now - since) < kTravelWaitMs;", "return Busy(now);"]
 // mutant: ["travel waits for nobody", "return Busy(now) && unchecked(now - since) < kTravelWaitMs;", "return unchecked(now - since) < kTravelWaitMs;"]
 // mutant: ["inner normal save written", "if (SbBusy() && !mustWrite)", "if (false)"]
-// mutant: ["gate left only without a throw", "SaveGate.Leave(token);\n                // audit F2", "if (done) SaveGate.Leave(token);\n                // audit F2"]
+// mutant: ["gate left only without a throw", "{\n                SaveGate.Leave(token);", "{\n                if (done) SaveGate.Leave(token);"]
 // mutant: ["settle pass does not refresh", "sSbPassN++; SbAlive();", "sSbPassN++;"]
 // mutant: ["page-in does not refresh", "SbAlive(); if (!sSbPagedIn", "if (!sSbPagedIn"]
 // mutant: ["world quit keeps the gate", "sSbWhy = null; SaveGate.Reset(); ThReset(); }", "sSbWhy = null; }"]
@@ -390,6 +390,60 @@ namespace Ts3Fixes
         static int sSbWrote;   // saves EA wrote: a save gone over does not roll back a newer good one's keep data
         delegate bool SbOwnFn();
 
+        static ulong sSbRelisted;   // the task whose unwritten save is already listed again (or owed): nobody lists or writes it twice
+
+        // a save that cannot wait for the running one (no task to yield in) is listed and written after it (rule 12-27)
+        // newName: it lost its own file, so the worker picks a free one right before its write and tells it
+        // mutant: ["a save that cannot wait is only told", "&& SbQueueLater(name, saveAs, newName))", "&& false)"]
+        static void SbBusyTell(string kind, string name, bool saveAs, bool newName)
+        {
+            if (!CloudedSaveGuardCore.Told(kind)) return;
+            if ((name != null || saveAs) && SbQueueLater(name, saveAs, newName))
+            {
+                sSbRelisted = Simulator.CurrentTask.Value;
+                SgNotice("Not saved yet. " + (newName ? "It is saved under a new name" : name == null ? "You are asked for a name" : "It is saved as " + CloudedSaveGuardCore.Bare(name)) + " as soon as that is possible.");
+            }
+            else SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));
+        }
+
+        // a save not written with no SaveHook to follow: listed once, written under a new name as soon as saving is allowed. Its notice
+        // is the only one: a late task's retry sees it listed. No yield here. false = it cannot be listed
+        // mutant: ["the worker's own write is listed again", "if (me != 0 && me == sSbTask.Value) return true;", ""]
+        // mutant: ["a listed save is told twice", "if (me != 0 && me == sSbRelisted) return true;", ""]
+        static bool SbListLost(string tell = "Not saved yet. It is saved under a new name as soon as that is possible.")
+        {
+            ulong me = Simulator.CurrentTask.Value;
+            if (me != 0 && me == sSbTask.Value) return true;   // the worker's own write: SbWork tries again and tells
+            if (me != 0 && me == sSbRelisted) return true;
+            string name = SbAsked();
+            // queue off: the caller tells; marked so the late retry of this task adds no second notice
+            // mutant: ["with the queue off a late save is told twice", "sSbRelisted = me; return false;", "return false;"]
+            if (!Instantiator.kCloudedSaveQueue) { sSbRelisted = me; return false; }
+            if (name == null) return false;
+            // the player's own request for this file saves the game: never replaced
+            SbReq listed = sSbList.Find(x => x != sSbNow && string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+            // listed to be written under this very name: no new name is promised
+            // mutant: ["a listed request is told as a new name", "if (!listed.NewName) tell", "if (false) tell"]
+            if (listed != null) { if (!listed.NewName) tell = tell.Replace("It is saved under a new name as soon", "It is saved as soon"); }
+            else
+            {
+                SbAdd(name, false, true);   // owed: SbOweStep starts the worker, after a trip too
+                sSbList[sSbList.Count - 1].NewName = true;
+            }
+            sSbRelisted = me;
+            SgNotice(tell);
+            return true;
+        }
+
+        // a hung save whose claim was dropped writes no file any more: the worker writes the game under a new name.
+        // Not when this task listed it already. With saving off by now (a trip came during the hung write) it waits in the list
+        // mutant: ["a late save that fails into a trip is silent", "|| sSbRelisted == Simulator.CurrentTask.Value) return;\n            SbBusyTell", "|| sSbRelisted == Simulator.CurrentTask.Value || SbSaveOff()) return;\n            SbBusyTell"]
+        static void SbLateRetry(bool travel, string kind, string asked)
+        {
+            if (!SbLate() || CloudedSaveGuardCore.Ignored(travel, kind) || sSbRelisted == Simulator.CurrentTask.Value) return;
+            SbBusyTell(kind, asked, false, true);   // late
+        }
+
         // waits up to 30 s for the running save to end; throws when this save's task is destroyed
         // rule 12-27: a second save queues behind the running one, ceiling SbTurn; never two writes, never a refusal
         // asked = the request's file, read before any wait: a newer save renames SaveName. null = a Save As with no name yet, or not known:
@@ -449,13 +503,14 @@ namespace Ts3Fixes
             SbQueue(kind, asked);
             if (!SbBusy()) return false;   // still busy = not in a task, the other save cannot go on from here
             ShortcutLog("save-barrier: refused before its pre-work, another save is still running");
-            if (CloudedSaveGuardCore.Told(kind)) SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));
+            SbBusyTell(kind, asked, forceSaveAs, false);
             return true;
         }
 
         static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)
         {
             int t0 = System.Environment.TickCount;
+            if (sSbRelisted == Simulator.CurrentTask.Value) sSbRelisted = 0;   // an older save of this task
             bool off0 = SbSaveOff();   // our own saves under a held trip start this way and are not stopped
             string name = sCnAsked; sCnAsked = null;   // CnSave, the line before: this request's own, kept across every wait below
             string last = sCnName;
@@ -468,14 +523,19 @@ namespace Ts3Fixes
             // mutant: ["a town move goes on after a kept name refused its save", "if (kind == CloudedSaveGuardCore.kMove) run.MoveBegin(Simulator.CurrentTask.Value);", ""]
             if (SepKept.Refuses(name, CnThere) || run.sSgKeepOld)   // before every rule that writes anyway (docs/1061)
             {
-                if (kind == CloudedSaveGuardCore.kMove) run.MoveBegin(Simulator.CurrentTask.Value);   // else MoveHook finds no refusal and the unsaved town is lost
-                run.sSgKeepOld = true;   // SaveHook writes under a new name
-                return 11;   // kPreSaveCallbackFailure: nothing written, the save of this name stays
+                if (SgNewNameFollows(kind))
+                {
+                    if (kind == CloudedSaveGuardCore.kMove) run.MoveBegin(Simulator.CurrentTask.Value);   // else MoveHook finds no refusal and the unsaved town is lost
+                    run.sSgKeepOld = true;   // SaveHook writes under a new name
+                    return 11;   // kPreSaveCallbackFailure: nothing written, the save of this name stays
+                }
+                run.sSgKept = kind != CloudedSaveGuardCore.kHold;   // the hold writes nothing
             }
             CnApply(name ?? last, gone);   // the town move's dry run reads it
             bool move = kind == CloudedSaveGuardCore.kMove && ThOn();
             if (move) run.MoveBegin(Simulator.CurrentTask.Value);   // stays refused when the save is refused or throws
-            if (move && !ThTry(kind) && !gone) return 11;   // EA shows its save error; MoveHook tries once under a new name, then the move goes on
+            // mutant: ["a hold that fails stops a move", "if (move) ThTry(kind);", "if (move && !ThTry(kind) && !gone) return 11;"]
+            if (move) ThTry(kind);   // never stops the move (ThHold returns true on every path)
             // never refused: EA ignores the result (travel, town move), or the target file is gone and a refusal leaves none
             bool mustWrite = CloudedSaveGuardCore.Ignored(travel, kind) || gone;
             if (SbBusy() || SbLent())
@@ -486,7 +546,7 @@ namespace Ts3Fixes
             {   // 11 = eLoadSaveErrorCode.kPreSaveCallbackFailure, as the guard's refusal: EA keeps the old file
                 string l = "save-barrier: refused, another save is still running kind=" + kind;
                 ShortcutLog(l); DiagLine(l);
-                if (CloudedSaveGuardCore.Told(kind)) SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));
+                SbBusyTell(kind, asked, false, false);
                 return 11;
             }
             bool keepTravel = SbBusy() && sSbTravel;   // going ahead over a travel save: its freeze is not ours to drop
@@ -515,6 +575,8 @@ namespace Ts3Fixes
                 uint r = SbRunRedo(travel, kind, write, own); if (move) run.MoveCancel = r != 0;
                 done = true;
                 if (over && r == 11) r = SbOver(travel, kind, write, own, ref over, ref token, name ?? last, asked);
+                // mutant: ["a late save is not tried again", "SbBusyTell(kind, asked, false, true);   // late", ";"]
+                if (r != 0 && !over) SbLateRetry(travel, kind, asked);
                 // the move's first write failed: the separate save's one redo runs (a new name). Not after MoveRedo: that was the one
                 // mutant: ["a failed move write gets no second try", "if (move && r != 0 && !run.sSgKeepOld && sSgMoveRedo != Simulator.CurrentTask.Value)", "if (false)"]
                 // mutant: ["a move is tried a third time", "&& !run.sSgKeepOld && sSgMoveRedo != Simulator.CurrentTask.Value)", "&& !run.sSgKeepOld)"]
@@ -526,6 +588,8 @@ namespace Ts3Fixes
             finally
             {
                 SaveGate.Leave(token);
+                // mutant: ["a late save that throws is not tried again", "if (!done) SbLateRetry(travel, kind, asked);", ""]
+                if (!done) SbLateRetry(travel, kind, asked);
                 // audit F2: a travel save that threw or was destroyed writes nothing more, and nothing else ever thaws its freeze
                 if (travel && !done) { if (!keepTravel) sSbTravel = false; if (!SbBusy()) SaveThaw(); }
             }
@@ -558,7 +622,9 @@ namespace Ts3Fixes
             if (r != 11 || !over) return r;
             string l = "save-barrier: refused, another save went over this one kind=" + kind;
             ShortcutLog(l); DiagLine(l);
-            SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));
+            // mutant: ["a save refused for good gets no second try", "SbBusyTell(kind, asked, false, true);   // gone over", ";"]
+            if (CloudedSaveGuardCore.Told(kind)) SbBusyTell(kind, asked, false, true);   // gone over
+            else SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));
             return r;
         }
 
@@ -648,14 +714,26 @@ namespace Ts3Fixes
             try { FpSaveFlush(); } catch (Exception) { }
             try { sDsInSave = true; noSim = DsBeforeSave(travel, kind); }
             catch (Sims3.SimIFace.ResetException) { try { DsThrowCleanup(); if (!SaveGate.Shared()) DvClear(); } finally { SaveThaw(); } throw; }   // destroyed task: nothing is written
-            catch (Exception x) { noSim = DsCheckThrew("DsBeforeSave", x, false) ? "?" : null; sCnCopy = sCnGo = false; sCnWarn = null; try { LsRecordThrown(); } catch (Exception) { } if (noSim == null || travel || sSgMove || kind == CloudedSaveGuardCore.kHold) DsThrowCleanup(); }
+            catch (Exception x) { noSim = DsCheckThrew("DsBeforeSave", x, false) ? "?" : null; sCnCopy = sCnGo = false; sCnWarn = null; try { LsRecordThrown(); } catch (Exception) { } DsThrowCleanup(); }
             finally { sDsInSave = false; }
             bool there = !CloudedSaveGuardCore.TargetGone, copy = there && kind != CloudedSaveGuardCore.kMove && noSim != null && sCnCopy, go = there && noSim != null && sCnGo, asked = false;   // kClearLostNpc: refused as well, but the old save is copied first
             int saves = SaveRun.Saves;
             // a town move's write is never refused for good: the old save stays and the redo writes under a new name
             // mutant: ["a move with a lost Sim writes over the old save", "noSim != null && !go && SbMoveLost(noSim, there)", "false"]
             bool moveLost = kind == CloudedSaveGuardCore.kMove && noSim != null && !go && SbMoveLost(noSim, there);
-            if (moveLost || noSim != null && !copy && !go && DsRefuse(travel || sSgMove || kind == CloudedSaveGuardCore.kHold || kind == CloudedSaveGuardCore.kMove, noSim)) { if (saves == SaveRun.Saves && !SaveGate.Shared()) DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }   // the direct-save list is the running saves' together
+            // a town move never overwrites the old save without a Sim: refused here, MoveHook writes it under a new name
+            if (moveLost) { if (saves == SaveRun.Saves && !SaveGate.Shared()) DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }
+            bool ignored = travel || sSgMove || kind == CloudedSaveGuardCore.kHold || kind == CloudedSaveGuardCore.kMove;   // EA goes on whatever the answer
+            bool kept = SaveRun.Cur.sSgKept;   // a kept name written over: no new name can follow (a direct SaveGame)
+            string warn = null;   // written without these Sims
+            if (noSim != null)
+            {
+                if (!copy && !go && ignored) DsRefuse(noSim);   // its notices only
+                else if (!SbNameFree(kind)) { warn = noSim; copy = go = false; }
+                else if (!copy && !go) { SbNewName(kind, noSim); if (saves == SaveRun.Saves && !SaveGate.Shared()) DvClear(); SaveThaw(); return 11; }   // the direct-save list is the running saves' together
+            }
+            int copied = -1;
+            bool blocked = false;   // no copy and no setting aside: not written over
             List<ulong> paged = new List<ulong>();
             // rollback data: an EA write that failed keeps the last good save's re-cloud keep data
             Dictionary<ulong, List<string>> rcSaved = new Dictionary<ulong, List<string>>(sRcSaved), rcPose = new Dictionary<ulong, List<string>>(sRcSavedPose);
@@ -675,7 +753,7 @@ namespace Ts3Fixes
             SaveBarrierCore.Write linked = ea;
             if (go) ea = delegate { int res = 0; try { return sCn.GoRun(sCnLostNow, sCnName, CnCarry(), delegate { return linked(); }, out res); } finally { sCnGoRes = res; } };
             // hh-allow: docs/1024 "Save write gate": writes the whole save, exempts no Sim
-            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive()) SgWriteJudge(travel, kind, notSettled); return SgKeepWrite(travel, kind, delegate { return SgManifestWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
+            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive()) SgWriteJudge(travel, kind, notSettled); if ((warn != null || kept) && kind != CloudedSaveGuardCore.kHold) { copied = SbCopyOld(travel); if (blocked = copied == -1 && !travel && CbLive() && sSgName.Length > 0 && !CloudedSaveGuardCore.TargetGone) { SgNotWritten(); return 11; } } return SgKeepWrite(travel, kind, delegate { return SgManifestWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
             // never SgKeepWrite: it would write the save without the Sim
             if (copy) write = delegate { asked = true; if (!CbLive()) return 11; RsSaveCheck(); SgWriteJudge(travel, kind, notSettled); return CnCopy(ea); };
             uint r = 1;
@@ -703,12 +781,14 @@ namespace Ts3Fixes
                     {   // asked twice: DvRecheck may wait for frames
                         if (over || own != null && (over = !own())) return 11;
                         sSgMove = ownMove; sSgTrip = trip;
-                        if (!DvRecheck(travel || ownMove || kind == CloudedSaveGuardCore.kHold, kind == CloudedSaveGuardCore.kMove && !go, there)) return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError;
+                        bool moveOnly = kind == CloudedSaveGuardCore.kMove && !go;
+                        string unmade = DvRecheck(travel || ownMove || kind == CloudedSaveGuardCore.kHold, moveOnly, there);
+                        if (unmade != null) { if (moveOnly) return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; if (SbNewName(kind, unmade)) return 11; warn = unmade; }
                         if (own != null && (over = !own())) return 11;
                         sSgMove = ownMove; sSgTrip = trip;
                         SgDisarm();   // a save beside this one that threw between its arm and EA's write left that arm; write() arms its own
                         // mutant: ["a late save is not told it was not made", "SbTellLate(kSbNotMade); ", ""]
-                        if (SbLate()) { SbTellLate(kSbNotMade); return 11; }   // hung past SbWait's ceiling: the name is no longer this save's
+                        if (SbLate()) { if (CloudedSaveGuardCore.Ignored(travel, kind) || kind == CloudedSaveGuardCore.kHold) { SbTellLate(kSbNotMade); } return 11; }   // hung past SbWait's ceiling: the name is no longer this save's
                         return write();
                     },
                     delegate
@@ -740,20 +820,22 @@ namespace Ts3Fixes
             }
             if (r == 0) { sCn.Written(); sSbWrote++; }
             if (over) { carried = 0; go = copy = false; }   // refused as gone over: not written again, and go / copy are the other save's
+            if (blocked) carried = 0;   // told in the write, or SaveHook writes a new name
+            if (r == 0 && warn != null && kind != CloudedSaveGuardCore.kHold) { SgNotice(SbWho(warn) + " could not be put back in the world. The game was saved anyway, but " + SbWho(warn) + " may be missing from this save." + SbCopyText(copied)); DsTold(); SaveRun.Cur.sSgWarned = true; }
+            // not written: SaveHook tells the Sim with its own failure notice
+            if (r != 0 && warn != null) SaveRun.Cur.sSgSimOut = SbWho(warn);
+            if (r == 0 && kept) SgNotice("The game was saved under this name." + SbCopyText(copied));
             if (go)
             {
                 string gl = "desimsave: save goes on without a Sim for " + noSim + " copy=" + sCnGoRes + " r=" + r; ShortcutLog(gl); DiagLine(gl);
                 if (r == 0) SgNotice(ClearNpcCore.GoText(noSim, sCnGoRes == 1));
-                // no copy: nothing written, and not written again. A move gets a new name next, and that outcome is told then; DsRefuse's move
-                // texts say "written anyway", which is false here
-                // mutant: ["a move with a failed copy is told it was written", "if (kind != CloudedSaveGuardCore.kMove) DsRefuse(false, noSim);", "DsRefuse(kind == CloudedSaveGuardCore.kMove, noSim);"]
-                else if (sCnGoRes == -1) { carried = 0; if (kind != CloudedSaveGuardCore.kMove) DsRefuse(false, noSim); }
+                else if (sCnGoRes == -1) { carried = 0; SbNewName(kind, noSim); }   // no copy: nothing written over the old save, SaveHook takes a new name
             }
             if (copy)
             {
                 carried = 0;   // the refusal is meant: SbRunRedo must not write it again
                 if (r == 0) SgNotice(ClearNpcCore.WroteText(noSim));   // the native missed its copy-only order: Sims are lost, never silently
-                if (r != 0 && asked) DsRefuse(false, noSim);   // not asked: DvRecheck refused and told the player
+                if (r != 0 && asked) SbNewName(kind, noSim);   // copy made or failed: not written over, SaveHook takes a new name; not asked: DvRecheck did it
             }
             return r;
         }
@@ -766,6 +848,37 @@ namespace Ts3Fixes
             SaveRun.Cur.sSgWrite = true;
             try { CslSaveRefuse(travel, kind, notSettled); SgRefuse(travel, kind); BuSaveRefuse(travel, kind); }
             finally { SaveRun.Cur.sSgWrite = false; }
+        }
+
+        // rule 12-27: a Sim or a kept name never stops a save. A new name while one can still follow (the old save stays untouched); else
+        // written over the old one behind a full copy, and the player is told.
+        static bool SbNameFree(string kind) { return !SaveRun.Cur.sSgNewName && SgNewNameFollows(kind); }
+
+        static bool SbNewName(string kind, string names)
+        {
+            if (!SbNameFree(kind)) return false;
+            SaveRun.Cur.sSgKeepOld = true;   // SaveHook writes under a new name
+            SaveRun.Cur.sSgSimOut = SbWho(names);   // told there, once, with that name
+            string l = "save: kept as it was, new name, no Sim for " + names; ShortcutLog(l); DiagLine(l);
+            DsTold();
+            return true;
+        }
+
+        static string SbWho(string names) { return string.IsNullOrEmpty(names) || names.Contains("?") ? "A neighborhood Sim" : names; }
+
+        // 1 = a copy stands, 2 = no older save, else none could be made
+        static int SbCopyOld(bool travel)
+        {
+            if (SaveRun.Cur.sSgCopied || SaveRun.Cur.sSgCopyHeld && !SaveRun.Cur.sSgNewName) return 1;
+            string file = travel ? SgTripSave() : sSgName.Length == 0 ? "" : sSgName + ".sims3";
+            int c = SbKeepOld(file, 0);
+            // no copy (disk full): the old save itself is set aside, which needs no space. Never on a trip: its write is not that file
+            return c == -1 && !travel ? SbKeepOld(file, 1) : c;
+        }
+
+        static string SbCopyText(int c)
+        {
+            return c == 1 ? " A safety copy of your previous save is kept in your Saves folder." : c == 2 ? "" : " No safety copy of your previous save could be made.";
         }
 
         // one settle pass (docs/412 §3.2.2); true when it did any work

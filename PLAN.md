@@ -12,6 +12,14 @@
 - 2026-12-30 (`merge/clouding-final-1229`): fix-repro-check and two load-dependent native selftest checks fixed; mutants owed to the merger (`docs/handoff/clouding-final-drafts-1229.md`). RELEASE CONDITION: `quitsimreset` is ON in this build since 243bd4e2b7 (the lane had it OFF until proven). It is proven on EA only, for quit and reload (chain139). The Steam runs `savequit-on`, `travel-off` and `travel-on` (Alienware) must PASS before the release.
 - 2026-12-30 (branch `bugfix/stamp-matrix-keepline-1230`, NOT RUN in game, not merged): save matrix asked for `recloud save keep`, which a re-clouded lot never writes (docs/370 §75.10), and ran the reload case with the Sim reset counter unarmed; queue `recloud-commit-savematrix-rerun1-1230-ea`. docs/12391-recloud-commit-slice.md.
 - 2026-12-29 (branch `bugfix/managed-born-review-1229`, NOT RUN in game, no gate, not merged): born-lot review fixes: saveAll replay, second trip-home request, unnamed save judged by the previous save (safety copy skipped), failed script bind lost the logic, parked urn lost on a throw, twin drop / mark list / page-all findings. Open: BsGroupLoaded RE question, snapshot GUID match, mark lists across saves of one game (docs/handoff/managed-born-review-1229.md).
+- 2026-12-28 (branch `bugfix/save-separate-1228`, NOT RUN in game, not merged): a locked old save is now written under a new
+  free name, town move too (docs/12393, handoff `docs/handoff/save-separate-1228.md`). Managed tests for the
+  new paths added (10 of 10 mutants killed); native selftest of op 13 id 3 / 4 and the direct SaveGame retry open.
+- 2026-12-28 (branch `bugfix/saverun-frames-1228`, NOT RUN in game, not merged): no type of ours in the frames of SaveRun sleeps, `UfLeave`, `UfPre`, `UfArrive` and HgrAfterGoHome that can be saved asleep (the type name went into the save). Route planning methods not touched (Rodney has not decided). docs/handoff/saverun-frames-1228.md.
+- 2026-12-28 (branch `bugfix/clouding-noempty-on-step4-1228` on copy-first-save-1227, NOT RUN in game, not merged): **no empty lot in a save, on step 4** (docs/1072): `kCloudedNoEmptyLot` (ON), bare re-cloud pick skips a marked lot, kept-page log. The fault needs clouding on and `kCloudedSaveComplete=False`; step 4 ships True, v0.3.6 and v0.3.7 ship clouding off.
+- 2026-12-28 (branch `bugfix/lot-repair-followup-1228`, NOT RUN in game): lot repair retry counting fixed (docs/1074 "Retry counting"); merged into merge/clouding-release-1228 after `feature/lot-repair-page-1228`.
+- 2026-12-28 (branch `bugfix/lot-list-norefuse-1228` from 684939ce1, selftests only, NOT RUN in game, not merged): a save whose clouded-lot list cannot be written is never refused, nor is a damaged-lot save with no new name to come (direct SaveGame, world change); a Sim that cannot be put back or a kept name no longer stops a save; mutants and both builds done, not registered, no gate (`docs/handoff/lot-list-norefuse-1228.md`).
+- 2026-12-28 (branch `bugfix/lot-list-norefuse-1228` from 684939ce1, selftests only, NOT RUN in game, not merged): a save whose clouded-lot list cannot be written is never refused, nor is a damaged-lot save with no new name to come (direct SaveGame, world change); a Sim that cannot be put back or a kept name no longer stops a save; when no new name can be written either, the old save is copied or renamed and then written over; mutants not rerun for that last step, 1.67 and 1.69 compile; savebarrier full run not repeated after its last case, native op 25 result 3 unproven (native selftest stops earlier at selftest.cpp:2398), not registered, no gate (`docs/handoff/lot-list-norefuse-1228.md`).
 - 2026-12-28 (branch `bugfix/route-frames-e-1228`, NOT RUN in game, not merged): `LiveMeta` holds only a number across its wait and the game's B13; CsHonk/CsSkip cannot sleep, `SemRoutable` signature kept (docs/handoff/route-frames-e-1228.md). Fold with A and B.
 - 2026-12-28 (branch `bugfix/route-frames-1228`, NOT RUN in game, not merged): no type of ours in route plan frames that can sleep (groups A and B); release blocker until folded into merge/clouding-release-1228; docs/handoff/route-frames-1228.md.
 - 2026-12-28 (branch `bugfix/route-frames-d-1228`, NOT RUN in game, not merged): route planning group D part 1, eight methods hold a SaveHold token or game values across the wait (docs/handoff/route-frames-d-1228.md); builds 1.67 and EA 1.69 and six selftests pass; 19 RouteBackoffHook hookbodies allow lines (one restart at load).
@@ -1472,6 +1480,13 @@ Downloads: public pages directly; MTS downloads that need login only through Rod
 **2026-12-30 spawnclear-proof-1230 (release blocker, not run):** in-game proof built (`save-matrix.ts --refuse-first`, docs/370 §106.2). Queue `spawnclear-proof-1230-ea` (est 25 min): smoke forced refusal RUN FIRST, then the save matrix rerun. chain186 HOLLOW (14:10, seed got no reply; cause inferred: 8 s timeout, now 120 s). Next: `spawnclear-proof-rerun1-1230-ea`; still not proven in game.
 
 **2026-12-30 spawnclear-late-1230 (release blocker, not run):** a refused re-cloud no longer destroys a lot's spawns; uncollected space rocks stay. Packages built, EA queue `spawnclear-late-1230-ea.json` waits for the gate; open: born-path `Mark` / `CbStateMk` loss (docs/370 §106.1).
+
+## Save join (2026-12-29): game test built and dry-run, not run
+
+Branch `bugfix/save-join-1228`. Queue `tools/harness/queues/save-join-1229.json`, EA 1.69, dry run exit 0, builds.json `*.save-join-1228-ea169` (3 jobs: Save over a save, Save As over a name, travel), repro `save-join-saveas-sv`. Gate not run (docs/handoff/save-join-1228.md, last section).
+Gate papers 12-29: docs/12394-save-join.md and a fix-ledger row. Still not run in game.
+
+2026-12-30 (branch `bugfix/save-join-1228`, harness only, not run in game): save-join rerun2 judges the trip save and survives refused re-clouds; docs/12394 has the limits.
 
 ## Clouding release build (2026-12-28): merged, built, not run in game
 
@@ -6250,3 +6265,7 @@ Built on bugfix/selftest-select-1230, needs fold. A changed file now selects eve
 ## 2026-12-30 quit-reload-join: save and quit job sends quit_game from a plain Task (bugfix/quit-reload-join-1229)
 
 The EA save + quit job failed with `quitsimreset: state=6 sims=1 skipped=0 why=tasks:1`; the mod deliberately runs EA's full Sim reset while a counted task is pending. Most likely (inferred, rerun pending) our test agent sent quit_game from inside a OneShotFunctionTask; it now quits from a plain Task and logs "tasks N" (21cc0c4e03). Test agent only, new agent build 1229e, product packages unchanged; no game PASS.
+
+## Lane save-keep-old-1228 (2026-12-28): old save kept in two loss cases, built, not run
+
+docs/handoff/save-keep-old-1228.md. Managed source compiles (Steam 1.67, EA 1.69). Open: gate, game run.

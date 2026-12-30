@@ -435,6 +435,88 @@ static void SwNoteNhd(const u8* info) {
     const wchar_t* nhd = (const wchar_t*)(info + kInfoNhdPath);
     if (Readable(nhd, 520 * sizeof(wchar_t)) && wcsnlen(nhd, 520) < MAX_PATH && EndsWithI(nhd, L".nhd")) WCpy(g_swNhd, nhd);
 }
+// --- a half-written target (docs/handoff/save-keep-old-1228.md): marked beside Saves before the copy of the new save, gone once a
+// save works. While it stands the target is junk: never copied, backed up or named in a notice. hash 0 = the copy was cut off, old =
+// the target's names, sizes and times before it
+struct SwHalfMark { u64 hash, old; wchar_t good[MAX_PATH]; };  // good = the folder name of the .keep copy, "" = still .backup
+static bool SwHalfPath(const wchar_t* dir, wchar_t (&mark)[MAX_PATH]) {
+    wchar_t user[MAX_PATH];
+    WCpy(user, dir);
+    CutLast(user);
+    CutLast(user);
+    const wchar_t* name = wcsrchr(dir, L'\\');
+    return name && PathFmt(mark, L"%s\\ts3native-half-%s", user, name + 1);
+}
+static bool SwHalfRead(const wchar_t* dir, SwHalfMark* m) {
+    wchar_t mark[MAX_PATH];
+    memset(m, 0, sizeof(*m));
+    if (!SwHalfPath(dir, mark)) return false;
+    const HANDLE h = CreateFileW(mark, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    DWORD n;
+    if (!ReadFile(h, m, sizeof(*m), &n, NULL) || n != sizeof(*m)) memset(m, 0, sizeof(*m));
+    m->good[MAX_PATH - 1] = 0;
+    CloseHandle(h);
+    return true;
+}
+static void SwHalfWrite(const wchar_t* dir, const SwHalfMark& m) {
+    wchar_t mark[MAX_PATH];
+    const HANDLE h = SwHalfPath(dir, mark) ? CreateFileW(mark, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_FLAG_WRITE_THROUGH, NULL) : INVALID_HANDLE_VALUE;
+    DWORD n = 0;
+    if (h == INVALID_HANDLE_VALUE || !WriteFile(h, &m, sizeof(m), &n, NULL)) Log("save keep: WARNING, %ls could not be marked as being written", Tail(dir));
+    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+}
+// a scanner that holds a file in .part fails the rename for a moment: the rename alone is tried again, for 2 s at most
+// mutant: ["the rename is tried once", "if (i == 20 ||", "if (true ||"]
+static bool SwRename(const wchar_t* part, const wchar_t* dst) {
+    for (int i = 0;; i++) {
+        if (MoveFileExW(part, dst, MOVEFILE_WRITE_THROUGH)) return true;
+        const DWORD e = GetLastError();
+        if (i == 20 || (e != ERROR_SHARING_VIOLATION && e != ERROR_ACCESS_DENIED && e != ERROR_LOCK_VIOLATION)) return false;
+        Sleep(100);
+    }
+}
+static bool SwSame(const wchar_t* a, const wchar_t* b);
+// The target holds the same files and bytes as .backup or one of the .keep copies
+static bool SwEqualsKept(const wchar_t* dir) {
+    wchar_t pat[MAX_PATH], saves[MAX_PATH], p[MAX_PATH];
+    WIN32_FIND_DATAW d;
+    WCpy(saves, dir);
+    CutLast(saves);
+    if (PathFmt(p, L"%s.backup", dir) && SwSame(dir, p)) return true;
+    const HANDLE f = PathFmt(pat, L"%s.keep-*", dir) ? FindFirstFileW(pat, &d) : INVALID_HANDLE_VALUE;
+    if (f == INVALID_HANDLE_VALUE) return false;
+    bool same = false;
+    do same = !EndsWithI(d.cFileName, L".part") && Join(p, saves, d.cFileName) && SwSame(dir, p);
+    while (!same && FindNextFileW(f, &d));
+    FindClose(f);
+    return same;
+}
+// false too when someone has changed the target since (a kept copy renamed back over it). After a cut off copy a change proves nothing,
+// so there the target has to be what it was before the copy, or equal to a kept copy
+static bool SwHalf(const wchar_t* dir, SwHalfMark* m) {
+    u64 h, bytes;
+    if (!SwHalfRead(dir, m)) return false;
+    const bool read = TreeHashOf(dir, &h, &bytes);
+    if (m->hash) return read && h == m->hash;
+    return !(read && h == m->old) && !SwEqualsKept(dir);
+}
+// A cut off target may still be something the player put there: copied aside, never named as the earlier save
+static void SwUnsure(const wchar_t* dir, const SwHalfMark& m) {
+    wchar_t dst[MAX_PATH], part[MAX_PATH];
+    SYSTEMTIME t;
+    GetSystemTime(&t);
+    if (m.hash || GetFileAttributesW(dir) == INVALID_FILE_ATTRIBUTES) return;
+    if (!PathFmt(dst, L"%s.unsure-%04u%02u%02u-%02u%02u%02u", dir, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)) return;
+    if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES || !PathFmt(part, L"%s.part", dst)) return;
+    RemoveTree(part);
+    const bool ok = CopyTree(dir, part) && SwRename(part, dst);
+    if (!ok) RemoveTree(part);
+    // no room, a path too long: the target itself is renamed (needs no space), an empty folder left in its place
+    const bool moved = !ok && SwRename(dir, dst);
+    if (moved) CreateDirectoryW(dir, NULL);
+    Log("save keep: half written target %s %ls (err %lu)", ok ? "copied aside to" : moved ? "renamed to" : "could NOT be copied or renamed to", Tail(dst), ok || moved ? 0 : GetLastError());
+}
 // Review F1 of bugfix/saveload-resave (Rodney: warn, make a full copy of the save, then save). Before a save writes a lot as it is (a
 // short lot refused once, a lot without its saved scripts after its last try), ts3fixes arms this for that one save (ClIcCarry op 12):
 // the info step copies the old save <name>.sims3 whole to <name>.sims3.keep-<UTC time>, next to it, before anything is written. The
@@ -448,7 +530,7 @@ static void SwNoteNhd(const u8* info) {
 // mutant: ["a failed info step copies", "g_swKeepRes = r == 0 ?", "g_swKeepRes = true ?"]
 // mutant: ["the arm stays for the next save", "g_swKeepArm = 0, g_swKeepStrict = 0;  // this save only", "g_swKeepStrict = 0;  // this save only"]
 // mutant: ["a copy over an earlier one", "if (GetFileAttributesW(dst) == INVALID_FILE_ATTRIBUTES) break;", "break;"]
-// mutant: ["an earlier copy counts unread", "if (SwSame(src, dst)) return 1;", "return 1;"]
+// mutant: ["an earlier copy counts unread", "if (!move) if (SwSame(src, dst)) return ClSrcMoved(src, dst), 1;", "if (!move) return 1;"]
 // mutant: ["a travel save copies the working folder", "if (travel) {", "if (travel && !nhd) {"]
 // mutant: ["a travel name may leave Saves", "&& !wcspbrk(n, L\"\\\\/:*?\\\"<>|\")", ""]
 // mutant: ["the trip's name stays for the next save", "g_swKeepName[0] = 0;  // and its name", "// and its name"]
@@ -477,20 +559,12 @@ static void SwNoteNhd(const u8* info) {
 // mutant: ["a disarm keeps the trip's name", "if (strict == 1) g_swKeepName[0] = 0;", ""]
 // mutant: ["an unreadable old save counts as none", "if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;", ""]
 static int g_swKeepArm, g_swKeepRes, g_swKeepStrict, g_swKeepRefused;
+static bool g_swAsidePending, g_swAsideOwn;  // docs/12392 §3: the old save is renamed in SaveBackupHook, not before the package write
+static int g_swRkRes;  // 3 / -2 of the arm only the backstop made: no op 12 caller reads op 13 for it, ts3fixes asks op 28
 static wchar_t g_swKeepDst[MAX_PATH], g_swKeepOnly[MAX_PATH];  // the last copy's path; the last copy-only one (ClIcCarry op 17)
 // mutant: ["a deleted copy still counts", "return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2;", "return 1;"]
 // mutant: ["a plain copy counts as the copy-only one", "if (g_swKeepStrict == 2 && g_swKeepRes == 1) WCpy(g_swKeepOnly, g_swKeepDst);", "WCpy(g_swKeepOnly, g_swKeepDst);"]
 #define SW_KEEP_REFUSED 11  // the code ts3fixes' save guard returns for a refused save
-// a scanner that holds a file in .part fails the rename for a moment: the rename alone is tried again, for 2 s at most
-// mutant: ["the rename is tried once", "if (i == 20 ||", "if (true ||"]
-static bool SwRename(const wchar_t* part, const wchar_t* dst) {
-    for (int i = 0;; i++) {
-        if (MoveFileExW(part, dst, MOVEFILE_WRITE_THROUGH)) return true;
-        const DWORD e = GetLastError();
-        if (i == 20 || (e != ERROR_SHARING_VIOLATION && e != ERROR_ACCESS_DENIED && e != ERROR_LOCK_VIOLATION)) return false;
-        Sleep(100);
-    }
-}
 static wchar_t g_swKeepName[MAX_PATH];  // "<name>.sims3" for a travel save's copy, from ts3fixes; cleared with the arm
 static bool SwKeepNameOk(const wchar_t* n) {  // one file name, inside Saves
     return wcslen(n) > 6 && EndsWithI(n, L".sims3") && !wcspbrk(n, L"\\/:*?\"<>|");
@@ -507,13 +581,26 @@ static bool SwTripSource(const wchar_t* nhd, wchar_t (&src)[MAX_PATH]) {
     return false;
 }
 // Is b a whole copy of a (file or folder)? Every file of a with the same bytes in b; anything unreadable is "no"
+static int SwEntries(const wchar_t* dir) {
+    wchar_t p[MAX_PATH];
+    WIN32_FIND_DATAW d;
+    const HANDLE h = PathFmt(p, L"%s\\*", dir) ? FindFirstFileW(p, &d) : INVALID_HANDLE_VALUE;
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    int n = 0;
+    do n += wcscmp(d.cFileName, L".") && wcscmp(d.cFileName, L"..");
+    while (FindNextFileW(h, &d));
+    if (GetLastError() != ERROR_NO_MORE_FILES) n = -1;  // not all of it seen: never "empty"
+    FindClose(h);
+    return n;
+}
+// same files and same bytes, nothing extra on either side
 static bool SwSame(const wchar_t* a, const wchar_t* b) {
     const DWORD at = GetFileAttributesW(a), bt = GetFileAttributesW(b);
     if (at == INVALID_FILE_ATTRIBUTES || bt == INVALID_FILE_ATTRIBUTES || (at & FILE_ATTRIBUTE_DIRECTORY) != (bt & FILE_ATTRIBUTE_DIRECTORY)) return false;
     if (at & FILE_ATTRIBUTE_DIRECTORY) {
         wchar_t p[MAX_PATH], x[MAX_PATH], y[MAX_PATH];
         WIN32_FIND_DATAW d;
-        if (!PathFmt(p, L"%s\\*", a)) return false;
+        if (SwEntries(a) != SwEntries(b) || !PathFmt(p, L"%s\\*", a)) return false;
         HANDLE h = FindFirstFileW(p, &d);
         if (h == INVALID_HANDLE_VALUE) return false;
         bool ok = true;
@@ -528,7 +615,8 @@ static bool SwSame(const wchar_t* a, const wchar_t* b) {
     HANDLE fa = CreateFileW(a, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
     HANDLE fb = CreateFileW(b, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     u8* m = (u8*)malloc(0x20000);
-    bool ok = fa != INVALID_HANDLE_VALUE && fb != INVALID_HANDLE_VALUE && m;
+    LARGE_INTEGER za, zb;  // another size: nothing to read
+    bool ok = fa != INVALID_HANDLE_VALUE && fb != INVALID_HANDLE_VALUE && m && GetFileSizeEx(fa, &za) && GetFileSizeEx(fb, &zb) && za.QuadPart == zb.QuadPart;
     for (DWORD na = 1, nb = 0; ok && na;)
         ok = ReadFile(fa, m, 0x10000, &na, NULL) && ReadFile(fb, m + 0x10000, 0x10000, &nb, NULL) && na == nb && !memcmp(m, m + 0x10000, na);
     free(m);
@@ -556,6 +644,7 @@ static unsigned long long SwBytes(const wchar_t* pat) {
     return n;
 }
 
+static void ClSrcMoved(const wchar_t* old, const wchar_t* now);  // clouded.cpp: deferred page-ins read the .keep folder
 static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = false, bool move = false) {
     wchar_t src[MAX_PATH], dst[MAX_PATH];
     if (!nhd || !nhd[0] || wcsnlen(nhd, MAX_PATH) >= MAX_PATH || !EndsWithI(nhd, L".nhd")) return -1;
@@ -566,9 +655,13 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = fal
         CutLast(src);  // <Saves>\<name>.sims3
         if (!EndsWithI(src, L".sims3")) return -1;
     }
+    SwHalfMark half;
+    if (SwHalf(src, &half)) return SwUnsure(src, half), 2;  // no old save of this name in that folder, only a half written one
     const DWORD a = GetFileAttributesW(src);
     if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;
     if (a == INVALID_FILE_ATTRIBUTES) return 2;
+    // mutant: ["an empty target folder is kept", "if ((a & FILE_ATTRIBUTE_DIRECTORY) && SwEntries(src) == 0) return 2;", ""]
+    if ((a & FILE_ATTRIBUTE_DIRECTORY) && SwEntries(src) == 0) return 2;  // an empty folder holds no old save
     // a copy of this second is never written over or removed; it counts only when it holds what the save holds now
     for (int i = 1;; i++) {
         wchar_t n[4] = L"";
@@ -576,11 +669,13 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = fal
         if (i > 9 || !PathFmt(dst, L"%s.keep-%04u%02u%02u-%02u%02u%02u%s", src, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, n)) return -1;
         WCpy(g_swKeepDst, dst);
         if (GetFileAttributesW(dst) == INVALID_FILE_ATTRIBUTES) break;
-        if (!move) if (SwSame(src, dst)) return 1;  // a move needs a free name
+        if (!move) if (SwSame(src, dst)) return ClSrcMoved(src, dst), 1;  // a move needs a free name
     }
     if (move) {
         const bool moved = SwRename(src, dst);
         Log("save keep: the replaced save %s %ls -> %ls (err %lu)", moved ? "renamed" : "NOT renamed", Tail(src), Tail(dst), moved ? 0 : GetLastError());
+        // mutant: ["a renamed save is not followed by page-ins", "if (moved) ClSrcMoved(src, dst);", ""]
+        if (moved) ClSrcMoved(src, dst);
         return moved ? 1 : -1;
     }
     const bool dir = (a & FILE_ATTRIBUTE_DIRECTORY) != 0;
@@ -602,8 +697,202 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = fal
         sized = true;
         Log("save keep: all copies of %ls take %llu MB", Tail(src), SwBytes(pat) >> 20);
     }
+    if (ok) ClSrcMoved(src, dst);
     return ok ? 1 : -1;
 }
+// --- the old save across a save EA cannot finish (docs/handoff/save-keep-old-1228.md) ---
+// EA replaces <name>.sims3 without a .backup when the current world's .nhd is not in it (0xAB1338 / 0xAAFE78), and when the copy of
+// the new save fails (0xAB1363 / 0xAAFEA3) the .backup is the only good copy, which the next save writes over.
+#define SW_COPY_FAILED 0x10
+static int g_swKept;    // ClIcCarry op 26, read once: 1 = the old save is in a .keep folder, 2 = still .backup, 3 = no copy could be made, 4 = part of it
+static wchar_t g_swKeptName[MAX_PATH];  // the folder of answer 1 or 4 (op 27, one char per id)
+static wchar_t g_swLast[MAX_PATH];      // shortcut: the last copy of this session only, so a restart can add one more
+static void SwKept(int code, const wchar_t* path) {
+    const wchar_t* s = wcsrchr(path, L'\\');
+    g_swKept = code;
+    WCpy(g_swKeptName, s ? s + 1 : path);
+}
+// The answer for a half-written target: where the earlier save really is
+static void SwKeptGood(const wchar_t* dir, const SwHalfMark& m) {
+    wchar_t p[MAX_PATH], saves[MAX_PATH];
+    SwUnsure(dir, m);
+    WCpy(saves, dir);
+    CutLast(saves);
+    if (m.good[0] && Join(p, saves, m.good) && GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES) SwKept(1, p);
+    else g_swKept = PathFmt(p, L"%s.backup", dir) && GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES ? 2 : 3;
+}
+// The target, before the game replaces it: copied; failing that renamed (needs no space); failing that (a file of it is open) its
+// entries moved one by one, all or none (a save split over two folders is joined by nothing). 0 = there is no target (or only a half
+// written one), 1 = all of it is kept, 3 = nothing, 4 = split: some could not be moved back
+static int SwKeepAside(const wchar_t* nhd) {
+    wchar_t dir[MAX_PATH], pat[MAX_PATH], from[MAX_PATH], to[MAX_PATH];
+    WCpy(dir, nhd);
+    CutLast(dir);
+    SwHalfMark half;
+    if (SwHalf(dir, &half)) return SwKeptGood(dir, half), 0;  // junk: nothing to keep
+    // no such folder, whatever its name: nothing to keep (SwKeepCopy answers -1 for a name without .sims3)
+    // mutant: ["a missing folder of another name refuses the save", "ERROR_PATH_NOT_FOUND)) return 0;", "ERROR_PATH_NOT_FOUND)) (void)0;"]
+    if (GetFileAttributesW(dir) == INVALID_FILE_ATTRIBUTES && (GetLastError() == ERROR_FILE_NOT_FOUND || GetLastError() == ERROR_PATH_NOT_FOUND)) return 0;
+    if (g_swLast[0] && SwSame(dir, g_swLast)) return SwKept(1, g_swLast), 1;  // unchanged since that copy
+    SYSTEMTIME t;
+    GetSystemTime(&t);
+    g_swKeepDst[0] = 0;
+    int k = SwKeepCopy(nhd, t);
+    if (k == 2) return 0;
+    if (k != 1) k = SwKeepCopy(nhd, t, false, true);
+    if (k == 1) {
+        WCpy(g_swLast, g_swKeepDst);
+        return SwKept(1, g_swLast), 1;
+    }
+    int moved = 0, stuck = 0;
+    WIN32_FIND_DATAW f;
+    HANDLE h = INVALID_HANDLE_VALUE;
+    if (g_swKeepDst[0] && CreateDirectoryW(g_swKeepDst, NULL) && Join(pat, dir, L"*")) h = FindFirstFileW(pat, &f);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (IsDots(f.cFileName)) continue;
+            if (Join(from, dir, f.cFileName) && Join(to, g_swKeepDst, f.cFileName) && MoveFileExW(from, to, MOVEFILE_WRITE_THROUGH)) moved++;
+            else stuck++;
+        } while (FindNextFileW(h, &f));
+        FindClose(h);
+    }
+    if (stuck && moved && Join(pat, g_swKeepDst, L"*") && (h = FindFirstFileW(pat, &f)) != INVALID_HANDLE_VALUE) {  // put them back
+        do {
+            if (!IsDots(f.cFileName) && Join(from, g_swKeepDst, f.cFileName) && Join(to, dir, f.cFileName))
+                moved -= MoveFileExW(from, to, MOVEFILE_WRITE_THROUGH) != 0;
+        } while (FindNextFileW(h, &f));
+        FindClose(h);
+    }
+    if (!moved) RemoveDirectoryW(g_swKeepDst);  // empty: only our own folder
+    else ClSrcMoved(dir, g_swKeepDst);
+    Log("save keep: WARNING, %ls could be neither copied nor renamed; %d of its entries are in %ls", Tail(dir), moved, Tail(g_swKeepDst));
+    if (moved) return SwKept(4, g_swKeepDst), 4;
+    g_swKept = 3;
+    return 3;
+}
+// The old save set aside (SwKeepAside) because nothing else protects it. false = nothing or only part of it: it must not be written over
+static bool g_swArmed;  // this save's info step ran an arm: only then is op 13 (g_swKeepRes) about it
+// mutant: ["a save nobody armed answers op 13", "if (g_swArmed) g_swKeepRes = res;", "g_swKeepRes = res;"]
+// mutant: ["a copy is told as a rename", "GetFileAttributesW(dir) == INVALID_FILE_ATTRIBUTES ? 3 : 1", "GetFileAttributesW(g_swNhd) == INVALID_FILE_ATTRIBUTES ? 3 : 1"]
+static bool SwAsideNow(bool own) {
+    wchar_t dir[MAX_PATH];
+    WCpy(dir, g_swNhd);
+    CutLast(dir);
+    const int k = SwKeepAside(g_swNhd);
+    if (k >= 3) {
+        if (g_swArmed) g_swKeepRes = -2;
+        if (own) g_swRkRes = -2;
+        Log("save keep: NOT written, no full copy and no setting aside: the old save stays");
+        return false;
+    }
+    if (k == 1) {
+        const int res = GetFileAttributesW(dir) == INVALID_FILE_ATTRIBUTES ? 3 : 1;  // renamed, or copied (the folder is asked: its .nhd may never have been there)
+        if (g_swArmed) g_swKeepRes = res;
+        if (own && res == 3) g_swRkRes = 3;
+    }
+    return true;
+}
+static bool g_swBakOk;  // this save's backup step worked
+static bool SwProtectMark(const wchar_t* dir, wchar_t (&mark)[MAX_PATH]) {  // beside Saves, never inside a save
+    wchar_t user[MAX_PATH];
+    WCpy(user, dir);
+    CutLast(user);
+    CutLast(user);
+    const wchar_t* name = wcsrchr(dir, L'\\');
+    return name && PathFmt(mark, L"%s\\ts3native-protect-%s", user, name + 1);
+}
+// <name>.sims3.backup -> <name>.sims3.keep-<UTC>: nothing is deleted or written over (a rename onto a folder fails)
+static bool SwKeepBackup(const wchar_t* dir) {
+    wchar_t bak[MAX_PATH], dst[MAX_PATH];
+    SYSTEMTIME t;
+    GetSystemTime(&t);
+    if (!PathFmt(bak, L"%s.backup", dir)) return false;
+    for (int i = 1; i <= 9; i++) {
+        wchar_t n[4] = L"";
+        if (i > 1) _snwprintf_s(n, 4, _TRUNCATE, L"-%d", i);
+        if (!PathFmt(dst, L"%s.keep-%04u%02u%02u-%02u%02u%02u%s", dir, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, n)) return false;
+        if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) continue;
+        const bool ok = SwRename(bak, dst);
+        if (ok) {
+            SwKept(1, dst);
+            SwHalfMark m;
+            if (SwHalfRead(dir, &m)) WCpy(m.good, g_swKeptName), SwHalfWrite(dir, m);  // the good copy moved
+        }
+        Log("save keep: the good backup %s %ls -> %ls (err %lu)", ok ? "kept" : "NOT renamed", Tail(bak), Tail(dst), ok ? 0 : GetLastError());
+        return ok;
+    }
+    return false;
+}
+// At the backup step: a .backup an earlier save could not rename is renamed now. false = it still cannot be, leave it alone
+static bool SwBackupFree(const wchar_t* nhd) {
+    wchar_t dir[MAX_PATH], mark[MAX_PATH], bak[MAX_PATH];
+    if (!nhd[0]) return true;
+    WCpy(dir, nhd);
+    CutLast(dir);
+    if (!SwProtectMark(dir, mark) || GetFileAttributesW(mark) == INVALID_FILE_ATTRIBUTES) return true;
+    const int kept = g_swKept;
+    if (PathFmt(bak, L"%s.backup", dir) && GetFileAttributesW(bak) != INVALID_FILE_ATTRIBUTES && !SwKeepBackup(dir)) {
+        // a marker with a byte: a save worked since, the target is newer than .backup and the game's own step may run
+        WIN32_FILE_ATTRIBUTE_DATA a;
+        if (!GetFileAttributesExW(mark, GetFileExInfoStandard, &a) || !a.nFileSizeLow) return false;
+    }
+    g_swKept = kept;  // a late rename is not news
+    DeleteFileW(mark);
+    return true;
+}
+static void SwMarkGood(const wchar_t* nhd) {  // after a save that worked
+    wchar_t dir[MAX_PATH], mark[MAX_PATH];
+    WCpy(dir, nhd);
+    CutLast(dir);
+    if (!SwProtectMark(dir, mark)) return;
+    const HANDLE h = CreateFileW(mark, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    DWORD n;
+    WriteFile(h, "1", 1, &n, NULL);
+    CloseHandle(h);
+}
+static bool g_swCopying;  // this save reached the copy of the new save
+static void SwHalfStart(const wchar_t* nhd) {  // before the copy: a crash in the middle leaves the mark
+    wchar_t dir[MAX_PATH];
+    WCpy(dir, nhd);
+    CutLast(dir);
+    SwHalfMark m;
+    if (!SwHalf(dir, &m)) {  // the target is good: what it is now is what the mark remembers
+        u64 bytes;
+        memset(&m, 0, sizeof(m));
+        if (!TreeHashOf(dir, &m.old, &bytes)) m.old = 0;
+    }
+    m.hash = 0;
+    if (g_swKept == 1) WCpy(m.good, g_swKeptName);
+    SwHalfWrite(dir, m);
+    g_swCopying = true;
+}
+static void SwHalfEnd(const wchar_t* nhd, bool worked) {
+    wchar_t dir[MAX_PATH], mark[MAX_PATH];
+    WCpy(dir, nhd);
+    CutLast(dir);
+    if (worked) {
+        if (SwHalfPath(dir, mark)) DeleteFileW(mark);
+        return;
+    }
+    SwHalfMark m;
+    u64 h, bytes;
+    if (!SwHalfRead(dir, &m)) return;
+    if (TreeHashOf(dir, &h, &bytes)) m.hash = h;
+    if (g_swKept == 1) WCpy(m.good, g_swKeptName);
+    SwHalfWrite(dir, m);
+}
+static void SwAfterFailedCopy(const wchar_t* nhd) {
+    wchar_t dir[MAX_PATH], mark[MAX_PATH];
+    WCpy(dir, nhd);
+    CutLast(dir);
+    if (SwKeepBackup(dir)) return;
+    g_swKept = 2;
+    const HANDLE h = SwProtectMark(dir, mark) ? CreateFileW(mark, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL) : INVALID_HANDLE_VALUE;
+    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    else Log("save keep: WARNING, the backup of %ls could not be marked: copy it before the next save", Tail(dir));
+}
+
 #ifndef TS3A_RETAIL  // only clouded.cpp ClIcCarry calls it, and clouding is not built for retail 1.67 (C4505 there)
 // Op 19: the full copy of Saves\<the name KeepFrom gave> at once, outside a save (root = our folder under the game's user folder).
 // 1 = copied, 2 = no such save, -1 = no name or the copy failed.
@@ -628,7 +917,11 @@ static int SwKeepNow(const wchar_t* root, bool move = false) {
     SlimWait();  // [SaveSlim]: the worker may still rewrite the save being copied; a save itself runs on this thread, never beside us
     // a rename is of <user>\Saves\<name> only, 2 when it is not there; a copy finds its source as a travel save does
     const int u = (int)(end - root);
-    const int r = !move ? (PathFmt(nhd, L"%.*s\\now.nhd", u, root) ? SwKeepCopy(nhd, t, true) : -1)
+    // op 19 of a name with no save: 2 (nothing to keep), not a failed copy, else ts3fixes keeps the name from being written
+    // mutant: ["a copy of a save that is not there counts as failed", "gone ? 2 : !move ?", "!move ?"]
+    const bool gone = !move && SwKeepNameOk(g_swKeepName) && PathFmt(nhd, L"%.*s\\Saves\\%s", u, root, g_swKeepName) && GetFileAttributesW(nhd) == INVALID_FILE_ATTRIBUTES &&
+                      (GetLastError() == ERROR_FILE_NOT_FOUND || GetLastError() == ERROR_PATH_NOT_FOUND);
+    const int r = gone ? 2 : !move ? (PathFmt(nhd, L"%.*s\\now.nhd", u, root) ? SwKeepCopy(nhd, t, true) : -1)
                 : SwKeepNameOk(g_swKeepName) && PathFmt(nhd, L"%.*s\\Saves\\%s\\now.nhd", u, root, g_swKeepName) ? SwKeepCopy(nhd, t, false, true) : -1;
     g_swKeepName[0] = 0;
     return r;
@@ -818,8 +1111,20 @@ static bool SwInfoHookLive() {
     const u8* p = (const u8*)(uintptr_t)g_swInfoSite;
     return Readable(p, 5) && p[0] == 0xE8 && g_swInfoSite + 5 + *(const DWORD*)(p + 1) == (DWORD)(uintptr_t)SaveInfoHook;
 }
+// op 13 id 3: the next save's target must be a new folder; id 4: was it taken? (docs/12392 §1, a name is checked at the write)
+static bool g_swMustBeNew, g_swTaken;
+static bool SwTargetThere() {
+    wchar_t dir[MAX_PATH];
+    WCpy(dir, g_swNhd);
+    wchar_t* s = wcsrchr(dir, L'\\');
+    if (!s) return false;
+    *s = 0;
+    return GetFileAttributesW(dir) != INVALID_FILE_ATTRIBUTES;
+}
 static int SwKeep(bool arm, int strict = 0) {  // ClIcCarry op 12 (arm the next save; id 1 = strict, 2 = copy only) / op 13 (its result; id 1 = disarm; op 14 = refusals so far)
     if (!arm) {
+        if (strict == 3) return g_swMustBeNew = true, g_swTaken = false, 1;
+        if (strict == 4) return g_swTaken ? 1 : 0;
         if (strict == 1) g_swKeepName[0] = 0;  // op 13 id 1: a save run begins, what an earlier one armed is stale
         if (strict == 1 || g_swKeepStrict == 2) g_swKeepArm = g_swKeepStrict = 0;
         return g_swKeepRes;
@@ -839,6 +1144,9 @@ static DWORD __fastcall SaveGameHook(void* lsm, void*, void* desc, int travelSav
     SlimWait();   // [SaveSlim]: the previous save's rewrite, likewise
     SaveTimesReset();
     g_swNhd[0] = 0;  // no path yet
+    g_swBakOk = g_swCopying = false;
+    g_swAsidePending = false;
+    g_swKept = 0;  // an earlier save's answer is stale
     g_swDone[0] = 0;  // none yet
     g_fj.n = 0;
     g_fj.tid = GetCurrentThreadId();
@@ -851,6 +1159,9 @@ static DWORD __fastcall SaveGameHook(void* lsm, void*, void* desc, int travelSav
     const DWORD r = g_saveGameOrig(lsm, NULL, desc, travelSave, traveling);
     const wchar_t* const done = SwMarkFile(g_swTravel, g_swNhd);
     ClSavePost(r, done);  // the file is complete after step 9 (0xAB1363)
+    if (r == SW_COPY_FAILED && g_swBakOk && g_swNhd[0]) SwAfterFailedCopy(g_swNhd);
+    if (r == SW_COPY_FAILED && g_swCopying) SwHalfEnd(g_swNhd, false);
+    if (r == 0 && !(travelSave & 0xFF) && g_swNhd[0]) SwMarkGood(g_swNhd), SwHalfEnd(g_swNhd, true);
     if (r == 0 && done) WCpy(g_swDone, done);
     g_swKeepArm = 0, g_swKeepStrict = 0;  // this save only
     g_swKeepName[0] = 0;  // and its name
@@ -895,8 +1206,21 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
     const DWORD r = g_saveInfoOrig(lsm, NULL, info, keepId, travelSave);
     g_st.infoEnd = UsSince(g_st.t0);
     if (r == 0) SwNoteNhd(info);
+    const bool mustBeNew = g_swMustBeNew;
+    g_swMustBeNew = false;  // this write only
+    // a trip writes its working folder, which is always there
+    // mutant: ["a new-name arm refuses a trip", "mustBeNew && !(travelSave & 0xFF)", "mustBeNew"]
+    if (r == 0 && mustBeNew && !(travelSave & 0xFF) && g_swNhd[0] && SwTargetThere()) {
+        g_swTaken = true;
+        g_swKeepArm = g_swKeepStrict = 0;
+        Log("save keep: REFUSED, the new save name is taken: nothing is written");
+        return SW_KEEP_REFUSED;
+    }
     const int rk = r == 0 && g_swKeepStrict != 2 ? RkSaveBackstop((travelSave & 0xFF) != 0) : 0;  // copy only writes nothing anyway
-    if (rk && !g_swKeepArm) g_swKeepArm = 1, g_swKeepStrict = 0;  // an arm of ts3fixes stays as it is
+    const bool own = rk && !g_swKeepArm;
+    if (g_swRkRes == -2) g_swRkRes = 0;  // a later write of this save run got here: that one counts
+    if (own) g_swKeepArm = 1, g_swKeepStrict = 0;  // an arm of ts3fixes stays as it is
+    g_swArmed = g_swKeepArm != 0;
     if (g_swKeepArm) {  // before the package write and before the game's own backup touches the old save
         g_swKeepArm = 0;
         UdPhase("keep (full copy of the old save)");
@@ -912,6 +1236,15 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
             g_swKeepStrict = 0;
             return SW_KEEP_REFUSED;
         }
+        // strict off (no new name to come) and no copy: the old save set aside, else not written over. ts3fixes reads 3 / -2 and tells.
+        // A trip writes its working folder, not the save that was to be copied
+        // mutant: ["a failed copy with strict off is written over the old save", "g_swKeepRes == -1 && !(travelSave & 0xFF)", "g_swKeepRes == -9"]
+        if (!g_swKeepStrict && g_swKeepRes == -1 && !(travelSave & 0xFF)) {
+            // EA's backup step runs only with a target .nhd: the rename waits for it, so a failed package write leaves the old name
+            // mutant: ["the old save is renamed before the package write", "GetFileAttributesW(g_swNhd) != INVALID_FILE_ATTRIBUTES) g_swAsidePending", "false) g_swAsidePending"]
+            if (GetFileAttributesW(g_swNhd) != INVALID_FILE_ATTRIBUTES) g_swAsidePending = true, g_swAsideOwn = own;
+            else if (!SwAsideNow(own)) return SW_KEEP_REFUSED;
+        }
         if (r == 0 && g_swKeepStrict == 2) {
             Log("save keep: copy only (result %d): nothing is written, the old save stays", g_swKeepRes);
             g_swKeepStrict = 0;
@@ -919,10 +1252,17 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
         }
     }
     if (r == 0 && ClSaveInfo(g_swNhd, (travelSave & 0xFF) != 0)) return SW_KEEP_REFUSED;
+    // no .nhd in an existing folder: EA deletes it and writes the new one with no .backup, so it is kept here or not written over
+    // mutant: ["a target without .nhd is written over unkept", "!SwAsideNow(true)) return SW_KEEP_REFUSED;", "!SwAsideNow(true)) (void)0;"]
+    // mutant: ["an armed copy is made twice", "!(g_swArmed && g_swKeepRes == 1) && ", ""]
+    if (r == 0 && !(travelSave & 0xFF) && !(g_swArmed && g_swKeepRes == 1) && g_swNhd[0] && GetFileAttributesW(g_swNhd) == INVALID_FILE_ATTRIBUTES) {
+        UdPhase("keep (full copy of the old save)");
+        if (!SwAsideNow(true)) return SW_KEEP_REFUSED;
+    }
     UdInfoDir(info);
     if (r == 0 && !(travelSave & 0xFF)) SlimNote(info);
     UdPhase("write (package)");
-    if (r == 0 && !(travelSave & 0xFF) && ts3native_counters.saveMode == 1) SaveJobStart(info);
+    if (r == 0 && !(travelSave & 0xFF) && ts3native_counters.saveMode == 1 && !g_swAsidePending) SaveJobStart(info);  // its worker would hold the old files
     return r;
 }
 
@@ -942,6 +1282,44 @@ static DWORD __fastcall SaveBackupHook(void* lsm, void*, const wchar_t* name) {
     QueryPerformanceCounter(&t0);
     DWORD r;
     const bool hadJob = g_sjActive;
+    bool bakFree = SwBackupFree(g_swNhd);
+    wchar_t dir[MAX_PATH];
+    WCpy(dir, g_swNhd);
+    CutLast(dir);
+    SwHalfMark half;
+    if (g_swNhd[0] && SwHalf(dir, &half)) {  // the target is junk: .backup is not written over
+        SaveJobDiscard();
+        SwKeptGood(dir, half);
+        g_st.backup = UsSince(t0);
+        return 1;
+    }
+    // docs/12392 §3: the package write worked and there is no full copy: rename now. A refusal ends EA's save 0x10, target untouched
+    // mutant: ["a pending rename is dropped", "if (g_swAsidePending) {", "if (false) {"]
+    if (g_swAsidePending) {
+        g_swAsidePending = false;
+        SaveJobDiscard();
+        const bool kept = SwAsideNow(g_swAsideOwn);
+        g_st.backup = UsSince(t0);
+        return kept ? 1 : 0;  // 1: EA's backup is skipped, the older .backup stays
+    }
+    // after a cut off copy the player put an older .keep back: .backup is then the newest good save, renamed before the game writes over it
+    SwHalfMark cut;
+    wchar_t bak[MAX_PATH];
+    if (bakFree && g_swNhd[0] && SwHalfRead(dir, &cut) && !cut.hash && PathFmt(bak, L"%s.backup", dir) &&
+        GetFileAttributesW(bak) != INVALID_FILE_ATTRIBUTES && !SwSame(dir, bak) && SwEqualsKept(dir)) {
+        SwAfterFailedCopy(g_swNhd);  // renamed, or marked so this and later saves leave it alone
+        bakFree = SwBackupFree(g_swNhd);
+    }
+    if (!bakFree) {  // the only good copy stays: the old target is copied aside and the game is told the backup worked
+        if (!SwAsideNow(false)) {  // nothing keeps the old target: not written over
+            g_swRkRes = -2;
+            g_st.backup = UsSince(t0);
+            return 0;
+        }
+        g_swKept = 2;  // whatever that gave, the good save is in .backup
+        g_st.backup = UsSince(t0);
+        return 1;
+    }
     if (hadJob && SaveJobPromote(name)) {
         r = 1;  // what the game's step returns when its copy worked
         g_st.job = 1;
@@ -950,6 +1328,7 @@ static DWORD __fastcall SaveBackupHook(void* lsm, void*, const wchar_t* name) {
         if (hadJob) { g_st.job = -1; InterlockedIncrement(&ts3native_counters.saveFallbacks); }
         r = g_saveBackupOrig(lsm, NULL, name);
     }
+    g_swBakOk = (r & 0xFF) != 0;
     g_st.backup = UsSince(t0);
     return r;
 }
@@ -959,6 +1338,7 @@ static DWORD __fastcall SaveCopyHook(void* lsm, void*, const wchar_t* name, int 
     UdPhase("copy (new save into place)");
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
+    if (!(g_swTravel & 1) && g_swNhd[0]) SwHalfStart(g_swNhd);
     g_fj.defer = FlushDeferOn();
     const DWORD r = g_saveCopyOrig(lsm, NULL, name, dir);
     g_fj.defer = false;

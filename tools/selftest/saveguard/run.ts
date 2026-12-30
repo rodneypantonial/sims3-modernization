@@ -32,12 +32,18 @@ const copied = src('CloudedSaveGuard.cs').match(/^ *static readonly Dictionary<u
 if (!copied) throw new Error('SepSaveTest: SgMarkCopied not found');
 const say = src('CloudedSaveGuard.cs').match(/^ *static void SgSay\([^]*?^ {8}\}$/m);
 if (!say) throw new Error('SepSaveTest: SgSay not found');
-sep += `\nnamespace Ts3Fixes { public static partial class Fixes {\n${copied[0]}\n${say[0]}\n} }\n`;
+const notWritten = src('CloudedSaveGuard.cs').match(/^ *static void SgNotWritten\([^]*?^ {8}\}$/m), notSaved = src('CloudedSaveGuard.cs').match(/^ *const string kSgNotSaved = [^\n]*$/m);
+// SgKeepWrite's write under a new name: arm, write, "was it taken?"
+const newName = src('CloudedSaveGuard.cs').match(/^ *bool fresh = SaveRun\.Cur\.sSgFresh;\n[^]*?"new name result", x\); \}$/m);
+if (!notWritten || !notSaved || !newName) throw new Error('SepSaveTest: SgNotWritten or the new name write not found');
+const keep = src('CloudedSaveGuard.cs').match(/^ *static int SbKeepOld\([^]*?^ {8}\}\n\n *static string SgRenamed\([^\n]*$/m);
+if (!keep) throw new Error('SepSaveTest: SbKeepOld not found');
+sep += `\nnamespace Ts3Fixes { public static partial class Fixes {\n${copied[0]}\n${say[0]}\n${keep[0]}\n${notSaved[0]}\n${notWritten[0]}\nstatic void SgThrew(ulong id, string what, Exception x) { }\nstatic uint NewNameWrite(Func<uint> ea) { uint w;\n${newName[0]}\nreturn w; }\n} }\n`;
 const head = src('CloudedSaveBarrier.cs').match(/static uint SbRun\([^]*?(SaveRun run = SaveRun\.Cur = new SaveRun\(\);[^]*?)CnApply\(name \?\? last, gone\);/);
 if (!head) throw new Error('SepSaveTest: head of SbRun not found');
 const sweep = src('CloudedSaveBarrier.cs').match(/^ *static bool sSbIdle;[^]*?static void SbSweep\(int now\)[^]*?^ {8}\}$/m);
 if (!sweep) throw new Error('SepSaveTest: SbSweep not found');
-const claim = src('DisposeSpread.cs').match(/^ *static bool sSbHeld;[^]*?(?=^ *static void SbAdd\()|^ *static string SbLend\([^]*?static void SbGiveBack\([^\n]*$|^ *const string kSbLaterLost[^]*?static void SbTellLate\([^\n]*$/gm);
+const claim = src('DisposeSpread.cs').match(/^ *static bool sSbHeld;[^]*?(?=^ *static void SbAdd\()|^ *static string SbLend\([^]*?static void SbGiveBack\([^\n]*$|^ *const string kSbLaterLost[^]*?static void SbTellLate\([^]*?^ {8}\}$/gm);
 if (claim?.length !== 3) throw new Error('SepSaveTest: claim region not found');
 sep += `\nnamespace Ts3Fixes { public static partial class Fixes {\n${claim.join('').replaceAll('Sims3.UI.IOptionsModel', 'Sims3.Gameplay.UI.OptionsModel')}\n} }\n`;
 const sepCs = join(out, 'sepsave-src.cs'), headCs = join(out, 'sepsave-head.cs'), sepExe = join(out, 'sepsave-test.exe');
@@ -45,7 +51,7 @@ const note = src('CloudedSaveBarrier.cs').match(/^ *const int kSbNoteOp = 24;[^]
 if (!note) throw new Error('SepSaveTest: note region not found');
 sep += `\nnamespace Ts3Fixes { public static partial class Fixes {\n${note[0]}\n} }\n`;
 writeFileSync(sepCs, sep);
-writeFileSync(headCs, `using Sims3.SimIFace; using Sims3.Gameplay; namespace Ts3Fixes { public static partial class Fixes { static uint SbHead(string name, string kind = "save") { ${head[1]} return 0; } static bool sSbTravel, sThBusy; static bool SaveInProgress() { return false; } static class TravelUtil { public static bool PlayerMadeTravelRequest = false; } ${sweep[0]} } }`);
+writeFileSync(headCs, `using Sims3.SimIFace; using Sims3.Gameplay; namespace Ts3Fixes { public static partial class Fixes { static uint SbHead(string name, string kind = "save") { ${head[1]} return 0; } static bool sSbTravel, sThBusy; static bool SgNewNameFollows(string k) { return true; } static bool SaveInProgress() { return false; } static class TravelUtil { public static bool PlayerMadeTravelRequest = false; } ${sweep[0]} } }`);
 execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langversion:5', `/out:${sepExe}`, join(import.meta.dirname, 'SepSaveTest.cs'), sepCs, headCs, ...files.slice(2, -1).map(f => join(SRC, f))], { stdio: 'inherit' });
 execFileSync(sepExe, [], { stdio: 'inherit', timeout: 60000 });
 
@@ -57,12 +63,13 @@ const count = (re: RegExp) => (all.match(re) ?? []).length;
 const frozenBodies = (born.match(/public static uint SaveGameHook_v03[45]\((?:(?!public static uint SaveGameOrig)[^])*|public static uint SaveTravelHook_v03[45]\(\)[^\n]*/g) ?? []).join('\n');
 const shape: [string, boolean][] = [
   ['an attached or linked urn drops what was noted about its absence', /if \(p\.In\) \{ SgUrnBack\(p\.Guid\); continue; \}\s*if \(p\.Doomed [^\n]*if \(!p\.Doomed\) SgUrnBack\(p\.Guid\); continue; \}/.test(rd('CloudedBornUrn.cs'))],
+  ['a failed write keeps the Sim not put back for SaveHook to tell', sb.includes('if (r != 0 && warn != null) SaveRun.Cur.sSgSimOut = SbWho(warn);')],
   ['a first vacation arrival keeps the trip history (docs/1074)', born.includes('bool trip = GameStates.IsTravelling;') && born.includes('bool savedTravel = trip && !GameStates.IsNewGame;')],
   ['re-cloud asks the bad-lot mark in RcOut, before anything touches the lot', /is clouded already[^\n]*\n[^\n]*\n\s*if \(CloudedIc\.Carry\(22, Lo\(id\), Hi\(id\)\) == 1\) \{ ans\[0\][^\n]*yield break; \}/.test(rc)],
   ['born / deferred page-in judged in CbFinish after the set-piece pairing', /int paired = CbPageInMovieSetPaired\(id, st\);[^\n]*\n\s*SgJudge\(k, null, st, paired\);/.test(born)],
   ['re-cloud judged in RcFinish after the boat filter, before the late kills', /static void RcFinish\((?:(?!\n        static )[^])*?HsSkip\(k\.Id\)(?:(?!\n        static )[^])*?SgJudge\(k, r\.Census, null, 0\);(?:(?!\n        static )[^])*?FpoKillAfterPageIn\(/.test(rc)],
   ['retry runs in the settle pass, the judging in the write', /work \+= SgRetry\(travel, paged\);/.test(sb) && /if \(CbLive\(\)\) SgWriteJudge\(travel, kind, notSettled\);/.test(sb)],
-  ['the list of clouded lots: around every write, told once after the second one', /SgWriteJudge\(travel, kind, notSettled\); return SgKeepWrite\(travel, kind, delegate \{ return SgManifestWrite\(travel, kind, /.test(sb) && /static uint SbRunRedo\([^\n]*\n\s*\{\s*try \{ return SbRunTwice\(travel, kind, write, own\); \}\s*finally \{ SgManifestTell\(\); \}/.test(sb) && count(/\bSgManifestTell\(\)/g) === 2],
+  ['the list of clouded lots: around every write, told once after the second one', /SgWriteJudge\(travel, kind, notSettled\); if \(\(warn != null \|\| kept\) && kind != CloudedSaveGuardCore\.kHold\) \{ copied = SbCopyOld\(travel\); if \(blocked = copied == -1 && !travel && CbLive\(\) && sSgName\.Length > 0 && !CloudedSaveGuardCore\.TargetGone\) \{ SgNotWritten\(\); return 11; \} \} return SgKeepWrite\(travel, kind, delegate \{ return SgManifestWrite\(travel, kind, /.test(sb) && /static uint SbRunRedo\([^\n]*\n\s*\{\s*try \{ return SbRunTwice\(travel, kind, write, own\); \}\s*finally \{ SgManifestTell\(\); \}/.test(sb) && count(/\bSgManifestTell\(\)/g) === 2],
   ['a deferred row is known after its row ended', /k\.Flags = CloudedIc\.Expect\(Lo\(id\), Hi\(id\), 3\); k\.Defer = CslDeferred\(id\);/.test(born)],
   ['every save run starts disarmed', /out int broke\)\n\s*\{\s*carried = 0; broke = -1;\s*SgDisarm\(\);/.test(sb)],
   ['the saved census is kept before RcSaveBegin clears it', sb.indexOf('sSgSaved = rcSaved;') > 0 && sb.indexOf('sSgSaved = rcSaved;') < sb.indexOf('RcSaveBegin();')],
@@ -79,8 +86,8 @@ const shape: [string, boolean][] = [
   ['a lot without its saved scripts is never listed as a deferred lot (a carried one is: its record is whole)', /if \(CarryStage\(lot\.LotId\)\) \{[^\n]*\n\s*if \(sSgNoScript\.ContainsKey\(lot\.LotId\)\) \{ noScript\+\+; continue; \}[^]*?CloudedIc\.DeferStage\(vac/.test(rd('CloudedSaveLoad.cs'))],
   ['load line at world load', /static void CbWorldLoaded\([^]{0,900}SgLoadLine\(\);/.test(born)],
   ['a save inside a running one is refused before its pre-work', /public bool SaveHook\([^)]*\)\s*\{\s*\/\/[^\n]*\n\s*if \(SbLater\(this, synchronous, forceUseSaveName, forceSaveAs\)\) return true;\s*string want = [^\n]*\n\s*if \(SbOptionsRefused\(forceUseSaveName, forceSaveAs\)\) return false;/.test(ds)],
-  ['the save queued outside a task takes the newest request, also one made while it writes', /sSbList\.RemoveAll\(r => string\.Equals\(r\.Name, name, StringComparison\.OrdinalIgnoreCase\)\);\s*sSbList\.Add\(/.test(ds) && /while \(\(r = sSbList\.Find\([^]*?if \(!sSbList\.Contains\(r\)\) continue;[^]*?SbWrite\(r\.Name, r\.SaveAs\)[^]*?if \(!sSbList\.Remove\(r\) \|\| ok\) continue;/.test(ds)],
-  ['a save queued outside a task is asked once, and never a synchronous one', /if \(!Instantiator\.kCloudedSaveQueue \|\| synchronous \|\| !SbBusy\(\) && !SbLent\(\) \|\| Simulator\.CheckYieldingContext\(false\)\) return false;\s*SbAdd\([^\n]*\n\s*if \(!SbPending\(\)\)/.test(ds)],
+  ['the save queued outside a task takes the newest request, also one made while it writes', /sSbList\.RemoveAll\(r => string\.Equals\(r\.Name, name, StringComparison\.OrdinalIgnoreCase\)\);\s*sSbList\.Add\(/.test(ds) && /while \(\(r = sSbList\.Find\([^]*?if \(!sSbList\.Contains\(r\)\) continue;[^]*?SbWrite\(r\.Name, r\.SaveAs\)[^]*?if \(!sSbList\.Remove\(r\) \|\| ok \|\| sSbRelisted == Simulator\.CurrentTask\.Value\) continue;/.test(ds)],
+  ['a save queued outside a task is asked once, and never a synchronous one', /if \(!Instantiator\.kCloudedSaveQueue \|\| synchronous \|\| !SbBusy\(\) && !SbLent\(\) \|\| Simulator\.CheckYieldingContext\(false\)\) return false;\s*return SbQueueLater\(/.test(ds) && /static bool SbQueueLater\((?:(?!\n        static )[^])*?SbAdd\(name, saveAs, false\);[^]*?if \(!SbPending\(\)\)/.test(ds)],
   ['the last try keeps placeholders in use and names the real count', /bool any = sSgLastTry == id;[^\n]*\n\s*if \(any\) e\.RemoveAll\(g => CbInUse\(g, anySim\)\);/.test(born) && /if \(stay != n - e\.Count && !any\) \{ lag/.test(born) && /Mark\(5, Lo\(id\), Hi\(id\), \(uint\)stay, /.test(born)],
   ['CbInUse: a Sim using it counts always, the queues of every Sim only without a household', /static bool CbInUse\(GameObject g, bool anySimIsPlayers\)\s*\{\s*if \(g\.ActorsUsingMe != null && g\.ActorsUsingMe\.Count > 0\) return true;\s*if \(!anySimIsPlayers\) return false;/.test(born)],
   ['a placeholder in use is never destroyed, without a household by any Sim', /foreach \(GameObject g in e\) if \(CbInUse\(g, anySim\)\) return -7;\n\s*foreach \(GameObject g in e\) if \(!g\.HasBeenDestroyed\)/.test(born) && /bool anySim = ah == null && !GameStates\.IsPlayFlowState;/.test(born) && /foreach \(Sim s in LotManager\.Actors\)\n[^\n]*InteractionQueue != null\)\n[^\n]*q\.Target == g\) return true;/.test(born)],

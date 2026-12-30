@@ -402,7 +402,7 @@ namespace Ts3Fixes
         static string sRpNames { get { return SaveRun.Cur.sRpNames; } set { SaveRun.Cur.sRpNames = value; } }
         static bool sRpOldTold;   // once a process
 
-        // hhbodiless: repair, then reset after the old save is copied, else lost (DsRefuse refuses, or warns where EA ignores a refusal)
+        // hhbodiless: repair, then reset after the old save is copied, else lost (DsRefuse only tells)
         static List<ulong> HhbSave(Household act, Dictionary<ulong, DsRec> recs, ref string names)
         {
             List<ulong> lost = new List<ulong>();
@@ -1197,7 +1197,7 @@ namespace Ts3Fixes
                 sCn.Keep(lost);
                 if (!hhThrew && sCn.Broken == null && lost.Count > 0 && (sCn.AllCovered(lost) || CnSureNow()))
                 {
-                    if (sCn.AllWarned(lost)) { sCnGo = true; sCnCopy = false; sCnLostNow = lost; }
+                    if (sCn.AllWarned(lost) && !SaveRun.Cur.sSgNewName) { sCnGo = true; sCnCopy = false; sCnLostNow = lost; }
                     else if (sHhbGame) { sCnWarn = lost; sCnCopy = true; }
                 }
             }
@@ -1266,54 +1266,23 @@ namespace Ts3Fixes
         static List<ulong> sCnWarn { get { return SaveRun.Cur.sCnWarn; } set { SaveRun.Cur.sCnWarn = value; } }   // refused once now: warned after the player was told
         static List<ulong> sCnLostNow { get { return SaveRun.Cur.sCnLostNow; } set { SaveRun.Cur.sCnLostNow = value; } }   // who the go-on save is written without
 
-        // ask: the text may say that the next save removes the NPCs
-        static string DsRefuseText(string names, bool ask)
+        // EA ignores the result of this save (trip, town move, hold), so nothing is refused: notices only
+        static void DsRefuse(string names)
         {
-            if (sLsFault.Fault) return LostSimCore.kCheckFailed;
-            if (sLsRefused != null) return sLsWarn != null ? LostSimCore.WarnText(sLsRefused) : LostSimCore.RefuseText(sLsRefused);
-            if (sCn.Broken != null) return ClearNpcCore.BrokenText();
-            if (sCnWarn != null || sCnGo) return ClearNpcCore.OnceText(names, sCnAsk, sCn.HasCopy, CnFileThere());
-            if (sRpWait.Count == 0 && sDsShortRefused.Count > 0) return sDsShortBusy ? ClearNpcCore.BusyText(names, CnFileThere()) : ClearNpcCore.ShortText(names, sDsShortLeft, CnFileThere());
-            // before the household text: a member with no home counts as lost there
-            if (sRpWait.Count > 0) return ClearNpcCore.RepairText(sRpNames, sCnAsk && sCn.HasCopy, sRpWait.Count == sCnNamed, CnFileThere());
-            if (sHhbNames.Length > 0) return sCnAsk ? UD.HbAskText(sHhbNames, sCn.HasCopy) : UD.HbRefuseText(sHhbNames, CnFileThere());
-            return sCn.RefuseText(sCnOver, sCnNamed, names, ask, CnOn());
+            string l = "desimsave: TRAVEL save written with no Sim for " + names;
+            ShortcutLog(l); DiagLine(l);
+            string w = sLsFault.WrittenNotice();
+            if (w != null) SgNotice(w);
+            if (CloudedSaveGuardCore.TargetGone && sSgMove && names != null) SgNotice(CloudedSaveGuardCore.GoneSims(names));
+            else if (sHhbNames.Length > 0) SgNotice(UD.HbWarnText(sHhbNames));
         }
 
-        // refused save: EA's travel ignores the result and leaves the world, so only a game save can be refused
-        static bool DsRefuse(bool travel, string names)
+        // right after a notice that names the lost Sims: they count as told, so the next save goes on without them (behind a copy)
+        static void DsTold()
         {
-            string l = "desimsave: " + (travel ? "TRAVEL save written with" : "save REFUSED,") + " no Sim for " + names;
-            ShortcutLog(l); DiagLine(l);
-            if (!UD.SaveRefuses(travel, names != null))
-            {
-                string w = sLsFault.WrittenNotice();
-                if (w != null) SgNotice(w);
-                if (CloudedSaveGuardCore.TargetGone && sSgMove && names != null) SgNotice(CloudedSaveGuardCore.GoneSims(names));
-                else if (sHhbNames.Length > 0) SgNotice(UD.HbWarnText(sHhbNames));
-                return false;
-            }
-            DsCount(kDsReRefused);
-            bool ask = !sLsFault.Fault && sLsRefused == null && sCn.Broken == null && sHhbNames.Length == 0 && sCnAsk && !ShortcutOn("repairlostsim");
-            bool shown = false;
-            int saves = SaveRun.Saves;
-            try
-            {
-                if (ModalDialog.EnableModalDialogs)   // EA's Show does nothing without it
-                {
-                    int y = SaveRun.Yield();   // waits: another save can run
-                    try { SimpleMessageDialog.Show("Save not written", DsRefuseText(names, ask), ModalDialog.PauseMode.PauseSimulator); }
-                    finally { SaveRun.Back(y); }
-                    shown = true;
-                }
-            }
-            catch (Exception x) { ShortcutLog("desimsave: refusal dialog threw " + x.GetType().Name); }
-            if (shown) { if (ask && saves == SaveRun.Saves) sCn.Tell(); }   // only now may the next save clear them; a save under the dialog may have added Sims not shown
-            else SgNotice(DsRefuseText(names, false));   // a notice does not count as told, so it must not say that the next save removes them
-            if (sLsFault.Fault) { sLsFault.Told(); return true; }   // dialog or notice: the player was told
-            if (sLsWarn != null) foreach (ulong id in sLsWarn) sLsWarned[id] = true;   // dialog or notice: the player was told
-            if (sCnWarn != null && sCnAsk) sCn.Warn(sCnWarn);   // nothing is removed, so a notice is enough (dialogs can be off)
-            return true;
+            if (sLsFault.Fault) { sLsFault.Told(); return; }
+            if (sLsWarn != null) foreach (ulong id in sLsWarn) sLsWarned[id] = true;
+            if (sCnWarn != null && sCnAsk) sCn.Warn(sCnWarn);
         }
 
         // once a frame (UdTick), after a game save: the NPCs made for it go far again if unseen; the home stays out

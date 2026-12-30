@@ -117,18 +117,26 @@ namespace Ts3Fixes
         // The separate save (docs/1061), found by its task like a town move: 
         // sSgKeepOld = Save As over a save EA was kept from deleting (SaveExistsHook): this write is always refused
         public bool sSgKeepOld;
+        public bool sSgKept;   // SbRun: kept name, written over behind a copy
         public bool sSgMoveFailed;   // a town move's write did not work: the redo's notice is the move's
         // copy-first (CloudedSeparateSave.cs): sSgCopyHeld = no further full copy for this write; sSgNewName = written under a new name, never refused for a lot
         public bool sSgCopyHeld, sSgNewName;
+        public bool sSgFresh, sSgTaken;   // the new name must not exist; native found at the write that it did
+        public bool sSgArmed;   // the full copy is armed on the write now running: op 13 is its result (stale when not armed)
+        public bool sSgCopied;   // a full copy of the old save was made for this save: no further one
         public List<string> sSgSaid = new List<string>();   // what this save told the player; one list for its hook, its write and its retry
         // sSgWrite = the checks are judging a save's write: they refuse nothing, every damaged lot goes to SgKeepWrite's copy lists
         public bool sSgWrite;
+        public string sSgSimOut;   // SbNewName: who could not be put back; SaveHook tells it with the new name
+        public bool sSgWarned;   // this run's write already told the player a Sim may be missing
         static readonly Dictionary<ulong, SaveRun> sSeps = new Dictionary<ulong, SaveRun>();
         public static void SepBegin(ulong task) { sSeps[task] = new SaveRun(); }
-        public void SepJoin(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { sSgKeepOld = r.sSgKeepOld; sSgCopyHeld = r.sSgCopyHeld; sSgNewName = r.sSgNewName; sSgSaid = r.sSgSaid; sSeps[task] = this; } }
+        public void SepJoin(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { sSgKeepOld = r.sSgKeepOld; sSgCopyHeld = r.sSgCopyHeld; sSgNewName = r.sSgNewName; sSgFresh = r.sSgFresh; sSgCopied = r.sSgCopied; sSgSaid = r.sSgSaid; sSeps[task] = this; } }
         public static bool SepIn(ulong task) { return sSeps.ContainsKey(task); }
+        public static bool SepHas(ulong task) { return sSeps.ContainsKey(task); }
         public static bool SepKeepOld(ulong task) { SaveRun r; return sSeps.TryGetValue(task, out r) && (r.sSgKeepOld = true); }
-        public static void SepCopy(ulong task, bool held, bool newName) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { r.sSgCopyHeld = held; r.sSgNewName = newName; } }
+        public static void SepFresh(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) r.sSgFresh = true; }
+        public static void SepCopy(ulong task, bool held, bool newName, bool copied = false) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { r.sSgCopyHeld = held; r.sSgNewName = newName; r.sSgCopied = copied; } }
         public static void SepSaid(ulong task, List<string> said) { SaveRun r; if (sSeps.TryGetValue(task, out r)) r.sSgSaid = said; }
         public static SaveRun SepTake(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) sSeps.Remove(task); return r; }
         public static void MoveReset() { sMoves.Clear(); sSeps.Clear(); sParked.Clear(); Cur = new SaveRun(); }   // world quit: a frame torn down without Dispose leaves nothing, no file name reaches another town
@@ -311,14 +319,37 @@ namespace Ts3Fixes
         }
         public static string CopyNotice(string lots) { return "These lots could not be loaded back completely: " + lots + ". A full copy of your save was made first."; }
         public static string RestoredSaveNotice(string lots, bool copy) { return "These lots were restored from an older saved version: " + lots + ". Recent changes on them may be missing." + (copy ? " A full copy of your save was made first." : ""); }
-        public static string CopyNewNameNotice(string lots, string name) { return (lots.Length == 0 ? "" : "These lots could not be loaded back completely: " + lots + ". ") + "Your earlier save could not be copied, so it was not changed. The game was saved as \"" + name + "\" and you are now playing that save."; }
+        public static string SimStays(string who) { return who + " could not be put back in the world. Nobody was removed."; }
+        public static string CopyNewNameNotice(string lots, string name) { return (lots.Length == 0 ? "" : "These lots could not be loaded back completely: " + lots + ". ") + "Your earlier save was not changed. The game was saved as \"" + name + "\" and you are now playing that save."; }
         public static string SepOutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again to retry."; }
         public static string SepKeptNotice(string name, string lots) { return "The save \"" + name + "\" was not replaced: " + (lots == null ? "the lots could not be checked or another save is running" : "these lots could not be loaded back: " + lots) + ". It was not deleted."; }
         public static string ReplaceFailedNotice(string name) { return "The new save was not written. The save it was to replace is kept in your Saves folder as \"" + name + ".sims3.keep-...\": rename it to \"" + name + ".sims3\" to get it back."; }
+        // docs/handoff/save-keep-old-1228.md: native's answer (ClIcCarry op 26): 1 old save in a .keep folder, 2 still in .backup, 3 no copy, 4 split over two folders
+        public static string OldSaveNotice(string name, int kept, string folder)
+        {
+            string safe = "Your earlier save \"" + name + "\" is safe in your Saves folder, in the folder \"";
+            return kept == 1 ? safe + folder + "\". If this save failed or the earlier one is not in the load list, remove the ending that starts with \".keep-\" from the folder name (move any other \"" + name + ".sims3\" folder out of the way first)."
+                : kept == 2 ? safe + name + ".sims3.backup\". Copy that folder somewhere safe before you save again. To use it, remove the ending \".backup\" from the folder name (move any other \"" + name + ".sims3\" folder out of the way first)."
+                : kept == 4 ? "Your earlier save \"" + name + "\" is split over two folders in your Saves folder, \"" + folder + "\" and \"" + name + ".sims3\", because a file of it was in use. Copy both folders somewhere safe before you save again."
+                : "No copy of your earlier save \"" + name + "\" could be made, and its folder could not be moved, before it was replaced.";
+        }
         public const string kMoveUnsaved = "Your move goes ahead, but the game could not be saved first, so your earlier save does not have what you did since. If that save does not load, use its .backup copy in the Saves folder. Save your game after you arrive.";
         public static string MoveNewNameNotice(string name) { return "For the move, the game was saved as \"" + name + "\" and you are now playing that save. If your earlier save does not load, use its .backup copy in the Saves folder."; }
         public static string MoveSimNotice(string names) { return (names == "?" ? "Some Sims may not be saved completely." : "These Sims could not be saved completely: " + names + ".") + " Your earlier save was not replaced."; }
         public const string kSepFailed = "The separate save could not be written. Your earlier save was not changed.";
+        // a town move whose write failed goes ahead as EA's own "continue without saving": old = the earlier save is there, copy = a full copy of it too
+        // mutant: ["a copy that was not made is promised", "(copy ? ", "(true ? "]
+        public static string MoveFailedNotice(bool old, bool copy) { return "Not saved: this town could not be written. The move goes ahead. If the disk is still full, your household may not arrive in the new town. "
+            + (!old && !copy ? "No earlier save of this name was found to get it back from." : "It is then only in your earlier save" + (old ? ", which is still in your Saves folder" + (copy ? ", and so is its safety copy (its name ends in .keep- and the time)" : "") : "")
+            + ". To get it back, load that save. If it is not in the load list, take its newest folder in Saves that ends in .backup or .keep- and the time, and remove that ending from the folder name."); }
+        // the write over the old save, after no new name could be written (CloudedSeparateSave.cs)
+        // mutant: ["a failed write over is told as saved", "(saved ? \"The game could not be saved under", "(true ? \"The game could not be saved under"]
+        public static string OverNotice(string lots, string name, bool saved, bool kept)
+        {
+            return (lots.Length == 0 ? "" : "These lots could not be loaded back completely: " + lots + ". ")
+                + (saved ? "The game could not be saved under a new name, so it was saved as \"" + name + "\"." : "The game could not be saved.")
+                + (kept ? " Your previous save is in your Saves folder as " + name + ".sims3.keep- and the date." : "");
+        }
         public static string OutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again: if they still cannot load, the game is saved after a safety copy of your old save, and their content may be lost."; }
         public static string LostTripNotice(string lots) { return "Objects are missing from these lots: " + lots + ". The trip or move goes ahead. A safety copy of your save is made first where possible."; }
         public static string NoScriptTripNotice(string lots) { return "These lots loaded without their saved scripts: " + lots + ". The trip or move goes ahead. A safety copy of your save is made first where possible, and their content may be lost."; }

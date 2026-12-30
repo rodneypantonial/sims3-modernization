@@ -365,3 +365,9 @@ In-world reload on a trip:
 - Other skips of the main menu: [verified] `TravelDepartureState` ([inferred] it wants the working copy, so the set byte is right there); `MoveOtherWorldState` loads a `.world`.
 
 Not checked: any game run of these paths; S3SS; 0x4DCC00 / 0x4DCD40 (the folder emptying); the rest of the function at 0xAAF445; 0xC6D970 (`.world` load) for writes to the working folder; the `SaveGame` return value to the end.
+
+## Save replace order (Steam 1.67 / EA 1.69) [verified 2026-12-28, static]
+
+- (a) Save function 0xAB1030 / 0xAAFB70: non-travel saves make `.backup` (backup function 0xAB0F80 / 0xAAFAC0) only when check 0xAB1338 / 0xAAFE78 passes; otherwise an existing target folder is deleted and replaced with no copy. A failed copy-new (0xAB1363 / 0xAAFEA3) returns 0x10 and the old save may be gone.
+- (b) The check passes only when the target folder holds the current world's `.nhd`.
+- (c) Copy-dir 0xAAFC50 / 0xAAE790 deletes the old `.backup` before copying; a failed copy leaves a partial one; flush results are ignored.

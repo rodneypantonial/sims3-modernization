@@ -358,8 +358,6 @@ namespace Ts3Fixes
         // mutant: ["a thrown save step goes on with our Sims out","return claims == 0 && far == 0 && takes == 0 && armed == 0;","return true;"]
         // mutant: ["a thrown save step ignores an armed direct save"," && armed == 0;",";"]
         public static bool SaveStepGoesOn(int claims, int far, int takes, int armed) { return claims == 0 && far == 0 && takes == 0 && armed == 0; }
-        // EA's travel ignores the save's result and leaves the world: refusing there would lose the whole session
-        public static bool SaveRefuses(bool travel, bool left) { return left && !travel; }
         // after a game save: ours, not a player's, unseen, and far before or its home still out
         public static bool SaveResume(bool ours, bool player, bool seen, bool wasFar, bool homeOut) { return ours && !player && !seen && (wasFar || homeOut); }
 

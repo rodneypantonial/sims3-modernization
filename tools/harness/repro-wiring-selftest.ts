@@ -62,6 +62,7 @@ Object.assign(CASES, {
   saveLostReply: { steps: [SAVE, AFTER], reply: { ok: false, error: 'no reply' }, save: WRITES, exit: 0, out: /save check Foo: written[^]*step after[^]*: PASS/ },
   saveNever: { steps: [SAVE, AFTER], save: NEVER, exit: 1, out: NOT, not: /step after/ },
   saveNeverUntil: { steps: [{ ...SAVE, optional: true, until: IDLE }, AFTER], save: NEVER, exit: 1, out: NOT, not: /step after|until met/ },
+  saveAs: { steps: [{ cmd: 'save_game', args: { name: 'Foo', save_as: true } }, AFTER], save: NEVER, exit: 0, out: /step after[^]*: PASS/, not: /save check/ },
   saveSoft: { steps: [{ ...SAVE, soft: true }, AFTER], save: NEVER, exit: 1, out: /SOFT FAIL step 0 save_game: FAIL: save not written[^]*step after[^]*soft failures \(1\)/ },
   saveRefused: { steps: [{ ...SAVE, expectRefused: true }, AFTER], save: BLOCKED, exit: 0, out: /refused as expected[^]*step after[^]*: PASS/ },
   saveRefusedWritten: { steps: [{ ...SAVE, expectRefused: true }, AFTER], save: WRITES, exit: 1, out: /FAIL: save not written: Foo was written, but the step expects a refusal/, not: /step after/ },

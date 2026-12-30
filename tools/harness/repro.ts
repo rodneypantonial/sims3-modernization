@@ -252,7 +252,9 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
   const menu = await menuReload(ag, s.cmd, args, { sleep, now: Date.now, log: l => console.log(`${stamp()} ${l}`) });
   if (menu.why) await fail(`${stamp()} FAIL: step ${stepNo} load_save: ${menu.why}`); // as a missing save: later steps would run in the wrong world
   args = menu.args;
-  const save = s.cmd === 'save_game' ? startSave({ ag, sleep }) : null;
+  // Save As writes only after later steps answer its dialogs, so the disk check (10 s dialog limit) would stop the job before them
+  // mutant: ["Save As waits on the disk check", "s.cmd === 'save_game' && !args?.save_as ?", "s.cmd === 'save_game' ?"]
+  const save = s.cmd === 'save_game' && !args?.save_as ? startSave({ ag, sleep }) : null;
   // "clouded_sweep" runs here too: the per-world page-in / re-cloud loop over every clouded lot (clouded-sweep.ts, docs/370 §81)
   // "waitUntil" (+ minS, maxS, sameMaxS): repro-loop.ts armWait, counted from before the step; a cap is a FAIL here
   const guardW = s.waitUntil ? stallGuard(`${s.cmd} waitUntil`) : null;
@@ -333,7 +335,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
   // mutant: ["a lot FAIL under a missing venue reads hollow", "!res.rows?.some((x: any) => x.kind === 'FAIL')", "true"]
   const sweepHollow = s.cmd === 'clouded_sweep' && !res.rows?.some((x: any) => x.kind === 'FAIL');
   const walkHollow = ((s.cmd === 'walk_target' || s.cmd === 'recloud_free' || sweepHollow) && /^hollow: /.test(String(res.error))) || (!!s.tiers && TIER_HOLLOW.test(String(res.error)));
-  if (!res.ok && (!s.optional || s.tiers) && !s.until) { if (s.cmd === 'value_check' && /^hollow repro: /.test(String(res.error))) await bad(s, stepNo, `FAIL: ${res.error}`); else if (walkHollow) await bad(s, stepNo, s.tiers ? `FAIL: ${String(res.error)}` : `FAIL: hollow repro: ${String(res.error).slice(8)}`); else await bad(s, stepNo, 'FAIL: step failed'); }
+  if (!res.ok && (!s.optional || s.tiers) && !s.until) { if ((s.cmd === 'value_check' || s.cmd === 'save_lot') && /^hollow repro: /.test(String(res.error))) await bad(s, stepNo, `FAIL: ${res.error}`); else if (walkHollow) await bad(s, stepNo, s.tiers ? `FAIL: ${String(res.error)}` : `FAIL: hollow repro: ${String(res.error).slice(8)}`); else await bad(s, stepNo, 'FAIL: step failed'); }
   if (!res.ok && !s.optional && s.until && saveRefused(s, res)) await bad(s, stepNo, 'FAIL: step failed'); // a refused save is not waited for (setup-retry.ts)
   // "mustMatch": the answer must match (as profile-world.ts), e.g. a read-back of a value
   const onPoll = mustMatchOnPoll(s, args); // the until re-sends this step: mustMatch is checked on the answer that met it

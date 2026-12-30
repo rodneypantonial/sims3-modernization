@@ -194,6 +194,7 @@ namespace Ts3Fixes
             public string Name;   // the file (CloudedSaveGuardCore.File), null = none yet: EA's dialog asks
             public bool SaveAs;
             public bool Owed;     // held back by a trip: waits until saving is allowed
+            public bool NewName;  // lost its own file: written under a name that is free at the write
         }
         static readonly List<SbReq> sSbList = new List<SbReq>();
         static ObjectGuid sSbTask;   // the one worker that writes the list
@@ -281,7 +282,19 @@ namespace Ts3Fixes
         {
             // SbLent: the owner may not have reached the gate yet, and SaveName is its business
             if (!Instantiator.kCloudedSaveQueue || synchronous || !SbBusy() && !SbLent() || Simulator.CheckYieldingContext(false)) return false;
-            SbAdd(forceSaveAs ? null : SbTarget(forceUseSaveName), forceSaveAs, false);
+            return SbQueueLater(forceSaveAs ? null : SbTarget(forceUseSaveName), forceSaveAs, false);
+        }
+
+        // lists a save for the worker, to be written when the running one is done. false = the queue is off
+        static bool SbQueueLater(string name, bool saveAs, bool newName)
+        {
+            if (!Instantiator.kCloudedSaveQueue) return false;
+            // a new-name request never replaces one the player made for that file: that one saves the game
+            if (!newName || !sSbList.Exists(x => x != sSbNow && string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                SbAdd(name, saveAs, false);
+                sSbList[sSbList.Count - 1].NewName = newName;
+            }
             if (!SbPending())
             {
                 SbStart();
@@ -309,13 +322,15 @@ namespace Ts3Fixes
                 while ((SbBusy() || SbLent()) && !SbTurn("save", ref last, ref waited, ref by)) Simulator.Sleep(0);
                 if (sSbNow != r) return;
                 if (!sSbList.Contains(r)) continue;   // asked again meanwhile
-                sSbToldLate = 0;
-                bool ok = SbWrite(r.Name, r.SaveAs);
-                // a quit or load is held: once more under a new name. Failing that, stay in the game, as EA's save-and-quit does
-                if (!ok && sSbThen != null && sSbList.Contains(r)) ok = SbRetry(r);
+                sSbToldLate = sSbRelisted = 0;
+                // mutant: ["a new-name save is written over whatever took the name", "r.NewName ? SbRetry(r) : ", ""]
+                bool ok = r.NewName ? SbRetry(r) : SbWrite(r.Name, r.SaveAs);
+                // once more under a new name, never a third time. A held quit failing that stays in the game, as EA's save-and-quit does
+                // mutant: ["a relisted save is written a second time", "&& sSbRelisted != Simulator.CurrentTask.Value", ""]
+                if (!ok && !r.NewName && sSbList.Contains(r) && sSbRelisted != Simulator.CurrentTask.Value) ok = SbRetry(r);
                 if (sSbNow != r) return;   // the ceiling or a world quit gave this one up and told it
                 sSbNow = null;
-                if (!sSbList.Remove(r) || ok) continue;   // not listed: asked or owed again, still coming
+                if (!sSbList.Remove(r) || ok || sSbRelisted == Simulator.CurrentTask.Value) continue;   // asked, owed or listed again: still coming
                 if (sSbToldLate != Simulator.CurrentTask.Value) SgNotice(kSbLaterLost);   // else told inside the write already
                 if (sSbThen != null && sSbStays != null) sSbStays();
                 sSbThen = null;   // EA stays
@@ -349,7 +364,18 @@ namespace Ts3Fixes
         const string kSbLaterLost = "Your last save did not happen. Please save again.";
         static ulong sSbToldLate;   // the task a late save already told, so SbWork does not say it twice
         const string kSbNotMade = "This save was not made. Save again.";
-        static void SbTellLate(string text = kSbLaterLost) { sSbToldLate = Simulator.CurrentTask.Value; SgNotice(text); }
+        // mutant: ["a late task is told and not tried again", "SbQueueLater(SbAsked(), false, true)", "false"]
+        static void SbTellLate(string text = null)
+        {
+            ulong me = Simulator.CurrentTask.Value;
+            if (text != null) { sSbToldLate = me; SgNotice(text); return; }   // a move or trip: told, never queued again
+            if (sSbToldLate == me) return;
+            sSbToldLate = me;
+            if (sSbRelisted == me) return;
+            if (!SbQueueLater(SbAsked(), false, true)) { SgNotice(kSbLaterLost); return; }
+            sSbRelisted = me;
+            SgNotice("Your last save did not finish. It is saved under a new name as soon as that is possible.");
+        }
         const string kSbQuitHeld = "Your game is still saving. It quits or loads as soon as the save is done.";
 
         static bool SbWrite(string name, bool saveAs)
