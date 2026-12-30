@@ -197933,30 +197933,32 @@
       },
       "^clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=[1-9][0-9]* restored=[1-9][0-9]* .*replayed=[1-9][0-9]* .*(Plant|B13PtHook)[.]EvaluatePlantGrowth:[1-9]": {
         "match": [
-          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 mechanisms=Plant.EvaluatePlantGrowth:9",
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 mechanisms=Plant.EvaluatePlantGrowth:9",
           "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=12 startup=0 owner-gone=0 target-skip=0 replayed=4 mechanisms=B13PtHook.EvaluatePlantGrowth:8,HarvestPlant.DeleteHarvestables:4"
         ],
         "noMatch": [
+          "clouded-alarmcarry: in lot=0xAE66004AF0707DB0 captured=13 restored=13 startup=0 owner-gone=0 target-skip=0 replayed=5 global=1 wide=1 mechanisms=Plant.EvaluatePlantGrowth:8",
           "clouded-alarmcarry: none",
-          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=0 off-or-scope",
-          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=3 restored=3 startup=0 owner-gone=0 target-skip=0 replayed=0 mechanisms=JunkPile.RollForFillUp:3",
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=0 off-or-scope",
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=3 restored=3 startup=0 owner-gone=0 target-skip=0 replayed=0 mechanisms=JunkPile.RollForFillUp:3",
           "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=12 startup=0 owner-gone=0 target-skip=0 replayed=4 mechanisms=B13PtHook.EvaluatePlantGrowth:0,HarvestPlant.DeleteHarvestables:4"
         ]
       },
       "^clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=[1-9][0-9]* restored=[1-9][0-9]* .* (global|wide)=[1-9]": {
         "match": [
-          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 global=2 wide=0 mechanisms=none",
-          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 global=0 wide=3 mechanisms=none"
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 global=2 wide=0 mechanisms=none",
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 global=0 wide=3 mechanisms=none"
         ],
         "noMatch": [
-          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 mechanisms=none",
-          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 global=0 wide=0 mechanisms=none",
+          "clouded-alarmcarry: in lot=0xAE66004AF0707DB0 captured=13 restored=13 startup=0 owner-gone=0 target-skip=0 replayed=5 global=1 wide=1 mechanisms=Plant.EvaluatePlantGrowth:8",
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 mechanisms=none",
+          "clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=12 restored=9 startup=3 owner-gone=0 target-skip=0 replayed=9 global=0 wide=0 mechanisms=none",
           "clouded-alarmcarry: none"
         ]
       },
       "^clouded-catchup: page lot=0x[0-9A-F]{16} born=(True|False)": {
         "match": [
-          "clouded-catchup: page lot=0x0123456789ABCDEF born=False left 3"
+          "clouded-catchup: page lot=0x0908001D21C2C960 born=False left 3"
         ],
         "noMatch": [
           "clouded-catchup: page lot=none"
