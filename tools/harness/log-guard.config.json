@@ -21,6 +21,7 @@
     "(^|/)probe-out/ci/(tick|poller)\\.log$",
     "(^|/)probe-out/log-requests/",
     "(^|/)probe-out/[^/]*/?selftest[^/]*$",
+    "(^|/)probe-out/cleanup/(.*/)?(?![^/]*(ts3native|ts3fixes|scripterror|crash|hang|probe|repro))([^/]*\\.(tsv|csv)|(keep|delete)[^/]*\\.txt)$",
     "(^|/)NOTE-[^/]*\\.txt$",
     "(^|/)probe-out/(gate|fm|selftest)/(?![^/]*(ts3native|ts3fixes|scripterror|crash|hang|probe|repro))[^/]*$",
     "(^|/)\\.claude/[^/]*selftest[^/]*/(?![^/]*(ts3native|ts3fixes|scripterror|crash|hang|probe|repro))[^/]*$",
