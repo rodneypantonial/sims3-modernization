@@ -114,7 +114,7 @@ namespace Ts3Fixes
                 else if (d != null) id = " id=0x" + d.SimDescriptionId.ToString("X");
             }
             catch (Exception) { lot = "unreadable"; }
-            DiagLine("errortrapcloud: kept " + obj.GetType().FullName + id + " lot=" + lot + " reason=" + why + (sEtcLines == kEtcLines ? " (last line of this load)" : ""));
+            DiagLine("errortrapcloud: kept " + obj.GetType().FullName + id + " lot=" + lot + " reason=" + why + (test ? " test=1" : "") + (sEtcLines == kEtcLines ? " (last line of this load)" : ""));
         }
 
         // One line per load: shows whether what stays grows from save to save
@@ -172,7 +172,7 @@ namespace Ts3Fixes
                 list.Add(g);
                 DiagLine("errortrapcloud: test fired id=0x" + sEtcTestId.ToString("X") + " type=" + g.GetType().FullName + " lot=0x" + sEtcTestLot.ToString("X16") + " veto=" + sEtcTestVeto);
             }
-            catch (Exception x) { DiagLine("errortrapcloud: test threw " + x.GetType().Name); }
+            catch (Exception x) { DiagLine("errortrapcloud: test op failed " + x.GetType().Name); }
         }
 
         // furniture or decor on a community lot, else an NPC home, else the world lot; never a household's or an unknown owner's
@@ -191,7 +191,8 @@ namespace Ts3Fixes
                     string t = g.GetType().FullName;
                     if (t.IndexOf(".Seating.") < 0 && t.IndexOf(".Tables.") < 0 && t.IndexOf(".Lighting.") < 0 && t.IndexOf(".Decorations.") < 0) continue;
                     Lot lot = g.LotCurrent, owner = g.GetOwnerLot();   // a throw = unknown scope: skipped
-                    if (lot == null || lot == LotManager.ActiveLot || lot.Household == ah) continue;
+                    if (lot == null || lot == LotManager.ActiveLot || lot.Household == ah || HhDeedHolds(ah, lot.LotId)) continue;  // a bought community lot shows no Household
+                    if (owner != null && owner != lot && HhDeedHolds(ah, owner.LotId)) continue;
                     if (owner != null && owner.Household != null && (owner != lot || owner.Household == ah)) continue;
                     int r = lot.IsWorldLot ? 2 : lot.Household == null ? 0 : 1;
                     if (r < rank && !CbInUse(g, true)) { best = g; rank = r; }
