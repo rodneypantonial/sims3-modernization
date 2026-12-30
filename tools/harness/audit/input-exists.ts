@@ -16,7 +16,7 @@ import type { AuditCtx, AuditQueue, Finding } from './types.ts';
 // mutant: ["--only ignored", "if (q.skip?.includes(j.id)) continue;", ""]
 // mutant: ["earlier writer ignored", "|| wrote.some(w => w(save))", ""]
 // mutant: ["repro save not read", "?? R.get(j.run?.repro)?.save", ""]
-// mutant: ["queue worktree repros ignored", "R = reprosOf(q)", "R = repros"]
+// mutant: ["queue worktree repros ignored", "own = reprosOf(q);", "own = repros;"]
 // mutant: ["broken lane repros silent", "out.push(finding('input-exists', 'violation', q.name, own, { now }))", "void own"]
 // mutant: ["menu looked up", "s === undefined || /^menu$|\\.world$/i.test(s)", "s === undefined"]
 // mutant: ["vanished baseline not reported", "known.filter(n => !now.includes(n))", "[]"]

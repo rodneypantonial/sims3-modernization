@@ -21,7 +21,7 @@
 // mutant: ["queue waiver waives the chain", "f.queue === 'chain' ? 'chain:' : ''", "''"]
 // mutant: ["--only not applied", "(!!only && !only.includes(id))", "false"]
 // mutant: ["--from not applied", "i < from ||", ""]
-// mutant: ["spec flags dropped", "return { ...q, skip: skipped(", "return { ...q, skip: [] || skipped("]
+// mutant: ["spec flags dropped", ", skip: skipped(p.slice(at + 1)", ", skip: [] || skipped(p.slice(at + 1)"]
 // mutant: ["waiver needs no reason", "typeof w[pre + f.rule] === 'string'", "w[pre + f.rule] !== undefined"]
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
