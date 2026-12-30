@@ -507051,7 +507051,7 @@
         "cmd": "page_files",
         "args": {
           "op": "absent",
-          "save": "Repro-Damaged-1"
+          "save": "Repro-Damaged-Hdr-1"
         },
         "mustMatch": "^pagefiles absent ",
         "note": "stops the run: a save of this name from before is not ours; the job writes only the save it creates"
@@ -507171,7 +507171,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "Repro-Damaged-1"
+          "name": "Repro-Damaged-Hdr-1"
         },
         "waitS": 5,
         "until": {
@@ -507201,7 +507201,7 @@
       {
         "cmd": "save_lot",
         "args": {
-          "name": "Repro-Damaged-1",
+          "name": "Repro-Damaged-Hdr-1",
           "world": "Sunset Valley",
           "lot": "0x6C11001CBF267060",
           "label": "ref"
@@ -507211,7 +507211,7 @@
       {
         "cmd": "save_lot",
         "args": {
-          "name": "Repro-Damaged-1",
+          "name": "Repro-Damaged-Hdr-1",
           "world": "Sunset Valley",
           "lot": "0x6C11001D27D24720",
           "label": "o0"
@@ -507221,7 +507221,7 @@
       {
         "cmd": "save_lot",
         "args": {
-          "name": "Repro-Damaged-1",
+          "name": "Repro-Damaged-Hdr-1",
           "world": "Sunset Valley",
           "lot": "0x6C11001CC6D05A30",
           "label": "o1"
@@ -507328,7 +507328,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "Repro-Damaged-1"
+          "name": "Repro-Damaged-Hdr-1"
         },
         "waitS": 5,
         "until": {
@@ -507347,7 +507347,7 @@
       {
         "cmd": "keep_save",
         "args": {
-          "save": "Repro-Damaged-1"
+          "save": "Repro-Damaged-Hdr-1"
         },
         "note": "the save completed and is on disk"
       },
@@ -507361,7 +507361,7 @@
       {
         "cmd": "save_lot",
         "args": {
-          "name": "Repro-Damaged-1",
+          "name": "Repro-Damaged-Hdr-1",
           "world": "Sunset Valley",
           "lot": "0x6C11001D27D24720",
           "same": "o0"
@@ -507371,7 +507371,7 @@
       {
         "cmd": "save_lot",
         "args": {
-          "name": "Repro-Damaged-1",
+          "name": "Repro-Damaged-Hdr-1",
           "world": "Sunset Valley",
           "lot": "0x6C11001CC6D05A30",
           "same": "o1"
@@ -507405,7 +507405,7 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "Repro-Damaged-1.sims3"
+          "file": "Repro-Damaged-Hdr-1.sims3"
         },
         "waitS": 10,
         "until": {
@@ -507483,7 +507483,7 @@
         "cmd": "delete_scratch",
         "args": {
           "saves": [
-            "Repro-Damaged-1"
+            "Repro-Damaged-Hdr-1"
           ]
         }
       }
@@ -507499,7 +507499,7 @@
       },
       "^pagefiles absent ": {
         "match": [
-          "pagefiles absent Repro-Damaged-1"
+          "pagefiles absent Repro-Damaged-Hdr-1"
         ],
         "noMatch": [
           "page_files absent: x"
@@ -508985,7 +508985,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "RsStaffFix-1228"
+          "name": "RsStaffOff-1228"
         },
         "waitS": 10,
         "note": "new harness test save name"
@@ -508993,7 +508993,7 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "RsStaffFix-1228.sims3",
+          "file": "RsStaffOff-1228.sims3",
           "reload": true
         },
         "waitS": 10,
@@ -510080,7 +510080,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "Repro-ReloadWorld1229"
+          "name": "Repro-ReloadWorld1229-IW"
         },
         "waitS": 5,
         "until": {
@@ -510099,7 +510099,7 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "Repro-ReloadWorld1229.sims3",
+          "file": "Repro-ReloadWorld1229-IW.sims3",
           "reload": true,
           "inWorld": true
         },

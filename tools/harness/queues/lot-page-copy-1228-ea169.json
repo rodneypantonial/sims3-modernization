@@ -1,5 +1,5 @@
 {
- "note": "Damaged page file with the second copy, save, reload. The lot comes back from the copy, no left-out notice. The job creates and overwrites only its own save Repro-Damaged-1. NOT RUN.",
+ "note": "Damaged page file with the second copy, save, reload. The lot comes back from the copy, no left-out notice. The job creates and overwrites only its own saves Repro-Damaged-1 and Repro-Damaged-Hdr-1. NOT RUN.",
  "edition": "ea",
  "gateBranch": "merge/clouding-final-1231",
  "rewind": "off",
