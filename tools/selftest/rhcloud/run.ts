@@ -72,7 +72,7 @@ function shape(): [string, boolean][] {
     ['keep set by type (rabbit hole + door jig), KeepPlan closure', /kind\[i\] = g is RabbitHole \|\| g is Sims3\.Gameplay\.Abstracts\.RabbitHoleDoorJig;/.test(rh) && /CloudedCore\.KeepPlan\(parent, kind, pins\)/.test(rh)],
     ['household / selected / unknown scope inside keeps the lot', /if \(UdPlayer\(s\) \|\| s == Sim\.ActiveActor\) player\+\+;/.test(rh)],
     ['RkBegin right after the first census, trims after every re-census', /List<string> before = RcCensus\(id, vector\);\s*string rkWhy = RkBegin\(lot, id, vector\);/.test(rc)
-      && (rc.match(/before = RcCensus\(id, vector\); RkTrim\(id, vector\);/g) ?? []).length === 2 && /RkTrim\(id, now\);/.test(rc)],
+      && (rc.match(/before = RcCensus\(id, vector\); RkTrim\(id, vector\);/g) ?? []).length === (rc.match(/(?<!List<string> )before = RcCensus\(/g) ?? []).length && /before = RcCensus\(id, vector\); RkTrim/.test(rc) && /RkTrim\(id, now\);/.test(rc)],
     ['inside NPCs never judged, desimmed or cancelled', /Sim\[\] sims = RkSims\(lot\.LotId, w\.Sims\);/.test(rc) && /!RkStays\(id, s\)\)\)/.test(rc) && /RkStays\(lot\.LotId, s\)\) continue;/.test(ud)],
     ['the Sims-on-lot rule knows the kept NPCs RkSims took out of the list', /else if \(RkStays\(lot\.LotId, e\.Key\)\) kept\+\+;[^]{0,400}CloudedRhCloudCore\.SimsOn\(listed, kept, other\);/.test(rh)],
     ['gate: armed lot skips the settle refusal and the job detach', /if \(RkOn\(lot\.LotId\)\) return MtRecloudRefusal\(lot\);/.test(rh)],

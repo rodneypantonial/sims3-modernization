@@ -36,6 +36,7 @@ if (!(ap > 0 && ap < cx)) fail('RcFinish: AcApply must run before CxRecloud');
 // a failed reattach (`why`) skips nothing: the real end of RcFinish, compiled with stubs, runs all four steps whenever the lot is in
 const tail = fin.slice(fin.indexOf('\n', fin.indexOf('FpoKillAfterPageIn(k.Id);')), fin.indexOf('HsFinish(k.Id, k.Rc);'));
 writeFileSync(join(out, 'rcfinishtail.cs'), `using System;
+using System.Collections.Generic;
 using Ts3Fixes;
 public class Lot { }
 public class CbCheck { public ulong Id = 1; public int Rc; }
@@ -44,6 +45,11 @@ public delegate void CxFail(); public delegate void CxThen();
 static class T {
   static string log; const int kRcInOk = 0, kRcInDiffer = 1;
   static void DiagLine(string s) { log += "diag "; }
+  // docs/370 sec. 106: the owed spawn clear of RcFinish
+  static Dictionary<ulong, List<ulong>> sSgDue = new Dictionary<ulong, List<ulong>>(); static string skip;
+  static string SgClearSkip(Lot l) { return skip; }
+  static void SgClear(Lot l, object spawned, string via, List<ulong> owed) { log += "clear "; }
+  static void CbDiag(string s) { log += "skipped "; }
   static void AcApply(Lot l, ulong id, long t) { log += "alarms "; }
   static void CphPageIn(Lot l, string w) { log += "placeholder "; }
   static void CphCheckKids(Lot l, ulong id) { log += "kids "; }
@@ -64,6 +70,12 @@ ${tail}
     Is("failed reattach, count differed", Tail(-21, "reattach threw", lot), all);
     Is("page-in failed", Tail(-7, "page-in rc -7", lot), "");
     Is("no lot", Tail(0, null, null), "");
+    sSgDue[1] = new List<ulong>();
+    Is("owed, page-in failed", Tail(-7, "page-in rc -7", lot), "");
+    Is("owed", Tail(0, null, lot), "alarms clear placeholder kids catchup season");
+    Is("owed only once", Tail(0, null, lot), all);
+    sSgDue[1] = new List<ulong>(); skip = "household";
+    Is("owed, lot skipped", Tail(0, null, lot), "alarms skipped placeholder kids catchup season");
     return bad;
   }
 }
