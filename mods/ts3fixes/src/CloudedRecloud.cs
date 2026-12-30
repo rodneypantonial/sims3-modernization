@@ -1805,6 +1805,8 @@ namespace Ts3Fixes
                 if (rkWhy != null) { c[kRcRefused]++; string hl = "recloud refused lot=0x" + id.ToString("X16") + ": " + rkWhy; DiagLine(hl); ans[0] = "recloud: " + hl; yield break; }
                 pose = RcPose(id, rkKept);
             }
+            if (CloudedRhCloudCore.PairRefused(rkKept != null, RkOn(id)))
+            { c[kRcRefused]++; string pl = "recloud refused lot=0x" + id.ToString("X16") + ": rabbit-hole cloud beside keep set " + rkKinds + " (one kept count)"; DiagLine(pl); ans[0] = "recloud: " + pl; yield break; }
             List<ulong> rkDrop = rkKept == null ? vector : CloudedCore.RecloudKeepDrop(vector, rkKept);
             string why = null;
             RcStage("facts objects=" + vector.Count);

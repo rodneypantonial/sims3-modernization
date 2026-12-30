@@ -60,6 +60,8 @@ static class RhCloudTest
         Ok(R.Trim(gv, gk) == 5 && gv.Count == 2 && gv[0] == 20 && gv[1] == 21, "grow + trim: no late child is left to destroy");
         OkSafe(() => R.Grow(gv, null, gp) == 0 && R.Grow(null, gk, gp) == 0, "grow null");
 
+        Ok(R.PairRefused(true, true) && !R.PairRefused(true, false) && !R.PairRefused(false, true), "two keep sets on one lot: whole; one of them: goes out");
+
         // left after the drop: live kept objects are expected, anything else still fails the drop
         Ok(R.Left(0, 0) == 0, "left: empty lot");
         Ok(R.Left(3, 3) == 0, "left: only kept");

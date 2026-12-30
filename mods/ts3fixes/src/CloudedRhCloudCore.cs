@@ -71,6 +71,11 @@ namespace Ts3Fixes
             return keep.Count - n;
         }
 
+        // one page-out has one kept count: a keep op (KeepObjects, houseboat) names a fixed number, the kept rabbit holes are counted by
+        // identity. With both, the page-in reads the rabbit holes as foreign objects (-7, half a lot), so the lot stays in whole.
+        // shortcut: no lot with both sets clouds; when that matters, let native add its identity count to the fixed one
+        public static bool PairRefused(bool keepOp, bool rhArmed) { return keepOp && rhArmed; }
+
         // objects left on the lot after the drop that the drop did not explain: kept objects still live are expected
         public static int Left(int onLot, int keptLive) { return keptLive > 0 && onLot >= keptLive ? onLot - keptLive : onLot; }
     }
