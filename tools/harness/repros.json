@@ -522289,6 +522289,459 @@
     ]
   },
   {
+    "id": "clouded-errortrap-sv",
+    "bug": "kCloudedErrorTrap: NRaas ErrorTrap deletes objects no reported holder keeps and never hears of holders on lots that are out",
+    "fix": "ts3fixes ErrorTrapCloud.cs kCloudedErrorTrap (ships on); test-only ops etctest-arm / etctest-state add one plain loaded object to ErrorTrap's silent delete list",
+    "save": "menu",
+    "note": "NOT RUN. Limit: proves that a queued delete is kept while lots are out, not that the object's holder was on an out lot. NRaas ErrorTrap comes from the queue's modSet.",
+    "expect": "state: veto=lot-out kept=1 alive=1 samelot=1, again after save and reload",
+    "regexCases": {
+      "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 11 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 22 loadnow 0 savefail 0",
+          "cloudedborn: status left 5 marks 11 ok 6 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 5 holds 1 heldpost 12 loadnow 0 savefail 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 0 marks 0 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 0 loadnow 0 savefail 0"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^cloudedsaveload: pageone lot=0x[0-9A-F]{16} started$": {
+        "match": [
+          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 started"
+        ],
+        "noMatch": [
+          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 in no",
+          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 started parked 3",
+          "cloudedsaveload: pageone none deferred",
+          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 in yes equal yes objects 2/2 census 811c9dc5/811c9dc5 check ok"
+        ]
+      },
+      "^cloudedsaveload: pageone lot=0x[0-9A-F]{16} in (yes|no)( |$)": {
+        "match": [
+          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 in yes equal yes objects 2/2 census 811c9dc5/811c9dc5 check ok",
+          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 in yes equal no objects 2/2 census 811c9dc5/e0d1208f check failed",
+          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 in no"
+        ],
+        "noMatch": [
+          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 pending",
+          "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 started",
+          "cloudedsaveload: pageone none started"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game (first visit): every lot loads; cloudedborn marks the skip list, nothing born in this game"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "first visit: no born lots",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedET-sv"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "etctest-arm"
+          ]
+        },
+        "mustMatch": "^etctest: armed=1 ",
+        "note": "test-only one shot, set at the main menu: the scan comes one sim-minute after the load; also proves the op answers there"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedET-sv.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "etctest-state"
+          ]
+        },
+        "mustMatch": "^etctest: \\S+ et=1 ",
+        "hollow": "NRaas ErrorTrap is not loaded (mod set proof-j5-1231-errortrap missing or not read)",
+        "note": "also reads the flag back after the load"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "etctest-state"
+          ]
+        },
+        "mustMatch": " guard=on ",
+        "note": "ErrorTrap loaded and our guard off = a real failure"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "etctest-state"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "etctest-state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " scan=1 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "the flag did not fire: ErrorTrap's load scan never emptied its silent list (or the flag did not survive the load)"
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "etctest-state"
+          ]
+        },
+        "mustMatch": " lots=[1-9][0-9]* ",
+        "hollow": "no lot was out at scan time"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "etctest-state"
+          ]
+        },
+        "mustMatch": " fired=1 ",
+        "hollow": "no plain loaded object to queue (none outside household and unknown scope)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "etctest-state"
+          ]
+        },
+        "mustMatch": " veto=lot-out kept=1 alive=1 samelot=1 ",
+        "note": "the verdict: the trap logged it kept and it is still there. Gone = FAIL. Limit: a queued delete is kept while lots are out, not that the holder was on an out lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-pageone"
+          ]
+        },
+        "note": "starts the page-in of one deferred lot; the lot is judged by its check, not in this call",
+        "mustMatch": "^cloudedsaveload: pageone lot=0x[0-9A-F]{16} started$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-pageone-result"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "saveload-pageone-result"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^cloudedsaveload: pageone lot=0x[0-9A-F]{16} in (yes|no)( |$)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "sameMaxS": 100
+        },
+        "note": "waits until the page-in check has judged the lot (CbFinish); a page-in that never finishes fails here"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-pageone-result"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: pageone lot=0x[0-9A-F]{16} in yes equal yes ",
+        "note": "docs/370 §10.3 gate: one deferred lot pages in on demand (not through a save) and equals the census of the save it was deferred from"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedET-sv2"
+        },
+        "waitS": 120
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-roundtrip"
+          ]
+        },
+        "note": "gate: every deferred lot equals the vanilla census (paused since the census)",
+        "mustMatch": "cloudedborn: saveload-roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedET-sv2.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "etctest-state"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "etctest-state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^etctest: armed="
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "etctest-state"
+          ]
+        },
+        "mustMatch": " fired=1 .* alive=1 samelot=1 ",
+        "note": "after save and reload"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

@@ -103,7 +103,9 @@ namespace Ts3Fixes
         {
             if (sEtcSeen.ContainsKey(obj)) return;
             sEtcSeen.Add(obj, true);
-            if (++sEtcLines > kEtcLines) return;
+            bool test = sEtcTestId != 0 && obj is GameObject && ((GameObject)obj).ObjectId.Value == sEtcTestId;
+            if (test) sEtcTestKept = true;
+            if (++sEtcLines > kEtcLines && !test) return;   // the test object's line is written past the cap
             string id = "", lot = "none";
             try
             {
@@ -148,7 +150,7 @@ namespace Ts3Fixes
 
         // Test only (repro clouded-errortrap-sv): armed by the harness through CloudedBornCheck, one shot, in memory only. ErrorTrap's
         // silent delete list then gets one plain loaded object, so the veto above has something to keep (or, broken, to lose).
-        static bool sEtcTestArm, sEtcTestScan;
+        static bool sEtcTestArm, sEtcTestScan, sEtcTestKept;
         static ulong sEtcTestId, sEtcTestLot;
         static int sEtcTestLots = -1;
         static string sEtcTestVeto = "none";
@@ -166,6 +168,7 @@ namespace Ts3Fixes
                 if (g == null) { DiagLine("errortrapcloud: test armed, no plain object"); return; }
                 sEtcTestId = g.ObjectId.Value; sEtcTestLot = g.LotCurrent.LotId;
                 sEtcTestVeto = EtcVeto() ?? "none";
+                sEtcSeen.Remove(g);   // kept once already (reference clearing): its line is wanted again
                 list.Add(g);
                 DiagLine("errortrapcloud: test fired id=0x" + sEtcTestId.ToString("X") + " type=" + g.GetType().FullName + " lot=0x" + sEtcTestLot.ToString("X16") + " veto=" + sEtcTestVeto);
             }
@@ -202,7 +205,7 @@ namespace Ts3Fixes
         {
             if (op == "etctest-arm")
             {
-                sEtcTestScan = false; sEtcTestId = 0; sEtcTestLot = 0; sEtcTestLots = -1; sEtcTestVeto = "none";
+                sEtcTestScan = false; sEtcTestId = 0; sEtcTestLot = 0; sEtcTestLots = -1; sEtcTestVeto = "none"; sEtcTestKept = false;
                 sEtcTestArm = true;
             }
             bool et = false;
@@ -214,7 +217,7 @@ namespace Ts3Fixes
                 g = RcObj(sEtcTestId);
             }
             return "etctest: armed=" + (sEtcTestArm ? 1 : 0) + " et=" + (et ? 1 : 0) + " guard=" + (sEtcOff == null ? "on" : "off") + " scan=" + (sEtcTestScan ? 1 : 0)
-                + " lots=" + sEtcTestLots + " fired=" + (sEtcTestId != 0 ? 1 : 0) + " veto=" + sEtcTestVeto + " alive=" + (g != null ? 1 : 0)
+                + " lots=" + sEtcTestLots + " fired=" + (sEtcTestId != 0 ? 1 : 0) + " veto=" + sEtcTestVeto + " kept=" + (sEtcTestKept ? 1 : 0) + " alive=" + (g != null ? 1 : 0)
                 + " samelot=" + (g != null && g.LotCurrent != null && g.LotCurrent.LotId == sEtcTestLot ? 1 : 0)
                 + " id=0x" + sEtcTestId.ToString("X") + " lot=0x" + sEtcTestLot.ToString("X16");
         }
