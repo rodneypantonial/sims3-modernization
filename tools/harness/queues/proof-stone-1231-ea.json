@@ -1,5 +1,5 @@
 {
- "note": "EA. Game proof that kCloudedStoneCleanup destroys only the extra WeatherStone (docs/handoff/proof-stone-1231.md).",
+ "note": "EA. Game check that kCloudedStoneCleanup keeps a WeatherStone of unknown origin; the destroy path is not reached by any test (docs/handoff/proof-stone-1231.md).",
  "gateBranch": "feature/proof-stone-1231",
  "edition": "ea",
  "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
@@ -26,28 +26,28 @@
     "ts3fixes: settings on: kCloudedStoneCleanupX"
    ]
   },
-  "stonecleanup: destroyed stone=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} kept=0x[0-9A-F]{16} n=1$": {
-   "match": [
-    "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=1"
-   ],
-   "noMatch": [
-    "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=2"
-   ]
-  },
-  "stonecleanup: destroyed .* n=([2-9]|[1-9][0-9]+)$": {
-   "match": [
-    "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=2"
-   ],
-   "noMatch": [
-    "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=1"
-   ]
-  },
   "stonepin: settle threw": {
    "match": [
     "ts3fixes: stonepin: settle threw NullReferenceException: x"
    ],
    "noMatch": [
     "ts3fixes: stonepin: lot=0x1 src=mark"
+   ]
+  },
+  "stonecleanup: kept stone=0x[0-9A-F]{16} reason=unknown-origin$": {
+   "match": [
+    "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin"
+   ],
+   "noMatch": [
+    "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=claim-busy-or-unproven"
+   ]
+  },
+  "stonecleanup: destroyed ": {
+   "match": [
+    "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=1"
+   ],
+   "noMatch": [
+    "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin"
    ]
   }
  },
@@ -58,7 +58,7 @@
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
    "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
    "id": "cloud-stone-cleanup",
-   "note": "[est 10 min] kCloudedStoneCleanup removes only the extra WeatherStone.",
+   "note": "[est 10 min] kCloudedStoneCleanup keeps an extra WeatherStone of unknown origin.",
    "pinReason": "placeholder pin clfinal1231d-ea169: its agent package has no weather_stone_dup; repin agentPackage to a build of this branch before the run",
    "releaseDefaults": true,
    "save": "Baseline-SV",
@@ -77,11 +77,11 @@
    "logRequire": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedStoneCleanup(, |$)": 1,
-    "stonecleanup: destroyed stone=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} kept=0x[0-9A-F]{16} n=1$": 1
+    "stonecleanup: kept stone=0x[0-9A-F]{16} reason=unknown-origin$": 1
    },
    "logForbid": {
-    "stonecleanup: destroyed .* n=([2-9]|[1-9][0-9]+)$": 0,
-    "stonepin: settle threw": 0
+    "stonepin: settle threw": 0,
+    "stonecleanup: destroyed ": 0
    },
    "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
@@ -100,28 +100,28 @@
       "ts3fixes: settings on: kCloudedStoneCleanupX"
      ]
     },
-    "stonecleanup: destroyed stone=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} kept=0x[0-9A-F]{16} n=1$": {
-     "match": [
-      "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=1"
-     ],
-     "noMatch": [
-      "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=2"
-     ]
-    },
-    "stonecleanup: destroyed .* n=([2-9]|[1-9][0-9]+)$": {
-     "match": [
-      "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=2"
-     ],
-     "noMatch": [
-      "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=1"
-     ]
-    },
     "stonepin: settle threw": {
      "match": [
       "ts3fixes: stonepin: settle threw NullReferenceException: x"
      ],
      "noMatch": [
       "ts3fixes: stonepin: lot=0x1 src=mark"
+     ]
+    },
+    "stonecleanup: kept stone=0x[0-9A-F]{16} reason=unknown-origin$": {
+     "match": [
+      "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin"
+     ],
+     "noMatch": [
+      "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=claim-busy-or-unproven"
+     ]
+    },
+    "stonecleanup: destroyed ": {
+     "match": [
+      "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=1"
+     ],
+     "noMatch": [
+      "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin"
      ]
     }
    },

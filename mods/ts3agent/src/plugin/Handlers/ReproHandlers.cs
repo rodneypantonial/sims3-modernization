@@ -789,7 +789,7 @@ namespace Ts3Agent
 
         // sim_go_home {sim}: the game's own Sim.MakeSimGoHome (GoHome, or the virtual-home trip for homeless townies)
         // weather_stone_dup {phase: "make" | "check"} (test-only, cloud-stone-cleanup-sv): make = one more WeatherStone (EA's own creation
-        // call in TrySpawnWeatherStone) on the lot of the only one; EA's sInstance stays on the original. check = which of the two still exist.
+        // call in TrySpawnWeatherStone) on the lot of the only one; EA's sInstance stays on the original. Not made by the spawn, so the cleanup must keep it (origin unknown). check = which exist.
         static ulong sWsOrig, sWsExtra;
         static object WeatherStoneDup(Args a)
         {
