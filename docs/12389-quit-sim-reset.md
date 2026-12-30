@@ -136,3 +136,6 @@ No harness step forces a Sim reset in quit state 5: `quit_game reset_sim` swaps 
 ## EA save matrix (2026-12-30, NOT RUN)
 
 `quit-reload-join-1229-savematrix-ea`: case reload, save-path switches off and on, each save loaded, on 1229d-ea169. It requires the hook install line and the page-in line, and forbids `NOT installed` and `save started after a skip`. No travel case and no clouded-lot object compare. `save-matrix.ts` waits 600 s for the first re-cloud (180 s counted a slow one as refused).
+
+## State 6 rerun (2026-12-30)
+`quit-reload-join-1229-saveguard-ea` savequit FAIL: `state=6 sims=1 skipped=0 why=tasks:1`. Cause (inferred): the agent ran `quit_game` in a `Sims3.Gameplay.OneShotFunctionTask`, which counts in `UIManager.TaskCount` and could still be alive at the reset. Test code only: `reset_sim` now quits from a plain `Task` and logs `tasks N`. The mod keeps EA's reset while any counted task is pending (deliberate). Rerun queue `quit-reload-join-1229-saveguard-ea-rerun1-1230`. The Alienware Steam save+quit run needs an agent built from this source and requires `^ts3fixes: quitsimreset: state=6 sims=\d+ skipped=[1-9]\d* ms=\d+( first| final)?$`.

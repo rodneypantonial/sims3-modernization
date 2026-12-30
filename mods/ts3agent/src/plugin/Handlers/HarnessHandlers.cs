@@ -974,7 +974,7 @@ namespace Ts3Agent
                 try
                 {
                     Sim[] sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
-                    DiagLine("quit_game reset_sim: state " + StateMachine.CurStateId + " sims " + sims.Length);
+                    DiagLine("quit_game reset_sim: state " + StateMachine.CurStateId + " sims " + sims.Length + " tasks " + Sims3.UI.UIManager.TaskCount);
                     if (StateMachine.CurStateId == 6 && sQuitActive != null)
                         foreach (Sim s in sims)
                         {
@@ -986,6 +986,16 @@ namespace Ts3Agent
                 }
                 catch (Exception x) { DiagLine("quit_game reset_sim: error: " + DescribeError(x)); }
                 base.Startup();
+            }
+        }
+
+        sealed class QuietQuitTask : Task
+        {
+            public override void Simulate()
+            {
+                try { GameStates.TransitionToGameStateQuitNoCheck(); }
+                catch (Exception x) { DiagLine("quit_game error: " + DescribeError(x)); }
+                finally { Simulator.DestroyObject(ObjectId); }
             }
         }
 
@@ -1006,7 +1016,10 @@ namespace Ts3Agent
         static object QuitGame(Args a)
         {
             if (a.Bool("reset_sim", false)) SwapQuitState();
-            RunAsync("quit_game", delegate { GameStates.TransitionToGameStateQuitNoCheck(); });
+            // reset_sim: not RunAsync, whose Gameplay one-shot task counts in UIManager.TaskCount; still alive at the reset, it made
+            // quitsimreset keep EA's search (why=tasks:1). A plain Task does not count.
+            if (a.Bool("reset_sim", false)) Simulator.AddObject(new QuietQuitTask());
+            else RunAsync("quit_game", delegate { GameStates.TransitionToGameStateQuitNoCheck(); });
             Dictionary<string, object> r = Util.Obj();
             r["quitting"] = true;
             return r;
