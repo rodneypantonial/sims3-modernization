@@ -20,7 +20,7 @@ namespace Ts3Fixes
         static ulong sFsHousehold;   // the household being switched to, only while EA's SwitchToClick runs
         static ulong sFsGoing;   // a switch we let through: its ActivateSim gets the body check once more
         const int kFsDisposeTicks = 10;
-        const int kFsDisposeMs = 5000;   // a slow frame or fade: wall clock ceiling per wait, sleeping (the game goes on)
+        const int kFsDisposeMs = 2000;   // a slow frame: wall clock ceiling, sleeping (the game goes on); then the body is dropped by us
 
         static void FsApply()
         {
@@ -174,6 +174,14 @@ namespace Ts3Fixes
                 if (!Simulator.CheckYieldingContext(false)) return false;
                 SaveSleep(0);
             }
+            // Dispose never came: the body is dropped by hand, so the switch is not refused for it [inferred: not run in game]
+            foreach (SimDescription d in new List<SimDescription>(lot.Household.CurrentMembers.SimDescriptionList))
+                if (DsDoomed(d))
+                {
+                    DsDropBody(d);
+                    DiagLine("cloudedborn: family switch body dropped sim=" + d.FullName);
+                    FsNotice(CloudedPlayPickCore.Dropped(FsName(lot)));
+                }
             return true;
         }
 
@@ -189,9 +197,6 @@ namespace Ts3Fixes
         {
             if (!FsSettle(lot)) return true;
             if (FsHasBody(lot, false) || FsPlaceOne(lot, false) || FsHasBody(lot, true) || FsPlaceOne(lot, true)) return true;
-            // one more wait and try: a fade that outlasted the first ceiling
-            // mutant: ["no second try after a slow fade", "if (FsDying(lot) && FsSettle(lot) &&", "if (false &&"]
-            if (FsDying(lot) && FsSettle(lot) && (FsHasBody(lot, false) || FsPlaceOne(lot, false))) return true;
             FsNoBody(lot);
             return false;
         }

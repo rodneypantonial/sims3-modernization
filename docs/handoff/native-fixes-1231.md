@@ -24,5 +24,5 @@
 ## Follow-up (after 9cdca811e4; code reading and selftests, not run in game, no build)
 
 - SaveHook, split old save (answer 4): listed for a new name as after a failed copy; written over only if it cannot be listed or in a town move.
-- Item 4 DONE: FsSettle waits 10 ticks, then up to 5 s per wait (two waits) while a Sim is dying.
+- Item 4 DONE: FsSettle waits 10 ticks or up to 2 s while a Sim is dying, then drops the body (DsDropBody, notice) and switches. Unproven: a late EA Dispose clearing the new body's CreatedSim.
 - docs/1074 names StaleRestore / OlderPage. Untracked build-native-fixes-1231* scratch files can be deleted.
