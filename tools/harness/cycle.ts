@@ -20,9 +20,14 @@ import { BIN, GAME_EXE, killLeftovers } from './game-exe.ts';
 import { defaultSpec, problems, vanilla } from './vanilla.ts';
 import { atMenu, directLoadLine, loadSplitLine, peakPrivateMB, sameSave } from './load-split.ts';
 import { missingSave } from './save-written.ts';
+import { answerListed, NEW_GAME_DIALOGS } from './listed-dialogs.ts';
 
-const { values } = parseArgs({ options: { save: { type: 'string' }, restart: { type: 'boolean' }, direct: { type: 'boolean' }, port: { type: 'string', default: '47891' } } });
+const { values } = parseArgs({ options: { save: { type: 'string' }, restart: { type: 'boolean' }, direct: { type: 'boolean' }, 'strict-dialogs': { type: 'boolean' }, port: { type: 'string', default: '47891' } } });
 const direct = !!values.direct;
+// reload loads of a save-matrix --new-game job: only listed dialogs are clicked, any other fails the load by name
+const strict = !!values['strict-dialogs'];
+let badDialog = '';
+async function listed() { const r = await answerListed({ ag: agent, log }); badDialog ||= r.bad; return r; }
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const USER_DIR = process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3');
 const base = `http://127.0.0.1:${values.port}`;
@@ -152,7 +157,12 @@ if (values.save) {
   while (!direct && Date.now() - t0 < 330000 && (!sawWarning ? Date.now() - t0 < 300000 : Date.now() - quietSince < 5000)) {
     const why = await menuGuard();
     if (why) throw new Error(why);
-    const d = await agent('auto_dialog');
+    if (strict) await agent('autopilot', { dialogs: false });
+    const l = strict ? await listed() : null;
+    if (badDialog) throw new Error(badDialog);
+    if (l?.clicked === NEW_GAME_DIALOGS[0]) { if (!sawWarning) tMenu = Date.now(); sawWarning = true; }
+    if (l?.clicked) quietSince = Date.now();
+    const d = strict ? { ok: false } as any : await agent('auto_dialog');
     if (d.ok && d.result.open) {
       log(`menu dialog "${d.result.title}" -> ${d.result.clicked}`);
       if (/mod scripts/i.test(d.result.title ?? '')) { if (!sawWarning) tMenu = Date.now(); sawWarning = true; }
@@ -162,7 +172,7 @@ if (values.save) {
   }
   if (!sawWarning) log('no "Mod Scripts Found" warning within 300 s; loading anyway');
   // in-game autopilot clears popups within a frame once in a world (load, Edit Town, live); speed left alone
-  await agent('autopilot', { enabled: true, speed: 'none', dialogs: true });
+  await agent('autopilot', { enabled: true, speed: 'none', dialogs: !strict });
   // On a slow first start (script cache just rebuilt) the reply can time out although the load started
   // (2026-10-16 bp-university-travel): check load_file before sending it again, so a load never starts twice.
   // queue job key agentArm: an agent watcher that must be on before the load (sim_gone_load)
@@ -226,7 +236,7 @@ if (values.save) {
       menuSince = atMenu(gs) ? menuSince || Date.now() : 0;
       if (menuSince && Date.now() - menuSince > 60000) menuWhy = `direct load: the game is at the main menu, not in ${values.save} (-worldFile not taken; game_state ${JSON.stringify(gs.result)})`;
     }
-    if (++waits % 20 === 0) { await agent('dialog_expect', { seconds: 60 }); const d = await agent('auto_dialog', { accept: true }); if (d.ok && d.result.open) log(`dialog "${d.result.title}" -> ${d.result.clicked}`); } // accept: a modal blocking the load we asked for (docs/236 #3)
+    if (++waits % 20 === 0) { await agent('dialog_expect', { seconds: 60 }); if (strict) { await listed(); menuWhy ||= badDialog; } else { const d = await agent('auto_dialog', { accept: true }); if (d.ok && d.result.open) log(`dialog "${d.result.title}" -> ${d.result.clicked}`); } } // accept: a modal blocking the load we asked for (docs/236 #3)
     return false;
   }, 500, async () => menuWhy || loadGuard());
   // the load is done: end the window armed above (re-armed every 10 s while loading, so it ran ~60 s past the load), or a
@@ -240,6 +250,8 @@ if (values.save) {
     while (Date.now() - quietSince < 2000 && Date.now() - t0 < 30000) { // the autopilot clears dialogs within a frame
       const ap = await agent('autopilot');
       for (const c of ap.ok ? ap.result.cleared : []) { log(`dialog ${String(c).slice(0, 80)}`); quietSince = Date.now(); }
+      if (strict && (await listed()).clicked) quietSince = Date.now();
+      if (badDialog) throw new Error(badDialog);
       await sleep(1000);
     }
     await agent('quiet_ui', { memories_off: true });
@@ -252,13 +264,17 @@ if (values.save) {
     log(`in ${s.result?.sub_state}; entering live mode`);
     await agent('enter_live_mode');
     // leaving Edit Town asks "save your town before continuing?"; clear it or the switch never happens
+    const liveGuard = stallGuard('enter live mode', { port: Number(values.port) });
     await until('live mode', 120, async () => {
       // accept-on-match (ts3agent 413f985): the agent answers the town-save prompt itself; its rule picks "just continue" (no save)
-      await agent('dialog_expect', { seconds: 60, title: 'save your town before continuing', accept: true });
-      const d = await agent('auto_dialog', { accept: true }); // the switch we asked for (docs/236 #3); fallback for older agents
-      if (d.ok && d.result.open) log(`dialog "${d.result.title}" -> ${d.result.clicked}`);
+      if (strict) await listed(); // the town-save prompt is not listed: it fails the load by name
+      else {
+        await agent('dialog_expect', { seconds: 60, title: 'save your town before continuing', accept: true });
+        const d = await agent('auto_dialog', { accept: true }); // the switch we asked for (docs/236 #3); fallback for older agents
+        if (d.ok && d.result.open) log(`dialog "${d.result.title}" -> ${d.result.clicked}`);
+      }
       return (await agent('game_state')).result?.sub_state === 'LiveModeState';
-    }, 1000, stallGuard('enter live mode', { port: Number(values.port) }));
+    }, 1000, async () => badDialog || liveGuard());
   }
   // never leave the game in front (the game takes focus at launch): return it to the window saved by queue.ts
   const tLive = Date.now();
