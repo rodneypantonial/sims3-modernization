@@ -23,6 +23,9 @@ static class T {
   static int Main() {
     Check("matching pair is ready", NativeGateCore.Decide(v => true) == NativeGateCore.kReady);
     Check("present but other pair", NativeGateCore.Decide(v => v == 0) == NativeGateCore.kWrongVersion);
+    Predicate<uint> pair1 = v => v == 0 || v == 1, pair2 = v => v == 0 || v == 2;
+    Check("an older native (pair 1) turns the mod off", NativeGateCore.Off(NativeGateCore.Decide(pair1)));
+    Check("the native of this pair keeps it on", NativeGateCore.Decide(pair2) == NativeGateCore.kReady);
     Check("no answer is missing", NativeGateCore.Decide(v => false) == NativeGateCore.kMissing);
     Check("probe throws is not ready", NativeGateCore.Decide(v => { throw new System.Exception(); }) == NativeGateCore.kNotReady);
     Check("ready stays on", !NativeGateCore.Off(NativeGateCore.kReady));
@@ -52,6 +55,7 @@ const pair = /kPair = (\d+);/.exec(core)?.[1];
 const ctor = inst.slice(inst.indexOf('static Instantiator()'));
 const shape: [string, boolean][] = [
   ['pair number matches TS3N_PAIR', !!pair && pair === /TS3N_PAIR = (\d+);/.exec(native)?.[1]],
+  ['the marks carry the pair number', core.includes(`kPairMark = "ts3n-pair=${pair}"`) && native.includes(`this file is ts3n-pair=${pair}:`)],
   ['native answers code 40', native.includes('if (code == 40) return !lo || lo == TS3N_PAIR;')],
   ['gate before Fixes.Apply', ctor.indexOf('Fixes.NativeGateOff()') > 0 && ctor.indexOf('Fixes.NativeGateOff()') < ctor.indexOf('Fixes.Apply()')],
   ['gate before any other subscription', !ctor.slice(0, ctor.indexOf('Fixes.NativeGateOff()')).includes('+=')],
@@ -67,6 +71,7 @@ for (const [n, ok] of shape) if (!ok) { console.log('FAIL shape: ' + n); bad++; 
 if (bad) process.exit(1);
 
 const mutants: [string, string, string][] = [
+  ['the old pair number', 'kPair = 2;', 'kPair = 1;'],
   ['missing reads ready', '!ask(0) ? kMissing', '!ask(0) ? kReady'],
   ['pair not asked', 'ask(kPair) ? kReady', 'ask(0) ? kReady'],
   ['throw turns the mod off', 'return kNotReady; }', 'return kMissing; }'],

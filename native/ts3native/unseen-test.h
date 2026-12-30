@@ -183,6 +183,7 @@ static void UtPush(const float (*p)[3], int n, int endCount) {
 }
 
 static void TestUnseenThrottle() {
+    assert(UtMsg(40, 0) && UtMsg(40, 2) && !UtMsg(40, 1) && !UtMsg(40, 3));  // ts3fixes NativeGate.cs: there, this pair, another pair
     Ts3nCounters& k = ts3native_counters;
     const UtListFn origSave = g_utOrig;
     const UtRemainFn remSave = g_utRemain;

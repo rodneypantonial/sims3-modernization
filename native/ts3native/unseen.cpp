@@ -421,11 +421,14 @@ static DWORD g_utInHave;
 static float g_utInCur[3];
 static void IcGuardRegister();  // icguard.inl (docs/67 §51)
 static u8 RkGatesMsg(DWORD stamp);  // clouded-recskip.inl (retail: clouded.cpp)
-static const DWORD TS3N_PAIR = 1;  // = NativeGateCore.kPair (tools/selftest/nativegate); bump both on every release
+static const DWORD TS3N_PAIR = 2;  // = NativeGateCore.kPair (tools/selftest/nativegate); bump both on every release
 static u8 UtViewerMsg(DWORD lo, DWORD hi) {
     IcGuardRegister();
     Ts3nCounters& k = ts3native_counters;
     const DWORD code = (hi >> 16) & 0xFF;
+    // the mark is read out of the file by tools/harness/preflight.ts
+    if (code == 40 && lo && lo != TS3N_PAIR) Log("viewer: ts3fixes asks for pair %lu, this file is ts3n-pair=2: ts3fixes turns itself off", lo);
+    // mutant: ["another pair is accepted", "lo == TS3N_PAIR;", "lo;"]
     if (code == 40) return !lo || lo == TS3N_PAIR;  // ts3fixes NativeGate.cs: present (lo 0) / the matching pair
     if (code == 25 || code == 26) return UtbReadyMsg(code);
     if (code == 38) return ClReadyMsg();  // docs/370 P2: ts3fixes cloudedborn may call CloudedNative

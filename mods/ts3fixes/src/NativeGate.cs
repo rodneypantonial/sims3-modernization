@@ -10,7 +10,8 @@ namespace Ts3Fixes
     public static class NativeGateCore
     {
         // bumped on every release, together with TS3N_PAIR in native/ts3native/unseen.cpp
-        public const uint kPair = 1;
+        public const uint kPair = 2;
+        public const string kPairMark = "ts3n-pair=2";  // read out of the package by tools/harness/preflight.ts
         public const int kReady = 0, kNotReady = 1, kMissing = 2, kWrongVersion = 3;
         public const string kNotice = "ts3native.asi is missing or does not match this mod. The mod is turned off for this session. Reinstall both files (ts3native.asi and the ts3fixes package).";
 
@@ -59,7 +60,7 @@ namespace Ts3Fixes
             if (s == NativeGateCore.kReady) return false;
             sNgOff = NativeGateCore.Off(s);
             CctorNote("native gate: " + (s == NativeGateCore.kNotReady ? "ts3native could not be asked, mod left on"
-                : (s == NativeGateCore.kMissing ? "ts3native gave no answer (missing, not loaded or older)" : "ts3native does not match package pair " + NativeGateCore.kPair)
+                : (s == NativeGateCore.kMissing ? "ts3native gave no answer (missing, not loaded or older)" : "ts3native does not match package " + NativeGateCore.kPairMark)
                     + ", MOD OFF for this session"));
             if (!sNgOff) return false;
             CctorNotesFlush();  // Apply never runs

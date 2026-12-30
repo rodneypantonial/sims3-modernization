@@ -3294,6 +3294,8 @@ static void TestClouded() {
                             names(L"urn.sims3");
                             assert(CreateDirectoryW(usrc, NULL));
                             write("old save");
+                            urns(0);
+                            assert(op(34) == 0 && op(34, 1) == 0 && !kept(false) && !there(note));  // no urn missing, no note: never -1 on a save that is there
                             wchar_t up[MAX_PATH];
                             _snwprintf_s(up, MAX_PATH, _TRUNCATE, L"%sts3native", tmp);
                             RemoveTree(up), assert(!there(up));  // no ts3native folder yet: the first note makes both
