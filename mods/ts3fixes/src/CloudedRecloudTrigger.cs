@@ -777,7 +777,7 @@ namespace Ts3Fixes
             int moved = 0; ulong now;   // homeless, moved, or in another household
             foreach (KeyValuePair<ulong, ulong> e in sRtSnapRes) if (!res.TryGetValue(e.Key, out now) || now != e.Value) moved++;
             return "recloud-auto: counts objects=" + objs.Count + "/" + sRtSnapObjs.Count + " classes=" + (RecloudCore.SameLines(RecloudCore.Classes(sRtSnapObjs), RecloudCore.Classes(objs)) ? "same" : "differ")
-                + " lost=" + RecloudCore.Missing(sRtSnapObjs, objs).Count + " sims=" + sims.Count + "/" + sRtSnapSims.Count + " gone=" + gone + " new=" + added + " moved=" + moved;
+                + " " + RecloudCore.LossText(sRtSnapObjs, objs) + " sims=" + sims.Count + "/" + sRtSnapSims.Count + " gone=" + gone + " new=" + added + " moved=" + moved;
         }
 
         static string RtHarness(string op)

@@ -517772,14 +517772,27 @@
           "recloud-auto: REFUSED counts, lot not loaded 5"
         ]
       },
-      "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 ": {
+      "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=0 ": {
         "match": [
-          "recloud-auto: counts objects=212/212 classes=same lost=0 sims=90/90 gone=0 new=0 moved=0"
+          "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=0 sims=90/90 gone=0 new=0 moved=0"
         ],
         "noMatch": [
-          "recloud-auto: counts objects=211/212 classes=same lost=0 sims=90/90",
-          "recloud-auto: counts objects=212/212 classes=differ lost=0 sims=90/90",
-          "recloud-auto: counts objects=212/212 classes=same lost=1 sims=90/90",
+          "recloud-auto: counts objects=211/212 classes=same lost=0 jigs=0 sims=90/90",
+          "recloud-auto: counts objects=212/212 classes=differ lost=0 jigs=0 sims=90/90",
+          "recloud-auto: counts objects=212/212 classes=same lost=1 jigs=0 sims=90/90",
+          "recloud-auto: REFUSED counts, no snapshot 5",
+          "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=2 sims=90/90 gone=0 new=0 moved=0"
+        ]
+      },
+      "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ ": {
+        "match": [
+          "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=0 sims=90/90 gone=0 new=0 moved=0",
+          "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=2 sims=90/90 gone=0 new=0 moved=0"
+        ],
+        "noMatch": [
+          "recloud-auto: counts objects=211/212 classes=same lost=0 jigs=0 sims=90/90",
+          "recloud-auto: counts objects=212/212 classes=differ lost=0 jigs=0 sims=90/90",
+          "recloud-auto: counts objects=212/212 classes=same lost=1 jigs=0 sims=90/90",
           "recloud-auto: REFUSED counts, no snapshot 5"
         ]
       },
@@ -518168,7 +518181,7 @@
             "recloud-auto:counts-diff:{{LOT}}"
           ]
         },
-        "mustMatch": "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 ",
+        "mustMatch": "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=0 ",
         "note": "after the page-in: every object back by id and class"
       },
       {
@@ -518249,7 +518262,7 @@
             "recloud-auto:counts-diff:{{LOT}}"
           ]
         },
-        "mustMatch": "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 ",
+        "mustMatch": "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ ",
         "note": "after save and reload. \"REFUSED counts, no snapshot\": the static did not survive the reload; compare by hand with the snap line in the log"
       }
     ]
@@ -518279,14 +518292,27 @@
           "recloud-auto: REFUSED counts, lot not loaded 5"
         ]
       },
-      "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 ": {
+      "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=0 ": {
         "match": [
-          "recloud-auto: counts objects=212/212 classes=same lost=0 sims=90/90 gone=0 new=0 moved=0"
+          "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=0 sims=90/90 gone=0 new=0 moved=0"
         ],
         "noMatch": [
-          "recloud-auto: counts objects=211/212 classes=same lost=0 sims=90/90",
-          "recloud-auto: counts objects=212/212 classes=differ lost=0 sims=90/90",
-          "recloud-auto: counts objects=212/212 classes=same lost=1 sims=90/90",
+          "recloud-auto: counts objects=211/212 classes=same lost=0 jigs=0 sims=90/90",
+          "recloud-auto: counts objects=212/212 classes=differ lost=0 jigs=0 sims=90/90",
+          "recloud-auto: counts objects=212/212 classes=same lost=1 jigs=0 sims=90/90",
+          "recloud-auto: REFUSED counts, no snapshot 5",
+          "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=2 sims=90/90 gone=0 new=0 moved=0"
+        ]
+      },
+      "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ ": {
+        "match": [
+          "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=0 sims=90/90 gone=0 new=0 moved=0",
+          "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=2 sims=90/90 gone=0 new=0 moved=0"
+        ],
+        "noMatch": [
+          "recloud-auto: counts objects=211/212 classes=same lost=0 jigs=0 sims=90/90",
+          "recloud-auto: counts objects=212/212 classes=differ lost=0 jigs=0 sims=90/90",
+          "recloud-auto: counts objects=212/212 classes=same lost=1 jigs=0 sims=90/90",
           "recloud-auto: REFUSED counts, no snapshot 5"
         ]
       },
@@ -518634,7 +518660,7 @@
             "recloud-auto:counts-diff:{{LOT}}"
           ]
         },
-        "mustMatch": "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 ",
+        "mustMatch": "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=0 ",
         "note": "control: the lot never went out, same compare"
       },
       {
@@ -518715,7 +518741,7 @@
             "recloud-auto:counts-diff:{{LOT}}"
           ]
         },
-        "mustMatch": "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 ",
+        "mustMatch": "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ ",
         "note": "after save and reload. \"REFUSED counts, no snapshot\": the static did not survive the reload; compare by hand with the snap line in the log"
       }
     ]

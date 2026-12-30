@@ -109,3 +109,8 @@ Still to do in this step: fixes for the above with a selftest each, the ts3fixes
 - HOLLOW with a reason when the resort never went out. Log the rule that refused it (`recloud refused lot=...` or the `recloud-auto` summary line).
 - Read first as a base: repros `clouded-resort-ip`, `clouded-resort-own-ip`, `resortstaff-keep-ip` (tools/harness/repros.json) and `CloudedResortStaff.cs`. First check that the chosen resort really holds a `RabbitHole` object.
 - Another read-only agent traces the resort code path; its findings go to the main agent and must be read before the build.
+
+## Audit fixes of queue rabbithole-cloud-1231-ea (2026-12-31)
+- Done, commit ac1ac0f0fa: lot id bound (`{{hex16:LOT}}`, new in walk-target.ts `fillVars`), `secondpass` wait before `clock_hour`, `a Sim` retried, `reload: true` added to `load_save` (it would have been refused in world), `dialog_expect` armed again before the reload (the agent caps a window at 900 s). `rh-keep` in the queue's `logRequire` is not bound to the lot (static regex, City Hall id not recorded).
+- Next commit: `lost=N jigs=K` (`RecloudCore.LossText`), `jigs=0` required after the page-in, any number after the reload.
+- Left: (3) build ts3fixes, register set rabbithole-cloud-1231b-ea169 (lineage rabbithole-cloud-ea169, `builds.ts add`, agent/asi/ini unchanged, pair number 2), pin the queue (without this the new `jigs=` mustMatch FAILs on the old package); (4) fix-ledger row for 03626096c7 (put the sha in the two "this commit" rows), docs/1003 sec. 3-5 (static review, pre-mortem, new queue), PLAN.md queue entry; then preflight, dry run, test-audit.ts, swap-stack-audit --self-check; delete probe-out/rabbithole-cloud-1230-*.

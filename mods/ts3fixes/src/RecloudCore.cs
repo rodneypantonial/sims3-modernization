@@ -235,6 +235,15 @@ namespace Ts3Fixes
             return "recloud: FAIL refs-lost lot=0x" + lot.ToString("X16") + " lost=" + keys.Count + " [" + string.Join(", ", keys.GetRange(0, Math.Min(8, keys.Count)).ToArray()) + (keys.Count > 8 ? ", +" + (keys.Count - 8) : "") + "]";
         }
 
+        // docs/1003: EA remakes a rabbit hole's door jigs with new ids at every load (docs/370 §56.6), so their lost lines are a number of their own
+        public static string LossText(List<string> was, List<string> now)
+        {
+            List<string> miss = Missing(was, now);
+            int jigs = 0;
+            foreach (string s in miss) if (ClassOf(s) == "Sims3.Gameplay.Abstracts.RabbitHoleDoorJig") jigs++;
+            return "lost=" + (miss.Count - jigs) + " jigs=" + jigs;
+        }
+
         public static bool SameLines(List<string> a, List<string> b)
         {
             return a != null && b != null && a.Count == b.Count && Missing(a, b).Count == 0;

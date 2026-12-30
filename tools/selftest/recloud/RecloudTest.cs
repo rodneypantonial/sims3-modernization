@@ -281,6 +281,10 @@ static class RecloudTest
         List<string> many = new List<string>(); for (int i = 0; i < 10; i++) many.Add("k" + i);
         Chk(RecloudCore.RefsLostLine(1, many).EndsWith("lost=10 [k0, k1, k2, k3, k4, k5, k6, k7, +2]"), "refs-lost line names 8");
         Chk(RecloudCore.SameLines(c1, c2), "same lines in any order");
+        // docs/1003: a reload remakes door jigs under new ids; only those leave `lost`
+        List<string> j1 = new List<string>(new string[] { "01:Sims3.Gameplay.Abstracts.RabbitHoleDoorJig", "02:Sims3.Gameplay.Objects.Chair" });
+        List<string> j2 = new List<string>(new string[] { "03:Sims3.Gameplay.Abstracts.RabbitHoleDoorJig" });
+        Chk(RecloudCore.LossText(j1, j2) == "lost=1 jigs=1", "jig loss counted apart, every other loss stays in lost");
         Chk(!RecloudCore.SameLines(c1, new List<string> { c1[0], c1[0] }), "a twin is not the same census");
         Chk(!RecloudCore.SameLines(c1, new List<string> { c1[0] }), "one object fewer differs");
         Chk(RecloudCore.Missing(new List<string> { "a", "a", "b" }, new List<string> { "a", "b" }).Count == 1, "multiset difference");
