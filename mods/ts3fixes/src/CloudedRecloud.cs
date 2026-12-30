@@ -2566,6 +2566,7 @@ namespace Ts3Fixes
             if (k.Rc != 0 && k.Rc != -21) why = "page-in rc " + k.Rc;
             if (why == null) try { why = RcReattach(r, out keptOk); } catch (Exception x) { why = "reattach threw " + x.GetType().Name; }
             CiLotIn(k.Id, k.Rc);   // this path returns before CbFinish's CiPageIn: dead Sims of the lot's urns and released careers go back here
+            if (k.Rc == 0 && why == null && lot != null) RgPageIn(k.Id, true);   // the door locks and VIP rooms, as CiPageIn does (CiLotIn repairs nothing)
             // first line of the page-in, before any FAIL line (spawngate-repro-sv-1207: it came after the grew FAIL and was missed)
             DiagLine("recloud in-why lot=0x" + k.Id.ToString("X16") + " why=" + k.Why);
             try { RcReslotFx(k.Id, r.FxSlots); } catch (Exception x) { DiagLine("recloud fx-reslot lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }   // §217.7, before the fx restore and census

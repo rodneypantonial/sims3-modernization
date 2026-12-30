@@ -19,3 +19,29 @@ Household exemption: owner household, no active household, check-ins and unknown
 - Selftest (`tools/selftest/cloudedcensus/run.ts`): skip predicate, mark fact, catch-up order (Remove before Invoke), 11 mutants killed.
 - Queue jobs: `ip-resort-daily` (resort-ip: mark yes, DailyUpdate while out skipped, unhold, fill, catch-up once, closed=False), `ip-resort-owned` (`resort-own` op: test world buys the first resort; fact keep, skip False, DailyUpdate skipped 0), `sv-venuetype`. BP 10 min not needed (world runs). Chain: `probe-out/queue/backlog/26-cloud-venues.sh`.
 - Gap: "advance a day" is EA's own `DailyUpdate` called by the harness (`resort-daily`), not a sleep over midnight; the owned case is the predicate in a test world (a save with a household-owned resort does not exist).
+
+## 4. Resort guests over cloud-out and page-in (branch bugfix/resort-guests-1230)
+Full record: `docs/handoff/resort-guests-1230.md`. Switch `cloudedresortguests` (default ON; off = EA behaviour, the control arm).
+
+What changes, for the VIP rooms and locks of a resort that clouds in play (built and selftested [verified]; effect in game [inferred]):
+- Our drop no longer removes a door from its VIP room, and EA's VIP refresh is skipped while the lot is out.
+- VIP door ids and a guest's assigned tower follow an object that returns under a new id.
+- After a whole page-in the VIP lock is set from the current holder, and doors that did not return are pruned (not for a room of a household, selected or unknown Sim).
+- One catch-up `DoUpdate` counts the missed days of inactive owners.
+- Not built: the load path still keeps a resort with a check-in loaded (handoff section 7, item E).
+
+### Pre-mortem
+- A door whose id changes at page-in can show `same=no` in the test on a correct build: check the `moved` count in the `resortguests:` line first.
+- The test needs a free door; its setup throws if there is none.
+- After a short page-in EA's refresh stays skipped until a whole page-in; a door that never returns holds it until then or world quit.
+- A door whose `SetLockTypeAndOwner` throws keeps its old lock; the other rooms go on, and the log names door and lot.
+- Missed days are counted per session: a quit while the lot is out loses them, as before.
+- A world saved while the lot is out keeps the door ids [inferred; not tested].
+
+### Static review
+Reading of the code [inferred unless marked]; never run in game.
+- A door Dispose reaches the hook only for a VIP-locked door on a lot with a manager; a late Dispose is covered. A sale after page-in deletes as in EA [verified, selftest].
+- An exception in the refresh check falls through to EA's body and is logged.
+- The id move runs before the page-in repair and before the staff records, and drops nothing.
+- The page-in repair runs while the ids are still noted as our drop, so a lock change cannot remove a door from its room.
+- Both catch and log their own exceptions; the staff step after them still runs.

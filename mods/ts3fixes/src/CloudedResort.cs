@@ -33,7 +33,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, string> sRzRating = new Dictionary<ulong, string>();   // lot -> rating when the first DoUpdate was skipped
         static int sRzMarkYes, sRzMarkKept, sRzSkipped, sRzCaught, sRzCatchFail;            // session counts, harness op "resort"
 
-        static void RzReset() { sRzMissed.Clear(); sRzRating.Clear(); sRzMarkYes = sRzMarkKept = sRzSkipped = sRzCaught = sRzCatchFail = 0; }
+        static void RzReset() { sRzMissed.Clear(); sRzRating.Clear(); RgReset(); sRzMarkYes = sRzMarkKept = sRzSkipped = sRzCaught = sRzCatchFail = 0; }
 
         // the mark's Resort fact: yes = keep (rule 14). No only with the switch on, a known active household that does not own the
         // venue, and no check-in at the resort; anything unread keeps it (unknown counts as household).
@@ -92,6 +92,7 @@ namespace Ts3Fixes
 
         static void ApplyCloudedResort()
         {
+            ApplyCloudedResortGuests();   // CloudedResortGuests.cs
             if (sRzDoUpdate == null || sRzOwner == null) { DiagLine("cloudedresort: ResortManager.DoUpdate / mOwnerLot not found, hook off"); return; }
             Patch(typeof(ResortManager), "DoUpdate", typeof(RzHook), "DoUpdateHook", "DoUpdateOrig");
         }
@@ -107,6 +108,7 @@ namespace Ts3Fixes
             string before; if (!sRzRating.TryGetValue(id, out before)) before = "?"; sRzRating.Remove(id);
             try
             {
+                RgMissedDays(rm, n);   // CloudedResortGuests.cs, own switch
                 ((RzVoidFn)Bind(typeof(RzVoidFn), rm, sRzDoUpdate))();   // Fixes.Bind, not Invoke (Mono rejects a swapped target); CbOut is false now: the hook runs EA's body
                 sRzCaught++;
                 CbDiag("cloudedresort: catch-up lot=0x" + id.ToString("X16") + " missed=" + n + " closed=" + rm.Closed + " rating-before=" + before + " rating=" + rm.GetResortData().Rating + " same=" + (before == rm.GetResortData().Rating.ToString()));
@@ -119,6 +121,7 @@ namespace Ts3Fixes
             string v = "cloudedresort: on=" + RzOn() + " mark yes " + sRzMarkYes + " kept " + sRzMarkKept + " skipped " + sRzSkipped + " caught-up " + sRzCaught
                 + " fail " + sRzCatchFail + " pending " + sRzMissed.Count;
             DiagLine(v);
+            DiagLine(RgCounts());
             return v;
         }
 

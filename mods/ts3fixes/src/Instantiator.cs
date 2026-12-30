@@ -1313,6 +1313,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kCloudedRecloudStampShadow = false;  // cloudedrecloudstampshadow (CloudedIdentity.cs CiLate): byte-stamp re-walk beside the commit's old walk, log only (needs cloudedrecloudidsslice)
         [Tunable] public static bool kCloudedRecloudStampDecide = false;  // cloudedrecloudstampdecide (CloudedIdentity.cs CiLate): the byte-stamp re-walk replaces the old walk; doubt or a miss goes back to it
         [Tunable] public static bool kCloudedResortStaff = true;  // cloudedresortstaff (CloudedResortStaff.cs): hired resort staff and uniforms stay while the lot is out
+        [Tunable] public static bool kCloudedResortGuests = true;  // cloudedresortguests (CloudedResortGuests.cs): VIP rooms, tower rooms and missed days of a resort survive the lot going out
         [Tunable] public static bool kCloudedRecloudFarRoute = true;  // cloudedrecloudfarroute (CloudedRecloud.cs): a Sim starting or ending a far route does not cancel a re-cloud
         [Tunable] public static bool kCloudedRecloudMarkerLast = true;  // cloudedrecloudmarkerlast (CloudedRecloud.cs): season and event markers are destroyed last, their lists emptied of dropped ids first (docs/12391)
         [Tunable] public static bool kCloudedTakeoutEndDefer = true;  // cloudedtakeoutenddefer (CloudedRecloud.cs): a take-out ended by its time cap runs the static-holder scan in slices, not in the end frame (docs/405 sec. 37)

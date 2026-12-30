@@ -73,6 +73,7 @@ namespace Ts3Fixes
         // a collision pair of a page-in (CiResPageIn)
         static void RsfMove(ulong from, ulong to)
         {
+            RgMove(from, to);   // CloudedResortGuests.cs, own switch
             if (!RsfOn()) return;
             foreach (RsfHire h in sRsfHires.Values) if (h.Id == from) h.Id = to;
             foreach (ResortWorker w in RsfServices())
@@ -92,6 +93,7 @@ namespace Ts3Fixes
         // come back go; a short one removes nothing (a retry or repair may still bring them)
         static void RsfPageIn(ulong lot, bool whole)
         {
+            RgPageIn(lot, whole);   // CloudedResortGuests.cs, own switch
             List<ulong> ids = sRsf.In(lot, whole, v => GameObject.GetObject(new ObjectGuid(v)) != null);
             if (ids.Count == 0 || !RsfOn()) return;
             try
