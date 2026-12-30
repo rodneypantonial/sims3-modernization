@@ -17,4 +17,4 @@ All six can act in the shipped configuration (tunables true, `kFarFirst` true); 
 
 Cost: one pass at world load finished, `CldFacts` on every lot plus one `DiagLine` per lot and a summary (about 100 to 200 lines). Time not measured; the line carries no ms. No proof line added here needs it. Harness: only `tools/harness/queues/clouded-census-1204.json` and `-rerun1-1204.json` require its lines; grep shows no switch setting for it in the rerun queue, so it relies on the default. `tools/harness/sets/proven-fixes.txt` records that Rodney's 12-10 "all clouding switches ON" list included it.
 
-Recommendation: default OFF (measurement switch, rule of 12-13), queues that need it switch it on. Not changed here.
+Recommendation: keep it ON. No fault found; the only gap is that its cost is not measured. Proposed fix (not done): put `ms=` on the `cloudedcensus summary:` line, read it from the next game run, and if it is large, keep the summary and write the per-lot lines only for a harness run. Open for Rodney: the 12-13 rule keeps measurement switches OFF, while the 12-10 list turned this one ON.
