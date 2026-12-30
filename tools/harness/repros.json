@@ -518704,7 +518704,7 @@
     "bug": "a visit to a clouded home whose residents the unload stub removed stays greyed",
     "fix": "visit-home-1230: cloudedvisit",
     "save": "menu",
-    "note": "UNVERIFIED in game. Fix arm with shipped unloaddesimfar:true: does the fix work for players. Records the claim and the allowed answer, requires neither value.",
+    "note": "UNVERIFIED in game. Fix arm with shipped unloaddesimfar:true: does the fix work for players. Records the claim and the allowed answer, requires neither value. cloudedrecloudauto and cloudedrecloudhomes stay false for isolation; shipped has both true.",
     "expect": "recorded: a claimed clouded home and allowed=0/1; hollow when no home is claimed",
     "regexCases": {
       "^visittest: lot=0x[0-9A-F]{16} ": {
@@ -518916,7 +518916,8 @@
               "match": "^ts3fixes: recloud"
             },
             "maxS": 115
-          }
+          },
+          "hollow": "the NPC home did not cloud in time, so the visit was not tried"
         },
         "note": "a loaded NPC home with a Sim on it clouds out; the pick passes the 250 m household rule (RecloudDecide); a refusal is hollow at the count below"
       },
@@ -518996,6 +518997,26 @@
         "note": "record: page-in before the camera move"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "visittest:again"
+          ]
+        },
+        "note": "record before the camera moves: allowed= from the visit want alone"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "note": "record before the camera moves"
+      },
+      {
         "cmd": "camera",
         "args": {
           "lot": "lot:{{vlotid}}"
@@ -519011,7 +519032,7 @@
             "visittest:again"
           ]
         },
-        "note": "record: allowed= after the wait"
+        "note": "camera record: allowed= after the camera loaded the home; not evidence for the fix"
       },
       {
         "cmd": "sim_visit_lot",

@@ -62,7 +62,7 @@
   },
   {
    "id": "visit-home-shipped-1230",
-   "note": "[est 25 min] fix arm, shipped unloaddesimfar:true: records whether a home is claimed and the visit allowed (hollow when none)",
+   "note": "[est 25 min] fix arm, shipped unloaddesimfar:true: records whether a home is claimed and the visit allowed (hollow when none); cloudedrecloudauto/homes stay false for isolation, shipped has both true",
    "asi": "game-copy/ts3native.asi.visit-home-1230-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.visit-home-1230-ea169",
