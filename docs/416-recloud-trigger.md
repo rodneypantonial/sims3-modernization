@@ -173,7 +173,7 @@ A missed writer that leaves a flag "clear" can lose objects or Sims, and positio
 
 **Built.** The check an act follows (`RtCheckWhole`: commit, visitorclear, npc-cancel) lists every Sim, reads every fact and every route in one step, with no time stop, and carries nothing. It cannot starve. The pre-check, which only asks, stays sliced as before.
 
-**Frame time, changed rule, NOT approved by Rodney.** `kMaxMs` no longer stops this check, so a step can exceed 8 ms by the whole check (list, facts, routes). No waiver is added. Log, one per acting check: `recloud sim-check caller= lot= held= list-ms= check-ms= route-ms= total-ms= worst-ms= sims=k/n` (`check-ms` without route reads; `worst-ms` = largest total of the session). Only a game run shows the size; verdict.ts prints the job REPORT line `recloud sim-check: lines= total-ms max= worst-ms max=` (queue.ts).
+**Frame time, changed rule, NOT approved by Rodney.** `kMaxMs` no longer stops this check, so a step can exceed 8 ms by the whole check (list, facts, routes). No waiver is added. Log, one per acting check: `recloud sim-check caller= lot= held= list-ms= check-ms= route-ms= total-ms= worst-ms= sims=k/n` (`check-ms` without route reads; `worst-ms` = largest total of the session). Only a game run shows the size; queue.ts prints the job REPORT line `recloud sim-check: lines= total-ms max= worst-ms max=`.
 
 **Test build (NOT RUN).** `ts3fixes.package.visitorclear-check-resume-1230` (lineage `cvl-make-pick-r2`), queue `tools/harness/queues/clouded-visited-lots-1228a-vcr-1230.json` (`cvl-child-1228` only; needs a `held=0` sim-check line, the child taken and the lot out).
 
