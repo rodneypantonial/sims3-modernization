@@ -141,3 +141,10 @@ Then: test-audit, regex cases, dry run, queue-wiring-selftest (420 s).
 - Inferred: re-clouded home finishes in RecloudIn (CloudedRecloud.cs:2596); ~45 min ip-water estimate; native-defer line is capped at 50 per run.
 - Lint cannot test a regex holding {{name}} against a real line: step 38 of ip-water has no regexCases.
 - Check the dry run and test-audit (write, start) exit codes; no game run, gate or selftest-all.
+
+## Second audit list applied (2026-12-31, on head 7e35de0410)
+- sv-gates step 46 now requires the home's last `recloud out lot=` followed by `recloud in ... census=equal`.
+- sv-gates: `native-defer ... src=ourdestroy` logRequire removed (line capped at 50 per run; step 44 proves the defer). This replaces the "after the ourdestroy defer line" wording above and the j4-destroygate evidence line.
+- logForbid `recloud in lot=... census=differs` = 0 in sv-gates, ip-water, egypt (j4-tombs-egypt).
+- ip-water step 41: `until` got `all` (` running=0$`). Without `all`, repro.ts cannot poll on mustMatch (untilAll calls `all.map`).
+- No game run.

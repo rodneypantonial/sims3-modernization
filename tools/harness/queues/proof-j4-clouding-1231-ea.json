@@ -86,14 +86,6 @@
         "cloudedborn: spawngate check verify-block FAIL lot=0x08F30052D7B71A60"
       ]
     },
-    "cloudedborn: native-defer kind=pagein lot=0x[0-9A-F]{16} depth=[1-9][0-9]* src=ourdestroy": {
-      "match": [
-        "cloudedborn: native-defer kind=pagein lot=0x08F30052D7B71A60 depth=1 src=ourdestroy"
-      ],
-      "noMatch": [
-        "cloudedborn: native-defer kind=pagein lot=0x08F30052D7B71A60 depth=0 src=ourdestroy"
-      ]
-    },
     "cloudedborn: .* threw": {
       "match": [
         "cloudedborn: step threw NullReferenceException"
@@ -411,7 +403,6 @@
       },
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedDestroyGate(, |$)": 1,
-        "cloudedborn: native-defer kind=pagein lot=0x[0-9A-F]{16} depth=[1-9][0-9]* src=ourdestroy": 1,
         "cloudedborn: rules lot=0x.* vacant=[1-9]": 1,
         "cloudedborn: rules lot=0x.* keepobj=[1-9]": 1,
         "cloudedborn: destroy-gate kCloudedDestroyGate deferred n=": 1,
@@ -423,9 +414,18 @@
         "recloud unit (.* )?(fail|FAIL)|recloud: (.* )?FAIL ": 0,
         "cloudedborn: .* threw": 0,
         "clouded: (native fault|fault in|ERROR slot-lost)": 0,
-        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0
+        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+        "recloud in lot=0x[0-9A-F]{16} census=differs": 0
       },
       "regexCases": {
+        "recloud in lot=0x[0-9A-F]{16} census=differs": {
+          "match": [
+            "ts3fixes: recloud: recloud in lot=0x08F30052D7B71A60 census=differs objects=9/10 same=0"
+          ],
+          "noMatch": [
+            "ts3fixes: recloud: recloud in lot=0x08F30052D7B71A60 census=equal objects=10/10 same=1"
+          ]
+        },
         "cloudedborn: rules lot=0x.* vacant=[1-9]": {
           "match": [
             "cloudedborn: rules lot=0x08F30052D7B71A60 vacant=2"
@@ -456,14 +456,6 @@
           ],
           "noMatch": [
             "ts3fixes: settings on: kCloudedDestroyGateAuto"
-          ]
-        },
-        "cloudedborn: native-defer kind=pagein lot=0x[0-9A-F]{16} depth=[1-9][0-9]* src=ourdestroy": {
-          "match": [
-            "cloudedborn: native-defer kind=pagein lot=0x08F30052D7B71A60 depth=1 src=ourdestroy"
-          ],
-          "noMatch": [
-            "cloudedborn: native-defer kind=pagein lot=0x08F30052D7B71A60 depth=0 src=ourdestroy"
           ]
         },
         "cloudedborn: .* threw": {
@@ -573,9 +565,18 @@
         "recloud unit (.* )?(fail|FAIL)|recloud: (.* )?FAIL ": 0,
         "cloudedborn: .* threw": 0,
         "clouded: (native fault|fault in|ERROR slot-lost)": 0,
-        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0
+        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+        "recloud in lot=0x[0-9A-F]{16} census=differs": 0
       },
       "regexCases": {
+        "recloud in lot=0x[0-9A-F]{16} census=differs": {
+          "match": [
+            "ts3fixes: recloud: recloud in lot=0x08F30052D7B71A60 census=differs objects=9/10 same=0"
+          ],
+          "noMatch": [
+            "ts3fixes: recloud: recloud in lot=0x08F30052D7B71A60 census=equal objects=10/10 same=1"
+          ]
+        },
         "cloudedborn: rules lot=0x.* divesites=[1-9]": {
           "match": [
             "cloudedborn: rules lot=0x08F30052D7B71A60 divesites=2"
@@ -738,9 +739,18 @@
         "recloud unit (.* )?(fail|FAIL)|recloud: (.* )?FAIL ": 0,
         "cloudedborn: .* threw": 0,
         "clouded: (native fault|fault in|ERROR slot-lost)": 0,
-        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0
+        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+        "recloud in lot=0x[0-9A-F]{16} census=differs": 0
       },
       "regexCases": {
+        "recloud in lot=0x[0-9A-F]{16} census=differs": {
+          "match": [
+            "ts3fixes: recloud: recloud in lot=0x08F30052D7B71A60 census=differs objects=9/10 same=0"
+          ],
+          "noMatch": [
+            "ts3fixes: recloud: recloud in lot=0x08F30052D7B71A60 census=equal objects=10/10 same=1"
+          ]
+        },
         "cloudedborn: rules lot=0x.* tombs=[1-9]": {
           "match": [
             "cloudedborn: rules lot=0x08F30052D7B71A60 tombs=2"

@@ -525663,7 +525663,7 @@
     "fix": "kCloudedSpawnGate: clear spawns before the cloud, block them while clouded (docs/370 §106, forced repro §111); ts3fixes CloudedBorn.cs CbDestroyGated / CloudedRecloud.cs RcSliceTick + FpoKillAfterPageIn (kCloudedDestroyGate, ts3fixes.package.clouded-reentry-cpark-1211)",
     "save": "menu",
     "note": "NOT RUN (2026-12-31). clouded-spawngate-sv, then clouded-destroy-gate-run-sv from its first main_menu step (own new game), one process.",
-    "expect": "hh step ok (nothing cleared or blocked on the household lot); seed ok; verify-clear ok with native-drop = sum; block ok; verify-block ok; round trip differs 0; then recloud out lot= twice; native-defer kind=pagein ... src=ourdestroy at least once; no crash, scriptErrorsMax 0, no household-touched / household-born line",
+    "expect": "hh step ok (nothing cleared or blocked on the household lot); seed ok; verify-clear ok with native-drop = sum; block ok; verify-block ok; round trip differs 0; then recloud out lot= twice; destroygate-probe asked in-now=0 src=ourdestroy; the home's last recloud out followed by recloud in census=equal; no crash, scriptErrorsMax 0, no household-touched / household-born line",
     "steps": [
       {
         "cmd": "game_state",
@@ -526315,13 +526315,13 @@
       {
         "cmd": "log_match",
         "args": {
-          "match": "cloudedborn: native-defer kind=pagein lot={{homeLot}} depth=[1-9][0-9]* src=ourdestroy[\\s\\S]*?(cloudedborn: pagein lot={{homeLot}} why=dgprobe[^\\r\\n]*census=equal|recloud in lot={{homeLot}} census=equal )[^\\r\\n]*"
+          "match": "recloud out lot={{homeLot}} (?![\\s\\S]*recloud out lot={{homeLot}} )[\\s\\S]*?recloud in lot={{homeLot}} census=equal [^\\r\\n]*"
         },
         "mustMatch": "^log_match: (?!none$).*census=equal",
         "until": {
           "cmd": "log_match",
           "args": {
-            "match": "cloudedborn: native-defer kind=pagein lot={{homeLot}} depth=[1-9][0-9]* src=ourdestroy[\\s\\S]*?(cloudedborn: pagein lot={{homeLot}} why=dgprobe[^\\r\\n]*census=equal|recloud in lot={{homeLot}} census=equal )[^\\r\\n]*"
+            "match": "recloud out lot={{homeLot}} (?![\\s\\S]*recloud out lot={{homeLot}} )[\\s\\S]*?recloud in lot={{homeLot}} census=equal [^\\r\\n]*"
           },
           "all": [
             {
@@ -526333,7 +526333,7 @@
           "maxS": 120,
           "sameMaxS": 120
         },
-        "note": "the delayed page-in of the NPC home ran with an equal census. A re-clouded home finishes in CloudedRecloud.cs (line \"recloud in lot= census=\"), a born one with \"cloudedborn: pagein\"; both count only after the ourdestroy defer line (ts3fixes writes at most 50 of those)."
+        "note": "the home's last re-cloud came back: the last \"recloud out lot=\" of the home is followed by \"recloud in lot= census=equal\" (CloudedRecloud.cs). The ourdestroy defer is proved by the destroygate-probe step; its native-defer log line is capped at 50 per run."
       },
       {
         "cmd": "reflect_call",
@@ -526465,14 +526465,13 @@
           "cloudedborn: roundtrip listed 4 equal 3 differs 1 pending 0"
         ]
       },
-      "cloudedborn: native-defer kind=pagein lot={{homeLot}} depth=[1-9][0-9]* src=ourdestroy[\\s\\S]*?(cloudedborn: pagein lot={{homeLot}} why=dgprobe[^\\r\\n]*census=equal|recloud in lot={{homeLot}} census=equal )[^\\r\\n]*": {
+      "recloud out lot={{homeLot}} (?![\\s\\S]*recloud out lot={{homeLot}} )[\\s\\S]*?recloud in lot={{homeLot}} census=equal [^\\r\\n]*": {
         "match": [
-          "ts3fixes: cloudedborn: native-defer kind=pagein lot={{homeLot}} depth=1 src=ourdestroy\nts3fixes: cloudedborn: pagein lot={{homeLot}} why=dgprobe native-event rc=0 census=equal",
-          "ts3fixes: cloudedborn: native-defer kind=pagein lot={{homeLot}} depth=1 src=ourdestroy\nts3fixes: recloud in lot={{homeLot}} census=equal objects=10/10 same=1"
+          "ts3fixes: recloud: recloud out lot={{homeLot}} objects=10 census=0x1A2B3C4D same=1\nts3fixes: recloud: recloud in lot={{homeLot}} census=equal objects=10/10 same=1"
         ],
         "noMatch": [
-          "ts3fixes: recloud in lot={{homeLot}} census=equal objects=10/10 same=1",
-          "ts3fixes: cloudedborn: native-defer kind=pagein lot={{homeLot}} depth=1 src=ourdestroy\nts3fixes: recloud in lot={{homeLot}} census=differs objects=9/10 same=0"
+          "ts3fixes: recloud: recloud in lot={{homeLot}} census=equal objects=10/10 same=1",
+          "ts3fixes: recloud: recloud out lot={{homeLot}} objects=10 census=0x1A2B3C4D same=1\nts3fixes: recloud: recloud in lot={{homeLot}} census=equal objects=10/10 same=1\nts3fixes: recloud: recloud out lot={{homeLot}} objects=10 census=0x1A2B3C4D same=1\nts3fixes: recloud: recloud in lot={{homeLot}} census=differs objects=10/10 same=1"
         ]
       }
     }
@@ -527127,6 +527126,12 @@
               "status"
             ]
           },
+          "all": [
+            {
+              "path": "",
+              "matches": " running=0$"
+            }
+          ],
           "everyS": 20,
           "maxS": 900,
           "sameMaxS": 900
