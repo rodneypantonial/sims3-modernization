@@ -400,6 +400,14 @@
         "ts3fixes: recloud: guard obj entry=E3 a=Chair b=- noted=00 caller=Lot.AddObject",
         "ts3fixes: recloud: guard obj entry=E6 a=Apple b=- noted=10 caller=x"
       ]
+    },
+    "^ts3fixes: clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* threw=[1-9]": {
+      "match": [
+        "ts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:2 dt=60h threw=1"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:2 dt=60h"
+      ]
     }
   },
   "jobs": [
@@ -436,6 +444,7 @@
         "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?(MinorPetTerrarium\\.OnIncreaseDirtiness|ChocolateFountain\\.OnSpoiled):[1-9]": 1
       },
       "logForbid": {
+        "^ts3fixes: clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* threw=[1-9]": 0,
         "^FAIL\\b": 0,
         "clouded: native fault": 0,
         "clouded: fault in": 0,
