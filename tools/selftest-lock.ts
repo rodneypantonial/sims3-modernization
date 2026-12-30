@@ -237,7 +237,18 @@ const SCAN_GLOBS: Record<string, string[]> = {
   'tools/harness/gate-check.ts': ['tools/harness/queues/**/*.json'],
   'tools/gh-token-lint.ts': ['tools/**/*.{ts,mjs,cjs,js}'],
   'tools/mutate-clouding.ts': ['tools/selftest/**'],
+<<<<<<< HEAD
   'tools/mts-helper/build.ts': ['tools/mts-helper/ext/*.{json,html}', 'tools/mts-helper/ext/src/**/*.ts'],
+||||||| merged common ancestors
+<<<<<<<<< Temporary merge branch 1
+  'tools/mts-helper/build.ts': ['tools/mts-helper/ext/src/**/*.ts', 'tools/mts-helper/ext/*.{json,html}'],
+||||||||| ecb1860a09
+  'tools/mts-helper/build.ts': ['tools/mts-helper/ext/src/**/*.ts'],
+=========
+  'tools/mts-helper/build.ts': ['tools/mts-helper/ext/*.{json,html}', 'tools/mts-helper/ext/src/**/*.ts'],
+=======
+  'tools/mts-helper/build.ts': ['tools/mts-helper/ext/src/**/*.ts', 'tools/mts-helper/ext/*.{json,html}'],
+>>>>>>> bugfix/trip-pagein-1230
   'tools/harness/queue-wiring-selftest.ts': ['native/ts3native/**', 'mods/ts3agent/src/**/*.cs', 'mods/ts3fixes/**/*.cs', 'tools/harness/audit/**', 'docs/data/results/**'],
   'tools/ilpatch-convert.ts': ['mods/ilpatch/specs/*.json'],
   'tools/export-plugins.ts': ['tools/plugin-claude-autoclear/**'],

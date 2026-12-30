@@ -4,10 +4,15 @@
  "gateBranch": "merge/clouding-final-1231",
  "rewind": "off",
  "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
+<<<<<<< HEAD
  "iniDiffOk": {
   "CrashReport.Enabled": "harness: crash record of a failed run, written only at a crash (docs/135), added by queue.ts",
   "UserDiag.LinesPerPrefix": "harness: the shipped cap of 400 log lines per prefix would cut the per-lot lines the checks read; logging only"
  },
+||||||| merged common ancestors
+=======
+ "iniDiffOk": {"ProbeSnap.CallSites": "harness: call-site coverage count (docs/133 s7), added by queue.ts", "CrashReport.Enabled": "harness: crash record of a failed run, written only at a crash (docs/135), added by queue.ts", "UserDiag.LinesPerPrefix": "harness: the shipped cap of 400 log lines per prefix would cut the per-lot lines the checks read; logging only"},
+>>>>>>> bugfix/trip-pagein-1230
  "jobs": [
   {
    "id": "lot-repair-older-ea169",

@@ -57,8 +57,17 @@ import { BIN } from './game-exe.ts';
 import { vanilla } from './vanilla.ts';
 import { inWhy, recloudFree, type FreeIO, TRANSIENT } from './recloud-free.ts';
 import { fileURLToPath } from 'node:url';
+<<<<<<< HEAD
 import { answerListed, NEW_GAME_DIALOGS, strictArgs } from './listed-dialogs.ts';
 export { answerListed, NEW_GAME_DIALOGS };
+||||||| merged common ancestors
+||||||||| ecb1860a09
+import { recloudFree, type FreeIO } from './recloud-free.ts';
+=========
+import { recloudFree, type FreeIO, TRANSIENT } from './recloud-free.ts';
+>>>>>>>>> Temporary merge branch 2
+=======
+>>>>>>> bugfix/trip-pagein-1230
 
 const { values } = parseArgs({ options: {
   cases: { type: 'string' }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, travel: { type: 'boolean' },
@@ -510,6 +519,7 @@ export function censusChecks(before: Census, after: Census, c: { resets_armed?: 
 export type LotObj = { id: string; type: string };
 export const lotRecloudOut = (log: string, lot: string): boolean =>
   [...log.matchAll(new RegExp(`recloud (out|in) lot=${lot} `, 'g'))].at(-1)?.[1] === 'out';
+<<<<<<< HEAD
 // a save load can born-defer the compared lot again ([Clouded] SaveLoad=1): list_objects then gives 0 with nothing lost.
 // undefined = the lot is in; else why it is not. Same as in the trip lane, but a lot that is already in keeps the game paused.
 export async function lotIn(io: Pick<FreeIO, 'ag' | 'sleep' | 'now' | 'out'>, lot: string, maxS = 120): Promise<string | undefined> {
@@ -543,6 +553,29 @@ export async function lotRows(io: Pick<FreeIO, 'ag' | 'sleep' | 'now' | 'out' | 
   if (!Array.isArray(r)) return { hollow: `hollow repro: not compared: list_objects gave no list for lot ${lot}` };
   return { rows: r.map((o: any) => ({ id: String(o.id), type: String(o.type) })) };
 }
+||||||| merged common ancestors
+=======
+// a save load can born-defer the compared lot again ([Clouded] SaveLoad=1): list_objects then gives 0 with nothing lost.
+// undefined = the lot is in; else why it is not.
+export async function lotIn(io: Pick<FreeIO, 'ag' | 'sleep' | 'now' | 'out'>, lot: string, maxS = 120): Promise<string | undefined> {
+  const call = async (op: string): Promise<string> => String((await io.ag('reflect_call', { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: [`${op}:${lot}`] }))?.result);
+  const end = io.now() + maxS * 1000;
+  const speed = (s: string) => io.ag('set_speed', { speed: s }); // a paused page-in can read clouded=0 while half loaded
+  const whole = (s: string) => / clouded=0 .* loading=0 check=none /.test(s);
+  await speed('normal');
+  let state = await call('recloud-instate'), asked = '';
+  io.out(`lot state before compare: ${state}`);
+  // mutant: ["a clouded lot is compared","/ clouded=1 /.test(state) && io.now() < end","false"]
+  while (!whole(state) && io.now() < end) {
+    if (/ clouded=1 /.test(state)) asked = await call('recloud-in'); // asked again each round: a one-shot ask can be refused
+    await io.sleep(5000); // selftest-pure-ok: injected clock, the self-check passes a fake one
+    state = await call('recloud-instate');
+  }
+  if (asked) io.out(`lot state after recloud-in: ${state}`);
+  await speed('pause');
+  return whole(state) ? undefined : `lot ${lot} did not come in (${maxS} s): ${state}${asked ? `; ${asked}` : ''}`;
+}
+>>>>>>> bugfix/trip-pagein-1230
 export const lotHex = (id: string): string => '0x' + BigInt(id).toString(16).toUpperCase().padStart(16, '0');
 // the ON reload load must itself hold lots (its own ts3native.log): a job-wide logRequire would pass on another load's line
 export function heldAtLoad(log: string): Check {
@@ -1032,9 +1065,15 @@ if (values['self-check']) {
   assert.deepEqual(caseLines('travel', true, ['lots: x']), ['reload: PENDING (reload commands above; case travel)', 'FAIL: travel: lots: x']);
   assert.deepEqual(caseLines('reload', true, []), ['reload: PENDING (reload commands above)']);
   assert.deepEqual(caseLines('reload', false, []), ['reload: PASS']);
+<<<<<<< HEAD
   assert.match(readFileSync(import.meta.filename, 'utf8'), /const lots = values\['trip-reload'\] \? await takeLotCensus\(ag\) : \{\};.*\s+await beforeSave\('travel-home', values\['trip-reload'\] \? lots : undefined, checks\);/, 'lot objects read before the re-cloud');
   assert.match(readFileSync(import.meta.filename, 'utf8'), /const s2 = await save\('travel-home'\);[^]{0,500}?homeLots = await takeLotCensus\(ag\)/, 'held reference read after the travel-home save');
   assert.match(readFileSync(import.meta.filename, 'utf8'), /cloud = \{ lot, objects: lots\[lot\] \};\s+\}\s+const s = await save\('reload-on'\);[^]{0,900}?const heldLots = values\['save-held'\] \? await takeLotCensus\(ag\)[^]{0,500}?heldFields\(heldLots, s\.name\)/, 'held reference read after the reload-on save, older compare keeps its own');
+||||||| merged common ancestors
+  assert.match(readFileSync(import.meta.filename, 'utf8'), /const lots = values\['trip-reload'\] \? await takeLotCensus\(ag\) : \{\};.*\s+await beforeSave\('travel-home', values\['trip-reload'\] \? comparable\(lots\) : undefined\);/, 'lot objects read before the re-cloud');
+=======
+  assert.match(readFileSync(import.meta.filename, 'utf8'), /const lots = values\['trip-reload'\] \? await takeLotCensus\(ag\) : \{\};.*\s+await beforeSave\('travel-home', values\['trip-reload'\] \? lots : undefined, checks\);/, 'lot objects read before the re-cloud');
+>>>>>>> bugfix/trip-pagein-1230
   { const born = { ...side([], ['A:2']), expected: ['A:2'] }, later = { ...side([], ['A:2', 'H:1']), expected: ['A:2', 'H:1'] };
     assert.equal(v(compareReload(later, born), 'ON and OFF households'), 'pass', 'born between the saves');
     assert.equal(v(compareReload(later, { ...born, households: [] }), 'ON and OFF households'), 'fail', 'OFF load lost one');
@@ -2219,8 +2258,16 @@ const CASES: Case[] = [
     let cloud: { lot: string; objects?: LotObj[]; cleared?: Cleared; ash?: string[] } | undefined, from = 0, lots: Record<string, LotObj[]> = {};
     if (values['recloud-first']) {
       from = logSize();
+<<<<<<< HEAD
       lots = await takeLotCensus(ag); // the save before left every lot in
       const v = await putOut(undefined, lots); if (!v.startsWith('recloud-first: PASS')) throw new Error(`reload-on: ${v}`);
+||||||| merged common ancestors
+      const lots = await takeLotCensus(ag); // the save before left every lot in
+      const v = await putOut(undefined, comparable(lots)); if (!v.startsWith('recloud-first: PASS')) throw new Error(`reload-on: ${v}`);
+=======
+      const lots = await takeLotCensus(ag); // the save before left every lot in
+      const v = await putOut(undefined, lots); if (!v.startsWith('recloud-first: PASS')) throw new Error(`reload-on: ${v}`);
+>>>>>>> bugfix/trip-pagein-1230
       const lot = /recloud out lot=(0x[0-9A-F]{16}) /.exec(v)![1];
       cloud = { lot, objects: lots[lot] };
     }
@@ -2233,8 +2280,20 @@ const CASES: Case[] = [
     // held reference: what the ON save holds (the clock and the page-in clears are behind it); cloud.objects stays from before putOut
     const heldLots = values['save-held'] ? await takeLotCensus(ag) : {};
     const exp = await householdsNow();
+<<<<<<< HEAD
     writeFileSync(PENDING, JSON.stringify({ world, save: s.name, t: Date.now(), expected: exp, census: await takeCensus(ag), cloud, outAt: [a, s].filter(x => x.lot).map(x => `${x.name} ${x.lot}`), on: { save: s.name }, off,
       ...heldFields(heldLots, s.name) }, null, 1));
+||||||| merged common ancestors
+<<<<<<<<< Temporary merge branch 1
+    writeFileSync(PENDING, JSON.stringify({ world, save: s.name, t: Date.now(), expected: exp, census: await takeCensus(ag), cloud, outAt: [a, s].filter(x => x.lot).map(x => `${x.name} ${x.lot}`), on: { save: s.name }, off }, null, 1));
+||||||||| ecb1860a09
+    writeFileSync(PENDING, JSON.stringify({ world, save: s.name, t: Date.now(), expected: exp, census: await takeCensus(ag), cloud, on: { save: s.name }, off: { save: a.name } }, null, 1));
+=========
+    writeFileSync(PENDING, JSON.stringify({ world, save: s.name, t: Date.now(), expected: exp, census: await takeCensus(ag), cloud, on: { save: s.name }, off }, null, 1));
+>>>>>>>>> Temporary merge branch 2
+=======
+    writeFileSync(PENDING, JSON.stringify({ world, save: s.name, t: Date.now(), expected: exp, census: await takeCensus(ag), cloud, outAt: [a, s].filter(x => x.lot).map(x => `${x.name} ${x.lot}`), on: { save: s.name }, off }, null, 1));
+>>>>>>> bugfix/trip-pagein-1230
     printReload(s.name, '');
     return { fixes, saves: [a, s], checks: [...availableCheck(fixes), ...ROUTEGATE_NA, ...saveChecks(a), ...saveChecks(s)], pending: true };
   } },
@@ -2459,6 +2518,7 @@ if (values['reload-check']) {
   let lotCheck: Check | undefined;
   if (!cloud) { if (!values.off) checks.push({ name: 'clouded lot objects', status: 'skip', why: 'not compared: no lot recorded as out for this save (no --recloud-first?)' }); }
   else {
+<<<<<<< HEAD
     // page-in failure, not an object loss: lotRows gives no list then, never a PASS
     const { rows: after, hollow } = await lotRows(loadIo, cloud.lot, false);
     const c: Check = hollow ? { name: 'clouded lot objects', status: 'fail', why: hollow } : lotObjectCheck(cloud.lot, cloud.objects, after, lotRecloudOut(logFrom(Math.max(0, logSize() - (1 << 24))), cloud.lot), cloud.cleared);
@@ -2468,6 +2528,22 @@ if (values['reload-check']) {
       c.why += '; on this load a lost Insect, Gem, Fish or Seed is not judged (they come and go in play)';
       if (cloud.ash && after) checks.push(ashCheck(cloud.ash, after));
     }
+||||||| merged common ancestors
+    const after = (await ag('list_objects', { lot: String(BigInt(cloud.lot)), limit: 100000, include_sims: false })).result;
+    const c = lotObjectCheck(cloud.lot, cloud.objects, after?.map((o: any) => ({ id: String(o.id), type: String(o.type) })), lotRecloudOut(logFrom(Math.max(0, logSize() - (1 << 24))), cloud.lot));
+    checks.push(c);
+=======
+    const notIn = await lotIn({ ag, sleep, now: Date.now, out: l => log(l) }, cloud.lot);
+    // page-in failure, not an object loss: no list_objects, never a PASS
+    const after = notIn ? undefined : (await ag('list_objects', { lot: String(BigInt(cloud.lot)), limit: 100000, include_sims: false })).result;
+    const c: Check = notIn ? { name: 'clouded lot objects', status: 'fail', why: `not compared, page-in failed (not missing objects): ${notIn}` } : lotObjectCheck(cloud.lot, cloud.objects, after?.map((o: any) => ({ id: String(o.id), type: String(o.type) })), lotRecloudOut(logFrom(Math.max(0, logSize() - (1 << 24))), cloud.lot), cloud.cleared);
+    lotCheck = c;
+    if (!values.off) {
+      checks.push(...knownDiffRow(cloud.lot, c));
+      c.why += '; on this load a lost Insect, Gem, Fish or Seed is not judged (they come and go in play)';
+      if (cloud.ash) checks.push(ashCheck(cloud.ash, (after ?? []).map((o: any) => ({ id: String(o.id), type: String(o.type) }))));
+    }
+>>>>>>> bugfix/trip-pagein-1230
     if (!c.why.startsWith('not compared')) byId = `lot ${cloud.lot} ${c.status}`;
   }
   if (values.off && p.off.objects) {
@@ -2524,6 +2600,7 @@ log(`cases: ${want.join(', ')}`);
 // a killed earlier run (queue timeout) can leave Sims with autonomy off in this game: take back what the agent tracked
 await restoreAutonomy(true);
 await until('sim_gone_load watch over', 120, async () => simWatchOver((await ag('sim_gone_load')).result));
+<<<<<<< HEAD
 // autopilot clears dialogs (a modal blocks save_game) but must not hold a speed
 await ag('autopilot', { enabled: true, speed: 'none', dialogs: !strict });
 const lotCentres = new Map<string, V3>();
@@ -2554,10 +2631,27 @@ async function putOut(budgetS?: number, lots?: Record<string, LotObj[]>, first?:
     const now = (await ag('list_objects', { lot: String(BigInt(lot)), limit: 100000, include_sims: false })).result ?? [];
     if (now.length) lots[lot] = now.map((o: any) => ({ id: String(o.id), type: String(o.type) }));
   });
+||||||| merged common ancestors
+<<<<<<<<< Temporary merge branch 1
+async function putOut(budgetS?: number, compare?: (lot: string) => number): Promise<string> {
+=======
+async function putOut(budgetS?: number, lots?: Record<string, LotObj[]>, first?: string, pos?: Map<string, PosMap>): Promise<string> {
+  const reread = lots && (async (lot: string) => {
+    if (pos && !pos.has(lot)) pos.set(lot, await readPos(ag, lots[lot] ?? []));
+    const now = (await ag('list_objects', { lot: String(BigInt(lot)), limit: 100000, include_sims: false })).result ?? [];
+    if (now.length) lots[lot] = now.map((o: any) => ({ id: String(o.id), type: String(o.type) }));
+  });
+>>>>>>> bugfix/trip-pagein-1230
   await ag('set_speed', { speed: 'normal' }); // the visits that refuse it end and their Sims route away only while the clock runs
+<<<<<<< HEAD
   const io = { ag, sleep, now: Date.now, out: (l: string) => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) };
   const picked = /^recloud-first: PASS .*?recloud out lot=(0x[0-9A-F]{16}) /;
   let v = await recloudFirst(io, budgetS, lots && comparable(lots), reread, first, LOT);
+||||||| merged common ancestors
+  const v = await recloudFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) }, budgetS, compare);
+=======
+  const v = await recloudFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) }, budgetS, lots && comparable(lots), reread, first, LOT);
+>>>>>>> bugfix/trip-pagein-1230
   log(v);
   const lot = picked.exec(v)?.[1];
   if (lot) { // camera off the picked lot, then the same lot out again if it came back in
@@ -2567,10 +2661,31 @@ async function putOut(budgetS?: number, lots?: Record<string, LotObj[]>, first?:
   cloudOut = picked.exec(v)?.[1];
   return v;
 }
+<<<<<<< HEAD
 // --save-held: the extra loads of the pending reload, all starting from the ON save
 const heldFields = (lots: Record<string, LotObj[]>, load: string) => values['save-held']
   ? { lots, extra: ['held', 'held-check', ...(values['double-save'] ? ['second-check'] : [])], held: { load, second: !!values['double-save'] } } : {};
 const beforeSave = async (save: string, lots?: Record<string, LotObj[]>, notCovered?: Check[]) => { if (values['recloud-first']) await reCloud(save, () => putOut(save === 'travel-home' ? RECLOUD_HOME_S : undefined, lots), notCovered); };
+||||||| merged common ancestors
+const beforeSave = async (save: string, compare?: (lot: string) => boolean) => { if (values['recloud-first']) await reCloud(save, () => putOut(save === 'travel-home' ? RECLOUD_HOME_S : undefined, compare)); };
+||||||||| ecb1860a09
+async function putOut(): Promise<string> {
+  await ag('set_speed', { speed: 'normal' }); // the visits that refuse it end and their Sims route away only while the clock runs
+  return recloudFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) });
+}
+=========
+>>>>>>>>> Temporary merge branch 2
+// autopilot clears dialogs (a modal blocks save_game) but must not hold a speed
+await ag('autopilot', { enabled: true, speed: 'none', dialogs: true });
+async function putOut(): Promise<string> {
+  await ag('set_speed', { speed: 'normal' }); // the visits that refuse it end and their Sims route away only while the clock runs
+  return recloudFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) }, LOT);
+}
+=======
+const beforeSave = async (save: string, lots?: Record<string, LotObj[]>, notCovered?: Check[]) => { if (values['recloud-first']) await reCloud(save, () => putOut(save === 'travel-home' ? RECLOUD_HOME_S : undefined, lots), notCovered); };
+// autopilot clears dialogs (a modal blocks save_game) but must not hold a speed
+await ag('autopilot', { enabled: true, speed: 'none', dialogs: true });
+>>>>>>> bugfix/trip-pagein-1230
 let seededAsh: string[] = [];
 if (values['refuse-first']) {
   const from = logSize();

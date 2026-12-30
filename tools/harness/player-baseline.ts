@@ -188,12 +188,26 @@ export function check(base = BASELINE_DIR, user = USER, bin = BIN): string[] {
 // mutant: ["baseline busy: queue.ts named only", "runsQueue(l.replace(/^node\\.exe\\|/i, ''))", "/queue\\.ts/.test(l)"]
 export const busyLines = (out: string, exe = GAME_EXE) => out.split(/\r?\n/).filter(l => l.toLowerCase().startsWith(exe.toLowerCase() + '|') || (process.platform !== 'win32' && l.includes(exe)) || runsQueue(l.replace(/^node\.exe\|/i, '')));
 // mutant: ["only the Steam exe counts as the game", "$_.Name -eq '${exe}'", "$_.Name -eq 'TS3W.exe'"]
+<<<<<<< HEAD
 // 180 s: a PC at 100% CPU needs more than 30 s for the query (normally ~1 s). A failed query returns text, never '' (= not running).
 const running = (exe = GAME_EXE, timeout = 180_000, exec: typeof execFileSync = execFileSync): string => { // the game or a queue.ts process, '' when none
+||||||| merged common ancestors
+const running = (exe = GAME_EXE): string => { // the game or a queue.ts process, '' when none
+=======
+const running = (exe = GAME_EXE, timeout = 30000): string => { // the game or a queue.ts process, '' when none
+>>>>>>> bugfix/trip-pagein-1230
   try {
     const out = process.platform === 'win32'
+<<<<<<< HEAD
       ? exec('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process | Where-Object { $_.Name -eq '${exe}' -or ($_.Name -eq 'node.exe' -and $_.CommandLine -match 'queue\\.ts') } | ForEach-Object { "$($_.Name)|$($_.CommandLine)" }`], { timeout, windowsHide: true }).toString()
       : exec('ps', ['-eo', 'args'], { timeout, windowsHide: true }).toString();
+||||||| merged common ancestors
+      ? execFileSync('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process | Where-Object { $_.Name -eq '${exe}' -or ($_.Name -eq 'node.exe' -and $_.CommandLine -match 'queue\\.ts') } | ForEach-Object { "$($_.Name)|$($_.CommandLine)" }`], { timeout: 30000, windowsHide: true }).toString()
+      : execFileSync('ps', ['-eo', 'args'], { timeout: 30000, windowsHide: true }).toString();
+=======
+      ? execFileSync('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process | Where-Object { $_.Name -eq '${exe}' -or ($_.Name -eq 'node.exe' -and $_.CommandLine -match 'queue\\.ts') } | ForEach-Object { "$($_.Name)|$($_.CommandLine)" }`], { timeout, windowsHide: true }).toString()
+      : execFileSync('ps', ['-eo', 'args'], { timeout: 30000, windowsHide: true }).toString();
+>>>>>>> bugfix/trip-pagein-1230
     return busyLines(out, exe).map(l => l.split('|')[0].slice(0, 200)).join('\n').trim();
   } catch (e) { return `process list failed: ${String(e).split('\n')[0]}`; }
 };
@@ -319,12 +333,18 @@ function selfCheck() {
     put(join(base, 'top', 'Options.ini'), 'old'); put(join(base, 'mods-manifest.tsv'), '1\t2026-01-01\t./old.package\n');
     put(join(user, 'Mods', 'Packages', 'ts3agent.package'), 'agent'); put(join(user, 'Options.ini'), 'fullscreen = 0');
     record(ar, user, bin); assert.throws(() => accept(undefined, base, { user, busy: 'TS3W.exe' }), /--from-record/);
+<<<<<<< HEAD
     { const own = process.platform === 'win32' ? 'powershell.exe' : 'ps'; const got = running(own); assert.ok(got.includes(own), `running() finds the process name it is given (here the query itself), not only TS3W.exe: got '${got}'`); }
     // stubbed query on a loaded PC: it answers after 60 s, so a shorter limit times out
     const slow = ((_c: string, _a: string[], p: { timeout: number }) => { if (p.timeout < 60_000) throw new Error('spawnSync ETIMEDOUT'); return Buffer.from('TS3W.exe|"C:/G/TS3W.exe"\n'); }) as unknown as typeof execFileSync;
     assert.notEqual(running('TS3W.exe', undefined, slow).match(/TS3W/), null, 'running() waits long enough for a loaded PC');
     assert.match(running('TS3W.exe', 1, slow), /^process list failed: .*ETIMEDOUT/, 'a timed-out query is not "not running"');
     assert.throws(() => accept(undefined, base, { user, busy: running('TS3W.exe', 1, slow) }), /--from-record/);
+||||||| merged common ancestors
+    { const own = process.platform === 'win32' ? 'powershell.exe' : 'ps'; assert.ok(running(own).includes(own), 'running() finds the process name it is given (here the query itself), not only TS3W.exe'); }
+=======
+    { const own = process.platform === 'win32' ? 'powershell.exe' : 'ps'; const got = running(own, 180_000); assert.ok(got.includes(own), `running() finds the process name it is given (here the query itself), not only TS3W.exe: got '${got}'`); } // a busy PC needs more than 30 s for the process list
+>>>>>>> bugfix/trip-pagein-1230
     assert.match(accept(ar, base, { user, now: new Date(2026, 11, 7, 6, 45) }), /accepted 3 config files \+ 2 Mods files .*_prev-20261207-0645/);
     assert.equal(readFileSync(join(base, 'top', 'Options.ini'), 'utf8'), 'fullscreen = 0'); assert.equal(readFileSync(join(base, '_prev-20261207-0645', 'top', 'Options.ini'), 'utf8'), 'old');
     assert.ok(existsSync(join(base, '_prev-20261207-0645', 'mods-manifest.tsv')));

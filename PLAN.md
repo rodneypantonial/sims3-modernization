@@ -6270,6 +6270,7 @@ bugfix/saveas-keep-old-1228 (docs/1071): a written save cancels every note of it
 ## Lane selftest-select-1230 (2026-12-30): incremental selftest selects folder-scan suites
 
 Built on bugfix/selftest-select-1230, needs fold. A changed file now selects every check that scans its folder (`SCANS` in tools/selftest-lock.ts); a one-file ts3fixes change selects 101 checks instead of 8. Details: docs/1015-pipeline-gaps.md.
+<<<<<<< HEAD
 
 ## 2026-12-30 quit-reload-join: save and quit job sends quit_game from a plain Task (bugfix/quit-reload-join-1229)
 
@@ -31382,14 +31383,36 @@ docs/handoff/save-keep-old-1228.md. Managed source compiles (Steam 1.67, EA 1.69
 - 2026-12-26 (branch `bugfix/savematrix-newgame-port-1226`, harness only, NOT RUN in game): `save-matrix.ts --new-game` ported to dev; it reads each dialog (`pending_dialogs`), clicks only `NEW_GAME_DIALOGS` titles, fails the job on any other for the whole job (autopilot `dialogs:false`, late dialogs through the same check) and arms no `accept_all`; the opt-in `travel` case still arms `dialog_expect accept:true` and must be fixed before a job uses `--new-game` with travel (docs/236). Jobs without `--new-game` still use the safe defaults (one button, safe word, `kDialogRules`). The `reload` case stays in such jobs: both reload loads get `--strict-dialogs` (`queue.ts` to `cycle.ts --save` and `--reload-check`), the same title check (`listed-dialogs.ts`); the Edit Town save prompt is not listed and fails such a load. Open gap: a dialog that replaces a listed one between `pending_dialogs` and `auto_dialog` (naming and speech dialogs included) still gets its only button or safe word, and the job then fails naming it; the real fix is a title argument in the test agent's `auto_dialog`. Not ported: `--home-first` and queue key `recloudHomes` (`bugfix/savematrix-newgame-menu-1225`). Queue `save-matrix-farhomes-pin8-1224` still runs the older `--new-game` from its own worktree.
 - 2026-12-26 (`bugfix/kit-psmodulepath-1226` off dev/master bfdb19e1a, not merged, not pushed, no gate): player kit and doctor under Windows PowerShell 5.1 with a PowerShell 7 `PSModulePath` (started through the `.bat`/`.cmd` from a pwsh window) lost `Get-FileHash`; TS3Bench.ps1, TS3Kit.ps1 and ts3fixes-doctor.ps1 now put `$PSHOME\Modules` first for their own process. kitbench has a case that fails without it.
 
+||||||| merged common ancestors
+<<<<<<<<< Temporary merge branch 1
+=======
+>>>>>>> bugfix/trip-pagein-1230
 
 - 2026-12-30 `feature/release-queues-1230` trip smoke (queue only, NOT RUN in game): `release-0-trip-smoke-ea.json` pinned to the EA set of `matrix-pagein-count-1230-ea` (game PASS); the final release build gets its own pins later.
 - 2026-12-30 `feature/release-queues-1230` trip smoke rerun3 (harness only, NOT RUN in game): rerun2 rc=-21 page-in was a false alarm, now passes with a complete census; travel-home put-out refusals still open; queue `release-0-trip-smoke-rerun3-1230-ea.json`.
 - 2026-12-30 `feature/release-queues-1230` trip smoke (harness only, NOT RUN in game): a failed check on a pending reload case now fails the job; `--trip-reload` loads travel-home and travel-away again, each against its own snapshot; rerun `release-0-trip-smoke-rerun2-1230-ea.json` (docs/1020).
 - 2026-12-30 `feature/release-queues-1230` trip smoke rerun4 (harness only, NOT RUN in game): rerun3 FAIL was a lot holding only a Wildflower, no object loss; a lot with nothing to compare is no longer picked for a compared save; rerun `release-0-trip-smoke-rerun4-1230-ea.json` (docs/1020).
+- 2026-12-31 `bugfix/trip-pagein-1230` trip smoke queues (queue only): gate trip250 failed on the release ini rule; `release-0-trip-smoke-ea` now has the pins, `iniDiffOk` and waits of rerun6, and rerun1 to rerun3 (superseded, results in docs/data/results) are removed.
 - 2026-12-30 `feature/release-queues-1230` trip smoke rerun4 follow-up (harness only, NOT RUN in game): refused lots are asked again in rounds for a compared save, travel-away lot compared by id, `lots by id` line in the reload check (docs/1020).
+<<<<<<< HEAD
 - 2026-12-31 `feature/proof-stone-1231` stone cleanup proof (kCloudedStoneCleanup, built, NOT RUN in game): re-review findings closed offline; queue `proof-stone-1231-ea` waits for registered packages; the destroy path has no job (docs/handoff/proof-stone-1231.md).
 
 ## 2026-12-30 quit-reload-join: save and quit job sends quit_game from a plain Task (bugfix/quit-reload-join-1229)
 
 The EA save + quit job failed with `quitsimreset: state=6 sims=1 skipped=0 why=tasks:1`; the mod deliberately runs EA's full Sim reset while a counted task is pending. Most likely (inferred, rerun pending) our test agent sent quit_game from inside a OneShotFunctionTask; it now quits from a plain Task and logs "tasks N" (21cc0c4e03). Test agent only, new agent build 1229e, product packages unchanged; no game PASS.
+||||||| merged common ancestors
+||||||||| ecb1860a09
+=========
+
+## 2026-12-30 quit-reload-join: save and quit job sends quit_game from a plain Task (bugfix/quit-reload-join-1229)
+
+The EA save + quit job failed with `quitsimreset: state=6 sims=1 skipped=0 why=tasks:1`; the mod deliberately runs EA's full Sim reset while a counted task is pending. Most likely (inferred, rerun pending) our test agent sent quit_game from inside a OneShotFunctionTask; it now quits from a plain Task and logs "tasks N" (21cc0c4e03). Test agent only, new agent build 1229e, product packages unchanged; no game PASS.
+>>>>>>>>> Temporary merge branch 2
+=======
+
+## 2026-12-30 quit-reload-join: save and quit job sends quit_game from a plain Task (bugfix/quit-reload-join-1229)
+
+The EA save + quit job failed with `quitsimreset: state=6 sims=1 skipped=0 why=tasks:1`; the mod deliberately runs EA's full Sim reset while a counted task is pending. Most likely (inferred, rerun pending) our test agent sent quit_game from inside a OneShotFunctionTask; it now quits from a plain Task and logs "tasks N" (21cc0c4e03). Test agent only, new agent build 1229e, product packages unchanged; no game PASS.
+
+- 2026-12-30 `bugfix/trip-pagein-1230`: merged `bb1c255654` (merge/clouding-final-prep-1230) so this lane gate covers `clouding-final-prep2-1230-ea169`; `save-matrix.ts` keeps both sides (rounds, trip lot, page-in why; `--lot`, `--refuse-first`, ON-load fail carried). Harness only, NOT RUN in game.
+>>>>>>> bugfix/trip-pagein-1230
