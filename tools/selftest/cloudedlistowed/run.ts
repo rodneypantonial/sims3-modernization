@@ -52,17 +52,19 @@ static class P
     static void SgStaleTell() { sStale++; }
     static void BuWorldLoaded(int n) { if (n > 0) sUrns++; }
     static void CbVenueLate() { sVenue++; }
-    static void MtListLate() { sTags++; }
+    static void MtListLate() { sTags++; if (sThrow > 0) { sThrow--; throw new Exception("step"); } }
+    static int sThrow;
+    static Dictionary<int, int> sBuParked = new Dictionary<int, int>();
     static void CiResWorld(bool b) { sRes++; }
     static void CbAdvKeysLoad(int n) { sKeys++; }
     static void SgNotice(string s) { sNotices++; if (s.Contains("could not be stored")) sListTold++; if (s.Contains("is damaged and cannot be read")) sBadTold++; if (s.Contains("A full copy of your earlier save was made first.")) sCopyTold++; }
     static string SgLotNames(List<ulong> l) { return ""; }
     static void SgThrew(int a, string b, Exception x) { throw x; }
     static class CloudedSaveManifestCore { public static string Notice(int r, string lots) { return "manifest"; } }
-    static void ShortcutLog(string s) { throw new Exception(s); }
+    static void ShortcutLog(string s) { if (!s.Contains("list retry")) throw new Exception(s); }
 ${born.slice(from, to)}
 ${tell}    static void Need(bool ok, string what) { if (!ok) { Console.WriteLine("FAIL cloudedlistowed: " + what); Environment.Exit(1); } }
-    static void Load(bool owed, int answer) { sCbListOwed = owed; sCbListNextUs = 0; sAnswer = answer; sCalls = sNotices = sRes = sKeys = sStale = sUrns = sVenue = sTags = 0; sCounters[6008] = 0; }
+    static void Load(bool owed, int answer) { sCbListOwed = owed; sCbListNextUs = 0; sAnswer = answer; sCbListGot = sCbListTries = sThrow = 0; sBuParked.Clear(); sCalls = sNotices = sRes = sKeys = sStale = sUrns = sVenue = sTags = 0; sCounters[6008] = 0; }
     static bool Ran(int k) { return sStale == k && sRes == k && sKeys == k && sUrns == k && sVenue == k && sTags == k && sCounters[6008] == k; }
     static void Main()
     {
@@ -85,6 +87,13 @@ ${tell}    static void Need(bool ok, string what) { if (!ok) { Console.WriteLine
         Need(sUrns + sVenue + sTags + sCounters[6008] == 0, "no lots came back: no lot step");
         Load(true, 4); CbListStep(1); CbListStep(9000000); CbListRetry();
         Need(Ran(1) && sNotices == 1, "late read: every step once, and no other notice");
+        Load(true, 4); sThrow = 1; CbListRetry(); sAnswer = 0; sBuParked[1] = 1;
+        Need(sCbListOwed && sNotices == 0, "a step threw: still owed");
+        CbListRetry();
+        Need(!sCbListOwed && sCalls == 1 && sVenue == 2 && sTags == 2 && sNotices == 1, "the steps run again with the first answer");
+        Need(sUrns == 1, "parked urns are not reset by the second run");
+        Load(true, 4); sThrow = 99; CbListRetry(); CbListRetry(); CbListRetry(); CbListRetry();
+        Need(!sCbListOwed && sTags == 3, "a step that always throws is given up after 3 tries");
         Load(true, 4); sSaveBarrier = true; CbListStep(1); sSaveBarrier = false; sSaving = true; CbListStep(9000000);
         Need(sCalls == 0 && Ran(0), "no read while a save is written");
         sSaving = false; CbListStep(9000001);
