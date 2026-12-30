@@ -17,31 +17,34 @@
         "ts3native 0.36.370-rc1219n 2026-12-18 21:20:00"
       ]
     },
-    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?(PvZSunFlower\\.SpawnSun|JunkPile\\.RollForFillUp|Tiberium\\.TryGrowth):[1-9]": {
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9])": {
       "match": [
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=PvZSunFlower.SpawnSun:1 dt=20h",
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1,PvZSunFlower.SpawnSun:2 dt=20h"
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:2 dt=20h",
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1,JunkPile.RollForFillUp:2 dt=20h"
       ],
       "noMatch": [
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=once:PvZSunFlower.SpawnSun:1 dt=20h"
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=once:JunkPile.RollForFillUp:2 dt=20h",
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=JunkPile.RollForFillUp:1 dt=20h"
       ]
     },
-    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?(Dishwasher\\.DishwasherFinishedCallback|Clothesline\\.ClothesAreDryCallback):[1-9]": {
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9]": {
       "match": [
         "clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:1 dt=20h",
         "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1,Dishwasher.DishwasherFinishedCallback:2 dt=20h"
       ],
       "noMatch": [
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=once:Dishwasher.DishwasherFinishedCallback:1 dt=20h"
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=once:Dishwasher.DishwasherFinishedCallback:2 dt=20h",
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:0 dt=20h"
       ]
     },
-    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?(MinorPetTerrarium\\.OnIncreaseDirtiness|ChocolateFountain\\.OnSpoiled):[1-9]": {
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9]": {
       "match": [
         "clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:1 dt=20h",
         "clouded-catchup: lot=0x0812000000000123 mechanisms=Other.Cb:1,MinorPetTerrarium.OnIncreaseDirtiness:2 dt=20h"
       ],
       "noMatch": [
-        "clouded-catchup: lot=0x0812000000000123 mechanisms=once:MinorPetTerrarium.OnIncreaseDirtiness:1 dt=20h"
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=once:MinorPetTerrarium.OnIncreaseDirtiness:2 dt=20h",
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:0 dt=20h"
       ]
     },
     "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": {
@@ -439,9 +442,9 @@
       "logRequire": {
         "^ts3native 0\\.36\\.381-clfinal1231b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": 1,
-        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?(PvZSunFlower\\.SpawnSun|JunkPile\\.RollForFillUp|Tiberium\\.TryGrowth):[1-9]": 1,
-        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?(Dishwasher\\.DishwasherFinishedCallback|Clothesline\\.ClothesAreDryCallback):[1-9]": 1,
-        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?(MinorPetTerrarium\\.OnIncreaseDirtiness|ChocolateFountain\\.OnSpoiled):[1-9]": 1
+        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?JunkPile\\.RollForFillUp:([2-9]|[1-9][0-9])": 1,
+        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?Dishwasher\\.DishwasherFinishedCallback:[1-9]": 1,
+        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?MinorPetTerrarium\\.OnIncreaseDirtiness:[1-9]": 1
       },
       "logForbid": {
         "^ts3fixes: clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* threw=[1-9]": 0,
