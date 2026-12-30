@@ -454,15 +454,14 @@ export async function refuseFirst(io: FreeIO, save: () => Promise<boolean>): Pro
     // mutant: ["the seed gets the 8 s default","'CloudedSpawnGateCheck', 120)","'CloudedSpawnGateCheck')"]
     seed = await call('seed', 'CloudedSpawnGateCheck', 120);
     // mutant: ["the seed is asked without a bound","++tries >= SEED_TRIES","++tries > SEED_TRIES"]
-    // the seed op takes no lot: a seed on the known-difference lot counts as failed and is asked again
-    if (++tries >= SEED_TRIES || !(SEED_RETRY.test(seed) || SEED_OK.exec(seed)?.[1] === KNOWN_DIFF_LOT)) break;
+    if (++tries >= SEED_TRIES || !SEED_RETRY.test(seed)) break;
     io.out(`refuse-first: seed found no usable lot (try ${tries}/${SEED_TRIES}), running ${SEED_WAIT_MS / 1000} s at ultra: ${seed}`);
     await io.ag('set_speed', { speed: 'ultra' });
     await io.sleep(SEED_WAIT_MS); // selftest-pure-ok: injected clock, the self-check passes a fake one
     await io.ag('set_speed', { speed: 'normal' });
   }
   const m = SEED_OK.exec(seed);
-  if (!m || m[1] === KNOWN_DIFF_LOT) return hollow(`seed, ${tries} tries: ${seed}`);
+  if (!m) return hollow(`seed, ${tries} tries: ${seed}`);
   lot = m[1];
   io.out(`refuse-first: ${seed}`);
   let seeded: string[] | undefined;
@@ -473,14 +472,19 @@ export async function refuseFirst(io: FreeIO, save: () => Promise<boolean>): Pro
     for (const r of rows) if (seeded.includes(r.id)) r.pos = (await io.ag('object_details', { target: r.id })).result?.position;
     return rows;
   };
-  // the seed takes the same first spawner lot each call, and a lot refused at the job start never reaches the old clear point: the
-  // seeded AshPile (class B, the old code cleared it on any lot) is moved to the next lot with the existing move_object
-  const pile = (await census()).find(r => ASH.test(r.type))?.id;
-  if (!pile) return hollow(`no AshPile on the seeded lot ${lot}`);
+  // the seed takes the same first spawner lot each call and no lot argument. That lot can be refused at the job start (never at the old
+  // clear point) or be the known-difference lot, so the seeded AshPile (class B) and a spawn (class A: it stays in its spawner's set, the
+  // clear takes it where it stands) are moved to the next lot with the existing move_object
   const spawned = (r: LotObj) => COLLECTIBLE.test(r.type) && !ROCK.test(r.type);
+  const rows = await census();
+  const pile = rows.find(r => ASH.test(r.type))?.id;
+  if (!pile) return hollow(`no AshPile on the seeded lot ${lot}`);
+  // the forced spawn (new on the seed lot), else one already there
+  const was = new Set((pre![lot] ?? []).map(r => r.id));
+  const spawn = (rows.find(r => spawned(r) && !was.has(r.id)) ?? rows.find(spawned))?.id;
   // another lot than the seeded one proves something only with a spawned object of its own
   // never the lot with known round-trip differences: its compare after a load fails for another reason
-  const seedLot = lot, lots = [lot, ...Object.keys(pre!).filter(l => l !== lot).sort((x, y) => pre[y].length - pre[x].length)].filter(l => l !== KNOWN_DIFF_LOT && (l === seedLot || pre[l].some(spawned))).slice(0, CANDIDATES);
+  const seedLot = lot, lots = [lot, ...Object.keys(pre!).filter(l => l !== lot).sort((x, y) => pre[y].length - pre[x].length)].filter(l => l !== KNOWN_DIFF_LOT && (l === seedLot || !!spawn || pre![l].some(spawned))).slice(0, CANDIDATES);
   await io.ag('set_speed', { speed: 'normal' });
   const until = io.now() + 900_000;
   const refusals = new Set<string>();
@@ -488,9 +492,13 @@ export async function refuseFirst(io: FreeIO, save: () => Promise<boolean>): Pro
   for (const next of lots) {
     if (io.now() >= until) break;
     if (next !== seedLot) {
-      const r = await io.ag('move_object', { target: pile, near: String(BigInt(next)) });
-      // mutant: ["a lot the AshPile did not reach is tried","BigInt(r.result?.lot ?? 0) !== BigInt(next)","false"]
-      if (BigInt(r.result?.lot ?? 0) !== BigInt(next)) { io.out(`refuse-first: AshPile not moved to lot ${next}: ${r.error ?? r.result?.lot}`); continue; }
+      let there = true;
+      for (const id of spawn ? [pile, spawn] : [pile]) {
+        const r = await io.ag('move_object', { target: id, near: String(BigInt(next)) });
+        // mutant: ["a lot the AshPile did not reach is tried","BigInt(r.result?.lot ?? 0) !== BigInt(next)","false"]
+        if (BigInt(r.result?.lot ?? 0) !== BigInt(next)) { io.out(`refuse-first: object ${id} not moved to lot ${next}: ${r.error ?? r.result?.lot}`); there = false; break; }
+      }
+      if (!there) continue;
     }
     lot = next;
     seeded = undefined;
@@ -527,7 +535,7 @@ export async function refuseFirst(io: FreeIO, save: () => Promise<boolean>): Pro
   }
   // mutant: ["only the last refusal is named","every lot tried: ${[...refusals].join(' | ')}","every lot tried: ${[...refusals].pop()}"]
   if (!held) return hollow(`refused before the old clear point on every lot tried: ${[...refusals].join(' | ')}`);
-  if (lot !== seedLot && !a.some(spawned)) return hollow(`no spawned object on lot ${lot}, only the moved AshPile`);
+  if (lot !== seedLot && !a.some(r => spawn ? r.id === spawn : spawned(r))) return hollow(`no spawned object on lot ${lot}, only the moved AshPile`);
   io.out(`refuse-first: lot ${lot} held past the old clear point, ${seeded!.length} seeded objects; saving`);
   if (!await save()) return hollow('the cancelling save failed');
   let last = await call('recloud-poll');
@@ -879,17 +887,17 @@ if (values['self-check']) {
     assert.match((await fake({ poll: 'recloud: idle' })).v, /hollow repro: .*no refusal line/);
     // two lots: the seeded one (L) is refused for a task, the AshPile moves to the next one
     const L2 = '0x00000000000000BB';
-    const two = async (p: { moved?: string; second?: string; first?: string; bare?: boolean; gone?: boolean }) => {
-      let on = L, asked = ''; const out: string[] = [];
+    const two = async (p: { moved?: string; second?: string; first?: string; bare?: boolean; gone?: boolean; seed?: string; stuck?: boolean }) => {
+      const S = p.seed ?? L; let on = S, spawnOn = S, asked = ''; const out: string[] = [];
       const r = await refuseFirst({ sleep: async () => {}, now: (() => { let t = 0; return () => t += 1000; })(), out: l => out.push(l), log: () => '', ag: async (cmd: string, args: any) => {
         if (cmd === 'list_lots') return { result: [{ id: '170' }, { id: '187' }] };
-        if (cmd === 'list_objects') { const l = BigInt(args.lot) === BigInt(L) ? L : L2; const gem = l === L2 && !p.bare && !(p.gone && asked) ? [o('3', 'Gem')] : []; return { result: [o('1'), ...gem, ...(l === on && asked ? [o('2', 'AshPile')] : [])] }; }
-        if (cmd === 'move_object') { if (!p.moved) on = L2; return { result: { lot: String(BigInt(p.moved ?? L2)) } }; }
+        if (cmd === 'list_objects') { const l = BigInt(args.lot) === BigInt(S) ? S : L2; const gem = l === L2 && !p.bare && !(p.gone && asked) ? [o('3', 'Gem')] : []; return { result: [o('1'), ...gem, ...(l === on && asked ? [o('2', 'AshPile')] : []), ...(p.seed && l === spawnOn && asked ? [o('4', 'Gem')] : [])] }; }
+        if (cmd === 'move_object') { if (args.target === '4') { if (p.stuck) return { error: 'no free spot found there' }; spawnOn = L2; } else if (!p.moved) on = L2; return { result: { lot: String(BigInt(p.moved ?? L2)) } }; }
         if (cmd === 'object_details') return { result: { position: at, type: 'T' } };
         if (cmd !== 'reflect_call') return { ok: true };
         const op = args.args[0];
-        if (op === 'seed') { asked = 'seed'; return { result: `cloudedborn: spawngate check seed ok lot=${L} spawns=1 oneshot=1 spawner=S` }; }
-        if (op.startsWith('recloud:')) { asked = op.slice(8); return { result: asked === L ? p.first ?? `recloud: recloud refused lot=${L}: object X (id 9) runs a script task the save would end` : p.second ?? 'recloud: begun x' }; }
+        if (op === 'seed') { asked = 'seed'; return { result: `cloudedborn: spawngate check seed ok lot=${S} spawns=1 oneshot=1 spawner=S` }; }
+        if (op.startsWith('recloud:')) { asked = op.slice(8); return { result: asked === S && !p.seed ? p.first ?? `recloud: recloud refused lot=${L}: object X (id 9) runs a script task the save would end` : p.second ?? 'recloud: begun x' }; }
         if (op === 'recloud-askstate') return { result: 'recloud: askstate armed=0 state=holding' };
         return { result: 'recloud: REFUSED frozen lot cancelled (save)' };
       } }, async () => true);
@@ -903,7 +911,9 @@ if (values['self-check']) {
     assert.match((await two({ gone: true })).v, /hollow repro: .*no spawned object on lot /);
     assert.equal(wrongSave({ load_file: 'C:\\Saves\\Matrix-A-refuse-1.sims3' }, 'Matrix-A-refuse-1'), '');
     assert.match(wrongSave({ load_file: 'C:/Saves/Other.sims3' }, 'Matrix-A-refuse-1'), /^loaded Other, expected /);
-    assert.match((await fake({ seed: `cloudedborn: spawngate check seed ok lot=${KNOWN_DIFF_LOT} spawns=1 oneshot=1 spawner=S` })).v, /hollow repro: .*seed, 5 tries: /, 'the known-difference lot is no seed lot');
+    const known = await two({ seed: KNOWN_DIFF_LOT });
+    assert.match(known.v, /^refuse-first: PASS /, 'a seed on the known-difference lot: AshPile and spawn move on'); assert.equal(known.lot, L2);
+    assert.match((await two({ seed: KNOWN_DIFF_LOT, stuck: true })).v, /hollow repro: .*every lot tried/, 'a spawn that cannot move: no lot is refused without it');
     assert.match((await two({ moved: L })).v, /hollow repro: .*every lot tried: .*runs a script task/);
     assert.match((await two({ second: `recloud: recloud refused lot=${L2}: home` })).v, /every lot tried: .*script task.* \| .*: home$/);
     const out = await two({ first: `recloud: recloud out lot=${L} objects=2 ` });
