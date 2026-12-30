@@ -50,8 +50,17 @@ static void TestMemExpBench() {
         DWORD* k = cl + c * 0x40;
         k[0xB8 / 4] = (DWORD)(uintptr_t)(k + 0x30), k[0x30] = 0, k[0x31] = (DWORD)(uintptr_t)(k + 0x38), k[0x38] = (DWORD)(uintptr_t)k;
     }
+    // One lookalike on purpose: a vtable, klass and runtime info that pass the census rule but are none of the NC planted classes.
+    // A garbage word can build the same by chance (public CI counted 4001 classes twice), so the checks below count only the
+    // planted classes and must pass with it there; the old "nCls == NC" fails with it.
+    static DWORD lkKlass[0x40], lkRi[2], lkVt[4];
+    lkKlass[0xB8 / 4] = (DWORD)(uintptr_t)lkRi, lkRi[0] = 0, lkRi[1] = (DWORD)(uintptr_t)lkVt, lkVt[0] = (DWORD)(uintptr_t)lkKlass;
+    const DWORD clLo = (DWORD)(uintptr_t)cl, clBytes = NC * 0x100;
     DWORD rng = 12345;
+    u64 planted = 0;   // objects whose first word is a planted vtable: the exact count the census must give the planted classes
+    bool lkPut = false;
     auto rnd = [&]() { rng = rng * 1664525u + 1013904223u; return rng; };
+    auto junk = [&]() { DWORD g; do g = rnd() & ~3u; while (g - clLo < clBytes); return g; };   // never a planted vtable
     for (DWORD b = 0; b < NB; b++) {
         DWORD* h = hdr + b * 0x28;
         const DWORD blk = base + b * 4096;
@@ -61,7 +70,9 @@ static void TestMemExpBench() {
         DWORD* o = (DWORD*)(uintptr_t)blk;
         for (int i = 0; i < 1024; i += 8) {
             const DWORD r = rnd();
-            o[i] = r % 10 < 3 ? (rnd() & ~3u) : (DWORD)(uintptr_t)(cl + (r >> 8) % NC * 0x40 + 0x38);
+            if (r % 10 >= 3) o[i] = (DWORD)(uintptr_t)(cl + (r >> 8) % NC * 0x40 + 0x38), planted++;
+            else if (!lkPut) o[i] = (DWORD)(uintptr_t)lkVt, lkPut = true;
+            else o[i] = junk();
             for (int j = 1; j < 8; j++) o[i + j] = j & 1 ? base + (rnd() % (NB * 128)) * 32 : rnd();
         }
     }
@@ -94,7 +105,16 @@ static void TestMemExpBench() {
     }
     printf("mem experiments bench: %llu objects, %d classes, %llu rejects, census %.1f / %.1f / %.1f ms (%ld VirtualQuery), graph %.1f ms\n",
            st->objs, st->nCls, st->rejects, cen[0], cen[1], cen[2], q, gr);
-    assert(st->nCls == (int)NC && st->objs > NB * 128 * 6 / 10 && st->nTg == 8);
+    // strict on what was planted, not on the total: every planted class, exactly the planted objects in them, the 8 targets
+    int nPlanted = 0, lkObjs = -1;
+    u64 plantedObjs = 0;
+    for (int i = 0; i < st->nCls; i++) {
+        const DWORD k = st->cls[i].klass;
+        if (k - clLo < clBytes && (k - clLo) % 0x100 == 0) nPlanted++, plantedObjs += st->cls[i].n;
+        else if (k == (DWORD)(uintptr_t)lkKlass) lkObjs = (int)st->cls[i].n;
+    }
+    assert(nPlanted == (int)NC && plantedObjs == planted && planted > NB * 128 * 6 / 10 && st->nTg == 8);
+    assert(lkPut && lkObjs == 1 && st->nCls > (int)NC);  // the lookalike is a class to the census: the old nCls == NC check fails here
     assert(q < 5000);         // one query per region, not per page (was ~one per garbage page)
     TIMING_ASSERT("MemExp census < 250 ms", cen[2] < 250.0);  // loose: host noise; the printed figure is the measurement
     g_mx = saved, g_mxs = savedS, g_mxPage = savedP;
