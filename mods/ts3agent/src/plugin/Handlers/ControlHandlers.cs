@@ -939,9 +939,38 @@ namespace Ts3Agent
             }));
             sSaveSecond = null;
             if (a.Has("second")) SaveOver(om, a.Str("second"));
+            sSaveUnfail = null;
+            if (a.Has("unfail")) SaveUnfail();
             Dictionary<string, object> r = Util.Obj();
             r["saving"] = name;
             return r;
+        }
+
+        static string sSaveUnfail; // save_result "unfail": cleared | never retried | error: ...
+
+        // unfail (test only, after saveguard-fail): the save's first page-in stays refused and its retry goes through. SgRetry
+        // sets sSgT0 when lots are still out, before its first yield, so this task first sees it between try one and two.
+        static void SaveUnfail()
+        {
+            sSaveUnfail = "waiting";
+            // sSgT0 is a property of the current save run, and still holds the previous save's value until this one begins
+            Type fixes = FindType("Ts3Fixes.Fixes");
+            System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+            System.Reflection.PropertyInfo t0 = fixes.GetProperty("sSgT0", f);
+            t0.SetValue(null, 0, null);
+            Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(delegate
+            {
+                try
+                {
+                    while ((sSaveState == "waiting" || sSaveState == "saving") && (int)t0.GetValue(null, null) == 0) Simulator.Sleep(0);
+                    bool retried = (int)t0.GetValue(null, null) != 0;
+                    fixes.GetMethod("CloudedBornCheck", f).Invoke(null, new object[] { "saveguard-on" });
+                    sSaveUnfail = retried ? "cleared" : "never retried";
+                }
+                catch (ResetException) { throw; }
+                catch (Exception e) { sSaveUnfail = "error: " + DescribeError(e); }
+                LogAsync("save unfail -> " + sSaveUnfail);
+            }));
         }
 
         static string sSaveSecond; // save_result "second": queued | not queued | not asked: ... | error: ...
@@ -1010,6 +1039,7 @@ namespace Ts3Agent
             r["error"] = sSaveError;
             r["popup"] = sSavePopup;
             r["second"] = sSaveSecond;
+            r["unfail"] = sSaveUnfail;
             r["age_ms"] = System.Environment.TickCount - sSaveReqAt;
             return r;
         }

@@ -36,3 +36,23 @@ Confirmed by reading: movingType/FIXED_FURNITURE compare is there; the identical
 - PASS: save and reload succeed, page-refused line, full copy, notice, repaired from older page, object count equal, other two lots byte-equal, damaged page kept. FAIL: any step or log rule misses (a damaged page read but not noticed misses page-refused). HOLLOW: a damage step fails, or no page-in or refusal line after the last re-cloud.
 - No agent change, no package rebuild (page_files is harness-side). Cost [estimate]: up to about 25 game minutes, from alarmcarry timeoutMin 45 and older-page timeoutMin 60.
 - Not checked: damaged lot content is compared by object count only (its `ref` save_lot has no later compare); the pinned clouding-final-1229 builds were not checked for the older-page log lines; the StaleRestore and OlderPage repin is still needed.
+
+## Sixth agent (2026-12-31): J1 facts, no case built
+- SaveQueue: covered by `--double-save` (smoke job only). Switch read: DisposeSpread.cs:291 (`kCloudedSaveQueue`); proof `save-barrier: queued behind the running save`, read by the agent (ControlHandlers.cs:970), HOLLOW when "not queued" (`secondSaveCheck`). Not run.
+- SavePageInFirst: NOT covered. Switch read: CloudedSaveGuard.cs:987 and 1015; proof `cloudedsaveload: save retry tries=N ... pagein-first paged=N`. double-save has no lot-out condition; damaged-page damages a page, so a retry pages nothing in [inferred]. No case forces a page-in that succeeds only on the retry.
+- RetryRefs: the matrix does NOT cover it. Switch read: CloudedRetryRefs.cs:36; proof `retry-refs: lot=0x... seeded objects=N of M`. Repro `clouded-retry-refs-sv` (recloud-race) exists and is in no queue: open step is a job for it that fails without the seeded line.
+- Still DO NOT RUN: asi, iniBase, fixesPackage, agentPackage not pinned to the final set (the pinned ini lacks StaleRestore and OlderPage), and SavePageInFirst and RetryRefs are open.
+
+## Seventh agent (2026-12-31): facts and agent hook; no repro or job yet
+- RetryRefs does NOT run on EA 1.69 as shipped: a short lot is held (CloudedSaveGuard.cs:935 SgHold, `CloudedIc.Reserve(15)`), because BesideSkip defaults to 0 on EA (clouded.cpp:5149, 5190; ts3native.ini:3267). CloudedRetryRefs.cs `LrAfter` then frees the table (`held, table freed`). It runs on Steam 1.67 (default 1). So it does not belong in an EA queue; there is no Steam release queue yet.
+- RetryRefs open: new Steam queue with `clouded-retry-refs-sv`. Template: queues/archive/lot-retry-refs-1224.json (logRequire, neverLogControl, clearUserDirs). Current line is `partial, table kept objects=N` (the archive says `short, table kept`, which would now never match). The required line that fails a job without the path: `retry-refs: lot=0x6C11001CBF267060 seeded objects=[1-9]`; forbid `not repaired`. Est. 10 min.
+- SavePageInFirst: shipped ON (Instantiator.cs:1370); widens the retry wait of a non-travel save from 10 s to 30 s (CloudedSaveGuard.cs:987). Lane 39127bf1a9 predates it and its no-page-in is test-only (`saveguard-nopagein`), so the path runs with or without that lane.
+- Hook added (ts3agent only): `save_game` arg `unfail`. After `saveguard-fail`, it sends `saveguard-on` once SgRetry has started (`sSgT0 != 0`), so only the first try is refused. `save_result.unfail`: `cleared` | `never retried` | `error: ...`. Built with build-agent.ts (exit 0), NOT RUN, not registered in builds.json.
+- SavePageInFirst open: repro `clouded-save-pagein-first-sv` above the `sweep-*` block (copy a `saveguard-fail` repro's re-cloud steps; `save_game` with `unfail`; `save_result` mustMatch `"unfail":"cleared"`; `lot_census`/`save_lot` `same: ref` after save and reload), then job in release-1-matrix-ea.json with logRequire `save-guard: page-in refused by the harness lot=` and `cloudedsaveload: save retry tries=[1-9]\d* left=0 ms=\d+ pagein-first paged=[1-9]`. Unverified until run: that SgRetry's first yield comes before its second try. Est. 12 min.
+- Not run this session: sweep self-check, repro-wiring, fix-repro-check, fixes-require, repro-order-check, test-audit (no queue or repro was changed).
+
+## Eighth agent (2026-12-31)
+- SavePageInFirst: job `release-matrix-pageinfirst-ea` (repro `clouded-save-pagein-first-sv`, est. 12 min) present, NOT RUN. Fails without the refused line or the `pagein-first paged=` retry line.
+- RetryRefs: Steam queue `tools/harness/queues/retry-refs-1231-steam167.json` present, NOT RUN, pins OPEN, runs on the Alienware after the final set.
+- Hook fix: `sSgT0` is a property, not a field; it is zeroed before the save. Agent package built, not registered.
+- DO NOT RUN stays until the ini pins are set.

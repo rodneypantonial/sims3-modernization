@@ -1,6 +1,6 @@
 {
  "note": "Only if save-own a, b or c is unclear: control.",
- "gateBranch": "feature/release-queues-1230",
+ "gateBranch": "merge/clouding-final-1231",
  "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
  "rewind": "off",
  "regexCases": {

@@ -214672,7 +214672,8 @@
           ]
         },
         "keep": {
-          "tombs": "/ n=(\\d+)$/"
+          "tombs": "/ n=(\\d+)$/",
+          "tomblot": "/ lot=(0x[0-9A-F]{16}) inworld=/"
         },
         "mustMatch": "cloudedborn: findclass Sarcophagus .*n=[1-9]",
         "note": "game 1, Egypt first visit (every lot loaded): object count, kept"
@@ -214854,7 +214855,7 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud"
+            "recloud:{{tomblot}}"
           ]
         },
         "mustMatch": "^recloud: begun recloud$",
@@ -214876,19 +214877,19 @@
           "maxS": 90,
           "sameMaxS": 90
         },
-        "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
+        "note": "born row for the later steps: the first Sarcophagus lot of game 1; a refusal names why"
       },
       {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "status"
+            "recloud-poll"
           ]
         },
-        "note": "born lots right after the arrival (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows) Any re-clouded lot satisfies this step, not only a tomb.",
-        "mustMatch": "cloudedborn: status left [1-9]",
-        "hollow": "no born lot out before the fill"
+        "mustMatch": "^recloud: recloud out lot={{tomblot}} ",
+        "hollow": "the Sarcophagus lot under test was not re-clouded",
+        "note": "only the lot under test counts, another born lot does not"
       },
       {
         "cmd": "set_speed",
@@ -215271,14 +215272,6 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
-        ]
-      },
-      "cloudedborn: status left [1-9]": {
-        "match": [
-          "cloudedborn: status left 4 marks 9"
-        ],
-        "noMatch": [
-          "cloudedborn: status left 0 marks 9"
         ]
       }
     }
@@ -440563,7 +440556,15 @@
         "cmd": "main_menu",
         "note": "quit so the next new game starts born"
       },
-      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again: the first window can have run out by here"
+      },
       {
         "cmd": "load_world",
         "timeoutS": 900,
@@ -440722,7 +440723,27 @@
         },
         "note": "the trip is queued on a Sim: a paused clock never runs it"
       },
-      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again: the first window can have run out by here"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left ([2-9][0-9]|[1-9][0-9]{2,})\\b",
+        "hollow": "fewer than 20 lots are out at departure",
+        "note": "half-loaded lots need many lots out"
+      },
       {
         "cmd": "travel_vacation",
         "args": {
@@ -440795,7 +440816,15 @@
         },
         "waitS": 30
       },
-      {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"armed again: the first window can have run out by here"},
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again: the first window can have run out by here"
+      },
       {
         "cmd": "travel_home",
         "waitS": 5,
@@ -440896,6 +440925,17 @@
           "untilS": 60
         },
         "note": "same script-alive object count as before clouding; short or doubled = FAIL"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed ([2-9][0-9]|[1-9][0-9]{2,}) equal [1-9]\\d* differs \\d+ pending 0 (?!.*(?:pagein differs|page-in created))(?!.*objects (\\d+)\\/(?!\\2\\b))",
+        "note": "every listed born lot (all that were out, at least 20) has equal object counts again (census may differ)"
       },
       {
         "cmd": "value_mark",
@@ -500080,6 +500120,15 @@
         "note": "accept Mod Scripts Found at the main menu"
       },
       {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-RepairOlder-1"
+          ]
+        },
+        "note": "a failed earlier run of this repro may have left its scratch save"
+      },
+      {
         "cmd": "page_files",
         "args": {
           "op": "absent",
@@ -504030,9 +504079,18 @@
         "note": "until an unseen Sim runs the check"
       },
       {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-SafeSpotHold-1228"
+          ]
+        },
+        "note": "a failed earlier run of this repro may have left its scratch save"
+      },
+      {
         "cmd": "save_game",
         "args": {
-          "name": "SafeSpotHold-1228"
+          "name": "Repro-SafeSpotHold-1228"
         },
         "waitS": 5,
         "until": {
@@ -504051,7 +504109,7 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "SafeSpotHold-1228.sims3",
+          "file": "Repro-SafeSpotHold-1228.sims3",
           "reload": true
         },
         "waitS": 10,
@@ -504064,7 +504122,7 @@
             },
             {
               "path": "load_file",
-              "equals": "SafeSpotHold-1228.sims3"
+              "equals": "Repro-SafeSpotHold-1228.sims3"
             },
             {
               "path": "sub_state",
@@ -506625,6 +506683,15 @@
         "note": "accept Mod Scripts Found at the main menu"
       },
       {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-Damaged-1"
+          ]
+        },
+        "note": "a failed earlier run of this repro may have left its scratch save"
+      },
+      {
         "cmd": "page_files",
         "args": {
           "op": "absent",
@@ -507212,7 +507279,7 @@
         "cmd": "page_files",
         "args": {
           "op": "absent",
-          "save": "Repro-Damaged-1"
+          "save": "Repro-Damaged-Hdr-1"
         },
         "mustMatch": "^pagefiles absent ",
         "note": "stops the run: a save of this name from before is not ours; the job writes only the save it creates"
@@ -507220,11 +507287,11 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
-        "note": "the autopilot accepts new-game dialogs"
+        "note": "the autopilot accepts new-game dialogs while the world loads"
       },
       {
         "cmd": "load_world",
@@ -507252,6 +507319,15 @@
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "new-game dialogs after Play"
+      },
+      {
         "cmd": "picker_play",
         "args": {},
         "until": {
@@ -507270,6 +507346,14 @@
           "maxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 0
+        },
+        "waitS": 30,
+        "note": "new-game dialogs are over: close the accept-all window, later dialogs are not accepted by it"
       },
       {
         "cmd": "set_speed",
@@ -507332,7 +507416,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "Repro-Damaged-1"
+          "name": "Repro-Damaged-Hdr-1"
         },
         "waitS": 5,
         "until": {
@@ -507362,7 +507446,7 @@
       {
         "cmd": "save_lot",
         "args": {
-          "name": "Repro-Damaged-1",
+          "name": "Repro-Damaged-Hdr-1",
           "world": "Sunset Valley",
           "lot": "0x6C11001CBF267060",
           "label": "ref"
@@ -507372,7 +507456,7 @@
       {
         "cmd": "save_lot",
         "args": {
-          "name": "Repro-Damaged-1",
+          "name": "Repro-Damaged-Hdr-1",
           "world": "Sunset Valley",
           "lot": "0x6C11001D27D24720",
           "label": "o0"
@@ -507382,7 +507466,7 @@
       {
         "cmd": "save_lot",
         "args": {
-          "name": "Repro-Damaged-1",
+          "name": "Repro-Damaged-Hdr-1",
           "world": "Sunset Valley",
           "lot": "0x6C11001CC6D05A30",
           "label": "o1"
@@ -507489,7 +507573,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "Repro-Damaged-1"
+          "name": "Repro-Damaged-Hdr-1"
         },
         "waitS": 5,
         "until": {
@@ -507508,7 +507592,7 @@
       {
         "cmd": "keep_save",
         "args": {
-          "save": "Repro-Damaged-1"
+          "save": "Repro-Damaged-Hdr-1"
         },
         "note": "the save completed and is on disk"
       },
@@ -507522,7 +507606,7 @@
       {
         "cmd": "save_lot",
         "args": {
-          "name": "Repro-Damaged-1",
+          "name": "Repro-Damaged-Hdr-1",
           "world": "Sunset Valley",
           "lot": "0x6C11001D27D24720",
           "same": "o0"
@@ -507532,7 +507616,7 @@
       {
         "cmd": "save_lot",
         "args": {
-          "name": "Repro-Damaged-1",
+          "name": "Repro-Damaged-Hdr-1",
           "world": "Sunset Valley",
           "lot": "0x6C11001CC6D05A30",
           "same": "o1"
@@ -507566,7 +507650,7 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "Repro-Damaged-1.sims3"
+          "file": "Repro-Damaged-Hdr-1.sims3"
         },
         "waitS": 10,
         "until": {
@@ -507644,7 +507728,7 @@
         "cmd": "delete_scratch",
         "args": {
           "saves": [
-            "Repro-Damaged-1"
+            "Repro-Damaged-Hdr-1"
           ]
         }
       }
@@ -507660,7 +507744,7 @@
       },
       "^pagefiles absent ": {
         "match": [
-          "pagefiles absent Repro-Damaged-1"
+          "pagefiles absent Repro-Damaged-Hdr-1"
         ],
         "noMatch": [
           "page_files absent: x"
@@ -508016,7 +508100,7 @@
     "bug": "hired resort staff and uniforms are deleted when the lot clouds",
     "fix": "ts3fixes CloudedResortStaff.cs cloudedresortstaff (default on), docs/handoff/resort-staff-1228.md",
     "save": "menu",
-    "note": "NOT RUN. IP, saves RsStaffFix-1228 (harness test save).",
+    "note": "NOT RUN. IP, saves Repro-RsStaffFix-1228 (harness test save).",
     "expect": "records kept while out, after page-in and after save and load",
     "steps": [
       {
@@ -508482,9 +508566,18 @@
         "note": "page the resort out (second); all three objects gone"
       },
       {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-RsStaffFix-1228"
+          ]
+        },
+        "note": "a failed earlier run of this repro may have left its scratch save"
+      },
+      {
         "cmd": "save_game",
         "args": {
-          "name": "RsStaffFix-1228"
+          "name": "Repro-RsStaffFix-1228"
         },
         "waitS": 10,
         "note": "new harness test save name"
@@ -508493,7 +508586,7 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "RsStaffFix-1228.sims3",
+          "file": "Repro-RsStaffFix-1228.sims3",
           "reload": true
         },
         "waitS": 10,
@@ -508708,11 +508801,11 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
-        "note": "the autopilot accepts new-game dialogs"
+        "note": "the autopilot accepts new-game dialogs while the world loads"
       },
       {
         "cmd": "load_world",
@@ -508738,6 +508831,15 @@
           "maxS": 900
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "new-game dialogs after Play"
       },
       {
         "cmd": "picker_play",
@@ -508777,6 +508879,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs while the world loads"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -508802,6 +508913,15 @@
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "new-game dialogs after Play"
+      },
+      {
         "cmd": "picker_play",
         "args": {},
         "until": {
@@ -508821,6 +508941,14 @@
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
         "waitS": 20
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 0
+        },
+        "waitS": 30,
+        "note": "new-game dialogs are over: close the accept-all window, later dialogs are not accepted by it"
       },
       {
         "cmd": "reflect_call",
@@ -508957,6 +509085,15 @@
         },
         "mustMatch": "post=bar record=True same=True found=True.*post=desk record=True same=True found=True.*post=stand record=True same=True found=True",
         "note": "records read back"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again, as in resortstaff-keep-ip"
       },
       {
         "cmd": "switch_household",
@@ -509144,17 +509281,35 @@
         "note": "page the resort out (second); all three objects gone"
       },
       {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-RsStaffOff-1228"
+          ]
+        },
+        "note": "a failed earlier run of this repro may have left its scratch save"
+      },
+      {
         "cmd": "save_game",
         "args": {
-          "name": "RsStaffFix-1228"
+          "name": "Repro-RsStaffOff-1228"
         },
         "waitS": 10,
         "note": "new harness test save name"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again, as in resortstaff-keep-ip"
+      },
+      {
         "cmd": "load_save",
         "args": {
-          "file": "RsStaffFix-1228.sims3",
+          "file": "Repro-RsStaffOff-1228.sims3",
           "reload": true
         },
         "waitS": 10,
@@ -509361,11 +509516,11 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
-        "note": "the autopilot accepts new-game dialogs"
+        "note": "the autopilot accepts new-game dialogs while the world loads"
       },
       {
         "cmd": "load_world",
@@ -509391,6 +509546,15 @@
           "maxS": 900
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "new-game dialogs after Play"
       },
       {
         "cmd": "picker_play",
@@ -509430,6 +509594,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs while the world loads"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -509455,6 +509628,15 @@
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "new-game dialogs after Play"
+      },
+      {
         "cmd": "picker_play",
         "args": {},
         "until": {
@@ -509474,6 +509656,14 @@
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
         "waitS": 20
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 0
+        },
+        "waitS": 30,
+        "note": "new-game dialogs are over: close the accept-all window, later dialogs are not accepted by it"
       },
       {
         "cmd": "reflect_call",
@@ -510104,6 +510294,18 @@
         "note": "home again"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "hollow": "no lot is clouded before the save",
+        "note": "the reload must have born lots to bring back"
+      },
+      {
         "cmd": "save_game",
         "args": {
           "name": "Repro-ReloadWorld1229"
@@ -510153,6 +510355,57 @@
         "cmd": "travel_state",
         "mustMatch": "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)",
         "note": "the reload opened the home world"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "filled",
+          "log": "(?!)"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "filled",
+          "log": "born pagein-native [^\\n]*vanilla=([0-9]+) [^\\n]*left=0\\b",
+          "atLeast": 1,
+          "untilS": 900
+        },
+        "note": "the background fill brings every out lot back (no forced page-in)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0",
+        "note": "every out lot came in"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed [1-9]\\d* equal [1-9]\\d* differs \\d+ pending 0 (?!.*(?:pagein differs|page-in created))(?!.*objects (\\d+)\\/(?!\\2\\b))",
+        "note": "every listed born lot has equal object counts again after the reload (census may differ)"
       }
     ],
     "expect": "log line 'load_save reload: route main menu, leaving to the main menu first'; all three travel_state checks Bridgeport and away false"
@@ -510241,7 +510494,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "Repro-ReloadWorld1229"
+          "name": "Repro-ReloadWorld1229-IW"
         },
         "waitS": 5,
         "until": {
@@ -510260,7 +510513,7 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "Repro-ReloadWorld1229.sims3",
+          "file": "Repro-ReloadWorld1229-IW.sims3",
           "reload": true,
           "inWorld": true
         },
@@ -538685,6 +538938,521 @@
     ]
   },
   {"id":"far-j2-save-sv","bug":"far-take refused every teen and elder NPC (age rule YA/adult only); Sunset Valley far-away: 12 of 18 offered refused by age","fix":"docs/1056 (fartakete)","save":"menu","note":"J2: far-take-teen-elder-sv, then save and reload. docs/1056 §6; correctness only, no A/B","expect":"census shows eligible teens/elders; teen or elder takes > 0 (fte takes), must0=0, no script errors","steps":[{"cmd":"game_state","until":{"cmd":"auto_dialog","args":{"accept":true},"all":[{"path":"title"}],"everyS":2,"maxS":330,"sameMaxS":240},"note":"accept Mod Scripts Found at the main menu"},{"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"the autopilot accepts new-game dialogs"},{"cmd":"npc_ledger","args":{"action":"clear","name":"far-take-teen-elder"},"max":3000},{"cmd":"patches","args":{"clouddesimreturn":true,"clouddesimkeep":false,"unloaddesimfar":true,"farsim":true,"farsimshadow":false,"farsimt3":true,"farhold":true,"farsimt4":true,"farsimoneinst":true,"farsimnraas":true,"cloudedrecloudauto":false,"cloudedrecloudhomes":false,"livecensus":true,"npcpartyhost":true,"farsimfloor":false,"farsimvisitt4":false,"farsimaway":false,"fartakete":true},"waitS":1,"note":"far stack on; farsimaway off first (the off arm). farsimfloor and farsimvisitt4 stay off so only the test ops bring a Sim and the last-bring line stays the one under test; npcpartyhost on for the party hooks"},{"cmd":"load_world","timeoutS":900,"args":{"file":"Sunset Valley.world","state":"PlayFlow"},"waitS":10,"until":{"cmd":"picker_state","all":[{"path":"controller","equals":true},{"path":"model_ready","equals":true}],"everyS":10,"maxS":900},"note":"new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"},{"cmd":"picker_play","args":{},"until":{"cmd":"picker_state","all":[{"path":"live","equals":true},{"path":"target_active","equals":true}],"everyS":5,"maxS":300},"note":"Play on the first family (the player new-game path: family picker, not live mode without a household)"},{"cmd":"autonomy","args":{"sim":"household","enabled":false},"note":"hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"},{"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["desimreturn"]},"mustMatch":"^desimreturn: state on=1 keep=0 ","note":"switch read-back"},{"cmd":"set_speed","args":{"speed":"normal"},"waitS":2},{"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["secondpass"]},"waitS":2,"until":{"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["secondpass"]},"all":[{"path":"","matches":"done=True"}],"everyS":5,"maxS":1800,"sameMaxS":150},"note":"the feed: one re-cloud per candidate; feed= or running= changes with every lot. maxS 1800 (was 600): fte-sv 12-21 timed out with the feed still moving (36 of 39 lots answered in 605 s, the 37th mid-walk at the cut: ts3native.log 5364-5365; 57 feed attempts, each a sliced walk of 7 to 11.5 s since docs/405 §26); sameMaxS 150 still fails a feed that stops"},{"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.FarSimShadow","args":["start"]},"waitS":40,"mustMatch":"farsim: shadow started, model v","note":"live far driver (sFs) up"},{"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["farstate"]},"mustMatch":"^clouded-desim: far state on=True ","note":"the hand-off gate is open"},{"cmd":"clock_hour","args":{"day":"Sunday","hour":11},"waitS":2,"note":"Sunday 11:00: no work or school shift, venues open, EA allows visits"},{"cmd":"set_speed","args":{"speed":"normal"},"waitS":30},{"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.CloudedPreloadCheck","args":["off"]},"mustMatch":"^clouded-preload: harness off ","note":"run 2026-12-19 rerun1: forced home 0x6C11001B93EA37D0 went out, then paged back in at once (frozen cancel why=pagein preload, sliced-pagein: preload dist=0): the preload ring keeps homes near the household in; off for the forced re-clouds (harness op, the ring has its own repros)"},{"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["farcensus"]},"mustMatch":"^clouded-desim: far census npc=[1-9][0-9]* .* eligible-teen=[0-9]+ eligible-elder=[0-9]+ fte takes=[0-9]+/[0-9]+ returns=[0-9]+/[0-9]+ nohook=[0-9]+ must0=0( \\||$)","note":"before: eligible teens/elders with a body (switch on)"},{"cmd":"recloud_free","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","op":"recloud:0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001B93EA3970","accept":"^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)","maxS":240,"settleS":15},"max":600,"note":"FORCED (test op, labelled): NPC home re-cloud 1 of 9. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"},{"cmd":"set_speed","args":{"speed":"ultra"},"waitS":240,"note":"natural takes on re-cloud; teens/elders go far, age/school alarms wake them (Hook A)"},{"cmd":"set_speed","args":{"speed":"normal"},"waitS":2},{"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["farcensus"]},"mustMatch":"^clouded-desim: far census npc=[1-9][0-9]* .* eligible-teen=[0-9]+ eligible-elder=[0-9]+ fte takes=(?:[0-9]*[1-9][0-9]*/[0-9]+|[0-9]+/[0-9]*[1-9][0-9]*) returns=[0-9]+/[0-9]+ nohook=[0-9]+ must0=0( \\||$)","note":"after: counters 9611-9616, must0=0; takes=0/0 rejected (no take)"},{"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["farstate"]},"mustMatch":"^clouded-desim: far state on=True "},{"cmd":"save_game","args":{"name":"Repro-j2-farsave"},"waitS":30,"note":"save while far takes are held (kUnloadDesimFarSave)"},{"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["farstate"]},"mustMatch":"^clouded-desim: far state on=","note":"kept= after the save"},{"cmd":"load_save","args":{"file":"Repro-j2-farsave.sims3","reload":true},"waitS":10,"until":{"cmd":"game_state","all":[{"path":"in_world","equals":true},{"path":"load_file","equals":"Repro-j2-farsave.sims3"},{"path":"sub_state","equals":"LiveModeState"}],"everyS":5,"maxS":600}},{"cmd":"set_speed","args":{"speed":"normal"},"waitS":120,"note":"let the load-time return and the tick run"},{"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["farstate"]},"mustMatch":"^clouded-desim: far state on=","note":"listed= load-held= after reload"},{"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["desimreturn"]},"mustMatch":"^desimreturn: state on=1 ","note":"removed= back= after reload"}],"regexCases":{"^clouded-desim: far census npc=[1-9][0-9]* .* eligible-teen=[0-9]+ eligible-elder=[0-9]+ fte takes=(?:[0-9]*[1-9][0-9]*/[0-9]+|[0-9]+/[0-9]*[1-9][0-9]*) returns=[0-9]+/[0-9]+ nohook=[0-9]+ must0=0( \\||$)":{"match":["clouded-desim: far census npc=65 held=12 far=12 nobody=0 twice=0 household=3 why age=7 routewait=0/0/0 eligible-teen=4 eligible-elder=1 fte takes=6/1 returns=6/0 nohook=0 must0=0","clouded-desim: far census npc=65 held=12 far=12 nobody=0 twice=0 household=3 why age=7 routewait=0/0/0 eligible-teen=4 eligible-elder=1 fte takes=0/1 returns=6/0 nohook=0 must0=0","clouded-desim: far census npc=65 held=12 far=12 nobody=0 twice=0 household=3 why age=7 routewait=0/0/0 eligible-teen=4 eligible-elder=1 fte takes=10/0 returns=6/0 nohook=0 must0=0"],"noMatch":["clouded-desim: far census npc=65 held=12 far=12 nobody=0 twice=0 household=3 why age=7 routewait=0/0/0 eligible-teen=4 eligible-elder=1 fte takes=0/0 returns=6/0 nohook=0 must0=0"]},"^clouded-desim: far census npc=[1-9][0-9]* .* eligible-teen=[0-9]+ eligible-elder=[0-9]+ fte takes=[0-9]+/[0-9]+ returns=[0-9]+/[0-9]+ nohook=[0-9]+ must0=0( \\||$)":{"match":["clouded-desim: far census npc=65 held=12 far=12 nobody=0 twice=0 household=3 why age=7 eligible=13 eligible-teen=4 eligible-elder=1 fte takes=6/1 returns=6/0 nohook=0 must0=0 | clouded-desim: far buffcensus far-old=21 far-new=25 buff-end=1 buff-other=0 buff-carry=19 rule-on=1","clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=0 household=2 why age=30 eligible=85 eligible-teen=4 eligible-elder=3 fte takes=2/1 returns=0/0 nohook=0 must0=0"],"noMatch":["clouded-desim: far census npc=65 held=12 far=12 nobody=0 twice=0 household=3 why age=7 eligible=13 eligible-teen=4 eligible-elder=1 fte takes=6/1 returns=6/0 nohook=0 must0=1 | clouded-desim: far buffcensus far-old=21 far-new=25 buff-end=1 buff-other=0 buff-carry=19 rule-on=1","clouded-desim: far census npc=65 held=12 far=12 nobody=0 twice=0 household=3 why age=7 eligible=13 eligible-teen=4 eligible-elder=1 fte takes=6/1 returns=6/0 nohook=0 must0=01 | clouded-desim: far buffcensus far-old=21 far-new=25 buff-end=1 buff-other=0 buff-carry=19 rule-on=1","clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=0 household=2 why age=30 eligible=85 eligible-teen=4 eligible-elder=3 fte takes=2/1 returns=0/0 nohook=0 must0=1","clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=0 household=2 why age=30 eligible=85"]},"^desimreturn: state on=1 keep=0 ":{"match":["desimreturn: state on=1 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"],"noMatch":["desimreturn: state on=1 keep=1 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0","desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"]},"farsim: shadow started, model v":{"match":["farsim: shadow started, model v7"],"noMatch":["farsim: shadow already running"]},"^clouded-desim: far state on=True ":{"match":["clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"],"noMatch":["clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"]}}},
+  {
+    "id": "clouded-save-pagein-first-sv",
+    "bug": "SavePageInFirst: a save whose first page-in try of a lot fails must retry, page the lot in and hold it in the written file",
+    "fix": "kCloudedSavePageInFirst (SgRetry)",
+    "save": "menu",
+    "note": "saveguard-fail plus save_game unfail: only the first try is refused. No refused line or no pagein-first retry line = fail (job logRequire). Unproven: that the save yields first before its second try. NOT RUN.",
+    "expect": "refused line, retry line with pagein-first paged>=1, save ok, loaded save holds every object of the lot",
+    "regexCases": {
+      "\"moved\":[1-9]\\d*[,}]": {
+        "match": [
+          "{\"homes\":[{\"lot\":\"Garden Cottage - 2br, 1ba\",\"household\":\"Steel\",\"vacant\":true}],\"moved\":12}"
+        ],
+        "noMatch": [
+          "{\"homes\":[],\"moved\":0}"
+        ]
+      },
+      "\"household\":null": {
+        "match": [
+          "{\"lot\":{\"id\":\"lot:7787005354166349920\",\"name\":\"House Plan B - 2br, 1ba\",\"residential\":true,\"has_house\":true,\"household\":null}}"
+        ],
+        "noMatch": [
+          "{\"lot\":{\"id\":\"lot:7787005354166349920\",\"name\":\"House Plan B - 2br, 1ba\",\"residential\":true,\"has_house\":true,\"household\":\"Jolina\"}}"
+        ]
+      },
+      "^secondpass .* done=True$": {
+        "match": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=3 running=0x6C11001CBF267060 done=False",
+          "secondpass pending=True feed=0 running=0x0000000000000000 done=False"
+        ]
+      },
+      "^clouded-savecomplete: hold$": {
+        "match": [
+          "clouded-savecomplete: hold"
+        ],
+        "noMatch": [
+          "clouded-savecomplete: go queued 3"
+        ]
+      },
+      "^recloud: (?!running )": {
+        "match": [
+          "recloud: idle",
+          "recloud: REFUSED frozen lot cancelled (routes)"
+        ],
+        "noMatch": [
+          "recloud: running recloud:0x7D6F001A00D62480",
+          "recloud: running recloud:0x7D6F001A00D62480 (waits: paused)"
+        ]
+      },
+      "^save-guard: off=0 fail=1$": {
+        "match": [
+          "save-guard: off=0 fail=1"
+        ],
+        "noMatch": [
+          "save-guard: off=0 fail=0"
+        ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "\"state\":\"ok\"": {
+        "match": [
+          "{\"state\":\"ok\"}"
+        ],
+        "noMatch": [
+          "{\"state\":\"error\"}"
+        ]
+      },
+      "\"unfail\":\"cleared\"": {
+        "match": [
+          "{\"unfail\":\"cleared\"}"
+        ],
+        "noMatch": [
+          "{\"unfail\":\"never retried\"}"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-PageFirstRef",
+            "Repro-PageFirstSave",
+            "Repro-PageFirstTest"
+          ]
+        },
+        "note": "saves of an earlier run: a save that was not written must never be read as this one"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^secondpass .* done=True$"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 300
+        },
+        "note": "the second pass uses the same single job slot and may take this lot itself: let it finish"
+      },
+      {
+        "cmd": "vacate_home",
+        "args": {
+          "count": 12,
+          "force": true
+        },
+        "waitS": 10,
+        "max": 900,
+        "mustMatch": "\"moved\":[1-9]\\d*[,}]",
+        "note": "smallest NPC households first; the lot under test is the home of one Sim (Jamie Jolina), so 12 should include it, the next step checks it"
+      },
+      {
+        "cmd": "lot_info",
+        "args": {
+          "lot": "lot:7787005354166349920"
+        },
+        "max": 400,
+        "mustMatch": "\"household\":null",
+        "preNeed": "targetLotVacant",
+        "note": "0x6C11001CBF267060 (House Plan B) must really be vacant: a household there = the test did not happen, not a save loss"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "savecomplete-hold"
+          ]
+        },
+        "mustMatch": "^clouded-savecomplete: hold$",
+        "note": "lots a save pages in stay in afterwards: nothing else takes the job slot"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-PageFirstRef"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "reference save, guard on, nothing in flight: every lot is paged in first"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-PageFirstRef",
+          "world": "Sunset Valley",
+          "lot": "0x6C11001CBF267060",
+          "label": "ref"
+        },
+        "note": "objects of the lot in the saved file (82 in an untouched Sunset Valley save)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "mustMatch": "^false$",
+        "preNeed": "targetLotIn",
+        "note": "the lot is loaded before the re-cloud"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (?!running )"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "hollow": "the re-cloud job slot never got free",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 150
+          }
+        },
+        "note": "one job slot for the whole game"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CBF267060"
+          ]
+        },
+        "waitS": 1,
+        "note": "the lot goes back to the cloud"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (?!running )"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "hollow": "the re-cloud job slot never got free",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 150
+          }
+        },
+        "note": "one job slot for the whole game"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "mustMatch": "^true$",
+        "preNeed": "targetLotIn",
+        "note": "the lot is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveguard-fail"
+          ]
+        },
+        "mustMatch": "^save-guard: off=0 fail=1$",
+        "note": "test only: every page-in of a save is refused"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-PageFirstSave",
+          "unfail": true
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "first page-in try refused, the agent lifts the refusal when the retry starts"
+      },
+      {
+        "cmd": "save_result",
+        "mustMatch": "\"state\":\"ok\"",
+        "note": "the save finished"
+      },
+      {
+        "cmd": "save_result",
+        "mustMatch": "\"unfail\":\"cleared\"",
+        "note": "never retried = the agent saw no retry"
+      },
+      {
+        "cmd": "load_save",
+        "timeoutS": 600,
+        "args": {
+          "file": "Repro-PageFirstSave.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-PageFirstSave.sims3"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "savecomplete-hold"
+          ]
+        },
+        "mustMatch": "^clouded-savecomplete: hold$",
+        "note": "lots a save pages in stay in afterwards: nothing else takes the job slot"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-PageFirstTest"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "the next save works"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-PageFirstTest",
+          "world": "Sunset Valley",
+          "lot": "0x6C11001CBF267060",
+          "same": "ref"
+        },
+        "note": "and holds every object of the lot"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit"
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-PageFirstRef",
+            "Repro-PageFirstSave",
+            "Repro-PageFirstTest"
+          ]
+        }
+      }
+    ]
+  },
   {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",

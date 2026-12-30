@@ -1,7 +1,7 @@
 {
  "note": "proof-j5-1231 (WRITTEN, NOT RUN): guards against faulty script mods on clouded lots. EA, pinned to clfinal1231d-ea169. See docs/handoff/proof-j5-1231.md. About 32 min. kCloudedErrorTrap has no job (handoff).",
  "edition": "ea",
- "gateBranch": "feature/proof-j5-1231",
+ "gateBranch": "merge/clouding-final-1231",
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
  "rewind": "off",

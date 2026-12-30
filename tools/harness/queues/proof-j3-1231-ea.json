@@ -1,6 +1,6 @@
 {
  "note": "J3 proof job (docs/handoff/proof-j3-1231.md). Not run. Repin before running: recloud proof lines are not in clfinal1231d.",
- "gateBranch": "feature/proof-j3-1231",
+ "gateBranch": "merge/clouding-final-1231",
  "rewind": "off",
  "rewindReason": "one job, new game",
  "stopQueueOnFail": false,

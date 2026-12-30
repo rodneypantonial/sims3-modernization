@@ -1,6 +1,6 @@
 {
  "note": "DO NOT RUN before the merger repins asi, iniBase, fixesPackage, agentPackage (placeholders) and the gaps in docs/handoff/release-matrix-1231.md are closed. Release group 1: Bridgeport save matrix with lot compare (harness fixes of matrix-lot-compare-1230 are in this branch). rc-fail is judged by save-matrix.ts (each needs the page-in to succeed before its save; a regex cannot say that).The trip job reloads its travel saves (--trip-reload).",
- "gateBranch": "feature/release-queues-1230",
+ "gateBranch": "merge/clouding-final-1231",
  "edition": "ea",
  "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
  "rewind": "off",
@@ -39,7 +39,7 @@
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^ts3fixes: clouded-ids: walk lot=0x[0-9A-F]{16} steps=": 1,
-    "save-report: kind=\\S+ carried=0 pagedin=[0-9]+ sims=[0-9]+>[0-9]+ r=0": 2,
+    "save-report: kind=\\S+ carried=0 pagedin=[1-9][0-9]* sims=[0-9]+>[0-9]+ r=0": 2,
     "recloud stage=ids-walk ms=[0-9.]+": 1,
     "recloud in lot=0x[0-9A-F]{16} .* state=(equal|differs) fields=[1-9][0-9]*": 1,
     "^OK +clouded: born version [0-9]+ Born=1 SaveLoad=1 ": 1,
@@ -93,7 +93,7 @@
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^ts3fixes: clouded-ids: walk lot=0x[0-9A-F]{16} steps=": 1,
-    "save-report: kind=\\S+ carried=0 pagedin=[0-9]+ sims=[0-9]+>[0-9]+ r=0": 1,
+    "save-report: kind=\\S+ carried=0 pagedin=[1-9][0-9]* sims=[0-9]+>[0-9]+ r=0": 1,
     "recloud stage=ids-walk ms=[0-9.]+": 1,
     "recloud in lot=0x[0-9A-F]{16} .* state=(equal|differs) fields=[1-9][0-9]*": 1,
     "^OK +clouded: born version [0-9]+ Born=1 SaveLoad=1 ": 1,
@@ -143,7 +143,7 @@
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarry(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarryAll(, |$)": 1,
-    "clouded-alarmcarry: out lot=0x[0-9A-F]{16} timers=[0-9]+ captured=[1-9][0-9]* global=": 1,
+    "clouded-alarmcarry: out lot=0x[0-9A-F]{16} timers=[0-9]+ captured=[1-9][0-9]* global=[1-9]": 1,
     "recloud save page-in lot=0x[0-9A-F]{16} objects=[1-9]": 1
    },
    "logForbid": {
@@ -201,6 +201,43 @@
     "repro": "clouded-lot-damaged-matrix-sv"
    },
    "timeoutMin": 60
+  },
+  {
+   "id": "release-matrix-pageinfirst-ea",
+   "note": "[est 12 min] SavePageInFirst: first page-in try of a save refused, the retry pages the lot in. NOT RUN.",
+   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
+   "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
+   "pinReason": "placeholder pin: clouding-final-1229 EA builds; repin to the final build (docs/handoff/release-queues-1230.md)",
+   "releaseDefaults": true,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "ini": {
+    "UserDiag.LinesPerPrefix": 8000,
+    "Startup.DxDiagCache": 0
+   },
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+    "save-guard: page-in refused by the harness lot=": 1,
+    "cloudedsaveload: save retry tries=[1-9]\\d* left=0 ms=\\d+ pagein-first paged=[1-9]": 1
+   },
+   "logForbid": {
+    "^FAIL\\b": 0,
+    "clouded: native fault": 0,
+    "clouded: fault in": 0,
+    "[/]Users[/][^<]": 0,
+    "recloud save page-in lot=0x[0-9A-F]{16} .*threw": 0,
+    "save-barrier: .*not-settled": 0,
+    "clouded: born version [0-9]+ .*SaveLoad=0": 0
+   },
+   "run": {
+    "repro": "clouded-save-pagein-first-sv"
+   },
+   "timeoutMin": 45
   }
  ],
  "regexCases": {
@@ -222,7 +259,14 @@
     "clouded: recloud page-refused lot=0x6C11001D27D24720 gen=1: x"
    ]
   },
-  "cloudedsaveload: save retry tries=\\d+ left=[1-9]\\d* ms=\\d+": {"match":["ts3fixes: cloudedsaveload: save retry tries=190 left=1 ms=10012"],"noMatch":["ts3fixes: cloudedsaveload: save retry tries=3 left=0 ms=1012"]},
+  "cloudedsaveload: save retry tries=\\d+ left=[1-9]\\d* ms=\\d+": {
+   "match": [
+    "ts3fixes: cloudedsaveload: save retry tries=190 left=1 ms=10012"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedsaveload: save retry tries=3 left=0 ms=1012"
+   ]
+  },
   "save keep: full copy of the old save made .*Repro-MatrixDamaged-1": {
    "match": [
     "save keep: full copy of the old save made Repro-MatrixDamaged-1.sims3 -> Repro-MatrixDamaged-1.sims3.keep-20261228-000000 (err 0)"
@@ -336,11 +380,12 @@
     "ts3fixes: clouded-ids: first lot=0x7D6F0014C9E07310 when=pagein"
    ]
   },
-  "save-report: kind=\\S+ carried=0 pagedin=[0-9]+ sims=[0-9]+>[0-9]+ r=0": {
+  "save-report: kind=\\S+ carried=0 pagedin=[1-9][0-9]* sims=[0-9]+>[0-9]+ r=0": {
    "match": [
-    "ts3fixes: save-report: kind=save carried=0 pagedin=0 sims=40>40 r=0"
+    "ts3fixes: save-report: kind=save carried=0 pagedin=2 sims=40>40 r=0"
    ],
    "noMatch": [
+    "ts3fixes: save-report: kind=save carried=0 pagedin=0 sims=40>40 r=0",
     "ts3fixes: save-report: kind=save carried=1 pagedin=1 sims=40>40 r=0",
     "ts3fixes: save-report: kind=save carried=0 pagedin=0 sims=40>40 r=11"
    ]
@@ -422,11 +467,12 @@
     "ts3fixes: settings on: kCloudedAlarmCarryAllHh"
    ]
   },
-  "clouded-alarmcarry: out lot=0x[0-9A-F]{16} timers=[0-9]+ captured=[1-9][0-9]* global=": {
+  "clouded-alarmcarry: out lot=0x[0-9A-F]{16} timers=[0-9]+ captured=[1-9][0-9]* global=[1-9]": {
    "match": [
     "clouded-alarmcarry: out lot=0x0123456789ABCDEF timers=20 captured=12 global=2 stale-removed=2 left=0"
    ],
    "noMatch": [
+    "ts3fixes: clouded-alarmcarry: out lot=0x0908001FDB5CDC40 timers=900 captured=3 global=0 stale-removed=0 left=0",
     "clouded-alarmcarry: out lot=0x0123456789ABCDEF timers=20 captured=12",
     "clouded-alarmcarry: out lot=0x0123456789ABCDEF captured=0 scope=unknown"
    ]
@@ -438,6 +484,23 @@
    "noMatch": [
     "recloud save page-in lot=0x0908001D21C2C960 objects=0 ms=1.0 rc-fail",
     "recloud save page-in lot=0x0908001D21C2C960 threw X"
+   ]
+  },
+  "save-guard: page-in refused by the harness lot=": {
+   "match": [
+    "save-guard: page-in refused by the harness lot=0x6C11001CBF267060 why=save"
+   ],
+   "noMatch": [
+    "save-guard: TEST MODE page-ins refused"
+   ]
+  },
+  "cloudedsaveload: save retry tries=[1-9]\\d* left=0 ms=\\d+ pagein-first paged=[1-9]": {
+   "match": [
+    "ts3fixes: cloudedsaveload: save retry tries=3 left=0 ms=1012 pagein-first paged=1"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedsaveload: save retry tries=3 left=0 ms=1012",
+    "ts3fixes: cloudedsaveload: save retry tries=570 left=1 ms=30012 pagein-first paged=1"
    ]
   }
  }
