@@ -519853,6 +519853,15 @@
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts load dialogs (armed again before each load)"
+      },
+      {
         "cmd": "picker_play",
         "args": {},
         "until": {
@@ -519961,6 +519970,15 @@
         },
         "mustMatch": "cloudedborn: hold left [1-9]",
         "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts load dialogs (armed again before each load)"
       },
       {
         "cmd": "picker_play",
@@ -520534,8 +520552,19 @@
         "args": {
           "name": "CloudL2NpcSave1231"
         },
-        "waitS": 60,
-        "note": "save asked with the NPC home out; the barrier pages it in before the write (new harness save name)"
+        "waitS": 5,
+        "note": "save asked with the NPC home out; the barrier pages it in before the write (new harness save name)",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300
+        }
       },
       {
         "cmd": "main_menu",
@@ -521102,6 +521131,15 @@
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts load dialogs (armed again before each load)"
+      },
+      {
         "cmd": "picker_play",
         "args": {},
         "until": {
@@ -521210,6 +521248,15 @@
         },
         "mustMatch": "cloudedborn: hold left [1-9]",
         "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts load dialogs (armed again before each load)"
       },
       {
         "cmd": "picker_play",

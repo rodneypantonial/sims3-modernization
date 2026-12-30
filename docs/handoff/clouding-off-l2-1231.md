@@ -31,3 +31,15 @@ Branch `test/clouding-off-l2-1231` from 0f5a441107. Worktree has NO `game-copy` 
 3. Unproven until run: an NPC home is accepted by the re-cloud; its household objects do not trip the catch-up; `sCxPick` / `sCpMarks`
    survive `load_save` (else hollow); the re-clouded lot stays out across the save; hh object counts stay equal over the clock jumps.
 4. OFF arm keeps `kCloudedCatchUp` on (only the three generic switches off), so a catch-up line still proves the lot was judged.
+
+## Audit fixes (2026-12-31, after 69dddc9dcb)
+- Done: catch-up patterns end before the 470-char split; reload read-backs no longer wait for any born lot; household log step has a mustMatch;
+  `catchupplace` refuses with no selected Sim; save step waits for `save_in_progress` false; dialog window re-armed before each `picker_play`.
+- Trigger `cloudedrecloudauto`: no change needed, queue.ts turns it off for a job without `recloudAuto` and reads it back (ships ON). That it
+  holds across `load_save` is inferred.
+- What the job proves: page-in at save, then reload (the save barrier pages the home in before the write), not "saved while out".
+  The household control shows "left alone", not that the replay exemption works.
+- Not done: game 1 kept (step 14 `hold left [1-9]` likely needs its born marks, inferred). Set build (Left 1) not started: context limit.
+- Open: a mechanism name past column 470 would sit on the `+ ` line and be missed; the `threw=` forbid has the same split.
+- ts3fixes compiled with these edits, refs-resolve 0; genericcatchup PASS; queue --dry-run and test-audit --at write/start pass (OLD L1 pins).
+- Generator `build/test-clouding-off-l2-1231/gen.cjs` rebuilds from `head-parent.json` (repros.json of 5ec5bbcb52) copied over repros.json.
