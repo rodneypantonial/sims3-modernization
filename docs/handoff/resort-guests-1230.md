@@ -91,11 +91,11 @@ Switch `cloudedresortguests` (`kCloudedResortGuests`), default on. Off = EA's be
 Built:
 - A. `CloudedResortGuests.cs` `RgDoorHook`: RemoveDoorFromVIPRoom does nothing for an id in `sRsf` (our drop). `sRsf` is filled whatever the staff switch says. DoorGen's hook on the same method stays.
 - B. `RgSkipRefresh`, asked first in the existing `VipRefreshHook` (`VipRoomRefresh.cs`). That hook is always installed; only its own fix is behind `viproomrefresh`, so this is an extension and not a second patch (corrects design B in section 6).
+- C. `RgMove` / `RgMoveTowers` (`CloudedResortGuests.cs`), called first in `RsfMove`, before the staff switch: on every lot with a manager, VIP door ids and `mAssignedTower` follow an object that came back under a new id. New id already listed: the old one only goes. Not on a resort where the old id is now a live door or rabbit hole.
 - Rules in `ResortGuestCore.cs`; selftest `tools/selftest/resortguests/run.ts [--mutate]`, 8 of 8 mutants killed.
 - Log: `resortguests: kept door=0x..`, `resortguests: refresh skipped lot=0x.. rooms=N` (first 20 of each per session). Harness op `resort` also prints `resortguests: on=.. doors-kept N refresh-skipped N`. Session counts, so no registry slot.
 
 Not built, with the facts looked up for it [verified, IL 1.69]:
-- C. Put it at the top of `RsfMove`, before its switch test: that reaches the one call site and leaves the text that the resortstaff wiring test checks. Fields: `CheckinInformation.mAssignedTower` (private ObjectGuid), `VIPRoomData.DoorIds` (public, returns the list). CheckinInformation is private nested: read `mCheckedInSims` as IDictionary and set the field by reflection. Walk every lot with a manager. If the new id is already in the list, only remove the old one. Skip a manager when the old id is now a live CommonDoor or RabbitHole on that same lot: the lot was not the one that was out.
 - D. Put it at the top of `RsfPageIn`, `if (whole)`, before the early returns; this covers both whole page-ins. Per room, over a copy: holder checked in = key in `mCheckedInSims`; lock = `SetLockTypeAndOwner(tLock.VIPRoom, desc)`. Holder not checked in = clear the guest list, owner null. Holder checked in but without a description = leave the lock alone. Exempt room (holder or any guest has no description, no household, or `IsPlayerDesc`): keep door ids, guest list and room, and log it; the lock is still set. EvictVIP sets the holder to 0 and clears the guest list itself.
 - F. In `RzCatchUp`, before DoUpdate: `mDaysSinceUpdatePerHousehold` (private; Household -> private nested HouseholdUpdateCount with public int DaysSinceUpdate). Add missed-1 when missed > 1, an active household is known, and the key is neither active nor destroyed. DoUpdate adds the last day and holds an inactive owner at the limit (S:2491338).
 - Tests to add: remap (door, tower, new id already listed); holder without a body, expired, household, unknown; days 0, 1, several; mutants for each.
@@ -112,6 +112,5 @@ Follow-up, not this lane: E, `RzResortFact` still keeps any resort with a check-
 
 ## Pre-mortem
 - Until D is built: a door that does not come back stays in its room until EA's next refresh, and a holder who leaves while the lot is out stays on the door lock until then. With `viproomrefresh` off, EA's refresh can throw when it removes an empty room.
-- Until C is built: a door that comes back under a new id is lost to its room at that refresh.
 - After a short page-in the missing ids stay noted and refresh runs again (the lot is in), so EA prunes them; a later repair does not bring the room back.
 - A world saved while the lot is out keeps the door ids [inferred]; not tested in game.

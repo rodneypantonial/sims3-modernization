@@ -26,12 +26,23 @@ const WIRE: [string, string, string][] = [
   ['door removal asks for our drop by id', 'CloudedResortGuests.cs', 'if (!ResortGuestCore.KeepDoor(RgOn(), sRsf.KeepOnDispose(doorId.Value))) { RemoveOrig(doorId); return; }'],
   ['refresh asks before EA\'s body and before viproomrefresh', 'VipRoomRefresh.cs', 'try { if (RgSkipRefresh(rm)) return; }'],
   ['refresh reads the switch and the lot', 'CloudedResortGuests.cs', 'if (!ResortGuestCore.SkipRefresh(RgOn(), CbOut(lot))) return false;'],
+  ['pairs reach the rooms and towers before the staff switch', 'CloudedResortStaff.cs', 'RgMove(from, to);   // CloudedResortGuests.cs, own switch\n            if (!RsfOn()) return;'],
+  ['remap reads the switch', 'CloudedResortGuests.cs', 'static void RgMove(ulong from, ulong to)\n        {\n            if (!RgOn()) return;'],
+  ['live door or tower of the same lot keeps its id', 'CloudedResortGuests.cs', '!ResortGuestCore.MayMove(true, liveLot == lot)'],
+  ['doors follow', 'CloudedResortGuests.cs', 'ResortGuestCore.MoveDoor(room.DoorIds, old, now)) n++;'],
+  ['towers follow', 'CloudedResortGuests.cs', 'n += RgMoveTowers(rm, old, now);'],
+  ['only the tower with the old id', 'CloudedResortGuests.cs', '!old.Equals(f.GetValue(info))) continue;'],
 ];
 const MUT: [string, string, string][] = [
   ['every removal held back', 'on && ourDrop', 'on'],
   ['switch off still keeps doors', 'on && ourDrop', 'ourDrop'],
   ['refresh never runs', 'on && lotOut', 'on'],
   ['switch off still skips the refresh', 'on && lotOut', 'lotOut'],
+  ['live object of the resort loses its reference', 'on && !oldLiveHere', 'on'],
+  ['remap ignores the switch', 'on && !oldLiveHere', '!oldLiveHere'],
+  ['remap miss touches the list', 'if (i < 0) return false;', 'if (i < 0) i = 0;'],
+  ['door listed twice', 'if (doors.Contains(to)) doors.RemoveAt(i); else doors[i] = to;', 'doors[i] = to;'],
+  ['door only dropped', 'else doors[i] = to;', 'else doors.RemoveAt(i);'],
 ];
 
 let bad = 0;

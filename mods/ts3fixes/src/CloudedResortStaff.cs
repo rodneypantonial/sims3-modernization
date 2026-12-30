@@ -74,6 +74,7 @@ namespace Ts3Fixes
         // a collision pair of a page-in (CiResPageIn)
         static void RsfMove(ulong from, ulong to)
         {
+            RgMove(from, to);   // CloudedResortGuests.cs, own switch
             if (!RsfOn()) return;
             foreach (RsfHire h in sRsfHires.Values) if (h.Id == from) h.Id = to;
             foreach (ResortWorker w in RsfServices())
