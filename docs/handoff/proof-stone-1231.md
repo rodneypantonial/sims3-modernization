@@ -55,3 +55,15 @@ This replaces the "Offline tests" and "Review points" lines under "Open" above.
 - 9: `kApiVersion` 25 (history comment above it in CloudedCore.cs); `cloudedcensus` pins 25.
 - Checks, exit 0: `keepkinds`, `cloudinggates`, `savewiring`, `saveaudit`, `hhaudit`, `cloudedcensus`, ts3fixes build against assemblies-ea169, `test-audit.ts --at write` on the queue.
 - Still open: register and repin both packages (the fold does that), then the queue dry run and `test-audit.ts --at start`.
+
+## Re-review findings (2026-12-31, offline only)
+
+- `keepkinds` also requires `sStoneMade.Add` after the single `SpawnOrig()` (the moved-spawn mutant: 1 FAIL).
+- Sail port with a stone: `StRcKeepLot` had skipped `HsKeepPlan`. Fixed; the sail plan names no stone kind, so the port lot with a stone is refused whole.
+- Queue: after the reload the repro needs a `proven=True` kept line on the sidecar pin lot, else HOLLOW. The kept line now carries `lot=`. `sStoneMade` is empty after a reload, which only sets the reason (`unknown-origin`); `proven` needs the restored bound stone and the sidecar pin [inferred, not run].
+- Destroy path: no existing command makes the scene. A stone the game spawns is the bound one, so it is the kept one, and a reload forgets it. New agent command needed (not built):
+  1. `weather_stone_dup` phase `made`, on a world loaded from `Repro-stonedup` (bound stone on the sidecar pin lot).
+  2. Create one more stone on a known non-household lot, as `make` does.
+  3. Add its id to `Fixes.sStoneMade` by reflection (this stands in for the game's spawn).
+  4. Build mode on and off runs the cleanup; expect `stonecleanup: destroyed stone=<its id>`.
+  5. Check that the placed stones, one of them on a household lot, still exist.

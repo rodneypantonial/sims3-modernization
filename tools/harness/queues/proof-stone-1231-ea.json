@@ -39,17 +39,17 @@
     "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=1"
    ],
    "noMatch": [
-    "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin proven=True"
+    "ts3fixes: stonecleanup: kept stone=0x00000000000000AB lot=0x0908001F397A8970 reason=unknown-origin proven=True"
    ]
   },
-  "stonecleanup: kept stone=0x[0-9A-F]{16} reason=unknown-origin proven=(True|False)$": {
+  "stonecleanup: kept stone=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} reason=unknown-origin proven=(True|False)$": {
    "match": [
-    "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin proven=True",
-    "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin proven=False"
+    "ts3fixes: stonecleanup: kept stone=0x00000000000000AB lot=0x0908001F397A8970 reason=unknown-origin proven=True",
+    "ts3fixes: stonecleanup: kept stone=0x00000000000000AB lot=0x0908001F397A8970 reason=unknown-origin proven=False"
    ],
    "noMatch": [
-    "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=claim-busy-or-unproven proven=True",
-    "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin"
+    "ts3fixes: stonecleanup: kept stone=0x00000000000000AB lot=0x0908001F397A8970 reason=claim-busy-or-unproven proven=True",
+    "ts3fixes: stonecleanup: kept stone=0x00000000000000AB lot=0x0908001F397A8970 reason=unknown-origin"
    ]
   },
   "stonercl: ERROR ": {
@@ -87,7 +87,7 @@
    "logRequire": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedStoneCleanup(, |$)": 1,
-    "stonecleanup: kept stone=0x[0-9A-F]{16} reason=unknown-origin proven=(True|False)$": 1
+    "stonecleanup: kept stone=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} reason=unknown-origin proven=(True|False)$": 1
    },
    "logForbid": {
     "stonepin: settle threw": 0,
@@ -124,17 +124,17 @@
       "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=1"
      ],
      "noMatch": [
-      "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin proven=True"
+      "ts3fixes: stonecleanup: kept stone=0x00000000000000AB lot=0x0908001F397A8970 reason=unknown-origin proven=True"
      ]
     },
-    "stonecleanup: kept stone=0x[0-9A-F]{16} reason=unknown-origin proven=(True|False)$": {
+    "stonecleanup: kept stone=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} reason=unknown-origin proven=(True|False)$": {
      "match": [
-      "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin proven=True",
-      "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin proven=False"
+      "ts3fixes: stonecleanup: kept stone=0x00000000000000AB lot=0x0908001F397A8970 reason=unknown-origin proven=True",
+      "ts3fixes: stonecleanup: kept stone=0x00000000000000AB lot=0x0908001F397A8970 reason=unknown-origin proven=False"
      ],
      "noMatch": [
-      "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=claim-busy-or-unproven proven=True",
-      "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin"
+      "ts3fixes: stonecleanup: kept stone=0x00000000000000AB lot=0x0908001F397A8970 reason=claim-busy-or-unproven proven=True",
+      "ts3fixes: stonecleanup: kept stone=0x00000000000000AB lot=0x0908001F397A8970 reason=unknown-origin"
      ]
     },
     "stonercl: ERROR ": {

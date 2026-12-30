@@ -521854,7 +521854,8 @@
      },
      "mustMatch": "\"stones\":\\s*2,\\s*\"original\":\\s*true,\\s*\"extra\":\\s*true",
      "note": "both stones after save and reload"
-    }
+    },
+     {"cmd": "log_match", "args": {"match": "stonepin: lot=(0x[0-9A-F]{16}) src=sidecar[\\s\\S]*?stonecleanup: kept stone=0x[0-9A-F]{16} lot=\\1 reason=unknown-origin proven=True$"}, "until": {"cmd": "log_match", "args": {"match": "stonepin: lot=(0x[0-9A-F]{16}) src=sidecar[\\s\\S]*?stonecleanup: kept stone=0x[0-9A-F]{16} lot=\\1 reason=unknown-origin proven=True$"}, "all": [{"path": "", "matches": "proven=True$"}], "everyS": 5, "maxS": 30, "hollow": "no proven=True kept line on the sidecar pin lot after the reload"}, "note": "the proof gate passes only with the saved pin: the sidecar line exists only after the save and reload"}
    ]
   },
   {
