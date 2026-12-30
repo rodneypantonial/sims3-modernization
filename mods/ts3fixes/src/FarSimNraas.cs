@@ -28,7 +28,7 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         const int kFsn = 4909, kFsnLogCap = 20;
-        static int sFsnSp = -2, sFsnLines, sFsnConflict;  // sFsnSp -2: not looked up yet
+        static int sFsnSp = -2, sFsnLines, sFsnWoke, sFsnConflict;  // sFsnSp -2: not looked up yet
         static readonly FsnPark sFsnPark = new FsnPark();
 
         static void ApplyFarSimNraas()
@@ -82,8 +82,12 @@ namespace Ts3Fixes
                 if (a == FarSimNraasCore.AOff) c[kFsn + 7]++;
                 else if (a == FarSimNraasCore.AConflict) { c[kFsn + 8]++; sFsnConflict++; if (sFs != null && d != null) FsHit(FarSimModel.COwnerConflict, d.SimDescriptionId, FarSimModel.XNone, "nraasTouch", "stillParkedAfterWake"); }
                 if (sFsnLines++ < kFsnLogCap || a == FarSimNraasCore.AConflict)
-                    ShortcutLog("farsimnraas: " + FarSimNraasCore.kKindName[kind] + " on " + s.FullName + (a == FarSimNraasCore.AWake ? ": leaves the park first"
-                        : a == FarSimNraasCore.AOff ? ": still parked (farsimnraas off, no wake)" : ": still parked after the wake (ownerConflict)"));
+                {
+                    string l = "farsimnraas: " + FarSimNraasCore.kKindName[kind] + " on " + s.FullName + (a == FarSimNraasCore.AWake ? ": leaves the park first"
+                        : a == FarSimNraasCore.AOff ? ": still parked (farsimnraas off, no wake)" : ": still parked after the wake (ownerConflict)");
+                    ShortcutLog(l);
+                    if (a == FarSimNraasCore.AWake && sFsnWoke++ < kFsnLogCap) DiagLine(l + " (farsimnraas n=" + sFsnWoke + ")");
+                }
             }
             catch (Exception) { PatchCounters()[kFsn + 9]++; }
         }

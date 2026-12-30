@@ -55,3 +55,5 @@ if (t4.indexOf('sFt4LostUs = us; Ft4DropHomeLost(); UhStale(us); }') > t4.indexO
 for (const part of ['bool near = T4.NearMay(us, sFt4NearUs);', 'if (k < 0 || (k == T4.KNear && !near)) continue;', 'if (k == T4.KNear) { near = false; sFt4NearUs = us; }']) {
   if (!t4.includes(part)) { console.error('FAIL farsimt4: FarSimT4.cs approach wake rate limit: ' + part); process.exit(1); }
 }
+// proof line: clouding takes kept through a flush reach the log without the ds trace
+if (!t4.includes('flush (unloaddesimfarsave)"; ShortcutLog(l); DiagLine(l); }')) { console.error('FAIL farsimt4: FarSimT4.cs unloaddesimfarsave proof line'); process.exit(1); }

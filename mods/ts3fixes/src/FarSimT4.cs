@@ -245,7 +245,7 @@ namespace Ts3Fixes
             if (left != 0) ShortcutLog("farsimt4: " + left + " description(s) with no Sim after the " + (save ? "save" : "unpark") + " flush (must be 0)");
             kept = sFt4.Kept - kept;
             PatchCounters()[kUhSaveKept] = sFt4.Kept;
-            if (kept != 0 && sFt4Lines++ < kFt4LogCap) ShortcutLog("farsimt4: " + kept + " clouding take(s) kept held through the " + (save ? "save" : "travel") + " flush (unloaddesimfarsave)");
+            if (kept != 0 && sFt4Lines++ < kFt4LogCap) { string l = "farsimt4: " + kept + " clouding take(s) kept held through the " + (save ? "save" : "travel") + " flush (unloaddesimfarsave)"; ShortcutLog(l); DiagLine(l); }
             Ft4Counters();
         }
 
