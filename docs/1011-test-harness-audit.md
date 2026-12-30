@@ -86,6 +86,7 @@ Sources: A = AGENTS.md "Rules"; M = session memory rule (name in brackets); D = 
 | 98 | No `run.profile` window that cuts an `until` / `waitUntil` step (`waitS`, on a `waitUntil` step `minS`) | A (grave-save-1231 audit) | CODE | `audit/lint-repro.ts`, violation at write / start; only fixed waits cut: proposal |
 | 99 | No `dialog_expect` over 900 s (the agent caps the window) | A (grave-save-1231 audit) | CODE | `audit/lint-repro.ts`, violation at write / start for a new or changed repro, else proposal |
 | 100 | No two jobs of one queue saving under one save name | A (grave-save-1231 audit) | CODE | `audit/lint-repro.ts`, violation at write / start |
+| 101 | No `log_match` gate that the answer `log_match: none` passes (step `mustMatch`, `until` on `log_match`, or neither); absence is said with a regex that takes `none` and no line (`^log_match: none$`), else queue `auditWaive` | proof-j6-1231 audit | CODE | `audit/lint-repro.ts` rule `log-match-none`, violation at write / start for a new or changed repro, proposal for an unchanged one |
 
 ### 2.2 Anticipation: fold, trim, drop, budget
 

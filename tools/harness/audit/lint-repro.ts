@@ -2,7 +2,8 @@
 // `setup_sims` and never waits for them (WARN = proposal), 22 every long `until` wait carries a progress guard (violation);
 // 97 no `save: "menu"` repro under run.profile in a job that loads a save (violation), 98 no run.profile window that cuts an until /
 // waitUntil step (violation; only fixed waits cut = proposal), 99 no dialog_expect over 900 s (the agent caps it; ratchet as below),
-// 100 no two jobs of a queue saving under one save name (violation: the later check can pass on the earlier file).
+// 100 no two jobs of a queue saving under one save name (violation: the later check can pass on the earlier file);
+// 101 no log_match gate that the answer "log_match: none" passes (violation; absence is said with mustMatch "^log_match: none$").
 // The repro library is old: only repros that are new or changed against the base ref are judged (ratchet); without a readable
 // base ref everything is a proposal. Pure over repros.json; prints nothing.
 import assert from 'node:assert/strict';
@@ -11,6 +12,7 @@ import { join } from 'node:path';
 import type { AuditCtx, Finding } from './types.ts';
 // mutant: ["audit() dead (docs/1014 #9; check: node tools/harness/test-audit.ts --self-check)","return l ? ctx.queues.flatMap","return l && false ? ctx.queues.flatMap"]
 import { git, jobsOf, reproIds } from './lint-util.ts';
+import { untilAll } from '../repro-loop.ts';
 import { envFor, finding, type Env } from './env.ts';
 
 export const rules = [
@@ -20,6 +22,7 @@ export const rules = [
   { id: 'profile-window', n: 98, moments: 'write,start', source: 'grave-save-1231 audit' },
   { id: 'dialog-window', n: 99, moments: 'write,start', source: 'AutopilotHandlers.cs dialog_expect cap' },
   { id: 'save-name', n: 100, moments: 'write,start', source: 'grave-save-1231 audit' },
+  { id: 'log-match-none', n: 101, moments: 'write,start', source: 'proof-j6-1231 audit' },
 ];
 
 // mutant: ["rule 21 removed","if (s.length) out.push(","if (false) out.push("]
@@ -92,6 +95,27 @@ export function saveNames(queue: string, json: any, repros: Map<string, Repro>):
   return [];
 }
 
+// a log_match step answers "log_match: <line>" or "log_match: none" and is ok either way (repro.ts), so only a mustMatch or a
+// log_match until that rejects "none" makes a missing line fail. A regex that takes "none" and no line says absence is wanted.
+const NONE = 'log_match: none', LINE = 'log_match: x';
+const vacuous = (re: string) => { const r = new RegExp(re); return r.test(NONE) && r.test(LINE); };
+const absence = (re: string) => { const r = new RegExp(re); return r.test(NONE) && !r.test(LINE); };
+const untilTakesNone = (u: any) => !(u.all ?? []).some((c: any) => typeof c.matches === 'string' && absence(c.matches))
+  && untilAll(u.all ?? [], {}, p => p ? undefined : NONE);
+// every step at any depth (loop bodies too); cleanup answers are checked by no runner
+export function logMatchHoles(node: unknown, path = ''): { at: string; why: string }[] {
+  if (!node || typeof node !== 'object') return [];
+  const s = node as any, u = s.until?.cmd === 'log_match' ? s.until : null, mm = typeof s.mustMatch === 'string' ? s.mustMatch : null;
+  const kids = Object.entries(s).filter(([k]) => !['regexCases', 'cleanup', 'until'].includes(k)).flatMap(([k, v]) => logMatchHoles(v, path ? `${path}.${k}` : k));
+  let why = '';
+  if (s.cmd === 'log_match') {
+    const waits = u && JSON.stringify(u.args ?? {}) === JSON.stringify(s.args ?? {}) && !untilTakesNone(u);
+    if (mm && vacuous(mm) && !waits) why = `mustMatch /${mm}/ matches "${NONE}"`;
+    else if (!(mm && !vacuous(mm)) && !waits) why = u && !untilTakesNone(u) ? 'its until waits for other args and it has no mustMatch' : u ? `its until is met by "${NONE}"` : 'no mustMatch and no until: it cannot fail';
+  } else if (u && untilTakesNone(u)) why = `its log_match until is met by "${NONE}"`;
+  return why ? [{ at: path, why }, ...kids] : kids;
+}
+
 // mutant: ["dialog limit off by one","Number(s.args?.seconds) > 900","Number(s.args?.seconds) >= 900"]
 // mutant: ["unchanged long dialog refused","rule: 'dialog-window', kind: fresh","rule: 'dialog-window', kind: 'violation'"]
 export function check(queue: string, json: any, repros: Map<string, Repro>, base: Map<string, string> | null, e: Pick<Env, 'now'>): Finding[] {
@@ -100,6 +124,12 @@ export function check(queue: string, json: any, repros: Map<string, Repro>, base
     const r = repros.get(id); if (!r) continue;
     const changed = base ? base.get(id) !== JSON.stringify(r) : true;
     const w = unguardedWaits(r), s = simWaitsBeforeSetup(r), fresh: Finding['kind'] = base && changed ? 'violation' : 'proposal';
+    const holes = logMatchHoles(r.steps ?? []);
+    // mutant: ["rule 101 removed", "if (holes.length) out.push(", "if (false) out.push("]
+    // mutant: ["vacuous mustMatch passes", "return r.test(NONE) && r.test(LINE);", "return false;"]
+    // mutant: ["absence intent refused", "return r.test(NONE) && !r.test(LINE);", "return false;"]
+    // mutant: ["until not judged", "else if (u && untilTakesNone(u))", "else if (false)"]
+    if (holes.length) out.push({ rule: 'log-match-none', kind: fresh, queue, msg: `repro ${id}: log_match passes with the line missing: ${holes.slice(0, 3).map(h => `#${Number(h.at) + 1 || h.at} ${h.why}`).join('; ')}${holes.length > 3 ? ` (+${holes.length - 3})` : ''}; use "mustMatch": "^log_match: (?!none$)", or "^log_match: none$" when absence is wanted${changed ? '' : ' [unchanged since base]'}` });
     const long = (r.steps ?? []).filter(s => s?.cmd === 'dialog_expect' && Number(s.args?.seconds) > 900);
     if (long.length) out.push({ rule: 'dialog-window', kind: fresh, queue, msg: `repro ${id}: dialog_expect seconds ${long[0].args.seconds}, the agent caps the window at 900 s${changed ? '' : ' [unchanged since base]'}` });
     // rule 22 through finding(): a violation is a P line until PROMOTE_AT like every promoted rule
@@ -175,5 +205,16 @@ if (process.argv.includes('--self-check') && /lint-repro\.ts$/.test(process.argv
   assert.deepEqual(sn({ name: 'O', second: 'Scratch' }), ['violation:save-name']);
   assert.deepEqual(sn({ name: 'Other' }), []);
   assert.deepEqual(sn({ name: 'Scratch' }, 'a'), [], 'one job may save one name again');
+  const lm = (mustMatch?: string, extra: any = {}) => ({ cmd: 'log_match', args: { match: 'a' }, ...(mustMatch ? { mustMatch } : {}), ...extra });
+  const till = (matches: string, args: any = { match: 'a' }) => ({ until: { cmd: 'log_match', args, all: [{ path: '', matches }] } });
+  const holes = (...s: any[]) => logMatchHoles(s).map(h => h.at);
+  assert.deepEqual(holes(lm('^log_match: '), lm(), lm(undefined, till('^log_match: ')), { cmd: 'x', ...till('log_match') }, { loop: [lm('none|a')] }), ['0', '1', '2', '3', '4.loop.0'], 'bad');
+  assert.deepEqual(holes(lm('^log_match: (?!none$)'), lm(undefined, till('^log_match: a')), lm('^log_match: ', till('^log_match: a')), { cmd: 'x', ...till('^log_match: a') }), [], 'good');
+  assert.deepEqual(holes(lm('^log_match: none$'), lm(undefined, till('^log_match: none$')), { cmd: 'x', ...till('^log_match: none$') }), [], 'absence wanted, said by the regex');
+  assert.deepEqual(holes(lm(undefined, till('^log_match: a', { match: 'b' }))), ['0'], 'an until on another line does not check this step');
+  assert.deepEqual(holes({ cmd: 'x', cleanup: [lm()] }), [], 'cleanup answers are not checked');
+  const blind = new Map([['r', { id: 'r', steps: [lm('^log_match: ')] }]]);
+  assert.deepEqual(kinds(check('q', q, blind, new Map(), A)), ['violation:log-match-none']);
+  assert.deepEqual(kinds(check('q', q, blind, new Map([['r', JSON.stringify(blind.get('r'))]]), A)), ['proposal:log-match-none'], 'unchanged old repro');
   console.log('lint-repro self-check ok');
 }
