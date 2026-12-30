@@ -84,7 +84,7 @@
       },
       "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
       "pinReason": "clfinal1231d-ea169 stands in until the final set exists: repin before the run",
-      "timeoutMin": 70,
+      "timeoutMin": 75,
       "run": {
         "repro": "far-j2-all-sv"
       },
@@ -1107,7 +1107,7 @@
       },
       "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
       "pinReason": "clfinal1231d-ea169 stands in until the final set exists: repin before the run",
-      "timeoutMin": 90,
+      "timeoutMin": 75,
       "run": {
         "repro": "farsim-live-lease-group-sv"
       },
