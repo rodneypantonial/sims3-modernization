@@ -77,7 +77,7 @@
    },
    "scriptErrorsMax": 0,
    "logRequire": {
-    "recloud in lot=0x[0-9A-F]{16} census=equal objects=[1-9][0-9]*/": 1,
+    "recloud in lot=0x[0-9A-F]{16} census=equal objects=[1-9][0-9]*/": 5,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^ts3fixes: clouded-ids: walk lot=0x[0-9A-F]{16} steps=": 1,
