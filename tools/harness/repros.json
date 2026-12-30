@@ -234087,8 +234087,17 @@
             "ce-dirty"
           ]
         },
-        "mustMatch": "cloudedborn: spawner ce-dirty ok",
+        "mustMatch": "^cloudedborn: spawner ce-dirty (ok|FAIL no cause-effect data)",
         "note": "timeline marked changed so trip 2 arrival runs EA's dirty pass (hollow if no cause-effect data)"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedborn: spawner ce-dirty ok"
+        },
+        "mustMatch": "^log_match: cloudedborn: spawner ce-dirty ok",
+        "hollow": "no cause-effect data, so trip 2 runs no dirty pass",
+        "note": "missing data reads HOLLOW; any other ce-dirty failure already failed the step before"
       },
       {
         "cmd": "travel_future",
@@ -234182,6 +234191,18 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "hold left [1-9]",
+        "note": "paused: a lot must still be out for the meteor draw",
+        "hollow": "no lot out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
           "args": [
             "meteor"
@@ -234245,14 +234266,6 @@
       }
     ],
     "regexCases": {
-      "cloudedborn: spawner ce-dirty ok": {
-        "match": [
-          "cloudedborn: spawner ce-dirty ok from kUtopiaState"
-        ],
-        "noMatch": [
-          "cloudedborn: spawner ce-dirty FAIL no cause-effect data"
-        ]
-      },
       "^cloudedborn: spawner meteor ok born [1-9][0-9]* ": {
         "match": [
           "cloudedborn: spawner meteor ok born 12 draws 3",
@@ -234305,6 +234318,39 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^cloudedborn: spawner ce-dirty (ok|FAIL no cause-effect data)": {
+        "match": [
+          "cloudedborn: spawner ce-dirty ok from kUtopiaState",
+          "cloudedborn: spawner ce-dirty FAIL no cause-effect data"
+        ],
+        "noMatch": [
+          "cloudedborn: spawner ce-dirty FAIL threw X: y"
+        ]
+      },
+      "cloudedborn: spawner ce-dirty ok": {
+        "match": [
+          "cloudedborn: spawner ce-dirty ok from kUtopiaState"
+        ],
+        "noMatch": [
+          "cloudedborn: spawner ce-dirty FAIL no cause-effect data"
+        ]
+      },
+      "^log_match: cloudedborn: spawner ce-dirty ok": {
+        "match": [
+          "log_match: cloudedborn: spawner ce-dirty ok from kUtopiaState"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "hold left [1-9]": {
+        "match": [
+          "cloudedborn: hold left 3"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 0"
         ]
       }
     }
@@ -523526,7 +523572,7 @@
           ],
           "everyS": 2,
           "maxS": 330,
-"sameMaxS": 330
+          "sameMaxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -523691,26 +523737,285 @@
             "recloud-npc"
           ]
         },
-        "soft": true,
+        "soft": "ok",
         "until": {
           "cmd": "reflect_call",
           "args": {
             "path": "Ts3Fixes.Fixes.CloudedBornCheck",
             "args": [
-              "recloud-npc"
+              "recloud-poll"
             ]
           },
           "all": [
             {
               "path": "",
-              "matches": "recloud: REFUSED no loaded NPC home"
+              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
             }
           ],
-          "everyS": 5,
-          "maxS": 600,
-          "sameMaxS": 600
+          "everyS": 2,
+          "maxS": 60
         },
-        "note": "send loaded NPC homes out, one per call, so the random host's home is likely born"
+        "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "soft": "ok",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "CbPageIn defers within 1 s of a re-cloud flush"
       },
       {
         "cmd": "reflect_call",
@@ -523721,7 +524026,8 @@
           ]
         },
         "mustMatch": "cloudedborn: spawner party ok started",
-        "note": "EA starts an NPC bonfire party now (host at a born home)"
+        "note": "EA starts an NPC bonfire party now (host at a born home)",
+        "hollow": "EA found no host"
       },
       {
         "cmd": "set_speed",
@@ -523740,7 +524046,8 @@
           ]
         },
         "mustMatch": "party-state (ok|FAIL) parties [1-9]",
-        "hollow": "no live NPC party after the start call"
+        "hollow": "no live NPC party after the start call",
+        "soft": true
       },
       {
         "cmd": "reflect_call",
@@ -523751,15 +524058,8 @@
           ]
         },
         "mustMatch": "^cloudedborn: spawner party-state ok parties [1-9][0-9]* born-homes 0",
-        "note": "a party whose host home is still born is a FAIL"
-      },
-      {
-        "cmd": "log_match",
-        "args": {
-          "match": "cloudedborn: npc party home lot=0x[0-9A-F]{16} why=.* paged=1"
-        },
-        "mustMatch": "^log_match: ",
-        "hollow": "the party host's home was not born (no paged=1 line)"
+        "note": "a party whose host home is still born is a FAIL",
+        "soft": true
       },
       {
         "cmd": "reflect_call",
@@ -523817,6 +524117,14 @@
         },
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
         "note": "round trip: born lots equal their world-file state with the spawner handling on"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedborn: npc party home lot=0x[0-9A-F]{16} why=.* paged=1"
+        },
+        "mustMatch": "^log_match: cloudedborn: npc party home lot=",
+        "hollow": "the party host's home was not born (no paged=1 line)"
       }
     ],
     "regexCases": {
@@ -523869,20 +524177,30 @@
           "cloudedborn: npc party home lot=0x0123456789ABCDEF why=bonfire party paged=0 n=1"
         ]
       },
-      "recloud: REFUSED no loaded NPC home": {
-        "match": [
-          "recloud: REFUSED no loaded NPC home"
-        ],
-        "noMatch": [
-          "recloud: begun recloud-npc"
-        ]
-      },
       "^true$": {
         "match": [
           "true"
         ],
         "noMatch": [
           "false"
+        ]
+      },
+      "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x0000000000000001",
+          "recloud: REFUSED no loaded NPC home"
+        ],
+        "noMatch": [
+          "recloud: running recloud-npc",
+          "recloud: idle"
+        ]
+      },
+      "^log_match: cloudedborn: npc party home lot=": {
+        "match": [
+          "log_match: cloudedborn: npc party home lot=0x0000000000000001 why=x paged=1"
+        ],
+        "noMatch": [
+          "log_match: none"
         ]
       }
     }

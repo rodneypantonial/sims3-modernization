@@ -15,6 +15,6 @@ Queue `tools/harness/queues/proof-fireparty-1231-ea.json` (WRITTEN, NOT RUN, abo
 ## Unverified
 - Build refs came from game-copy/assemblies; edition match with EA 1.69 not confirmed (the build's ref check reported 0 missing).
 - Party: EA picks the host at random, so HOLLOW is possible. Guests are not checked. A party that pages in through another path than SwPartyPage reads HOLLOW.
-- recloud-npc loop may stall on a lot that keeps refusing (the step is soft).
+- Audit fix 12-31: party sends 10 recloud-npc pairs (poll ends on out or refusal, maxS 60, ignored on failure), waits 5 s, checks the paged=1 line last; meteor checks a lot is out while paused and reads missing cause-effect data as HOLLOW (extra log_match step). The party-start hollow text also covers a thrown exception; read the step answer on HOLLOW.
 - Meteor: `clouded-spawner-ol` FAILs its meteor step if EA takes the household branch (no draw).
 - No game run, gate, selftest-all or push.
