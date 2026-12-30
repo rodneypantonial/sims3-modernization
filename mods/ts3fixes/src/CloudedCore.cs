@@ -2635,16 +2635,29 @@ namespace Ts3Fixes
         // judged before EA's start-up made its own objects (SoilAutoPlant plant + seed: rc=-21 short). Before its replay the check
         // holds while the ensure state is unbound, up to the ceiling; a lot still held then is judged by CbEnsureLate once EA's
         // ensure ran, after kJudgeLateLooks looks anyway, or at once when a save is writing
-        // mutant: ["hold: held after the replay","!replayed && passes < kCheckMaxPasses && ensureState == kEnsureUnbound","passes < kCheckMaxPasses && ensureState == kEnsureUnbound"]
-        // mutant: ["hold: no ceiling","!replayed && passes < kCheckMaxPasses && ensureState == kEnsureUnbound","!replayed && ensureState == kEnsureUnbound"]
-        // mutant: ["hold: ceiling off by one","passes < kCheckMaxPasses && ensureState == kEnsureUnbound","passes <= kCheckMaxPasses && ensureState == kEnsureUnbound"]
-        // mutant: ["hold: ready held too","passes < kCheckMaxPasses && ensureState == kEnsureUnbound","passes < kCheckMaxPasses && ensureState != kEnsurePending"]
-        // mutant: ["hold: pending held too","passes < kCheckMaxPasses && ensureState == kEnsureUnbound","passes < kCheckMaxPasses && ensureState != kEnsureReady"]
-        // mutant: ["hold: never","!replayed && passes < kCheckMaxPasses && ensureState == kEnsureUnbound","false"]
-        public static bool CheckHoldUnbound(bool replayed, int passes, int ensureState)
+        // mutant: ["hold: held after the replay","!replayed && passes < ceiling && ensureState == kEnsureUnbound","passes < ceiling && ensureState == kEnsureUnbound"]
+        // mutant: ["hold: no ceiling","!replayed && passes < ceiling && ensureState == kEnsureUnbound","!replayed && ensureState == kEnsureUnbound"]
+        // mutant: ["hold: ceiling off by one","passes < ceiling && ensureState == kEnsureUnbound","passes <= ceiling && ensureState == kEnsureUnbound"]
+        // mutant: ["hold: ready held too","passes < ceiling && ensureState == kEnsureUnbound","passes < ceiling && ensureState != kEnsurePending"]
+        // mutant: ["hold: pending held too","passes < ceiling && ensureState == kEnsureUnbound","passes < ceiling && ensureState != kEnsureReady"]
+        // mutant: ["hold: never","!replayed && passes < ceiling && ensureState == kEnsureUnbound","false"]
+        public static bool CheckHoldUnbound(bool replayed, int passes, int ensureState, int ceiling)
         {
-            return !replayed && passes < kCheckMaxPasses && ensureState == kEnsureUnbound;
+            return !replayed && passes < ceiling && ensureState == kEnsureUnbound;
         }
+        // [Clouded] UnboundHoldSteps: op 0x20200 bits (0-11 value, 12 answered); household or unknown lots keep the 60
+        // mutant: ["ceiling: no answer","(bits & 0x1000) == 0 || !npcLot","!npcLot"]
+        // mutant: ["ceiling: household held longer","(bits & 0x1000) == 0 || !npcLot","(bits & 0x1000) == 0"]
+        // mutant: ["ceiling: no low clamp","Math.Max(kCheckMaxPasses, Math.Min(600, bits & 0xFFF))","Math.Min(600, bits & 0xFFF)"]
+        // mutant: ["ceiling: no high clamp","Math.Max(kCheckMaxPasses, Math.Min(600, bits & 0xFFF))","Math.Max(kCheckMaxPasses, bits & 0xFFF)"]
+        public static int HoldCeiling(int bits, bool npcLot)
+        {
+            return (bits & 0x1000) == 0 || !npcLot ? kCheckMaxPasses : Math.Max(kCheckMaxPasses, Math.Min(600, bits & 0xFFF));
+        }
+        // the hold-end line's lastbound: the age at the last look whose unbound count was lower than the look before
+        // mutant: ["lastbound: first look counts","prevNs >= 0 && ns < prevNs","ns != prevNs"]
+        // mutant: ["lastbound: never","prevNs >= 0 && ns < prevNs","false"]
+        public static int LastBound(int prevNs, int ns, int age, int last) { return prevNs >= 0 && ns < prevNs ? age : last; }
         public const int kJudgeLateLooks = 5;
         // mutant: ["judge: waits for the looks only","return ensured || saving || looks >= kJudgeLateLooks;","return ensured || looks >= kJudgeLateLooks;"]
         // mutant: ["judge: ensured waits","return ensured || saving || looks >= kJudgeLateLooks;","return saving || looks >= kJudgeLateLooks;"]

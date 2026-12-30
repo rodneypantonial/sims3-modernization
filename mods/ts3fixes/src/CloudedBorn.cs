@@ -1683,6 +1683,40 @@ namespace Ts3Fixes
         }
         static string CbKeyOf(ulong o) { try { return World.ObjectGetProductKey(new ObjectGuid(o)).ToString(); } catch (Exception) { return null; } }
 
+        static int CbHoldAge(CbCheck k) { return CloudedSlicedCore.HoldAge(k.Passes, sCbStep - k.Step, k.PreStart || RcIsOut(k.Id)); }
+
+        static int sHoldBits = -1;
+        // [Clouded] UnboundHoldSteps through UserDiag op 7 (compaction.cpp), asked once; no answer = 60
+        static int CbHoldCeiling(Lot lot)
+        {
+            if (sHoldBits < 0)
+            {
+                int bits = 0;
+                try { for (int b = 0; b <= 12; b++) if (DiagSend(7, 0x20200u + (uint)b)) bits |= 1 << b; } catch (Exception) { bits = 0; }
+                sHoldBits = bits;
+                DiagLine("clouded: unbound-hold steps=" + CloudedCore.HoldCeiling(bits, true) + ((bits & 0x1000) == 0 ? " (no native answer, default)" : " (ini)"));
+            }
+            bool known;
+            Household act = CbScopeHousehold(out known);
+            return CloudedCore.HoldCeiling(sHoldBits, CloudedCore.BornHouseholdPageIn(lot.Household != null, known, lot.Household == act, lot == LotManager.ActiveLot));
+        }
+
+        // one line per check at its first replay, however the hold ended (ready, ceiling, a save, a re-cloud); lastbound -1 = no look saw the count drop
+        static void CbHoldEnd(Lot lot, ulong id)
+        {
+            foreach (CbCheck k in sCbChecks)
+            {
+                if (k.Id != id || k.HoldLogged) continue;
+                k.HoldLogged = true;
+                int n, unbound = 0; string keys = "";
+                foreach (ulong o in CbLotIds(id, out n))
+                    if (CbEnsureNoScript(o) && unbound++ < 5) keys += (keys.Length == 0 ? "" : ",") + (CbKeyOf(o) ?? "?");
+                DiagLine("clouded: hold end lot=0x" + id.ToString("X16") + " age=" + CbHoldAge(k) + " lastbound=" + k.LastBound + " unbound=" + unbound + " ceiling=" + CbHoldCeiling(lot) + " keys=" + keys);
+                // a longer hold must not use up the waits after the replay (they count Passes)
+                if (k.Passes > CloudedCore.kCheckMaxPasses) k.Passes = CloudedCore.kCheckMaxPasses;
+            }
+        }
+
         // docs/370 §31: for each architecture object that was on the born lot before its page-in (the build managers' own,
         // [inferred] the instance their records point to), the layer's copy of the same class at the same spot is destroyed, so the
         // lot holds one, as vanilla does. An unpaired layer copy stays (count + 1: the check reads differs, fails closed). Born lots
@@ -1690,6 +1724,7 @@ namespace Ts3Fixes
         static List<ObjectGuid> CbDropArchTwins(Lot lot, ulong id)
         {
             SgReplayUnbound(lot, id);   // every replay starts here
+            CbHoldEnd(lot, id);
             List<ObjectGuid> dropped = new List<ObjectGuid>(), ids;
             // a household that moved in after the page-in (Lot.MoveIn pre-hook pages in, the drop comes frames later) still gets the
             // drop: the layer copy is an extra object vanilla never has (docs/370 §38 G9); a copy in use stays (busy, differs)
@@ -1787,7 +1822,7 @@ namespace Ts3Fixes
         // same call found no mailbox / trash can and created a second pair (objects=4 vanilla=2).
         static bool sCbWorldStarted;   // docs/370 §146: EA's WorldBuilderData.StartupComplete ran in this world load
         static bool sCbWbHooked;       // §146: the StartupComplete hook went in (else sCbWorldStarted never turns true)
-        class CbCheck { public long Turn, Step = sCbStep; public bool Defer, Older; public int RowLost, RowExtra, Unbound; public ulong Id; public int Rc, Passes, WbdLeft, Held, LateLooks; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, Replaying, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; public Dictionary<ulong, bool> SitPre; }
+        class CbCheck { public long Turn, Step = sCbStep; public bool Defer, Older; public int RowLost, RowExtra, Unbound; public ulong Id; public int Rc, Passes, WbdLeft, Held, LateLooks; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, Replaying, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public int HoldNs = -1, LastBound = -1; public bool HoldLogged; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; public Dictionary<ulong, bool> SitPre; }
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
         static long sCbTurn, sCbStep;
         // docs/370 §41.11: world-builder data objects first seen while a page-in waits for its replay (ours: vanilla destroyed them at
@@ -2210,7 +2245,12 @@ namespace Ts3Fixes
                 // rc1219 C2: every object still proxy-less drops out of nat, so CheckReady passes before any script started (the
                 // start-up's own objects, SoilAutoPlant's plant + seed, are not there yet): the replay waits for them up to the ceiling
                 int ens;
-                if (lot != null && !k.Replayed && CloudedCore.CheckHoldUnbound(k.Replayed, CloudedSlicedCore.HoldAge(k.Passes, sCbStep - k.Step, k.PreStart || RcIsOut(k.Id)), CbEnsureState(lot, k.Id, out ens))) continue;
+                if (lot != null && !k.Replayed)
+                {
+                    int age = CbHoldAge(k), st = CbEnsureState(lot, k.Id, out ens);
+                    k.LastBound = CloudedCore.LastBound(k.HoldNs, ens, age, k.LastBound); k.HoldNs = ens;
+                    if (CloudedCore.CheckHoldUnbound(k.Replayed, age, st, age < CloudedCore.kCheckMaxPasses ? CloudedCore.kCheckMaxPasses : CbHoldCeiling(lot))) continue;
+                }
                 PcInitDone(k);   // docs/384 §7: no script proxy of the lot pending init any more
                 // docs/370 §27: EA's world-start fixups for this lot's objects once they finished init; the check comes a pass
                 // later, after the destroyed world-builder data objects left the lot

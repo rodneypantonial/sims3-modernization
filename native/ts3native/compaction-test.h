@@ -65,6 +65,11 @@ static void TestCompaction() {
     { const DWORD k0 = g_clPreloadCap; g_clPreloadCap = 15; DWORD cb = 0;
       for (DWORD b = 0; b <= 8; b++) cb |= (DWORD)CpOp(0x20100 + b) << b;
       assert(cb == (0x100 | 15)); g_clPreloadCap = k0; }
+    // [Clouded] UnboundHoldSteps: clamp and the bits, read with the mode off
+    assert(ClHoldSteps(0) == 60 && ClHoldSteps(-5) == 60 && ClHoldSteps(61) == 61 && ClHoldSteps(9999) == 600);
+    { const DWORD k0 = g_clHoldSteps; g_clHoldSteps = 600; DWORD cb = 0;
+      for (DWORD b = 0; b <= 12; b++) cb |= (DWORD)CpOp(0x20200 + b) << b;
+      assert(cb == (0x1000 | 600)); g_clHoldSteps = k0; }
     g_cpMode = m0, g_cp = c0;
     printf("selftest compaction: ok\n");
 }

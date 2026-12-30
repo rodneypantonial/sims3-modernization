@@ -74,7 +74,7 @@ if (!between(step, 'PcFrame(tickMs);', 'long mt0').includes('SpiRevealAtUnpause(
 const rc = between(born, 'static void CbRunChecks()', 'static void CbHomeInventories(');
 if (!/CbCheck k = listed\[j\];\s+int i = sCbChecks\.IndexOf\(k\);\s+if \(i < 0 \|\| k\.Parked \|\| k\.Replaying\) continue;/.test(rc)) fail('CbRunChecks: a gone or parked check is skipped');
 if (!rc.includes('foreach (int j in CloudedSlicedCore.WalkOrder(turns))') || !rc.includes('k.Turn = ++sCbTurn;')) fail('CbRunChecks: longest not walked first');
-if (!born.includes('public long Turn, Step = sCbStep;') || !/static void CbRunChecks\(\)\s+\{\s+sCbStep\+\+;/.test(born) || !rc.includes('CloudedSlicedCore.HoldAge(k.Passes, sCbStep - k.Step, k.PreStart || RcIsOut(k.Id))')) fail('CbRunChecks: the unbound hold counts calls since the check was made (pre-start, re-cloud: visits)');
+if (!born.includes('public long Turn, Step = sCbStep;') || !/static void CbRunChecks\(\)\s+\{\s+sCbStep\+\+;/.test(born) || !rc.includes('int age = CbHoldAge(k)') || !born.includes('return CloudedSlicedCore.HoldAge(k.Passes, sCbStep - k.Step, k.PreStart || RcIsOut(k.Id));')) fail('CbRunChecks: the unbound hold counts calls since the check was made (pre-start, re-cloud: visits)');
 if (!rc.includes('CloudedSlicedCore.WbdKillDue(k.Passes, CloudedCore.kWbdMaxPasses, k.WbdPre != null, k.PreStart && !sCbWorldStarted)')) fail('CbRunChecks: the leftover data object kill goes through WbdKillDue with its origin and pre-start arguments');
 if (!rv.includes('parked[i].Turn = 0;')) fail('reveal: the parked checks are walked first, in the reveal order');
 const pkAt = rc.indexOf('if (SpiPark(k)) continue;'), rmAt = rc.indexOf('sCbChecks.RemoveAt(i);');

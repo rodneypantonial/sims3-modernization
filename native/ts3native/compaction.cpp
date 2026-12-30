@@ -14,6 +14,8 @@
 //   0x10000 | field << 5 | bit: bit 0-15 of field 0 = largest free MB at the verdict, 1 = gain MB of the last compaction
 //   0x20100 | bit (bit 0-8): docs/384 §4 P4 preload ring cap (bits 0-7, from [Clouded] Level / PreloadCap), bit 8 = answered;
 //            read once a world by ts3fixes CloudedPreload.cs (PrCap). Answers with [Compaction] off too.
+//   0x20200 | bit (bit 0-12): [Clouded] UnboundHoldSteps (bits 0-11, 60..600), bit 12 = answered; read once by ts3fixes
+//            CloudedBorn.cs (CbHoldCeiling). Answers with [Compaction] off too.
 //   0x20000  memory gate (docs/376 §11.8, Rodney 12-05): largest free block < ThresholdMB now? Answers with [Compaction] off too
 //            (ts3fixes CloudedHousehold.cs HpTight asks at most every 10 s; a fresh walk each time).
 // Answer false for everything with [Compaction] Enabled=0, [UserDiag] off, or without ts3native: ts3fixes then never compacts.
@@ -116,7 +118,11 @@ static DWORD ClPreloadCap(const wchar_t* level, int capOverride) {
     return 30;
 }
 
+static DWORD g_clHoldSteps = 60;
+static DWORD ClHoldSteps(int v) { return v < 60 ? 60u : v > 600 ? 600u : (DWORD)v; }
+
 static u8 CpOp(DWORD lo) {
+    if (lo >= 0x20200 && lo <= 0x2020C) return lo == 0x2020C ? 1 : (u8)(g_clHoldSteps >> (lo & 15) & 1);  // before the mode gate
     if (lo >= 0x20100 && lo <= 0x20108) return lo == 0x20108 ? 1 : (u8)(g_clPreloadCap >> (lo & 7) & 1);  // before the mode gate
     if (lo == 0x20000) return CpTightOp();  // before the mode gate: works with [Compaction] Enabled=0
     if (!g_cpMode) return 0;
@@ -179,6 +185,8 @@ static void ApplyCompaction(const wchar_t* ini) {
         wchar_t lv[32] = L"";
         GetPrivateProfileStringW(L"Clouded", L"Level", L"normal", lv, 32, ini);
         g_clPreloadCap = ClPreloadCap(lv, (int)GetPrivateProfileIntW(L"Clouded", L"PreloadCap", 0, ini));
+        g_clHoldSteps = ClHoldSteps((int)GetPrivateProfileIntW(L"Clouded", L"UnboundHoldSteps", 60, ini));
+        Log("clouded: UnboundHoldSteps=%lu", g_clHoldSteps);
     }
     if (g_cpOnMB > 4000) g_cpOnMB = 4000;
     g_cpApexGuard = g_apexFound && (g_apexOn & AXF_MEMORY_GUARD);

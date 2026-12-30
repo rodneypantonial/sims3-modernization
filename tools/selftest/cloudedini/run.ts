@@ -41,6 +41,7 @@ export const ALONE: Record<string, string> = {
   'Clouded.StaleRestore': 'native only, ships on: a list older than its save restores the missing lots',
   'Clouded.PageInRequests': 'for another module, off until Apex Radiance asks (docs/1008)',
   'Clouded.PreloadCap': 'a number, 0 = the cap of Level',
+  'Clouded.UnboundHoldSteps': 'a number of steps, 60..600, default 60',
   ...Object.fromEntries(['Offload', 'OffloadFlush', 'OffloadSnap', 'OffloadPrune', 'OffloadCheck', 'OffloadPrefetch', 'OffloadVerify', 'OffloadReadPool', 'OffloadReadPage', 'OffloadReadEa']
     .map(k => ['Clouded.' + k, 'native only, not run yet (docs/395)'])),
   ...Object.fromEntries(['Verbose', 'QtDiag', 'SlicedGcStress', 'TreeDropDiag', 'TreeDropMaxLines', 'TreeCountLog', 'CarryFailTest']
