@@ -1974,7 +1974,7 @@ namespace Ts3Fixes
             // active household is unknown outside Play Flow, stays untouched.
             bool known;
             Household ah = CbScopeHousehold(out known);
-            if (lot.Household != null && (lot.Household == ah || !known)) return 0;
+            if (lot.Household != null && (lot.Household == ah || !known)) return 0;   // same household test: CbWbdStays
             if (!CloudedCore.WbdReplayDue(k.Flags)) return 0;
             List<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject> w = new List<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>();
             foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
@@ -1993,6 +1993,23 @@ namespace Ts3Fixes
         }
 
         // every data object first seen between a page-in and its replay, destroyed (caller: no check waits for its replay)
+        // true: everything the check still waits for is there for good (CbWbdLateKill would refuse it for ever): finish now, destroy
+        // nothing. A destroyed object still leaving or a dropped twin is waited for. Unknown scope can still become known: waits.
+        static bool CbWbdStays(Lot lot, CbCheck k)
+        {
+            if (CbStillOnLot(lot, k.Dropped) > 0) return false;
+            bool known;
+            Household ah = CbScopeHousehold(out known);
+            bool hh = known && lot.Household != null && lot.Household == ah;
+            foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
+            {
+                if (o == null || o.HasBeenDestroyed) return false;
+                bool made = k.WbdPre != null && !k.WbdPre.ContainsKey(o.ObjectId) && !sCbWbdKept.ContainsKey(o.ObjectId);
+                if (!CloudedSlicedCore.WbdStays(k.PreStart && !sCbWorldStarted, hh, k.WbdPre != null, made)) return false;
+            }
+            return true;
+        }
+
         static int CbWbdSweep()
         {
             CbWbdJCost(true);   // docs/389 N2: the window's cost line (none when nothing was noted)
@@ -2215,7 +2232,7 @@ namespace Ts3Fixes
                     if (k.Passes >= CloudedCore.kWbdMaxPasses) k.Passes = CloudedCore.kWbdMaxPasses - CloudedCore.kCheckMaxPasses;
                     continue;
                 }
-                if (lot != null && !CloudedCore.CheckAfterReplay(k.Passes, k.WbdLeft)) continue;
+                if (lot != null && !CloudedCore.CheckAfterReplay(k.Passes, k.WbdLeft) && !CbWbdStays(lot, k)) continue;   // stays: CbFinish logs wbd-pending
                 if (SpiPark(k)) continue;   // docs/384 §13.2: a Loading lot done in a pause stays hidden until unpause
                 if (!k.Replayed && wbdNote) { wbdNote = false; wbdNotes++; CbWbdNoteJ(); }   // docs/389 N2: the note from the create journal when on   // S2: leaves unreplayed (lot gone)
                 sCbChecks.RemoveAt(i);

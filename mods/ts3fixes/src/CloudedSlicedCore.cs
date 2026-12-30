@@ -76,6 +76,13 @@ namespace Ts3Fixes
             return passes >= ceiling || (originKnown && !preStartWaiting);
         }
 
+        // a live data object after the replay that nothing will ever destroy: not waited for. Before world start on a pre-start lot
+        // EA's StartupComplete still will; origin unknown can still go by the surplus rule at the ceiling.
+        public static bool WbdStays(bool preStartWaiting, bool householdLot, bool originKnown, bool madeByPageIn)
+        {
+            return !preStartWaiting && (householdLot || (originKnown && !madeByPageIn));
+        }
+
         // order to append the parked checks to sCbChecks: CbRunChecks walks from the end, so the most urgent goes last.
         // Stable: equal keys keep their parked order (the first parked is checked first).
         public static int[] RevealAppendOrder(int[] keys)
