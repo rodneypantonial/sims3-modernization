@@ -10948,3 +10948,4 @@ Nothing of the cancel has run in the game. Verified offline only: the cause in c
 - [verified 1.67] 0xD745A0 queues only ids known to the script host.
 - [inferred] A quit right after the script drain queues managed Dispose for the destroyed objects. Test: repro with `quitwant:drain`, no managed exception.
 - [inferred] Outside references by the fresh ids (inventory, ownership, Sim state) point at the abandoned objects, then at nothing after a restart if saved. Test: the repro's save and reload.
+- [inferred] The `counts-snap` statics of ts3fixes survive `main_menu` + `load_world` (measured only over a save reload, docs/370). Test: slcancel-leftover-drain-sv; `ids-diff` answers `HOLLOW no snapshot` if not.

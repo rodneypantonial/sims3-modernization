@@ -110,3 +110,8 @@ To do, in order:
 2. Queue `tools/harness/queues/slcancel-leftover-1230-ea.json`, drain job first. Copy the job shape of archive/sv-sliced-nested-flush-1210-ea.json: `save: "menu"`, `run: {repro}`, `clearUserDirs: ["ts3native/lw/clouded/skip"]`, `scriptErrorsMax: 0`. Its `ini` keys are old: iniBase game-copy/ts3native.ini.release-queues-1230-ea169, read which of them that ini already sets, add only the missing ones and explain each. logRequire: `^OK   clouded: sliced page-in SlicedPageIn=1 `. logForbid: `identity collisions=[1-9]\d* .*page-in lot=0x6C11001CC6D05A30`. regexCases for each regex, gateBranch this branch.
 3. Save name: free on this machine. The EA laptop was not checked; a rerun needs a new name.
 4. Dry run, preflight, test-audit --at gate, docs/384 §17 (pre-mortem and static review present?), docs/51 line for the snapshot claim, PLAN.md, fix-ledger, check-docs-code, `gate-check.ts --record-mutation`. No gameplay-preconditions row: the ops are `reflect_call`, not agent commands (check that test-audit agrees).
+
+## State 2026-12-30, eighth agent (replaces the seventh agent's to-do)
+- Set `slcancel-leftover2-1230-ea169` (commit c533e62b3f) built, parked, registered. Queue `tools/harness/queues/slcancel-leftover-1230-ea.json`: dry run exit 0, test-audit `--at write` exit 0. Repro waits now have progress guards (repro-wiring-selftest rerun).
+- Save name `Repro-slcancel-leftover-1230`: not in this laptop's Saves. The harness does not refuse an existing name [search only]; a rerun needs a new one.
+- Missing for the gate: selftest-all, gate-check (with `--record-mutation`), test-audit `--at gate`, push; live run.

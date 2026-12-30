@@ -517886,7 +517886,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -517920,7 +517925,14 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "."
+            },
+            "maxS": 240
+          }
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -517940,7 +517952,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "."
+            },
+            "maxS": 240
+          }
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -517999,7 +518018,14 @@
           ],
           "everyS": 5,
           "maxS": 180,
-          "hollow": "Papyrus Memorial Library never came in in game 1: no id snapshot"
+          "hollow": "Papyrus Memorial Library never came in in game 1: no id snapshot",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "clouded|sliced-pagein"
+            },
+            "maxS": 150
+          }
         },
         "note": "ids of every object of the lot, kept in a ts3fixes static over the quit and the next loads"
       },
@@ -518015,7 +518041,14 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "."
+            },
+            "maxS": 240
+          }
         },
         "note": "quit to the main menu"
       },
@@ -518040,7 +518073,14 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "."
+            },
+            "maxS": 240
+          }
         },
         "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
       },
@@ -518071,7 +518111,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "."
+            },
+            "maxS": 240
+          }
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -518141,7 +518188,14 @@
           ],
           "everyS": 2,
           "maxS": 180,
-          "hollow": "the page-in never reached 30 slices"
+          "hollow": "the page-in never reached 30 slices",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "clouded|sliced-pagein"
+            },
+            "maxS": 150
+          }
         },
         "note": "mid flight: 30 slices done, fiber parked"
       },
@@ -518157,7 +518211,14 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "."
+            },
+            "maxS": 240
+          }
         },
         "note": "quit to the main menu with the work in flight"
       },
@@ -518199,7 +518260,14 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "."
+            },
+            "maxS": 240
+          }
         },
         "note": "game 3, same process, same world"
       },
@@ -518230,7 +518298,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "."
+            },
+            "maxS": 240
+          }
         },
         "note": "Play on the first family"
       },
@@ -518284,7 +518359,14 @@
           ],
           "everyS": 3,
           "maxS": 180,
-          "hollow": "no page-in of the lot after the quit"
+          "hollow": "no page-in of the lot after the quit",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "clouded|sliced-pagein"
+            },
+            "maxS": 150
+          }
         },
         "mustMatch": "identity collisions=0 fails=0 ",
         "note": "per page-in count of the first line after the cancel line or a later one; session= is never judged"
@@ -518313,7 +518395,14 @@
           ],
           "everyS": 5,
           "maxS": 180,
-          "hollow": "the lot never came in or the game 1 snapshot is missing (last answer has the reason): nothing compared"
+          "hollow": "the lot never came in or the game 1 snapshot is missing (last answer has the reason): nothing compared",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "clouded|sliced-pagein"
+            },
+            "maxS": 150
+          }
         },
         "note": "after the quit: wait until the lot is in and the compare has something to judge"
       },
@@ -518344,7 +518433,11 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "progress": {
+            "cmd": "saves_mark",
+            "maxS": 150
+          }
         },
         "note": "Save As to a new scratch file; a rerun needs a new name (it would write over this one)"
       },
@@ -518372,7 +518465,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "."
+            },
+            "maxS": 240
+          }
         },
         "note": "the save made after the quit loads"
       },
@@ -518420,7 +518520,14 @@
           ],
           "everyS": 5,
           "maxS": 180,
-          "hollow": "the lot never came in or the game 1 snapshot is missing (last answer has the reason): nothing compared"
+          "hollow": "the lot never came in or the game 1 snapshot is missing (last answer has the reason): nothing compared",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "clouded|sliced-pagein"
+            },
+            "maxS": 150
+          }
         },
         "note": "after save and reload: wait until the lot is in and the compare has something to judge"
       },
@@ -518591,7 +518698,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -518625,7 +518737,14 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "."
+            },
+            "maxS": 240
+          }
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -518645,7 +518764,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "."
+            },
+            "maxS": 240
+          }
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -518704,7 +518830,14 @@
           ],
           "everyS": 5,
           "maxS": 180,
-          "hollow": "Papyrus Memorial Library never came in in game 1: no id snapshot"
+          "hollow": "Papyrus Memorial Library never came in in game 1: no id snapshot",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "clouded|sliced-pagein"
+            },
+            "maxS": 150
+          }
         },
         "note": "ids of every object of the lot, kept in a ts3fixes static over the quit and the next loads"
       },
@@ -518720,7 +518853,14 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "."
+            },
+            "maxS": 240
+          }
         },
         "note": "quit to the main menu"
       },
@@ -518745,7 +518885,14 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "."
+            },
+            "maxS": 240
+          }
         },
         "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
       },
@@ -518776,7 +518923,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "."
+            },
+            "maxS": 240
+          }
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -518846,7 +519000,14 @@
           ],
           "everyS": 5,
           "maxS": 180,
-          "hollow": "the lot never came in or the game 1 snapshot is missing (last answer has the reason): nothing compared"
+          "hollow": "the lot never came in or the game 1 snapshot is missing (last answer has the reason): nothing compared",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "clouded|sliced-pagein"
+            },
+            "maxS": 150
+          }
         },
         "note": "control: wait until the lot is in and the compare has something to judge"
       },
@@ -518904,7 +519065,14 @@
           ],
           "everyS": 2,
           "maxS": 180,
-          "hollow": "the page-in never reached the hold after the script drain"
+          "hollow": "the page-in never reached the hold after the script drain",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "clouded|sliced-pagein"
+            },
+            "maxS": 150
+          }
         },
         "note": "parked after the drain, before the finish"
       },
@@ -518920,7 +519088,14 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "."
+            },
+            "maxS": 240
+          }
         },
         "note": "quit to the main menu with the work in flight"
       },
@@ -518971,7 +519146,14 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "."
+            },
+            "maxS": 240
+          }
         },
         "note": "game 3, same process, same world"
       },
@@ -519002,7 +519184,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "."
+            },
+            "maxS": 240
+          }
         },
         "note": "Play on the first family"
       },
@@ -519056,7 +519245,14 @@
           ],
           "everyS": 3,
           "maxS": 180,
-          "hollow": "no page-in of the lot after the quit"
+          "hollow": "no page-in of the lot after the quit",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "clouded|sliced-pagein"
+            },
+            "maxS": 150
+          }
         },
         "mustMatch": "identity collisions=0 fails=0 ",
         "note": "per page-in count of the first line after the cancel line or a later one; session= is never judged"
@@ -519085,7 +519281,14 @@
           ],
           "everyS": 5,
           "maxS": 180,
-          "hollow": "the lot never came in or the game 1 snapshot is missing (last answer has the reason): nothing compared"
+          "hollow": "the lot never came in or the game 1 snapshot is missing (last answer has the reason): nothing compared",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "clouded|sliced-pagein"
+            },
+            "maxS": 150
+          }
         },
         "note": "after the quit: wait until the lot is in and the compare has something to judge"
       },
