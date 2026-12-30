@@ -599,7 +599,10 @@ namespace Ts3Agent
             new[] { new[] { "mod scripts found" }, new[] { "accept", "ok", "continue" } },
             // ts3fixes "Switch anyway?" (CloudedPlayPickCore.Question): Yes would play the family without its house
             new[] { new[] { "could not be loaded, so the family would arrive on an empty lot" }, new[] { "no" } },
+            // Time portal confirm (accepted under the old accept_all): travel only when a travel step asked for it (RuleFor)
+            new[] { new[] { "sim travel to the future", "travel back to the present" }, new[] { "cancel", "no" } },
         };
+        static readonly string[] kTripAccept = { "accept", "yes" };
 
         // A World Adventures trip asks to name its travel save, and cancelling that dialog drops the trip (2026-11-04 #208 save
         // matrix: France, China and Egypt all "trip dropped"). travel_vacation and travel_home set this; until it runs out the
@@ -611,7 +614,12 @@ namespace Ts3Agent
         {
             foreach (string[][] rule in kDialogRules)
                 foreach (string frag in rule[0])
-                    if (text.IndexOf(frag) >= 0) return frag == "name your saved game" && TripSavePending() ? null : rule[1];
+                    if (text.IndexOf(frag) >= 0)
+                    {
+                        if (TripSavePending() && frag == "name your saved game") return null;
+                        if (TripSavePending() && frag.IndexOf("travel ") >= 0) return kTripAccept;
+                        return rule[1];
+                    }
             return null;
         }
 
@@ -690,6 +698,7 @@ namespace Ts3Agent
             List<string> texts = new List<string>();
             CollectTexts(modal, texts, 0);
             r["title"] = texts.Count > 0 ? texts[0] : null;
+            r["type"] = modal.GetType().Name;
             string allText = string.Join(" ", texts.ToArray()).ToLowerInvariant();
             string[] preferred = a.Bool("rules", true) ? RuleFor(allText) : null; // rules:false: the harness wants this dialog accepted even where a rule declines it (dialog_expect)
             r["rule"] = preferred != null ? preferred[0] : null;
