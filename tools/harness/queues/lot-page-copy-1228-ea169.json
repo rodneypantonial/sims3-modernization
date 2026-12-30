@@ -1,16 +1,15 @@
 {
  "note": "Damaged page file with the second copy, save, reload. The lot comes back from the copy, no left-out notice. The job creates and overwrites only its own save Repro-Damaged-1. NOT RUN.",
  "edition": "ea",
- "gateBranch": "feature/lot-page-copy-1228",
+ "gateBranch": "merge/clouding-final-1231",
  "rewind": "off",
- "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224-ea169",
+ "agentPackage": "game-copy/ts3agent.package.clfinal1231c-ea169",
  "jobs": [
   {
    "id": "page-copy-save-ea169",
-   "asi": "game-copy/ts3native.asi.lotpagecopy1228b-ea169",
-   "iniBase": "game-copy/ts3native.ini.damaged-page-repro-1228-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.copy-first-save-1227-ea169",
-   "pinReason": "lot-page-copy native (0.36.376-pagecopy1228) with the step 4 packages",
+   "asi": "game-copy/ts3native.asi.clfinal1231c-ea169",
+   "iniBase": "game-copy/ts3native.ini.clfinal1231c-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231c-ea169",
    "releaseDefaults": true,
    "save": "menu",
    "gameArgs": [
@@ -41,10 +40,9 @@
   },
   {
    "id": "page-copy-hdr-ea169",
-   "asi": "game-copy/ts3native.asi.lotpagecopy1228b-ea169",
-   "iniBase": "game-copy/ts3native.ini.damaged-page-repro-1228-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.copy-first-save-1227-ea169",
-   "pinReason": "lot-page-copy native (0.36.376-pagecopy1228) with the step 4 packages",
+   "asi": "game-copy/ts3native.asi.clfinal1231c-ea169",
+   "iniBase": "game-copy/ts3native.ini.clfinal1231c-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231c-ea169",
    "releaseDefaults": true,
    "save": "menu",
    "gameArgs": [

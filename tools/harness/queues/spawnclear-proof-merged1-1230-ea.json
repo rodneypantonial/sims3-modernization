@@ -1,8 +1,8 @@
 {
- "note": "spawnclear-proof on the merged clouding-final-prep-1230 pair (built from 0d349b5f79, clouding-final-prep2); same job as rerun4.",
- "gateBranch": "merge/clouding-final-prep-1230",
+ "note": "spawnclear-proof on the clfinal1231c-ea169 set (b8db855108); same job as rerun4.",
+ "gateBranch": "merge/clouding-final-1231",
  "edition": "ea",
- "agentPackage": "game-copy/ts3agent.package.clouding-final-prep2-1230-ea169",
+ "agentPackage": "game-copy/ts3agent.package.clfinal1231c-ea169",
  "rewind": "off",
  "rewindReason": "each job runs save-matrix.ts from a fresh load of its baseline save",
  "stopQueueOnFail": false,
@@ -10,10 +10,9 @@
   {
    "id": "smoke-refuse-first-spawnclear-proof-merged1-1230-ea",
    "note": "[est 28 min] --setup-repro bp-new-born-live, --refuse-first, case reload. timeoutMin 95 = start 3 + setup 30 (new game twice, fill cap 20, save and load; ~7 measured without them, ~3 for them) + seed retries 12 + hold 15 (up to 40 lots) + 5 spare + save 10 + re-cloud, save, reload 15 + the in-game load of the refusing save 5. Lot 0x6C1100342B1C14A0 is never picked (known round-trip differences, docs/370). Moving types: judged per class on the refusing-save and OFF loads, not on the ON load. HOLLOW lines start \"FAIL: hollow repro:\".",
-   "asi": "game-copy/ts3native.asi.clouding-final-prep2-1230-ea169",
-   "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.clouding-final-prep2-1230-ea169",
-   "pinReason": "the clouding-final-prep-1230 pair and agent, registered, built in this head",
+   "asi": "game-copy/ts3native.asi.clfinal1231c-ea169",
+   "iniBase": "game-copy/ts3native.ini.clfinal1231c-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231c-ea169",
    "releaseDefaults": true,
    "save": "menu",
    "gameArgs": [
@@ -33,7 +32,7 @@
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
-    "^ts3native 0\\.36\\.379-rcm1230 ": 1,
+    "^ts3native 0\\.36\\.381-clfinal1231b ": 1,
     "cloudedborn: spawngate check seed ok lot=0x[0-9A-F]{16} spawns=[1-9][0-9]* oneshot=1 ": 1,
     "recloud: frozen cancel lot=0x[0-9A-F]{16} step=pre-write .* why=save$": 1,
     "recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": 1,
@@ -157,9 +156,9 @@
     "clouded: static refs ok"
    ]
   },
-  "^ts3native 0\\.36\\.379-rcm1230 ": {
+  "^ts3native 0\\.36\\.381-clfinal1231b ": {
    "match": [
-    "ts3native 0.36.379-rcm1230 2026-12-29 10:43:00"
+    "ts3native 0.36.381-clfinal1231b 2026-12-29 10:43:00"
    ],
    "noMatch": [
     "ts3native 0.36.369-rc1219m 2026-12-18 15:20:00"

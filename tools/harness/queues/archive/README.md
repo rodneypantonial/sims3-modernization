@@ -26,3 +26,12 @@ Finished, replaced or old-build queues. Table with class and proof: docs/data/qu
 |---|---|---|
 | quit-reload-join-1229-reload-ea | run 2026-12-29 on adb8d8875, FAIL; wait without a progress guard | quit-reload-join-1229-reload-ea-rerun3-1230 |
 | quit-reload-join-1229-reload-ea-rerun1-1230 | run 2026-12-29: job 1 PASS with the switch off, job 3 FAIL (no compaction on `SaveGame(true)`) | quit-reload-join-1229-reload-ea-rerun3-1230 |
+
+## 2026-12-31 (branch merge/clouding-final-1231: superseded pins, proof already on record)
+
+| queue | why archived | replaced by |
+|---|---|---|
+| hhcleanup-keep-ea-rerun4-1230 | passed 12-30, 3 of 3 jobs (chain144-household) | none; the run is the proof |
+| hhnull-early-1230-ea | passed 12-30, both jobs (chain145-hhnull) | none; the run is the proof |
+| quit-reload-join-1229-quit-ea | passed 12-29, 4 of 4 jobs | `docs/data/results/2026-12-29-queue-quit-reload-join-1229-quit-ea.ea-laptop.md` |
+| quit-reload-join-1229-reload-ea-rerun3-1230 | passed 12-30, both jobs (chain139-compaction) | none; the run is the proof |
