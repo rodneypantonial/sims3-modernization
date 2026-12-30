@@ -197512,9 +197512,25 @@
         "args": {
           "path": "@obj:{{sprinkler}}.TryStartLTRAlarm"
         },
+        "mustMatch": "^false$",
+        "note": "forced call: arms the repeating AlwaysPersisted Global alarm Sprinkler.UpdateLTR; only the PlayWithSprinkler interaction calls this in EA code, so load and page-in do not re-arm it; it returns false also when it armed [verified, IL]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@obj:{{sprinkler}}.TryStopLTRAlarm"
+        },
         "mustMatch": "^true$",
-        "hollow": "the bought sprinkler armed no alarm",
-        "note": "arms the repeating AlwaysPersisted Global alarm Sprinkler.UpdateLTR; only the PlayWithSprinkler interaction calls this in EA code, so load and page-in do not re-arm it [verified, IL]"
+        "hollow": "the forced TryStartLTRAlarm armed no alarm on the bought sprinkler",
+        "note": "true only when it removed an armed alarm [verified, IL]: proves the arming"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@obj:{{sprinkler}}.TryStartLTRAlarm"
+        },
+        "mustMatch": "^false$",
+        "note": "forced call again: arm the alarm the stop just removed"
       },
       {
         "cmd": "camera",
@@ -197574,7 +197590,6 @@
           "match": "^ts3fixes: clouded-alarmcarry: out lot=0x0908001D21C2C960"
         },
         "mustMatch": "global=[1-9]",
-        "hollow": "the page-out took no Global alarm from the picked lot: kCloudedAlarmCarryAll not exercised",
         "note": "the alarm exists at the page-out"
       },
       {
