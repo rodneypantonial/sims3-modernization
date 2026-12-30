@@ -141,7 +141,7 @@ export function keepVars(keep: Record<string, string>, result: unknown, vars: Re
   }
   return got.join(' ');
 }
-// "farFrom": {x, z, minM} on a camera step: eye and target read back must be at least minM metres (ground plane) from the point; unknown fails.
+// "cameraFarFrom": {x, z, minM} on a camera step: eye and target read back must be at least minM metres (ground plane) from the point; unknown fails.
 export function farFail(far: { x: unknown; z: unknown; minM: number }, result: any): string | null {
   for (const k of ['pos', 'target']) {
     const d = Math.hypot(Number(result?.[k]?.x ?? NaN) - Number(far.x), Number(result?.[k]?.z ?? NaN) - Number(far.z));
@@ -161,10 +161,10 @@ export function keepLoad(file: string): Record<string, string> {
   try { return JSON.parse(readFileSync(file, 'utf8')); } catch { throw new Error(`hollow repro: no kept values at ${file} (the repro with this keepTo has to run first)`); }
 }
 // a step: only args, until and mustMatch are filled (a note may name {{name}} in its text)
-// mutant: ["the note is filled too", "for (const k of ['args', 'until', 'mustMatch', 'farFrom'])", "for (const k of Object.keys(s))"]
+// mutant: ["the note is filled too", "for (const k of ['args', 'until', 'mustMatch', 'cameraFarFrom'])", "for (const k of Object.keys(s))"]
 export function fillStep<T extends Record<string, any>>(s: T, vars: Record<string, string>): T {
   const out: Record<string, any> = { ...s };
-  for (const k of ['args', 'until', 'mustMatch']) if (k in s) out[k] = fillVars(s[k], vars);
+  for (const k of ['args', 'until', 'mustMatch', 'cameraFarFrom']) if (k in s) out[k] = fillVars(s[k], vars);
   return out as T;
 }
 export function fillVars<T>(o: T, vars: Record<string, string>): T {
@@ -263,6 +263,7 @@ async function selfCheck() {
     assert.throws(() => keepVars({ n: '/ urns (\\d+) /' }, 'lost 0', vars), /keep n: no value/);
     const st = { cmd: 'make', note: 'keeps {{nope}}', args: { a: '{{lot}}' }, until: { all: [{ equals: '{{lot}}' }] }, mustMatch: '{{lot}}' };
     assert.deepEqual(fillStep(st, vars), { cmd: 'make', note: 'keeps {{nope}}', args: { a: '123456789012345678' }, until: { all: [{ equals: '123456789012345678' }] }, mustMatch: '123456789012345678' }, 'the note stays as written');
+    assert.deepEqual(fillStep({ cmd: 'x', cameraFarFrom: { x: '{{a}}', z: 0, minM: 1 } }, { a: '9' }).cameraFarFrom, { x: '9', z: 0, minM: 1 });
     assert.deepEqual(Object.keys(fillStep({ cmd: 'x' }, vars)), ['cmd'], 'no keys added'); assert.throws(() => fillStep({ cmd: 'x', args: { a: '{{nope}}' } }, vars), /nope/);
     assert.equal(keepVars({ whole: '' }, 'abc', vars), 'whole=abc'); assert.deepEqual(fillVars({ a: 'plain {x}' }, {}), { a: 'plain {x}' });
   }

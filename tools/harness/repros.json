@@ -522212,7 +522212,7 @@
      "cmd": "camera",
      "args": {},
      "waitS": 2,
-     "farFrom": {
+     "cameraFarFrom": {
       "x": "{{lotX}}",
       "z": "{{lotZ}}",
       "minM": 700

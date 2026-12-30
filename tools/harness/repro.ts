@@ -348,7 +348,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
   // mutant: ["expected verdict not tested", "if (vf) await bad(s, stepNo, 'FAIL: ' + vf);", ""]
   const vf = verdictFail(r.expect, resF);
   if (vf) await bad(s, stepNo, 'FAIL: ' + vf);
-  const ff = s.farFrom ? farFail(s.farFrom, resF.ok ? resF.result : undefined) : null;
+  const ff = s.cameraFarFrom ? farFail(s.cameraFarFrom, resF.ok ? resF.result : undefined) : null;
   if (ff) await bad(s, stepNo, 'FAIL: hollow repro: ' + ff);
   if (resF.ok) prev = resF.result;
   if (s.keep) try { console.log(`${stamp()}   kept ${keepVars(s.keep, resF.ok ? resF.result : undefined, vars)}`); if (r.keepTo) keepStore(keepFile(r.keepTo), vars); } catch (e: any) { await bad(s, stepNo, `FAIL: ${e.message}`); }
