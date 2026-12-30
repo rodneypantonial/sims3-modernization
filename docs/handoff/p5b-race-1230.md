@@ -62,3 +62,11 @@ counted. A holder preempted past 4000 ms would also break :120-121. Proposed fix
 tries) and keep the asserts; mutants: watchdog increment p5b.cpp:231, escalation p5b.cpp:237. Not done.
 
 Next: finish the three unread points, then the load repro (step 3 of the brief). Chains 157 and 162 were running at 07:51 PHT.
+
+## Third pass (2026-12-30, tests changed, commit 41f5f2eb5)
+- Packages [verified by reading the ini inside each zip]: preview-clouding-1229 (Steam), v0.3.7 (Steam and EA 1.69), v0.3.3-exp.20261203 all have [RouteSnap] Enabled=1, Mode=0, ReleaseLock=0, ReleaseGates=0, FreeLock=0: P5, P5b, P5c off. verified-switches.json touches only DoorMemoX (blocked). The release workflow is build.yml and ships the repo ini.
+- Done: p5fault retry (20 tries), 60 s P5b watchdog, FreeLock not judged under 0.8 cpu/wall.
+- Mutants: watchdog count removed fails p5fault-test.h:126, escalation count removed fails :141, phase 2 waits x20 fails p5c-test.h:409 (judged, cpu/wall 0.92/0.97). A first x20 run was not judged (0.78/0.67) and passed.
+- Load: 20/20 TestP5b-only runs (uncommitted --p5b shortcut; 6 below-normal loaders, 8 CPUs), no failed run, so no watchdog hit. Output of passing runs was not kept, so not-judged and LATE counts under load are unknown.
+- One full selftest.exe: ok; FreeLock not judged there (0.67/0.96, other work on the PC).
+- **OPEN**: the P5c job hang under load, opt-in routesnap only. Unread: P4CloneAcquire with the test provider and the rest of P4RunClone, auMode AskLent, P5c pool hooks.
