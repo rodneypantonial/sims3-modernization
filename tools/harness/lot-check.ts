@@ -30,7 +30,7 @@ const SAVE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/, WORLD = /^[A-Za-z0-9][A-Za-z0-
 export type Counts = { total: number; names: Record<string, number> };
 export type LotStore = Map<string, Counts>;
 type Answer = { ok: boolean; result?: string; error?: string };
-type Args = { name?: string; world?: string; lot?: string; label?: string; same?: string; lost?: string; only?: string; except?: string; randWas?: string; randNow?: string; maxS?: number; show?: string; fold?: string };
+type Args = { name?: string; world?: string; lot?: string; label?: string; hollow?: boolean; same?: string; lost?: string; only?: string; except?: string; randWas?: string; randNow?: string; maxS?: number; show?: string; fold?: string };
 
 const count = (names: string[], total = names.length): Counts => { const n: Record<string, number> = {}; for (const x of names) n[x] = (n[x] ?? 0) + 1; return { total, names: n }; };
 const fewer = (was: Counts, now: Counts): string[] => [
@@ -42,7 +42,7 @@ const NO_SCRIPT = ' without its script';
 export const pairKey = (lot: bigint, s: { name: string; v: number } | null): string | null => s && s.name && (s.v < 0 || PAIR_CLASS.test(s.name)) ? `0x${lot.toString(16).toUpperCase().padStart(16, '0')} ${s.name}` + (s.v < 0 ? NO_SCRIPT : '') : null;
 
 export function judge(cmd: string, a: Args, now: Counts, store: LotStore): Answer {
-  if (a.label && !now.total) return { ok: false, error: `${cmd}: the reference lot is empty, nothing to compare with` };
+  if (a.label && !now.total) return { ok: false, error: `${a.hollow ? 'hollow repro: ' : ''}${cmd}: the reference lot is empty, nothing to compare with` };
   const pairs = a.lot === 'pairs';
   const lost = pairs ? Object.keys(now.names).filter(k => k.endsWith(NO_SCRIPT)) : [];
   if (lost.length) return { ok: false, error: `${cmd} pairs: ${lost.length} without script: ${lost.slice(0, 12).join(', ')}` };
@@ -118,6 +118,7 @@ if (process.argv[1]?.endsWith('lot-check.ts') && process.argv[2] === '--self-tes
   const st: LotStore = new Map(), c = (o: Record<string, number>): Counts => ({ total: Object.values(o).reduce((x, y) => x + y, 0), names: o });
   const full = c({ Bed: 2, Sofa: 1, Lamp: 5 });
   assert.match(judge('save_lot', { label: 'ref' }, c({}), st).error!, /reference lot is empty/);
+  assert.match(judge('save_lot', { label: 'ref', hollow: true }, c({}), st).error!, /^hollow repro: /);
   assert.equal(judge('save_lot', { label: 'ref' }, full, st).result, 'save_lot ref objects=8');
   assert.equal(judge('save_lot', { same: 'ref' }, full, st).result, 'save_lot same=yes objects=8 of 8 more=0');
   assert.equal(judge('save_lot', { same: 'ref' }, c({ Bed: 2, Sofa: 1, Lamp: 5, Leaf: 1 }), st).result, 'save_lot same=yes objects=9 of 8 more=2');

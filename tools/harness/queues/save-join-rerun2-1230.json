@@ -36,7 +36,7 @@
     "diag: ts3native [^ ]*savejoin1229 \\(built": 1,
     "ts3fixes: settings on: [^\\r\\n]*kCloudedSeparateSave\\b": 1,
     "ts3fixes: settings on: [^\\r\\n]*kCloudedSaveQueue\\b": 1,
-    "save-barrier: passes=\\d+ ms=[\\d.]+ paged=[1-9]": 2,
+    "save-barrier: passes=\\d+ ms=[\\d.]+ paged=[1-9]": 3,
     "save: result 0 ": 4,
     "save: result 0 [^\\r\\n]*\\(worker copy,": 2
    },
@@ -72,7 +72,7 @@
     "diag: ts3native [^ ]*savejoin1229 \\(built": 1,
     "ts3fixes: settings on: [^\\r\\n]*kCloudedSeparateSave\\b": 1,
     "ts3fixes: settings on: [^\\r\\n]*kCloudedSaveQueue\\b": 1,
-    "save-barrier: passes=\\d+ ms=[\\d.]+ paged=[1-9]": 3,
+    "save-barrier: passes=\\d+ ms=[\\d.]+ paged=[1-9]": 4,
     "save: result 0 ": 5,
     "save keep: the replaced save renamed [^\\r\\n]*Repro-JoinA-1230": 1
    },
@@ -108,8 +108,8 @@
     "diag: ts3native [^ ]*savejoin1229 \\(built": 1,
     "ts3fixes: settings on: [^\\r\\n]*kCloudedSeparateSave\\b": 1,
     "ts3fixes: settings on: [^\\r\\n]*kCloudedSaveQueue\\b": 1,
-    "save-barrier: passes=\\d+ ms=[\\d.]+ paged=[1-9]": 1,
-    "save: result 0 ": 5,
+    "save-barrier: passes=\\d+ ms=[\\d.]+ paged=[1-9]": 3,
+    "save: result 0 ": 6,
     "save: result 0 travel 1/1 ": 1
    },
    "logForbid": {
