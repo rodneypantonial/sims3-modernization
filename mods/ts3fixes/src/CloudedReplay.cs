@@ -244,6 +244,10 @@ namespace Ts3Fixes
             {
                 if (CloudedCore.SmallReplaysLift) CbSmallReplay(lot);
             });
+            CbReplayStep(id, "shop stock line", ref fail, delegate
+            {
+                SwStockLine(lot);
+            });
             CbReplayStep(id, "time portal", ref fail, delegate
             {
                 CbTimePortalReplay(lot, flags);   // docs/370 §77 (kCloudedTimePortal)
@@ -329,21 +333,25 @@ namespace Ts3Fixes
         // No body reads another lot's objects [verified, decompiled 1.67]; page-in time gives vanilla's result [inferred, idempotent].
         static void CbSmallReplay(Lot lot)
         {
+            int tanks = 0, pedestals = 0, birds = 0;
             if (!Sims3.SimIFace.Environment.HasEditInGameModeSwitch)
             {
                 MethodInfo fix = typeof(Sims3.Gameplay.Objects.Decorations.DigitalFishTank).GetMethod("PostLoadFixup", kCbAny, null, Type.EmptyTypes, null);
                 foreach (Sims3.Gameplay.Objects.Decorations.DigitalFishTank t in lot.GetObjects<Sims3.Gameplay.Objects.Decorations.DigitalFishTank>())
-                    if (t != null && fix != null) ((Sims3.Gameplay.Utilities.AlarmTimerCallback)Bind(typeof(Sims3.Gameplay.Utilities.AlarmTimerCallback), t, fix))();   // void() delegate type   // a delegate, not Invoke: a same-named method is swapped elsewhere (swapinvoke)
+                    if (t != null && fix != null) { ((Sims3.Gameplay.Utilities.AlarmTimerCallback)Bind(typeof(Sims3.Gameplay.Utilities.AlarmTimerCallback), t, fix))(); tanks++; }   // void() delegate type   // a delegate, not Invoke: a same-named method is swapped elsewhere (swapinvoke)
             }
             foreach (Sims3.Gameplay.Objects.Miscellaneous.Shopping.ClothingPedestal p in lot.GetObjects<Sims3.Gameplay.Objects.Miscellaneous.Shopping.ClothingPedestal>())
-                if (p != null) p.OnLoadFixup();
+                if (p != null) { p.OnLoadFixup(); pedestals++; }
             MethodInfo land = typeof(Sims3.Gameplay.Objects.MinorPets.MinorPetBirdLarge).GetMethod("ResetFromFlying", kCbAny, null, Type.EmptyTypes, null);
             foreach (Sims3.Gameplay.Objects.MinorPets.MinorPetBirdLarge b in lot.GetObjects<Sims3.Gameplay.Objects.MinorPets.MinorPetBirdLarge>())
             {
                 if (b == null || land == null) continue;
                 try { land.Invoke(b, null); }
                 catch (TargetInvocationException x) { if (!(x.InnerException is ResetException)) throw; }
+                birds++;
             }
+            int n = tanks + pedestals + birds;
+            if (n > 0) DiagLine("clouded-smallreplay: lot=0x" + lot.LotId.ToString("X16") + " n=" + n + " tank=" + tanks + " clothingpedestal=" + pedestals + " bird=" + birds);
         }
 
         // docs/370 §63 (kCloudedSpawners, random-equal by Rodney's call 2026-12-05): EA's ObjectSpawner.PostWorldInit body for this
