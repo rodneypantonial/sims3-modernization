@@ -821,16 +821,16 @@ namespace Ts3Fixes
             catch (Exception) { return 0; }
         }
 
-        static bool sWsHold; static ulong sWsLot; static int sWsStale, sWsRawEnd;
+        static bool sWsHold; static ulong sWsLot; static int sWsStale, sWsRawEnd, sWsFar;
         // test only (CloudedBornCheck): walk-hold, walk-status, walk-release. route= is the selected Sim's route end as read, before StampEnd
         static string WsCheck(string op)
         {
-            if (op == "walk-hold") { sWsHold = true; sWsLot = 0; sWsStale = 0; return "walk: armed"; }
+            if (op == "walk-hold") { sWsHold = true; sWsLot = 0; sWsStale = 0; sWsFar = 0; return "walk: armed"; }
             if (op == "walk-release") { sWsHold = false; return "walk: released"; }
             if (op != "walk-status") return "walk: REFUSED unknown op " + op;
             Lot lot = sWsLot == 0 ? null : LotManager.GetLot(sWsLot);
             if (lot == null || Sim.ActiveActor == null) return "walk: waiting";
-            if (!sWsHold) return "walk: done lot=0x" + sWsLot.ToString("X16") + " stale=" + sWsStale + " out=" + (RcIsOut(sWsLot) ? 1 : 0);
+            if (!sWsHold) return "walk: done lot=0x" + sWsLot.ToString("X16") + " stale=" + sWsStale + " out=" + (RcIsOut(sWsLot) ? 1 : 0) + " far=" + sWsFar;
             RcGenSim(Sim.ActiveActor, lot, new Dictionary<string, string>());
             string end = sWsRawEnd == RecloudTriggerCore.kEndFar ? "far" : sWsRawEnd == RecloudTriggerCore.kEndNone ? "none" : "near-or-unknown";
             return "walk: held lot=0x" + sWsLot.ToString("X16") + " route=" + end;
@@ -851,7 +851,7 @@ namespace Ts3Fixes
             }
             // the commit's RtNpcHold reads every household-scope Sim again (on lot, exit slot, posture, queued target, route end,
             // route across the lot's box), so a far route starting or ending decides nothing here
-            sWsRawEnd = end;
+            if (s == Sim.ActiveActor) sWsRawEnd = end;
             end = RecloudTriggerCore.StampEnd(end, ShortcutOn("cloudedrecloudfarroute"));
             bool targets = false;
             InteractionQueue q = s.InteractionQueue;
@@ -871,6 +871,7 @@ namespace Ts3Fixes
             int nn = CloudedIc.LotCount(Lo(id), Hi(id));
             for (int k = 0; k < nn; k++) now.Add(CloudedIc.LotObject(Lo(id), Hi(id), k));
             g = RcGen(id);
+            if (id == sWsLot && !sWsHold && sWsRawEnd == RecloudTriggerCore.kEndFar) sWsFar++;   // test only: sWsLot is set by walk-hold alone
             if (g == 0 || g != gen) RcStaleLog(id, gen, g);
             string what = !FrozenPageOutCore.SameIds(census, now) ? "the lot's objects" : g == 0 || g != gen ? "a refusal input (household-scope Sim band, route end, target, Sim on the lot, camera band or objects in use)" : null;
             if (what == null) return null;
