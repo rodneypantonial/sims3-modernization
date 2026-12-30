@@ -117,6 +117,23 @@ namespace Ts3Fixes
                 + " kept=" + kept + " hh=" + keptHousehold + " sum=" + (n + m);
         }
 
+        // the destroyed ids, in lines below UserDiag's 470 so none is split; total= on each shows a dropped line
+        public const int kIdLineMax = 460;
+        public static List<string> IdLines(ulong lot, int round, List<ulong> ids)
+        {
+            string head = "cloudedborn: spawngate ids lot=0x" + lot.ToString("X16") + " round=" + round + " total=" + ids.Count + " ids=";
+            List<string> lines = new List<string>();
+            string line = head;
+            foreach (ulong id in ids)
+            {
+                string s = id.ToString();
+                if (line.Length > head.Length && line.Length + 1 + s.Length > kIdLineMax) { lines.Add(line); line = head; }
+                line += line.Length > head.Length ? "," + s : s;
+            }
+            lines.Add(line);
+            return lines;
+        }
+
         // docs/370 §186: spawns taken out of their spawner's set after the clear; err = invoke failures (-1: EA's method not found)
         public static string UnspawnLine(ulong lot, int n, int err)
         {

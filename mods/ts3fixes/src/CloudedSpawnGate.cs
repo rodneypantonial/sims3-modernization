@@ -141,6 +141,7 @@ namespace Ts3Fixes
             bool hh = false;
             List<ObjectSpawner> sps = new List<ObjectSpawner>();
             List<GameObject> gone = new List<GameObject>();   // docs/370 §186: every spawn destroyed here, to leave its spawner's set
+            List<ulong> goneIds = new List<ulong>();          // gone[i]'s id, read before the destroy (save-matrix matches by id)
             try
             {
                 if (sSgSet == null) sSgSet = typeof(ObjectSpawner).GetField("mObjectSet", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
@@ -162,7 +163,7 @@ namespace Ts3Fixes
                     }
                     MethodInfo clear = s.GetType().GetMethod("ClearSpawnedObjects", BindingFlags.Instance | BindingFlags.Public, null, Type.EmptyTypes, null);
                     if (!CloudedSpawnGateCore.ClearWhole(all, clear != null)) { kept += sn; keptHh += mh; continue; }
-                    foreach (object k in set.Keys) { GameObject mg = k as GameObject; if (mg != null) gone.Add(mg); }
+                    foreach (object k in set.Keys) { GameObject mg = k as GameObject; if (mg != null) { goneIds.Add(mg.ObjectId.Value); gone.Add(mg); } }
                     CbInvoke0(s, clear);
                     n += sn;
                 }
@@ -187,7 +188,7 @@ namespace Ts3Fixes
                 }
                 foreach (GameObject g in drop)
                 {
-                    try { if (!g.HasBeenDestroyed) { g.Destroy(); n++; gone.Add(g); } } catch (Exception) { PatchCounters()[6022]++; }
+                    try { if (!g.HasBeenDestroyed) { ulong id = g.ObjectId.Value; g.Destroy(); n++; goneIds.Add(id); gone.Add(g); } } catch (Exception) { PatchCounters()[6022]++; }
                 }
                 // §105 class B one-shots on the lot (Rodney 2026-12-07)
                 List<GameObject> once = new List<GameObject>();
@@ -201,7 +202,7 @@ namespace Ts3Fixes
                 }
                 foreach (GameObject g in once)
                 {
-                    try { if (!g.HasBeenDestroyed) { SgDestroy(g); m++; gone.Add(g); } } catch (Exception) { PatchCounters()[6022]++; }
+                    try { if (!g.HasBeenDestroyed) { ulong id = g.ObjectId.Value; SgDestroy(g); m++; goneIds.Add(id); gone.Add(g); } } catch (Exception) { PatchCounters()[6022]++; }
                 }
                 SgUnspawn(sps, gone, lot.LotId);
             }
@@ -212,7 +213,22 @@ namespace Ts3Fixes
             int dropN = nat0 - CloudedIc.LotCount(lo, hi);
             sSgLast[lot.LotId] = new int[] { n, m, dropN };   // the check helper (CloudedSpawnGateCheck.cs) reads the seed lot's clear
             CbDiag(CloudedSpawnGateCore.ClearedLine(lot.LotId, n, m, via, kept, keptHh, dropN));
+            if (gone.Count > 0) SgLogIds(lot.LotId, goneIds, gone);
             return n + m;
+        }
+
+        static int sSgRound;
+
+        // the ids really destroyed by this clear, for save-matrix. A line the [UserDiag] cap drops leaves the list short of total=
+        static void SgLogIds(ulong lot, List<ulong> ids, List<GameObject> gone)
+        {
+            try
+            {
+                List<ulong> dead = new List<ulong>();
+                for (int i = 0; i < ids.Count && i < gone.Count; i++) if (gone[i].HasBeenDestroyed) dead.Add(ids[i]);
+                foreach (string line in CloudedSpawnGateCore.IdLines(lot, ++sSgRound, dead)) CbDiag(line);
+            }
+            catch (Exception) { PatchCounters()[6022]++; }
         }
 
         static MethodInfo sSgRemoveFromSpawner;

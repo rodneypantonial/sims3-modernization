@@ -316,10 +316,23 @@ export const lotRecloudOut = (log: string, lot: string): boolean =>
 export const lotHex = (id: string): string => '0x' + BigInt(id).toString(16).toUpperCase().padStart(16, '0');
 // spawn gate clears (CloudedSpawnGateCore.ClearedLine): the objects our own mod destroys at page-in
 const CLEARED = /spawngate cleared \d+ oneshot \d+ native-drop=\d+ lot=(0x[0-9A-F]{16}) via=(\S+) kept=\d+ hh=\d+ sum=(\d+)/;
-export type Cleared = { sum: number; via: string[] };
+// the ids of one clear (CloudedSpawnGateCore.IdLines); round = the product's clear number
+const CLEARED_IDS = /spawngate ids lot=(0x[0-9A-F]{16}) round=(\d+) total=(\d+) ids=([0-9,]*)/g;
+export type Cleared = { sum: number; via: string[]; ids: string[]; cut: string };
+export const NOTHING_CLEARED: Cleared = { sum: 0, via: [], ids: [], cut: '' };
 export function clearedOn(log: string, lot: string): Cleared {
   const hits = [...log.matchAll(new RegExp(CLEARED, 'g'))].filter(m => m[1] === lot && +m[3] > 0);
-  return { sum: hits.reduce((n, m) => n + +m[3], 0), via: [...new Set(hits.map(m => m[2]))] };
+  const rounds = new Map<string, { total: number; ids: Set<string> }>();
+  for (const m of log.matchAll(CLEARED_IDS)) {
+    if (m[1] !== lot) continue;
+    const r = rounds.get(m[2]) ?? { total: +m[3], ids: new Set<string>() };
+    for (const id of m[4].split(',')) if (id) r.ids.add(id);
+    rounds.set(m[2], r);
+  }
+  const short = [...rounds].filter(([, r]) => r.ids.size < r.total).map(([n, r]) => `round ${n} has ${r.ids.size} of ${r.total} ids`);
+  if (rounds.size < hits.length) short.push(`${hits.length} clears, ${rounds.size} id lists`);
+  if (/ts3fixes: cloudedborn lines capped at \d+/.test(log)) short.push('cloudedborn lines capped');
+  return { sum: hits.reduce((n, m) => n + +m[3], 0), via: [...new Set(hits.map(m => m[2]))], ids: [...rounds.values()].flatMap(r => [...r.ids]), cut: short.join(', ') };
 }
 // space rocks stay on the lot. Asked before the MOVING_OBJECT filter: a rock class can carry Gem or Metal in its name
 const ROCK = /(^|[.+])\w*Rock$/;
@@ -356,7 +369,7 @@ export function carryLotFail(p: { lotFail?: string }, off: boolean, c?: Check): 
   // mutant: ["the OFF load hides an ON fail","off && p.lotFail","false"]
   return off && p.lotFail ? [{ name: 'clouded lot objects (ON load)', status: 'fail', why: p.lotFail }] : c ? [c] : [];
 }
-export function lotObjectCheck(lot: string, before: LotObj[] | undefined, after: LotObj[] | undefined, out = false, cleared: Cleared = { sum: 0, via: [] }): Check {
+export function lotObjectCheck(lot: string, before: LotObj[] | undefined, after: LotObj[] | undefined, out = false, cleared: Cleared = NOTHING_CLEARED): Check {
   const name = 'clouded lot objects', kept = (rows: LotObj[] = []) => rows.filter(r => !MOVING_OBJECT.test(r.type));
   const b = kept(before), a = kept(after);
   // mutant: ["an empty census passes","!b.length || !a.length || out","false"]
@@ -370,14 +383,20 @@ export function lotObjectCheck(lot: string, before: LotObj[] | undefined, after:
     return what ? [`${what} ${type.get(id)} ${id}`] : [];
   });
   const here = new Set((after ?? []).map(r => r.id)), rocks = (before ?? []).filter(r => ROCK.test(r.type) && !here.has(r.id));
-  const gone = diffs.filter(d => d.startsWith('missing ')).length;
-  // mutant: ["more missing than cleared passes","gone <= cleared.sum","true"]
-  const ok = gone <= cleared.sum ? gone : 0;
-  const left = ok ? diffs.filter(d => !d.startsWith('missing ')) : diffs;
+  // only an id the product logged as destroyed on this lot may be missing
+  const listed = new Set(cleared.ids), logged = (d: string) => listed.has(d.slice(d.lastIndexOf(' ') + 1));
+  // mutant: ["an unlisted missing object passes","&& logged(d)",""]
+  const excused = (d: string) => d.startsWith('missing ') && logged(d);
+  const ok = diffs.filter(excused).length, left = diffs.filter(d => !excused(d));
   // mutant: ["a missing Rock passes","...rocks.map","...[].map"]
   const all = [...new Set([...left, ...rocks.map(r => `missing ${r.type} ${r.id}`)])];
-  const note = ok ? `; ${ok} missing accepted: spawngate cleared sum=${cleared.sum} via=${cleared.via.join(',')}` : cleared.sum ? `; spawngate cleared sum=${cleared.sum} only` : '';
-  return { name, status: all.length ? 'fail' : 'pass', why: all.length ? `lot ${lot}: ${all.length} differences: ${all.slice(0, 10).join(', ')}${note}` : `lot ${lot}: ${b.length - ok} stable objects equal${note}` };
+  // moving types are not judged here (they come and go in play), but a loss is never silent
+  const moved = (before ?? []).filter(r => MOVING_OBJECT.test(r.type) && !ROCK.test(r.type) && !here.has(r.id) && !listed.has(r.id));
+  const note = (ok ? `; ${ok} missing accepted: ids logged by spawngate via=${cleared.via.join(',')}` : cleared.sum ? `; spawngate cleared sum=${cleared.sum}, no missing stable id listed` : '')
+    + (moved.length ? `; ${moved.length} moving-type objects gone, not judged: ${moved.slice(0, 5).map(r => `${r.type} ${r.id}`).join(', ')}` : '');
+  // mutant: ["a cut id list passes","|| cleared.cut","|| ''"]
+  const bad = all.length || cleared.cut;
+  return { name, status: bad ? 'fail' : 'pass', why: (all.length ? `lot ${lot}: ${all.length} differences: ${all.slice(0, 10).join(', ')}` : `lot ${lot}: ${b.length - ok} stable objects equal`) + (cleared.cut ? `; cleared list cut: ${cleared.cut}` : '') + note };
 }
 // --setup-repro: '' = done, else the hollow line (repro.ts exits non-zero on a failed step).
 export function setupRepro(id: string, run: (file: string, args: string[], o: object) => unknown = execFileSync): string {
@@ -411,6 +430,10 @@ export function refusedUnchanged(a: SeedObj[], b: SeedObj[], seeded: string[]): 
     // mutant: ["a moved object passes","> 0.05","> 1e9"]
     if (p && (!q || Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) > 0.05)) bad.push(`moved ${r.type} ${r.id}`);
   }
+  // a refused clouding destroys nothing, so a lost seed or gem counts too; moving types may still come and move
+  const there = new Set(b.map(r => r.id));
+  // mutant: ["a lost seed passes after a refusal","!there.has(r.id)","false"]
+  bad.push(...a.filter(r => !kept([r]).length && !there.has(r.id)).map(r => `missing ${r.type} ${r.id}`));
   // mutant: ["an extra object passes","...rest.map","...[].map"]
   bad.push(...rest.map(r => `extra ${r.type} ${r.id}`));
   return bad.length ? `FAIL: refuse-first: ${bad.length} differences after the refusal: ${bad.slice(0, 10).join(', ')}` : `refuse-first: PASS ${kept(a).length} objects equal, ${seeded.length} seeded at their position`;
@@ -722,10 +745,18 @@ if (values['self-check']) {
     assert.ok(!lotRecloudOut(`recloud out lot=${L} objects=4 \nrecloud in lot=${L} census=equal `, L)); }
   { const L = '0x08F3005501B73BF0', o = (id: string, type = 'Chair') => ({ id, type }), rock = 'Sims3.Gameplay.Objects.SpaceRock';
     const cl = (n: number, l = L) => `cloudedborn: spawngate cleared ${n} oneshot 0 native-drop=${n} lot=${l} via=recloud kept=0 hh=0 sum=${n}\n`;
-    assert.deepEqual(clearedOn(cl(1) + cl(1) + cl(9, '0x0000000000000001'), L), { sum: 2, via: ['recloud'] });
-    const b = [o('1'), o('2'), o('3'), o('4', rock)], two = clearedOn(cl(2), L), run = (after: LotObj[]) => lotObjectCheck(L, b, after, false, two);
-    assert.equal(run([b[0], b[3]]).status, 'pass'); assert.match(run([b[0], b[3]]).why, /2 missing accepted: spawngate cleared sum=2 via=recloud/);
-    assert.equal(run([b[3]]).status, 'fail', 'one more than the sum');
+    const il = (ids: string, total = ids.split(',').length, round = 1) => `cloudedborn: spawngate ids lot=${L} round=${round} total=${total} ids=${ids}\n`;
+    assert.deepEqual(clearedOn(cl(1) + il('2') + cl(1) + il('3', 1, 2) + cl(9, '0x0000000000000001'), L), { sum: 2, via: ['recloud'], ids: ['2', '3'], cut: '' });
+    const b = [o('1'), o('2'), o('3'), o('4', rock)], two = clearedOn(cl(2) + il('2,3'), L), run = (after: LotObj[]) => lotObjectCheck(L, b, after, false, two);
+    assert.equal(run([b[0], b[3]]).status, 'pass'); assert.match(run([b[0], b[3]]).why, /2 missing accepted: ids logged by spawngate via=recloud/);
+    assert.equal(run([b[3]]).status, 'fail', 'one more than listed');
+    assert.match(run([b[1], b[3]]).why, /missing Chair 1/, 'same count as listed, an unlisted id gone'); assert.equal(run([b[1], b[3]]).status, 'fail');
+    const cut = clearedOn(cl(2) + il('2', 2), L);
+    assert.match(lotObjectCheck(L, b, b, false, cut).why, /cleared list cut: round 1 has 1 of 2 ids/); assert.equal(lotObjectCheck(L, b, b, false, cut).status, 'fail');
+    assert.match(clearedOn(cl(2), L).cut, /1 clears, 0 id lists/);
+    assert.match(clearedOn('ts3fixes: cloudedborn lines capped at 400\n', L).cut, /capped/);
+    assert.equal(lotObjectCheck(L, b, [b[0], b[3]], false, clearedOn(cl(2).replace('via=recloud', 'via=born') + il('8,9'), L)).status, 'fail', 'born clear of other ids');
+    assert.match(lotObjectCheck(L, [...b, o('6', 'Seed')], b).why, /1 moving-type objects gone, not judged: Seed 6/);
     assert.match(run([b[0], b[1], b[2]]).why, /missing .*SpaceRock 4/);
     assert.equal(lotObjectCheck(L, [o('1'), o('5', 'X.MetalRock')], [o('1')], false, two).status, 'fail', 'a rock filtered as moving');
     const begun = 'recloud begun recloud\n', commit = `recloud-commit: lot=${L} ms\n`, no = `recloud refused lot=${L}: household\n`, inn = `recloud in lot=${L} census=equal objects=1/1\n`;
@@ -752,7 +783,8 @@ if (values['self-check']) {
     assert.match(v(a.filter(r => r.id !== '2')), /^FAIL: refuse-first: .*missing AshPile 2/, 'the old behaviour: B lacks the AshPile');
     assert.match(v(a.filter(r => r.id !== '3')), /missing GemRock 3/);
     assert.match(v(a.filter(r => r.id !== '4')), /missing MetalRock 4/);
-    assert.match(v(a.filter(r => r.id !== '5')), /PASS/, 'an unseeded moving object may go');
+    assert.match(v(a.filter(r => r.id !== '5')), /^FAIL: refuse-first: .*missing Gem 5/, 'an unseeded moving object is still a loss after a refusal');
+    assert.match(v(a, [...a, o('7', 'Seed')]), /missing Seed 7/);
     assert.match(refusedUnchanged(a.map(r => r.id === '5' ? o('5', 'Gem', at) : r), a.filter(r => r.id !== '5'), ['5']), /missing Gem 5/);
     assert.match(v(a.map(r => r.id === '2' ? o('2', 'AshPile', { ...at, x: 2 }) : r)), /moved AshPile 2/);
     assert.match(v([...a, o('9')]), /extra Chair 9/);

@@ -58,6 +58,18 @@ static class CloudedSpawnGateTest
         string u = CloudedSpawnGateCore.UnspawnLine(0xF5900029A6EC4130UL, 2, 0);
         Check(u == "cloudedborn: spawngate unspawned 2 err 0 lot=0xF5900029A6EC4130", "unspawned line shape (docs/370 182)");
         Check(!System.Text.RegularExpressions.Regex.IsMatch(u, @"spawngate cleared \d+"), "unspawned line is not a cleared line");
+        var ids = new List<ulong>();
+        for (int i = 0; i < 100; i++) ids.Add(ulong.MaxValue - (ulong)i);
+        var il = CloudedSpawnGateCore.IdLines(0x29BC005A3FCA96D0UL, 7, ids);
+        var got = new List<string>();
+        foreach (string l in il)
+        {
+            Check(l.Length <= CloudedSpawnGateCore.kIdLineMax && l.StartsWith("cloudedborn: spawngate ids lot=0x29BC005A3FCA96D0 round=7 total=100 ids="), "id line head and length");
+            got.AddRange(l.Substring(l.IndexOf(" ids=") + 5).Split(','));
+        }
+        Check(il.Count > 1 && got.Count == 100 && got[0] == ulong.MaxValue.ToString() && got[99] == (ulong.MaxValue - 99).ToString(), "every id once, in order, over several lines");
+        var none = CloudedSpawnGateCore.IdLines(1, 1, new List<ulong>());
+        Check(none.Count == 1 && none[0].EndsWith("total=0 ids="), "empty list still logged");
         Console.WriteLine("LINE " + c);
         Console.WriteLine("LINE " + CloudedSpawnGateCore.ClearedLine(0x29BC005A3FCA96D0UL, 0, 0, "recloud", 0, 0, 0));
         Console.WriteLine("LINE " + CloudedSpawnGateCore.ClearedLine(0x29BC005A3FCA96D0UL, 4, 0, "recloud", 2, 1, 4));
