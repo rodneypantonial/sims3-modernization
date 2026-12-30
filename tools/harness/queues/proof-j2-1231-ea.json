@@ -935,6 +935,91 @@
           "noMatch": [
             "ts3fixes: farscenegroup: sum pending=0 groups=1 members=2 schoolCast=0 player=0 errors=0"
           ]
+        },
+        "^ts3fixes: clouded-desim: far census .* eligible-teen=[0-9]+ eligible-elder=[0-9]+ fte takes=[0-9]*[1-9][0-9]*/[0-9]+ .*must0=0$|^ts3fixes: clouded-desim: far census .* fte takes=[0-9]+/[0-9]*[1-9][0-9]* .*must0=0$": {
+          "match": [
+            "ts3fixes: clouded-desim: far census npc=40 held=3 far=5 nobody=0 twice=0 household=4 why routewait=1/0/0 eligible-teen=2 eligible-elder=1 fte takes=1/0 returns=0/0 nohook=0 must0=0",
+            "ts3fixes: clouded-desim: far census npc=40 held=3 far=5 nobody=0 twice=0 household=4 why routewait=1/0/0 eligible-teen=2 eligible-elder=1 fte takes=0/1 returns=0/0 nohook=0 must0=0"
+          ],
+          "noMatch": [
+            "ts3fixes: clouded-desim: far census npc=40 held=3 far=5 nobody=0 twice=0 household=4 why routewait=1/0/0 eligible-teen=2 eligible-elder=1 fte takes=0/0 returns=0/0 nohook=0 must0=0",
+            "ts3fixes: clouded-desim: far census npc=40 held=3 far=5 nobody=0 twice=0 household=4 why routewait=1/0/0 eligible-teen=2 eligible-elder=1 fte takes=1/0 returns=0/0 nohook=0 must0=1",
+            "log_match: none"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudRouteWait(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kA, kCloudedRecloudRouteWait"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kA, kCloudedRecloudRouteWaitX",
+            "log_match: none"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimTied(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kA, kCloudedDesimTied"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kA, kCloudedDesimTiedX",
+            "log_match: none"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimWake(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kA, kCloudedDesimWake"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kA, kCloudedDesimWakeX",
+            "log_match: none"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kFarRebuildUnseen(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kA, kFarRebuildUnseen"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kA, kFarRebuildUnseenX",
+            "log_match: none"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kFarViewCars(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kA, kFarViewCars"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kA, kFarViewCarsX",
+            "log_match: none"
+          ]
+        },
+        "far census .* routewait=\\d+/\\d+/\\d+ eligible-teen=": {
+          "match": [
+            "ts3fixes: clouded-desim: far census npc=40 held=3 far=5 nobody=0 twice=0 household=4 why routewait=1/0/0 eligible-teen=2 eligible-elder=1 fte takes=0/0 returns=0/0 nohook=0 must0=0"
+          ],
+          "noMatch": [
+            "ts3fixes: clouded-desim: far census none (no far driver)",
+            "log_match: none"
+          ]
+        },
+        "^ts3fixes: clouded-desim: far state on=True .* wake-home=True/[1-9][0-9]*": {
+          "match": [
+            "ts3fixes: clouded-desim: far state on=True gate=open save-keep=True kept=2 wake-home=True/1"
+          ],
+          "noMatch": [
+            "ts3fixes: clouded-desim: far state on=True gate=open save-keep=True kept=2 wake-home=True/0",
+            "log_match: none"
+          ]
+        },
+        "^ts3fixes: farsceneact: dance-end row=ln-dancefloor why=(ended|cancelled) released=1 next=\\S+ auto=1 same=0 s=[0-9]+ sim=0x[0-9A-F]{16} lot=0x[0-9A-F]{16}$": {
+          "match": [
+            "ts3fixes: farsceneact: dance-end row=ln-dancefloor why=ended released=1 next=none auto=1 same=0 s=12 sim=0x00000000000000AB lot=0x00000000000000CD",
+            "ts3fixes: farsceneact: dance-end row=ln-dancefloor why=cancelled released=1 next=none auto=1 same=0 s=12 sim=0x00000000000000AB lot=0x00000000000000CD"
+          ],
+          "noMatch": [
+            "ts3fixes: farsceneact: dance-end row=ln-dancefloor why=running released=1 next=none auto=1 same=0 s=12 sim=0x00000000000000AB lot=0x00000000000000CD",
+            "ts3fixes: farsceneact: dance-end row=ln-dancefloor why=ended released=0 next=none auto=1 same=0 s=12 sim=0x00000000000000AB lot=0x00000000000000CD",
+            "log_match: none"
+          ]
         }
       }
     }
