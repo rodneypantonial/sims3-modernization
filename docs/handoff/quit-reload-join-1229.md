@@ -13,3 +13,6 @@ Open:
 - Gate: selftest-all not run on this head.
 - Merge into `merge/clouding-final-1229` is for the merger; 1229c must not be merged.
 - No harness step forces a Sim reset in quit state 5.
+
+## 2026-12-30: state 6 save+quit FAIL (why=tasks:1)
+Harness fault (inferred): agent quit task counted in TaskCount. Fixed in agent (`ts3agent.package.quit-reload-join-1229e-ea169`, registered). Next: a slot for `quit-reload-join-1229-saveguard-ea-rerun1-1230`; build a Steam agent from this source for the Alienware run (see quit-reload-join-steam-1229.md). selftest-all not run. No propagate row added yet.

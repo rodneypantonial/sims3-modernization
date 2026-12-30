@@ -3115,3 +3115,5 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-30 | 08:21 | 5h -, 7d 87% | G | control-def-save | |
 | 2026-12-30 | 08:25 | 5h 2%, 7d 88% | G | control-def-load | |
 | 2026-12-30 | 08:44 | 5h -, 7d 87% | G | fix-savematrix | |
+| 2026-12-30 | 09:07 | 5h -, 7d 87% | G | quit-reload-join-saveguard-savequit-ea | |
+| 2026-12-30 | 09:11 | 5h -, 7d 87% | G | quit-reload-join-saveguard-load-ea | |

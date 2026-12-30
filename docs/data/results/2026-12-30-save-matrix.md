@@ -33,3 +33,11 @@ Tool: `tools/harness/save-matrix.ts` (docs/TESTING.md). Times UTC. Save ms = ts3
 | 00:44:39 | reload | PASS |  |  | info sims in world: 274 before save, 274 after load (NPCs come and go)<br>info Sims reset at load: household 0, others 0 (known limit, not a FAIL)<br>info lost other Sims: 0 of 96 not in the world after load (NPCs come and go)<br>info ScriptError files (OFF): none since the save at 00:36:40<br>info ScriptError files per save: ON 0, OFF 0 |
 
 1 cases, 1 passed, 0 failed
+
+## 2026-12-30T00:56 UTC NewDowntownWorld, start save null, build 40455fcd4e+dirty
+
+| time | case | result | saves | save ms | failed checks / notes |
+|---|---|---|---|---|---|
+| 00:56:20 | recloud-first | **FAIL** |  |  | case ran: FAIL: hollow repro: recloud-first: recloud: REFUSED frozen lot cancelled (household) (accept ^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ) |
+
+1 cases, 0 passed, 1 failed (recloud-first)

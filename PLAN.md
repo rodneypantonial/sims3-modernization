@@ -6237,3 +6237,7 @@ bugfix/saveas-keep-old-1228 (docs/1071): a written save cancels every note of it
 ## Lane selftest-select-1230 (2026-12-30): incremental selftest selects folder-scan suites
 
 Built on bugfix/selftest-select-1230, needs fold. A changed file now selects every check that scans its folder (`SCANS` in tools/selftest-lock.ts); a one-file ts3fixes change selects 101 checks instead of 8. Details: docs/1015-pipeline-gaps.md.
+
+## 2026-12-30 quit-reload-join: save and quit job sends quit_game from a plain Task (bugfix/quit-reload-join-1229)
+
+The EA save + quit job failed with `quitsimreset: state=6 sims=1 skipped=0 why=tasks:1`; the mod deliberately runs EA's full Sim reset while a counted task is pending. Most likely (inferred, rerun pending) our test agent sent quit_game from inside a OneShotFunctionTask; it now quits from a plain Task and logs "tasks N" (21cc0c4e03). Test agent only, new agent build 1229e, product packages unchanged; no game PASS.

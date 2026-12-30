@@ -29,3 +29,9 @@ Open:
 - Code (206a22fd9c, b4f49746d7, ea3045d671) was already in; the merge brought one docs/405 line. No conflicts.
 - Game PASS on EA 12-30 12:40 PHT (chain177b); that run predates the change below.
 - `lotsInCheck`: a save with no lot out before it is now `skip`, never `pass`. Re-cloud before `reload-on` unchanged.
+
+## bugfix/quit-reload-join-1229 @ 7542c9c4a2 (2026-12-30)
+
+- Code: test agent only (`reset_sim` quits from a plain Task). EA PASS 12-30 12:56 PHT, 2 of 2 jobs, on the lane build (results md `...saveguard-ea-rerun1-1230.ea-laptop.md`, copied from the lane worktree). Steam NOT RUN.
+- Both sides' rows kept. `docs/data/builds.json` merged by key: the driver refused because this branch's copy ended in `]}` instead of the writer's `] }`; now rewritten in the writer's format.
+- Release agent package still to be built and registered after the last merge.
