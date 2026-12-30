@@ -1,12 +1,16 @@
 {
- "note": "Release group 1: Bridgeport save matrix with lot compare (harness fixes of matrix-lot-compare-1230 are in this branch). rc-fail is judged by save-matrix.ts (each needs the page-in to succeed before its save; a regex cannot say that).The trip job reloads its travel saves (--trip-reload).",
+ "note": "DO NOT RUN before the merger repins asi, iniBase, fixesPackage, agentPackage (placeholders) and the gaps in docs/handoff/release-matrix-1231.md are closed. Release group 1: Bridgeport save matrix with lot compare (harness fixes of matrix-lot-compare-1230 are in this branch). rc-fail is judged by save-matrix.ts (each needs the page-in to succeed before its save; a regex cannot say that).The trip job reloads its travel saves (--trip-reload).",
  "gateBranch": "feature/release-queues-1230",
  "edition": "ea",
  "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
  "rewind": "off",
  "rewindReason": "each job runs save-matrix.ts from a fresh load of its baseline save",
  "stopQueueOnFail": true,
- "iniDiffOk": {"ProbeSnap.CallSites": "harness: call-site coverage count (docs/133 s7), added by queue.ts", "CrashReport.Enabled": "harness: crash record of a failed run, written only at a crash (docs/135), added by queue.ts", "UserDiag.LinesPerPrefix": "harness: the shipped cap of 400 log lines per prefix would cut the per-lot lines the checks read; logging only"},
+ "iniDiffOk": {
+  "ProbeSnap.CallSites": "harness: call-site coverage count (docs/133 s7), added by queue.ts",
+  "CrashReport.Enabled": "harness: crash record of a failed run, written only at a crash (docs/135), added by queue.ts",
+  "UserDiag.LinesPerPrefix": "harness: the shipped cap of 400 log lines per prefix would cut the per-lot lines the checks read; logging only"
+ },
  "jobs": [
   {
    "id": "release-matrix-bp-smoke-ea",
@@ -35,7 +39,12 @@
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^ts3fixes: clouded-ids: walk lot=0x[0-9A-F]{16} steps=": 1,
-    "save-report: kind=\\S+ carried=0 pagedin=[0-9]+ sims=[0-9]+>[0-9]+ r=0": 2
+    "save-report: kind=\\S+ carried=0 pagedin=[0-9]+ sims=[0-9]+>[0-9]+ r=0": 2,
+    "recloud stage=ids-walk ms=[0-9.]+": 1,
+    "recloud in lot=0x[0-9A-F]{16} .* state=(equal|differs) fields=[1-9][0-9]*": 1,
+    "^OK +clouded: born version [0-9]+ Born=1 SaveLoad=1 ": 1,
+    "^SKIP clouded: carry-save CarrySave=1 but CarrySaveArmed=0 ": 1,
+    "cloudedsaveload: hold lots [1-9][0-9]* objects": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -43,7 +52,8 @@
     "clouded: fault in": 0,
     "[/]Users[/][^<]": 0,
     "recloud save page-in lot=0x[0-9A-F]{16} .*threw": 0,
-    "save-barrier: .*not-settled": 0
+    "save-barrier: .*not-settled": 0,
+    "clouded: born version [0-9]+ .*SaveLoad=0": 0
    },
    "run": {
     "matrix": [
@@ -82,7 +92,12 @@
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^ts3fixes: clouded-ids: walk lot=0x[0-9A-F]{16} steps=": 1,
-    "save-report: kind=\\S+ carried=0 pagedin=[0-9]+ sims=[0-9]+>[0-9]+ r=0": 1
+    "save-report: kind=\\S+ carried=0 pagedin=[0-9]+ sims=[0-9]+>[0-9]+ r=0": 1,
+    "recloud stage=ids-walk ms=[0-9.]+": 1,
+    "recloud in lot=0x[0-9A-F]{16} .* state=(equal|differs) fields=[1-9][0-9]*": 1,
+    "^OK +clouded: born version [0-9]+ Born=1 SaveLoad=1 ": 1,
+    "^SKIP clouded: carry-save CarrySave=1 but CarrySaveArmed=0 ": 1,
+    "cloudedsaveload: hold lots [1-9][0-9]* objects": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -90,7 +105,8 @@
     "clouded: fault in": 0,
     "[/]Users[/][^<]": 0,
     "recloud save page-in lot=0x[0-9A-F]{16} .*threw": 0,
-    "save-barrier: .*not-settled": 0
+    "save-barrier: .*not-settled": 0,
+    "clouded: born version [0-9]+ .*SaveLoad=0": 0
    },
    "run": {
     "matrix": [
@@ -202,6 +218,54 @@
    ],
    "noMatch": [
     "save-barrier: settled"
+   ]
+  },
+  "recloud stage=ids-walk ms=[0-9.]+": {
+   "match": [
+    "ts3fixes: recloud stage=ids-walk ms=9467.1"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud stage=walk-house ms=9467.1"
+   ]
+  },
+  "recloud in lot=0x[0-9A-F]{16} .* state=(equal|differs) fields=[1-9][0-9]*": {
+   "match": [
+    "ts3fixes: recloud in lot=0xF5900033F11ED680 census=equal objects=160/160 pose=equal state=equal fields=1430"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud in lot=0xF5900033F11ED680 census=equal objects=160/160 pose=equal state=unreadable"
+   ]
+  },
+  "^OK +clouded: born version [0-9]+ Born=1 SaveLoad=1 ": {
+   "match": [
+    "OK   clouded: born version 1 Born=1 SaveLoad=1 x"
+   ],
+   "noMatch": [
+    "OK   clouded: born version 1 Born=1 SaveLoad=0 x"
+   ]
+  },
+  "^SKIP clouded: carry-save CarrySave=1 but CarrySaveArmed=0 ": {
+   "match": [
+    "SKIP clouded: carry-save CarrySave=1 but CarrySaveArmed=0 (x)"
+   ],
+   "noMatch": [
+    "SKIP clouded: carry-save CarrySave=0 "
+   ]
+  },
+  "clouded: born version [0-9]+ .*SaveLoad=0": {
+   "match": [
+    "OK   clouded: born version 1 Born=1 SaveLoad=0 "
+   ],
+   "noMatch": [
+    "OK   clouded: born version 1 Born=1 SaveLoad=1 "
+   ]
+  },
+  "cloudedsaveload: hold lots [1-9][0-9]* objects": {
+   "match": [
+    "ts3fixes: cloudedsaveload: hold lots 3 objects 120"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedsaveload: hold lots 0 objects 0"
    ]
   }
  }
