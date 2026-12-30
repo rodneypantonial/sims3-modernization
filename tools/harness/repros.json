@@ -527482,10 +527482,10 @@
   },
   {
     "id": "clouded-firedamp-sv",
-    "bug": "docs/370 §54.7: a lot on fire that is out at save keeps burning after its page-in unless the catch-up puts the fire out",
+    "bug": "docs/370 §54.7: forced / stress scene: a lot loaded and burning at the save, left out by the load, keeps burning after its page-in unless the catch-up puts the fire out",
     "fix": "ts3fixes CloudedCatchUp.cs CxFireDamp (kCloudedCatchUpFireDamp)",
     "save": "menu",
-    "note": "NOT RUN. Test-only op firepick starts one fire on a far empty lot; paused save (a fire lasts 180 game minutes), reload, page in, the catch-up line of that lot says fires-out and the lot holds no fire.",
+    "note": "NOT RUN. Forced / stress scene, rare in normal play. Test-only op firepick starts one fire on a far empty lot, which burns about 20 s; the lot is loaded and burning at the save and the load leaves it out (a burning lot is never re-clouded); page in, the catch-up line of that lot says fires-out and the lot holds no fire.",
     "regexCases": {
       "^clouded-catchup: firepick lot=0x[0-9A-F]{16} ": {
         "match": [
@@ -527527,15 +527527,6 @@
           "log_match: none"
         ]
       },
-      "^clouded-catchup: state lot=0x[0-9A-F]{16} .* fires=0 .*born=False": {
-        "match": [
-          "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none fires=0 born=False day=1.00 on=True"
-        ],
-        "noMatch": [
-          "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none fires=1 born=False day=1.00 on=True",
-          "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none fires=0 born=True day=1.00 on=True"
-        ]
-      },
       "clouded-catchup: firepick lot=(0x[0-9A-F]{16}) [^]*?clouded-catchup: lot=\\1 (?:[^\\n]|\\n[^\\n]*?\\+ )*?fires-out=[1-9]": {
         "match": [
           "a ts3fixes: clouded-catchup: firepick lot=0x0123456789ABCDEF marked=4\nb ts3fixes: clouded-catchup: lot=0x0123456789ABCDEF dt=1\nb ts3fixes: + x fires-out=1"
@@ -527543,6 +527534,24 @@
         "noMatch": [
           "a ts3fixes: clouded-catchup: firepick lot=0x0123456789ABCDEF marked=4\nb ts3fixes: clouded-catchup: lot=0x0123456789ABCDE0 dt=1\nb ts3fixes: + x fires-out=1",
           "a ts3fixes: clouded-catchup: firepick lot=0x0123456789ABCDEF marked=4\nb ts3fixes: clouded-catchup: lot=0x0123456789ABCDEF dt=1\nb ts3fixes: + x fires=1"
+        ]
+      },
+      "^clouded-catchup: state lot=0x[0-9A-F]{16} .* fires=0 .*firecount=0 .*born=False": {
+        "match": [
+          "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none fires=0 firecount=0 born=False day=1.00 on=True"
+        ],
+        "noMatch": [
+          "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none fires=1 firecount=1 born=False day=1.00 on=True",
+          "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none fires=0 firecount=0 born=True day=1.00 on=True",
+          "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none fires=0 firecount=2 born=False day=1.00 on=True"
+        ]
+      },
+      "cloudedborn: hold left [1-9]": {
+        "match": [
+          "cloudedborn: hold left 40"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 0"
         ]
       }
     },
@@ -527701,6 +527710,32 @@
         "hollow": "missed precondition: no fire on the picked lot"
       },
       {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "let the fire burn and spread before the save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupstate"
+          ]
+        },
+        "mustMatch": "^clouded-catchup: state lot=0x[0-9A-F]{16} .* fires=[1-9]",
+        "hollow": "missed precondition: no fire on the picked lot"
+      },
+      {
         "cmd": "dialog_expect",
         "args": {
           "seconds": 900,
@@ -527782,6 +527817,18 @@
           "speed": "pause"
         },
         "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "hollow": "missed precondition: no lot left out to hold after the load",
+        "note": "hold the background fill until the world ends (catchuppage still pages the picked lot in)"
       },
       {
         "cmd": "camera",
@@ -527868,8 +527915,8 @@
             "catchupstate"
           ]
         },
-        "mustMatch": "^clouded-catchup: state lot=0x[0-9A-F]{16} .* fires=0 .*born=False",
-        "note": "no fire left on the lot"
+        "mustMatch": "^clouded-catchup: state lot=0x[0-9A-F]{16} .* fires=0 .*firecount=0 .*born=False",
+        "note": "no fire left on the lot (scan and FireManager count)"
       }
     ]
   }

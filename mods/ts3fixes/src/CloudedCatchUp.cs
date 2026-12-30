@@ -574,7 +574,7 @@ namespace Ts3Fixes
             if (op == "catchupstate")
             {
                 Lot l = sCxPick != 0 ? LotManager.GetLot(sCxPick) : null;
-                string r = "clouded-catchup: state lot=0x" + sCxPick.ToString("X16") + " " + (l == null ? "no-lot" : CxState(l))
+                string r = "clouded-catchup: state lot=0x" + sCxPick.ToString("X16") + " " + (l == null ? "no-lot" : CxState(l) + " firecount=" + (l.FireManager == null ? 0 : l.FireManager.FireCount))
                     + " born=" + (sCxPick != 0 && CbIndex(sCxPick) >= 0) + " day=" + SimClock.ElapsedTime(TimeUnit.Days).ToString("F2") + " on=" + CxOn();
                 DiagLine(r);
                 return r;
@@ -601,8 +601,8 @@ namespace Ts3Fixes
                     || (l.LotType != LotType.Residential && l.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined)
                     || sRcLots.ContainsKey(id) || sRcSaved.ContainsKey(id) || CldDist(cam, l) < CldCamNearM() || CxRefused(l)
                     || Array.Exists(sims, s => s != null && !s.HasBeenDestroyed && s.LotCurrent == l)) continue;
+                if (Sims3.Gameplay.Controllers.FireManager.AddFire(l.GetCenterPosition(), true) == null) continue;
                 sCxPick = id;
-                Sims3.Gameplay.Controllers.FireManager.AddFire(l.GetCenterPosition(), true);
                 break;
             }
             string r = "clouded-catchup: firepick lot=" + (sCxPick == 0 ? "none" : "0x" + sCxPick.ToString("X16")) + " marked=" + ids.Count;
