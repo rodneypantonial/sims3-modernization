@@ -366,6 +366,31 @@ static class UnloadDesimTest
         Eq(UnloadDesimCore.kRetSeen, UnloadDesimCore.RetStep(Y, false, true, false, true, true, true), "ret step: seen");
         Eq(UnloadDesimCore.kRetRate, UnloadDesimCore.RetStep(Y, false, true, true, false, true, true), "ret step: one per pass");
         Eq(UnloadDesimCore.kRetPageIn, UnloadDesimCore.RetStep(C, false, false, false, false, true, true), "ret step: home pages in");
+        foreach (bool on in new[] { false, true }) foreach (bool au in new[] { false, true }) foreach (bool pl in new[] { false, true }) foreach (bool w in new[] { false, true })
+            Eq(on && !au && pl && w, UnloadDesimCore.VisitWants(on, au, pl, w), "visit wants " + on + au + pl + w);
+        Eq(true, UnloadDesimCore.VisitRecord(7, 0, true), "visit record, clouded home");
+        Eq(false, UnloadDesimCore.VisitRecord(7, 0, false), "visit record, home in and never wanted");
+        Eq(true, UnloadDesimCore.VisitRecord(7, 7, false), "visit record, last wanted lot renews with the home in");
+        Eq(false, UnloadDesimCore.VisitRecord(7, 6, false), "visit record, other lot in");
+        Eq(false, UnloadDesimCore.VisitAway(false, false, false), "visit away: at home");
+        Eq(true, UnloadDesimCore.VisitAway(false, true, false), "visit away: a placeholder that is not far-Sim's");
+        Eq(false, UnloadDesimCore.VisitAway(false, true, true), "visit away: far-Sim's own placeholder does not count");
+        Eq(true, UnloadDesimCore.VisitAway(true, true, true), "visit away: school, vacation or passport still counts");
+        Eq(true, UnloadDesimCore.VisitLive(1, 2), "visit live");
+        Eq(false, UnloadDesimCore.VisitLive(2, 2), "visit expired");
+        Eq(true, UnloadDesimCore.VisitHome(7, 7, 0), "visit home");
+        Eq(true, UnloadDesimCore.VisitHome(7, 6, 7), "visit virtual home");
+        Eq(false, UnloadDesimCore.VisitHome(7, 6, 0), "visit other home");
+        Eq(false, UnloadDesimCore.VisitHome(0, 0, 0), "visit nothing wanted");
+        // a far-held resident: wanted pages the home in, then wakes; without a want nothing
+        Eq(UnloadDesimCore.kVfPageIn, UnloadDesimCore.VisitFar(true, true, false, false, false, false), "visit far pages in");
+        Eq(UnloadDesimCore.kVfWake, UnloadDesimCore.VisitFar(true, true, false, false, true, true), "visit far wakes");
+        Eq(UnloadDesimCore.kVfNone, UnloadDesimCore.VisitFar(false, true, false, false, false, false), "visit far, no want: no page-in");
+        Eq(UnloadDesimCore.kVfNone, UnloadDesimCore.VisitFar(false, true, false, false, true, true), "visit far, no want: no wake");
+        Eq(UnloadDesimCore.kVfNone, UnloadDesimCore.VisitFar(true, false, false, false, false, false), "visit far, household or unknown");
+        Eq(UnloadDesimCore.kVfNone, UnloadDesimCore.VisitFar(true, true, true, false, true, true), "visit far, has a Sim");
+        Eq(UnloadDesimCore.kVfNone, UnloadDesimCore.VisitFar(true, true, false, true, false, false), "visit far, home busy");
+        Eq(UnloadDesimCore.kVfNone, UnloadDesimCore.VisitFar(true, true, false, false, true, false), "visit far, not ready");
         Eq(UnloadDesimCore.kRetHome, UnloadDesimCore.RetStep(C, false, false, false, true, false, true), "ret step: keep off, waits for the home");
         Eq(UnloadDesimCore.kRetHome, UnloadDesimCore.RetStep(C, false, false, false, true, true, false), "ret step: page-in gap");
         Eq(true, UnloadDesimCore.RetLoadsHome(true, true), "ret home: a Sim we removed"); Eq(false, UnloadDesimCore.RetLoadsHome(true, false), "ret home: no Sim in the file = none in vanilla");

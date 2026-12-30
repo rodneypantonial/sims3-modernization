@@ -625,7 +625,7 @@ namespace Ts3Fixes
             new[] { "take", "unloaddesim", "unloaddesimfar", "unloaddesimfarsave", "unloaddesimfarwake", "unloaddesimhomewake", "unloaddesimfarblock", "cloudedsaveloadnpc", "farcareer", "farrhl1",
                 "farsimbuffs", "farsimoccult", "farsimsearch", "directsimsave", "directsimitems", "clearnpc", "hhbodiless", "repairlostsim", "lostsimkeep", "fartakete", "recreatelostsim" },
             new[] { "live", "farsimfloor", "farsimvisitt4", "npcpartyhost", "clubkeep", "eventcrowd", "clouddesimreturn", "clouddesimwake", "clouddesimtied", "clouddesimkeep",
-                "farrebuildunseen", "cloudedrecloudauto", "cloudedrecloudhomes", "farsimaway" } };
+                "cloudedvisit", "farrebuildunseen", "cloudedrecloudauto", "cloudedrecloudhomes", "farsimaway" } };
         static string UhSwLine(string[] g)
         {
             string r = "clouded-desim: far switches " + g[0] + ":";

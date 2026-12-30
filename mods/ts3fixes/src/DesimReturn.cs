@@ -19,7 +19,7 @@ namespace Ts3Fixes
     //   kCloudedHomesKeepOccupied (clouddesimkeep): the re-clouds the game starts itself (second mark pass, save-complete, docked
     //     houseboats, the in-play trigger) leave a home loaded while a resident is on it or a removed one waits; a home that is out
     //     with a waiting resident pages in, one per kRetPageGapS. Harness re-clouds are not asked.
-    // Only a claim (sDs) keeps a home loaded or pages one in. EA makes no resident at a load (docs/324 sec. 5.3), so one that the file
+    // Only a claim (sDs) or a refused visit (cloudedvisit, VisitWant.cs: 30 s) keeps a home loaded or pages one in. EA makes no resident at a load (docs/324 sec. 5.3), so one that the file
     // holds without a Sim has none in vanilla either: it waits until somebody else brings its home in (desim-return-1212.md, Vanilla).
     // Household, selected and unknown-scope Sims: never on the list (UdRsDecide -> IsPlayerDesc, errors = household). Nothing is
     // written to a save: the claims are memory only, and DsBeforeSave makes or arms every claim before EA writes, as before.
@@ -49,6 +49,7 @@ namespace Ts3Fixes
         static void DrReset()
         {
             sDrTries.Clear(); sDrDue.Clear(); sKoKept.Clear(); sDrMaking = 0; sDrPageAt = 0; sDrLast = null; sDrLines = 0; sDrRecover.Clear(); sDrRecoverHits = sDrRecoverBody = 0;
+            VstReset();
             Array.Clear(sDrN, 0, sDrN.Length); PatchCounters()[kDr + kDrWaiting] = 0;
         }
 
@@ -119,6 +120,8 @@ namespace Ts3Fixes
                 if (!UD.RetClaim(DrFar(e.Value), listed.ContainsKey(id), n, DrReturnable(d))) continue;
                 UdReinstateLater(d, DsHome(d));
             }
+            VstFront();
+            VstFar(us);
             int[] wait = new int[UD.kRetSteps];
             bool made = false;
             SimDescription paged = null;
@@ -155,11 +158,12 @@ namespace Ts3Fixes
             long due; sDrDue.TryGetValue(id, out due);
             int rs = DrDecide(d, d.CreatedSim != null, CbIndex(hid) >= 0);
             bool busy = DrHomeBusy(hid), ready = UD.LaterReady(CbLive(), SpiPipeline(hid), sCbChecks.Exists(k => k.Id == hid)), rate = !made && us >= due;
-            int s = UD.RetStep(rs, busy, ready, rate && rs == UD.kRsYes && !busy && ready && (FrbOn() ? !FrbWaits(d, home.EntryPoint(), true) : DrUnseen(home)), rate, UD.RetLoadsHome(KoOn(), sDs.ContainsKey(id)), us >= sDrPageAt && !CbBackedOff(hid) && !SpiPipeline(hid));
+            int s = UD.RetStep(rs, busy, ready, rate && rs == UD.kRsYes && !busy && ready && (FrbOn() ? !FrbWaits(d, home.EntryPoint(), true) : DrUnseen(home)), rate, UD.RetLoadsHome(KoOn(), sDs.ContainsKey(id)) || VstKeeps(d, hid), us >= sDrPageAt && !CbBackedOff(hid) && !SpiPipeline(hid));
             if ((s == UD.kRetPageIn || s == UD.kRetMake) && UdAway(d, home)) return UD.kRetAway;
             if (s == UD.kRetPageIn)
             {
                 sDrPageAt = us + UD.kRetPageGapS * 1000000L;
+                if (VstKeeps(d, hid)) sVstAsked = true;
                 DrAdd(kDrPageIn);
                 DrLog("pagein home=0x" + hid.ToString("X16") + " for=" + d.FullName);
                 if (SpiOn() && !CslDeferred(hid)) SpiWantLot(hid, CloudedSlicedCore.kPrioRing, us, 0, false, "desim return"); else CbPageIn(hid, "desim return");

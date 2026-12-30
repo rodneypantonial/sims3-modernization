@@ -617,6 +617,28 @@ namespace Ts3Fixes
             return null;
         }
         public static bool RetLoadsHome(bool keep, bool claim) { return keep && claim; }
+        // cloudedvisit: a refused menu test is remembered only for a player's own look at a home somebody may be owed to
+        public static bool VisitWants(bool on, bool autonomous, bool player, bool waiting) { return on && !autonomous && player && waiting; }
+        public static bool VisitLive(long nowUs, long untilUs) { return nowUs < untilUs; }
+        public static bool VisitHome(ulong wanted, ulong home, ulong virtualHome) { return wanted != 0 && (home == wanted || virtualHome == wanted); }
+        // a clouded home takes a want; the last wanted lot renews after the home is back in (the resident may still be held)
+        // mutant: ["visit record: renew","target == wanted || clouded","clouded"]
+        public static bool VisitRecord(ulong target, ulong wanted, bool clouded) { return target == wanted || clouded; }
+        // away = school, vacation or passport, or a placeholder on the home that is not the far hold's own
+        // mutant: ["visit away: far placeholder","atHome && !farPh","atHome"]
+        // mutant: ["visit away: elsewhere","elsewhere || ","" ]
+        public static bool VisitAway(bool elsewhere, bool atHome, bool farPh) { return elsewhere || (atHome && !farPh); }
+        // a resident far-Sim holds: RetClaim leaves it to far-Sim, so the want pages the home in and then ends the hold through far-Sim's own wake
+        // mutant: ["visit far: no want","if (!wanted || !returnable","if (!returnable"]
+        // mutant: ["visit far: scope","!returnable || hasSim","hasSim"]
+        // mutant: ["visit far: wake into a clouded home","if (!homeIn) return kVfPageIn;",""]
+        public const int kVfNone = 0, kVfPageIn = 1, kVfWake = 2;
+        public static int VisitFar(bool wanted, bool returnable, bool hasSim, bool busy, bool homeIn, bool ready)
+        {
+            if (!wanted || !returnable || hasSim || busy) return kVfNone;
+            if (!homeIn) return kVfPageIn;
+            return ready ? kVfWake : kVfNone;
+        }
         // one list entry per pass. rs = RetDecide's answer now (scope first: household, selected, unknown = drop). busy: the home is
         // being clouded or queued for it; ready = LaterReady; rate: no make yet this pass and its retry time has come; keep =
         // RetLoadsHome (a waiting resident pages its home in); pageOk: the page-in gap is over and the home is not loading already.
