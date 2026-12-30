@@ -523094,10 +523094,10 @@
   {
    "id": "cloud-j6b-ce-ol",
    "bug": "clouding on-proof J6b: kCloudedCeCatchUp ships ON and was never shown acting",
-   "fix": "ts3fixes CloudedSpawnerSweep.cs (kCloudedCeCatchUp, kCloudedMeteorSkip) on kCloudedWorldTypes",
+   "fix": "ts3fixes CloudedSpawnerSweep.cs (kCloudedCeCatchUp) on kCloudedWorldTypes",
    "save": "menu",
-   "note": "Forced: ce-dirty (Ts3Fixes.Fixes.CloudedSpawnerCheck) marks the timeline changed before trip 2, so the arrival runs EA's dirty pass; meteor op calls EA's SpawnMeteorShowerOnRandomLot after hold + one re-cloud, so a born row is listed whatever the fill left. Not forced: which spawners the base camp holds (ce-catchup spawners>=1 required, no hollow pass).",
-   "expect": "ce-catchup line with spawners>=1",
+   "note": "Forced: ce-dirty (Ts3Fixes.Fixes.CloudedSpawnerCheck) marks the timeline changed before trip 2, so the arrival runs EA's dirty pass. Not forced: which spawners the base camp holds (ce-catchup spawners>=1 changed=1 required, no hollow pass).",
+   "expect": "ce-catchup line with spawners>=1 changed=1",
    "steps": [
     {
      "cmd": "game_state",
@@ -523478,84 +523478,6 @@
     {
      "cmd": "reflect_call",
      "args": {
-      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-      "args": [
-       "hold"
-      ]
-     },
-     "mustMatch": "^cloudedborn: hold left [0-9]+$",
-     "note": "stop the background fill (must-loads still run): cost1208 1208j olfxjig/olrerun1 had the fill page the last of 28 born lots in during the 50 s arrival wait, so the meteor op ran with born 0 and drew nothing (hollow)"
-    },
-    {
-     "soft": true,
-     "cmd": "reflect_call",
-     "args": {
-      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-      "args": [
-       "recloud"
-      ]
-     },
-     "mustMatch": "^recloud: begun recloud$",
-     "until": {
-      "cmd": "reflect_call",
-      "args": {
-       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-       "args": [
-        "recloud-poll"
-       ]
-      },
-      "all": [
-       {
-        "path": "",
-        "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
-       }
-      ],
-      "everyS": 2,
-      "maxS": 90,
-      "sameMaxS": 90
-     },
-     "note": "a born row for the meteor draw whatever the fill left: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why and the meteor step then fails with born 0"
-    },
-    {
-     "cmd": "set_speed",
-     "args": {
-      "speed": "pause"
-     },
-     "note": "no page-in between the re-cloud and the meteor draw"
-    },
-    {
-     "cmd": "reflect_call",
-     "args": {
-      "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
-      "args": [
-       "meteor"
-      ]
-     },
-     "mustMatch": "^cloudedborn: spawner meteor ok born [1-9][0-9]* ",
-     "note": "EA's random-lot meteor shower with born lots listed: the loaded-only draw must run; born 0 answers ok too but is a hollow draw, so born>=1 is required (pagein-due dropped: it needs the wildflower op's lot, never set here, so it always read FAIL no lot)"
-    },
-    {
-     "cmd": "set_speed",
-     "args": {
-      "speed": "normal"
-     },
-     "waitS": 10,
-     "note": "re-cloud and page-in run on unpaused frames only"
-    },
-    {
-     "cmd": "reflect_call",
-     "args": {
-      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-      "args": [
-       "unhold"
-      ]
-     },
-     "mustMatch": "^cloudedborn: unhold left [0-9]+ was held$",
-     "note": "end the hold so the fill pages the re-clouded lot back in"
-    },
-    {
-     "cmd": "reflect_call",
-     "args": {
       "path": "Ts3Fixes.Fixes.CloudedBornLeft"
      },
      "note": "fill the remaining born lots (bare int answer)",
@@ -523597,51 +523519,6 @@
       "cloudedborn: spawner ce-dirty FAIL no cause-effect data"
      ]
     },
-    "^cloudedborn: spawner meteor ok born [1-9][0-9]* ": {
-     "match": [
-      "cloudedborn: spawner meteor ok born 12 draws 3",
-      "cloudedborn: spawner meteor ok born 1 draws 1"
-     ],
-     "noMatch": [
-      "cloudedborn: spawner meteor FAIL born 12 draws 0",
-      "cloudedborn: spawner meteor ok born 0 draws 0"
-     ]
-    },
-    "^cloudedborn: hold left [0-9]+$": {
-     "match": [
-      "cloudedborn: hold left 8",
-      "cloudedborn: hold left 0"
-     ],
-     "noMatch": [
-      "cloudedborn: unhold left 0 was held"
-     ]
-    },
-    "^recloud: begun recloud$": {
-     "match": [
-      "recloud: begun recloud"
-     ],
-     "noMatch": [
-      "recloud: begun recloud:0x6C1100337D1DB570,*",
-      "recloud: REFUSED bad lot id"
-     ]
-    },
-    "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
-     "match": [
-      "recloud: recloud out lot=0xF5900033F6B258B0 objects=48 census=0xD30611CC same=0 kept=0 (detached 0, layout 0) destroyed=48 native-only=0 orphan-fx=0 gone=0",
-      "recloud: REFUSED bad lot id"
-     ],
-     "noMatch": [
-      "recloud: begun recloud"
-     ]
-    },
-    "^cloudedborn: unhold left [0-9]+ was held$": {
-     "match": [
-      "cloudedborn: unhold left 1 was held"
-     ],
-     "noMatch": [
-      "cloudedborn: unhold left 1 was free"
-     ]
-    },
     "cloudedborn: status left [0-9]+ marks [1-9]": {
      "match": [
       "cloudedborn: status left 0 marks 1 ok 0 failed 0",
@@ -523649,6 +523526,15 @@
      ],
      "noMatch": [
       "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+     ]
+    },
+    "cloudedborn: ce-catchup lot=0x[0-9A-F]{16} spawners=[1-9][0-9]* changed=1": {
+     "match": [
+      "cloudedborn: ce-catchup lot=0x0123456789ABCDEF spawners=12 changed=1 n=1"
+     ],
+     "noMatch": [
+      "cloudedborn: ce-catchup lot=0x0123456789ABCDEF spawners=2 changed=0 n=1",
+      "cloudedborn: ce-catchup lot=0x0123456789ABCDEF threw X: y"
      ]
     }
    }

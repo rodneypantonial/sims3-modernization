@@ -78,11 +78,12 @@
     "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 fires-out=0"
    ]
   },
-  "cloudedborn: ce-catchup lot=0x[0-9A-F]{16} spawners=[1-9]": {
+  "cloudedborn: ce-catchup lot=0x[0-9A-F]{16} spawners=[1-9][0-9]* changed=1": {
    "match": [
-    "cloudedborn: ce-catchup lot=0x0123456789ABCDEF spawners=2 changed=1 n=1"
+    "cloudedborn: ce-catchup lot=0x0123456789ABCDEF spawners=12 changed=1 n=1"
    ],
    "noMatch": [
+    "cloudedborn: ce-catchup lot=0x0123456789ABCDEF spawners=2 changed=0 n=1",
     "cloudedborn: ce-catchup lot=0x0123456789ABCDEF threw X: y"
    ]
   }
@@ -140,7 +141,7 @@
     "UserDiag.Enabled": 1
    },
    "logRequire": {
-    "cloudedborn: ce-catchup lot=0x[0-9A-F]{16} spawners=[1-9]": 1
+    "cloudedborn: ce-catchup lot=0x[0-9A-F]{16} spawners=[1-9][0-9]* changed=1": 1
    },
    "run": {
     "repro": "cloud-j6b-ce-ol"
