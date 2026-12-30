@@ -521168,6 +521168,2015 @@
     ]
   },
   {
+    "id": "far-j2-all-sv",
+    "bug": "far-take refused every teen and elder NPC (age rule YA/adult only); Sunset Valley far-away: 12 of 18 offered refused by age",
+    "fix": "docs/1056 (fartakete)",
+    "save": "menu",
+    "note": "J2 one-job switch proof (docs/handoff/proof-j2-1231.md): take, save, reload, then floor/visit, away, claims, scene tour, yard, bus, walk, story blocks, each from its source repro ([id step] in the note)",
+    "expect": "every REQ line of the queue job; block checks farstate must0=0 errors=0; household held 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "[far-j2-save-sv 0] accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "[far-j2-save-sv 1] the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "clear",
+          "name": "far-take-teen-elder"
+        },
+        "max": 3000,
+        "note": "[far-j2-save-sv 2]"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "npcpartyhost": true,
+          "farsimfloor": true,
+          "farsimvisitt4": true,
+          "farsimaway": true,
+          "fartakete": true,
+          "farrebuildunseen": true,
+          "clouddesimwake": true,
+          "clouddesimtied": true,
+          "unloaddesimhomewake": true,
+          "eventcrowd": true,
+          "farview": true,
+          "farscene": true,
+          "farscenelease": true,
+          "farscenegroup": true,
+          "farsceneact": true,
+          "farscenepacks": true,
+          "farsceneyard": true,
+          "farschoolbus": true,
+          "farwalk": true,
+          "farviewcars": true
+        },
+        "waitS": 1,
+        "note": "[far-j2-save-sv 3] every far switch ON for the whole job"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "[far-j2-save-sv 4] new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "[far-j2-save-sv 5] Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "[far-j2-save-sv 6] hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "[far-j2-save-sv 7] switch read-back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "[far-j2-save-sv 8]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 1800,
+          "sameMaxS": 150
+        },
+        "note": "[far-j2-save-sv 9] the feed: one re-cloud per candidate; feed= or running= changes with every lot. maxS 1800 (was 600): fte-sv 12-21 timed out with the feed still moving (36 of 39 lots answered in 605 s, the 37th mid-walk at the cut: ts3native.log 5364-5365; 57 feed attempts, each a sliced walk of 7 to 11.5 s since docs/405 §26); sameMaxS 150 still fails a feed that stops"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "[far-j2-save-sv 10] live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "[far-j2-save-sv 11] the hand-off gate is open"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Sunday",
+          "hour": 11
+        },
+        "waitS": 2,
+        "note": "[far-j2-save-sv 12] Sunday 11:00: no work or school shift, venues open, EA allows visits"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "[far-j2-save-sv 13]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "off"
+          ]
+        },
+        "mustMatch": "^clouded-preload: harness off ",
+        "note": "[far-j2-save-sv 14] run 2026-12-19 rerun1: forced home 0x6C11001B93EA37D0 went out, then paged back in at once (frozen cancel why=pagein preload, sliced-pagein: preload dist=0): the preload ring keeps homes near the household in; off for the forced re-clouds (harness op, the ring has its own repros)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* .* eligible-teen=[0-9]+ eligible-elder=[0-9]+ fte takes=[0-9]+/[0-9]+ returns=[0-9]+/[0-9]+ nohook=[0-9]+ must0=0( \\||$)",
+        "note": "[far-j2-save-sv 15] before: eligible teens/elders with a body (switch on)"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001B93EA3970",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 240,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "[far-j2-save-sv 16] FORCED (test op, labelled): NPC home re-cloud 1 of 9. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 240,
+        "note": "[far-j2-save-sv 17] natural takes on re-cloud; teens/elders go far, age/school alarms wake them (Hook A)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "[far-j2-save-sv 18]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* .* eligible-teen=[0-9]+ eligible-elder=[0-9]+ fte takes=(?:[0-9]*[1-9][0-9]*/[0-9]+|[0-9]+/[0-9]*[1-9][0-9]*) returns=[0-9]+/[0-9]+ nohook=[0-9]+ must0=0( \\||$)",
+        "note": "[far-j2-save-sv 19] after: counters 9611-9616, must0=0; takes=0/0 rejected (no take)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "[far-j2-save-sv 20]"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-j2-farsave"
+        },
+        "waitS": 30,
+        "note": "[far-j2-save-sv 21] save while far takes are held (kUnloadDesimFarSave)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=",
+        "note": "[far-j2-save-sv 22] kept= after the save"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-j2-farsave.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-j2-farsave.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "[far-j2-save-sv 23]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "[far-j2-save-sv 24] let the load-time return and the tick run"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=",
+        "note": "[far-j2-save-sv 25] listed= load-held= after reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 ",
+        "note": "[far-j2-save-sv 26] removed= back= after reload"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again (900 s at most)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "npcpartyhost": true,
+          "farsimfloor": true,
+          "farsimvisitt4": true,
+          "farsimaway": true,
+          "fartakete": true,
+          "farrebuildunseen": true,
+          "clouddesimwake": true,
+          "clouddesimtied": true,
+          "unloaddesimhomewake": true,
+          "eventcrowd": true,
+          "farview": true,
+          "farscene": true,
+          "farscenelease": true,
+          "farscenegroup": true,
+          "farsceneact": true,
+          "farscenepacks": true,
+          "farsceneyard": true,
+          "farschoolbus": true,
+          "farwalk": true,
+          "farviewcars": true
+        },
+        "waitS": 1,
+        "note": "[far-j2-save-sv 3] every far switch ON for the whole job"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "[far-j2-save-sv 6] hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 1800,
+          "sameMaxS": 150
+        },
+        "note": "[far-j2-save-sv 9] the feed: one re-cloud per candidate; feed= or running= changes with every lot. maxS 1800 (was 600): fte-sv 12-21 timed out with the feed still moving (36 of 39 lots answered in 605 s, the 37th mid-walk at the cut: ts3native.log 5364-5365; 57 feed attempts, each a sliced walk of 7 to 11.5 s since docs/405 §26); sameMaxS 150 still fails a feed that stops"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "[far-j2-save-sv 10] live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=.* must0=0 (.* )?errors=0( |$)",
+        "note": "block check: far state whole, nothing errored"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kFarSimFloorCount",
+          "value": 60
+        },
+        "waitS": 1,
+        "note": "[far-gapb-liveness-sv 12] floor target 60 (default 8): the count near the viewer is always short"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Sunday",
+          "hour": 11
+        },
+        "waitS": 2,
+        "note": "[far-gapb-liveness-sv 13] Sunday 11:00: no work or school shift, venues open, EA allows visits"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "[far-gapb-liveness-sv 14]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "demote-arm 8"
+          ]
+        },
+        "waitS": 5,
+        "note": "[far-gapb-liveness-sv 15] the next 8 demotes skip the 30 sim-min dwell (every other T4 rule applies): T4 records to arm (run 2026-12-19 ended with held=0)",
+        "mustMatch": "^armed: the next [1-9][0-9]* demotes skip the dwell",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LivenessStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.LivenessOp",
+            "args": [
+              "floor-force"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^floor-force: (ok |REFUSED no T4 record to arm \\(.*\\) natural wakeT4 [1-9])"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 60,
+          "hollow": "floor-force refused (no T4 record LgT4 would wake, no community lot, no go-live budget, or switch off): the reply names the refusal"
+        },
+        "note": "[far-gapb-liveness-sv 17] [forced, test-only] one G1 floor wake now (wakeT4); the until calls floor-force until the first ok, so it wakes once"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LivenessStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.LivenessOp",
+            "args": [
+              "visit-force"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^visit-force: (ok armed |REFUSED no T4 record to arm \\(.*\\) natural vDraws [1-9])"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 60,
+          "hollow": "visit-force refused (no idle T4 record, no household home, or switch / far driver off): the reply names the refusal"
+        },
+        "note": "[far-gapb-liveness-sv 18] [forced, test-only] the day's G2 draw made now (vDraws), planned due now"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LivenessStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.LivenessStatus",
+            "args": []
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " wakeT[34] [1-9]"
+            },
+            {
+              "path": "",
+              "matches": " vDraws [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "the force ops replied ok but the counters stayed 0"
+        },
+        "note": "[far-gapb-liveness-sv 19] counters read back: wake and draw counted"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kFarSimFloorCount",
+          "value": 8
+        },
+        "waitS": 1,
+        "note": "floor target back to the default"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=.* must0=0 (.* )?errors=0( |$)",
+        "note": "block check: far state whole, nothing errored"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again (900 s at most)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "away-arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: away venue lot=0x[0-9A-F]{16} venue=\\S+ want=[1-9][0-9]* hour=[0-9]+ away takes=[0-9]+ claims=[0-9]+ placeholder-pickable=0 away-on=0 \\(away-arm\\)$",
+        "note": "[far-away-sv 31] the camera looks at a community lot EA wants more Sims on, away from the household; read-back away-on=0; none of the Sims away with their home is placeholder-pickable (the cause)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "away-arm"
+          ]
+        },
+        "waitS": 0,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarReproCheck",
+            "args": [
+              "away-arm"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "away (takes=([3-9]|[1-9][0-9]+) claims=[0-9]+|takes=[0-9]+ claims=([3-9]|[1-9][0-9]+)|takes=2 claims=[12]|takes=1 claims=2) placeholder-pickable="
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "fewer than 3 NPCs are away with a home that is out (the forced re-clouds were refused): farsimaway has nobody to bring"
+        },
+        "note": "[far-away-sv 32] GATE: at least 3 NPCs away with a home that is out, read after the camera moved to the venue (the venue, visit and host brings need one each). Else HOLLOW, never PASS. gap2-rerun4: waitS 20 -> 0, rerun2 read takes=1 claims=3 at step 21 and 0/0 after the 20 s (homes paged back in)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsimaway": true
+        },
+        "waitS": 2,
+        "note": "[far-away-sv 34] on: farsimaway"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001B93EA3970",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "[far-away-sv 35] FORCED (test op, labelled), gap2-rerun4: the six homes asked again right before the brings, so homes that paged back in after the gate (guard-E3 after flush, residential must-load) are out when farsimaway looks; refusals are logged, best effort",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "away-arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: away venue lot=0x[0-9A-F]{16} venue=\\S+ want=[1-9][0-9]* hour=[0-9]+ away takes=[0-9]+ claims=[0-9]+ placeholder-pickable=0 away-on=1 \\(away-arm\\)$",
+        "note": "[far-away-sv 36] switch read-back away-on=1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LivenessOp",
+          "args": [
+            "away"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.LivenessOp",
+            "args": [
+              "away-venue"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^liveaway: op ok candidates [1-9][0-9]* \\| liveaway: brought sim=0x[0-9A-F]{16} for=venue src=(take|claim) to=0x[0-9A-F]{16} home=0x[0-9A-F]{16} home-out=1>1 onscreen=0$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60,
+          "hollow": "no venue bring: no candidate whose home is out, or no hidden footpath spot near the venue"
+        },
+        "note": "[far-away-sv 37] FORCED (test op, labelled): one venue bring now, without the floor count; the rest is the play path (crowd list, LaBring, EA's VisitCommunityLot). Polled: the list is paced to one a second and the spot search asks a few places per call"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "away venue wait"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarReproCheck",
+            "args": [
+              "away venue wait"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: venue body 1, on the lot 1, home out 1; "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "[far-away-sv 38] the Sim walks from the hidden spot onto the venue; its home stays out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "away venue expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: venue body 1, on the lot 1, home out 1; liveaway: state on=1 lists=[1-9][0-9]* venue=[1-9][0-9]* visit=[0-9]+ host=[0-9]+ nospot=[0-9]+ failed=0 paged=0 player=0 .*, household held 0 \\(away venue expect fixed\\)$",
+        "note": "[far-away-sv 39] NEGATIVE household check inside: player 0, household held 0; one body, paged 0, failed 0"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "keep",
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "[far-away-sv 40] CLOCK JUMP 1 of 2 (labelled), gap2-rerun7: 0:00 next day, season kept; two jumps = more than 24 sim-h since the last visit to the household home, so EA's own visit gate (kMinTimeSinceLastVisitForActiveLot, FsvHhGate) passes the honest way; gate untouched, before the re-cloud so the homes are out for the visit bring"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "keep",
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "[far-away-sv 41] CLOCK JUMP 2 of 2 (labelled), gap2-rerun7: 0:00 next day, season kept; two jumps = more than 24 sim-h since the last visit to the household home, so EA's own visit gate (kMinTimeSinceLastVisitForActiveLot, FsvHhGate) passes the honest way; gate untouched, before the re-cloud so the homes are out for the visit bring"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001B93EA3970,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "[far-away-sv 42] FORCED (test op, labelled), gap2 rerun6: re-cloud with the home list rotated (start 4 of 9, visit), right before that bring, so a home that paged back in is out for it (rerun5 hollow: liveaway no candidate whose home is out); refusals logged, best effort",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LivenessOp",
+          "args": [
+            "away"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.LivenessOp",
+            "args": [
+              "away-visit"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^liveaway: op ok candidates [1-9][0-9]* \\| liveaway: brought sim=0x[0-9A-F]{16} for=visit src=(take|claim) to=0x[0-9A-F]{16} home=0x[0-9A-F]{16} home-out=1>1 onscreen=0$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60,
+          "hollow": "no visit bring: EA's visit gate refused every candidate, or no hidden footpath spot near the household home"
+        },
+        "note": "[far-away-sv 43] FORCED (test op, labelled): one visit bring now, without the day's draw and visit minute; EA's own gates and VisitLot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "away visit wait"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarReproCheck",
+            "args": [
+              "away visit wait"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: visit body 1, on the lot 1, home out 1; "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "[far-away-sv 44] the visitor walks to the household home"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "away visit expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: visit body 1, on the lot 1, home out 1; liveaway: state on=1 lists=[1-9][0-9]* venue=[1-9][0-9]* visit=[1-9][0-9]* host=[0-9]+ nospot=[0-9]+ failed=0 paged=0 player=0 .*, household held 0 \\(away visit expect fixed\\)$",
+        "note": "[far-away-sv 45] NEGATIVE household check inside: player 0, household held 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=.* must0=0 (.* )?errors=0( |$)",
+        "note": "block check: far state whole, nothing errored"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again (900 s at most)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Saturday",
+          "hour": 6
+        },
+        "waitS": 2,
+        "note": "[far-claims-tied-sv 12] fixed weekday and hour: residents are at home; gap2 rerun5: Saturday, not Monday: rerun4 farnpc accepted lot ...2890 at 02:37:26 (RcPickOk: RecloudDecide incl. kHouseholdNear passed) and 35 s later the control was refused near a household Sim (any hh.AllActors within 250 m of the lot rectangle, CloudedCensus.cs:398) with autonomy off; a Monday 06:00 work/school carpool moving a household member is the likely cause [inferred], no weekday shift on Saturday"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "[far-claims-tied-sv 13]"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "note": "[far-claims-tied-sv 14] read-back: where the household stands"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "mark",
+          "name": "far-claims-tied",
+          "live": true
+        },
+        "max": 3000,
+        "note": "[far-claims-tied-sv 15] live total before the removal",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farnpc-teen"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$",
+        "note": "[far-claims-tied-sv 16] an eligible NPC stands on the NPC home that clouds next (harness only)",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "tied-npc"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarReproCheck",
+            "args": [
+              "tied-npc"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: npc on .+ lot=0x[0-9A-F]{16} age=(Teen|YoungAdult|Adult|Elder) \\(tied-npc\\)$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20
+        },
+        "note": "[far-claims-tied-sv 17] the placed Sim (teen or older) stands on the lot (put back while it walked off); removed by our code or body gone = WRONG, not hollow",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "tied-arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: tied .+ lot=0x[0-9A-F]{16} why=romance \\(romance with .+\\) \\(tied-arm\\)$",
+        "note": "[far-claims-tied-sv 18] the NPC on that lot is now a romantic interest of the selected Sim; UdTieWhy must answer romance",
+        "soft": "ok"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "op": "tied-recloud-arm",
+          "accept": "^recloud: recloud (out|refused) lot=0x[0-9A-F]{16}",
+          "maxS": 60
+        },
+        "max": 600,
+        "note": "[far-claims-tied-sv 19] the lot is asked to cloud: ClearArea must keep it for the tied Sim; a refusal by a role, situation or service is cleared (visits) or hollow, so the next step judges the tie only",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "tied expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: .+ body True, lot loaded True, taken False, lots kept \\+[1-9][0-9]* \\(.*romance:[1-9][0-9]*.*\\), household held 0 \\(tied expect fixed\\)$",
+        "note": "[far-claims-tied-sv 20] body kept, lot still loaded, counted once for romance"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "tied-clear-arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: tie cleared on .+ why=none on lot True \\(tied-clear-arm\\)$",
+        "note": "[far-claims-tied-sv 21] CONTROL: the relationship goes back; gap2 rerun6: the arm also cancels the NPC's interactions and sets it on the lot entry point (rerun5 control: lot out, Sim not taken = it had walked off), answer requires LotCurrent == the lot",
+        "soft": "ok"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "[far-claims-tied-sv 30]"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "save",
+          "name": "far-claims-tied",
+          "minHeld": 0
+        },
+        "max": 3000,
+        "note": "[far-claims-tied-sv 31] held = NPCs who had a Sim and have none now",
+        "soft": "ok"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "homes-in",
+          "name": "far-claims-tied"
+        },
+        "max": 3000,
+        "note": "[far-claims-tied-sv 32] the clouded homes page in: residents come back through the return lists (farrebuildunseen return path)",
+        "soft": "ok"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "[far-claims-tied-sv 33]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "farstate"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " wake-home=True/[1-9][0-9]*"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "sameMaxS": 60
+        },
+        "soft": "ok",
+        "note": "[far-claims-tied-sv 34] gap2-rerun4: bounded wait (120 s, play on) for unloaddesimhomewake to wake the held clouding take whose home paged in (rerun3: Gobias Koffi held, home in, never woke); best effort: the ledger check below decides, the job log shows far-wake-home"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "[far-claims-tied-sv 35]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "rebuild"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farrebuild: state unseen=1 wake=1 tied=1 spot=[1-9][0-9]* .* claim-failed=0 .* household-held=0 \\(rebuild\\)$",
+        "note": "[far-claims-tied-sv 36] switch read-back of all three and the counters: an unseen spot was used, no claim wake failed. least > 0 is logged (\"farrebuild: least-visible\"), read it in the job log"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=.* must0=0 (.* )?errors=0( |$)",
+        "note": "block check: far state whole, nothing errored"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again (900 s at most)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Tuesday",
+          "hour": 10
+        },
+        "waitS": 2,
+        "note": "[farsceneact-rows-sv 20] Tuesday 10:00, the hour before the first stop (live_tour refuses a start after its first place opens)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "[farsceneact-rows-sv 21]"
+      },
+      {
+        "cmd": "live_tour",
+        "args": {
+          "everyS": 10,
+          "places": [
+            {
+              "name": "park-2",
+              "kind": "venue",
+              "visit": "0x7D6F001A00D62480",
+              "from": 11,
+              "to": 12
+            }
+          ]
+        },
+        "max": 600,
+        "mustMatch": "^live_tour: 1 of 1 places sampled, [1-9][0-9]* samples",
+        "note": "[farsceneact-rows-sv 28] visit 2: park-2; one game hour a stop (about a real minute at normal speed); the camera rests on the lot, the selected Sim stands there (live_tour)"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Wednesday",
+          "hour": 10
+        },
+        "waitS": 2,
+        "note": "[farsceneact-rows-sv 23] Wednesday 10:00, the hour before the first stop (live_tour refuses a start after its first place opens)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "[farsceneact-rows-sv 24]"
+      },
+      {
+        "cmd": "live_tour",
+        "args": {
+          "everyS": 10,
+          "places": [
+            {
+              "name": "park-2",
+              "kind": "venue",
+              "visit": "0x7D6F001A00D62480",
+              "from": 11,
+              "to": 12
+            }
+          ]
+        },
+        "max": 600,
+        "mustMatch": "^live_tour: 1 of 1 places sampled, [1-9][0-9]* samples",
+        "note": "[farsceneact-rows-sv 28] visit 2: park-2; one game hour a stop (about a real minute at normal speed); the camera rests on the lot, the selected Sim stands there (live_tour)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneActStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "mustMatch": "^farsceneact: now live=[0-4] asked=[1-9][0-9]* .* farsimForgedPush=0 .* errors=0 .*on=1 packs=[01]$",
+        "note": "[farsceneact-rows-sv 29] counters and rows into the log (name=shown/failed/tried); grill and picnic read here",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=.* must0=0 (.* )?errors=0( |$)",
+        "note": "block check: far state whole, nothing errored"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again (900 s at most)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 10
+        },
+        "waitS": 2,
+        "note": "[farsceneyard-homes-sv 11] Monday 10:00, inside the yard hours (8-20 h)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "[farsceneyard-homes-sv 12] a few farview samples"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farsceneyard: now live=[0-9]+ handed=[0-9]+ .* on=1$",
+        "note": "[farsceneyard-homes-sv 16] visit 1: switch read-back, base counts for the hard fails",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "aim 0"
+          ]
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+            "args": [
+              "aim 0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^farsceneyard: aim lot=0x[0-9A-F]{16} dist=[0-9]+ homes=[1-9]"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 120,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          },
+          "hollow": "no NPC home with a resident to cast, 260 m from household Sims (the answer gives the count)"
+        },
+        "note": "[farsceneyard-homes-sv 17] visit 1: camera on the nearest NPC home with a resident to cast, from its street side, 25 m up (test-only camera move)",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^farsceneyard: now live=[0-9]+ handed=[0-9]+ .* shown=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "no yard scene shown in 120 s (nocand / nospot / noplace / ended in the state line)",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "[farsceneyard-homes-sv 18] visit 1: settle 2 s, one try a second, 5 s scene gap, fade test up to 10 s",
+        "soft": "ok"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 20,
+        "max": 300,
+        "note": "[farsceneyard-homes-sv 19] visit 1: the resident is busy in the yard; the pass by eye is the recording",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: shown [1-9][0-9]* recloud [0-9]+ retaken [0-9]+ sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen \\+0 \\(expect fixed\\)$",
+        "note": "[farsceneyard-homes-sv 20] visit 1: NEGATIVE household check inside: sceneShownEarly 0, player 0, handseen 0, farsimLateOnScreen unchanged since arm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=.* must0=0 (.* )?errors=0( |$)",
+        "note": "block check: far state whole, nothing errored"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 6
+        },
+        "waitS": 2,
+        "note": "[farschoolbus-sv 11] Monday 6:00, before the first window"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "[farschoolbus-sv 12] a few view samples"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farschoolbus: status on=1 ",
+        "note": "[farschoolbus-sv 16] visit 1 (morning): switch read-back, counters kept",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "aim"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^aimed: school=0x[0-9A-F]{16} hours=[0-9.]+-[0-9.]+ road=",
+        "note": "[farschoolbus-sv 17] visit 1: camera close on a road 40-80 m from the school entry (prints the school's hours)",
+        "soft": "ok"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 7
+        },
+        "waitS": 2,
+        "note": "[farschoolbus-sv 18] visit 1: Monday 7:00, the hour before / after school for a school of 8-14 h [guess: the aim line prints the real hours]",
+        "soft": "ok"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "soft": "ok",
+        "note": "[farschoolbus-sv 19]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "wait"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+            "args": [
+              "wait"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: wait made [1-9][0-9]* seen [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "[farschoolbus-sv 20] visit 1: our bus made and seen on screen in the settled road view",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=.* must0=0 (.* )?errors=0( |$)",
+        "note": "block check: far state whole, nothing errored"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again (900 s at most)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 11
+        },
+        "waitS": 2,
+        "note": "[farwalk-street-sv 11] Monday 11:00"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "[farwalk-street-sv 12]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farwalk: status on=1 .* \\(arm\\)$",
+        "note": "[farwalk-street-sv 16] visit 1: switch read-back, counters kept",
+        "soft": "ok"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1026,
+            "y": 73,
+            "z": 996
+          },
+          "target": {
+            "x": 1026,
+            "y": 43,
+            "z": 1026
+          }
+        },
+        "waitS": 3,
+        "note": "[farwalk-street-sv 17] visit 1: camera on the street crossing, 30 m above its target",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkCheck",
+          "args": [
+            "wait"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarWalkCheck",
+            "args": [
+              "wait"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: wait made [1-9][0-9]* push [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "[farwalk-street-sv 18] a walker made at an unseen spot and sent across the view (settle 2 s, one check a second, 20 s gap)",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=.* must0=0 (.* )?errors=0( |$)",
+        "note": "block check: far state whole, nothing errored"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "force-arm 4"
+          ]
+        },
+        "waitS": 90,
+        "note": "[farsim-fs14-story 4] forced go-far through the real path: eligible NPCs farther than R_far, dwell skipped only; their own park points run GF2-GF7 and the FS-8 hold",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "parked expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "[farsim-fs14-story 5] on: throws unless at least one forced Sim parked",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "story-arm"
+          ]
+        },
+        "waitS": 10,
+        "note": "[farsim-fs14-story 6] on: Household.Remove then Household.Add on the lowest-id parked Sim in a household of 2 or more",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimCorrectCheck",
+          "args": [
+            "story expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "note": "[farsim-fs14-story 7] on: throws unless the Sim left the park, a story wake counted, ownerConflict and errors 0, nothing half built",
+        "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=.* must0=0 (.* )?errors=0( |$)",
+        "note": "block check: far state whole, nothing errored"
+      }
+    ],
+    "regexCases": {
+      "^desimreturn: state on=1 keep=0 ": {
+        "match": [
+          "desimreturn: state on=1 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ],
+        "noMatch": [
+          "desimreturn: state on=1 keep=1 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0",
+          "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ]
+      },
+      "done=True": {
+        "match": [
+          "cloudedborn: secondpass done=True marked=12"
+        ],
+        "noMatch": [
+          "cloudedborn: secondpass done=False marked=3"
+        ]
+      },
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v7"
+        ],
+        "noMatch": [
+          "farsim: shadow already running"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
+        ]
+      },
+      "^clouded-desim: far census npc=[1-9][0-9]* .* eligible-teen=[0-9]+ eligible-elder=[0-9]+ fte takes=[0-9]+/[0-9]+ returns=[0-9]+/[0-9]+ nohook=[0-9]+ must0=0( \\||$)": {
+        "match": [
+          "clouded-desim: far census npc=65 held=12 far=12 nobody=0 twice=0 household=3 why age=7 eligible=13 eligible-teen=4 eligible-elder=1 fte takes=6/1 returns=6/0 nohook=0 must0=0 | clouded-desim: far buffcensus far-old=21 far-new=25 buff-end=1 buff-other=0 buff-carry=19 rule-on=1",
+          "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=0 household=2 why age=30 eligible=85 eligible-teen=4 eligible-elder=3 fte takes=2/1 returns=0/0 nohook=0 must0=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far census npc=65 held=12 far=12 nobody=0 twice=0 household=3 why age=7 eligible=13 eligible-teen=4 eligible-elder=1 fte takes=6/1 returns=6/0 nohook=0 must0=1 | clouded-desim: far buffcensus far-old=21 far-new=25 buff-end=1 buff-other=0 buff-carry=19 rule-on=1",
+          "clouded-desim: far census npc=65 held=12 far=12 nobody=0 twice=0 household=3 why age=7 eligible=13 eligible-teen=4 eligible-elder=1 fte takes=6/1 returns=6/0 nohook=0 must0=01 | clouded-desim: far buffcensus far-old=21 far-new=25 buff-end=1 buff-other=0 buff-carry=19 rule-on=1",
+          "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=0 household=2 why age=30 eligible=85 eligible-teen=4 eligible-elder=3 fte takes=2/1 returns=0/0 nohook=0 must0=1",
+          "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=0 household=2 why age=30 eligible=85"
+        ]
+      },
+      "^clouded-desim: far census npc=[1-9][0-9]* .* eligible-teen=[0-9]+ eligible-elder=[0-9]+ fte takes=(?:[0-9]*[1-9][0-9]*/[0-9]+|[0-9]+/[0-9]*[1-9][0-9]*) returns=[0-9]+/[0-9]+ nohook=[0-9]+ must0=0( \\||$)": {
+        "match": [
+          "clouded-desim: far census npc=65 held=12 far=12 nobody=0 twice=0 household=3 why age=7 routewait=0/0/0 eligible-teen=4 eligible-elder=1 fte takes=6/1 returns=6/0 nohook=0 must0=0",
+          "clouded-desim: far census npc=65 held=12 far=12 nobody=0 twice=0 household=3 why age=7 routewait=0/0/0 eligible-teen=4 eligible-elder=1 fte takes=0/1 returns=6/0 nohook=0 must0=0",
+          "clouded-desim: far census npc=65 held=12 far=12 nobody=0 twice=0 household=3 why age=7 routewait=0/0/0 eligible-teen=4 eligible-elder=1 fte takes=10/0 returns=6/0 nohook=0 must0=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far census npc=65 held=12 far=12 nobody=0 twice=0 household=3 why age=7 routewait=0/0/0 eligible-teen=4 eligible-elder=1 fte takes=0/0 returns=6/0 nohook=0 must0=0"
+        ]
+      },
+      "^clouded-desim: far state on=.* must0=0 (.* )?errors=0( |$)": {
+        "match": [
+          "clouded-desim: far state on=True gate=open must0=0 errors=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True gate=open must0=1 errors=0"
+        ]
+      },
+      "^armed: the next [1-9][0-9]* demotes skip the dwell": {
+        "match": [
+          "armed: the next 8 demotes skip the dwell; held 0, demotes 3, rebuilds 1, conflicts 0, errors 0, holds ended 0 (under 30 sim-min 0, mean - sim-min) (demote-arm 8)"
+        ],
+        "noMatch": [
+          "WRONG: farsimt4 needs farsim + farsimt3 + farhold on, farsimshadow off (demote-arm 8)"
+        ]
+      },
+      "^floor-force: (ok |REFUSED no T4 record to arm \\(.*\\) natural wakeT4 [1-9])": {
+        "match": [
+          "floor-force: ok sim=0x0123456789ABCDEF lot=0x6C11001AFEEEF710 wakeT4 1 push 1 pushNo 0 player 0",
+          "floor-force: REFUSED no T4 record to arm (t4 22, viewers 5; lgT4 20 pending 1 busy 1 forceMay 0) natural wakeT4 2"
+        ],
+        "noMatch": [
+          "floor-force: REFUSED no T4 record to arm (t4 0, viewers 1)",
+          "floor-force: REFUSED no T4 record to arm (t4 22, viewers 5; lgT4 20 pending 1 busy 1 forceMay 0) natural wakeT4 0",
+          "floor-force: REFUSED no go-live budget or no Sim built (errors 0)",
+          "floor-force: ERROR NullReferenceException: x"
+        ]
+      },
+      "^visit-force: (ok armed |REFUSED no T4 record to arm \\(.*\\) natural vDraws [1-9])": {
+        "match": [
+          "visit-force: ok armed sim=0x0123456789ABCDEF lot=0x6C11001AFEEEF710 vDraws 1",
+          "visit-force: REFUSED no T4 record to arm (t4 22, viewers 5; lgT4 20 pending 1 busy 1 forceMay 0) natural vDraws 12"
+        ],
+        "noMatch": [
+          "visit-force: REFUSED no household home",
+          "visit-force: REFUSED no T4 record to arm (t4 22, viewers 5; lgT4 22 pending 0 busy 0 forceMay 0) natural vDraws 0"
+        ]
+      },
+      " wakeT[34] [1-9]": {
+        "match": [
+          "liveness now: checks 40 short 3 wakeT4 1 wakeT3 0 push 1 pushNo 0 vDraws 1 vWakes 0 vPush 0 vPushNo 0 host 0 hostNo 0 clubIds 0 clubRefused 0 errors 0 player 0 pending 1"
+        ],
+        "noMatch": [
+          "liveness now: checks 40 short 3 wakeT4 0 wakeT3 0 push 0 pushNo 0 vDraws 1 vWakes 0 vPush 0 vPushNo 0 host 0 hostNo 0 clubIds 0 clubRefused 0 errors 0 player 0 pending 0"
+        ]
+      },
+      " vDraws [1-9]": {
+        "match": [
+          "liveness now: checks 40 short 3 wakeT4 1 wakeT3 0 push 1 pushNo 0 vDraws 1 vWakes 0 vPush 0 vPushNo 0 host 0 hostNo 0 clubIds 0 clubRefused 0 errors 0 player 0 pending 1"
+        ],
+        "noMatch": [
+          "liveness now: checks 40 short 3 wakeT4 1 wakeT3 0 push 1 pushNo 0 vDraws 0 vWakes 0 vPush 0 vPushNo 0 host 0 hostNo 0 clubIds 0 clubRefused 0 errors 0 player 0 pending 1"
+        ]
+      },
+      "^armed: away venue lot=0x[0-9A-F]{16} venue=\\S+ want=[1-9][0-9]* hour=[0-9]+ away takes=[0-9]+ claims=[0-9]+ placeholder-pickable=0 away-on=0 \\(away-arm\\)$": {
+        "match": [
+          "armed: away venue lot=0x0908001F397A8970 venue=Hangout want=3 hour=11 away takes=4 claims=2 placeholder-pickable=0 away-on=0 (away-arm)"
+        ],
+        "noMatch": [
+          "armed: away venue lot=0x0908001F397A8970 venue=Hangout want=3 hour=11 away takes=4 claims=2 placeholder-pickable=0 away-on=1 (away-arm)",
+          "armed: away venue lot=0x0908001F397A8970 venue=Hangout want=3 hour=11 away takes=4 claims=2 placeholder-pickable=1 away-on=0 (away-arm)",
+          "WRONG: no community lot EA wants Sims on now, away from the household (hollow) (away-arm)"
+        ]
+      },
+      "^armed: away venue lot=0x[0-9A-F]{16} venue=\\S+ want=[1-9][0-9]* hour=[0-9]+ away takes=[0-9]+ claims=[0-9]+ placeholder-pickable=0 away-on=1 \\(away-arm\\)$": {
+        "match": [
+          "armed: away venue lot=0x0908001F397A8970 venue=Hangout want=3 hour=11 away takes=4 claims=2 placeholder-pickable=0 away-on=1 (away-arm)"
+        ],
+        "noMatch": [
+          "armed: away venue lot=0x0908001F397A8970 venue=Hangout want=3 hour=11 away takes=4 claims=2 placeholder-pickable=0 away-on=0 (away-arm)"
+        ]
+      },
+      "^liveaway: op ok candidates [1-9][0-9]* \\| liveaway: brought sim=0x[0-9A-F]{16} for=venue src=(take|claim) to=0x[0-9A-F]{16} home=0x[0-9A-F]{16} home-out=1>1 onscreen=0$": {
+        "match": [
+          "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0"
+        ],
+        "noMatch": [
+          "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=visit src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0",
+          "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>0 onscreen=0",
+          "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=1",
+          "liveaway: op REFUSED held or paced",
+          "liveaway: op REFUSED no hidden spot or no budget (candidates 6)",
+          "liveaway: op REFUSED no candidate whose home is out (candidates 6 gone 0 home-in 5 household 0 gate 1 first-gate=lot visited within 6 h)"
+        ]
+      },
+      "^armed: venue body 1, on the lot 1, home out 1; ": {
+        "match": [
+          "armed: venue body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away venue wait)"
+        ],
+        "noMatch": [
+          "armed: venue body 1, on the lot 0, home out 1; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away venue wait)",
+          "armed: venue body 1, on the lot 1, home out 0; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away venue wait)",
+          "armed: visit body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=1 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=visit src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away visit wait)"
+        ]
+      },
+      "^as expected: venue body 1, on the lot 1, home out 1; liveaway: state on=1 lists=[1-9][0-9]* venue=[1-9][0-9]* visit=[0-9]+ host=[0-9]+ nospot=[0-9]+ failed=0 paged=0 player=0 .*, household held 0 \\(away venue expect fixed\\)$": {
+        "match": [
+          "as expected: venue body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away venue expect fixed)"
+        ],
+        "noMatch": [
+          "WRONG: venue body 1, on the lot 0, home out 1; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away venue expect fixed)",
+          "as expected: venue body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=1 player=0 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away venue expect fixed)",
+          "as expected: venue body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=1 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away venue expect fixed)",
+          "as expected: venue body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 1 (away venue expect fixed)",
+          "as expected: venue body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away venue wait)"
+        ]
+      },
+      "^liveaway: op ok candidates [1-9][0-9]* \\| liveaway: brought sim=0x[0-9A-F]{16} for=visit src=(take|claim) to=0x[0-9A-F]{16} home=0x[0-9A-F]{16} home-out=1>1 onscreen=0$": {
+        "match": [
+          "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=visit src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0"
+        ],
+        "noMatch": [
+          "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0",
+          "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=visit src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=0>0 onscreen=0",
+          "liveaway: op REFUSED no candidate whose home is out (candidates 6)",
+          "liveaway: op REFUSED no candidate whose home is out (candidates 6 gone 0 home-in 5 household 0 gate 1 first-gate=lot visited within 6 h)"
+        ]
+      },
+      "^armed: visit body 1, on the lot 1, home out 1; ": {
+        "match": [
+          "armed: visit body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=1 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=visit src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away visit wait)"
+        ],
+        "noMatch": [
+          "armed: visit body 0, on the lot 0, home out 1; liveaway: state on=1 lists=5 venue=1 visit=1 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=visit src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away visit wait)",
+          "armed: venue body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away venue wait)"
+        ]
+      },
+      "^as expected: visit body 1, on the lot 1, home out 1; liveaway: state on=1 lists=[1-9][0-9]* venue=[1-9][0-9]* visit=[1-9][0-9]* host=[0-9]+ nospot=[0-9]+ failed=0 paged=0 player=0 .*, household held 0 \\(away visit expect fixed\\)$": {
+        "match": [
+          "as expected: visit body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=1 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=visit src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away visit expect fixed)"
+        ],
+        "noMatch": [
+          "as expected: visit body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=visit src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away visit expect fixed)",
+          "as expected: visit body 1, on the lot 1, home out 1; liveaway: state on=1 lists=5 venue=1 visit=1 host=0 nospot=2 failed=1 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=visit src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away visit expect fixed)",
+          "WRONG: the last bring is not a visit: liveaway: state on=1 lists=5 venue=1 visit=0 host=0 nospot=2 failed=0 paged=0 player=0 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0; away takes=4 claims=2 placeholder-pickable=0, household held 0 (away visit expect fixed)"
+        ]
+      },
+      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$": {
+        "match": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=instantiated",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on True"
+        ],
+        "noMatch": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 none eligible",
+          "clouded-desim: farnpc none (no NPC home)"
+        ]
+      },
+      "^armed: npc on .+ lot=0x[0-9A-F]{16} age=(Teen|YoungAdult|Adult|Elder) \\(tied-npc\\)$": {
+        "match": [
+          "armed: npc on Ann Bee lot=0x0908001F397A8970 age=Teen (tied-npc)"
+        ],
+        "noMatch": [
+          "armed: putting back Ann Bee lot=0x0908001F397A8970 (tied-npc)",
+          "armed: npc on Ann Bee lot=0x0908001F397A8970 age=Child (tied-npc)",
+          "WRONG: the placed Sim Ann Bee lot=0x0908001F397A8970 was removed: body False, taken by our code True (tied-npc)"
+        ]
+      },
+      "^armed: tied .+ lot=0x[0-9A-F]{16} why=romance \\(romance with .+\\) \\(tied-arm\\)$": {
+        "match": [
+          "armed: tied Ann Bee lot=0x0908001F397A8970 why=romance (romance with Cy Dee) (tied-arm)"
+        ],
+        "noMatch": [
+          "WRONG: tied Ann Bee lot=0x0908001F397A8970 why=none (romance with Cy Dee) (tied-arm)",
+          "WRONG: no NPC on lot 0x0908001F397A8970 (hollow; run farnpc first) (tied-arm)"
+        ]
+      },
+      "^as expected: .+ body True, lot loaded True, taken False, lots kept \\+[1-9][0-9]* \\(.*romance:[1-9][0-9]*.*\\), household held 0 \\(tied expect fixed\\)$": {
+        "match": [
+          "as expected: Ann Bee body True, lot loaded True, taken False, lots kept +1 (pregnant:0,carried:0,phone:0,romance:1,guest:0,household-heading:0,unknown:0), household held 0 (tied expect fixed)"
+        ],
+        "noMatch": [
+          "WRONG: Ann Bee body False, lot loaded False, taken True, lots kept +0 (pregnant:0,carried:0,phone:0,romance:0,guest:0,household-heading:0,unknown:0), household held 0 (tied expect fixed)",
+          "as expected: Ann Bee body True, lot loaded True, taken False, lots kept +1 (pregnant:0,carried:0,phone:0,romance:0,guest:0,household-heading:0,unknown:0), household held 0 (tied expect fixed)"
+        ]
+      },
+      "^armed: tie cleared on .+ why=none on lot True \\(tied-clear-arm\\)$": {
+        "match": [
+          "armed: tie cleared on Ann Bee why=none on lot True (tied-clear-arm)"
+        ],
+        "noMatch": [
+          "WRONG: tie cleared on Ann Bee why=romance on lot True (tied-clear-arm)",
+          "WRONG: tie cleared on Ann Bee why=none on lot False (tied-clear-arm)",
+          "WRONG: the tied Sim is gone (tied-clear-arm)"
+        ]
+      },
+      " wake-home=True/[1-9][0-9]*": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0 wake-home=True/2"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0 wake-home=True/0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0 wake-home=False/3"
+        ]
+      },
+      "^armed: farrebuild: state unseen=1 wake=1 tied=1 spot=[1-9][0-9]* .* claim-failed=0 .* household-held=0 \\(rebuild\\)$": {
+        "match": [
+          "armed: farrebuild: state unseen=1 wake=1 tied=1 spot=2 waits=0 least=0 claims-woken=1 claim-failed=0 tied-lots=1 elders=0 old=0 claims=3 household-held=0 (rebuild)"
+        ],
+        "noMatch": [
+          "armed: farrebuild: state unseen=1 wake=1 tied=1 spot=0 waits=0 least=0 claims-woken=1 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild)",
+          "armed: farrebuild: state unseen=1 wake=1 tied=1 spot=2 waits=0 least=0 claims-woken=0 claim-failed=0 tied-lots=0 elders=0 old=0 claims=0 household-held=1 (rebuild)",
+          "armed: farrebuild: state unseen=1 wake=1 tied=1 spot=2 waits=0 least=0 claims-woken=0 claim-failed=1 tied-lots=0 elders=0 old=0 claims=0 household-held=0 (rebuild)"
+        ]
+      },
+      "^farsceneact: now live=[0-4] asked=[1-9][0-9]* .* farsimForgedPush=0 .* errors=0 .*on=1 packs=[01]$": {
+        "match": [
+          "farsceneact: now live=1 asked=3 shown=1 farsimForgedPush=0 sceneShownEarly=0 errors=0 on=1 packs=1"
+        ],
+        "noMatch": [
+          "farsceneact: now live=0 asked=0 shown=0 farsimForgedPush=0 sceneShownEarly=0 errors=0 on=1 packs=1"
+        ]
+      },
+      "^armed: farsceneyard: now live=[0-9]+ handed=[0-9]+ .* on=1$": {
+        "match": [
+          "armed: farsceneyard: now live=1 handed=0 triggers=0 budget=0 nocand=0 nospot=0 built=0 moved=0 noplace=0 shown=1 ended=0 recloud=0 handed=0 retaken=0 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=1"
+        ],
+        "noMatch": [
+          "armed: farsceneyard: now live=1 handed=0 triggers=0 budget=0 nocand=0 nospot=0 built=0 moved=0 noplace=0 shown=1 ended=0 recloud=0 handed=0 retaken=0 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=0"
+        ]
+      },
+      "^farsceneyard: aim lot=0x[0-9A-F]{16} dist=[0-9]+ homes=[1-9]": {
+        "match": [
+          "farsceneyard: aim lot=0x6C11001AFEEEF710 dist=84 homes=5"
+        ],
+        "noMatch": [
+          "farsceneyard: aim REFUSED 0 home(s) with a resident to cast",
+          "farsceneyard: aim lot=0x6C11001AFEEEF710 dist=84 homes=0"
+        ]
+      },
+      "^farsceneyard: now live=[0-9]+ handed=[0-9]+ .* shown=[1-9]": {
+        "match": [
+          "farsceneyard: now live=1 handed=0 triggers=3 budget=0 nocand=0 nospot=0 built=1 moved=1 noplace=0 shown=1 ended=0 recloud=0 handed=0 retaken=0 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=1"
+        ],
+        "noMatch": [
+          "farsceneyard: now live=1 handed=0 triggers=3 budget=0 nocand=0 nospot=0 built=1 moved=1 noplace=0 shown=0 ended=0 recloud=0 handed=0 retaken=0 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=1"
+        ]
+      },
+      "^as expected: shown [1-9][0-9]* recloud [0-9]+ retaken [0-9]+ sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen \\+0 \\(expect fixed\\)$": {
+        "match": [
+          "as expected: shown 1 recloud 0 retaken 0 sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen +0 (expect fixed)"
+        ],
+        "noMatch": [
+          "as expected: shown 0 recloud 0 retaken 0 sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen +0 (expect fixed)",
+          "WRONG: shown 1 recloud 0 retaken 0 sceneShownEarly 1 player 0 handseen 0 farsimLateOnScreen +0 (expect fixed)",
+          "as expected: shown 1 recloud 0 retaken 0 sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen +1 (expect fixed)"
+        ]
+      },
+      "^armed: farschoolbus: status on=1 ": {
+        "match": [
+          "armed: farschoolbus: status on=1 schools=2 hh-carpools=1 ea-seen=0 checks=40 nowindow=40"
+        ],
+        "noMatch": [
+          "armed: farschoolbus: status on=0 schools=2 hh-carpools=1 ea-seen=0 checks=40"
+        ]
+      },
+      "^aimed: school=0x[0-9A-F]{16} hours=[0-9.]+-[0-9.]+ road=": {
+        "match": [
+          "aimed: school=0x7D6F001A00D62480 hours=8-14 road=512,1880 from-entry-m=55"
+        ],
+        "noMatch": [
+          "WRONG: no school with its lot loaded",
+          "aimed: school=0x7D6F hours=8-14 road=512,1880 from-entry-m=55"
+        ]
+      },
+      "^armed: wait made [1-9][0-9]* seen [1-9]": {
+        "match": [
+          "armed: wait made 1 seen 1 live 1 ended 0"
+        ],
+        "noMatch": [
+          "armed: wait made 1 seen 0 live 1 ended 0",
+          "armed: wait made 0 seen 0 live 0 ended 0"
+        ]
+      },
+      "^armed: farwalk: status on=1 .* \\(arm\\)$": {
+        "match": [
+          "armed: farwalk: status on=1 settled=1 close=1 checks=4 enough=0 capped=0 nolot=0 nospot=1 nocand=0 made=1 push=1 pushno=0 arrived=0 timeout=0 gone=0 player=0 errors=0 made-onscreen=0 live=1 | farviewcars: status on=1 city=1 car-checks=40 road=4 cars-seen=3 trigger=1 no-steer=1 transit=0 transit-push=0 no-transit=0 player 0 made-onscreen 0 errors 0 (arm)"
+        ],
+        "noMatch": [
+          "armed: farwalk: status on=0 settled=1 close=1 checks=4 enough=0 capped=0 nolot=0 nospot=1 nocand=0 made=1 push=1 pushno=0 arrived=0 timeout=0 gone=0 player=0 errors=0 made-onscreen=0 live=1 | farviewcars: status on=1 city=1 car-checks=40 road=4 cars-seen=3 trigger=1 no-steer=1 transit=0 transit-push=0 no-transit=0 player 0 made-onscreen 0 errors 0 (arm)"
+        ]
+      },
+      "^armed: wait made [1-9][0-9]* push [1-9]": {
+        "match": [
+          "armed: wait made 1 push 1 cars-seen 0 trigger 0 player 0 made-onscreen 0 errors 0 (wait)"
+        ],
+        "noMatch": [
+          "armed: wait made 0 push 0 cars-seen 0 trigger 0 player 0 made-onscreen 0 errors 0 (wait)",
+          "armed: wait made 2 push 0 cars-seen 0 trigger 0 player 0 made-onscreen 0 errors 0 (wait)"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
@@ -524198,101 +526207,6 @@
             "Sims3.Gameplay.Objects.HobbiesSkills.ArcadeTableVintage",
             "Sims3.Gameplay.Skills.ArcadeMachineSkill",
             "Sims3.Gameplay.Skills.ITelescopeDiscovery"
-          ],
-          "maxPerDef": 1,
-          "secsPerRun": 4,
-          "maxMinutes": 15,
-          "near": "@far"
-        },
-        "waitS": 20,
-        "note": "setup: actors, world scan, catalogue scan + placement"
-      },
-      {
-        "cmd": "interaction_sweep",
-        "args": {
-          "result": true
-        },
-        "waitS": 1,
-        "note": "rows so far; then wait for the end",
-        "until": {
-          "cmd": "interaction_sweep",
-          "args": {
-            "result": true,
-            "peek": true
-          },
-          "all": [
-            {
-              "path": "finished",
-              "equals": true
-            }
-          ],
-          "everyS": 30,
-          "maxS": 1200
-        }
-      },
-      {
-        "cmd": "interaction_sweep",
-        "args": {
-          "result": true
-        },
-        "waitS": 1,
-        "note": "rows"
-      },
-      {
-        "cmd": "interaction_sweep",
-        "args": {
-          "result": true
-        },
-        "waitS": 1,
-        "note": "rows (more than 1500)"
-      },
-      {
-        "cmd": "interaction_sweep",
-        "args": {
-          "result": true,
-          "require": true,
-          "stop": true
-        },
-        "note": "FAILS unless the sweep finished (state done) with >= 1 row"
-      }
-    ],
-    "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
-  },
-  {
-    "id": "sweep-sp9",
-    "bug": "docs/267: SP9 Movie has 12 script types, 10 never seen in our runs; their interactions never ran under our routing / Mono changes",
-    "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
-    "save": "Baseline-BP",
-    "area": "ep-coverage",
-    "note": "UNVERIFIED (static only, 2026-11-15): never run. Generated by node tools/harness/interaction-sweep-report.ts --gen-repros from docs/data/ep-pack-types.csv (do not edit by hand). interaction_sweep: pack objects (in-world, else bought and placed on the far community lot), pack definitions on every other in-world object type, terrain, lot, self and a social partner; NPC actors by age + pets (never the household); EA Test per actor, the first pass pushed (teleport + push in one slice), 4 s per run, cancel, reset when stuck. Destructive definitions skipped (docs/268 §5). Rows: <tag>-repro.jsonl and \"isweep row\" lines in ts3native.log; report: node tools/harness/interaction-sweep-report.ts <tag>.",
-    "steps": [
-      {
-        "cmd": "test_env",
-        "args": {
-          "mode": "read"
-        },
-        "waitS": 1,
-        "optional": true,
-        "note": "log: season, weather, hour"
-      },
-      {
-        "cmd": "interaction_sweep",
-        "args": {
-          "start": true,
-          "pack": "SP9",
-          "types": [
-            "Sims3.Store.Objects.MovieScreen",
-            "Sims3.Gameplay.Objects.RabbitHoles.MovieSet",
-            "Sims3.Gameplay.ActorSystems.BuffSawAGreatGenreMovie",
-            "Sims3.Gameplay.ActorSystems.BuffSawATerribleGenreMovie",
-            "Sims3.Gameplay.Interfaces.IMovieSet",
-            "Sims3.Gameplay.Objects.DebugGameplay.AnimationMovieTool",
-            "Sims3.Gameplay.Objects.Door.DoorDoubleMoviesHorrorCrypt",
-            "Sims3.Gameplay.Objects.Door.DoorDoubleMoviesHorrorSpider",
-            "Sims3.Gameplay.Objects.RabbitHoles.MovieCineplex",
-            "Sims3.Gameplay.Objects.Vehicles.CarMoviesSuper",
-            "Sims3.Gameplay.Objects.Vehicles.MotorcycleMoviesSuper",
-            "Sims3.Gameplay.Situations.PromoteMovieSituation"
           ],
           "maxPerDef": 1,
           "secsPerRun": 4,
