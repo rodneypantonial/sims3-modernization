@@ -355,6 +355,7 @@ namespace Ts3Fixes
                 case "farobjshadow": return EpLive(typeof(FoLotHook), 0);
                 case "farthestsorted": return EpLive(typeof(FarthestLotHook), 1);
                 case "fastreftable": return EpLive(typeof(RefTableHook), 0);
+                case "favfoodpick": return EpLive(typeof(KnpFoodHook), 1);
                 case "favfoodrange": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FodCookHook), 1), EpLive(typeof(FodEatHook), 2)), EpLive(typeof(FodFridgeHook), 1, "sFodFridgeField", sFodFridgeField, null)), EpLive(typeof(FodLearnHook), 0, "sFodLearnRate", sFodLearnRate, null)), EpLive(typeof(FodMealHook), 1)), EpLive(typeof(FodPrefHook), 1)), EpLive(typeof(FodQualityHook), 1)), EpLive(typeof(FodStandHook), 2)), EpLive(typeof(RhHhCostHook), 0));
                 case "favwandkeep": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BnlLuckyHook), 0), EpLive(typeof(BnlUnluckyHook), 0)), EpLive(typeof(DutHook), 0)), EpLive(typeof(FpwLightHook), 0)), EpLive(typeof(FpwOutHook), 0)), EpLive(typeof(FwkHook), 0)), EpLive(typeof(FwkSkillHook), 0));
                 case "fearfaintundo": return EpLive(typeof(B12FfHook), 1, "sFfJig", sFfJig, null);
