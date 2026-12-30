@@ -457,6 +457,9 @@ namespace Ts3Fixes
                 // mutant: ["the old save is moved though EA refuses to save", "SgSaveRefused(m) || string", "string"]
                 int kept = SgSaveRefused(m) || string.IsNullOrEmpty(from) ? -1 : SgKeepFirst(from);
                 // mutant: ["written over with no copy", "if (kept == -1) {", "if (false) {"]
+                // a split old save (4) has files that may have no copy: a new name first, as after a failed copy; written over only if none can be had
+                // mutant: ["a split old save is written over", "if (kept == 4 && !move && SbListLost()) kept = -1;", ""]
+                if (kept == 4 && !move && SbListLost()) kept = -1;
                 // a town move goes ahead unsaved: told as that, not as a plain failure
                 // mutant: ["a move without its save is told as a plain failure", "SgNotice(move ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(from), copied || run.sSgCopied) : CloudedSaveGuardCore.kSepFailed);", "SgNotice(CloudedSaveGuardCore.kSepFailed);"]
                 // mutant: ["a move without its save is told as a plain failure", "move ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(from), copied || run.sSgCopied) : CloudedSaveGuardCore.kSepFailed); return false; }", "CloudedSaveGuardCore.kSepFailed); return false; }"]
