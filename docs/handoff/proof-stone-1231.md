@@ -5,7 +5,7 @@ Test-only: agent command `weather_stone_dup` (make / check), repro `cloud-stone-
 ## Cleanup (CloudedWeatherStone.cs StoneSettle, read in code)
 Runs at every live-mode entry (hook on TrySpawnWeatherStone), needs cloudedborn. Keeps the stone EA's sInstance names (restored from the save), else the first idle one. Destroys other stones that are idle and on a lot with scope kNo. Never destroys the last or kept stone. EA's Dispose clears sInstance only for itself (IL).
 
-## Faults (fixed 2026-12-31, docs/370 §215.4, not run in game)
+## Faults (fixed 2026-12-31, docs/370 §215.10, not run in game)
 All four held in code: property not checked; world lot counted as non-household; unbound pass bound the first idle stone and dropped the rest; no origin marker. The repro now expects the made stone KEPT. The destroy path is not reached by any test: its only proof of origin is the game's own spawn, and that stone is normally the kept one.
 
 ## Checks (2026-12-31)
@@ -44,3 +44,14 @@ Open:
 - Offline tests `keepkinds`, `savewiring`, `saveaudit`, `hhaudit`; `test-audit.ts` at write and start.
 - Review points 4, 5, 7, 9: their text is not in this handoff, so nothing was done.
 - [inferred]: object ids stay the same over save + reload; the second stone survives page-in and save (needs the game run).
+
+## Review points 4, 5, 7, 9 (2026-12-31, done offline, not run in game)
+
+This replaces the "Offline tests" and "Review points" lines under "Open" above.
+
+- 4: stale stone-cleanup comments now say what `StoneDrops` does.
+- 5: `keepkinds` requires `SpawnOrig()` inside the `!done` branch; with the guard replaced by `if (true)` the check failed (1 FAIL), then restored.
+- 7: the new docs/370 section is §215.10.
+- 9: `kApiVersion` 25 (history comment above it in CloudedCore.cs); `cloudedcensus` pins 25.
+- Checks, exit 0: `keepkinds`, `cloudinggates`, `savewiring`, `saveaudit`, `hhaudit`, `cloudedcensus`, ts3fixes build against assemblies-ea169, `test-audit.ts --at write` on the queue.
+- Still open: register and repin both packages (the fold does that), then the queue dry run and `test-audit.ts --at start`.

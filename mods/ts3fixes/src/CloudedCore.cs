@@ -35,7 +35,8 @@ namespace Ts3Fixes
         // 22 (2026-12-11): IdLedger / NRowLeft (docs/1000 §4); CountNow takes the N rows left; HiddenNow, HiddenLeft, CarriedHidden gone
         // 23 (2026-12-11, merge 1208z; 21 on stone-pin): StoneLot fact + kWeatherStoneLot rule, StonePinLot, StoneKeep / StoneDrops (docs/924 §4, docs/370 §212)
         // 24 (2026-12-11, merge 1208z; 22 on stone-pin): KeepStone / StoneCalm / StoneKeptLift: the stone lot is born as a keep row (docs/414, docs/370 §215 rework)
-        public const int kApiVersion = 24;
+        // 25 (2026-12-31): StoneKeptProven, StonesKept; StoneDrops takes keptProven and madeByWorld (docs/370 §215.10)
+        public const int kApiVersion = 25;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -568,7 +569,7 @@ namespace Ts3Fixes
 
         // docs/924 §4 stone pin. Source of the pinned lot, in order: the per-save sidecar (ts3native played store, written at save from
         // WeatherStone.Instance.LotCurrent), then the first-visit mark ids. The native pre-skip row scan of docs/924 §4.1 is not built
-        // (no pre-skip row reader exists): no source = today's behaviour (EA may spawn a second stone; StoneDrops cleans it up).
+        // (no pre-skip row reader exists): no source = today's behaviour (EA may spawn a second stone; StoneDrops destroys none without a saved pin lot).
         public const int kStoneSrcNone = 0, kStoneSrcSidecar = 1, kStoneSrcMark = 2;
         public static ulong StonePinLot(ulong sidecarLot, ulong markLot, out int src)
         {

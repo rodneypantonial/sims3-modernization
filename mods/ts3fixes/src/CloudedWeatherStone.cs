@@ -105,7 +105,7 @@ namespace Ts3Fixes
 
         public class CbStoneHook
         {
-            // docs/924 §4: settle (pin source, page the pin lot in, bind, old-save cleanup) before EA decides to spawn; the §63 spawn
+            // docs/924 §4: settle (pin source, page the pin lot in, bind, cleanup) before EA decides to spawn; the §63 spawn
             // stays for the first stone; the drawn lot is pinned after it (live stone -> StoneLot fact, sidecar at save)
             public static void SpawnHook()
             {
@@ -143,9 +143,10 @@ namespace Ts3Fixes
         // is born as a keep row with the stone kept live in place (CbKeepKind "weather stone", kCloudedKeepWeatherStone); the StoneLot
         // fact (CldFacts / RcFacts -> kWeatherStoneLot) keeps it whole when the stone is not kept (switch off, busy, exempt) and refuses
         // its re-cloud (gap K3). The "stonepin:" log prefix and the lot source (sidecar, mark) stay.
-        // Household: a kept stone is never changed (vanilla); the cleanup (kCloudedStoneCleanup) never touches a stone in
+        // Household: a kept stone is never changed (vanilla); the cleanup (kCloudedStoneCleanup) destroys only an extra stone the game's spawn
+        // made this session, and only with the kept stone proven the saved one (docs/370 §215.10). It never touches a stone in
         // use, on a household lot, the active lot, a lot with a household / selected Sim on it, or a lot of unknown scope.
-        // Counters [6167] stones bound or pin lots paged at live-mode entry, [6168] old-save stones destroyed.
+        // Counters [6167] stones bound or pin lots paged at live-mode entry, [6168] extra stones destroyed.
         static ulong sStonePin, sStoneSide;
         static bool sStoneSideAsked;
         // ids the game's own spawn made this session (not saved: after a reload they are unknown again, so kept)
