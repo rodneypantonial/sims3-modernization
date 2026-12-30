@@ -228,9 +228,9 @@ using Sims3.SimIFace;
 // mutant: ["an older native is asked for too many", "if (CloudedIc.Version() < 19) return 0;\n            uint all = CloudedIc.DeferRow(Lo(id), Hi(id), 5), on = CloudedIc.DeferRow(Lo(id), Hi(id), 4);\n            int now", "uint all = CloudedIc.DeferRow(Lo(id), Hi(id), 5), on = CloudedIc.DeferRow(Lo(id), Hi(id), 4);\n            int now"]
 namespace Ts3Fixes
 {
-    // Save guard (docs/handoff/save-empty-lot-1212.md): always on with clouding, no player switch. A normal save is refused as long as a
-    // lot is out (its content exists only as our page). A short lot (its page-in lost objects) refuses the first save only; later saves
-    // write it, log it and count it, unless kCloudedSaveRefuseShort (test builds). Rules: CloudedSaveGuardCore.
+    // Save guard (docs/handoff/save-empty-lot-1212.md): always on with clouding, no player switch. A save with a lot out (its content
+    // exists only as our page) or a short lot (its page-in lost objects) is written after a full copy of the old save, with a warning
+    // (rule 12-27, SgWriteJudge); it is logged and counted. Rules: CloudedSaveGuardCore.
     public static partial class Fixes
     {
         static bool sSgOff, sSgFailIn, sSgThrow;   // harness only (saveguard-off / -fail / -throw), cleared by saveguard-on; every save logs them
@@ -1214,7 +1214,9 @@ namespace Ts3Fixes
 
         // The page-out took the dead Sims off graves that stay live; RcFinish gives them back, but EA can write before it: a travel or town-move
         // save with the lot still out (fully or half), or any save with the lot in and its check still waiting. An urn without its Sim is
-        // written as an empty grave. A lot that is out in a refused save keeps its hold: nothing is written.
+        // written as an empty grave. A lot that is out in a normal save keeps its hold, and since rule 12-27 that save is written: its page was
+        // taken after the urn gave up its Sim, so after a reload the grave is empty and only the full copy of the old save still has it
+        // (docs/1061 sec. 4). Its urn is not live, so there is nothing to give back here.
         static void SgGraves(bool written)
         {
             foreach (ulong id in CiUrnLots())
