@@ -28,7 +28,7 @@ const gate = src('CloudedSpawnGate.cs');
 if (!gate.includes('Instantiator.kCloudedSpawnGate && ShortcutOn("cloudedborn")')) fail('gate must need cloudedborn');
 // order on the born path: clear, then the mark census
 const mark = between(src('CloudedBorn.cs'), 'static void CbMark()', 'static void CbDiag(');
-const clr = mark.indexOf('SgClear(lot, markSp, "born");'), mk = mark.indexOf('CbStateMk(lot, lot.LotId, markSp, "mark")');
+const clr = mark.indexOf('SgClear(lot, markSp, "born", null);'), mk = mark.indexOf('CbStateMk(lot, lot.LotId, markSp, "mark")');
 if (!(clr >= 0 && clr < mk)) fail('CbMark: SgClear must run right before the mark census');
 // re-cloud: no clear before the write (tools/spawnclear-order-selftest.ts pins where the owed clear runs)
 const rc = between(src('CloudedRecloud.cs'), 'static string RcOut(ulong id)', 'static Dictionary<object, bool> RcDeadOutside()');
@@ -39,6 +39,11 @@ const rocksOk = (g: string) => !between(g, 'static bool SgOneShot(', 'static boo
   && between(g, 'static void SgStep()', 'static void SgCost(').includes('(SgOneShot(o, out madeOnly) || SgSpaceRock(o))');
 if (!rocksOk(gate)) fail('space rocks: cleared, or no longer gated');
 if (rocksOk(gate.replace('return v.OneShot;', 'return v.OneShot || CloudedSpawnGateCore.SpaceRock(null, false);'))) fail('mutant not caught: the clear takes space rocks again');
+// the owed ids survive the page-out and are merged after SgClear's own fresh CbSpawned()
+const owedOk = (r: string, g: string) => /sSgDue\[id\] = .*CloudedSpawnGateCore\.Owed\(vector, CbSpawned\(\), .*SgSpaceRock\(/.test(r)
+  && r.includes('SgClear(lot, null, "recloud", owed);') && /spawned = CbSpawned\(\);\s*if \(owed != null\) foreach \(ulong id in owed\) spawned\[id\] = true;/.test(g);
+if (!owedOk(src('CloudedRecloud.cs'), gate)) fail('the spawns of the page-out must reach the owed clear');
+if (owedOk(src('CloudedRecloud.cs'), gate.replace('spawned[id] = true;', ''))) fail('mutant not caught: owed ids dropped');
 // enumeration (1207b): SgClear and the repro helper share SgSpawners (class + interface + per-lot queries); the interface-only query found no spawner in the repro run
 const clearBody = between(gate, 'static int SgClear(', 'static ');
 if (!clearBody.includes('in SgSpawners()') || clearBody.includes('GetObjects<ICauseEffectSpawner>')) fail('SgClear must enumerate through SgSpawners(), not the interface query alone');

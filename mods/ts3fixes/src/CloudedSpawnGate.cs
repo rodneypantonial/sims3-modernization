@@ -119,10 +119,10 @@ namespace Ts3Fixes
             return CloudedSpawnGateCore.Clearable(g.InInventory, g.Parent != null, g.InUse, hh);
         }
 
-        static readonly Dictionary<ulong, bool> sSgDue = new Dictionary<ulong, bool>();   // re-clouded lots whose clear waits for the page-in
+        static readonly Dictionary<ulong, List<ulong>> sSgDue = new Dictionary<ulong, List<ulong>>();   // re-clouded lots whose clear waits for the page-in; value: Owed ids
 
-        // before the born mark, or in the page-in check of a re-clouded lot (never before a re-cloud can be refused): destroy its spawns. spawned = CbSpawned() of this pass or null.
-        static int SgClear(Lot lot, Dictionary<ulong, bool> spawned, string via)
+        // before the born mark, or in the page-in check of a re-clouded lot (never before a re-cloud can be refused): destroy its spawns. spawned = CbSpawned() of this pass or null; owed = ids taken at the page-out or null.
+        static int SgClear(Lot lot, Dictionary<ulong, bool> spawned, string via, List<ulong> owed)
         {
             if (!SgOn() || lot == null) return 0;
             uint lo = Lo(lot.LotId), hi = Hi(lot.LotId);
@@ -157,6 +157,7 @@ namespace Ts3Fixes
                 }
                 // fresh after an EA clear: the spawns of the child spawners it destroyed stay in no set, R2b still lists them
                 if (n > 0 || spawned == null) spawned = CbSpawned();
+                if (owed != null) foreach (ulong id in owed) spawned[id] = true;
                 List<GameObject> drop = new List<GameObject>();
                 foreach (ulong id in spawned.Keys)
                 {

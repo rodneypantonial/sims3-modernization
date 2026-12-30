@@ -779,7 +779,7 @@ namespace Ts3Fixes
                     // ponds too (rerun8): EA makes LotPond from the lot's terrain, also on a skipped lot
                     if (CloudedCore.WorldContentOnly(count, CbEnsureObjects(lot).Count, CbPonds(lot).Count)) { ensureOnly++; continue; }
                     // recorded without the random fruit (docs/370 §16): the check compares what every vanilla load gives
-                    SgClear(lot, markSp, "born");   // docs/370 §106: gated spawns go before the mark (kCloudedSpawnGate)
+                    SgClear(lot, markSp, "born", null);   // docs/370 §106: gated spawns go before the mark (kCloudedSpawnGate)
                     CbLotState st = CbStateMk(lot, lot.LotId, markSp, "mark");   // §104 R1 + R2
                     uint rowFlags = (vacant ? 2u : 0u) | wbFlag | ((uint)venueType << CloudedCore.kFlagVenueShift)
                         | (cloudIds != null ? CloudedCore.kFlagKeeps : 0u) | (pxRec != 0 ? CloudedReaderProxyCore.kFlagProxy | pxRec : 0u);   // §56 keeps, §52 proxy record (§55 layout)
