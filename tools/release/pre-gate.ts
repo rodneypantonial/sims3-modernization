@@ -188,8 +188,10 @@ async function selfCheck(): Promise<void> {
     for (const f of ['package.json', 'tools/publish-public.ts', 'tools/harness/gh-dev.ts', 'tools/release-defaults-check.ts', 'tools/release-features.ts', 'tools/mts-zip.ts', 'tools/default-branch.ts', 'tools/git-env.ts', 'docs/data/release-default-exceptions.json',
       'native/ts3native/ts3native.ini', 'tools/setup/build-fixes.ts', 'mods/ts3fixes/src/Instantiator.cs'])
       w(f, readFileSync(join(import.meta.dirname, '..', '..', f), 'utf8')
-        // the v0.3.5 rcBase (before task R4), so the fault-5 case below fails the same way whether or not R4 is merged here
-        .replace(/^export const rcBase = .*$/m, "export const rcBase = (v: string) => v.replace(/-(rc|m)\\d[0-9a-z]*$/, '');"));
+        // the v0.3.5 rcBase (before task R4) and asi reader (cut at the '-'), so the fault-5 case below fails the same way whether
+        // or not R4 and the whole-version reader are merged here
+        .replace(/^export const rcBase = .*$/m, "export const rcBase = (v: string) => v.replace(/-(rc|m)\\d[0-9a-z]*$/, '');")
+        .replace(/^export const asiVersions = .*$/m, "export const asiVersions = (asi: string) => [...asi.matchAll(/ts3native (\\d+\\.\\d+\\.\\d+[a-z]?)\\b/g)].map(m => m[1]);"));
     // this checkout's shipped ini, tuning template and code defaults: a tree that published; `save(off)` = v0.3.5's fault-1 shape
     const tplReal = readFileSync(join(repo, 'tools/setup/build-fixes.ts'), 'utf8'), ini = readFileSync(join(repo, 'native/ts3native/ts3native.ini'), 'latin1');
     const save = (complete: string) => tplReal.replace(/<kCloudedBorn value="\w+"/, '<kCloudedBorn value="True"').replace(/<kCloudedSaveComplete value="\w+"/, `<kCloudedSaveComplete value="${complete}"`);
