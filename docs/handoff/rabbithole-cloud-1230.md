@@ -1,4 +1,10 @@
 # rabbithole-cloud-1230
+## Fourteenth agent (2026-12-31): effects out of the count compare, set 1231d, NOT RUN
+- 850114453c: `counts-snap` / `counts-diff` skip effects; `counts-diff` logs the missing and extra lines. 020ffd5995: `clock_hour` 2 again before the second page-out (on-repro only; the off-repro has no second one).
+- Set `rabbithole-cloud-1231d-ea169` (built at 020ffd5995) replaces 1231c; queue repinned. Old set stays.
+- `mustMatchRetryS` on status steps 5 and 10 left out: `queue.ts` refuses it on a repro step (not in `STEP_KEYS`, repro-loop.ts), though repro.ts would read it.
+- [inferred] `clock_hour` 2 does nothing while the hour is still 2; past 2 it walks to the next night (up to 23 one-hour steps).
+- Left: game run, gate, push.
 ## Thirteenth agent (2026-12-31): count compare fix, set 1231c, NOT RUN
 - c3b1a53614: counts-diff leaves out Sims, carried and random objects (`RecloudCore.PlacedLines`); selftest case fails without the filter.
 - Set `rabbithole-cloud-1231c-ea169` (commit c3b1a53614, full build, pair number 2) replaces 1231b; queue repinned. Build dir `game-copy/rabbithole-cloud-1231c-ea169`.
