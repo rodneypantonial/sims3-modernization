@@ -2276,6 +2276,7 @@ static void TestClHeld() {
 }
 static void TestClouded() {
     TestClHeld();
+    TestClRwh();
     TestClSource();
     TestClSliced();  // docs/384 §13, docs/370 §113
     {  // a temp page not read back is a retry, not a bad package

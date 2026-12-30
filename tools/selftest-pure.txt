@@ -359,6 +359,7 @@ tools/harness/release-numbers.ts SLOW
 tools/harness/repin.ts SLOW
 tools/harness/rewind-refusals.ts SLOW
 tools/harness/route-phases-report.ts SLOW
+tools/harness/recloud-frames.ts
 tools/harness/route-stutter-report.ts SLOW
 tools/harness/run-verdict.ts SLOW
 tools/harness/sample-split.ts SLOW

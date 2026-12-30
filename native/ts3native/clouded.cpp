@@ -128,7 +128,7 @@ typedef void* ClP;
 // mutant: ["the ext word of a row is not told", "if (what == 5) return k < 0", "if (what == 99) return k < 0"]
 // mutant: ["a failed save leaves its rows staged", "if (result) g_clStageN = -1;", ""]
 // mutant: ["a good save drops its rows", "if (result) g_clStageN = -1;", "g_clStageN = -1;"]
-static const int CL_VERSION = 1, CL_IC_VERSION = 21, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+static const int CL_VERSION = 1, CL_IC_VERSION = 22, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -3046,6 +3046,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     const u8 had75 = CL_RB(lot + 0x75);
     DWORD r = 0;
     u8 ctxOk = 0;
+    LONGLONG tq[6] = { ClQpc() };  // recloud-write line: lot save, table save, teardown, read-back + CRC, rename + header, rest
     bool cycleOpen = true, wrote = false;
     __try {
         CL_RB(lot + 0x75) = 0;  // no group record in a page (docs/016 §6.4): EA writes it only when lot+0x75 is set
@@ -3054,11 +3055,13 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
         if (slot != CL_LOT_SAVE) Log("clouded: recloud lot vtable +0x28 is 0x%08X, not 0x%08X (another module's hook; called as it is)", slot, CL_LOT_SAVE);
         g_clOmitted = 0, g_clOmitLot = listed ? id : 0;
         r = CL_T3(slot, lot, g_clOut.ctx, g_clOut.table_, g_clOut.set);
+        tq[1] = ClQpc();
         g_clOmitLot = 0;
         CL_RB(lot + 0x75) = had75;
         cycleOpen = CL_RB(g_clOut.script + 0x41) != 0;
         g_clStep = "recloud resource table save", CL_T5(CL_TAB_SAVE, g_clOut.table_, g_clOut.ctx, CL_TABLE_GROUP, (DWORD)id, (DWORD)(id >> 32), 0);
         ctxOk = g_clOut.ctx[0x14];
+        tq[2] = ClQpc();
         wrote = true;
     } __finally {  // also when a fault unwinds through here
         g_clOmitLot = 0;
@@ -3066,6 +3069,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
         ClOutTear(wrote);
         if (!wrote) DeleteFileW(g_clOut.temp);
     }
+    tq[3] = ClQpc();
     if (cycleOpen) {
         Log("clouded: recloud out-fail lot=0x%016I64X EA's script save cycle did not end (ended by teardown)", id);
         DeleteFileW(g_clOut.temp);
@@ -3088,6 +3092,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     if (p) ClDbpf(p, len, CL_T_SCRIPT, 1, &script);
     const DWORD crc = p ? ClCrc32(p, len) : 0;
     free(p);
+    tq[4] = ClQpc();
     const char* bad = entries < 0 || !objs || !script ? "not a complete package" : g_clSetN >= CL_MAX ? "set full" : NULL;  // Atlas OutWrite's check
     if (bad) {
         Log("clouded: recloud out-fail lot=0x%016I64X %s (save 0x%X ctx %d, %d resources, object list %lu bytes, script stream %lu bytes)", id, bad, r & 0xFF, ctxOk, entries, objs, script);
@@ -3109,6 +3114,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
         DeleteFileW(g_clOut.page);
         return -23;
     }
+    tq[5] = ClQpc();
     // before the row: a page whose row is valid has its list, or none (unknown). Read off the lot, which is still loaded.
     const int onLot = ClLotObjectsInto(lot, (ClU64*)(g_clIdsBuf + sizeof(ClIdsHdr)), CL_IDS_MAX);
     if (!ClIdsWrite(g_clOut.page, id, g_clOut.gen, crc, onLot))
@@ -3129,6 +3135,8 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     InterlockedIncrement(&g_clPagesW);
     Log("clouded: recloud page-written lot=0x%016I64X gen=%lu objects=%d census=%08lx bytes=%lu crc=%08lx%s page files written %ld read %ld left=%d", id, g_clOut.gen, count, census, len, crc,
         sameOk ? " same" : "", (long)g_clPagesW, (long)g_clPagesR, g_clSetN);
+    Log("clouded: recloud-write lot=0x%016I64X us lotsave=%lu tablesave=%lu teardown=%lu readcrc=%lu publish=%lu rest=%lu", id, ClUs(tq[1] - tq[0]), ClUs(tq[2] - tq[1]),
+        ClUs(tq[3] - tq[2]), ClUs(tq[4] - tq[3]), ClUs(tq[5] - tq[4]), ClUs(ClQpc() - tq[5]));
     if (keeps) Log("clouded: recloud keep-row lot=0x%016I64X kept=%d (docs/1003: kept objects stay live, page-in twins their records)", id, ClKeptCount(id));
     return 0;
 }
@@ -5000,6 +5008,42 @@ static DWORD __cdecl ClIcCensus(int op, DWORD lo, DWORD hi, DWORD count, DWORD c
     return k < 0 ? ~0u : count ? g_clCen[k].census : g_clCen[k].count;
 }
 #include "clouded-destroyrec.inl"  // docs/384 §4.1 r2k [Clouded] DestroyRecord: the destroy ring and its icalls
+#include "clouded-writehash.inl"  // docs/12390 job 5: the record hash of the change check
+// Bytes from p to the end of its Boehm block (same header lookup as monojit GcSize / GC_base 0x00E4DC30, uncapped); 0 = none.
+static unsigned ClRwhGcRoom(const void* p) {
+    __try {
+        const DWORD a = (DWORD)(uintptr_t)p;
+        const DWORD* top = *(const DWORD* const*)(uintptr_t)(TS3A(0x01233318) + (a >> 22) * 4);
+        const DWORD hdr = top ? top[(a >> 12) & 0x3FF] : 0;
+        if (hdr <= 0xFFF) return 0;
+        const DWORD bytes = *(const DWORD*)(uintptr_t)hdr * 4, off = a & 0xFFF;
+        if (!bytes) return 0;
+        if (bytes <= 2048) return bytes - off % bytes;  // small objects: blocks of one size from the page start
+        return off < bytes ? bytes - off : 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+// Re-cloud byte stamp (CloudedIdentity CiWalk): records [from, to) of objs hashed on the calling thread plus threads - 1 more.
+// Returns the rank / type mismatches seen, -1 on a bad range. Writes only into the four managed value arrays given.
+static int __cdecl ClIcRecHash(const u8* objs, const u8* fmts, u8* hashes, u8* status, u8* bytes, u8* arrlen, int from, int to, int threads) {
+    const u8* all[] = {objs, fmts, hashes, status, bytes, arrlen};
+    for (const u8* a : all)
+        if (!a || from < 0 || to < from || (unsigned)to > *(const unsigned*)(a + 8)) return -1;
+    static ClRwhOut out[256];
+    g_clRwhRoom = ClRwhGcRoom, g_clRwhOdd = 0;
+    for (int at = from; at < to; at += 256) {
+        const int n = to - at < 256 ? to - at : 256;
+        ClRwhHashAll((const u8* const*)(objs + 16) + at, (const int*)(fmts + 16) + at, n, out, threads);
+        for (int i = 0; i < n; i++) {
+            ((ClRwhU64*)(hashes + 16))[at + i] = out[i].hash;
+            ((int*)(status + 16))[at + i] = out[i].status;
+            ((int*)(bytes + 16))[at + i] = (int)out[i].bytes;
+            ((int*)(arrlen + 16))[at + i] = out[i].arrlen;
+        }
+    }
+    return (int)g_clRwhOdd;
+}
 #include "clouded-journal.inl"  // docs/389 N2 [Clouded] LotJournal: the create ring (object event 4 node) and its icalls
 
 static bool g_clIcOk;
@@ -5014,6 +5058,7 @@ static const struct { const char* name; const void* fn; } kClIcs[] = {  // file 
         {"Ts3Fixes.CloudedNative::PagedExt", (const void*)ClIcPagedExt},
         {"Ts3Fixes.CloudedNative::Seen", (const void*)ClIcSeen}, {"Ts3Fixes.CloudedNative::LodDist", (const void*)ClIcLodDist},
         {"Ts3Fixes.CloudedNative::TakeRequest", (const void*)ClIcTakeRequest},
+        {"Ts3Fixes.CloudedNative::RecHash", (const void*)ClIcRecHash},  // re-cloud byte stamp (ic version 22)
         {"Ts3Fixes.RecSkipNative::Pick", (const void*)RkIcPick},       {"Ts3Fixes.RecSkipNative::PageIn", (const void*)RkIcPageIn},
         {"Ts3Fixes.RecSkipNative::Out", (const void*)RkIcOut},         {"Ts3Fixes.RecSkipNative::Stat", (const void*)RkIcStat},
         {"Ts3Fixes.CloudedNative::OutBegin", (const void*)ClIcOutBegin}, {"Ts3Fixes.CloudedNative::OutWrite", (const void*)ClIcOutWrite},

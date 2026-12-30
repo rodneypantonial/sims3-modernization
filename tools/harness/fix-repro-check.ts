@@ -141,6 +141,8 @@ export const EXEMPT: Record<string, string> = {
   cloudedtakeoutenddefer: 'docs/405 sec. 37: default on; judged by draft queue takeout-endframe-1229-ea (sliced-end static=deferred against static=sync), not a repro step',
   cloudedrecloudmarkerlast: 'docs/12391: default on; judged by queue recloud-marker-last-1228-ea (marker destroy ms, left=, census, vis), not a repro step',
   cloudedrecloudidsslice: 'docs/12391: default on; judged by queue recloud-commit-slice-1228-ea on branch feature/recloud-commit-slice-1228 (settings-on line, sliced walk steps), not a repro step',
+  cloudedrecloudstampshadow: 'log only, default off: queue recloud-stamp-1228-ea, not run yet',
+  cloudedrecloudstampdecide: 'default off until the shadow arm shows missed=0: queue recloud-stamp-1228-ea, not run yet',
   cloudedrecloudhomes: 'docs/416 sec. 6 NPC homes in the re-cloud trigger (on by default): judged by the in-play trigger queues, not a repro step',
   cloudedcensus: DIAG + ' (docs/370 P1: must-load census lines at world load, changes nothing; set on at startup by the census package variant, queue clouded-census-1204)',
   ladderkeep: 'docs/992: built from code + logs (37 of 147 ladder uses stopped in the approach and walked it again), not yet run in game; needs a second Sim moving at the ladder foot during the approach (spool job s2230-ladderkeep); rule LadderKeepCore in tools/selftest/ladderkeep',

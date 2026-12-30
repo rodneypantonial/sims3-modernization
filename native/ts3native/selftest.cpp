@@ -13646,6 +13646,7 @@ static void DiagHolders(const wchar_t* path, DWORD err, LONG pending) {
     puts("");
     fflush(stdout);
 }
+#include "clouded-writehash-test.h"  // TestClRwh (docs/12391), run by TestClouded
 #include "clouded-test.h"  // TestClouded ([Clouded] Born, docs/370 P2)
 #include "modtime-test.h"  // TestModTime ([Diag] ModTime, docs/298)
 #include "watergrid-test.h"  // TestWaterGrid ([WaterGrid] Prof, docs/100 §13)

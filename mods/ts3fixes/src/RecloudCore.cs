@@ -800,6 +800,35 @@ namespace Ts3Fixes
 
         public static bool Recheck(bool player, bool instantiated) { return player || instantiated; }
 
+        // Re-cloud byte stamp (docs/handoff/recloud-commit-1228.md step 2): a walked node is {size, hash, status} of its bytes
+        // (status != 0 = freed or unreadable). Changed node indices to walk again; empty = unchanged; null = doubt (the whole
+        // old walk, why says which).
+        public static List<int> StampChanged(int[] size, long[] hash, int[] status, int[] nowSize, long[] nowHash, int[] nowStatus, out string doubt)
+        {
+            doubt = null;
+            if (nowHash.Length != hash.Length) { doubt = "count"; return null; }
+            List<int> changed = new List<int>();
+            for (int i = 0; i < hash.Length; i++)
+            {
+                if (status[i] != 0 || nowStatus[i] != 0) { doubt = "unreadable"; return null; }
+                if (size[i] != nowSize[i] || hash[i] != nowHash[i]) changed.Add(i);
+            }
+            return changed;
+        }
+
+        // a description the old late walk would read (Recheck) that was no root of the stamped walk, or whose household status
+        // moved since: doubt. seeded: id -> player status at the walk start.
+        public static string StampSeedDoubt(IDictionary<ulong, bool> seeded, ulong id, bool player, bool instantiated)
+        {
+            bool was;
+            if (!seeded.TryGetValue(id, out was)) return Recheck(player, instantiated) ? "new description" : null;
+            return was != player ? "household status" : null;
+        }
+
+        // an object the walk already claimed is expanded again when the new path is shallower or newly a player's: an NPC root
+        // that got there first must not hide a household holder, nor the depth limit a field.
+        public static bool StampExpand(int oldDepth, bool oldPlayer, int depth, bool player) { return depth < oldDepth || player && !oldPlayer; }
+
         // the stage line of RcSliceEnd (what the 173.8 ms tick was spent on); static = "deferred" (scan resumes in slices) or "sync"
         public static string EndLine(ulong lot, double ringMs, double bornMs, double staticMs, bool deferred, double tokMs, double restMs)
         {
