@@ -197491,6 +197491,37 @@
         "note": "state before the re-cloud (stages at page-in)"
       },
       {
+        "cmd": "buy_object",
+        "args": {
+          "type": "RelicStoreRegister",
+          "name": "relic",
+          "near": "lot:650770271275501920",
+          "free": true,
+          "must_place": true
+        },
+        "mustMatch": "\"in_lot\":true",
+        "waitS": 3,
+        "hollow": "no RelicStoreRegister could be put on the picked lot: no Global alarm to carry",
+        "note": "RelicStoreRegister.OnStartup arms the repeating, owner-less, AlwaysPersisted alarm \"RelicRegister.DayPassed\" on AlarmManager.Global [verified, IL]"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1700,
+            "y": 300,
+            "z": 560
+          },
+          "target": {
+            "x": 1700,
+            "y": 100,
+            "z": 600
+          }
+        },
+        "waitS": 3,
+        "note": "far from the picked lot (about 849,1545; this is 1270 m): lots within 456 m stay loaded"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -197524,6 +197555,15 @@
           }
         },
         "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop"
+      },
+      {
+        "cmd": "native_log",
+        "args": {
+          "match": "^ts3fixes: clouded-alarmcarry: out lot=0x0908001D21C2C960"
+        },
+        "mustMatch": "global=[1-9]",
+        "hollow": "the page-out took no Global alarm from the picked lot: kCloudedAlarmCarryAll not exercised",
+        "note": "the alarm exists at the page-out"
       },
       {
         "cmd": "set_speed",
@@ -197629,6 +197669,23 @@
         "mustMatch": "^clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=[1-9][0-9]* restored=[1-9][0-9]* .* (global|wide)=[1-9]",
         "note": "AlarmCarryAll: alarms only the sibling switch carries came back",
         "hollow": "the picked lot has no Global, owner-less, DeleteOnReset, component or helper alarm: kCloudedAlarmCarryAll not exercised"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1700,
+            "y": 300,
+            "z": 560
+          },
+          "target": {
+            "x": 1700,
+            "y": 100,
+            "z": 600
+          }
+        },
+        "waitS": 3,
+        "note": "far from the picked lot (about 849,1545; this is 1270 m): lots within 456 m stay loaded"
       },
       {
         "cmd": "reflect_call",
@@ -197787,6 +197844,23 @@
         "note": "the page-in check passes run (the fill stays held)"
       },
       {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1700,
+            "y": 300,
+            "z": 560
+          },
+          "target": {
+            "x": 1700,
+            "y": 100,
+            "z": 600
+          }
+        },
+        "waitS": 3,
+        "note": "far from the picked lot (about 849,1545; this is 1270 m): lots within 456 m stay loaded"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -197919,6 +197993,11 @@
         },
         "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=[1-9].* dead=0 weeds=0",
         "note": "after the page-in: stages moved by the replayed days (compare with the state before), no dead plants or weeds"
+      },
+      {
+        "cmd": "alarmcarry_check",
+        "args": {},
+        "note": "alarmcarry-check.ts: Global captures before the save against after the reload"
       }
     ],
     "regexCases": {
@@ -197962,6 +198041,30 @@
         ],
         "noMatch": [
           "clouded-catchup: page lot=none"
+        ]
+      },
+      "\"in_lot\":true": {
+        "match": [
+          "{\"ok\":true,\"result\":{\"in_lot\":true}}"
+        ],
+        "noMatch": [
+          "{\"ok\":true,\"result\":{\"in_lot\":false}}"
+        ]
+      },
+      "global=[1-9]": {
+        "match": [
+          "ts3fixes: clouded-alarmcarry: out lot=0x0908001D21C2C960 timers=9 captured=3 global=1 stale-removed=0 left=0"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-alarmcarry: out lot=0x0908001D21C2C960 timers=9 captured=3 global=0 stale-removed=0 left=0"
+        ]
+      },
+      "^ts3fixes: clouded-alarmcarry: out lot=0x0908001D21C2C960": {
+        "match": [
+          "ts3fixes: clouded-alarmcarry: out lot=0x0908001D21C2C960 timers=9 captured=3 global=1"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-alarmcarry: in lot=0x0908001D21C2C960 captured=3"
         ]
       }
     }
