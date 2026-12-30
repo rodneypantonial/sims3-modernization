@@ -867,6 +867,7 @@ namespace Ts3Fixes
         }
 
         // docs/370 §37: every clouded diag line goes out whole, split in "+ " pieces of at most 470 (DiagLine keeps 470)
+        static int sFpProof;   // proof line cap (first 5 per session)
         static void CbDiag(string s) { foreach (string p in CloudedCore.DiagPieces(s, CloudedCore.kDiagMax)) DiagLine(p); }
 
         // docs/370 §167 household rule at the mark: home-capable lots stay loaded while the active household is unknown, travel-home
@@ -2586,6 +2587,7 @@ namespace Ts3Fixes
                 catch (Exception x) { DiagLine("cloudedborn: treasure-check lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
             CbLotState st = CbStateMk(lot, id, null, "pagein", CbCarryLedger(id));   // §104 R1 + R2, as the mark
             List<CloudedCore.FpRec> fpMark, fpNow = FpPageIn(lot, id, out fpMark);   // docs/370 §145: null unless kCloudedBornIdentity and a mark set
+            if (fpMark != null && fpNow != null && sFpProof < 5) CbDiag("clouded-identity: kCloudedBornIdentity compared n=" + (++sFpProof) + " lot=0x" + id.ToString("X16") + " objects=" + fpNow.Count);
             CwtPassAdjust(id, st);   // §99: without what EA's dirty arrival pass did to the lot while its check waited
             CbPageInTreeMerged(id, st);   // §120 at a page-in (rerun-open-1209): EA's save-time tree merge ran while this check waited
             CbLeftDuringWait(id, st);   // §167: marked objects a Sim took off the lot while the check waited

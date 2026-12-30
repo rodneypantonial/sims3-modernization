@@ -307,12 +307,15 @@ namespace Ts3Fixes
                 if (a.PeriodH <= 0) mgr.RemoveAlarm((AlarmHandle)a.Key);   // Simulate removes a one-shot before its callback
                 int n; fired.TryGetValue(a.Name, out n); fired[a.Name] = n + 1;
                 GcCount(a.Name);   // docs/403 §4.8: calls per generic family (9330-9332)
+                int threw = job.Threw;
                 try { cb(); }
                 catch (Exception)
                 {
                     job.Threw++;
                     if (a.PeriodH > 0) mgr.RemoveAlarm((AlarmHandle)a.Key);   // as Simulate does with a repeating alarm that threw
                 }
+                if (a.Once && threw == job.Threw && a.Name.StartsWith("once:") && sApFired < 5)
+                    CbDiag("clouded-alarmpark: kCloudedAlarmPark fired-once n=" + (++sApFired) + " lot=0x" + id.ToString("X16"));
             };
             job.Snap = snap; job.Fire = fire;
             job.St = new CloudedCore.CatchUpState(dt, kCxCapFires);

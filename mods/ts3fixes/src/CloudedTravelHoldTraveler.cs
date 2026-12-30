@@ -89,8 +89,10 @@ namespace Ts3Fixes
             sThOut = true;
             try
             {
-                if (ThWork() && Simulator.CheckYieldingContext(false)) fare = ThFareStart(h, 0);   // its watcher clears the flag behind a waiter that is gone
+                bool work = ThWork();
+                if (work && Simulator.CheckYieldingContext(false)) fare = ThFareStart(h, 0);   // its watcher clears the flag behind a waiter that is gone
                 ThWaitTry("travel", fare);
+                if (work) ThLog("traveler released sims=" + mine.Count);
                 // the wait takes minutes and Traveler sends whoever is active then. Its call takes no household, so select h again, else warn and go on
                 if (h != null && !ThReselect(h)) ThWarnChanged();
                 else foreach (ulong id in mine)

@@ -249,6 +249,7 @@ namespace Ts3Fixes
                 return;
             }
             SaveFreeze("travel home");
+            if (traveler) ThLog("traveler home released");
             bool ok = false;
             ThDaysApply(sThHeld, 1);
             try { ThHooks.ThHomeGo(traveler); ok = true; }

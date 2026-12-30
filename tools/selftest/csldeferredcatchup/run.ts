@@ -6,6 +6,11 @@ import { execFileSync, CSC } from '../csc-shim.ts';
 import { killed as kill, testPasses } from '../mutant.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+{   // on-proof line (docs/handoff/proof-lines-1231.md): it must stay in the gated branch
+  const { readFileSync: rd } = await import('node:fs');
+  const src = rd(new URL('../../../mods/ts3fixes/src/CloudedCatchUp.cs', import.meta.url), 'utf8');
+  if (!/if \(a\.Once && threw == job\.Threw && a\.Name\.StartsWith\("once:"\) && sApFired < 5\)\s*CbDiag\("clouded-alarmpark: kCloudedAlarmPark/.test(src)) { console.log('FAIL proof line missing or ungated in CloudedCatchUp.cs'); process.exit(1); }
+}
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
