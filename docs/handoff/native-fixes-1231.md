@@ -24,5 +24,5 @@
 ## Follow-up (after 9cdca811e4; code reading and selftests, not run in game, no build)
 
 - SaveHook, split old save (answer 4): listed for a new name as after a failed copy; written over only if it cannot be listed or in a town move.
-- Item 4 DONE: FsSettle waits 10 ticks or up to 2 s while a Sim is dying, then drops the body (DsDropBody, notice) and switches. Unproven: a late EA Dispose clearing the new body's CreatedSim.
+- Item 4 DONE: FsSettle waits 10 ticks or up to 2 s while a Sim is dying, then drops the body (DsDropBody, notice) and switches. Late EA Dispose refuted: DsDropBody runs Proxy.Dispose, which nulls mTarget, so the engine's later Dispose does nothing [verified, ScriptCore IL 1.67 and 1.69; engine disposing only through the proxy inferred]; simdisposelink (default on) keeps the new link anyway.
 - docs/1074 names StaleRestore / OlderPage. Untracked build-native-fixes-1231* scratch files can be deleted.
