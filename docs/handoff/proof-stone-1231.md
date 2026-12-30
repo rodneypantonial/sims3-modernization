@@ -30,3 +30,17 @@ Open:
 - Minors 4, 5, 6 (mutants; `StonesKept` and `keptIsBound` have asserts), 7, 9.
 - Checks not run: package build, savewiring, saveaudit, hhaudit, test-audit, queue dry run; design note and ledger row not updated.
 - Checks run: selftests `cloudinggates` (mutants 183/183 core, 29/29 shape) and `keepkinds` pass.
+
+## Second half (2026-12-31, stopped on the context cap)
+
+Done:
+- Point 3: kept-line regex carries `proven=(True|False)`; `cloud-stone-cleanup-sv` re-clouds the stone lot, pages it in, saves `Repro-stonedup`, reloads, checks both stones by object id (agent phases `recloud`, `pagein`). `proven=True` is not required by the queue.
+- Point 6: 3 mutants; `cloudinggates` 186/186 core, 29/29 shape, exit 0.
+- Packages built against assemblies-ea169: `build/ts3fixes.package`, `build/ts3agent.package` (not parked, not registered).
+- `repro-wiring-selftest --self-check` exit 0; queue dry run exit 0 but preflight FAIL until the queue is repinned (old pinned build has no `proven=` line).
+
+Open:
+- Register both packages in builds.json (`--lineage`), repin `agentPackage` and `fixesPackage` (queue top and job), rerun dry run.
+- Offline tests `keepkinds`, `savewiring`, `saveaudit`, `hhaudit`; `test-audit.ts` at write and start.
+- Review points 4, 5, 7, 9: their text is not in this handoff, so nothing was done.
+- [inferred]: object ids stay the same over save + reload; the second stone survives page-in and save (needs the game run).
