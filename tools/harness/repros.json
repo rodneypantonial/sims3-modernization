@@ -517783,21 +517783,23 @@
           "recloud-auto: REFUSED counts, no snapshot 5"
         ]
       },
-      "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": {
+      "^recloud: recloud out lot={{hex16:LOT}} objects=[1-9][0-9]* ": {
         "match": [
-          "recloud: recloud out lot=0x6C11001B182E9ED0 objects=40 census=0x1A2B3C4D same=0 kept=3"
+          "recloud: recloud out lot={{hex16:LOT}} objects=40 census=0x1A2B3C4D same=0 kept=3"
         ],
         "noMatch": [
+          "recloud: recloud out lot=0x08F300536B484CF0 objects=40 census=0x1",
           "recloud: recloud refused lot=0x6C11001B182E9ED0: map tag",
           "recloud: recloud out lot=0x6C11001B182E9ED0 objects=0 census=0x1"
         ]
       },
-      "\\(retry\\)|in use|interaction targets|REFUSED busy": {
+      "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim": {
         "match": [
           "recloud: recloud refused lot=0x6C11001B182E9ED0: lot on fire (retry)",
           "recloud: REFUSED busy with recloud",
           "x: interaction targets y",
-          "x: object in use"
+          "x: object in use",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: object 0000000000000001: a Sim"
         ],
         "noMatch": [
           "recloud: recloud refused lot=0x6C11001B182E9ED0: pinned: rabbit hole",
@@ -518016,6 +518018,34 @@
         "note": "no game-started re-cloud: only this repro moves the lot"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 300
+        },
+        "note": "the born second pass holds the re-cloud slot until it is done"
+      },
+      {
         "cmd": "clock_hour",
         "args": {
           "hour": 2
@@ -518064,12 +518094,12 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* "
+              "matches": "^recloud: recloud out lot={{hex16:LOT}} objects=[1-9][0-9]* "
             }
           ],
           "retryOn": {
             "path": "",
-            "matches": "\\(retry\\)|in use|interaction targets|REFUSED busy",
+            "matches": "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim",
             "maxS": 420,
             "cmd": "reflect_call",
             "args": {
@@ -518093,7 +518123,7 @@
             "recloud-poll"
           ]
         },
-        "mustMatch": "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ",
+        "mustMatch": "^recloud: recloud out lot={{hex16:LOT}} objects=[1-9][0-9]* ",
         "note": "the lot id in the answer is City Hall"
       },
       {
@@ -518150,9 +518180,18 @@
         "note": "new save name"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true
+        },
+        "note": "the first window ends after 900 s (agent cap); covers the reload"
+      },
+      {
         "cmd": "load_save",
         "args": {
-          "file": "RhCloud-1231-on.sims3"
+          "file": "RhCloud-1231-on.sims3",
+          "reload": true
         },
         "waitS": 10,
         "until": {
@@ -518251,23 +518290,25 @@
           "recloud-auto: REFUSED counts, no snapshot 5"
         ]
       },
-      "^recloud: recloud refused lot=0x[0-9A-F]{16}: (pinned: rabbit hole|rabbit hole \\(never out, docs/370 sec\\. 201\\))": {
+      "^recloud: recloud refused lot={{hex16:LOT}}: (pinned: rabbit hole|rabbit hole \\(never out, docs/370 sec\\. 201\\))": {
         "match": [
-          "recloud: recloud refused lot=0x6C11001B182E9ED0: pinned: rabbit hole",
-          "recloud: recloud refused lot=0x6C11001B182E9ED0: rabbit hole (never out, docs/370 sec. 201)"
+          "recloud: recloud refused lot={{hex16:LOT}}: pinned: rabbit hole",
+          "recloud: recloud refused lot={{hex16:LOT}}: rabbit hole (never out, docs/370 sec. 201)"
         ],
         "noMatch": [
+          "recloud: recloud refused lot=0x08F300536B484CF0: pinned: rabbit hole",
           "recloud: recloud refused lot=0x6C11001B182E9ED0: object 0000000000000001: a Sim",
           "recloud: recloud refused lot=0x6C11001B182E9ED0: lot on fire (retry)",
           "recloud: recloud out lot=0x6C11001B182E9ED0 objects=40 census=0x1"
         ]
       },
-      "\\(retry\\)|in use|interaction targets|REFUSED busy": {
+      "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim": {
         "match": [
           "recloud: recloud refused lot=0x6C11001B182E9ED0: lot on fire (retry)",
           "recloud: REFUSED busy with recloud",
           "x: interaction targets y",
-          "x: object in use"
+          "x: object in use",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: object 0000000000000001: a Sim"
         ],
         "noMatch": [
           "recloud: recloud refused lot=0x6C11001B182E9ED0: pinned: rabbit hole",
@@ -518477,6 +518518,34 @@
         "note": "no game-started re-cloud: only this repro moves the lot"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 300
+        },
+        "note": "the born second pass holds the re-cloud slot until it is done"
+      },
+      {
         "cmd": "clock_hour",
         "args": {
           "hour": 2
@@ -518525,12 +518594,12 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: (pinned: rabbit hole|rabbit hole \\(never out, docs/370 sec\\. 201\\))"
+              "matches": "^recloud: recloud refused lot={{hex16:LOT}}: (pinned: rabbit hole|rabbit hole \\(never out, docs/370 sec\\. 201\\))"
             }
           ],
           "retryOn": {
             "path": "",
-            "matches": "\\(retry\\)|in use|interaction targets|REFUSED busy",
+            "matches": "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim",
             "maxS": 420,
             "cmd": "reflect_call",
             "args": {
@@ -518554,7 +518623,7 @@
             "recloud-poll"
           ]
         },
-        "mustMatch": "^recloud: recloud refused lot=0x[0-9A-F]{16}: (pinned: rabbit hole|rabbit hole \\(never out, docs/370 sec\\. 201\\))",
+        "mustMatch": "^recloud: recloud refused lot={{hex16:LOT}}: (pinned: rabbit hole|rabbit hole \\(never out, docs/370 sec\\. 201\\))",
         "note": "the lot id in the answer is City Hall"
       },
       {
@@ -518577,9 +518646,18 @@
         "note": "new save name"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true
+        },
+        "note": "the first window ends after 900 s (agent cap); covers the reload"
+      },
+      {
         "cmd": "load_save",
         "args": {
-          "file": "RhCloud-1231-off.sims3"
+          "file": "RhCloud-1231-off.sims3",
+          "reload": true
         },
         "waitS": 10,
         "until": {

@@ -155,7 +155,7 @@ export function fillStep<T extends Record<string, any>>(s: T, vars: Record<strin
   return out as T;
 }
 export function fillVars<T>(o: T, vars: Record<string, string>): T {
-  const one = (v: any): any => typeof v === 'string' ? v.replace(/\{\{(hex:)?(\w+)\}\}/g, (_, hex: string, k: string) => { if (!(k in vars)) throw new Error(`{{${k}}} was not kept by an earlier step`); return hex ? `0x${BigInt(vars[k]).toString(16).toUpperCase()}` : vars[k]; })
+  const one = (v: any): any => typeof v === 'string' ? v.replace(/\{\{(hex(?:16)?:)?(\w+)\}\}/g, (_, hex: string, k: string) => { if (!(k in vars)) throw new Error(`{{${k}}} was not kept by an earlier step`); return hex ? `0x${BigInt(vars[k]).toString(16).toUpperCase().padStart(hex === 'hex16:' ? 16 : 0, '0')}` : vars[k]; })
     : Array.isArray(v) ? v.map(one) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, one(x)])) : v;
   return one(o);
 }
@@ -244,6 +244,7 @@ async function selfCheck() {
     assert.deepEqual(fillVars({ cmd: 'x', args: { lotId: '{{lot}}', n: 3, l: ['a{{name}}'] }, until: { all: [{ path: 'lot', equals: '{{name}}' }] }, mustMatch: '"lot":"{{lot}}"' }, vars),
       { cmd: 'x', args: { lotId: '123456789012345678', n: 3, l: ['a5 Main St'] }, until: { all: [{ path: 'lot', equals: '5 Main St' }] }, mustMatch: '"lot":"123456789012345678"' });
     assert.equal(fillVars('{{hex:id}}', { id: '255' }), '0xFF');
+    assert.equal(fillVars('{{hex16:id}}', { id: '255' }), '0x00000000000000FF'); // recloud lines print lot ids as X16
     assert.throws(() => fillVars({ a: '{{nope}}' }, vars), /\{\{nope\}\} was not kept/);
     assert.throws(() => keepVars({ x: 'missing' }, { lot: 1 }, vars), /keep x: no value at missing/);
     assert.throws(() => keepVars({ x: 'o' }, { o: { a: 1 } }, vars), /no value at o/);
