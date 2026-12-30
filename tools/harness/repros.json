@@ -488730,6 +488730,7 @@
     "timeoutS": 60,
     "args": {
      "cloudedvisitorclear": true,
+     "unloaddesimhomewake": true,
      "farscene": false
     },
     "mustMatch": "\"cloudedvisitorclear\":true",
@@ -488786,6 +488787,15 @@
     "timeoutS": 120,
     "mustMatch": "^visitorclear make: ready sim=[^=]+$",
     "hollow": "the forced state was not made: see the visitorclear make line"
+   },
+   {
+    "cmd": "patches",
+    "timeoutS": 60,
+    "args": {
+     "unloaddesimhomewake": false
+    },
+    "mustMatch": "\"unloaddesimhomewake\":false",
+    "note": "setup only: the home wake that rebuilt the forced Sim goes back off"
    },
    {
     "cmd": "set_speed",
@@ -489401,6 +489411,7 @@
     "timeoutS": 60,
     "args": {
      "cloudedvisitorclear": true,
+     "unloaddesimhomewake": true,
      "farscene": false
     },
     "mustMatch": "\"cloudedvisitorclear\":true",
@@ -489457,6 +489468,15 @@
     "timeoutS": 120,
     "mustMatch": "^visitorclear make: ready sim=[^=]+$",
     "hollow": "the forced state was not made: see the visitorclear make line"
+   },
+   {
+    "cmd": "patches",
+    "timeoutS": 60,
+    "args": {
+     "unloaddesimhomewake": false
+    },
+    "mustMatch": "\"unloaddesimhomewake\":false",
+    "note": "setup only: the home wake that rebuilt the forced Sim goes back off"
    },
    {
     "cmd": "reflect_call",
@@ -490132,6 +490152,7 @@
     "timeoutS": 60,
     "args": {
      "cloudedvisitorclear": true,
+     "unloaddesimhomewake": true,
      "farscene": false
     },
     "mustMatch": "\"cloudedvisitorclear\":true",
@@ -490200,6 +490221,15 @@
     "timeoutS": 120,
     "mustMatch": "^visitorclear make: (ready sim=[^=]+|REFUSED body gone sim=[^=]+)$",
     "hollow": "the forced state was not made: see the visitorclear make line"
+   },
+   {
+    "cmd": "patches",
+    "timeoutS": 60,
+    "args": {
+     "unloaddesimhomewake": false
+    },
+    "mustMatch": "\"unloaddesimhomewake\":false",
+    "note": "setup only: the home wake that rebuilt the forced Sim goes back off"
    },
    {
     "cmd": "reflect_call",
