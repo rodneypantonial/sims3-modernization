@@ -1,7 +1,7 @@
 # 12399 visit a clouded home (cloudedvisit), arrival hitch, new-game start
 
 Branch `bugfix/visit-home-1230`, 2026-12-30. Status: built, offline tests run, NOT run in game. Design base 5daaec4581; the text below is the design as written, before the code.
-As built: `mods/ts3fixes/src/VisitWant.cs`, notes in `docs/handoff/visit-home-1230.md`, queue `tools/harness/queues/visit-home-1230-ea.json`, set `visit-home-1230-ea169`.
+As built: `mods/ts3fixes/src/VisitWant.cs`, notes in `docs/handoff/visit-home-1230.md`, queue `tools/harness/queues/visit-home-1230-ea.json`, set `visit-home-1230b-ea169`.
 
 
 Paths are under mods/ts3fixes/src. [code] = read in source. [inferred] / [unverified] = not proven.

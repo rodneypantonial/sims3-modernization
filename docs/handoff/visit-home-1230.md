@@ -13,3 +13,5 @@ Design: visit-home-design-1230.md (case A). Built, compiled, offline tests run, 
   arrival ms (arrivals are forced by `arrive hh`).
 
 Left: build registration, queue, game run.
+
+2026-12-30: far-held residents (shipped `unloaddesimfar`) now released by the want (`VstFar`, VisitWant.cs). Set `visit-home-1230b-ea169`, queue repinned. Not run in game; queue has no far-held assert, no dry run.
