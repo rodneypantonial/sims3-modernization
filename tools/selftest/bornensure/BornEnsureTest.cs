@@ -48,7 +48,17 @@ namespace Ts3Fixes
         public class L { public List<O> List = new List<O>(); public int Ensures, Refreshed; public bool Gone, EnsureThrows; public int Count(string c) { return List.FindAll(o => o.Class == c).Count; } }
         public static readonly Dictionary<ulong, L> W = new Dictionary<ulong, L>();
         public static ulong NextId = 1000;
-        static readonly Dictionary<ulong, List<string>> sCbMarkNoScript = new Dictionary<ulong, List<string>>();
+        static void ShortcutLog(string s) { Log.Add(s); }
+        static uint Lo(ulong id) { return (uint)id; }
+        static uint Hi(ulong id) { return (uint)(id >> 32); }
+        // the row's ext word as native holds it (op 6 stages it, PagedExt writes it, Expect 5 reads it)
+        static class CloudedIc
+        {
+            public static uint Ext; public static int Writes; public static bool Throws;
+            public static int DeferStage(int op, uint lo, uint hi, uint a, uint b, uint c) { if (op == 6) { Ext = a; Writes++; } return 1; }
+            public static uint Expect(uint lo, uint hi, int what) { return Ext; }
+            public static int PagedExt(uint lo, uint hi, uint ext) { if (Throws) throw new InvalidOperationException(); Ext = ext; Writes++; return 1; }
+        }
         static readonly List<string> Log = new List<string>();
         static bool Paused;
 
@@ -63,11 +73,12 @@ namespace Ts3Fixes
         static int Fails;
         static void Ok(bool c, string what) { if (!c) { Fails++; Console.WriteLine("FAIL: " + what); } }
         static L Mk(ulong id, int script, params string[] cls) { L l = new L(); foreach (string c in cls) l.List.Add(new O { Id = NextId++, Class = c, Script = script }); W[id] = l; return l; }
-        static void Reset() { W.Clear(); sCbMarkNoScript.Clear(); sCbEnsureBase.Clear(); sCbEnsureHeld.Clear(); sCbEnsureTick = 0; Log.Clear(); }
+        static void Reset() { W.Clear(); sCbMarkGate.Clear(); CloudedIc.Ext = 0; CloudedIc.Writes = 0; CloudedIc.Throws = false; sCbEnsureBase.Clear(); sCbEnsureList.Clear(); sCbEnsureHeld.Clear(); sCbEnsureTick = 0; Log.Clear(); }
         static bool Pair(L l) { return l.Count("Mailbox") == 1 && l.Count("TrashcanOutside") == 1; }
 
         static int Main()
         {
+            string via;
             // pure states
             Ok(CloudedCore.EnsureState(2, 2, 0, -1) == CloudedCore.kEnsureReady, "all started: ready");
             Ok(CloudedCore.EnsureState(0, 2, 0, -1) == CloudedCore.kEnsurePending, "start-ups queued: pending");
@@ -120,9 +131,9 @@ namespace Ts3Fixes
             Reset(); a = Mk(1, 1, "Mailbox", "TrashcanOutside"); a.List.Add(new O { Id = NextId++, Class = "fx", Fx = true }); a.List.Add(new O { Id = NextId++, Class = "spirit", Transient = true });
             Ok(CbEnsure(new Lot { Id = 1 }, 1, "check") && a.Ensures == 1, "an effect and a transient do not hold the lot");
             Reset(); a = Mk(1, 1, "Mailbox", "TrashcanOutside"); a.List.Add(new O { Id = NextId++, Class = "plain" });
-            sCbMarkNoScript[1] = new List<string> { "k" };
+            sCbMarkGate[1] = 1;
             Ok(CbEnsure(new Lot { Id = 1 }, 1, "check"), "a script-less object the mark also had: ready");
-            sCbMarkNoScript.Clear(); a.Ensures = 0;
+            sCbMarkGate.Clear(); a.Ensures = 0;
             Ok(!CbEnsure(new Lot { Id = 1 }, 1, "check") && a.Ensures == 0, "the same object with no mark in this session: held (unknown counts as not ready)");
             Ok(Log.Exists(s => s.Contains("state=unbound noscript=1 base=-1 via=none")), "a hold with no base says so");
 
@@ -142,14 +153,48 @@ namespace Ts3Fixes
             Ok(Log.Exists(s => s.Contains("state=unbound noscript=2 base=1 via=recloud")), "the hold names the re-cloud base");
             // the re-cloud base is newer than the mark and wins either way
             Reset(); a = Mk(1, 1, "Mailbox", "TrashcanOutside"); a.List.Add(new O { Id = NextId++, Class = "plain" }); a.List.Add(new O { Id = NextId++, Class = "plain" });
-            sCbMarkNoScript[1] = new List<string>(); sCbEnsureBase[1] = 2;
+            sCbMarkGate[1] = 0; sCbEnsureBase[1] = 2;
             Ok(CbEnsure(new Lot { Id = 1 }, 1, "check"), "mark 0, re-cloud page-out 2, back with 2: ready");
             Reset(); a = Mk(1, 1, "Mailbox", "TrashcanOutside"); a.List.Add(new O { Id = NextId++, Class = "plain" }); a.List.Add(new O { Id = NextId++, Class = "plain" });
-            sCbMarkNoScript[1] = new List<string> { "k", "k" }; sCbEnsureBase[1] = 1;
+            sCbMarkGate[1] = 2; sCbEnsureBase[1] = 1;
             Ok(!CbEnsure(new Lot { Id = 1 }, 1, "check"), "mark 2, re-cloud page-out 1, back with 2: held");
             // a page-in that is pending stays pending whatever the base
             Reset(); a = Mk(1, 2, "Mailbox", "TrashcanOutside"); sCbEnsureBase[1] = 9;
             Ok(!CbEnsure(new Lot { Id = 1 }, 1, "check") && Log.Exists(s => s.Contains("state=pending")), "queued start-ups: pending, the base does not help");
+
+            // born-lists-restart-1230: after a restart (no mark, no re-cloud base) the count stored in the lot's row decides
+            Func<int, L> back = n => { Reset(); L l = Mk(1, 1, "Mailbox", "TrashcanOutside"); for (int i = 0; i < n; i++) l.List.Add(new O { Id = NextId++, Class = "plain" }); return l; };
+            a = back(5); CbEnsureFromRow(1, CloudedCore.EnsurePack(0x80000100u, 5));
+            Ok(CbEnsure(new Lot { Id = 1 }, 1, "check") && a.Ensures == 1 && Log.Count == 0, "restart with a stored count: ready");
+            a = back(6); CbEnsureFromRow(1, CloudedCore.EnsurePack(0, 5));
+            Ok(!CbEnsure(new Lot { Id = 1 }, 1, "check") && Log.Exists(s => s.Contains("noscript=6 base=5 via=list")), "one object lost its script: held");
+            a = back(1); CbEnsureFromRow(1, 0u);
+            Ok(!CbEnsure(new Lot { Id = 1 }, 1, "check") && Log.Exists(s => s.Contains("via=none")), "a row of an older build: unknown, held");
+            a = back(254); CbEnsureFromRow(1, CloudedCore.EnsurePack(0, 254));
+            Ok(!CbEnsure(new Lot { Id = 1 }, 1, "check") && CloudedCore.EnsurePack(0, 254) == 0 && CloudedCore.EnsureRead(CloudedCore.EnsurePack(0, 253)) == 253, "over 253: unknown; 253 stored");
+            uint cwt = 0x10u | 32768u << 8;
+            a = back(1); CbEnsureFromRow(1, CloudedCore.EnsurePack(cwt, 5));
+            Ok(CloudedCore.EnsurePack(cwt, 5) == cwt && CloudedCore.EnsureRead(cwt) == -1 && !CbEnsure(new Lot { Id = 1 }, 1, "check"), "a kRowCwt row keeps its cost and reads unknown");
+            Ok(CloudedCore.EnsureRead(~0u) == -1 && CloudedCore.EnsureRead(CloudedCore.EnsurePack(CloudedCore.EnsurePack(0, 9), 2)) == 2, "no row: unknown; a newer count replaces the old");
+            // a lot deferred at a save load: the staged row gets the count of the loaded lot (clouded-test.h covers stage, file, admit)
+            a = back(5); CslStageEnsure(1); CbEnsureFromRow(1, CloudedIc.Ext);
+            Ok(CloudedIc.Writes == 1 && CloudedCore.EnsureRead(CloudedIc.Ext) == 5 && CbEnsure(new Lot { Id = 1 }, 1, "check") && a.Ensures == 1 && Log.Count == 0, "a deferred row's count from the loaded lot: ready");
+            a = back(5); sCbEnsureHeld[1] = CloudedCore.kEnsureUnbound; CslStageEnsure(1); CbEnsureFromRow(1, CloudedIc.Ext);
+            Ok(CloudedIc.Writes == 0 && CbEnsureBase(1, out via) == -1, "a held lot stays unknown in its deferred row");
+            // staged while the check still waits (a save that did not settle): 5 script-less and 1 lost script must not become the base
+            a = back(6); sCbChecks.Add(new CbCheck { Id = 1 }); CslStageEnsure(1);
+            Ok(CloudedIc.Writes == 0, "a pending check with no base: the deferred row stays unknown");
+            a = back(6); sCbChecks.Add(new CbCheck { Id = 1 }); CbEnsureFromRow(1, CloudedCore.EnsurePack(0, 5)); CslStageEnsure(1);
+            Ok(CloudedIc.Writes == 1 && CloudedCore.EnsureRead(CloudedIc.Ext) == 5, "a pending check: the deferred row keeps the base it judges against");
+            sCbChecks.Clear();
+            // a re-cloud page-out whose PagedExt throws: the caller goes on to the drop, so no row stays beside a loaded lot
+            a = back(5); CloudedIc.Throws = true; bool threw = false;
+            try { CbEnsureStore(1, 5); } catch (Exception) { threw = true; }
+            Ok(!threw && CbEnsureBase(1, out via) == 5 && via == "recloud" && Log.Count == 1, "PagedExt throws: logged, not rethrown, this session keeps the count");
+            a = back(5); CbEnsureStore(1, 5); sCbEnsureBase.Clear(); CbEnsureFromRow(1, CloudedIc.Ext);
+            Ok(CbEnsureBase(1, out via) == 5 && via == "list", "re-cloud page-out: the row keeps the count");
+            a = back(1); CbEnsureFromRow(1, CloudedCore.EnsurePack(0, 5)); CbEnsureFromRow(1, 0u);
+            Ok(!CbEnsure(new Lot { Id = 1 }, 1, "check"), "a later unknown row drops the earlier count");
 
             // an object whose key cannot be read counts as script-less
             Reset(); a = Mk(1, 1, "Mailbox", "TrashcanOutside"); a.List.Add(new O { Id = NextId++, Class = "odd", Fx = true, KeyThrows = true });

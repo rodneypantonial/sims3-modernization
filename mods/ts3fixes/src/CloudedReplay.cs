@@ -422,12 +422,22 @@ namespace Ts3Fixes
                 {
                     StereoCommunity s = g as StereoCommunity;
                     if (s == null) continue;
+                    RecloudCore.StereoOffMark(sRcStereoOff, s.ObjectId.Value, false);   // own entry only: another lot's compare may still be due
                     CbInvoke0(s, stop);
-                    float on = (float)onH.GetValue(s), off = (float)offH.GetValue(s);   // EA passes the fields by ref
+                    float on = (float)onH.GetValue(s), off = (float)offH.GetValue(s), on0 = on, off0 = off;   // EA passes the fields by ref
                     if (!Sims3.Gameplay.Skills.Bartending.TryGetHoursOfOperation(s.LotCurrent, ref on, ref off)) { on = (float)dOn.GetValue(null); off = (float)dOff.GetValue(null); }
                     onH.SetValue(s, on); offH.SetValue(s, off);
                     CbInvoke0(s, start);
+                    // docs/405 §33 (kCloudedStereoState): a re-clouded stereo keeps the state it left with unless EA's own on or off alarm
+                    // (AddAlarmDay) came due while the lot was out. Changed hours switch by time, as EA does at a build mode exit
+                    double outH = 0, dtH = 0;
+                    if (Instantiator.kCloudedStereoState && RcOutHours(lot.LotId, out outH, out dtH) && on == on0 && off == off0
+                        && !RecloudCore.HourPassed(outH, dtH, on) && !RecloudCore.HourPassed(outH, dtH, off)) continue;
+                    bool wasOn = s.TurnedOn;
                     CbInvoke0(s, auto);
+                    if (!Instantiator.kCloudedStereoState || !wasOn || s.TurnedOn) continue;
+                    RecloudCore.StereoOffMark(sRcStereoOff, s.ObjectId.Value, true);
+                    DiagLine("recloud stereo-off lot=0x" + lot.LotId.ToString("X16") + " id=" + s.ObjectId.Value.ToString("X16") + " on=" + on.ToString("F1") + " off=" + off.ToString("F1") + " out-hour=" + outH.ToString("F2") + " dt=" + dtH.ToString("F1") + "h");
                 }
                 // BuffetTable.PostLoadFixup: served recipes and serving containers re-checked
                 step = "BuffetTable";

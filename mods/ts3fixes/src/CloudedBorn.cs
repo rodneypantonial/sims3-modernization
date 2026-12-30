@@ -631,7 +631,7 @@ namespace Ts3Fixes
             sCbEpoch++; RecSkipEnsureCore.Clear(); sCbHold = false; sCbListOwed = false; sCbListLate = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
             TkpWorldQuit();   // docs/370 §242 (cloudedtokenprune; off: only its own state): before RcWorldQuit drops the token maps
             RcWorldQuit(); VgReset(); ScReset(); EvrReset(); SgShortReset(); SgSepReset(); LrReset(); /* only here: load-now fills the lists before CbWorldLoaded */ sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit(); CiEpReset();
-            sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCslNoReader.Clear(); sCbKept.Clear(); sCbKeepLive.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbSitPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
+            sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCbEnsureList.Clear(); sCslNoReader.Clear(); sCbKept.Clear(); sCbKeepLive.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbSitPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
             CbWbdJReset();   // docs/389 N2
             sCbPlaced.Clear();   // §104 R2b
             MpReset();   // docs/376 §11.12 GC-11
@@ -649,18 +649,26 @@ namespace Ts3Fixes
             CdQuit();
             CiResWorld(false);   // docs/370 §65.8
             try { CloudedIc.Quit(); } catch (Exception) { }
-            sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCslNoReader.Clear();
+            sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCbEnsureList.Clear(); sCslNoReader.Clear();
         }
 
         static ulong sCbMarkGuid;   // the game the mark lists below belong to; refreshed at each save
         static ulong CbGameGuid() { try { return LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { return 0; } }
-        static void CbMarkDataClear() { sCbMarkClasses.Clear(); sCbMarkIds.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); CiMarkClear(); }
-        // a load of another game's save must not be judged by this session's mark lists (a reload of the same game keeps them)
+        static void CbMarkDataClear() { sCbMarkClasses.Clear(); sCbMarkIds.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); sCbMarkGate.Clear(); CiMarkClear(); }
+        static string sCbMarkWorld;   // the world file the mark lists were read from
+        // The lists describe the world file's lots, so a new game on the same world keeps them: native keeps its skip list there and no
+        // second mark runs. A load of another game's save must not be judged by them, nor another world (a reload of the same game keeps them)
         static void CbMarkDataFor(ulong game)
         {
+            string world = World.GetWorldFileName();
+            bool newGame = GameStates.IsNewGame, trip = GameStates.IsTravelling, fresh = newGame && !trip;
+            ulong old = sCbMarkGuid; int n = sCbMarkClasses.Count;
             // guid 0 lists (a never saved new game) are dropped too; an empty set keeps CiEpReset off a session's first load
-            if (game == 0 || game == sCbMarkGuid || (sCbMarkGuid == 0 && sCbMarkClasses.Count == 0)) return;
-            sCbMarkGuid = 0; CbMarkDataClear(); FpClear();
+            bool drop = fresh ? n != 0 && world != sCbMarkWorld : game != 0 && game != sCbMarkGuid && (sCbMarkGuid != 0 || n != 0);
+            if (drop) { sCbMarkGuid = 0; CbMarkDataClear(); FpClear(); }
+            else if (fresh && n != 0) sCbMarkGuid = game;
+            DiagLine("cloudedborn: mark lists " + (drop ? "dropped" : "kept") + " n=" + n + " old-guid=0x" + old.ToString("X16") + " guid=0x" + game.ToString("X16")
+                + " new-game=" + (newGame ? "yes" : "no") + " travelling=" + (trip ? "yes" : "no") + " world=" + world);
         }
 
         // the skip list of this world file (native refuses a save load: no world-file source)
@@ -670,7 +678,7 @@ namespace Ts3Fixes
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
             if (first == null || CloudedIc.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
             sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
-            sCbKeepLive.Clear(); CbMarkDataClear(); sCbMarkGuid = CbGameGuid(); CbSnapClear(); sCbPageIn.Clear(); FpClear(); sCbMsPar.Clear(); sTsHeld.Clear();
+            sCbKeepLive.Clear(); CbMarkDataClear(); sCbMarkGuid = CbGameGuid(); sCbMarkWorld = World.GetWorldFileName(); CbSnapClear(); sCbPageIn.Clear(); FpClear(); sCbMsPar.Clear(); sTsHeld.Clear();
             sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = 0; sCbSumClasses.Clear();
             Cb2Reset();   // docs/370 §187: a new first mark drops the last one's deferred list
             HbBuildUnits();   // docs/370 §44 lever 2: port + houseboat units (kCloudedHouseboats; nothing when off)
@@ -785,6 +793,7 @@ namespace Ts3Fixes
                         | (cloudIds != null ? CloudedCore.kFlagKeeps : 0u) | (pxRec != 0 ? CloudedReaderProxyCore.kFlagProxy | pxRec : 0u);   // §56 keeps, §52 proxy record (§55 layout)
                     uint rowExt = CwtRow(future, lot.LotId)   // docs/370 §55: lever 3c bits ride in the ext word
                         | (sSpKeyLots.ContainsKey(lot.LotId) ? CloudedCore.kExtAdvKeys : 0u);   // §70.4 adventure-key tomb lot (ext bit 31)
+                    rowExt = CloudedCore.EnsurePack(rowExt, st.Gate);
                     if (!CbShellExt(lot, ref rowExt)) { CbDiag("cloudedborn: penthouse lot=0x" + lot.LotId.ToString("X16") + " kept (no ext room for the shell record)"); continue; }   // §63
                     if (hbUnit > 0) { HbDefer(hbUnit, lot, st, rowFlags, rowExt); continue; }   // marked after the loop, only whole units
                     if (CloudedIc.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, rowFlags) > 0)
@@ -798,7 +807,7 @@ namespace Ts3Fixes
                             CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " census-count=" + st.Count + " wbd=" + sCbKeepWbd);   // §56.5: no kept count here (census count and cloud list are two object sets); native logs it at the born load
                             CbDiag(CloudedCore.KeepKindLine(lot.LotId, sCbKeepKinds, st.Count - ok, ok));   // docs/990: once per keep row
                         }
-                        sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; sCbMarkIds[lot.LotId] = st.Ids; CiMark(lot.LotId, st.Ids); CbStationsMark(lot); CbMovieSetMark(lot.LotId, st.Ids, st.Classes);
+                        sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; sCbMarkGate[lot.LotId] = st.Gate; sCbMarkIds[lot.LotId] = st.Ids; CiMark(lot.LotId, st.Ids); CbStationsMark(lot); CbMovieSetMark(lot.LotId, st.Ids, st.Classes);
                         CbSpecialMarkKeys(lot.LotId);   // §70.5 the row's adventure keys
                         CbSpecialState(lot, "mark");  
                         added++;
@@ -1022,7 +1031,7 @@ namespace Ts3Fixes
             return r;
         }
 
-        class CbLotState { public List<string> LateObjs = new List<string>(); public int Late; public CloudedCore.IdLedger N; public int Count, Rand, Sims, Native, Held, SimHeld, SimHeldVec, SimHeldVal, Outside, Fx, Spawn, Raw, Foreign, CutOut; public List<string> Unlisted = new List<string>(); public List<string> SimHeldKeys = new List<string>(); public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ulong> NatIds = new List<ulong>(); public List<string> NatKeys = new List<string>(); public List<bool> NatPx = new List<bool>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; public List<ulong> StrayIds = new List<ulong>(), OutIds = new List<ulong>(); }
+        class CbLotState { public List<string> LateObjs = new List<string>(); public int Late; public CloudedCore.IdLedger N; public int Gate, Count, Rand, Sims, Native, Held, SimHeld, SimHeldVec, SimHeldVal, Outside, Fx, Spawn, Raw, Foreign, CutOut; public List<string> Unlisted = new List<string>(); public List<string> SimHeldKeys = new List<string>(); public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ulong> NatIds = new List<ulong>(); public List<string> NatKeys = new List<string>(); public List<bool> NatPx = new List<bool>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; public List<ulong> StrayIds = new List<ulong>(), OutIds = new List<ulong>(); }
         static CbLotState CbState(Lot lot, ulong id) { return CbState(lot, id, null, null); }
         static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried) { return CbState(lot, id, carried, null); }
         // carried: kept spawn ids of the save snap (§91): the same objects after the reload stay out, as they were at the save
@@ -1141,6 +1150,7 @@ namespace Ts3Fixes
                 if (CloudedCore.NativeOnlyOut(kt)) { s.Fx++; continue; }
                 if (CloudedCore.NRowLeft(isN, false, false)) nLeft++;   // docs/1000 N row still on the lot (an effect never: ruled out above)
                 if (CbTransientNative(o.Value)) continue;   // §165 A: a recorded spawner Spirit, out of the key list (count as before)
+                if (Simulator.GetProxyPreInit(o) == null) s.Gate++;   // the ensure gate's count (CbEnsureNoScript): a queued start-up is not script-less
                 s.NoScript.Add(key);   // §104 R3: all of them (the mark stores them, the page-in diffs them by key)
                 if (s.Odd.Count < 16) s.Odd.Add("<no script> " + key);
             }
@@ -1815,7 +1825,7 @@ namespace Ts3Fixes
             else try { k.WbdPre = CbWbdIds(); } catch (Exception) { k.WbdPre = null; }
             if (spi) { if (sCbSitPreAt.TryGetValue(id, out k.SitPre)) sCbSitPreAt.Remove(id); }   // docs/handoff/gapa2-protest-lights2-1219: the protest's props at check start
             else k.SitPre = CbSitOwned(LotManager.GetLot(id));
-            k.N = CloudedIc.Expect(Lo(id), Hi(id), 0); k.C = CloudedIc.Expect(Lo(id), Hi(id), 1);
+            k.N = CloudedIc.Expect(Lo(id), Hi(id), 0); k.C = CloudedIc.Expect(Lo(id), Hi(id), 1); CbEnsureFromRow(id, CloudedIc.Expect(Lo(id), Hi(id), 5));
             k.W = CloudedIc.Expect(Lo(id), Hi(id), 2); k.Flags = CloudedIc.Expect(Lo(id), Hi(id), 3); k.Defer = CslDeferred(id);
             bool blind = !spi && k.Defer && sCslReader == null;   // before the load: the last page-in drops the reader
             int rc = -40, lag = 0;
@@ -2406,16 +2416,31 @@ namespace Ts3Fixes
         static int sCbEnsureTick;
         static bool CbEnsureHeld(ulong id) { return sCbEnsureHeld.ContainsKey(id) || sCslNoReader.ContainsKey(id); }
 
+        // the same marks' script-less count by the gate's rule (CbState.Gate: no queued start-ups); NoScript keeps the keys for the diff
+        static readonly Dictionary<ulong, int> sCbMarkGate = new Dictionary<ulong, int>();
+
         // docs/handoff/ensure-unbound-1214: the script-less objects a lot may hold when it comes back. A born row: what its mark read. A lot
         // the re-cloud sent out (an inhabited NPC home has no born row, sec. 216, and leaves by the live re-cloud, sec. 217.5): what its
         // last page-out read by this gate's rule, kept objects included (newer than any mark). -1 = neither, none allowed. Session only.
         static readonly Dictionary<ulong, int> sCbEnsureBase = new Dictionary<ulong, int>();
+        // the count its row carried when the page-in read it (native drops the row after the page-in)
+        static readonly Dictionary<ulong, int> sCbEnsureList = new Dictionary<ulong, int>();
+        static void CbEnsureFromRow(ulong id, uint ext) { int n = CloudedCore.EnsureRead(ext); if (n >= 0) sCbEnsureList[id] = n; else sCbEnsureList.Remove(id); }
         static int CbEnsureBase(ulong id, out string via)
         {
-            int b; List<string> mark;
+            int b;
             if (sCbEnsureBase.TryGetValue(id, out b)) { via = "recloud"; return b; }
-            if (sCbMarkNoScript.TryGetValue(id, out mark) && mark != null) { via = "mark"; return mark.Count; }
+            if (sCbEnsureList.TryGetValue(id, out b)) { via = "list"; return b; }
+            if (sCbMarkGate.TryGetValue(id, out b)) { via = "mark"; return b; }
             via = "none"; return -1;
+        }
+
+        // after a re-cloud page-out. Own try: the row is written and the lot still loaded, so a throw must not skip the caller's drop (count = unknown)
+        static void CbEnsureStore(ulong id, int n)
+        {
+            try { CloudedIc.PagedExt(Lo(id), Hi(id), CloudedCore.EnsurePack(CloudedIc.Expect(Lo(id), Hi(id), 5), n)); }   // kept beside the page for a later session
+            catch (Exception x) { DiagLine("recloud: script-less count lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name + " (unknown)"); }
+            sCbEnsureBase[id] = n;   // the row is written from here on: its page-in brings these back without script, as they left
         }
 
         // one entry of a lot's own list the gate counts: no started and no queued script, no effect, no recorded transient

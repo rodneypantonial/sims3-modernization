@@ -17,6 +17,7 @@ import { parseDefaults, parseIni, parseTuning } from '../../release-defaults-che
 // mutant: ["checked while clouding ships off","if (sw.kCloudedBorn !== 'True') return [];",""]
 // mutant: ["unknown switch name passes","if (sw[name] === undefined) bad.push","if (false) bad.push"]
 // mutant: ["unlisted native key passes","if (k.startsWith('Clouded.') && !PARTNER[k] && !ALONE[k]) bad.push","if (false) bad.push"]
+// mutant: ["destroy ring off by default unnoticed","def['Clouded.DestroyRecord'] !== '1'","false"]
 // mutant: ["package tuning ignored","{ ...parseDefaults(cs), ...parseTuning(xml) }","{ ...parseDefaults(cs) }"]
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const NATIVE = join(ROOT, 'native', 'ts3native');
@@ -93,6 +94,8 @@ if (import.meta.main) {
   // the repo
   const bad = holes(def, parseIni(readFileSync(join(NATIVE, 'ts3native.ini'), 'utf8')), sw);
   for (const k of [...Object.keys(PARTNER), ...Object.keys(ALONE)]) if (def[k] === undefined) bad.push(`${k}: listed here, not read by ts3native`);
+  // an ini without the row must still get the ring: off, every slice of a sliced take-out walks all outside objects (~11k, 10-25 ms)
+  if (def['Clouded.DestroyRecord'] !== '1') bad.push('Clouded.DestroyRecord: native default must be 1');
   if (bad.length) { console.error('FAIL cloudedini:\n  ' + bad.join('\n  ')); process.exit(1); }
   console.log(`cloudedini: ok (${Object.keys(def).filter(k => k.startsWith('Clouded.')).length} [Clouded] keys, ${Object.keys(PARTNER).length} with a ts3fixes switch)`);
 }

@@ -254,6 +254,25 @@ static class RecloudTest
         Chk(RecloudCore.RefLost(true, false, "SomeNewType"), "an unknown type is lost");
         Chk(!RecloudCore.RefLost(false, false, "desc:1") && !RecloudCore.RefLost(true, true, "plant:Apple"), "set or put back is not lost");
         Chk(!RecloudCore.RefLost(true, false, "VisualEffect") && !RecloudCore.RefLost(true, false, "BuyModeSuite`1"), "EA makes effects and the preview suite again");
+        {
+            // docs/405 §33: community stereo, EA's daily on/off alarms (8 and 17)
+            var marks = new System.Collections.Generic.Dictionary<ulong, bool>();
+            RecloudCore.StereoOffMark(marks, 0x41, true);                                                  // lot A replays
+            RecloudCore.StereoOffMark(marks, 0x42, false); RecloudCore.StereoOffMark(marks, 0x42, true);   // lot B replays
+            foreach (string fld in new string[] { "Stereo.mSoundBroadcaster", "Stereo.mPlayingStationsData", "Stereo.mSoundHandle" })
+                Chk(RecloudCore.StereoOffRefTolerated("0000000000000041:" + fld, marks.ContainsKey) && !RecloudCore.StereoOffRefTolerated("0000000000000043:" + fld, marks.ContainsKey), "stereo: " + fld + " only on the stereo the off alarm switched");
+            Chk(!RecloudCore.StereoOffRefTolerated("0000000000000041:Stereo.mVfxHandleMusicLeftSpeaker", marks.ContainsKey) && !RecloudCore.StereoOffRefTolerated(null, marks.ContainsKey), "stereo: the speaker effect stays lost");
+            RecloudCore.StereoOffMark(marks, 0x41, false);
+            Chk(!marks.ContainsKey(0x41) && marks.ContainsKey(0x42), "stereo: a stereo's next replay drops its own old entry only");
+            Chk(RecloudCore.HourPassed(23.94, 25.2, 8) && RecloudCore.HourPassed(23.94, 25.2, 17), "hour: rerun26 (out 23.94, 25.2 h) passed both alarms");
+            Chk(!RecloudCore.HourPassed(23.94, 1.2, 8) && !RecloudCore.HourPassed(23.94, 1.2, 17), "hour: a short night trip passes no alarm");
+            Chk(RecloudCore.HourPassed(-24.12, 25.2, 8) && RecloudCore.HourPassed(16.5, 1, 17) && !RecloudCore.HourPassed(17, 1, 17), "hour: mod 24, due inside, the alarm at the page-out ran");
+        Chk(RecloudCore.StereoReproHours(22, 8, 17) && RecloudCore.StereoReproHours(22.9, 8, 17), "stereo repro: default hours at 22 are usable");
+        Chk(!RecloudCore.StereoReproHours(22, 18, 3) && !RecloudCore.StereoReproHours(22, 20, 7), "stereo repro: a bar open at 22 is not");
+        Chk(!RecloudCore.StereoReproHours(22, 1, 17) && RecloudCore.StereoReproHours(22, 2.5, 17), "stereo repro: an on alarm due in 4 h is not");
+        Chk(!RecloudCore.StereoReproHours(22, 4, 5.5) && RecloudCore.StereoReproHours(22, 4, 6.5), "stereo repro: an off alarm over 16 h ago is not");
+        Chk(!RecloudCore.StereoReproHours(22, 17, 17), "stereo repro: equal hours are not");
+        }
         Chk(RecloudCore.ColdStopped("Fountain.mSoundHandle", true) && RecloudCore.ColdStopped("FountainJet.mSoundHandle", true), "EA stops fountain sounds in the cold");
         Chk(!RecloudCore.ColdStopped("Fountain.mSoundHandle", false), "a silent fountain in mild weather is lost");
         Chk(!RecloudCore.ColdStopped("Stereo.mSoundHandle", true) && !RecloudCore.ColdStopped("Urnstone.DeadSimsDescription", true), "cold excuses no other field");
@@ -471,8 +490,8 @@ static class RecloudTest
         Chk(!RecloudCore.OutByDrop(false, false, false, true) && !RecloudCore.OutByDrop(false, true, false, false), "ring: a game record or the baseline explains it");
         Chk(RecloudCore.OutByDrop(false, false, false, false), "ring: dead without any record counts against the drop");
         Chk(RecloudCore.OutByDrop(false, false, true, true) && !RecloudCore.OutByDrop(false, true, true, false), "ring lost or off: the full walk's rule (not in the baseline)");
-        Chk(RecloudCore.SliceLine(0x7D6F001A00D62480UL, 197, 6630.26, 1951.04, 16.36, 11.36, 0.84, null) == "recloud: sliced lot=0x7D6F001A00D62480 ticks=197 total-ms=6630.3 busy-ms=1951.0 max-tick-ms=16.4 max-slice-ms=11.4 max-absorb-ms=0.8 budget-ms=5", "slice: summary line");
-        Chk(RecloudCore.SliceLine(1UL, 3, 1, 1, 1, 1, 1, "pagein must-load: festival").EndsWith(" flushed-by=pagein-must-load:-festival"), "slice: flush reason one token");
+        Chk(RecloudCore.SliceLine(0x7D6F001A00D62480UL, 197, 6630.26, 1951.04, 16.36, 11.36, 0.84, null, 300) == "recloud: sliced lot=0x7D6F001A00D62480 ticks=197 total-ms=6630.3 busy-ms=1951.0 max-tick-ms=16.4 max-slice-ms=11.4 max-absorb-ms=0.8 budget-ms=5 item-ms=22.10", "slice: summary line");
+        Chk(RecloudCore.SliceLine(1UL, 3, 1, 1, 1, 1, 1, "pagein must-load: festival", 0).EndsWith(" flushed-by=pagein-must-load:-festival"), "slice: flush reason one token");
         // triage 1209: the resumable static scan visits the same fields in the same order as one call; the stage and l3 lines; the careers random-pick rule
         {
             long clock = 0; int[] calls = new int[1];
@@ -492,6 +511,8 @@ static class RecloudTest
             Chk(last == 5 && z == 2, "scan slice: the last field ends the scan inside its call");
         }
         Chk(RecloudCore.EndLine(0x7D6F001A00D62480UL, 1.04, 2.5, 150.26, false, 3.0, 0.5) == "recloud: sliced-end lot=0x7D6F001A00D62480 ring-ms=1.0 dropborn-ms=2.5 static-ms=150.3 static=sync tokscan-ms=3.0 rest-ms=0.5 total-ms=157.3", "stage line: sync");
+        Chk(CloudedLimits.DeferEndScan(true, "limit") && CloudedLimits.DeferEndScan(true, "frozen-timeout"), "end scan: a time-cap flush defers");
+        Chk(!CloudedLimits.DeferEndScan(true, "save") && !CloudedLimits.DeferEndScan(true, "pagein fill") && !CloudedLimits.DeferEndScan(false, "limit"), "end scan: reader flushes and switch off scan at once");
         Chk(RecloudCore.EndLine(1UL, 0, 0, 0, true, 0, 0).Contains(" static=deferred "), "stage line: deferred");
         Chk(RecloudCore.StaticScanLine(0x7D6F001A00D62480UL, 3200, 40, 410.04, 380.5, 10.9, 2) == "clouded-ids: static scan lot=0x7D6F001A00D62480 fields=3200 ticks=40 total-ms=410.0 busy-ms=380.5 max-tick-ms=10.9 dangling=2 budget-ms=5", "static scan line");
         Chk(RecloudCore.TokKindName(RecloudCore.kTokObject) == "object" && RecloudCore.TokKindName(RecloudCore.kTokStatic) == "static" && RecloudCore.TokKindName(RecloudCore.kTokStaticKey) == "static-key"

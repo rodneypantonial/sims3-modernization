@@ -10930,3 +10930,14 @@ Nothing of the cancel has run in the game. Verified offline only: the cause in c
 
 ## Null household entries at post-load (2026-12-30)
 - [inferred] The native loader raises `LoadSaveManager.ObjectGroupsPostLoad` after the household member lists are deserialized and before `World.OnWorldLoadFinished`; `hhnull-early-1230-ea` proves or refutes it (docs/handoff/hhcleanup-keep-1229.md).
+
+## Born mark lists across games (2026-12-30, code read and rerun2 logs; docs/handoff/stereo-keep-1229.md)
+
+- [inferred] The rerun2 `ensure-held ... via=none` rows come from `CbMarkDataFor` dropping the first new game's lists before the second new game on the same world. Test: queue `stereo-keep-rerun3-1230-ea` (`mark lists kept`, no `via=none`).
+- [inferred] After a game restart or on a save load, a born lot with script-less objects gets the same hold (native keeps its skip list on disk, managed mark lists are memory only). Test: mark, quit the game, new game on the same world, recloud a lot with noscript > 0.
+
+## Born mark counts across restarts (2026-12-30, code read; docs/12395)
+
+- [inferred] A born lot with script-less objects is no longer held (`via=none`) after a restart or save load, because its row carries the count. Test: queue `born-lists-restart-1230-ea`, fix against control arm.
+- [inferred] Lot 0x08F3005501B73BF0 is save-load deferred and has script-less objects. Test: the deferred jobs read `CslDeferred` and the count; False or 0 = HOLLOW.
+- [inferred] A stored count higher than the real one after a mod or pack change can hide a lost script. Verified by code read only. Test: mark, remove a package with objects on the lot, load, page in.

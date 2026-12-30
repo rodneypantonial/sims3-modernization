@@ -49,6 +49,9 @@ execFileSync(loopExe, [], { stdio: 'inherit' });
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
+  ['stereo: a replay wipes every mark', 'else map.Remove(id);', 'else map.Clear();'],
+  ['stereo: a tolerated ref on any stereo', '&& switchedOff(id);', '&& (switchedOff(id) || id != 0);'],
+  ['stereo: alarm at the page-out counts again', 'if (gap <= 0) gap += 24;', 'if (gap < 0) gap += 24;'],
   ['marker-purge: null values not skipped', 'if (l != null) n += l.RemoveAll(dropped);', 'n += l.RemoveAll(dropped);'],
   ['marker-purge: null dictionary not skipped', 'if (d == null) continue;', ''],
   ['marker-purge: only dictionaries of the first field kind', 'if (d == null) continue;', 'if (d == null) break;'],
@@ -75,6 +78,9 @@ const MUTATIONS: [string, string, string][] = [
   ['refs-lost: repaired counts', 'return isNull && !repaired && ident', 'return isNull && ident'],
   ['refs-lost: effects count', 'ident != "VisualEffect" && !ident', '!ident'],
   ['refs-lost: preview suite counts', ' && !ident.StartsWith("BuyModeSuite", StringComparison.Ordinal);', ';'],
+  ['stereo repro: a stereo on by its own hours is picked', ' && HoursTo(now, on) < HoursTo(now, off);', ';'],
+  ['stereo repro: an on alarm due soon is picked', '!HourPassed(now, 4, on) && ', ''],
+  ['stereo repro: an off alarm long past is picked', '&& HourPassed(now - 16, 16, off) ', ''],
   ['refs-lost: cold excuses any field', 'return extremeCold && (', 'return extremeCold || ('],
   ['refs-lost: cold not needed', 'return extremeCold && (', 'return ('],
   ['recloud-age ages an unset out clock', 'if (outT <= 0 || !(hours > 0)', 'if (!(hours > 0)'],
@@ -480,6 +486,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['1209f catch-up pick skips a lot the re-cloud refuses', 'CloudedCatchUp.cs', '&& !CxRefused(l) && !(noSpawner', '&& true && !(noSpawner'],
     ['1209f the pick predicate is the re-cloud decision + object refusal', 'CloudedRecloud.cs', 'obj = d == CloudedCore.kCloudable ? rkWhy ?? RcObjectsRefusal(lot, ids) ?? OhRefusal(lot, ids, null, new OhSeen()) ?? RcTaskPre(lot.LotId) : null;', 'return false;'],
     ['1209f the object refusal takes its pins from RecloudCore.PinReason', 'CloudedRecloud.cs', 'RecloudCore.PinReason(g is RabbitHole, g is IUrnstone, CiOn())', 'null'],
+    ['takeout-endframe-1229 the flush hands the defer rule to the end', 'CloudedRecloud.cs', 'r = RcSliceEnd(s, CloudedLimits.DeferEndScan(ShortcutOn("cloudedtakeoutenddefer"), why));', 'r = RcSliceEnd(s);'],
     ['rc1219 harness begin restarts the retry clock', 'CloudedRecloud.cs', '                RcBegin(op);', ''],
     ['rc1219 trigger begin restarts the retry clock', 'CloudedRecloudTrigger.cs', 'RcBegin(RtOp(id, p.UnitHb != 0));', ''],
     ['rc1219 ep-venue begin restarts the retry clock', 'CloudedBorn.cs', 'RcHand(sEvrJob, sEvrFirst);', ''],

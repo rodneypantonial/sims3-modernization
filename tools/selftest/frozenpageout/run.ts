@@ -181,7 +181,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(fsm.includes('FrozenPageOutCore.SameFlag(true, marked, unchanged)') && fsm.includes('sFpoDirty.ContainsKey(id)') && fsm.includes('if (!frozen) return unchanged;') && fsm.includes('DiagLine(FrozenPageOutCore.PathLine(id, same))'), 'S5: FpoSame: not frozen = today, frozen = census equal and not marked, logs the path');
   need(!fp.slice(fp.indexOf('static bool FpoBegin('), fp.indexOf('static void FpoRelease(ulong id) {')).includes('PathLine'), 'S5: the path line is the final one at the write stage, not a guess at the freeze');
   need(!/sFpoDirty\.Remove|sFpoDirty = (?!new)/.test(fp + rc), 'S5: the dirty mark is sticky (cleared only by a world reset / quit)');
-  need(fp.includes('static void FpoReset() { sFpoDirty.Clear();') && rc.includes('sFpoDirty.Clear(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); sRcMoved.Clear();'), 'S5: world load and quit clear the marks with the born baselines');
+  need(fp.includes('static void FpoReset() { sFpoDirty.Clear();') && rc.includes('sFpoDirty.Clear(); sRcLots.Clear(); sRcStereoOff.Clear(); sRcBorn.Clear(); RkWorldReset(); sRcMoved.Clear();'), 'S5: world load and quit clear the marks with the born baselines');
   need(/static void FpoDirtyArrive\(Sim sim, Lot lot\) \{ if \(Instantiator\.kCloudedFrozenPageOut && sim != null && FrozenPageOutCore\.MarksDirty\(IsPlayerSim\(sim\)\)\) FpoMarkDirty\(lot, 32\); \}/.test(fp), 'S5: arrival marks only for a household-scope Sim, switch first');
   need(/static void FpoDirtyRun\(Lot lot, Sim actor\) \{ if \(Instantiator\.kCloudedFrozenPageOut && FrozenPageOutCore\.MarksDirty\(IsPlayerSim\(actor\)\)\) FpoMarkDirty\(lot, 33\); \}/.test(fp), 'S5: an interaction marks only for a household-scope actor (null = unknown = marks)');
   need(/FrozenPageOutCore\.BuildMarks\(Instantiator\.kCloudedFrozenPageOut, GameStates\.IsBuildBuyLikeState\)\) return;\s*FpoMarkDirty\(LotManager\.ActiveLot, 34\);/.test(fp) && !/IsEditTownState/.test(fp), 'S6: Build/Buy marks the active lot only; Edit Town open marks nothing');
@@ -523,7 +523,7 @@ if (MUTATE) {
     ['CloudedFrozenPageOut.cs', 'S5 path line never logged', 'DiagLine(FrozenPageOutCore.PathLine(id, same));', ''],
     ['CloudedFrozenPageOut.cs', 'S5 path guessed at the freeze', 'c[kFpo]++;\n', 'c[kFpo]++; DiagLine(FrozenPageOutCore.PathLine(id, false));\n'],
     ['CloudedFrozenPageOut.cs', 'S5 marks cleared never', 'static void FpoReset() { sFpoDirty.Clear();', 'static void FpoReset() {'],
-    ['CloudedRecloud.cs', 'S5 quit keeps the marks', 'sFpoDirty.Clear(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset();', 'sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset();'],
+    ['CloudedRecloud.cs', 'S5 quit keeps the marks', 'sFpoDirty.Clear(); sRcLots.Clear(); sRcStereoOff.Clear(); sRcBorn.Clear(); RkWorldReset();', 'sRcLots.Clear(); sRcStereoOff.Clear(); sRcBorn.Clear(); RkWorldReset();'],
     ['CloudedFrozenPageOut.cs', 'S5 arrival marks an NPC', 'MarksDirty(IsPlayerSim(sim))) FpoMarkDirty(lot, 32)', 'MarksDirty(true)) FpoMarkDirty(lot, 32)'],
     ['CloudedFrozenPageOut.cs', 'S5 interaction marks an NPC', 'MarksDirty(IsPlayerSim(actor))) FpoMarkDirty(lot, 33)', 'MarksDirty(true)) FpoMarkDirty(lot, 33)'],
     ['CloudedFrozenPageOut.cs', 'S5 mark with the switch off', 'if (lot == null || !Instantiator.kCloudedFrozenPageOut) return;', 'if (lot == null) return;'],

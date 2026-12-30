@@ -32,6 +32,11 @@ namespace Ts3Fixes
         // half of the limit is over: the work gets the full play budget, so that the limit is rarely reached with much left
         public static bool Hurry(long usedMs, int limitMs) { return usedMs * 2 >= limitMs; }
         public static bool Over(long usedMs, int limitMs) { return usedMs >= limitMs; }
+        // a take-out ended by its own time cap has no reader waiting, so its static-holder scan goes on in slices (157-223 ms at once);
+        // a flush for a reader (page-in, run, queue, save, travel) still scans at once
+        public static bool DeferEndScan(bool on, string why) { return on && (why == "limit" || why == "frozen-timeout"); }
+        // mutant: ["end scan never deferred","return on && (why == \"limit\" || why == \"frozen-timeout\");","return false;"]
+        // mutant: ["end scan deferred for every flush","return on && (why == \"limit\" || why == \"frozen-timeout\");","return on;"]
         // a queued load is late: not a preload, and waiting since it was asked for and since its deadline
         public static bool Late(bool preload, long askedUs, long deadlineUs, long nowUs) { return !preload && nowUs - Math.Max(askedUs, deadlineUs) >= kNeededMs * 1000L; }
 
@@ -188,6 +193,34 @@ namespace Ts3Fixes
         {
             return isNull && !repaired && ident != "VisualEffect" && !ident.StartsWith("BuyModeSuite", StringComparison.Ordinal);
         }
+
+        // docs/405 §33: what Stereo.TurnOff nulls [verified IL], on a stereo the replay of EA's off alarm switched off
+        static readonly string[] kStereoOffRefs = { ":Stereo.mSoundBroadcaster", ":Stereo.mPlayingStationsData", ":Stereo.mSoundHandle" };
+        // one entry per stereo, never a wipe: a lot's compare runs passes after its replay, other lots replay in between
+        public static void StereoOffMark(Dictionary<ulong, bool> map, ulong id, bool off) { if (off) map[id] = true; else map.Remove(id); }
+        public static bool StereoOffRefTolerated(string key, Predicate<ulong> switchedOff)
+        {
+            ulong id;
+            return key != null && key.Length > 16 && Array.IndexOf(kStereoOffRefs, key.Substring(16)) >= 0
+                && ulong.TryParse(key.Substring(0, 16), System.Globalization.NumberStyles.HexNumber, null, out id) && switchedOff(id);
+        }
+
+        // a daily alarm at hour (0-24) came due in the dtH hours after outH (any real, taken mod 24)
+        public static bool HourPassed(double outH, double dtH, double hour)
+        {
+            double gap = (hour - outH) % 24;
+            if (gap <= 0) gap += 24;
+            return gap <= dtH;
+        }
+
+        // harness recloud-stereo:on (docs/405 §33 repro): off by its own hours at `now`, no alarm due in the next 4 h (the case without
+        // one), and its off alarm in the last 16 h, so inside the 20 h that recloud-age:20 adds even when the page-in is late (the case with one)
+        public static bool StereoReproHours(double now, double on, double off)
+        {
+            return on != off && !HourPassed(now, 4, on) && !HourPassed(now, 4, off)
+                && HourPassed(now - 16, 16, off) && HoursTo(now, on) < HoursTo(now, off);
+        }
+        static double HoursTo(double now, double hour) { double gap = (hour - now) % 24; return gap <= 0 ? gap + 24 : gap; }
 
         // EA stops these loop sounds itself below freezing (IReactToExtremeCold OnStartup/OnFreeze, StartSoundAndEffects only
         // on thaw), so a page-in in the cold leaves them null like any load does. Only these two fields, only while it is cold.
@@ -993,11 +1026,11 @@ namespace Ts3Fixes
         }
 
         // the summary line of a sliced drop (selftest + queue regexCases); flushed = what ended it early (page-in, save, quit, interaction)
-        public static string SliceLine(ulong lot, int ticks, double totalMs, double busyMs, double maxTickMs, double maxSliceMs, double maxAbsorbMs, string flushed)
+        public static string SliceLine(ulong lot, int ticks, double totalMs, double busyMs, double maxTickMs, double maxSliceMs, double maxAbsorbMs, string flushed, int items)
         {
             System.Globalization.CultureInfo ci = System.Globalization.CultureInfo.InvariantCulture;
             return "recloud: sliced lot=0x" + lot.ToString("X16") + " ticks=" + ticks + " total-ms=" + totalMs.ToString("F1", ci) + " busy-ms=" + busyMs.ToString("F1", ci)
-                + " max-tick-ms=" + maxTickMs.ToString("F1", ci) + " max-slice-ms=" + maxSliceMs.ToString("F1", ci) + " max-absorb-ms=" + maxAbsorbMs.ToString("F1", ci) + " budget-ms=" + (kSliceBudgetUs / 1000) + (flushed == null ? "" : " flushed-by=" + flushed.Replace(" ", "-"));
+                + " max-tick-ms=" + maxTickMs.ToString("F1", ci) + " max-slice-ms=" + maxSliceMs.ToString("F1", ci) + " max-absorb-ms=" + maxAbsorbMs.ToString("F1", ci) + " budget-ms=" + (kSliceBudgetUs / 1000) + " item-ms=" + (totalMs / Math.Max(1, items)).ToString("F2", ci) + (flushed == null ? "" : " flushed-by=" + flushed.Replace(" ", "-"));
         }
 
         public static bool StepRuns(bool job, bool paused, bool saving) { return job && !paused && !saving; }

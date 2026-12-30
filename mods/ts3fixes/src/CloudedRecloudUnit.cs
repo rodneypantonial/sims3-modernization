@@ -161,7 +161,7 @@ namespace Ts3Fixes
                     if (!sail) HlNoteDeparture(hull, portId);   // the alarm dies with the hull
                     string a = RcOut(hbId);
                     if (!RcIsOut(hbId)) { if (!a.Contains(" in flight")) c[kRcUnitRefused]++; return a; }   // nothing out: a plain refusal or a retry
-                    if (CloudedIc.PagedExt(Lo(hbId), Hi(hbId), CloudedHouseboatsCore.UnitBits(unit)) <= 0)
+                    if (CloudedIc.PagedExt(Lo(hbId), Hi(hbId), CloudedIc.Expect(Lo(hbId), Hi(hbId), 5) | CloudedHouseboatsCore.UnitBits(unit)) <= 0)
                     {
                         CbPageIn(hbId, "unit ext failed");
                         DiagLine("recloud unit fail houseboat lot=0x" + hbId.ToString("X16") + ": PagedExt refused (paged back in)");
@@ -182,7 +182,7 @@ namespace Ts3Fixes
                     DiagLine(ul);
                     return CloudedHouseboatsCore.UndoneAnswer("recloud: " + ul);
                 }
-                if (CloudedIc.PagedExt(Lo(portId), Hi(portId), CloudedHouseboatsCore.UnitBits(unit)) <= 0)
+                if (CloudedIc.PagedExt(Lo(portId), Hi(portId), CloudedIc.Expect(Lo(portId), Hi(portId), 5) | CloudedHouseboatsCore.UnitBits(unit)) <= 0)
                 {
                     sRcDamaged = true;   // the hull is gone and the rows cannot say they are one unit: unknown state
                     CbPageIn(portId, "unit ext failed");   // hull first, then its houseboat lot
