@@ -420,6 +420,7 @@
         "cloudedborn: spawngate check verify-block ok ": 1
       },
       "logForbid": {
+        "recloud unit (.* )?(fail|FAIL)|recloud: (.* )?FAIL ": 0,
         "cloudedborn: .* threw": 0,
         "clouded: (native fault|fault in|ERROR slot-lost)": 0,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0
@@ -512,12 +513,26 @@
           "noMatch": [
             "cloudedborn: spawngate check verify-block FAIL lot=0x08F30052D7B71A60"
           ]
+        },
+        "recloud unit (.* )?(fail|FAIL)|recloud: (.* )?FAIL ": {
+          "match": [
+            "recloud unit fail houseboat lot=0x08F30052D7B71A60",
+            "recloud unit FAIL port lot=0x08F30052D7B71A60",
+            "recloud: FAIL unit ext port lot",
+            "recloud: out lot=0x08F30052D7B71A60 FAIL write -20"
+          ],
+          "noMatch": [
+            "recloud: recloud unit out unit=1 houseboat=0x08F30052D7B71A60",
+            "recloud refused lot=0x08F30052D7B71A60: native begin -1 (lot untouched)",
+            "recloud: REFUSED lot 0x08F30052D7B71A60 is clouded already",
+            "recloud: out lot=0x08F30052D7B71A60 refused arm (aborted -1, lot untouched)"
+          ]
         }
       }
     },
     {
       "id": "j4-ip-water",
-      "note": "Isla Paradiso: houseboats, then dive sites and beaches on a new game in the same process. ~25 min (estimate). Report only, not judged: grep the job log for cloudedborn: rules lot=... gangways=[1-9].",
+      "note": "Isla Paradiso: dive sites and beaches, then houseboats on a new game in the same process. ~45 min (estimate, not measured). Report only, not judged: grep the job log for cloudedborn: rules lot=... gangways=[1-9].",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -555,22 +570,12 @@
         "cloudedhouseboats: mark units whole=[1-9]": 1
       },
       "logForbid": {
-        "recloud unit (fail|FAIL)|recloud: FAIL ": 0,
+        "recloud unit (.* )?(fail|FAIL)|recloud: (.* )?FAIL ": 0,
         "cloudedborn: .* threw": 0,
         "clouded: (native fault|fault in|ERROR slot-lost)": 0,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0
       },
       "regexCases": {
-        "recloud unit (fail|FAIL)|recloud: FAIL ": {
-          "match": [
-            "recloud unit fail houseboat lot=0x08F30052D7B71A60",
-            "recloud unit FAIL port lot=0x08F30052D7B71A60",
-            "recloud: FAIL unit ext port lot"
-          ],
-          "noMatch": [
-            "recloud: recloud unit out unit=1 houseboat=0x08F30052D7B71A60"
-          ]
-        },
         "cloudedborn: rules lot=0x.* divesites=[1-9]": {
           "match": [
             "cloudedborn: rules lot=0x08F30052D7B71A60 divesites=2"
@@ -674,12 +679,26 @@
           "noMatch": [
             "cloudedhouseboats: mark units whole=0 not whole=3 lots=0"
           ]
+        },
+        "recloud unit (.* )?(fail|FAIL)|recloud: (.* )?FAIL ": {
+          "match": [
+            "recloud unit fail houseboat lot=0x08F30052D7B71A60",
+            "recloud unit FAIL port lot=0x08F30052D7B71A60",
+            "recloud: FAIL unit ext port lot",
+            "recloud: out lot=0x08F30052D7B71A60 FAIL write -20"
+          ],
+          "noMatch": [
+            "recloud: recloud unit out unit=1 houseboat=0x08F30052D7B71A60",
+            "recloud refused lot=0x08F30052D7B71A60: native begin -1 (lot untouched)",
+            "recloud: REFUSED lot 0x08F30052D7B71A60 is clouded already",
+            "recloud: out lot=0x08F30052D7B71A60 refused arm (aborted -1, lot untouched)"
+          ]
         }
       }
     },
     {
       "id": "j4-tombs-egypt",
-      "note": "Egypt tombs. ~18 min.",
+      "note": "Egypt tombs. ~18 min. Repro step 19 (re-cloud status) is satisfied by any re-clouded lot, not only a tomb.",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -716,6 +735,7 @@
         "cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 ": 1
       },
       "logForbid": {
+        "recloud unit (.* )?(fail|FAIL)|recloud: (.* )?FAIL ": 0,
         "cloudedborn: .* threw": 0,
         "clouded: (native fault|fault in|ERROR slot-lost)": 0,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0
@@ -815,6 +835,20 @@
           ],
           "noMatch": [
             "cloudedborn: roundtrip listed 4 equal 3 differs 1 pending 0"
+          ]
+        },
+        "recloud unit (.* )?(fail|FAIL)|recloud: (.* )?FAIL ": {
+          "match": [
+            "recloud unit fail houseboat lot=0x08F30052D7B71A60",
+            "recloud unit FAIL port lot=0x08F30052D7B71A60",
+            "recloud: FAIL unit ext port lot",
+            "recloud: out lot=0x08F30052D7B71A60 FAIL write -20"
+          ],
+          "noMatch": [
+            "recloud: recloud unit out unit=1 houseboat=0x08F30052D7B71A60",
+            "recloud refused lot=0x08F30052D7B71A60: native begin -1 (lot untouched)",
+            "recloud: REFUSED lot 0x08F30052D7B71A60 is clouded already",
+            "recloud: out lot=0x08F30052D7B71A60 refused arm (aborted -1, lot untouched)"
           ]
         }
       }

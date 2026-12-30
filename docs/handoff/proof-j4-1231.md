@@ -135,3 +135,9 @@ Then: test-audit, regex cases, dry run, queue-wiring-selftest (420 s).
 - Checked: test-audit at write rc 0 (P lines only), 250 regex cases, repro count 2319 unchanged, queue dry run rc 0, queue-wiring-selftest --self-check rc 0.
 - `gangways=[1-9]` is in the j4-ip-water note: the queue `report` key only takes /native counters.
 - Open: the dry run prints preflight FAIL for keepobj, destroy-gate, divesites and beaches against the pinned clfinal1231d build (repin to the built package before a run). Not checked whether hbsail counters reset per world now that the special half runs first.
+
+## Audit list applied (2026-12-31)
+- Done: sv-gates home page-in proof also accepts "recloud in lot=" after the ourdestroy defer line; ip-water counter keeps, born waits, recloud-in, second unit re-cloud, hard fill waits; recloud-auto:off before every CloudedBornLeft wait; dialog_expect re-armed; queue logForbid (sv-gates, ip-water, egypt) and notes.
+- Inferred: re-clouded home finishes in RecloudIn (CloudedRecloud.cs:2596); ~45 min ip-water estimate; native-defer line is capped at 50 per run.
+- Lint cannot test a regex holding {{name}} against a real line: step 38 of ip-water has no regexCases.
+- Check the dry run and test-audit (write, start) exit codes; no game run, gate or selftest-all.
