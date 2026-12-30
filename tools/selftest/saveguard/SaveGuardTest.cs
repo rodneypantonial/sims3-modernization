@@ -997,6 +997,7 @@ namespace Ts3Fixes
             hooked(); Late = true; CloudedIc.CopyNow = -1; CloudedIc.AsideNow = 1; CloudedIc.Asides = 0;
             Ok(SgManifestWrite(false, "save", disk) == 0 && Order.Contains("write") && CloudedIc.Asides == 1, "list f2: late owner, no copy: the old save is set aside, then written");
             Late = false; CloudedIc.AsideNow = -1; SgManifestTell();
+            hooked(); Sims3.Gameplay.GameStates.MovingWorldName = "x"; Ok(SgNewNameFollows("save"), "list g0: a new town in Edit Town (name set, no move asked) is not a move"); Sims3.Gameplay.GameStates.MovingWorldName = null;
             hooked(); Sims3.Gameplay.GameStates.MovingWorldName = "x"; Sims3.Gameplay.GameStates.WorldMoveRequested = true; written("list g: world change"); Sims3.Gameplay.GameStates.MovingWorldName = null; Sims3.Gameplay.GameStates.WorldMoveRequested = false;
             // one full copy per save: a later try reuses it, a later failed copy changes nothing
             hooked(); CloudedIc.Copies = 0; CloudedIc.CopyNow = 1;

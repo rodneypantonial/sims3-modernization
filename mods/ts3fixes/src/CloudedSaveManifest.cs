@@ -19,6 +19,7 @@ using Sims3.Gameplay.Core;
 // mutant: ["no hook in the stack is not seen", " && SaveRun.SepHas(Simulator.CurrentTask.Value)", ""]
 // mutant: ["a late owner is left unwritten", " && !SbLate()", ""]
 // mutant: ["a world change is left unwritten", "&& !CloudedSaveGuardCore.WorldChange(", "&& null != (object)("]
+// mutant: ["a new town in Edit Town counts as a move", "GameStates.WorldMoveRequested ? GameStates.MovingWorldName : null", "GameStates.MovingWorldName"]
 // mutant: ["a failed write told as saved", "res == -2 && w == 0", "res == -2"]
 // mutant: ["the old save is not kept", "SgNotWritten();   // SaveHook writes", "SgSay(kSgNotSaved);   // SaveHook writes"]
 // mutant: ["the travel hold arms it", "kind == CloudedSaveGuardCore.kHold || !CbLive()", "!CbLive()"]
@@ -65,7 +66,7 @@ namespace Ts3Fixes
         static bool SgNewNameFollows(string kind)
         {
             return CloudedSaveGuardCore.RefuseAllowed(kind) && !SaveRun.Cur.sSgNewName && SaveRun.SepHas(Simulator.CurrentTask.Value) && !SbLate()
-                && !CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName);
+                && !CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.WorldMoveRequested ? GameStates.MovingWorldName : null);
         }
 
         // One of the save's writes. Only notes the answer: a failed save may be written again at once (SbRunRedo), SgManifestTell speaks at the end.
