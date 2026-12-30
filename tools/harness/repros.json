@@ -290695,9 +290695,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -290934,6 +290934,15 @@
         "note": "arm 1: move in F cancels the freeze, the lot stays live (a drop that already started flushes: the log tells the phase)"
       },
       {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud: guard-test kind=move phase=F lot=0x[0-9A-F]{16} obj="
+        },
+        "mustMatch": "^log_match: .*recloud: guard-test kind=move phase=F lot=0x[0-9A-F]{16} obj=",
+        "hollow": "the move F trigger never ran (no guard-test line)",
+        "note": "the outside write happened"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -290972,6 +290981,15 @@
           }
         },
         "note": "arm 2: move before the first drop slice: the drop finishes now, the lot pages in, the move lands on the live lot"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud: guard-test kind=move phase=D lot=0x[0-9A-F]{16} obj="
+        },
+        "mustMatch": "^log_match: .*recloud: guard-test kind=move phase=D lot=0x[0-9A-F]{16} obj=",
+        "hollow": "the move D trigger never ran (no guard-test line)",
+        "note": "the outside write happened"
       },
       {
         "cmd": "set_speed",
@@ -291055,6 +291073,15 @@
         "note": "arm 3: destroy in F cancels the freeze"
       },
       {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud: guard-test kind=destroy phase=F lot=0x[0-9A-F]{16} obj="
+        },
+        "mustMatch": "^log_match: .*recloud: guard-test kind=destroy phase=F lot=0x[0-9A-F]{16} obj=",
+        "hollow": "the destroy F trigger never ran (no guard-test line)",
+        "note": "the outside write happened"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -291093,6 +291120,15 @@
           }
         },
         "note": "arm 4: destroy before the first drop slice: vanilla destroy + tombstone, end check forgives it"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud: guard-test kind=destroy phase=D lot=0x[0-9A-F]{16} obj="
+        },
+        "mustMatch": "^log_match: .*recloud: guard-test kind=destroy phase=D lot=0x[0-9A-F]{16} obj=",
+        "hollow": "the destroy D trigger never ran (no guard-test line)",
+        "note": "the outside write happened"
       },
       {
         "cmd": "set_speed",
@@ -291134,8 +291170,117 @@
           "maxS": 300,
           "sameMaxS": 150
         }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-dirty:*"
+          ]
+        },
+        "mustMatch": "^recloud: dirty marked all born lots dirty=[1-9][0-9]*$",
+        "note": "every born lot counts as household-touched (test op)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:*"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:\\*$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: (recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ |REFUSED|FAIL)"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: ",
+            "maxS": 150
+          },
+          "everyS": 2,
+          "maxS": 180,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 150
+          }
+        },
+        "note": "arm 5: a household-marked lot is re-clouded, so the freeze ends dirty (dirty-why line)"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud: frozen dirty-why lot=0x[0-9A-F]{16} why=(mark|both) "
+        },
+        "mustMatch": "^log_match: .*recloud: frozen dirty-why lot=0x[0-9A-F]{16} why=(mark|both) ",
+        "hollow": "arm 5 setup missed: the re-cloud did not take the dirty path of a marked lot (no dirty-why mark/both line)"
       }
-    ]
+    ],
+    "regexCases": {
+      "recloud: frozen dirty-why lot=0x[0-9A-F]{16} why=(mark|both) ": {
+        "match": [
+          "ts3fixes: recloud: frozen dirty-why lot=0x6C11001A7E037850 why=mark mark=arrive base=1"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud: frozen dirty-why lot=0x6C11001A7E037850 why=census mark=- base=1"
+        ]
+      },
+      "recloud: guard-test kind=destroy phase=D lot=0x[0-9A-F]{16} obj=": {
+        "match": [
+          "ts3fixes: recloud: guard-test kind=destroy phase=D lot=0x6C11001A7E037850 obj=Chair"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud: guard-test REFUSED no plain object lot=0x6C11001A7E037850"
+        ]
+      },
+      "recloud: guard-test kind=destroy phase=F lot=0x[0-9A-F]{16} obj=": {
+        "match": [
+          "ts3fixes: recloud: guard-test kind=destroy phase=F lot=0x6C11001A7E037850 obj=Chair"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud: guard-test REFUSED no plain object lot=0x6C11001A7E037850"
+        ]
+      },
+      "recloud: guard-test kind=move phase=D lot=0x[0-9A-F]{16} obj=": {
+        "match": [
+          "ts3fixes: recloud: guard-test kind=move phase=D lot=0x6C11001A7E037850 obj=Chair"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud: guard-test REFUSED no plain object lot=0x6C11001A7E037850"
+        ]
+      },
+      "recloud: guard-test kind=move phase=F lot=0x[0-9A-F]{16} obj=": {
+        "match": [
+          "ts3fixes: recloud: guard-test kind=move phase=F lot=0x6C11001A7E037850 obj=Chair"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud: guard-test REFUSED no plain object lot=0x6C11001A7E037850"
+        ]
+      },
+      "^recloud: dirty marked all born lots dirty=[1-9][0-9]*$": {
+        "match": [
+          "recloud: dirty marked all born lots dirty=3"
+        ],
+        "noMatch": [
+          "recloud: dirty marked all born lots dirty=0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-frozen-pageout-clean",
@@ -396057,6 +396202,476 @@
         "mustMatch": "^true$",
         "hollow": "kCloudedRecordSkip is off after the set",
         "note": "switch read-back after the set"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads; native measures every object record and writes lw/clouded/record-index-*.bin at world open"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "index rows > 0 after the measuring load",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recskip: status rows [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60,
+          "hollow": "no record rows after the measuring load"
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "RkRef-fixed"
+        },
+        "waitS": 60,
+        "note": "reference save, every record live (the measuring load of the world file, nothing skipped): what a vanilla load reads"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "RkRef-fixed",
+          "world": "Sunset Valley",
+          "lot": "all",
+          "label": "ref"
+        },
+        "mustMatch": "^save_lot ref objects=[1-9]\\d* lots=134 empty=[0-7]$",
+        "note": "objects per lot of the reference save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "pick"
+          ]
+        },
+        "note": "3 community lots, one with a rabbit hole (never the rabbit hole object itself): every other record object skipped next load; vanilla census per lot; the answer names the picked lots (ids=), kept as {{picked}} for the save compare",
+        "keep": {
+          "picked": ""
+        },
+        "mustMatch": "^recskip: pick lots=3 skips=[1-9][0-9]* rabbithole=True written=[1-9][0-9]* ids=0x[0-9A-F]{16},0x[0-9A-F]{16},0x[0-9A-F]{16}$",
+        "hollow": "the picker found no 3 lots (one with a rabbit hole) or wrote no rows"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "random"
+          ]
+        },
+        "keep": {
+          "rand1": ""
+        },
+        "mustMatch": "^recskip: random lots=3 0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+$",
+        "note": "random spawns per picked lot in game 1, right after the pick (recskip: random lot= lines; same count as the born mark line random=), kept as {{rand1}}: save_lot takes them off so the two games compare fixed objects only (41->34 on 0x090800218A79BDF0 in aw-recskip-reconcile-1220 was 15 vs 8 random)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2 from the same .world file: the picked records are seeked over at load, never created"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedRecordSkip"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedRecordSkip is off after the last world load",
+        "note": "switch read-back after the last world load",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recskip: status rows [1-9][0-9]* skipped [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60,
+          "hollow": "no record was skipped at the second load"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "skipped > 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "census"
+          ]
+        },
+        "note": "census = vanilla minus skipped on each picked lot",
+        "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
+        "hollow": "census differs on a picked lot (step 13)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "pagein"
+          ]
+        },
+        "waitS": 5,
+        "note": "page the skipped subset in; the created objects join the lot list a tick later (5 s settle)",
+        "mustMatch": "^recskip: pagein lots=[1-9][0-9]* created=[1-9][0-9]* fail=0$",
+        "hollow": "recskip page-in refused or failed (fail>=1, rc<0) or created nothing"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "census"
+          ]
+        },
+        "note": "census after the page-in settled: differs 0",
+        "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
+        "hollow": "census differs on a picked lot (step 15)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "pageout"
+          ]
+        },
+        "waitS": 5,
+        "note": "one object destroyed + recorded, census inline = vanilla minus 1; no page-in in the same call (r1 fix2: paged in the same tick as the destroy, census after missed it). 5 s settle for the destroy",
+        "mustMatch": "^recskip: pageout lot=0x[0-9A-F]{16} obj=0x[0-9A-F]{16} class \\S+ rc=1$",
+        "hollow": "pageout destroyed nothing or the record was refused (rc != 1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "census"
+          ]
+        },
+        "note": "census after the destroy settled: vanilla minus 1 = equal",
+        "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
+        "hollow": "census differs after pageout (step 17)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "pagein"
+          ]
+        },
+        "waitS": 5,
+        "note": "page the paged-out record back in (5 s settle: created objects join the lot list a tick later)",
+        "mustMatch": "^recskip: pagein lots=[1-9][0-9]* created=[1-9][0-9]* fail=0$",
+        "hollow": "the page-in after pageout was refused or failed"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "census"
+          ]
+        },
+        "note": "census after pageout + pagein settled: differs 0",
+        "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
+        "hollow": "census differs on a picked lot (step 19)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "outstanding 0",
+        "mustMatch": "^recskip: status rows [1-9][0-9]* skipped [0-9]+ outstanding 0 ",
+        "hollow": "records still outstanding after pageout + pagein"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "random"
+          ]
+        },
+        "keep": {
+          "rand2": ""
+        },
+        "mustMatch": "^recskip: random lots=3 0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+$",
+        "note": "random spawns per picked lot in game 2, right before the save (recskip: random lot= lines; same count as the born mark line random=), kept as {{rand2}}: save_lot takes them off so the two games compare fixed objects only (41->34 on 0x090800218A79BDF0 in aw-recskip-reconcile-1220 was 15 vs 8 random)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedRecSkip-sv-fixed"
+        },
+        "note": "save with every record live (RkSavePre pages in anything still out)",
+        "waitS": 60
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "CloudedRecSkip-sv-fixed",
+          "world": "Sunset Valley",
+          "lot": "all",
+          "same": "ref",
+          "only": "{{picked}}",
+          "randWas": "{{rand1}}",
+          "randNow": "{{rand2}}"
+        },
+        "mustMatch": "^save_lot same=yes objects=[1-9]\\d* of [1-9]\\d* more=0$",
+        "note": "the saved file holds every object of the reference save on the picked lots (only=: the two games are separate new games from the .world file, unpicked lots drift; the native save-check short=0 covers the records)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      }
+    ],
+    "regexCases": {
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "recskip: status rows [1-9]": {
+        "match": [
+          "recskip: status rows 41022 skipped 0 outstanding 0 pagedin 0"
+        ],
+        "noMatch": [
+          "recskip: status rows 0 skipped 0 outstanding 0 pagedin 0"
+        ]
+      },
+      "recskip: status rows [1-9][0-9]* skipped [1-9]": {
+        "match": [
+          "recskip: status rows 41022 skipped 6 outstanding 6 pagedin 0 seeked 6 refused 0 mismatch 0"
+        ],
+        "noMatch": [
+          "recskip: status rows 41022 skipped 0 outstanding 0 pagedin 0"
+        ]
+      },
+      "^save_lot ref objects=[1-9]\\d* lots=134 empty=[0-7]$": {
+        "match": [
+          "save_lot ref objects=41022 lots=134 empty=7"
+        ],
+        "noMatch": [
+          "save_lot ref objects=0 lots=134 empty=7"
+        ]
+      },
+      "^save_lot same=yes objects=[1-9]\\d* of [1-9]\\d* more=0$": {
+        "match": [
+          "save_lot same=yes objects=41022 of 41022 more=0"
+        ],
+        "noMatch": [
+          "save_lot same=NO objects=41000 of 41022 more=0: fewer Bed 2->1"
+        ]
+      },
+      "^recskip: random lots=3 0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+$": {
+        "match": [
+          "recskip: random lots=3 0x090800218A79BDF0:15,0x7D6F0014C9E07310:0,0x7D6F0019FAF78910:4"
+        ],
+        "noMatch": [
+          "recskip: random lots=2 0x090800218A79BDF0:15,0x7D6F0014C9E07310:0",
+          "recskip: REFUSED off"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-recskip-sv-fixed-proof",
+    "bug": "docs/370 sec. 57: per-record skip (index, seek-skip at load, subset page-in / page-out), Sunset Valley.world",
+    "fix": "ts3native clouded-recskip.inl ([Clouded] RecordSkip) + ts3fixes CloudedRecSkip.cs (kCloudedRecordSkip)",
+    "save": "menu",
+    "note": "proof-j5-1231: copy of clouded-recskip-sv-fixed without the reflect_set of kCloudedRecordSkip (the build has to ship it on). NOT RUN.",
+    "expect": "index-written; pick lots=3 rabbithole=True; census differs 0 after load, after pagein, after pageout+pagein",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedRecordSkip"
+        },
+        "mustMatch": "^true$",
+        "note": "switch read-back: the value the build ships"
       },
       {
         "cmd": "load_world",
