@@ -1,6 +1,11 @@
+<<<<<<< HEAD
 - 2026-12-31 (branch `test/proof-j2-1231`, test only, NOT RUN): J2 far-Sim switch proofs are three jobs: `j2-all` (135 steps, FarSimBuffs and FarSimSearch included), `j2-lease`, `j2-packs`; dry run green. docs/handoff/proof-j2-1231.md.
 - 2026-12-30 (branch `test/clouding-on-proof-1230`, NOT RUN in game, not merged): `kCloudedUrnTripDestroy` could destroy the urn of a played family that died out, or of one played before the mod; such an urn is now not destroyed, but it is left out of the new save and survives only in the safety copy; an urn on a home of the player's is not destroyed either. Forced repros for urn destroy and `kCloudedSaveQueue` still to write: `docs/handoff/clouding-on-proof-1230.md`.
 - 2026-12-30 (branch `bugfix/visit-home-1230`, NOT RUN in game, no gate, not merged): a visit greyed at a clouded home pages it in, the next menu is judged by EA, far-held residents included (`docs/handoff/visit-home-1230.md`, switch `cloudedvisit` ON). Review fixes 12-30: want renews, far placeholder is not away, shipped job requires the far wake; set `visit-home-1230c-ea169`, queue dry-run green. Left: game run.
+||||||| 1e9f966aa5
+=======
+- 2026-12-30 (branch `feature/route-sample-1230`, NOT RUN in game, not merged): the trigger holds only lots near a travelling Sim's sampled route (household and NPC; own car and taxi not blind); review fixes: UFO/moving van keep the hold, switch off restores the old household rule, 8 sampled routes per scan (docs/416 sec. 9-10).
+>>>>>>> feature/route-sample-1230
 - 2026-12-30 (branch `bugfix/born-lists-restart-1230`, NOT RUN in game, not merged): the born script-less count survives a restart and a save load (`ext` bits 23-30 of the lot row, docs/12395); closes the open point of stereo-keep step 2 once run. Queue `born-lists-restart-1230-ea` (correctness, fix and control arms).
 - 2026-12-30 (branch `bugfix/matrix-pagein-count-1230`, NOT RUN in game, not merged): save matrix proves the page-in per save (every lot put out is back in before each `save: start #`), not by counting `recloud save page-in` lines; queue `matrix-pagein-count-1230-ea`. docs/405-native-event-reentry-audit.md §40.
 - 2026-12-30 (branch `bugfix/matrix-lot-compare-1230`, NOT RUN in game, not merged): save matrix reload case now compares the clouded lot object by object before the put-out and after loading the ON save; queue `matrix-lot-compare-1230-ea`. docs/405-native-event-reentry-audit.md §39.
@@ -25086,6 +25091,7 @@ bugfix/saveas-keep-old-1228 (docs/1071): a written save cancels every note of it
 ## Lane selftest-select-1230 (2026-12-30): incremental selftest selects folder-scan suites
 
 Built on bugfix/selftest-select-1230, needs fold. A changed file now selects every check that scans its folder (`SCANS` in tools/selftest-lock.ts); a one-file ts3fixes change selects 101 checks instead of 8. Details: docs/1015-pipeline-gaps.md.
+<<<<<<< HEAD
 
 ## 2026-12-30 quit-reload-join: save and quit job sends quit_game from a plain Task (bugfix/quit-reload-join-1229)
 
@@ -31393,3 +31399,14 @@ docs/handoff/save-keep-old-1228.md. Managed source compiles (Steam 1.67, EA 1.69
 ## 2026-12-30 quit-reload-join: save and quit job sends quit_game from a plain Task (bugfix/quit-reload-join-1229)
 
 The EA save + quit job failed with `quitsimreset: state=6 sims=1 skipped=0 why=tasks:1`; the mod deliberately runs EA's full Sim reset while a counted task is pending. Most likely (inferred, rerun pending) our test agent sent quit_game from inside a OneShotFunctionTask; it now quits from a plain Task and logs "tasks N" (21cc0c4e03). Test agent only, new agent build 1229e, product packages unchanged; no game PASS.
+||||||| 1e9f966aa5
+
+## 2026-12-30 quit-reload-join: save and quit job sends quit_game from a plain Task (bugfix/quit-reload-join-1229)
+
+The EA save + quit job failed with `quitsimreset: state=6 sims=1 skipped=0 why=tasks:1`; the mod deliberately runs EA's full Sim reset while a counted task is pending. Most likely (inferred, rerun pending) our test agent sent quit_game from inside a OneShotFunctionTask; it now quits from a plain Task and logs "tasks N" (21cc0c4e03). Test agent only, new agent build 1229e, product packages unchanged; no game PASS.
+=======
+
+## 2026-12-30 quit-reload-join: save and quit job sends quit_game from a plain Task (bugfix/quit-reload-join-1229)
+
+The EA save + quit job failed with `quitsimreset: state=6 sims=1 skipped=0 why=tasks:1`; the mod deliberately runs EA's full Sim reset while a counted task is pending. Most likely (inferred, rerun pending) our test agent sent quit_game from inside a OneShotFunctionTask; it now quits from a plain Task and logs "tasks N" (21cc0c4e03). Test agent only, new agent build 1229e, product packages unchanged; no game PASS.
+>>>>>>> feature/route-sample-1230
