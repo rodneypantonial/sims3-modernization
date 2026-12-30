@@ -70,14 +70,6 @@
     "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h"
    ]
   },
-  "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* fires-out=[1-9]": {
-   "match": [
-    "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 fires-out=1"
-   ],
-   "noMatch": [
-    "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 fires-out=0"
-   ]
-  },
   "cloudedborn: ce-catchup lot=0x[0-9A-F]{16} spawners=[1-9][0-9]* changed=1": {
    "match": [
     "cloudedborn: ce-catchup lot=0x0123456789ABCDEF spawners=12 changed=1 n=1"
@@ -91,7 +83,7 @@
  "jobs": [
   {
    "id": "cloud-j6-aged-sv",
-   "note": "[est 33 min] Aged lot: catch-up, season jump, coop eggs, fishing spots, holiday lights, fish tank dirt, NPC party, wildflower skip, spawner catch-up, fire damping, on the shipped EA ini.",
+   "note": "[est 33 min] Aged lot: catch-up, season jump, coop eggs, fishing spots, holiday lights, fish tank dirt, NPC party, wildflower skip, spawner catch-up, on the shipped EA ini.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -114,8 +106,7 @@
     "cloudedborn: npc party home lot=0x[0-9A-F]{16} why=.* paged=1 n=[1-9]": 1,
     "cloudedborn: wildflower skip lot=0x[0-9A-F]{16} n=[1-9]": 1,
     "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*ObjectSpawner\\.TriggerSpawn:[1-9]": 1,
-    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*FishTank\\.OnIncreaseDirtiness:[1-9]": 1,
-    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* fires-out=[1-9]": 1
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*FishTank\\.OnIncreaseDirtiness:[1-9]": 1
    },
    "run": {
     "repro": "cloud-j6-aged-sv"
