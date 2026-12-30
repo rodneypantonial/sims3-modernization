@@ -6,6 +6,22 @@
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
  "regexCases": {
+  "cloudedleftovers: FAILED": {
+   "match": [
+    "ts3fixes: cloudedleftovers: FAILED, the lot stays lot=0x6C11001CC6D05A30 returned=0 deleted=0 of 1"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedleftovers: done lot=0x6C11001CC6D05A30 returned=1 deleted=0 of 1"
+   ]
+  },
+  "the household's \\(Guitar\\)": {
+   "match": [
+    "ts3fixes: recloud refused lot=0x6C11001CC6D05A30: object 0123456789ABCDEF: the household's (Guitar)"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud refused lot=0x6C11001CC6D05A30: a household thing could not be sent home, the lot stays"
+   ]
+  },
   "^ts3fixes: recloud-auto: distance camera set=[0-9]+ used=[4-9][0-9]{2} ": {
    "match": [
     "ts3fixes: recloud-auto: distance camera set=390 used=476 page-in ring=476"
@@ -118,7 +134,7 @@
  "jobs": [
   {
    "id": "sv-proof-j3-recloud",
-   "note": "CORRECTNESS (~25 min, not measured): lots cloud again by themselves after play, automatic re-cloud on as shipped.",
+   "note": "CORRECTNESS (~35 min, not measured): lots cloud again by themselves after play, automatic re-cloud on as shipped.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -159,7 +175,9 @@
     "clouded: native fault": 0,
     "cloudedborn: .* threw": 0,
     "recloud-auto: round threw": 0,
-    "cloudedleftovers: threw": 0
+    "cloudedleftovers: threw": 0,
+    "cloudedleftovers: FAILED": 0,
+    "the household's \\(Guitar\\)": 0
    },
    "recloudAuto": true
   }

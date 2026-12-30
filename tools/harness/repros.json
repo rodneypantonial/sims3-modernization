@@ -522087,6 +522087,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "re-arm the autopilot for new game 2"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -522447,6 +522456,16 @@
         "note": "skip causes so far (an NPC visitor may hold the home): read them if the next step fails"
       },
       {
+        "cmd": "lot_objects",
+        "args": {
+          "lot": "7787005354166349920",
+          "samples": 0
+        },
+        "optional": true,
+        "waitS": 1,
+        "note": "sims on the home beside the sum: an NPC visitor holding it shows here"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.RcIsOut",
@@ -522586,6 +522605,16 @@
         "note": "skip causes so far (an NPC visitor may hold the home): read them if the next step fails"
       },
       {
+        "cmd": "lot_objects",
+        "args": {
+          "lot": "7787005354166349920",
+          "samples": 0
+        },
+        "optional": true,
+        "waitS": 1,
+        "note": "sims on the home beside the sum: an NPC visitor holding it shows here"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.RcIsOut",
@@ -522701,6 +522730,16 @@
         }
       },
       {
+        "cmd": "lot_objects",
+        "args": {
+          "lot": "7787005354166349920",
+          "samples": 0
+        },
+        "optional": true,
+        "waitS": 1,
+        "note": "sims on the home beside the sum: an NPC visitor holding it shows here"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
@@ -522767,6 +522806,16 @@
         "note": "the save pages every changed out lot in"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "note": "trigger off for the reload: a lot it took out again would count as pending"
+      },
+      {
         "cmd": "main_menu",
         "waitS": 5,
         "until": {
@@ -522781,6 +522830,15 @@
           "maxS": 600,
           "sameMaxS": 600
         }
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "re-arm the autopilot for the reload"
       },
       {
         "cmd": "load_save",
