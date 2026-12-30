@@ -134,3 +134,10 @@ Still to do in this step: fixes for the above with a selftest each, the ts3fixes
 - cf20ee2823: City Hall repro now saves with the lot out (ON); unique-lot check, dialog window, retries, timeouts (ON 200 min, OFF 170 min).
 - 250ddfd6e2: recloud-auto patterns allow jigs=0; ledger shas.
 - Queue stays on set rabbithole-cloud-1231b-ea169. NOT RUN, not pushed. selftest-all, mutants, gate not run.
+
+## 2026-12-31: test-only fixes on 1308124723 (no build, set 1231d stays)
+- recloudtrigger "test counts" check follows `RecloudCore.LossText` (fails with the call or Missing arguments swapped).
+- City Hall ON repro: `dialog_expect` armed again before the night walk, `counts-snap` retaken after it (later diffs use it; the steps after moved by 2). ON and OFF: `until` on the steps 5 and 10 status.
+- Open: `marks` (counter 6003, kept in AppDomain data, never cleared) carries from game 1, so step 10 does not prove game 2 is a born game, despite its note.
+- Not run: game, gate, selftest-all. Not pushed.
+- recloud selftest: stale anchor of mutant 4 ("counts: a visitor is counted") updated; repro-order-check, fixes-require self-check, preflight, queue dry-run, test-audit, recloudtrigger passed; recloud rerun after the anchor fix was still running at this commit.

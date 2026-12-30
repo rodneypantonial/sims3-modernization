@@ -517983,7 +517983,24 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        }
       },
       {
         "cmd": "main_menu",
@@ -518064,7 +518081,24 @@
           ]
         },
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
-        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        }
       },
       {
         "cmd": "set_speed",
@@ -518278,12 +518312,32 @@
         "note": "after the page-in: every object back by id and class"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the window from step 7 lasts 900 s and may end during this walk"
+      },
+      {
         "cmd": "clock_hour",
         "args": {
           "hour": 2
         },
         "waitS": 60,
         "note": "night again before the second page-out: nobody at work in City Hall"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:counts-snap:{{LOT}}"
+          ]
+        },
+        "mustMatch": "^recloud-auto: counts snap objects=[1-9][0-9]* ",
+        "note": "fresh id:class lines after the walk (step 23 already compared the first page-in with the old ones); the later diffs use these, not day-old lines"
       },
       {
         "cmd": "reflect_call",
@@ -518698,7 +518752,24 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        }
       },
       {
         "cmd": "main_menu",
@@ -518779,7 +518850,24 @@
           ]
         },
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
-        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        }
       },
       {
         "cmd": "set_speed",
