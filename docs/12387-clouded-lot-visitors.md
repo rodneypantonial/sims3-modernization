@@ -279,3 +279,14 @@ visitor moves skip the tested Sim, household, selected and unknown scope Sims, c
 
 Pre-mortem: no loaded NPC home has relationships plus a bed (REFUSED with counts); the re-cloud refuses all 8 (REFUSED with `last=`);
 the resident is away from home (not picked); a visitor has no loaded home (stays, visitor clear decides); the 600 s step limit ends a slow second pass.
+
+## Package cvl-make-pick-r3-1230 and its source (2026-12-30, bugfix/cvl-pick-src-1230)
+
+- [verified] The r3 package was built before commit 3ef8b5b982 and recorded as 55730baa. A clean-tree rebuild of 3ef8b5b982 has the same size and differs only in the PE timestamp, the PrivateImplementationDetails GUID and the MVID. No source was lost.
+- [verified] The code beyond 55730baa is test setup of the visitorclear test (op CloudedBornCheck: "make" clouds an NPC home itself, bed check, NPC visitors sent home). No shipped ini reaches it.
+- The r3 row in builds.json now names 3ef8b5b982. Rebuild registered as ts3fixes.package.cvl-pick-src-1230; census rerun9 queue pins it. PASS results from r3 stand.
+- Rule review of 55730baa..3ef8b5b982: PASS. Minor, open: sVcForced and sVcForceNo are not reset by VcReset on a world load (test-only, at most 8 entries).
+
+Static review: no product code changed on this branch (builds.json row, queue pin, this section).
+
+Pre-mortem: (1) the waiting chain in the old census worktree still pins r3, stop it before starting this queue; (2) the new row supersedes r3 in lineage cvl-make-pick-r2, other queues pinning r3 need a repin; (3) the pinned asi and ini stay r3, unchanged from r2.

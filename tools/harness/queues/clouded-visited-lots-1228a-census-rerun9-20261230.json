@@ -1,6 +1,6 @@
 {
   "note": "rerun8: make clouds a loaded NPC home itself (bed check), visitors on the put lot are sent home; census job moved here from 1228a. rerun7: rerun6 jobs on master 6465db8bd5 (road stall fix, SimNoTexture) and setspeed retry, build cvl-make-pick-r2-1230. rerun6: rerun5 hollow (the named Goths were never clouded); make townie|child picks a clouded NPC; \"visitorclear make\" cuts the second pass to their home, desim-return makes the body, then the product path runs. fixesPackage 1229c of cvl-townie-lost (new rule: only Overwatch may rebuild a Sim with a body; ErrorTrap refused, not tested in game). Child: two arms (old return-window rule must lose the body, new rule keeps it); NRaas Overwatch proves itself by its refused / allowed line.",
-  "gateBranch": "bugfix/cvl-make-pick-r2-1230",
+  "gateBranch": "bugfix/cvl-pick-src-1230",
   "rewind": "off",
   "rewindReason": "each job starts a new game",
   "independentJobs": true,
@@ -177,7 +177,7 @@
       "note": "MEASUREMENT: every lot of Bridgeport, clouded or kept with its reason, after 32 min idle",
       "asi": "game-copy/ts3native.asi.cvl-make-pick-r3-1230",
       "iniBase": "game-copy/ts3native.ini.cvl-make-pick-r3-1230",
-      "fixesPackage": "game-copy/ts3fixes.package.cvl-make-pick-r3-1230",
+      "fixesPackage": "game-copy/ts3fixes.package.cvl-pick-src-1230",
       "releaseDefaults": true,
       "noiseCheck": false,
       "rewind": false,
