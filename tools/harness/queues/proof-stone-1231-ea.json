@@ -34,20 +34,30 @@
     "ts3fixes: stonepin: lot=0x1 src=mark"
    ]
   },
-  "stonecleanup: kept stone=0x[0-9A-F]{16} reason=unknown-origin$": {
-   "match": [
-    "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin"
-   ],
-   "noMatch": [
-    "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=claim-busy-or-unproven"
-   ]
-  },
   "stonecleanup: destroyed ": {
    "match": [
     "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=1"
    ],
    "noMatch": [
+    "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin proven=True"
+   ]
+  },
+  "stonecleanup: kept stone=0x[0-9A-F]{16} reason=unknown-origin proven=(True|False)$": {
+   "match": [
+    "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin proven=True",
+    "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin proven=False"
+   ],
+   "noMatch": [
+    "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=claim-busy-or-unproven proven=True",
     "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin"
+   ]
+  },
+  "stonercl: ERROR ": {
+   "match": [
+    "stonercl: ERROR 3 weather stones after the page-in of lot 0x0908001F397A8970 (the kept stone was created a second time)"
+   ],
+   "noMatch": [
+    "stonercl: back lot=0x0908001F397A8970 why=x npc=0 exempt=0 stones=2"
    ]
   }
  },
@@ -58,7 +68,7 @@
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
    "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
    "id": "cloud-stone-cleanup",
-   "note": "[est 10 min] kCloudedStoneCleanup keeps an extra WeatherStone of unknown origin.",
+   "note": "[est 15 min] kCloudedStoneCleanup keeps an extra WeatherStone of unknown origin; both stones outlive re-cloud, page-in, save and reload.",
    "pinReason": "placeholder pin clfinal1231d-ea169: its agent package has no weather_stone_dup; repin agentPackage to a build of this branch before the run",
    "releaseDefaults": true,
    "save": "Baseline-SV",
@@ -70,18 +80,19 @@
     "Startup.DxDiagCache": 1
    },
    "scriptErrorsMax": 0,
-   "timeoutMin": 30,
+   "timeoutMin": 45,
    "run": {
     "repro": "cloud-stone-cleanup-sv"
    },
    "logRequire": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedStoneCleanup(, |$)": 1,
-    "stonecleanup: kept stone=0x[0-9A-F]{16} reason=unknown-origin$": 1
+    "stonecleanup: kept stone=0x[0-9A-F]{16} reason=unknown-origin proven=(True|False)$": 1
    },
    "logForbid": {
     "stonepin: settle threw": 0,
-    "stonecleanup: destroyed ": 0
+    "stonecleanup: destroyed ": 0,
+    "stonercl: ERROR ": 0
    },
    "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
@@ -108,20 +119,30 @@
       "ts3fixes: stonepin: lot=0x1 src=mark"
      ]
     },
-    "stonecleanup: kept stone=0x[0-9A-F]{16} reason=unknown-origin$": {
-     "match": [
-      "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin"
-     ],
-     "noMatch": [
-      "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=claim-busy-or-unproven"
-     ]
-    },
     "stonecleanup: destroyed ": {
      "match": [
       "ts3fixes: stonecleanup: destroyed stone=0x00000000000000AB lot=0x0908001F397A8970 kept=0x00000000000000CD n=1"
      ],
      "noMatch": [
+      "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin proven=True"
+     ]
+    },
+    "stonecleanup: kept stone=0x[0-9A-F]{16} reason=unknown-origin proven=(True|False)$": {
+     "match": [
+      "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin proven=True",
+      "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin proven=False"
+     ],
+     "noMatch": [
+      "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=claim-busy-or-unproven proven=True",
       "ts3fixes: stonecleanup: kept stone=0x00000000000000AB reason=unknown-origin"
+     ]
+    },
+    "stonercl: ERROR ": {
+     "match": [
+      "stonercl: ERROR 3 weather stones after the page-in of lot 0x0908001F397A8970 (the kept stone was created a second time)"
+     ],
+     "noMatch": [
+      "stonercl: back lot=0x0908001F397A8970 why=x npc=0 exempt=0 stones=2"
      ]
     }
    },
@@ -129,5 +150,5 @@
   }
  ],
  "rewind": "off",
- "rewindReason": "one job, one fresh load of the baseline save; no save written"
+ "rewindReason": "one job, one fresh load of the baseline save; writes only the harness save Repro-stonedup"
 }

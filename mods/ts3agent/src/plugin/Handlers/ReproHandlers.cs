@@ -788,16 +788,35 @@ namespace Ts3Agent
         }
 
         // sim_go_home {sim}: the game's own Sim.MakeSimGoHome (GoHome, or the virtual-home trip for homeless townies)
-        // weather_stone_dup {phase: "make" | "check"} (test-only, cloud-stone-cleanup-sv): make = one more WeatherStone (EA's own creation
-        // call in TrySpawnWeatherStone) on the lot of the only one; EA's sInstance stays on the original. Not made by the spawn, so the cleanup must keep it (origin unknown). check = which exist.
-        static ulong sWsOrig, sWsExtra;
+        // weather_stone_dup {phase: "make" | "check" | "recloud" | "pagein"} (test-only, cloud-stone-cleanup-sv): make = one more WeatherStone (EA's own creation
+        // call in TrySpawnWeatherStone) on the lot of the only one; EA's sInstance stays on the original. Not made by the spawn, so the cleanup must keep it (origin unknown). check = which exist, by object id.
+        // recloud / pagein = the mod's own re-cloud op / page-in for the lot make chose (refused there for household or unknown scope).
+        static ulong sWsOrig, sWsExtra, sWsLot;
         static object WeatherStoneDup(Args a)
         {
             List<GameObject> all = new List<GameObject>();
             foreach (GameObject g in Sims3.Gameplay.Queries.GetObjects<GameObject>())
                 if (g != null && !g.HasBeenDestroyed && g.GetType().Name == "WeatherStone") all.Add(g);
             Dictionary<string, object> r = Util.Obj();
-            if (a.Str("phase", "make") == "check")
+            string phase = a.Str("phase", "make");
+            if (phase == "recloud" || phase == "pagein")
+            {
+                if (sWsLot == 0) throw new McpException("weather_stone_dup: nothing made yet (hollow)");
+                if (phase == "recloud") r["answer"] = CbOp("recloud:0x" + sWsLot.ToString("X16"));
+                else
+                {
+                    MethodInfo pi = null;
+                    foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
+                    {
+                        Type t = asm.GetType("Ts3Fixes.Fixes", false);
+                        if (t != null && pi == null) pi = t.GetMethod("CbPageIn", BindingFlags.NonPublic | BindingFlags.Static);
+                    }
+                    if (pi == null) throw new McpException("weather_stone_dup: Ts3Fixes.Fixes.CbPageIn not found");
+                    r["answer"] = (bool)pi.Invoke(null, new object[] { sWsLot, "harness stonedup" }) ? "pagein started" : "pagein no";
+                }
+                return r;
+            }
+            if (phase == "check")
             {
                 if (sWsExtra == 0) throw new McpException("weather_stone_dup: nothing made yet (hollow)");
                 r["stones"] = all.Count;
@@ -827,7 +846,7 @@ namespace Ts3Agent
             made.SetPosition(pos);
             made.SetForward(fwd);
             made.AddToWorld();
-            sWsOrig = stone.ObjectId.Value; sWsExtra = made.ObjectId.Value;
+            sWsOrig = stone.ObjectId.Value; sWsExtra = made.ObjectId.Value; sWsLot = lot.LotId;
             r["original"] = Util.Id(sWsOrig);
             r["extra"] = Util.Id(sWsExtra);
             r["lot"] = Util.Id(lot.LotId);

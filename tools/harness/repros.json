@@ -521678,8 +521678,8 @@
    "bug": "kCloudedStoneCleanup ships ON; a WeatherStone of unknown origin (the player may have placed it) must be kept (docs/370 §215 origin rule)",
    "fix": "ts3fixes CloudedWeatherStone.cs StoneSettle (kCloudedStoneCleanup, needs cloudedborn)",
    "save": "Baseline-SV",
-   "note": "Needs Seasons (EA spawns the stone at live-mode entry). HOLLOW/FAIL when the world has no stone, more than one, or its lot is household / selected / camera. The camera stays at home: LotManager.ActiveLot is never dropped.",
-   "expect": "make: a second stone; after build -> live: stones 2, original true, extra true; log 'stonecleanup: kept stone=... reason=unknown-origin'. The destroy path is NOT reached: only a stone the game's own spawn was seen to make is destroyed, and no honest way to make such a duplicate in a test is known.",
+   "note": "Needs Seasons (EA spawns the stone at live-mode entry). HOLLOW/FAIL when the world has no stone, more than one, or its lot is household / selected / camera. The camera stays at home: LotManager.ActiveLot is never dropped. Then the stone lot is re-clouded, paged in, saved and reloaded; both stones are matched by object id after each. HOLLOW when no second stone was there or the lot never went out. Writes the harness save Repro-stonedup.",
+   "expect": "make: a second stone; after build -> live: stones 2, original true, extra true; log 'stonecleanup: kept stone=... reason=unknown-origin'. The destroy path is NOT reached: only a stone the game's own spawn was seen to make is destroyed, and no honest way to make such a duplicate in a test is known. Both stones also after re-cloud + page-in and after save + reload.",
    "steps": [
     {
      "cmd": "weather_stone_dup",
@@ -521695,7 +521695,30 @@
       "phase": "check"
      },
      "mustMatch": "\"stones\":\\s*2,\\s*\"original\":\\s*true,\\s*\"extra\":\\s*true",
-     "note": "precondition: both stones exist before the trigger"
+     "note": "precondition: both stones exist before the trigger",
+     "until": {
+      "cmd": "weather_stone_dup",
+      "args": {
+       "phase": "check"
+      },
+      "all": [
+       {
+        "path": "stones",
+        "equals": 2
+       },
+       {
+        "path": "original",
+        "equals": true
+       },
+       {
+        "path": "extra",
+        "equals": true
+       }
+      ],
+      "everyS": 2,
+      "maxS": 20,
+      "hollow": "no second stone was there"
+     }
     },
     {
      "cmd": "build_mode",
@@ -521729,6 +521752,108 @@
      },
      "mustMatch": "\"stones\":\\s*2,\\s*\"original\":\\s*true,\\s*\"extra\":\\s*true",
      "note": "both stones still there: the made one has no proof of origin"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 5,
+     "note": "re-cloud runs on unpaused frames only"
+    },
+    {
+     "cmd": "weather_stone_dup",
+     "args": {
+      "phase": "recloud"
+     },
+     "waitS": 2
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud-poll"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "recloud-poll"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "^recloud: recloud out lot=0x[0-9A-F]{16}"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 180,
+      "progress": {"cmd": "native_log", "args": {"match": "^ts3fixes: recloud"}, "path": "count", "maxS": 90},
+"hollow": "the stone lot never went out"
+     },
+     "note": "the stone lot must really go out"
+    },
+    {
+     "cmd": "weather_stone_dup",
+     "args": {
+      "phase": "pagein"
+     },
+     "mustMatch": "pagein started",
+     "waitS": 30
+    },
+    {
+     "cmd": "weather_stone_dup",
+     "args": {
+      "phase": "check"
+     },
+     "mustMatch": "\"stones\":\\s*2,\\s*\"original\":\\s*true,\\s*\"extra\":\\s*true",
+     "note": "both stones after re-cloud and page-in"
+    },
+    {
+     "cmd": "save_game",
+     "args": {
+      "name": "Repro-stonedup"
+     },
+     "waitS": 30
+    },
+    {
+     "cmd": "load_save",
+     "args": {
+      "file": "Repro-stonedup.sims3",
+      "reload": true
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": true
+       },
+       {
+        "path": "load_file",
+        "equals": "Repro-stonedup.sims3"
+       },
+       {
+        "path": "sub_state",
+        "equals": "LiveModeState"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300
+     }
+    },
+    {
+     "cmd": "weather_stone_dup",
+     "args": {
+      "phase": "check"
+     },
+     "mustMatch": "\"stones\":\\s*2,\\s*\"original\":\\s*true,\\s*\"extra\":\\s*true",
+     "note": "both stones after save and reload"
     }
    ]
   },
