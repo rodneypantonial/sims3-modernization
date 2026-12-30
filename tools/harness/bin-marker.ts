@@ -86,6 +86,7 @@ export function binDone(bin: string, pid: number): void {
 }
 
 export function selfCheck(): void {
+  const logs: string[] = [];
   const ok = (c: unknown, s: string) => { if (!c) throw new Error(`bin-marker self-check: ${s} ${logs.join(" | ")}`); };
   const root = mkdtempSync(join(tmpdir(), 'bin-marker-')), owner = [{ pid: 7, start: 'a' }];
   try {
@@ -99,7 +100,7 @@ export function selfCheck(): void {
       return { bin, dir: read(bin)!.dir };
     };
     const get = (bin: string, f: string) => readFileSync(join(bin, f), 'utf8');
-    const logs: string[] = [], log = (s: string) => { logs.push(s); };
+    const log = (s: string) => { logs.push(s); };
     const restored = (bin: string) => get(bin, 'ts3native.asi') === 'orig ts3native.asi' && get(bin, 'ts3native.ini') === 'orig ts3native.ini';
 
     const none = join(root, 'none');
