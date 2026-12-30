@@ -289,7 +289,7 @@ function pairSide(file: string, kind: 'native' | 'managed', db: Build[]): PairSi
   try { pair = source(file, kind).strings.map(s => /ts3n-pair=(\d+)/.exec(s)?.[1]).find(Boolean) ?? null; } catch { /* no strings: unmarked */ }
   const h = sha(file), b = db.find(x => x.sha256 === h) as any, commit = /^[0-9a-f]{7,40}/.exec(String(b?.commit ?? ''))?.[0];
   if (!pair && commit) try {
-    const s = execFileSync('git', ['-C', import.meta.dirname, 'show', `${commit}:./../../native/ts3native/clouded-carry.inl`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const s = execFileSync('git', ['-C', import.meta.dirname, 'show', `${commit}:./../../native/ts3native/clouded-carry.inl`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
     ops = [...new Set([...s.matchAll(/\bop == (\d+)/g)].map(m => +m[1]))];
   } catch { /* commit not here */ }
   const side = { pair, ops, lineage: b?.lineage }; pairSides.set(file, side); return side;
