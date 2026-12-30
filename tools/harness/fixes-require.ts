@@ -176,6 +176,10 @@ export function mustMatchFail(s: { cmd: string; mustMatch?: string; hollow?: str
   return new RegExp(s.mustMatch).test(text) ? null : `${s.hollow || na ? `hollow repro: ${s.hollow ?? 'answered N/A'}; ` : ''}repro step ${s.cmd} answer does not match /${s.mustMatch}/: ${String(text).slice(0, 300)}`;
 }
 
+// a refused purchase or fire means the job's precondition is absent, not that the fix failed: the step's "hollow" text says so
+export const stepFailText = (s: { cmd: string; hollow?: string }, error: unknown): string =>
+  (s.cmd === 'buy_object' || s.cmd === 'start_fire') && s.hollow ? `FAIL: hollow repro: ${s.hollow}: ${String(error).slice(0, 300)}` : 'FAIL: step failed';
+
 // A step whose "until" polls the step's own command (same cmd + args) checks its mustMatch on the polled answer that met the
 // until, not on the first one (r1f 2026-12-08 sv-clouded-hhplan: "expect route ... in=0" FAILed at once, 5 s after Go Here, before
 // the 120 s poll for in=1 ran; 9 repro steps had this shape: hhplan, venuetele-poll, arrive-poll, ghoststate, tpgate-far)
@@ -427,6 +431,10 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   assert.equal(mustMatchFail({ cmd: 'game_state' }, { ok: true, result: 'N/A' }), null);  // only reflect_call answers
   assert.match(mm('FIXED', 'trap: N/A (lot Air Spray has no hidden room)') ?? '', /^hollow repro: answered N\/A; repro step reflect_call answer does not match/);
   assert.equal(mustMatchFail({ cmd: 'c', mustMatch: 'x' }, { ok: false }), null);
+  assert.equal(stepFailText({ cmd: 'buy_object', hollow: 'no sprinkler' }, 'no free spot'), 'FAIL: hollow repro: no sprinkler: no free spot');
+  assert.equal(stepFailText({ cmd: 'start_fire', hollow: 'no fire' }, 'no tile'), 'FAIL: hollow repro: no fire: no tile');
+  assert.equal(stepFailText({ cmd: 'buy_object' }, 'x'), 'FAIL: step failed');
+  assert.equal(stepFailText({ cmd: 'save_game', hollow: 'h' }, 'x'), 'FAIL: step failed');
   // hollow names the case (2026-11-24 bp-dmx2-venueclock-1: pet_adopt adopted [] and venue_hours crossings never flipped)
   const hol = mustMatchFail({ cmd: 'pet_adopt', mustMatch: '"adopted":\\[\\{', hollow: 'no adoptable pet' }, { ok: true, result: { adopted: [], skipped: ['AdoptDog pool empty'] } });
   assert.match(hol ?? '', /^hollow repro: no adoptable pet; repro step pet_adopt answer does not match/);

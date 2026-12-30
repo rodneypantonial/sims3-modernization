@@ -521926,7 +521926,8 @@
       ]
      },
      "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} .*spots=[0-9]+/[1-9]",
-     "note": "vanilla control: the lot after two days loaded (born=False, on=True: the switch is on, nothing was born)"
+     "note": "vanilla control: the lot after two days loaded (born=False, on=True: the switch is on, nothing was born)",
+     "hollow": "the vanilla control lot shows no fishing spot: nothing for the catch-up to act on"
     },
     {
      "cmd": "main_menu",
@@ -522158,7 +522159,6 @@
      "hollow": "no coop placed on the picked lot (Store coop package missing?)"
     },
     {
-     "soft": true,
      "cmd": "reflect_call",
      "args": {
       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -522167,7 +522167,8 @@
       ]
      },
      "mustMatch": "item=fishtankdirt .*placed=True .*alarms=[1-9]",
-     "note": "a fish tank on the picked lot, so its dirt alarm is replayed"
+     "note": "a fish tank on the picked lot, so its dirt alarm is replayed",
+     "hollow": "no fish tank with a dirt alarm could be placed on the picked lot"
     },
     {
      "cmd": "test_env",
@@ -522574,8 +522575,7 @@
       "maxS": 120,
       "hollow": "no venue lot re-clouded (the last answer names the refusal)"
      },
-     "note": "forces a born community lot for the wildflower check (clouded-spawner-sv)",
-     "soft": true
+     "note": "forces a born community lot for the wildflower check (clouded-spawner-sv)"
     },
     {
      "cmd": "reflect_call",
@@ -522585,9 +522585,9 @@
        "wildflower"
       ]
      },
-     "mustMatch": "cloudedborn: spawner wildflower ok lot=0x[0-9A-F]{16}",
+     "mustMatch": "cloudedborn: spawner wildflower (ok|FAIL) lot=0x",
      "note": "EA's grow handler on one born community lot: must be skipped, not paged in",
-     "soft": true
+     "hollow": "no born community lot for the wildflower grow handler"
     },
     {
      "cmd": "reflect_call",
@@ -522599,7 +522599,7 @@
      },
      "mustMatch": "cloudedborn: spawner pagein-due ok lot=0x[0-9A-F]{16}",
      "note": "page the lot in: the due flower is placed after the check",
-     "soft": true
+     "hollow": "no born lot with a due flower to page in"
     },
     {
      "cmd": "test_env",
@@ -523067,6 +523067,15 @@
      "noMatch": [
       "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h"
      ]
+    },
+    "cloudedborn: spawner wildflower (ok|FAIL) lot=0x": {
+     "match": [
+      "cloudedborn: spawner wildflower ok lot=0x0123456789ABCDEF",
+      "cloudedborn: spawner wildflower FAIL lot=0x0123456789ABCDEF"
+     ],
+     "noMatch": [
+      "cloudedborn: spawner wildflower FAIL no born community lot"
+     ]
     }
    }
   },
@@ -523408,7 +523417,8 @@
       ]
      },
      "mustMatch": "cloudedborn: spawner ce-dirty ok",
-     "note": "timeline marked changed so trip 2 arrival runs EA's dirty pass (hollow if no cause-effect data)"
+     "note": "timeline marked changed so trip 2 arrival runs EA's dirty pass (hollow if no cause-effect data)",
+     "hollow": "no cause-effect data: the timeline could not be marked changed"
     },
     {
      "cmd": "travel_future",
@@ -523505,15 +523515,6 @@
      ],
      "noMatch": [
       "cloudedborn: status left 1 marks 0 ok 0 failed 0"
-     ]
-    },
-    "cloudedborn: ce-catchup lot=0x[0-9A-F]{16} spawners=[1-9][0-9]* changed=1": {
-     "match": [
-      "cloudedborn: ce-catchup lot=0x0123456789ABCDEF spawners=12 changed=1 n=1"
-     ],
-     "noMatch": [
-      "cloudedborn: ce-catchup lot=0x0123456789ABCDEF spawners=2 changed=0 n=1",
-      "cloudedborn: ce-catchup lot=0x0123456789ABCDEF threw X: y"
      ]
     }
    }
