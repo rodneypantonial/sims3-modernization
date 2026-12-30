@@ -539,3 +539,21 @@ Marks: [verified] = read in this branch's code or a check run; [inferred] = reas
 ### Static review
 
 Rule review: PASS at cf7725a3f. The `listed-dialogs.ts --self-check` (398d92951) was added after that review. [verified] It covers both listed titles, refusal of unknown and near-match titles with no click, a swapped dialog and `strictArgs`. [verified, code] `save-matrix.ts --self-check` holds the cases for the new-game steps and the call sites; it was not run for this section.
+
+## Bin restore after a killed queue (2026-12-30, bugfix/queue-restore-1230)
+
+Fault: the Bin files were restored after a normal end or a failed job, but not when queue.ts was killed or crashed. The next start copied Bin into `bin-before`, so a leftover test asi became the "original".
+
+Fix (`tools/harness/bin-marker.ts`): before the first swap the queue writes `Bin/bin-restore.queue.json` (pid, process start time, hash of each original and of each file the jobs install) and copies the originals into its own folder `probe-out/queue/bin-orig/<pid>-<time>`. The next start restores from there before it copies `bin-before`. The end restore removes the marker only when every file is the original again. `bin-before` itself is not the backup: a smoke child and the next run overwrite it.
+
+### Pre-mortem
+
+- A live queue is restored under its feet: the owner needs the same pid and start time; a smoke child sees its parent alive and does nothing.
+- A person's change is overwritten: a file whose hash is neither a noted test file nor the original stays, with a warning. The marker is renamed to `*.unrestored-<time>` and the backup folder is kept.
+- A bad backup overwrites Bin: the backup hash must equal the recorded one.
+- Killed during the restore: each file is copied to a temp name and renamed; a restored file is skipped on the next try; a failed copy keeps the marker and stops the queue.
+
+### Static review
+
+- Limits: a file rewritten by the game or a tool that the queue did not note (for example by a job script) counts as changed by hand. A run of an older harness writes no marker. `Default.ini` keeps its own `.queue-bak` path. A Bin put into the vanilla state by hand after a kill is not detected.
+- Checked offline with temp folders (`bin-marker.selfCheck`, run by `queue.ts --self-check`): killed after swap, killed during restore, live owner, reused pid, changed by hand, missing backup, failed copy, clearing at the end. No game run.
