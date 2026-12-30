@@ -62,3 +62,12 @@ Branch `test/clouding-off-l2-1231` from 0f5a441107. Worktree has NO `game-copy` 
 ## Left, in order
 1. Test auditor, swap-stack-audit, gate, slot, game run.
 2. Gate base: newest ancestor with a note in refs/notes/gates is 33840d2640 (2026-12-30, 773 commits back). Parent lane 0f5a441107 has none; 8958879b72 (base of slot cloudingoff274) has none either.
+
+## Audit fixes to the queue (2026-12-31, cdf93fa6b8 and a70dbaf662)
+
+- Repros: five waits need `^log_match: ts3fixes: `; the OFF judged step needs `dt=..h fires=` (an early `mechanisms=none` exit is a miss).
+- Queue forbid: `rew|ew|w` count only on a continuation line ending `pick=1` and not followed by `season-upd=`; `threw|hrew` as before.
+- Junk pile replay on the NPC home: proven by the repro step bound to the pick lot (now fails on a miss). The ON logRequire still counts any lot.
+- Page-in at save is not asserted by any step.
+- `gen.cjs` rewrites the queue JSON from L1 and drops the later hand edits: after a regenerate, restore the queue with `git checkout`.
+- Checks: genericcatchup, repro-order-check (0 not known), fixes-require --self-check, preflight 0 warn 0 fail, queue --dry-run, test-audit --at write and start: rc 0. No game, gate or selftest-all.
