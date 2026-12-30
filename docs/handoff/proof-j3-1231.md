@@ -35,10 +35,19 @@ Left open:
 - A park too near to the home (household ring) reads HOLLOW at the `out=1` wait; the camera proof does not cover that ring.
 - Park steps stay before the save: a park failure still hides the reload part. Moving them after the reload would lose the guitar-after-reload check, and `OhPark` after a reload is unverified.
 
-## Second job (plan only, not built)
+## Second job (read in source 2026-12-31, not built)
 
-- NpcCancel: home loaded, camera away, send Jamie home from the library, then `recloud-auto:now`, require `recloud npc-cancel cancelled`. Verified: the `now` op exists and only asks for one scan on the next step (CloudedRecloudTrigger.cs, RtHarness). Not verified: that the scan picks this home, or that her trip is still cancellable then.
-- FarRoute: walk held as in `recloud-walk-stale-forced-fix-sv`, a far route with `go_at`. Not verified: that this folds a route end out of a stamp; the trigger for that was not read in source.
+NpcCancel can fire (CloudedRecloudTrigger.cs, CloudedRecloudNpcCancel.cs):
+- `RtLotRefusal` sets `Movers.Cancel`; `RtNpcHold` asks `RtNcAsk` for a non-household Sim that uses the lot but is not on it (`RcSimUses`, CloudedRecloud.cs:591: a queued interaction targeting the lot counts). The cancel is sent only when nothing else holds the lot (`RtNcCancelNow`).
+- Blocks (`RecloudCore.NpcCancelBlock`, RecloudCore.cs:1123): household/unknown, seen (`TownieUnseen`, Fixes.cs:5850; a Sim not standing, so in a vehicle, counts as seen), role/service, pregnant/guest tie, with household, protected or non-EA interaction, other situation. A block logs `recloud npc-cancel blocked (<cause>)`.
+- Jamie: not the active household, so household scope does not apply while `UdPlayer` is false (not read back in game).
+- One lot per round, farthest first, refused lots skipped in the same round; scan every 10 s, `recloud-auto:now` forces one. So let the trigger drain the other lots first, then `recloud-auto:off`, Jamie to the library, `sim_go_home`, `recloud-auto:on` + `now`.
+- Camera: `camera_away` {lot: home, park: library 7787005354294925872} proves distance from both (`park` is any second lot).
+- HOLLOW when not fired: an until on local op `log_match` (repro.ts:62) for `recloud npc-cancel cancelled .*lot=0x6C11001CBF267060` with `hollow`; read its answer shape first.
+- After it: `RcIsOut` true, then `sim_go_home` Jamie again must arrive and page the home in (not stuck: FAIL).
+- Not checked: the type name of the go-home interaction against `kNcProtected`; whether she takes a car from the library (then blocked, HOLLOW).
+
+FarRoute: only the use in `RtRouteTo` was read (CloudedRecloudTrigger.cs:671-683: a household Sim's route with an end far from the lot is still walked for references). It needs a household walker, not an NPC. The stamp side that stops seeing a household far route start, and a log line of its own, were not found yet: no trigger claimed.
 
 Unverified:
 - Nothing run in game.
