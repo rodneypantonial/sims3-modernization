@@ -455,7 +455,7 @@ namespace Ts3Fixes
             if (there == 2) { mCopied = null; return kCopy; }
             return there == 1 || Ask(carry, 12, 1) == 1 ? kClear : kCopy;
         }
-        // mutant: ["every id counts as warned","if (!mWarned.ContainsKey(id)) return false;",""]
+        // mutant: ["every id counts as warned","if (!mWarned.ContainsKey(id)) return false;","{ }"]
         // mutant: ["an empty list goes on","return lost.Count > 0;","return true;"]
         // mutant: ["a repaired Sim stays warned","if (!lost.Contains(id)) mWarned.Remove(id);",";"]
         // mutant: ["the warning outlives a load"," mWarned.Clear();",""]

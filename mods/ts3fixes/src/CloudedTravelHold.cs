@@ -19,7 +19,6 @@
 // mutant: ["the trip home hold is not marked", "sThHomeHolding = true;", ""]
 // mutant: ["a stuck hold keeps the long save wait", "if (step == CloudedTravelHoldCore.kGo) CloudedCore.TripWait = false;", "CloudedCore.TripWait = false;"]
 // mutant: ["a pending drop is not progress", "if (RcDropPending(id) && !RcDropStuck(id)) stamp = CbNowUs();", ""]
-// mutant: ["a swept trip keeps the short wait", "CloudedCore.TripWait = false;   // the trip that froze", "// the trip that froze"]
 // mutant: ["a thrown edit town keeps the short wait", "{ CloudedCore.TripWait = false; if (!SbBusy()) SaveThaw(); }", "{ if (!SbBusy()) SaveThaw(); }"]
 // mutant: ["the hold waits the long save wait", "CloudedCore.TripSign = ThTripSign; CloudedCore.TripStart();   // short page-in wait", ""]
 // mutant: ["a lot without scripts does not hold the trip", "SgOutCount() != 0 || sSgNoScript.Count > 0 || ", "SgOutCount() != 0 || "]

@@ -18,4 +18,8 @@ execFileSync(exe, [], { stdio: 'inherit' });
 const cs = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'Compaction.cs'), 'utf8').replace(/\/\/.*$/gm, '');
 assert.doesNotMatch(cs, /TransitionToGameStateReloadWorld/, 'Compaction: no in-world reload');
 assert.match(cs, /if \(!sCpMenuHook\)\s*\{[^}]*CpFail\([^)]*\);\s*return;/, 'Compaction: no menu hook, no reload');
+// a trip or town move the player asked for stops the offer and the reload behind the loading screen (CpTripAsked, both places)
+assert.match(cs, /static bool CpTripAsked\(\) \{ return TravelUtil\.PlayerMadeTravelRequest \|\| GameStates\.WorldMoveRequested; \}/, 'Compaction: an asked trip or town move is seen');
+assert.match(cs, /if \(CpTripAsked\(\)\) return "a trip asked for";/, 'Compaction: no offer over an asked trip');
+assert.match(cs, /if \(CpTripAsked\(\)\) throw new InvalidOperationException\(/, 'Compaction: no reload over a trip asked behind the loading screen');
 console.log('compaction: reload goes through the main menu');

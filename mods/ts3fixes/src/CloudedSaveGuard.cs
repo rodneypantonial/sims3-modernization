@@ -1515,7 +1515,7 @@ namespace Ts3Fixes
         {
             bool worse = state == CloudedSaveGuardCore.kUrnNoCopy || state == CloudedSaveGuardCore.kUrnNotTried || state == CloudedSaveGuardCore.kUrnNoRoom, said = false;
             // mutant: ["the urn notice repeats at every save", "if (!ids.Exists(o => !(sSgUrnTold.TryGetValue(name + o, out said) && (said || !worse)))) return;", ";"]
-            // mutant: ["a worse state is silent", "&& (said || !worse)))) return;", ")))) return;"]
+            // mutant: ["a worse state is silent", " && (said || !worse)))) return;", "))) return;"]
             if (!ids.Exists(o => !(sSgUrnTold.TryGetValue(name + o, out said) && (said || !worse)))) return;
             foreach (ulong id in ids) sSgUrnTold[name + id] = worse || sSgUrnTold.TryGetValue(name + id, out said) && said;
             SgSay(CloudedSaveGuardCore.UrnNotice(ids.Count, state, save, travel) + tail);

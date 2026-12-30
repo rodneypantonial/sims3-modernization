@@ -131,7 +131,7 @@ namespace Ts3Fixes
         static int SgKeepOld(string name, int op)
         {
             // an older asi has no KeepFrom or op: counts as no copy
-            // mutant: ["a missing native call aborts the save", "catch (Exception) { return -1; }   // older asi", "catch (ResetException) { throw; }"]
+            // mutant: ["a missing native call aborts the save", "catch (Exception) { return -1; }   // older asi", "// older asi"]
             try { return CloudedIc.KeepFrom(CloudedSaveGuardCore.Bare(name) + ".sims3") == 1 ? CloudedIc.Carry(op, 0, 0) : -1; }
             catch (ResetException) { throw; }
             catch (Exception) { return -1; }   // older asi
