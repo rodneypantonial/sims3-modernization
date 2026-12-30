@@ -523476,6 +523476,2073 @@
     ]
   },
   {
+   "id": "cloud-j6-aged-sv",
+   "bug": "clouding on-proof J6: the catch-up switches that ship ON were never shown acting in one aged-lot game",
+   "fix": "none (test only)",
+   "save": "menu",
+   "note": "Lot with plants and fishing spots gets a coop, is re-clouded, clock +4 days with summer to winter, paged in; then holiday lights out and back. docs/handoff/proof-j6-1231.md",
+   "expect": "lot born=True before the clock moves and before page-in; catch-up line with plant, fishing spot and coop mechanisms, dt>=48h, season-skip>=1, coop-eggs>=1, catch-up cache hits and 2+ slices, dirt>0 and eggs>0 after, wildflower placed; plants>0 born=False after; lights reapplied (engine=0; else HOLLOW)",
+   "steps": [
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "auto_dialog",
+      "args": {
+       "accept": true
+      },
+      "all": [
+       {
+        "path": "title"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 330,
+      "sameMaxS": 330
+     },
+     "note": "accept Mod Scripts Found at the main menu"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 900,
+      "accept_all": true,
+      "all_seconds": 900
+     },
+     "note": "the autopilot accepts new-game dialogs"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 900
+     },
+     "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "status"
+      ]
+     },
+     "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+     "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "status"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 120,
+      "hollow": "no cloudedborn status 120 s after picker_play",
+      "sameMaxS": 120
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "catchuppick"
+      ]
+     },
+     "mustMatch": "clouded-catchup: pick lot=0x[0-9A-F]{16}",
+     "note": "game 1 (the mark, every lot loaded = vanilla control): the lowest marked non-household lot holding plants",
+     "keep": {
+      "pickLot": "/pick lot=(0x[0-9A-F]{16})/#dec"
+     }
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "mode": "fixed",
+      "season": "summer",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "game 1: season Summer (EA ForceRequestSeason through test_env fixed); two days in summer"
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "hour": 4,
+      "mode": "fixed",
+      "season": "summer",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "game 1: clock forward to 4:00 (two jumps past 5:00 = two plant growth alarms, day 1 and day 2)"
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "hour": 12,
+      "mode": "fixed",
+      "season": "summer",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "game 1: clock forward to 12:00 (two jumps past 5:00 = two plant growth alarms, day 1 and day 2)"
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "hour": 4,
+      "mode": "fixed",
+      "season": "summer",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "game 1: clock forward to 4:00 (two jumps past 5:00 = two plant growth alarms, day 1 and day 2)"
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "hour": 12,
+      "mode": "fixed",
+      "season": "summer",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "game 1: clock forward to 12:00 (two jumps past 5:00 = two plant growth alarms, day 1 and day 2)"
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "mode": "fixed",
+      "season": "winter",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "game 1: season Winter (a transition event for the memory log); two more days"
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "hour": 4,
+      "mode": "fixed",
+      "season": "winter",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "game 1: 4:00 winter"
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "hour": 12,
+      "mode": "fixed",
+      "season": "winter",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "game 1: 12:00 winter"
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "hour": 4,
+      "mode": "fixed",
+      "season": "winter",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "game 1: 4:00 winter"
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "hour": 12,
+      "mode": "fixed",
+      "season": "winter",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "game 1: 12:00 winter"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "catchupstate"
+      ]
+     },
+     "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} .*spots=[0-9]+/[1-9]",
+     "note": "vanilla control: the lot after two days loaded (born=False, on=True: the switch is on, nothing was born)",
+     "hollow": "the vanilla control lot shows no fishing spot: nothing for the catch-up to act on"
+    },
+    {
+     "cmd": "main_menu",
+     "waitS": 5,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": false
+       }
+      ],
+      "everyS": 3,
+      "maxS": 600,
+      "sameMaxS": 600
+     },
+     "note": "quit to the main menu"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 900
+     },
+     "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "hold"
+      ]
+     },
+     "mustMatch": "cloudedborn: hold left [1-9]",
+     "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "status"
+      ]
+     },
+     "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+     "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "status"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "cloudedborn: status left [0-9]+ marks "
+       }
+      ],
+      "everyS": 5,
+      "maxS": 120,
+      "hollow": "no cloudedborn status 120 s after picker_play",
+      "sameMaxS": 120
+     }
+    },
+    {
+     "cmd": "reflect_get",
+     "args": {
+      "path": "Ts3Fixes.Instantiator.kCloudedCatchUp"
+     },
+     "mustMatch": "^true$",
+     "hollow": "kCloudedCatchUp is off after the world load"
+    },
+    {
+     "cmd": "reflect_get",
+     "args": {
+      "path": "Ts3Fixes.Instantiator.kCloudedCatchUpCost"
+     },
+     "mustMatch": "^true$",
+     "hollow": "kCloudedCatchUpCost is off after the world load"
+    },
+    {
+     "cmd": "reflect_get",
+     "args": {
+      "path": "Ts3Fixes.Instantiator.kCloudedCatchUpSeasonJump"
+     },
+     "mustMatch": "^true$",
+     "hollow": "kCloudedCatchUpSeasonJump is off after the world load"
+    },
+    {
+     "cmd": "reflect_get",
+     "args": {
+      "path": "Ts3Fixes.Instantiator.kCloudedCatchUpFishingSpots"
+     },
+     "mustMatch": "^true$",
+     "hollow": "kCloudedCatchUpFishingSpots is off after the world load"
+    },
+    {
+     "cmd": "reflect_get",
+     "args": {
+      "path": "Ts3Fixes.Instantiator.kCloudedCatchUpCoopEggs"
+     },
+     "mustMatch": "^true$",
+     "hollow": "kCloudedCatchUpCoopEggs is off after the world load"
+    },
+    {
+     "cmd": "reflect_get",
+     "args": {
+      "path": "Ts3Fixes.Instantiator.kCloudedHolidayLights"
+     },
+     "mustMatch": "^true$",
+     "hollow": "kCloudedHolidayLights is off after the world load"
+    },
+    {
+     "cmd": "reflect_get",
+     "args": {
+      "path": "Ts3Fixes.Instantiator.kCloudedNpcParty"
+     },
+     "mustMatch": "^true$",
+     "hollow": "kCloudedNpcParty is off after the world load"
+    },
+    {
+     "cmd": "reflect_get",
+     "args": {
+      "path": "Ts3Fixes.Instantiator.kCloudedWildflowerSkip"
+     },
+     "mustMatch": "^true$",
+     "hollow": "kCloudedWildflowerSkip is off after the world load"
+    },
+    {
+     "cmd": "reflect_get",
+     "args": {
+      "path": "Ts3Fixes.Instantiator.kCloudedSpawnerCatchUp"
+     },
+     "mustMatch": "^true$",
+     "hollow": "kCloudedSpawnerCatchUp is off after the world load"
+    },
+    {
+     "cmd": "reflect_get",
+     "args": {
+      "path": "Ts3Fixes.Instantiator.kCloudedCatchUpFireDamp"
+     },
+     "mustMatch": "^true$",
+     "hollow": "kCloudedCatchUpFireDamp is off after the world load"
+    },
+    {
+     "cmd": "reflect_get",
+     "args": {
+      "path": "Ts3Fixes.Instantiator.kCloudedCatchUpFishTankDirt"
+     },
+     "mustMatch": "^true$",
+     "hollow": "kCloudedCatchUpFishTankDirt is off after the world load"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 2
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "catchuppage"
+      ]
+     },
+     "mustMatch": "clouded-catchup: page lot=0x[0-9A-F]{16} born=True",
+     "note": "page the picked lot in once so the coop can be placed on it",
+     "hollow": "the picked lot was not born when the page step ran (a must-load paged it in first)"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 20
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "catchupcoop"
+      ]
+     },
+     "mustMatch": "^clouded-catchup: coop .*placed=True alarms=[1-9]",
+     "hollow": "no coop placed on the picked lot (Store coop package missing?)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "catchupplace:fishtankdirt"
+      ]
+     },
+     "mustMatch": "item=fishtankdirt .*placed=True .*alarms=[1-9]",
+     "note": "a fish tank on the picked lot, so its dirt alarm is replayed",
+     "hollow": "no fish tank with a dirt alarm could be placed on the picked lot"
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "mode": "fixed",
+      "season": "summer",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "Summer before the lot goes out"
+    },
+    {
+     "cmd": "camera",
+     "args": {
+      "pos": {
+       "x": 0,
+       "y": 40,
+       "z": 0
+      },
+      "target": {
+       "x": -200,
+       "y": 0,
+       "z": -200
+      }
+     },
+     "waitS": 5,
+     "note": "camera outside the map corner, far from every lot (lots within 456 m stay loaded)"
+    },
+    {
+     "cmd": "lot_info",
+     "args": {
+      "lot": "{{pickLot}}"
+     },
+     "keep": {
+      "lotX": "lot.centre.x",
+      "lotZ": "lot.centre.z"
+     },
+     "note": "picked lot centre, read without moving the camera"
+    },
+    {
+     "cmd": "camera",
+     "args": {},
+     "waitS": 2,
+     "cameraFarFrom": {
+      "x": "{{lotX}}",
+      "z": "{{lotZ}}",
+      "minM": 700
+     },
+     "note": "eye and target read back after settle: 700 m or more from the picked lot, else HOLLOW"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "catchuprecloud"
+      ]
+     },
+     "mustMatch": "^recloud: begun recloud:0x[0-9A-F]{16}$",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "recloud-poll"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 90,
+      "sameMaxS": 90,
+      "hollow": "no re-cloud answer for the picked lot in 90 s (slow drop)"
+     },
+     "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud-poll"
+      ]
+     },
+     "mustMatch": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)",
+     "hollow": "the picked lot was not re-clouded: nothing was out while the clock moved",
+     "note": "the re-cloud answer kept by recloud-poll: the until above also stops on a refusal; a refusal is hollow, a re-cloud FAIL goes on and fails at recloud-in"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud-kind:venue"
+      ]
+     },
+     "mustMatch": "^recloud: begun recloud-kind:venue$",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "recloud-poll"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] "
+       }
+      ],
+      "everyS": 2,
+      "maxS": 120,
+      "hollow": "no venue lot re-clouded (the last answer names the refusal)",
+      "sameMaxS": 120
+     },
+     "note": "one born venue lot out before the clock jumps: the catch-up at its page-in runs EA spawner triggers"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud-poll"
+      ]
+     },
+     "mustMatch": "recloud: recloud out lot=0x[0-9A-F]{16} ",
+     "keep": {
+      "venueLot": "/out lot=(0x[0-9A-F]{16})/"
+     },
+     "note": "the venue lot just re-clouded"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "pause"
+     },
+     "waitS": 2
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "catchupstate"
+      ]
+     },
+     "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=0 .* season=Summer/.* born=True",
+     "hollow": "lot not out (or not summer) before the clock moves"
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "hour": 4,
+      "mode": "fixed",
+      "season": "summer",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "summer 4:00"
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "hour": 12,
+      "mode": "fixed",
+      "season": "summer",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "summer 12:00"
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "hour": 4,
+      "mode": "fixed",
+      "season": "summer",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "summer 4:00 next day"
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "hour": 12,
+      "mode": "fixed",
+      "season": "summer",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "summer 12:00"
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "mode": "fixed",
+      "season": "winter",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "season change while the lot is out"
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "hour": 4,
+      "mode": "fixed",
+      "season": "winter",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "winter 4:00"
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "hour": 12,
+      "mode": "fixed",
+      "season": "winter",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "winter 12:00"
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "hour": 4,
+      "mode": "fixed",
+      "season": "winter",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "winter 4:00 next day"
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "hour": 12,
+      "mode": "fixed",
+      "season": "winter",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "winter 12:00"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "catchupstate"
+      ]
+     },
+     "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=0 .* season=Winter/.* born=True",
+     "hollow": "lot not out, or the season did not change, just before the page-in"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud-instate:{{venueLot}}"
+      ]
+     },
+     "mustMatch": "^recloud: instate lot=0x[0-9A-F]{16} clouded=1 ",
+     "hollow": "the venue lot came back before the page-in: no spawner catch-up to read from it",
+     "note": "the venue lot is still out after the clock jumps",
+     "soft": true
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud-in"
+      ]
+     },
+     "mustMatch": "recloud: in asked [0-9]+ started [1-9]"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 30
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(?=\\S*Plant\\.EvaluatePlantGrowth:[1-9])(?=\\S*Fishing\\S*:[1-9])(?=\\S*ChickenCoopClassic\\S*:[1-9])"
+     },
+     "mustMatch": "^log_match: (?!none$)",
+     "until": {
+      "cmd": "log_match",
+      "args": {
+       "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(?=\\S*Plant\\.EvaluatePlantGrowth:[1-9])(?=\\S*Fishing\\S*:[1-9])(?=\\S*ChickenCoopClassic\\S*:[1-9])"
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "^log_match: (?!none$)"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     }
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* dt=(4[89]|[5-9][0-9]|[1-9][0-9]{2,})\\."
+     },
+     "mustMatch": "^log_match: (?!none$)"
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* season-skip=[1-9]"
+     },
+     "mustMatch": "^log_match: (?!none$)"
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*coops=[1-9][0-9]* coop-eggs=[1-9]"
+     },
+     "mustMatch": "^log_match: (?!none$)"
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*cache=hit:[1-9]"
+     },
+     "mustMatch": "^log_match: (?!none$)"
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*FishTank\\.OnIncreaseDirtiness:[1-9]"
+     },
+     "mustMatch": "^log_match: (?!none$)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "catchupstate"
+      ]
+     },
+     "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=[1-9].* fruit-off-harvest=0 .* season=Winter/.* spots=[0-9]+/[1-9].* dirt=[1-9][0-9]* .* eggs=[1-9][0-9]* .*born=False",
+     "note": "after the page-in: plants and spots back, no off-season fruit"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 10,
+     "note": "re-cloud and page-in run on unpaused frames only",
+     "soft": true
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "mode": "fixed",
+      "season": "spring",
+      "weather": "sunny",
+      "weather_hours": 12,
+      "hour": 10
+     },
+     "waitS": 3,
+     "note": "season spring, sunny, 10:00 (EA's wildflower growth needs Spring; stays on after the pick)",
+     "until": {
+      "cmd": "test_env",
+      "args": {
+       "mode": "read"
+      },
+      "all": [
+       {
+        "path": "weather",
+        "equals": "Sunny"
+       }
+      ],
+      "everyS": 3,
+      "maxS": 90,
+      "hollow": "the weather never turned Sunny (an umbrella posture blocks the idle check)",
+      "sameMaxS": 90
+     },
+     "soft": true
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud-kind:venue"
+      ]
+     },
+     "mustMatch": "^recloud: begun recloud-kind:venue$",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "recloud-poll"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] "
+       }
+      ],
+      "everyS": 2,
+      "maxS": 120,
+      "hollow": "no venue lot re-clouded (the last answer names the refusal)",
+      "sameMaxS": 120
+     },
+     "note": "forces a born community lot for the wildflower check (clouded-spawner-sv)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
+      "args": [
+       "wildflower"
+      ]
+     },
+     "mustMatch": "cloudedborn: spawner wildflower (ok|FAIL) lot=0x[0-9A-F]{16} can-spawn True",
+     "note": "EA's grow handler on one born community lot: must be skipped, not paged in",
+     "hollow": "no born community lot for the wildflower grow handler"
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "cloudedborn: wildflower skip lot=0x[0-9A-F]{16} n=[1-9]"
+     },
+     "mustMatch": "^log_match: (?!none$)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
+      "args": [
+       "pagein-due"
+      ]
+     },
+     "mustMatch": "cloudedborn: spawner pagein-due (ok lot=0x[0-9A-F]{16}|FAIL no lot)",
+     "note": "page the lot in: the due flower is placed after the check",
+     "waitS": 20
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "cloudedborn: spawner wildflower ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: wildflower (placed|dropped) lot=\\1"
+     },
+     "mustMatch": "^log_match: (?!none$)",
+     "until": {
+      "cmd": "log_match",
+      "args": {
+       "match": "cloudedborn: spawner wildflower ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: wildflower (placed|dropped) lot=\\1"
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "^log_match: (?!none$)"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 180,
+      "sameMaxS": 180
+     }
+    },
+    {
+     "cmd": "test_env",
+     "args": {
+      "mode": "fixed",
+      "season": "winter",
+      "weather": "sunny",
+      "weather_hours": 48
+     },
+     "waitS": 5,
+     "note": "winter again for the holiday lights"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "unhold"
+      ]
+     },
+     "mustMatch": "^cloudedborn: unhold left \\d+ was held$",
+     "note": "end the game-2 hold before the left-0 wait: hold stops the background fill until the world ends, so only must-loads paged lots in and the wait hung (spawner-sv-s9 1208: Maywood Glen, Crystal Springs, Sunnyside Strand left 3 for 1200 s)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud-in"
+      ]
+     },
+     "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+     "waitS": 5,
+     "note": "page in what recloud-kind re-clouded: the background fill never pages a re-clouded lot in"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+     },
+     "note": "fill the remaining born lots (bare int answer)",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": 0
+       }
+      ],
+      "everyS": 20,
+      "maxS": 1200,
+      "sameMaxS": 660
+     }
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*slices=([2-9]|[1-9][0-9])( parked=[0-9]+)? cache="
+     },
+     "mustMatch": "^log_match: (?!none$)",
+     "hollow": "every catch-up run finished in one slice (fast run): slicing not exercised",
+     "soft": true
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "cloudedborn: spawner wildflower ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: wildflower placed lot=\\1 ok=1"
+     },
+     "mustMatch": "^log_match: (?!none$)",
+     "hollow": "the due wildflower was dropped or found no valid spot (EA's spring / placement conditions)",
+     "soft": true
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*ObjectSpawner\\.TriggerSpawn:[1-9]"
+     },
+     "mustMatch": "^log_match: (?!none$)",
+     "hollow": "no catch-up line with ObjectSpawner.TriggerSpawn: no spawner was due on a paged-in lot",
+     "note": "kCloudedSpawnerCatchUp: EA spawner triggers ran at a page-in",
+     "soft": true
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "gapa2-lights-set"
+      ]
+     },
+     "mustMatch": "^gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=",
+     "hollow": "no loaded non-household NPC home to light (lights-set FAIL no loaded NPC home)",
+     "note": "light one LOADED NPC home (born game 2 after the fill, so NPC homes are loaded); HOLLOW if 'lights-set FAIL no loaded NPC home' or recorded=0"
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$"
+     },
+     "until": {
+      "cmd": "log_match",
+      "args": {
+       "match": "cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$"
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "^log_match: (?:ts3fixes: )?cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 20
+     },
+     "mustMatch": "^log_match: (?:ts3fixes: )?cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$",
+     "note": "kCloudedHolidayLights recorded the lights (its own hook): recorded=0 is a FAIL here, before any later hollow step can hide it"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "gapa2-lights-out"
+      ]
+     },
+     "mustMatch": "^gapa2: lights-out lot=0x[0-9A-F]{16} begun try=[0-9]+$",
+     "hollow": "the re-cloud job of the lit home did not begin (answer= names why: busy, not live, household or gone; or no lot lit)",
+     "note": "2026-12-20: begins the normal re-cloud job recloud:<lot> (RcBegin), so its answer is kept; was RcOutList inline, which lost the frozen-cancel answer"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "gapa2-lights-poll"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "gapa2-lights-poll"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "^gapa2: lights-poll (lot=0x[0-9A-F]{16} answer=|HOLLOW|FAIL)"
+       }
+      ],
+      "everyS": 3,
+      "maxS": 900,
+      "sameMaxS": 300
+     },
+     "mustMatch": "^gapa2: lights-poll lot=0x[0-9A-F]{16} answer=recloud: recloud out lot=0x[0-9A-F]{16} ",
+     "hollow": "no candidate home went out: the poll answer names each refusal (household cancel per home, up to 5 homes, or the first other refusal)",
+     "note": "the kept job answer; a household cancel (frozen page-out guard, correct) lights the next candidate home and begins again inside the mod; 'running' until the drop ends"
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*recloud out lot=\\1 objects="
+     },
+     "until": {
+      "cmd": "log_match",
+      "args": {
+       "match": "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*recloud out lot=\\1 objects="
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "^log_match: ts3fixes: recloud out lot=0x[0-9A-F]{16} objects="
+       }
+      ],
+      "everyS": 5,
+      "maxS": 60,
+      "hollow": "the re-cloud of the lit home did not finish (no recloud out line for that lot)"
+     },
+     "mustMatch": "^log_match: ts3fixes: recloud out lot=0x[0-9A-F]{16} objects=",
+     "hollow": "the re-cloud of the lit home did not finish",
+     "note": "the drop of the lit lot finished (recloud out line of that lot), so recloud-in has a lot to page in; replaces trusting the fixed 60 s wait"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "recloud-in"
+      ]
+     },
+     "mustMatch": "^recloud: in asked [1-9][0-9]* started [0-9]+ ",
+     "hollow": "recloud-in found no re-clouded lot to page in (asked 0): the lit home never went out, holidaylights in cannot be logged",
+     "note": "page the re-clouded lot in: holidaylights in (engine=0 recorded=1 reapplied=1) is the proof; asked 0 = nothing was re-clouded = HOLLOW",
+     "waitS": 20
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 30,
+     "note": "page-in settles"
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: holidaylights in lot=\\1 engine="
+     },
+     "mustMatch": "^log_match: (?!none$)",
+     "note": "the page-in of the lit lot reached the holiday-lights step (any engine value)",
+     "until": {
+      "cmd": "log_match",
+      "args": {
+       "match": "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: holidaylights in lot=\\1 engine="
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "^log_match: (?!none$)"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 90,
+      "sameMaxS": 90
+     }
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
+      "args": [
+       "lights-read"
+      ]
+     },
+     "mustMatch": "^cloudedborn: spawner lights-read ok lot=0x[0-9A-F]{16} engine=1",
+     "note": "lights on after the out/in cycle"
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: holidaylights out lot=\\1 engine=1 recorded=1$[^]*cloudedborn: holidaylights in lot=\\1 engine=0 recorded=1 reapplied=1"
+     },
+     "until": {
+      "cmd": "log_match",
+      "args": {
+       "match": "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: holidaylights out lot=\\1 engine=1 recorded=1$[^]*cloudedborn: holidaylights in lot=\\1 engine=0 recorded=1 reapplied=1"
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "^log_match: ts3fixes: cloudedborn: holidaylights in lot=0x[0-9A-F]{16} engine=0 recorded=1 reapplied=1"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 20
+     },
+     "mustMatch": "^log_match: ts3fixes: cloudedborn: holidaylights in lot=0x[0-9A-F]{16} engine=0 recorded=1 reapplied=1",
+     "note": "the holidaylights out (engine=1 recorded=1) and in lines are for the lit lot, in that order (the queue logRequire lines alone also match another lot)",
+     "hollow": "engine keeps lights: the page-in found them still on, so the holiday-lights switch had nothing to reapply"
+    }
+   ],
+   "regexCases": {
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(?=\\S*Plant\\.EvaluatePlantGrowth:[1-9])(?=\\S*Fishing\\S*:[1-9])(?=\\S*ChickenCoopClassic\\S*:[1-9])": {
+     "match": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishingSpot.ActivateSpawner:1,ChickenCoopClassic.AddEggs:2,Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 moved=3 plants=5 season-skip=2 season-grow=2 season-upd=5 coops=1 coop-eggs=2 slices=3"
+     ],
+     "noMatch": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=2.0h fires=0 season-skip=0 coops=1 coop-eggs=0 cost=off"
+     ]
+    },
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* dt=(4[89]|[5-9][0-9]|[1-9][0-9]{2,})\\.": {
+     "match": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishingSpot.ActivateSpawner:1,ChickenCoopClassic.AddEggs:2,Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 moved=3 plants=5 season-skip=2 season-grow=2 season-upd=5 coops=1 coop-eggs=2 slices=3"
+     ],
+     "noMatch": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=2.0h fires=0 season-skip=0 coops=1 coop-eggs=0 cost=off"
+     ]
+    },
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* season-skip=[1-9]": {
+     "match": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishingSpot.ActivateSpawner:1,ChickenCoopClassic.AddEggs:2,Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 moved=3 plants=5 season-skip=2 season-grow=2 season-upd=5 coops=1 coop-eggs=2 slices=3"
+     ],
+     "noMatch": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=2.0h fires=0 season-skip=0 coops=1 coop-eggs=0 cost=off"
+     ]
+    },
+    "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*coops=[1-9][0-9]* coop-eggs=[1-9]": {
+     "match": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishingSpot.ActivateSpawner:1,ChickenCoopClassic.AddEggs:2,Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 moved=3 plants=5 season-skip=2 season-grow=2 season-upd=5 coops=1 coop-eggs=2 slices=3",
+      "ts3fixes: + season-upd=5 coops=1 coop-eggs=2"
+     ],
+     "noMatch": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=2.0h fires=0 season-skip=0 coops=1 coop-eggs=0 cost=off",
+      "ts3fixes: + coops=1 coop-eggs=0"
+     ]
+    },
+    "^clouded-catchup: coop .*placed=True alarms=[1-9]": {
+     "match": [
+      "clouded-catchup: coop lot=0x0123456789ABCDEF key=0x1 asm=Store placed=True alarms=1"
+     ],
+     "noMatch": [
+      "clouded-catchup: coop lot=none created=none (Store coop package not installed)"
+     ]
+    },
+    "cloudedborn: status left [0-9]+ marks [1-9]": {
+     "match": [
+      "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+      "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+     ],
+     "noMatch": [
+      "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+     ]
+    },
+    "clouded-catchup: pick lot=0x[0-9A-F]{16}": {
+     "match": [
+      "clouded-catchup: pick lot=0x0812000000000123 marked=14"
+     ],
+     "noMatch": [
+      "clouded-catchup: pick lot=none marked=14"
+     ]
+    },
+    "cloudedborn: hold left [1-9]": {
+     "match": [
+      "cloudedborn: hold left 12"
+     ],
+     "noMatch": [
+      "cloudedborn: hold left 0"
+     ]
+    },
+    "^true$": {
+     "match": [
+      "true"
+     ],
+     "noMatch": [
+      "false"
+     ]
+    },
+    "clouded-catchup: page lot=0x[0-9A-F]{16} born=True": {
+     "match": [
+      "clouded-catchup: page lot=0x0812000000000123 born=True left 11"
+     ],
+     "noMatch": [
+      "clouded-catchup: page lot=0x0812000000000123 born=False left 11",
+      "clouded-catchup: page lot=0x0000000000000000 born=False left 0"
+     ]
+    },
+    "^recloud: begun recloud:0x[0-9A-F]{16}$": {
+     "match": [
+      "recloud: begun recloud:0x0812000000000123"
+     ],
+     "noMatch": [
+      "recloud: REFUSED no lot",
+      "recloud: begun recloud:0x0812000000000123 extra"
+     ]
+    },
+    "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)": {
+     "match": [
+      "recloud: recloud out lot=0x0812000000000123 objects=40",
+      "recloud: FAIL x"
+     ],
+     "noMatch": [
+      "recloud: recloud refused lot=0x0812000000000123 sims",
+      "recloud: REFUSED x",
+      "recloud: idle"
+     ]
+    },
+    "recloud: in asked [0-9]+ started [1-9]": {
+     "match": [
+      "recloud: in asked 1 started 1"
+     ],
+     "noMatch": [
+      "recloud: in asked 0 started 0",
+      "recloud: in asked 3 started 0"
+     ]
+    },
+    "^gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=": {
+     "match": [
+      "gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1",
+      "gapa2: lights-set ok lot=0x0908001F397A8970 recorded=0"
+     ],
+     "noMatch": [
+      "gapa2: lights-set FAIL no loaded NPC home",
+      "gapa2: gapa2-lights-set threw NullReferenceException: x"
+     ]
+    },
+    "^log_match: (?:ts3fixes: )?cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$": {
+     "match": [
+      "log_match: ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1",
+      "log_match: cloudedborn: gapa2: lights-set ok lot=0xF59000345CBEA780 recorded=1"
+     ],
+     "noMatch": [
+      "log_match: none",
+      "log_match: cloudedborn: gapa2: lights-set ok lot=0xF59000345CBEA780 recorded=0"
+     ]
+    },
+    "cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$": {
+     "match": [
+      "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1"
+     ],
+     "noMatch": [
+      "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=0"
+     ]
+    },
+    "^gapa2: lights-out lot=0x[0-9A-F]{16} begun try=[0-9]+$": {
+     "match": [
+      "gapa2: lights-out lot=0xF59000345CBEAE40 begun try=1"
+     ],
+     "noMatch": [
+      "gapa2: lights-out lot=0xF59000345CBEAE40 answer=recloud: REFUSED busy with recloud:0x1"
+     ]
+    },
+    "^gapa2: lights-poll lot=0x[0-9A-F]{16} answer=recloud: recloud out lot=0x[0-9A-F]{16} ": {
+     "match": [
+      "gapa2: lights-poll lot=0xF59000345CBEAE40 answer=recloud: recloud out lot=0xF59000345CBEAE40 objects=12"
+     ],
+     "noMatch": [
+      "gapa2: lights-poll lot=0xF59000345CBEAE40 answer=recloud: REFUSED frozen lot cancelled (household)",
+      "gapa2: lights-poll HOLLOW 5 homes refused: 0xF59000345CBEAE40 (household cancel)"
+     ]
+    },
+    "^log_match: ts3fixes: recloud out lot=0x[0-9A-F]{16} objects=": {
+     "match": [
+      "log_match: ts3fixes: recloud out lot=0x0908001F397A8970 objects=40 census=0x1A2B3C4D same=1 kept=0"
+     ],
+     "noMatch": [
+      "log_match: none"
+     ]
+    },
+    "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*recloud out lot=\\1 objects=": {
+     "match": [
+      "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: cloudedborn: gapa2: lights-out lot=0x0908001F397A8970 answer=\nts3fixes: recloud out lot=0x0908001F397A8970 objects=40 census=0x1A2B3C4D same=1 kept=0"
+     ],
+     "noMatch": [
+      "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: recloud out lot=0x0908001D21C2C960 objects=40 census=0x1A2B3C4D same=1 kept=0"
+     ]
+    },
+    "^recloud: in asked [1-9][0-9]* started [0-9]+ ": {
+     "match": [
+      "recloud: in asked 1 started 1 "
+     ],
+     "noMatch": [
+      "recloud: in asked 0 started 0 "
+     ]
+    },
+    "^cloudedborn: spawner lights-read ok lot=0x[0-9A-F]{16} engine=1": {
+     "match": [
+      "cloudedborn: spawner lights-read ok lot=0x0908001F397A8970 engine=1"
+     ],
+     "noMatch": [
+      "cloudedborn: spawner lights-read ok lot=0x0908001F397A8970 engine=0"
+     ]
+    },
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*ObjectSpawner\\.TriggerSpawn:[1-9]": {
+     "match": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=ObjectSpawner.TriggerSpawn:2 dt=96.0h"
+     ],
+     "noMatch": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h"
+     ]
+    },
+    "clouded-catchup: state lot=0x[0-9A-F]{16} plants=0 .* season=Winter/.* born=True": {
+     "match": [
+      "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none season=Winter/frost0.00 seasonlog=3 seasonlog=2 born=True day=5.00 on=True"
+     ],
+     "noMatch": [
+      "clouded-catchup: state lot=0x0123456789ABCDEF plants=3 stages=1 season=Summer/frost0.00 seasonlog=3 seasonlog=1 born=False day=1.00 on=True"
+     ]
+    },
+    "clouded-catchup: state lot=0x[0-9A-F]{16} plants=0 .* season=Summer/.* born=True": {
+     "match": [
+      "clouded-catchup: state lot=0x0123456789ABCDEF plants=0 stages=none season=Summer/frost0.00 seasonlog=3 seasonlog=1 born=True day=1.00 on=True"
+     ],
+     "noMatch": [
+      "clouded-catchup: state lot=0x0123456789ABCDEF plants=4 stages=2 season=Summer/frost0.00 seasonlog=3 seasonlog=1 born=False day=1.00 on=True"
+     ]
+    },
+    "cloudedborn: spawner wildflower (ok|FAIL) lot=0x[0-9A-F]{16} can-spawn True": {
+     "match": [
+      "cloudedborn: spawner wildflower ok lot=0x0123456789ABCDEF can-spawn True",
+      "cloudedborn: spawner wildflower FAIL lot=0x0123456789ABCDEF can-spawn True"
+     ],
+     "noMatch": [
+      "cloudedborn: spawner wildflower FAIL lot=0x0123456789ABCDEF can-spawn False",
+      "cloudedborn: spawner wildflower FAIL no born community lot"
+     ]
+    },
+    "cloudedborn: wildflower skip lot=0x[0-9A-F]{16} n=[1-9]": {
+     "match": [
+      "cloudedborn: wildflower skip lot=0x0123456789ABCDEF n=1"
+     ],
+     "noMatch": [
+      "cloudedborn: wildflower skip lot=0x0123456789ABCDEF n=0"
+     ]
+    },
+    "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*cache=hit:[1-9]": {
+     "match": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 slices=1 cache=hit:4,read:9,evict:0,size:3/3 cache-leak=0",
+      "ts3fixes: + moved=3 slices=3 cache=hit:12,read:9,evict:0,size:3/3 cache-leak=0"
+     ],
+     "noMatch": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 slices=3 cache=hit:0,read:9,evict:0,size:3/3 cache-leak=0",
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 cost=off"
+     ]
+    },
+    "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*slices=([2-9]|[1-9][0-9])( parked=[0-9]+)? cache=": {
+     "match": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 slices=2 cache=hit:4,read:9,evict:0,size:3/3 cache-leak=0",
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 slices=12 parked=3 cache=hit:4,read:9",
+      "ts3fixes: + moved=3 slices=3 cache=hit:1,read:9,evict:0,size:3/3 cache-leak=0"
+     ],
+     "noMatch": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 slices=1 cache=hit:4,read:9,evict:0,size:3/3 cache-leak=0",
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 cost=off"
+     ]
+    },
+    "^log_match: ts3fixes: cloudedborn: holidaylights in lot=0x[0-9A-F]{16} engine=0 recorded=1 reapplied=1": {
+     "match": [
+      "log_match: ts3fixes: cloudedborn: holidaylights in lot=0x0908001F397A8970 engine=0 recorded=1 reapplied=1"
+     ],
+     "noMatch": [
+      "log_match: ts3fixes: cloudedborn: holidaylights in lot=0x0908001F397A8970 engine=1 recorded=1 reapplied=0",
+      "log_match: none",
+      "log_match: ts3fixes: cloudedborn: holidaylights in lot=0x0908001F397A8970 engine=0 recorded=1 reapplied=0"
+     ]
+    },
+    "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: holidaylights out lot=\\1 engine=1 recorded=1$[^]*cloudedborn: holidaylights in lot=\\1 engine=0 recorded=1 reapplied=1": {
+     "match": [
+      "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: cloudedborn: holidaylights out lot=0x0908001F397A8970 engine=1 recorded=1\nts3fixes: x\nts3fixes: cloudedborn: holidaylights in lot=0x0908001F397A8970 engine=0 recorded=1 reapplied=1"
+     ],
+     "noMatch": [
+      "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: cloudedborn: holidaylights out lot=0x0908001D21C2C960 engine=1 recorded=1\nts3fixes: cloudedborn: holidaylights in lot=0x0908001D21C2C960 engine=1 recorded=1 reapplied=0",
+      "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: cloudedborn: holidaylights out lot=0x0908001F397A8970 engine=1 recorded=1\nts3fixes: cloudedborn: holidaylights in lot=0x0908001F397A8970 engine=0 recorded=1 reapplied=0"
+     ]
+    },
+    "clouded-catchup: state lot=0x[0-9A-F]{16} plants=[1-9].* fruit-off-harvest=0 .* season=Winter/.* spots=[0-9]+/[1-9].* dirt=[1-9][0-9]* .* eggs=[1-9][0-9]* .*born=False": {
+     "match": [
+      "clouded-catchup: state lot=0x0123456789ABCDEF plants=5 stages=Planted:5 dead=0 weeds=0 fruit=0 fruit-off-harvest=0 dormant=0 leafless=0 season=Winter/frost0.00 seasonlog=3 food=0 spoiled=0 spots=1/2 tanks=1 dirt=40 fires=0 coops=1 eggs=2 chicks=0 born=False day=5.00 on=True"
+     ],
+     "noMatch": [
+      "clouded-catchup: state lot=0x0123456789ABCDEF plants=5 stages=Planted:5 dead=0 weeds=0 fruit=0 fruit-off-harvest=0 dormant=0 leafless=0 season=Winter/frost0.00 seasonlog=3 food=0 spoiled=0 spots=1/2 tanks=1 dirt=0 fires=0 coops=1 eggs=2 chicks=0 born=False day=5.00 on=True",
+      "clouded-catchup: state lot=0x0123456789ABCDEF plants=5 stages=Planted:5 dead=0 weeds=0 fruit=0 fruit-off-harvest=0 dormant=0 leafless=0 season=Winter/frost0.00 seasonlog=3 food=0 spoiled=0 spots=1/2 tanks=1 dirt=40 fires=0 coops=1 eggs=0 chicks=0 born=False day=5.00 on=True"
+     ]
+    },
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*FishTank\\.OnIncreaseDirtiness:[1-9]": {
+     "match": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishTank.OnIncreaseDirtiness:4 dt=96.0h"
+     ],
+     "noMatch": [
+      "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h"
+     ]
+    },
+    "cloudedborn: spawner wildflower ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: wildflower (placed|dropped) lot=\\1": {
+     "match": [
+      "cloudedborn: spawner wildflower ok lot=0x0123456789ABCDEF can-spawn True\ncloudedborn: wildflower placed lot=0x0123456789ABCDEF ok=0 n=0"
+     ],
+     "noMatch": [
+      "cloudedborn: spawner wildflower ok lot=0x0123456789ABCDEF can-spawn True\ncloudedborn: wildflower placed lot=0xFEDCBA9876543210 ok=0 n=0"
+     ]
+    },
+    "cloudedborn: spawner wildflower ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: wildflower placed lot=\\1 ok=1": {
+     "match": [
+      "cloudedborn: spawner wildflower ok lot=0x0123456789ABCDEF can-spawn True\ncloudedborn: wildflower placed lot=0x0123456789ABCDEF ok=1 n=1"
+     ],
+     "noMatch": [
+      "cloudedborn: spawner wildflower ok lot=0x0123456789ABCDEF can-spawn True\ncloudedborn: wildflower placed lot=0xFEDCBA9876543210 ok=1 n=1"
+     ]
+    },
+    "recloud: recloud out lot=0x[0-9A-F]{16} ": {
+     "match": [
+      "recloud: recloud out lot=0x0123456789ABCDEF objects=12 census=0x0000ABCD same=1 "
+     ],
+     "noMatch": [
+      "recloud: recloud refused lot=0x0123456789ABCDEF why"
+     ]
+    },
+    "^recloud: instate lot=0x[0-9A-F]{16} clouded=1 ": {
+     "match": [
+      "recloud: instate lot=0x0123456789ABCDEF clouded=1 sliced=1 queued=0"
+     ],
+     "noMatch": [
+      "recloud: instate lot=0x0123456789ABCDEF clouded=0 sliced=1 queued=0"
+     ]
+    },
+    "^log_match: (?!none$)": {
+     "match": [
+      "log_match: cloudedborn: wildflower skip lot=0x0123456789ABCDEF n=1"
+     ],
+     "noMatch": [
+      "log_match: none"
+     ]
+    },
+    "cloudedborn: spawner pagein-due (ok lot=0x[0-9A-F]{16}|FAIL no lot)": {
+     "match": [
+      "cloudedborn: spawner pagein-due ok lot=0x0123456789ABCDEF",
+      "cloudedborn: spawner pagein-due FAIL no lot"
+     ],
+     "noMatch": [
+      "cloudedborn: spawner pagein-due FAIL threw NullReferenceException: x"
+     ]
+    },
+    "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: holidaylights in lot=\\1 engine=": {
+     "match": [
+      "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0123456789ABCDEF recorded=1\nts3fixes: cloudedborn: holidaylights in lot=0x0123456789ABCDEF engine=1 recorded=1 reapplied=0"
+     ],
+     "noMatch": [
+      "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0123456789ABCDEF recorded=1\nts3fixes: cloudedborn: holidaylights in lot=0x0123456789ABCDE0 engine=1 recorded=1 reapplied=0",
+      "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0123456789ABCDEF recorded=1\n"
+     ]
+    }
+   }
+  },
+  {
+   "id": "cloud-j6b-ce-ol",
+   "bug": "clouding on-proof J6b: kCloudedCeCatchUp ships ON and was never shown acting",
+   "fix": "ts3fixes CloudedSpawnerSweep.cs (kCloudedCeCatchUp) on kCloudedWorldTypes",
+   "save": "menu",
+   "note": "Forced: ce-dirty (Ts3Fixes.Fixes.CloudedSpawnerCheck) marks the timeline changed before trip 2, so the arrival runs EA's dirty pass. Not forced: which spawners the base camp holds (ce-catchup spawners>=1 changed=1 required, no hollow pass). A FAIL can still mean no cause-effect spawner stood on a born lot: nothing is logged then.",
+   "expect": "ce-catchup line with spawners>=1 changed=1",
+   "steps": [
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "auto_dialog",
+      "args": {
+       "accept": true
+      },
+      "all": [
+       {
+        "path": "title"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 330,
+      "sameMaxS": 330
+     },
+     "note": "accept Mod Scripts Found at the main menu"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 900,
+      "accept_all": true,
+      "all_seconds": 900
+     },
+     "note": "the autopilot accepts new-game dialogs"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 900
+     },
+     "note": "new game 1 on Sunset Valley (home world; its own born list is game 1 mark)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     },
+     "note": "Play on the first family (player new-game path)"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "ultra"
+     },
+     "waitS": 5,
+     "note": "EA spawns the time portal (TimePortal intro) from 12:00 of day 1, once CanRunIntroSpawn holds (14:00 at the latest)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": true
+       }
+      ],
+      "everyS": 15,
+      "maxS": 1500,
+      "hollow": "EA placed no time portal in 25 min (intro alarm)",
+      "sameMaxS": 1500
+     },
+     "note": "wait for EA's own portal intro (no harness placement)"
+    },
+    {
+     "cmd": "travel_future",
+     "args": {
+      "prepare": true
+     },
+     "waitS": 30,
+     "until": {
+      "cmd": "travel_state",
+      "all": [
+       {
+        "path": "world_type",
+        "equals": "Future"
+       },
+       {
+        "path": "in_travel",
+        "equals": false
+       }
+      ],
+      "everyS": 10,
+      "maxS": 1200,
+      "sameMaxS": 1200
+     },
+     "note": "trip 1 to Oasis Landing through the portal (queued portal Travel; first arrival of this save = a .world load)"
+    },
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": true
+       },
+       {
+        "path": "sub_state",
+        "equals": "LiveModeState"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 600,
+      "sameMaxS": 600
+     },
+     "note": "arrived, live mode"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "status"
+      ]
+     },
+     "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+     "note": "mark trip: Oasis Landing marked (no born lots in the mark game)"
+    },
+    {
+     "cmd": "travel_home",
+     "args": {},
+     "waitS": 30,
+     "until": {
+      "cmd": "travel_state",
+      "all": [
+       {
+        "path": "world_type",
+        "equals": "Base"
+       },
+       {
+        "path": "in_travel",
+        "equals": false
+       }
+      ],
+      "everyS": 10,
+      "maxS": 1200,
+      "sameMaxS": 1200
+     },
+     "note": "back through the portal (agent prepares it first)"
+    },
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": true
+       },
+       {
+        "path": "sub_state",
+        "equals": "LiveModeState"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 600,
+      "sameMaxS": 600
+     },
+     "note": "home, live mode"
+    },
+    {
+     "cmd": "main_menu",
+     "waitS": 5,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": false
+       }
+      ],
+      "everyS": 3,
+      "maxS": 600,
+      "sameMaxS": 600
+     },
+     "note": "quit to the main menu"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 900
+     },
+     "note": "new game 2 on Sunset Valley (home world; its own born list is game 2 born)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300,
+      "sameMaxS": 300
+     },
+     "note": "Play on the first family (player new-game path)"
+    },
+    {
+     "cmd": "reflect_get",
+     "args": {
+      "path": "Ts3Fixes.Instantiator.kCloudedCeCatchUp"
+     },
+     "mustMatch": "^true$",
+     "hollow": "kCloudedCeCatchUp is off after the world load",
+     "until": {
+      "cmd": "reflect_get",
+      "args": {
+       "path": "Ts3Fixes.Instantiator.kCloudedCeCatchUp"
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "."
+       }
+      ],
+      "everyS": 5,
+      "maxS": 120,
+      "hollow": "no switch read 120 s after picker_play",
+      "sameMaxS": 120
+     }
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "ultra"
+     },
+     "waitS": 5,
+     "note": "EA spawns the time portal (TimePortal intro) from 12:00 of day 1, once CanRunIntroSpawn holds (14:00 at the latest)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": true
+       }
+      ],
+      "everyS": 15,
+      "maxS": 1500,
+      "hollow": "EA placed no time portal in 25 min (intro alarm)",
+      "sameMaxS": 1500
+     },
+     "note": "wait for EA's own portal intro (no harness placement)"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
+      "args": [
+       "ce-dirty"
+      ]
+     },
+     "mustMatch": "cloudedborn: spawner ce-dirty ok",
+     "note": "timeline marked changed so trip 2 arrival runs EA's dirty pass (hollow if no cause-effect data)",
+     "hollow": "no cause-effect data: the timeline could not be marked changed"
+    },
+    {
+     "cmd": "travel_future",
+     "args": {
+      "prepare": true
+     },
+     "waitS": 30,
+     "until": {
+      "cmd": "travel_state",
+      "all": [
+       {
+        "path": "world_type",
+        "equals": "Future"
+       },
+       {
+        "path": "in_travel",
+        "equals": false
+       }
+      ],
+      "everyS": 10,
+      "maxS": 1200,
+      "sameMaxS": 1200
+     },
+     "note": "trip 2 to Oasis Landing through the portal (queued portal Travel; first arrival of this save = a .world load)"
+    },
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": true
+       },
+       {
+        "path": "sub_state",
+        "equals": "LiveModeState"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 600,
+      "sameMaxS": 600
+     },
+     "note": "arrived, live mode"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+     },
+     "note": "fill the remaining born lots (bare int answer)",
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+      },
+      "all": [
+       {
+        "path": "",
+        "equals": 0
+       }
+      ],
+      "everyS": 20,
+      "maxS": 1200,
+      "sameMaxS": 660
+     },
+     "soft": true
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "roundtrip"
+      ]
+     },
+     "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
+     "note": "round trip: born lots equal their world-file state with the spawner handling on"
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "cloudedworldtypes: arrival pass=[12] born=[1-9]"
+     },
+     "mustMatch": "^log_match: (?!none$)",
+     "hollow": "the second arrival ran no dirty pass over born lots: no cause-effect catch-up can follow"
+    }
+   ],
+   "regexCases": {
+    "cloudedborn: spawner ce-dirty ok": {
+     "match": [
+      "cloudedborn: spawner ce-dirty ok from kUtopiaState"
+     ],
+     "noMatch": [
+      "cloudedborn: spawner ce-dirty FAIL no cause-effect data"
+     ]
+    },
+    "cloudedborn: status left [0-9]+ marks [1-9]": {
+     "match": [
+      "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+      "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+     ],
+     "noMatch": [
+      "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+     ]
+    },
+    "cloudedworldtypes: arrival pass=[12] born=[1-9]": {
+     "match": [
+      "cloudedworldtypes: arrival pass=1 born=14"
+     ],
+     "noMatch": [
+      "cloudedworldtypes: arrival pass=0 born=14",
+      "cloudedworldtypes: arrival pass=1 born=0"
+     ]
+    },
+    "^log_match: (?!none$)": {
+     "match": [
+      "log_match: cloudedborn: wildflower skip lot=0x0123456789ABCDEF n=1"
+     ],
+     "noMatch": [
+      "log_match: none"
+     ]
+    }
+   }
+  },
+  {
     "id": "proof-j3-recloud-sv",
     "memory": true,
     "save": "menu",
