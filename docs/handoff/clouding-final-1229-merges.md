@@ -23,3 +23,9 @@ Open:
 - asi edition preflight: `queue.ts` and its fix-ledger row from 102431b4ff. Its queue repins, builds.json row and doc stay on the branch (other-Sims work). `eaEditionProblem` stays.
 - Stereo: f1e0ccb00e merged (its doc section is now 405 sec. 40). 50c6dc0ba8 skipped: head already has the code in a later form (600 s wait, running-job case); its rerun1 queue is superseded by rerun2 and rerun3.
 - Three untracked files from the aborted cherry-pick were moved to /tmp/clouding-final-1229-m2.
+
+## bugfix/matrix-pagein-count-1230 @ 0dd4ce6538 (2026-12-30)
+
+- Code (206a22fd9c, b4f49746d7, ea3045d671) was already in; the merge brought one docs/405 line. No conflicts.
+- Game PASS on EA 12-30 12:40 PHT (chain177b); that run predates the change below.
+- `lotsInCheck`: a save with no lot out before it is now `skip`, never `pass`. Re-cloud before `reload-on` unchanged.

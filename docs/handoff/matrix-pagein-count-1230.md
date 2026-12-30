@@ -1,6 +1,6 @@
 # matrix-pagein-count-1230 handoff (2026-12-30)
 
-- Branch `bugfix/matrix-pagein-count-1230`, base 02979e52a5, pushed to dev. NOT RUN in game. Design: docs/405 section 40.
+- Branch `bugfix/matrix-pagein-count-1230`, base 02979e52a5, pushed to dev. Game PASS on EA 2026-12-30 12:40 PHT (chain177b, 82/82 lots, 99/99 objects, lot loaded back at both saves). Design: docs/405 section 40.
 - Code commit to cherry-pick: 206a22fd9cc900027f840a781a42578948a70ec7. `git merge-tree` (merge base = its parent): clean onto abcefb27a8, 7ca89c3372, 0aca937fbc, bb0a086c28, 853a2dfeaa, ee8a8feb08.
 - Queue: `matrix-pagein-count-1230-ea`, one job, about 10 min.
 

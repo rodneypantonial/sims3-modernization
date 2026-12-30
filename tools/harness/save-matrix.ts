@@ -444,14 +444,14 @@ if (values['self-check']) {
     assert.equal(run(o() + `ts3fixes: recloud in-why lot=${L} why=x\n` + S()).status, 'fail', 'in-why is not in');
     const two = run(o() + o(M) + i(M) + S()); assert.equal(two.status, 'fail'); assert.ok(two.why.includes(L) && !two.why.includes(M));
     const first = o() + i() + S(1), log = first + o(M) + S(2);
-    assert.equal(run(log, 0, first.length).status, 'pass'); assert.match(run(log, first.length).why, new RegExp(`save #2 .*${M}`));
+    assert.equal(run(log, 0, first.length).status, 'pass'); assert.equal(run(first + S(2), first.length).status, 'skip', 'nothing out since the save before'); assert.match(run(log, first.length).why, new RegExp(`save #2 .*${M}`));
     assert.equal(run(o() + i() + S(2), 0, o().length).status, 'fail', 'no start line of its own, a later save has one');
-    assert.equal(run(i()).status, 'pass'); assert.equal(run(o() + i()).status, 'fail');
+    assert.equal(run(i()).status, 'skip', 'no lot out is no proof'); assert.equal(run(o() + i()).status, 'fail');
     const d = `ts3fixes: recloud in lot=${L} census=differs objects=97/98 \n`, N = '0x0000000000000001', q = 'ts3fixes: recloud: world quit with 1 re-clouded lots (x)\n';
     const one = run(o() + d + S()); assert.equal(one.status, 'fail'); assert.ok(one.why.includes(L) && one.why.includes('census=differs objects=97/98'));
     assert.equal(run(o() + o(M) + o(N) + d + i(M) + i(N) + S()).status, 'fail');
     assert.equal(run(o() + `ts3fixes: recloud in lot=${L} objects=4 \n` + S()).status, 'fail', 'no census');
-    assert.equal(run(o() + q + S()).status, 'pass'); assert.equal(run(o() + q + o(M) + S()).status, 'fail'); }
+    assert.equal(run(o() + q + S()).status, 'skip'); assert.equal(run(o() + q + o(M) + S()).status, 'fail'); }
   assert.ok(savedWithoutLine(true, false, true, 0)); assert.ok(savedWithoutLine(true, false, false, 1));
   assert.ok(!savedWithoutLine(false, false, true, 2)); assert.ok(!savedWithoutLine(true, true, true, 0)); assert.ok(!savedWithoutLine(true, undefined, true, 0));
   assert.ok(!savedWithoutLine(true, false, false, 0)); // folder of an earlier attempt, save not started yet
@@ -674,8 +674,9 @@ export function lotsInCheck(save: string, log: string, off: number, end: number)
   const name = `${save} lots in at save`, ev = /recloud (out|in) lot=(0x[0-9A-F]{16}) ([^\r\n]*)/g;
   const starts = [...log.matchAll(/^save: start #(\d+)/gm)], mine = starts.filter(m => m.index >= off && m.index < end);
   if (!mine.length) return /recloud out lot=0x[0-9A-F]{16} /.test(log)
-    ? { name, status: 'fail', why: 'a lot was put out, but this save has no `save: start #` line: not provable' } : { name, status: 'pass', why: 'no lot was ever out' };
+    ? { name, status: 'fail', why: 'a lot was put out, but this save has no `save: start #` line: not provable' } : { name, status: 'skip', why: 'no lot was ever out: not proof of a page-in' };
   const bad: string[] = [], seen: string[] = [];
+  let proof = false;   // a save with no lot out before it proves nothing: skip, never pass
   for (const m of mine) {
     const before = log.slice(0, m.index), since = starts.filter(x => x.index < m.index).at(-1)?.index ?? 0;
     const quit = Math.max(0, before.lastIndexOf('recloud: world quit with '));   // the quit world's lots are gone
@@ -684,9 +685,10 @@ export function lotsInCheck(save: string, log: string, off: number, end: number)
     if (out.length) bad.push(`save #${m[1]} started with lot ${out.join(', ')} out`);
     for (const [lot, x] of last) if (x[1] === 'in' && !/(^| )census=equal( |$)/.test(x[3])) bad.push(`save #${m[1]}: lot ${lot} page-in census not equal: ${x[0].trim()}`);
     const back = new Set([...before.slice(Math.max(since, quit)).matchAll(ev)].filter(x => x[1] === 'out').map(x => x[2]));
+    proof ||= back.size > 0;
     seen.push(`save #${m[1]}: ${back.size ? `${[...back].join(', ')} out before it, back in` : 'no lot out since the save before'}`);
   }
-  return bad.length ? { name, status: 'fail', why: bad.join('; ') } : { name, status: 'pass', why: seen.join('; ') };
+  return bad.length ? { name, status: 'fail', why: bad.join('; ') } : { name, status: proof ? 'pass' : 'skip', why: seen.join('; ') };
 }
 function saveChecks(s: SaveRec, strict = false): Check[] {
   const c: Check[] = [];
