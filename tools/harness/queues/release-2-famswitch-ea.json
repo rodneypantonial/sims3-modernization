@@ -7,9 +7,13 @@
  "independentJobs": true,
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
+ "iniDiffOk": {
+  "CrashReport.Enabled": "harness: crash record of a failed run, written only at a crash (docs/135), added by queue.ts"
+ },
  "jobs": [
   {
    "id": "sv-famswitch-yes-save",
+   "callSites": false,
    "note": "the save with the accepted house out goes through: full copy of the old save first, one warning",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
@@ -102,6 +106,7 @@
   },
   {
    "id": "sv-famswitch-et-yes",
+   "callSites": false,
    "note": "Edit Town, Yes: bodies, chair, first save with full copy, house loads beside it",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
