@@ -199,6 +199,7 @@ namespace Ts3Agent
         // direct: true = no moving van: after the enrolment, UniversityDirect starts the world switch at once.
         static object TravelUniversity(Args a)
         {
+            sTripSaveUntil = System.Environment.TickCount + 15 * 60000;  // as travel_vacation: the trip's save name dialog is accepted
             if (a.Bool("dialog", false)) return TravelUniversityDialog(a);
             if (GameUtils.IsUniversityWorld()) throw new McpException("already at University; travel_home first");
             CheckCanLeave();

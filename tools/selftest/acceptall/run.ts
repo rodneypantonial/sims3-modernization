@@ -44,4 +44,25 @@ assert.equal(answer('Never seen before. Which one?', ['red', 'blue']), 'blocked'
 assert.equal(answer('A plain notice', ['ok']), 'only ok');                                                     // one button
 assert.equal(answer('Moving to a New Town', ['accept', 'cancel'], ['moving to a new town']), 'named');         // named in the step
 assert.ok(read('tools/harness/vanilla-steps.ts').includes('names: MOVE_DIALOGS'), 'the move repro names its dialogs');
+// every command that starts a trip arms the trip rules (the portal confirm and the travel save's name are accepted)
+const T = read('mods/ts3agent/src/plugin/Handlers/TravelHandlers.cs');
+const TRIPS = ['travel_vacation', 'travel_university', 'travel_future', 'travel_home'];
+for (const c of TRIPS) {
+  const fn = c.replace(/(^|_)(\w)/g, (_m, _u, ch) => ch.toUpperCase()), at = T.indexOf(`static object ${fn}(Args a)`);
+  assert.ok(at > 0 && T.slice(at, T.indexOf('static object ', at + 20)).includes('sTripSaveUntil ='), `${fn} must set sTripSaveUntil`);
+}
+
+// lint: a travel, move or switch step inside an accept_all window without names needs a command that needs no name: a trip (rules above),
+// or one that drives the game without its dialogs ("Switch anyway?" stays declined by rule)
+const NO_NAME = [...TRIPS, 'travel_state', 'switch_household', 'move_household', 'move_active_household', 'move_active_household_status', 'et_move_lot'];
+const unnamed = (steps: any[]): string[] => {
+  let open = false;
+  return steps.flatMap(s => {
+    if (s.cmd === 'dialog_expect') open = !!s.args?.accept_all && !s.args.names && !s.args.title;
+    return open && /^(travel_|switch_|move_.*household|et_move|quit)/.test(s.cmd) && !NO_NAME.includes(s.cmd) ? [s.cmd] : [];
+  });
+};
+assert.deepEqual(unnamed([{ cmd: 'dialog_expect', args: { accept_all: true } }, { cmd: 'quit_game' }]), ['quit_game']);
+assert.deepEqual(unnamed([{ cmd: 'dialog_expect', args: { accept_all: true, names: ['x'] } }, { cmd: 'quit_game' }]), []);
+assert.deepEqual(JSON.parse(read('tools/harness/repros.json')).flatMap((r: any) => unnamed(r.steps ?? []).map(c => `${r.id}: ${c}`)), [], 'name the dialog in dialog_expect (names: [...]) or add a rule');
 console.log('acceptall selftest OK');
