@@ -18,3 +18,32 @@
 
 - `clouding-off-l1-1231-ea169`, lineage `clouding-off-l1`: ts3fixes built from a42ca7a144 (d4ffd3e19598, no compile fix needed); asi 0019829502ca, ini 97fee2168f79, agent 5861cf75edf7 are the clfinal1231c-ea169 files. Pinned in the queue.
 - Left: gate with `--base 8958879b72`, then the queue run.
+
+## Follow-up job (not built, not run): `clouded-catchup-save-household-sv`
+
+A PASS of the first job proves 3 of 11 catch-up callbacks on one lot with no household. Wanted before the feature goes ON.
+
+Blocker [verified in code]: `CxPickOk` (`CloudedCatchUp.cs:616`) picks only lots with `Household == null`, and no `CloudedBornCheck` op
+reads objects or alarms on a chosen household or NPC lot. So it needs new test-only ops and a rebuild first:
+
+- `catchuppick-npc`: a marked residential lot with a non-playable NPC household, same refusal checks; answers `pick lot=`.
+- `catchupcontrol:<hh|pick>`: one line `control lot=0x... alarms=N next=... dishwasher=... pet/dirty=...` for the active household's lot or the pick.
+  Read only. Never places or arms anything on the household lot.
+
+Steps, two arms of one queue (ON: the three generic switches and `kCloudedCatchUp`; OFF: all four off), a repro per arm with `save: run.repro`:
+
+1. `dialog_expect` 900 s before every `load_world`; new game, mark, `main_menu`, second new game with `hold` (first job steps 0-18).
+2. `catchupcontrol:hh`, keep the line. `catchuppick-npc` (hollow if none).
+3. Page in, place and arm the three families, `catchuprecloud` (first job steps 20-36).
+4. Advance the clock, `recloud-in`, then require per family, bound to `lot=<pick> ... path=recloud ... pick=1`
+   (OFF arm: forbid those three lines and require the `catchupend` reads to show the state not advanced).
+5. `catchupcontrol:pick`, then `catchuprecloud` again, so the lot is clouded at the save. Confirm `recloud out` for the pick before saving
+   and do not page it in between.
+6. `save_game` (harness save name), `main_menu`, `load_save` (with its own `dialog_expect` of 900 s).
+7. `recloud-in` or `catchuppage`, `catchupcontrol:pick`: same objects and state as step 5; no second run of a callback already caught up.
+8. `catchupcontrol:hh`: same object and alarm facts as step 2 apart from what elapsed sim time explains. A forbid on any
+   `clouded-catchup:` line naming the household lot id.
+9. Forbids as in the first job, plus the save-failure lines `queue.ts` adds for saving jobs.
+
+Check before writing it: whether a re-clouded lot survives a save and reload as clouded in this flow (`clouded-saveload-catchup-sv` covers the
+born/deferred path, not re-cloud; it is also NOT RUN), and whether the NPC household's Sims block the re-cloud.
