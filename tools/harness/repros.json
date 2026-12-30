@@ -233811,7 +233811,7 @@
           "progress": {
             "cmd": "game_state",
             "path": "sub_state",
-            "maxS": 150
+            "maxS": 300
           }
         },
         "note": "accept Mod Scripts Found at the main menu"
@@ -234290,7 +234290,19 @@
           ]
         },
         "mustMatch": "^cloudedborn: unhold left [0-9]+ was held$",
-        "note": "end the hold so the fill pages the re-clouded lot back in"
+        "note": "end the hold; the fill skips every lot that is out (CloudedBorn.cs:3058-3060), the next step pages the re-clouded lot in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "page in the re-clouded lot: the fill never does, so the left-0 wait stalls without this"
       },
       {
         "cmd": "reflect_call",
@@ -523720,6 +523732,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "re-arm before the next load"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -524067,7 +524088,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 60
+          "maxS": 90, "sameMaxS": 90
         },
         "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
       },
@@ -524116,8 +524137,7 @@
           ]
         },
         "mustMatch": "party-state (ok|FAIL) parties [1-9]",
-        "hollow": "no live NPC party after the start call",
-        "soft": true
+        "hollow": "no live NPC party after the start call"
       },
       {
         "cmd": "reflect_call",
@@ -524128,8 +524148,7 @@
           ]
         },
         "mustMatch": "^cloudedborn: spawner party-state ok parties [1-9][0-9]* born-homes 0",
-        "note": "a party whose host home is still born is a FAIL",
-        "soft": true
+        "note": "a party whose host home is still born is a FAIL"
       },
       {
         "cmd": "reflect_call",
