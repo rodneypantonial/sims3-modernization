@@ -290,13 +290,14 @@ namespace Ts3Fixes
                 string want = forceSaveAs ? null : SbTarget(forceUseSaveName);   // as asked, before any wait
                 bool mine, sync = true;
                 string back = SbLend(m, want, ref sync, ref forceUseSaveName, out mine);
+                bool saved = false;
                 try
                 {
                 // after the wait: before it SaveName can be the owner's temporary name, and EA reads it now
                 string old = m.SaveName, name = null;
                 SaveRun.SepBegin(task);
                 if (sSgRedone == task) sSgRedone = 0;
-                bool saved = false, pre = true, failed = false;
+                bool pre = true, failed = false;
                 SaveRun run = null;
                 List<ulong> lots = null;
                 string over = null, fresh = null, typed = null; bool copied = false;
@@ -429,7 +430,7 @@ namespace Ts3Fixes
                 }
                 // mutant: ["a move stays cancelled after its save under a new name", "if (move) SaveRun.MoveTake(task);", ""]
                 if (move) SaveRun.MoveTake(task);
-                SgReplacedDone(saved, ""); SgPreEnd(saved);
+                SgPreEnd(saved);
                 string rl = "separatesave: " + (saved ? "written under a new name" : "ERROR not written") + " waited=" + waited;
                 ShortcutLog(rl); DiagLine(rl);
                 if (saved) { sSgOursFrom = CloudedSaveGuardCore.Bare(from); sSgOurs = name; sSgOursLots = missing.FindAll(SgMissing().Contains); }
@@ -498,7 +499,9 @@ namespace Ts3Fixes
                 }
                 return saved;
                 }
-                finally { SbGiveBack(m, back, mine); }
+                // a replaced save is told here, once the outcome is final: a failed new name can still be followed by the write over
+                // mutant: ["a failed replace is never told", "SgReplacedDone(saved, \"\"); SbGiveBack", "SbGiveBack"]
+                finally { SgReplacedDone(saved, ""); SbGiveBack(m, back, mine); }
             }
             public bool SaveOrig(bool forceUseSaveName, bool forceSaveAs) { return false; } // OptionsModel.SaveGameSynchronous(bool, bool)
         }
