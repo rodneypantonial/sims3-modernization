@@ -521958,14 +521958,6 @@
           "recloud-auto: counts objects=57/57 classes=same lost=0 sims=260/260 gone=0 new=0 moved=1"
         ]
       },
-      "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0": {
-        "match": [
-          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 pose equal 1 differs 0"
-        ],
-        "noMatch": [
-          "recloud: status out 0 reload equal 1 differs 1 pending 0 damaged 0"
-        ]
-      },
       " out=1 ": {
         "match": [
           "ownedhold: on=1 lot=0x6C11001CC6D05A30 object=0000000000000001 out=1 live=1 there=0 owner=household"
@@ -521976,9 +521968,10 @@
       },
       "^recloud: status out [0-9]+ reload equal [1-9][0-9]* differs 0 pending 0 damaged 0": {
         "match": [
-          "recloud: status out 2 reload equal 3 differs 0 pending 0 damaged 0"
+          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 pose equal 1 differs 0"
         ],
         "noMatch": [
+          "recloud: status out 0 reload equal 1 differs 1 pending 0 damaged 0",
           "recloud: status out 0 reload equal 0 differs 0 pending 0 damaged 0"
         ]
       }
@@ -522894,6 +522887,32 @@
         "noMatch": [
           "{\"lot\":\"\",\"routing\":false}"
         ]
+      },
+      "npc-cancel cancelled [^\\n]*lot=0x(?!6C11001CBF267060)[^\\n]*\\n(?:(?![^\\n]*recloud-auto: (?:start|pre-check))[^\\n]*\\n)*[^\\n]*pre-refused lot=0x6C11001CBF267060 a Sim is on": {
+        "match": [
+          "recloud npc-cancel cancelled reason=route lot=0x0000000000000001 sim=A B\nrecloud-auto: pre-refused lot=0x6C11001CBF267060 a Sim is on the lot"
+        ],
+        "noMatch": [
+          "recloud npc-cancel cancelled reason=route lot=0x6C11001CBF267060 sim=A B\nrecloud-auto: pre-refused lot=0x6C11001CBF267060 a Sim is on the lot",
+          "recloud npc-cancel cancelled reason=route lot=0x0000000000000001 sim=A B\nrecloud-auto: start lot=0x0000000000000002\nrecloud-auto: pre-refused lot=0x6C11001CBF267060 a Sim is on the lot"
+        ]
+      },
+      "(?:recloud-auto: (?:pre-refused|start)|npc-cancel [^\\n]*) ?lot=0x6C11001CBF267060": {
+        "match": [
+          "recloud-auto: start lot=0x6C11001CBF267060 ",
+          "recloud npc-cancel blocked (seen) reason=route lot=0x6C11001CBF267060 sim=A B"
+        ],
+        "noMatch": [
+          "recloud-auto: start lot=0x0000000000000001 "
+        ]
+      },
+      "^log_match: none$": {
+        "match": [
+          "log_match: none"
+        ],
+        "noMatch": [
+          "log_match: recloud-auto: start lot=0x6C11001CBF267060"
+        ]
       }
     },
     "steps": [
@@ -523172,6 +523191,14 @@
         "note": "trigger held during setup, so the park is not out already when the guitar is placed"
       },
       {
+        "cmd": "log_match",
+        "args": {
+          "match": "(?:recloud-auto: (?:pre-refused|start)|npc-cancel [^\\n]*) ?lot=0x6C11001CBF267060"
+        },
+        "mustMatch": "^log_match: none$",
+        "hollow": "the drain already logged a line for her lot: later waits would read it"
+      },
+      {
         "cmd": "sim_visit_lot",
         "args": {
           "sim": "Jamie Jolina",
@@ -523214,6 +523241,30 @@
         "waitS": 3
       },
       {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "mustMatch": "\"routing\":true",
+        "hollow": "she was not on the way at fire",
+        "note": "walking before the round is switched on (a cancel that worked stops her, so not after)",
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Jamie Jolina"
+          },
+          "all": [
+            {
+              "path": "routing",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 60,
+          "hollow": "she was not on the way at fire"
+        }
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -523231,15 +523282,6 @@
             "recloud-auto:now"
           ]
         }
-      },
-      {
-        "cmd": "sim_where",
-        "args": {
-          "sim": "Jamie Jolina"
-        },
-        "mustMatch": "\"routing\":true",
-        "hollow": "she was not on the way at fire",
-        "note": "walking when the round scans"
       },
       {
         "cmd": "log_match",
@@ -523265,6 +523307,15 @@
         "mustMatch": "^log_match: recloud-auto: (?:pre-refused|start) lot=",
         "hollow": "no round reached her home: another lot got it",
         "note": "the drain leaves her home the only or first candidate; this shows the round got to it"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "npc-cancel cancelled [^\\n]*lot=0x(?!6C11001CBF267060)[^\\n]*\\n(?:(?![^\\n]*recloud-auto: (?:start|pre-check))[^\\n]*\\n)*[^\\n]*pre-refused lot=0x6C11001CBF267060 a Sim is on"
+        },
+        "mustMatch": "^log_match: none$",
+        "hollow": "another lot used the round's cancel",
+        "note": "a round cancels Sims for one lot only"
       },
       {
         "cmd": "log_match",

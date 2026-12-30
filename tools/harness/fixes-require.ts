@@ -249,6 +249,7 @@ export function reproRegexErrors(entries: any[]): string[] {
     for (const [m, p] of new Set(lmChecks.map(x => JSON.stringify(x))).values().map(x => JSON.parse(x) as [string, string])) {
       const lines: string[] | undefined = e.regexCases?.[m]?.match;
       if (!lines?.length) { errs.push(`${e.id}: log_match /${m}/ needs regexCases match lines: its until/mustMatch /${p}/ is checked on their logMatch answer`); continue; }
+      if (p === '^log_match: none$') continue;  // absence check: the match lines above still prove args.match can hit
       try { if (!lines.some(l => new RegExp(p).test(logMatchAnswer(l, m)))) errs.push(`${e.id}: /${p}/ matches no logMatch answer of /${m}/: ${logMatchAnswer(lines[0], m)}`); } catch { /* compile error reported above */ }
     }
     for (const [re, c] of Object.entries<any>(e.regexCases ?? {})) {
