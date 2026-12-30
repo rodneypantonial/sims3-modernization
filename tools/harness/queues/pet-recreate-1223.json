@@ -1,7 +1,6 @@
 {
-  "note": "Pet rebuild (recreatelostsim) on a broken household pet, on/off, dog only (Rodney 2026-12-23: fallback repairs, a smoke repro is enough), correctness only, NOT run yet. TS3_PROPAGATE=0: the pins are on purpose. Writes only Repro-PetBreak-* saves. No horse (no way to get one into the active household).",
+  "note": "Pet rebuild (recreatelostsim) on a broken household pet, on/off, dog only (Rodney 2026-12-23: fallback repairs, a smoke repro is enough), correctness only, NOT run yet. TS3_PROPAGATE=0: the pins are on purpose. Writes only Repro-PetBreak-* saves. No horse (no way to get one into the active household). gateBranch removed: pins the gated set follow-up-fold-1224 (gate PASS 955fc05bdd)",
   "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
-  "gateBranch": "bugfix/lostsim-recreate-1222",
   "gateWaived": "Rodney 2026-12-23: fallback smoke only, gate still required before merge",
   "edition": "steam",
   "rewind": "off",
@@ -41,9 +40,9 @@
         "cloudedborn: status left 0"
       ]
     },
-    "^ts3native 0\\.36\\.373-cfold1221 ": {
+    "^ts3native 0\\.36\\.376-followfold1224b ": {
       "match": [
-        "ts3native 0.36.373-cfold1221 2026-12-18 21:20:00"
+        "ts3native 0.36.376-followfold1224b 2026-12-18 21:20:00"
       ],
       "noMatch": [
         "ts3native 0.36.369-rc1219m 2026-12-18 15:20:00"
@@ -70,10 +69,9 @@
     {
       "id": "pet-recreate-dog-on",
       "note": "[est 10 to 15 min] repro pet-recreate-dog-on",
-      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.lostsim-recreate-1222d",
-      "pinReason": "fixes.lostsim-recreate-1222d has the pet rebuild; asi and ini: a registered set, the managed fix does not depend on them",
+      "asi": "game-copy/ts3native.asi.follow-up-fold-1224",
+      "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224",
+      "fixesPackage": "game-copy/ts3fixes.package.follow-up-fold-1224",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-SV-Spring",
@@ -89,7 +87,7 @@
       "timeoutMin": 40,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "^ts3native 0\\.36\\.373-cfold1221 ": 1
+        "^ts3native 0\\.36\\.376-followfold1224b ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -101,10 +99,9 @@
     {
       "id": "pet-recreate-dog-off",
       "note": "[est 10 to 15 min] repro pet-recreate-dog-off",
-      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.lostsim-recreate-1222d",
-      "pinReason": "fixes.lostsim-recreate-1222d has the pet rebuild; asi and ini: a registered set, the managed fix does not depend on them",
+      "asi": "game-copy/ts3native.asi.follow-up-fold-1224",
+      "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224",
+      "fixesPackage": "game-copy/ts3fixes.package.follow-up-fold-1224",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-SV-Spring",
@@ -120,7 +117,7 @@
       "timeoutMin": 40,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "^ts3native 0\\.36\\.373-cfold1221 ": 1
+        "^ts3native 0\\.36\\.376-followfold1224b ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,

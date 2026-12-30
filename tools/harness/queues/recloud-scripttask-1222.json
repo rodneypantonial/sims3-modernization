@@ -1,8 +1,7 @@
 {
-  "note": "NOT ARMED. Re-cloud refusal for script-task objects (BirdCage on one lot). Unproven: nothing run in game; that the cage lands on the lot.",
+  "note": "NOT ARMED. Re-cloud refusal for script-task objects (BirdCage on one lot). Unproven: nothing run in game; that the cage lands on the lot. gateBranch removed: pins the gated set follow-up-fold-1224 (gate PASS 955fc05bdd)",
   "stopQueueOnFail": true,
   "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
-  "gateBranch": "bugfix/recloud-scripttask-refuse-1222",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -232,10 +231,9 @@
     {
       "id": "recloud-scripttask-sv",
       "note": "Correctness: a lot with a script-task object is refused before the lot save",
-      "asi": "game-copy/ts3native.asi.cfold1222d-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1222d-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.recloudtask-1222c",
-      "pinReason": "docs/handoff/recloud-scripttask-refuse-1222.md: ts3fixes build with the refusal; native and agent set cfold1222d/e",
+      "asi": "game-copy/ts3native.asi.follow-up-fold-1224",
+      "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224",
+      "fixesPackage": "game-copy/ts3fixes.package.follow-up-fold-1224",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

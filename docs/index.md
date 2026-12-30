@@ -1301,3 +1301,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [fvcroad-stall-1228](handoff/fvcroad-stall-1228.md): EA road search (`FindPlaceOnRoadOffScreen`) stalls the sim thread; road view by terrain probes (`farviewcars`), `FarRoadAsk` hold (`farroad:` log), queue `fvcroad-stall-1228`.
 - `docs/12396-batch-tooling-1229.md` (2026-12-29, harness and hooks only): question batch, report batch (off until enabled), queued chain resume rechecks supersession: pre-mortem, static review.
 - `docs/handoff/dryrun-crash-guards-1226.md` (2026-12-26): gate dry run keeps the crash output and skips busy live-file reads (`tools/harness/live-read.ts`); crash cause not proven.
+- `handoff/followfold-chain2-1226.md`: owed clouding game queues on build set follow-up-fold-1224: chain 2 table and start command (TS3_PROPAGATE=0, TS3_NO_PUBLISH=1), queues waiting for the far-Sim fix.
