@@ -67,3 +67,17 @@ This replaces the "Offline tests" and "Review points" lines under "Open" above.
   3. Add its id to `Fixes.sStoneMade` by reflection (this stands in for the game's spawn).
   4. Build mode on and off runs the cleanup; expect `stonecleanup: destroyed stone=<its id>`.
   5. Check that the placed stones, one of them on a household lot, still exist.
+
+## Audit fixes (2026-12-31, stopped on the context cap, not run in game)
+
+Done in source:
+- Hard step after step 5: the `unknown-origin proven=` kept line. Cleanup off or never run now fails there.
+- Household proof: phase `made` puts `sWsHouse` in `sStoneMade` too and returns `house`. The kept line has a new reason `household-lot` (made, scope kYes, idle, proven), because `claim-busy-or-unproven` is also what a busy, unproven or unknown-scope stone gives. New last step requires `reason=household-lot proven=True`.
+- `keepkinds`: `sStoneMade.Add` of our own spawn (CloudedWeatherStone.cs:90) is required. Exit 0; with the line removed 1 FAIL; line restored. A second `must` pins the `household-lot` condition.
+- Step 14 is anchored after `stonercl: back` of step 9, so a sidecar line from before the reload no longer counts.
+- Claim and notes say "scene stress"; not proven in game: that a game spawn is noted, deeded lots, lots with a selected Sim.
+
+Open, in order (the queue is still pinned to the old packages, which lack `household-lot`: do not run it before these):
+1. Build ts3agent and ts3fixes against assemblies-ea169, register with `--lineage proof-stone-1231`, repin only `proof-stone-1231-ea.json` (top and job).
+2. `fix-repro-check`, `test-audit.ts` at write and start, queue dry run.
+3. Step 14 regexCases: add a noMatch with the sidecar line and no `stonercl: back` line.

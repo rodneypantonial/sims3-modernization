@@ -848,8 +848,10 @@ namespace Ts3Agent
                 GameObject house = StonePut(own.LotHome, own.LotHome.Position, own.LotHome.ForwardVector);
                 sWsMade = gen.ObjectId.Value; sWsHouse = house.ObjectId.Value;
                 ((List<ulong>)list.GetValue(null)).Add(sWsMade);
+                ((List<ulong>)list.GetValue(null)).Add(sWsHouse);   // noted as made too: only the household-lot scope keeps it
                 r["stones"] = all.Count + 2;
                 r["made"] = "0x" + sWsMade.ToString("X16");   // the form of the stonecleanup log line
+                r["house"] = "0x" + sWsHouse.ToString("X16");
                 return r;
             }
             if (all.Count != 1) throw new McpException("weather_stone_dup: need exactly one WeatherStone, found " + all.Count + " (hollow)");

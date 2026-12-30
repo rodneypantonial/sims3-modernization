@@ -190,6 +190,9 @@ must(/if \(!CloudedCore\.StoneSpawnLotOk\(born, inNow\)\)\s*\{[^}]*list\.Remove\
 must(/CloudedCore\.StoneSpawnHold\(sStonePin, bound, sStonePin != 0 && CbCount\(\) > 0 && CbIndex\(sStonePin\) >= 0\)\)\s*\{[^}]*return;/.test(stone) && stone.indexOf('CloudedCore.StoneSpawnHold(') < stone.indexOf('SpawnOrig();') && stone.indexOf('StoneSettle(); }') < stone.indexOf('CloudedCore.StoneSpawnHold(')
   // the original spawn sits inside the !done branch; the lazy match stops at SpawnHook's end (before SpawnOrig's declaration)
   && /if \(!done\)\s*\{(?:(?!public static void)[\s\S])*?SpawnOrig\(\);(?:(?!public static void)[\s\S])*?sStoneMade\.Add/.test(stone) && stone.split('SpawnOrig();').length === 2, 'no spawn (ours or EA\'s) while the pinned stone lot is out, decided after the settle');
+// our own spawn notes its stone (the cleanup's only destroy proof); the household line is its own reason
+must(/s\.AddToWorld\(\);\s*sStoneMade\.Add\(s\.ObjectId\.Value\);/.test(stone), 'our own spawned stone is noted as made');
+must(stone.includes('scope[i] == CloudedCore.kYes && idle[i] && proven ? "household-lot"'), 'household-lot reason only when the scope check alone keeps the stone');
 // docs/990 §3.6 named-warp step 1: own switch, named check, household gate, one keepkind line per warp lot
 const special = readFileSync(join(SRC, 'CloudedSpecial.cs'), 'utf8');
 must(/kCloudedNamedWarpTargets = true;/.test(inst) && tuning.includes('<kCloudedNamedWarpTargets value="True" />'), 'kCloudedNamedWarpTargets on with clouding (switch + tuning XML)');

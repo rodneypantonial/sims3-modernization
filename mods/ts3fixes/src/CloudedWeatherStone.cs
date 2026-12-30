@@ -291,7 +291,7 @@ namespace Ts3Fixes
             {
                 if (i == keep || drops.Contains(i) || sStoneKeptLogged.Contains(all[i].ObjectId.Value)) continue;
                 sStoneKeptLogged.Add(all[i].ObjectId.Value);
-                DiagLine("stonecleanup: kept stone=0x" + all[i].ObjectId.Value.ToString("X16") + " lot=0x" + (all[i].LotCurrent != null ? all[i].LotCurrent.LotId : 0).ToString("X16") + " reason=" + (made[i] ? "claim-busy-or-unproven" : "unknown-origin") + " proven=" + proven);
+                DiagLine("stonecleanup: kept stone=0x" + all[i].ObjectId.Value.ToString("X16") + " lot=0x" + (all[i].LotCurrent != null ? all[i].LotCurrent.LotId : 0).ToString("X16") + " reason=" + (!made[i] ? "unknown-origin" : scope[i] == CloudedCore.kYes && idle[i] && proven ? "household-lot" : "claim-busy-or-unproven") + " proven=" + proven);
             }
             foreach (int i in drops)
             {
