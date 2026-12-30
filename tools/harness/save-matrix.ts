@@ -1011,6 +1011,7 @@ if (values['self-check']) {
   assert.deepEqual(caseLines('reload', true, []), ['reload: PENDING (reload commands above)']);
   assert.deepEqual(caseLines('reload', false, []), ['reload: PASS']);
   assert.match(readFileSync(import.meta.filename, 'utf8'), /const lots = values\['trip-reload'\] \? await takeLotCensus\(ag\) : \{\};.*\s+await beforeSave\('travel-home', values\['trip-reload'\] \? lots : undefined, checks\);/, 'lot objects read before the re-cloud');
+  assert.match(readFileSync(import.meta.filename, 'utf8'), /const s2 = await save\('travel-home'\);[^]{0,500}?homeLots = await takeLotCensus\(ag\)/, 'held reference read after the travel-home save');
   { const born = { ...side([], ['A:2']), expected: ['A:2'] }, later = { ...side([], ['A:2', 'H:1']), expected: ['A:2', 'H:1'] };
     assert.equal(v(compareReload(later, born), 'ON and OFF households'), 'pass', 'born between the saves');
     assert.equal(v(compareReload(later, { ...born, households: [] }), 'ON and OFF households'), 'fail', 'OFF load lost one');
@@ -2301,7 +2302,7 @@ const CASES: Case[] = [
         if (values['trip-reload']) {
           home2 = { save: s2.name, expected: await householdsNow(), census: await takeCensus(ag) };
           cloud = s2.lot ? { lot: s2.lot, objects: lots[s2.lot] } : undefined;
-          homeLots = lots;
+          if (values['save-held']) homeLots = await takeLotCensus(ag); // still paused: trip-home holds are in only since this save
         }
         if (values['mem-marks']) { leg = `mem gc${nth}`; await memGc(); } // gc-before / gc-after marks (agent)
       }
