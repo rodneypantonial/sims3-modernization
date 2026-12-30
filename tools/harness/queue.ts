@@ -1322,20 +1322,20 @@ export function expectedCrash(sig: string, row: { timedOut?: boolean; pass?: boo
   const miss = row.verdict.some(v => /^(FAIL|HOLLOW): .*(events not fired|log rules not checked)/.test(v)); // eventsLine's forms, or no log copy
   const bad = row.timedOut || !row.crashed || miss || !new RegExp(sig).test(String(row.crash ?? ''));
   if (bad) { row.verdict.push(row.timedOut ? 'FAIL: NOT REPRODUCED: the expectCrash job timed out' : !row.crashed ? 'FAIL: NOT REPRODUCED: the expectCrash job did not crash' : miss ? 'FAIL: HOLLOW crash: a proof line is missing, not the hunted crash' : `FAIL: NOT REPRODUCED: another crash (want /${sig}/)`); row.pass = false; return; }
-  const old = [...row.verdict.filter(isFail), ...(row.error ? [`error: ${row.error}`] : [])];
-  row.verdict = [`PASS: REPRODUCED: crashed as expected (expectCrash): ${String(row.crash).split('\n').find(l => new RegExp(sig).test(l))?.trim().slice(0, 160)}`, ...row.verdict.filter(v => !isFail(v)), ...old.map(v => `(crashed as expected) ${v}`)];
+  const old = [...row.verdict.filter(childFail), ...(row.error ? [`error: ${row.error}`] : [])];
+  row.verdict = [`PASS: REPRODUCED: crashed as expected (expectCrash): ${String(row.crash).split('\n').find(l => new RegExp(sig).test(l))?.trim().slice(0, 160)}`, ...row.verdict.filter(v => !childFail(v)), ...old.map(v => `(crashed as expected) ${v}`)];
   row.crashExpected = row.crash ?? true; delete row.crash; row.crashed = false; row.error = null; row.exitCode = 0; delete row.selfCheckFail; row.pass = true;
 }
 export function expectedFail(j: { expectFail?: boolean; expectFailSeen?: string }, row: { pass?: boolean; crashed?: boolean; killed?: boolean; na?: boolean; knownCause?: string; verdict: string[]; error?: string | null; selfCheckFail?: string; exitCode?: number | null }) {
   if (!j.expectFail || row.crashed || row.killed || row.na || naRow(row) || row.knownCause) return;
   if (row.pass) { row.verdict.push('FAIL: expectFail job passed (the repro does not separate this arm)'); row.pass = false; return; }
-  const old = [...row.verdict.filter(isFail), ...(row.error ? [`error: ${row.error}`] : []), ...(row.selfCheckFail ? [`self-check: ${row.selfCheckFail}`] : [])];
+  const old = [...row.verdict.filter(childFail), ...(row.error ? [`error: ${row.error}`] : []), ...(row.selfCheckFail ? [`self-check: ${row.selfCheckFail}`] : [])];
   // expectFailSeen: the control's FAIL counts only when the proof line was seen; its logRequire miss means the arms never competed = HOLLOW
   // only the logRequire miss ("(want >= "): the same regex may sit in logForbid, whose FAIL line proves the bug showed
   if (j.expectFailSeen && old.some(v => v.split(`log /${j.expectFailSeen}/ `).slice(1).some(t => /^\d+ lines \(want >= /.test(t)))) { row.verdict.push(`FAIL: HOLLOW control: expectFail needs log /${j.expectFailSeen}/ and it was not seen (the old bug never showed, the fixed arm proves nothing)`); row.pass = false; return; }
   // mutant: ["a HOLLOW-only row fails as expected", "if (!old.length && row.verdict.some(l => /^HOLLOW: /.test(l))) return;", ""]
   if (!old.length && row.verdict.some(l => /^HOLLOW: /.test(l))) return; // nothing failed, nothing proven (eventsLine): stays not passed
-  row.verdict = [`PASS: failed as expected (expectFail): ${(old[0] ?? '').slice(0, 160)}`, ...row.verdict.filter(v => !isFail(v)), ...old.map(v => `(failed as expected) ${v}`)];
+  row.verdict = [`PASS: failed as expected (expectFail): ${(old[0] ?? '').slice(0, 160)}`, ...row.verdict.filter(v => !childFail(v)), ...old.map(v => `(failed as expected) ${v}`)];
   row.error = null; row.exitCode = 0; delete row.selfCheckFail; row.pass = true;
 }
 // modSet: the set dir needs set.json with a files list naming packages that exist (night run 11-24: split sets without one crashed
@@ -1411,8 +1411,8 @@ export function expectedHang(j: Job, row: { verdict: string[]; error?: string | 
   const label = `${j.expectHang}: `, line = jobLog.split(/\r?\n/).find(l => l.includes(label));
   const hit = line?.slice(line.indexOf(label)) || (j.expectHang === PKG_ABBA ? pkgAbba(nativeTail) : '');
   if (!hit || row.crashed) { row.verdict.push(`FAIL: expected hang ${j.expectHang} not caught${row.crashed ? ' (the game crashed)' : ''}`); return; }
-  const old = [...row.verdict.filter(isFail), ...(row.error ? [`error: ${row.error}`] : []), ...(row.selfCheckFail ? [`self-check: ${row.selfCheckFail}`] : [])];
-  row.verdict = [`PASS: expected hang caught: ${hit.slice(0, 200)}`, ...row.verdict.filter(v => !isFail(v)), ...old.map(v => `(hung as expected) ${v}`)];
+  const old = [...row.verdict.filter(childFail), ...(row.error ? [`error: ${row.error}`] : []), ...(row.selfCheckFail ? [`self-check: ${row.selfCheckFail}`] : [])];
+  row.verdict = [`PASS: expected hang caught: ${hit.slice(0, 200)}`, ...row.verdict.filter(v => !childFail(v)), ...old.map(v => `(hung as expected) ${v}`)];
   row.error = null; row.exitCode = 0; delete row.selfCheckFail;
 }
 // fold groups (fold-queue.ts): a job of a shared prefix or shared final (soloRepro = its own repro) that fails in a step it shares with
@@ -1846,7 +1846,7 @@ export function verdicts(out: string): string[] {
   // a repro step that reports N/A (precondition not triggered) is an N/A line, not a FAIL (2026-11-16 bp-ilp-b87-off)
   const v = out.split(/\r?\n/).map(l => l.replace(/^\d\d:\d\d:\d\d /, '').trim().replace(/^FAIL: (repro step \S+) failed: (N\/A: )/, '$2$1: '))
     .filter(l => /(^|[\s:])(PASS|FAIL|PENDING|UNKNOWN)\b|^summary:|^N\/A: /.test(l) && !/^(fix under test|step )/.test(l));
-  return v.filter((l, i) => isFail(l) || i >= v.length - 8);
+  return v.filter((l, i) => childFail(l) || i >= v.length - 8);
 }
 // docs/236 Round 9: a child's "N/A: <why>" line (vanilla-steps.ts: the move offer never appeared) with no FAIL, crash, timeout or error:
 // the row is N/A, never PASS (row.pass stays false), and not a FAIL (no queue exit 1, no stopQueueOnFail stop)
@@ -1876,6 +1876,8 @@ export const naRow = (row: { pass?: boolean; crashed?: boolean; timedOut?: boole
 // UNKNOWN (absent data, e1cdbc4) counts as a failed result too: repro.ts prints "<id>: UNKNOWN: ..." and exits 1
 // "SOFT IGNORED" = a soft:"ok" step's logged failure (repro.ts), which by design does not count (docs/370 sec. 197)
 export const isFail = (l: string) => !/^SOFT IGNORED /.test(l) && /^(FAIL|UNKNOWN): |^[\w.\- ]+: (FAIL|UNKNOWN)\b/.test(l);
+// isFail plus a soft step's line: its "HH:MM:SS FAIL:" form is no isFail line, but it can be the only place the real failure is named
+export const childFail = (l: string) => isFail(l) || /^SOFT FAIL /.test(l);
 // the last "hang capture: ..." summary a child printed (game-alive.ts captureHang), up to the dump/file part, or null
 export const hangCaptureLine = (out: string): string | null => [...out.matchAll(/hang capture: [^\r\n]*/g)].at(-1)?.[0].replace(/; (dump|probe-out|[A-Z]:\\|\/).*$/, '') ?? null;
 // release-mode reload (bp-rel-reload-1111, 2026-11-10): the first save-matrix.ts run prints "reload: PENDING" + "summary: 0 cases ... pending: reload"
@@ -3012,6 +3014,9 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
   // docs/236 #15: an early FAIL survives 10 later PASS lines; summary counts are not FAIL lines
   const many = ['12:00:00 FAIL: [vres] last snapshot / dump: x', ...Array.from({ length: 10 }, (_, i) => `12:00:0${i} c${i}: PASS`)].join('\n');
   assert.deepEqual(verdicts(many), ['FAIL: [vres] last snapshot / dump: x', ...Array.from({ length: 8 }, (_, i) => `c${i + 2}: PASS`)]);
+  { const soft = 'SOFT FAIL step 2 x: 04:00:00 FAIL: boom', out = [soft, ...Array.from({ length: 9 }, (_, i) => `c${i}: PASS`)].join('\n');
+    assert.equal(verdicts(out)[0], soft, 'an early soft FAIL stays in the row');
+    const r: any = { pass: false, verdict: [soft] }; expectedFail({ expectFail: true }, r); assert.equal(r.verdict.at(-1), `(failed as expected) ${soft}`, 'no bare SOFT FAIL line in a PASS row'); }
   assert.ok(isFail('identical: FAIL') && isFail('reload on: FAIL: x') && isFail('FAIL: x') && isFail('bp-x: UNKNOWN: sims_activity answered 1 times (expected: no stuck)'));
   assert.deepEqual(verdicts('12:00:00 bp-x: UNKNOWN: counters missing from /native: a (expected: b)'), ['bp-x: UNKNOWN: counters missing from /native: a (expected: b)']);
   assert.ok(!isFail('summary: 3 PASS, 0 FAIL') && !isFail('control: PASS') && !isFail('PASS: no FAIL lines'));
