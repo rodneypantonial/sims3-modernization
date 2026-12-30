@@ -521852,5 +521852,1071 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "clouded-catchup-generic-all-sv",
+    "bug": "non-household generic producers, processes and decay objects on a clouded lot get only the once-fire at page-in; with each family's switch on EA's callback runs through the generic catch-up (docs/403 sec 4.8)",
+    "fix": "kCloudedGenericProducers / kCloudedGenericProcesses / kCloudedGenericDecay (CloudedCore.kEndStateItems / kProducerItems, CloudedCatchUp.cs); test op catchupplace:<item>",
+    "save": "menu",
+    "note": "L1 (2026-12-31): the three separate generic repros in one load (same world, lot and flow; own switch, callback and checks per family). At least one object per family is required, else hollow repro: <family>. chocolatespoil is best effort (Store object).",
+    "expect": "per family a place line with placed=True armed=True, then one clouded-catchup lot line whose mechanisms= names a callback of each family with :N",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedGenericProducers",
+          "value": true
+        },
+        "note": "kCloudedGenericProducers on at the main menu, before the first world load (the package keeps its shipped default)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedGenericProducers"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedGenericProducers is off after the set",
+        "note": "switch read-back after the set"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedGenericProcesses",
+          "value": true
+        },
+        "note": "kCloudedGenericProcesses on at the main menu, before the first world load (the package keeps its shipped default)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedGenericProcesses"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedGenericProcesses is off after the set",
+        "note": "switch read-back after the set"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedGenericDecay",
+          "value": true
+        },
+        "note": "kCloudedGenericDecay on at the main menu, before the first world load (the package keeps its shipped default)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedGenericDecay"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedGenericDecay is off after the set",
+        "note": "switch read-back after the set"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60,
+          "hollow": "the born mark never ran (marks 0 after Play): no skip list, nothing to settle"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchuppick"
+          ]
+        },
+        "mustMatch": "clouded-catchup: pick lot=0x[0-9A-F]{16}",
+        "note": "game 1 (the mark, every lot loaded = vanilla control): the lowest marked non-household lot with plants"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedGenericProducers"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedGenericProducers is off after the last world load",
+        "note": "switch read-back after the last world load",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [1-9][0-9]* marks "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60,
+          "hollow": "no born lot left after Play in game 2: nothing to page in"
+        }
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedGenericProcesses"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedGenericProcesses is off after the last world load",
+        "note": "switch read-back after the last world load",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [1-9][0-9]* marks "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60,
+          "hollow": "no born lot left after Play in game 2: nothing to page in"
+        }
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedGenericDecay"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedGenericDecay is off after the last world load",
+        "note": "switch read-back after the last world load",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [1-9][0-9]* marks "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60,
+          "hollow": "no born lot left after Play in game 2: nothing to page in"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchuppage"
+          ]
+        },
+        "mustMatch": "clouded-catchup: page lot=0x[0-9A-F]{16} born=True",
+        "preNeed": "targetLotClouded",
+        "note": "page the picked lot in (why=catchup): census check, day replay, then the catch-up of its own alarms"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "the page-in check passes run (the fill stays held)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupstate"
+          ]
+        },
+        "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} .* born=False",
+        "note": "state before the re-cloud: the picked lot is paged in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupplace:sunflower"
+          ]
+        },
+        "soft": "ok",
+        "mustMatch": "^clouded-catchup: place item=sunflower lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]",
+        "note": "place a catalog sunflower on the picked non-household lot and arm its EA callback by hand (household lot refused in code)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupplace:junkpile"
+          ]
+        },
+        "soft": "ok",
+        "mustMatch": "^clouded-catchup: place item=junkpile lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]",
+        "note": "place a catalog junkpile on the picked non-household lot and arm its EA callback by hand (household lot refused in code)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupplace:tiberium"
+          ]
+        },
+        "soft": "ok",
+        "mustMatch": "^clouded-catchup: place item=tiberium lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]",
+        "note": "place a catalog tiberium on the picked non-household lot and arm its EA callback by hand (household lot refused in code)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupplace:dishwasher"
+          ]
+        },
+        "soft": "ok",
+        "mustMatch": "^clouded-catchup: place item=dishwasher lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]",
+        "note": "place a catalog dishwasher on the picked non-household lot and arm its EA callback by hand (household lot refused in code)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupplace:clothesline"
+          ]
+        },
+        "soft": "ok",
+        "mustMatch": "^clouded-catchup: place item=clothesline lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]",
+        "note": "place a catalog clothesline on the picked non-household lot and arm its EA callback by hand (household lot refused in code)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupplace:terrariumdirt"
+          ]
+        },
+        "soft": "ok",
+        "mustMatch": "^clouded-catchup: place item=terrariumdirt lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]",
+        "note": "place a catalog terrariumdirt on the picked non-household lot and arm its EA callback by hand (household lot refused in code)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupplace:chocolatespoil"
+          ]
+        },
+        "soft": "ok",
+        "mustMatch": "^clouded-catchup: place item=chocolatespoil lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]",
+        "note": "place a catalog chocolatespoil on the picked non-household lot and arm its EA callback by hand (household lot refused in code)"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "clouded-catchup: place item=(sunflower|junkpile|tiberium) lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "clouded-catchup: place item=(sunflower|junkpile|tiberium) lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: .*place item=(sunflower|junkpile|tiberium) .*placed=True armed=True"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "hollow": "producers: no object of this family was placed and armed on the picked lot (kCloudedGenericProducers not tested)"
+        },
+        "note": "REQUIRED object of family producers; the place steps are best effort per item"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "clouded-catchup: place item=(dishwasher|clothesline) lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "clouded-catchup: place item=(dishwasher|clothesline) lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: .*place item=(dishwasher|clothesline) .*placed=True armed=True"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "hollow": "processes: no object of this family was placed and armed on the picked lot (kCloudedGenericProcesses not tested)"
+        },
+        "note": "REQUIRED object of family processes; the place steps are best effort per item"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "clouded-catchup: place item=(terrariumdirt|chocolatespoil) lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "clouded-catchup: place item=(terrariumdirt|chocolatespoil) lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: .*place item=(terrariumdirt|chocolatespoil) .*placed=True armed=True"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "hollow": "decay: no object of this family was placed and armed on the picked lot (kCloudedGenericDecay not tested)"
+        },
+        "note": "REQUIRED object of family decay; the place steps are best effort per item"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "gapb2 1219: 5 s of normal speed so the placed items settle (EA ParentToSlot on the terrarium was the guard-E3 entry that flushed the re-cloud)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchuprecloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x[0-9A-F]{16}$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
+        "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "mustMatch": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)",
+        "hollow": "the picked lot was not re-clouded (refused): no missed alarm to catch up",
+        "note": "the re-cloud answer kept by recloud-poll: the until above also stops on a refusal; a refusal is hollow, a re-cloud FAIL goes on and fails at recloud-in"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16})[\\s\\S]*^ts3fixes: recloud out lot=\\1 (?![\\s\\S]*^ts3fixes: recloud out lot=\\1 )[\\s\\S]*?^ts3fixes: recloud: frozen (done|cancel) lot=\\1 .*$"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16})[\\s\\S]*^ts3fixes: recloud out lot=\\1 (?![\\s\\S]*^ts3fixes: recloud out lot=\\1 )[\\s\\S]*?^ts3fixes: recloud: frozen (done|cancel) lot=\\1 .*$"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: ts3fixes: recloud: frozen done lot=0x[0-9A-F]{16} "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^log_match: ts3fixes: recloud: frozen cancel lot=0x[0-9A-F]{16} step=\\S+ .*why=guard-",
+            "maxS": 100,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "catchuprecloud"
+              ]
+            }
+          },
+          "everyS": 12,
+          "maxS": 150,
+          "hollow": "the picked lot did not stay clouded: its re-cloud ended in a frozen cancel (the last answer names the guard) on every try"
+        },
+        "note": "gapb2 1219: the re-cloud answer said out, but the mod guard (guard-E3) cancelled the frozen drop and the lot paged straight back (catch-up dt=0.0h). Wait for this lot's last frozen done; a guard-* cancel re-begins the re-cloud (retryOn, about every 14 s for 100 s); still cancelled at 150 s = hollow naming the guard"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "paused through the clock jumps up to the recloud-in ask (synchronous CbPageIn): 1209f paged the lot in naturally during the unpaused sweeps (`clouded: in lot=... from its page` before recloud-in, `asked 0 started 0`)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4
+        },
+        "waitS": 5,
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two coop egg alarms missed)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 12
+        },
+        "waitS": 5,
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two coop egg alarms missed)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4
+        },
+        "waitS": 5,
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two coop egg alarms missed)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 12
+        },
+        "waitS": 5,
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two coop egg alarms missed)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [0-9]+ started [1-9]",
+        "note": "page the re-clouded lot back in"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "the page-in check passes run"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*(PvZSunFlower\\.SpawnSun|JunkPile\\.RollForFillUp|Tiberium\\.TryGrowth)"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*(PvZSunFlower\\.SpawnSun|JunkPile\\.RollForFillUp|Tiberium\\.TryGrowth)"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: .*mechanisms=\\S*(PvZSunFlower\\.SpawnSun|JunkPile\\.RollForFillUp|Tiberium\\.TryGrowth)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "producers: the placed object's alarm never reached the catch-up at the page-in (kCloudedGenericProducers; lost over the re-cloud or fired before it)"
+        },
+        "note": "family producers: <callback>:N passes; once:<callback> (switch off or broken) passes here and FAILs the logRequire of producers"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*(Dishwasher\\.DishwasherFinishedCallback|Clothesline\\.ClothesAreDryCallback)"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*(Dishwasher\\.DishwasherFinishedCallback|Clothesline\\.ClothesAreDryCallback)"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: .*mechanisms=\\S*(Dishwasher\\.DishwasherFinishedCallback|Clothesline\\.ClothesAreDryCallback)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "processes: the placed object's alarm never reached the catch-up at the page-in (kCloudedGenericProcesses; lost over the re-cloud or fired before it)"
+        },
+        "note": "family processes: <callback>:N passes; once:<callback> (switch off or broken) passes here and FAILs the logRequire of processes"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*(MinorPetTerrarium\\.OnIncreaseDirtiness|ChocolateFountain\\.OnSpoiled)"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*(MinorPetTerrarium\\.OnIncreaseDirtiness|ChocolateFountain\\.OnSpoiled)"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: .*mechanisms=\\S*(MinorPetTerrarium\\.OnIncreaseDirtiness|ChocolateFountain\\.OnSpoiled)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "decay: the placed object's alarm never reached the catch-up at the page-in (kCloudedGenericDecay; lost over the re-cloud or fired before it)"
+        },
+        "note": "family decay: <callback>:N passes; once:<callback> (switch off or broken) passes here and FAILs the logRequire of decay"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupcarry"
+          ]
+        },
+        "mustMatch": "^clouded-alarmcarry: ",
+        "note": "carry line for the record (the coop alarms are re-made by OnStartup at the page-in, so restored may be 0)",
+        "soft": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupstate"
+          ]
+        },
+        "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} .* born=False",
+        "note": "after the page-in: the picked lot is paged in (the proving line is the catch-up log line, required by the job)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status ",
+        "note": "switch read-back and the born set after the round trip",
+        "soft": true
+      }
+    ],
+    "regexCases": {
+      "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x0812000000000123 objects=40",
+          "recloud: FAIL x"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0812000000000123 sims",
+          "recloud: REFUSED x",
+          "recloud: idle"
+        ]
+      },
+      "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*(PvZSunFlower\\.SpawnSun|JunkPile\\.RollForFillUp|Tiberium\\.TryGrowth)": {
+        "match": [
+          "ts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=PvZSunFlower.SpawnSun:2 dt=20h"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:1 dt=20h"
+        ]
+      },
+      "^clouded-alarmcarry: ": {
+        "match": [
+          "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=2 restored=0 startup=2 owner-gone=0 target-skip=0 replayed=0 mechanisms=none",
+          "clouded-alarmcarry: none"
+        ],
+        "noMatch": [
+          "recloud: in asked 1 started 1"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "clouded-catchup: pick lot=0x[0-9A-F]{16}": {
+        "match": [
+          "clouded-catchup: pick lot=0x0812000000000123 marked=14"
+        ],
+        "noMatch": [
+          "clouded-catchup: pick lot=none marked=14"
+        ]
+      },
+      "cloudedborn: hold left [1-9]": {
+        "match": [
+          "cloudedborn: hold left 12"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 0"
+        ]
+      },
+      "clouded-catchup: page lot=0x[0-9A-F]{16} born=True": {
+        "match": [
+          "clouded-catchup: page lot=0x0812000000000123 born=True left 11"
+        ],
+        "noMatch": [
+          "clouded-catchup: page lot=0x0812000000000123 born=False left 11",
+          "clouded-catchup: page lot=0x0000000000000000 born=False left 0"
+        ]
+      },
+      "^recloud: begun recloud:0x[0-9A-F]{16}$": {
+        "match": [
+          "recloud: begun recloud:0x0812000000000123"
+        ],
+        "noMatch": [
+          "recloud: REFUSED no lot",
+          "recloud: begun recloud:0x0812000000000123 extra"
+        ]
+      },
+      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x0812000000000123 objects=40",
+          "recloud: recloud refused lot=0x0812000000000123 sims",
+          "recloud: REFUSED x",
+          "recloud: FAIL x"
+        ],
+        "noMatch": [
+          "recloud: pending lot=0x0812000000000123",
+          "recloud: begun recloud:0x0812000000000123"
+        ]
+      },
+      "recloud: in asked [0-9]+ started [1-9]": {
+        "match": [
+          "recloud: in asked 1 started 1"
+        ],
+        "noMatch": [
+          "recloud: in asked 0 started 0",
+          "recloud: in asked 3 started 0"
+        ]
+      },
+      "cloudedborn: status ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 1 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^clouded-catchup: place item=sunflower lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]": {
+        "match": [
+          "clouded-catchup: place item=sunflower lot=0x0812000000000123 created=X placed=True armed=True alarms=1"
+        ],
+        "noMatch": [
+          "clouded-catchup: place item=sunflower lot=0x0812000000000123 created=none tried=0 last=none",
+          "clouded-catchup: place item=sunflower lot=0x0812000000000123 household"
+        ]
+      },
+      "^clouded-catchup: place item=junkpile lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]": {
+        "match": [
+          "clouded-catchup: place item=junkpile lot=0x0812000000000123 created=X placed=True armed=True alarms=1"
+        ],
+        "noMatch": [
+          "clouded-catchup: place item=junkpile lot=0x0812000000000123 created=none tried=0 last=none",
+          "clouded-catchup: place item=junkpile lot=0x0812000000000123 household"
+        ]
+      },
+      "^clouded-catchup: place item=tiberium lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]": {
+        "match": [
+          "clouded-catchup: place item=tiberium lot=0x0812000000000123 created=X placed=True armed=True alarms=1"
+        ],
+        "noMatch": [
+          "clouded-catchup: place item=tiberium lot=0x0812000000000123 created=none tried=0 last=none",
+          "clouded-catchup: place item=tiberium lot=0x0812000000000123 household"
+        ]
+      },
+      "clouded-catchup: state lot=0x[0-9A-F]{16} .* born=False": {
+        "match": [
+          "clouded-catchup: state lot=0x0812000000000123 plants=3 born=False day=3.50 on=True"
+        ],
+        "noMatch": [
+          "clouded-catchup: state lot=0x0812000000000123 plants=3 born=True day=3.50 on=True"
+        ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*(Dishwasher\\.DishwasherFinishedCallback|Clothesline\\.ClothesAreDryCallback)": {
+        "match": [
+          "ts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:2 dt=20h"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:1 dt=20h"
+        ]
+      },
+      "^clouded-catchup: place item=dishwasher lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]": {
+        "match": [
+          "clouded-catchup: place item=dishwasher lot=0x0812000000000123 created=X placed=True armed=True alarms=1"
+        ],
+        "noMatch": [
+          "clouded-catchup: place item=dishwasher lot=0x0812000000000123 created=none tried=0 last=none",
+          "clouded-catchup: place item=dishwasher lot=0x0812000000000123 household"
+        ]
+      },
+      "^clouded-catchup: place item=clothesline lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]": {
+        "match": [
+          "clouded-catchup: place item=clothesline lot=0x0812000000000123 created=X placed=True armed=True alarms=1"
+        ],
+        "noMatch": [
+          "clouded-catchup: place item=clothesline lot=0x0812000000000123 created=none tried=0 last=none",
+          "clouded-catchup: place item=clothesline lot=0x0812000000000123 household"
+        ]
+      },
+      "cloudedborn: status left [1-9][0-9]* marks ": {
+        "match": [
+          "cloudedborn: status left 12 marks 1 ok 21 failed 2 refills 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 0 ok 0 failed 0 refills 0"
+        ]
+      },
+      "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*(MinorPetTerrarium\\.OnIncreaseDirtiness|ChocolateFountain\\.OnSpoiled)": {
+        "match": [
+          "ts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:2 dt=20h"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=PvZSunFlower.SpawnSun:1 dt=20h"
+        ]
+      },
+      "^clouded-catchup: place item=terrariumdirt lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]": {
+        "match": [
+          "clouded-catchup: place item=terrariumdirt lot=0x0812000000000123 created=X placed=True armed=True alarms=1"
+        ],
+        "noMatch": [
+          "clouded-catchup: place item=terrariumdirt lot=0x0812000000000123 created=none tried=0 last=none",
+          "clouded-catchup: place item=terrariumdirt lot=0x0812000000000123 household"
+        ]
+      },
+      "^clouded-catchup: place item=chocolatespoil lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]": {
+        "match": [
+          "clouded-catchup: place item=chocolatespoil lot=0x0812000000000123 created=X placed=True armed=True alarms=1"
+        ],
+        "noMatch": [
+          "clouded-catchup: place item=chocolatespoil lot=0x0812000000000123 created=none tried=0 last=none",
+          "clouded-catchup: place item=chocolatespoil lot=0x0812000000000123 household"
+        ]
+      },
+      "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16})[\\s\\S]*^ts3fixes: recloud out lot=\\1 (?![\\s\\S]*^ts3fixes: recloud out lot=\\1 )[\\s\\S]*?^ts3fixes: recloud: frozen (done|cancel) lot=\\1 .*$": {
+        "match": [
+          "ts3fixes: clouded-catchup: pick lot=0x0908001D2809F2B0 marked=26\nts3fixes: recloud out lot=0x0908001D2809F2B0 objects=57 census=0xBD81B1F6 same=0 kept=0\nts3fixes: recloud: frozen cancel lot=0x0908001D2809F2B0 step=drop ms=1962.2 max-slice-ms=37.4 why=guard-E3\n",
+          "ts3fixes: clouded-catchup: pick lot=0x0908001D2809F2B0 marked=26\nts3fixes: recloud out lot=0x0908001D2809F2B0 objects=57 census=0xBD81B1F6 same=0 kept=0\nts3fixes: recloud: frozen cancel lot=0x0908001D2809F2B0 step=drop ms=1962.2 max-slice-ms=37.4 why=guard-E3\nts3fixes: recloud out lot=0x0908001D2809F2B0 objects=57 census=0xBD81B1F6 same=0 kept=0\nts3fixes: recloud: frozen done lot=0x0908001D2809F2B0 step=drop ms=2038.0 max-slice-ms=5.2\n",
+          "ts3fixes: clouded-catchup: pick lot=0x0908001D2809F2B0 marked=26\nts3fixes: recloud out lot=0x0908001D2809F2B0 objects=57 census=0xBD81B1F6 same=0 kept=0\nts3fixes: recloud: frozen cancel lot=0x0908001D2809F2B0 step=drop ms=1962.2 max-slice-ms=37.4 why=guard-E3\nx\nts3fixes: recloud out lot=0x0908001D2809F2B0 objects=57 census=0xBD81B1F6 same=0 kept=0\nts3fixes: recloud: frozen done lot=0x0908001D2809F2B0 step=drop ms=2038.0 max-slice-ms=5.2\nts3fixes: recloud out lot=0x6C11001C941BF980 objects=9 census=0x1 same=0\nts3fixes: recloud: frozen done lot=0x6C11001C941BF980 step=drop ms=2738.4 max-slice-ms=5.3\n"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-catchup: pick lot=0x0908001D2809F2B0 marked=26\nts3fixes: recloud out lot=0x0908001D2809F2B0 objects=57 census=0xBD81B1F6 same=0 kept=0\n",
+          "ts3fixes: clouded-catchup: pick lot=0x0908001D2809F2B0 marked=26\nts3fixes: recloud: frozen cancel lot=0x0908001D2809F2B0 step=drop ms=1962.2 max-slice-ms=37.4 why=guard-E3\n",
+          "ts3fixes: clouded-catchup: pick lot=0x0908001D2809F2B0 marked=26\nts3fixes: recloud out lot=0x0908001D2809F2B0 objects=57 census=0xBD81B1F6 same=0 kept=0\nts3fixes: recloud: frozen cancel lot=0x0908001D2809F2B0 step=drop ms=1962.2 max-slice-ms=37.4 why=guard-E3\nts3fixes: recloud out lot=0x0908001D2809F2B0 objects=57 census=0xBD81B1F6 same=0 kept=0\n",
+          "ts3fixes: clouded-catchup: pick lot=0x0908001D2809F2B0 marked=26\nts3fixes: recloud out lot=0x6C11001C941BF980 objects=9 census=0x1 same=0\nts3fixes: recloud: frozen done lot=0x6C11001C941BF980 step=drop ms=2738.4 max-slice-ms=5.3\n",
+          "ts3fixes: recloud out lot=0x0908001D2809F2B0 objects=57 census=0xBD81B1F6 same=0 kept=0\nts3fixes: recloud: frozen done lot=0x0908001D2809F2B0 step=drop ms=2038.0 max-slice-ms=5.2\n"
+        ]
+      },
+      "^log_match: ts3fixes: recloud: frozen done lot=0x[0-9A-F]{16} ": {
+        "match": [
+          "log_match: ts3fixes: recloud: frozen done lot=0x0908001D2809F2B0 step=drop ms=2038.0 max-slice-ms=5.2"
+        ],
+        "noMatch": [
+          "log_match: ts3fixes: recloud: frozen cancel lot=0x0908001D2809F2B0 step=drop ms=1962.2 max-slice-ms=37.4 why=guard-E3",
+          "log_match: none"
+        ]
+      },
+      "^log_match: ts3fixes: recloud: frozen cancel lot=0x[0-9A-F]{16} step=\\S+ .*why=guard-": {
+        "match": [
+          "log_match: ts3fixes: recloud: frozen cancel lot=0x0908001D2809F2B0 step=drop ms=1962.2 max-slice-ms=37.4 why=guard-E3"
+        ],
+        "noMatch": [
+          "log_match: ts3fixes: recloud: frozen cancel lot=0x0908001D2809F2B0 step=drop ms=1.0 max-slice-ms=0.0 why=household",
+          "log_match: ts3fixes: recloud: frozen done lot=0x0908001D2809F2B0 step=drop ms=2038.0 max-slice-ms=5.2",
+          "log_match: none"
+        ]
+      },
+      "clouded-catchup: place item=(sunflower|junkpile|tiberium) lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]": {
+        "match": [
+          "ts3fixes: clouded-catchup: place item=sunflower lot=0x0812000000000123 created=X placed=True armed=True alarms=1"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-catchup: place item=terrariumdirt lot=0x0812000000000123 created=X placed=True armed=True alarms=1"
+        ]
+      },
+      "^log_match: .*place item=(sunflower|junkpile|tiberium) .*placed=True armed=True": {
+        "match": [
+          "log_match: ts3fixes: clouded-catchup: place item=sunflower lot=0x0812000000000123 created=X placed=True armed=True alarms=1"
+        ],
+        "noMatch": [
+          "log_match: ts3fixes: clouded-catchup: place item=terrariumdirt lot=0x0812000000000123 created=X placed=True armed=True alarms=1"
+        ]
+      },
+      "^log_match: .*mechanisms=\\S*(PvZSunFlower\\.SpawnSun|JunkPile\\.RollForFillUp|Tiberium\\.TryGrowth)": {
+        "match": [
+          "log_match: ts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=PvZSunFlower.SpawnSun:2 dt=20h"
+        ],
+        "noMatch": [
+          "log_match: ts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:1 dt=20h"
+        ]
+      },
+      "clouded-catchup: place item=(dishwasher|clothesline) lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]": {
+        "match": [
+          "ts3fixes: clouded-catchup: place item=dishwasher lot=0x0812000000000123 created=X placed=True armed=True alarms=1"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-catchup: place item=terrariumdirt lot=0x0812000000000123 created=X placed=True armed=True alarms=1"
+        ]
+      },
+      "^log_match: .*place item=(dishwasher|clothesline) .*placed=True armed=True": {
+        "match": [
+          "log_match: ts3fixes: clouded-catchup: place item=dishwasher lot=0x0812000000000123 created=X placed=True armed=True alarms=1"
+        ],
+        "noMatch": [
+          "log_match: ts3fixes: clouded-catchup: place item=terrariumdirt lot=0x0812000000000123 created=X placed=True armed=True alarms=1"
+        ]
+      },
+      "^log_match: .*mechanisms=\\S*(Dishwasher\\.DishwasherFinishedCallback|Clothesline\\.ClothesAreDryCallback)": {
+        "match": [
+          "log_match: ts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:2 dt=20h"
+        ],
+        "noMatch": [
+          "log_match: ts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:1 dt=20h"
+        ]
+      },
+      "clouded-catchup: place item=(terrariumdirt|chocolatespoil) lot=0x[0-9A-F]{16} created=\\S+ placed=True armed=True alarms=[1-9]": {
+        "match": [
+          "ts3fixes: clouded-catchup: place item=terrariumdirt lot=0x0812000000000123 created=X placed=True armed=True alarms=1"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-catchup: place item=sunflower lot=0x0812000000000123 created=X placed=True armed=True alarms=1"
+        ]
+      },
+      "^log_match: .*place item=(terrariumdirt|chocolatespoil) .*placed=True armed=True": {
+        "match": [
+          "log_match: ts3fixes: clouded-catchup: place item=terrariumdirt lot=0x0812000000000123 created=X placed=True armed=True alarms=1"
+        ],
+        "noMatch": [
+          "log_match: ts3fixes: clouded-catchup: place item=sunflower lot=0x0812000000000123 created=X placed=True armed=True alarms=1"
+        ]
+      },
+      "^log_match: .*mechanisms=\\S*(MinorPetTerrarium\\.OnIncreaseDirtiness|ChocolateFountain\\.OnSpoiled)": {
+        "match": [
+          "log_match: ts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=MinorPetTerrarium.OnIncreaseDirtiness:2 dt=20h"
+        ],
+        "noMatch": [
+          "log_match: ts3fixes: clouded-catchup: lot=0x0812000000000123 mechanisms=PvZSunFlower.SpawnSun:1 dt=20h"
+        ]
+      }
+    }
   }
 ]
