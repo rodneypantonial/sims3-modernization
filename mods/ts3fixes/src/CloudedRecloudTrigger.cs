@@ -75,7 +75,7 @@ namespace Ts3Fixes
         static bool RtOn() { return ShortcutOn("cloudedrecloudauto") && !sRtHarnessOff && RecloudOn(); }
 
         // NPC homes: own switch cloudedrecloudhomes; unloaddesim is the rule that lifts a home at the page-out and keeps it out
-        static bool RtCrossOn() { return RtOn() && ShortcutOn("cloudedrecloudroutecross"); }
+        static bool RtCrossOn() { return RecloudOn() && ShortcutOn("cloudedrecloudroutecross"); }
         static bool RtHomesOn() { return RtOn() && ShortcutOn("cloudedrecloudhomes") && UdOn() && OhOn() && sUdInstOk && sCaGuardOk; }
 
         // the distances in use, read live at every use: the player can change the Lot LOD distance (the camera ring) in mid-game.
