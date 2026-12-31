@@ -155,3 +155,10 @@ Open, one commit each, test must fail on the old code:
 Then: `recloudwriteslice/run.ts --mutate` (earlier survivors: the `if (mRec == null)` guard and `RecStep` replaced by done, no refusal; checks added since, not proven), `pagewriter/adapter.ts --mutate`, `pagewriter/run.ts`, compiles for EA 1.69 and Steam 1.67.
 
 For the native seal (S4): before `NatSeal`, both EA's writer count and EA's `sTaskStates` list must be empty (`ea-writer-used`); with more than one session over a take, ask before every close. The script session is opened and closed outside `PwRec.Run`.
+
+## F4 and F3 done (2026-12-31)
+
+- F4 0b84eed498: `statics-swapped` refuses the take; `Seal` is ok only with no refusal.
+- F3 managed be2f5d8263: `EaQueued` asked before `NatSeal`; `NatStart` not wrapped. With no EA session open it answers -1 and refuses, so the native seal (S4) must hold the session open here.
+- Results: recloudwriteslice 165 mutants killed, adapter 28/28; ts3fixes compile EA 1.69 rc 0, Steam 1.67 rc 0, 0 unresolved.
+- Open: F5, F6, native seal. Not run: pagewriter/run.ts, selftest-all, gate-check, game. No build registered.
