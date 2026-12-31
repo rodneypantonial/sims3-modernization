@@ -83,6 +83,8 @@ export function mdRows(text: string, file: string): { jsonl?: string; rows: HRow
   return { jsonl, rows };
 }
 
+export const noteMin = (j: any): number => Number(/\[est (\d+) min|\babout (\d+) min expected/i.exec(String(j?.note ?? ''))?.slice(1).find(Boolean) ?? 0);
+export const noteShort = (j: any, min: number): boolean => noteMin(j) > 2 * min && noteMin(j) - min >= 5;
 // ---- estimates (rule 34, 38)
 export function estimate(job: any, rows: HRow[]): { min: number; from: 'job' | 'kind' | 'queue' } {
   const done = rows.filter(r => r.kind !== 'N/A');
@@ -106,6 +108,7 @@ export type Live = {
 export const rules = [
   { id: '32', n: 32, moments: 'write,start (P)', source: 'docs/1011 §4 package 5' },
   { id: '34', n: 34, moments: 'write(P),start(V history only)', source: 'docs/1011, docs/1014' },
+  { id: 'estimate-note', n: 106, moments: 'write,start', source: 'chain-audit-1231 item 7' },
   { id: '38', n: 38, moments: 'write,start (P)', source: 'docs/1011 §4 package 5' },
 ];
 // next local HH:MM after now (same as night-plan.ts nextAt; not imported: night-plan.ts runs git at load)
@@ -162,6 +165,9 @@ export function check(ctx: AuditCtx, rows: HRow[], live: Live): Finding[] {
       cuts.push(`${q.name}: drop ${drops.join(', ')}`);
       out.push({ rule: '32', kind: 'proposal', queue: q.name, msg: `${drops.length} redundant job(s) | do: ${keep.length ? `node tools/harness/queue.ts ${q.path} --only ${keep.join(',')}` : 'skip the queue'}` });
     }
+    // chain-audit-1231 item 7: the job note states a far longer run than the estimate the budget uses
+    const far = jobs.flatMap((j, i) => noteShort(j, est[i].min) ? [`${j.id} note ~${noteMin(j)} min, estimate ${Math.round(est[i].min)}`] : []);
+    if (far.length) out.push({ rule: 'estimate-note', kind: 'judge', queue: q.name, msg: `estimate far below the note: ${far.join('; ')}; the budget and chain split may be wrong` });
     // rule 34: the queue's own estimate vs history, for the jobs that have one
     const withHist = jobs.map((j, i) => ({ j, e: est[i] })).filter(x => x.e.from === 'job');
     if (withHist.length) {
@@ -286,6 +292,9 @@ function selfCheck() {
   assert.equal(m.jsonl, 'z-2026-12-01.jsonl');
   assert.deepEqual(m.rows.map(r => [r.job, r.kind, r.minutes, r.queue, r.end, !!r.unreached]), [['a', 'PASS', 14.4, 'z', '2026-12-01T00:37', false], ['c', 'HOLLOW', 9, 'z', '2026-12-01T01:00', true], ['d', 'N/A', 3, 'z', '2026-12-01T01:10', false]]);
   // estimates
+  assert.equal(noteShort({ note: 'x [est 14 min] y' }, 4), true);
+  assert.equal(noteShort({ note: '[est 8 min]' }, 6), false, 'close enough');
+  assert.equal(noteShort({ note: 'trip limit 45 min' }, 4), false, 'not an estimate');
   const rows = [rowOf(J({}))!, rowOf(J({ minutes: 14 }))!, rowOf(J({ minutes: 20 }))!];
   assert.deepEqual(estimate(JOB, rows), { min: 14, from: 'job' }, 'median of the job id');
   assert.deepEqual(estimate({ ...JOB, id: 'other' }, rows), { min: 14, from: 'kind' }, 'same run kind + save');
