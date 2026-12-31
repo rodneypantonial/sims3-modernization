@@ -349,6 +349,13 @@ static class PwTakeTest
         }
     }
 
+    // findings 2, 3, 10: what a compare counts
+    static void Compared()
+    {
+        World w = New(); w.T.Begin(L, true); To(w, PwPhase.EaWrite); w.T.EaDone(L, true); w.F.QuietMiss = true; w.T.Step();
+        Ok(w.T.Counts.Takes == 1 && w.T.Counts.Quiet == 0, "a native change seen only at the begin counts as quiet");
+    }
+
     static void Special()
     {
         // way of a kept page
@@ -500,7 +507,7 @@ static class PwTakeTest
     {
         Watchdog();
         Ok(Enum.GetValues(typeof(PwPhase)).Length == 18 && Steps.Length + Ints.Length == Enum.GetValues(typeof(PwEvent)).Length && Ints.Length == 11, "phase and event lists");
-        Core(); Closers(); AfterSwap(); TakeNumbers(); OwedLimit(); PayInterrupts(); NoRelease(); InStep(); Drive(); Special(); Count();
+        Core(); Closers(); AfterSwap(); TakeNumbers(); OwedLimit(); PayInterrupts(); NoRelease(); InStep(); Compared(); Drive(); Special(); Count();
         Console.WriteLine(sFail == 0 ? "pagewriter ok (" + sChecks + " checks)" : "FAIL pagewriter: " + sFail + " of " + sChecks);
         return sFail == 0 ? 0 : 1;
     }

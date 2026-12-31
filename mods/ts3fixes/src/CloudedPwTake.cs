@@ -408,7 +408,9 @@ namespace Ts3Fixes
                 case PwPhase.Drop: e = G.Drop(mLot, mS.Finish); break;
                 case PwPhase.Half: e = G.HalfOut(mLot) ? PwEvent.Done : PwEvent.Fail; break;
                 case PwPhase.EaWrite: e = PwEvent.Fail; break;
-                case PwPhase.Compare: G.Tasks(mLot, out mCtx, out mEnded); e = G.Compare(mTake, out mCause); break;
+                case PwPhase.Compare:
+                    mFacts.QuietMiss |= G.Facts(mLot).QuietMiss;   // EA's writer ran since the begin
+                    G.Tasks(mLot, out mCtx, out mEnded); e = G.Compare(mTake, out mCause); break;
                 default: e = G.Slice(mP, mLot); break;
             }
             return PwCore.IsInterrupt(e) ? PwEvent.Unknown : e;
