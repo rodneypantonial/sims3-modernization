@@ -60,7 +60,7 @@ namespace Ts3Fixes
                     RtNcSituations(s, players, ref situation, ref with, ref other);
                     if (RtNcShares(s, players)) with = true;
                     bool role = d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend || d.CreatedByService != null || s.Parent != null;
-                    block = RecloudCore.NpcCancelBlock(false, !TownieUnseen(s, null), role, pregnant || guest, with, act, other);
+                    block = RecloudCore.NpcCancelBlock(false, !TownieUnseen(s, null), role, TieVisiting(s, hh), with, act, other);
                 }
             }
             catch (Exception) { block = "unreadable"; }

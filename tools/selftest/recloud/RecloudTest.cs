@@ -807,6 +807,8 @@ static class RecloudTest
             && RecloudCore.NpcProtectedAct("Mod.Sit", false), "npc cancel: sitting is cancellable, an unnamed action is not");
         foreach (string t in new string[] { "GoToSchoolInRabbitHole", "AgeUp", "PickUpChild", "PutDownChild", "PutChildInCrib", "FeedToddlerInHighChair", "Adopt" })
             Chk(RecloudCore.NpcProtectedAct("Sims3.Gameplay.X+" + t, true), "npc cancel: protected child action " + t);
+        foreach (string t in new string[] { "Pregnancy+HaveContraction", "Pregnancy+HaveLitter", "Pregnancy+GoToHospital", "Pregnancy+TakeToHospital" })
+            Chk(RecloudCore.NpcProtectedAct("Sims3.Gameplay.ActorSystems." + t, true), "npc cancel: labour is never cancelled " + t);
         Chk(RecloudCore.NpcSituationOk("VisitSituation", true) && RecloudCore.NpcSituationOk("GoHereWithSituation", true), "npc cancel: visit and go-here-with are cancellable");
         Chk(!RecloudCore.NpcSituationOk("VisitSituation", false) && !RecloudCore.NpcSituationOk("HouseParty", true) && !RecloudCore.NpcSituationOk("NpcParty", true), "npc cancel: parties and mod situations hold");
         Chk(RecloudCore.NpcCancelStep(false, 0) == RecloudCore.kNcSend, "npc cancel: first ask sends");

@@ -1242,13 +1242,14 @@ namespace Ts3Fixes
         }
 
         // cloudedrecloudnpccancel (docs/handoff/recloud-cancel-npc-1224.md): who the trigger may send EA's cancel to. null = may.
-        // tieHeld = pregnant, or a guest / party / phone tie to the household (romance alone is not acting with it).
-        public static string NpcCancelBlock(bool unknownOrPlayer, bool seen, bool roleOrService, bool tieHeld, bool withHousehold, bool protectedAct, bool otherSituation)
+        // visiting = heading to the household home or in a situation on it. Pregnant, phone-tied, not-yet-arriving party guest
+        // and romance do not block (Rodney: only household, selected, unknown scope keep a far lot); labour is a protected act.
+        public static string NpcCancelBlock(bool unknownOrPlayer, bool seen, bool roleOrService, bool visiting, bool withHousehold, bool protectedAct, bool otherSituation)
         {
             if (unknownOrPlayer) return "household or unknown scope";
             if (seen) return "seen";
             if (roleOrService) return "service or role Sim";
-            if (tieHeld) return "pregnant or household guest / phone tie";
+            if (visiting) return "visiting the household";
             if (withHousehold) return "acting with a household Sim";
             if (protectedAct) return "protected action";
             return otherSituation ? "situation" : null;
@@ -1256,6 +1257,7 @@ namespace Ts3Fixes
         // interaction type names that are never cancelled (births, deaths, weddings, parties, jobs): by substring, so wide on purpose
         static readonly string[] kNpcProtected = { "Death", "Die", "Kill", "Grim", "Reap", "Birth", "Labor", "Baby", "Marry", "Wedding", "Propos",
             "Funeral", "Mourn", "Party", "Arrest", "Fire", "Extinguish", "Burgl", "Repair", "Repo", "Deliver", "Clean", "Work", "Job", "Perform",
+            "Pregnancy",   // HaveContraction, HaveLitter, GoToHospital, TakeToHospital carry no other word
             "School", "Child", "Toddler", "AgeUp", "Adopt" };
         public static bool NpcProtectedAct(string typeName, bool ea)
         {
