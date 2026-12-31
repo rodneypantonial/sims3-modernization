@@ -47,6 +47,18 @@ static int Main() {
 execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${loopExe}`, loopCs], { stdio: 'inherit' });
 execFileSync(loopExe, [], { stdio: 'inherit' });
 
+// cloudedrecloudgapdetach wiring: a save or travel, an arrival or lot entry and a page-in all end the drop through RcSliceFlush ->
+// RcSliceTick, which runs a pending detach before it destroys anything
+for (const [name, re] of [
+  ['save in the gap', /static void RcSliceFlushAny\(string why\) \{[^\n]*RcSliceFlush\(sRcSlice\.Id, why\)/],
+  ['arrival in the gap', /static void RcSliceFlushLot\(Lot l, string why\) \{[^\n]*RcSliceFlush\(l\.LotId, why\)/],
+  ['flush reaches the slice', /static bool RcSliceFlush\(ulong id, string why\)[^]*?RcSliceTick\(s, long\.MaxValue\); r = RcSliceEnd/],
+  ['detach first', /static bool RcSliceTick\(RcSlice s, long budgetUs\)\n *\{\n *if \(s\.GapIds != null\) RcSliceDetach\(s\);/],
+  ['step of its own', /if \(s\.GapIds != null\) \{ sRcSlice = null; RcSliceDetach\(s\); sRcSlice = s; return; \}/],
+  ['compare before detach', /if \(diff != null\) throw [^]*?RcDetach\(s\.Kept, empty\)/],
+  ['gap only when sliced and on', /if \(sliced && ShortcutOn\("cloudedrecloudgapdetach"\)\)[^\n]*\n *else RcSliceDetach\(sl\);/],
+] as [string, RegExp][]) if (!re.test(rcIn)) throw new Error('recloud gap detach: ' + name);
+
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
   ['ids-diff: a lost object passes', '(lost + added == 0 ? "PASS"', '(added == 0 ? "PASS"'],
@@ -61,6 +73,9 @@ const MUTATIONS: [string, string, string][] = [
   ['marker-purge: null values not skipped', 'if (l != null) n += l.RemoveAll(dropped);', 'n += l.RemoveAll(dropped);'],
   ['marker-purge: null dictionary not skipped', 'if (d == null) continue;', ''],
   ['marker-purge: only dictionaries of the first field kind', 'if (d == null) continue;', 'if (d == null) break;'],
+  ['gap: a new object passes', 'return added == 0 && gone == 0 && !kept', 'return gone == 0 && !kept'],
+  ['gap: a destroyed object passes', 'return added == 0 && gone == 0 && !kept', 'return added == 0 && !kept'],
+  ['gap: a changed kept item passes', 'gone == 0 && !kept ? null', 'gone == 0 ? null'],
   ['marker-last: markers stay first', 'r.AddRange(tail);', 'r.InsertRange(0, tail);'],
   ['marker-last: markers lost', 'r.AddRange(tail);', 'tail.Clear();'],
   ['marker-last: predicate inverted', '(last(id) ? tail : r).Add(id)', '(last(id) ? r : tail).Add(id)'],

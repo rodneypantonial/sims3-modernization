@@ -1,0 +1,72 @@
+{
+  "note": "cloudedrecloudgapdetach game check, EA 1.69: re-cloud, save inside the detach gap, page-in, counts and ids equal; recloud-commit / recloud-detach laps in the log. Pins are placeholders: set them to the final build before the first run. NOT run. About 15 min.",
+  "gateBranch": "feature/recloud-detach-1231",
+  "edition": "ea",
+  "agentPackage": "game-copy/ts3agent.package.<build>",
+  "rewind": "off",
+  "stopQueueOnFail": true,
+  "regexCases": {
+    "^recloud-commit: lot=0x[0-9A-F]+ ms": {
+      "match": [
+        "recloud-commit: lot=0x7D6F001A00D62480 ms record=1"
+      ],
+      "noMatch": [
+        "recloud-commit-x: lot"
+      ]
+    },
+    "^recloud-detach: lot=0x[0-9A-F]+ gap=1 us=[0-9]+": {
+      "match": [
+        "recloud-detach: lot=0x7D6F001A00D62480 gap=1 us=41000"
+      ],
+      "noMatch": [
+        "recloud-detach: lot=0x7D6F001A00D62480 gap=0 us=1"
+      ]
+    },
+    "^recloud in lot=0x[0-9A-F]+ census=differs": {
+      "match": [
+        "recloud in lot=0x7D6F001A00D62480 census=differs objects=1/2"
+      ],
+      "noMatch": [
+        "recloud in lot=0x7D6F001A00D62480 census=equal objects=2/2"
+      ]
+    },
+    "recloud: (FAIL|out lot=0x[0-9A-F]+ FAIL)": {
+      "match": [
+        "recloud: FAIL slice flush threw InvalidOperationException"
+      ],
+      "noMatch": [
+        "recloud: slicing lot=0x7D6F001A00D62480 objects=734"
+      ]
+    }
+  },
+  "jobs": [
+    {
+      "id": "recloud-gap-detach-sv-ea-1231",
+      "note": "[est 15 min]",
+      "repro": "recloud-gap-detach-sv",
+      "asi": "game-copy/ts3native.asi.<build>",
+      "iniBase": "game-copy/ts3native.ini.<build>",
+      "fixesPackage": "game-copy/ts3fixes.package.<build>",
+      "releaseDefaults": true,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "rewind": false,
+      "ini": {
+        "Clouded.Born": 1,
+        "UserDiag.LinesPerPrefix": 8000
+      },
+      "scriptErrorsMax": 0,
+      "logRequire": {
+        "^recloud-commit: lot=0x[0-9A-F]+ ms": 1,
+        "^recloud-detach: lot=0x[0-9A-F]+ gap=1 us=[0-9]+": 1
+      },
+      "logForbid": {
+        "^recloud in lot=0x[0-9A-F]+ census=differs": 0,
+        "recloud: (FAIL|out lot=0x[0-9A-F]+ FAIL)": 0
+      },
+      "timeoutMin": 25
+    }
+  ]
+}

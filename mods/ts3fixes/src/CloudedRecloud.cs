@@ -141,6 +141,7 @@ namespace Ts3Fixes
             if (!RcSavedFor(g, t, trip)) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
         }
 
+        static bool sRcGapHold;   // harness recloud-gaphold only: the detach step waits, so a save lands in the gap (a flush ignores it)
         static bool sRcQuitHold;   // harness recloud-quithold only, cleared at world quit
         // test only (recloud-askhold, off): one take-out waits before its write step for a household switch; recloud-askstate reads it
         static bool sRcAskHold;
@@ -153,7 +154,7 @@ namespace Ts3Fixes
             if (sRcLots.Count > 0) DiagLine("recloud: world quit with " + sRcLots.Count + " re-clouded lots (their rows stay in the born set)");
             RcSliceQuitCancel();   // docs/370 §205: dropped, not flushed (no Destroy calls during teardown; nothing saved at quit)
             sRcDamaged = sRcNativeFault;   // per world; after the slice cancel above
-            sRcQuitHold = false; sRcAskHold = false; sRcAskState = "none"; sRcHeldSince = 0;   // docs/405 §10.1: a hold that began in this world gives no time back in the next
+            sRcQuitHold = false; sRcGapHold = false; sRcAskHold = false; sRcAskState = "none"; sRcHeldSince = 0;   // docs/405 §10.1: a hold that began in this world gives no time back in the next
             CiUrnsWorldQuit();
             sFpoDirty.Clear(); sRcLots.Clear(); sRcStereoOff.Clear(); sRcBorn.Clear(); RkWorldReset(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null; sRcAnswers.Clear();
             RcUnitWorldQuit();
@@ -2101,21 +2102,11 @@ namespace Ts3Fixes
                 FpRcHold(id, fpOut);   // §145.7: the lot goes out, its page-out fingerprints wait for the page-in check
                 sRsf.Out(id, vector);   // CloudedResortStaff.cs: the staff records of these ids stay
                 CiResAdd(id, vector);   // docs/370 §65.8: the paged ids into the native reserve (a script create never draws them while out)
-                // drop: detach the kept objects, then EA's Destroy per vector object (EA's own teardown)
                 RcLap("record");
-                RcStage("detach");
-                List<Inventory> empty = new List<Inventory>();
-                sl.Detached = RcDetach(kept, empty);
-                AcCapture(lot, id, rkDrop);   // §217.6: a kept object keeps its alarms live   // docs/clouded-mutations-objtime.md §4: persisted alarms of the paged objects, before the drop clears them
-                CphNote(lot, id, rkDrop);   // §4.4: the home's babies and toddlers without a body, checked at the page-in
-                if (stepped) FpoGlobalRehold(id);   // S3: the Global timers of the lot objects wait again until the drop ends (a flush or the last slice)
-                MrpMark(lot, id, true);   // docs/370 §166: the dependents' master-fed state (speaker effects), checked at the page-in
-                FlCapture(lot, id);   // docs/370 §164: festival snapshot (marker season, name, venue, hours), memory only
-                sl.OutsideDead = RcDeadOutside();
-                try { RcFxDiag(id, fieldRefs, "out"); } catch (Exception x) { DiagLine("recloud fx-diag lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }   // §142
-                RcSliceIndex(sl);   // docs/384 §4.1: the absorb's index, once per lot drop
-                RcRingStart(sl);   // docs/384 §4.1 r2k: the destroy ring from here (off: the full walk)
-                RcEmpty(empty);   // last: nothing after it can throw before the destroys, whose catch books the lot
+                sl.Drop = rkDrop; sl.Stepped = stepped;
+                // cloudedrecloudgapdetach: a sliced drop detaches in the first slice's step; every flush runs it first (RcSliceTick)
+                if (sliced && ShortcutOn("cloudedrecloudgapdetach")) { sl.GapKept = RcLayout(kept); sl.GapIds = RcLotIds(id); }
+                else RcSliceDetach(sl);
             }
             catch (Exception x)
             {
@@ -2137,6 +2128,48 @@ namespace Ts3Fixes
             { ans[0] = ended; yield break; }
         }
 
+        static List<ulong> RcLotIds(ulong id)
+        {
+            List<ulong> r = new List<ulong>();
+            int n = CloudedIc.LotCount(Lo(id), Hi(id));
+            for (int i = 0; i < n; i++) r.Add(CloudedIc.LotObject(Lo(id), Hi(id), i));
+            return r;
+        }
+
+        // everything between the written page and the first destroy. After a gap: the lot and the kept objects are compared with the
+        // commit's first; a difference throws before anything is detached, so the caller's catch books the lot through RcDropThrew:
+        // every object still standing stays, the page-in brings only what is missing
+        static void RcSliceDetach(RcSlice s)
+        {
+            long t0 = CbNowUs();
+            bool gap = s.GapIds != null;
+            if (gap)
+            {
+                List<ulong> was = s.GapIds; s.GapIds = null;
+                int moved = 0;
+                foreach (RcKept k in s.Kept)
+                    if (k.Item.HasBeenDestroyed || (k.Kind == RecloudCore.kKeptSlotted && k.Item.Parent != RcObj(k.Container))) moved++;
+                string diff = RecloudCore.GapDiff(was, RcLotIds(s.Id), s.GapKept, moved == 0 ? RcLayout(s.Kept) : s.GapKept, moved);
+                if (diff != null) throw new InvalidOperationException("changed before detach: " + diff);
+            }
+            Lot lot = s.Lot;
+            // drop: detach the kept objects, then EA's Destroy per vector object (EA's own teardown)
+            RcStage("detach");
+            List<Inventory> empty = new List<Inventory>();
+            s.Detached = RcDetach(s.Kept, empty);
+            AcCapture(lot, s.Id, s.Drop);   // §217.6: a kept object keeps its alarms live   // docs/clouded-mutations-objtime.md §4: persisted alarms of the paged objects, before the drop clears them
+            CphNote(lot, s.Id, s.Drop);   // §4.4: the home's babies and toddlers without a body, checked at the page-in
+            if (s.Stepped) FpoGlobalRehold(s.Id);   // S3: the Global timers of the lot objects wait again until the drop ends (a flush or the last slice)
+            MrpMark(lot, s.Id, true);   // docs/370 §166: the dependents' master-fed state (speaker effects), checked at the page-in
+            FlCapture(lot, s.Id);   // docs/370 §164: festival snapshot (marker season, name, venue, hours), memory only
+            s.OutsideDead = RcDeadOutside();
+            try { RcFxDiag(s.Id, s.Refs, "out"); } catch (Exception x) { DiagLine("recloud fx-diag lot=0x" + s.Id.ToString("X16") + " threw " + x.GetType().Name); }   // §142
+            RcSliceIndex(s);   // docs/384 §4.1: the absorb's index, once per lot drop
+            RcRingStart(s);   // docs/384 §4.1 r2k: the destroy ring from here (off: the full walk)
+            RcEmpty(empty);   // last: nothing after it can throw before the destroys, whose catch books the lot
+            if (gap) DiagLine("recloud-detach: lot=0x" + s.Id.ToString("X16") + " gap=1 us=" + (CbNowUs() - t0));
+        }
+
         // ---- sliced drop (docs/370 §114) ----
         class RcSlice
         {
@@ -2150,6 +2183,7 @@ namespace Ts3Fixes
             public int Seq = -1, Seq0, RingLost, RingN, RingMaxStep; public bool RingOn; public Dictionary<ulong, bool> Ours, Game;
             public int Detached, Next, Destroyed, Gone, NativeDropped, Ticks; public long BusyUs, MaxTickUs, MaxSliceUs, MaxAbsorbUs, LiveUs, LastUs, T0 = CbNowUs(); public string Cancel;
             public int OwnNext, OwnObjs, OwnKids, OwnSlices; public long OwnUs, OwnMaxUs;
+            public List<ulong> Drop, GapIds; public List<string> GapKept; public bool Stepped;   // the detach's inputs; GapIds != null = detach not run yet
             public Dictionary<ulong, bool> RkKept;   // docs/370 §217.6: a keep re-cloud's kept ids (live, never dropped); null = a plain re-cloud   // docs/399 sec. 10.3: the frozen cascade pre-pass cursor and cost
         }
         // docs/12391 marker: a season or event marker's Destroy puts every hidden object back into the world first (Clear), one frame
@@ -2270,6 +2304,7 @@ namespace Ts3Fixes
         // one slice: vector objects through EA's Destroy, then the native-only ones by id, until the budget is used. True = all dropped.
         static bool RcSliceTick(RcSlice s, long budgetUs)
         {
+            if (s.GapIds != null) RcSliceDetach(s);   // a flush in the gap: detach, then the drop
             long t0 = CbNowUs();
             // the game ran between two slices: an outside object it destroyed there is not the drop's (spawngate-repro-sv-1207
             // c1207r1: junkyard drop over 3 ticks / 365 ms read "outside destroyed 1", the same object read Dangling at page-in)
@@ -3200,6 +3235,7 @@ namespace Ts3Fixes
             if (op.StartsWith("recloud-guard:")) return MgTestOp(op.Substring(14));   // docs/402: an outside write while the lot is frozen
             if (op.StartsWith("recloud-farrive:")) return FpoArriveOp(op.Substring(16));   // docs/399 S4: a Sim is sent to the lot while it is frozen
             // docs/370 §205 harness: a sliced drop stops after its first slice until the world quit (a save still flushes it)
+            if (op == "recloud-gaphold") { sRcGapHold = true; return "recloud: gaphold on"; }
             if (op == "recloud-quithold") { sRcQuitHold = true; return "recloud: quithold on"; }
             if (op == "recloud-quitstate") { RcSlice q = sRcSlice; return "recloud: quitstate lot=0x" + (q != null ? q.Id : 0UL).ToString("X16") + " at=" + (q != null ? q.Next : 0) + " hold=" + (sRcQuitHold ? 1 : 0); }
             if (op == "recloud-askhold") { sRcAskHold = true; sRcAskState = "none"; return "recloud: askhold on"; }
@@ -3366,6 +3402,9 @@ namespace Ts3Fixes
             string r = null;
             try
             {
+                // the detach's own step; off the slice while it runs, as in the commit, so a reader it wakes cannot run it twice
+                if (s.GapIds != null && sRcGapHold) return;
+                if (s.GapIds != null) { sRcSlice = null; RcSliceDetach(s); sRcSlice = s; return; }
                 if (sMgTest != 0 && FpoFrozen(s.Id)) { MgTestRun(false); if (sRcSlice != s) return; }   // docs/402 harness: an outside write before the first slice (a D-flush ended the drop)
                 if (sFpoArriveWho != 0 && FpoFrozen(s.Id)) FpoArriveRun(false);   // docs/399 S4 harness: F ended in one step, the arrival goes before the first slice
                 string fw = FpoDropGate(s);   // docs/399: the freeze cap ran out, or the lot became household scope: the rest drops now

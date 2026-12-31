@@ -485,6 +485,14 @@ static class RecloudTest
                 Chk(s(RecloudCore.MoveLast(all, x => x == 2 || x == 5)) == "1,3,4,6,2,5" && s(all) == "1,2,3,4,5,6", "marker-last: stable, copy");
                 Chk(s(RecloudCore.MoveLast(all, x => false)) == "1,2,3,4,5,6" && s(RecloudCore.MoveLast(all, x => true)) == "1,2,3,4,5,6", "marker-last: none / all");
                 Chk(RecloudCore.MoveLast(new List<ulong>(), x => true).Count == 0, "marker-last: empty");
+                List<ulong> was = new List<ulong>(new ulong[] { 1, 2, 3 });
+                List<string> k = new List<string>(new string[] { "a" }), k2 = new List<string>(new string[] { "b" }), none = new List<string>();
+                Chk(RecloudCore.GapDiff(was, new List<ulong>(new ulong[] { 3, 2, 1 }), k, k, 0) == null, "gap: same ids, other order");
+                Chk(RecloudCore.GapDiff(was, new List<ulong>(new ulong[] { 1, 2, 3, 4 }), k, k, 0) == "added=1 gone=0 kept-changed=0", "gap: object added");
+                Chk(RecloudCore.GapDiff(was, new List<ulong>(new ulong[] { 1, 2 }), k, k, 0) == "added=0 gone=1 kept-changed=0", "gap: object destroyed");
+                Chk(RecloudCore.GapDiff(was, was, k, k2, 0) == "added=0 gone=0 kept-changed=1", "gap: kept item replaced");
+                Chk(RecloudCore.GapDiff(was, was, k, none, 0) != null, "gap: kept item taken");
+                Chk(RecloudCore.GapDiff(was, was, k, k, 1) != null, "gap: kept item destroyed or unslotted");
             }
             {
                 PurgeFake f = new PurgeFake();

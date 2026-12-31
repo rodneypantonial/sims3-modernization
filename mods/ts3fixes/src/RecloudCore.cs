@@ -844,6 +844,20 @@ namespace Ts3Fixes
         // is instantiated (its scripts ran between the slices). shortcut: an offline NPC description is not re-read; re-walking
         // all is the 679 ms frame again, upgrade if a run logs a dangling reference held by one.
         // a copy with the ids `last` answers true for moved to the end; both parts keep their order (docs/12391 marker)
+        // cloudedrecloudgapdetach: what changed between the commit and the detach step (null = nothing). Lot ids compare as sets
+        public static string GapDiff(List<ulong> was, List<ulong> now, List<string> keptWas, List<string> keptNow, int keptMoved)
+        {
+            Dictionary<ulong, bool> a = new Dictionary<ulong, bool>(), b = new Dictionary<ulong, bool>();
+            foreach (ulong o in was) a[o] = true;
+            foreach (ulong o in now) b[o] = true;
+            int added = 0, gone = 0;
+            foreach (ulong o in b.Keys) if (!a.ContainsKey(o)) added++;
+            foreach (ulong o in a.Keys) if (!b.ContainsKey(o)) gone++;
+            bool kept = keptMoved > 0 || keptWas.Count != keptNow.Count;
+            for (int i = 0; !kept && i < keptWas.Count; i++) kept = keptWas[i] != keptNow[i];
+            return added == 0 && gone == 0 && !kept ? null : "added=" + added + " gone=" + gone + " kept-changed=" + (kept ? 1 : 0);
+        }
+
         public static List<ulong> MoveLast(List<ulong> ids, Predicate<ulong> last)
         {
             List<ulong> r = new List<ulong>(ids.Count), tail = new List<ulong>();
