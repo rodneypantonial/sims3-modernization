@@ -333,7 +333,7 @@ namespace Ts3Fixes
             if (lot != 0 && lot != mLot) return;
             if (mIn)
             {
-                if (mPend == PwEvent.More || why == PwEvent.Load || why == PwEvent.Quit && mPend != PwEvent.Load) mPend = why;
+                if (mPend == PwEvent.More || Rank(why) > Rank(mPend)) mPend = why;
                 return;
             }
             if (mP != PwPhase.Idle) Drive(why);
@@ -345,11 +345,19 @@ namespace Ts3Fixes
             if (why == PwEvent.Load) Forget();
         }
 
+        // which of two interrupts from inside one step is kept: a save or a trip finishes the drop, a quit would skip it
+        static int Rank(PwEvent e)
+        {
+            return e == PwEvent.Load ? 3 : e == PwEvent.Save || e == PwEvent.Travel ? 2 : e == PwEvent.Quit ? 1 : 0;
+        }
+
         // Every page that EA's writer wrote or refused, also outside a take.
         public void EaDone(ulong lot, bool ok)
         {
             bool mine = !mIn && mP != PwPhase.Idle && lot == mLot;
             Say("pw-ea lot=0x" + lot.ToString("X16") + " ok=" + (ok ? 1 : 0) + " why=" + ((mine ? mTakeWhy : lot == mWhyLot ? mWhy : null) ?? "not-asked"));
+            // inside one of our steps: kept for when it returns
+            if (mIn && ok && lot == mLot && mP != PwPhase.Idle && mP != PwPhase.Compare && mPend == PwEvent.More) mPend = PwEvent.LotGone;
             if (!mine) return;
             if (mP == PwPhase.EaWrite) Drive(ok ? PwEvent.Done : PwEvent.Fail);
             else if (ok && mP != PwPhase.Compare) Drive(PwEvent.LotGone);   // another way took the lot out under us
@@ -395,7 +403,7 @@ namespace Ts3Fixes
                 case PwPhase.Release: e = G.Release(mLot); break;
                 case PwPhase.Confirm: e = G.Confirm(mLot); break;
                 case PwPhase.Swap: e = G.Swap(mTake, mLot); break;
-                case PwPhase.Undo: e = Reattach(mLot); break;
+                case PwPhase.Undo: e = G.LotOut(mLot) ? PwEvent.Done : Reattach(mLot); break;   // out: the refs are its page's
                 case PwPhase.Detach: e = G.Detach(mLot, mS.Finish); break;
                 case PwPhase.Drop: e = G.Drop(mLot, mS.Finish); break;
                 case PwPhase.Half: e = G.HalfOut(mLot) ? PwEvent.Done : PwEvent.Fail; break;

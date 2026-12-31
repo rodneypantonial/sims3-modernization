@@ -9,6 +9,7 @@ class World : IPwGame
     public PwTakeRun T;
     public Dictionary<PwPhase, PwEvent> Say = new Dictionary<PwPhase, PwEvent>();
     public PwPhase At = PwPhase.End, ThrowAt = PwPhase.End; public PwEvent Inside;   // interrupt from inside that step
+    public PwEvent Inside2; public bool EaIn;   // a second one; or EA's writer reports the lot from inside that step
     public bool Rec, Nat, Bufs, Job, Released, Row, OldPage = true, Out, Ex, PostNo, CloseThrow, Slow, Posted, PollThrow, LiveThrow, Live, DetachOk, Down;   // Live: out with objects still standing; Down: quit or load
     public int UndoMode;             // 0 whole, 1 stays held, 2 dropped, 3 throws
     public PwEvent InPay;            // interrupt from inside a reattach or a booking
@@ -25,7 +26,8 @@ class World : IPwGame
         if (Calls > 10000) { Console.WriteLine("FAIL a step is asked for ever: " + p); Environment.Exit(1); }   // the loop inside one call has no other end
         if (T.Phase != p) Bad.Add("asked " + p + " in " + T.Phase);
         if (Dead) Bad.Add("old world touched in " + p);
-        if (At == p) { PwEvent i = Inside; At = PwPhase.End; T.Abort(0, i); if (T.Phase != p) Bad.Add("inner abort changed the phase in " + p); }
+        if (At == p && EaIn) { At = PwPhase.End; Out = true; T.EaDone(0x6C11000000000001UL, true); }
+        if (At == p) { PwEvent i = Inside; At = PwPhase.End; T.Abort(0, i); if (Inside2 != PwEvent.More) T.Abort(0, Inside2); if (T.Phase != p) Bad.Add("inner abort changed the phase in " + p); }
         if (ThrowAt == p) throw new InvalidOperationException("planted");
         if (Slow && mLast != p) { mLast = p; mMore++; return PwEvent.More; }
         PwEvent e; return Say.TryGetValue(p, out e) ? e : PwEvent.Done;
@@ -332,6 +334,21 @@ static class PwTakeTest
         Ok(!w.Released && w.Undos == 0 && w.T.Owed == 0, "undo of a release that never ran");
     }
 
+    // finding 13: a quit does not take a save's place, and EA's page written inside a step is not lost
+    static void InStep()
+    {
+        foreach (PwEvent e in new PwEvent[] { PwEvent.Save, PwEvent.Travel })
+        {
+            World w = New(); w.T.Begin(L, false); w.At = PwPhase.Detach; w.Inside = e; w.Inside2 = PwEvent.Quit; To(w, PwPhase.Idle);
+            Ok(w.Dropped == 1 && !w.Live, "a quit replaced " + e);
+        }
+        foreach (PwPhase p in new PwPhase[] { PwPhase.Check, PwPhase.Release, PwPhase.Confirm })
+        {
+            World w = New(); w.T.Begin(L, false); w.EaIn = true; w.At = p; To(w, PwPhase.Idle);
+            Ok(w.T.Phase == PwPhase.Idle && !w.Row && w.Undos == 0 && w.T.Owed == 0, "EA wrote the lot inside " + p);
+        }
+    }
+
     static void Special()
     {
         // way of a kept page
@@ -483,7 +500,7 @@ static class PwTakeTest
     {
         Watchdog();
         Ok(Enum.GetValues(typeof(PwPhase)).Length == 18 && Steps.Length + Ints.Length == Enum.GetValues(typeof(PwEvent)).Length && Ints.Length == 11, "phase and event lists");
-        Core(); Closers(); AfterSwap(); TakeNumbers(); OwedLimit(); PayInterrupts(); NoRelease(); Drive(); Special(); Count();
+        Core(); Closers(); AfterSwap(); TakeNumbers(); OwedLimit(); PayInterrupts(); NoRelease(); InStep(); Drive(); Special(); Count();
         Console.WriteLine(sFail == 0 ? "pagewriter ok (" + sChecks + " checks)" : "FAIL pagewriter: " + sFail + " of " + sChecks);
         return sFail == 0 ? 0 : 1;
     }
