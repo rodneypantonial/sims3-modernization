@@ -1,0 +1,322 @@
+{
+ "note": "Clouding scan savings (docs/handoff/clouding-scans-1231.md), Steam 1.67, Apex + bridge. Arms differ by fixes package only: shipped (shared reads, no slice), cloudedscanfull ON (old reads, comparison), farwakeslice ON. Same lot verdicts expected in both scan arms (read the recloud-auto lines). 200 ms rule: recloud-auto step max over 200 ms fails; the clouding-step line rule is inert until feature/clouding-steplimit-1231 is in the build. Timing jobs (cost-*) need a quiet machine; numbers = farcbcensus \"cost frames= ft4=\" per arm.",
+ "gateBranch": "feature/clouding-scans-1231",
+ "rewind": "off",
+ "rewindReason": "menu games, run-to-run",
+ "independentJobs": true,
+ "stopQueueOnFail": false,
+ "agentPackage": "game-copy/ts3agent.package.cscan1231",
+ "regexCases": {
+  "^ts3native 0\\.36\\.381-clfinal1231b ": {
+   "match": [
+    "ts3native 0.36.381-clfinal1231b 2026-12-31 20:00:00"
+   ],
+   "noMatch": [
+    "ts3native 0.36.381-clfinal1231c 2026-12-31 20:00:00"
+   ]
+  },
+  "^ts3fixes: settings on: (.*, )?kCloudedScanFull(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kCloudedBorn, kCloudedScanFull, kZ"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedBorn, kFarWakeSlice"
+   ]
+  },
+  "^ts3fixes: settings on: (.*, )?kFarWakeSlice(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kCloudedBorn, kFarWakeSlice"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedBorn, kCloudedScanFull"
+   ]
+  },
+  "recloud-auto: step max us=([2-9][0-9]{5}|[1-9][0-9]{6,}) at=": {
+   "match": [
+    "ts3fixes: recloud-auto: step max us=200000 at=job route-walk-us=0",
+    "ts3fixes: recloud-auto: step max us=1250000 at=scan"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud-auto: step max us=199999 at=job",
+    "ts3fixes: recloud-auto: step max us=20000 at=job"
+   ]
+  },
+  "clouding-step: ms=([2-9][0-9]{2}|[0-9]{4,})[.][0-9] .* state=(play|unknown) ": {
+   "match": [
+    "clouding-step: ms=250.5 path=cb-step lot=0x0000000000000000 objects=0 state=play inner=- inner-ms=0.0",
+    "clouding-step: ms=1200.0 path=far-frame lot=0x0000000000000000 objects=0 state=unknown inner=- inner-ms=0.0"
+   ],
+   "noMatch": [
+    "clouding-step: ms=199.9 path=cb-step lot=0x0000000000000000 objects=0 state=play inner=- inner-ms=0.0",
+    "clouding-step: ms=900.0 path=cb-step lot=0x0000000000000000 objects=0 state=load inner=- inner-ms=0.0"
+   ]
+  }
+ },
+ "jobs": [
+  {
+   "id": "cscan-smoke",
+   "note": "[est 12 min] SMOKE: one lot goes out and in with shared reads; switches read back off",
+   "asi": "game-copy/ts3native.asi.cscan1231",
+   "iniBase": "game-copy/ts3native.ini.cscan1231",
+   "fixesPackage": "game-copy/ts3fixes.package.cscan1231",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "scriptErrorsMax": 0,
+   "timeoutMin": 80,
+   "ini": {
+    "Clouded.Born": 1,
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "run": {
+    "repro": "recloud-auto-out-sv"
+   },
+   "logRequire": {
+    "^ts3native 0\\.36\\.381-clfinal1231b ": 1
+   },
+   "logForbid": {
+    "recloud-auto: step max us=([2-9][0-9]{5}|[1-9][0-9]{6,}) at=": 0,
+    "clouding-step: ms=([2-9][0-9]{2}|[0-9]{4,})[.][0-9] .* state=(play|unknown) ": 0,
+    "^ts3fixes: settings on: (.*, )?kCloudedScanFull(, |$)": 0,
+    "^ts3fixes: settings on: (.*, )?kFarWakeSlice(, |$)": 0
+   },
+   "recloudAuto": true,
+   "stopQueueOnFail": true
+  },
+  {
+   "id": "cscan-visits-shared",
+   "note": "[est 30 min] B: scan slice with shared reads",
+   "asi": "game-copy/ts3native.asi.cscan1231",
+   "iniBase": "game-copy/ts3native.ini.cscan1231",
+   "fixesPackage": "game-copy/ts3fixes.package.cscan1231",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "scriptErrorsMax": 0,
+   "timeoutMin": 130,
+   "ini": {
+    "Clouded.Born": 1,
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "run": {
+    "repro": "recloud-auto-visits-sv"
+   },
+   "logRequire": {
+    "^ts3native 0\\.36\\.381-clfinal1231b ": 1
+   },
+   "logForbid": {
+    "recloud-auto: step max us=([2-9][0-9]{5}|[1-9][0-9]{6,}) at=": 0,
+    "clouding-step: ms=([2-9][0-9]{2}|[0-9]{4,})[.][0-9] .* state=(play|unknown) ": 0,
+    "^ts3fixes: settings on: (.*, )?kCloudedScanFull(, |$)": 0,
+    "^ts3fixes: settings on: (.*, )?kFarWakeSlice(, |$)": 0
+   },
+   "recloudAuto": true
+  },
+  {
+   "id": "cscan-visits-full",
+   "note": "[est 30 min] control: cloudedscanfull ON, same visits; same lot verdicts as cscan-visits-shared",
+   "asi": "game-copy/ts3native.asi.cscan1231",
+   "iniBase": "game-copy/ts3native.ini.cscan1231",
+   "fixesPackage": "game-copy/ts3fixes.package.cscanfull1231",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "scriptErrorsMax": 0,
+   "timeoutMin": 130,
+   "ini": {
+    "Clouded.Born": 1,
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "run": {
+    "repro": "recloud-auto-visits-sv-scanfull"
+   },
+   "logRequire": {
+    "^ts3native 0\\.36\\.381-clfinal1231b ": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedScanFull(, |$)": 1
+   },
+   "logForbid": {
+    "recloud-auto: step max us=([2-9][0-9]{5}|[1-9][0-9]{6,}) at=": 0,
+    "clouding-step: ms=([2-9][0-9]{2}|[0-9]{4,})[.][0-9] .* state=(play|unknown) ": 0,
+    "^ts3fixes: settings on: (.*, )?kFarWakeSlice(, |$)": 0
+   },
+   "recloudAuto": true
+  },
+  {
+   "id": "cscan-visitor-shared",
+   "note": "[est 40 min] A: visitor check / RtNpcHold with natural visitors, Bridgeport born clouded",
+   "asi": "game-copy/ts3native.asi.cscan1231",
+   "iniBase": "game-copy/ts3native.ini.cscan1231",
+   "fixesPackage": "game-copy/ts3fixes.package.cscan1231",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "scriptErrorsMax": 0,
+   "timeoutMin": 125,
+   "ini": {
+    "Clouded.Born": 1,
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "run": {
+    "repro": "visitor-clear-natural-bp"
+   },
+   "logRequire": {
+    "^ts3native 0\\.36\\.381-clfinal1231b ": 1
+   },
+   "logForbid": {
+    "recloud-auto: step max us=([2-9][0-9]{5}|[1-9][0-9]{6,}) at=": 0,
+    "clouding-step: ms=([2-9][0-9]{2}|[0-9]{4,})[.][0-9] .* state=(play|unknown) ": 0,
+    "^ts3fixes: settings on: (.*, )?kCloudedScanFull(, |$)": 0,
+    "^ts3fixes: settings on: (.*, )?kFarWakeSlice(, |$)": 0
+   },
+   "recloudAuto": true
+  },
+  {
+   "id": "cscan-farwake-shipped",
+   "note": "[est 20 min] C: far held resident wakes, farwakeslice off",
+   "asi": "game-copy/ts3native.asi.cscan1231",
+   "iniBase": "game-copy/ts3native.ini.cscan1231",
+   "fixesPackage": "game-copy/ts3fixes.package.cscan1231",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "scriptErrorsMax": 0,
+   "timeoutMin": 100,
+   "ini": {
+    "Clouded.Born": 1,
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "run": {
+    "repro": "clouded-gapb-farwake-bp"
+   },
+   "logRequire": {
+    "^ts3native 0\\.36\\.381-clfinal1231b ": 1
+   },
+   "logForbid": {
+    "recloud-auto: step max us=([2-9][0-9]{5}|[1-9][0-9]{6,}) at=": 0,
+    "clouding-step: ms=([2-9][0-9]{2}|[0-9]{4,})[.][0-9] .* state=(play|unknown) ": 0,
+    "^ts3fixes: settings on: (.*, )?kCloudedScanFull(, |$)": 0,
+    "^ts3fixes: settings on: (.*, )?kFarWakeSlice(, |$)": 0
+   },
+   "offOnPurpose": {
+    "cloudedrecloudauto": "the repro forces its lot out with an op; the automatic trigger would hold the single re-cloud slot"
+   }
+  },
+  {
+   "id": "cscan-farwake-slice",
+   "note": "[est 20 min] D: same with farwakeslice ON",
+   "asi": "game-copy/ts3native.asi.cscan1231",
+   "iniBase": "game-copy/ts3native.ini.cscan1231",
+   "fixesPackage": "game-copy/ts3fixes.package.cscanslice1231",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "scriptErrorsMax": 0,
+   "timeoutMin": 100,
+   "ini": {
+    "Clouded.Born": 1,
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "run": {
+    "repro": "clouded-gapb-farwake-bp"
+   },
+   "logRequire": {
+    "^ts3native 0\\.36\\.381-clfinal1231b ": 1,
+    "^ts3fixes: settings on: (.*, )?kFarWakeSlice(, |$)": 1
+   },
+   "logForbid": {
+    "recloud-auto: step max us=([2-9][0-9]{5}|[1-9][0-9]{6,}) at=": 0,
+    "clouding-step: ms=([2-9][0-9]{2}|[0-9]{4,})[.][0-9] .* state=(play|unknown) ": 0,
+    "^ts3fixes: settings on: (.*, )?kCloudedScanFull(, |$)": 0
+   },
+   "offOnPurpose": {
+    "cloudedrecloudauto": "the repro forces its lot out with an op; the automatic trigger would hold the single re-cloud slot"
+   }
+  },
+  {
+   "id": "cscan-cost-off",
+   "note": "[est 25 min] needs quiet machine: far-frame cost, farwakeslice off",
+   "asi": "game-copy/ts3native.asi.cscan1231",
+   "iniBase": "game-copy/ts3native.ini.cscan1231",
+   "fixesPackage": "game-copy/ts3fixes.package.cscan1231",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "scriptErrorsMax": 0,
+   "timeoutMin": 90,
+   "ini": {
+    "Clouded.Born": 1,
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "run": {
+    "repro": "far-cb-census-sv"
+   },
+   "logRequire": {
+    "^ts3native 0\\.36\\.381-clfinal1231b ": 1
+   },
+   "logForbid": {
+    "recloud-auto: step max us=([2-9][0-9]{5}|[1-9][0-9]{6,}) at=": 0,
+    "clouding-step: ms=([2-9][0-9]{2}|[0-9]{4,})[.][0-9] .* state=(play|unknown) ": 0,
+    "^ts3fixes: settings on: (.*, )?kCloudedScanFull(, |$)": 0,
+    "^ts3fixes: settings on: (.*, )?kFarWakeSlice(, |$)": 0
+   },
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "offOnPurpose": {
+    "cloudedrecloudauto": "the repro turns the trigger off and forces its re-cloud with an op",
+    "cloudedrecloudhomes": "the repro turns the trigger off and forces its re-cloud with an op",
+    "cloudedrecloudnpccancel": "the repro turns the trigger off and forces its re-cloud with an op"
+   }
+  },
+  {
+   "id": "cscan-cost-slice",
+   "note": "[est 25 min] needs quiet machine: far-frame cost, farwakeslice ON",
+   "asi": "game-copy/ts3native.asi.cscan1231",
+   "iniBase": "game-copy/ts3native.ini.cscan1231",
+   "fixesPackage": "game-copy/ts3fixes.package.cscanslice1231",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "scriptErrorsMax": 0,
+   "timeoutMin": 90,
+   "ini": {
+    "Clouded.Born": 1,
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "run": {
+    "repro": "far-cb-census-sv"
+   },
+   "logRequire": {
+    "^ts3native 0\\.36\\.381-clfinal1231b ": 1,
+    "^ts3fixes: settings on: (.*, )?kFarWakeSlice(, |$)": 1
+   },
+   "logForbid": {
+    "recloud-auto: step max us=([2-9][0-9]{5}|[1-9][0-9]{6,}) at=": 0,
+    "clouding-step: ms=([2-9][0-9]{2}|[0-9]{4,})[.][0-9] .* state=(play|unknown) ": 0,
+    "^ts3fixes: settings on: (.*, )?kCloudedScanFull(, |$)": 0
+   },
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "offOnPurpose": {
+    "cloudedrecloudauto": "the repro turns the trigger off and forces its re-cloud with an op",
+    "cloudedrecloudhomes": "the repro turns the trigger off and forces its re-cloud with an op",
+    "cloudedrecloudnpccancel": "the repro turns the trigger off and forces its re-cloud with an op"
+   }
+  }
+ ]
+}

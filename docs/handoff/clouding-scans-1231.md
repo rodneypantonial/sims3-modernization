@@ -32,6 +32,16 @@ The design below is the original text; this section is what is true now.
 - D: an on-screen Sim beyond twice the wake radius can appear up to 7 frames late: the timing run must judge it by eye.
 - D: the one-approach-wake-per-second token now goes to a Sim due this frame, not the first in list order.
 
+## Update 2026-12-31 (builds, queue)
+
+- Builds (Steam 1.67, head 11dbbd74c2): ts3native.asi/ini.cscan1231, ts3fixes.package.cscan1231 (shipped), .cscanfull1231 (cloudedscanfull ON), .cscanslice1231 (farwakeslice ON), ts3agent.package.cscan1231; in builds.json, lineage cscan-1231. Native selftest.exe: one p5c timing assert with the machine busy, green on rerun. EA 1.69 still not compiled.
+- Queue: tools/harness/queues/cscan-1231.json (test-audit and dry run clean). cost-* jobs need a quiet machine. Not run.
+- Step lines: this lane writes none. The "clouding-step:" rule in the queue matches nothing until feature/clouding-steplimit-1231 (e759623f83: CloudedStep.cs, CloudedStepCore.cs) is in the build; then add logRequire "clouding-step summary:" to every job, or a job without the code passes silently. Until then only "recloud-auto: step max us" is judged against 200 ms.
+- Not timed by any line today: visitor check (name sim-check has no caller on the steplimit branch), far-Sim frame and scans outside far-frame, far take and return, direct page-ins. farcbcensus "cost frames= ft4=" gives the far-frame average per arm only, not a maximum.
+- Mutants not run (lane runs are refused; the merger runs them at the fold).
+- Left before the gate: builds.json rows are pinned to 11dbbd74c2; PLAN.md and docs/index.md check, gate-check, game run.
+- At the join: after OsActOn(lot) in the scan slice reopen the three shared-read holders when cloudedscanfull is off (see "Open after review").
+
 ---
 
 ## Original design
