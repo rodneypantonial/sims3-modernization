@@ -17,3 +17,5 @@ Not covered: the real `CiReattach` (stubbed), a real alarm coming due (frozen ti
 ## Before the game run
 Build ts3native, ts3fixes and an ts3agent package from this branch, replace `<build>` in both jobs, re-run dry-run and test-audit.
 Scratch files left in C:\ts3wt (detach-t-*); delete by hand.
+
+recloud/run.ts with a 300 s cap: rc=124 (killed in mutant 72; gap section 30/30 and mutants 1-71 passed, the rest not reached). Run it without the cap before the fold.
