@@ -138,3 +138,20 @@ sees as `destroyed` and undoes on every take (look for `at=Undo` first); an owed
 - `tools/selftest/pwcheck/run.ts`: native ok, managed 195/195 (it has no case of its own for `Again`; the adapter test has).
 - Game compiles with the code of step 4: EA 1.69 rc 0, Steam 1.67 rc 0, 0 unresolved references on both.
 - Not run: `tools/selftest/pagewriter/run.ts` (CloudedPwTake.cs is unchanged), selftest-all, gate-check, the game. The changes in CloudedPwAdapter.cs (bookings, owed line at a save) are compiled only.
+
+## Duet's record writer review: state at the context stop (head 5361151525 plus this note)
+
+Plan with edits, tests and mutants: `C:\ts3wt\_selftest-logs\pw-duet-recwriter-plan-1231.md` (outside the repo). No source edit, test or mutant run in this session.
+
+Done earlier: F1 (4afdfb43e8, `Seed` calls `WriteHeader`; test in `GameTest.cs`).
+
+Open, one commit each, test must fail on the old code:
+1. F4 (save data): plan edit 1 as written. `CloudedPwRecords.cs` `PwRecordWrite`, `RwsStatics.Holds` in `RecloudWriteSliceCore.cs`.
+2. F3, managed part (save data): plan edit 2 (`EaQueued` in `PwRecGame` and `IPwPort`, asked before `rc = P.NatSeal();` in `CloudedPwAdapterCore.cs`). Do not wrap `NatStart` in `Run`. Careful: the plan's `Queued` uses `kPrivate` (NonPublic only); the `GameTest.cs` fake has a public `mObjectsInOrder`, and EA's visibility was not checked: pass Public too.
+3. F5: plan edit 3. `GameTest.cs` compiles `PwRecGame`, so use a real test: fakes `ScriptCore.VisualEffect` and `Sims3.Gameplay.Core.PersistableStopWatch`, plus a same-short-name type that must give null; change the game mutants in `run.ts` that name `t.Name`. `ScriptCore.VisualEffect` is public in EA 1.69 and 1.67; `PersistableStopWatch` in 1.67 not checked, the compile will show it.
+4. F6: (a) plan edit 5 (`WorldGone`, `CloudedPwAdapter.cs:22`); the `port` cut in `run.ts` (NatSlice..RecClose) does not include it. (b) A page-in does NOT abort an open take today: `PwEvent.PageIn` exists and `PwTakeTest.cs` covers it, but nothing raises it. Hook point: `RcBeforePageIn` (`CloudedRecloud.cs:2633`, called from `CloudedBorn.cs:1922` and `CloudedSliced.cs:469`). Add `PwPageIn()` next to `PwWorldLoad`: `if (sPwPlay != null && sPwPlay.Open) sPwPlay.Abort(0, PwEvent.PageIn, "page-in");` and call it first in `RcBeforePageIn`; wiring check in `tools/selftest/pagewriter/adapter.ts`. Reason: a page-in's end can drop the token maps our records read.
+5. F2: wrong per the plan, change nothing. F7: goes away with the seal design, change nothing.
+
+Then: `recloudwriteslice/run.ts --mutate` (earlier survivors: the `if (mRec == null)` guard and `RecStep` replaced by done, no refusal; checks added since, not proven), `pagewriter/adapter.ts --mutate`, `pagewriter/run.ts`, compiles for EA 1.69 and Steam 1.67.
+
+For the native seal (S4): before `NatSeal`, both EA's writer count and EA's `sTaskStates` list must be empty (`ea-writer-used`); with more than one session over a take, ask before every close. The script session is opened and closed outside `PwRec.Run`.
