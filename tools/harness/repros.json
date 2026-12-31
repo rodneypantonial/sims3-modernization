@@ -551405,6 +551405,15 @@
         "note": "the forced round may take a lot the length rule never held, so ask again during the trip; the pair regex also refuses a lot whose drop failed (CloudedRecloud prints recloud-commit before that return)"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@obj:{{simId}}.HasBeenDestroyed.ToString",
+          "args": []
+        },
+        "mustMatch": "^False$",
+        "note": "the Sim is not lost (before the trip-over check, which reads HOLLOW)"
+      },
+      {
         "cmd": "sim_where",
         "args": {
           "sim": "active"
@@ -551479,7 +551488,6 @@
           ],
           "everyS": 3,
           "maxS": 600,
-          "hollow": "the Sim never arrived",
           "progress": {
             "cmd": "sim_where",
             "args": {
@@ -553506,6 +553514,15 @@
         },
         "mustMatch": "^log_match: ts3fixes: recloud-commit: lot=0x",
         "hollow": "no lot the sampling released for the NPC went out while asked every few seconds (rounds are forced with recloud-auto:now, which skips the 10 s scan gate, the 120 s idle and the 300 s minimum time in: a PASS proves the release rule, not natural timing; the trip ended first, or no suitable lot; limits: a refusal cools the lot down, 3 outs per hour and the cooldowns are per lot, only a lot the length rule holds can bind to this Sim)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@obj:{{simId}}.HasBeenDestroyed.ToString",
+          "args": []
+        },
+        "mustMatch": "^False$",
+        "note": "the Sim is not lost (before the trip-over check, which reads HOLLOW)"
       },
       {
         "cmd": "sim_where",
