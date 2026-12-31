@@ -544429,7 +544429,7 @@
     "bug": "a visit to a clouded home whose residents the unload stub removed stays greyed",
     "fix": "visit-home-1230: cloudedvisit",
     "save": "menu",
-    "note": "UNVERIFIED in game. Fix arm with shipped unloaddesimfar:true: does the fix work for players. Claims a far-held resident (hollow when none), requires the far wake and allowed=1 before the camera moves. cloudedrecloudauto and cloudedrecloudhomes stay false for isolation; shipped has both true.",
+    "note": "UNVERIFIED in game. Fix arm with shipped unloaddesimfar:true: does the fix work for players. Claims a far-held resident (hollow when none), requires the far wake and allowed=1 before the camera moves. cloudedrecloudauto (job flag recloudAuto) and cloudedrecloudhomes run as shipped: with auto off the route cross check is off too and every NPC routing near a lot holds it (12-31: 0 lots out).",
     "expect": "far wake for the claimed home and allowed=1 before the camera moves; hollow when no far-held resident",
     "regexCases": {
       "^log_match: (?!none)": {
@@ -544528,8 +544528,6 @@
           "clouddesimreturn": true,
           "clouddesimkeep": false,
           "unloaddesimfar": true,
-          "cloudedrecloudauto": false,
-          "cloudedrecloudhomes": false,
           "cloudedvisit": true
         },
         "waitS": 1,
@@ -544868,9 +544866,7 @@
         "args": {
           "clouddesimreturn": true,
           "clouddesimkeep": false,
-          "unloaddesimfar": false,
-          "cloudedrecloudauto": false,
-          "cloudedrecloudhomes": false,
+          "unloaddesimfar": true,
           "cloudedvisit": true
         },
         "waitS": 1,

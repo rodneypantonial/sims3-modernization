@@ -61,7 +61,7 @@
   },
   {
    "id": "visit-home-shipped-1230",
-   "note": "[est 25 min] fix arm, shipped unloaddesimfar:true: records whether a home is claimed and the visit allowed (hollow when none); cloudedrecloudauto/homes stay false for isolation, shipped has both true",
+   "note": "[est 25 min] fix arm, shipped unloaddesimfar:true: records whether a home is claimed and the visit allowed (hollow when none); cloudedrecloudauto/homes on as shipped",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "releaseDefaults": true,
    "save": "menu",
@@ -77,7 +77,7 @@
    "run": {
     "repro": "visit-home-shipped-1230"
    },
-   "timeoutMin": 50,
+   "timeoutMin": 50, "recloudAuto": true,
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
    ],
@@ -103,7 +103,7 @@
    "run": {
     "repro": "arrive-hitch-1230"
    },
-   "timeoutMin": 80,
+   "timeoutMin": 80, "recloudAuto": true,
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
    ],
