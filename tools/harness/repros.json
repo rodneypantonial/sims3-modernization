@@ -301022,15 +301022,6 @@
     "note": "NOT RUN (2026-12-10). clouded-desimfar-bp steps 0-16 (far take of a BP NPC into an FS-16 T4 record), then the career step: detach, 4 sim days through the closed form, go-live by camera, reattach checked, household untouched. Hollow when the far NPC has no job (pick none).",
     "expect": "farcareer state on=True, pick sim=, aged shifts>=1 paid>=1, back ok=True why=live rearmed=True, household untouched=True, end must0=0 errors=0",
     "regexCases": {
-      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
-        "match": [
-          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
-          "recloud: REFUSED no lot RecloudDecide accepts"
-        ],
-        "noMatch": [
-          "recloud: running recloud"
-        ]
-      },
       "cloudedborn: status left [0-9]+ marks ": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
@@ -301161,6 +301152,26 @@
         "noMatch": [
           "farcareer: state on=True far=0 detached=2 settles=3 shifts=4 pay=640 promotes=0 demotes=0 reattached=1 rearmed=1 refusedPlayer=5 lost=0 must0=1 errors=0",
           "farcareer: state on=True far=0 detached=2 settles=3 shifts=4 pay=640 promotes=0 demotes=0 reattached=1 rearmed=1 refusedPlayer=5 lost=0 must0=0 errors=2"
+        ]
+      },
+      "^recloud: (recloud out lot=0x[0-9A-F]{16}|recloud refused lot=0x[0-9A-F]{16}(?!.*\\(retry\\)$)|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x6C1100337D1DB570 objects=40",
+          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
+          "recloud: REFUSED no lot RecloudDecide accepts"
+        ],
+        "noMatch": [
+          "recloud: running recloud",
+          "recloud: recloud refused lot=0x6C1100337D1DB570: a Sim routes near (retry)"
+        ]
+      },
+      "^recloud: recloud refused lot=0x[0-9A-F]{16}.*\\(retry\\)$": {
+        "match": [
+          "recloud: recloud refused lot=0x6C1100337D1DB570: a Sim routes near (retry)"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
+          "recloud: recloud out lot=0x6C1100337D1DB570"
         ]
       }
     },
@@ -301353,11 +301364,10 @@
           "farhold": true,
           "farsimt4": true,
           "farsimoneinst": true,
-          "farsimnraas": true,
-          "farcareer": true
+          "farsimnraas": true
         },
         "waitS": 2,
-        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package; farcareer on (docs/406 §8.8, default ON, set explicitly)"
+        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package; farcareer on (docs/406 §8.8, default ON)"
       },
       {
         "cmd": "reflect_call",
@@ -301415,20 +301425,25 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|recloud refused lot=0x[0-9A-F]{16}(?!.*\\(retry\\)$)|REFUSED|FAIL)"
             }
           ],
-          "everyS": 2,
-          "maxS": 120,
+          "everyS": 5,
+          "maxS": 180,
           "progress": {
             "cmd": "native_log",
             "args": {
               "match": "^ts3fixes: recloud"
             },
-            "maxS": 115
+            "maxS": 170
+          },
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}.*\\(retry\\)$",
+            "maxS": 60
           }
         },
-        "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
+        "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out; a (retry) refusal re-begins recloud-npc for 60 s"
       },
       {
         "cmd": "reflect_call",
@@ -558904,6 +558919,513 @@
         "note": "after the page-in"
       }
     ]
+  },
+  {
+   "id": "proof3-recloudkeep-sv",
+   "bug": "docs/370 §217.5: the household-exempt keep kind vehicle never fires at a new-game mark (household unknown)",
+   "fix": "release proof for kCloudedRecloudKeep (ships on): a vehicle lot is re-clouded keeping the vehicle live",
+   "save": "menu",
+   "note": "Natural: new game Sunset Valley, first family, shipped switches. The queue requires the keepkind ... vehicle ... recloud line, written only by a keep re-cloud. Then save and reload (census=differs forbidden). No status-left check after the save: automatic re-clouding may hold lots out. After the save the same lot must show recloud in census=equal. No household check.",
+   "expect": "keepkind vehicle recloud line, save, reload",
+   "steps": [
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "auto_dialog",
+      "args": {
+       "accept": true
+      },
+      "all": [
+       {
+        "path": "title"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 330,
+      "progress": {
+       "cmd": "game_state",
+       "path": "sub_state",
+       "maxS": 150
+      }
+     },
+     "note": "accept Mod Scripts Found at the main menu"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 1800,
+      "accept_all": true,
+      "all_seconds": 1800
+     },
+     "note": "the autopilot accepts new-game dialogs"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900
+     },
+     "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 20,
+     "note": "home world settles"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "secondpass"
+      ]
+     },
+     "waitS": 2,
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "secondpass"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "done=True"
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 300
+     },
+     "note": "pass due 2 s after live with the home set; one re-cloud op per candidate (NPC homes may wait up to 60 s each for their de-sim)"
+    },
+    {
+     "cmd": "save_game",
+     "args": {
+      "name": "Proof3-RecloudKeep-1231"
+     },
+     "waitS": 5,
+     "note": "fed lots page in before EA writes (sec. 67): nothing of the pass reaches the .sims3"
+    },
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "save_in_progress",
+        "equals": false
+       }
+      ],
+      "everyS": 2,
+      "maxS": 180,
+      "sameMaxS": 160
+     },
+     "note": "until the save is written"
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "keepkind: lot=(0x[0-9A-F]{16}) kind=[^ ]*vehicle[^ ]* kept=[1-9][0-9]* clouded=[1-9][0-9]* recloud[\\s\\S]*?recloud in lot=\\1 census=equal"
+     },
+     "mustMatch": "^log_match: .*recloud in lot=0x[0-9A-F]{16} census=equal$",
+     "note": "the save paged the vehicle lot that was re-clouded back in, census equal (kCloudedSaveComplete): a lot that never comes back fails here"
+    },
+    {
+     "cmd": "load_save",
+     "args": {
+      "file": "Proof3-RecloudKeep-1231.sims3",
+      "reload": true
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": true
+       },
+       {
+        "path": "sub_state",
+        "equals": "LiveModeState"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 600
+     },
+     "note": "reload the save: the keep rows were session only (paged in before the write, §75 D3); a save load does not mark"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 30,
+     "note": "world runs after the reload"
+    }
+   ],
+   "regexCases": {
+    "keepkind: lot=(0x[0-9A-F]{16}) kind=[^ ]*vehicle[^ ]* kept=[1-9][0-9]* clouded=[1-9][0-9]* recloud[\\s\\S]*?recloud in lot=\\1 census=equal": {
+     "match": [
+      "ts3fixes: keepkind: lot=0x0908001F397A8970 kind=vehicle kept=2 clouded=30 recloud\nts3fixes: x\nts3fixes: recloud in lot=0x0908001F397A8970 census=equal objects=32/32"
+     ],
+     "noMatch": [
+      "ts3fixes: keepkind: lot=0x0908001F397A8970 kind=vehicle kept=2 clouded=30 recloud",
+      "ts3fixes: keepkind: lot=0x0908001F397A8970 kind=vehicle kept=2 clouded=30 recloud\nts3fixes: recloud in lot=0x090800218A79BDF0 census=equal objects=32/32",
+      "ts3fixes: keepkind: lot=0x0908001F397A8970 kind=vehicle kept=2 clouded=30 recloud\nts3fixes: recloud in lot=0x0908001F397A8970 census=differs objects=32/32",
+      "ts3fixes: recloud in lot=0x0908001F397A8970 census=equal objects=32/32\nts3fixes: keepkind: lot=0x0908001F397A8970 kind=vehicle kept=2 clouded=30 recloud"
+     ]
+    },
+    "^log_match: .*recloud in lot=0x[0-9A-F]{16} census=equal$": {
+     "match": [
+      "log_match: ts3fixes: recloud in lot=0x0908001F397A8970 census=equal"
+     ],
+     "noMatch": [
+      "log_match: none"
+     ]
+    }
+   }
+  },
+  {
+   "id": "proof3-keepstone-sv",
+   "bug": "docs/924 / docs/414: the WeatherStone lot clouds as a keep row; the stone stays live in place so EA never spawns a second stone",
+   "fix": "release proof for kCloudedKeepWeatherStone (ships on): the stone's lot re-clouds with the stone kept live",
+   "save": "menu",
+   "note": "stress/cheat (the stone is moved by hand to Maywood Glen, a plain park; EA puts it on a random community lot): new game Sunset Valley (Seasons), first family, shipped switches. StRcStep runs once per load after the second pass; with the switch off it never runs (last stays '-') and the stone lot stays whole. A refusal that outlasts the retries (camera, Sims on the lot) FAILs. Save and reload: the same stone at the same spot. No household check.",
+   "expect": "stonerecloud done with a re-cloud out answer for kinds weather stone, one live stone after it",
+   "regexCases": {
+    "^stonerecloud done=True on=True runs=[1-9][0-9]* tries=[1-9][0-9]* last=lot=0x[0-9A-F]{16} stone=0x[0-9A-F]{16} fed kind=.*weather stone.* answer recloud: recloud out lot=0x": {
+     "match": [
+      "stonerecloud done=True on=True runs=1 tries=1 last=lot=0x0908001F397A8970 stone=0x0908001F397A8970 fed kind=weather stone answer recloud: recloud out lot=0x0908001F397A8970 objects=40"
+     ],
+     "noMatch": [
+      "stonerecloud done=True on=False runs=0 tries=0 last=-",
+      "stonerecloud done=True on=True runs=1 tries=8 last=lot=0x0908001F397A8970 stone=0x0908001F397A8970 fed kind=weather stone answer recloud: recloud refused lot=0x0908001F397A8970: camera near"
+     ]
+    },
+    "^stonerecloud done=True": {
+     "match": [
+      "stonerecloud done=True on=True runs=1"
+     ],
+     "noMatch": [
+      "stonerecloud done=False on=True runs=0"
+     ]
+    },
+    "^stonesame: id=.* lot=0x090800218A79BDF0 .*sameid=True samespot=True n=1$": {
+     "match": [
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=-1 sameid=True samespot=True n=1"
+     ],
+     "noMatch": [
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x0908001F397A8970 paged=1 sameid=True samespot=True n=1",
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=1 sameid=True samespot=True n=2",
+      "stonesame: none n=0"
+     ]
+    },
+    "^stonesame: id=.* paged=[0-9]+ sameid=True samespot=True n=1$": {
+     "match": [
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=1 sameid=True samespot=True n=1"
+     ],
+     "noMatch": [
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=-1 sameid=True samespot=True n=1",
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=1 sameid=False samespot=True n=1",
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=1 sameid=True samespot=True n=2"
+     ]
+    },
+    "^stonesame: id=.* sameid=True samespot=True n=1$": {
+     "match": [
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=1 sameid=True samespot=True n=1",
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=-1 sameid=True samespot=True n=1"
+     ],
+     "noMatch": [
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=1 sameid=True samespot=False n=1",
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=1 sameid=True samespot=True n=2"
+     ]
+    },
+    "^stonesame: id=.* samespot=True n=1$": {
+     "match": [
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=1 sameid=False samespot=True n=1"
+     ],
+     "noMatch": [
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=1 sameid=True samespot=False n=1",
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=1 sameid=True samespot=True n=2",
+      "stonesame: none n=0"
+     ]
+    }
+   },
+   "steps": [
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "auto_dialog",
+      "args": {
+       "accept": true
+      },
+      "all": [
+       {
+        "path": "title"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 330,
+      "progress": {
+       "cmd": "game_state",
+       "path": "sub_state",
+       "maxS": 150
+      }
+     },
+     "note": "accept Mod Scripts Found at the main menu"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 1800,
+      "accept_all": true,
+      "all_seconds": 1800
+     },
+     "note": "the autopilot accepts new-game dialogs"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900
+     },
+     "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "move_object",
+     "args": {
+      "target": "@type:WeatherStone",
+      "near": "lot:650770290212191728"
+     },
+     "waitS": 2,
+     "note": "forced: the stone goes to Maywood Glen (0x090800218A79BDF0, docs/370 215.6) before the stone step runs"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "stonesame"
+      ]
+     },
+     "mustMatch": "^stonesame: id=.* lot=0x090800218A79BDF0 .*sameid=True samespot=True n=1$",
+     "note": "first call records the stone's id and spot: on Maywood Glen, one live stone"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 20,
+     "note": "home world settles"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "stonerecloud"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "stonerecloud"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "^stonerecloud done=True"
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 600
+     },
+     "mustMatch": "^stonerecloud done=True on=True runs=[1-9][0-9]* tries=[1-9][0-9]* last=lot=0x[0-9A-F]{16} stone=0x[0-9A-F]{16} fed kind=.*weather stone.* answer recloud: recloud out lot=0x",
+     "note": "the op answered; only a keep re-cloud of the stone lot passes"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "stonesame"
+      ]
+     },
+     "mustMatch": "^stonesame: id=.* paged=[0-9]+ sameid=True samespot=True n=1$",
+     "note": "right after the re-cloud: paged is the lot's row (not -1), so it is out; same stone, one"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 20,
+     "note": "world runs with the stone lot out"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "stonesame"
+      ]
+     },
+     "mustMatch": "^stonesame: id=.* sameid=True samespot=True n=1$",
+     "note": "after the world ran: same stone, same spot, one live stone"
+    },
+    {
+     "cmd": "save_game",
+     "args": {
+      "name": "Proof3-KeepStone-1231"
+     },
+     "waitS": 5,
+     "note": "fed lots page in before EA writes (sec. 67): nothing of the pass reaches the .sims3"
+    },
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "save_in_progress",
+        "equals": false
+       }
+      ],
+      "everyS": 2,
+      "maxS": 180,
+      "sameMaxS": 160
+     },
+     "note": "until the save is written"
+    },
+    {
+     "cmd": "load_save",
+     "args": {
+      "file": "Proof3-KeepStone-1231.sims3",
+      "reload": true
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": true
+       },
+       {
+        "path": "sub_state",
+        "equals": "LiveModeState"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 600
+     },
+     "note": "reload the save"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 30,
+     "note": "world runs after the reload"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "stonesame"
+      ]
+     },
+     "mustMatch": "^stonesame: id=.* samespot=True n=1$",
+     "note": "after the reload: the first record (a static, kept across loads) still matches lot and spot; ids may be new"
+    }
+   ]
   },
   {
     "id": "sweep-ep1",

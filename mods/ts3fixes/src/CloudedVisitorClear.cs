@@ -88,14 +88,15 @@ namespace Ts3Fixes
             return on;
         }
 
-        static readonly Dictionary<ulong, long> sVcCleared = new Dictionary<ulong, long>();   // SimDescriptionId -> us; pruned past 256
+        static readonly Dictionary<ulong, long> sVcCleared = new Dictionary<ulong, long>();   // SimDescriptionId -> us; Core.Stamp bounds it
+        static readonly Dictionary<ulong, long> sVcTried = new Dictionary<ulong, long>();     // lot -> us of its last clear; dropped at lot-out
         static readonly Dictionary<ulong, int> sVcLot = new Dictionary<ulong, int>();        // lot -> Sims we removed there; dropped at lot-out
         static readonly Dictionary<ulong, int> sVcBlocked = new Dictionary<ulong, int>();    // lot -> last reason, so a line is printed once
         static readonly int[] sVcKept = new int[Core.kN];
         static int sVcLines, sVcKeyLines, sVcTaken, sVcLotsCleared, sVcLotsOut, sVcCapHits, sVcRefused;
         // Sims we removed, until they have a body again (the log's proof of the way back); dropped with sVcCleared
         static readonly Dictionary<ulong, KeyValuePair<SimDescription, Sim>> sVcGone = new Dictionary<ulong, KeyValuePair<SimDescription, Sim>>();
-        static void VcReset() { sVcLoads++; sVcWhy.Clear(); sVcNoHhSince.Clear(); sVcGone.Clear(); sVcSwitch = -1; sVcCleared.Clear(); sVcWatches = 0; sVcMade = 0; sVcBody = null; sDrWindowOld = false; sVcLot.Clear(); sVcBlocked.Clear(); Array.Clear(sVcKept, 0, sVcKept.Length); sVcLines = sVcKeyLines = sVcTaken = sVcLotsCleared = sVcLotsOut = sVcCapHits = sVcRefused = 0; }
+        static void VcReset() { sVcLoads++; sVcWhy.Clear(); sVcNoHhSince.Clear(); sVcGone.Clear(); sVcSwitch = -1; sVcCleared.Clear(); sVcTried.Clear(); sVcWatches = 0; sVcMade = 0; sVcBody = null; sDrWindowOld = false; sVcLot.Clear(); sVcBlocked.Clear(); Array.Clear(sVcKept, 0, sVcKept.Length); sVcLines = sVcKeyLines = sVcTaken = sVcLotsCleared = sVcLotsOut = sVcCapHits = sVcRefused = 0; }
         static void VcLog(string s) { if (sVcLines++ < 200) DiagLine("visitor-clear: " + s); }
         // leave and lot-out: the queues require them, so blocked / back lines must not use up their room
         static void VcKey(string s) { if (sVcKeyLines++ < 400) DiagLine("visitor-clear: " + s); }
@@ -553,11 +554,21 @@ namespace Ts3Fixes
             VcLog("blocked lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(s) + " why=" + Core.Name(why) + VcCounts());
         }
 
+        // visitors were sent away and the lot is still in: no new ones for kAgainS (empty by itself it still clouds)
+        static bool VcLotTried(Lot lot)
+        {
+            if (!Core.Blocked(sVcTried, lot.LotId, CbNowUs())) return false;
+            int last;
+            if (!sVcBlocked.TryGetValue(lot.LotId, out last) || last != -1) { sVcBlocked[lot.LotId] = -1; VcLog("skip lot=0x" + lot.LotId.ToString("X16") + " why=lot-cleared-before"); }
+            return true;
+        }
+
         // the scan: an occupied lot goes on to the pre-check when every Sim on it may leave
         static bool VcOnlyLeavers(Lot lot)
         {
             sVcScanWhy = -1;
             if (!VcOn() || RcFestivalRefusal(lot) != null) return false;
+            if (VcLotTried(lot)) { sVcScanWhy = Core.kAgain; return false; }
             try
             {
                 Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>();
@@ -580,6 +591,7 @@ namespace Ts3Fixes
         static string VcClearNow(Lot lot, RtRound p)
         {
             if (DrHeld()) return "visitors: held (retry)";
+            if (VcLotTried(lot)) return "visitors: cleared before (retry)";
             long t0 = CbNowUs();
             Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>();
             RtMovers m = RtScan(all);
@@ -592,7 +604,6 @@ namespace Ts3Fixes
             int[] whys = new int[m.Vc.Count];
             for (int i = 0; i < m.Vc.Count; i++) ways.Add(VcAsk(m.Vc[i], lot, carriers, out whys[i]));
             if (!Core.All(whys, whys.Length)) return "visitors: not all may leave (retry)";
-            if (sVcCleared.Count > 256) { sVcCleared.Clear(); sVcGone.Clear(); }   // shortcut: forgets the 60 min block early, prune by age if a town gets there
             int n = 0;
             for (int i = 0; i < ways.Count; i++)
             {
@@ -602,10 +613,10 @@ namespace Ts3Fixes
                 try { gone = ways[i].Remove(s, lot); }
                 catch (Exception x) { gone = false; VcLog("remove threw " + x.GetType().Name + " sim=" + RcSimName(s)); }   // the ones removed before stay counted below
                 if (!gone) { VcKept(lot, s, Core.kExt); break; }
-                sVcCleared[sim] = CbNowUs(); sVcGone[sim] = new KeyValuePair<SimDescription, Sim>(d, s); n++; sVcTaken++;
+                sVcGone.Remove(Core.Stamp(sVcCleared, sim, CbNowUs())); sVcGone[sim] = new KeyValuePair<SimDescription, Sim>(d, s); n++; sVcTaken++;
                 VcKey("leave lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(s) + " via=" + (ways[i] == sVcFar ? "far" : ways[i] == sVcFade ? "fade" : ways[i] == sVcNoHh ? "nohh-fade" : ways[i] == sVcOs ? "exit" : "other"));
             }
-            if (n > 0) { p.Cancelled = true; sVcLot[lot.LotId] = n; sVcLotsCleared++; }   // one lot per round
+            if (n > 0) { Core.Stamp(sVcTried, lot.LotId, CbNowUs()); p.Cancelled = true; sVcLot[lot.LotId] = n; sVcLotsCleared++; }   // one lot per round
             return "visitors leaving n=" + n + " (retry)";
         }
 
@@ -630,6 +641,7 @@ namespace Ts3Fixes
 
         static void VcLotOut(ulong id)
         {
+            if (RcIsOut(id)) sVcTried.Remove(id);
             VcBack();
             int n;
             if (!Core.LotOut(sVcLot.TryGetValue(id, out n), RcIsOut(id))) return;

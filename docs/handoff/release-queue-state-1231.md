@@ -42,10 +42,11 @@ Minutes: history median of the job, else of its run kind and save, else (marked 
 | rabbithole-cloud-1231-ea | rhcloud-cityhall-on (4, on)<br>rhcloud-cityhall-off (4, on)<br>rhcloud-inside-day (4, on)<br>rhcloud-inside-eject (4, on) | 15 | unregistered-pin 3 |
 | rabbithole-resort-1231-ea | rhcloud-resort-on (4, on)<br>rhcloud-resort-off (4, on) | 7 | none |
 | release-route-sample-1231-ea | route-sample-smoke (4, on)<br>route-sample-npc (4, on)<br>route-sample-walk (4, on) | 11 | none |
+| release-proof-three-1231-ea | proof3-recloudkeep (9, on)<br>proof3-farcareer (20, on)<br>proof3-keepstone (12, on) | 41 | none |
 
-## Chains (at most 240 min each, release blockers first), total 462 min
+## Chains (at most 240 min each, release blockers first), total 503 min
 
-Run times (replaces the minutes in the table above): total 1246 min, 76 jobs. Per job: median of earlier PASS runs of the
+Run times (replaces the minutes in the table above): total 1287 min, 79 jobs. Per job: median of earlier PASS runs of the
 same job ("measured"), else the job note's estimate; * = neither, history median of all jobs of its run kind and save
 (that lump of unrelated repros is where the table's 4 came from). Route sample: the queue note's 45 min over 3 jobs.
 
@@ -95,8 +96,9 @@ same job ("measured"), else the job note's estimate; * = neither, history median
 - homewake-matrix-1231-ea: 22, 46
 - rabbithole-cloud-1231-ea: 40, 35, 35, 35
 
-### Chain 6: 75 min (switches OFF as shipped)
+### Chain 6: 116 min (switches OFF as shipped; then the three late proofs of features ON)
 - rabbithole-resort-1231-ea: 40, 35
+- release-proof-three-1231-ea: 9, 20, 12 (note estimates; time limits 75, 100, 75)
 
 ## Audit fixes (chain-audit items 1, 2, 4, 5, 8, 9, 11 to 14)
 - Applied. Dropped from chain 2: release-0 trip smoke, lot-repair-older and page-copy-save of the 1228 queues (chain totals above not recounted).
@@ -106,8 +108,7 @@ same job ("measured"), else the job note's estimate; * = neither, history median
 ## Not done
 - Sim-check time before a re-clouding (8 to 50 ms in one step?) is now measured by sv-proof-j3-recloud (UserDiag on, line
   required; queue.ts reports total-ms max and worst-ms max). No time limit FAILs yet; set one after the first run.
-- epvenue-second-newgame rewrite (queue epvenue-second-newgame-1231-ea): at least one venue out and back complete, refusals
-  allowed by name, none out = HOLLOW. See commits d41a97bf8d, a8f33b3d3c on bugfix/recloud-gap-1231.
+- epvenue-second-newgame (queue epvenue-second-newgame-1231-ea) rewrite: done in edf1ed978a (keeps whichever EP venue goes out), not run in game.
 - route-sample dialog_expect windows are 900 s (the agent cap): if a new game takes longer, the repro needs a second
   dialog_expect. Not run in game.
 - Queues were not dry-run and nothing ran in game. release-resortstaff-rerun1-1230-ea is excluded in the queue list.

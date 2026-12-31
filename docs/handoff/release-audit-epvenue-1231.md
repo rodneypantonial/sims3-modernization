@@ -1,4 +1,4 @@
-# epvenue-second-newgame: new steps (design only, NOT RUN, repros.json not edited)
+# epvenue-second-newgame: new steps (design; applied in edf1ed978a, NOT RUN)
 
 Repro `clouded-epvenue-second-newgame-sv`, step numbers 1-based as of 28700f2d47 (54 steps).
 Ring and keep-occupied refusals are in a8f33b3d3c (merge/clouding-final-1231), not in this branch.
