@@ -31,8 +31,11 @@ Design: task-lots design 2026-12-31 (way 1, steps A and B). Not pushed, no game 
   allowed with EA objects. Only a script-mod or store class overriding it with OneShot/Task is newly refused (lot stays loaded); that its script would
   be ended by the lot save is [inferred].
 
+- Suite on the head: rc=0 for `recloudtrigger`. `recloud`: unit checks and 269 of 269 mutants caught; one wiring pin was red (also on the branch base:
+  293ac1f2fb moved the S3 Global rehold to `if (s.Stepped)` in the detach step and left the count at 12). Pin fixed to 11 plus that line; wiring part
+  then rc=0 (52 of 52 caught), the 269 mutants not repeated.
+
 ## Left
-1. Check the suite's exit code (`build/recloud-tasklots-1231-suite.log`, last line `suite rc=`), then `recloudtrigger` on the head (not run after step B).
 2. Repro + queue `recloud-tasklots-1231-ea` (NOT written). Base: `tools/harness/queues/recloud-scripttask-rerun2-1227.json` and repro `recloud-scripttask-sv`
    in `tools/harness/repros.json` (born new game, `buy_object` BirdCage on lot 0x6C11001CBF267060, `recloud:`/`recloud-poll`/`recloud-in:`/`recloud-status`).
    Open point: how to get a pet into the cage. Try `put_on` (surface = cage id, a bird product; minor pets may not be Buy products) or an EA debug
