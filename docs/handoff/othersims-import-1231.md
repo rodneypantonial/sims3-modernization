@@ -19,4 +19,4 @@ No game run, gate, push or selftest-all. WIP: the imported selftests have no rec
    reprostep/run.ts, SaveOverlapTest.cs, unloaddesim/run.ts, waiting-hooks.txt. One conflict each: ScopeTest.cs, cloudscope/run.ts,
    householdexempt/sites.json (PR adds about 114 lines; needed for householdexempt), MoverTest.cs, othersims-mover/run.ts,
    OtherTest.cs, othersims/run.ts, recloudtrigger/run.ts.
-3. Then: fix-repro-check, save-matrix and verdict self-tests (save-matrix.ts had 4 conflicts, resolved by union; not run yet).
+3. JSON parse, repro-loop selftest and fix-repro-check passed (rc 0). Then: save-matrix and verdict self-tests (save-matrix.ts had 4 conflicts, resolved by union; not run yet).
