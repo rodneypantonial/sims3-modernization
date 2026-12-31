@@ -46,6 +46,17 @@ export function sameJig(s: Saved, r: any): void {
   }
 }
 
+/** true once the agent's async log says the save worked, false while it runs; throws on a failed save. */
+export function saveDone(lines: string[] | undefined, name: string): boolean {
+  const line = lines?.findLast(l => l.includes(`save ${name} -> `));
+  if (line && !line.endsWith(`save ${name} -> ok`)) throw new Error(`save failed: ${line}`);
+  return !!line;
+}
+/** born1 make: another Sim's SocialJig is not the mop's Jig. shortcut: exact class of the mop's Jig is not recorded; require it once a run prints class=. */
+export function notSocialJig(type: unknown): void {
+  if (/social/i.test(String(type))) throw new Error(`new Jig is class=${type}, a social Jig and not the mop's: run again`);
+}
+
 async function get(path: string): Promise<any> {
   return (await fetch(`http://127.0.0.1:${PORT}/${path}`, { signal: AbortSignal.timeout(30000) })).json();
 }
@@ -88,6 +99,7 @@ async function make(arm: string): Promise<void> {
   await paused();
   const id = String(jig.id), d = await must('object_details', { target: id });
   log(`jig-make: id=${id} class=${d.type} in_use=${d.in_use} used_by=${JSON.stringify(d.used_by)} control=${control.id}`);
+  if (arm === 'born1') notSocialJig(d.type);
   await agent('auto_dialog');
   let mop: string | undefined;
   if (arm === 'born1') {
@@ -98,7 +110,7 @@ async function make(arm: string): Promise<void> {
   await must('save_game', { name: SAVE });
   const guard = stallGuard(`save ${SAVE}`, { port: PORT });
   for (const end = Date.now() + 300_000; ; await sleep(2000)) {
-    if ((await agent('async_log')).result?.some((l: string) => l.includes(`save ${SAVE} -> `))) break;
+    if (saveDone((await agent('async_log')).result, SAVE)) break;
     const why = await guard();
     if (why || Date.now() > end) throw new Error(why || `save ${SAVE} not finished within 300 s`);
   }
@@ -152,6 +164,11 @@ if (process.argv[2] === '--self-check') {
   assert.throws(() => mopRunning({ active_sim: { queue: [] } }), /nothing/);
   assert.throws(() => mopRunning({ active_sim: { queue: [{ name: 'Go Here' }, { name: 'Mop Up Puddle' }] } }), /Go Here/);
   assert.throws(() => mopRunning({}), /not running/);
+  assert.equal(saveDone(['1:00 save Matrix-a started'], 'Matrix-a'), false);
+  assert.equal(saveDone(['1:00 save Matrix-a -> ok'], 'Matrix-a'), true);
+  assert.throws(() => saveDone(['1:00 save Matrix-a -> error: IOException: x'], 'Matrix-a'), /save failed/);
+  assert.throws(() => notSocialJig('Sims3.Gameplay.Core.SocialJig'), /class=.*SocialJig/);
+  notSocialJig('Sims3.Gameplay.Core.Jig');
   console.log('jig-reload self-check ok');
 } else if (process.argv[2] === 'make' && SAVE.startsWith('Matrix-') && /^born[01]$/.test(process.argv[4] ?? 'born0')) await make(process.argv[4] ?? 'born0').catch(failed);
 else if (process.argv[2] === 'lookup' && /^born[01]$/.test(process.argv[3] ?? '') && /^(strict)?$/.test(process.argv[4] ?? '')) await lookup(process.argv[3], process.argv[4] === 'strict').catch(failed);
@@ -161,3 +178,5 @@ else { console.error('usage: jig-reload.ts make Matrix-<name> [born1] | lookup b
 // mutant: ["strict takes any Jig at the id", "!(off <= 0.5)", "false"]
 // mutant: ["make saves without the mop running", "if (!/\\bmop/i.test(name))", "if (false)"]
 // mutant: ["strict accepts a born0 save", "s.born !== '1' || ", ""]
+// mutant: ["a failed save passes", "if (line && !line.endsWith(", "if (false && !line.endsWith("]
+// mutant: ["a social Jig passes", "if (/social/i.test(", "if (false && /social/i.test("]
