@@ -503,3 +503,27 @@ the car he sits in.
 - Before anything of ours ends the call, check that no Sim has the police car as posture container or parent. If one does, hold.
 
 Recommendation: build with these changes. A game run must show case a, case b with a late teen, and that every teen exists afterwards.
+
+## Preflight, police car teens and review fixes: state at stop, 2026-12-31
+
+Push: NOTHING pushed. 38f173fe94 adds only the `selftest-pure.txt` line for othersims-off; that check now runs and passes.
+Preflight on it against the release-line parent `16563029c5^2`: 1 problem left, two parts in one self-check step:
+- `tools/selftest/othersims/run.ts` passes alone but is FAIL under selftest-all: `SELFTEST-SCAN: ... listed folder 'mods/ts3fixes/src',
+  outside its SCANS globs (tools/selftest-lock.ts)`. Needs its SCANS declaration widened, then rerun the preflight.
+- `tools/selftest/unloaddesim/run.ts`: "SLOW claim not verified, runs as TIMING" (it passes; line 455 of selftest-pure.txt).
+Against master: 402 problems, 401 of them regexCases of the release line's queues (none against `16563029c5^2`); not waived.
+
+Part 2 (teens) and part 3: NOT BUILT, no code changed. Read so far, for the next agent (Steam 1.67 decompile):
+- `PoliceSituation.PoliceCar` is a public `CarService` field; `CleanUp` destroys it. `InteractionQueue.RunningInteraction`,
+  `HasInteractionOfType(Type)` and `Sim.AddExitReason` are public. `PoliceSituation.Wait`, `DriveToLotInServiceCar`, `GetInCarPassenger` too.
+- Put "hold while any Sim has the police car as `Parent` or `Posture.Container`" in the kPolice branch of `OsHeldWhy`, after
+  `HeldSimsCore.Police` returns null: `OsHeldLeave` asks it again, so it covers both police exits. `OsVisitExitEmpty`,
+  `OsVisitSettle` path at CloudedOtherSimsVisitors.cs:143 and :286 also call `officer.Exit()`: they need the same test.
+- The "tell" result: a pure function in HeldSimsCore (drive running: cancel it once; a teen with GetInCarPassenger queued: cancel
+  only if running; drive still queued: nothing; else a teen in Wait: Finished once), called from `OsPtWhy` only when act, state
+  BringTeensHome, past the limit, not household (add `p.Worker`), not seen, police not held back, car alive (destroyed car: hold).
+  The done bits go in a per-call dictionary cleared by `OsHeldReset`. Switch: the lane's `kCloudedOtherSims`.
+- Role hours: in `DropLeft`, mark `Stay.On` when `lotOf == Lot` and drop only when `On`; also set it at the ask (pass a bool to
+  `MinutesHere`, `|=`). run.ts mutant at its line 98 and HeldTest.cs need the never-on case.
+- "docs/1043 G5" (CloudedOtherSimsVisitor.cs:142, CloudedOtherSimsRoleHours.cs:123): no G5 in 1043; the fact (a Task is never
+  saved) is in this doc, "Takeover from the Lenovo", waitinglocals.
