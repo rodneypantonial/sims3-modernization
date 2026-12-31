@@ -539,6 +539,7 @@
  {"file":"FarSimSearch.cs","text":"case FS.FOtherHousehold: return d.Household != null && d.Household != me.Household;","cls":"exempt","test":"farsimsearch Fits (own household never fits)"},
  {"file":"FarSimSearch.cs","text":"int a = FS.Decide(true, FqAway(), IsPlayerSim(asker), kind, count, max, now, sFqLast, SimClock.ConvertToTicks(kFqGapMin, TimeUnit.Minutes));","cls":"read","test":"farsimsearch Decide ANotHousehold (only a player-scope asker wakes a far Sim; the candidates are NPCs)"},
  {"file":"FarSimSearch.cs","text":"Household act = Household.ActiveHousehold;","cls":"harness","test":"pin (harness)"},
+{"file":"FarSimSearch.cs","text":"Household act = Household.ActiveHousehold;","cls":"read","test":"pin (OppSuspended: lists the household opportunities aimed at an away NPC; OppWaits drops player-scope targets first)"},
  {"file":"FarSimSearch.cs","text":"bool ok = l.Count == 1 && s != null && l[0] == s && !s.HasBeenDestroyed && !IsPlayerSim(s) && TownieUnseen(s, null) && !sFt4.Has(d.SimDescriptionId) && k[kFq + FqLive] == live + 1 && badNow == bad;","cls":"harness","test":"pin (harness)"},
  {"file":"EventCrowd.cs","text":"if (l == null || !l.IsCommunityLot || l.IsWorldLot || l.Household != null) continue;","cls":"lot","test":"pin (lot.Household set = household or NPC home: untouched)"},
  {"file":"EventCrowd.cs","text":"Household act = Household.ActiveHousehold;","cls":"read","test":"pin"},
