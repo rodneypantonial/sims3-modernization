@@ -57,7 +57,8 @@ for (const [name, re] of [
   ['flush reaches the slice', /static bool RcSliceFlush\(ulong id, string why\)[^]*?RcSliceTick\(s, long\.MaxValue\); r = s\.GapEnd \?\? RcSliceEnd/],
   ['detach first', /static bool RcSliceTick\(RcSlice s, long budgetUs\)\n *\{\n *if \(s\.GapIds != null && !RcSliceDetach\(s\)\) return true;/],
   ['step of its own', /if \(s\.GapIds != null\) \{ RcSliceGapStep\(s\); return; \}/],
-  ['compare before detach', /if \(diff != null\) \{ RcGapCancel\(s, diff\); return false; \}[^]*?RcDetach\(s\.Kept, empty\)/],
+  ['compare before detach', /if \(diff != null\) \{ RcGapCancel\(s, diff, was\); return false; \}[^]*?RcDetach\(s\.Kept, empty\)/],
+  ['destroyed objects left out at the commit too', /sl\.GapIds = RcGapIds\(sl\); \}/],
   ['gap only when sliced and on', /if \(sliced && FpoFrozen\(id\) && sRcUnitHb == 0 && !rkDrop\.Exists\(RcIsHull\) && ShortcutOn\("cloudedrecloudgapdetach"\)\) \{ RcSliceTimers\(sl\);[^\n]*\n *else RcSliceDetach\(sl\);/],
 ] as [string, RegExp][]) if (!re.test(rcIn)) throw new Error('recloud gap detach: ' + name);
 

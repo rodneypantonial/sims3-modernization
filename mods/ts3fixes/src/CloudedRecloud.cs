@@ -2106,7 +2106,7 @@ namespace Ts3Fixes
                 sl.Drop = rkDrop; sl.Stepped = stepped;
                 // cloudedrecloudgapdetach: a sliced drop detaches in the first slice's step; every flush runs it first (RcSliceTick)
                 // frozen lots only: on any other lot its own timers would run in the gap. No hulls or units: RcHullsOut unbinds before it
-                if (sliced && FpoFrozen(id) && sRcUnitHb == 0 && !rkDrop.Exists(RcIsHull) && ShortcutOn("cloudedrecloudgapdetach")) { RcSliceTimers(sl); sl.GapKept = RcLayout(kept); sl.GapIds = RcLotIds(id); }
+                if (sliced && FpoFrozen(id) && sRcUnitHb == 0 && !rkDrop.Exists(RcIsHull) && ShortcutOn("cloudedrecloudgapdetach")) { RcSliceTimers(sl); sl.GapKept = RcLayout(kept); sl.GapIds = RcGapIds(sl); }
                 else RcSliceDetach(sl);
             }
             catch (Exception x)
@@ -2144,11 +2144,19 @@ namespace Ts3Fixes
             return r;
         }
 
+        // the lot's ids without the drop's objects the game already destroyed: a destroyed object can stay in the native list for some passes
+        static List<ulong> RcGapIds(RcSlice s)
+        {
+            Dictionary<ulong, bool> dead = new Dictionary<ulong, bool>();
+            foreach (ulong o in s.Vector) { GameObject g = RcObj(o); if (g == null || g.HasBeenDestroyed) dead[o] = true; }
+            return RcLotIds(s.Id).FindAll(o => !dead.ContainsKey(o));
+        }
+
         static readonly Predicate<ulong> RcIsHull = delegate (ulong o) { return RcObj(o) is Sims3.Gameplay.Objects.Island.Houseboat; };
 
         // the lot differs after the gap: the page row ends with no load and the lot stays in; nothing is detached or destroyed.
         // Ids and timers go back first. GapIn = the row is gone; else the lot is booked out, standing objects left in place
-        static void RcGapCancel(RcSlice s, string diff)
+        static void RcGapCancel(RcSlice s, string diff, List<ulong> was)
         {
             ulong id = s.Id;
             int lost = sCiDangling + sCiUrnDangling;
@@ -2156,7 +2164,7 @@ namespace Ts3Fixes
             lost = sCiDangling + sCiUrnDangling - lost;
             CloudedIc.Done(Lo(id), Hi(id), 0, 1);
             s.GapIn = CbIndex(id) < 0;
-            if (s.GapIn) { sSgDue.Remove(id); sCbEnsureBase.Remove(id); sAcCarry.Remove(id); sAcLeft.Remove(id); }
+            if (s.GapIn) { sSgDue.Remove(id); sCbEnsureBase.Remove(id); sAcCarry.Remove(id); sAcLeft.Remove(id); CiUrnsGone(id, was); }   // row still there: the page brings the urn back, it stays held
             else RcDropThrew(s, new InvalidOperationException("gap cancel: the row stays"));
             RcDropTokensIdle();
             FpoRelease(id);
@@ -2191,8 +2199,8 @@ namespace Ts3Fixes
                 int moved = 0;
                 foreach (RcKept k in s.Kept)
                     if (k.Item.HasBeenDestroyed || (k.Kind == RecloudCore.kKeptSlotted && k.Item.Parent != RcObj(k.Container))) moved++;
-                string diff = RecloudCore.GapDiff(was, RcLotIds(s.Id), s.GapKept, moved == 0 ? RcLayout(s.Kept) : s.GapKept, moved);
-                if (diff != null) { RcGapCancel(s, diff); return false; }
+                string diff = RecloudCore.GapDiff(was, RcGapIds(s), s.GapKept, moved == 0 ? RcLayout(s.Kept) : s.GapKept, moved);
+                if (diff != null) { RcGapCancel(s, diff, was); return false; }
             }
             Lot lot = s.Lot;
             // drop: detach the kept objects, then EA's Destroy per vector object (EA's own teardown)
