@@ -52,7 +52,7 @@ namespace Ts3Fixes
         static bool DhOn() { return ShortcutOn("desimrefs"); }
         static bool DhKeepOn() { return ShortcutOn("desimsitkeep") && UdOn(); }
 
-        sealed class DhPend { public Sim S; public SimDescription D; public List<Situation> Running; public long T0; }
+        sealed class DhPend { public Sim S; public SimDescription D; public List<Situation> Running; public long T0; public bool NoHh; }
         static readonly List<DhPend> sDhPending = new List<DhPend>();
         static readonly Dictionary<ulong, bool> sDhKeptIds = new Dictionary<ulong, bool>();
         static bool sDhCleanDue = true;   // once per world load
@@ -64,11 +64,13 @@ namespace Ts3Fixes
         static void DhReset() { sDhPending.Clear(); sDhKeptIds.Clear(); sDhKeepAt.Clear(); sDhCleanDue = true; sDhLines = 0; sDhDeadLines = 0; sDhOrphans = null; Array.Clear(sDhN, 0, sDhN.Length); PatchCounters()[kDh + kDhDead] = 0; }
 
         // scope of a Sim object that may be destroyed: true = household, selected or unknown (never cleared)
+        static Sim sDhSelf;   // the Sim without a household being scrubbed, its caller's answer "not ours": IsPlayerSim would keep its own entries
         static bool DhPlayer(Sim x)
         {
             try
             {
                 if (x == null) return true;
+                if (ReferenceEquals(x, sDhSelf)) return false;
                 SimDescription d = x.SimDescription;
                 if (d == null) return true;
                 return x.HasBeenDestroyed ? IsPlayerDesc(d) : IsPlayerSim(x);
@@ -217,14 +219,15 @@ namespace Ts3Fixes
         }
 
         // ---- the fade: called by every path of ours that removes an NPC body, before the body goes ----
-        static void DhScrub(Sim s)
+        static void DhScrub(Sim s) { DhScrub(s, UdPlayer(s)); }
+        static void DhScrub(Sim s, bool player)
         {
             if (s == null) return;
             try
             {
                 if (!DhOn()) { DhPendAdd(s, null); return; }   // off: nothing is read or cleared here; the pass after the dispose only reports (DEADREF)
-                bool player = UdPlayer(s);
                 if (DH.AtFade(true, player) != DH.kClear) { DhAdd(kDhHh, 1); return; }   // never: the callers refuse these first
+                if (s.SimDescription != null && s.SimDescription.Household == null) sDhSelf = s;
                 DH.Decide hit = delegate (object o) { return DhGuard(o, DH.AtFade(DhNames(o, s), false)); };
                 int stored = 0, kept = 0, none = 0;
                 List<Situation> running = new List<Situation>();
@@ -242,12 +245,14 @@ namespace Ts3Fixes
                     DhLog("desimrefs: scrub sim=" + s.FullName + " at=fade stored=" + stored + " timers=" + timers + " running=" + running.Count + " roster=" + (sDhRosterOk ? "ok" : "no"));
             }
             catch (Exception x) { DhAdd(kDhErrors, 1); DhLog("desimrefs: scrub threw " + x.GetType().Name); }
+            finally { sDhSelf = null; }
         }
 
         static void DhPendAdd(Sim s, List<Situation> running)
         {
             if (sDhPending.Count >= 256) return;   // a bound, never reached by a fade burst
             DhPend p = new DhPend(); p.S = s; p.D = s.SimDescription; p.Running = running; p.T0 = CbNowUs();
+            p.NoHh = p.D != null && p.D.Household == null;
             sDhPending.Add(p);
         }
 
@@ -301,6 +306,7 @@ namespace Ts3Fixes
                     Sim s = p.S;
                     done++;
                     bool player = DhPlayer(s);   // the description may be the player's by now (a switch to that family); no active household (S2) = household: reported, never cleared
+                    if (p.NoHh && p.D.Household == null) { string why; player = CqHouseholdDesc(p.D, out why); if (!player) sDhSelf = s; }   // IsPlayerDesc answers household for none
                     string name = p.D == null ? "?" : p.D.FullName;
                     if (all == null) all = DhSituations();
                     if (on)
@@ -318,6 +324,7 @@ namespace Ts3Fixes
                     DhReport(s, name, on, player, all, tm);
                 }
                 catch (Exception x) { DhAdd(kDhErrors, 1); DhLog("desimrefs: gone pass threw " + x.GetType().Name); }
+                finally { sDhSelf = null; }
             }
         }
 

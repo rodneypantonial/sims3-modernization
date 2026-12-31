@@ -414,6 +414,19 @@ Approved: a lot whose objects have an unknown owner may page out; the household'
 deleted (`cloudedleftovers`, default ON, docs/2016 part 3). With the switch off the older hold stays (unknown counts as household). This moves household objects on purpose; graves, vehicles, plants and
 anything in doubt stay. No new exemption: household-owned things still hold the lot when they cannot be resolved.
 
+## Only household Sims keep a lot (Rodney, 2026-12-28)
+A Sim without a household does not keep a lot loaded. Code (branch `bugfix/cvl-review-fixes-1229`, compiled and built, NOT run in game): behind `cloudedvisitorclear` (default OFF) `RtKeepsLot` asks `VcPlayer` for such a Sim. It keeps the lot when `CqHousehold` says household (selected, kin, linked, record, unreadable) or when its household has been null for under `kNoHhMin` = 60 game minutes (`VcHhFresh`: a move or load can leave it null for a while). Run whatever `cloudedvisitorclear` says: moodlet carry (`FbFadeTake`/`FbFadeBack`) and bed give-back (`DsBeds*`).
+
+### Static review (2026-12-29)
+- [verified] `OsAsk` never removes a household-less Sim: every leave path asks `TownieUnseen`, which answers seen for any `IsPlayerSim`, and a household-less Sim is one. It holds as `kHomeless`, then `VcAsk` goes on to the no-household branch (`VcOwn` / `AskNoHh`, our fade).
+- [verified] A removal does not make a save refuse: `DsNote` marks it `NoHh`, a fade still running is ended before the write, and `DsScope` (`SaveScope`) answers household for a null household, so `UD.SaveMake` skips it (`scope=`), not in `Lost`. EA disposes such a description at the next load [inferred, comment in `VcAsk`].
+- [verified] With the switch on, a stable household-less Sim also gets the NPC route cancel and distance rules (same `RtKeepsLot`); a fresh one is treated as household by both.
+- Census: household-less Sims used to keep their lots; older `household` / `seen` kept counts include them.
+
+### Pre-mortem
+- A household-less Sim is one EA still wants (mid-move, mid-adoption): 60 game minutes of null, plus kin, linked, record, tied, carried, situation, pool, role and seen holds.
+- A household gained and lost again between two asks keeps the old timestamp (`shortcut:` in `VcHhFresh`).
+- The timestamp list grows: bounded at 256, reset at world load, printed as `nohh=`.
 ## `inusesweephh` edits household use lists (the owner, 2026-12-24)
 
 | Site (file) | Decision |

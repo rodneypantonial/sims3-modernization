@@ -55,21 +55,8 @@ namespace Ts3Fixes
                     bool guest = TieGuest(s, d, hh) || TiePhone(hh);
                     tied = d.IsPregnant || guest || TieRomance(d);
                     bool with = false, act = false, other = false;
-                    foreach (InteractionInstance i in s.InteractionQueue.InteractionList)
-                    {
-                        if (i == null) continue;
-                        Sim t = i.Target as Sim;
-                        if (t != null && t != s && UdPlayer(t)) with = true;
-                        if (HhLinkedNpc(s, i)) with = true;   // linked interaction of a household Sim; unreadable = linked
-                        System.Reflection.Assembly a = i.GetType().Assembly;
-                        bool ea = a == typeof(Situation).Assembly || a == typeof(Sims3.Gameplay.Objects.Electronics.Computer).Assembly;
-                        if (RecloudCore.NpcProtectedAct(i.GetType().FullName, ea)) act = true;
-                    }
                     List<Sim> players = new List<Sim>(hh.AllActors);
-                    foreach (Sim p in players)
-                        if (p.InteractionQueue != null)
-                            foreach (InteractionInstance i in p.InteractionQueue.InteractionList)
-                                if (i != null && i.Target == s) with = true;
+                    VcActs(s, players, ref with, ref act);
                     RtNcSituations(s, players, ref situation, ref with, ref other);
                     if (RtNcShares(s, players)) with = true;
                     bool role = d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend || d.CreatedByService != null || s.Parent != null;
@@ -83,6 +70,25 @@ namespace Ts3Fixes
             if (block == null) return c;
             if (!c.Blocked) { c.Blocked = true; RtNcCount(c, 0, "blocked (" + block + ")"); }
             return null;
+        }
+
+        // s acts with a household Sim or a household Sim with s; act = a protected interaction (also CloudedVisitorClear.cs)
+        static void VcActs(Sim s, List<Sim> players, ref bool with, ref bool act)
+        {
+            foreach (InteractionInstance i in s.InteractionQueue.InteractionList)
+            {
+                if (i == null) continue;
+                Sim t = i.Target as Sim;
+                if (t != null && t != s && UdPlayer(t)) with = true;
+                if (HhLinkedNpc(s, i)) with = true;   // linked interaction of a household Sim; unreadable = linked
+                System.Reflection.Assembly a = i.GetType().Assembly;
+                bool ea = a == typeof(Situation).Assembly || a == typeof(Sims3.Gameplay.Objects.Electronics.Computer).Assembly;
+                if (RecloudCore.NpcProtectedAct(i.GetType().FullName, ea)) act = true;
+            }
+            foreach (Sim p in players)
+                if (p.InteractionQueue != null)
+                    foreach (InteractionInstance i in p.InteractionQueue.InteractionList)
+                        if (i != null && i.Target == s) with = true;
         }
 
         // a household Sim queues on or sits in the same object (chess, TV, hot tub); a household Sim without a queue is unknown
@@ -150,7 +156,7 @@ namespace Ts3Fixes
             try { m = RtScan(Sims3.Gameplay.Queries.GetObjects<Sim>()); }
             catch (Exception x) { return "Sim check threw " + x.GetType().Name + " (unknown scope)"; }
             m.Cancel = true;
-            string why = RtNpcHold(lot, m, t0 + (long)RtCommitUs(), "the Sim check ran out of time (retry)");
+            string why = RtCheckWhole("npc-cancel", lot, m, t0);
             if (why != null || m.Nc.Count == 0) return why;
             return RtNcCancel(lot.LotId, m.Nc, p);
         }

@@ -180,6 +180,7 @@ namespace Ts3Fixes
                 if (sim == null || DsDoomed(d)) return DrFail(d, us, "no Sim");
                 if (!claim) DrAdd(kDrLoadMade);
                 DrLog("made sim=" + d.FullName + " lot=0x" + hid.ToString("X16") + (claim ? "" : " why=load"));
+                VcWatch(d);
             }
             return s;
         }

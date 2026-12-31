@@ -371,6 +371,8 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/cloudedpreload/run.ts': CSC,
   'tools/selftest/recloudtrigger/run.ts': CSC,
   'tools/selftest/visitorcount/run.ts': CSC,
+  'tools/selftest/cloudscope/run.ts': CSC,
+  'tools/selftest/othersims/run.ts': CSC,
   'tools/selftest/frozenpageout/run.ts': CSC,
   'tools/selftest/cloudedlotjournal/run.ts': CSC,
   'tools/selftest/cloudedindex/run.ts': CSC,

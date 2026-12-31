@@ -83,7 +83,7 @@ import { checkRequire, checkRequireDelta, missingAtStart, mustMatchFail, mustMat
 import { checkHitchTasks, parseHitchTasks } from './hitch-tasks.ts';
 import { checkTag, parseRule } from './frame-lead.ts';
 import { fillStep, keepVars } from './walk-target.ts';
-import { menuReload, HOLLOW, ignoredKeys, stepFailText, isSetup, showKeys, runLoop, runSteps, stopLine, untilUnlocked, withRule } from './repro-loop.ts';
+import { slowReply, menuReload, HOLLOW, ignoredKeys, stepFailText, isSetup, showKeys, runLoop, runSteps, stopLine, untilUnlocked, withRule } from './repro-loop.ts';
 import { loadStory } from './story-fuzzer.ts';
 import { parseRows, summarize as fixedWorkSummary } from './fixedwork-report.ts';
 import { abFixesClash, counterSwitches, nativeExports, nativeModeFields, nativeNames, nativeValues } from './native-switches.ts';
@@ -144,7 +144,7 @@ const ag = async (cmd: string, args?: object, timeoutMs = 8000): Promise<any> =>
   const q = new URLSearchParams({ cmd, timeout: String(timeoutMs) });
   if (args) q.set('args', JSON.stringify(args));
   const t0 = Date.now();
-  try { return await get(`agent?${q}`, Math.max(20000, timeoutMs + 5000)); } catch (e) { return { ok: false, error: String(e) }; } finally { appendFileSync(`${pre}-calls.jsonl`, JSON.stringify({ cmd, t0, t1: Date.now() }) + '\n'); }
+  try { return await get(`agent?${q}`, Math.max(20000, timeoutMs + 5000)); } catch (e) { return { ok: false, error: String(e) }; } finally { const slow = slowReply(cmd, Date.now() - t0); if (slow) console.log(`${stamp()} ${slow}`); appendFileSync(`${pre}-calls.jsonl`, JSON.stringify({ cmd, t0, t1: Date.now() }) + '\n'); }
 };
 
 if (values.travel) {

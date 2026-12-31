@@ -133,6 +133,7 @@ namespace Ts3Fixes
         {
             sRcNative = -1;
             CbWarpWorldReset();   // docs/370 §234: every link is unknown again
+            OsReset();   // docs/12392
             RtReset();   // docs/416
             sSpMadeBy.Clear(); sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcStereoOff.Clear(); sRcBorn.Clear(); RkWorldReset(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcAnswers.Clear(); sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); sRcDropEnd.Clear(); sRcKeepWant.Clear(); sRcKeptCancel.Clear(); sRtNc.Clear(); Array.Clear(sRtNcN, 0, sRtNcN.Length); AcWorldReset(); MrpWorldReset(); FlWorldReset();
             ulong g = 0; long t = 0; bool trip = false;
@@ -148,7 +149,7 @@ namespace Ts3Fixes
 
         static void RcWorldQuit()
         {
-            HmWorldQuit();
+            HmWorldQuit(); sVcWhy.Clear();
             if (sRcLots.Count > 0) DiagLine("recloud: world quit with " + sRcLots.Count + " re-clouded lots (their rows stay in the born set)");
             RcSliceQuitCancel();   // docs/370 §205: dropped, not flushed (no Destroy calls during teardown; nothing saved at quit)
             sRcDamaged = sRcNativeFault;   // per world; after the slice cancel above

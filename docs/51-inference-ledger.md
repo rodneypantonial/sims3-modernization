@@ -10862,6 +10862,28 @@ The actions are read in the disassembly and each has a blind second namer. In th
 - 2026-12-28 [inferred] A failed commit (0xAB12C1 result ignored by its caller, verified) may leave a partial save that the next save copies to .backup.
 - 2026-12-28 [inferred] EA DeleteSaveFile does nothing beyond removing the folder, so renaming it instead is equivalent for the game.
 
+## 882. Visitors on clouded lots (2026-12-27; static only, managed code, no REA session, no game run; docs/12387)
+- [verified, source] A lot can be clouded only 330 m or more from every viewer (docs/416 §1c; `Instantiator.cs:1199-1201`), and a clouding far take is allowed past 300 m (`CloudedCensus.cs:28` 250 m + `FarSimT4.cs:50` 50 m gap), so no distance ring is left between the two. Not measured in the game.
+- [verified, source] Far-Sim takes no non-human (`FarSimT4Core.cs:53-61`), no service or situation Sim (`FarSimShadowCore.cs:12-15`), and the unload never fades a role Sim (`UnloadDesim.cs:54-63`).
+- [verified, source] The re-cloud trigger holds a lot for any Sim object on it or heading to it, with no species test (`CloudedRecloudTrigger.cs:426-457`).
+- [inferred] Pool animals (stray, wild horse, unicorn, deer, raccoon) each keep one far lot loaded or page one in; 10-25 bodies in a Pets world. Check: the report line `kCloudedVisitorCensus` of docs/12387 §0.6, 30 min idle in Appaloosa Plains.
+- [inferred, sub-agent read of the decompile, not re-read] `PetPool` counts descriptions, not bodies; a wild horse without a body is made again at the next herd check; strays are picked only without a body. Check: docs/12387 §6 questions 1-3.
+- [inferred] Far visitors of a lot that is paged in get bodies after the lot shows (near wake, one per real second, `FarSimT4Core.cs:66-78`). Check: page-in repro with one far trip record, frame of first body against frame of lot shown.
+
+## 885. Clouded lots, the other Sims (2026-12-28; static only, managed code, no game run; docs/12392)
+- [verified, EA 1.69 and 1.67 IL, agent read] `ServiceSituation.EndService()` does not remove the worker: `mDestroyWorkerOnExit` is set to false (S:2100850-2100863). The body goes only through `Service.OnAssignmentFinished`, for a worker in the NPC household, `DeathStyle` 0, not socializing (S:404006-404164).
+- [verified, EA 1.69 IL] Urn ghosts and lamp genies are in the NPC household (S:1292501, S:552485).
+- [inferred] A butler ended early either loops (recurrent request) or is lost for good (none); `kIsRecurrent` is not read. Held as `service.butler`. Check: read the tuning XML.
+- [inferred] EA removes a description from its household at death before the ghost body is destroyed. Check: `KillSimExecute` (sleeps after `Remove`).
+- [inferred] Birth and moves change households inside one call without a yield; not true for death and `NeighborAdoption.FinishAdoption`. Check: `cloudscope:` lines in a birth and a move repro.
+- [inferred] `StartSpawnAlarm` runs from the initializer data at every world load and its alarms repeat daily (unicorn, deer, raccoon). Check: bodies after a load in Appaloosa Plains.
+- [inferred] `FadeOut(false, true)` destroys the body for all types; until then the body counts as on the lot. Check: `act=left why=body gone` in the role and mover queues.
+- [inferred] Items in an NPC's inventory go with the body; EA keeps none. Check: inventory before and after a return.
+- [inferred] EA instantiates homeless townies again by itself. Check: mover game gate (docs/12392 5.2).
+- [inferred] The base role restore at load can throw on a null body. Check: role game gate (docs/12392 3.3).
+- [inferred] Maid, butler, repairman and pizza run on NPC lots only after a family switch. Check: `OtherSimsCheck services` in a long run.
+- [inferred] The phone path makes a body for a called Sim without one. Check: O:664095, S:46109.
+- [inferred] `SimDescription.OnWorldLoadFinished` (PostWorldInitializers) runs after `World.OnWorldLoadFinishedEventHandler`, so `visitorclear id` reads the load list before the sweep. Check: nohh control job, `loaded=True alive=False`.
 | I-873-1 | 1016 | A class of ours (no `[Persistable]`, no `IPersistable`, not a delegate, no BCL formatter) is refused: `Init` leaves `mPersistable` false, ends `return false`; `GetPersistedTypeCode` gives Null | `PersistedClass.Init` tail (`if (!mPersistable) return false`), `GetPersistedTypeCode` class branch | planted `BadLocalClass`, `BadArg`, `BadStack` (tools/selftest/waitinglocals) | found | missed | verified in code |
 | I-873-3 | 1016 | A generic or array whose argument is refused is refused (List/Dictionary/Stack/Queue formatters return null when `IsPersistable(arg)` is false; array of Null element is Null) | `CreatePersistFormatter` argument loop, `GetPersistedTypeCode` array branch | planted `BadGeneric` | found | missed | verified in code |
 | I-2503-1 | 2503 | A household Sim may move between the autonomous `AutonomousRake` test and `Run`; the queue tests again at the head and `Run` picks its tile afresh, so the refusal still matches `Run` | `InteractionQueue.RunTest`, `LeafPile.AutonomousRake.Run` read; timing not observed | none | n/a | n/a | open (static analysis only, no game test) |
@@ -10877,14 +10899,6 @@ The actions are read in the disassembly and each has a blind second namer. In th
 | I-880-3 | 512 §6 | A timer with no callback in an alarm manager may be normal in a real town; one owned by neither this Sim nor its aging state is not this Sim's aging alarm, so `aging_alarm` only counts it (`nullcb=K`) | Inferred: not observed in game | the `nullcb=` value in the first run | alarm jobs read `alarms=N` | `alarms=unreadable(null callback, ...)` | OPEN, not run |
 
 Nothing of the cancel has run in the game. Verified offline only: the cause in code (1.67, 1.69), queue dry runs, selftests. Membership in AgingManager's list cannot be read.
-
-## 882. Visitors on clouded lots (2026-12-27; static only, managed code, no REA session, no game run; docs/12387)
-- [verified, source] A lot can be clouded only 330 m or more from every viewer (docs/416 §1c; `Instantiator.cs:1199-1201`), and a clouding far take is allowed past 300 m (`CloudedCensus.cs:28` 250 m + `FarSimT4.cs:50` 50 m gap), so no distance ring is left between the two. Not measured in the game.
-- [verified, source] Far-Sim takes no non-human (`FarSimT4Core.cs:53-61`), no service or situation Sim (`FarSimShadowCore.cs:12-15`), and the unload never fades a role Sim (`UnloadDesim.cs:54-63`).
-- [verified, source] The re-cloud trigger holds a lot for any Sim object on it or heading to it, with no species test (`CloudedRecloudTrigger.cs:426-457`).
-- [inferred] Pool animals (stray, wild horse, unicorn, deer, raccoon) each keep one far lot loaded or page one in; 10-25 bodies in a Pets world. Check: the report line `kCloudedVisitorCensus` of docs/12387 §0.6, 30 min idle in Appaloosa Plains.
-- [inferred, sub-agent read of the decompile, not re-read] `PetPool` counts descriptions, not bodies; a wild horse without a body is made again at the next herd check; strays are picked only without a body. Check: docs/12387 §6 questions 1-3.
-- [inferred] Far visitors of a lot that is paged in get bodies after the lot shows (near wake, one per real second, `FarSimT4Core.cs:66-78`). Check: page-in repro with one far trip record, frame of first body against frame of lot shown.
 
 ## 883. EA road search stall and the terrain road view (2026-12-28, docs/handoff/fvcroad-stall-1228.md; not run in game)
 

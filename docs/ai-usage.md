@@ -3045,6 +3045,14 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-23 | 13:44 | 5h -, 7d 1% | G | pet-recreate-dog-off | |
 | 2026-12-23 | 14:12 | 5h -, 7d 1% | G | pet-recreate-dog-on | |
 | 2026-12-23 | 15:05 | 5h -, 7d 2% | G | pet-recreate-dog-on | |
+| 2026-12-28 | 23:13 | 5h -, 7d 73% | G | cvl-townie-1228 | |
+| 2026-12-28 | 23:21 | 5h -, 7d 73% | G | cvl-child-1228 | |
+| 2026-12-28 | 23:21 | 5h -, 7d 73% | G | cvl-census-bp-1228 | |
+| 2026-12-29 | 01:08 | 5h -, 7d 74% | G | cvl-townie-1228 | |
+| 2026-12-29 | 01:15 | 5h -, 7d 74% | G | cvl-child-1228 | |
+| 2026-12-29 | 01:23 | 5h -, 7d 74% | G | cvl-census-bp-1228 | |
+| 2026-12-29 | 20:38 | 5h -, 7d 82% | G | cvl-townie-1228 | |
+| 2026-12-29 | 20:57 | 5h -, 7d 82% | G | cvl-child-1228 | |
 | 2026-12-25 | 02:39 | 5h -, 7d 13% | G | simnotex-off-crash | |
 | 2026-12-25 | 02:40 | 5h -, 7d 13% | G | simnotex-on-world | |
 | 2026-12-25 | 02:53 | 5h -, 7d 13% | G | simnotex-off-crash | |

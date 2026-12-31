@@ -594,3 +594,4 @@ RefTableHook.TryGetValueHook#locals@v0.3.6  one more bool local; as RefTableHook
 RefTableHook.TryAddHook#locals@v0.3.6  one more bool local; as RefTableHook.TryAddHook: no save holds this frame, so the other local types are never restored [inferred]
 RefTableHook.TryGetValueHook#locals@v0.3.7  one more bool local; as RefTableHook.TryGetValueHook: no save holds this frame, so the other local types are never restored [inferred]
 RefTableHook.TryAddHook#locals@v0.3.7  one more bool local; as RefTableHook.TryAddHook: no save holds this frame, so the other local types are never restored [inferred]
+BEp4WhHook.FindHook@v0.3.5  no yield: a static lot search (copy of WildHorses.FindGoodLot, or its stub), so no Sim sleeps in it and an old save holds no frame of it [inferred]; added one clouded-pick return (kCloudedVisitorClear)

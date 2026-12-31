@@ -319,6 +319,7 @@ namespace Ts3Fixes
         {
             public static SimDescription StrayHook(Lot lot, out float visitLength)
             {
+                if (VcRefusePick(lot, "stray")) { visitLength = 0f; return null; }
                 SimDescription d = SepPick(lot, out visitLength);  // strayemptypick (StrayEmptyPick.cs, docs/5600): EA's empty pick is no visit
                 if (d == null || !ShortcutOn("straycap")) return d;
                 return ScStrayMay(d) ? d : null;  // null: no visit this hour, as when EA finds no free stray

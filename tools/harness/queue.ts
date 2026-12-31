@@ -568,9 +568,30 @@ export const mdCell = (x: string, max = 400) => {
 };
 // docs/416: the in-play re-cloud trigger re-clouds lots on its own; a job that does not test it runs with it off (job key
 // recloudAuto: true or a "recloud-auto:" harness step anywhere in the job's run turns it on). null = no ts3fixes in the job
+// save-matrix.ts --script-on names of a job
+export const scriptOnOf = (matrix: unknown): string[] => { const m = Array.isArray(matrix) ? matrix.map(String) : [], i = m.indexOf('--script-on'); return i < 0 ? [] : (m[i + 1] ?? '').split(',').filter(Boolean); };
+// the ON-side reload check restarts the game, so it needs the job's --script-on again
+// mutant: ["the ON reload check loses --script-on", "side === 'on' && on.length", "false"]
+export const reloadCheckArgs = (side: string, matrix: unknown): string[] => { const on = scriptOnOf(matrix); return ['--reload-check', ...(side === 'off' ? ['--off'] : []), ...(side === 'on' && on.length ? ['--script-on', on.join(',')] : side === 'on' || side === 'off' ? [] : ['--extra', side]), ...strictArgs(matrix)]; };
+// a --script-on switch that needs a switch the queue turns off unless the job asks: the job would test nothing
+const SCRIPT_NEEDS: Record<string, { key: string; on: (j: { recloudAuto?: true; run?: unknown }) => boolean }> = {
+  cloudedvisitorclear: { key: 'recloudAuto: true', on: j => recloudAutoFor(j, false) === true }, // the re-cloud trigger takes the visitors
+};
+// mutant: ["a switch with its trigger off passes", "!SCRIPT_NEEDS[n].on(j)", "false"]
+export const scriptNeedsOff = (j: { recloudAuto?: true; run?: any }): string =>
+  scriptOnOf(j.run?.matrix).filter(n => SCRIPT_NEEDS[n] && !SCRIPT_NEEDS[n].on(j)).map(n => `--script-on ${n} needs job key ${SCRIPT_NEEDS[n].key}`).join('; ');
 export function recloudAutoFor(j: { recloudAuto?: true; run?: unknown }, noOurs: boolean): boolean | null {
   if (noOurs) return null;
   return j.recloudAuto === true || JSON.stringify(j.run ?? {}).includes('recloud-auto:');
+}
+
+// a `patches` reply can take over 8 s (cvl-townie-1228, at the menu): wait as long as a repro step does, and say when it was slow
+// mutant: ["a slow patches reply is cut off at 8 s", "want }, 60_000)", "want }, 8000)"]
+export async function recloudReadBack(ask: (cmd: string, args: object, waitMs: number) => Promise<any>, want: boolean, say: (t: string) => void, now = Date.now): Promise<{ got?: boolean; why: string }> {
+  const t = now(), r = await ask('patches', { cloudedrecloudauto: want }, 60_000).catch(() => null), s = (now() - t) / 1000;
+  if (s > 8) say(`SLOW REPLY patches: ${s.toFixed(1)} s`);
+  const got = r?.result?.cloudedrecloudauto ?? r?.result?.unlisted?.cloudedrecloudauto; // an unlisted switch reads back under unlisted
+  return { got, why: got === undefined ? `: ${r?.error ?? 'no answer from the probe'}` : '' };
 }
 
 export const VANILLA_NA = ['asi build check', 'ts3fixes build check', 'ts3native.log version gate', 'ts3native.ini features', 'hook FAIL lines and route hook state', 'counter gate and /native counters', 'ts3fixes activity'];
@@ -766,6 +787,7 @@ export function parseQueue(json: unknown): Job[] {
     }
     if (j.run.repro !== undefined && typeof j.run.repro !== 'string') throw new Error(`${at}: run.repro must be a repro id`);
     if (j.run.matrix !== undefined && !Array.isArray(j.run.matrix)) throw new Error(`${at}: run.matrix must be a list of save-matrix.ts args`);
+    if (scriptNeedsOff(j)) throw new Error(`${at}: ${scriptNeedsOff(j)}`);
     // saveMatrix.fixes -> save-matrix.ts --fixes: "shipped" = release mode (save fixes as the shipped ini set them, routing features compared)
     if (j.saveMatrix !== undefined && (!j.run.matrix || !['all', 'shipped'].includes(String(j.saveMatrix?.fixes)))) throw new Error(`${at}: saveMatrix needs run.matrix and fixes "all" or "shipped"`);
     if (j.run.soak && !(j.run.soak.minutes > 0)) throw new Error(`${at}: run.soak.minutes must be > 0`);
@@ -1265,6 +1287,11 @@ export const savedName = (line: string) => line.match(/^\d\d:\d\d:\d\d saved (\S
 // read made it "Â§" and the early check missed every "§44" rule, bp-vbowner-correct-1 m1124b 2026-11-24)
 // docs/12387: the counter's last sample line (its other lines are not samples)
 function lastVisitorCount(text: string): string | undefined { return text.match(/visitor-count: sample=.*/g)?.pop(); }
+// docs/416 sec. 10: the longest acting Sim check of the job (that step has no time stop)
+function simCheckMax(text: string): string | undefined {
+  const l = [...text.matchAll(/recloud sim-check caller=.* total-ms=([0-9.]+) worst-ms=([0-9.]+)/g)];
+  return l.length ? `recloud sim-check: lines=${l.length} total-ms max=${Math.max(...l.map(m => +m[1]))} worst-ms max=${Math.max(...l.map(m => +m[2]))}` : undefined;
+}
 export const ruleLogText = (f: string) => readFileSync(f, 'utf8');
 // logRequire: { "<regex>": min lines } over this job's ts3native.log copy; failed rules as text
 export function logFails(text: string, req: Record<string, number>): string[] {
@@ -2664,6 +2691,8 @@ if (values['self-check']) {
     assert.deepEqual(vanillaRefusals(aj({ asi: 'none', agentPackage: 'game-copy/ts3agent.package.t' })[0]), ['agentPackage']);
   }
   assert.equal(lastVisitorCount('x visitor-count: sample=1 clouded=2\nx visitor-count: sample=2 clouded=3\n'), 'visitor-count: sample=2 clouded=3');
+  assert.equal(simCheckMax('recloud sim-check caller=a total-ms=12.5 worst-ms=12.5 sims=1/1\nrecloud sim-check caller=b total-ms=3 worst-ms=12.5 sims=1/1'), 'recloud sim-check: lines=2 total-ms max=12.5 worst-ms max=12.5');
+  assert.equal(simCheckMax('visitor-count: x'), undefined);
   assert.equal(lastVisitorCount('visitor-count: round threw X\nvisitor-count: a household walk hit its cap, no sample\n'), undefined);
   { // regexCases: the 11-09 miss (#d+ matched the letter d) is refused, a tested pair passes, an untested regex is refused
     const rc = (regexCases: object, logRequire: object = { '^save #\\d+ ok': 1 }) => parseQueue([{ id: 'v', asi: 'x', save: 'S', logRequire, regexCases, run: { soak: { minutes: 1 } } }]);
@@ -3592,9 +3621,23 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     assert.throws(() => pj({ expectFail: 'yes' }), /expectFail/);
     assert.throws(() => pj({ probeTestSqueeze: 1 }), /probeTestSqueeze/); assert.equal(pj({ probeTestSqueeze: true }).probeTestSqueeze, true);
     assert.throws(() => pj({ recloudAuto: false }), /recloudAuto must be true/); assert.equal(pj({ recloudAuto: true }).recloudAuto, true);
+    { // a reply slower than the 8 s step default still counts; no reply says why
+      const said: string[] = []; let clock = 0;
+      const late = async (_c: string, _a: object, waitMs: number) => { clock += 12_000; return waitMs >= 12_000 ? { ok: true, result: { cloudedrecloudauto: true } } : { ok: false, error: 'no reply' }; };
+      assert.deepEqual(await recloudReadBack(late, true, t => said.push(t), () => clock), { got: true, why: '' });
+      assert.deepEqual(said, ['SLOW REPLY patches: 12.0 s']);
+      assert.deepEqual(await recloudReadBack(async () => ({ ok: false, error: 'no reply' }), true, () => {}), { got: undefined, why: ': no reply' });
+      assert.equal((await recloudReadBack(async () => ({ result: { unlisted: { cloudedrecloudauto: false } } }), false, () => {})).got, false);
+    }
     // docs/416: trigger off by default, on for recloudAuto or a recloud-auto: step, nothing without our mods
     assert.equal(recloudAutoFor({ run: { repro: { steps: [{ op: 'recloud:0x1' }] } } }, false), false, 'a plain re-cloud job: trigger off');
     assert.equal(recloudAutoFor({}, false), false, 'no run: off');
+    { const m = ['--script-on', 'cloudedvisitorclear'];
+      assert.deepEqual(reloadCheckArgs('on', m), ['--reload-check', '--script-on', 'cloudedvisitorclear']);
+      assert.deepEqual(reloadCheckArgs('off', m), ['--reload-check', '--off']);
+      assert.throws(() => pj({ run: { matrix: m } }), /needs job key recloudAuto/);
+      assert.equal(scriptNeedsOff({ recloudAuto: true, run: { matrix: m } }), '');
+      assert.equal(scriptNeedsOff({ run: { matrix: ['--script-on', 'savestackmap'] } }), ''); }
     assert.equal(recloudAutoFor({ recloudAuto: true }, false), true, 'queue key: on');
     assert.equal(recloudAutoFor({ run: { repro: { steps: [{ op: 'recloud-auto:now' }] } } }, false), true, 'a recloud-auto: step: on');
     assert.equal(recloudAutoFor({ recloudAuto: true, run: { x: 'recloud-auto:status' } }, true), null, 'vanilla / ourMods false: untouched');
@@ -4213,7 +4256,7 @@ if (smoke) {
 async function get(path: string, timeoutMs = 20000): Promise<any> {
   try { return await (await fetch(`${base}/${path}`, { signal: AbortSignal.timeout(timeoutMs) })).json(); } catch { return null; }
 }
-const agent = (cmd: string, args?: object) => { const q = new URLSearchParams({ cmd, timeout: '8000' }); if (args) q.set('args', JSON.stringify(args)); return get(`agent?${q}`); };
+const agent = (cmd: string, args?: object, waitMs = 8000) => { const q = new URLSearchParams({ cmd, timeout: String(waitMs) }); if (args) q.set('args', JSON.stringify(args)); return get(`agent?${q}`, Math.max(20000, waitMs + 5000)); };
 const killTree = (pid?: number) => { if (pid) try { treeKill(pid); } catch { /* gone */ } };
 
 // set while a job's game runs: '' when the game and the probe server are up, else why not; stall = the guard's verdict
@@ -5173,9 +5216,9 @@ for (const [n, j] of jobs.entries()) {
     const rcAuto = recloudAutoFor(j, noOurs(j));
     const setRecloudAuto = async () => {
       if (rcAuto === null) return;
-      const res = (await agent('patches', { cloudedrecloudauto: rcAuto }).catch(() => null))?.result, got = res?.cloudedrecloudauto ?? res?.unlisted?.cloudedrecloudauto; // an unlisted switch reads back under unlisted
+      const { got, why } = await recloudReadBack(agent, rcAuto, t => log(`${j.id}: ${t}`));
       row.recloudAuto = got ?? null; log(`${j.id}: cloudedrecloudauto ${rcAuto ? 'on' : 'off'} (read back ${got ?? 'none'})`);
-      if (rcAuto && got !== true) throw new Error(`cloudedrecloudauto on not read back (${got ?? 'none'}); refused, nothing run`);
+      if (rcAuto && got !== true) throw new Error(`cloudedrecloudauto on not read back (${got ?? 'none'}${why}); refused, nothing run`);
     };
     await setRecloudAuto();
     // a reload mid-job (repro windows, rewind games) starts a new game: fresh /native counters and a rewritten ts3native.log.
@@ -5376,7 +5419,7 @@ for (const [n, j] of jobs.entries()) {
           const ls = await node([H('cycle.ts'), '--save', saveFile(name), ...strictArgs(j.run.matrix)], logFile, deadline);
           if (ls.code !== 0) throw new Error(`reload ${side}: cycle.ts --save exit ${ls.code}${ls.timedOut ? ' (timeout)' : ''}${/unknown dialog ".*/.exec(ls.out)?.[0].replace(/^/, ': ') ?? ''}`);
           logVersionGate();
-          const rc = await node([H('save-matrix.ts'), '--reload-check', ...(side === 'off' ? ['--off'] : side === 'on' ? [] : ['--extra', side]), ...strictArgs(j.run.matrix)], logFile, deadline);
+          const rc = await node([H('save-matrix.ts'), ...reloadCheckArgs(side, j.run.matrix)], logFile, deadline);
           rcs.push({ side, code: rc.code, timedOut: rc.timedOut, out: rc.out });
           // a failed ON load still gets its OFF load (evidence; reloadFinal keeps the FAIL)
           if (rc.code !== 0 || rc.timedOut) { row.timedOut ||= rc.timedOut; if (rc.timedOut || !/\breload: PENDING/.test(rc.out)) { missing.push(...skippedLoads(sides, side)); break; } }
@@ -5567,6 +5610,7 @@ for (const [n, j] of jobs.entries()) {
   } catch (e) { log(`${j.id}: memAtLoad: ${e}`); }
   // docs/12387: the last visitor-count sample carries every now/average/peak column
   if (launched) { const vc = lastVisitorCount(ruleLogs(row).map(ruleLogText).join('\n')); if (vc) row.verdict.push(`REPORT: ${vc}`); }
+  if (launched) { const sc = simCheckMax(ruleLogs(row).map(ruleLogText).join('\n')); if (sc) row.verdict.push(`REPORT: ${sc}`); }
   // repro event checks (docs/169): the job passes only when the repro fired what it is for (native counter deltas, log lines)
   const forbid = jobLogForbid(j);
   const logGone = (j.logRequire || forbid) && !(row.nativeLog && existsSync(row.nativeLog));

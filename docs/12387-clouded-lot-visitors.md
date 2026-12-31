@@ -233,3 +233,67 @@ Run the census (0.6) first. If it shows held lots: build A, then B. Never C. Als
 4. Service and role Sims keep paging their lot in. Recommended: yes.
 5. Design B changes when far visitors appear (before the lot shows instead of after). Recommended: yes, after the
    far-events core merges.
+
+## 8. Built: bed owner record with the home lot out, and the test op (2026-12-28, switch `cloudedvisitorclear`, not run in game)
+
+- Save: after a save that worked and is not a travel save, `DsBedSave` (before `HmSave`, whose `ownend` uses the save mark up)
+  sends every waiting `sDsBeds` record of an NPC: `played: bedput <sim> <bed> <area+1>`, then `bedend`. played.cpp keeps them as
+  `# bed <sim> <bed> <area>` + `# bednhd <mark>` in the per-save file; another save, a cut or full (512) list = ignored.
+- Load: once, when the active household is known (`DsBedsRead`, from the beds tick or the first save): `bedsame`, then
+  `bedbit <row> <word> <bit>`. Records go back to `sDsBeds`; the existing `DsBedsGive` rules apply (bed gone or taken, Sim moved
+  = nothing). Household, selected and unknown scope are never written or restored.
+- Differs from the handoff design: ALL stored records are read, not only NPCs without a Sim, because a save normally builds the
+  body and the record only waits for the lot; rows are read by number, not asked per Sim.
+- [I] Bed object ids are the same after a reload. Not run.
+- Test op `CloudedBornCheck("visitorclear put <townie|child|horse|stray|role>")`: moves one NPC of that kind to the loaded lot
+  furthest from the camera and prints the lot id. No `hh` kind: the harness never moves a household Sim, so the household part
+  of control job 2 needs another setup. [I] `SetPosition(EntryPoint())` puts the Sim on the lot (the op refuses if not).
+
+## Update 2026-12-28 (agent 14)
+
+- Bed owner records are saved and loaded under every switch whose path removes a body (`DsBedsOn`: unload de-sim with its far take,
+  farsimt4, far scene and group, visitor clear), not only `cloudedvisitorclear`; a save also writes any record held in memory.
+- The save's fade end asks household again for a household-less Sim (`DsNoHhOurs`: scope rules, and kin when not live).
+- Untimed moodlets are NOT carried over a fade [verified: `FbTake` skips `TimeoutCount <= 0`, FarBuff.cs:97; that `Sim.Dispose`
+  drops them is the FarBuff.cs header's claim, not re-read]. "Moodlets done" means the plain timed ones only.
+
+## Household-less visitors: can the fade lose a Sim (2026-12-29)
+No loss compared with the unmodded game.
+- [verified, decompiled] `SimDescription.OnWorldLoadFinished` disposes every loaded description with no household, `DeathStyle` None and not travelling; `Dispose` destroys its body, and keeps a family-tree entry (`MiniSimDescription`) when there are genealogy relations. `PostLoadFixUp` takes household members out of that list first.
+- [inferred] The loader builds descriptions through the parameterless constructor, which is what fills that list. Control job `cvl-nohh-ea-1229b` settles it in game (not run).
+- [verified, read] Only `via=nohh-fade` removes a Sim that nothing can make again. `VcNeeded` keeps the dead, ghosts, service, role and pooled Sims; pool and far-rule fades keep the description in its household; a homed-less resident with a household is not faded (`no-home`).
+- [inferred] Between the fade and the next load the body is gone, where the unmodded game would keep it until that load. A save in between loses nothing that the load would have kept.
+- Test op `visitorclear id` follows the put Sim by id, bed or not: `described`, `bodies`, `alive`, `loaded`. `SimDescription.Find` does not cover household-less Sims and no runtime list does [verified, decompiled: `Find` reads households, urns and the tutorial list]; only the load list `sLoadedSimDescriptions` holds one without a body. The op reads it from `World.OnWorldLoadFinishedEventHandler`, before the sweep in `PostWorldInitializers` [inferred: initializer order; a late call gives `loaded=unread` and the job fails]. Pass after the reload: `loaded=True` (the save held the Sim) and `alive=False` (the game disposed it); in the control Born and re-cloud are off.
+
+## Forced state: the test clouds its own NPC home (2026-12-30, rerun8, NOT RUN)
+
+Cause of hollow `cvl-townie-1228` in rerun6 [verified in its log]: `visitorclear make townie` answered `REFUSED no clouded NPC home kind=townie`.
+The born second pass had fed only vacant lots to the re-cloud (every candidate line logged `vacant=True`), and `make` only waited for a home that was already out.
+
+Now: `make` picks a loaded NPC home the re-cloud accepts, with a free or own bed, clouds it with `recloud:<lot>`, then runs the old page-in and desim-return steps.
+A home the re-cloud does not take is remembered and the next one tried (at most 8); no candidate = `REFUSED no NPC home can be clouded` with counts.
+During the hold, NPCs visiting the put lot are sent to their loaded home.
+
+Static review: re-cloud is the product op with its own household checks (`RcHomeRefusal`, active household excluded, `BedKeep` and `VcPlayer` on the Sim);
+visitor moves skip the tested Sim, household, selected and unknown scope Sims, carried Sims, and never target a clouded or the active lot. All test-op code.
+
+Pre-mortem: no loaded NPC home has relationships plus a bed (REFUSED with counts); the re-cloud refuses all 8 (REFUSED with `last=`);
+the resident is away from home (not picked); a visitor has no loaded home (stays, visitor clear decides); the 600 s step limit ends a slow second pass.
+
+## Package cvl-make-pick-r3-1230 and its source (2026-12-30, bugfix/cvl-pick-src-1230)
+
+- [verified] The r3 package was built before commit 3ef8b5b982 and recorded as 55730baa. A clean-tree rebuild of 3ef8b5b982 has the same size and differs only in the PE timestamp, the PrivateImplementationDetails GUID and the MVID. No source was lost.
+- [verified] The code beyond 55730baa is test setup of the visitorclear test (op CloudedBornCheck: "make" clouds an NPC home itself, bed check, NPC visitors sent home). No shipped ini reaches it.
+- The r3 row in builds.json now names 3ef8b5b982. Rebuild registered as ts3fixes.package.cvl-pick-src-1230; census rerun9 queue pins it. PASS results from r3 stand.
+- Rule review of 55730baa..3ef8b5b982: PASS. Minor, open: sVcForced and sVcForceNo are not reset by VcReset on a world load (test-only, at most 8 entries).
+
+Static review: no product code changed on this branch (builds.json row, queue pin, this section).
+
+Pre-mortem: (1) the waiting chain in the old census worktree still pins r3, stop it before starting this queue; (2) the new row supersedes r3 in lineage cvl-make-pick-r2, other queues pinning r3 need a repin; (3) the pinned asi and ini stay r3, unchanged from r2.
+## rerun9 (2026-12-30, NOT RUN): make picks a resident with a body
+
+Cause of hollow `cvl-townie-1228` in rerun8 [verified in its log]: `make` picked Agnes Crumplebottom after she had already been taken far (`farsimt4: placeholder to take`), so clouding her home made no desim record and desim-return never brought her back. 402 s later far scene built her (`farrebuild`, `farsimt4: golive`, `farscene: cast`), `make` answered `ready`, and `put` refused her as `never-taken:far-scene-cast`.
+Now: `VcPick` takes only a resident with a body (at home first; else `VcForce` puts that NPC at its home entry before the re-cloud).
+Not verified: whether a resident taken as a far placeholder should get a body when its home pages in (no `far-wake-home` line in that log; `unloaddesimhomewake` defaults off in code).
+
+- rerun9 `cvl-townie-1228` hollow: put refused the made Sim as `never-taken:far-scene-cast` (farscene, default on, cast him during the make wait). The visitorclear repros now switch `farscene` off. Harness only. [verified: refusal reason in the rerun9 log] The census job (`visited-lots-census-bp`) now also runs without far-scene casting, so its counts may differ from production [inferred].
