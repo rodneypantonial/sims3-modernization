@@ -8,3 +8,6 @@ Open:
   (`RxCancel "tied-route"`). Decide whether a tied Sim that a running situation names may be cancelled, then fix the code or the check.
 - `othersims-opportunity --mutate`: 2 mutants survive (`target not asked`, `source and custom target not asked`).
 - `othersims-pregnant --mutate`: 75 of 82 killed, 7 `mutation text not there once` (stale anchors).
+- `recloudtrigger` red: `route-legs.ts` does not compile, its stubs lack `Sim.InteractionQueue` and `Route.RouteHandle` used by `OsRouteSign` (from
+  d8ca99b44b). Fix the stubs, then run the suite and `--mutate`.
+- `savebarrier` was still running when this was written.
