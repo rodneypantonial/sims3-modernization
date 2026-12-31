@@ -545010,6 +545010,68 @@
         "note": "setup proof: an NPC home really clouded out, else hollow"
       },
       {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud-npc",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} ",
+          "maxS": 180
+        },
+        "note": "setup proof: an NPC home really clouded out, else hollow"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud-npc",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} ",
+          "maxS": 180
+        },
+        "note": "setup proof: an NPC home really clouded out, else hollow"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud-npc",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} ",
+          "maxS": 180
+        },
+        "note": "setup proof: an NPC home really clouded out, else hollow"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud-npc",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} ",
+          "maxS": 180
+        },
+        "note": "setup proof: an NPC home really clouded out, else hollow"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud out lot=(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1)(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1|\\2)(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1|\\2|\\3)(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1|\\2|\\3|\\4)(0x[0-9A-F]{16}) "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "recloud out lot=(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1)(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1|\\2)(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1|\\2|\\3)(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1|\\2|\\3|\\4)(0x[0-9A-F]{16}) "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10,
+          "hollow": "fewer than five different lots went out before the arrivals"
+        },
+        "note": "setup proof: five different clouded-out lots for five arrivals"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -545124,6 +545186,7 @@
       }
     ],
     "regexCases": {
+        "recloud out lot=(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1)(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1|\\2)(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1|\\2|\\3)(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1|\\2|\\3|\\4)(0x[0-9A-F]{16}) ": {"match":["recloud: recloud out lot=0x00000000000000A1 objects=1\nrecloud: recloud out lot=0x00000000000000A2 objects=1\nrecloud: recloud out lot=0x00000000000000A3 objects=1\nrecloud: recloud out lot=0x00000000000000A4 objects=1\nrecloud: recloud out lot=0x00000000000000A5 objects=1"],"noMatch":["recloud: recloud out lot=0x00000000000000A1 objects=1\nrecloud: recloud out lot=0x00000000000000A2 objects=1\nrecloud: recloud out lot=0x00000000000000A3 objects=1\nrecloud: recloud out lot=0x00000000000000A4 objects=1\nrecloud: recloud out lot=0x00000000000000A1 objects=1"]},
       "^cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=clouded ": {
         "match": [
           "cloudedborn: arrive who=household lot=0x00000000000000AB state-before=clouded state-after=loaded on-lot=True"
