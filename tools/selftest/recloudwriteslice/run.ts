@@ -1,0 +1,176 @@
+// Offline self-check of the sliced lot write core (RecloudWriteSliceCore.cs and RecloudWriteSliceRecords.cs, not connected to the
+// game yet). Windows (.NET Framework csc).
+//   node tools/selftest/recloudwriteslice/run.ts            rules
+//   node tools/selftest/recloudwriteslice/run.ts --mutate   each mutant must compile, start and fail a check. A compile error, crash or
+//                                                          timeout without a FAIL line is "not proven"; it and a survivor exit nonzero
+import { execFileSync, CSC } from '../csc-shim.ts';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const ROOT = resolve(import.meta.dirname, '..', '..', '..');
+const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
+const out = join(ROOT, 'build', 'selftest');
+mkdirSync(out, { recursive: true });
+// EA's assemblies are not in git: a worktree finds them through TS3_REF_DIR or in the main checkout, elsewhere the shape test is skipped
+const main = (() => { try { return resolve(execFileSync('git', ['-C', ROOT, 'rev-parse', '--path-format=absolute', '--git-common-dir']).toString().trim(), '..'); } catch { return ROOT; } })();
+const EA = [...new Set([process.env.TS3_REF_DIR ?? '', join(main, 'game-copy', 'assemblies-ea169'), join(main, 'game-copy', 'assemblies')])].filter((d) => d && existsSync(join(d, 'ScriptCore.dll')));
+if (!EA.length) console.log('SKIP ea shape: no ScriptCore.dll');
+
+// 'pass', 'failed' (a check said FAIL) or why nothing is proven
+function run(core: string, tag: string, records = adapter, pw = session): string {
+  const r = join(out, `recloudwriteslice-records${tag}.cs`), c = join(out, `recloudwriteslice-core${tag}.cs`), exe = join(out, `recloudwriteslice-test${tag}.exe`);
+  writeFileSync(c, core);
+  writeFileSync(r, records);
+  const p = join(out, `recloudwriteslice-pw${tag}.cs`);
+  writeFileSync(p, pw);
+  try {
+    execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', `/out:${exe}`, join(import.meta.dirname, 'SliceTest.cs'), join(import.meta.dirname, 'AdapterTest.cs'), join(import.meta.dirname, 'PwTest.cs'), c, r, p], { stdio: tag ? 'pipe' : 'inherit' });
+    // one process per game version: both have the same assembly names
+  } catch (e: any) { return 'compile: ' + (/error CS\d+[^\r\n]*/.exec(String(e.stdout ?? '') + e.message)?.[0] ?? 'failed'); }
+  try {
+    for (const ea of tag ? [EA.slice(0, 1)] : EA.length ? EA.map((d) => [d]) : [[]]) execFileSync(exe, ea, { stdio: tag ? 'pipe' : 'inherit', timeout: 60000 }); // a mutant may loop for ever
+    return 'pass';
+  } catch (e: any) { return !tag || /^FAIL /m.test(String(e.stdout)) ? 'failed' : `no FAIL line, exit ${e.status ?? e.code}`; }
+}
+
+const adapter = readFileSync(join(SRC, 'RecloudWriteSliceRecords.cs'), 'utf8').replace(/\r\n/g, '\n');
+const session = readFileSync(join(SRC, 'CloudedPwRecords.cs'), 'utf8').replace(/\r\n/g, '\n');
+const core = readFileSync(join(SRC, 'RecloudWriteSliceCore.cs'), 'utf8').replace(/\r\n/g, '\n');
+if (!process.argv.includes('--mutate')) process.exit(run(core, '') === 'pass' ? 0 : 1);
+
+const coreMutants: [string, string][] = [
+  ['if (state != kIdle) return false;', ''],
+  ['now - t0 < budgetUs', 'now - t0 <= budgetUs'],
+  ['(now == t0 || now - t0 < budgetUs)', '(now - t0 < budgetUs)'],
+  ['state = kAborted;                   // until complete', ''],
+  ['stale == null || stale() ||', 'stale != null && stale() ||'],
+  [' || !Unchanged()', ''],
+  ['if (blind) return false;', ''],
+  ['if (!read) return false;', ''],
+  ['r.Hashes(first, h)', 'r.Hashes(0, h)'],
+  ['HashUs += hashed - now;', ''],
+  ['now = hashed;', ''],
+  ['if (next == Late) {', 'if (false) {'],
+  ['if (Strict) throw; ', ''],
+  ['stale == null || stale() || blind || Late', 'stale() || blind || Late'],
+  [' || Late >= r.Count', ''],
+  ['i < 0 || i >= written.Count', 'i < 0'],
+  ['i < 0 || ', ''],
+  [' || i == Late', ''],
+  [' || r.Reference(i) >= 0', ''],
+  ['if (!r.PreSave(i)) return false;', ''],
+  ['if (!r.PreSave(i)) return false;', 'r.PreSave(i);'],
+  ['r.SetPosition(i, r.Position);', ''],
+  ['written[i] = h[0];', ''],
+  ['r.SetPosition(Late, r.Position);', ''],
+  ['r.Save(Late);\n                Rest();', 'r.Save(Late);'],
+  ['blind || stale() || r.Written', 'blind || r.Written'],
+  ['r.Written != r.Count || !Unchanged()', 'r.Written != r.Count'],
+  ['if (!blind) written.Add(0); ', ''],
+  ['cut > 0 && !r.Hashes(0, a) || ', ''],
+  ['b.Length > 0 && !r.Hashes(Late + 1, b)', 'false'],
+  ['Late < 0 ? r.Hashes(0, now) : ReadAround(now)', 'r.Hashes(0, now)'],
+  ['while (done-- > 0) set(done, theirs[done]);', ''],
+  ['for (int i = 0; i < kCount; i++) theirs[i] = get(i);\n                while (done < kCount) { set(done, ours[done]); done++; }', 'for (; done < kCount; done++) { theirs[done] = get(done); set(done, ours[done]); }\n                if (false) { }'],
+  ['now[i] != written[i]', 'now[i] != now[i]'],
+  ['else blind = true;', ';'],
+  ['if (r.Written != r.Count) return false;', ''],
+  ['if (Strict) throw; r.Rewind(pos); r.SaveNull(next);', 'if (Strict) throw; r.SaveNull(next);'],
+  ['if (why == null || state != kRecords) return null;', 'if (why == null) return null;'],
+  ['on && hooked && !worldLot', 'hooked && !worldLot'],
+  ['on && hooked && !worldLot', 'on && !worldLot'],
+  ['on && hooked && !worldLot', 'on && hooked'],
+  ['if (depth > 1) depth = 1;', ''],
+  ['open = true;', 'open = false;'],
+  ['if (open) return false;\n', '\n'],
+  ['released = false;\n', '\n'],
+  ['why == null || !open || ending', 'why == null || ending'],
+  ['why == null || !open || ending', 'why == null || !open'],
+  ['finally { End(); ending = false; }', 'finally { ending = false; }'],
+  ['finally { End(); ending = false; }', 'finally { End(); }'],
+  ['try { cancel(); }', 'try { }'],
+  ['catch (Exception x) { why += " cancel-threw " + x.GetType().Name; }', ''],
+  ['(flags & (1 << i)) != 0', '(flags & (1 << i)) == 0'],
+  ['handle != 0 && !released', '!released'],
+  ['handle != 0 && !released', 'handle != 0'],
+  ['released = true;', ''],
+  ['try { release(handle); } catch (Exception) { }', 'release(handle);'],
+  ['try { release(handle); } catch (Exception) { }', ''],
+  ['if (depth++ > 0) return;', 'depth++;'],
+  ['--depth > 0) return;', 'depth-- < 0) return;'],
+  ['depth == 0 || ', ''],
+  ['set(done, ours[done]); done++;', 'set(done, theirs[done]); done++;'],
+  ['ours[i] = get(i); ', ''],
+  ['set(i, theirs[i]); ', ''],
+  ['Array.Clear(ours, 0, kCount);\n            open = false', 'open = false'],
+  ['open = false;', 'open = true;'],
+  ['!open || ', ''],
+  ['kind != RecloudWriteSliceCore.kEndAbort', 'kind == RecloudWriteSliceCore.kEndNormal'],
+  ['i == 0 ? null : ', ''],
+  ['set(i, null);', ''],
+  ['try { d.Dispose(); } catch (Exception) { }', 'd.Dispose();'],
+  ['finally { Leave(); }', 'finally { }'],
+  ['return true;\n        }\n    }', 'return false;\n        }\n    }'],
+];
+if (run(core, '-base') !== 'pass') { console.log('unmutated test does not pass: no mutant proves anything'); process.exit(1); }
+let survived = 0, unproven = 0, i = 0;
+function judge(kind: string, a: string, b: string, got: string) {
+  if (got === 'pass') { console.log(`SURVIVED ${kind}: ${a} => ${b}`); survived++; }
+  else if (got !== 'failed') { console.log(`NOT PROVEN ${kind}: ${a} => ${b} (${got})`); unproven++; }
+}
+for (const [a, b] of coreMutants) {
+  if (!core.includes(a)) { console.log(`NOMATCH core: ${a}`); survived++; continue; }
+  judge('core', a, b, run(core.replace(a, b), `-m${i++}`));
+}
+const recordMutants: [string, string][] = [
+  ['if (status[i] != 0) { Unreadable++; return false; }', ''],
+  ['Marshaled++; MarshaledType = o == null ? "null" : o.GetType().Name; return false;', ''],
+  ['&& !token', ''],
+  ['into[slot[i]] = (ulong)hashes[i];', ''],
+  ['if (HasChar(t, 0))', 'if (false)'],
+  ['return t.GetElementType() == typeof(char);', 'return false;'],
+  ['if (a == typeof(char)) return true;', ';'],
+  ['if (code == 4) return true;', ''],
+  ['(code == 16 || code == 22) &&', 'code == 22 &&'],
+  ['Position - start != 6', 'false && start != 6'],
+  ['p.PersistPreSave();', ''],
+  ['if (p == null) return false;', 'if (p == null) return true;'],
+  ['.SetValue(table, pos, new object[] { i })', '.GetValue(table, new object[] { i })'],
+  ['(done & 0xFF) == 0 || ', ''],
+  ['(done & 0xFF) == 0', 'done == 0'],
+  [' || Position != end', ''],
+  ['k = fast.Length;', ''],
+  ['if (Convert.ToInt32(code) == kObjectInst) WriteObject(v);\n                else ', ''],
+  ['if (fFormatter.GetValue(pc) != null)\n', 'if (false)\n'],
+  ['hashes[i] * 31 + objs[i].GetType().TypeHandle.Value.ToInt64()', 'hashes[i] * 31'],
+  ['Write", kAll, null, new Type[] { s }, null)', 'Write", kAll)'],
+  ['Field(order, "Count")', 'Field(order, "mCount")'],
+  [' || seed.Count != now.Count', ''],
+  [' || name(now[e.Key]) != name(e.Value)', ''],
+];
+for (const [a, b] of recordMutants) {
+  if (!adapter.includes(a)) { console.log(`NOMATCH records: ${a}`); survived++; continue; }
+  judge('records', a, b, run(core, `-m${i++}`, adapter.replace(a, b)));
+}
+const pwMutants: [string, string][] = [
+  ['driver.Strict = true;', ''],
+  ['driver.Late = seed();', 'seed();'],
+  ['driver.Late < 0 || ', ''],
+  ['for (int i = 0; i < RwsStatics.kCount; i++) set(i, ours[i]);', ''],
+  ['catch (Exception x) { Refused = Why(x); }\n            finally { statics.Leave(); if (Refused != null) statics.End(); }\n            return', 'finally { statics.Leave(); }\n            return'],
+  ['catch (Exception x) { Refused = Why(x); }\n            finally { statics.Leave(); if (Refused != null) statics.End(); }\n        }', 'catch (Exception x) { Refused = Why(x); }\n        }'],
+  ['try { statics.Enter(); }', 'try { }'],
+  ['Refused = "changed"', 'Refused = null'],
+  ['Refused = why;', ''],
+  ['x is System.Reflection.TargetInvocationException', 'false'],
+  ['body |= c != kTaskNone', 'body |= c > 0'],
+  ['body |= c != kTaskNone', 'body = c != kTaskNone'],
+  ['taskCodes == null;', 'false; if (taskCodes == null) taskCodes = new int[0];'],
+  ['Refused = "task-body"; statics.End(); return false;', 'Refused = "task-body"; return false;'],
+];
+for (const [a, b] of pwMutants) {
+  if (!session.includes(a)) { console.log(`NOMATCH pw: ${a}`); survived++; continue; }
+  judge('pw', a, b, run(core, `-m${i++}`, adapter, session.replace(a, b)));
+}
+console.log(`mutants: ${coreMutants.length + recordMutants.length + pwMutants.length - survived - unproven} killed, ${unproven} not proven, ${survived} survived`);
+process.exit(survived || unproven ? 1 : 0);
