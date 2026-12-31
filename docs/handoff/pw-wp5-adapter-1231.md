@@ -3,6 +3,23 @@
 Continues "Second half: the adapter" in docs/handoff/pw-wp5-1231.md, which has the design, the switch and the list of what is missing.
 The take's contract is the list "WP5's adapter must" in docs/handoff/pw-take-review-1231.md on bugfix/pw-take-review-1231 (0b6a4ba473, not merged here).
 
+## Start here: fifth session (2026-12-31)
+Step 5 items 1 and 2 are built (e63190a4d0): `CloudedPwRecGame.cs`, `PwPort.Rec*` over one `PwRec`, `NatSlice` inside `PwRec.Run` (EA's writer stays empty,
+so 0x94F3D0 has nothing queued: pw-seal-slice-design-1231). `records-not-wired` is gone; `Ready` now answers `statics-not-known`.
+Compile EA 1.69 rc 0, Steam 1.67 rc 0 (0 unresolved); recloudwriteslice ok, adapter 138 ok. NOT run: both mutant sets, pagewriter run.ts, selftest-all, gate-check, the game.
+`PreSaveRecords` (RecloudWriteSliceRecords.cs) has no test case and no mutant yet.
+
+Task states: any entry in `mTasks` refuses (`task-body`), also without live frames (component-save-re-1231 "Q3 answer"); this replaces "TaskCtx 0 = all -1" below.
+`Free` calls `RcDropTokensIdle`; a swapped lot is not in `sRcLots` until step 6 books it, so step 6 must book before `RecClose`, or page-in loses the token maps.
+`Seed` adds the task states before the native roots, so their record number is lower than EA's (read back by type, not by number).
+
+Open:
+1. `StaticSlots` and `States` of `PwGameWorld` (step 3); until then `Stale` is true and `Seal` refuses.
+2. A load or page-in must abort an open take (pw-q3-conditions-1231).
+3. Script session open and closed in one step (it stays open over all slices), sim-thread check in native code, live-task count wired (-1 until then: the lot is refused).
+4. The final check compares no native field (CloudedPwAdapterCore.cs, pw-ea-model-writers-1231): a missed change can lose data once the writer is live.
+5. The native seal that takes `PwRec.Page`; pw-seal-slice-design-1231 section 4; step 6.
+
 ## Start here: fourth session (2026-12-31)
 Step 5a partly built: `PwRec` + `IPwRecGame` in CloudedPwRecords.cs (IPwPort.Rec* logic, `Run` for the native step), tests and mutants in
 Final: recloudwriteslice ok, mutants 116 killed + 1 survivor (a doubled guard, removed with its mutant; not rerun), adapter 138 ok; compile EA 1.69 rc 0, Steam 1.67 rc 0.
