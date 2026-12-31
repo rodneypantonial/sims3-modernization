@@ -21,6 +21,8 @@ export const rules = [
   { id: 'notice-unwritten', n: 112, moments: 'write,start', source: 'chain-audit-1231 item 32' },
   { id: 'save-nowait', n: 113, moments: 'write,start', source: 'chain-audit-1231 item 32' },
   { id: 'busy-resend', n: 114, moments: 'write,start', source: 'chain-audit-1231, coordinator 12-31' },
+  { id: 'refused-end', n: 115, moments: 'write,start', source: 'chain-audit-part3-1231 item 63' },
+  { id: 'census-jump', n: 116, moments: 'write,start', source: 'chain-audit-part3-1231 item 62' },
 ];
 
 type Repro = { id: string; steps?: any[] };
@@ -78,6 +80,27 @@ export const refusalBlind = (steps: any[]): string[] => steps.filter(s => {
   return s.soft === undefined && u && JSON.stringify([u.cmd, u.args]).includes('recloud-poll') && !u.retryOn
     && (u.all ?? []).some((c: any) => /recloud out/.test(c.matches ?? '')) && !/refused/i.test(JSON.stringify([u.all, u.failOn ?? null]));
 }).map(s => String(s.args?.args?.[0] ?? s.cmd));
+
+// a wait that ends on a refusal too, with no retryOn, while a later step needs the lot out: a busy answer is taken as the end
+const needsOut = (s: any) => s.soft === undefined && (/^recloud-in/.test(String(s.args?.args?.[0] ?? '')) || /recloud out/.test(JSON.stringify([s.mustMatch, s.args?.match, s.until?.all])));
+export const refusedEnd = (steps: any[]): string[] => steps.flatMap((s, i) => {
+  const u = s.until;
+  return s.soft === undefined && u && !u.retryOn && (u.all ?? []).some((c: any) => c.matches && new RegExp(c.matches).test('recloud: recloud refused lot=0x0000000000000000 '))
+    && steps.slice(i + 1).some(needsOut) ? [String(s.args?.args?.[0] ?? s.cmd)] : [];
+});
+
+// Sims die and are born over a day change: a "none missing" census must have its mark after the last one
+// shortcut: only clock_hour to another weekday counts, not hours played past midnight
+export const censusOverJump = (steps: any[]): number => {
+  let day = '', marked = false, jumped = false, out = 0;
+  for (const s of steps) {
+    if (s.cmd === 'clock_hour' && s.args?.day) { jumped ||= marked && s.args.day !== day; day = s.args.day; }
+    else if (s.cmd !== 'sim_census') continue;
+    else if (s.args?.mark) { marked = true; jumped = false; }
+    else if (jumped && s.soft === undefined && /missing/.test(String(s.mustMatch ?? ''))) out++;
+  }
+  return out;
+};
 
 // with the automatic trigger on, new re-clouds keep queueing, so RecloudPending may never read 0
 export const waitsPendingZero = (steps: any[]): boolean => steps.some(s => s.soft === undefined && /RecloudPending/.test(JSON.stringify(s.until?.args ?? '')) && (s.until.all ?? []).some((c: any) => c.equals === 0));
@@ -137,6 +160,9 @@ export function check(queue: string, json: any, repros: Map<string, Repro>, tree
     if (n.length) out.push(J('save-nowait', queue, `repro ${id}: save_game ${n.slice(0, 3).join(', ')} with no wait for save_in_progress=false before the next load, save or the end`));
     const b = busyResend(steps);
     if (b.length) out.push(J('busy-resend', queue, `repro ${id}: until resends ${b.slice(0, 3).join(', ')}, which answers REFUSED busy while its job runs; poll recloud-poll instead`));
+    const e = refusedEnd(steps);
+    if (e.length) out.push(J('refused-end', queue, `repro ${id}: until ends on "refused" with no retryOn (${e.slice(0, 3).join(', ')}) and a later step needs the lot out; wait for "recloud out" and add retryOn`));
+    if (censusOverJump(steps)) out.push(J('census-jump', queue, `repro ${id}: sim_census "missing 0" compares across a clock_hour day jump; take a new mark after it`));
     if (p.length) out.push(J('pending-once', queue, `repro ${id}: "pending 0" read once (${p.join(', ')}): a good build can still be pending; add until or mustMatchRetryS`));
   }
   for (const j of jobsOf(json)) {
@@ -205,5 +231,12 @@ if (process.argv.includes('--self-check') && /lint-wait\.ts$/.test(process.argv[
   assert.deepEqual(busyResend([send('recloud-rhnpc', 'recloud out')]), ['recloud-rhnpc']);
   for (const op of ['recloud-instate:0x1', 'recloud-auto:status', 'recloud-askstate', 'recloud-rhout']) assert.deepEqual(busyResend([send(op, 'x')]), [], op);
   assert.deepEqual(busyResend([send('recloud-poll', 'recloud out'), send('recloud', 'begun recloud')]), []);
+  const end = (matches: string, x: object = {}) => ({ cmd: 'c', until: { all: [{ path: '', matches }], ...x } }), inn = { cmd: 'c', args: { args: ['recloud-in'] } };
+  assert.equal(refusedEnd([end('^recloud: recloud (out|refused) lot='), inn]).length, 1);
+  assert.equal(refusedEnd([end('^recloud: recloud out lot='), inn]).length, 0);
+  assert.equal(refusedEnd([end('^recloud: recloud (out|refused) lot=', { retryOn: { matches: 'x' } }), inn]).length, 0);
+  const cen = (mark?: boolean) => ({ cmd: 'sim_census', args: { mark }, mustMatch: mark ? undefined : '"missing": 0' }), day = (d: string) => ({ cmd: 'clock_hour', args: { day: d, hour: 6 } });
+  assert.equal(censusOverJump([day('Monday'), cen(true), day('Tuesday'), cen()]), 1);
+  assert.equal(censusOverJump([day('Monday'), cen(true), day('Tuesday'), cen(true), cen()]), 0);
   console.log('lint-wait self-check ok');
 }
