@@ -1,6 +1,7 @@
 // The page writer's native frame on a made-up lot, against a straight-line writer in EA's order.
 #include <windows.h>
 #include <stdint.h>
+#include <emmintrin.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdarg.h>
@@ -359,8 +360,10 @@ static std::vector<Res> Good() {  // as EA leaves the temp: its own script resou
 }
 struct Join { Ea ea; Game g; PwNatSess s = {}; PwNat t; };
 static Join* J;
+static bool g_realCount;  // the seal reads the count from g_temp
 static PwNatEa JoinEa() {
     PwNatEa e = Fake(g_rows);
+    if (g_realCount) e.objectsOk = [](void*) { return PwObjectsOk(g_temp, J_LOT); };
     e.discard = [](void*) { Say('X'), DeleteFileW(g_temp); };
     e.post = [](void*, uint32_t take, uint8_t* p, uint32_t n) { return PwSealPost(g_temp, J_LOT, J_GEN, take, p, n); };
     e.poll = [](void*, uint32_t take) { return PwSealPoll(take); };
@@ -400,6 +403,80 @@ static bool NoPage() {
     return !any;
 }
 #define CLEAN(j) Clean(&j, __LINE__)
+// EA's script resource as PersistWriter leaves it: header, records, record table, class table, key table
+static std::string Obj(DWORD n, DWORD keys = 2) {
+    std::vector<DWORD> d = {1280, 0x534A424F, 1, n, 36 + 4 * n, 36, 40 + 4 * n, 0xAAAAAAAA, 0xBBBBBBBB};
+    for (DWORD i = 0; i < n; i++) d.push_back(28 + 4 * i);
+    d.push_back(0xCCCCCCCC), d.push_back(keys), d.resize(d.size() + 4 * keys, 0xDDDDDDDD);
+    return std::string((char*)d.data(), d.size() * 4);
+}
+static std::string Put(std::string d, size_t at, DWORD v) { memcpy(&d[at], &v, 4); return d; }
+static int Why(const std::string& d, long* n) {  // 1 = accepted, 0 = refused, 77 = read past the end (a guard page is there)
+    static char* page;
+    DWORD old;
+    if (!page) page = (char*)VirtualAlloc(NULL, 8192, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE), VirtualProtect(page + 4096, 4096, PAGE_NOACCESS, &old);
+    char* p = page + 4096 - d.size();
+    memcpy(p, d.data(), d.size()), *n = -1;
+    __try { return PwObjectsWhy((const u8*)p, (DWORD)d.size(), n) == NULL; } __except (EXCEPTION_EXECUTE_HANDLER) { return 77; }
+}
+static bool CountOf(const std::string& temp, const char* log) {
+    g_log.clear(), Spit(g_temp, temp);
+    const bool ok = PwObjectsOk(g_temp, J_LOT);
+    if (g_log.find(log) == std::string::npos) g_bad++, printf("FAIL line %d: no \"%s\" in %s", __LINE__, log, g_log.c_str());
+    return ok;
+}
+static std::string One(const std::string& d, DWORD mem, DWORD comp, DWORD type = CL_T_SCRIPT, ClU64 inst = 1) {
+    std::vector<Res> v = Good();
+    v[0] = {type, 0, inst, d, mem, comp};
+    return Dbpf(v);
+}
+static void Counts() {
+    const std::string one = Obj(1);
+    const DWORD len = (DWORD)one.size();
+    long n;
+    CHECK(Why(one, &n) == 1 && n == 1 && Why(Obj(1, 0), &n) == 1);
+    CHECK(Why(Obj(0), &n) == 0 && n == 0 && Why(Obj(2), &n) == 0 && n == 2);
+    CHECK(Why(Put(Obj(0), 36, 28), &n) == 0 && n == 0);  // only N is wrong: the word at the record table reads 28
+    for (size_t at : {0, 4, 12, 16, 20, 24, 36, 44})  // the checked header fields, the first record's offset, the key count
+        for (DWORD add : {1u, 4u, 0x10000000u, 0x80000000u, 0xFFFFFFFCu, 0xFFFFFFFFu}) {
+            DWORD v; memcpy(&v, &one[at], 4);
+            CHECK(Why(Put(one, at, v + add), &n) == 0);
+        }
+    for (DWORD v : {(DWORD)0, (DWORD)24, len - 3, len, (DWORD)0xFFFFFFFC, (DWORD)0xFFFFFFFF}) {
+        CHECK(Why(Put(Put(one, 20, v), 16, v + 4), &n) == 0);  // the class table follows, so only the bounds are wrong
+        CHECK(Why(Put(one, 24, v), &n) == 0);
+    }
+    for (DWORD k = 0; k < len; k++) CHECK(Why(one.substr(0, k), &n) == 0);
+    CHECK(Why(one + "1234", &n) == 0);
+
+    CHECK(CountOf(One(one, len, 0), "objects=1 ") && CountOf(One(Packed(one), len, 0xFFFF), "objects=1 "));
+    for (DWORD c : {0u, 2u}) {
+        const std::string d = Obj(c), log = "objects=" + std::to_string(c) + " ";
+        CHECK(!CountOf(One(d, (DWORD)d.size(), 0), log.c_str()) && !CountOf(One(Packed(d), (DWORD)d.size(), 0xFFFF), log.c_str()));
+    }
+    for (DWORD k = 4; k < len; k += 4) CHECK(!CountOf(One(Packed(one.substr(0, k)), k, 0xFFFF), "objects="));
+    CHECK(!CountOf(One(one, len, 0, 0x12345678), "missing") && !CountOf(One(one, len, 0, CL_T_SCRIPT, 2), "missing") && !CountOf(One("", 0, 0), "missing"));
+    CHECK(!CountOf(One(one, len, 0x5A42), "compression word") && !CountOf(One(one, len + 4, 0), "size differ"));
+    for (DWORD mem : {0u, 0x1000000u, 0x7FFFFFFFu, 0xFFFFFFFFu})
+        CHECK(!CountOf(One(Packed(one), mem, 0xFFFF), "bad memory size") && !CountOf(One(one, mem, 0), "bad memory size"));
+    CHECK(!CountOf(One(Packed(one), len + 4, 0xFFFF), "bad packing") && !CountOf(One(Packed(one), len - 4, 0xFFFF), "bad packing"));
+    CHECK(!CountOf(One(Packed(one).substr(0, 40), len, 0xFFFF), "bad packing") && !CountOf(One(one, len, 0xFFFF), "bad packing"));
+    const std::string file = One(one, len, 0);
+    CHECK(!CountOf("", "not readable") && !CountOf(Dbpf({}), "no package") && !CountOf(file.substr(0, file.size() - 4), "no package"));
+    DeleteFileW(g_temp), g_log.clear();
+    CHECK(!PwObjectsOk(g_temp, J_LOT) && g_log.find("not readable") != std::string::npos);
+
+    g_realCount = true;  // and through the seal
+    for (DWORD c : {1u, 2u}) {
+        const std::string d = Obj(c);
+        Join j;
+        Begin(&j, One(d, (DWORD)d.size(), 0), 1);
+        CHECK(PwNatSeal(&j.s, &j.t) == (c == 1 ? kPwNatMore : kPwNatCount) && NoPage() && !g_job);
+        CHECK(c == 1 ? j.s.stage == 2 : !j.s.stage && !j.s.depth);
+        PwNatDrop(&j.s), DeleteFileW(g_temp);
+    }
+    g_realCount = false;
+}
 static int g_dropAt;
 static void Joins() {
     static_assert(sizeof(ClPageHdr) == 64, "page header");
@@ -503,6 +580,7 @@ static void Joins() {
         CHECK(PwNatSeal(&j.s, &j.t) == kPwNatMore); printf("post step with a 12 MB lot: %lu us\n", ClUs(ClQpc() - q));
         PwNatDrop(&j.s); RunJob(); CHECK(NoPage()); CLEAN(j);
     }
+    Counts();
     DeleteFileW(g_old), DeleteFileW((std::wstring(g_old) + L".hdr").c_str());
     CHECK(RemoveDirectoryW(g_dir));  // no file we do not know of
     g_pwNatDrop = false, g_pwNatTid = 0;

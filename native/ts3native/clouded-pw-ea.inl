@@ -77,9 +77,7 @@ static bool PwEaCommit(void*) {
     ClClose(pkg, true);  // logs its own fault; the caller checks the file (WP5's page check)
     return GetFileAttributesW(g_pwEa.temp) != INVALID_FILE_ATTRIBUTES;
 }
-// shortcut: nothing is read yet, so every take refuses (-22). Calibrate on the script resource 06B981ED/0/1 (u32 at offset 12 of
-// the persist header, not checked against code) against an empty writer's count, then compare here.
-static bool PwEaObjectsOk(void*) { return Log("clouded: pwnat script objects=unknown"), false; }
+static bool PwEaObjectsOk(void*) { return PwObjectsOk(g_pwEa.temp, g_pwEa.id); }
 static void PwEaNote(void*, uint32_t us) { Log("clouded: pwnat script-end lot=0x%016I64X us=%u", g_pwEa.id, us); }
 static void PwEaDiscard(void*) { DeleteFileW(g_pwEa.temp); }  // our own name
 #ifdef PW_PACK_BUILT  // set where clouded.cpp includes clouded-pw-pack.inl; without it the third seal step refuses (kPwNatPack)
