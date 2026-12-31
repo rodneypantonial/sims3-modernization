@@ -50,6 +50,15 @@ static class ScanTest
         sReads = 0; scan.Get(read);
         Check(sReads == 1, "throw and null store nothing");
 
+        IdBuffer buf = new IdBuffer();
+        buf.Give(buf.Take(false)); List<ulong> a = buf.Take(false); a.Add(7); List<ulong> nested = buf.Take(false);
+        Check(!ReferenceEquals(a, nested), "a nested caller gets its own list");
+        buf.Give(a);
+        List<ulong> old = buf.Take(true);
+        Check(!ReferenceEquals(a, old), "the old path makes a new list");
+        List<ulong> again = buf.Take(false);
+        Check(ReferenceEquals(a, again) && again.Count == 0, "the given list comes back empty");
+
         Console.WriteLine(sBad == 0 ? "scanshare rules ok" : "scanshare rules FAIL " + sBad);
         return sBad == 0 ? 0 : 1;
     }

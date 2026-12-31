@@ -32,6 +32,12 @@ const SHAPES: [string, string][] = [
   ['CloudedRecloudTrigger.cs', 'try { sRkScan = sSliceRk.Get(RkScanMap); return sRkScan == null || RkSimsOn(lot, RtSliceSims()); } finally { sRkScan = null; }'],
   ['CloudedVisitorClear.cs', 'Sim[] all = RtSliceSims();   // one read a scan slice\n                Dictionary<Sim, bool> carriers = sSliceCar.Get('],
   ['CloudedVisitorClear.cs', 'Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>();\n            RtMovers m = RtScan(all);'],
+  // C: switches once a frame, one reused id list
+  ['FarSimT4.cs', 'bool farWake = ShortcutOn("unloaddesimfarwake"), homeWake = ShortcutOn("unloaddesimhomewake"), release = ShortcutOn("recloudrefusalrelease");'],
+  ['FarSimT4.cs', 'List<ulong> ids = sFt4IdBuf.Take(ShortcutOn("cloudedscanfull"));\n                foreach (ulong id in sFt4.Ids(ids))'],
+  ['FarSimT4.cs', 'sFt4IdBuf.Give(ids);\n                if (sFpCore == null) return;\n                ids = sFt4IdBuf.Take(ShortcutOn("cloudedscanfull"));\n                foreach (ulong id in Fp.Ids(ids))'],
+  ['FarSimT4Core.cs', 'into.Clear(); into.AddRange(mPh.Keys); return into;'],
+  ['FarSimParkCore.cs', 'into.Clear(); into.AddRange(mPark.Keys); into.Sort(); return into;'],
 ];
 const shapes = (files: (f: string) => string) => SHAPES.filter(([f, t]) => !files(f).includes(t));
 
@@ -45,6 +51,9 @@ const MUTANTS: [string, string, string][] = [
   ['Open keeps the old value', 'public void Open() { mValue = null; mOpen = true; }', 'public void Open() { mOpen = true; }'],
   ['never shares', 'return mValue ?? (mValue = make());', 'return make();'],
   ['always shares', 'if (!mOpen) return make();', ''],
+  ['a given list keeps its ids', 'l.Clear(); mSpare = l;', 'mSpare = l;'],
+  ['two callers get one list', 'if (!fresh) mSpare = null;', ''],
+  ['old path reuses', 'List<ulong> l = fresh ? null : mSpare;', 'List<ulong> l = mSpare;'],
 ];
 for (const [n, a, b] of MUTANTS) {
   if (!core.includes(a)) { bad++; console.log(`FAIL mutant text missing: ${n}`); continue; }

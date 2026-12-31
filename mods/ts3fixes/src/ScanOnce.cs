@@ -2,6 +2,20 @@
 // old path, switch cloudedscanfull). Open only around code that cannot yield: nobody can arrive, leave or die in between.
 namespace Ts3Fixes
 {
+    // one spare id list for a per-frame snapshot. A nested caller finds no spare and gets its own; a list not given back (a
+    // throw) is just dropped. fresh = the old path (cloudedscanfull).
+    public class IdBuffer
+    {
+        System.Collections.Generic.List<ulong> mSpare;
+        public System.Collections.Generic.List<ulong> Take(bool fresh)
+        {
+            System.Collections.Generic.List<ulong> l = fresh ? null : mSpare;
+            if (!fresh) mSpare = null;
+            return l ?? new System.Collections.Generic.List<ulong>();
+        }
+        public void Give(System.Collections.Generic.List<ulong> l) { l.Clear(); mSpare = l; }
+    }
+
     public delegate T ScanMake<T>();
 
     public class ScanOnce<T> where T : class

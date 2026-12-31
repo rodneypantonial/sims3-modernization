@@ -58,6 +58,7 @@ namespace Ts3Fixes
             return counted > 0 ? null : "the interaction was queued but the line's counter did not move";
         }
         public List<ulong> Ids() { List<ulong> l = new List<ulong>(mPark.Keys); l.Sort(); return l; }  // id order (docs/355 §3.4)
+        public List<ulong> Ids(List<ulong> into) { into.Clear(); into.AddRange(mPark.Keys); into.Sort(); return into; }
 
         void Fail(int step) { if (FailStep == step) { FailStep = -1; throw new InvalidOperationException("far_fail " + step); } }
 
