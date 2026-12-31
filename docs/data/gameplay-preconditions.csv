@@ -177,6 +177,7 @@ trait_options,SimHandlers,Any,none (read),harness,,handler,none
 moodlet,SimHandlers,Live,none (testingcheats add buff),cheat,,handler,live
 lifetime_happiness,SimHandlers,Live,none (cheat-style points),cheat,,handler,live
 relationships,SimHandlers,Any,none (read),harness,,handler,none
+routing_now,SimHandlers,Any,none (read),harness,,handler,none
 modify_relationship,SimHandlers,Live,none (testingcheats / MasterController relationship),cheat,romance and engagement need the age rules of R-LIFE-2,handler + R-CHEAT-1,live
 career,SimHandlers,Live,join: newspaper / computer / rabbit hole Join; promote / quit: quit is natural; promote is a cheat,natural,Teen part-time / YA+ full-time (R-DAY-1); promote = cheat,handler + R-DAY-1,live
 age_up,SimHandlers,Live,birthday cake (Blow Out Candles) when the age bar is full; forced = debug Trigger Age Transition,cheat,pick=townie: a stress step (a player cannot age a townie); never with a cake in the same story (double age-up); Elder only with confirm_elder_death,handler + R-LIFE-1,live
