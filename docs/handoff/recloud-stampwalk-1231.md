@@ -252,3 +252,17 @@ Tests: `gap.ts` + `GapStub.cs` (stub needs `FarLotExempt`, `AcScopeOk`, `AcStamp
 each with a mutant; `AcStamp` itself in `cloudedalarmcarry`. `recloud/run.ts:58-62`, `frozenpageout/run.ts:144-146` and `cloudedalarmcarry/run.ts:31-34` pin these lines by regex.
 Left: the fix, those tests, suites recloud, cloudedalarmcarry, frozenpageout and householdexempt, compile EA 1.69 and Steam 1.67, docs/12391 pre-mortem, fix ledger,
 PLAN.md, push, one PR #3 answer (first line "## From the Lenovo, for Duet (re 8259214361)"; not posted yet), then new build rows, queue pins and a new gate.
+
+## Gap detach fixes (2027-01-01): e15588b39b, e7409324c3
+- Finding 1 fixed: `RcSliceDetach` asks `FarLotExempt` / `AcScopeOk` again after the gap and cancels. `AcCapture` throws when it refuses (`AcRefusal`), so no
+  destroy follows; the commit asks `AcRefusal` in the step of the write, before the ids are released. This last part also applies with `cloudedrecloudgapdetach` at 0:
+  a lot whose capture would be refused now stays loaded there too, before it went out without its timers. A lot with no alarm manager counts as "no timers".
+- Finding 2 fixed: `AcStamp` (every live timer of the paged set, lot manager and Global, any persistence) at the commit and again before the detach; `RecloudCore.TimerDiff`
+  cancels on any difference. A cancel answers "recloud refused ... (retry)", the refusal path the triggers already limit (`StoneRecloudRetryUs`, 8 tries, for the stone step;
+  the other triggers' limits were not read).
+- Finding 3 fixed: `RcGapCancel` always ends the row and releases the hold; both catches book nothing out once `GapIn` is set. Such a throw answers FAIL.
+- Finding 4 not taken.
+- Not measured: the cost in play of the two stamps (each about one capture walk over the Global timers; `recloud-detach ... us=` shows the second), and how often a timer cancels a gap.
+- Left: docs/12391 pre-mortem, fix ledger, PLAN.md, PR #3 answer, new build rows, queue pins, new gate. The registered `recloud-gap-detach-1231-*` builds are out of date.
+- Suites after the fixes: cloudedalarmcarry PASS; recloud: gap part ok, 39/39 mutants, the whole suite hit the 600 s limit (no FAIL verdict, NOT rerun yet: rerun it alone with more time);
+  frozenpageout and householdexempt after their pins were moved to the new lines: NOT both passing, see the run. EA 1.69 and Steam 1.67 compile.

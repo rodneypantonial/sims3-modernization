@@ -105,7 +105,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(rc.includes('rl2.OutT = FrozenPageOutCore.OutClock(FpoFrozen(id), sFpoTicks,'), 'RcLot.OutT = the freeze clock');
   need(rc.indexOf('FpoDropGate(s)') > 0 && rc.indexOf('FpoDropGate(s)') < rc.indexOf('RcSliceTick(s, RtBudget(s.Id, RecloudCore.kSliceBudgetUs)); return;'), 'RcSliceStep: cap / household gate before a slice');
   need(rc.includes('RcSliceFlush(s.Id, fw)'), 'the gate flushes the drop');
-  need(rc.includes('sRcDamaged = true; RcDropThrew(s, x); FpoRelease(id); r = "recloud: FAIL slice flush threw ') && rc.includes('sRcDamaged = true; RcDropThrew(s, x); FpoRelease(s.Id); r = "recloud: FAIL slice threw '), 'a throwing slice releases the freeze');
+  need(rc.includes('sRcDamaged = true; RcDropThrew(s, x); FpoRelease(id); r = "recloud: FAIL slice flush threw ') && rc.includes('if (!s.GapIn) { sRcDamaged = true; RcDropThrew(s, x); } FpoRelease(s.Id); r = "recloud: FAIL slice threw '), 'a throwing slice releases the freeze');
   need(rc.includes('FpoReset(); sRcLots.Clear();'), 'world reset ends the freeze');
   need(fp.slice(fp.indexOf('static void FpoRelease(ulong id, bool dropped)'), fp.indexOf('static void FpoCancel(')).includes('lot.AlarmManager.UpdateAlarmTime((AlarmHandle)h, SimClock.ConvertFromTicks(hd, TimeUnit.Minutes), TimeUnit.Minutes)') && /static void FpoRelease\(ulong id, bool dropped\)\s*\{\s*if \(!FpoFrozen\(id\)\) return;/.test(fp), 'release shifts the lot timers by the frozen time');
   need(/FpoEnd\(RcSlice s, int left\)[\s\S]*?EndCheck\(id, census, remain, game\)[\s\S]*?FpoRelease\(id, true\)/.test(fp), 'FpoEnd: end check then release');
@@ -453,7 +453,7 @@ if (MUTATE) {
     ['CloudedRecloud.cs', 'end check fail ignored', 'left != 0 || fpoBad)', 'left != 0)'],
     ['CloudedRecloud.cs', 'OutT = now', 'FrozenPageOutCore.OutClock(FpoFrozen(id), sFpoTicks,', 'FrozenPageOutCore.OutClock(false, sFpoTicks,'],
     ['CloudedRecloud.cs', 'cap gate removed', 'if (fw != null) { RcSliceFlush(s.Id, fw); return; }', ''],
-    ['CloudedRecloud.cs', 'slice throw keeps the freeze', 'sRcDamaged = true; RcDropThrew(s, x); FpoRelease(s.Id); r = "recloud: FAIL slice threw ', 'sRcDamaged = true; RcDropThrew(s, x); r = "recloud: FAIL slice threw '],
+    ['CloudedRecloud.cs', 'slice throw keeps the freeze', 'if (!s.GapIn) { sRcDamaged = true; RcDropThrew(s, x); } FpoRelease(s.Id); r = "recloud: FAIL slice threw ', 'sRcDamaged = true; RcDropThrew(s, x); r = "recloud: FAIL slice threw '],
     ['CloudedRecloud.cs', 'world reset keeps the freeze', 'FpoReset(); sRcLots.Clear();', 'sRcLots.Clear();'],
     ['Instantiator.cs', 'switch default off', 'kCloudedFrozenPageOut = true;', 'kCloudedFrozenPageOut = false;'],
     ['CloudedRecloud.cs', 'census guard dropped', 'if (!FrozenPageOutCore.SameIds(vector, now))', 'if (false)'],
