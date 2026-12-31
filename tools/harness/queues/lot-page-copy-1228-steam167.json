@@ -24,7 +24,7 @@
    "run": {
     "repro": "clouded-damaged-page-copy-sv"
    },
-   "timeoutMin": 103,
+   "timeoutMin": 121,
    "scriptErrorsMax": 0,
    "logRequire": {
     "clouded: recloud page-copy used lot=0x6C11001CBF267060 ": 1,
@@ -58,7 +58,7 @@
    "run": {
     "repro": "clouded-damaged-page-hdr-copy-sv"
    },
-   "timeoutMin": 91,
+   "timeoutMin": 109,
    "scriptErrorsMax": 0,
    "logRequire": {
     "clouded: recloud page-copy used lot=0x6C11001CBF267060 ": 1,
