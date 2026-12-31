@@ -79,3 +79,36 @@ Unit cases for the verdict: pass, missing pet, doubled pet, dead script (state 1
   `logReport` prints only proven or not proven, never a number. Either read the step in a repro step whose answer the result shows, or
   add a number form to `logReport`. Report only, limit 200 ms, target 50 ms.
 - Expected minutes are not known: no run or dry-run of this queue exists.
+
+## Fourth agent (2026-12-31): item 1 done, repro and queue still NOT written
+Commit 6ce0fa8aa4. The agent and ts3fixes compile against EA 1.69; `cagepets` selftest ok (13 made-up reads: pass, missing, doubled, dead
+script and more). No game run: that the commands work in the game is [inferred].
+
+**Commands** (`CagePetsHandlers.cs`, verdict in `CagePetsCore.cs`; the lines in the sections above that name a `setup` op are superseded):
+- `cagepets_put {cage: "{{cage}}"}` puts a pet in and tracks the cage; `{cage, empty: true}` only tracks it; `{loose_near: id}` places a loose pet
+  on that object's lot (answer keys `pet`, `in_lot`). It refuses the home lot, a world lot and an unknown household.
+- `cagepets_proof {op: "ping"}`, then a wait, then `{op: "read"}`: `cagepets: PASS cages 3 pets 2 alive` or `cagepets: FAIL <reason>`.
+  A read uses up its ping. The empty cage must be a BirdCage: a terrarium has no script of its own.
+- Test-world rule: `CloudedSaveGuardCore.TestWorld`. Harness new game = the world file `load_world` stored in AppDomain `ts3agent.newgame`,
+  cleared when that world quits. Check in the smoke: if EA raises the quit event between `load_world` and the new world, every command
+  refuses with "test worlds only" [not checked]. `recloud-failafter` uses the same rule, so job B can run in the born new game; no save and
+  reload is needed.
+
+**Next, in this order**
+1. Two repros in `tools/harness/repros.json`, both starting with steps 0-15 of `recloud-scripttask-sv` (through the control page-in):
+   - `recloud-cagepets-sv` (job A): `buy_object` BirdCage, MinorPetTerrarium and a second BirdCage (keep `cage`, `tank`, `empty`); three puts; ping, wait,
+     read PASS; `recloud:`, poll with the same `retryOn` until `recloud out` (add `"hollow": "the lot never went out"` to that until, so never
+     clouded = HOLLOW); `recloud-in:`, status `out 0`; ping, wait, read PASS; then the loose pet, `recloud:` and a poll that must match
+     `runs a script task the save would end` with the loose pet's id.
+   - `recloud-cagepets-fail-sv` (job B): same up to the first PASS; `recloud-failafter` must answer `armed`; `recloud:`; poll until
+     `recloud: FAIL write -29 (lot stays loaded`; ping, wait, read PASS.
+   The wait after ping must pass one `BehaviorAlarmCallbackFrequency` (sim minutes, value not read); poll nothing with `read`, it uses up the ping.
+2. Queue `tools/harness/queues/recloud-tasklots-1231-ea.json` from `recloud-stamp-1228-ea.json`: `gateBranch` this branch, ts3fixes built with
+   `build-fixes.ts --on` for `kCloudedRecloudCagedPets`, new agent, asi and fixes pins (none registered). `logRequire`: the
+   `settings on: ... kCloudedRecloudCagedPets` read-back; job A one `recloud out` line; job B `tasks-after-fail .* missing=0`. The base's logForbid
+   `recloud: out lot=... (refused|fail|FAIL)` must not go into job B, and job A's final refusal is another line (`recloud refused lot=`).
+3. Never-clouded verdict test (HOLLOW comes from the harness, not from `CagePetsCore`), queue dry run, `tools/harness/test-audit.ts`.
+4. Not run: `cagepets` mutants, the `TestWorld` mutant, `recloud` and `recloudtrigger` suites after 6ce0fa8aa4, selftest-all, gate-check.
+   `saveguard`: its 680 and 1378 checks pass, but the shape pin "the world load keeps a lot given up on out of the background fill" is red.
+   It reads `CbWorldLoaded` in `CloudedBorn.cs`, which 6ce0fa8aa4 does not touch; it needs a fix before the gate.
+Build with `TS3_REF_DIR=<main checkout>/game-copy/assemblies-ea169`; this worktree has no game-copy.
