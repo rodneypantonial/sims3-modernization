@@ -22,5 +22,5 @@ Timeouts: single waits were not cut. They are the values used across the repo an
 - H J3: logReport per switch; TakeoutEndDefer is report only. RouteCross, FarRoute, NpcCancel keep their HOLLOW steps, so the first of them that did not occur still stops the ones after it (logReport still lists each).
 
 ## Open
-- test-audit: proof-shopstock fixes package not in builds.json; grave-save and J3 pending-ledger rows (not from this work).
+- proof-shopstock dry-run refuses (exit 2): game-copy/ts3fixes.package.proof-shopstock-1231-ea169 is not built or registered. test-audit: grave-save and J3 pending-ledger rows (not from this work).
 - repro-order-check: 2 hits in directsim-items-*-bp, reported as known.

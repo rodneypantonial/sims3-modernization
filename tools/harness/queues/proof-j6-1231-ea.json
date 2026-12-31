@@ -182,5 +182,8 @@
     "clouded-catchup: lot=0x[0-9A-F]{16} FAIL ": 0
    }
   }
- ]
+ ],
+ "auditWaive": {
+  "count-zero": "slices= must be 2 or more; the [0-9]+ the audit sees is the optional parked= count"
+ }
 }
