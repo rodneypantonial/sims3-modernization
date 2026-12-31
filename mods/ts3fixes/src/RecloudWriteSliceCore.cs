@@ -244,6 +244,13 @@ namespace Ts3Fixes
 
         public bool IsOpen { get { return open; } }
 
+        // only between Enter and Leave: are these three still the ones in the statics
+        public bool Holds(object[] mine)
+        {
+            for (int i = 0; i < kCount; i++) if (!ReferenceEquals(get(i), mine[i])) return false;
+            return true;
+        }
+
         // false: a write is already open, only one at a time
         public bool Begin()
         {

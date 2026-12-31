@@ -9,6 +9,7 @@ namespace Ts3Fixes
         readonly RwsDriver driver;
         readonly RwsStatics statics;
         readonly RwsSet set;
+        object[] mine;
         public string Refused;      // why there is no page; EA's writer does the lot
 
         public PwRecordWrite(RwsDriver d, RwsStatics s, RwsSet setStatic) { driver = d; statics = s; set = setStatic; }
@@ -22,8 +23,10 @@ namespace Ts3Fixes
             if (Refused != null || !statics.Begin()) return false;
             try
             {
+                mine = ours;
                 for (int i = 0; i < RwsStatics.kCount; i++) set(i, ours[i]);
                 driver.Late = seed();
+                Same();
                 driver.Strict = true;
                 if (driver.Late < 0 || !driver.Begin()) Refused = "seed";
             }
@@ -53,7 +56,7 @@ namespace Ts3Fixes
             Run(delegate { ok = driver.Finish(stale, preSave); });
             if (!ok && Refused == null) Refused = "changed";
             statics.End();
-            return ok;
+            return ok && Refused == null;
         }
 
         public string Abort(int flags)
@@ -71,10 +74,13 @@ namespace Ts3Fixes
             if (Refused != null || !statics.IsOpen) return;
             try { statics.Enter(); }
             catch (Exception x) { Refused = Why(x); return; }
-            try { w(); }
+            try { w(); Same(); }
             catch (Exception x) { Refused = Why(x); }
             finally { statics.Leave(); if (Refused != null) statics.End(); }
         }
+
+        // EA's BeginSaveObjects assigns all three statics anew: what was queued since is not in our writer
+        void Same() { if (!statics.Holds(mine)) throw new InvalidOperationException("statics-swapped"); }
 
         static string Why(Exception x)
         {

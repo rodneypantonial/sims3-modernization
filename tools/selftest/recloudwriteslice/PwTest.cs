@@ -185,6 +185,17 @@ static partial class SliceTest
         f.NoPre = true;
         Check("pw: only PersistPreSave types are written again", !p.Seal(() => false, new int[] { 4 }, none));
 
+        d = new RwsDriver(f = new Fake(), () => f.Now);
+        statics = new object[] { "ea0", "ea1", "ea2" };
+        RwsSet put = (i, v) => statics[i] = v;
+        p = new PwRecordWrite(d, new RwsStatics(i => statics[i], put), put);
+        p.Open(new object[] { 10, 11, 12 }, () => { statics[2] = "new"; return 10; });
+        Check("pw: statics replaced in the seed", p.Refused != null && p.Refused.EndsWith("statics-swapped") && Theirs());
+        f = new Fake(); p = Pw(f, 10, out d); while (!p.Step(30)) { }
+        bool saved = false;
+        f.OnSave = i => { if (i == 10) { saved = true; statics[1] = "new"; } };
+        Check("pw: statics replaced at the seal", !p.Seal(() => false, new int[0], new int[0]) && saved && p.Refused.EndsWith("statics-swapped") && Theirs());
+
         // the adapter's checks
         Check("pw: char in a nested struct", Refuse(new Holder(), 0) == "SliceTest+Holder");
         Check("pw: char array", Refuse(new char[1], 0) == "System.Char[]");

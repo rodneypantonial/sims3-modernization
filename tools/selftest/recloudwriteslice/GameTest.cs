@@ -112,6 +112,16 @@ static partial class SliceTest
         Check("port: a thrown native step ends it", no == null && p.NatSlice() == -100 && ScriptCore.LoadSaveManager.Now() == "ea0 ea1 ea2");
         Check("port: a step after that says why", !p.RecStep(out no) && no != null);
         p.RecClose();
+        for (int i = 0; i < 3; i++)
+        {
+            int at = i;
+            no = p.RecOpen(9, FakeHash);
+            PwNat.OnSlice = () => { Fixes.SetStatic(at, "new"); return 1; };
+            p.NatSlice();
+            Check("port: statics replaced in a native step " + at, no == null && !p.RecStep(out no) && no != null && no.EndsWith("statics-swapped")
+                && ScriptCore.LoadSaveManager.Now() == "ea0 ea1 ea2");
+            p.RecClose();
+        }
         Fixes.SeedThrows = true;
         Check("port: failed open says why", p.RecOpen(9, FakeHash) != null && p.RecCount() == -1);
     }

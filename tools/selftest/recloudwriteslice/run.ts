@@ -50,6 +50,8 @@ const port = (() => {
 if (!process.argv.includes('--mutate')) process.exit(run(core, '') === 'pass' ? 0 : 1);
 
 const coreMutants: [string, string][] = [
+  ['i < kCount; i++) if (!ReferenceEquals', 'i < 1; i++) if (!ReferenceEquals'],
+  ['if (!ReferenceEquals(get(i), mine[i])) return false;', 'if (!ReferenceEquals(get(i), mine[i])) return true;'],
   ['if (state != kIdle) return false;', ''],
   ['now - t0 < budgetUs', 'now - t0 <= budgetUs'],
   ['(now == t0 || now - t0 < budgetUs)', '(now - t0 < budgetUs)'],
@@ -172,6 +174,9 @@ const pwMutants: [string, string][] = [
   ['string No(string why) { Close(); return why; }', 'string No(string why) { return why; }'],
   ['driver.Strict = true;', ''],
   ['driver.Late = seed();', 'seed();'],
+  ['try { w(); Same(); }', 'try { w(); }'],
+  ['                Same();\n', ''],
+  ['return ok && Refused == null;', 'return ok;'],
   ['driver.Late < 0 || ', ''],
   ['for (int i = 0; i < RwsStatics.kCount; i++) set(i, ours[i]);', ''],
   ['catch (Exception x) { Refused = Why(x); }\n            finally { statics.Leave(); if (Refused != null) statics.End(); }\n            return', 'finally { statics.Leave(); }\n            return'],
