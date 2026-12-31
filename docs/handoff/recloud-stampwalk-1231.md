@@ -160,3 +160,8 @@ If the in-game hash is over about 60 ms, the design still wins but the page writ
 - Whether the native census lists carried objects.
 - Hash cost of the record step inside each slice.
 - Refusals after `CiOutGate` beyond the two above, and whether it can run twice: left to `pw-wp5-open-questions-1231.md`, which did not exist yet.
+
+## State after merging feature/recloud-detach-1231 (2026-12-31 21:05 PHT)
+- Merged head e42e022649. Suites run by hand on the merged tree, all rc 0: `cloudedalarmcarry`, `frozenpageout`, `recloudstampwalk`, `recloud` (full, with its mutations).
+- Not run: `keepkinds` (its run.ts changed in this merge), selftest-all stamp, gate-check, any game run. The switches stay off.
+- Next: `keepkinds`, then the lane selftest and gate, then the shadow run (section "Shadow run must show").

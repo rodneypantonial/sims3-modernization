@@ -1,0 +1,137 @@
+// Behaviour test of the gap cancel: gap.ts pastes the real RcGapCancel .. RcSliceDetach, RcSliceTick and RcSliceFlush into P
+using System;
+using System.Collections.Generic;
+using System.Text;
+using Ts3Fixes;
+
+class GameObject { public bool HasBeenDestroyed; public object Parent; public void Destroy() { P.Destroys++; } }
+class Houseboat : GameObject { }
+class Lot { public ulong LotId; }
+class Inventory { }
+class RcKept { public GameObject Item; public int Kind; public ulong Container; }
+class ObjectGuid { public ObjectGuid(ulong v) { } }
+static class World { public static void RemoveObjectFromObjectManager(ObjectGuid g) { P.Destroys++; } }
+static class Simulator { public static void DestroyObject(ObjectGuid g) { P.Destroys++; } }
+namespace Sims3.Gameplay.Objects { class SeasonalLotMarker : GameObject { } class EventLotMarker : GameObject { } }
+namespace Sims3.Gameplay.Utilities { static class SimClock { public static long CurrentTicks; } }
+static class FrozenPageOutCore { public static bool PreNote(bool a, int b, int c) { return false; } }
+namespace Sims3.Gameplay { static class GameStates { public static bool IsEditTownState, IsTravelling; } static class Queries { public static T[] GetObjects<T>() where T : class { return P.Urns.ToArray() as T[]; } } }
+class SimDescription { public ulong SimDescriptionId; public object CreatedSim; public bool Player, Rel; public int Disposed; public void Dispose(bool a, bool b, bool c) { if (a && !b && !c) Disposed++; } }
+class Urnstone : GameObject { public SimDescription DeadSimsDescription; }
+class CiUrn { public ulong UrnId; public SimDescription Desc; }
+static class CloudedLimits { public static bool DeferEndScan(bool b, string w) { return false; } }
+static class CloudedIc
+{
+    public static int LotCount(uint lo, uint hi) { return P.Ids.Count; }
+    public static ulong LotObject(uint lo, uint hi, int i) { return P.Ids[i]; }
+    public static void DestroyRec(int a, int b) { }
+    public static int Done(uint lo, uint hi, int rc, int ok) { P.Done++; if (rc == 0 && ok == 1) P.Row = P.RowStays; return 0; }
+}
+class RcSlice
+{
+    public ulong Id = 7; public Lot Lot = new Lot(); public List<ulong> Vector = new List<ulong>(new ulong[] { 1, 2 }), NativeOnly = new List<ulong>(new ulong[] { 3 }), OrphanFx = new List<ulong>(), Drop, GapIds;
+    public List<RcKept> Kept = new List<RcKept>(); public List<string> GapKept = new List<string>(); public bool Stepped, GapIn, RingOn, Cancelled; public string GapEnd, Cancel;
+    public int Detached, Next, Destroyed, Gone, NativeDropped, Ticks; public long BusyUs, MaxTickUs, MaxSliceUs, MaxAbsorbUs, AbsorbUs;
+    public object OutsideDead, Refs; public List<object> Live; public int OwnNext; 
+}
+static partial class P
+{
+    public static List<ulong> Ids = new List<ulong>();
+    public static int Destroys, Done, DanglingAdd, Ends, Books; public static bool Row = true, RowStays, sRcDamaged, sEvrRaceTest;
+    static int sCiDangling, sCiUrnDangling, sMgOwn; static string sRcJob, Answer;
+    static RcSlice sRcSlice;
+    static Dictionary<ulong, long> sRcFlushedAt = new Dictionary<ulong, long>();
+    static Dictionary<ulong, object> sSgDue = new Dictionary<ulong, object>(), sCbEnsureBase = new Dictionary<ulong, object>(), sAcCarry = new Dictionary<ulong, object>(), sAcLeft = new Dictionary<ulong, object>(), sRcRouteCancel = new Dictionary<ulong, object>(), sRcRouteFaded = new Dictionary<ulong, object>();
+    static List<string> Order = new List<string>();
+    static void CiUrnsBack(ulong id, bool isIn) { Order.Add("urns"); }
+    static void CiReattach(ulong id) { sCiDangling += DanglingAdd; Order.Add("reattach"); }
+    static int CbIndex(ulong id) { return Row ? 0 : -1; }
+    static uint Lo(ulong v) { return (uint)v; } static uint Hi(ulong v) { return (uint)(v >> 32); }
+    static void RcDropThrew(RcSlice s, Exception x) { Books++; NoteBooked(s.Id); }
+    static void NoteBooked(ulong id) { sRcFlushedAt[id] = CbNowUs(); }
+    static void RcDropTokensIdle() { } static void FpoRelease(ulong id) { Order.Add("release"); }
+    static void DiagLine(string s) { } static void RcStageDone() { } static void RcAnswer(string job, string r) { Answer = r; }
+    static long CbNowUs() { return 5000000; }
+    static List<ulong> RcLotIds(ulong id) { return new List<ulong>(Ids); }
+    static List<string> RcLayout(List<RcKept> k) { return new List<string>(); }
+    static ulong DeadId; static GameObject RcObj(ulong o) { return o == DeadId ? null : new GameObject(); }
+    public static List<Urnstone> Urns = new List<Urnstone>(); static ulong LiveUrn;
+    static Dictionary<ulong, List<CiUrn>> sCiUrns = new Dictionary<ulong, List<CiUrn>>(); static Dictionary<ulong, SimDescription> sCiHeld = new Dictionary<ulong, SimDescription>(); static Dictionary<ulong, object> sBuParked = new Dictionary<ulong, object>();
+    static bool CiPlayer(SimDescription d) { return d.Player; } static bool CiRelPlayer(SimDescription d) { return d.Rel; } static Urnstone CiUrnLive(ulong id) { return id == LiveUrn ? new Urnstone() : null; } static void CbDiag(string s) { }
+    // urn 2 is held and gone from the lot after the commit
+    static SimDescription Urn(ulong id)
+    {
+        SimDescription d = new SimDescription(); d.SimDescriptionId = 90 + id; CiUrn e = new CiUrn(); e.UrnId = id; e.Desc = d;
+        Urns.Clear(); LiveUrn = 0; sBuParked.Clear(); sCiUrns.Clear(); sCiHeld.Clear(); sCiUrns[7] = new List<CiUrn>(new CiUrn[] { e }); sCiHeld[d.SimDescriptionId] = d;
+        Sims3.Gameplay.GameStates.IsEditTownState = Sims3.Gameplay.GameStates.IsTravelling = false; return d;
+    }
+    static bool Freed(SimDescription d, int disposed) { return !sCiUrns.ContainsKey(7) && sCiHeld.Count == 0 && d.Disposed == disposed; }
+    static bool Held(SimDescription d) { return sCiUrns.ContainsKey(7) && sCiUrns[7].Count == 1 && sCiHeld.ContainsKey(d.SimDescriptionId) && d.Disposed == 0; }
+    static void RcStage(string s) { } static List<GameObject> nothing;
+    static int RcDetach(List<RcKept> k, List<Inventory> e) { Order.Add("detach"); return 0; }
+    static void RcSliceTimers(RcSlice s) { } static void CphNote(Lot l, ulong id, List<ulong> d) { } static void MrpMark(Lot l, ulong id, bool b) { } static void FlCapture(Lot l, ulong id) { }
+    static object RcDeadOutside() { return null; } static void RcFxDiag(ulong id, object r, string s) { } static void RcSliceIndex(RcSlice s) { } static void RcRingStart(RcSlice s) { } static void RcEmpty(List<Inventory> e) { }
+    static void RcSliceAbsorb(RcSlice s) { } static bool FpoFrozen(ulong id) { return false; } static bool FpoOwnNoteSlice(RcSlice s, long t, long b) { return false; } static void FpoOwnNote(GameObject g) { } static void FpoLotSnap(ulong id, long t) { }
+    static string CbDestroyEnter() { return null; } static void CbDestroyLeave(string s) { }
+    static int RcMarkerPurge(GameObject g, RcSlice s) { return 0; } static bool ShortcutOn(string s) { return false; } static void RcFxDispose(ulong o) { }
+    static string RcSliceEnd(RcSlice s, bool defer) { Ends++; return "ended"; }
+    static bool RcSlicing(ulong id) { return sRcSlice != null && sRcSlice.Id == id; }
+
+//METHODS
+
+    static int bad;
+    static void Chk(bool ok, string what) { if (!ok) { Console.WriteLine("FAIL gap: " + what); bad++; } }
+    static RcSlice New(bool differs)
+    {
+        Ids = new List<ulong>(new ulong[] { 1, 2, 3 }); Destroys = Done = DanglingAdd = Ends = Books = 0; Row = true; RowStays = sRcDamaged = false; Answer = null; Order.Clear(); sRcFlushedAt.Clear(); DeadId = 0;
+        RcSlice s = new RcSlice(); s.GapIds = new List<ulong>(Ids); s.Drop = s.Vector; if (differs) Ids.Add(4);
+        sRcSlice = s; sRcJob = "job"; return s;
+    }
+    static bool SaveGoesOn(bool flushed) { return RecloudCore.PageInAfterFlush(flushed, RecloudCore.SinceFlushUs(7, sRcFlushedAt, CbNowUs())); }
+    static int Main()
+    {
+        RcSlice s = New(false);
+        bool f = RcSliceFlush(7, "save");
+        Chk(f && s.Destroyed == 2 && Destroys == 4 && Done == 0 && Ends == 1 && Answer == "ended", "same lot: the save flush drops as before");
+
+        s = New(true); f = RcSliceFlush(7, "save");
+        Chk(Destroys == 0 && !Order.Contains("detach") && Ends == 0, "save in the gap, lot differs: nothing detached or destroyed");
+        Chk(Done == 1 && !Row && Books == 0 && string.Join(",", Order.ToArray()) == "urns,reattach,release", "cancel: ids back, row done, timers released");
+        Chk(!f && SaveGoesOn(f), "the save goes on at once");
+        Chk(!sRcDamaged, "no sRcDamaged");
+        Chk(Answer != null && Answer.StartsWith("recloud refused lot=0x") && Answer.EndsWith("(retry)") && sRcSlice == null && sRcJob == null, "answer is a retry, job ended");
+
+        s = New(true); RcSliceGapStep(s);
+        Chk(sRcSlice == null && Destroys == 0 && sRcJob == null && Answer.EndsWith("(retry)"), "own step: cancel ends the job with no slice left");
+        s = New(false); RcSliceGapStep(s);
+        Chk(sRcSlice == s && s.GapIds == null && Destroys == 0 && sRcJob == "job", "own step: same lot keeps the slice for the destroys");
+
+        s = New(true); RowStays = true; f = RcSliceFlush(7, "save");
+        Chk(f && Books == 1 && Destroys == 0 && !sRcDamaged && Answer.StartsWith("recloud: FAIL gap cancel, row stays") && !SaveGoesOn(f), "row stays: booked out, no destroy, the page-in waits");
+        s = New(true); DanglingAdd = 1; RcSliceFlush(7, "save");
+        Chk(Answer.StartsWith("recloud: FAIL gap cancel, ids dangling=1"), "a lost reattach is a FAIL");
+        s = New(false); DeadId = 2; f = RcSliceFlush(7, "save");
+        Chk(!f && Destroys == 0 && Done == 1, "destroyed in the gap, id still in the native list: cancel");
+
+        SimDescription d = Urn(2); s = New(false); Ids.Remove(2); RcSliceFlush(7, "save");
+        Chk(Freed(d, 1) && Answer.EndsWith("(retry)"), "urn destroyed in the gap: hold ends as EA's Dispose does");
+        d = Urn(2); s = New(false); Ids.Remove(2); RowStays = true; RcSliceFlush(7, "save");
+        Chk(Held(d), "row stays: the page has the urn, still held");
+        d = Urn(9); s = New(true); RcSliceFlush(7, "save");
+        Chk(Held(d), "an urn missing since before the commit stays held");
+        for (int k = 0; k < 6; k++)
+        {
+            d = Urn(2); s = New(false); Ids.Remove(2);
+            if (k == 0) d.Player = true; if (k == 1) d.Rel = true; if (k == 2) sBuParked[2] = null; if (k == 3) LiveUrn = 2;
+            if (k == 4) Sims3.Gameplay.GameStates.IsEditTownState = true; if (k == 5) Sims3.Gameplay.GameStates.IsTravelling = true;
+            RcSliceFlush(7, "save");
+            Chk(Held(d), "urn stays held, case " + k + " (household, related, born, live, edit town, travel)");
+        }
+        d = Urn(2); s = New(false); Ids.Remove(2); Urnstone other = new Urnstone(); other.DeadSimsDescription = d; Urns.Add(other); RcSliceFlush(7, "save");
+        Chk(Freed(d, 0), "another urn has the Sim: hold ends, no dispose");
+        d = Urn(2); s = New(false); Ids.Remove(2); d.CreatedSim = d; RcSliceFlush(7, "save");
+        Chk(Freed(d, 0), "the Sim is out: hold ends, no dispose");
+        Console.WriteLine(bad == 0 ? "gap ok" : "gap FAIL " + bad);
+        return bad == 0 ? 0 : 1;
+    }
+}

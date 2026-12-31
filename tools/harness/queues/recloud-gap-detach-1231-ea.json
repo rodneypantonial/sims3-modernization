@@ -43,7 +43,6 @@
     {
       "id": "recloud-gap-detach-sv-ea-1231",
       "note": "[est 15 min]",
-      "repro": "recloud-gap-detach-sv",
       "asi": "game-copy/ts3native.asi.<build>",
       "iniBase": "game-copy/ts3native.ini.<build>",
       "fixesPackage": "game-copy/ts3fixes.package.<build>",
@@ -66,7 +65,15 @@
         "^recloud in lot=0x[0-9A-F]+ census=differs": 0,
         "recloud: (FAIL|out lot=0x[0-9A-F]+ FAIL)": 0
       },
-      "timeoutMin": 25
+      "timeoutMin": 25,
+      "run": {
+        "repro": "recloud-gap-detach-sv"
+      },
+      "save": "menu",
+      "pinReason": "placeholder: the final build of feature/recloud-detach-1231",
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ]
     }
   ]
 }

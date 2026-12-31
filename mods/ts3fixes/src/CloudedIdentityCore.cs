@@ -223,6 +223,13 @@ namespace Ts3Fixes
             return null;
         }
 
+        // a held urn the game destroyed between the commit and a cancelled detach: true = the hold ends. Born (parked), household, selected,
+        // unknown-scope and related Sims stay held (the save guard names them), as does an urn that was not live at the commit
+        public static bool UrnGoneFree(bool liveAtCommit, bool live, bool parked, bool player, bool editTown, bool travelling)
+        {
+            return liveAtCommit && !live && !parked && !player && !editTown && !travelling;
+        }
+
         // one frame of a ghost waiting for its de-instantiate: never while on screen (no pop in view); past the ceiling the wait
         // ends with a log line and the lot stays (the re-cloud retry window has the same length)
         public const int kGhostWait = 0, kGhostDesim = 1, kGhostGiveUp = 2, kGhostGone = 3, kGhostRefuse = 4;

@@ -5640,6 +5640,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 
 | Switch | Fault | Fix | Owner | Date |
 |---|---|---|---|---|
+| `cloudedrecloudgapdetach` | NOT RUN in game: the re-clouded lot is still live for one step between its page write and the detach | cancel on a difference is built (docs/handoff/recloud-detach-1231.md); run queue `recloud-gap-detach-1231-ea`, then default ON | Lenovo | 2026-12-31 |
 | `[Clouded] CarrySaveArmed` | save data: the carried save writer has not passed its live tests | queues (a)-(e) all PASS, then 1 (docs/handoff/clouded-carry-save-1211.md) | Alienware | 2026-12-22 (open since 2026-12-11) |
 | `[Clouded] RabbitHoleCloud` | never took out a rabbit-hole lot with NPC workers inside, and treated a partnership lot as not the household's; both fixed in code 12-13, not proven in game | live PASS of `sv-rh-auto` (docs/1003 §6, §7) | Alienware | 2026-12-22 (open since 2026-12-13) |
 | `kCloudedHomesAtLoad` | household: the base camp where the travelling household lands was born clouded and its page-in refused; fixed in code 12-19, not proven in game | live PASS of `gapb2-homesatload` (docs/405 §14) | Alienware | 2026-12-22 (open since 2026-12-19) |
