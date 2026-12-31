@@ -247,8 +247,8 @@ Steam native log pwjoin15-native-steam.log ends "built out\ts3native.asi". Queue
 exit 2, only the four missing build pins.
 
 Open:
-- pwnative --mutate: first run stopped on the unmutated base, "2 failed" (test lines 344 and 428, a temp file write
-  failed; plain had passed with 0 failed, so flaky, cause inferred). Second run: C:\ts3wt\_selftest-logs\pwjoin17-pwnative-mutate2.log,
-  read "pwnative mutants:" at its end. The mutants are written to build/ only, the sources stay clean.
+- pwnative --mutate: run 2 later passed, 108/108 killed, none survived. First run stopped on the unmutated base, "2 failed" (test lines 344 and 428, a temp file write
+  failed; plain had passed with 0 failed, so flaky, cause inferred). Log of run 2:
+  C:\ts3wt\_selftest-logs\pwjoin17-pwnative-mutate2.log. The mutants are written to build/ only, the sources stay clean.
 - The same flake during a mutant would count that mutant as killed (inferred).
 - pwnatbodies --mutate was not run (new mutants: shadow row branch, two shadow gate swaps).
