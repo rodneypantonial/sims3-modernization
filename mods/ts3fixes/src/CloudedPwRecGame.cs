@@ -66,9 +66,27 @@ namespace Ts3Fixes
             {
                 if (Kinds == null) throw new InvalidOperationException("no page set");
                 records.WriteHeader();      // also puts our stream into the writer
-                TkpSeedLot(Lot);
-                RcSeed(Kinds, new long[3]);
-                named = sRcStatics; namedUnread = sRcStaticsUnread;
+                // The shadow take runs after EA's own write of the same lot: it seeds into maps of its own and leaves the shared
+                // fields as it found them, the same instances (StepMap and RcSliceAbsorb compare by reference).
+                Dictionary<ulong, object> obj = sRcTokObject, sim = sRcTokSim, desc = sRcTokDesc, hh = sRcTokHh, lot = sRcTokLot, pruned = sRcTokPruned;
+                Dictionary<object, RcToken> statics = sRcStatics;
+                int unread = sRcStaticsUnread;
+                long us = sRcStaticsUs, scanUs = sRcScanUs;
+                try
+                {
+                    if (Shadow) sRcTokObject = sRcTokSim = sRcTokDesc = sRcTokHh = sRcTokLot = sRcTokPruned = null;
+                    else TkpSeedLot(Lot);
+                    RcSeed(Kinds, new long[3]);
+                    named = sRcStatics; namedUnread = sRcStaticsUnread;
+                }
+                finally
+                {
+                    if (Shadow)
+                    {
+                        sRcTokObject = obj; sRcTokSim = sim; sRcTokDesc = desc; sRcTokHh = hh; sRcTokLot = lot; sRcTokPruned = pruned;
+                        sRcStatics = statics; sRcStaticsUnread = unread; sRcStaticsUs = us; sRcScanUs = scanUs;
+                    }
+                }
                 return writer.AddObject(tasks);
             }
 

@@ -15,7 +15,7 @@ static partial class SliceTest
     {
         Calls.Clear(); ScriptCore.LoadSaveManager.Reset(); Sims3.SimIFace.FastStreamWriter.Made = null;
         ScriptCore.PersistWriter.Made = null; ScriptCore.PersistWriter.Throws = false; ScriptCore.PersistWriter.NoEntry = false; ScriptCore.TaskStateCollection.Made = null;
-        PwNat.OnSlice = () => 0; Fixes.SeedThrows = false; Fixes.Live.Clear(); Fixes.Unread = 0; Fixes.BuildThrows = false;
+        PwNat.OnSlice = () => 0; Fixes.SeedThrows = Fixes.SeedThrowsLate = false; Fixes.Live.Clear(); Fixes.Unread = 0; Fixes.BuildThrows = false;
     }
     static string Threw(Action a) { try { a(); return null; } catch (Exception x) { while (x.InnerException != null) x = x.InnerException; return x.Message; } }
     static bool Closed(uint native)
@@ -131,6 +131,7 @@ static partial class SliceTest
             f.Free(fo);
         }
         Named();
+        ShadowSeed();
         GameReset(); for (int i = 0; i < 3; i++) Fixes.SetStatic(i, "s" + i);
         Check("game: the three statics", ScriptCore.LoadSaveManager.Now() == "s0 s1 s2" && (string)Fixes.GetStatic(0) == "s0" && (string)Fixes.GetStatic(1) == "s1" && (string)Fixes.GetStatic(2) == "s2");
         Port();
@@ -174,6 +175,26 @@ static partial class SliceTest
         Dictionary<object, RcToken> m = new Dictionary<object, RcToken>(); m["a"] = Tok("A", null);
         RwsName name = t => ((RcToken)t).Field;
         Check("named: null map", RwsWriterRecords.NamedStatics(null, 0, m, 0, name) == 0 && RwsWriterRecords.NamedStatics(m, 0, null, 0, name) == 0);
+    }
+
+    // the shadow take leaves the ten shared fields of RcSeed as it found them; the normal take changes them
+    static void ShadowSeed()
+    {
+        foreach (bool shadow in new bool[] { true, false })
+        foreach (bool throws in new bool[] { false, true })
+        {
+            GameReset(); Fixes.SharedReset();
+            IRwsRecords r; IPwRecGame g = Fixes.NewRecGame(7, new Dictionary<ulong, int>()); object[] o = g.Make(FakeHash, out r);
+            Fixes.SetShadow(g, shadow); Fixes.SeedThrowsLate = throws;
+            string before = Fixes.Ten();
+            bool threw = Threw(() => g.Seed(o)) != null;
+            string after = Fixes.Ten(), what = (shadow ? " shadow" : " normal") + (throws ? ", seed throws" : "");
+            Check("shadow seed: ran," + what, threw == throws && Calls.Contains("seed"));
+            Check("shadow seed: the ten fields," + what, shadow ? after == before : after != before);
+            Check("shadow seed: prune call," + what, Calls.Contains("tkp 7") != shadow);
+            g.Free(o);
+            Check("shadow seed: free," + what, Calls.Contains("idle") != shadow && (!shadow || Fixes.Ten() == before));
+        }
     }
 
     static void Port()
@@ -301,7 +322,7 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         public static List<string> Calls = new List<string>();
-        public static bool SeedThrows, IdleThrows;
+        public static bool SeedThrows, SeedThrowsLate, IdleThrows;
         static long sNow;
         static long CbNowUs() { return sNow++; }
         // the game's named statics; as in RcBuildStatics, a missing dictionary counts as an unreadable read
@@ -323,8 +344,41 @@ namespace Ts3Fixes
         static string RcSeed(Dictionary<ulong, int> kinds, long[] tm)
         {
             if (SeedThrows) throw new InvalidOperationException("seed");
-            RcBuildStatics(); Calls.Add("seed"); ScriptCore.PersistWriter.Made.AddObject(new object()); return null;
+            RcBuildStatics(); Calls.Add("seed"); ScriptCore.PersistWriter.Made.AddObject(new object());
+            if (sRcTokObject == null)
+            {
+                sRcTokObject = new Dictionary<ulong, object>(); sRcTokSim = new Dictionary<ulong, object>(); sRcTokDesc = new Dictionary<ulong, object>();
+                sRcTokHh = new Dictionary<ulong, object>(); sRcTokLot = new Dictionary<ulong, object>(); sRcTokPruned = new Dictionary<ulong, object>();
+            }
+            object moved;
+            if (sRcTokObject.TryGetValue(1, out moved)) { sRcTokPruned[1] = moved; sRcTokObject.Remove(1); }
+            sRcTokObject[2] = new object();
+            if (SeedThrowsLate) throw new InvalidOperationException("seed late");
+            return null;
         }
+        static Dictionary<ulong, object> sRcTokObject, sRcTokSim, sRcTokDesc, sRcTokHh, sRcTokLot, sRcTokPruned;
+        public static void SharedReset()
+        {
+            sRcTokObject = new Dictionary<ulong, object>(); sRcTokSim = new Dictionary<ulong, object>(); sRcTokDesc = new Dictionary<ulong, object>();
+            sRcTokHh = new Dictionary<ulong, object>(); sRcTokLot = new Dictionary<ulong, object>(); sRcTokPruned = new Dictionary<ulong, object>();
+            sRcTokObject[1] = "one"; sRcTokSim[3] = "sim"; sRcTokDesc[4] = "desc"; sRcTokHh[5] = "hh"; sRcTokLot[6] = "lot";
+            sRcStatics = new Dictionary<object, RcToken>(); sRcStatics["was"] = new RcToken();
+            sRcStaticsUnread = 9; sRcStaticsUs = 100; sRcScanUs = 200;
+        }
+        static int Ref(object o) { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o); }
+        static string Dump<K, V>(Dictionary<K, V> m)
+        {
+            if (m == null) return "null;";
+            string s = Ref(m) + ":";
+            foreach (KeyValuePair<K, V> e in m) s += e.Key + "=" + Ref(e.Value) + ",";
+            return s + ";";
+        }
+        public static string Ten()
+        {
+            return Dump(sRcTokObject) + Dump(sRcTokSim) + Dump(sRcTokDesc) + Dump(sRcTokHh) + Dump(sRcTokLot) + Dump(sRcTokPruned) + Dump(sRcStatics)
+                + sRcStaticsUnread + " " + sRcStaticsUs + " " + sRcScanUs;
+        }
+        public static void SetShadow(IPwRecGame g, bool on) { ((PwRecGame)g).Shadow = on; }
         static void RcDropTokensIdle() { Calls.Add("idle"); if (IdleThrows) throw new InvalidOperationException("idle"); }
         static bool DiagLine(string s) { Calls.Add("diag " + s); return true; }
         public static IPwRecGame NewRecGame(ulong lot, Dictionary<ulong, int> kinds) { return new PwRecGame { Lot = lot, Kinds = kinds }; }

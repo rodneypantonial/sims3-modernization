@@ -25,7 +25,7 @@ function run(core: string, tag: string, records = adapter, pw = session, rg = ga
   writeFileSync(p, pw);
   const g = join(out, `recloudwriteslice-game${tag}.cs`), o = join(out, `recloudwriteslice-port${tag}.cs`);
   writeFileSync(g, rg);
-  writeFileSync(o, 'using System;\nusing System.Collections.Generic;\nnamespace Ts3Fixes { public static partial class Fixes { sealed class PortSlice : IPortSlice {\npublic readonly PortLot L = new PortLot();\n' + pp + '} } }\n');
+  writeFileSync(o, 'using System;\nusing System.Collections.Generic;\nnamespace Ts3Fixes { public static partial class Fixes { sealed class PortSlice : IPortSlice {\npublic readonly PortLot L = new PortLot();\npublic bool Shadow;\n' + pp + '} } }\n');
   try {
     execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', `/out:${exe}`, join(import.meta.dirname, 'SliceTest.cs'), join(import.meta.dirname, 'AdapterTest.cs'), join(import.meta.dirname, 'PwTest.cs'), join(import.meta.dirname, 'GameTest.cs'), c, r, p, g, o], { stdio: tag ? 'pipe' : 'inherit', timeout: 60000 });
     // one process per game version: both have the same assembly names
@@ -220,6 +220,9 @@ for (const [a, b] of pwMutants) {
 }
 // the game side: PwRecGame, then PwPort's members
 const gameMutants: [string, string][] = [
+  ['sRcTokLot = lot; sRcTokPruned = pruned;', 'sRcTokLot = lot;'],
+  ['finally\n                {\n                    if (Shadow)', 'catch { throw; }\n                {\n                    if (Shadow)'],
+  ['else TkpSeedLot(Lot);', ';\n                    TkpSeedLot(Lot);'],
   ['w.Begin();', ''],
   ['return Queued(trap[0], "mObjectsInOrder") + ', 'return '],
   [' + Queued(trap[1], "mTasks"); }', '; }'],
