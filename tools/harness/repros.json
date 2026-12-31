@@ -557991,12 +557991,24 @@
           "recloud: askhold off"
         ]
       },
-      "^recloud: begun": {
+      "^recloud: running recloud:0x": {
         "match": [
-          "recloud: begun recloud:0x0908001F397A8970 inside 3"
+          "recloud: running recloud:0x6C11001B182E9ED0",
+          "recloud: running recloud:0x6C11001B182E9ED0 (waits: paused)"
         ],
         "noMatch": [
-          "recloud: rhnpc none inside"
+          "recloud: REFUSED busy with recloud:0x6C11001B182E9ED0",
+          "recloud: idle"
+        ]
+      },
+      "^recloud: (?!running)": {
+        "match": [
+          "recloud: idle",
+          "recloud: rhnpc none inside",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0"
+        ],
+        "noMatch": [
+          "recloud: running recloud:0x6C11001B182E9ED0"
         ]
       },
       "^recloud: askstate armed=0 state=holding$": {
@@ -558378,21 +558390,32 @@
             "recloud-rhnpc"
           ]
         },
-        "mustMatch": "^recloud: begun",
         "until": {
           "cmd": "reflect_call",
           "args": {
             "path": "Ts3Fixes.Fixes.CloudedBornCheck",
             "args": [
-              "recloud-rhnpc"
+              "recloud-poll"
             ]
           },
           "all": [
             {
               "path": "",
-              "matches": "^recloud: begun"
+              "matches": "^recloud: running recloud:0x"
             }
           ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (?!running)",
+            "maxS": 240,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud-rhnpc"
+              ]
+            }
+          },
           "everyS": 15,
           "maxS": 240,
           "hollow": "no rabbit-hole lot with hidden NPC workers re-clouded in 240 s of the Monday shift",
