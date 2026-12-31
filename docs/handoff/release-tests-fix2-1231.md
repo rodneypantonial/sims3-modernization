@@ -28,3 +28,12 @@ Branch `bugfix/release-tests-fix2-1231` (worktree `C:\ts3wt\release-tests-fix2-1
 
 ## Checks
 Run on release-5 only: fix-repro-check, fixes-require, repro-order-check, test-audit, repro-wiring --self-check (exit codes in the agent report).
+
+## Third pass (41a2eab679 and later)
+- release-4b: now on the 1228 set (asi/ini follow-up-fold-1224, fixes save-own-base2-1228, no SaveOwn). Never repin; a PASS is no release evidence. save-own-a timeout 75 min (waits sum 70.3).
+- pair-mismatch: strings match NativeGate.cs; old asi is pair 1, so the message is "does not match package ts3n-pair=2". A matching pair FAILs (not HOLLOW), never PASSes. final-repin-1231.js already skips its asi/iniBase.
+- walk-stale-1229: queue.ts has no SUPERSEDED handling; queue moved to queues/drafts/*.json.draft. forced-1231 covers it.
+- trip-wait-slow-1228: 900 s dialog windows, re-armed before the second load and both travels.
+- Dry-runs exit 2 for release-0 rerun4, -1, -4, -5, resortstaff: only missing ini keys Clouded.StaleRestore, OlderPage, UnboundHoldSteps. release-4b and pair-mismatch exit 0.
+- Repin: the hhcleanup jobs in release-5 are on placeholder clfinal1231d-ea169.
+- Left: trip-short-wait-1228 still holds a trip-wait-stuck copy (test-audit V count-zero, unprefixed travel-hold key, dry-run fails on its old pinned build). bugfix/release-tests-fix5-1231 removes that job; merge takes that removal.
