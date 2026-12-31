@@ -572,3 +572,22 @@ Part 2 (teens) and part 3: NOT BUILT, no code changed. Read so far, for the next
 ## cloudedcensus anchor fixed, 2026-12-31
 - run.ts:680 uses this branch's `CbReplayStep(` anchor again; whole cloudedcensus selftest PASS. This replaces "red, not pushed" above.
 - JOIN holds 29b619758b and needs the `CrsEnter(lot);` anchor form from 3a751fa7ae: the fold must keep JOIN's version of that line.
+
+## Gate prep: mutants and the game run, 2026-12-31
+
+- Merged bugfix/othersims-dropleft-1231 @ 5046d8e792. Added mutants for the paths listed under "Code paths without a mutant":
+  tied and throwing-ask behaviour in othersimsbehave (the stand-in `OsTiedAsk` can now tie or throw), text pins in othersims
+  (death hold, orphan urn, death test switch, ships off), `--mutate` in othersims-off, one pin in visitorclear. The death and
+  urn mutants are source pins only, not behaviour tests. No product bug found.
+- Still without any selftest that names them: the cores CloudedGhostReturnCore, CloudedOtherSims{Butler,Death,Genie,Mummy,
+  Pregnant,Role,Vehicle,Visitor}Core, ItemIdCore, SimRowsCore and native simrows.cpp, userdiag.cpp (some are covered through
+  other names; not checked one by one).
+- Not picked: 77b9bd2df5 (feature/clouding-steplimit-1231). Its pins require `FevPageHold` on the fill scan line, which lane 1
+  does not have; cloudeds2 and cloudedtimestatue pass here without it. The fold with that branch needs it.
+
+### What the game run must prove
+- Everything under "A game run must show" above: each lot goes out, no script error, no Sim lost, household untouched.
+- Step cost: steps in play are at most 200 ms. Lane 1 has no step timer. The `clouding-step: ms=... path=... state=play` line
+  (steps over 50 ms, docs/handoff/clouding-steplimit-1231.md @ e759623f83 on feature/clouding-steplimit-1231) is not in this
+  branch, so fold that branch in before the game run. The job key `stepLimit` is rejected by queue.ts today: do not use it.
+- Queue: none exists for this lane. No queue file to name.
