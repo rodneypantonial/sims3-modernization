@@ -1,4 +1,40 @@
-# Handoff: clouding-scans-1231 (design only, NO code written, nothing compiled or tested)
+# Handoff: clouding-scans-1231
+
+## State (built 2026-12-31): A, B, C, D committed on feature/clouding-scans-1231; E left alone
+
+The design below is the original text; this section is what is true now.
+
+- A c6468e6029, B 4f8eb87c6d, C 6a713d39f2, D 4f824a12ef, then the tuning XML rows. Test: tools/selftest/scanshare.
+- Switches: `cloudedscanfull` (A, B, C; default OFF = shared reads; ON = the old reads, comparison arm only). `farwakeslice` (D; default OFF; on = one frame in 8).
+- Compiled for Steam 1.67 only (build-fixes.ts). EA 1.69 compile is the Lenovo's. ts3agent (one name added to a list) not compiled.
+- Ran: scanshare, farsimt4, farsimpark, farsimbuffs, unloaddesim, recloudtrigger, recloud, rhcloud, visitorclear, visitorcount, householdexempt. No selftest-all, gate-check, mutants or game run.
+- Not done: queue (see "Queue" below), D's per-arm farcost line, builds.json row, PLAN.md / docs/index row, gate steps.
+
+### Saving, counted from the code (nothing timed)
+- A: V NPC visitors on a lot being checked: V Sim-list reads and V carrier passes per RtNpcHold call become 1 and 1.
+- B: K ready occupied lots in one slice: K rabbit-hole map builds, up to 2K Sim-list reads and K carrier passes become at most 1, 2 and 1 (1 Sim list, 1 carrier map, 1 hole map). A gated lot makes the slice check its clock, so K can be 1 and the saving 0.
+- C: per frame 2 new id lists become 0; up to 3 switch lookups per held Sim become 3 per frame (plus farwakeslice and cloudedscanfull).
+- D: a far, non-household held Sim skips the full check (IsObjectOnScreen, MustWake, home-wake and release tests) 7 frames of 8. It still pays the CreatedSim test, position, IsPlayerDesc and FsDistCm every frame; a due frame computes the last two twice.
+
+### Late answers
+- A, B, C: none across slices or calls. Only lists and maps are shared; LotCurrent, HasBeenDestroyed and household are read live per Sim. The commit (RtNpcHold via RtScan, VcClearNow) reads fresh, so no page-out rests on a shared read.
+- D: any wake of a far held Sim is at most 7 consecutive Ft4Frame calls late (about 0.12 s at 60 fps, 0.23 s at 30). It delays building a Sim back, never a page-out: a held Sim is on no lot.
+
+### Static review (by the builder, not independent)
+- Matches A to D. Differences: A uses the same ScanOnce holder as B, not a `??` local; the two car lines sit above RkScanBegin (rhcloud measures the distance from it). C hoists the switches in both arms.
+- The shared-read tests drive the holder on a made-up world plus source-shape pins; they do not run VcOnlyLeavers or RtOccupied themselves.
+
+### Pre-mortem and inferences (add to docs/51 at the merge)
+- [inferred] Nothing inside RtScanSlice yields: no Simulator.Sleep/Yield in CloudedRecloudTrigger.cs, CloudedVisitorClear.cs or CloudedRabbitHoleLive.cs; gates in other files were not walked.
+- [inferred] A: RtNcCancel-style interaction cancels inside the RtNpcHold loop do not change Sim.Parent synchronously. If one did, only the collection would be stale; the removal reads fresh.
+- [inferred] D: a lot takes more than 7 frames to go out and come back, so the out-then-in marks (sUhHomeOut, sUhFrom) are still seen. A miss would leave the Sim held until another wake.
+- D: an on-screen Sim beyond twice the wake radius can appear up to 7 frames late: the timing run must judge it by eye.
+- D: the one-approach-wake-per-second token now goes to a Sim due this frame, not the first in list order.
+
+---
+
+## Original design
+
 
 State 2026-12-31: no worktree and no branch yet. The free-space gate had not passed (17 GB free, it refuses under 20 GB).
 Base to use: merge/clouding-join-1231 @ 9fb9bab60b. Move this file to docs/handoff/clouding-scans-1231.md in the new worktree.

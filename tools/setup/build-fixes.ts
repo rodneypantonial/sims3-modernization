@@ -529,6 +529,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kHouseholdBodyRepair value="True" />
     <kDirectSimSave value="False" />
     <kUnloadDesimFarSave value="True" />
+    <kCloudedScanFull value="False" />
+    <kFarWakeSlice value="False" />
     <kUnloadDesimFarWake value="True" />
     <kUnloadDesimHomeWake value="False" />
     <kUnloadDesimFarBlock value="False" />
