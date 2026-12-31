@@ -174,3 +174,17 @@ Builds NOT finished: `C:\ts3wt\_selftest-logs\stampwalk-build.sh` stopped at the
 (EA asi with /DTS3A_TABLE, inis, ts3fixes and ts3agent per edition into game-copy/*.recloud-gap-detach-1231-{ea169,steam167}). Rerun the native selftest once.
 Left: `builds.ts add` rows (lineage, commit) in docs/data/builds.json; queue pins `<build>`, `gateBranch` and `pinReason` to feature/recloud-stampwalk-1231; dry run; test-audit.ts;
 then gate via detach.ts (rules: memory lanes/main-session-rules.md; also needs PLAN.md, fix-ledger rows, design doc pre-mortem, gameplay-preconditions.csv row for recloud_gap).
+
+## Second builder stop (2026-12-31, context cap)
+- householdexempt rc 0 (135/135 mutants) at 8523607f70, pushed. Five rows: stamp changes only, no exemption changed. Log hh-stampwalk-1231b.log.
+- The "timers run before AcCapture" fix of the tasklots lane (045e6b1619) is NOT needed here: this branch and feature/recloud-detach-1231 hold
+  50ae1b616e (`RcSliceTimers` = AcCapture + FpoGlobalRehold in the commit step, before the gap). cloudedalarmcarry, frozenpageout and
+  recloudstampwalk rc 0 and check that order. No source change under mods/ or native/, so the recloud suite was not rerun.
+- Build: `stampwalk-build.sh` (unchanged, build.cmd line included) started on 8523607f70; log `C:\ts3wt\_selftest-logs\stampwalk-build-b.log`,
+  asi/selftest log `recloud-gap-detach-1231-steam-asi.log` in the worktree root. Check its rc before anything else.
+- selftest.cpp:1924 asserts that the cap fired at a deadline read: wall call index >= 4 and index % 4 is 0 or 1 (BudgetStep reads every
+  4th cost call, deadline counted from job start). [inferred, not verified] a stall over 200 ms before the 4th call would fail it.
+  If it fails again, print g_fbWallAt in a scratch copy; do not loosen the assert.
+- Left: builds.json rows; in tools/harness/queues/recloud-gap-detach-1231-ea.json replace the four `<build>` pins per job, set
+  `gateBranch` and both `pinReason` to feature/recloud-stampwalk-1231; dry run; test-audit.ts; PLAN.md, fix ledger, pre-mortem,
+  gameplay-preconditions row for recloud_gap; gate.
