@@ -106,3 +106,50 @@
 - File IO (both pages, sidecar) has to be native (no System.IO in the game): a clouded worker job, with new icalls.
 - Compare: the field parser exists only in TypeScript. A native byte compare by record number can call a record equal only
   when class table, key table and record count match; anything it cannot follow must answer unknown, not "different".
+
+## Round 8 (pwjoin8): shadow run in game, design only (context limit reached; no code changed, nothing built or run)
+
+Task: a shadow run only writes files (EA's page is used; ours is unused). The comparison is offline
+(tools/selftest/pwbytes/page.ts, worktree pw-offline-0101). This replaces the in-game compare, the sidecar and the
+field parser of rounds 6 and 7.
+
+Points, none built: 1 safe shadow name, 2 switch, 3 driver, 4 pairing and limits, 5 step time, 6 log line.
+
+### Driver order: EA first, then ours (from reading; not run)
+- Place: RcOutIter (CloudedRecloud.cs), after `OutWrite` answered 0 and before `RcDropRecord`. The row is in and the
+  objects still stand; nothing yields there.
+- Run the whole take in that one sim step: loop `PwPlay.Step` until `PwPhase.EaWrite`, then `Run.EaDone`. No sim step,
+  page-in or save can come between, so the lot cannot change. Across several steps this order is NOT safe: the row is
+  published, so a page-in or save would meet a lot that is out and still standing.
+- Catch everything: from the row on, a throw books the lot through RcDropThrew.
+- `LiveMs` does not move inside one step, so kTakeMs never fires: the loop needs its own CbNowUs bound, then Abort.
+- Use a PwPort and PwPlay of its own, so normal pauses and counts stay untouched.
+- In shadow `pl.Gates` must return null: a refusal at Check closes the job, which deletes the page.
+- Skip partial and hull lots (the `part` test of the own-page branch).
+- `Release` is not run. EA's path has already released the catalogue ids, so our take reads the state EA wrote.
+- Unchecked: whether `PwRecGame.EaQueued` is 0 right after EA's write (else Seal answers `ea-writer-used`); whether a
+  second script save cycle on the same objects has side effects (PreSave runs again).
+
+### Names and native safety (point 1)
+- Arm shadow with a new Mark op 28 (one-shot, consumed by PwNatOpen; returns a magic value, so an older native reads as
+  not ready; no new icall, no CL_IC_VERSION change, as op 27).
+- TWO shared names, not one: PwPackMeta (clouded-pw-pack.inl) builds `page.<lot>.<gen>.pkg`, and PwEaPkg
+  (clouded-pw-ea.inl) builds `...pkg.temp` and deletes it on open, close and discard. ClOutBegin uses the same temp name.
+  Shadow needs its own folder and name for both, e.g. `pair.<lot>.<gen>.<edition>.own.pwpage` and `.ea.pwpage`
+  (neither `page.*` nor `.pkg`), outside Saves and outside ClDir.
+- gen = the gen of EA's row (g_clSet). No row: refuse the open.
+- Shadow pack job: write only the package (no .ids, no .hdr), then copy EA's page (`ClDir\page.<lot>.<gen>.pkg`) on the
+  worker, CopyFileW with fail-if-exists through a .tmp. A failed copy deletes our page too.
+- On success set `made = 0`: the take ends through Compare (answers Unknown) and then PackCancel, which must delete
+  nothing. PwPackRow must refuse a shadow slot.
+- Test in the pw pack selftest: cancel, fail, abort and forget in shadow leave EA's page and temp byte for byte;
+  mutant: shadow keeps the EA name.
+
+### Switch, limits, log (points 2, 4, 5, 6)
+- `cloudedownpageshadow`: Tunable kCloudedOwnPageShadow=false (Instantiator.cs), a case beside `cloudedownpage` in
+  Fixes.cs SwDefault, one `pw-shadow switch ...` read-back line. Ignore it while cloudedownpage is on.
+- Its Ready cannot use PwNat.Ready / PwPackNat.Ready (both false): check ic >= 25 and the op 28 answer.
+- kSealCounted (CloudedPwAdapter.cs NatSeal through Trapped): pass true only for the shadow port.
+- Max pairs: a Tunable, handed to native with the arm; native counts pairs, checks the 25 GB floor with
+  GetDiskFreeSpaceExW, deletes no old pair, logs the stop.
+- Output folder: not yet chosen. Find where the native log and dumps go (not looked up).
