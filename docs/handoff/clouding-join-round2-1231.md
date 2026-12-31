@@ -39,3 +39,5 @@ Worktree C:\ts3wt\clouding-join-1231, branch merge/clouding-join-1231.
 - cloudeds2 and cloudedtimestatue PASS here (77b9bd2df5 has their regex fix).
 - Not run: mutant lanes (`--mutate`, gate-check --run-mutants, recloud mutant count against d5f4f52a4c), selftest-all,
   gate-check, game builds (no mod source changed since c33131d017), any game run.
+- Merged a6f84e250c (bornreview stub; conflict with e4b41b61f5, kept the Dictionary type). cloudedcensus, worldquitreset,
+  bornreview rc 0 after it. No mods/ or native/ change, no compile.
