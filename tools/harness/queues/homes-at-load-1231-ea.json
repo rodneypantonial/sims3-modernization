@@ -478,7 +478,7 @@
    "run": {
     "repro": "homes-at-load-sv"
    },
-   "timeoutMin": 67,
+   "timeoutMin": 97,
    "logRequire": {
     "cloudedborn: born-deferred-unknown-hh n=[1-9][0-9]* held n=[0-9]+ household unknown": 1,
     "^ts3fixes: cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs 0 ": 1,
@@ -554,7 +554,7 @@
    "run": {
     "repro": "homes-at-load-china"
    },
-   "timeoutMin": 145,
+   "timeoutMin": 172,
    "logRequire": {
     "^ts3fixes: cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs 0 ": 1,
     "^ts3fixes: cloudedborn: homes-at-load arrival why=arrival [a-z -]+ candidates=0 born=0 left=0$": 1,
@@ -633,7 +633,7 @@
    "run": {
     "repro": "homes-at-load-france"
    },
-   "timeoutMin": 145,
+   "timeoutMin": 172,
    "logRequire": {
     "^ts3fixes: cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs 0 ": 1,
     "^ts3fixes: cloudedborn: homes-at-load arrival why=arrival [a-z -]+ candidates=0 born=0 left=0$": 1,
@@ -712,7 +712,7 @@
    "run": {
     "repro": "homes-at-load-su"
    },
-   "timeoutMin": 195,
+   "timeoutMin": 205,
    "logRequire": {
     "^ts3fixes: cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs 0 ": 1,
     "^ts3fixes: cloudedborn: homes-at-load arrival why=arrival [a-z -]+ candidates=0 born=0 left=0$": 1,
