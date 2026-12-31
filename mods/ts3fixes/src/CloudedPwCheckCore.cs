@@ -374,7 +374,7 @@ namespace Ts3Fixes
             try
             {
                 object[] a = new object[2 * ids.Length];
-                for (int i = 0; i < ids.Length; i++)
+                for (int i = 0; 2 * i < a.Length; i++)
                 {
                     string type = w.ExecuteType(ids[i]);
                     int n = w.TaskContexts(new ulong[] { ids[i] });
