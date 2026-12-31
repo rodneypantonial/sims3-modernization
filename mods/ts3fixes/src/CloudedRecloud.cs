@@ -3149,7 +3149,7 @@ namespace Ts3Fixes
                 }
                 finally { k.Replaying = false; sCdOwn--; }
             }
-            if (k != null && sCbChecks.Remove(k)) { try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } if (s.Ends) { MpQueue(k.Id, lot); if (lot != null) LeQueue(k.Id, true); } SmLateRun(k.Id, "finish"); MuDue(); }   // the task may have finished this check in the yield
+            if (k != null && sCbChecks.Remove(k)) { CmbNote(k.Id); try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } if (s.Ends) { MpQueue(k.Id, lot); CmbQueue(k.Id, lot); if (lot != null) LeQueue(k.Id, true); } SmLateRun(k.Id, "finish"); MuDue(); }   // the task may have finished this check in the yield
             int n = CloudedIc.LotCount(Lo(id), Hi(id));
             sRcSaved[id] = RcCensus(id, null);
             if (RecloudCore.SavePageIn(CloudedIc.PagedState(Lo(id), Hi(id))))   // §86: refused (objects beside): saved as its page

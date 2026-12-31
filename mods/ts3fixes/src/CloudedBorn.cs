@@ -653,6 +653,7 @@ namespace Ts3Fixes
             sCbPlaced.Clear();   // §104 R2b
             MpReset();   // docs/376 §11.12 GC-11
             LeReset();   // docs/2014 cloudedlotevents: queued events end with their world
+            CmbReset();   // docs/2015 cloudedmodbought
             sCbTransient.Clear();   // §165 A/D
             CslDrop();   // docs/370 §10.1: a held save load ends with its world
             CxReset();   // docs/389 S2
@@ -2298,10 +2299,12 @@ namespace Ts3Fixes
                 sCbChecks.RemoveAt(i);
                 PcChecks(pk, pt); pk = null;
                 bool judged = true;   // rc1219 C2: false = CbEnsureLate judges it and queues these two then
+                CmbNote(k.Id);   // docs/2015 cloudedmodbought: a re-clouded lot's dropped ids, before RcFinish forgets them
                 try { judged = CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); }
                 FevShown(k.Id);   // far events: a lot shown without staging resumes its event
                 if (!judged) continue;
                 MpQueue(k.Id, lot);   // docs/376 §11.12 GC-11: mods see the paged-in objects, spread over ticks (off unless kCloudedModPlaced)
+                CmbQueue(k.Id, lot);   // docs/2015 cloudedmodbought: mod kBoughtObject listeners see the new objects, spread over ticks
                 if (lot != null) LeQueue(k.Id, true);   // docs/2014 cloudedlotevents: CloudedLots.LotPagedIn on the next tick
                 SmLateRun(k.Id, "finish");   // docs/370 sec. 200: M18 again once the lot's script objects exist (after MpQueue: cloudedmodplaced selftest pins CbFinish then MpQueue)
                 MuDue();   // a mummy row of this lot can be given back now
@@ -2671,6 +2674,7 @@ namespace Ts3Fixes
             long t = CbNowUs();
             try { CbJudge(k, lot, t, t); } catch (Exception x) { SgFinishThrew(k, x); }
             MpQueue(k.Id, lot);
+            CmbQueue(k.Id, lot);
             if (lot != null) LeQueue(k.Id, true);   // docs/2014: a lot whose judgement was delayed is back now
             SmLateRun(k.Id, "finish");
             MuDue();   // a mummy row of this lot can be given back now
@@ -3114,6 +3118,7 @@ namespace Ts3Fixes
             FcL1LoadRepair();   // once per world, before UdTick's first detach (FarCareerL1.cs)
             UdTick();   // docs/370 §42 walk-offs in flight
             LeStep();   // docs/2014 cloudedlotevents: queued LotPagedIn / LotPagedOut, outside the checks and the drop
+            CmbStep();   // docs/2015 cloudedmodbought: page-in objects to mod kBoughtObject listeners (budgeted like MpStep)
             MpStep();   // docs/376 §11.12 GC-11 mod placed-in-lot replay (off unless kCloudedModPlaced)
             SgStep();   // docs/370 §106 spawn gate, class B creates (off unless kCloudedSpawnGate)
             Cb2Step();   // docs/370 §187 second mark pass once the household is known (off unless kCloudedSecondMark)
