@@ -1387,7 +1387,7 @@ namespace Ts3Fixes
 
         // docs/handoff/tied-resume-0101.md, npc-trip-resume-0101.md: the visit a re-cloud cancelled.
         // Dest = where the Sim was going, Lot = the lot being re-clouded.
-        public class TripRec { public ulong Dest, Lot; public long At; public bool WasOut, Done; }
+        public class TripRec { public ulong Dest, Lot; public long At, LoadedAt; public bool WasOut, Done; }   // LoadedAt: restored from a row, Sim not seen yet (0 = no)
         public const int kTrWait = 0, kTrResume = 1, kTrGone = 2, kTrPlayer = 3, kTrExpired = 4, kTrBusy = 5, kTrDone = 6;
         public const long kTrGiveUpUs = 60000000L;   // the lot never went out and is not the destination; the trigger asks a "(retry)" lot again after 30 s
         // cancelling = a cancelled interaction is still queued; attempt = a re-cloud job runs. Any answer but wait ends the record.
@@ -1405,6 +1405,56 @@ namespace Ts3Fixes
             else a = busy ? kTrBusy : kTrResume;
             r.Done = true;
             return a;
+        }
+
+        // the trip's row in the per-save row store (SimRows.cs): version, target, clouded lot, was-out, time left
+        public const ulong kTrRowVer = 1;
+        public const int kTrRowCap = 40;   // the store holds 200 rows, shared with the butler and mummy rows
+        public const long kTrLoadWaitUs = 60000000L;   // a restored Sim may spawn this long after the load, even with no time left
+        public static ulong[] TripPack(TripRec r, long now)
+        {
+            long left = Math.Max(0, Math.Min(kCancelKeptUs, kCancelKeptUs - (now - r.At)));
+            return new ulong[] { kTrRowVer, r.Dest, r.Lot, r.WasOut ? 1UL : 0UL, (ulong)left };
+        }
+        public static bool TripUnpack(ulong[] v, long now, TripRec r)   // false = refused
+        {
+            if (v == null || v.Length != 5 || v[0] != kTrRowVer || v[1] == 0 || v[2] == 0 || v[3] > 1 || v[4] > (ulong)kCancelKeptUs) return false;
+            r.Dest = v[1]; r.Lot = v[2]; r.WasOut = v[3] == 1; r.At = now - (kCancelKeptUs - (long)v[4]); r.LoadedAt = now;
+            return true;
+        }
+        // a restored trip before TripStep: kTrWait = the Sim may still spawn, kTrGone = drop, kTrResume = go on to the live checks
+        public static int TripRestored(bool known, bool spawned, long age, long sinceLoad)
+        {
+            if (!known) return kTrGone;
+            if (spawned) return kTrResume;
+            return age < kCancelKeptUs || sinceLoad < kTrLoadWaitUs ? kTrWait : kTrGone;
+        }
+        public static bool TripThere(bool gone, bool cancelling, bool atDest) { return !gone && !cancelling && atDest; }
+
+        public delegate bool TripRowPut(ulong id, ulong[] values);
+        public delegate bool TripRowDel(ulong id);
+        // which trips have a row: at most kTrRowCap, and an ended trip's row goes
+        public sealed class TripRows
+        {
+            readonly TripRowPut mPut;
+            readonly TripRowDel mDel;
+            readonly Dictionary<ulong, bool> mIds = new Dictionary<ulong, bool>();
+            public TripRows(TripRowPut put, TripRowDel del) { mPut = put; mDel = del; }
+            public int Count { get { return mIds.Count; } }
+            public bool Take(ulong id)   // a row read at load; false = over the cap
+            {
+                if (!mIds.ContainsKey(id) && mIds.Count >= kTrRowCap) return false;
+                mIds[id] = true;
+                return true;
+            }
+            public void Put(ulong id, ulong[] values)
+            {
+                bool had = mIds.ContainsKey(id);
+                if (!had && mIds.Count >= kTrRowCap) return;
+                if (mPut(id, values)) mIds[id] = true;
+            }
+            public void End(ulong id) { mIds.Remove(id); mDel(id); }
+            public void Clear() { mIds.Clear(); }   // world quit: the rows stay
         }
 
         // other work at resume time: an idle Sim's own autonomous action is not (the visit queues behind it)

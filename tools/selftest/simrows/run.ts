@@ -24,7 +24,7 @@ try { execFileSync(exe, [], { stdio: 'inherit', timeout: 300000 }); } catch { pr
 const wired: [string, string][] = [
   ['PlayedHouseholds.cs', 'try { RowsOpened(sPlayedStoreReady); }'],
   ['PlayedHouseholds.cs', 'sRows.Quit();'],
-  ['PlayedHouseholds.cs', 'try { RowsSave(); }'],
+  ['PlayedHouseholds.cs', 'try { if (RowsSave() && sTrRows.Count > 0)'],
   ['LostSim.cs', 'sRows.Noted(sLsTravel, sLsMoving);'],
 ];
 let bad = 0;

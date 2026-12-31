@@ -202,9 +202,18 @@ namespace Ts3Fixes
             return "npc cancel lot=0x" + lot.ToString("X16") + " sent=" + sent + " waiting=" + wait + " timedout=" + late + " held=" + held + (sent + wait + held > 0 ? " (retry)" : "");
         }
 
-        // The trip back (RecloudCore.TripStep). Memory only, nothing is saved. Old = what the cancel was sent to.
+        // The trip back (RecloudCore.TripStep). Mirrored in the row store beside the save, nothing in the save. Old = what the cancel was sent to.
         sealed class Trip : RecloudCore.TripRec { public List<InteractionInstance> Old; }
         static readonly Dictionary<ulong, Trip> sTr = new Dictionary<ulong, Trip>();   // by SimDescriptionId; each ends by expiry
+        static readonly RecloudCore.TripRows sTrRows = new RecloudCore.TripRows(TrRowPut, TrRowDel);
+        static bool TrRowPut(ulong id, ulong[] v) { return RowPut("trip", id, v); }
+        static bool TrRowDel(ulong id) { return RowRemove("trip", id); }
+        static void TrDrop(ulong id) { sTr.Remove(id); sTrRows.End(id); }
+        static bool sTrRead;   // this world's rows are restored
+        static long sTrReadTried;
+        static int sTrReadN, sTrReadWait, sTrReadBad;
+        // world quit / reset: memory only, the rows belong to the save
+        static void TrWorldReset() { sTr.Clear(); sTrRows.Clear(); sTrRead = false; sTrReadTried = 0; sTrReadN = sTrReadWait = sTrReadBad = 0; }
         static int sTrLines, sTrNav;
         static void TrLine(string s) { if (sTrLines++ < 400) DiagLine("recloud tied-resume " + s); }
         static string TrWho(ulong id, ulong lot) { return " sim=" + id + " lot=0x" + lot.ToString("X16"); }
@@ -257,6 +266,7 @@ namespace Ts3Fixes
                 if (t != null)
                 {
                     t.Old = old; sTr[id] = t;
+                    sTrRows.Put(id, RecloudCore.TripPack(t, t.At));
                     Sims3.Gameplay.Core.Lot dest = LotManager.GetLot(t.Dest);
                     TrCounted(kTrNKept, "kept" + TrWho(id, lot) + " dest=0x" + t.Dest.ToString("X16") + " kind=" + (dest != null && dest.IsCommunityLot ? "community" : "residential"));
                 }
@@ -268,14 +278,14 @@ namespace Ts3Fixes
             return true;
         }
         // the cancel threw: the Sim may still be on its way, so nothing is pushed
-        static void TrForget(Sim s) { try { sTr.Remove(s.SimDescription.SimDescriptionId); } catch (Exception) { } }
+        static void TrForget(Sim s) { try { TrDrop(s.SimDescription.SimDescriptionId); } catch (Exception) { } }
 
         static long sTrHeld, sTrLast;   // since when TrStep is held (pause, build/buy, save): given back to the trips' clocks
 
         // CbStep: give a kept trip back, or drop it
         static void TrStep()
         {
-            if (sTr.Count == 0) { sTrHeld = 0; return; }
+            if (sTr.Count == 0) { sTrHeld = 0; if (sTrRead || !RowsReady()) return; }
             if (!Sims3.Gameplay.GameStates.IsLiveState || Sims3.Gameplay.GameStates.IsBuildBuyLikeState || RcPaused() || sSaveBarrier || SaveInProgress()) { if (sTrHeld == 0) sTrHeld = CbNowUs(); return; }
             if (sTrHeld != 0)
             {
@@ -283,6 +293,7 @@ namespace Ts3Fixes
                 foreach (Trip t in sTr.Values) t.At = RecloudCore.TripUnheld(t.At, sTrHeld, now);
                 sTrHeld = 0;
             }
+            if (!sTrRead && RowsReady()) TrRestore();
             long step = CbNowUs();
             if (step - sTrLast < 1000000L) return;   // once a second; the hold above is seen every step
             sTrLast = step;
@@ -290,8 +301,37 @@ namespace Ts3Fixes
             {
                 try { TrOne(id, sTr[id]); }
                 catch (Sims3.SimIFace.ResetException) { throw; }
-                catch (Exception x) { TrCounted(kTrNDropped, "dropped" + TrWho(id, sTr.ContainsKey(id) ? sTr[id].Lot : 0) + " reason=threw " + x.GetType().Name); sTr.Remove(id); }
+                catch (Exception x) { TrCounted(kTrNDropped, "dropped" + TrWho(id, sTr.ContainsKey(id) ? sTr[id].Lot : 0) + " reason=threw " + x.GetType().Name); TrDrop(id); }
             }
+        }
+
+        // once per world, live and not saving (TrStep's hold): rows of the loaded save back into sTr. TrOne checks them.
+        static void TrRestore()
+        {
+            long now = CbNowUs();
+            if (sTrReadTried != 0 && now - sTrReadTried < 1000000L) return;
+            sTrReadTried = now;
+            try
+            {
+                List<ulong> ids = RowKeys("trip");
+                if (ids == null) return;   // not read: again in a second
+                foreach (ulong id in ids)
+                {
+                    if (sTr.ContainsKey(id)) continue;   // a live trip is newer than its row
+                    ulong[] v;
+                    RowState st = RowGet("trip", id, out v);
+                    if (st == RowState.NotReady) return;
+                    Trip t = new Trip { Old = new List<InteractionInstance>() };
+                    if (st != RowState.Ok || !RecloudCore.TripUnpack(v, now, t) || !sTrRows.Take(id)) { sTrRows.End(id); sTrReadBad++; continue; }
+                    sTr[id] = t; sTrReadN++;
+                    SimDescription d = SimDescription.Find(id);
+                    if (d != null && d.CreatedSim == null) sTrReadWait++;
+                }
+                sTrRead = true;
+            }
+            catch (Sims3.SimIFace.ResetException) { throw; }
+            catch (Exception x) { sTrRead = true; TrLine("restore threw " + x.GetType().Name); }
+            if (sTrReadN + sTrReadBad > 0) DiagLine("recloud tied-resume restored n=" + sTrReadN + " waiting n=" + sTrReadWait + " dropped n=" + sTrReadBad);
         }
 
         static void TrOne(ulong id, Trip t)
@@ -299,6 +339,13 @@ namespace Ts3Fixes
             SimDescription d = SimDescription.Find(id);
             Sim s = d == null ? null : d.CreatedSim;
             Sims3.Gameplay.Core.Lot dest = LotManager.GetLot(t.Dest);
+            if (t.LoadedAt != 0)
+            {
+                long at = CbNowUs();
+                int w = RecloudCore.TripRestored(d != null, s != null && s.InteractionQueue != null, at - t.At, at - t.LoadedAt);
+                if (w == RecloudCore.kTrWait) { sTrRows.Put(id, RecloudCore.TripPack(t, at)); return; }
+                if (w == RecloudCore.kTrResume) t.LoadedAt = 0;
+            }
             bool gone = s == null || s.HasBeenDestroyed || s.InteractionQueue == null || Fp.Parked(id) || dest == null;
             bool cancelling = false; string other = null;
             if (!gone)
@@ -309,10 +356,10 @@ namespace Ts3Fixes
                     else if (RecloudCore.TripOtherWork(i.Autonomous, i.GetPriority().Level > InteractionPriorityLevel.Autonomous, i is VisitLot || i is VisitCommunityLot)) other = i.GetType().FullName;
                 }
             long now = CbNowUs();
-            if (!gone && !cancelling && s.LotCurrent == dest) { sTr.Remove(id); TrCounted(kTrNDropped, "dropped" + TrWho(id, t.Lot) + " dest=0x" + t.Dest.ToString("X16") + " reason=already-there"); return; }
+            if (RecloudCore.TripThere(gone, cancelling, !gone && s.LotCurrent == dest)) { TrDrop(id); TrCounted(kTrNDropped, "dropped" + TrWho(id, t.Lot) + " dest=0x" + t.Dest.ToString("X16") + " reason=already-there"); return; }
             int a = RecloudCore.TripStep(t, gone, !gone && IsPlayerSim(s), cancelling, other != null, sRcLots.ContainsKey(t.Lot), sRcJob != null || sRcSlice != null, now);
-            if (a == RecloudCore.kTrWait) return;
-            sTr.Remove(id);
+            if (a == RecloudCore.kTrWait) { sTrRows.Put(id, RecloudCore.TripPack(t, now)); return; }
+            TrDrop(id);
             string who = TrWho(id, t.Lot) + " dest=0x" + t.Dest.ToString("X16") + " after-s=" + (now - t.At) / 1000000L + " lot-was-out=" + (t.WasOut ? 1 : 0);
             string no;
             if (a == RecloudCore.kTrResume)
