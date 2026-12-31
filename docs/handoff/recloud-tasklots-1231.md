@@ -129,16 +129,11 @@ This replaces items 1 to 3 of "Next, in this order" above.
   `CbWorldLoaded` are the same on both branches. Take that commit, do not write another fix. [not run here with it]
 
 **Next**
-1. Rodney 2026-12-31: log every lot refused for an object script. NOT started (token limit). Own commit, small offline check.
-   - There now: `recloud refused lot=0x..: object .. (id ..) runs a script task the save would end` on every try, first object only, no class.
-     The census (`RcTcStep`, once per world load, 2 ms slices, normal play) logs only counts per cause. `recloud-task lot= object= class= cause=
-     parent= proxy=` is written by `recloud-tasks?` only; its `parent` is the parent object id, not the parent class.
-   - Missing: assembly, parent class, script type, per-object lines in normal play, once per lot and object, a count per class and reason.
-   - Proposed lines (not in code yet; WP5 must use the same):
-     `recloud-script-refusal lot=0x<16 hex> reason=<TkNames cause> object=0x<16 hex> class=<full type name> assembly=<name> origin=<EA|mod> base=<full parent type name> script=<Threaded|Task|OneShot>`
-     `recloud-script-refusals class=<full type name> reason=<cause> objects=<n> lots=<n>`
-   - Where: the census lambda in `RcTcLot` (already sliced) plus both `RcTaskRefusal` calls, for objects that arrive after the census. One seen
-     set of lot + object, cleared at world load. Check that `RcTaskKindOf` still names the cages with the switch on: allowed objects are not
-     refusals and must not be logged as such. Log file only, nothing in the save, allow list unchanged.
+1. Rodney 2026-12-31: log every lot refused for an object script. BUILT (WP5 must use the same lines):
+   `recloud-script-refusal lot=0x<16 hex> reason=<cause> object=0x<16 hex> class=<full type> assembly=<name> origin=<EA|mod> base=<full C# parent> script=<Threaded|Task|OneShot> holder=<full type of what it sits in or on, or none>`
+   `recloud-script-refusals class=<full type> reason=<cause> objects=<n> lots=<n>` (per class and reason, at the end of each census).
+   Once per lot and object, memory 8192, cleared at world quit; allowed cages (switch on) are not logged; a failed read logs `?`; the native line
+   cap is 470 characters, so long mod names would cut `holder`. No houseboat omit list in the census. [verified: compile EA 1.69 and Steam 1.67,
+   `cagepets`, `recloud`, `recloudtrigger` rc 0; not seen in a game]
 2. Build and register asi, fixes (`--on` for `kCloudedRecloudCagedPets`) and agent as `recloud-tasklots-1231-ea169`; dry-run without `--no-preflight`.
 3. Take 0d0d56aad2, then the checks of item 4 above, selftest-all, gate-check.
