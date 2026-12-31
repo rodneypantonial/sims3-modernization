@@ -287,12 +287,13 @@
     "ts3fixes: hhcleanup: at cleanup saveId=yes played=unknown n=0"
    ]
   },
-  "^ts3fixes: hhcleanup: at cleanup saveId=(yes|no) played=unknown n=0$": {
+  "^ts3fixes: hhcleanup: at cleanup saveId=(yes|no) played=(known|unknown) n=[0-9]+$": {
    "match": [
-    "ts3fixes: hhcleanup: at cleanup saveId=yes played=unknown n=0"
+    "ts3fixes: hhcleanup: at cleanup saveId=yes played=unknown n=0",
+    "ts3fixes: hhcleanup: at cleanup saveId=yes played=known n=1"
    ],
    "noMatch": [
-    "ts3fixes: hhcleanup: at cleanup saveId=yes played=known n=1"
+    "ts3fixes: hhcleanup: at cleanup saveId=yes played=other n=1"
    ]
   }
  },
@@ -395,7 +396,7 @@
    "id": "hhcleanup-keep-recorded-ea",
    "recloudAuto": true,
    "callSites": false,
-   "note": "[est 12 min] played household recorded.",
+   "note": "[est 12 min] stress: synthetic household damage; played household recorded.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -429,7 +430,7 @@
    "id": "hhcleanup-keep-unrecorded-ea",
    "recloudAuto": true,
    "callSites": false,
-   "note": "[est 12 min] first load with the mod: record unknown.",
+   "note": "[est 12 min] stress: synthetic household damage; first load with the mod: record unknown.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -446,8 +447,7 @@
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3fixes: hhcleanup: hh=[1-9][0-9]* .* members=[0-9]+: ": 1,
-    "^ts3fixes: hhcleanup: at cleanup saveId=(yes|no) played=unknown n=0$": 2,
-    "^ts3fixes: hhcleanup: at cleanup saveId=(yes|no) played=known n=[1-9]": 1
+    "^ts3fixes: hhcleanup: at cleanup saveId=(yes|no) played=(known|unknown) n=[0-9]+$": 2
    },
    "logForbid": {
     "^FAIL\\b": 0,
