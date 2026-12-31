@@ -57,7 +57,7 @@ for (const [name, re] of [
   ['flush reaches the slice', /static bool RcSliceFlush\(ulong id, string why\)[^]*?RcSliceTick\(s, long\.MaxValue\); r = s\.GapEnd \?\? RcSliceEnd/],
   ['detach first', /static bool RcSliceTick\(RcSlice s, long budgetUs\)\n *\{\n *if \(s\.GapIds != null && !RcSliceDetach\(s\)\) return true;/],
   ['step of its own', /if \(s\.GapIds != null\) \{ RcSliceGapStep\(s\); return; \}/],
-  ['compare before detach', /if \(diff != null\) throw [^]*?RcDetach\(s\.Kept, empty\)/],
+  ['compare before detach', /if \(diff != null\) \{ RcGapCancel\(s, diff\); return false; \}[^]*?RcDetach\(s\.Kept, empty\)/],
   ['gap only when sliced and on', /if \(sliced && FpoFrozen\(id\) && sRcUnitHb == 0 && !rkDrop\.Exists\(RcIsHull\) && ShortcutOn\("cloudedrecloudgapdetach"\)\) \{ RcSliceTimers\(sl\);[^\n]*\n *else RcSliceDetach\(sl\);/],
 ] as [string, RegExp][]) if (!re.test(rcIn)) throw new Error('recloud gap detach: ' + name);
 
@@ -524,7 +524,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['1209f catch-up pick skips a lot the re-cloud refuses', 'CloudedCatchUp.cs', '&& !CxRefused(l) && !(noSpawner', '&& true && !(noSpawner'],
     ['1209f the pick predicate is the re-cloud decision + object refusal', 'CloudedRecloud.cs', 'obj = d == CloudedCore.kCloudable ? rkWhy ?? RcObjectsRefusal(lot, ids) ?? OhRefusal(lot, ids, null, new OhSeen()) ?? RcTaskPre(lot.LotId) : null;', 'return false;'],
     ['1209f the object refusal takes its pins from RecloudCore.PinReason', 'CloudedRecloud.cs', 'RecloudCore.PinReason(g is RabbitHole, g is IUrnstone, CiOn())', 'null'],
-    ['takeout-endframe-1229 the flush hands the defer rule to the end', 'CloudedRecloud.cs', 'r = RcSliceEnd(s, CloudedLimits.DeferEndScan(ShortcutOn("cloudedtakeoutenddefer"), why));', 'r = RcSliceEnd(s);'],
+    ['takeout-endframe-1229 the flush hands the defer rule to the end', 'CloudedRecloud.cs', 'RcSliceEnd(s, CloudedLimits.DeferEndScan(ShortcutOn("cloudedtakeoutenddefer"), why));', 'RcSliceEnd(s);'],
     ['rc1219 harness begin restarts the retry clock', 'CloudedRecloud.cs', '                RcBegin(op);', ''],
     ['rc1219 trigger begin restarts the retry clock', 'CloudedRecloudTrigger.cs', 'RcBegin(RtOp(id, p.UnitHb != 0));', ''],
     ['rc1219 ep-venue begin restarts the retry clock', 'CloudedBorn.cs', 'RcHand(sEvrJob, sEvrFirst);', ''],

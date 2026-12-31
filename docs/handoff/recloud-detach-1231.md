@@ -78,7 +78,8 @@ on the gap, and the `recloud` wiring regex. More follows with fix 2.
 
 Fix 1: `cloudedalarmcarry`, `keepkinds`, `frozenpageout` green. All their FAILs came with the detach move (293ac1f2fb), not from the
 base: they matched the text of the old inline calls. Adapted, same behaviour required (capture before the destroys, rehold right after
-the capture and before `MrpMark`, no yield between the census guard and the drop). `recloud`: the flush wiring regex adapted.
+the capture and before `MrpMark`, no yield between the census guard and the drop). `recloud`: flush and compare wiring regexes adapted. Last full run on this code: 262/262 mutants, 52/52 call sites, one stale anchor
+(takeout-endframe flush) fixed after it; the sections from there to the end were then run alone, rc=0. The `stepped` guard check passed.
 
 Fix 2: a gap difference now calls `RcGapCancel`: urns and ids back, `CloudedIc.Done(..,0,1)`, held state dropped, timers released, answer
 "recloud refused ... (retry)". No detach, destroy or `sRcDamaged`. `RcSliceFlush` then returns false and leaves no flush stamp, so a save or
