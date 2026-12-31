@@ -555376,7 +555376,7 @@
     "bug": "docs/1003: with RabbitHoleCloud=0 a resort lot with a rabbit hole stays loaded",
     "fix": "ts3native clouded.cpp keep arm + ts3fixes CloudedRabbitHoleLive.cs RkBegin",
     "save": "menu",
-    "note": "NOT RUN (2026-12-31). Control, RabbitHoleCloud=0: same lot, the page-out is refused by the rabbit hole rule; no save, no page-in.",
+    "note": "NOT RUN (2026-12-31). Control, RabbitHoleCloud=0: same lot, the page-out is refused by the rabbit hole rule; no page-in. Then save, reload, same town-wide counts-diff: the gone=0 control for the resort job.",
     "expect": "recloud refused lot=<the resort>: pinned: rabbit hole or rabbit hole (never out, docs/370 sec. 201), no rh-keep",
     "regexCases": {
       "^recloud-auto: off$": {
@@ -555445,6 +555445,23 @@
           "recloud: recloud refused lot=0x0: pinned: rabbit hole",
           "recloud: recloud refused lot=0x0: rabbit hole (never out, docs/370 sec. 201)",
           "recloud: recloud out lot={{hex16:LOT}} objects=40 census=0x1"
+        ]
+      },
+      "^recloud-auto: counts snap objects=[1-9][0-9]* ": {
+        "match": [
+          "recloud-auto: counts snap objects=212 sims=90 residents=0"
+        ],
+        "noMatch": [
+          "recloud-auto: counts snap objects=0 sims=90 residents=0",
+          "recloud-auto: REFUSED counts, lot not loaded 5"
+        ]
+      },
+      "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ .*gone=0 ": {
+        "match": [
+          "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=0 sims=90/90 gone=0 new=0 moved=0"
+        ],
+        "noMatch": [
+          "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=0 sims=89/90 gone=1 new=0 moved=0"
         ]
       }
     },
@@ -555846,6 +555863,17 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "recloud-auto:counts-snap:{{LOT}}"
+          ]
+        },
+        "mustMatch": "^recloud-auto: counts snap objects=[1-9][0-9]* ",
+        "note": "id:class lines of the lot before clouding (kept in a ts3fixes static)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "recloud:{{hex:LOT}}"
           ]
         },
@@ -555887,6 +555915,87 @@
           },
           "hollow": "the resort lot was not refused by the rabbit hole rule (see the last recloud-poll answer)"
         }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "RhResort-1231-off"
+        },
+        "waitS": 60,
+        "note": "new save name"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true
+        },
+        "note": "the first window ends after 900 s (agent cap); covers the reload"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "RhResort-1231-off.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 600
+        },
+        "note": "load_save reload through the main menu, same process"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:counts-diff:{{LOT}}"
+          ]
+        },
+        "mustMatch": "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ .*gone=0 ",
+        "note": "after save and reload. \"REFUSED counts, no snapshot\": the static did not survive the reload; compare by hand with the snap line in the log"
       }
     ]
   },
@@ -556332,7 +556441,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "sameMaxS": 120
         }
       },
       {
@@ -556464,7 +556574,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "sameMaxS": 120
         }
       },
       {
@@ -557114,7 +557225,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "sameMaxS": 90
         }
       },
       {
@@ -557202,7 +557314,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "sameMaxS": 120
         },
         "note": "the lot stays in (refused) or goes out without the NPC (out)"
       },
