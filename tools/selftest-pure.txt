@@ -118,6 +118,23 @@ tools/selftest/caspropagateextra/run.ts
 tools/selftest/caspropagateoutfits/run.ts
 tools/selftest/castintreset/run.ts
 tools/selftest/cleandefer/run.ts
+tools/selftest/cloudedheldkinds/run.ts
+tools/selftest/ghostreturn/run.ts PURE
+tools/selftest/itemid/run.ts PURE
+tools/selftest/othersims-butler/run.ts PURE
+tools/selftest/othersims-genie/run.ts PURE
+tools/selftest/othersims-mummy/run.ts PURE
+tools/selftest/othersims-opportunity/run.ts PURE
+tools/selftest/othersims-pairs/run.ts PURE
+tools/selftest/othersims-pregnant/run.ts PURE
+tools/selftest/othersims-review/run.ts PURE
+tools/selftest/othersims-role/run.ts PURE
+tools/selftest/othersims-rolehours/run.ts PURE
+tools/selftest/othersims-service/run.ts PURE
+tools/selftest/othersims-vehicle/run.ts PURE
+tools/selftest/othersims-visitor/run.ts PURE
+tools/selftest/othersimsdeath/run.ts PURE
+tools/selftest/simrows/run.ts PURE
 tools/selftest/cloudedhouseboats/run.ts SLOW
 tools/selftest/cloudedidentity/run.ts SLOW
 tools/selftest/cloudedtimestatue/run.ts
