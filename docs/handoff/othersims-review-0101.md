@@ -19,8 +19,12 @@ Branch `bugfix/othersims-review-0101` from 1d64ed9d02. No game run, gate or self
 - F7: `OsDeathLeftover`: only after our own run made the death final and threw (`sOsDeathBroke`, session only), pass 2 or later, not exempt, no reaper on it, not in a slot, urn holds the description. One try.
   A save and load forgets it: the body then holds as before.
 
+## SimRowsCore `Keys()` partial list: cannot happen, nothing changed
+- `userdiag.cpp:756` `UdTextMsg` refuses only when `!g_udOn`; `g_udOn` is only ever set true (1042). `rowat` and the ask run back to back on the sim thread, no yield, so the channel cannot stop between them [inferred: only the sim thread sends].
+- After a sent `rowat`, answer 0 means: no row at i, or `!g_plOpen || !g_rowReady` (`simrows.cpp` `RowLine`). `mReady` true means `rowload` answered 1; `g_rowReady` goes false only in another `rowload` (sent once per load), `g_plOpen` only in the `open` line of a world load, after `sRows.Quit()` [verified in code].
+- `Get()`'s second ask is defensive only.
+
 ## Left
-- SimRowsCore.cs `Keys()` partial list: not started, not checked.
 - Burglar hand-over loop (`OsVisitCore.HandOver`, up to 100 objects): not sliced.
 - Mutant run of othersims, othersimsbehave: not run here (merger). Cases in othersims-core / simrows on merge/othersims-port-1231: not compared.
 
