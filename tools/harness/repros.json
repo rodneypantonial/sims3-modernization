@@ -536855,6 +536855,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "armed again before this load (the arm lasts 900 s)"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -537050,6 +537059,15 @@
         },
         "mustMatch": "made=([1-9]\\d*) destroyed=\\1 zero-record-skips=\\d+ owned-elsewhere=0 faults=0 when=mid-create ",
         "note": "THE FIX: every object the abandoned page-in made is destroyed, none owned by another lot, no fault"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "armed again before this load (the arm lasts 900 s)"
       },
       {
         "cmd": "load_world",
@@ -537253,6 +537271,15 @@
           }
         },
         "note": "Save As to a new scratch file; a rerun needs a new name (the absent check at the start refuses this one)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "armed again before this load (the arm lasts 900 s)"
       },
       {
         "cmd": "load_save",
@@ -537678,6 +537705,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "armed again before this load (the arm lasts 900 s)"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -537926,6 +537962,15 @@
         },
         "mustMatch": "made=([1-9]\\d*) destroyed=\\1 zero-record-skips=\\d+ owned-elsewhere=0 faults=0 when=after-drain ",
         "note": "THE FIX: every object the abandoned page-in made is destroyed, none owned by another lot, no fault"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "armed again before this load (the arm lasts 900 s)"
       },
       {
         "cmd": "load_world",

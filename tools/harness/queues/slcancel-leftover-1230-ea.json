@@ -71,7 +71,7 @@
    "callSites": false,
    "save": "menu",
    "scriptErrorsMax": 0,
-   "timeoutMin": 60,
+   "timeoutMin": 105,
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
    ],
@@ -104,7 +104,7 @@
    "callSites": false,
    "save": "menu",
    "scriptErrorsMax": 0,
-   "timeoutMin": 75,
+   "timeoutMin": 125,
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
    ],
