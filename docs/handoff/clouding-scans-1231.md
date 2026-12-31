@@ -26,6 +26,7 @@ The design below is the original text; this section is what is true now.
 
 ### Pre-mortem and inferences (add to docs/51 at the merge)
 - [inferred] Nothing inside RtScanSlice yields: no Simulator.Sleep/Yield in CloudedRecloudTrigger.cs, CloudedVisitorClear.cs or CloudedRabbitHoleLive.cs; gates in other files were not walked.
+- At the merge with merge/othersims-port-1231: it adds OsActOn(lot) inside the scan slice (the occupied line of CloudedRecloudTrigger.cs; it also edits householdexempt/sites.json; git merge-tree reports no conflict). OsActOn reads its own Sim list; check that it neither removes a Sim nor yields, else B's shared read can be stale for the later lots of that slice (the commit still reads fresh).
 - [inferred] A: RtNcCancel-style interaction cancels inside the RtNpcHold loop do not change Sim.Parent synchronously. If one did, only the collection would be stale; the removal reads fresh.
 - [inferred] D: a lot takes more than 7 frames to go out and come back, so the out-then-in marks (sUhHomeOut, sUhFrom) are still seen. A miss would leave the Sim held until another wake.
 - D: an on-screen Sim beyond twice the wake radius can appear up to 7 frames late: the timing run must judge it by eye.
