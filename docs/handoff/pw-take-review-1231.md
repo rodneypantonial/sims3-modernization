@@ -51,7 +51,7 @@ EA's writer freezes up to seconds (over 200 ms blocks the release). In a real ta
 ## Pre-mortem
 `HalfOut` wired as a log line only; `Detach` that answers Fail for a changed lot, so the second try skips the compare; `Step` not called without a take, so an owed booking waits for the next save.
 
-## Tests (this round)
-- `node tools/selftest/pagewriter/run.ts`: ok, 306703 checks.
-- ts3fixes built with `/define:TS3_PAGEWRITER` (temporary edit, reverted) against `game-copy/assemblies-ea169` and `game-copy/assemblies` (taken as Steam 1.67 [inferred]): both rc 0.
-- Mutants of the changed parts (`--only`): all 16 new ones and the other touched ones killed; one stale anchor ("an interrupt inside a step is lost") corrected and killed alone. No full run of the list.
+## Tests (in-play round)
+- `node tools/selftest/pagewriter/run.ts`: ok, 473609 checks (new checks failed before each change).
+- Full mutant list once: 130, 126 killed, 4 survived, 0 not proven. 3 test gaps closed and rerun with `--only` (killed); the 4th was a dead line (ids never held in `EaWrite`), removed with its mutant. No second full run.
+- ts3fixes with `/define:TS3_PAGEWRITER` (temporary edit, reverted), refs `game-copy/assemblies-ea169` (EA 1.69) and `game-copy/assemblies` (Steam 1.67 [inferred]): both rc 0.
