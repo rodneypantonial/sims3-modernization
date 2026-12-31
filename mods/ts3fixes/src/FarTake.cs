@@ -239,6 +239,11 @@ namespace Ts3Fixes
         static void UhTick()
         {
             if (sUhTakes.Count == 0) return;
+            int cs = CsBegin();   // freeze limit (CloudedStep.cs)
+            try { UhTickNow(); } finally { CsEnd(cs, CloudedStepCore.kFarTake, 0, 0); }
+        }
+        static void UhTickNow()
+        {
             float now = SimClock.ElapsedTime(TimeUnit.Minutes);
             for (int i = sUhTakes.Count - 1; i >= 0; i--)
             {

@@ -84,12 +84,14 @@ namespace Ts3Fixes
 
         static void FarHubMode(InWorldState.SubState prev, InWorldState.SubState next)
         {
+            int cs = CsBegin();   // freeze limit (CloudedStep.cs)
             try
             {
                 if (next == InWorldState.SubState.EditTown) { sFarDrops++; FarHubCore.Drop("standDown"); FarHubCounters(); }
                 else if (next == InWorldState.SubState.LiveMode) FarHubEnsure();  // a mode change can destroy the task's Simulator object
             }
             catch (Exception) { FarHubCore.Errors++; }
+            finally { CsEnd(cs, CloudedStepCore.kEvent, 0, 0); }
         }
 
         static void FarHubEnsure()

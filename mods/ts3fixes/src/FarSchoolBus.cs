@@ -122,6 +122,11 @@ namespace Ts3Fixes
         // Once a real second. Time the game is held (pause, save, CAS, build) does not count towards any wait or ceiling.
         static void FsbHeldTick(long us)
         {
+            int cs = CsBegin();   // freeze limit (CloudedStep.cs)
+            try { FsbHeldTickRun(us); } finally { CsEnd(cs, CloudedStepCore.kEvent, 0, 0); }
+        }
+        static void FsbHeldTickRun(long us)
+        {
             long gap = us - sFsbBeatUs;
             bool held = DrHeld();
             if (!held && gap >= 0 && gap < SB.kQuickUs) return;

@@ -45,7 +45,7 @@ if (!/a\.Mgr = CslAlMgr\(a\);\s*a\.Mgr\.UpdateAlarmTime\(a\.Handle, -kCslParkH/.
 const finish = body(born, 'static bool CbFinish(') + body(born, 'static void CbJudge(');
 const back = finish.indexOf('CslAlarmBack(id, lot,'), cu = finish.indexOf('CxCatchUp(');
 if (back < 0 || cu < 0 || back > cu) fail('CbFinish: CslAlarmBack before CxCatchUp');
-if (!/if \(csl\) CslT0Note\(id\);/.test(body(born, 'static bool CbPageIn('))) fail('CbPageIn must note the save clock T0 of a deferred lot');
+if (!/if \(csl\) CslT0Note\(id\);/.test(body(born, 'static bool CbPageInNow('))) fail('CbPageIn must note the save clock T0 of a deferred lot');
 if (!body(born, 'static void CbWorldQuit(').includes('CslAlarmReset();')) fail('CbWorldQuit must reset the parked list');
 // data-loss guard: the save snapshot puts every parked alarm back to its ORIGINAL time first, before anything is written
 const snap = body(sb, 'static void SbSnapshot(');

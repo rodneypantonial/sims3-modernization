@@ -114,11 +114,16 @@ namespace Ts3Fixes
             int n0 = done.Count;
             List<ulong> ids = new List<ulong>();
             for (int i = 0; i < CloudedIc.Count(); i++) { ulong id = CloudedIc.Id(i); if (!sCarry.ContainsKey(id)) ids.Add(id); }   // docs/1001: a lot carry took for this save stays out
-            foreach (ulong id in ids)
+            bool own = CsSaveOpen();   // freeze limit (CloudedStep.cs): the whole loop
+            try
             {
-                try { if (CbIndex(id) >= 0 && CbPageIn(id, "savecomplete") && CbIndex(id) < 0) done.Add(id); }
-                catch (Exception x) { ShortcutLog("clouded-savecomplete: pagein lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
+                foreach (ulong id in ids)
+                {
+                    try { if (CbIndex(id) >= 0 && CbPageIn(id, "savecomplete") && CbIndex(id) < 0) done.Add(id); }
+                    catch (Exception x) { ShortcutLog("clouded-savecomplete: pagein lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
+                }
             }
+            finally { if (own) CsSaveClose(); }
             if (n0 == 0) sScLots = ids.Count;
             sScLeft = Math.Max(0, CbCount() - sCarry.Count);
             return done.Count - n0;

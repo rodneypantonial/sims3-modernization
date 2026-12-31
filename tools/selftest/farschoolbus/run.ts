@@ -51,7 +51,7 @@ const rider = bus.slice(bus.indexOf('sealed class FsbRider'), bus.indexOf(' stat
 assert.ok(out_.includes('SB.LetOut(new FsbRider(r, car, s));') && place.includes('return SB.Place(new FsbRider(r, car, s));'), 'the tested rules run the exit and the placement');
 assert.ok(rider.includes('public void GetOut() { car.GetOut(s, true); }'), "EA's own exit");
 assert.ok(/OnWorldLoadFinishedEventHandler \+= delegate \{ try \{ FsbWorldLoaded\(\); \}/.test(readFileSync(src('FarSimShadow.cs'), 'utf8').replace(/\s+/g, ' ')), 'held-bus task starts at every load, before and without the farsim switches');
-const tick = part('static void FsbHeldTick(long us)');
+const tick = part('static void FsbHeldTickRun(long us)');
 assert.ok(!/ShortcutOn|FsoLive|sFs\b/.test(tick) && tick.indexOf('if (held) return;') < tick.indexOf('FsbAdopt(us);') && tick.includes('FsbHoldsHousehold(sFsbRun)) FsbRide(sFsbRun, us);'), 'adopt and ride with no switch read, nothing while held');
 assert.ok(bus.includes('sFsbRun = null; sFsbAdopt = true; sFsbBeatUs = 0;'), 'a world load forgets the record and looks again');
 assert.ok(bus.includes('if (on || sFsbRun == null || DrHeld()) return;'), 'switch-off drop honours the pause check');

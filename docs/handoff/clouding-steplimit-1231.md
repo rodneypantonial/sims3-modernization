@@ -80,3 +80,63 @@ it lands): `"stepLimit": { "maxMs": 300, "why": "reason text" }`; no key = 200.
 ## Open (unchanged)
 Rest of item 2: visitor check, far-Sim frame and scans, far take and return, direct page-ins; native flush lines. Also `cloudedcensus`
 red, mutants of items 1 and 2, gate, PLAN.md and docs/index.md entries.
+
+## Fifth agent (2027-01-01): far frame timed (replaces the far-frame plan line above)
+- `far-frame` = the whole `FsFrame()` in `FsTask` (via `CsRoot`, so a far-only world writes summaries); inner `far-t4` (Ft4Frame)
+  and `far-scan` (FsOne slice + FsPassEnd, or pending poll). Path codes 13 and 14 added.
+- Checked: `build-fixes.ts` rc 0 on EA 1.69 and Steam 1.67; selftests costlines, farview, farsimshells, farsimown, worldquitreset,
+  farschoolbus, farsimbuffs, farsimsearch rc 0. Not run in game.
+- Serial run of the anchored suites before this change: 83 green, 1 red: `cloudedcensus` (§220.4, movie-set mark tables).
+  It is the open red above; `selftest-all` is therefore NOT at 0 FAIL and this is a WIP commit.
+- Still open: item 4 (b) to (e), rest of item 2 (visitor check, far take and return, direct page-ins, flush), mutants, gate,
+  PLAN.md and docs/index.md entries.
+
+## Sixth agent (2027-01-01): rest of item 2, verdict paths (replaces "Not built", "Open" and the sites above where they differ)
+- Timed: `sim-check` (`RtCheckWhole`, from the caller's Sim list on), `far-take` (`UhTick`), `far-return` (`DrTick`), `pagein` (`CbPageIn`
+  wrapper, body now `CbPageInNow`), `flush` (`SpiFlushAll`, `SpiSliceRest`), `recloud` for a direct `RcOut` outside `RcStep`, `page-all` for
+  the multi-lot loops `RhPageRows`, `CbShellPageIn`, `MtNeed`; `CbFirst` from its first line; `CbListStep` inside the frame.
+- Native: `path=native-flush` for a flush by EA's own lot load (state unknown = judged as play) or save (state save). It is not in the
+  managed summary. If managed code causes that lot load inside a timed step, both lines show the same freeze.
+- Summary: a path that never ran reads `-`. Verdict: `stepLimit.paths: [..]` = expected paths, never reported = HOLLOW; without the key
+  only `cb-step or far-frame` is required. No existing queue lists paths yet.
+- Not timed as one step (each page-in is timed alone): loops in `CloudedWorldTypes.cs` (cause-effect pass, descendant pick),
+  `CloudedSaveGuard.cs`, `CloudedSaveAll.cs`, `CbHolderFind`. Not checked: other clouding tasks and event handlers without a page-in.
+- Stall repro and smoke queue exist (95e8b9879b); left: EA build, register, pin `fixesPackage` on both jobs, dry run (no result seen here).
+- Checks: both managed editions and native build + selftest rc 0; `queue.ts --self-check` ok. `recloud` timed out under load (150 s): rerun.
+  `cloudedcensus` not rerun (known red), its two anchors changed to `CbPageInNow`. New mutants not run.
+- Left: the above, `selftest-all`, gate-check, PLAN.md and docs/index.md entries.
+
+## Seventh agent (2027-01-01): page loops timed as a whole (items 1 to 3 of the last plan)
+
+- New paths `save-pages` (19) and `event` (20) in CloudedStepCore. `event` has no user yet.
+- `page-all`: PassHook's loop, PickHook (released body kept as PickHook_v037), CbHolderFind.
+- `save-pages`: ScPageInAll, CslPageInDeferred, SgRetry with SgLastTry, RcSavePageInAll. One shared step (CsSaveOpen / CsSaveClose,
+  CloudedStep.cs): SgRetry and RcSaveWait close it before a wait and open a new one after it, in a finally.
+- stepVerdict reads path `save-pages` as a save, whatever its state.
+- ChooseLotHook: an earlier commit here changed its body and `hookbodies` was red; the released body is kept as ChooseLotHook_v037.
+- Checks: costlines, saveguard, hookbodies, queue.ts --self-check green. oldframes timed out at 280 s (no verdict).
+
+Open:
+- The `// mutant:` lines (saveguard, costlines, queue) are written, not run (gate-check.ts --run-mutants).
+- Not run: oldframes to its end, waitinglocals, the other suites that read the changed files, recloud, cloudedcensus, both compiles.
+- Double line: no managed reader of spFlushes was found (it is only written, clouded-sliced-ops.inl:286). Neither line prints a flush
+  number, so nothing was changed and both lines stay.
+- Handlers (path `event`), not built: one line wrappers for CbWorldLoaded, BsGroupLoaded, HsWorldLoaded, HmLotChanged, RhHhOnMapView,
+  FevWorldLoaded, FevScanAll (alarm), FevDueNow, FarHubMode, FarHubTask (body before its Sleep), FsbHeldTick, LsPass (LostSim.cs), and
+  the CloudedOtherSimsSituationScope.cs:104 task after its SfWait.
+  Tests read the text `+= BsGroupLoaded;`, `+= HmLotChanged;` and the body of FsbHeldTick: keep the names on the wrappers, rename the
+  bodies, and point farschoolbus/run.ts at the new body name. FarHubTask.Simulate and FsbTask.Simulate sleep: check oldframes.
+  Skip, they yield: FlKickTask (CloudedFestivalLots.cs), HsRunTrip (CloudedHbSail.cs).
+
+## Eighth and ninth agent (2027-01-01): handlers timed, red suites fixed (replaces the "Handlers" bullet above)
+
+- Handlers timed (path `event`): CbWorldLoaded, BsGroupLoaded, HsWorldLoaded, HmLotChanged, FevWorldLoaded, FevScanAll, FevDueNow,
+  FarHubMode, the far object lane step (FoStepTimed), FsbHeldTick, LsPass.
+- Untimed (gap): `RhHhOnMapView` (oldframes: can sleep yes, and saved frames hold it), the `CloudedOtherSimsSituationScope.cs:104`
+  task after its SfWait, `FlKickTask` (CloudedFestivalLots.cs), `HsRunTrip` (CloudedHbSail.cs). The last three yield.
+  Also untimed: `FarHoldSweep` and the rest of `FarHubCore.Frame` (released saved frames can hold both, and `FarHubTask.Simulate`).
+- A saved frame names a method: keep the released body under its name and attach a separate `...Timed` wrapper (CbWorldLoadedTimed,
+  BsGroupLoadedTimed). `FarHubTask.Simulate` sleeps: keep it and those callees unchanged.
+- Test pins that followed renames: saveaudit `SgRetryRun`, waitinglocals `PickHook_v037` and `RcSavePageInRun`, cloudinggates
+  indentation of the refused flush, CsSaveOpen / CsSaveClose stubs in savekept and recloud.
+- `cloudedcensus` stays red (§220.4); a6f84e250c in the join fixes it.

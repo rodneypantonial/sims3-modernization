@@ -370,14 +370,20 @@ namespace Ts3Fixes
         }
 
         static bool sCbNpcPickHooked;
+        static void CbWorldLoadedTimed(object sender, EventArgs e)   // freeze limit (CloudedStep.cs)
+        {
+            int cs = CsBegin();
+            try { CbWorldLoaded(sender, e); } finally { CsEnd(cs, CloudedStepCore.kEvent, 0, 0); }
+        }
+
         static void ApplyCloudedBorn()
         {
-            World.OnWorldLoadFinishedEventHandler -= CbWorldLoaded;
-            World.OnWorldLoadFinishedEventHandler += CbWorldLoaded;
+            World.OnWorldLoadFinishedEventHandler -= CbWorldLoadedTimed;
+            World.OnWorldLoadFinishedEventHandler += CbWorldLoadedTimed;
             World.OnWorldQuitEventHandler -= CbWorldQuit;
             World.OnWorldQuitEventHandler += CbWorldQuit;
-            LoadSaveManager.ObjectGroupLoaded -= BsGroupLoaded;   // docs/370 §64.5: the capture sentinel rides in the world-file reader
-            LoadSaveManager.ObjectGroupLoaded += BsGroupLoaded;
+            LoadSaveManager.ObjectGroupLoaded -= BsGroupLoadedTimed;   // docs/370 §64.5: the capture sentinel rides in the world-file reader
+            LoadSaveManager.ObjectGroupLoaded += BsGroupLoadedTimed;
             // live-swaps: CbLotHook 2   (the checker skips the assigned MoveIn result)
             sRsMoveInGate = Patch(typeof(Lot), "MoveIn", new Type[] { typeof(Household), typeof(bool) }, typeof(CbLotHook), "MoveInHook", "MoveInOrig");
             Patch(typeof(Lot), "MoveOut", new Type[] { typeof(Household) }, typeof(CbLotHook), "MoveOutHook", "MoveOutOrig");
@@ -1868,6 +1874,11 @@ namespace Ts3Fixes
         // page one born lot in and queue its check against the mark. True when the lot is in (or was not born).
         static bool CbPageIn(ulong id, string why)
         {
+            int cs = CsBegin();   // freeze limit (CloudedStep.cs): every caller, inside a frame or not
+            try { return CbPageInNow(id, why); } finally { CsEnd(cs, CloudedStepCore.kPageIn, id, 0); }
+        }
+        static bool CbPageInNow(ulong id, string why)
+        {
             // docs/370 §114: a sliced drop in progress ends before its lot pages in (not counted as ours). The page-in waits
             // RecloudCore.kFlushSettleUs: loaded in the flush's own call it gave 0 objects (rc -21, row kept, left=1), the next scan 694, so
             // one lot got two checks and census=differs (spawngate-repro-sv-1207, SV Central Park). false = not in yet, no backoff.
@@ -2956,14 +2967,17 @@ namespace Ts3Fixes
 
         static void CbFirst(Lot lot, string why)
         {
+            int cs = CsBegin();
+            try
+            {
             FpoFirst(lot, why);   // docs/399 sec. 10.2 O3-a: a lot in F is given back live before the reader changes it (F lots are not clouded: before the CbCount gate)
             if (lot != null) SpiActivate(lot.LotId, "sync");   // also for the last clouded lot: its row is gone, its objects are still hidden
             if (lot == null || CbCount() <= 0) return;
             SpiActivate(lot.LotId, "sync");   // docs/384: a reader that needs the lot now (move-in, real estate) sees it whole
-            int cs = CsBegin();
             try { if (CbIndex(lot.LotId) >= 0 && CbPageIn(lot.LotId, why)) PatchCounters()[6007]++; }
             catch (Exception x) { ShortcutLog("cloudedborn: " + why + " threw " + x.GetType().Name); }
-            finally { CsEnd(cs, CloudedStepCore.kFirst, lot.LotId, 0); }
+            }
+            finally { CsEnd(cs, CloudedStepCore.kFirst, lot == null ? 0 : lot.LotId, 0); }
         }
 
         // the live must-load scan (once a second): lots whose live facts are not cloudable go to sCbMust
@@ -3235,8 +3249,8 @@ namespace Ts3Fixes
                         long now = CbNowUs();
                         double tickMs = (now - last) / 1000.0;
                         last = now;
-                        CbListStep(now);
                         int cs = CsRoot();   // freeze limit (CloudedStep.cs): the whole frame, several lots in one tick included
+                        CbListStep(now);
                         try { CbStep(tickMs); }
                         catch (Exception x) { ShortcutLog("cloudedborn: step threw " + x.GetType().Name + ": " + x.Message); }
                         finally { CsEnd(cs, CloudedStepCore.kFrame, 0, 0); }
@@ -3831,6 +3845,12 @@ namespace Ts3Fixes
                 int cs = CsBegin();
                 try { if (candidates != null) foreach (Lot l in new List<Lot>(candidates)) CbFirst(l, "real estate"); }
                 finally { CsEnd(cs, CloudedStepCore.kChooseLot, 0, candidates == null ? 0 : candidates.Count); }   // before EA's dialog, which sleeps
+                return ChooseLotOrig(candidates, sim, confirmText, doFundsCheck);
+            }
+            // ChooseLotHook as released up to v0.3.7, kept unused: a Sim saved asleep in it lands here by its IL checksum (docs/1021). Do not change.
+            public static Lot ChooseLotHook_v037(List<Lot> candidates, Sim sim, string confirmText, bool doFundsCheck)
+            {
+                if (candidates != null) foreach (Lot l in new List<Lot>(candidates)) CbFirst(l, "real estate");
                 return ChooseLotOrig(candidates, sim, confirmText, doFundsCheck);
             }
             public static Lot ChooseLotOrig(List<Lot> candidates, Sim sim, string confirmText, bool doFundsCheck) { return null; } // receives the original body

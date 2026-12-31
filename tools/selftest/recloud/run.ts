@@ -37,6 +37,7 @@ static class P {
 class RcLot {} class RcSaveIn { public ulong Id; }
 static Dictionary<ulong, RcLot> sRcLots = new Dictionary<ulong, RcLot>(); static int at, done;
 static void DiagLine(string s) {}
+static bool CsSaveOpen() { return false; } static void CsSaveClose() {}   // freeze limit (CloudedStep.cs)
 static RcSaveIn RcSaveLoad(ulong id, RcLot r) { if (at == 1) throw new Sims3.SimIFace.ResetException(); return new RcSaveIn { Id = id }; }
 static void RcSaveWait(List<RcSaveIn> l) { if (at == 2) throw new Sims3.SimIFace.ResetException(); if (at == 4) throw new Exception(); }
 static void RcSaveFinish(RcSaveIn s) { if (at == 3) throw new Sims3.SimIFace.ResetException(); done++; }

@@ -103,7 +103,7 @@ namespace Ts3Fixes
         {
             if (sRhPaging || !RhLiveOn() || CbCount() <= 0 || OnWorker()) return;
             sRhPaging = true;
-            int n = 0;
+            int n = 0, cs = CsBegin();
             try
             {
                 List<ulong> ids = new List<ulong>();
@@ -117,7 +117,7 @@ namespace Ts3Fixes
                 foreach (ulong id in ids) if (CbPageIn(id, why)) { n++; PatchCounters()[6007]++; }
             }
             catch (Exception x) { ShortcutLog("rhlive: page-in threw " + x.GetType().Name); }
-            finally { sRhPaging = false; }
+            finally { sRhPaging = false; CsEnd(cs, CloudedStepCore.kPageAll, 0, 0); }
             if (n > 0) { string l = "cloudedborn: rhlive page-in lots=" + n + " why=" + why; ShortcutLog(l); DiagLine(l); }
         }
 

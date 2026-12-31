@@ -198,7 +198,7 @@ function ownedWiring(get: (f: string) => string): string[] {
     'for (int r = 0; r < has.Length; r++) if (has[r]) per[r]++;', 'CloudedCore.OwnCensusLines(', 'foreach (string l in lines) DiagLine(l);');
   need(census.includes('Household ah = Household.ActiveHousehold;') && census.split('HmSettle(').length === 2, 'census: the take-out\'s household, no other settle');
   need(census !== '' && !/ObjectId|X16|HmRecord\(|SetOwnerLot|RcHarness|CloudedBornCheck/.test(census), 'census: reads only, prints no object id');
-  order(body(made, 'static void HmLotChanged('), 'visit: settled before its first look is dropped', 'if (!UdPlayer(s)) return;', 'if (HmForeign(to) && !HmPlayerOn(to, s)) HmArrive(to);', 'HmSettle(from);', 'if (!HmPlayerOn(from, s)) sHmBase.Remove(from.LotId);', 'sHmWhole = false;');
+  order(body(made, 'static void HmLotChangedRun('), 'visit: settled before its first look is dropped', 'if (!UdPlayer(s)) return;', 'if (HmForeign(to) && !HmPlayerOn(to, s)) HmArrive(to);', 'HmSettle(from);', 'if (!HmPlayerOn(from, s)) sHmBase.Remove(from.LotId);', 'sHmWhole = false;');
   // the first look only with the household known, at the load mark or the world start
   order(body(made, 'static void HmFirstLook('), 'first look: only with the household known, once', 'if (!sHmLoaded || sHmLooked || Household.ActiveHousehold == null) return;', 'sHmLooked = true;', 'HmArrive(s.LotCurrent);');
   need(made.includes('if (!sCbWorldStarted) HmFirstLook();'), 'first look: never after the world start');
