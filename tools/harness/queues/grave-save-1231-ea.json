@@ -95,7 +95,7 @@
    "run": {
     "repro": "recloud-grave-stay-tb"
    },
-   "timeoutMin": 75,
+   "timeoutMin": 75, "recloudAuto": true,
    "logRequire": {
     "clouded-ids: urn out lot=0x": 1,
     "bornurn: mark pin obj=0x": 1
