@@ -107,3 +107,9 @@ same job ("measured"), else the job note's estimate; * = neither, history median
 - route-sample dialog_expect windows are 900 s (the agent cap): if a new game takes longer, the repro needs a second
   dialog_expect. Not run in game.
 - Queues were not dry-run and nothing ran in game. release-resortstaff-rerun1-1230-ea is excluded in the queue list.
+
+## Not done (audit findings round, stopped at the context limit)
+- history.ts `estimate()` is unchanged: it still falls back to run kind + save before the note's [est N min]; change it to
+  job, same repro, note, kind, queue (the table and `test-audit.ts` budget lines still show the 4).
+- No queue dry run, no selftest-all; time-limit mutants not run (merger).
+- Table above the chains keeps the old minutes.
