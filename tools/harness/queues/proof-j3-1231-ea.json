@@ -129,12 +129,44 @@
     "ts3fixes: settings on: kCloudedLeftoversX",
     "ts3fixes: settings off: kCloudedLeftovers"
    ]
+  },
+  "recloud proof: lot=0x[0-9A-F]{16}( kCloudedRecloudFarRoute=[0-9]+)? kCloudedRecloudRouteCross=[1-9]": {
+   "match": [
+    "ts3fixes: recloud proof: lot=0x6C11001CBF267060 kCloudedRecloudRouteCross=2"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud proof: lot=0x6C11001CBF267060 kCloudedRecloudFarRoute=1"
+   ]
+  },
+  "recloud proof: lot=0x[0-9A-F]{16} kCloudedRecloudFarRoute=[1-9]": {
+   "match": [
+    "ts3fixes: recloud proof: lot=0x6C11001CBF267060 kCloudedRecloudFarRoute=1"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud proof: lot=0x6C11001CBF267060 kCloudedRecloudRouteCross=2"
+   ]
+  },
+  "recloud npc-cancel lot-out lot=0x[0-9A-F]{16} sims=[1-9]": {
+   "match": [
+    "ts3fixes: recloud npc-cancel lot-out lot=0x6C11001CBF267060 sims=1 tracked=1"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud npc-cancel lot-out lot=0x6C11001CBF267060 sims=0 tracked=1"
+   ]
+  },
+  "recloud proof: kCloudedTakeoutEndDefer lot=0x[0-9A-F]{16} why=(limit|frozen-timeout) end-scan-deferred=1": {
+   "match": [
+    "ts3fixes: recloud proof: kCloudedTakeoutEndDefer lot=0x6C11001CBF267060 why=limit end-scan-deferred=1"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud proof: lot=0x6C11001CBF267060 kCloudedRecloudFarRoute=1"
+   ]
   }
  },
  "jobs": [
   {
    "id": "sv-proof-j3-recloud",
-   "note": "CORRECTNESS (~35 min, not measured): lots cloud again by themselves after play, automatic re-cloud on as shipped. Route cross, far route, NPC cancel and takeout end defer are read from their own proof lines after play (HOLLOW when play did not produce the case). RecloudKeep is not proven by this job: it writes no line of its own.",
+   "note": "CORRECTNESS (~35 min, not measured): lots cloud again by themselves after play, automatic re-cloud on as shipped. The verdict lists proven / not proven per switch (logReport) for route cross, far route, NPC cancel and takeout end defer. The first three also read HOLLOW when play did not produce the case; takeout end defer is rare and report only, so not proven never voids the others. RecloudKeep is not proven by this job: it writes no line of its own.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -179,7 +211,13 @@
     "cloudedleftovers: FAILED": 0,
     "the household's \\(Guitar\\)": 0
    },
-   "recloudAuto": true
+   "recloudAuto": true,
+   "logReport": {
+    "recloud proof: lot=0x[0-9A-F]{16}( kCloudedRecloudFarRoute=[0-9]+)? kCloudedRecloudRouteCross=[1-9]": "kCloudedRecloudRouteCross",
+    "recloud proof: lot=0x[0-9A-F]{16} kCloudedRecloudFarRoute=[1-9]": "kCloudedRecloudFarRoute",
+    "recloud npc-cancel lot-out lot=0x[0-9A-F]{16} sims=[1-9]": "kCloudedRecloudNpcCancel",
+    "recloud proof: kCloudedTakeoutEndDefer lot=0x[0-9A-F]{16} why=(limit|frozen-timeout) end-scan-deferred=1": "kCloudedTakeoutEndDefer"
+   }
   }
  ]
 }

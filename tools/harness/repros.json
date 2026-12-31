@@ -535038,14 +535038,6 @@
         "noMatch": [
           "log_match: no match"
         ]
-      },
-      "recloud proof: kCloudedTakeoutEndDefer lot=0x[0-9A-F]{16} why=(limit|frozen-timeout) end-scan-deferred=1": {
-        "match": [
-          "ts3fixes: recloud proof: kCloudedTakeoutEndDefer lot=0x6C11001CBF267060 why=limit end-scan-deferred=1"
-        ],
-        "noMatch": [
-          "ts3fixes: recloud proof: lot=0x6C11001CBF267060 kCloudedRecloudFarRoute=1"
-        ]
       }
     },
     "steps": [
@@ -536025,15 +536017,6 @@
         "mustMatch": "^log_match: recloud npc-cancel",
         "hollow": "play cancelled no NPC for a re-clouded lot (NpcCancel not proven)",
         "note": "effect of kCloudedRecloudNpcCancel"
-      },
-      {
-        "cmd": "log_match",
-        "args": {
-          "match": "recloud proof: kCloudedTakeoutEndDefer lot=0x[0-9A-F]{16} why=(limit|frozen-timeout) end-scan-deferred=1"
-        },
-        "mustMatch": "^log_match: recloud proof:",
-        "hollow": "no re-cloud hit its limit or frozen timeout (TakeoutEndDefer not proven)",
-        "note": "effect of kCloudedTakeoutEndDefer; rare in play, so it is last"
       }
     ],
     "switches": [
