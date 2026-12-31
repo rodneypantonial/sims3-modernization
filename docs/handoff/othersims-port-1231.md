@@ -597,3 +597,26 @@ Part 2 (teens) and part 3: NOT BUILT, no code changed. Read so far, for the next
 - Committed: selftest-all / selftest-lock SCANS, oldframes allow list, waitinglocals plant, cloudedtwinslot and bornreview test fixes, proven-fixes set.
 - `selftest-all.ts --failed` on these edits: 467 PASS, 0 FAIL (oldframes SCANS glob was the last red).
 - Open: full incremental `selftest-all.ts` on the new head (lane stamp), then gate-check from the main checkout. Native selftest not rerun for this commit.
+
+## Gate failure triage on aa227bfb05 (2027-01-01, doc only, no code or queue changed)
+
+- Dropped merge sides (12, merges ec46971188, 97770ffdcd, a9759a70db): all replaced on purpose, none lost. [verified, diffs]
+- regexCases (401 of 402 preflight problems): queue-level cases that no job's log rules name. Known class
+  (docs/handoff/regexcases-gap-1204.md: copied suite case lists in reruns and subsets); the queue files count as changed against
+  master, so the rule applies to them. 73 of the 401 strings appear in the jobs or their repro entries (repro step regexes,
+  which `queueRegexGaps` does not count), 328 do not. No job-level gap. Open: add the rule to the job or drop the case, per
+  queue (36 files). Nothing deleted, check unchanged.
+- SLOW claim (3 scripts): master gives the same static hits and the same selftest-pure.txt rows. Not from this branch. [verified]
+- Household warnings (7): no new fault. RecloudTrigger:1082 is log text; apex-test.h and selftest.cpp (2) are test fakes;
+  SpotEdgeMemo:180 is a test-only arm; OtherSimsTied:86 keeps household-targeted Sims from de-sim; LineSwitch:314 is as on
+  master. Seen on master, unchanged: the gym group of UnseenSkipCore.InScope never applies to household Sims (docs/1024 says
+  throttles apply to all).
+- No selftest (11): CloudedGhostReturnCore, CloudedOtherSims{Butler,Death,Genie,Mummy,Pregnant,Role,Vehicle,Visitor}Core,
+  ItemIdCore, SimRowsCore. None added.
+- Queue dry-runs (no game queue planned here): time-limit (18 queues) is a static sum of allowed waits against timeoutMin, not
+  a busy PC; pending-ledger (6) needs ledger commit values; fix-missing needs a repin; resort-guests lacks its builds in this
+  worktree; retry-refs-1231-steam167 has agentPackage "OPEN"; also wait-progress, dead-switch, count-zero, ini-diff rows.
+- Not merged here: 9c47cf0e88 (release queues with the recloud trigger on; release-4-saveown-ea lacks its recloud-auto rule)
+  and release head c82f279ec4.
+- For the merger at the fold: full selftest with timing, mutants and mutation records, builds.json row, ledger commits,
+  queue repins, ts3-rule-reviewer on the head.
