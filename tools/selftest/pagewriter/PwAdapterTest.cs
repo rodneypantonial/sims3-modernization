@@ -43,7 +43,7 @@ sealed class Port : IPwPort, IPwWorld
     public void Reattach(ulong l) { C("reattach"); Ids = 0; } public int IdsHeld(ulong l) { return Ids; } public long IdsLost() { return 0; } public bool LotOut(ulong l) { return Out; }
     public void Log(string s) { Lines.Add(s); }
     // the world of the final check
-    public ulong[] LastWas;
+    public ulong[] LastWas = new ulong[0];   // no check yet: a named check fails, not a null reference
     public int IcVersion() { return 23; } public string ExecuteType(ulong id) { return "None"; } public int TaskContexts(ulong[] ids) { return Ctx; }
     public int RecordCount() { return mCount(); } public long SimStamp() { C("base"); return Sim; } public long RecloudGen() { return 7; }
     public IntPtr[] Statics(out IntPtr[] s) { s = new IntPtr[] { (IntPtr)1 }; return new IntPtr[] { (IntPtr)2 }; } public object[] TaskStates() { return new object[0]; }
