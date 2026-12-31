@@ -1,7 +1,12 @@
 # Clouding features lost before the clouding release (12-31)
 
-Status: comparison done, NOTHING ported, no branch, no worktree (C: at 16 GB free, the free-space gate wants 20).
-This file is a draft outside git: commit it as `docs/handoff/clouding-lost-1231.md` as the FIRST commit of `merge/clouding-lost-1231`.
+Status: first part ported on `merge/clouding-lost-1231` (worktree C:/ts3wt/othersims-import-1231), not run in game, not pushed.
+Ported: 27d007dce9 (S1), 8270ba50e9, c990104fa2 (without its ClRoot part), 577e836881 (#1096), 339480d4ee (#1097), the order fix of
+7d8850eb3e, and the seven far-object commits. New selftests: arraylistkeys (from the lane), cloudedmodevents (10 mutants).
+Left: 6f94bcd3c5 (#1166, with the ClRoot log part of c990104fa2), 0fa36f2805 (#1095), #1094, #1171, the #1084 lot count, the
+#1935 hooks-in guards, #1099. Queues cev-1213a and cmb-1213a still pin old builds: audit and repin before a run.
+Decisions: RcSaveFinish keeps the base's world-start replay and MuDue; order after every finish is MpQueue, CmbQueue, LeQueue.
+The tables below are the state BEFORE this port.
 Base: merge/clouding-join-1231 @ 9fb9bab60b. PR heads fetched to `origin/pr/<n>` (public repo), lane branches to `dev/...`.
 Method: net code lines each PR adds to mods/ and native/, looked up in the base tree (`cmp.cjs`, `miss.tsv` beside this file), then the
 missing lines read against the base source. Read in source only; nothing compiled or run. "n/m" = added code lines found in the base.

@@ -174,10 +174,10 @@ for (const gone of ['HiddenNow(', 'CarriedHidden(', 'HiddenLeft(', 'sCbSaveHidde
   console.log('§220.4 MovieSet pairing wired, ' + msMut.length + ' mutants killed');
   // two loads: a save load does not mark again, so the second page-in still needs the parents of the first mark
   const twoLoadOk = (b: string) => {
-    const quit = b.slice(b.indexOf('static void CbWorldQuit('), b.indexOf('static void CbMark()'));
+    const quit = b.slice(b.indexOf('static void CbWorldQuit('), b.indexOf('static void CbMarkDataClear()'));
     const mark = b.slice(b.indexOf('static void CbMark()'));
-    return quit.length > 0 && !quit.includes('sCbMsPar.Clear()') && !quit.includes('sCbMarkClasses.Clear()')
-      && /sCbMarkClasses\.Clear\(\);.*sCbMsPar\.Clear\(\);/.test(mark);
+    return quit.length > 0 && !quit.includes('sCbMsPar.Clear()') && !quit.includes('sCbMarkClasses.Clear()') && !quit.includes('CbMarkDataClear()')
+      && /CbMarkDataClear\(\);.*sCbMsPar\.Clear\(\);/.test(mark);
   };
   if (!twoLoadOk(born)) { console.log('FAIL §220.4: movie-set parents do not live with the mark tables across two loads'); process.exit(1); }
   const tlMut = [born.replace('Cb2Reset(); sTsHeld.Clear();   // docs/405', 'Cb2Reset(); sTsHeld.Clear(); sCbMsPar.Clear();   // docs/405'), born.replace('FpClear(); sCbMsPar.Clear();', 'FpClear();')];
@@ -263,7 +263,7 @@ console.log('round trip names differing classes ok');
 // the same way the round trip does: a merged tree whose twin is alive counts as its twin, against the mark's ids (sCbMarkIds, set at
 // both marks, cleared with the mark classes)
 {
-  const fin = born.slice(born.indexOf('static bool CbFinish('), born.indexOf('static bool CbFinish(') + 6000);
+  const fin = born.slice(born.indexOf('static bool CbFinish('), born.indexOf('static bool CbFinish(') + 9000);
   const pim = born.slice(born.indexOf('static int CbPageInTreeMerged('), born.indexOf('static int CbPageInTreeMerged(') + 1200);
   const hbs = fs2('CloudedHouseboats.cs');
   if (!/CwtPassAdjust\([^\n]*\n\s*CbPageInTreeMerged\(id, st\);/.test(fin)) { console.log('FAIL CbFinish: CbPageInTreeMerged must run right after CwtPassAdjust'); process.exit(1); }
