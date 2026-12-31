@@ -41,3 +41,5 @@ Code commit 94de7226bb. Static and offline only; no game run, no gate, not pushe
 - Pre-mortem: an NPC de-simmed by ClearArea before a commit refusal stays de-simmed (as with other commit refusals).
 - cloudedpreload "native cap op before the mode gate" also fails on base 69f7842983: its regex expects the 0x20100 line first in CpOp, compaction.cpp now has 0x20200 first. Not ours, left.
 - run-mutants not run: the selftest scope guard denies lane agents; the merger runs them at the fold.
+- Selftests (44 run.ts naming a changed file): cloudedcensus 0 (536 s), recloud 0 (456 s), recloudtrigger 0 (113 shape checks). After updating the shapes to RcGame and listing the two RtRingGate sites: cloudinggates 0, rhcloud 0.
+- Still 1 on this branch, not ours: cloudedpreload, frozenpageout (stale pin without !StRcKeepLot; passes with that one string fixed), savebarrier (SgUnsureWritten), householdexempt (only CloudedCatchUp/CatchUpCoop/ResortGuests sites). All four tests exit 0 or are updated on merge/clouding-final-1231 @ 957c1c97f1, which moved past the base: bring the branch onto it at the fold and rerun.
