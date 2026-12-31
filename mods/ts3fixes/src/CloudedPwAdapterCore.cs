@@ -67,6 +67,10 @@ namespace Ts3Fixes
         ulong[] mIds;
         public string Reason;       // first thing that went wrong in this take
         public long Bytes;
+        public bool Posted;         // the pack job is with the worker
+        public int Records, Refused;   // shadow: records sealed, and of them those whose type a real take would have refused
+        public readonly List<string> Unproven = new List<string>();   // up to 20 of their type names
+        public int Take { get { return mTake; } }
 
         public PwAdapter(IPwPort p) { P = p; }
 
@@ -107,6 +111,7 @@ namespace Ts3Fixes
         void Clear(ulong lot)
         {
             mSnap = null; mIndex = null; mWorld = null; mDoors = null; mLot = lot; mIds = null; mSealed = -1; mStarted = mDetached = mChanged = mNamed = mHanded = false; Reason = null; Bytes = 0;
+            Posted = false; Records = Refused = 0; Unproven.Clear();
         }
 
         // Seal of the check takes one stand-in record. Hashed records replace it; a writer that took more since its seal does not count the same.
@@ -204,10 +209,11 @@ namespace Ts3Fixes
                     if (ScriptHit(lot)) return PwEvent.TaskCtx;
                     if (mSealed < 0)        // a split native seal comes here again: the records are sealed once
                     {
+                        if (Shadow) Note();
                         // a shadow take passes: comparing is how a type gets proven
                         if (!Shadow) foreach (object o in mSnap.Records) if (!P.Proven(o.GetType())) return No(PwEvent.Refused, "type-unproven " + PwKeep.Name(o.GetType()));
                         if ((no = P.RecSeal(lot)) != null) return No(no == "changed" ? PwEvent.Differs : no == "task-body" ? PwEvent.TaskCtx : PwEvent.Refused, no);
-                        mSealed = P.RecCount();
+                        mSealed = Records = P.RecCount();
                         return PwEvent.More;
                     }
                     if (!mNamed)
@@ -233,10 +239,22 @@ namespace Ts3Fixes
             }
         }
 
-        public bool PackPost(int take) { if (P.PackPost(take)) return true; No(PwEvent.Refused, "pack-post"); return false; }
+        void Note()
+        {
+            foreach (object o in mSnap.Records)
+            {
+                if (P.Proven(o.GetType())) continue;
+                Refused++;
+                string n = PwKeep.Name(o.GetType());
+                if (Unproven.Count < 20 && !Unproven.Contains(n)) Unproven.Add(n);
+            }
+        }
+
+        public bool PackPost(int take) { Posted = P.PackPost(take); if (Posted) return true; No(PwEvent.Refused, "pack-post"); return false; }
 
         public PwEvent PackPoll(int take)
         {
+            if (Shadow) return PwEvent.Done;   // not waited for in the step: PwShadow collects the answer on a later tick
             int bytes, rc = P.PackPoll(take, out bytes);
             if (rc == 0) { PwCheckCore.Drain(mWorld, mSnap); return PwEvent.More; }
             if (rc != 1) return No(PwEvent.Fail, "pack " + rc);
@@ -309,9 +327,10 @@ namespace Ts3Fixes
         public long IdsLost() { return P.IdsLost(); }
         public bool LotOut(ulong lot) { return P.LotOut(lot); }
         public void CloseRecords() { P.RecClose(); }
-        public void CloseNative() { P.NatClose(); }
+        // a posted shadow job outlives the take: PwShadow closes and cancels once the worker has answered
+        public void CloseNative() { if (!(Shadow && Posted)) P.NatClose(); }
         public void FreeBuffers() { P.FreeBuffers(); }
-        public void PackCancel(int take) { P.PackCancel(take); }
+        public void PackCancel(int take) { if (!(Shadow && Posted)) P.PackCancel(take); }
         public void Log(string line) { P.Log(line); }
     }
 
@@ -321,7 +340,7 @@ namespace Ts3Fixes
         struct Hold { public int N; public long Until; }
         public const int kPauseMs = 40000, kPauseMaxMs = 640000;
         readonly IPwPort P;
-        readonly PwAdapter A;
+        public readonly PwAdapter A;
         public readonly PwTakeRun Run;
         readonly Dictionary<ulong, Hold> mHold = new Dictionary<ulong, Hold>();
         ulong mLot;                 // 0 = no take of ours is open
@@ -368,6 +387,7 @@ namespace Ts3Fixes
         public void Whole(ulong lot) { Run.Whole(lot); }             // a page-in brought the lot back whole
 
         public void Step() { long t = P.NowUs(); Run.Step(); After(t); }
+        public void EaDone() { long t = P.NowUs(); Run.EaDone(mLot, true); After(t); }   // shadow: EA's page is written
 
         // a page-in ends with the token maps our records read. After the swap the take goes on: finishing it here would hold the page-in up
         public void PageIn()
@@ -389,7 +409,7 @@ namespace Ts3Fixes
         {
             if (mLot == 0) return;
             // EA's writer is never run from here; back in play a Step ends the take
-            if (Run.Phase == PwPhase.EaWrite) { mToEa = true; if (A.OutOfPlay()) Run.EaDone(mLot, false); else Run.Step(); }
+            if (Run.Phase == PwPhase.EaWrite && !A.Shadow) { mToEa = true; if (A.OutOfPlay()) Run.EaDone(mLot, false); else Run.Step(); }
             long now = P.NowUs();
             if (now - t > mLongest) mLongest = now - t;
             if (Run.Phase != PwPhase.Idle) return;
@@ -403,9 +423,113 @@ namespace Ts3Fixes
                 h.Until = P.LiveMs() + Math.Min(kPauseMaxMs, (long)kPauseMs << Math.Min(h.N, 4)); h.N++;
                 mHold[mLot] = h;
             }
-            P.Log("pw-own lot=0x" + mLot.ToString("X16") + " result=" + Result + " reason=" + (A.Reason ?? (end == PwEnd.Kept ? "-" : end.ToString()))
+            if (!A.Shadow) P.Log("pw-own lot=0x" + mLot.ToString("X16") + " result=" + Result + " reason=" + (A.Reason ?? (end == PwEnd.Kept ? "-" : end.ToString()))
                 + " longest=" + (mLongest / 1000.0).ToString("F1") + " total=" + ((now - mT0) / 1000.0).ToString("F1") + " bytes=" + A.Bytes);
             mLot = 0;
+        }
+    }
+
+    // Shadow run: EA's page stays the one in use, ours is a file nothing reads. The take runs in one sim step, the worker's
+    // answer is collected on a later tick. Nothing here returns anything to the caller.
+    public sealed class PwShadow
+    {
+        public const long kBoundUs = 20000000;   // of the steps in the one sim step, and again of the wait for the worker
+        readonly IPwPort P;
+        public readonly PwPlay Play;
+        ulong mLot;
+        int mTake, mObjects;        // mTake: the posted job not yet answered, 0 = none
+        long mT0, mPosted, mLongest;
+
+        public PwShadow(IPwPort p) { P = p; Play = new PwPlay(p); }
+        public bool Pending { get { return mTake != 0; } }
+
+        public void Run(ulong lot, bool partial)
+        {
+            try
+            {
+                if (partial || mTake != 0) { P.Log(Line(lot, partial ? "partial-lot" : "busy", 0, 0, 0, 0, 0)); return; }
+                Take(lot);
+            }
+            catch (Exception x)
+            {
+                if (x.GetType().Name == "ResetException") throw;   // the caller books the lot first
+                Quiet(delegate { P.Log(Line(lot, "threw-" + x.GetType().Name, 0, 0, 0, 0, 0)); });
+            }
+        }
+
+        void Take(ulong lot)
+        {
+            mLot = lot; mT0 = P.NowUs(); mLongest = 0; mObjects = 0;
+            string no = Play.Begin(lot, true), late = null;
+            if (no != null) { P.Log(Line(lot, no, 0, 0, 0, 0, P.NowUs() - mT0)); return; }
+            bool through = false;
+            try
+            {
+                mObjects = P.Facts(lot).Objects;
+                for (int after = 0; Play.Open && after < 8; )
+                {
+                    if (late != null) after++;   // an ended take needs a step or two; a bound all the same
+                    else if (P.NowUs() - mT0 > kBoundUs) { late = "timeout"; Play.Abort(0, PwEvent.PageIn, late); continue; }
+                    long t = P.NowUs();
+                    if (Play.Run.Phase == PwPhase.EaWrite) Play.EaDone(); else Play.Step();
+                    mLongest = Math.Max(mLongest, P.NowUs() - t);
+                }
+                through = true;
+            }
+            finally
+            {
+                if (Play.Open) Quiet(delegate { Play.Abort(0, PwEvent.Load, "stuck"); });
+                if (!through || !Play.A.Posted || late != null) Close(Play.A.Take);
+            }
+            if (Play.A.Posted && late == null) { mTake = Play.A.Take; mPosted = P.NowUs(); return; }
+            Report(late ?? Play.A.Reason ?? "not-posted");
+        }
+
+        // every tick in which the game runs
+        public void Tick()
+        {
+            if (mTake == 0) return;
+            string result;
+            try
+            {
+                int bytes, rc = P.PackPoll(mTake, out bytes);
+                if (rc == 0 && P.NowUs() - mPosted <= kBoundUs) return;
+                result = rc == 1 ? "ok" : rc == 0 ? "timeout" : "pack " + rc;
+            }
+            catch (Exception x) { result = "threw-" + x.GetType().Name; }
+            End(result);
+        }
+
+        public void WorldLoad() { Quiet(delegate { Play.Abort(0, PwEvent.Load, "load"); }); if (mTake != 0) End("world-load"); }
+
+        void End(string result)
+        {
+            int take = mTake;
+            mTake = 0;
+            Close(take);
+            Quiet(delegate { Report(result); });
+        }
+
+        // the writer first: after a good answer the cancel deletes nothing
+        void Close(int take) { Quiet(delegate { P.NatClose(); }); Quiet(delegate { P.PackCancel(take); }); }
+
+        void Quiet(Action a)
+        {
+            try { a(); }
+            catch (Exception x) { try { P.Log("pw-shadow lot=0x" + mLot.ToString("X16") + " threw " + x.GetType().Name + ": " + x.Message); } catch (Exception) { } }
+        }
+
+        void Report(string result)
+        {
+            P.Log(Line(mLot, result, Play.A.Records, mObjects, Play.A.Refused, mLongest, P.NowUs() - mT0));
+            if (Play.A.Unproven.Count > 0) P.Log("pw-shadow types lot=0x" + mLot.ToString("X16") + " " + string.Join(" ", Play.A.Unproven.ToArray()));
+        }
+
+        // gen: the managed side has no reader of the row's gen; the native "pwnat pair" line has it
+        static string Line(ulong lot, string result, int records, int objects, int refused, long longestUs, long totalUs)
+        {
+            return "pw-shadow lot=0x" + lot.ToString("X16") + " gen=- result=" + result.Replace(' ', '-') + " records=" + records + " objects=" + objects
+                + " refused=" + refused + " longest=" + (longestUs / 1000.0).ToString("F1") + " total=" + (totalUs / 1000.0).ToString("F1");
         }
     }
 }

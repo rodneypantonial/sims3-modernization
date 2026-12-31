@@ -1316,6 +1316,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kCloudedResortGuests = true;  // cloudedresortguests (CloudedResortGuests.cs): VIP rooms, tower rooms and missed days of a resort survive the lot going out
         [Tunable] public static bool kCloudedRecloudFarRoute = true;  // cloudedrecloudfarroute (CloudedRecloud.cs): a Sim starting or ending a far route does not cancel a re-cloud
         [Tunable] public static bool kCloudedRecloudGapDetach = false;  // cloudedrecloudgapdetach (CloudedRecloud.cs): a sliced drop detaches in its own step, not in the commit; off until its game run passes
+        [Tunable] public static bool kCloudedOwnPageShadow = false;  // cloudedownpageshadow (CloudedPwAdapter.cs): after EA's page is written our writer writes the lot to a file nothing reads
+        [Tunable] public static int kCloudedOwnPageShadowPairs = 200;  // ... at most this many file pairs per session
         [Tunable] public static bool kCloudedOwnPage = false;  // cloudedownpage (CloudedPwAdapter.cs): a frozen re-cloud writes the lot page with our own writer, never EA's; off until its game test passes
         [Tunable] public static bool kCloudedRecloudMarkerLast = true;  // cloudedrecloudmarkerlast (CloudedRecloud.cs): season and event markers are destroyed last, their lists emptied of dropped ids first (docs/12391)
         [Tunable] public static bool kCloudedTakeoutEndDefer = true;  // cloudedtakeoutenddefer (CloudedRecloud.cs): a take-out ended by its time cap runs the static-holder scan in slices, not in the end frame (docs/405 sec. 37)

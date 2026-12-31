@@ -517,6 +517,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedRecloudMarkerLast value="True" />
     <kCloudedRecloudGapDetach value="False" />
     <kCloudedOwnPage value="False" />
+    <kCloudedOwnPageShadow value="False" />
+    <kCloudedOwnPageShadowPairs value="200" />
     <kCloudedTakeoutEndDefer value="True" />
     <kCloudedDesimTied value="True" />
     <kDesimRefs value="True" />

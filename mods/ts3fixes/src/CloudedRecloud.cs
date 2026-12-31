@@ -2091,6 +2091,15 @@ namespace Ts3Fixes
             sl.Same = sl.Same && !RecloudCore.SavePageIn(state);
             // the row is written: the lot is out for every reader. Its drop record is built before the first step that can throw,
             // so a throw from here on books the lot through RcDropThrew (page-in and save bring the rest)
+#if TS3_PAGEWRITER
+            if (PwShadowOn())   // shadow run of our page writer: EA's row is in, the objects still stand. Writes a file only.
+            {
+                bool through = false;
+                try { PwShadowRun(lot, vector, kinds, rkKept != null || RkOn(id) || rkDrop.Exists(RcIsHull)); through = true; }
+                finally { if (!through) { RcDropRecord(sl, rkDrop, rkKept, rkKinds, seeded); RcDropThrew(sl, new InvalidOperationException("pw-shadow: reset")); } }   // only a ResetException: book the lot before it goes on
+                RcLap("shadow");
+            }
+#endif
             RcDropRecord(sl, rkDrop, rkKept, rkKinds, seeded);
             RcDropDue(sl);
             string dropFail = null;
@@ -3482,7 +3491,7 @@ namespace Ts3Fixes
 
         static void RcStep()
         {
-            if (!RcPaused() && !sSaveBarrier && !SaveInProgress()) PwTick();
+            if (!RcPaused() && !sSaveBarrier && !SaveInProgress()) { PwTick(); PwShadowTick(); }
             // no sim-state work while paused; none during a save or our pre-save page-in (R5, docs/370 §66): the job waits
             if (!RecloudCore.StepRuns(sRcJob != null, RcPaused(), sSaveBarrier || SaveInProgress()))
             {

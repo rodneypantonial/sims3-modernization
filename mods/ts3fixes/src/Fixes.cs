@@ -3036,6 +3036,7 @@ namespace Ts3Fixes
                 case "cloudedtakeoutenddefer": return Instantiator.kCloudedTakeoutEndDefer;  // CloudedRecloud.cs
                 case "cloudedrecloudgapdetach": return Instantiator.kCloudedRecloudGapDetach;  // CloudedRecloud.cs
                 case "cloudedownpage": return Instantiator.kCloudedOwnPage;  // CloudedPwAdapter.cs
+                case "cloudedownpageshadow": return Instantiator.kCloudedOwnPageShadow;  // CloudedPwAdapter.cs
                 case "cloudedrecloudmarkerlast": return Instantiator.kCloudedRecloudMarkerLast;  // CloudedRecloud.cs
                 case "clouddesimtied": return Instantiator.kCloudedDesimTied;  // FarSimRebuild.cs
                 case "desimrefs": return Instantiator.kDesimRefs;  // DesimRefs.cs: removed NPC bodies leave EA's exited situations and ownerless wish timers

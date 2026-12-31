@@ -14,9 +14,10 @@ sealed class Port : IPwPort, IPwWorld
     public byte[] Packed; public ulong HashOf = 7; public Action InGates, InRec, InRelease; public ulong[] Page = { 11 }; public int Creates; public bool DetachThrows;
     RwsHasher mHash; PwSnapCount mCount; int mRec; bool mOpen;
     readonly object[] mObjs = { "a", "b", "c" };
-    public void C(string s) { Calls.Add(s); }
+    public string ThrowAt; public bool Still;
+    public void C(string s) { Calls.Add(s); if (s == ThrowAt) throw new InvalidOperationException(s); }
     public void Run1() { PwPlay y = new PwPlay(this); y.Begin(1); y.Step(); y.Step(); }
-    public long LiveMs() { return Ms; } public long NowUs() { return Ms * 1000; }
+    public long LiveMs() { return Still ? 0 : Ms; } public long NowUs() { return Ms * 1000; }
     public bool Exempt(ulong l) { return House; } public bool Gone(ulong l) { return false; } public bool Dirty(ulong l) { return IsDirty; }
     public string Ready(ulong l) { return NotReady; }
     public IPwWorld World(ulong l, PwSnapCount c) { mCount = c; return this; }
@@ -38,7 +39,7 @@ sealed class Port : IPwPort, IPwWorld
     public string RecSeal(ulong l) { C("recseal"); if (SeedTwice) { HashOf = 8; H(mObjs[1]); } return SealNo; }
     public int RecCount() { return mRec + 1 + Extra; } public void RecClose() { if (mOpen) C("recclose"); mOpen = false; }
     public void FreeBuffers() { C("free"); NatClose(); }   // as in the game: both are PwNatAbort
-    public bool PackPost(int t) { return true; }
+    public bool PackPost(int t) { C("packpost"); return true; }
     public int PackPoll(int t, out int b) { b = 1234; if (PackWait-- > 0) { Creates += Ring; return 0; } return PackRc; } public void PackCancel(int t) { C("packcancel"); }
     public string Gates(ulong l) { C("gates"); if (InGates != null) InGates(); return GateNo; }
     public string Release(ulong l) { C("release"); Ids = 2; if (InRelease != null) InRelease(); return ReleaseNo; } public string ConfirmGate(ulong l) { return null; }
@@ -73,6 +74,30 @@ static class T
     static PwPlay Run(Port p) { PwPlay y = new PwPlay(p); Ok(y.Begin(1) == null, "begin"); for (int i = 0; i < 60 && y.Open; i++) { p.Ms += 10; p.C("step"); y.Step(); } Ok(!y.Open, "ends"); return y; }
     static int Count(Port p, string c) { return p.Calls.FindAll(delegate(string s) { return s == c; }).Count; }
     static string Last(Port p) { return p.Lines.FindLast(delegate(string s) { return s.StartsWith("pw-own "); }) ?? ""; }
+    static string Sh(Port p) { return p.Lines.FindLast(delegate(string s) { return s.StartsWith("pw-shadow lot="); }) ?? ""; }
+    static PwShadow ShRun(Port p) { PwShadow s = new PwShadow(p); s.Run(1, false); Ok(!s.Play.Open, "shadow take ends in the one step"); return s; }
+    static void Shadows()
+    {
+        Port p = new Port(); p.PackWait = 1; PwShadow s = ShRun(p);
+        Ok(s.Pending && Count(p, "packpost") == 1 && Count(p, "release") == 0 && Count(p, "swap") == 0 && Count(p, "packcancel") == 0 && Count(p, "natclose") == 0, "shadow: posted and left to the worker " + Sh(p));
+        s.Run(2, false); Ok(Sh(p).Contains("result=busy") && Count(p, "natopen") == 1, "shadow: busy while the worker has one");
+        s.Tick(); Ok(s.Pending && Count(p, "packcancel") == 0, "shadow: pending");
+        s.Tick(); Ok(!s.Pending && Sh(p).Contains("result=ok records=") && Count(p, "packcancel") == 1 && Count(p, "natclose") == 1, "shadow: collected on a later tick " + Sh(p));
+        p = new Port(); p.PackWait = 1000; s = ShRun(p); p.Ms += 20001; s.Tick(); Ok(!s.Pending && Sh(p).Contains("result=timeout") && Count(p, "packcancel") == 1, "shadow: the worker never answers");
+        p = new Port(); p.PackWait = 1000; s = ShRun(p); s.WorldLoad(); Ok(!s.Pending && Sh(p).Contains("result=world-load") && Count(p, "packcancel") == 1, "shadow: a world load drops the job");
+        foreach (string at in new string[] { "natopen", "recopen", "natstart", "natslice", "read", "recseal", "hand", "natseal", "packpost" })
+        {
+            p = new Port(); p.ThrowAt = at; s = null;
+            try { s = ShRun(p); } catch (Exception) { }
+            Ok(s != null && !s.Pending && !Sh(p).Contains("result=ok") && Count(p, "release") == 0 && Count(p, "swap") == 0 && Count(p, "packcancel") > 0, "shadow: throw at " + at + " stays inside " + Sh(p));
+        }
+        p = new Port(); p.ThrowAt = "packcancel"; s = ShRun(p); try { s.Tick(); } catch (Exception) { Ok(false, "shadow: tick threw"); } Ok(!s.Pending, "shadow: a throwing cancel ends the job");
+        p = new Port(); p.Still = true; p.NatLeft = 10000; s = ShRun(p); Ok(!s.Pending && Sh(p).Contains("result=timeout") && Count(p, "natclose") > 0 && Count(p, "packcancel") > 0, "shadow: its own time bound " + Sh(p));
+        p = new Port(); s = new PwShadow(p); s.Run(1, true); Ok(Sh(p).Contains("result=partial-lot") && p.Calls.Count == 0, "shadow: a partial lot is skipped");
+        p = new Port(); p.Queued = 1; s = ShRun(p); Ok(!s.Pending && Sh(p).Contains("result=ea-writer-used"), "shadow: EA's writer queued " + Sh(p));
+        p = new Port(); p.List = Lst("steam167", "System.Int32"); s = ShRun(p); s.Tick();
+        Ok(Sh(p).Contains("result=ok") && !Sh(p).Contains("refused=0 ") && p.Lines.Exists(delegate(string l) { return l.StartsWith("pw-shadow types lot=") && l.Contains("System.String"); }), "shadow: unproven types said " + Sh(p));
+    }
     static void Stays(Port p, string reason, string what)
     {
         PwPlay y = Run(p);
@@ -131,6 +156,7 @@ static class T
         Ok(p.Calls.FindAll(delegate(string s) { return s == "detach"; }).Count == 1, "one detach");
 
         KeepLists();
+        Shadows();
 
         int held = p.Calls.IndexOf("children"), named = p.Calls.IndexOf("recstale");
         Ok(held >= 0 && held < p.Calls.IndexOf("natopen"), "children held before the native open");

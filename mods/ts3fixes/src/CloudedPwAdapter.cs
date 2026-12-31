@@ -1,5 +1,6 @@
 #if TS3_PAGEWRITER
 // Game side of our own page writer's adapter (CloudedPwAdapterCore.cs). Switch cloudedownpage / kCloudedOwnPage, 0 as shipped.
+// Shadow run (cloudedownpageshadow, 0 as shipped): EA's page is used, ours only goes to a file.
 using System;
 using System.Collections.Generic;
 using Sims3.Gameplay.Abstracts;
@@ -19,6 +20,7 @@ namespace Ts3Fixes
         sealed class PwPort : IPwPort
         {
             public PwLot L;
+            public bool Shadow;   // the port of the shadow run: no gate, no row, no swap
             public long Live, LastUs;
             readonly Dictionary<ulong, RcSlice> mOut = new Dictionary<ulong, RcSlice>();   // swapped, not finished: a booking is asked again in a later take
             PwGameWorld mWorld;
@@ -34,6 +36,7 @@ namespace Ts3Fixes
             {
                 if (L == null || L.Lot == null || L.Lot.LotId != lot) return "no-lot";
                 if (CloudedIc.Version() < PwNat.kIc) return PwNat.kOld;
+                if (Shadow) return PwShadowArm(0) ? null : "shadow-native-missing";
                 if (!PwNat.Ready()) return PwNat.kMissing;
                 if (!PwPackNat.Ready()) return "pack-icalls-missing";
                 return L.Record == null || L.Rows == null ? "no-drop-record" : null;
@@ -65,7 +68,11 @@ namespace Ts3Fixes
 
             public int Doors(ulong lot, byte[] into) { return PwDoorsNat.Take(lot, into); }
             public bool IsDoor(ulong id) { return RcObj(id) is Sims3.Gameplay.Abstracts.Door; }
-            public int NatOpen(ulong lot) { return Rec().Trapped(delegate { return PwNat.Open(lot); }, false); }
+            public int NatOpen(ulong lot)
+            {
+                if (Shadow) return Rec().Trapped(delegate { return PwShadowOpen(lot); }, false);
+                return Rec().Trapped(delegate { return PwNat.Open(lot); }, false);
+            }
             public int NatStart(ulong[] ids) { return Rec().Trapped(delegate { return PwNat.Start(ids); }, false); }
             public bool Proven(Type t)
             {
@@ -85,7 +92,7 @@ namespace Ts3Fixes
                 List<string> census = RcCensus(lot, L.Vector);
                 return PwNat.Hand(take, mRec.Page, doors, census.Count, RecloudCore.Hash(census));
             }
-            public int NatSeal(int take) { return Rec().Trapped(delegate { return PwNat.Seal(take); }, kSealCounted); }
+            public int NatSeal(int take) { return Rec().Trapped(delegate { return PwNat.Seal(take); }, Shadow || kSealCounted); }
             public void NatClose() { PwNat.Abort(); }
             // the native seal counts no objects yet (pw-wp1-1231, -22): its session step stays unchecked, so it is refused
             const bool kSealCounted = false;
@@ -106,7 +113,7 @@ namespace Ts3Fixes
             public bool PackPost(int take) { return PwPackNat.Post(take); }
             public int PackPoll(int take, out int bytes) { return PwPackNat.Poll(take, out bytes); }
             public void PackCancel(int take) { PwPackNat.Cancel(take); }
-            public string Gates(ulong lot) { return L.Gates(); }
+            public string Gates(ulong lot) { return Shadow ? null : L.Gates(); }
             public string Release(ulong lot) { return L.Release(); }
             // before the swap, in the same call as the final check that follows: the drop record, reads only
             public string ConfirmGate(ulong lot)
@@ -184,6 +191,43 @@ namespace Ts3Fixes
             public void Log(string line) { DiagLine(line); }
         }
 
+        const int kPwShadowArmed = 0x50575348, kPwShadowStop = -30;
+        // Mark op 28: arms the next PwNatOpen as a shadow one for up to pairs pairs; 0 asks and disarms. An older native answers otherwise.
+        static bool PwShadowArm(int pairs) { return CloudedIc.Mark(28, 0, 0, (uint)pairs, 0, 0, 0) == kPwShadowArmed; }
+        static int PwShadowOpen(ulong lot)
+        {
+            int max = Instantiator.kCloudedOwnPageShadowPairs;
+            if (max <= 0) return kPwShadowStop;   // 0 would disarm: a normal open with EA's page name
+            try { return PwShadowArm(max) ? PwNat.Open(lot) : -1; }
+            finally { PwShadowArm(0); }
+        }
+
+        static PwPort sPwShadowPort;
+        static PwShadow sPwShadow;
+        static bool sPwShadowSaid;
+
+        static bool PwShadowOn()
+        {
+            bool on = ShortcutOn("cloudedownpageshadow");
+            if (!sPwShadowSaid) { sPwShadowSaid = true; DiagLine("pw-shadow switch cloudedownpageshadow=" + (on ? 1 : 0) + " cloudedownpage=" + (ShortcutOn("cloudedownpage") ? 1 : 0) + " native=" + (PwShadowArm(0) ? 1 : 0) + " ic=" + CloudedIc.Version() + " need=" + PwNat.kIc + " pairs=" + Instantiator.kCloudedOwnPageShadowPairs); }
+            return on && !ShortcutOn("cloudedownpage");
+        }
+
+        // after EA's page is written, before the drop record. Only a ResetException gets out.
+        static void PwShadowRun(Lot lot, List<ulong> vector, Dictionary<ulong, int> kinds, bool partial)
+        {
+            try
+            {
+                if (sPwShadow == null) { sPwShadowPort = new PwPort(); sPwShadowPort.Shadow = true; sPwShadow = new PwShadow(sPwShadowPort); }
+                if (!sPwShadow.Pending) { PwLot l = new PwLot(); l.Lot = lot; l.Vector = vector; l.Kinds = kinds; sPwShadowPort.L = l; }
+                sPwShadow.Run(lot.LotId, partial);
+            }
+            catch (Sims3.SimIFace.ResetException) { throw; }
+            catch (Exception x) { DiagLine("pw-shadow threw " + x.GetType().Name + ": " + x.Message); }
+        }
+
+        static void PwShadowTick() { if (sPwShadow != null) sPwShadow.Tick(); }
+
         static PwPort sPwPort;
         static PwPlay sPwPlay;
         static bool sPwSaid;
@@ -250,7 +294,7 @@ namespace Ts3Fixes
         // never stops the page-in
         static void PwPageIn() { if (sPwPlay != null) try { sPwPlay.PageIn(); } catch (Exception x) { DiagLine("pw-own page-in " + x.GetType().Name); } }
 
-        static void PwWorldLoad() { if (sPwPlay != null) sPwPlay.Abort(0, PwEvent.Load, "load"); if (sPwPort != null) sPwPort.WorldGone(); }
+        static void PwWorldLoad() { if (sPwPlay != null) sPwPlay.Abort(0, PwEvent.Load, "load"); if (sPwPort != null) sPwPort.WorldGone(); if (sPwShadow != null) { sPwShadow.WorldLoad(); sPwShadowPort.WorldGone(); } }
     }
 }
 #endif
