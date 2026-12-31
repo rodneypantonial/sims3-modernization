@@ -121,12 +121,34 @@
    "noMatch": [
     "recloud: recloud out lot=0x6C11001BA64BDBA0 objects=55"
    ]
+  },
+  "^ts3fixes: pw-shadow lot=0x[0-9A-F]{16} gen=- result=ea-writer-(used|unknown) ": {
+   "match": [
+    "ts3fixes: pw-shadow lot=0x6C11001BA64BDBA0 gen=- result=ea-writer-used records=0 objects=55 refused=0 longest=1.0 total=2.0",
+    "ts3fixes: pw-shadow lot=0x6C11001BA64BDBA0 gen=- result=ea-writer-unknown records=0 objects=55 refused=0 longest=1.0 total=2.0"
+   ],
+   "noMatch": [
+    "ts3fixes: pw-shadow lot=0x6C11001BA64BDBA0 gen=- result=ok records=60 objects=55 refused=0 longest=12.5 total=40.1"
+   ]
+  },
+  "^ts3fixes: recloud in lot=0x[0-9A-F]{16} .*( pose=differs| unresolved=| nulled=| Dangling=| grew=| walk-incomplete)": {
+   "match": [
+    "ts3fixes: recloud in lot=0x6C11001BA64BDBA0 census=equal objects=55/55 same=1 kept=0/0 tokens=9 byref=0 ms=1.0 passes=1 pose=differs",
+    "ts3fixes: recloud in lot=0x6C11001BA64BDBA0 census=equal objects=55/55 same=1 kept=0/0 tokens=9 byref=0 ms=1.0 passes=1 pose=equal unresolved=2 first x",
+    "ts3fixes: recloud in lot=0x6C11001BA64BDBA0 census=equal objects=55/55 same=1 kept=0/0 tokens=9 byref=0 ms=1.0 passes=1 pose=equal nulled=1 changed=0 repaired=0 [a]",
+    "ts3fixes: recloud in lot=0x6C11001BA64BDBA0 census=equal objects=55/55 same=1 kept=0/0 tokens=9 byref=0 ms=1.0 passes=1 pose=equal Dangling=3",
+    "ts3fixes: recloud in lot=0x6C11001BA64BDBA0 census=equal objects=55/55 same=1 kept=0/0 tokens=9 byref=0 ms=1.0 passes=1 pose=equal grew=1",
+    "ts3fixes: recloud in lot=0x6C11001BA64BDBA0 census=equal objects=55/55 same=1 kept=0/0 tokens=9 byref=0 ms=1.0 passes=1 pose=equal walk-incomplete"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud in lot=0x6C11001BA64BDBA0 census=equal objects=55/55 same=1 kept=0/0 tokens=9 byref=0 ms=1.0 passes=1 pose=equal"
+   ]
   }
  },
  "jobs": [
   {
    "id": "pw-shadow-smoke-ea-0101",
-   "note": "[est 15 min] correctness only",
+   "note": "[est 20-25 min] correctness only",
    "asi": "game-copy/ts3native.asi.<build>",
    "iniBase": "game-copy/ts3native.ini.<build>",
    "fixesPackage": "game-copy/ts3fixes.package.<build>",
@@ -138,7 +160,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 35,
+   "timeoutMin": 45,
    "ini": {
     "Clouded.Born": 1,
     "Clouded.KeepScriptState": 1,
@@ -168,7 +190,9 @@
     "clouded: native fault": 0,
     "clouded: fault in": 0,
     "cloudedborn: .* threw": 0,
-    "recloud: (FAIL|out lot=0x[0-9A-F]+ FAIL)": 0
+    "recloud: (FAIL|out lot=0x[0-9A-F]+ FAIL)": 0,
+    "^ts3fixes: pw-shadow lot=0x[0-9A-F]{16} gen=- result=ea-writer-(used|unknown) ": 0,
+    "^ts3fixes: recloud in lot=0x[0-9A-F]{16} .*( pose=differs| unresolved=| nulled=| Dangling=| grew=| walk-incomplete)": 0
    }
   }
  ]
