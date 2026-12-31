@@ -16,3 +16,7 @@ Left:
 - Warning when timeoutMin < sum of waitS + timeoutS + until.maxS (loops counted); queue.ts fixedStepMin only covers profile.repro fixed waits.
 - Mutants of recloud-auto.ts and audit/dead-switch.ts: run-mutants.ts refuses without TS3_SELFTEST_FULL=1 (merger only). Markers are in, never run.
 - Untracked nothing; scratch files are in /tmp/audit-deadswitch-1231.
+
+## Third pass
+Both open rules are done: regex-anchor extended (audit/regex-freshness.ts), new audit/time-limit.ts. Hits (136 queues): anchor 9 violations, 292 warns; time-limit 0 violations, 299 warns (100 of them matrix skip lines). List: _selftest-logs/audit-rules2-1231-hits.txt.
+Left: anchor warns are mostly "diag" 139, "sync" 46, "release" 42, "host" 42 (no format string found; not looked into, maybe noise worth an allow list). dead-switch, recloud-auto, queue.ts self-checks still to run if not noted below.

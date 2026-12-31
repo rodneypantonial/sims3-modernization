@@ -315,6 +315,7 @@ async function wiring() {
       'pins.ts': C('write', Q({ rewind: 'auto', jobs: [{ id: 'p', asi: 'game-copy/ts3native.asi.nope' }] })),    // 6
       'proposals.ts': C('write', Q({ jobs: [{ id: 'a', sweepRewind: true }, { id: 'b', sweepRewind: true }] })), // 30
       'queue-lint.ts': C('write', Q({ jobs: [{ id: 'q' }] })),                                                   // 9
+      'time-limit.ts': C('write', Q({ jobs: [{ id: 't', timeoutMin: 1, run: { repro: 'rw' } }] })),           // waits
       'split.ts': C('write', Q({ jobs: [{ id: 's', run: { repro: 'clouded-sweep-tb' } }] })),                   // 35 both-laptop split
       'regex-freshness.ts': C('write', Q({ jobs: [{ id: 'x', logRequire: { '^foo \\d+': 1 } }] })),             // 4
     };

@@ -412,4 +412,6 @@ fails. The crash had another cause: the saved output shows it next time. A new u
 `live-read.ts`, `gate-check.ts` and `queue.ts`. Not run: selftest-all, a gate, mutants, the game. No reproduction of the
 v037final4 crash.
 
+Rule `time-limit` (`audit/time-limit.ts`): timeoutMin below the allowed waits (waitS + timeoutS + until.maxS, plus 3 min start) warns; below the fixed waitS it is a violation. `regex-anchor` treats .cs literals as logged with `ts3fixes: ` and warns when no source is found.
+
 Rule 481 `dead-switch` (2026-12-31, `tools/harness/audit/dead-switch.ts`): a job that runs a shipped-ON ts3fixes switch OFF and so kills other shipped-ON ones is a violation; `"offOnPurpose": { "<switch>": "<reason>" }` (job or queue) excuses it unless the job or queue claims to prove a killed switch. Dependencies come from one-line `static bool XOn()` gates only.
