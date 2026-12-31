@@ -11,6 +11,6 @@
 - No page-in, no `max-req=` line: no numbers yet.
 - recloud-all.ts: the 300 s limit now counts per lot that holds the slot. Self-check replays the 01-01 error.
 - Repros smoke and tour: no re-cloud any more. New game 1 writes the mark list, new game 2 has born-clouded lots (26 in runs of 12-30 and 12-31), three fixed lots are paged in with `recloud-in:<lot>`: 0x6C11001CCF084CC0 (134 objects), 0x0908002170D57180 (106), 0x6C11001D27D24720 (219). Not run in game in this form.
-- Selftest incremental: 315 PASS, 3 FAIL (cloudeds2, cloudedtimestatue, interaction-sweep-report: known on this branch); the time-outs were retried alone.
+- Selftest incremental: 315 PASS, 3 FAIL (cloudeds2, cloudedtimestatue, interaction-sweep-report: known on this branch), 6 TIMEOUT also when run alone (cloudedsliced, farevents, keepkinds, lostsim, simrows, visitorclear: no verdict, their code is not in this diff).
 - Queue audit agent: START OK. Stale text left: the tour camera notes and offOnPurpose still speak of re-clouded lots.
 - Next: read the verdict of the chain, if it was started (chain-pagein-maxreq-1231-r2).
