@@ -124,3 +124,21 @@ Contract changes for the adapter: `IPwGame.Mended` is gone; `HalfOut` is only as
 Open: findings 7, 8, 9, 5, 4 (plan table above); full mutant list, `selftest-all`, gate-check, game run.
 
 Results at 8ae4280020: savebarrier rc=0 (93/93), savecomplete rc=0, pagewriter rc=0 (443093 checks), `--only` mutants for the changed lines 15/15 killed, ts3fixes with `/define:TS3_PAGEWRITER` (temporary edit, reverted) built for EA 1.69 and Steam 1.67 assemblies, both rc 0. Findings 7, 8, 9, 5, 4 not started (context).
+
+## Third agent (2026-12-31): findings 7, 8, 9, 5, 4 and 6 still open (context limit)
+
+No source changed. Head of the code is still 8ae4280020. Edits below were worked out from reading `CloudedPwTake.cs`; none is compiled or tested. One commit each, test that fails on the old code, mutant.
+
+- **7.** In `case PwPhase.Undo`: `return s.Ending == PwEnd.Retry || !s.EaOk ? Drop(ref s) : PwPhase.EaWrite;`. Test: `World.BackInPlay` flag, `Reattach` sets `Away = false`; `Away = true`, `Say[Confirm] = Refused`, `RunPlay` must not reach EA's writer and ends `Retry`. Mutant: drop `|| !s.EaOk`.
+- **8.** `Drive`: `bool save`, set where `mPend` is taken (`Save` or `Travel`); after the `finally`: `if (load) Forget(); else if (save) { PayHalf(true); PayAll(true, true); }`. Tests: owed lot, then a second lot with `At = Check, Inside = Save` (no `Now` advance) must end with `Owed == 0`; a booking refused in `Half` with a save inside `Detach` gives `Halves == 2`; `LostRefs` for `UndoMode 2`; same with `Travel`.
+- **9.** `mHalf` becomes `Dictionary<ulong,long>` (lot, next try). Shared `long Gap(ulong lot)` over `mGap` (keep the text `Math.Min(gap * 2, kOwedMaxMs)`, a mutant anchors on it). `PayHalf(bool all)`: ask `LotOut` every time (remove at once when in), gate only `HalfOut` on the time; `Step` passes false, `Abort` true. `CloseAgain`: first retry at once, then `mCloseAt`/`mCloseGap` doubling, reset when all closed; `LiveMs` may throw there. `Finish` adds `mHalf[mLot] = now + Gap(mLot)` only when not there. Existing tests in `AfterSwap` (k == 0) and `PayInterrupts` need `Now` advanced; mutant anchors with `mHalf` and `CloseAgain();\n            PayHalf();` in `run.ts` must be renewed.
+- **5.** `PwState.Free` (name free), set in `Interrupt` with `|=` for `Save` and `Quit` (`Load` calls `Forget`, a flag for it would be an equivalent mutant). `Finish`: a `Stopped` end of a non-shadow take without `Free` keeps the `mWait` entry even with 0 drops and sets `Until = now + PauseMs(1)` (not over a `Retry`/`Half` pause). Test over all `Ints`.
+- **4.** `public long WaitMs(ulong lot, bool shadow)`, no side effect: the largest of the pause (not for shadow), the owed next try, the half-out next try (both at least 1 while present), and `mCloseAt - now` while `mUnclosed != 0` (needs 9). A clock that throws answers `kOwedMs`.
+
+**Adapter contract for 4 (do not edit the adapter here):** ask `WaitMs(lot, shadow)` before `RcOut`; above 0, do not freeze the lot, and use a refusal text without " in flight". `Begin` stays the final check.
+
+**8 adds a limit to write down:** `Abort` called from inside a step returns before it has paid, so `Owed`/`HalfOwed` read right after that call can be old.
+
+**6, not looked at yet:** read `CiReattach` (`CloudedIdentity.cs:821`) and its callers, `docs/1000` around line 103, `docs/370` line 3187.
+
+Tools for the next agent, in `build/scratch/` of the worktree (git-ignored): `node build/scratch/idx.mjs "<mutant name>" ...` prints the `--only` numbers; `node build/scratch/ed.mjs <file> <pairs.json>` does exact one-time replacements.
