@@ -207,3 +207,13 @@ Left:
   RwpSeedBegin, and moves the page objects' tokens to sRcTokPruned (idempotent for the same page set, inferred). NamedStatics
   saves and restores sRcStatics for its build; Seed does not. Read RcTokenFor, RwpSeedBegin, TokenPrune SeedLot and RwpReport.
 - ts3fixes 1.67 and 1.69, adapter suite, EA 1.69 native build (selftest pwpack).
+
+## Round 12 (pwjoin13): F1, F4, F5 done, the round 11 compile error fixed. Not run in game.
+- F1: native test `TpwShadowBeside`, mutant lines at `PwNatOpenNow`. It proves the one-session gate only (-2, no world):
+  EA's lot writer itself needs game code and is not driven.
+- F4: `PwPairCopy` reads with full sharing and checks length and CRC against the .hdr EA's row names (`PW_E_DIFF`);
+  a held page is `PW_E_OPEN`.
+- F5: `pair.<lot>.<gen>.<session>.<edition>.own|ea.pwpage`, session = seconds since 1601 at the first pair of the process.
+  The offline reader (feature/pw-offline-0101, d40dcac4ba) takes that name.
+- acc26c9569 did not compile (lost `#endif` in CloudedRecloud.cs): fixed.
+- Logs `C:\ts3wt\_selftest-logs\pwjoin13-*`. Not run: `--mutate`, Steam and retail native. RcSeed second run: still open.
