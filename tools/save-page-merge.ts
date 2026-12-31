@@ -13,7 +13,7 @@ import { readLot } from './save-lot-records.ts';
 import { openObjs, parseRecord, T_OBJS, TAG, type Objs, type Site, type Task, type TscLayout } from './save-objs.ts';
 
 const TSC = 'ScriptCore.TaskStateCollection', GROUP = 'ScriptCore.ScriptObjectGroup';
-const T_LOT = 0x4d1a5589, T_KEYS = 0x05ed1226, G_LOTKEYS = 0xf0b54d, T_ROUTING = 0x046a7235;
+const T_LOT = 0x4d1a5589, T_KEYS = 0x05ed1226, G_LOTKEYS = 0xf0b54d, T_ROUTING = 0x046a7235, T_DOORS = 0x07cd07ec;
 // one object of these per world: a page's own would be read instead of, or beside, the save's
 const ONCE = /^ScriptCore\.Simulator$|^Sims3\.SimIFace\.PersistStatic|AlarmManager|SimClockUtils|CASLogic/;
 export class Refuse extends Error {}
@@ -332,7 +332,7 @@ function outsideRefs(save: Objs, saveLots: LotRes[], pages: { S: Objs; lots: Lot
 }
 const lotCls = (S: Objs) => (i: number) => i < S.n ? classOf(S, i) : '';
 // page lot records in the output's record and task numbers; matched = the save has a lot record with the same id
-export function moveLots(save: Objs, saveLots: LotRes[], pages: { S: Objs; lots: LotRes[] }[], m: Merged): { inst: bigint; page: number; data: Buffer; matched: boolean }[] {
+export function moveLots(save: Objs, saveLots: LotRes[], pages: { S: Objs; lots: LotRes[] }[], m: Merged): { inst: bigint; page: number; data: Buffer; matched: boolean; objs: { id: bigint; name: string }[] }[] {
   const ids = new Set<bigint>(), groups = new Map<bigint, number>(), paged = new Set<bigint>();
   const claim = (id: bigint, who: string) => { if (ids.has(id)) no(`${who}: object id ${id} twice`); ids.add(id); };
   const held = new Map<bigint, number>(); // objects the save's own record of a lot still holds
@@ -353,7 +353,7 @@ export function moveLots(save: Objs, saveLots: LotRes[], pages: { S: Objs; lots:
     }
     const to = groups.get(l.inst);
     if (to !== undefined) data.writeUInt32LE(to, L.groupAt); else if (L.group !== 0xffffffff) data.writeUInt32LE(rec(L.group), L.groupAt);
-    return { inst: l.inst, page, data, matched: to !== undefined };
+    return { inst: l.inst, page, data, matched: to !== undefined, objs: L.objs.map(x => ({ id: x.id, name: x.script?.name ?? '' })) };
   }));
 }
 // group ids are unique over the save and the pages
@@ -509,10 +509,27 @@ function selfCheck(): void {
   // the whole save: the paged lot's record and key table come from the page; --no-routing drops its routing cache and no other
   const res = (l: [number, number, bigint, string][]) => writePackage(l.map(([type, group, instance, d]) => ({ type, group, instance, data: Buffer.from(d) })));
   const whole = res([[T_OBJS, 0, 1n, 'objs'], [T_LOT, 0, 7n, 'lot'], [T_KEYS, G_LOTKEYS, 7n, 'old'], [T_ROUTING, 0, 7n, 'route'], [T_ROUTING, 0, 8n, 'route8']]);
-  const written = (noRouting: boolean, inst = 7n) => readIndex(writeSave(whole, [res([[T_KEYS, G_LOTKEYS, inst, 'new']])], Buffer.from('x'), [{ inst, page: 0, data: Buffer.from('y') }], noRouting)).map(e => [e.type, e.inst]);
+  const written = (noRouting: boolean, inst = 7n) => readIndex(writeSave(whole, [res([[T_KEYS, G_LOTKEYS, inst, 'new']])], Buffer.from('x'), [{ inst, page: 0, data: Buffer.from('y'), objs: [] }], noRouting)).map(e => [e.type, e.inst]);
   assert.deepEqual(written(true), written(false).filter(([t, i]) => t !== T_ROUTING || i !== 7n));
   assert.equal(written(false).length, 5);
-  assert.throws(() => writeSave(res([[T_OBJS, 0, 1n, 'o'], [T_LOT, 0, 7n, 'l'], [T_KEYS, G_LOTKEYS, 7n, 'k']]), [res([[T_KEYS, G_LOTKEYS, 7n, 'new']])], Buffer.from('x'), [{ inst: 7n, page: 0, data: Buffer.from('y') }], true), /no resource 46a7235-0-7/);
+  assert.throws(() => writeSave(res([[T_OBJS, 0, 1n, 'o'], [T_LOT, 0, 7n, 'l'], [T_KEYS, G_LOTKEYS, 7n, 'k']]), [res([[T_KEYS, G_LOTKEYS, 7n, 'new']])], Buffer.from('x'), [{ inst: 7n, page: 0, data: Buffer.from('y'), objs: [] }], true), /no resource 46a7235-0-7/);
+  // front door ids
+  const dr = (a: bigint, b: bigint) => { const x = Buffer.alloc(24); x.writeUInt32LE(5, 0); x.writeUInt32LE(2, 4); x.writeBigUInt64LE(a, 8); x.writeBigUInt64LE(b, 16); return x; }, doorsOf = [{ id: 5n, name: 'X.DoorSingle' }, { id: 6n, name: 'X.Chair' }];
+  assert.deepEqual([doorIds(dr(0n, 0n), dr(0n, 5n), doorsOf, 'p'), doorIds(dr(5n, 0n), undefined, doorsOf, 'p'), doorIds(dr(0n, 0n), undefined, [doorsOf[1]], 'p'), doorIds(undefined, undefined, doorsOf, 'p')], [dr(0n, 5n), null, null, null]);
+  not(() => doorIds(dr(0n, 0n), undefined, doorsOf, 'p'), /lost the front door ids/);
+  not(() => doorIds(dr(0n, 0n), dr(6n, 0n), doorsOf, 'p'), /names no door/);
+  not(() => doorIds(dr(0n, 0n), dr(5n, 9n), doorsOf, 'p'), /names no door/);
+  not(() => doorIds(dr(0n, 0n).subarray(0, 16), undefined, [], 'p'), /unknown front door/);
+  // the page's doors resource into the save; a save with none takes zero ids (nothing added) and refuses a real one
+  const lotOf = (save: boolean, a: bigint) => {
+    const has: [number, number, bigint, string | Buffer][] = [[T_OBJS, 0, 1n, 'o'], [T_LOT, 0, 7n, 'l'], [T_KEYS, G_LOTKEYS, 7n, 'k']];
+    if (save) has.push([T_DOORS, 0, 7n, dr(0n, 0n)]);
+    const mk = (l: typeof has) => writePackage(l.map(([type, group, instance, d]) => ({ type, group, instance, data: Buffer.from(d) })));
+    const out = writeSave(mk(has), [mk([[T_KEYS, G_LOTKEYS, 7n, 'n'], [T_DOORS, 0, 7n, dr(a, 0n)]])], Buffer.from('x'), [{ inst: 7n, page: 0, data: Buffer.from('y'), objs: doorsOf }]);
+    return readIndex(out).filter(e => e.type === T_DOORS).length;
+  };
+  assert.deepEqual([lotOf(false, 0n), lotOf(true, 5n), lotOf(true, 0n)], [0, 1, 1]);
+  not(() => lotOf(false, 5n), /the save has no resource/);
   // a page cut short on disk is refused with its name, not a stack trace
   const tmp = mkdtempSync(join(tmpdir(), 'save-page-merge-'));
   try {
@@ -530,13 +547,29 @@ export function load(f: string): { S: Objs; lots: LotRes[] } {
   return { S: openObjs(get(scripts[0])), lots: ix.filter(e => e.type === T_LOT).map(e => ({ inst: e.inst, data: get(e) })) };
   } catch (e) { if (e instanceof Refuse) throw e; return no(`${basename(f)}: damaged package: ${(e as Error).message}`); }
 }
+// The two front door ids of a lot (07CD07EC: 5, 2, two object ids or 0). A save written with the lot out has zeros. The page's own resource wins; without
+// one the save's is right only if it names doors of the page, or names none and the page has none. Which door it is cannot be told from the page.
+export function doorIds(save: Buffer | undefined, page: Buffer | undefined, objs: { id: bigint; name: string }[], who: string): Buffer | null {
+  const b = page ?? save; if (!b) return null; // EA writes none for a lot nothing names
+  if (b.length !== 24 || b.readUInt32LE(0) !== 5 || b.readUInt32LE(4) !== 2) no(`${who}: unknown front door resource`);
+  const ids = [b.readBigUInt64LE(8), b.readBigUInt64LE(16)].filter(x => x), door = (n: string) => /Door/.test(n);
+  if (ids.some(x => !objs.some(o => o.id === x && door(o.name)))) no(`${who}: the front door resource names no door of the page`);
+  if (!ids.length && !page && objs.some(o => door(o.name))) no(`${who}: the save lost the front door ids of the lot and the page does not hold them`);
+  return page ?? null;
+}
 // the save with the merged script stream, lot records and each page's lot key table; every other stored byte as it was
-export function writeSave(save: Buffer, pages: Buffer[], objs: Buffer, lots: { inst: bigint; page: number; data: Buffer }[], noRouting = false): Buffer {
+export function writeSave(save: Buffer, pages: Buffer[], objs: Buffer, lots: { inst: bigint; page: number; data: Buffer; objs: { id: bigint; name: string }[] }[], noRouting = false): Buffer {
   const pack = (b: Buffer): Stored => ({ data: refpackPack(b), memSize: b.length, packed: 0xffff });
   const script = readIndex(save).find(e => e.type === T_OBJS)!, replace = new Map<string, Stored | null>([[resourceKey(T_OBJS, script.group, script.inst), pack(objs)]]);
   for (const l of lots) {
     const keys = readIndex(pages[l.page]).find(e => e.type === T_KEYS && e.group === G_LOTKEYS && e.inst === l.inst) ?? no(`page ${l.page}: no key table for lot ${l.inst}`);
     replace.set(resourceKey(T_LOT, 0, l.inst), pack(l.data));
+    const raw = (pkg: Buffer) => { const e = readIndex(pkg).find(e => e.type === T_DOORS && e.group === 0 && e.inst === l.inst); if (!e) return; const d = pkg.subarray(e.offset, e.offset + e.fileSize); return Buffer.from(e.compressed === 0xffff ? refpack(d) : d); };
+    const had = raw(save), doors = doorIds(had, raw(pages[l.page]), l.objs, `page ${l.page} lot ${l.inst.toString(16)}`);
+    // EA writes no resource for some lots: ids of 0 then add nothing. A real id has no resource to go into
+    if (doors && !had && (doors.readBigUInt64LE(8) || doors.readBigUInt64LE(16))) no(`page ${l.page}: the page has front door ids, the save has no resource for them`);
+    const form = readIndex(save).find(e => e.type === T_DOORS && e.group === 0 && e.inst === l.inst)?.compressed; // EA stores these 24 bytes unpacked
+    if (doors && had) replace.set(resourceKey(T_DOORS, 0, l.inst), form === 0xffff ? pack(doors) : { data: doors, memSize: doors.length, packed: form! });
     // EA takes an absent routing cache and builds the lot's routing itself while loading; a lot with none in the save is refused
     if (noRouting) replace.set(resourceKey(T_ROUTING, 0, l.inst), null);
     replace.set(resourceKey(T_KEYS, G_LOTKEYS, l.inst), { data: pages[l.page].subarray(keys.offset, keys.offset + keys.fileSize), memSize: keys.memSize, packed: keys.compressed });
