@@ -39,7 +39,7 @@
     "cloudedborn: pagein lot=0x0908001FDB5CDC40 why=x rc=0 worth=1 census=equal"
    ]
   },
-  "^ts3fixes: travel-hold: go travel tries=": {
+  "^ts3fixes: travel-hold: go travel tries=[1-9][0-9]*": {
    "match": [
     "ts3fixes: travel-hold: go travel tries=1 ms=1500"
    ],
@@ -74,7 +74,7 @@
     "repro": "trip-wait-slow-1228"
    },
    "logRequire": {
-    "^ts3fixes: travel-hold: go travel tries=": 1
+    "^ts3fixes: travel-hold: go travel tries=[1-9][0-9]*": 1
    },
    "logForbid": {
     "travel-hold: STUCK ": 0,
