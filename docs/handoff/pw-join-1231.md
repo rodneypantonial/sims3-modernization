@@ -53,10 +53,9 @@
    the first proof is a byte compare in the game.
 3. `kSealCounted` false (CloudedPwAdapter.cs:85): measure the native object count in the game first (offline gave 0 for
    an empty root list and 3 for 3 tokens, not 1).
-4. Shadow compare unwired: `Compare` answers Unknown (CloudedPwAdapter.cs:171), no caller begins a shadow take
-   (CloudedPwAdapter.cs:198, CloudedPwAdapterCore.cs:348 passes false).
-5. Keep list: `KeepReady` is one total of 500 takes / 150 lots and `QuietReady` 2000 (CloudedPwTake.cs:690-691), and
-   neither has a caller in the adapter. Replace by a per-type list built from the compare tables.
+4. Shadow compare unwired (round 6 did not start it): `Compare` answers Unknown (CloudedPwAdapter.cs:171), `PwPlay.Begin`
+   passes false (CloudedPwAdapterCore.cs:348). See "Round 6" for what it needs.
+5. Per-type keep list: done in round 6. `QuietReady` (2000 takes, CloudedPwTake.cs) still has no caller.
 6. Lots with kept or omitted objects are refused: clouded-pw-row.inl:20-21, and partial or hull lots `partial-lot`
    (CloudedRecloud.cs:1961, :1964).
 7. Door ids: never run in game; retail 1.67 answers unknown (refused). That `+0x8D` means "edit under way" is inferred.
@@ -64,3 +63,26 @@
 ### Test fixes in round 5
 - recloudwriteslice: stand-ins for what `NatHand` calls (the port extract did not compile after the merge).
 - recloudtrigger: two source checks followed the `RcIdsStale` helper; both already failed in the round 3 log (pwjoin3).
+
+## Round 6 (pwjoin6): per-type keep list
+- `node tools/pw-keeplist.ts` writes CloudedPwKeepList.cs from the two tables (`--check` compares). ea169 1907 of 1931
+  types, steam167 1830 of 1836. A type is in only when every state of it is `equal`.
+- Type only, not type and state: a state is one branch of one field as tools/pw-coverage.ts reads it from page bytes. The
+  game code has no such key and would need that reader restated over live objects.
+- The gate is in PwAdapterCore's Seal step: `type-unproven <name>` before RecSeal. Edition comes from native Mark op 27
+  (no IC version bump: an older native does not answer the magic value, so no list).
+- Cost of the gate: the refusal comes after the take read the whole lot. An earlier check would save that work.
+- Unchecked: that runtime type names match the tables' page class names for arrays, delegates and Type objects. A mismatch
+  only refuses (EA's page). One array entry of the EA table never matches.
+
+## Left: shadow compare (step 1), none of it built
+- A shadow take must skip the type gate, or no new type can ever be compared.
+- A driver that begins `Run.Begin(lot, true)`, runs EA's cloud path at `PwPhase.EaWrite` and then calls `Run.EaDone`.
+  PwAdapterCore.After only does that for `OutOfPlay`.
+- `Compare`: a native worker job that reads EA's page and ours, matches tokens and compares record by record. The offline
+  rules exist in TypeScript only (tools/pw-page-compare.ts); Animation and VisualState bytes change on a frozen lot
+  (pw-wp4-1231.md), so they need their own rule, not a byte compare.
+- Our temp page: a name EA's writer cannot collide with, deleted by PwPackCancel on cancel, save, travel and quit (test it).
+- Sidecar file (never in a save): removed types, written on a difference; a broken file means no list. Add PwKeep.Remove
+  with it. PwCounts.Shadow still counts by lot totals, not by type.
+
