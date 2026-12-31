@@ -266,3 +266,17 @@ PLAN.md, push, one PR #3 answer (first line "## From the Lenovo, for Duet (re 82
 - Left: docs/12391 pre-mortem, fix ledger, PLAN.md, PR #3 answer, new build rows, queue pins, new gate. The registered `recloud-gap-detach-1231-*` builds are out of date.
 - Suites after the fixes: cloudedalarmcarry PASS; recloud: gap part ok, 39/39 mutants, the whole suite hit the 600 s limit (no FAIL verdict, NOT rerun yet: rerun it alone with more time);
   frozenpageout and householdexempt after their pins were moved to the new lines: both PASS. EA 1.69 and Steam 1.67 compile.
+
+## Save matrix stop (2027-01-01, context cap): nothing added yet
+Done: read only. No file under tools/, mods/ or native/ changed; PR #3 comments after 8260523066 NOT read; builds, pins, dry run, audit, gate NOT done.
+Plan for the job (worked out, not applied):
+- Extend repros `recloud-gap-detach-sv` and `recloud-gap-destroy-sv`, before their final `set_speed pause`: `load_save` (`Recloud-GapDetach.sims3` /
+  `Recloud-GapDestroy.sims3`, `reload: true`, until in_world + load_file + LiveModeState); `patches` cloudedrecloudauto=false, cloudedrecloudgapdetach=true and
+  read back `unlisted.cloudedrecloudgapdetach`; speed normal; `recloud-in:`, `recloud:` on lot 0x7D6F001A00D62480; `game_state` until `log_match`
+  `recloud-detach: lot=<L> gap=1 [\s\S]*clouded-alarmcarry: out lot=<L> [^\n]* global=[1-9]` (whole-run log; add its regexCases); `recloud-in:`.
+  The destroy repro is the "waiting to retry" case (its save cancels the gap). Timers are checked as above 0, not compared with the count before.
+- A first try is `C:\ts3wt\_selftest-logs\detach-0101-repros.py`: its JSON round-trip assert failed (repros.json layout differs from json.dumps), nothing written. Insert as text instead.
+- Third job in queue recloud-gap-detach-1231-ea.json, save-matrix style (copy smoke-savematrix-recloud-stamp-ea-1230-r1 in recloud-commit-savematrix-rerun1-1230-ea.json):
+  `saveMatrix: {fixes: "shipped"}`, `run.matrix: ["--recloud-first","--cases","reload","--script-on","cloudedrecloudgapdetach"]`, save Baseline-BP-Spring,
+  this lane's ea169 pins; drop the rcm1230 version line; require `recloud-detach: lot=0x[0-9A-F]+ gap=1`. save-matrix reads the switch back itself.
+- Then: `node tools/harness/repro.ts --self-check`, queue dry run, test-audit.ts; rebuild (registered `recloud-gap-detach-1231-*` builds are older than e7409324c3), new builds.json rows and pins; gate.
