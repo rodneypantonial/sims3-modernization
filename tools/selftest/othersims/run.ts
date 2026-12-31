@@ -91,7 +91,8 @@ check('both hold tests ask by kind and log the entry', g.split('"held back: " + 
 check('kind from the running situation', g.includes('sub = ss.Service.ServiceType.ToString();') && g.includes('return OtherSimsCore.HeldBy(type, sub, Instantiator.kCloudedOtherSimsHold);'));
 check('leaving check for the trigger: free = null, reason ends in (retry), a throw refuses', /string OsLeavingHolds\(Lot lot\)\n\s*\{\n\s*try \{ return OsLeavingHolds\(lot\.LotId\) \? "[^"]*\(retry\)" : null; \}\n\s*catch \(Exception x\) \{ return [^\n]* \(retry\)"; \}/.test(g));
 const vis = rd('CloudedOtherSimsVisitors.cs');
-check('visitors ship on', ins.includes('bool kCloudedOsVisitors = true;') && readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').includes('<kCloudedOsVisitors value="True" />'));
+// flips to true/True when the game proof for the visitor lane exists
+check('visitors ship off until proven', ins.includes('bool kCloudedOsVisitors = false;') && readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').includes('<kCloudedOsVisitors value="False" />'));
 check('visitor switch first', /out OsAnswer a\)\n\s*\{\n[^\n]*\n\s*if \(!Instantiator\.kCloudedOsVisitors\) return false;/.test(vis));
 check('visitor household before handles', vis.indexOf('CqHousehold(s, out why)') > 0 && vis.indexOf('CqHousehold(s, out why)') < vis.indexOf('string missing = OsVisitHandlesMissing();'));
 check('visitor writes: the D exit and the two settle exits', !/SetState|SetToLeave\(|SetValue/.test(vis) && vis.split('.Exit(').length === 4 && /if \(plan == OsVisitCore\.kNudgeD[^\n]*\n\s*\{[^}]*\.Exit\(\);/.test(vis));
