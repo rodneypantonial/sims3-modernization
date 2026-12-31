@@ -48,3 +48,10 @@ Do it only if the game run shows (a) or `restore=` as a large part of `finish=`.
 - `node tools/selftest/cloudedreplayshare/run.ts`: ok; `--mutate`: 11 of 11 killed. One more, "overflow ignored", survived as equivalent
   (an overwritten record already clears the results); that condition was removed from the code.
 - `cloudedlotjournal`, `cloudedsliced`: rc 0.
+- EA 1.69 compile of ts3fixes (build-fixes.ts against assemblies-ea169): rc 0. The package is not registered.
+- rc 0: childplaceholder, cloudedidentity, keepkinds, recloudtrigger. saveaudit rc 124.
+- cloudedcensus rc 1: "§220.4: movie-set parents do not live with the mark tables across two loads". The same source check, run on
+  CloudedBorn.cs of the base 9fb9bab60b, fails too, so this lane did not cause it. The checks after it in that file did not run.
+- No result, stopped by the time limit used here: epcensus (60 s), householdexempt (60 s, in its mutants). recloud: stopped at 200 s, a
+  second run with 900 s was not read when this was written (probe-out/clouding-pagein-1231-recloud.txt). Rerun all three.
+- The build intermediates build/clouding-pagein-1231 (about 18 MB) are still there: the delete was blocked by a hook.
