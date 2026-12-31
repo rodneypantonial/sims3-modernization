@@ -85,7 +85,7 @@ class World : IPwGame
 static class PwTakeTest
 {
     static int sFail, sChecks;
-    static void Ok(bool ok, string what) { sChecks++; if (!ok) { if (sFail++ < 12) Console.WriteLine("FAIL " + what); } }
+    static void Ok(bool ok, string what) { sChecks++; if (!ok) { if (sFail++ < 12) Console.WriteLine("FAIL " + what); if (sFail >= 500) Environment.Exit(1); } }   // a broken take can loop for ever
     static readonly PwEvent[] Steps = { PwEvent.More, PwEvent.Done, PwEvent.Differs, PwEvent.Refused, PwEvent.Fail, PwEvent.Cap, PwEvent.Unknown, PwEvent.TaskCtx };
     static readonly PwEvent[] Ints = { PwEvent.Save, PwEvent.Load, PwEvent.Travel, PwEvent.Arrive, PwEvent.Enter, PwEvent.PageIn, PwEvent.Family, PwEvent.EditTown, PwEvent.Quit, PwEvent.Household, PwEvent.LotGone };
     const ulong L = 0x6C11000000000001UL, L2 = 0x6C11000000000002UL;
@@ -202,7 +202,7 @@ static class PwTakeTest
                         World w = New(); w.UndoMode = undo; w.CloseThrow = closeThrow; w.Slow = slow; w.At = p; w.Inside = i;
                         if (f == 1) w.Say[p] = PwEvent.Refused; if (f == 2) w.ThrowAt = p;
                         w.T.Begin(L, sh == 1);
-                        while (w.At == p && w.T.Phase != PwPhase.Idle) { if (w.T.Phase == PwPhase.EaWrite) { w.Out = true; w.T.EaDone(L, true); } else w.T.Step(); }
+                        for (int k = 0; k < 200 && w.At == p && w.T.Phase != PwPhase.Idle; k++) { if (w.T.Phase == PwPhase.EaWrite) { w.Out = true; w.T.EaDone(L, true); } else w.T.Step(); }
                         runs++;
                         string n = b + " inside " + i + "/" + f;
                         Clean(w, n, i != PwEvent.Load, i == PwEvent.Load);
@@ -319,7 +319,7 @@ static class PwTakeTest
             w = New(); w.Say[at] = PwEvent.TaskCtx; long until = 0;
             for (int i = 1; i <= 5; i++)
             {
-                while (!w.T.Begin(L, false)) w.Now += 1000;
+                while (!w.T.Begin(L, false) && w.Now < 10000000) w.Now += 1000;
                 Ok(w.Now == until, at + " task pause " + i + " at " + w.Now); To(w, PwPhase.EaWrite);
                 Ok(w.T.Phase == PwPhase.Idle && w.T.LastEnd == PwEnd.Retry && !w.Row, at + " task hit " + i + " is a retry"); until = w.Now + 10000 * i * i;
             }
