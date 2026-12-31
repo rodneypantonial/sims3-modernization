@@ -199,8 +199,18 @@ static class Test
         Need(v != null && v.Answer == want && (want == PwResult.Same || v.Reason == "task-states"), "task states, " + what + ": " + v);
     }
 
+    static void HasKid()
+    {
+        PwSnapshot s = new PwSnapshot(); s.PageIds = new ulong[] { 11, 12 }; s.Kids = new PwChild[2][];
+        PwChild slot = new PwChild(), inv = new PwChild(); slot.Id = 30; slot.Place = 5; inv.Id = 31; inv.Inventory = true; inv.Place = 9;
+        s.Kids[0] = new PwChild[] { slot, inv };
+        if (!PwCheckCore.HasKid(s, 11, 30, false, 5) || !PwCheckCore.HasKid(s, 11, 31, true, 0)) throw new Exception("FAIL HasKid: held child not found");
+        if (PwCheckCore.HasKid(s, 12, 30, false, 5) || PwCheckCore.HasKid(s, 99, 30, false, 5) || PwCheckCore.HasKid(s, 11, 30, false, 6)
+            || PwCheckCore.HasKid(s, 11, 30, true, 5) || PwCheckCore.HasKid(s, 11, 32, false, 5)) throw new Exception("FAIL HasKid: moved child passed");
+    }
     static int Main()
     {
+        HasKid();
         After("nothing changed", w => { }, PwResult.Same, "equal");
 
         // task gate

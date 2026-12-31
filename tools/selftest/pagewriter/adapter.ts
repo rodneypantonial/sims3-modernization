@@ -22,7 +22,27 @@ function run(text: string, tag: string, take = join(SRC, 'CloudedPwTake.cs')): s
 
 // wiring: the switch ships 0, every end of the frozen steps closes the take, no way on to EA's writer behind the switch
 const R = read('CloudedRecloud.cs'), F = read('CloudedFrozenPageOut.cs'), G = read('CloudedPwAdapter.cs'), B = read('CloudedSaveBarrier.cs');
+// the drop record: game code, so its order is pinned in the text; every wire has a mutant below that must break it
+const body = (t: string, head: string) => { const i = t.indexOf(head); return i < 0 ? '' : t.slice(i, t.indexOf('\n        }\n', i)); };
+type Pin = [string, (r: string, p: string) => boolean, string, string, 'r' | 'p'];
+const pins: Pin[] = [
+  ['every field filled', r => { const b = body(r, 'static RcSlice RcDropFacts(') + body(r, 'static void RcDropRecord(');
+    return ['Id', 'Lot', 'All', 'Kept', 'Before', 'Pose', 'Refs', 'KeptLayout', 'NativeOnly', 'Ensure', 'OrphanFx', 'FxSlots', 'Same', 'Census', 'State', 'Fp', 'T0', 'RkKept', 'RhKept', 'RhIds', 'Vector', 'Seeded'].every(f => new RegExp(`sl\\.${f} = `).test(b)); }, 'sl.State = RsStateOut(vector);', '', 'r'],
+  ['both paths one record', r => r.split('RcDropFacts(id, lot, vector, kept, before, pose, fieldRefs)').length === 3 && r.includes('RcDropRecord(sl, rkDrop, rkKept, rkKinds, seeded);'), 'pl.Record = delegate { return RcDropFacts', 'pl.Record = delegate { return Other', 'r'],
+  ['facts have no side effect', r => !/sSgDue|CbEnsureStore|RcHullsOut|CdForget|FpRcHold|sRsf|CiResAdd/.test(body(r, 'static RcSlice RcDropFacts(')), 'return sl;\n        }', 'CiResAdd(id, vector);\n            return sl;\n        }', 'r'],
+  ['own path: all of the row', r => /pl\.Rows = [^\n]*s\.Stepped = stepped; RcDropRecord\([^\n]*s\.Drop = rkDrop; RcDropDue\(s\); RcDropOut\(s, rkDrop\);/.test(r), 'RcDropDue(s); RcDropOut', 'RcDropOut', 'r'],
+  ['partial lot refused', r => r.includes('bool part = rkKept != null || RkOn(id) || rkDrop.Exists(RcIsHull);') && r.includes('pl.Gates = delegate { if (part) return "partial-lot";'), 'if (part) return', 'if (false) return', 'r'],
+  ['nothing before the row', (_, p) => { const b = body(p, 'public bool Swap('); const row = b.indexOf('if (!PwPackNat.Row(take, lot)) return false;'), kid = b.indexOf('PwCheckCore.HasKid(snap,');
+    return kid >= 0 && kid < row && b.indexOf('L.Rows(s);') > row && b.indexOf('mOut[lot] = s;') > row; }, 'if (!PwPackNat.Row(take, lot)) return false;\n                try\n                {\n                    L.Rows(s);', 'L.Rows(s);\n                if (!PwPackNat.Row(take, lot)) return false;\n                try\n                {', 'p'],
+  ['moved child refuses', (_, p) => /if \(!PwCheckCore\.HasKid\(snap, [^\n]*\n\s*\{\n[^\n]*\n\s*return false;/.test(p), 'id=" + k.Item.ObjectId.Value.ToString("X16"));\n                        return false;', 'id=");', 'p'],
+  ['gap armed', (_, p) => p.includes('RcSliceTimers(s); s.GapKept = RcLayout(s.Kept); s.GapIds = RcGapIds(s);'), 's.GapIds = RcGapIds(s);', '', 'p'],
+  ['Global hold off for the alarm capture', (_, p) => p.includes('FpoGlobalRelease(s.Id, true); RcSliceTimers(s);'), 'FpoGlobalRelease(s.Id, true); ', '', 'p'],
+  ['row in, record threw: booked out', (_, p) => /sRcDamaged = true; L\.Slice = null; mOut\.Remove\(lot\);[^}]*RcDropThrew\(s, x\);/.test(p), 'RcDropThrew(s, x);', '', 'p'],
+  ['cancelled detach: no half out', (_, p) => /if \(RcSliceDetach\(L\.Slice\)\) return 1;\n\s*mOut\.Remove\(lot\);/.test(p), 'mOut.Remove(lot);   // cancelled', '// cancelled', 'p'],
+  ['record threw: refused', (_, p) => p.includes('return "drop-record-threw";'), 'return "drop-record-threw";', 'return null;', 'p'],
+];
 const wires: [string, boolean][] = [
+  ...pins.map(([n, ok]): [string, boolean] => [n, ok(R, G)]),
   ['ships 0', /bool kCloudedOwnPage = false;/.test(read('Instantiator.cs')) && readFileSync(join(ROOT, 'tools/setup/build-fixes.ts'), 'utf8').includes('<kCloudedOwnPage value="False" />')],
   ['clear closes the take', F.includes('static void FpoFClear() { PwLeave(')], ['cancel names its reason', F.includes('PwLeave(id, w); FpoFClear();')],
   ['world load', F.includes('static void FpoReset() { PwWorldLoad();')],
@@ -42,7 +62,7 @@ const wires: [string, boolean][] = [
   ['native calls trapped', ['Open(lot)', 'Start(ids)', 'Seal()'].every(c => G.includes(`Rec().Trapped(delegate { return PwNat.${c}; },`))],
   ['names compared with the seed', G.includes('w.Named = mRecGame.NamedStatics;') && G.includes('return mRec.Stale();')],
   ['named baseline ends with the world', /void WorldGone\(\) \{[^\n]*mWorld\.Named = null;/.test(G)],
-  ['half wired refuses', /return L\.Slice == null \? "no-drop-record" : null;/.test(G) && G.includes('w.States = delegate { return PwCheckCore.TaskStatesOf(w, ids); };')],
+  ['half wired refuses', /return L\.Record == null \|\| L\.Rows == null \? "no-drop-record" : null;/.test(G) && G.includes('w.States = delegate { return PwCheckCore.TaskStatesOf(w, ids); };')],
   ['refused slice names the step', G.includes('}) ? rc : -100;')],
   ['no fallback to EA', /while \(PwStep\(\)\) yield return true;[^]{0,500}?yield break;\n/.test(R)],
 ];
@@ -52,6 +72,12 @@ const base = run(src, '');
 if (base !== 'pass') { bad++; console.log(`FAIL adapter: ${base}`); }
 
 if (process.argv.includes('--mutate') && !bad) {
+  let pinned = 0;
+  for (const [n, ok, a, b, f] of pins) {
+    const t = f === 'r' ? R : G;
+    if (t.includes(a) && !ok(f === 'r' ? t.replace(a, () => b) : R, f === 'p' ? t.replace(a, () => b) : G)) pinned++; else { bad++; console.log(`FAIL wiring mutant ${n}`); }
+  }
+  console.log(`wiring mutants: ${pinned} of ${pins.length} killed`);
   const muts: [string, string, string][] = [
     ['children not held', '!PwCheckCore.Hold(mWorld, s, 0, ids.Length)', 'false'],
     ['rings not read in a slice', 'PwCheckCore.Drain(mWorld, mSnap);   // every slice', '// every slice'],

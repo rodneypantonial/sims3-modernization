@@ -129,6 +129,16 @@ namespace Ts3Fixes
             catch (Exception x) { v.Answer = PwResult.Unknown; v.Reason = "threw " + x.GetType().Name; return null; }
         }
 
+        // the snapshot holds `child` under `parent`: in its inventory, or in the slot `place`
+        public static bool HasKid(PwSnapshot s, ulong parent, ulong child, bool inventory, uint place)
+        {
+            int i = s == null || s.Kids == null ? -1 : Array.IndexOf(s.PageIds, parent);
+            if (i < 0 || s.Kids[i] == null) return false;
+            foreach (PwChild c in s.Kids[i])
+                if (c.Id == child && c.Inventory == inventory && (inventory || c.Place == place)) return true;
+            return false;
+        }
+
         // Reads what the rings gained. The writer calls it (or Stamp or Hold, which do) in every slice: the rings hold 4096 records
         // and only an overflow between two reads is lost, which answers Unknown. false: Check can no longer answer Same.
         public static bool Drain(IPwWorld w, PwSnapshot s)

@@ -40,7 +40,7 @@ sealed class Port : IPwPort, IPwWorld
     public int PackPoll(int t, out int b) { b = 1234; if (PackWait-- > 0) { Creates += Ring; return 0; } return PackRc; } public void PackCancel(int t) { C("packcancel"); }
     public string Gates(ulong l) { C("gates"); if (InGates != null) InGates(); return GateNo; }
     public string Release(ulong l) { C("release"); Ids = 2; if (InRelease != null) InRelease(); return ReleaseNo; } public string ConfirmGate(ulong l) { return null; }
-    public bool Swap(int t, ulong l) { C("swap"); Out = Temp; return Temp; }
+    public bool Swap(int t, ulong l, PwSnapshot s) { C("swap"); Out = Temp; return Temp; }
     public int Detach(ulong l) { C("detach"); if (DetachThrows) { DetachThrows = false; throw new Exception("half way"); } return DetachRc; }
     public int Drop(ulong l, bool now) { C("drop"); return DropRc != 0 ? DropRc : now || DropLeft-- <= 0 ? 1 : 0; }
     public bool HalfNo; public bool HalfOut(ulong l) { Halves++; return !HalfNo; }
