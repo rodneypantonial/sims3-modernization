@@ -520,7 +520,7 @@ type Job = { id: string; neverLogControl?: Record<string, string>; neverLogAllow
   save?: string; content?: string; ccSet?: string | string[]; ccLots?: string; clearUserDirs?: string[]; modSet?: string; run: { repro?: string; saveReload?: string[]; script?: string[]; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
     profile?: { minutes: number; seed?: number; repro?: string; mainstack?: string; ab?: string; fixedwork?: number | boolean; abOnFirst?: boolean; slice?: number; taskstall?: number; routelockDiag?: boolean; inroom?: boolean; watchstalk?: boolean | 'worker'; livereads2?: boolean; f4b?: boolean; vres?: boolean; noEnv?: boolean; quitJobs?: boolean; envGuard?: boolean; travel?: string; loadWorld?: string }; routelock?: { minutes: number; speed?: string }; worldimage?: { captures: number; settleS?: number; gapS?: number; speed?: string }; age?: { days: number; checkpoint: number; keepAlive?: number | 'off'; save?: string }; rewindGames?: { n: number; profile: { minutes: number; seed?: number; fixesOn?: string; fixesOff?: string }; ab?: string } }; gameArgs?: string[]; launch?: 'direct' | 'menu'; defaultIni?: Record<string, string | number | boolean>; optionsIni?: Record<string, string | number | boolean>; s3ppIni?: Record<string, string | number | boolean>; s3ssToml?: Record<string, string | number | boolean>; apexProfiler?: boolean; apexToml?: Record<string, string | number | boolean>; dxvkConf?: Record<string, string | number | boolean>; d3d9Dll?: string; minCounters?: number; noiseCheck?: boolean; callSites?: boolean; releaseDefaults?: boolean; nativeRequire?: string; logRequire?: Record<string, number>; logForbid?: Record<string, number>; lotTypePair?: { eaMissing?: string[] }; apexLogRequire?: Record<string, number>; apexLogForbid?: Record<string, number>; routingFailFast?: FailFast; earlyGates?: EarlyGate[]; report?: string[]; stopQueueOnFail?: boolean; crashHunt?: boolean; scriptErrorsMax?: number; scriptErrorsAllow?: string[]; scriptErrorsReport?: string[]; scriptErrorsReportBefore?: string; timeoutMin?: number; pin?: false | PinOpts;
   needs?: string[]; recloudAuto?: true;
-  logReport?: Record<string, string>; saveMatrix?: { fixes?: 'all' | 'shipped' }; regexCases?: Record<string, { match: string[]; noMatch: string[] }>; fixesBuild?: string; fixesPackage?: string; iniBase?: string; dogfood?: boolean; pinReason?: string; pairMismatch?: string; rerunOf?: string; retryOf?: string; sweepRewind?: boolean; sweepResumeOf?: string; kcOf?: string; expectHang?: string; shadowCheck?: boolean; quitsGame?: boolean; skipIfMissing?: boolean; ourMods?: false; recordGif?: RecordGif; memAtLoad?: boolean; rewind?: false; rewindRequire?: 'snapshot' | 'rewind'; rewindAt?: SnapName; foldGroup?: string; soloRepro?: string; checkAt?: 'end' | Record<string, 'end'>; expectFail?: boolean; expectFailSeen?: string; expectCrash?: string; agentPackage?: string; probeTestSqueeze?: true };
+  logReport?: Record<string, string>; saveMatrix?: { fixes?: 'all' | 'shipped' }; regexCases?: Record<string, { match: string[]; noMatch: string[] }>; fixesBuild?: string; fixesPackage?: string; iniBase?: string; dogfood?: boolean; pinReason?: string; pairMismatch?: string; rerunOf?: string; retryOf?: string; sweepRewind?: boolean; sweepResumeOf?: string; kcOf?: string; expectHang?: string; shadowCheck?: boolean; quitsGame?: boolean; skipIfMissing?: boolean; ourMods?: false; recordGif?: RecordGif; memAtLoad?: boolean; rewind?: false; rewindRequire?: 'snapshot' | 'rewind'; rewindAt?: SnapName; foldGroup?: string; soloRepro?: string; checkAt?: 'end' | Record<string, 'end'>; expectFail?: boolean; expectFailSeen?: string; expectCrash?: string; agentPackage?: string; probeTestSqueeze?: true; pageinMaxReq?: true };
 
 function checkRegexCases(cases: Record<string, { match?: unknown; noMatch?: unknown }>, res: string[], at: string, requireAll = true) {
   if (requireAll) for (const re of res) if (!cases[re]) throw new Error(`${at}: regexCases has no case for /${re}/`);
@@ -559,7 +559,7 @@ function tuningPinMiss(j: { fixesPackage?: string; logRequire?: Record<string, n
 }
 
 // every top-level job key queue.ts reads (Job type plus the optional extras); anything else is a typo or a profile key at the wrong level
-const JOB_KEYS = new Set(['id', 'recloudAuto', 'offOnPurpose', 'foldGroup', 'soloRepro', 'needs', 'lotTypePair', 'memAtLoad', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'preflightExternal', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'logReport', 'neverLogControl', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'expectFailSeen', 'expectCrash', 'agentPackage', 'extraAsi', 'probeTestSqueeze', 'neverLogAllow', 'pairMismatch']);
+const JOB_KEYS = new Set(['id', 'recloudAuto', 'offOnPurpose', 'foldGroup', 'soloRepro', 'needs', 'lotTypePair', 'memAtLoad', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'preflightExternal', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'logReport', 'neverLogControl', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'expectFailSeen', 'expectCrash', 'agentPackage', 'extraAsi', 'probeTestSqueeze', 'neverLogAllow', 'pairMismatch', 'pageinMaxReq']);
 // ---- vanilla mode (docs/236): what a job may not ask for without ts3native/ts3fixes, and the checks the row names as N/A
 // results md cell: at most `max` chars, cut at an item boundary (", " / "; " / "<br>") and marked, never inside a number
 // (docs/277 §1: the cut at 400 turned aut_l0_pairn_hh 397 / 3163 into "3" / "316"; full values stay in the jsonl row)
@@ -1289,6 +1289,21 @@ function lastVisitorCount(text: string): string | undefined { return text.match(
 function simCheckMax(text: string): string | undefined {
   const l = [...text.matchAll(/recloud sim-check caller=.* total-ms=([0-9.]+) worst-ms=([0-9.]+)/g)];
   return l.length ? `recloud sim-check: lines=${l.length} total-ms max=${Math.max(...l.map(m => +m[1]))} worst-ms max=${Math.max(...l.map(m => +m[2]))}` : undefined;
+}
+// pagein-native-1231: the longest single piece of each sliced page-in, per kind; no page-in or no max-req= read = HOLLOW.
+// A piece over 200 ms is the finding this reports, not a failure.
+export function pageinMaxReq(text: string): string {
+  const done = text.match(/sliced-pagein: done .*/g) ?? [];
+  const k = new Map<string, { n: number; total: number; max: number }>();
+  for (const l of done) {
+    const m = /max-req=(\w+) max-req-us=(\d+)/.exec(l);
+    if (!m) continue;
+    const e = k.get(m[1]) ?? { n: 0, total: 0, max: 0 };
+    e.n++; e.total += +m[2]; e.max = Math.max(e.max, +m[2]);
+    k.set(m[1], e);
+  }
+  if (!k.size) return `HOLLOW: pagein max-req: ${done.length} page-ins, no max-req= read`;
+  return `REPORT: pagein max-req: page-ins=${done.length} ${[...k].sort((a, b) => b[1].max - a[1].max).map(([n, e]) => `${n}: n=${e.n} total-ms=${Math.round(e.total / 1000)} max-ms=${Math.round(e.max / 1000)}`).join('; ')}`;
 }
 export const ruleLogText = (f: string) => readFileSync(f, 'utf8');
 // logRequire: { "<regex>": min lines } over this job's ts3native.log copy; failed rules as text
@@ -2692,6 +2707,9 @@ if (values['self-check']) {
   assert.equal(lastVisitorCount('x visitor-count: sample=1 clouded=2\nx visitor-count: sample=2 clouded=3\n'), 'visitor-count: sample=2 clouded=3');
   assert.equal(simCheckMax('recloud sim-check caller=a total-ms=12.5 worst-ms=12.5 sims=1/1\nrecloud sim-check caller=b total-ms=3 worst-ms=12.5 sims=1/1'), 'recloud sim-check: lines=2 total-ms max=12.5 worst-ms max=12.5');
   assert.equal(simCheckMax('visitor-count: x'), undefined);
+  assert.equal(pageinMaxReq('sliced-pagein: done a max-req=drain max-req-us=300000 x\nsliced-pagein: done b max-req=drain max-req-us=100000\nsliced-pagein: done c max-req=begin max-req-us=2000'), 'REPORT: pagein max-req: page-ins=3 drain: n=2 total-ms=400 max-ms=300; begin: n=1 total-ms=2 max-ms=2');
+  assert.equal(pageinMaxReq('sliced-pagein: done old line'), 'HOLLOW: pagein max-req: 1 page-ins, no max-req= read');
+  assert.match(pageinMaxReq(''), /^HOLLOW: pagein max-req: 0 page-ins/);
   assert.equal(lastVisitorCount('visitor-count: round threw X\nvisitor-count: a household walk hit its cap, no sample\n'), undefined);
   { // regexCases: the 11-09 miss (#d+ matched the letter d) is refused, a tested pair passes, an untested regex is refused
     const rc = (regexCases: object, logRequire: object = { '^save #\\d+ ok': 1 }) => parseQueue([{ id: 'v', asi: 'x', save: 'S', logRequire, regexCases, run: { soak: { minutes: 1 } } }]);
@@ -5617,6 +5635,7 @@ for (const [n, j] of jobs.entries()) {
   // docs/12387: the last visitor-count sample carries every now/average/peak column
   if (launched) { const vc = lastVisitorCount(ruleLogs(row).map(ruleLogText).join('\n')); if (vc) row.verdict.push(`REPORT: ${vc}`); }
   if (launched) { const sc = simCheckMax(ruleLogs(row).map(ruleLogText).join('\n')); if (sc) row.verdict.push(`REPORT: ${sc}`); }
+  if (j.pageinMaxReq && launched) { const pm = pageinMaxReq(ruleLogs(row).map(ruleLogText).join('\n')); row.verdict.push(pm); if (pm.startsWith('HOLLOW')) row.pass = false; }
   // repro event checks (docs/169): the job passes only when the repro fired what it is for (native counter deltas, log lines)
   const forbid = jobLogForbid(j);
   const logGone = (j.logRequire || forbid) && !(row.nativeLog && existsSync(row.nativeLog));

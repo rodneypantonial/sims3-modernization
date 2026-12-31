@@ -578807,5 +578807,1198 @@
         "timeoutS": 120
       }
     ]
+  },
+  {
+    "id": "pagein-maxreq-smoke-sv",
+    "bug": "clouding-freeze-inventory 12-31: one native page-in step blocks up to 890 ms; which piece is it",
+    "fix": "measurement only: max-req= on the sliced-pagein done line",
+    "save": "menu",
+    "note": "NOT RUN. New game Sunset Valley, camera on four places so camera preloads page lots in. No save written.",
+    "expect": "sliced-pagein done lines that carry max-req=",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "npcpartyhost": true,
+          "farsimfloor": true,
+          "farsimvisitt4": true,
+          "farsimaway": true,
+          "eventcrowd": true,
+          "farwalk": false,
+          "farviewcars": false
+        },
+        "waitS": 1,
+        "note": "far stack as in the 12-19 package (floor, T4 visits, away, festival crowd on); farwalk and farviewcars off first (the off arm)"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 750,
+            "y": 220,
+            "z": 750
+          },
+          "target": {
+            "x": 750,
+            "y": 60,
+            "z": 780
+          }
+        },
+        "waitS": 60,
+        "note": "camera preload pages the lots here in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 750,
+            "y": 220,
+            "z": 1350
+          },
+          "target": {
+            "x": 750,
+            "y": 60,
+            "z": 1380
+          }
+        },
+        "waitS": 60,
+        "note": "camera preload pages the lots here in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1350,
+            "y": 220,
+            "z": 1350
+          },
+          "target": {
+            "x": 1350,
+            "y": 60,
+            "z": 1380
+          }
+        },
+        "waitS": 60,
+        "note": "camera preload pages the lots here in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1350,
+            "y": 220,
+            "z": 750
+          },
+          "target": {
+            "x": 1350,
+            "y": 60,
+            "z": 780
+          }
+        },
+        "waitS": 60,
+        "note": "camera preload pages the lots here in"
+      }
+    ]
+  },
+  {
+    "id": "pagein-maxreq-tour-sv",
+    "bug": "clouding-freeze-inventory 12-31: one native page-in step blocks up to 890 ms; which piece is it",
+    "fix": "measurement only: max-req= on the sliced-pagein done line",
+    "save": "menu",
+    "note": "NOT RUN. New game Sunset Valley: camera tour over the town, re-cloud every eligible lot, second tour, then page the rest back in. No save written.",
+    "expect": "as many sliced-pagein done lines with max-req= as the town gives",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "npcpartyhost": true,
+          "farsimfloor": true,
+          "farsimvisitt4": true,
+          "farsimaway": true,
+          "eventcrowd": true,
+          "farwalk": false,
+          "farviewcars": false
+        },
+        "waitS": 1,
+        "note": "far stack as in the 12-19 package (floor, T4 visits, away, festival crowd on); farwalk and farviewcars off first (the off arm)"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 450,
+            "y": 220,
+            "z": 450
+          },
+          "target": {
+            "x": 450,
+            "y": 60,
+            "z": 480
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 450,
+            "y": 220,
+            "z": 750
+          },
+          "target": {
+            "x": 450,
+            "y": 60,
+            "z": 780
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 450,
+            "y": 220,
+            "z": 1050
+          },
+          "target": {
+            "x": 450,
+            "y": 60,
+            "z": 1080
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 450,
+            "y": 220,
+            "z": 1350
+          },
+          "target": {
+            "x": 450,
+            "y": 60,
+            "z": 1380
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 450,
+            "y": 220,
+            "z": 1650
+          },
+          "target": {
+            "x": 450,
+            "y": 60,
+            "z": 1680
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 750,
+            "y": 220,
+            "z": 1650
+          },
+          "target": {
+            "x": 750,
+            "y": 60,
+            "z": 1680
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 750,
+            "y": 220,
+            "z": 1350
+          },
+          "target": {
+            "x": 750,
+            "y": 60,
+            "z": 1380
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 750,
+            "y": 220,
+            "z": 1050
+          },
+          "target": {
+            "x": 750,
+            "y": 60,
+            "z": 1080
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 750,
+            "y": 220,
+            "z": 750
+          },
+          "target": {
+            "x": 750,
+            "y": 60,
+            "z": 780
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 750,
+            "y": 220,
+            "z": 450
+          },
+          "target": {
+            "x": 750,
+            "y": 60,
+            "z": 480
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1050,
+            "y": 220,
+            "z": 450
+          },
+          "target": {
+            "x": 1050,
+            "y": 60,
+            "z": 480
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1050,
+            "y": 220,
+            "z": 750
+          },
+          "target": {
+            "x": 1050,
+            "y": 60,
+            "z": 780
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1050,
+            "y": 220,
+            "z": 1050
+          },
+          "target": {
+            "x": 1050,
+            "y": 60,
+            "z": 1080
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1050,
+            "y": 220,
+            "z": 1350
+          },
+          "target": {
+            "x": 1050,
+            "y": 60,
+            "z": 1380
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1050,
+            "y": 220,
+            "z": 1650
+          },
+          "target": {
+            "x": 1050,
+            "y": 60,
+            "z": 1680
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1350,
+            "y": 220,
+            "z": 1650
+          },
+          "target": {
+            "x": 1350,
+            "y": 60,
+            "z": 1680
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1350,
+            "y": 220,
+            "z": 1350
+          },
+          "target": {
+            "x": 1350,
+            "y": 60,
+            "z": 1380
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1350,
+            "y": 220,
+            "z": 1050
+          },
+          "target": {
+            "x": 1350,
+            "y": 60,
+            "z": 1080
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1350,
+            "y": 220,
+            "z": 750
+          },
+          "target": {
+            "x": 1350,
+            "y": 60,
+            "z": 780
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1350,
+            "y": 220,
+            "z": 450
+          },
+          "target": {
+            "x": 1350,
+            "y": 60,
+            "z": 480
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1650,
+            "y": 220,
+            "z": 450
+          },
+          "target": {
+            "x": 1650,
+            "y": 60,
+            "z": 480
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1650,
+            "y": 220,
+            "z": 750
+          },
+          "target": {
+            "x": 1650,
+            "y": 60,
+            "z": 780
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1650,
+            "y": 220,
+            "z": 1050
+          },
+          "target": {
+            "x": 1650,
+            "y": 60,
+            "z": 1080
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1650,
+            "y": 220,
+            "z": 1350
+          },
+          "target": {
+            "x": 1650,
+            "y": 60,
+            "z": 1380
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1650,
+            "y": 220,
+            "z": 1650
+          },
+          "target": {
+            "x": 1650,
+            "y": 60,
+            "z": 1680
+          }
+        },
+        "waitS": 15,
+        "note": "tour 1: born-clouded lots page in"
+      },
+      {
+        "cmd": "recloud_all",
+        "args": {
+          "max": 400,
+          "lotS": 90
+        },
+        "mustMatch": "^recloud_all: out [1-9][0-9]* lots",
+        "note": "re-cloud every eligible lot so each can page in again"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 450,
+            "y": 220,
+            "z": 450
+          },
+          "target": {
+            "x": 450,
+            "y": 60,
+            "z": 480
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 450,
+            "y": 220,
+            "z": 750
+          },
+          "target": {
+            "x": 450,
+            "y": 60,
+            "z": 780
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 450,
+            "y": 220,
+            "z": 1050
+          },
+          "target": {
+            "x": 450,
+            "y": 60,
+            "z": 1080
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 450,
+            "y": 220,
+            "z": 1350
+          },
+          "target": {
+            "x": 450,
+            "y": 60,
+            "z": 1380
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 450,
+            "y": 220,
+            "z": 1650
+          },
+          "target": {
+            "x": 450,
+            "y": 60,
+            "z": 1680
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 750,
+            "y": 220,
+            "z": 1650
+          },
+          "target": {
+            "x": 750,
+            "y": 60,
+            "z": 1680
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 750,
+            "y": 220,
+            "z": 1350
+          },
+          "target": {
+            "x": 750,
+            "y": 60,
+            "z": 1380
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 750,
+            "y": 220,
+            "z": 1050
+          },
+          "target": {
+            "x": 750,
+            "y": 60,
+            "z": 1080
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 750,
+            "y": 220,
+            "z": 750
+          },
+          "target": {
+            "x": 750,
+            "y": 60,
+            "z": 780
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 750,
+            "y": 220,
+            "z": 450
+          },
+          "target": {
+            "x": 750,
+            "y": 60,
+            "z": 480
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1050,
+            "y": 220,
+            "z": 450
+          },
+          "target": {
+            "x": 1050,
+            "y": 60,
+            "z": 480
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1050,
+            "y": 220,
+            "z": 750
+          },
+          "target": {
+            "x": 1050,
+            "y": 60,
+            "z": 780
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1050,
+            "y": 220,
+            "z": 1050
+          },
+          "target": {
+            "x": 1050,
+            "y": 60,
+            "z": 1080
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1050,
+            "y": 220,
+            "z": 1350
+          },
+          "target": {
+            "x": 1050,
+            "y": 60,
+            "z": 1380
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1050,
+            "y": 220,
+            "z": 1650
+          },
+          "target": {
+            "x": 1050,
+            "y": 60,
+            "z": 1680
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1350,
+            "y": 220,
+            "z": 1650
+          },
+          "target": {
+            "x": 1350,
+            "y": 60,
+            "z": 1680
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1350,
+            "y": 220,
+            "z": 1350
+          },
+          "target": {
+            "x": 1350,
+            "y": 60,
+            "z": 1380
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1350,
+            "y": 220,
+            "z": 1050
+          },
+          "target": {
+            "x": 1350,
+            "y": 60,
+            "z": 1080
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1350,
+            "y": 220,
+            "z": 750
+          },
+          "target": {
+            "x": 1350,
+            "y": 60,
+            "z": 780
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1350,
+            "y": 220,
+            "z": 450
+          },
+          "target": {
+            "x": 1350,
+            "y": 60,
+            "z": 480
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1650,
+            "y": 220,
+            "z": 450
+          },
+          "target": {
+            "x": 1650,
+            "y": 60,
+            "z": 480
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1650,
+            "y": 220,
+            "z": 750
+          },
+          "target": {
+            "x": 1650,
+            "y": 60,
+            "z": 780
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1650,
+            "y": 220,
+            "z": 1050
+          },
+          "target": {
+            "x": 1650,
+            "y": 60,
+            "z": 1080
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1650,
+            "y": 220,
+            "z": 1350
+          },
+          "target": {
+            "x": 1650,
+            "y": 60,
+            "z": 1380
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1650,
+            "y": 220,
+            "z": 1650
+          },
+          "target": {
+            "x": 1650,
+            "y": 60,
+            "z": 1680
+          }
+        },
+        "waitS": 15,
+        "note": "tour 2: re-clouded lots page in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 180,
+        "note": "page every remaining re-clouded lot back in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-ins still pending"
+      }
+    ]
   }
 ]

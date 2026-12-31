@@ -50,3 +50,20 @@ A cheap first step is one existing page-in queue with this build, only to read `
 - Steam 1.67 and EA 1.69 (`/DTS3A_TABLE`) compile. `costlines` selftest passes.
 - Native selftest: ok on the second run. The first stopped at a timing assert in another test (`tailunlock-test.h:261`) on a busy PC.
 - Not done: mutants, `selftest-all`, gate-check, build registration.
+
+## Measurement queue pagein-maxreq-1231-ea (2026-12-31): prepared, NOT ready to start
+Stopped at the context cap. Written, none of it tested:
+- `tools/harness/queues/pagein-maxreq-1231-ea.json`: smoke `pagein-maxreq-smoke` [est 10 min] and `pagein-maxreq-tour` [est 30 min], `gateWaived` (measures a freeze only). No save_game step, `save: menu`.
+- Repros `pagein-maxreq-smoke-sv` and `pagein-maxreq-tour-sv` in `tools/harness/repros.json` (setup from farwalk-street-sv, camera grid, `recloud_all`, second tour, `recloud-in`).
+- `queue.ts`: job key `pageinMaxReq` prints per kind count, total-ms, max-ms; HOLLOW on no page-in or no `max-req=`. Assert cases added to its selftest.
+
+Left to do, in order:
+1. Run the `queue.ts` selftest.
+2. Build and register the EA 1.69 set with tag `pagein-maxreq-1231-ea169` (asi, ini, ts3fixes.package, ts3agent.package). No `game-copy` link yet: add it by the worktree rules, never `ln -s`; read registry/builds rules (ts3-agent-merge skill). Never copy into the game folder. The queue copied `gameArgs`, ini and regexCases from `farwalk-status-1228-rerun1.json`.
+3. Check the names saved by the job: none expected.
+4. Queue dry run, `test-audit.ts`, ts3-test-auditor if J lines.
+5. docs/384 question (can post-loads be sliced, verified or inferred): not looked at; answer in three sentences here.
+
+Unchecked in the repros: camera grid (x,z 450-1650) is not taken from lot positions; `recloud_all` duration and whether `recloud-in` page-ins run sliced are inferred.
+
+Source runs (EA 1.69): `farwalk-status-1228-rerun1` sv-farwalk-street-ea, 19 page-ins, 12 over 200 ms, max 428; job took 22 min. The same ts3native.log is copied under `recloud-biglot-*-1228` and `save-matrix-recloud-big-lot-1228` names (stale copies of failed jobs): do not count them as runs.
