@@ -1,0 +1,98 @@
+// Page writer WP1: the EA calls behind PwNatOpen / Seal / Close (recipe: docs/handoff/pw-wp1-1231.md). No caller yet.
+// Everything is written into a private package (a temp page file), never into EA's save package.
+static const DWORD PW_RES_OPEN = TS3A(0x007D8290), PW_RES_CLOSE = TS3A(0x007D7840);
+static PwNatSess g_pwSess;
+
+static bool PwEaBusy(void*) { return g_clOut.pkg != 0; }
+static bool PwEaPkg(void*, uint32_t lot, uint64_t id) {
+    wchar_t dir[MAX_PATH], name[40];
+    if (!ClDir(dir)) return false;
+    const DWORD gen = ClNextGenIn(dir, id);
+    if (!gen) return false;
+    memset(&g_pwEa, 0, sizeof g_pwEa);
+    ClPageName(name, 40, id, gen);
+    _snwprintf_s(g_pwEa.page, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name), _snwprintf_s(g_pwEa.temp, MAX_PATH, _TRUNCATE, L"%s.temp", g_pwEa.page);
+    DeleteFileW(g_pwEa.temp);
+    g_pwEa.id = id, g_pwEa.gen = gen, g_pwEa.lot = lot, g_pwEa.t0 = ClQpc();
+    g_pwEa.pkg = ClOpen(g_pwEa.temp, true);
+    return g_pwEa.pkg != 0;
+}
+static void PwEaPkgClose(void*) {
+    const DWORD pkg = g_pwEa.pkg;
+    g_pwEa.pkg = 0;
+    if (pkg) ClClose(pkg, false);
+    DeleteFileW(g_pwEa.temp);
+}
+static bool PwEaSet(void*, uint32_t, uint64_t) {
+    CL_T0(CL_SET_INIT, g_pwEa.set), CL_T0(CL_WR_CTOR, g_pwEa.wr), CL_T0(CL_WR_INIT, g_pwEa.wr);
+    CL_T2(CL_SET_FILL, g_pwEa.set, 0, g_pwEa.wr);
+    CL_T1(CL_SET_MODE, g_pwEa.set, 0);
+    return true;
+}
+static void PwEaSetClose(void*) { ClQuiet(CL_SET_DTOR, g_pwEa.set), ClQuiet(CL_WR_DTOR, g_pwEa.wr); }
+static bool PwEaCtx(void*, uint32_t, uint64_t) { return CL_T2(CL_CTX_CTOR, g_pwEa.ctx, g_pwEa.pkg, 1), true; }
+static void PwEaCtxClose(void*) { ClQuiet(CL_CTX_DTOR, g_pwEa.ctx); }
+static bool PwEaTable(void*, uint32_t, uint64_t) { return CL_T1(CL_TAB_CTOR, g_pwEa.table_, 0), true; }
+static void PwEaTableClose(void*) { ClQuiet(CL_TAB_DTOR, g_pwEa.table_); }
+static bool PwEaScript(void*, uint32_t, uint64_t) {
+    const DWORD sc = ClScriptCtx(g_pwEa.set);
+    if (!sc || CL_RB(sc + 0x42) || CL_RB(sc + 0x41) || CL_RB(sc + 0x40)) return false;  // in use: not ours to end
+    g_pwEa.script = sc;
+    CL_T0(CL_SCRIPT_SAVE, sc);
+    return CL_RB(sc + 0x41) != 0;
+}
+static bool PwEaScriptOpen(void*) { return g_pwEa.script && CL_RB(g_pwEa.script + 0x41); }
+static void PwEaScriptEnd(void*) { CL_T1(CL_SCRIPT_END, g_pwEa.script, g_pwEa.ctx); }
+static void PwEaScriptClose(void* g) {
+    if (PwEaScriptOpen(g)) PwEaScriptEnd(g);
+    g_pwEa.script = 0;
+}
+static bool PwEaRes(void*, uint32_t, uint64_t id) {
+    const DWORD key[4] = {(DWORD)id, (DWORD)(id >> 32), CL_T_OBJECTS, 0};
+    return (CL_T2(PW_RES_OPEN, g_pwEa.ctx, key, 1) & 0xFF) != 0;
+}
+static void PwEaNone(void*) {}  // the context's destructor closes the stream
+static bool PwEaFinish(void*) {
+    CL_T0(PW_RES_CLOSE, g_pwEa.ctx);
+    if (!g_pwEa.ctx[0x14]) return false;
+    CL_T5(CL_TAB_SAVE, g_pwEa.table_, g_pwEa.ctx, CL_TABLE_GROUP, (DWORD)g_pwEa.id, (DWORD)(g_pwEa.id >> 32), 0);
+    return g_pwEa.ctx[0x14] != 0;
+}
+static bool PwEaCommit(void*) {
+    const DWORD pkg = g_pwEa.pkg;
+    g_pwEa.pkg = 0;
+    ClClose(pkg, true);  // logs its own fault; the caller checks the file (PwEaScriptBytes, then WP5's page check)
+    return GetFileAttributesW(g_pwEa.temp) != INVALID_FILE_ATTRIBUTES;
+}
+static uint32_t PwEaScriptBytes(void*) {
+    DWORD len = 0, size = 0;
+    u8* p = ClReadAll(g_pwEa.temp, &len);
+    if (p && ClDbpf(p, len, CL_T_SCRIPT, 1, &size) < 0) size = 0;
+    free(p);
+    return size;
+}
+static void PwEaNote(void*, uint32_t us, uint32_t bytes) {
+    Log("clouded: pwnat script-end lot=0x%016I64X us=%u bytes=%u", g_pwEa.id, us, bytes);
+}
+static bool PwNatOpenNow() { return g_pwSess.depth != 0; }
+static void PwNatAbort() { PwNatClose(&g_pwSess); }
+// 0 = open: run the managed seed, then PwNatStart(t, &g_pwOps, ids, n). Sim thread.
+// -2 = no world, EA is writing a save, or the lot is not there or has no objects: nothing was opened.
+static int PwNatOpen(ClU64 id) {
+    static const uint32_t rows[] = {CL_NEW_TAGGED, CL_PKG_CTOR,  CL_CTX_CTOR, CL_CTX_DTOR, CL_SET_INIT,  CL_SET_FILL,    CL_SET_DTOR,
+                                    CL_WR_CTOR,    CL_WR_INIT,   CL_WR_DTOR,  CL_SET_MODE, CL_TAB_CTOR,  CL_TAB_DTOR,    CL_TAB_SAVE,
+                                    CL_SCRIPT_SAVE, CL_SCRIPT_END, PW_RES_OPEN, PW_RES_CLOSE, PW_HT_RESET, PW_SET_VER,  PW_SET_TAB,
+                                    PW_SET_LOT,    PW_REG,       PW_KEYS,     PW_KEY_IDX,  PW_KT_CTOR,   PW_KT_ADD,     PW_KT_WRITE,
+                                    PW_KT_CLEAR,   PW_FREE,      PW_ROWS12,   PW_FLOAT,    PW_TELL,      PW_RECORD,     PW_SECTIONS,
+                                    PW_HANDLES};
+    static const PwNatEa ea = {NULL, rows, sizeof rows / sizeof *rows, PwEaBusy,
+                               {{PwEaPkg, PwEaPkgClose}, {PwEaSet, PwEaSetClose}, {PwEaCtx, PwEaCtxClose}, {PwEaTable, PwEaTableClose},
+                                {PwEaScript, PwEaScriptClose}, {PwEaRes, PwEaNone}},
+                               PwEaScriptOpen, PwEaScriptEnd, PwEaFinish, PwEaCommit, PwEaScriptBytes, PwEaNote};
+    const DWORD wm = ClWorld();  // the same checks as ClOutBeginImpl
+    if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || !CL_RB(wm + 0x41) || CL_RB(wm + 0x45)) return kPwNatLot;
+    const DWORD lot = ClFindLotWalk(id);
+    if (!lot || !CL_RD(lot + 0x2D0) || ClLotObjects(lot) <= 0) return kPwNatLot;
+    return PwNatOpen(&g_pwSess, &ea, lot, id);
+}
+static int PwNatSeal(PwNat* t) { return PwNatSeal(&g_pwSess, t); }  // on 0 the page is g_pwEa.temp, not yet moved to g_pwEa.page

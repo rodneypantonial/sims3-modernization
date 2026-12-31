@@ -39,6 +39,11 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x004DAF06, 0x00000000},  // dirwatch.cpp (docs/890): unresolved, [DirWatchGuard] SKIPs on other builds
     {0x004DAF22, 0x00000000},  // dirwatch.cpp (docs/890): unresolved, [DirWatchGuard] SKIPs on other builds
     {0x004DDAB0, 0x00000000},  // unresolved (docs/1001 carry-save: not mapped yet; zero = the carry site is not installed on this build)
+    {0x004DDBD0, 0x00000000},  // page writer WP1: unresolved, [Clouded] is compiled out on retail
+    {0x004DDCC0, 0x00000000},  // page writer WP1: unresolved, [Clouded] is compiled out on retail
+    {0x004DDFF0, 0x00000000},  // page writer WP1: unresolved, [Clouded] is compiled out on retail
+    {0x004DEA80, 0x00000000},  // page writer WP1: unresolved, [Clouded] is compiled out on retail
+    {0x004DF0C0, 0x00000000},  // page writer WP1: unresolved, [Clouded] is compiled out on retail
     {0x004E16F0, 0x004E1C00},
     {0x004E17B0, 0x004E1CC0},
     {0x004E1DF0, 0x004E2300},
@@ -126,6 +131,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x005AF66D, 0x0056D61D},
     {0x005AF67E, 0x0056D62E},
     {0x005B07A0, 0x006D8C90},
+    {0x005BE5A0, 0x00000000},  // page writer WP1: unresolved, [Clouded] is compiled out on retail
     {0x005BF1FB, 0x00000000},
     {0x005BF5E0, 0x005BFE40},
     {0x005BFAB0, 0x005C0310},
@@ -241,6 +247,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00624F70, 0x009EE710},
     {0x006250A0, 0x006258C0},
     {0x00625140, 0x00625960},
+    {0x006258F0, 0x00000000},  // page writer WP1: unresolved, [Clouded] is compiled out on retail
     {0x00626210, 0x006269D0},
     {0x00626220, 0x006269E0},
     {0x00626270, 0x00626A30},
@@ -614,6 +621,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00765240, 0x007652D0},
     {0x00765490, 0x00765520},
     {0x00765550, 0x007655E0},
+    {0x007692B0, 0x00000000},  // page writer WP1: unresolved, [Clouded] is compiled out on retail
     {0x00769993, 0x00769AE3},
     {0x0076B1A0, 0x0076B260},
     {0x0076B470, 0x0076B530},
@@ -658,9 +666,11 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x007D2DB0, 0x007D3170},
     {0x007D3C30, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x007D3C60, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x007D3D10, 0x00000000},  // page writer WP1: unresolved, [Clouded] is compiled out on retail
     {0x007D3EC0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x007D3F70, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x007D4420, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x007D44E0, 0x00000000},  // page writer WP1: unresolved, [Clouded] is compiled out on retail
     {0x007D6660, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x007D6710, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x007D69B0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
@@ -669,7 +679,9 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x007D7580, 0x007D77B0},
     {0x007D76F0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x007D7760, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x007D77C0, 0x00000000},  // page writer WP1: unresolved, [Clouded] is compiled out on retail
     {0x007D7840, 0x00000000},  // unresolved (docs/1001 carry-save: not mapped yet; zero = the carry site is not installed on this build)
+    {0x007D7960, 0x00000000},  // page writer WP1: unresolved, [Clouded] is compiled out on retail
     {0x007D80E0, 0x007D8310},
     {0x007D8240, 0x00000000},  // clouded-recskip.inl: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x007D8260, 0x00000000},  // clouded-recskip.inl: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
@@ -844,12 +856,18 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x009361D0, 0x00000000},
     {0x00936BC0, 0x009355F0},
     {0x00936CE0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00936D40, 0x00000000},  // page writer WP1: unresolved, [Clouded] is compiled out on retail
     {0x00936DB0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00936E40, 0x00000000},  // page writer WP1: unresolved, [Clouded] is compiled out on retail
+    {0x00936E80, 0x00000000},  // page writer WP1: unresolved, [Clouded] is compiled out on retail
     {0x00936EB0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00937450, 0x00000000},  // page writer WP1: unresolved, [Clouded] is compiled out on retail
     {0x009375A0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00937F60, 0x00000000},
+    {0x009389D0, 0x00000000},  // page writer WP1: unresolved, [Clouded] is compiled out on retail
     {0x00938B50, 0x00937570},
     {0x00938D00, 0x00937720},
+    {0x00939000, 0x00000000},  // page writer WP1: unresolved, [Clouded] is compiled out on retail
     {0x00939100, 0x00937B20},
     {0x00939170, 0x00937B90},
     {0x00939220, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
@@ -864,6 +882,9 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00939B94, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x0093A21C, 0x00000000},
     {0x0093A23F, 0x00000000},
+    {0x0093BFC0, 0x00000000},  // page writer WP1: unresolved, [Clouded] is compiled out on retail
+    {0x0093C130, 0x00000000},  // page writer WP1: unresolved, [Clouded] is compiled out on retail
+    {0x0093C270, 0x00000000},  // page writer WP1: unresolved, [Clouded] is compiled out on retail
     {0x0093E190, 0x0093CBC0},
     {0x0093E5C0, 0x0093D010},
     {0x0093F90D, 0x0093E33D},
@@ -1904,7 +1925,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00C6F170 no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BADB no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BB0A no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
-constexpr int ts3addr_count = 1866;
+constexpr int ts3addr_count = 1887;
 // unresolved: 0x0061A340 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x0061A410 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x005A2C00 xref-none native/ts3native/allocsites-owners.h:16 (+1)
