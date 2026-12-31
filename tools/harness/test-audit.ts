@@ -312,6 +312,7 @@ async function wiring() {
       'lint-repro.ts': C('write', Q({ jobs: [{ id: 'r', run: { repro: 'rw' } }] })),                             // 21
       'lint-save.ts': C('gate'),                                                                                  // 25 save matrix
       'lint-timing.ts': C('write', Q({ jobs: [{ id: 'p', run: { profile: { minutes: 5, ab: 'a' } } }] })),       // 19
+      'lint-wait.ts': C('write', Q({ jobs: [{ id: 'a', run: { repro: 'rw' } }, { id: 'b', run: { repro: 'rw' } }] })), // 105 same run twice
       'pins.ts': C('write', Q({ rewind: 'auto', jobs: [{ id: 'p', asi: 'game-copy/ts3native.asi.nope' }] })),    // 6
       'proposals.ts': C('write', Q({ jobs: [{ id: 'a', sweepRewind: true }, { id: 'b', sweepRewind: true }] })), // 30
       'queue-lint.ts': C('write', Q({ jobs: [{ id: 'q' }] })),                                                   // 9
