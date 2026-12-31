@@ -3,6 +3,25 @@
 Continues "Second half: the adapter" in docs/handoff/pw-wp5-1231.md, which has the design, the switch and the list of what is missing.
 The take's contract is the list "WP5's adapter must" in docs/handoff/pw-take-review-1231.md on bugfix/pw-take-review-1231 (0b6a4ba473, not merged here).
 
+## Start here: third session (2026-12-31)
+Done: `PwNatOpen` -2 is "not now" (77e6380158; the signature already matched WP1 @ 65882cbac0). Step 5 is NOT built: the session ended at its context limit after reading.
+Owed before `Open` (from `ClOutBeginImpl`, clouded.cpp:2963), not checked by the adapter: list owed (`g_clOwed`), copy pending, bad lot (`ClBad`), already clouded or page-in in flight, prune running (`CoDrain`).
+These are native state; no managed query for them was seen [inferred], so put them in the Open icall or add one (step 6).
+Leftover `<page>.temp`: the next Open of that lot deletes it, so it is disk space only. Deleting it at once is `PackCancel`'s job (step 6).
+
+Step 5, what it needs:
+- `PwPort.Rec*` over `PwRecordWrite` (CloudedPwRecords.cs): `RecOpen` = `Open(ours, seed)`, `RecStep` = `Step`, `RecSeal` = `Seal(stale, preSave, taskCodes)`, `RecCount` = record count, `RecClose` = `Abort`.
+- Game parts nobody has written (pw-wp3 "Not done" 3): private `PersistWriter` + `FastStreamWriter` with the header, own `NativePersistWriter`, task states, roots in EA's order,
+  `RwsWriterRecords` with `Checked` on, lot type scan, allowed PersistPreSave types, task codes, `RcDropTokensIdle`.
+- `RcSeed` (CloudedRecloud.cs:1638) takes its writer from `LoadSaveManager.mObjectGroupWriter`, so it must run inside `PwRecordWrite.Open`'s seed.
+- `StaticSlots` and `States` of `PwGameWorld`: not filled, so Seal still refuses `statics`.
+
+WP4 rules (pw-wp4-1231.md "WP5 must" on bugfix/pw-check-review-1231 @ b21bb5f357, still changing, not merged):
+- Fits only after the merge: call `Hold(w, s, from, n)` for every page object before reading it (else `not-held`), with slot and inventory objects in `pageIds`;
+  `PwGameWorld.Children` (null = unknown); the test fake needs `Children` and the new `StaticsDiffer` answers (n equal, -(1 + slot) changed, 0 none); new `PwResult` order.
+- For step 5: stamp in the slice that reads (the hasher callback does); every static the page reads as raw words (two slots for `long`/`double`);
+  every mutable object the page encodes is a record; `TaskContexts` never a 0 stub (`PwNat.TaskCtx` answers -1 today).
+
 ## Done in the second session
 | Step | State |
 |---|---|
@@ -61,7 +80,7 @@ The icall behind Open given the lot id's low half as the lot pointer; Start keep
 sees as `destroyed` and undoes on every take (look for `at=Undo` first); an owed booking not paid before a save because no frozen steps ran.
 
 ## Test results
-- `tools/selftest/pagewriter/adapter.ts --mutate`: 133 checks ok, 26 of 26 mutants killed, none by a crash.
+- `tools/selftest/pagewriter/adapter.ts --mutate`: 138 checks ok, 26 of 26 mutants killed, none by a crash.
 - `tools/selftest/pwcheck/run.ts`: native ok, managed 195/195 (it has no case of its own for `Again`; the adapter test has).
 - Game compiles with the code of step 4: EA 1.69 rc 0, Steam 1.67 rc 0, 0 unresolved references on both.
 - Not run: `tools/selftest/pagewriter/run.ts` (CloudedPwTake.cs is unchanged), selftest-all, gate-check, the game. The changes in CloudedPwAdapter.cs (bookings, owed line at a save) are compiled only.
