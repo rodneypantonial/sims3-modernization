@@ -170,3 +170,15 @@ Log: `clouded: pwnat pair lot= gen= own= ea= result=ok|cancelled|failed rc= erro
 EA 1.69 native build at 3758f813 passed, `selftest pwpack ok` with the shadow tests. Not run: Steam, retail (`pwjoin9-native-*.log`),
 the new `// mutant:` lines, pagewriter `--mutate`, pwnatbodies. pwnative
 passed (0 failed) once; a second run failed at line 342 (a test file write) while the EA build ran: rerun.
+
+## Round 10 (pwjoin10): managed switch and driver of the shadow run. Not run in game.
+- `cloudedownpageshadow` (kCloudedOwnPageShadow=false; ignored while cloudedownpage is on), kCloudedOwnPageShadowPairs=200.
+- Driver: `PwShadow` (CloudedPwAdapterCore.cs), called from RcOutIter before RcDropRecord. In the step: take to EaWrite,
+  then EaDone. The pack answer is collected by `PwShadow.Tick` (the shadow take's PackCancel / NatClose wait for it).
+  20 s bound on the steps, and again on the wait. A lot that arrives while a job pends logs `result=busy`.
+- Log: `pw-shadow switch cloudedownpageshadow= cloudedownpage= native= ic= need= pairs=`,
+  `pw-shadow lot= gen=- result= records= objects= refused= longest= total=`, `pw-shadow types lot= <names>`.
+  gen is `-`: no managed reader of the row's gen; join with `clouded: pwnat pair lot= gen=`.
+- Built: ts3fixes and ts3agent, 1.67 and 1.69; adapter suite plain ok 371. Not run: `--mutate`, native builds.
+- Unproven: EaQueued 0 right after EA's write (else `result=ea-writer-used`); effect of a second PreSave on the objects;
+  step length of a whole take in one sim step; records closed and EA's writer of a later lot run while the job pends.

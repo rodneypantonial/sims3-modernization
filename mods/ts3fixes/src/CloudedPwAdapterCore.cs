@@ -10,6 +10,7 @@ namespace Ts3Fixes
     public sealed class PwScript { public ulong Id; public string Class = "?", Assembly = "?", Base = "?", Script = "?", Reason = "?"; public bool Ea; }
 
     public delegate int PwSnapCount();
+    public delegate void PwAct();   // the game has no non-generic Action
 
     // What the adapter needs from the game. A string answer is the reason of a refusal, null = go on.
     public interface IPwPort
@@ -513,7 +514,7 @@ namespace Ts3Fixes
         // the writer first: after a good answer the cancel deletes nothing
         void Close(int take) { Quiet(delegate { P.NatClose(); }); Quiet(delegate { P.PackCancel(take); }); }
 
-        void Quiet(Action a)
+        void Quiet(PwAct a)
         {
             try { a(); }
             catch (Exception x) { try { P.Log("pw-shadow lot=0x" + mLot.ToString("X16") + " threw " + x.GetType().Name + ": " + x.Message); } catch (Exception) { } }
