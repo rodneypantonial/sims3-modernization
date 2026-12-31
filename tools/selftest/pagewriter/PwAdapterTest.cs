@@ -119,7 +119,7 @@ static class T
         foreach (bool second in new bool[] { false, true })
         {
             p = new Port(); if (second) p.DoorB = 11; else p.DoorA = 11; Run(p); Ok(p.Packed != null && p.Packed[second ? 16 : 8] == 11, "a door of the page is packed");
-            p.Door = false; p.Packed = null; Stays(p, "doors-not-a-door", "an id that is no door"); Ok(p.Packed == null, "nothing packed");
+            p = new Port(); p.Door = false; if (second) p.DoorB = 11; else p.DoorA = 11; Stays(p, "doors-not-a-door", "an id that is no door"); Ok(p.Packed == null, "nothing packed");
             p = new Port(); if (second) p.DoorB = 12; else p.DoorA = 12; Stays(p, "doors-not-a-door", "a door outside the page"); Ok(!p.Calls.Contains("natopen"), "refused before the writer");
         }
         p = new Port(); p.DoorA = p.DoorB = 11; Run(p); Ok(p.Packed != null && p.Packed[8] == 11 && p.Packed[16] == 11, "both doors");
