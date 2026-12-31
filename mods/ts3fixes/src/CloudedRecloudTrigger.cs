@@ -418,7 +418,9 @@ namespace Ts3Fixes
         const string kRtMore = "more";
         static RtMovers sRtFresh;   // the scan of the last check before a take-out; RcRouteClear asks it in the same step
 
-        // the job's checks: fresh positions, whole, at most kMaxMs (over it: refused, asked again). Ask only: RtMovers.Cancel stays false
+        static double RtCommitUs() { return CloudedSlicedCore.CommitMs(ShortcutOn("cloudedwholecheck")) * 1000; }
+
+        // the job's checks: fresh positions, whole, at most RtCommitUs (over it: refused, asked again). Ask only: RtMovers.Cancel stays false
         static string RtNpcHold(Lot lot)
         {
             long t0 = CbNowUs();
@@ -432,7 +434,7 @@ namespace Ts3Fixes
                 Household hh = Household.ActiveHousehold;
                 if (hh == null || Cb2HomeGate(lot, CloudedCore.kCloudable, hh) != CloudedCore.kCloudable || RkExemptSimOn(lot)) return "home: household-scope or unknown at the commit";
             }
-            return RtNpcHold(lot, sRtFresh, t0 + (long)(CloudedSlicedCore.kMaxMs * 1000), "the Sim check ran out of time (retry)");
+            return RtNpcHold(lot, sRtFresh, t0 + (long)RtCommitUs(), "the Sim check ran out of time (retry)");
         }
 
         // over = the answer when the time is up; the next call for the same lot goes on behind the last Sim asked

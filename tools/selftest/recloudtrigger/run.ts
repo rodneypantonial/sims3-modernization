@@ -66,7 +66,7 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, nc
   ['route cross: a far NPC is answered before its route is read', rt.includes('bool far = r == null && RtFar(x, m.Box);') && rt.includes('if (r == null && !far && RtRouteTo(x, lot, until)) r = "route";')],
   ['route cross: a parked vehicle is not skipped before the far rule, the last check asks the fresh scan', rt.includes('if (box == null || !x.Routing && x.V == null || RecloudTriggerCore.BlindHolds(') && rt.includes('return x == null ? RtHeld("not in the last check") : !RtFar(x, sRtFresh.Box) && RtCrosses(x, sRtFresh.Box);')],
   ['scan time: RtScan time goes into the step max line', rt.includes('sRtScanUs += CbNowUs() - t0;') && rt.includes('" scan-us=" + sRtScanUs')],
-  ['last check: fresh scan, at most kMaxMs, over it refused', rt.includes('sRtFresh = RtScan(Sims3.Gameplay.Queries.GetObjects<Sim>());') && rt.includes('CloudedSlicedCore.kMaxMs * 1000), "the Sim check ran out of time (retry)")')],
+  ['last check: fresh scan, one step, at most RtCommitUs, over it refused', rt.includes('sRtFresh = RtScan(Sims3.Gameplay.Queries.GetObjects<Sim>());') && rt.includes('t0 + (long)RtCommitUs(), "the Sim check ran out of time (retry)")') && rt.includes('CloudedSlicedCore.CommitMs(ShortcutOn("cloudedwholecheck")) * 1000')],
   ['pre-check: sliced, the same lot goes on', /if \(why == kRtMore\) return;[^\n]*\n\s*p\.Next\+\+;/.test(rt) && rt.includes('CloudedSlicedCore.kMinMs * 1000), kRtMore)')],
   ['a far NPC that arrives on a lot that is out pages it in: lot hook, CaArrive, CbFirst; CaStep retries', /CaArrive\(\(Sim\)\(object\)this, lot,/.test(ven) && /CbFirst\(lot, "arrive " \+ why\);/.test(arr) && /CbFirst\(w\.L, "arrive deferred"\);/.test(arr)],
   ['route cross: the hold (pre-check, facts, commit) asks every routing Sim', /bool crosses = r == null && !far && \(RtCrossOn\(\) \|\| x\.Hh\) && RtCrosses\(x, m\.Box\);[^\n]*\n\s*if \(r == null && !crosses\) \{ RtNcFree\(s, lot\.LotId\); continue; \}\s*if \(!x\.Hh && r != "on the lot" && m\.Cancel\)\s*\{\s*RtNc c = RtNcAsk\(s, r, lot\.LotId\);\s*if \(c != null\) \{ m\.Nc\.Add\(c\); continue; \}\s*\}\s*if \(crosses\) return "a planned route crosses the lot: /.test(rt)],
@@ -244,6 +244,7 @@ if (process.argv.includes('--mutate')) {
   });
   // wiring mutants (docs/416 §5 slicing + stale abort): each must break a source-shape check
   const wire: [string, string, string, string][] = [
+    ['rt', 'last check back on the slice limit', 't0 + (long)RtCommitUs(), "the Sim check', 't0 + (long)(CloudedSlicedCore.kMaxMs * 1000), "the Sim check'],
     ['rt', 'pre-check skips the Sim hold', 'if (hold != null) return hold;', ''],
     ['rt', 'hold ignores a Sim on the lot', 's.LotCurrent == lot ? "on the lot" : RcSimUses(s, lot);', 'RcSimUses(s, lot);'],
     ['rt', 'hold ignores routes', 'if (r == null && !far && RtRouteTo(x, lot, until)) r = "route";', ''],
