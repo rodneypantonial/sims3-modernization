@@ -64,7 +64,10 @@ namespace Ts3Agent
         static bool OsRoleProtected(SimDescription d)
         {
             // the product's scope test (household, selected, unknown scope), and nothing without a household
-            return Household.ActiveHousehold == null || d.Household == null || (bool)Fx("CqHouseholdDesc", d, null);
+            if (Household.ActiveHousehold == null || d.Household == null) return true;
+            Type fx = FindType("Ts3Fixes.Fixes");
+            System.Reflection.MethodInfo m = fx == null ? null : fx.GetMethod("CqHouseholdDesc", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            return m == null || (bool)m.Invoke(null, new object[] { d, null });
         }
 
         static int OsRolePhones(Sim s)
