@@ -206,6 +206,19 @@ static class PwTakeTest
             w.UndoMode = 0; w.Now += 60000; w.T.Step();
             Ok(!w.T.Broken(L) && w.T.Owed == 0, n + ": still broken"); w.Say.Clear(); Ok(w.T.Begin(L, false), n + ": no take when whole");
         }
+        // Begin on a broken lot, owed or half out, shadow or real: no take, so no step of ours reaches EA's writer
+        foreach (bool half in new bool[] { false, true })
+        {
+            World b = New(); if (half) { b.HalfMode = 1; b.Say[PwPhase.Detach] = PwEvent.Differs; b.T.Begin(L, false); Finish(b, false); }
+            else { b.UndoMode = 1; b.Say[PwPhase.Confirm] = PwEvent.Refused; RunPlay(b, false); }
+            b.Say.Clear(); b.Away = true;
+            foreach (bool shadow in new bool[] { false, true })
+            {
+                b.Now += 100000;
+                Ok(b.T.Broken(L) && !b.T.Begin(L, shadow) && b.T.Phase == PwPhase.Idle && b.T.Why == (half ? "half-out" : "ids-owed"), "begin on a broken lot " + half + " " + shadow);
+                b.T.Step(); Ok(b.T.Phase == PwPhase.Idle && b.T.Broken(L), "a broken lot reaches a writer " + half + " " + shadow);
+            }
+        }
         // a lost ref: a trip ends it like a save, a page-in too, nothing else; never while ids are held
         foreach (PwEvent e in Ints)
         {

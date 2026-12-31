@@ -289,7 +289,8 @@ namespace Ts3Fixes
         public int Owed { get { return mOwed.Count; } }
         public int HalfOwed { get { return mHalf.Count; } }
 
-        // false: no take, Why says the reason and the lot stays in (shadow: the caller runs EA's writer as today).
+        // false: no take, Why says the reason and the lot stays in (shadow: the caller runs EA's writer as
+        // today, unless Broken(lot): then no writer may write it).
         public bool Begin(ulong lot, bool shadow)
         {
             string no = null;
