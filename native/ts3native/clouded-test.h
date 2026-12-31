@@ -227,6 +227,7 @@ static void TestClCacheRandom(int* gapDup, int* gapLayer) {
 #include "clouded-offload-test.h"  // TestClOffload (docs/395)
 static int g_clTestWrites;
 static DWORD __fastcall ClTestWrite(DWORD, DWORD, DWORD, DWORD, DWORD) { return g_clTestWrites++, 1; }
+#include "clouded-pw-pack-test.h"  // TestPwPack (own page writer, the packer)
 #include "clouded-carry-test.h"  // TestClCarry (docs/1001)
 // docs/67 §49 QtDiag (tap, windows, own stubs) and §50 quit-esp line: log only, the stubs pass the call through unchanged
 #ifndef TS3A_TABLE
@@ -2290,6 +2291,7 @@ static void TestClouded() {
         assert(ClOutReadRc(NULL, ERROR_READ_FAULT, self) == -29 && !ClOutReadRc(NULL, 0, self) && !ClOutReadRc((const u8*)"", ERROR_READ_FAULT, self));
     }
     TestClOffload();  // docs/395 [Clouded] Offload
+    TestPwPack();  // docs/handoff/pw-wp2-1231.md; after TestClOffload: needs the worker
     TestClCarry();  // docs/1001 [Clouded] CarrySave pure part
     if (!GetEnvironmentVariableA("TS3_CL_NO_RANDOM", NULL, 0)) TestClCacheRandom(NULL, NULL);  // docs/389 N1 (c) / (d), S2 I-718-1 (env: the mutation runner's old-suite run)
 #ifndef TS3A_TABLE
