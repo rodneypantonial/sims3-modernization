@@ -138,10 +138,15 @@ const shape: [string, boolean][] = [
   ['return: a lot already out removes nobody, before the hand-off', ud.indexOf('if (clouded && touch.Count > 0 && DrOn())') > 0 && ud.indexOf('if (clouded && touch.Count > 0 && DrOn())') < ud.indexOf('if (UdHandOff(s, lot, reason)) walk++;')],
   ['return: reset per world', /DsReset\(\); DhReset\(\); DrReset\(\);/.test(ud) && /sUdRsLater\.Clear\(\);/.test(ud)],
   ['keep: game-started jobs only, after RtNpcHold', /why = RtStay\(id, RtNpcHold\(lot\)\);[^\n]*\n\s*if \(why == null && KoOurs\(id\)\) why = KoHold\(lot\);/.test(rcl) && /KoOn\(\) && RtGameOp\(id\)/.test(dr) && /RecloudCore\.GameOp\(id, RtOurs\(id\), sCb2FeedLot, sScRunning\)/.test(dr)],
-  ['keep: only a claim pages a home in or holds it', dr.includes('UD.RetLoadsHome(KoOn(), sDs.ContainsKey(id))') && !dr.slice(dr.indexOf('static string KoHold(')).includes('sUdRsLater')],
+  ['keep: only a claim pages a home in or holds it', dr.includes('UD.RetLoadsHome(KoOn() && !DrNpcPass(), sDs.ContainsKey(id))') && !dr.slice(dr.indexOf('static string KoHold(')).includes('sUdRsLater')],
+  // cloudedrecloudcagedpets: a passing NPC must not be de-simmed, made again and held by the next ask
+  ['npc pass: no resident is made again while the home\'s page-out is asked again', /if \(sDrOutWait\.TryGetValue\(id, out w\) && CbNowUs\(\) < w\) return true;/.test(dr)
+    && /why\.Contains\("desim in flight"\) && DrNpcPass\(\)\) DrWaitOut\(id\);/.test(rcl) && dr.includes('sDrOutWait.Clear();') && dr.includes('2 * RecloudTriggerCore.CooldownS(2)')],
+  ['npc pass: a removed resident neither holds the home nor pages it in, late and visit ones still do', dr.includes('DrReturnable(r.D) && !DrFar(r) && !UdAway(r.D, lot) && !(DrNpcPass() && !OsPregLate(r.D) && !OppWaits(r.D) && !VstKeeps(r.D, lot.LotId))) { who = "a removed resident waits')
+    && dr.includes('UD.RetLoadsHome(KoOn() && !DrNpcPass(), sDs.ContainsKey(id))')],
   ['return: a directly saved NPC DvTick still holds is far-Sim\'s', /DrFar\(DsRec r\) \{ return sDvHold\.Contains\(r\.D\) \|\|/.test(dr)],
   ['return: every way we leave an NPC without a Sim is a claim', /DsClaim\(s\.SimDescription, s\);/.test(ds) && /if \(!sDs\.ContainsKey\(d\.SimDescriptionId\)\) DrNote\(d\);\s*sDs\[d\.SimDescriptionId\] = r;/.test(ds) && /public void Lost\(ulong id\)[^}]*DsClaim\(d, null\);[^}]*UdReinstateLater/.test(t4)],
-  ['keep: far-held and away residents do not hold a home', /DrReturnable\(r\.D\) && !DrFar\(r\) && !UdAway\(r\.D, lot\)/.test(dr)],
+  ['keep: far-held and away residents do not hold a home', /DrReturnable\(r\.D\) && !DrFar\(r\) && !UdAway\(r\.D, lot\) && /.test(dr)],
   ['save: a destroyed Sim not yet disposed is no Sim (rule and both tries)', (ds.match(/DsHasSim\(d\)/g) ?? []).length === 16 && !ds.includes('return d.CreatedSim != null;')],
   ['travel save: later build rounds after the make, never for a refusable game save', ds.includes('if (travel || sSgMove || kind == CloudedSaveGuardCore.kHold)\n') && ds.indexOf('UD.SaveRounds(') > ds.indexOf('UD.SaveMake(')],
   ['barrier: parked Sims flushed before the desim make, also on the travel save', (b => b.indexOf('try { FpSaveFlush(); }') > b.indexOf('try { ScnTravelShow(); }') && b.indexOf('try { FpSaveFlush(); }') < b.indexOf('noSim = DsBeforeSave('))(rdn(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8'))],

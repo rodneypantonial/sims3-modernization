@@ -2041,6 +2041,7 @@ namespace Ts3Fixes
                     // ClearArea destroyed a far Sim's placeholder that the lot census still lists: the next ask lists the lot again
                     else if (sFt4PhTakes != phTakes) why = "placeholder taken (retry)";
                     else why = RtStay(id, RcRouteClear(lot)) ?? RcObjectsRefusal(lot, rkDrop);   // §217.6: kept objects stay live, never a reason to refuse
+                    if (why != null && why.Contains("desim in flight") && DrNpcPass()) DrWaitOut(id);
                 }
             }
             catch (Exception x) { why = "check threw " + x.GetType().Name + " (unknown scope)"; }

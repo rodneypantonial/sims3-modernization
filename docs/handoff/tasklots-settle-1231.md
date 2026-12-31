@@ -109,3 +109,15 @@ Open: all code, test, mutant, both compiles, suites, repro, queue, test-audit.
 - householdexempt still red on earlier passes' sites (at 8c24f10149: 11 unlisted in CloudedIdentity/Recloud/RecloudPets, 2 pins gone in CloudedIdentity).
 - To check: both compiles, recloud suite, HouseholdExempt result.
 - Risk: `KoHold` second clause ("a removed resident waits to return") unchanged; after ClearArea de-sims a resident and the job answers "desim in flight", the next pass may refuse there.
+
+## Seventh pass 2026-12-31: compiles, KoHold loop fixed (WIP, context cap)
+- Compile of this commit: `TS3_REF_DIR` = main checkout `game-copy/assemblies-ea169` rc 0 and `game-copy/assemblies` rc 0 (taken as Steam 1.67 [inferred]).
+- Loop found and fixed, by reading [inferred in game], both only with `cloudedrecloudcagedpets`:
+  1. `clouddesimkeep` on (off as shipped): after "desim in flight" `KoHold` held the home for the removed resident, `DrTick` made him again, de-sim again. Now a removed resident neither holds nor pages the home in, except late pregnancy, opportunity, visit.
+  2. keep off (shipped), `clouddesimreturn` on: an unseen resident was made again within 1 s, before the next ask (3 scans later). `DrWaitOut`: no make at that home for 2 retry cooldowns.
+- Test: two rows in `tools/selftest/unloaddesim/run.ts` (red before, green after; `--mutate` NOT run). recloudtrigger may pin the changed lines: not run.
+- householdexempt, `sites.json` NOT changed. 11 unlisted, 2 gone (node sweep over sites.json). Read from the one-line text only:
+  - gone CloudedIdentity.cs "Children(o, kids" and "ObjOn(": changed lines, same `player` argument and Refuse (now :670, :797). Update entries.
+  - :809 `sCiTargets` line: not judged (multi-line).
+  - CloudedRecloud.cs :945, :953, :955, :989 and CloudedRecloudPets.cs :29, :50, :73, :101: every visible line skips or refuses on `UdPlayer`; open each before listing (`RcUseHolds`, `FpoUsers` cancel scope, :953 cut off).
+- Left: judge and list those sites, then suites householdexempt, recloudtrigger (`--mutate`), frozenpageout, unloaddesim `--mutate`, full recloud. Not ready to merge.
