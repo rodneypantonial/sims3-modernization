@@ -30,7 +30,7 @@ const J3: [string, string, string, string][] = [
   ['J3-3 damaged flag reset, kept after a native fault', 'CloudedRecloud.cs', 'static void RcWorldQuit(', 'sRcDamaged = sRcNativeFault;'],
   ['J3-4 commute trips cleared', 'CloudedRabbitHoleHousehold.cs', 'static void RhHhReset(', 'sRhHhTrips.Clear();'],
   ['J3 wiring: CbWorldQuit runs RhReset and RcWorldQuit', 'CloudedBorn.cs', 'static void CbWorldQuit(', 'RcWorldQuit();'],
-  ['movie-set parents cleared with the mark tables', 'CloudedBorn.cs', 'static void CbMark()', 'sCbMsPar.Clear();'],
+  ['movie-set parents cleared with the mark tables', 'CloudedBorn.cs', 'static void CbMarkDataClear()', 'sCbMsPar.Clear();'],
   ['J3-4 wiring: RhReset', 'CloudedProxy.cs', 'static void RhReset(', 'RhHhReset();'],
 ];
 // the whole body: up to the closing brace on the method's indent, or the end of its one line
