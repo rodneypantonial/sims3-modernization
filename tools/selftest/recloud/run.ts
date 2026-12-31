@@ -4,11 +4,15 @@
 // Windows (.NET Framework csc).
 //   node tools/selftest/recloud/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { gapCancel } from './gap.ts';
+import { lotIds } from './lotids.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const out = join(ROOT, 'build', 'selftest');
+if (!gapCancel(join(ROOT, 'tools', 'selftest', 'recloud'), join(ROOT, 'mods', 'ts3fixes', 'src'), (mkdirSync(out, { recursive: true }), out))) process.exit(1);
+if (!lotIds(join(ROOT, 'mods', 'ts3fixes', 'src'), out)) process.exit(1);
 mkdirSync(out, { recursive: true });
 const test = join(import.meta.dirname, 'RecloudTest.cs');
 const testRandom = join(import.meta.dirname, 'RecloudRandomTest.cs');
@@ -47,6 +51,19 @@ static int Main() {
 execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${loopExe}`, loopCs], { stdio: 'inherit' });
 execFileSync(loopExe, [], { stdio: 'inherit' });
 
+// cloudedrecloudgapdetach wiring: a save or travel, an arrival or lot entry and a page-in all end the drop through RcSliceFlush ->
+// RcSliceTick, which runs a pending detach before it destroys anything
+for (const [name, re] of [
+  ['save in the gap', /static void RcSliceFlushAny\(string why\) \{[^\n]*RcSliceFlush\(sRcSlice\.Id, why\)/],
+  ['arrival in the gap', /static void RcSliceFlushLot\(Lot l, string why\) \{[^\n]*RcSliceFlush\(l\.LotId, why\)/],
+  ['flush reaches the slice', /static bool RcSliceFlush\(ulong id, string why\)[^]*?RcSliceTick\(s, long\.MaxValue\); r = s\.GapEnd \?\? RcSliceEnd/],
+  ['detach first', /static bool RcSliceTick\(RcSlice s, long budgetUs\)\n *\{\n *if \(s\.GapIds != null && !RcSliceDetach\(s\)\) return true;/],
+  ['step of its own', /if \(s\.GapIds != null\) \{ RcSliceGapStep\(s\); return; \}/],
+  ['compare before detach', /if \(diff != null\) \{ RcGapCancel\(s, diff, was\); return false; \}[^]*?RcDetach\(s\.Kept, empty\)/],
+  ['destroyed objects left out at the commit too', /sl\.GapIds = RcGapIds\(sl\); \}/],
+  ['gap only when sliced and on', /if \(sliced && FpoFrozen\(id\) && sRcUnitHb == 0 && !rkDrop\.Exists\(RcIsHull\) && ShortcutOn\("cloudedrecloudgapdetach"\)\) \{ RcSliceTimers\(sl\);[^\n]*\n *else RcSliceDetach\(sl\);/],
+] as [string, RegExp][]) if (!re.test(rcIn)) throw new Error('recloud gap detach: ' + name);
+
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
   ['ids-diff: a lost object passes', '(lost + added == 0 ? "PASS"', '(added == 0 ? "PASS"'],
@@ -61,6 +78,9 @@ const MUTATIONS: [string, string, string][] = [
   ['marker-purge: null values not skipped', 'if (l != null) n += l.RemoveAll(dropped);', 'n += l.RemoveAll(dropped);'],
   ['marker-purge: null dictionary not skipped', 'if (d == null) continue;', ''],
   ['marker-purge: only dictionaries of the first field kind', 'if (d == null) continue;', 'if (d == null) break;'],
+  ['gap: a new object passes', 'return added == 0 && gone == 0 && !kept', 'return gone == 0 && !kept'],
+  ['gap: a destroyed object passes', 'return added == 0 && gone == 0 && !kept', 'return added == 0 && !kept'],
+  ['gap: a changed kept item passes', 'gone == 0 && !kept ? null', 'gone == 0 ? null'],
   ['marker-last: markers stay first', 'r.AddRange(tail);', 'r.InsertRange(0, tail);'],
   ['marker-last: markers lost', 'r.AddRange(tail);', 'tail.Clear();'],
   ['marker-last: predicate inverted', '(last(id) ? tail : r).Add(id)', '(last(id) ? r : tail).Add(id)'],
@@ -209,6 +229,9 @@ const MUTATIONS: [string, string, string][] = [
   ['R3 task serves the epoch at its first frame', 'return createdEpoch == epoch && !shuttingDown;', 'return !shuttingDown;'],
   ['R5 re-cloud runs during the save page-in', 'return job && !paused && !saving;', 'return job && !paused;'],
   ['R2 statics rescanned at every re-cloud', 'if (mFields != null && mAsms == asms.Length) return mFields;', ''],
+  ['statics slice: the part of a changed set is kept', 'if (mPart == null || mPartAsms != asms.Length)', 'if (mPart == null)'],
+  ['statics slice: half a scan counts', 'threw = false; return null;', 'threw = false; return mPart;'],
+  ['statics slice: a throw keeps the part', 'finally { if (threw) mPart = null; }', 'finally { if (threw && mPart == null) mPart = null; }'],
   ['household route cancelled like an NPC route', 'if (household) return kRtRefuse;', ''],
   ['GC-7 state diff ignores changed values', '|| v != e.Value) r.Add(e.Key);', ') r.Add(e.Key);'],
   ['GC-7 state diff counts objects not back', 'if (!back.ContainsKey(IdOf(e.Key))) continue;', ''],
@@ -312,6 +335,15 @@ const MUTATIONS: [string, string, string][] = [
   ['npc-cancel no wait', 'return sinceUs < kNcCeilingUs ? kNcWait : kNcTimedOut;', 'return kNcTimedOut;'],
   ['npc-cancel no time limit', 'return sinceUs < kNcCeilingUs ? kNcWait : kNcTimedOut;', 'return kNcWait;'],
   ['npc-cancel cancel again each ask', 'if (!sent || !CancelKept(sinceUs)) return kNcSend;', 'if (!sent || sinceUs >= 0) return kNcSend;'],
+  ['sliced page set: unlinked objects not classified', 'if (Linked(id, nodes)) r[id] = Classify(id, nodes);', 'r[id] = Classify(id, nodes);'],
+  ['sliced page set: a chain is followed to the lot', 'if (n.InVector) return true;', 'if (n.InVector) return hop == 0;'],
+  ['sliced page set: the recheck sees the inventory owner', 'n.InvOwner.ToString("X16") + ":" + n.Parent', 'n.Parent'],
+  ['sliced page set: the recheck sees the slot', 'n.Parent.ToString("X16") + ":" + slot);', 'n.Parent.ToString("X16"));'],
+  ['sliced page set: the recheck reads what an object holds', 'if (n.InVector || firstKinds.ContainsKey(id)) holds(id, todo);', ''],
+  ['sliced page set: a child of a first-linked object counts', 'vec.ContainsKey(parent) || firstKinds.ContainsKey(parent)', 'vec.ContainsKey(parent)'],
+  // equivalent, no mutant: dropping vec from ChildOfPage (a live vector object is Linked, so in firstKinds; a new one is a seed, so a new line)
+  ['sliced page set: the recheck reads what a linked object holds', 'n.InVector || firstKinds.ContainsKey(id)) holds', 'n.InVector) holds'],
+  ['sliced page set: a difference counts both ways', 'Missing(first, now).Count + Missing(now, first).Count', 'Missing(first, now).Count'],
 ];
 const text = readFileSync(core, 'utf8').replace(/^[ \t]*\/\/ mutant:.*\r?\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors
 let bad = 0;
@@ -391,8 +423,8 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b.replace('delegate { SaveFreeze(kind);', 'delegate { '), r]],
   ['R5 save page-in skips a lot paged in meanwhile', (_b, r) => r.includes('if (!sRcLots.TryGetValue(id, out r)) {') && !r.includes('RcLot r = sRcLots[id];'),
     (b, r) => [b, r.replace('RcLot r;', 'RcLot r = sRcLots[id];')]],
-  ['R2 statics scan cached', (_b, r) => r.includes('List<FieldInfo> fields = sRcScan.Get(') && !/RcBuildStatics\(\)\s*\{[^}]*GetTypes\(\)/.test(r),
-    (b, r) => [b, r.replace('List<FieldInfo> fields = sRcScan.Get(', 'List<FieldInfo> fields = new RecloudCore.FieldScan().Get(')]],
+  ['R2 statics scan cached', (_b, r) => r.includes('List<FieldInfo> fields = sRcScan.Step(') && !/RcBuildStatics\(\)\s*\{[^}]*GetTypes\(\)/.test(r),
+    (b, r) => [b, r.replace('List<FieldInfo> fields = sRcScan.Step(', 'List<FieldInfo> fields = new RecloudCore.FieldScan().Step(')]],
   ['§11.9 RcOut clears NPC routes before the objects check', (_b, r) => r.includes('why = RtStay(id, RcRouteClear(lot)) ?? RcObjectsRefusal(lot, rkDrop);'),
     (b, r) => [b, r.replace('why = RtStay(id, RcRouteClear(lot)) ?? RcObjectsRefusal(lot, rkDrop);', 'why = RcObjectsRefusal(lot, rkDrop);')]],
   ['§11.9 a route cancel in flight retries the op', (_b, r) => r.includes('r.Contains(" in flight") && !CloudedLimits.Over(waited / 1000, CloudedLimits.kRetryMs)'),
@@ -434,7 +466,7 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('now = RecloudCore.ReloadNow(now, saved, hidden);', '')]],
   ['rerun-open-1209 RcRun reuses the kept pick and stores it', (_b, r) => inOrder(r, ['bool kept = RecloudCore.PickKept(op);', 'if (kept && sRcNpcPick != 0) id = sRcNpcPick;', 'if (id == 0) id = RcPick();', 'if (kept) sRcNpcPick = id;']),
     (b, r) => [b, r.replace('if (kept) sRcNpcPick = id;', '')]],
-  ['docs/399 S2 off path: the one-call op drives the iterator unstepped to its end (same op order, one call); all 6 yields sit behind stepped (5 + the S3 reset step; 12 stepped guards: the docs/12391 statics warm-up and sliced ids walk yield only when stepped; the sliced walk is chosen by CloudedCore.RecloudSlicedWalk(stepped, ...) since the feed op slices too: the docs/416 trigger pre-check, the S3 Global rehold, the docs/399 sec. 10.2 O1-a pre-decide the docs/1002 G6 festival re-check and the audit G2-5 test hold before the last owner ask are guards without a yield)', (_b, r) => r.includes("RcOutIter(id, sliced, ans, stepped);") && /RcOutTry\(id, sliced, ans, false\);\s+while \(it\.MoveNext\(\)\) \{ \}/.test(r) && (r.match(/yield return true/g) || []).length === 6 && (r.match(/if \(stepped/g) || []).length === 12,
+  ['docs/399 S2 off path: the one-call op drives the iterator unstepped to its end (same op order, one call); all 6 yields sit behind stepped (5 + the S3 reset step; 11 stepped guards, the S3 Global rehold now in RcSliceDetach as s.Stepped: the docs/12391 statics warm-up and sliced ids walk yield only when stepped; the sliced walk is chosen by CloudedCore.RecloudSlicedWalk(stepped, ...) since the feed op slices too: the docs/416 trigger pre-check, the docs/399 sec. 10.2 O1-a pre-decide the docs/1002 G6 festival re-check and the audit G2-5 test hold before the last owner ask are guards without a yield)', (_b, r) => r.includes("RcOutIter(id, sliced, ans, stepped);") && /RcOutTry\(id, sliced, ans, false\);\s+while \(it\.MoveNext\(\)\) \{ \}/.test(r) && (r.match(/yield return true/g) || []).length === 6 && (r.match(/if \(stepped/g) || []).length === 11 && r.includes("if (s.Stepped) FpoGlobalRehold(s.Id);"),
     (b, r) => [b, r.replace('RcOutTry(id, sliced, ans, false);', 'RcOutTry(id, sliced, ans, true);')]],
   // docs/370 §217.7: the page-out records the slotted effects into the slice and the RcLot; the page-in re-slots before the fx restore and the census
   ['§217.7 page-out records the slotted effects and hands them to the page-in', (_b, r) => inOrder(r, ['List<ulong> orphanFx = RcOrphanFx(id, nativeOnly, before);', 'Dictionary<ulong, RecloudCore.FxSlot> fxSlots = RcFxSlots(nativeOnly);', 'sl.FxSlots = fxSlots;']) && r.includes('r.FxSlots = s.FxSlots;'),
@@ -447,6 +479,10 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('try { purged = RcMarkerPurge(g, s); } catch (Exception x) {', 'purged = RcMarkerPurge(g, s); {')]],
   ['§217.7 recording follows the switch', (_b, r) => r.includes('if (!Instantiator.kCloudedReslotFx) return r;'),
     (b, r) => [b, r.replace('if (!Instantiator.kCloudedReslotFx) return r;', '')]],
+  ['page recheck runs at the commit, after the last yield and before the first release', (_b, r) => inOrder(r, ['RcLap("walkstale");', 'if (why == null && pageSliced) why = RcPageRecheck(pageVec, lotAll, page);', 'if (why == null) FpoGlobalRelease(id, true);']),
+    (b, r) => [b, r.replace('if (why == null && pageSliced) why = RcPageRecheck(pageVec, lotAll, page);', '')]],
+  ['page recheck seeds every world child of the page set', (_b, r) => r.includes('ulong par = Slots.GetParentId(o.ObjectId).Value;') && r.includes('if (par != 0 && RecloudCore.ChildOfPage(par, vec, first.Kinds)) seeds.Add(o.ObjectId.Value);'),
+    (b, r) => [b, r.replace('RecloudCore.ChildOfPage(par, vec, first.Kinds)) seeds.Add(o.ObjectId.Value);', 'RecloudCore.ChildOfPage(par, vec, first.Kinds)) { }')]],
 ];
 let wbad = 0;
 for (const [name, ok, mutate] of WIRING) {
@@ -507,7 +543,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['1209f catch-up pick skips a lot the re-cloud refuses', 'CloudedCatchUp.cs', '&& !CxRefused(l) && !(noSpawner', '&& true && !(noSpawner'],
     ['1209f the pick predicate is the re-cloud decision + object refusal', 'CloudedRecloud.cs', 'obj = d == CloudedCore.kCloudable ? rkWhy ?? RcObjectsRefusal(lot, ids) ?? OhRefusal(lot, ids, null, new OhSeen()) ?? RcTaskPre(lot.LotId) : null;', 'return false;'],
     ['1209f the object refusal takes its pins from RecloudCore.PinReason', 'CloudedRecloud.cs', 'RecloudCore.PinReason(g is RabbitHole, g is IUrnstone, CiOn())', 'null'],
-    ['takeout-endframe-1229 the flush hands the defer rule to the end', 'CloudedRecloud.cs', 'r = RcSliceEnd(s, CloudedLimits.DeferEndScan(ShortcutOn("cloudedtakeoutenddefer"), why));', 'r = RcSliceEnd(s);'],
+    ['takeout-endframe-1229 the flush hands the defer rule to the end', 'CloudedRecloud.cs', 'RcSliceEnd(s, CloudedLimits.DeferEndScan(ShortcutOn("cloudedtakeoutenddefer"), why));', 'RcSliceEnd(s);'],
     ['rc1219 harness begin restarts the retry clock', 'CloudedRecloud.cs', '                RcBegin(op);', ''],
     ['rc1219 trigger begin restarts the retry clock', 'CloudedRecloudTrigger.cs', 'RcBegin(RtOp(id, p.UnitHb != 0));', ''],
     ['rc1219 ep-venue begin restarts the retry clock', 'CloudedBorn.cs', 'RcHand(sEvrJob, sEvrFirst);', ''],

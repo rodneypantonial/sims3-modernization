@@ -45,6 +45,7 @@ static class RecloudTest
         }
         return seen;
     }
+    static bool Same(List<FieldInfo> a, List<FieldInfo> b) { if (a == null || a.Count != b.Count) return false; for (int i = 0; i < a.Count; i++) if (a[i] != b[i]) return false; return true; }
     static void Chk(bool c, string what) { n++; if (!c) { fail++; Console.WriteLine("FAIL " + what); } }
     static ulong LimitLotSafe(string op, string answer) { try { return CloudedLimits.LimitLot(op, answer); } catch (Exception) { return 999; } }   // AW33: a short id must not throw
 
@@ -187,6 +188,86 @@ static class RecloudTest
         return w;
     }
 
+    // the commit's recheck of a sliced page set: fresh lines against the first ones, any difference refuses
+    static List<string> Lines(World w, Dictionary<ulong, uint> slots)
+    {
+        Dictionary<ulong, RecloudCore.PageNode> n = w.Nodes();
+        return RecloudCore.PageLines(RecloudCore.ClassifyLinked(n), n, slots);
+    }
+    // the commit's read as CloudedRecloud runs it: only the lot's ids and the first read's linked ids are listed
+    static List<string> Fresh(World w, List<ulong> lotIds, Dictionary<ulong, int> firstKinds, Dictionary<ulong, uint> slots)
+    {
+        Dictionary<ulong, RecloudCore.PageNode> all = w.Nodes();
+        List<ulong> seeds = new List<ulong>(lotIds);
+        Dictionary<ulong, bool> vec = new Dictionary<ulong, bool>();
+        foreach (Obj o in w.Objs.Values) if (o.InVector) vec[o.Id] = true;
+        foreach (KeyValuePair<ulong, RecloudCore.PageNode> e in all) if (e.Value.Parent != 0 && RecloudCore.ChildOfPage(e.Value.Parent, vec, firstKinds)) seeds.Add(e.Key);
+        Dictionary<ulong, RecloudCore.PageNode> n = RecloudCore.RecheckWalk(seeds, firstKinds,
+            delegate (ulong id, out RecloudCore.PageNode p) { return all.TryGetValue(id, out p) ? true : false; },
+            delegate (ulong id, List<ulong> into) { foreach (KeyValuePair<ulong, RecloudCore.PageNode> e in all) if (e.Key != 0x6F && e.Key != 0x70 && (e.Value.Parent == id || e.Value.InvOwner == id)) into.Add(e.Key); });
+        return RecloudCore.PageLines(RecloudCore.ClassifyLinked(n), n, slots);
+    }
+    static void PageChange(string what, bool refused, Action<World> change)
+    {
+        World w = new World();
+        w.Add(0x10, "Fridge", true); w.Add(0x11, "Fridge", true); w.Add(0x20, "Counter", true);
+        w.Add(0x30, "Food", false); w.Put(0x10, 0x30);
+        w.Add(0x31, "Lamp", false); w.Slot(0x20, 0x31, 7);
+        w.Add(0x32, "Urnstone", false); w.Slot(0x20, 0x32, 8);   // a kept urn in a slot
+        w.Add(0x40, "Sim", false).IsSim = true;                  // household or selected Sim, off the page
+        w.Add(0x41, "Book", false); w.Put(0x40, 0x41);
+        w.Add(0x50, "Tree", false); w.Add(0x51, "Table", false);
+        Dictionary<ulong, uint> slots = new Dictionary<ulong, uint>(); slots[0x31] = 7; slots[0x32] = 8;
+        List<ulong> lot = new List<ulong>(); foreach (Obj o in w.Objs.Values) if (o.InVector) lot.Add(o.Id);
+        Dictionary<ulong, int> kinds = RecloudCore.ClassifyLinked(w.Nodes());
+        List<string> was = Lines(w, slots);
+        change(w);
+        if (w.Objs.ContainsKey(0x6F)) lot.Add(0x6F);   // a parented child is in the lot's own ids
+        Chk(RecloudCore.PageDiff(was, Fresh(w, lot, kinds, slots)) > 0 == refused, "recheck: " + what);
+    }
+    static void PageRecheck()
+    {
+        // each list on its own: a vector id with no kind must still count
+        Dictionary<ulong, bool> v = new Dictionary<ulong, bool>(); v[1] = true;
+        Dictionary<ulong, int> f = new Dictionary<ulong, int>(); f[2] = 0;
+        Chk(RecloudCore.ChildOfPage(1, v, f) && RecloudCore.ChildOfPage(2, v, f) && !RecloudCore.ChildOfPage(3, v, f), "recheck: child of the vector or of a linked object");
+        PageChange("nothing moved", false, delegate (World w) { });
+        PageChange("unlinked object moved or destroyed", false, delegate (World w) { w.Slot(0x51, 0x50, 1); w.Destroy(0x51); });
+        PageChange("a Sim's own item moved", false, delegate (World w) { w.Objs[0x40].Inv.Clear(); w.Objs[0x41].InvOwner = 0; });
+        PageChange("item carried by a Sim", true, delegate (World w) { w.Objs[0x10].Inv.Clear(); w.Objs[0x30].InvOwner = 0; w.Slot(0x40, 0x30, 1); });
+        PageChange("slotted object picked up", true, delegate (World w) { w.Slot(0x40, 0x31, 1); });
+        PageChange("item moved to another paged container", true, delegate (World w) { w.Put(0x11, 0x30); });
+        PageChange("item moved off the lot", true, delegate (World w) { w.Objs[0x30].InvOwner = 0; });
+        // 0x6F is on no slot or inventory: only the lot's ids list it
+        PageChange("slotless child put on a paged object", true, delegate (World w) { w.Add(0x6F, "Fx", false); w.Objs[0x6F].Parent = 0x20; });
+        PageChange("slotless child put on a kept object", true, delegate (World w) { w.Add(0x6F, "Fx", false); w.Objs[0x6F].Parent = 0x31; });
+        PageChange("slotless child put on an unlinked object", false, delegate (World w) { w.Add(0x6F, "Fx", false); w.Objs[0x6F].Parent = 0x50; });
+        // 0x70 is not in the lot's ids either: only its parent link names it
+        PageChange("unlisted slotless child put on a paged object", true, delegate (World w) { w.Add(0x70, "Fx", false); w.Objs[0x70].Parent = 0x20; });
+        PageChange("unlisted slotless child put on a kept object", true, delegate (World w) { w.Add(0x70, "Fx", false); w.Objs[0x70].Parent = 0x31; });
+        PageChange("unlisted slotless child put on an unlinked object", false, delegate (World w) { w.Add(0x70, "Fx", false); w.Objs[0x70].Parent = 0x50; });
+        PageChange("linked object deleted", true, delegate (World w) { w.Destroy(0x31); });
+        PageChange("paged container deleted", true, delegate (World w) { w.Destroy(0x20); });
+        PageChange("new object in a paged inventory", true, delegate (World w) { w.Add(0x60, "Food", false); w.Put(0x11, 0x60); });
+        PageChange("new object in a slot", true, delegate (World w) { w.Add(0x61, "Plate", false); w.Slot(0x20, 0x61, 9); });
+        PageChange("an unlisted object put onto a paged object", true, delegate (World w) { w.Slot(0x20, 0x50, 4); });
+        PageChange("an unlisted object put onto a kept item", true, delegate (World w) { w.Slot(0x31, 0x50, 1); });
+        PageChange("item put into a kept item's inventory", true, delegate (World w) { w.Add(0x61, "Food", false); w.Put(0x30, 0x61); });   // only the holds read of a linked object sees it
+        PageChange("Sim arrives on a paged object", true, delegate (World w) { w.Slot(0x20, 0x40, 2); });
+        PageChange("household Sim takes a paged-inventory item", true, delegate (World w) { w.Put(0x40, 0x30); });
+        PageChange("a Sim's item put into a paged container", true, delegate (World w) { w.Put(0x10, 0x41); });
+        PageChange("urn moved to another slot owner", true, delegate (World w) { w.Slot(0x11, 0x32, 8); });
+        PageChange("urn taken into a Sim's inventory", true, delegate (World w) { w.Objs[0x32].Parent = 0; w.Put(0x40, 0x32); });
+
+        World x = new World();
+        x.Add(0x10, "Fridge", true); x.Add(0x30, "Food", false); x.Put(0x10, 0x30); x.Add(0x50, "Tree", false); x.Add(0x40, "Sim", false).IsSim = true; x.Slot(0x10, 0x40, 1);
+        Dictionary<ulong, int> k = RecloudCore.ClassifyLinked(x.Nodes());
+        Chk(k.Count == 3 && k[0x10] == RecloudCore.kPaged && k[0x30] == RecloudCore.kKeptInventory && !k.ContainsKey(0x50), "linked only: the lot and what hangs on it");
+        Chk(k[0x40] == RecloudCore.kHousehold, "a Sim on a paged object stays household");
+        Dictionary<ulong, uint> one = new Dictionary<ulong, uint>(); one[0x30] = 2;
+        Chk(RecloudCore.Missing(RecloudCore.PageLines(k, x.Nodes(), one), RecloudCore.PageLines(k, x.Nodes(), new Dictionary<ulong, uint>())).Count == 1, "a slot change is a difference");
+    }
+
     static int Main()
     {
         // ---- recloud-age harness op (spawngate-repro-sv-1207: catch-up dt 1.0h, no spawner alarm due) ----
@@ -232,6 +313,8 @@ static class RecloudTest
         Chk(RecloudCore.Classify(0x65, nodes) == RecloudCore.kPaged, "inventory item in the vector paged with its container");
         Chk(!RecloudCore.Token(RecloudCore.kPaged), "paged objects written inline");
         for (int k = 0; k < RecloudCore.kNames.Length; k++) if (k != RecloudCore.kPaged) Chk(RecloudCore.Token(k), "kind " + RecloudCore.kNames[k] + " is a token");
+
+        PageRecheck();
 
         // ---- round trip: the 169 vs 167 case (kept inventory never inline, never in the census) ----
         w = Lot();
@@ -485,6 +568,14 @@ static class RecloudTest
                 Chk(s(RecloudCore.MoveLast(all, x => x == 2 || x == 5)) == "1,3,4,6,2,5" && s(all) == "1,2,3,4,5,6", "marker-last: stable, copy");
                 Chk(s(RecloudCore.MoveLast(all, x => false)) == "1,2,3,4,5,6" && s(RecloudCore.MoveLast(all, x => true)) == "1,2,3,4,5,6", "marker-last: none / all");
                 Chk(RecloudCore.MoveLast(new List<ulong>(), x => true).Count == 0, "marker-last: empty");
+                List<ulong> was = new List<ulong>(new ulong[] { 1, 2, 3 });
+                List<string> k = new List<string>(new string[] { "a" }), k2 = new List<string>(new string[] { "b" }), none = new List<string>();
+                Chk(RecloudCore.GapDiff(was, new List<ulong>(new ulong[] { 3, 2, 1 }), k, k, 0) == null, "gap: same ids, other order");
+                Chk(RecloudCore.GapDiff(was, new List<ulong>(new ulong[] { 1, 2, 3, 4 }), k, k, 0) == "added=1 gone=0 kept-changed=0", "gap: object added");
+                Chk(RecloudCore.GapDiff(was, new List<ulong>(new ulong[] { 1, 2 }), k, k, 0) == "added=0 gone=1 kept-changed=0", "gap: object destroyed");
+                Chk(RecloudCore.GapDiff(was, was, k, k2, 0) == "added=0 gone=0 kept-changed=1", "gap: kept item replaced");
+                Chk(RecloudCore.GapDiff(was, was, k, none, 0) != null, "gap: kept item taken");
+                Chk(RecloudCore.GapDiff(was, was, k, k, 1) != null, "gap: kept item destroyed or unslotted");
             }
             {
                 PurgeFake f = new PurgeFake();
@@ -730,6 +821,29 @@ static class RecloudTest
         Chk(sc1.Exists(delegate(FieldInfo f) { return f.Name == "sScanProbe"; }) && !sc1.Exists(delegate(FieldInfo f) { return f.Name == "kScanConst"; }), "scan keeps static fields, skips literals");
         scan.Get(new System.Reflection.Assembly[] { typeof(RecloudTest).Assembly, typeof(object).Assembly }, strings);
         Chk(scan.Builds == 2, "a new assembly set rescans");
+        // cloudedrecloudstaticsslice: an always-passed deadline = every unit longer than the budget
+        System.Reflection.Assembly[] two = { typeof(RecloudTest).Assembly, typeof(RecloudCore).Assembly };
+        List<FieldInfo> scanWhole = new RecloudCore.FieldScan().Get(two, strings);
+        RecloudCore.FieldScan scanPart = new RecloudCore.FieldScan();
+        long scanTick = 0; RecloudCore.FieldScan.Clock pastIt = delegate { return ++scanTick; };
+        List<FieldInfo> scanGot = null; int scanSteps = 0;
+        while (scanGot == null && scanSteps < 100000) { scanGot = scanPart.Step(two, strings, pastIt, 0); scanSteps++; Chk(scanGot != null || scanPart.Builds == 0, "half a scan never counts"); }
+        Chk(scanSteps > 2 && Same(scanGot, scanWhole) && scanPart.Builds == 1, "a sliced scan gives the whole scan's list");
+        // the set changes mid-scan: start over, no field of the old part twice or left over
+        scanPart = new RecloudCore.FieldScan();
+        System.Reflection.Assembly[] other = { typeof(object).Assembly, typeof(RecloudTest).Assembly };
+        for (int i = 0; i < 40; i++) scanPart.Step(other, strings, pastIt, 0);
+        Chk(Same(scanPart.Step(one, strings, null, 0), new RecloudCore.FieldScan().Get(one, strings)), "a changed assembly set starts over");
+        // the deadline falls exactly on the last unit: one more call, no unit, the same answer
+        scanPart = new RecloudCore.FieldScan(); scanTick = 0; scanGot = null;
+        while (scanGot == null && scanTick < scanSteps) scanGot = scanPart.Step(two, strings, pastIt, scanSteps - 1);
+        if (scanGot == null) scanGot = scanPart.Step(two, strings, pastIt, long.MaxValue);
+        Chk(Same(scanGot, scanWhole), "a slice ending at the end");
+        // a throw mid-scan starts over: nothing is skipped or listed twice
+        scanPart = new RecloudCore.FieldScan(); int seenKeeps = 0;
+        try { scanPart.Step(two, delegate(FieldInfo f) { if (++seenKeeps == 3) throw new InvalidOperationException(); return strings(f); }, null, 0); Chk(false, "throw passes"); }
+        catch (InvalidOperationException) { }
+        Chk(Same(scanPart.Get(two, strings), scanWhole), "a scan after a throw is whole");
         // rc1k root cause (docs/370 §78): EA writer model. Records sit at 0-based slots; mVisited (TryAdd) gives 1-based indexes; an
         // ObjectRef writes the visited index and the reader takes table[ref - 1] (0 = null). AddObject returns the slot.
         {

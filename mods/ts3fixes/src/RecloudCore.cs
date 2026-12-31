@@ -117,6 +117,69 @@ namespace Ts3Fixes
             return kHousehold; // chain too long or a cycle: unknown scope
         }
 
+        // id is in the vector, or its inventory / slot-parent chain reaches a vector object: only these can be paged or kept
+        public static bool Linked(ulong id, Dictionary<ulong, PageNode> nodes)
+        {
+            PageNode n;
+            for (int hop = 0; hop <= kMaxHops && nodes.TryGetValue(id, out n); hop++)
+            {
+                if (n.InVector) return true;
+                id = n.InvOwner != 0 ? n.InvOwner : n.Parent;
+                if (id == 0) return false;
+            }
+            return false;
+        }
+
+        // the rest gets no entry: RcSeed reads a missing id as household (a token), the same as any kind but paged
+        public static Dictionary<ulong, int> ClassifyLinked(Dictionary<ulong, PageNode> nodes)
+        {
+            Dictionary<ulong, int> r = new Dictionary<ulong, int>();
+            foreach (ulong id in nodes.Keys) if (Linked(id, nodes)) r[id] = Classify(id, nodes);
+            return r;
+        }
+
+        // docs/12391: a child on a bone or a non-containment slot is on no list RecheckWalk reads; only its own parent link names it
+        public static bool ChildOfPage(ulong parent, Dictionary<ulong, bool> vec, Dictionary<ulong, int> firstKinds) { return vec.ContainsKey(parent) || firstKinds.ContainsKey(parent); }
+
+        public delegate bool PageRead(ulong id, out PageNode node);   // false: no live object
+        public delegate void PageHolds(ulong id, List<ulong> into);   // appends id's slot children and inventory items
+
+        // the commit's fresh read: the seeds (vector, lot ids) and the first read's linked ids, up every inventory / parent chain,
+        // and down into whatever a vector or first-linked object holds now
+        public static Dictionary<ulong, PageNode> RecheckWalk(List<ulong> seeds, Dictionary<ulong, int> firstKinds, PageRead read, PageHolds holds)
+        {
+            Dictionary<ulong, PageNode> r = new Dictionary<ulong, PageNode>();
+            List<ulong> todo = new List<ulong>(firstKinds.Keys);
+            todo.AddRange(seeds);
+            for (int i = 0; i < todo.Count; i++)
+            {
+                ulong id = todo[i];
+                PageNode n;
+                if (id == 0 || id == ulong.MaxValue || r.ContainsKey(id) || !read(id, out n)) continue;
+                r[id] = n;
+                todo.Add(n.InvOwner != 0 ? n.InvOwner : n.Parent);
+                if (n.InVector || firstKinds.ContainsKey(id)) holds(id, todo);
+            }
+            return r;
+        }
+
+        // lines the two reads disagree on; anything but 0 refuses the commit
+        public static int PageDiff(List<string> first, List<string> now) { return Missing(first, now).Count + Missing(now, first).Count; }
+
+        // one line per linked object; the commit compares the lines of the sliced read with a fresh one
+        public static List<string> PageLines(Dictionary<ulong, int> kinds, Dictionary<ulong, PageNode> nodes, Dictionary<ulong, uint> slots)
+        {
+            List<string> r = new List<string>();
+            foreach (KeyValuePair<ulong, int> e in kinds)
+            {
+                PageNode n = nodes[e.Key];
+                uint slot;
+                slots.TryGetValue(e.Key, out slot);
+                r.Add(e.Key.ToString("X16") + ":" + e.Value + ":" + n.InvOwner.ToString("X16") + ":" + n.Parent.ToString("X16") + ":" + slot);
+            }
+            return r;
+        }
+
         public static Dictionary<ulong, int> ClassifyAll(Dictionary<ulong, PageNode> nodes)
         {
             Dictionary<ulong, int> r = new Dictionary<ulong, int>();
@@ -844,6 +907,20 @@ namespace Ts3Fixes
         // is instantiated (its scripts ran between the slices). shortcut: an offline NPC description is not re-read; re-walking
         // all is the 679 ms frame again, upgrade if a run logs a dangling reference held by one.
         // a copy with the ids `last` answers true for moved to the end; both parts keep their order (docs/12391 marker)
+        // cloudedrecloudgapdetach: what changed between the commit and the detach step (null = nothing). Lot ids compare as sets
+        public static string GapDiff(List<ulong> was, List<ulong> now, List<string> keptWas, List<string> keptNow, int keptMoved)
+        {
+            Dictionary<ulong, bool> a = new Dictionary<ulong, bool>(), b = new Dictionary<ulong, bool>();
+            foreach (ulong o in was) a[o] = true;
+            foreach (ulong o in now) b[o] = true;
+            int added = 0, gone = 0;
+            foreach (ulong o in b.Keys) if (!a.ContainsKey(o)) added++;
+            foreach (ulong o in a.Keys) if (!b.ContainsKey(o)) gone++;
+            bool kept = keptMoved > 0 || keptWas.Count != keptNow.Count;
+            for (int i = 0; !kept && i < keptWas.Count; i++) kept = keptWas[i] != keptNow[i];
+            return added == 0 && gone == 0 && !kept ? null : "added=" + added + " gone=" + gone + " kept-changed=" + (kept ? 1 : 0);
+        }
+
         public static List<ulong> MoveLast(List<ulong> ids, Predicate<ulong> last)
         {
             List<ulong> r = new List<ulong>(ids.Count), tail = new List<ulong>();
@@ -1285,21 +1362,45 @@ namespace Ts3Fixes
             List<FieldInfo> mFields;
             int mAsms = -1;
             public int Builds, Types;
-            public List<FieldInfo> Get(Assembly[] asms, Predicate<FieldInfo> keep)
+            // cloudedrecloudstaticsslice: a scan in progress. mFields is set only when the whole set is done.
+            List<FieldInfo> mPart;
+            Type[] mTypeList;
+            int mPartAsms, mPartTypes, mAsm, mType;
+            public delegate long Clock();
+            public List<FieldInfo> Get(Assembly[] asms, Predicate<FieldInfo> keep) { return Step(asms, keep, null, 0); }
+            // the list, or null = the clock passed deadline: call again. A unit is one assembly's GetTypes or one type's
+            // GetFields, and each call does at least one. A changed assembly count or a throw starts over.
+            public List<FieldInfo> Step(Assembly[] asms, Predicate<FieldInfo> keep, Clock clock, long deadline)
             {
                 if (mFields != null && mAsms == asms.Length) return mFields;
-                List<FieldInfo> r = new List<FieldInfo>();
-                int types = 0;
-                foreach (Assembly a in asms)
-                    foreach (Type t in a.GetTypes())
+                if (mPart == null || mPartAsms != asms.Length)
+                {
+                    mPart = new List<FieldInfo>(); mPartAsms = asms.Length;
+                    mTypeList = null; mAsm = mType = mPartTypes = 0;
+                }
+                bool threw = true;
+                try
+                {
+                    while (mAsm < asms.Length)
                     {
-                        if (t.ContainsGenericParameters) continue;
-                        types++;
-                        foreach (FieldInfo f in t.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-                            if (!f.IsLiteral && keep(f)) r.Add(f);
+                        if (mTypeList == null) { mTypeList = asms[mAsm].GetTypes(); mType = 0; }
+                        else if (mType < mTypeList.Length)
+                        {
+                            Type t = mTypeList[mType++];
+                            if (t.ContainsGenericParameters) continue;
+                            mPartTypes++;
+                            foreach (FieldInfo f in t.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                                if (!f.IsLiteral && keep(f)) mPart.Add(f);
+                        }
+                        else { mTypeList = null; mAsm++; continue; }
+                        if (clock != null && clock() >= deadline) { threw = false; return null; }
                     }
-                mFields = r; mAsms = asms.Length; Types = types; Builds++;
-                return r;
+                    threw = false;
+                }
+                finally { if (threw) mPart = null; }
+                mFields = mPart; mAsms = mPartAsms; Types = mPartTypes; Builds++;
+                mPart = null; mTypeList = null;
+                return mFields;
             }
         }
 

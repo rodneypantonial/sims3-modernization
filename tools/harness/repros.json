@@ -578584,6 +578584,375 @@
     "expect": "a clouding-step summary line, no step over 200 ms"
   },
   {
+    "id": "recloud-gap-detach-sv",
+    "bug": "recloud-commit-stall-1228 step 3: the 27-71 ms detach runs inside the one-step commit",
+    "fix": "cloudedrecloudgapdetach (default off): the detach runs in the first slice's step",
+    "save": "menu",
+    "note": "new game on Sunset Valley, re-cloud the 734-object venue lot, hold the detach, save inside the gap, page in. Writes the harness save Recloud-GapDetach. NOT RUN.",
+    "expect": "recloud-detach gap=1 inside the save; page-in census=equal; counts and ids equal",
+    "regexCases": {
+      "cloudedborn: ep-venue recloud queued=[1-9]": {
+        "match": [
+          "cloudedborn: ep-venue recloud queued=1 lots=0x7D6F001A00D62480"
+        ],
+        "noMatch": [
+          "cloudedborn: ep-venue recloud queued=0"
+        ]
+      },
+      "^recloud: gaphold on$": {
+        "match": [
+          "recloud: gaphold on"
+        ],
+        "noMatch": [
+          "recloud: REFUSED unknown op recloud-gaphold"
+        ]
+      },
+      "^recloud-auto: counts lot=0x[0-9A-F]+ PASS": {
+        "match": [
+          "recloud-auto: counts lot=0x7D6F001A00D62480 PASS"
+        ],
+        "noMatch": [
+          "recloud-auto: counts lot=0x7D6F001A00D62480 FAIL lost=1"
+        ]
+      },
+      "^recloud-auto: ids lot=0x[0-9A-F]+ PASS": {
+        "match": [
+          "recloud-auto: ids lot=0x7D6F001A00D62480 PASS"
+        ],
+        "noMatch": [
+          "recloud-auto: ids lot=0x7D6F001A00D62480 HOLLOW no snapshot"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 264
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: ep-venue recloud queued=[1-9]"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no EP venue target kept and queued (born skip list left from an earlier job, or no marked venue)"
+        },
+        "note": "fail early: without a queued venue nothing is taken or re-clouded"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 20,
+        "note": "as picker_play left the game: the moment lines say whether live mode starts paused"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false
+        },
+        "note": "the in-play trigger does not use the slot, so 9580 can only rise for the ep-venue queue"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 130,
+        "note": "EA's own takes end"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false,
+          "cloudedrecloudgapdetach": true
+        },
+        "note": "the switch under test"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x7D6F001A00D62480"
+          ]
+        },
+        "note": "page the lot in if EA's venue take left it clouded",
+        "waitS": 60
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:counts-snap:0x7D6F001A00D62480"
+          ]
+        },
+        "note": "objects and ids before"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-gaphold"
+          ]
+        },
+        "note": "the detach step waits",
+        "mustMatch": "^recloud: gaphold on$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x7D6F001A00D62480"
+          ]
+        },
+        "note": "page-out: stops in the gap, row written, nothing detached",
+        "waitS": 30
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Recloud-GapDetach"
+        },
+        "waitS": 60,
+        "note": "the save flushes: detach, drop, page-in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x7D6F001A00D62480"
+          ]
+        },
+        "note": "no-op if the save paged it in",
+        "waitS": 90
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:counts-diff:0x7D6F001A00D62480"
+          ]
+        },
+        "note": "same objects",
+        "mustMatch": "^recloud-auto: counts lot=0x[0-9A-F]+ PASS"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:ids-diff:0x7D6F001A00D62480"
+          ]
+        },
+        "note": "same ids",
+        "mustMatch": "^recloud-auto: ids lot=0x[0-9A-F]+ PASS"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      }
+    ]
+  },
+  {
+    "id": "recloud-slices-big-lr",
+    "bug": "docs/12391: cost of the sliced statics scan, page set and commit recheck on a big lived-in save",
+    "fix": "cloudedrecloudstaticsslice, cloudedrecloudpageslice (both default on)",
+    "save": "BigSave-LR",
+    "note": "UNVERIFIED in game. Re-clouds up to five vacant homes of the big save. No save written; recloud refuses household lots.",
+    "expect": "a recloud: page-recheck line per page-out",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 264
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 60
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ",
+          "maxS": 180
+        },
+        "max": 600,
+        "note": "one more vacant home out"
+      },
+      {
+        "cmd": "recloud_free",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ",
+          "maxS": 180
+        },
+        "max": 600,
+        "note": "one more vacant home out"
+      },
+      {
+        "cmd": "recloud_free",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ",
+          "maxS": 180
+        },
+        "max": 600,
+        "note": "one more vacant home out"
+      },
+      {
+        "cmd": "recloud_free",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ",
+          "maxS": 180
+        },
+        "max": 600,
+        "note": "one more vacant home out"
+      },
+      {
+        "cmd": "recloud_free",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ",
+          "maxS": 180
+        },
+        "max": 600,
+        "note": "one more vacant home out"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

@@ -41,3 +41,19 @@ Worktree C:\ts3wt\clouding-join-1231, branch merge/clouding-join-1231.
   gate-check, game builds (no mod source changed since c33131d017), any game run.
 - Merged a6f84e250c (bornreview stub; conflict with e4b41b61f5, kept the Dictionary type). cloudedcensus, worldquitreset,
   bornreview rc 0 after it. No mods/ or native/ change, no compile.
+
+## Slices merged, suites NOT run (2027-01-01, fifth agent)
+- repros.json size question: no reformatting. Line endings, indent and entry bytes at 0ea9e28c81 equal c33131d017 except the two
+  clouded-spiresult-sv paths. The diff (1.0 MB; the 17.8 MB is the file itself) is the 15 sweep-* entries and the 38 entries after
+  them changing places, which interaction-sweep-report requires. Nothing to rewrite, so no extra commit.
+- Merged e81a06aa90. Conflicts: PLAN.md (this branch's short copy plus their two rows), docs/index.md (both), PatchHandlers.cs (this
+  branch's switch names plus cloudedrecloudpageslice, cloudedrecloudstaticsslice), repros.json (their two new entries before the
+  sweep-* block, text copied as is). RecloudTest.cs: one stray CRLF back to LF. mods/ts3fixes merged without conflict.
+- Read, not tested: every F slice asks FpoFCancelWhy first (lot gone, household, save); quit goes through RcSliceQuitCancel, save and
+  travel through RcSliceFlushAny; the page set walks an array snapshot and RcPageRecheck runs at the commit with no yield before the
+  write; the statics scan reads no lot state; RcStep's CsBegin / CsEnd times each step (one step can hold more than one slice).
+- ts3fixes EA 1.69 and Steam 1.67 rc 0 (TS3_REF_DIR must be an absolute path to the main checkout's game-copy/assemblies*).
+  interaction-sweep-report and repro-wiring --self-check rc 0. ts3agent not compiled (one string list changed).
+- Left: queue-wiring --self-check (no result yet); recloud (alone, limit 1200 s), recloudtrigger, frozenpageout, hbsail,
+  cloudedspawngate, cloudedalarmcarry, keepkinds; suites that read PatchHandlers.cs, CloudedIdentity*, Fixes.cs or Instantiator.cs;
+  ts3agent compile. Logs: C:\ts3wt\_selftest-logs\join-slices-0101\.

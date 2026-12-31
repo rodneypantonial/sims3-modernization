@@ -338,6 +338,31 @@ namespace Ts3Fixes
             if (have.Count == 0) sCiUrns.Remove(lot);
         }
 
+        // gap cancel, the lot is in: an urn that stood at the commit and that the game destroyed in the gap never comes back. Its Sim gets
+        // what EA's Urnstone.Dispose does (it found no description: we held it). was = the lot's live ids at the commit; anything else stays held
+        static void CiUrnsGone(ulong lot, List<ulong> was)
+        {
+            List<CiUrn> have;
+            if (!sCiUrns.TryGetValue(lot, out have)) return;
+            foreach (CiUrn e in new List<CiUrn>(have))
+            {
+                try
+                {
+                    SimDescription d = e.Desc;
+                    if (!CloudedIdentityCore.UrnGoneFree(was.Contains(e.UrnId), CiUrnLive(e.UrnId) != null, sBuParked.ContainsKey(e.UrnId), CiPlayer(d) || CiRelPlayer(d),
+                        Sims3.Gameplay.GameStates.IsEditTownState, Sims3.Gameplay.GameStates.IsTravelling)) continue;
+                    bool elsewhere = d.CreatedSim != null || Array.Exists(Sims3.Gameplay.Queries.GetObjects<Urnstone>(), u => u.DeadSimsDescription == d);
+                    ulong desc = d.SimDescriptionId;
+                    have.Remove(e);
+                    sCiHeld.Remove(desc);
+                    if (!elsewhere) d.Dispose(true, false, false);   // the arguments of Urnstone.Dispose
+                    CbDiag("clouded-ids: urn destroyed by the game in the gap lot=0x" + lot.ToString("X16") + " urn=0x" + e.UrnId.ToString("X16") + " desc=0x" + desc.ToString("X16") + " disposed=" + (elsewhere ? 0 : 1));
+                }
+                catch (Exception x) { DiagLine("clouded-ids: gone urn 0x" + e.UrnId.ToString("X16") + " threw " + x.GetType().Name); }
+            }
+            if (have.Count == 0) sCiUrns.Remove(lot);
+        }
+
         // ---- harness "deadrel[:<hex desc id>]" (read-only): every dead Sim in a lot urn (live) or held, its relationships + family
         // tree hashed (RelHash); the first answer per id is the reference, later answers count equal / differs. "disposed" =
         // IsValidDescription false (EA's Dispose ran), "lost" = a reference id no urn or held set has now, ghost alarms live
