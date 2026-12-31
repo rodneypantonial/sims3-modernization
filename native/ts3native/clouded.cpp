@@ -1016,6 +1016,7 @@ static int ClNamedRows(const wchar_t* dir, const ClLot* live, int liveN, ClLot**
     }
     return n;
 }
+static bool PwPruneHeld(const wchar_t* page);  // clouded-pw-pack.inl
 static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool apply, DWORD* hash, ClUnnamed seen = NULL) {  // seen: every page no list names
     *hash = 2166136261u;
     ClU64 bad[CL_MAX];
@@ -1040,6 +1041,7 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
         DWORD gen = 0;
         if (!ClPageNameParse(d.cFileName, &id, &gen) || ClPageKept(id, gen, rows, n)) continue;
         _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
+        if (PwPruneHeld(f)) continue;
         if (seen) seen(f, id, gen);  // before the bad check: a bad lot's page gets its mark and notice too
         int b = 0;
         while (b < badN && bad[b] != id) b++;
@@ -2571,6 +2573,7 @@ static bool ClIdsAdd(const wchar_t* page, ClU64 id, DWORD gen) {
     free(p), free(ph);
     return q != NULL;
 }
+#include "clouded-pw-pack.inl"  // own page writer: the packer (docs/handoff/pw-wp2-1231.md); needs ClIdsHdr
 static int ClIdCmp(const void* a, const void* b) {
     const ClU64 x = *(const ClU64*)a, y = *(const ClU64*)b;
     return x < y ? -1 : x > y;

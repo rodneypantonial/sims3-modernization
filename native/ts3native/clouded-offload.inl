@@ -17,7 +17,7 @@
 // Verify ([Clouded] OffloadVerify=1): both paths run and are compared, "cloudoff verify ok|diff kind=<k> ...".
 // Exit: a job cut by ExitProcess loses nothing a later session needs (a flush: the OS writes its cache anyway; a prune: orphan
 // pages go at the next save; a check: a cache only; a snapshot: removed at world quit, taken again at the next save load).
-enum { CO_FLUSH = 1, CO_SNAP, CO_PRUNE, CO_CHECK };
+enum { CO_FLUSH = 1, CO_SNAP, CO_PRUNE, CO_CHECK, CO_PACK };  // CO_PACK: own page writer (clouded-pw-pack.inl)
 struct CoJob {
     CoJob* next;
     int kind;
@@ -194,9 +194,12 @@ static void CoRunPoolCheck(CoJob* j) {
     }
     j->wus = ClUs(ClQpc() - q0);
 }
+static void PwRunJob(CoJob* j);  // clouded-pw-pack.inl
+static void PwPruneRan();
 static void CoRun(CoJob* j) {
     if (j->kind == CO_FLUSH) CoRunFlush(j);
     else if (j->kind == CO_SNAP) CoRunSnap(j);
+    else if (j->kind == CO_PACK) PwRunJob(j);
     else if (j->kind == CO_CHECK && j->pool) CoRunPoolCheck(j);
     else if (j->kind == CO_CHECK) {
         const LONGLONG q0 = ClQpc();
@@ -234,7 +237,7 @@ static DWORD WINAPI CoMain(LPVOID) {
         CoRunGuarded(j);
         j->us = ClUs(ClQpc() - t), j->next = NULL;
         if (j->kind == CO_SNAP) InterlockedDecrement(&g_coSnapLeft);
-        if (j->kind == CO_PRUNE) InterlockedDecrement(&g_coPruneLeft);
+        if (j->kind == CO_PRUNE) PwPruneRan();
         EnterCriticalSection(&g_coCs);
         if (g_coDoneTail) g_coDoneTail->next = j;
         else g_coDoneHead = j;
