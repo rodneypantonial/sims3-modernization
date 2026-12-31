@@ -194,7 +194,7 @@ namespace Ts3Fixes
                             d.ShowSocialsOnSim = true;
                             break;
                         case OsDeathCore.kDestroy: s.Destroy(); break;
-                        case OsDeathCore.kMausoleum: OsGraveRule(grave, d); settled = true; break;
+                        case OsDeathCore.kMausoleum: if (!OsGraveRule(grave, d) && !grave.InWorld) OsUrnPlace(grave, pos); settled = true; break;
                         case OsDeathCore.kUseFlower:
                             DeathFlower f = s.Inventory.Find<DeathFlower>();
                             s.Inventory.RemoveByForce(f); f.Destroy();
@@ -231,8 +231,13 @@ namespace Ts3Fixes
             int end = OtherSimsCore.UrnEnd(g.HasBeenDestroyed, settled || g.InInventory, home);
             if (end == OtherSimsCore.kUrnDone) return;
             if (end == OtherSimsCore.kUrnRule)
-                try { OsGraveRule(g, d); return; }
+                try { if (OsGraveRule(g, d)) return; }
                 catch (Exception x) { DiagLine("other-sims: death grave threw " + x.GetType().Name); }
+            OsUrnPlace(g, pos);
+        }
+
+        static void OsUrnPlace(Urnstone g, Sims3.SimIFace.Vector3 pos)
+        {
             if (!Sims3.Gameplay.GlobalFunctions.PlaceAtGoodLocation(g, new World.FindGoodLocationParams(pos), false)) g.SetPosition(pos);
             g.OnHandToolMovement();
         }
@@ -274,12 +279,17 @@ namespace Ts3Fixes
         }
 
         // EA's HandleNPCGrave: a mausoleum for a protected Sim or one the household knows, else gone
-        static void OsGraveRule(Urnstone g, SimDescription d)
+        // false = the urn was not destroyed: household or unknown scope is asked at the destroy itself (a save change)
+        static bool OsGraveRule(Urnstone g, SimDescription d)
         {
             Household a = Household.ActiveHousehold;
             MiniSimDescription m = a == null ? null : d.GetMiniSimForProtection();
             if (a != null && ((m != null && ((int)m.ProtectionFlags & 1) == 1) || (bool)sOsKnown.Invoke(null, new object[] { a, d }))) GrimReaperSituation.AddGraveToRandomMausoleum(g);
-            if (!g.InInventory) g.Destroy();
+            if (g.InInventory) return true;
+            string why;
+            if (!d.IsValidDescription || CqHouseholdDesc(d, out why)) return false;
+            g.Destroy();
+            return true;
         }
 
         static void OsDeathSay(Sim s, Lot lot, string act, string why)

@@ -33,11 +33,16 @@ const vc = rd('CloudedVisitorClear.cs'), tiedAt = vc.indexOf('if (os.Type == Oth
 check('a throwing ask answers a held type', g.includes('a = OsHold(OtherSimsCore.kTied, "threw "'));
 check('the held type stops the base removal', tiedAt > 0 && tiedAt < vc.indexOf('if (s.SimDescription.Household == null)', tiedAt - 600) && tiedAt < vc.indexOf('return sVcFar;'));
 check('the pass never clouds', !/RcQueue|RcBegin|RtNow\(/.test(g));
+const urn = rd('CloudedOtherSimsDeath.cs'), urnAsk = 'if (!d.IsValidDescription || CqHouseholdDesc(d, out why)) return false;\n';
+const urnGuarded = (t: string) => /static bool OsGraveRule[^\n]*\n\s*\{(?:(?!static )[\s\S])*?if \(!d\.IsValidDescription \|\| CqHouseholdDesc\(d, out why\)\) return false;\n\s*g\.Destroy\(\);/.test(t);
+check('urn: household or unknown asked at the destroy', urnGuarded(urn));
+check('urn: a kept urn is placed', urn.includes('try { if (OsGraveRule(g, d)) return; }') && urn.includes('if (!OsGraveRule(grave, d) && !grave.InWorld) OsUrnPlace(grave, pos);'));
 check('off: the step does nothing', g.includes('if (!Instantiator.kCloudedOtherSims) return;'));
 if (process.argv.includes('--mutate')) {
   const lines = core.split('\n').map((l, i) => ({ l, i })).filter(x => /^ {12,16}if \(.*\) return /.test(x.l) && !/IsNullOrEmpty\(holdList\)/.test(x.l));
   for (const { l, i } of lines) check('SURVIVED without: ' + l.trim(), !rules(core.split('\n').filter((_, k) => k !== i).join('\n'), '-m'));
-  console.log(`othersims mutations: ${lines.length} tried`);
+  check('SURVIVED without the urn ask', !urnGuarded(urn.replace(urnAsk, '\n')));
+  console.log(`othersims mutations: ${lines.length + 1} tried`);
 }
 console.log(bad ? `othersims: ${bad} FAIL` : 'othersims ok');
 process.exit(bad ? 1 : 0);
