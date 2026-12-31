@@ -500741,7 +500741,9 @@
           "world": "SunsetValley",
           "lot": "0x6C11001CBF267060"
         },
-        "mustMatch": "^pagefiles mark "
+        "mustMatch": "^pagefiles mark ",
+        "waitS": 10,
+        "note": "10 s: the second copy is written by a thread and logs no line, the damage step needs the file"
       },
       {
         "cmd": "page_files",
@@ -505177,6 +505179,15 @@
         "note": "accept Mod Scripts Found at the main menu"
       },
       {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-RepairMid-1"
+          ]
+        },
+        "note": "a failed earlier run of this repro may have left its scratch save"
+      },
+      {
         "cmd": "page_files",
         "args": {
           "op": "absent",
@@ -505677,7 +505688,9 @@
           "world": "SunsetValley",
           "lot": "0x6C11001CBF267060"
         },
-        "mustMatch": "^pagefiles mark "
+        "mustMatch": "^pagefiles mark ",
+        "waitS": 10,
+        "note": "10 s: the second copy is written by a thread and logs no line, the damage step needs the file"
       },
       {
         "cmd": "page_files",
@@ -507109,7 +507122,9 @@
           "world": "SunsetValley",
           "lot": "0x6C11001CBF267060"
         },
-        "mustMatch": "^pagefiles mark "
+        "mustMatch": "^pagefiles mark ",
+        "waitS": 10,
+        "note": "10 s: the second copy is written by a thread and logs no line, the damage step needs the file"
       },
       {
         "cmd": "page_files",
