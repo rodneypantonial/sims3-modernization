@@ -262,7 +262,7 @@ namespace Ts3Fixes
             CbCheck pk = sCbChecks.Find(c => c.Id == id && c.Parked);
             if (pk != null) pk.Parked = false;   // §13.2: a flush, sync reader or wait cap ends the park; the check finishes as usual
             if (path == "check") path = f.PausedLoad ? "unpause" : (f.Path ?? "check");   // docs/384 §10.3: the normal end names the native path (single / sliced)
-            int r = SpiRestore(f);
+            long rt = CbNowUs(); int r = SpiRestore(f); PcRestore(id, rt);
             FevReveal(id);   // far events: staged guests show in the same tick
             long now = CbNowUs();
             sSpiLoadedAt[id] = now;

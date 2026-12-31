@@ -670,6 +670,7 @@ tools/selftest/cloudedcensusflags/run.ts TIMING
 tools/selftest/cloudedhousehold/run.ts PURE
 tools/selftest/cloudedindex/run.ts PURE
 tools/selftest/cloudedlotjournal/run.ts SLOW
+tools/selftest/cloudedreplayshare/run.ts SLOW
 tools/selftest/cloudedmasterpush/run.ts PURE
 tools/selftest/cloudedmodplaced/run.ts PURE
 tools/selftest/cloudedlistowed/run.ts PURE

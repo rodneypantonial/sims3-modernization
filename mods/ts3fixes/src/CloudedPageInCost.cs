@@ -15,7 +15,7 @@ namespace Ts3Fixes
     // CloudedIc.PageInCost, CL_IC_VERSION 4; 3 on pc1207 only); without it they read -1. init = PageIn's return until no script proxy of the lot
     // waits for init (CbRunChecks' CheckReady); init-work = what those frames took over f0. checks = our CbRunChecks time for
     // this lot (sum, checks-max = longest pass). finish = EA's post-load step and ours (CbFinish up to the census), census = the
-    // census and its compare (re-cloud: RcFinish, reattach included; no catch-up on that path), catchup = the replays after it.
+    // census and its compare (re-cloud: RcFinish up to its identity diff, reattach included), catchup = the replays after it (both paths). restore = SpiRestore, a part of finish (-1: not a sliced lot).
     // tail = SgPagedIn + MtSweep of the finishing frame. frame-max / over16 = the 10 frames after the finish (CbStep's tickMs,
     // the finishing frame first). total = PageIn + checks + finish + census + catchup + tail (our sim-thread work, init excluded).
     // f0 = median of the last 30 frames before the page-in. act = the activation proxy: one ObjectGetHiddenFlags +
@@ -25,7 +25,7 @@ namespace Ts3Fixes
     {
         public ulong Id; public string Path; public int Objects, InitFrames = -1, Passes, Frames, Over16;
         public double PageInMs, Open = -1, ScriptRead = -1, Create = -1, Drain = -1, NamesScene = -1, EaScript = -1, EaMode;
-        public double InitMs = -1, InitWork, Checks, ChecksMax, Finish, Census, Catchup, Sg, Mt = -1, FrameMax, F0;
+        public double InitMs = -1, InitWork, Checks, ChecksMax, Finish, Restore = -1, Census, Catchup, Sg, Mt = -1, FrameMax, F0;
         public long T0; public bool Finished;
     }
 
@@ -102,6 +102,16 @@ namespace Ts3Fixes
             if (k.Pc.InitFrames < 0) { k.Pc.InitFrames = k.Passes; k.Pc.InitMs = (CbNowUs() - k.Pc.T0) / 1000.0; }   // finished at the ceiling
         }
 
+        static long sPcRcCensusAt;   // RcFinish: when the last re-clouded lot's census and compare ended, 0 = it returned early
+
+        // SpiActivate: the flags of a sliced lot back (SpiRestore); inside finish on the normal end, before it on a flush
+        static void PcRestore(ulong id, long t0)
+        {
+            if (sPcLive.Count == 0) return;
+            double ms = (CbNowUs() - t0) / 1000.0;
+            foreach (PcRec p in sPcLive) if (p.Id == id && !p.Finished) p.Restore = ms;
+        }
+
         static void PcMt(long t0)
         {
             if (sPcLive.Count == 0) return;
@@ -158,7 +168,7 @@ namespace Ts3Fixes
             int ln; sPcLotLines.TryGetValue(key, out ln); sPcLotLines[key] = ln + 1;
             // the path spelled in the format (not a value), so the harness preflight finds "path=recloud open=" in one build string
             string head = p.Path == "recloud" ? "pagein-cost lot=0x{0} objects={1} path=recloud open={2}" : "pagein-cost lot=0x{0} objects={1} path=born open={2}";
-            DiagLine(string.Format(head + " script-read={3} create={4} drain={5} init-frames={6} init-ms={7} checks={8} finish={9} census={10} catchup={11} tail={12} frame-max={13} over16={14} total={15} f0={16} init-work={17} names-scene={18} ea-script={19} checks-max={20} passes={21} pagein={22} act={23} act-n={24}",
+            DiagLine(string.Format(head + " restore=" + p.Restore.ToString("F2") + " script-read={3} create={4} drain={5} init-frames={6} init-ms={7} checks={8} finish={9} census={10} catchup={11} tail={12} frame-max={13} over16={14} total={15} f0={16} init-work={17} names-scene={18} ea-script={19} checks-max={20} passes={21} pagein={22} act={23} act-n={24}",
                 p.Id.ToString("X16"), p.Objects, PcF(p.Open), PcF(p.ScriptRead), PcF(p.Create), PcF(p.Drain), p.InitFrames, PcF(p.InitMs), PcF(p.Checks),
                 PcF(p.Finish), PcF(p.Census), PcF(p.Catchup), PcF(tail), PcF(p.FrameMax), p.Over16, PcF(total), PcF(p.F0), PcF(p.InitWork), PcF(p.NamesScene),
                 p.EaMode == 1 ? p.EaScript.ToString("F0") + "tsc" : PcF(p.EaScript), PcF(p.ChecksMax), p.Passes, PcF(p.PageInMs), PcF(act), n));
