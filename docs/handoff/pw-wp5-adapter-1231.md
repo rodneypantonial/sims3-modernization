@@ -3,7 +3,18 @@
 Continues "Second half: the adapter" in docs/handoff/pw-wp5-1231.md, which has the design, the switch and the list of what is missing.
 The take's contract is the list "WP5's adapter must" in docs/handoff/pw-take-review-1231.md on bugfix/pw-take-review-1231 (0b6a4ba473, not merged here).
 
-## Start here: sixth session (2026-12-31)
+## Start here: seventh session (2026-12-31)
+Done: `PreSaveRecords` has tests (fe41fe0a3d). `PwRecGame` and `PwPort.NatSlice`/`Rec*` have tests (GameTest.cs, fakes of the game; run.ts cuts the port members out of CloudedPwAdapter.cs).
+Fault fixed [verified by that test]: `PwRecGame.Seed` wrote the header into its own stream and left `PersistWriter.mWriter` null, so no record could be written; it now calls `RwsWriterRecords.WriteHeader`.
+recloudwriteslice mutants: 157, 155 killed, 0 not proven, 2 survived (port: `if (mRec == null)` guard; `RecStep` replaced by done). A check for each was added after the run; mutants NOT rerun.
+
+Open, in this order:
+1. Rerun `node tools/selftest/recloudwriteslice/run.ts --mutate` (about 2 to 5 min).
+2. `tools/selftest/pagewriter/adapter.ts --mutate` (full adapter mutant run) and `tools/selftest/pagewriter/run.ts`.
+3. Compiles for EA 1.69 and Steam 1.67: CloudedPwRecGame.cs changed since the last ones.
+4. A load or page-in aborts an open take. Read only: `PwWorldLoad` (CloudedPwAdapter.cs) already aborts with `PwEvent.Load`; its callers and the page-in side were not checked.
+
+## Earlier: sixth session (2026-12-31)
 Reading only: no code, test, mutant or compile was run; nothing in "fifth session" changed. All five tasks of this session are still open.
 
 Step 3 (StaticSlots, States), what the code says (read in head c305f2de83):

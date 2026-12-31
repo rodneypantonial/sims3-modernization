@@ -100,6 +100,7 @@ static partial class SliceTest
         no = p.RecOpen(9, FakeHash);
         Check("port: open for the lot", no == null && Calls.Contains("tkp 9") && p.RecCount() == 2 && ScriptCore.LoadSaveManager.Now() == "ea0 ea1 ea2");
         Check("port: native step with ours", p.NatSlice() == 1 && ran == 1 && ours && ScriptCore.LoadSaveManager.Now() == "ea0 ea1 ea2");
+        Check("port: a second open is refused", p.RecOpen(9, FakeHash) == "records-open" && p.RecCount() == 2);
         int steps = 0;
         while (!p.RecStep(out no) && no == null && steps++ < 100) { }
         Check("port: stepped", no == null);
@@ -109,6 +110,7 @@ static partial class SliceTest
         no = p.RecOpen(9, FakeHash);
         PwNat.OnSlice = () => { throw new InvalidOperationException("slice"); };
         Check("port: a thrown native step ends it", no == null && p.NatSlice() == -100 && ScriptCore.LoadSaveManager.Now() == "ea0 ea1 ea2");
+        Check("port: a step after that says why", !p.RecStep(out no) && no != null);
         p.RecClose();
         Fixes.SeedThrows = true;
         Check("port: failed open says why", p.RecOpen(9, FakeHash) != null && p.RecCount() == -1);

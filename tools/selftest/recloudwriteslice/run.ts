@@ -189,5 +189,60 @@ for (const [a, b] of pwMutants) {
   if (!session.includes(a)) { console.log(`NOMATCH pw: ${a}`); survived++; continue; }
   judge('pw', a, b, run(core, `-m${i++}`, adapter, session.replace(a, b)));
 }
-console.log(`mutants: ${coreMutants.length + recordMutants.length + pwMutants.length - survived - unproven} killed, ${unproven} not proven, ${survived} survived`);
+// the game side: PwRecGame, then PwPort's members
+const gameMutants: [string, string][] = [
+  ['writer.Begin();', ''],
+  ['if (native == 0) throw new InvalidOperationException("no native writer");', ''],
+  ['records.Checked = true;', ''],
+  ['records.OwnToken = typeof(RcToken);', ''],
+  ['return new object[] { new ScriptCore.NativePersistWriter(native), writer, tasks };', 'return new object[] { new ScriptCore.NativePersistWriter(native), tasks, writer };'],
+  ['catch { Free(null); throw; }', 'catch { throw; }'],
+  ['if (Kinds == null) throw new InvalidOperationException("no page set");', ''],
+  ['records.WriteHeader();', ''],
+  ['TkpSeedLot(Lot);', ''],
+  ['RcSeed(Kinds, new long[3]);', ''],
+  ['return writer.AddObject(tasks);', 'writer.AddObject(tasks); return 0;'],
+  ['public bool Stale() { return true; }', 'public bool Stale() { return false; }'],
+  ['t.Name == "VisualEffect" || ', ''],
+  [' || t.Name == "PersistableStopWatch"', ''],
+  ['return t.Name == "VisualEffect" ||', 'return true || t.Name == "VisualEffect" ||'],
+  ['if (list == null) return null;', 'if (list == null) return new int[0];'],
+  ['count != null && ', 'count == null || '],
+  ['== 0 ? new int[0] : null', '>= 0 ? new int[0] : null'],
+  ['return stream.ToArray();', 'return new byte[0];'],
+  ['sDestroy.Invoke(null, new object[] { native });', ''],
+  ['writer.Dispose();', ''],
+  ['stream.Dispose();', ''],
+  ['tasks.Dispose();', ''],
+  ['native = 0; writer = null;', 'writer = null;'],
+  ['Quiet(RcDropTokensIdle);', ''],
+  ['Quiet(RcDropTokensIdle);', 'RcDropTokensIdle();'],
+  ['catch (Exception x) { DiagLine(', 'catch (Exception x) { throw; DiagLine('],
+  ['lsm.GetField("sNativeWriter", kPrivate), lsm.GetField("mObjectGroupWriter", kPrivate)', 'lsm.GetField("mObjectGroupWriter", kPrivate), lsm.GetField("sNativeWriter", kPrivate)'],
+  ['sStatics[i].SetValue(null, value);', ''],
+];
+for (const [a, b] of gameMutants) {
+  if (!game.includes(a)) { console.log(`NOMATCH game: ${a}`); survived++; continue; }
+  judge('game', a, b, run(core, `-m${i++}`, adapter, session, game.replace(a, b)));
+}
+const portMutants: [string, string][] = [
+  ['int rc = -100;', 'int rc = 0;'],
+  ['if (mRec != null) mRec.Run(delegate { rc = PwNat.Slice(RecloudCore.kSliceBudgetUs); });', 'rc = PwNat.Slice(RecloudCore.kSliceBudgetUs);'],
+  ['mRec.Run(delegate { rc = PwNat.Slice(RecloudCore.kSliceBudgetUs); });', 'rc = PwNat.Slice(RecloudCore.kSliceBudgetUs);'],
+  ['if (mRec == null) mRec =', 'mRec ='],
+  ['mRecGame.Lot = lot; ', ''],
+  ['mRecGame.Kinds = L.Kinds;', ''],
+  ['return mRec.Open(hash);', 'mRec.Open(hash); return null;'],
+  ['return mRec.Step(RecloudCore.kSliceBudgetUs, out refused);', 'refused = null; return true;'],
+  ['return mRec.Seal();', 'return null;'],
+  ['return mRec == null ? -1 : mRec.Count;', 'return mRec == null ? 0 : mRec.Count;'],
+  ['if (mRec != null) mRec.Close();', ''],
+  ['if (mRec != null) mRec.Close();', 'mRec.Close();'],
+];
+for (const [a, b] of portMutants) {
+  if (!port.includes(a)) { console.log(`NOMATCH port: ${a}`); survived++; continue; }
+  judge('port', a, b, run(core, `-m${i++}`, adapter, session, game, port.replace(a, b)));
+}
+const total = [coreMutants, recordMutants, pwMutants, gameMutants, portMutants].reduce((n, m) => n + m.length, 0);
+console.log(`mutants: ${total - survived - unproven} killed, ${unproven} not proven, ${survived} survived`);
 process.exit(survived || unproven ? 1 : 0);
