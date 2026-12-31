@@ -147,6 +147,7 @@ namespace Ts3Fixes
         static Dictionary<object, RecloudTriggerCore.Sampled> sRtOwnSamples;
         sealed class RcByRef : IEqualityComparer<object> { bool IEqualityComparer<object>.Equals(object a, object b) { return a == b; } public int GetHashCode(object o) { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o); } }
         public static Sim sRouter, sCrosser, sBadScan; public static bool sAllRoute, sCross; public static int sTriggerScans, sOwnScans;
+        static string OsRouteSign(RtMover x) { return ""; }
         static bool RtRouteTo(RtMover x, Lot lot, long until) { return sAllRoute || x.S == sRouter; }
         static bool RtCrossOn() { return sCross; }
         static bool RtCrosses(RtMover x, float[] box) { return x.S == sCrosser; }

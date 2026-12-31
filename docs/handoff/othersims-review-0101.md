@@ -57,8 +57,90 @@ The pure cores (the 11 with new mutant lines and the other `CloudedOtherSims*Cor
 
 ## Selftests and dry-runs on the joined head
 - 48 selftests ok, 0 fail (othersims*, simrows, visitorclear, recloud*, rhcloud, householdexempt, waitinglocals, festivalcloud, errortrapcloud, oldframes, cloud*, born*; `cloudwarm` has no run.ts). Not run: selftest-all, native selftest.
-- `queue.ts --dry-run`: run for all 147 non-archive queues changed against master a71324fbe3 (not-run list: none). Green: 0.
-  - rc 1, parse (3): resort-guests-1231-ea, retry-refs-1231-steam167, visit-home-rerun1-1231-ea (`agentPackage` not a package path).
-  - rc 2 (144): 119 print `preflight: FAIL`, 110 of them only `pin ... not reachable` (this worktree's game-copy lacks the builds). The others include missing harness saves (save guard), "ts3native.log require ... matches no format in the pinned build" (desim / far repro rules) and one old rewind-spike.exe. Not triaged one by one.
-  - To do by the merger: repeat where the pinned builds exist. Logs: build/dry/, summary build/dry-summary.txt (not committed).
+- `queue.ts --dry-run`, all 147 changed queues, after the fixes: green 0. Parse failures 3 -> 0 (resort-guests-1231-ea, retry-refs-1231-steam167, visit-home-rerun1-1231-ea: `agentPackage` `OPEN` is now `game-copy/ts3agent.package.OPEN`, still refused until armed).
+- Preflight refused (116):
+  - 110 only for builds not in this worktree (includes the 3 above). Repeat where the builds exist.
+  - far-recover-body-1226-ea, far-recover-body-rerun1-1227-ea, far-recover-body-rerun2-1228-ea: "matches no format in the pinned build". The fixesPackage file is absent (main checkout too), so its rules cannot be checked. The log lines exist in FarTake.cs, FarReproChecks.cs, UnloadDesim.cs, CloudedSaveLoad.cs, Fixes.cs. No rule changed. Needs a rebuild or repin.
+  - clouding-on-proof-1230-ea: rewind-spike.exe stale, also from the main checkout. Needs `tools\harness\rewind\build.cmd`.
+  - proof-errortrap-1231-ea: mod set game-copy/mod-sets/proof-j5-1231-errortrap/set.json is missing, main checkout too (local set, docs/handoff/proof-errortrap-1231.md).
+  - release-015-extra: sv-rvb-rel015 and sv-soak-rel015 get Rewind.Park, Offline, PoolPark = 1 (shipped 0), not in `iniDiffOk`. Passes the main checkout's queue.ts. Decide: "rewind": "off" or declare the three keys.
+- Preflight ok, exit 2 from test-audit V lines only (31), not fixed:
+  - dialog-window (8): clouded-lot-visitors-1227, clouded-visited-lots-1228a-rerun11-20261231, clouded-visited-natural-1229, clouding-recskip-gates-rerun1-1224, clouded-visited-lots-1228b, clouded-visited-nohh-1229b, fsbempty-riders-1224, recloud-scripttask-rerun2-1227
+  - dead-switch (29): clouded-visited-lots-1228a-rerun11-20261231, compaction-verify, clouding-recskip-count-rerun1-1224, clouding-recskip-gates-rerun1-1224, clouded-visited-lots-1228b, clouded-visited-nohh-1229b, farsim-live-act-packs-1218-bp-steam167, farsim-live-cars-1218-bp-steam167, farsim-live-yard-1218-bp-steam167, fsbempty-riders-1224, lot-page-copy-1228-steam167, lot-repair-page-1228-steam167, lot-repair-save-mid-1228-steam167, lostsim-census-smoke-1224, pet-recreate-rerun1-1223, pet-recreate-rerun2-1223, pet-recreate-rerun3-1223, pet-recreate-rerun4-1223, pet-recreate-rerun5-1223, pet-recreate-rerun9-1226, quit-sim-reset-1228-rerun1-1228, recloud-scripttask-rerun2-1227, quit-sim-reset-1228, quit-sim-reset-proof-1229, save-trip-hold-1222, spring-saves-one, recloud-boats-rerun1-1226, save-audit-1222, v037-alarm-cancel-steam-1225
+  - count-zero (3): clouded-visited-lots-1228a-rerun11-20261231, recloud-scripttask-rerun2-1227, recloud-boats-rerun1-1226
+  - shortcut-only (1): clouded-visited-lots-1228a-rerun11-20261231
+  - save-name (5): compaction-verify, clouded-visited-nohh-1229b, quit-sim-reset-1228, quit-sim-reset-proof-1229, recloud-boats-rerun1-1226
+  - fix-missing (9): clouding-recskip-count-rerun1-1224, clouding-recskip-gates-rerun1-1224, fsbempty-riders-1224, lostsim-census-smoke-1224, pet-recreate-rerun9-1226, recloud-scripttask-rerun2-1227, save-trip-hold-1222, recloud-boats-rerun1-1226, save-audit-1222
+  - superseded (5): fsbempty-riders-1224, lostsim-census-smoke-1224, quit-sim-reset-1228-rerun1-1228, quit-sim-reset-proof-1229, save-audit-1222
+  - wait-progress (1): lot-repair-save-mid-1228-steam167
+- Missing harness saves: no dry-run fails on one. "ApexTest-Town.sims3 missing" is the save guard's hash note.
 - Stray file from this session: C:/ts3wt/osp-fix-0101-mut.mjs (delete refused by the guard); safe to delete.
+
+## Small review findings, 2027-01-01
+
+- Reset: `OsReset` now also clears the role send-outs, the situation-scope maps and the pregnancy anchors, and world quit calls it
+  (`CloudedBorn.cs` `CbWorldQuit`); before, only world load did.
+- Time: one route deadline per step (`sOsUntil`, `OsSliceCore.kLimitUs`; a second budget only when the act step used the first).
+  `OsMayClear` restarts from the first Sim each step on a fresh scan and keeps only route verdicts (`OsSliceCore.Memo`, keyed by
+  route and queue). A walk that does not finish changes nothing on the lot, so every push and exit rests on one step's reads.
+  `OsHouseholdHolds` and the second unsliced recheck are gone.
+- `OsVhEmptyPolice` removed: `git log -S` shows no commit ever called it; police cars hold while used (`OsCarUsed`).
+- Open: no timers (Lenovo adds them); no game run. [inferred] A new route with as many legs to the same point, queue unchanged,
+  reads as the old one. The first scan of a step and `RtScan` itself are not under the deadline.
+
+## Review FAIL of f944eb723e, fixed 2027-01-01
+
+Supersedes the "Time" and the [inferred] route bullets above.
+
+- Starvation: `OsSliceCore.LotWalk` (replaces `Memo`). Every step walks every Sim of a fresh scan; a step stops for time only
+  after it worked out at least one new route verdict, so the scan and the cheap checks cannot starve it. After `kTries` = 40
+  unfinished steps the lot is given up for this round (nothing done to it). A step's first far lot is always walked.
+- Stale facts: the finishing step reads membership, household, scope, lot, uses, asks and the household anchors anew. A kept
+  verdict is reused only while its sign matches: Hh, unknown scope, vehicle, route handle and segments (a replan keeps the
+  handle), the driver's for a rider, and the queue.
+- Step cost: `RtScan` + linear cheap checks + an ask per holder + route verdicts up to 50 ms, at least one (one route walk may
+  run its `kSliceUs` minimum past the deadline). `RtScan` is not sliced: per Sim it reads no route and walks no references,
+  parent links are capped at 8 (`RtMoversOf`, `RtLinkUp`); its milliseconds in a big town are [inferred], not measured.
+- [inferred] A kept "does not hold" stays right while a Sim only advances along the same segments; an interaction changing its
+  target in place does not change the queue sign.
+- Mutants: core lines in `CloudedOtherSimsSliceCore.cs` (read by `othersims-slice/run.ts --mutate`), not run.
+- Open: no timers; no game run. (`RtGate` and the give-up rule: see the next section.)
+
+Pre-mortem: many routes changing every step give a lot up each round (stays loaded, logged "given up"); a very big town makes
+every step cost its scan.
+
+## Review FAIL of da9c3b9d63, fixed 2027-01-01
+
+Supersedes the "Starvation" and "Step cost" bullets above.
+
+- Give-up: `kTries` = 40 now counts only unfinished steps that asked no Sim for the first time (stale re-asks because a
+  sign changed). With stable signs a lot is never given up, whatever the Sim count or scan cost: final answer in round 1,
+  in at most one step per Sim that needs a verdict (selftest: 120 Sims, `until` past in every step, 1 round, 120 steps;
+  the old core took 3 rounds without an answer).
+- Verdict time: a step asks until `sOsUntil`, but at least `LotWalk.kMinUs` = 10 ms from its first ask.
+- Idle Sims (not routing, no vehicle) get no verdict and no sign: `RtRouteTo` and `RtCrosses` both return false for them
+  before any queue, driver or reference-walk read [verified in code].
+- Worst case per step: `RtScan` + linear cheap checks (no time limit, not measured) + an ask per holder + verdicts to
+  `max(sOsUntil, first ask + 10 ms)` + one verdict that started just before (its reference walk has 1 ms minimum).
+- `RtGate` false no longer drops the round: position and verdicts stay, so a job of ours cannot send it back to lot 0. It
+  is still dropped outside live mode and in Edit Town. `OsReset` clears it on world quit and load.
+- Queue sign: now holds each interaction's target too. That an interaction changes its target in place is [inferred];
+  other contents the reference walk reads (depth 5) can still change under the same sign [inferred].
+- `householdexempt` failed on da9c3b9d63 (three pinned lines named `st.Household`): `sites.json` updated to the locals,
+  which count one step's walk over every Sim.
+- Tests: othersims-slice (23 mutants killed), othersimsbehave, othersims (61 mutations), householdexempt (135/135),
+  othersims-off/-core/-mover, householdtoo, visitorcount ok; ts3fixes built (Steam 1.67), not registered. Not run:
+  selftest-all, gate, game, EA 1.69 compile. `othersimsbehave --mutate`: 7 group 3 survivors, the same on da9c3b9d63.
+- Open: signs that change in every step can still give a lot up each round, also when the re-asks alone fill the time
+  so Sims behind them are not reached.
+
+## Group 3 mutant survivors (2027-01-01)
+
+All 7 `othersimsbehave --mutate` survivors were "not proven: anchor found 0 times": mutant anchors in `run.ts` still quoted
+the code before the slice and police-car changes. No missing test, no equivalent mutant, no game bug. Anchors now quote
+the current lines, mutations as before (the `kCloudedOtherSims` test the two step anchors carried is now in `OsActOn`):
+14/14, 11/11, 11/11, 19/19, 8/8, 20/20 killed.
+
+Queue sign: the interaction target is hashed with `RuntimeHelpers.GetHashCode` (reference hash), so no game override runs
+on a destroyed object. After it: othersims-slice (also `--mutate`, 23), othersims, othersimsbehave (also `--mutate`),
+householdexempt ok; ts3fixes built (Steam 1.67), not registered.

@@ -131,6 +131,7 @@ tools/selftest/othersims-review/run.ts PURE
 tools/selftest/othersims-role/run.ts PURE
 tools/selftest/othersims-rolehours/run.ts PURE
 tools/selftest/othersims-service/run.ts PURE
+tools/selftest/othersims-slice/run.ts PURE
 tools/selftest/othersims-vehicle/run.ts PURE
 tools/selftest/othersims-visitor/run.ts PURE
 tools/selftest/othersimsdeath/run.ts PURE

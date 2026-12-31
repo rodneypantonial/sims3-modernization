@@ -52,7 +52,7 @@ namespace Sims3.Gameplay
             return r.ToArray();
         }
     }
-    public static class GameStates { public static Household TravelHousehold; public static bool IsLiveState = true; }
+    public static class GameStates { public static Household TravelHousehold; public static bool IsLiveState = true; public static bool IsEditTownState; }
 }
 
 namespace Sims3.Gameplay.Interactions

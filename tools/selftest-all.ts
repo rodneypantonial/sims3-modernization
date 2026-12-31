@@ -390,6 +390,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/othersims-role/run.ts': CSC,
   'tools/selftest/othersims-rolehours/run.ts': CSC,
   'tools/selftest/othersims-service/run.ts': CSC,
+  'tools/selftest/othersims-slice/run.ts': CSC,
   'tools/selftest/othersims-vehicle/run.ts': CSC,
   'tools/selftest/othersims-visitor/run.ts': CSC,
   'tools/selftest/othersimsdeath/run.ts': CSC,

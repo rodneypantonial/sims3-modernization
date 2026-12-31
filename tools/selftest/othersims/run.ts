@@ -78,7 +78,7 @@ for (const k of ['kCloudedOtherSims', 'kCloudedOtherSimsOwnPass', 'kCloudedScope
 check('household first in OsAsk', /OsAskBody\(Sim s[^\n]*\n\s*\{\n\s*string why;\n\s*if \(CqHousehold\(s, out why\)\) return OsHold/.test(g));
 // every caller of the question, by file: a new one fails here until it is listed as a question
 const askers = Object.fromEntries(readdirSync(SRC).filter(f => f.endsWith('.cs')).map(f => [f, rd(f).split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n').split(/(?<!OsAnswer )\bOsAsk\(/).length - 1]).filter(([, n]) => n));
-check('callers of OsAsk ' + JSON.stringify(askers), JSON.stringify(askers) === '{"CloudedOtherSims.cs":3,"CloudedOtherSimsPairs.cs":1,"CloudedVisitorClear.cs":3}');
+check('callers of OsAsk ' + JSON.stringify(askers), JSON.stringify(askers) === '{"CloudedOtherSims.cs":2,"CloudedOtherSimsPairs.cs":1,"CloudedVisitorClear.cs":3}');
 check('household again in OsLeave', /bool OsLeave\([^\n]*\n\s*\{\n\s*string why;\n\s*if \(CqHousehold\(s, out why\)\) \{[^\n]*household-touched[^\n]*return false; \}/.test(g));
 check('slot rule in OsLeave', g.includes('else if (OsInSlot(s, OsCarriers('));
 check('exit noted before it starts', g.indexOf('sOsLeaving[lot.LotId] = OsNow();') < g.indexOf('OsTiedLeave(s, lot) :'));

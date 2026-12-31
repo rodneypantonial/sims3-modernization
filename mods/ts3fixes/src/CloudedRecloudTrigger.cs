@@ -835,6 +835,30 @@ namespace Ts3Fixes
             if (x.Hh && !(RtReadDest(x, sr, "sim") & RtReadDest(x, vr, "vehicle")) && blind == null) blind = "dest-unreadable";
             x.Blind = blind;
         }
+        // what a route verdict was read from: scope (it decides whether RtCrosses runs), the Sim's and the vehicle's route (and the
+        // driver's, for a rider) and the queue. A route is replanned in place under the same handle, so its segments are the identity
+        static string OsRouteSign(RtMover x)
+        {
+            int q = 0;
+            if (x.S.InteractionQueue != null) foreach (InteractionInstance i in x.S.InteractionQueue.InteractionList)
+                q = i == null ? q * 31 : (q * 31 + i.GetHashCode()) * 31 + (i.Target == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(i.Target));   // the far-route walk reads what it refers to
+            SimRoutingComponent rc = x.S.SimRoutingComponent;
+            return (x.Hh ? "h" : "-") + (x.Anywhere ? "a" : "-") + (x.V == null ? 0 : x.V.GetHashCode()) + "/"
+                + OsRoute(rc != null && rc.IsRouting ? rc.GetCurrentRoute() : null) + "/"
+                + OsRoute(x.V != null && x.V.RoutingComponent != null && x.V.RoutingComponent.IsRouting ? x.V.RoutingComponent.GetCurrentRoute() : null) + "/" + q
+                + (x.Driver == null || x.Driver == x ? "" : "/" + OsRouteSign(x.Driver));
+        }
+        static string OsRoute(Route r)
+        {
+            if (r == null) return "-";
+            Vector3 d, a, b;
+            uint n = r.GetNumSegments();
+            long h = r.GetNumPaths();
+            if (r.GetDestPoint(out d)) h = h * 31 + d.GetHashCode();
+            for (uint i = 0; i < n; i++)
+                if (r.GetSegmentStartPoint(i, out a) && r.GetSegmentEndPoint(i, out b)) h = (h * 31 + a.GetHashCode()) * 31 + b.GetHashCode();
+            return r.RouteHandle + ":" + n + ":" + h;
+        }
         // where the whole route ends (docs/51): the segment calls see one leg only, so a car, boat or portal route needs the path calls.
         // false = unknown: GetDestPoint names an earlier leg's end when a later leg has no nodes, so the last leg must be readable too
         static bool RouteEnd(Route r, out Vector3 d)
