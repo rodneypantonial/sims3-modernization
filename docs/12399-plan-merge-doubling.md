@@ -14,22 +14,30 @@
   then runs the normal text merge. On the real parents: `e4c84250d8` merges with no conflict (3.4 MB), `233d4d8da7` with 11
   small ones (1.6 MB).
 - `tools/agent-merge.cjs finish` refuses a PLAN.md with more than one `# Plan`, or a merge result over 1.5 times its larger
-  parent. Master has 3 such headings, so every `finish` refuses until the dedupe below is applied.
-- `tools/plan-dedupe.ts` joins the copies. It does not lose a non-blank line. Entries edited in one copy stay as two lines.
+  parent. It reads blobs with a 512 MB buffer (the 1 MB default threw ENOBUFS, which was read as "no file" and passed);
+  only a missing PLAN.md counts as empty, any other git error stops `finish`.
+- Master has 3 such headings, so once the guard works every `finish` refuses until master's PLAN.md is deduped: the fix and
+  the dedupe land together.
+- `tools/plan-dedupe.ts` joins the copies by whole blocks (paragraph, list or `**` entry, table row, fenced code,
+  sub-heading) as a common supersequence: both copies keep their order, repeats inside one copy stay, an edited entry keeps
+  both versions next to each other. It loses no distinct non-blank line. A block of 60 characters or more that only moved is
+  not added again.
 
 | Input | Before | After |
 |---|---|---|
-| master `a71324fbe3` | 3.37 MB, 6087 lines | 1.80 MB, 3268 lines |
-| `67906e6a75` | 17.06 MB, 31441 lines | 1.87 MB, 3530 lines |
+| master `a71324fbe3` | 3.37 MB, 6087 lines | 1.80 MB, 3134 lines |
+| `67906e6a75` | 17.06 MB, 31441 lines | 1.87 MB, 3403 lines |
 
-Both: the set of distinct non-blank lines is the same before and after; a second run changes nothing.
+Both: 2473 / 2683 distinct non-blank lines before and after, 4 fence lines, one `# Plan`, no line repeats less often than
+inside one copy of the input; a second run changes nothing.
 
 By size and repeated lines, no other file of the attribute set (index, registry, ledger, builds, repros, selftest list) is affected.
 
 ## Apply (merger, and the Lenovo on `merge/clouding-join-1231`)
 The merge that first brings this fix in does not use it yet. So: cherry-pick the fix commits, run
-`node tools/harness/cleanup.ts gate` (sets the driver), `node tools/plan-dedupe.ts PLAN.md --write`, commit, then merge.
-Run the dedupe again after merging any branch that still carries the copies.
+`git config merge.keyed-json.driver "node tools/merge-driver.ts %O %A %B %P"`, `node tools/plan-dedupe.ts PLAN.md --write`,
+commit, then merge. Run the dedupe again after merging any branch that still carries the copies.
+The joined branch's PLAN.md is CRLF: with `eol=lf` it may show as modified until it is deduped.
 
 ## Static review
 Driver change is limited to paths ending in `PLAN.md`; keyed JSON files take the old path. The guard only reads git objects.
@@ -37,4 +45,6 @@ Driver change is limited to paths ending in `PLAN.md`; keyed JSON files take the
 ## Pre-mortem
 - A clone without the driver set, or a branch without this `.gitattributes`, still gets the whole-file conflict; the guard catches the result.
 - The guard runs at `finish` only: a merge that is never finished is not checked.
-- Two `## ` sections with the same title are joined by the dedupe.
+- The nth `## X` of one copy is joined with the nth `## X` of another: sections reordered under one title could pair wrongly
+  (no line lost).
+- A short block that moved between copies can appear twice; an edited multi-line entry repeats its unchanged lines.
