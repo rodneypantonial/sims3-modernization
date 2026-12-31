@@ -278657,6 +278657,7 @@
     "bug": "docs/1003 sec. 7: with RabbitHoleCloud=1 the in-play trigger refused every lot with NPC workers hidden inside (RtNpcHold, the ready rule and the Sim references counted them)",
     "fix": "ts3fixes CloudedRecloudTrigger.cs RtOccupied / RtNpcHold / RkScanBegin (bugfix/clouded-deeds-1213)",
     "save": "menu",
+    "switches": ["cloudedwholecheck"],
     "note": "NOT RUN (2026-12-13). New game Sunset Valley, Monday 10:00, the household Sim at work: the trigger alone (no forced re-cloud) must take out a lot whose rabbit hole holds NPC workers, they stay inside, and no household Sim is in a lot that is out.",
     "expect": "recloud-auto: rh lots >= 1 inside >= 1 player=0; hh-out=0; rhdiff differs 0",
     "regexCases": {
@@ -278677,13 +278678,15 @@
           "recloud-auto: rh lots=1 inside=0 player=1"
         ]
       },
-      "^recloud-auto: on=1 .* hh-out=0 last ": {
+      "^recloud-auto: on=1 .* whole=1 commit-checks=[1-9][0-9]* late=[0-9]+ limit-us=(8000|16000|32000|50000) unit-outs=[0-9]+ hh-out=0 last ": {
         "match": [
-          "recloud-auto: on=1 scans=9 starts=2 outs=2 round=none pending=0x0000000000000000 hh-out=0 last x"
+          "recloud-auto: on=1 scans=9 whole=1 commit-checks=1 late=0 limit-us=8000 unit-outs=0 hh-out=0 last x"
         ],
         "noMatch": [
-          "recloud-auto: on=1 scans=9 starts=2 outs=2 round=none pending=0x0000000000000000 hh-out=1 last x",
-          "recloud-auto: on=0 scans=9 starts=2 outs=2 round=none pending=0x0000000000000000 hh-out=0 last x"
+          "recloud-auto: on=1 scans=9 whole=0 commit-checks=1 late=0 limit-us=8000 unit-outs=0 hh-out=0 last x",
+          "recloud-auto: on=1 scans=9 whole=1 commit-checks=0 late=0 limit-us=0 unit-outs=0 hh-out=0 last x",
+          "recloud-auto: on=1 scans=9 whole=1 commit-checks=1 late=0 limit-us=0 unit-outs=0 hh-out=0 last x",
+          "recloud-auto: on=1 scans=9 whole=1 commit-checks=1 late=0 limit-us=8000 unit-outs=0 hh-out=1 last x"
         ]
       },
       "^recloud: rhsnap holes [1-9][0-9]* jobs [0-9]+$": {
@@ -278889,8 +278892,8 @@
             "recloud-auto:status"
           ]
         },
-        "mustMatch": "^recloud-auto: on=1 .* hh-out=0 last ",
-        "note": "no household-scope lot is out"
+        "mustMatch": "^recloud-auto: on=1 .* whole=1 commit-checks=[1-9][0-9]* late=[0-9]+ limit-us=(8000|16000|32000|50000) unit-outs=[0-9]+ hh-out=0 last ",
+        "note": "no household-scope lot is out; cloudedwholecheck on (whole=1) and the take-out went through its bounded last check (no lot out = hollow above)"
       },
       {
         "cmd": "reflect_call",

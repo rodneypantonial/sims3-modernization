@@ -456,6 +456,7 @@ namespace Ts3Fixes
         // docs/416 sec. 10: the check an act follows looks at every Sim and reads every route in this step. Every caller passes a fresh
         // scan, so nothing is carried; past RtCommitUs (cloudedwholecheck) it refuses and the lot is asked again, with more time.
         static long sRtReadUs, sRtCheckWorstUs;
+        static int sRtCommitChecks, sRtCommitLate; static long sRtCommitLimitUs;   // the take-out's own checks, for recloud-auto:status
         static string RtCheckWhole(string caller, Lot lot, RtMovers m, long t0)
         {
             long t1 = CbNowUs();
@@ -465,6 +466,7 @@ namespace Ts3Fixes
             bool timeout = hold == kRtLate || hold != null && sRtWalkLate;
             if (timeout) { int late; sRtSlow.TryGetValue(lot.LotId, out late); sRtSlow[lot.LotId] = late + 1; }
             long t2 = CbNowUs();
+            if (caller == "commit") { sRtCommitChecks++; if (timeout) sRtCommitLate++; sRtCommitLimitUs = limit; }
             sRtCheckWorstUs = Math.Max(sRtCheckWorstUs, t2 - t0);
             DiagLine("recloud sim-check caller=" + caller + " lot=0x" + lot.LotId.ToString("X16") + " held=" + (hold == null ? 0 : 1) + " list-ms=" + (t1 - t0) / 1000.0
                 + " check-ms=" + (t2 - t1 - sRtReadUs) / 1000.0 + " route-ms=" + sRtReadUs / 1000.0 + " total-ms=" + (t2 - t0) / 1000.0 + " worst-ms=" + sRtCheckWorstUs / 1000.0 + " sims=" + m.At + "/" + m.L.Count + " limit-us=" + limit + (timeout ? " timeout" : ""));
@@ -885,7 +887,8 @@ namespace Ts3Fixes
                     + " cool=" + c[kRt + 4] + " tight=" + c[kRt + 5] + " pre-refused=" + c[kRt2 + 2] + " tight-early=" + c[kRt2 + 3] + " tight-scans=" + c[kRt2 + 4]
                     + " max-step-us=" + c[kRt2] + " job-max-step-us=" + c[kRt2 + 1] + " stale=" + c[kRt2 + 5]
                     + " homes=" + (RtHomesOn() ? 1 : 0) + " home-outs=" + sRtHomeOuts + " ins=" + sRtIns + " live-wait=" + sRtLiveWait + " capped=" + sRtCapped + RtDistText() + " round=" + (sRtRound == null ? "none" : sRtRound.Order == null ? "scan" : sRtRound.W < sRtRound.Walks.Count ? "walk" : "check")
-                    + " pending=0x" + sRtPending.ToString("X16") + " unit-outs=" + c[kRcUnitOuts] + " hh-out=" + RtHhOut() + " last " + sRtLast;
+                    + " pending=0x" + sRtPending.ToString("X16") + " whole=" + (ShortcutOn("cloudedwholecheck") ? 1 : 0) + " commit-checks=" + sRtCommitChecks + " late=" + sRtCommitLate + " limit-us=" + sRtCommitLimitUs
+                    + " unit-outs=" + c[kRcUnitOuts] + " hh-out=" + RtHhOut() + " last " + sRtLast;
             }
             return "recloud-auto: REFUSED unknown op " + op;
         }
