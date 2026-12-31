@@ -70,6 +70,8 @@ for (const [k, n] of listed) if ((found.get(k) ?? 0) !== n && !(absentOk.has(k) 
 // wiring that spans lines or carries no scope word: the exact core calls of the shells
 const SHAPES: [string, string][] = [
   ['CloudedRecSkip.cs', 'catch (Exception) { return true; }   // unknown scope counts as household'],
+  // the holder's own household flag reaches the on-lot test (ObjOn keeps a household's lot field)
+  ['CloudedIdentity.cs', 'try { on = CiObjOn(lot, g, cl, player); }'],
   // the household's lot never pages in, except the rest of a half loaded one; then nothing on it is destroyed
   ['CloudedBorn.cs', 'hhLot = !CloudedCore.BornHouseholdPageIn(lot.Household != null, hhKnown, lot.Household == ah, lot == LotManager.ActiveLot);'],
   ['CloudedBorn.cs', 'if (hhLot && !half) { if (!sCbHhBorn.ContainsKey(id)) {'],
