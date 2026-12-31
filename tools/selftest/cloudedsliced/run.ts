@@ -108,7 +108,13 @@ for (const sig of ['public static string SpiRequest(ulong id, int prio, double e
 
 // stale queued entry (docs/370, 1208t hbdock): the readers go through SpiPipeline, whole page-ins cancel, the purge runs before CbStep's early return
 if (!sl.includes('static bool SpiPipeline(ulong id) { return CloudedSlicedCore.Pipeline(sSpiLoading.ContainsKey(id), sSpiFlight == id, sSpiQueue, sSpiWantId, id, sSpiCloudedNow); }')) fail('SpiPipeline: queued entries count only while their row is clouded');
-if (!sl.includes('public static bool SpiCancel(ulong id) { return CloudedSlicedCore.Cancel(sSpiQueue, sSpiWantId, id) > 0; }')) fail('SpiCancel: queued entries only');
+if (!sl.includes('public static bool SpiCancel(ulong id)\n        {\n            bool gone = CloudedSlicedCore.Cancel(sSpiQueue, sSpiWantId, id) > 0;')) fail('SpiCancel: queued entries only');
+// SpiResult wiring: every drop / refusal site latches its end, success marks the ask, a reset ends pending ones
+for (const [where, text] of [[sl, 'SpiAskEnd(id, "dropped:cancelled")'], [sl, 'SpiAskEnd(n.Id, "dropped:far-event-hold"); return false;'], [sl, 'SpiAskEnd(id, "dropped:recloud-drop-stuck"); } return false;'],
+  [sl, '{ SpiWhole(id, w.Why); return true; }   // P1 off'], [sl, 'if (HbUnitBorn(id) > 0) { SpiWhole(id, w.Why); return true; }'], [sl, 'if (!CbPageIn(id, why)) SpiAskEnd(id, sCbLagId == id ? "dropped:settle-wait" : "failed:page-in-refused");'],
+  [sl, 'if (!settling) SpiAskEnd(w.Id, "failed:page-in-refused");'], [sl, 'sCbLagId = 0;\n            SpiAskReset();'],
+  [born, 'SpiAskEnd(id, "failed:save-guard"); SpiCancel(id); return false;'], [born, 'sCbAfterFlush.Done(id); SpiAskIn(id);']])
+  if (!where.includes(text)) fail('SpiResult wiring: ' + text);
 if (!/SpiOwnsDest\(Lot lot\) \{ return lot != null && SpiEtaOn\(\) && SpiPipeline\(lot\.LotId\); \}/.test(sl) || !between(sl, 'static bool SpiRunHook(', 'static void SpiRouteHook(').includes('!SpiPipeline(lot.LotId)')) fail('SpiOwnsDest and SpiRunHook read SpiPipeline (stale entries ignored through it)');
 if (/sSpiQueue\.Exists\(/.test(sl.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n'))) fail('no reader may test the raw queue (stale entries): use SpiPipeline / Queued');
 if (!pin.includes('if (CbCount() <= 0 || CbIndex(id) < 0) { sCbAfterFlush.Done(id); SpiCancel(id); return true; }')) fail('CbPageIn: an already-whole lot cancels its queued entry');
@@ -198,7 +204,7 @@ for (const [re, l, want] of cases) if (re.test(l) !== want) fail(`regex ${re} on
 // logs once per run; both sliced starts requeue a lag; the state op is read only
 {
   for (const t of ['if (id == 0 || CbIndex(id) < 0) return "not-clouded";', 'if (sSpiLoading.ContainsKey(id)) return "already-loading";',
-  'string no = SpiWantNo(id);\n            if (no != null) return no;', 'if (!SpiOn()) return "switch-off";\n            return SpiWantLot('])
+  'string no = SpiWantNo(id);\n            if (no != null) return no;', 'string no = !SpiOn() ? "switch-off" : SpiWantLot('])
   if (!sl.includes(t)) fail('SpiRequest answer needs ' + t);
   if (!sl.includes('static string SpiWantNo(ulong id) { return CloudedSlicedCore.WantNo(SgHold(id), SgWait(id), RcDropStuck(id), CslDeferred(id)); }')) fail('SpiWantNo: hold, wait, stuck drop, deferred row');
   const rin = between(src('CloudedRecloud.cs'), 'if (op == "recloud-in" || op.StartsWith("recloud-in:"))', 'if (op == "recloud-poll")');

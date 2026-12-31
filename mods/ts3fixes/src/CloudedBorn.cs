@@ -1895,7 +1895,7 @@ namespace Ts3Fixes
             }
             if (CbCount() <= 0 || CbIndex(id) < 0) { sCbAfterFlush.Done(id); SpiCancel(id); return true; }   // already whole: a queued entry is stale
             if (!spi && CslKeepLoaded(id, why)) return true;   // sec. 233: its saved objects are in and no reader is left: a load would be a second copy
-            if (!spi && (SgHold(id) || SgWait(id))) { SpiCancel(id); return false; }   // save guard: a second load would double what is in
+            if (!spi && (SgHold(id) || SgWait(id))) { SpiAskEnd(id, "failed:save-guard"); SpiCancel(id); return false; }   // save guard: a second load would double what is in
             int hbU = sHbPaging ? 0 : HbUnitBorn(id);
             if (hbU > 0) return HbPageUnit(id, hbU, why);   // docs/370 §44: a unit pages in whole, port lot first
             long t0 = CbNowUs();
@@ -1975,7 +1975,7 @@ namespace Ts3Fixes
                 if (k.Pc != null) k.Pc.Sg = (CbNowUs() - sg0) / 1000.0;
                 }
                 catch (Exception x) { SgThrew(id, "page-in end", x); }
-                sCbAfterFlush.Done(id);   // only now: a failed page-in stays queued
+                sCbAfterFlush.Done(id); SpiAskIn(id);   // only now: a failed page-in stays queued
                 sCbSettle.Remove(id); sCbFails.Remove(id); sCbBackoff.Remove(id); sCbChecks.Add(k);
                 RtIn(id, why);   // docs/416 sec. 6: minimum live time
                 try { FailMemoPageIn(id); } catch (Exception x) { SgThrew(id, "fail memo", x); }   // objfailmemo / poolfailmemo: the lot's objects are new

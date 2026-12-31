@@ -167,6 +167,22 @@ namespace Ts3Fixes
             return workLeftMs / budgetMs * (budgetMs + Math.Max(1, frameMs));
         }
 
+        // how a SpiRequest ask ended (SpiResult): "pending", "finished", "failed:<reason>", "dropped:<reason>". The drop and refusal
+        // sites latch their reason themselves (SpiAskEnd); this derives the rest from where the lot stands. active = in flight or Loading;
+        // wasIn = its page-in succeeded since the ask (clouded again = re-clouded); held = backed off or save-guard hold, bounded here
+        public const long kHeldEndUs = 30000000;
+        public static string EndState(bool active, bool queued, bool deferred, bool clouded, bool lotGone, bool wasIn, bool held, long ageUs)
+        {
+            if (active) return "pending";
+            if (!clouded) return "finished";
+            if (wasIn) return "dropped:reclouded";
+            if (lotGone) return "dropped:lot-gone";
+            if (queued || deferred) return held && ageUs >= kHeldEndUs ? "failed:backed-off" : "pending";
+            return "dropped:lost";
+        }
+        // a latched end stays, except "finished" on a lot that is clouded again
+        public static string Relatch(string end, bool active, bool clouded) { return end == "finished" && clouded && !active ? "dropped:reclouded" : end; }
+
         static string Hex(ulong id) { return "0x" + id.ToString("X16"); }
         public static string ActivatedLine(ulong id, int ticks, double maxTickMs, int hidden, int restored, double totalMs, string path)
         {
@@ -242,5 +258,8 @@ namespace Ts3Fixes
 // mutant: ["read pass 1 skipped","if (--c.Next < 0) { c.Pass++;","if (--c.Next < 0) { c.Pass += 2;"]
 // mutant: ["requeue ignores a queued flight","return settling && stillClouded && !queued; }","return settling && stillClouded; }"]
 // mutant: ["requeue of a lot no longer clouded","return settling && stillClouded && !queued; }","return settling && !queued; }"]
+// mutant: ["re-clouded lot still finished","return end == \"finished\" && clouded && !active ? \"dropped:reclouded\" : end;","return end;"]
+// mutant: ["backed-off ask waits for ever","return held && ageUs >= kHeldEndUs ? \"failed:backed-off\" : \"pending\";","return \"pending\";"]
+// mutant: ["deferred page-in not pending","if (queued || deferred) return","if (queued) return"]
 // mutant: ["save-guard hold named as wait","if (sgHold) return \"save-guard-hold\";","if (sgHold) return \"save-guard-wait\";"]
 // mutant: ["stuck drop checked before save-guard","if (sgWait) return \"save-guard-wait\";","if (dropStuck) return \"recloud-drop-stuck\";"]

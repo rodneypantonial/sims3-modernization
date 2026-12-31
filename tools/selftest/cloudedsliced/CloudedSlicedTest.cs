@@ -208,6 +208,23 @@ static class CloudedSlicedTest
         Console.WriteLine("LINE " + CloudedSlicedCore.LagLine(0x08F30052956C2AB0UL, "view", "recloud-in", true));
         Console.WriteLine("LINE " + CloudedSlicedCore.RequeueLine(0x08F30052956C2AB0UL, "view", 1));
         Console.WriteLine("LINE " + CloudedSlicedCore.NotQueuedLine(0x08F30052956C2AB0UL, "save-guard-hold"));
+        // SpiResult: every end state (args: active, queued, deferred, clouded, lotGone, wasIn, held, ageUs)
+        long end = CloudedSlicedCore.kHeldEndUs;
+        Check(CloudedSlicedCore.EndState(true, false, false, false, false, true, false, 0) == "pending", "end: Loading is pending, not finished");
+        Check(CloudedSlicedCore.EndState(false, false, false, false, false, true, false, 0) == "finished", "end: lot in is finished");
+        Check(CloudedSlicedCore.EndState(false, true, false, false, false, false, false, 0) == "finished", "end: stale queued entry of a lot in is finished");
+        Check(CloudedSlicedCore.EndState(false, true, false, true, false, false, false, end) == "pending", "end: queued is pending");
+        Check(CloudedSlicedCore.EndState(false, false, true, true, false, false, false, end) == "pending", "end: deferred behind a flush is pending");
+        Check(CloudedSlicedCore.EndState(false, true, false, true, false, false, true, end - 1) == "pending", "end: backed off still pending inside the bound");
+        Check(CloudedSlicedCore.EndState(false, true, false, true, false, false, true, end) == "failed:backed-off", "end: backed off has a bounded end");
+        Check(CloudedSlicedCore.EndState(false, false, true, true, false, false, true, end) == "failed:backed-off", "end: deferred and held has a bounded end");
+        Check(CloudedSlicedCore.EndState(false, false, false, true, false, true, false, 0) == "dropped:reclouded", "end: in once, clouded again");
+        Check(CloudedSlicedCore.EndState(false, true, false, true, true, false, false, 0) == "dropped:lot-gone", "end: lot gone");
+        Check(CloudedSlicedCore.EndState(false, false, false, true, false, false, false, 0) == "dropped:lost", "end: nowhere in the pipeline never reads pending");
+        Check(CloudedSlicedCore.Relatch("finished", false, true) == "dropped:reclouded", "end: a re-cloud clears an old finished");
+        Check(CloudedSlicedCore.Relatch("finished", false, false) == "finished", "end: finished stays");
+        Check(CloudedSlicedCore.Relatch("failed:page-in-refused", false, true) == "failed:page-in-refused", "end: failed stays");
+
         Console.WriteLine(sFail == 0 ? "cloudedsliced core ok" : "cloudedsliced core FAIL " + sFail);
         return sFail == 0 ? 0 : 1;
     }

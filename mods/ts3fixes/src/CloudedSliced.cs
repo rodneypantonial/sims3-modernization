@@ -99,6 +99,7 @@ namespace Ts3Fixes
             sSpiQueue.Clear(); sSpiLoading.Clear(); sSpiLoadedAt.Clear(); sSpiDone.Clear(); sSpiWaiters.Clear();
             sSpiFlight = 0; sSpiFlightWant = null; sSpiFlightRec = null; sSpiPre = null; sSpiPausedNextUs = 0;
             sSpiQuitHold = false; sCbNow = 0; sCbLagId = 0;
+            SpiAskReset();
             sSpiFloorLastUs = 0; sSpiFloorWholeLogUs = 0; sSpiFloorWholeN = 0;
             RsReset();   // docs/370 §155
             RcFillReset();
@@ -333,7 +334,11 @@ namespace Ts3Fixes
         {
             bool settling = sCbLagId == w.Id;
             sCbLagId = 0;
-            if (!CloudedSlicedCore.RequeueLag(settling, CbIndex(w.Id) >= 0, sSpiQueue.Find(x => x.Id == w.Id) != null)) return;   // raw dedupe, as SpiWantLot
+            if (!CloudedSlicedCore.RequeueLag(settling, CbIndex(w.Id) >= 0, sSpiQueue.Find(x => x.Id == w.Id) != null))
+            {   // raw dedupe, as SpiWantLot; a real refusal ends the ask (a still queued entry keeps trying for others)
+                if (!settling) SpiAskEnd(w.Id, "failed:page-in-refused");
+                return;
+            }
             w.Lagged = true;   // its retries are no new preload request (counter 6027, preload line)
             sSpiQueue.Add(w);
             int[] st; sCbSettle.TryGetValue(w.Id, out st);
@@ -429,7 +434,7 @@ namespace Ts3Fixes
             if (k < 0 || pr[k] == int.MaxValue) return false;
             SpiWant n = sSpiQueue[k];
             // queued before a far event's page hold applied: dropped, the ring or fill asks again later (a must-load is no preload)
-            if (n.Preload && FevPageHold(n.Id)) { sSpiQueue.RemoveAt(k); PlDropRequested(n.Id); return false; }
+            if (n.Preload && FevPageHold(n.Id)) { sSpiQueue.RemoveAt(k); PlDropRequested(n.Id); SpiAskEnd(n.Id, "dropped:far-event-hold"); return false; }
             long snow = CbNowUs();
             if (!paused && n.Preload && n.Floor == null && 33 - tickMs <= 0 && Instantiator.kCloudedSliceBudgetMs <= 0)   // preload only from a light tick's slack
             {
@@ -453,14 +458,22 @@ namespace Ts3Fixes
             LimitHit("needed-load", q.Id, (CbNowUs() - Math.Max(q.AskedUs, q.DeadlineUs)) / 1000, CloudedLimits.kNeededMs, "goes first, not dropped");
         }
 
+        // a whole page-in from the queue is not retried (as before): its ask ends here
+        static void SpiWhole(ulong id, string why)
+        {
+            sCbLagId = 0;
+            if (!CbPageIn(id, why)) SpiAskEnd(id, sCbLagId == id ? "dropped:settle-wait" : "failed:page-in-refused");
+            sCbLagId = 0;
+        }
+
         static bool SpiStart(SpiWant w, double tickMs, bool paused)
         {
             ulong id = w.Id;
             string floorNo = w.Floor == null ? null : SpiFloorNo(id);
             if (floorNo != null) SpiFloorWhole(id, w.Floor, floorNo);   // docs/370 §154: kept whole (P1 on: below, unit or no native slicing)
-            if (floorNo != null && !SpiOn()) { CbPageIn(id, w.Why); return true; }   // P1 off: today's whole page-in
-            if (HbUnitBorn(id) > 0) { CbPageIn(id, w.Why); return true; }   // docs/370 §44 units page in whole (port lot first): not sliced
-            if (!RecloudCore.PageInAfterFlush(RcSliceFlush(id, "pagein " + w.Why), RcSinceFlushUs(id))) { if (!RcDropStuck(id)) sSpiQueue.Add(w); else DiagLine(CloudedSlicedCore.DroppedLine(id, "recloud-drop-stuck", w.Why)); return false; }   // AW34: the drop was silent
+            if (floorNo != null && !SpiOn()) { SpiWhole(id, w.Why); return true; }   // P1 off: today's whole page-in
+            if (HbUnitBorn(id) > 0) { SpiWhole(id, w.Why); return true; }   // docs/370 §44 units page in whole (port lot first): not sliced
+            if (!RecloudCore.PageInAfterFlush(RcSliceFlush(id, "pagein " + w.Why), RcSinceFlushUs(id))) { if (!RcDropStuck(id)) sSpiQueue.Add(w); else { DiagLine(CloudedSlicedCore.DroppedLine(id, "recloud-drop-stuck", w.Why)); SpiAskEnd(id, "dropped:recloud-drop-stuck"); } return false; }   // AW34: the drop was silent
             SpiFrozen f = new SpiFrozen(); f.Id = id; f.StartUs = CbNowUs(); f.Preload = w.Preload; f.Prio = w.Prio;
             Dictionary<ulong, bool> pre = SpiVector(id);
             if (w.Prio == CloudedSlicedCore.kPrioRing && !w.Lagged) { PatchCounters()[6027]++; DiagLine(CloudedSlicedCore.PreloadLine(id, w.Dist)); }
@@ -512,12 +525,54 @@ namespace Ts3Fixes
         // (preload: budget from slack only); a better prio / earlier deadline replaces the queued one. cancel: drop a lot still queued
         // (never one in flight or Loading: those finish). SpiState: 0 none, 1 queued, 2 in flight, 3 Loading (frozen), 4 Loaded.
         // returns null when the request is taken, else why not (switch-off, not-clouded, already-loading, SpiWantNo's reasons)
+        // the answer says whether it was taken; SpiResult(id) says how it ended (one record per lot: the latest ask)
         public static string SpiRequest(ulong id, int prio, double etaMs, float distM, string why)
         {
-            if (!SpiOn()) return "switch-off";
-            return SpiWantLot(id, prio, etaMs < 0 ? long.MaxValue : CbNowUs() + (long)(etaMs * 1000), distM, etaMs < 0, why);
+            string no = !SpiOn() ? "switch-off" : SpiWantLot(id, prio, etaMs < 0 ? long.MaxValue : CbNowUs() + (long)(etaMs * 1000), distM, etaMs < 0, why);
+            SpiAskRec a;
+            if (!sSpiAsk.TryGetValue(id, out a) || a.End != null) { a = new SpiAskRec(); a.AskUs = CbNowUs(); sSpiAsk[id] = a; }
+            // already under way (a Loading lot answers not-clouded: its row left the set): the ask follows that page-in
+            if (no != null && !SpiLoading(id) && !sCbAfterFlush.Has(id)) a.End = "failed:" + no;
+            return no;
         }
-        public static bool SpiCancel(ulong id) { return CloudedSlicedCore.Cancel(sSpiQueue, sSpiWantId, id) > 0; }
+        public static bool SpiCancel(ulong id)
+        {
+            bool gone = CloudedSlicedCore.Cancel(sSpiQueue, sSpiWantId, id) > 0;
+            if (gone) SpiAskEnd(id, "dropped:cancelled");   // a cancel after a whole page-in: the lot is not clouded, so it stays finished
+            return gone;
+        }
+
+        // ---- how each SpiRequest ask ended (separate from SpiState, whose values stay) ----
+        class SpiAskRec { public long AskUs; public bool In; public string End; }
+        static readonly Dictionary<ulong, SpiAskRec> sSpiAsk = new Dictionary<ulong, SpiAskRec>();   // at most one per lot, emptied over two SpiReset
+        // a drop or refusal site; not on a lot that is in, nor one deferred behind a re-cloud flush (still pending)
+        static void SpiAskEnd(ulong id, string end)
+        {
+            SpiAskRec a;
+            if (sSpiAsk.TryGetValue(id, out a) && a.End == null && CbIndex(id) >= 0 && !sCbAfterFlush.Has(id)) a.End = end;
+        }
+        static void SpiAskIn(ulong id) { SpiAskRec a; if (sSpiAsk.TryGetValue(id, out a)) a.In = true; }   // CbPageIn succeeded
+        // records only (quit, world load): pending asks end, ended ones leave
+        static void SpiAskReset()
+        {
+            foreach (ulong id in new List<ulong>(sSpiAsk.Keys))
+            {
+                SpiAskRec a = sSpiAsk[id];
+                if (a.End == null) a.End = "dropped:quit"; else sSpiAsk.Remove(id);
+            }
+        }
+        // "none" = never asked (or forgotten at a world load); else CloudedSlicedCore.EndState's words
+        public static string SpiResult(ulong id)
+        {
+            SpiAskRec a;
+            if (!sSpiAsk.TryGetValue(id, out a)) return "none";
+            bool active = SpiLoading(id) || sCbNow == id, clouded = CbIndex(id) >= 0;   // sCbNow: read from inside its own whole page-in
+            if (a.End != null) return a.End = CloudedSlicedCore.Relatch(a.End, active, clouded);
+            string r = CloudedSlicedCore.EndState(active, sSpiQueue.Find(x => x.Id == id) != null, sCbAfterFlush.Has(id), clouded,
+                clouded && LotManager.GetLot(id) == null, a.In, CbBackedOff(id) || SgHold(id), CbNowUs() - a.AskUs);
+            if (r != "pending") a.End = r;
+            return r;
+        }
         public static int SpiState(ulong id)
         {
             if (sSpiLoading.ContainsKey(id)) return 3;
@@ -637,6 +692,15 @@ namespace Ts3Fixes
                 if (CbIndex(id) < 0) return "sliced-pagein: REFUSED lot 0x" + id.ToString("X16") + " not clouded";
                 SpiWantLot(id, CloudedSlicedCore.kPrioHousehold, CbNowUs(), 0, false, "harness");
                 return "sliced-pagein: want lot=0x" + id.ToString("X16");
+            }
+            // request:<hex> = a household-priority SpiRequest; result:<hex> = how it ended (asks = records held)
+            if (op != null && (op.StartsWith("request:") || op.StartsWith("result:")))
+            {
+                ulong id; if (!ulong.TryParse(op.Substring(op.IndexOf(':') + 1).Replace("0x", ""), System.Globalization.NumberStyles.HexNumber, null, out id)) return "sliced-pagein: REFUSED bad id";
+                string l = "sliced-pagein: " + (op[2] == 'q' ? "request lot=0x" + id.ToString("X16") + " answer=" + (SpiRequest(id, CloudedSlicedCore.kPrioHousehold, 0, 0, "harness") ?? "accepted")
+                    : "result lot=0x" + id.ToString("X16")) + " result=" + SpiResult(id) + " clouded=" + (CbIndex(id) >= 0 ? 1 : 0) + " speed=" + Sims3.Gameplay.Gameflow.CurrentGameSpeed + " asks=" + sSpiAsk.Count;
+                DiagLine(l);
+                return l;
             }
             // hhvisit-arm (poll until "arm ready"): a clouded venue for hhvisit. Play can page every venue in (must-load radius, the
             // weather stone's draw: p2gc-hhvisit-sv c1207r2d "hhvisit no clouded venue", left 0); then the two nearest loaded
