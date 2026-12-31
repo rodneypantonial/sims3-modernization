@@ -99,7 +99,7 @@
     "ts3native/lw/clouded/skip"
    ],
    "note": "[est 8 min in game, not measured] proves max-req= appears and is filled; new game 2 has born-clouded lots, 3 of them are paged in.",
-   "timeoutMin": 50,
+   "timeoutMin": 31,
    "run": {
     "repro": "pagein-maxreq-smoke-sv"
    },
@@ -142,7 +142,7 @@
     "ts3native/lw/clouded/skip"
    ],
    "note": "[est 30 min, not measured] as many page-ins as possible.",
-   "timeoutMin": 65,
+   "timeoutMin": 41,
    "run": {
     "repro": "pagein-maxreq-tour-sv"
    },
@@ -186,7 +186,7 @@
     "ts3native/lw/clouded/skip"
    ],
    "note": "[est 20 min in game, not measured] weather stone lot out and in three times. Expected to FAIL with the known fault: the stone effect is lost on a lot coming back (fx-restore lost=1 or more). No page written is HOLLOW.",
-   "timeoutMin": 50,
+   "timeoutMin": 58,
    "run": {
     "repro": "pagein-stonefx-cycle-sv"
    },

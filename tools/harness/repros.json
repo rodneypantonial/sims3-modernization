@@ -578898,7 +578898,7 @@
       },
       {
         "cmd": "load_world",
-        "timeoutS": 900,
+        "timeoutS": 30,
         "args": {
           "file": "Sunset Valley.world",
           "state": "PlayFlow"
@@ -578917,7 +578917,7 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 420
         },
         "note": "new game Sunset Valley"
       },
@@ -578937,7 +578937,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 45
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -578981,7 +578981,7 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 30
         },
         "note": "quit to the main menu"
       },
@@ -578996,7 +578996,7 @@
       },
       {
         "cmd": "load_world",
-        "timeoutS": 900,
+        "timeoutS": 30,
         "args": {
           "file": "Sunset Valley.world",
           "state": "PlayFlow"
@@ -579015,7 +579015,7 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 420
         },
         "note": "new game 2: the marked lots (26 on 12-31) are born clouded"
       },
@@ -579035,7 +579035,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 45
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -579105,8 +579105,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 270,
+          "maxS": 60,
+          "sameMaxS": 54,
           "hollow": "born lot 0x6C11001CCF084CC0 did not page in with a max-req= read"
         },
         "note": "its done line carries the longest piece"
@@ -579126,8 +579126,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 270,
+          "maxS": 60,
+          "sameMaxS": 54,
           "hollow": "born lot 0x0908002170D57180 did not page in with a max-req= read"
         },
         "note": "its done line carries the longest piece"
@@ -579147,8 +579147,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 270,
+          "maxS": 60,
+          "sameMaxS": 54,
           "hollow": "born lot 0x6C11001D27D24720 did not page in with a max-req= read"
         },
         "note": "its done line carries the longest piece"
@@ -579245,7 +579245,7 @@
       },
       {
         "cmd": "load_world",
-        "timeoutS": 900,
+        "timeoutS": 30,
         "args": {
           "file": "Sunset Valley.world",
           "state": "PlayFlow"
@@ -579264,7 +579264,7 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 420
         },
         "note": "new game Sunset Valley"
       },
@@ -579284,7 +579284,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 45
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -579328,7 +579328,7 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 30
         },
         "note": "quit to the main menu"
       },
@@ -579343,7 +579343,7 @@
       },
       {
         "cmd": "load_world",
-        "timeoutS": 900,
+        "timeoutS": 30,
         "args": {
           "file": "Sunset Valley.world",
           "state": "PlayFlow"
@@ -579362,7 +579362,7 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 420
         },
         "note": "new game 2: the marked lots (26 on 12-31) are born clouded"
       },
@@ -579382,7 +579382,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 45
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -579452,8 +579452,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 270,
+          "maxS": 60,
+          "sameMaxS": 54,
           "hollow": "born lot 0x6C11001CCF084CC0 did not page in with a max-req= read"
         },
         "note": "its done line carries the longest piece"
@@ -579473,8 +579473,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 270,
+          "maxS": 60,
+          "sameMaxS": 54,
           "hollow": "born lot 0x0908002170D57180 did not page in with a max-req= read"
         },
         "note": "its done line carries the longest piece"
@@ -579494,8 +579494,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 270,
+          "maxS": 60,
+          "sameMaxS": 54,
           "hollow": "born lot 0x6C11001D27D24720 did not page in with a max-req= read"
         },
         "note": "its done line carries the longest piece"
@@ -580067,7 +580067,7 @@
       },
       {
         "cmd": "load_world",
-        "timeoutS": 900,
+        "timeoutS": 30,
         "args": {
           "file": "Sunset Valley.world",
           "state": "PlayFlow"
@@ -580086,7 +580086,7 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 420
         },
         "note": "new game Sunset Valley"
       },
@@ -580106,7 +580106,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 45
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -580150,7 +580150,7 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 30
         },
         "note": "quit to the main menu"
       },
@@ -580165,7 +580165,7 @@
       },
       {
         "cmd": "load_world",
-        "timeoutS": 900,
+        "timeoutS": 30,
         "args": {
           "file": "Sunset Valley.world",
           "state": "PlayFlow"
@@ -580184,7 +580184,7 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 420
         },
         "note": "new game 2: the marked lots (26 on 12-31) are born clouded"
       },
@@ -580204,7 +580204,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 45
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -580238,8 +580238,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 270,
+          "maxS": 30,
+          "sameMaxS": 27,
           "hollow": "the stone lot is not pinned in this game"
         },
         "note": "require: this is the weather stone lot"
@@ -580273,10 +580273,10 @@
             }
           ],
           "everyS": 5,
-          "maxS": 900,
-          "sameMaxS": 300
+          "maxS": 600,
+          "sameMaxS": 540
         },
-        "timeoutS": 120
+        "timeoutS": 30
       },
       {
         "cmd": "reflect_call",
@@ -580293,7 +580293,7 @@
             "args": {
               "match": "^ts3fixes: recloud"
             },
-            "maxS": 295
+            "maxS": 85
           },
           "cmd": "reflect_call",
           "args": {
@@ -580309,12 +580309,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 300,
-          "hollow": "the picked lot was refused for 300 s",
+          "maxS": 90,
+          "hollow": "the picked lot was refused for 90 s",
           "retryOn": {
             "path": "",
             "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
-            "maxS": 240
+            "maxS": 60
           }
         },
         "waitS": 2,
@@ -580335,8 +580335,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 270,
+          "maxS": 30,
+          "sameMaxS": 27,
           "hollow": "round 1: no page written"
         },
         "note": "round 1: its own page file was written"
@@ -580351,7 +580351,7 @@
         },
         "mustMatch": "^recloud: in asked 1 started 1\\b",
         "note": "round 1: back",
-        "timeoutS": 120
+        "timeoutS": 30
       },
       {
         "cmd": "reflect_call",
@@ -580370,10 +580370,10 @@
             }
           ],
           "everyS": 5,
-          "maxS": 900,
-          "sameMaxS": 300
+          "maxS": 90,
+          "sameMaxS": 81
         },
-        "timeoutS": 120
+        "timeoutS": 30
       },
       {
         "cmd": "game_state",
@@ -580390,8 +580390,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 270
+          "maxS": 30,
+          "sameMaxS": 27
         },
         "note": "round 1: paged in with no effect lost"
       },
@@ -580410,7 +580410,7 @@
             "args": {
               "match": "^ts3fixes: recloud"
             },
-            "maxS": 295
+            "maxS": 85
           },
           "cmd": "reflect_call",
           "args": {
@@ -580426,12 +580426,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 300,
-          "hollow": "the picked lot was refused for 300 s",
+          "maxS": 90,
+          "hollow": "the picked lot was refused for 90 s",
           "retryOn": {
             "path": "",
             "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
-            "maxS": 240
+            "maxS": 60
           }
         },
         "waitS": 2,
@@ -580452,8 +580452,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 270,
+          "maxS": 30,
+          "sameMaxS": 27,
           "hollow": "round 2: no page written"
         },
         "note": "round 2: its own page file was written"
@@ -580468,7 +580468,7 @@
         },
         "mustMatch": "^recloud: in asked 1 started 1\\b",
         "note": "round 2: back",
-        "timeoutS": 120
+        "timeoutS": 30
       },
       {
         "cmd": "reflect_call",
@@ -580487,10 +580487,10 @@
             }
           ],
           "everyS": 5,
-          "maxS": 900,
-          "sameMaxS": 300
+          "maxS": 90,
+          "sameMaxS": 81
         },
-        "timeoutS": 120
+        "timeoutS": 30
       },
       {
         "cmd": "game_state",
@@ -580507,8 +580507,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 270
+          "maxS": 30,
+          "sameMaxS": 27
         },
         "note": "round 2: paged in with no effect lost"
       },
@@ -580527,7 +580527,7 @@
             "args": {
               "match": "^ts3fixes: recloud"
             },
-            "maxS": 295
+            "maxS": 85
           },
           "cmd": "reflect_call",
           "args": {
@@ -580543,12 +580543,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 300,
-          "hollow": "the picked lot was refused for 300 s",
+          "maxS": 90,
+          "hollow": "the picked lot was refused for 90 s",
           "retryOn": {
             "path": "",
             "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
-            "maxS": 240
+            "maxS": 60
           }
         },
         "waitS": 2,
@@ -580569,8 +580569,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 270,
+          "maxS": 30,
+          "sameMaxS": 27,
           "hollow": "round 3: no page written"
         },
         "note": "round 3: its own page file was written"
@@ -580585,7 +580585,7 @@
         },
         "mustMatch": "^recloud: in asked 1 started 1\\b",
         "note": "round 3: back",
-        "timeoutS": 120
+        "timeoutS": 30
       },
       {
         "cmd": "reflect_call",
@@ -580604,10 +580604,10 @@
             }
           ],
           "everyS": 5,
-          "maxS": 900,
-          "sameMaxS": 300
+          "maxS": 90,
+          "sameMaxS": 81
         },
-        "timeoutS": 120
+        "timeoutS": 30
       },
       {
         "cmd": "game_state",
@@ -580624,8 +580624,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 270
+          "maxS": 30,
+          "sameMaxS": 27
         },
         "note": "round 3: paged in with no effect lost"
       }
