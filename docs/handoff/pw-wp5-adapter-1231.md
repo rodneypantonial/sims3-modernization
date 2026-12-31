@@ -3,7 +3,17 @@
 Continues "Second half: the adapter" in docs/handoff/pw-wp5-1231.md, which has the design, the switch and the list of what is missing.
 The take's contract is the list "WP5's adapter must" in docs/handoff/pw-take-review-1231.md on bugfix/pw-take-review-1231 (0b6a4ba473, not merged here).
 
-## Start here: fifth session (2026-12-31)
+## Start here: sixth session (2026-12-31)
+Reading only: no code, test, mutant or compile was run; nothing in "fifth session" changed. All five tasks of this session are still open.
+
+Step 3 (StaticSlots, States), what the code says (read in head c305f2de83):
+- `PwCheckCore.Seal` refuses `statics` when there is no slot, and takes all slots before the first read (CloudedPwCheckCore.cs, `Seal`). There is no append, unlike records.
+- Native `PwCheckStatics` wants the address of each static slot (`*slots[i] != was[i]`, clouded-pw-check.inl). No managed or native source of those addresses was found in our code [inferred: not searched outside mods/ts3fixes/src and that file].
+- WP4's rule: every static the page reads as raw words, two slots for `long`/`double`. Which statics our record write reads is not listed anywhere read so far.
+- Existing pieces to look at first: `RwsWriterRecords.SameStatics` (RecloudWriteSliceRecords.cs, no caller in src) and `RcStaticFields()` (CloudedRecloud.cs:1501, reflection list).
+- So step 3 needs a design answer (how slots are addressed, and how the list is known at Seal or appended later) before code. `Ready` and `Stale` stay as they are.
+
+## Earlier: fifth session (2026-12-31)
 Step 5 items 1 and 2 are built (e63190a4d0): `CloudedPwRecGame.cs`, `PwPort.Rec*` over one `PwRec`, `NatSlice` inside `PwRec.Run` (EA's writer stays empty,
 so 0x94F3D0 has nothing queued: pw-seal-slice-design-1231). `records-not-wired` is gone; `Ready` now answers `statics-not-known`.
 Compile EA 1.69 rc 0, Steam 1.67 rc 0 (0 unresolved); recloudwriteslice ok, adapter 138 ok. NOT run: both mutant sets, pagewriter run.ts, selftest-all, gate-check, the game.
@@ -90,6 +100,8 @@ A take that ends between seal and swap therefore leaves `<page>.temp` on disk un
 
 **CloudedPwTake.cs is changed by another agent** (no hand-over to EA's writer in play). Its new input, whether the game is in play, loading, saving, travelling or
 quitting, is not passed in yet; unknown must count as play. `PwPlay.After` still answers phase `EaWrite` with `EaDone(lot, false)`: drop that when the phase is gone.
+
+Step 6 must also book the swapped lot (`sRcLots`) before `RecClose`, else page-in loses its token maps (`Free` runs `RcDropTokensIdle`).
 
 ## Still refuses
 | What | Brought by |
