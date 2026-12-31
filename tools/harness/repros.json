@@ -438701,7 +438701,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 150
         }
       },
       {
@@ -439760,7 +439761,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 150
         }
       },
       {
@@ -557893,7 +557895,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 150
         },
         "note": "the taken-out lot is in again: kept NPCs count as live while it is out, so rhwho alone does not prove the page-in"
       },
