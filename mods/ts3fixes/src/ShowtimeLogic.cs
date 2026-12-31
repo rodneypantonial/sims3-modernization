@@ -84,6 +84,32 @@ namespace Ts3Fixes
             {
                 try
                 {
+                    // docs/990 5d: a career whose description was disposed is gone for good; its listener (EA's, or ours
+                    // from SteadyGigMissWorldLoad) is dropped instead of staying for the session with that description
+                    PerformanceCareer me = (PerformanceCareer)(object)this;
+                    if (ListenerOwnersCore.OwnerGoneForGood(me.OwnerDescription == null, me.OwnerDescription != null && me.OwnerDescription.IsValidDescription))
+                    {
+                        sSgRegistered.Remove(me);
+                        PatchCounters()[5862]++;
+                        return ListenerAction.Remove;
+                    }
+                    if (ShortcutOn("steadygigmiss"))
+                    {
+                        OccupationJobEvent oe = e as OccupationJobEvent;
+                        Sims3.Gameplay.Careers.Job j = oe == null ? null : oe.Job;
+                        bool mine = j != null && sFtcSpec != null && sFtcSpec.GetValue(j) is JobCreationSpec && ((JobCreationSpec)sFtcSpec.GetValue(j)).mOccupation == (object)this;
+                        if (!SgCount(true, mine)) { PatchCounters()[2597]++; return ListenerAction.Keep; }
+                    }
+                }
+                catch (Exception) { PatchCounters()[2599]++; }
+                return MissedOrig(e);
+            }
+
+            // MissedHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public ListenerAction MissedHook_v036(Sims3.Gameplay.EventSystem.Event e)
+            {
+                try
+                {
                     if (ShortcutOn("steadygigmiss"))
                     {
                         OccupationJobEvent oe = e as OccupationJobEvent;
