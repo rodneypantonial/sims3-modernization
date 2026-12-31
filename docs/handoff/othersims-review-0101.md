@@ -11,19 +11,23 @@ Branch `bugfix/othersims-review-0101` from 1d64ed9d02. No game run, gate or self
 - F6 butler: travel household counts as household. F1: PLAN.md row. F2: index line, three handoffs imported from 181bc45ea2.
 - Test: `tools/selftest/othersims-slice/run.ts --mutate` (6 mutants). Compile: `build-fixes.ts` with `game-copy/assemblies`.
 
+## Done after that (second agent)
+- F3: `OsActOn` queues the lot, `OsActStep` (from `OsStep`) asks its Sims about 50 ms a step (`OsSliceCore.ActQueue`). Scan, carriers and household-queue map are built each step, so none is older than one tick.
+  `OsMayClear` keeps its position in `OsMayState`; unfinished = lot stays. After a walk over several steps a push needs no household holder and a fresh ask; an exit keeps the one-tick recheck.
+  The one-tick recheck before an exit is not sliced (`shortcut:` comment) [not measured]. Not tested by behaviour: the multi-step push path.
+  Behaviour harness did not compile since F5 (PoliceCar, Posture.Container stubs added).
+- F7: `OsDeathLeftover`: only after our own run made the death final and threw (`sOsDeathBroke`, session only), pass 2 or later, not exempt, no reaper on it, not in a slot, urn holds the description. One try.
+  A save and load forgets it: the body then holds as before.
+
 ## Left
-- F3, not started. Plan: `OsActOn` queues the lot; one driver (in `OsActOn` for the head, else `OsStep`) acts per tick until `OsSliceCore.kLimitUs`, keeping a done set per head lot; rebuild household test,
-  carriers and `sOsQueued` once per tick (stale map could miss a new household interaction), not once per Sim. `OsMayClear` (`OsPass`, lines 239 and 254) needs the same: unfinished = lot stays;
-  before acting on a multi-tick result, recheck in one tick that no household Sim holds the lot and ask each `go` Sim again. `OsDeathOn` and `OsBurglarOn` scan `GetObjects<Sim>` per Sim: cache per tick.
-  `OsCarUsed` scans too.
-- F7, not started. Do it outside the death core: exempt false, `d.Household == null`, passes >= 2, no scene on the Sim, and an `Urnstone` with `DeadSimsDescription == d` exists: run the `kGhost` and `kDestroy` steps
-  on that urn. No urn: keep holding.
-- The burglar hand-over loop (`OsVisitCore.HandOver`, up to 100 objects) is not sliced.
+- SimRowsCore.cs `Keys()` partial list: not started, not checked.
+- Burglar hand-over loop (`OsVisitCore.HandOver`, up to 100 objects): not sliced.
+- Mutant run of othersims, othersimsbehave: not run here (merger). Cases in othersims-core / simrows on merge/othersims-port-1231: not compared.
 
 ## Timer places (for CsBegin/CsEnd)
-- Re-cloud work and handler: `OsStep` (CloudedOtherSims.cs:188, called from CloudedBorn.cs:3092).
-- Re-cloud work: `OsActOn` (CloudedOtherSims.cs:58; from `OsPass` :240 and CloudedRecloudTrigger.cs:355).
-- Per-Sim check: `OsAct` in the loop at CloudedOtherSims.cs:75; theft step in `OsVisitSettle` (CloudedOtherSimsVisitors.cs, `OsSliceCore.Walk`).
+- Re-cloud work and handler: `OsStep` (CloudedOtherSims.cs, called from CloudedBorn.cs).
+- Re-cloud work: `OsActStep` (CloudedOtherSims.cs, from `OsStep`); `OsPass` (same file). `OsActOn` only queues now.
+- Per-Sim check: the `ActQueue.Tick` call in `OsActStep`; the `Walk` in `OsMayClear`; theft step in `OsVisitSettle` (CloudedOtherSimsVisitors.cs, `OsSliceCore.Walk`).
 
 ## Mummy and the player's sarcophagus (not changed)
 `CloudedOtherSimsMummy.cs:117` skips `TombMummyCreate` while a mummy row waits. To follow "never stop a player action": let EA create the mummy, then after it repair: drop the waiting row and, if the old

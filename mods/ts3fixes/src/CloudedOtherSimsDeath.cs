@@ -22,6 +22,7 @@ namespace Ts3Fixes
         sealed class OsGrave { public Urnstone G; public SimDescription D; public Lot L; public int Passes; }
         const int kOsFadePasses = 6;   // EA's fade takes 5 s; past this its alarm is lost and the grave rule runs here
         static readonly Dictionary<ulong, int> sOsDeathActs = new Dictionary<ulong, int>();   // dying Sim: passes since the action
+        static readonly Dictionary<ulong, bool> sOsDeathBroke = new Dictionary<ulong, bool>();   // our run ended the Sim, then threw
         static readonly Dictionary<ulong, bool> sOsDeathLots = new Dictionary<ulong, bool>(); // acted here, the reaper is still ours to end
         static readonly List<OsGrave> sOsGraves = new List<OsGrave>();
         static readonly Type kOsReap = typeof(GrimReaperSituation.ReapSoul);
@@ -40,7 +41,7 @@ namespace Ts3Fixes
         static bool sOsDeathMissingSaid;
 
         // world load and unload
-        static void OsDeathReset() { sOsDeathActs.Clear(); sOsDeathLots.Clear(); sOsGraves.Clear(); }
+        static void OsDeathReset() { sOsDeathActs.Clear(); sOsDeathBroke.Clear(); sOsDeathLots.Clear(); sOsGraves.Clear(); }
 
         // true = the lot holds this round. The caller has tested that the lot is far and unseen
         internal static bool OsDeathPass(Lot lot)
@@ -93,9 +94,9 @@ namespace Ts3Fixes
             OsDeathCore.Out o;
             bool rolled = false;
             Sim savior = null;
+            OsDeathCore.In i = new OsDeathCore.In();
             try
             {
-                OsDeathCore.In i = new OsDeathCore.In();
                 i.Exempt = CqHousehold(s, out why);
                 i.Dying = true;
                 i.Ended = d.Household == null;
@@ -121,6 +122,8 @@ namespace Ts3Fixes
             }
             catch (Exception x) { OsDeathSay(s, lot, "hold", "read threw " + x.GetType().Name); return false; }
             finally { if (rolled) gs.PetSavior = null; }   // or the next death counts as saved by the pet
+            // our own broken run left a body: the urn takes it, else it keeps holding
+            if (o.Steps.Length == 0 && sOsDeathBroke.ContainsKey(id) && OsDeathLeftover(s, d, lot, i)) return true;
             if (o.Steps.Length == 0) { OsDeathSay(s, lot, OsDeathCore.ActName(o.Act), o.Why); return false; }
             if (CqHousehold(s, out why)) { OsDeathSay(s, lot, "hold", "household:" + why); return false; }   // again right before the first step
             sOsDeathActs[id] = 1;
@@ -187,12 +190,7 @@ namespace Ts3Fixes
                             if (Sims3.Gameplay.ChildAndTeenUpdates.BoardingSchool.ShouldSimsBeRemovedFromBoardingSchool(hh)) Sims3.Gameplay.ChildAndTeenUpdates.BoardingSchool.RemoveAllSimsFromBoardingSchool(hh);
                             break;
                         case OsDeathCore.kPetPool: break;   // pets without a reaper hold, so nobody here is in a pool
-                        case OsDeathCore.kGhost:
-                            s.ClearReferenceList();
-                            grave.GhostCleanup(s, true);
-                            if (s.Autonomy != null) s.Autonomy.DecrementAutonomyDisabled();
-                            d.ShowSocialsOnSim = true;
-                            break;
+                        case OsDeathCore.kGhost: OsDeathGhost(s, d, grave); break;
                         case OsDeathCore.kDestroy: s.Destroy(); break;
                         case OsDeathCore.kMausoleum: if (!OsGraveRule(grave, d) && !grave.InWorld) OsUrnPlace(grave, pos); settled = true; break;
                         case OsDeathCore.kUseFlower:
@@ -212,6 +210,7 @@ namespace Ts3Fixes
             catch (Exception x)
             {
                 why = at + " threw " + (x.InnerException ?? x).GetType().Name;
+                if (final) sOsDeathBroke[d.SimDescriptionId] = true;
                 try
                 {
                     if (ri != null && final) OsSetProgress(ri, 8);   // never a second end
@@ -222,6 +221,33 @@ namespace Ts3Fixes
                 catch (Exception) { why += ", urn left"; }
                 return false;
             }
+        }
+
+        static void OsDeathGhost(Sim s, SimDescription d, Urnstone grave)
+        {
+            s.ClearReferenceList();
+            grave.GhostCleanup(s, true);
+            if (s.Autonomy != null) s.Autonomy.DecrementAutonomyDisabled();
+            d.ShowSocialsOnSim = true;
+        }
+
+        // the last two steps on the urn that already holds him, tried once. No urn: the body is all there is, nothing happens
+        static bool OsDeathLeftover(Sim s, SimDescription d, Lot lot, OsDeathCore.In i)
+        {
+            try
+            {
+                if (!OsDeathCore.Leftover(i, OsInSlot(s, OsCarriers(OsSims())))) return false;
+                Urnstone urn = null;
+                foreach (Urnstone u in Sims3.Gameplay.Queries.GetObjects<Urnstone>())
+                    if (u != null && !u.HasBeenDestroyed && u.DeadSimsDescription == d) { urn = u; break; }
+                if (urn == null) return false;
+                sOsDeathBroke.Remove(d.SimDescriptionId);
+                OsDeathGhost(s, d, urn);
+                s.Destroy();
+                OsDeathSay(s, lot, "left body", "cleared");
+                return true;
+            }
+            catch (Exception x) { OsDeathSay(s, lot, "hold", "left body threw " + x.GetType().Name); return false; }
         }
 
         // the death is final but the urn was neither placed nor sent: do the one EA would have done

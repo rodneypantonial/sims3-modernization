@@ -40,6 +40,14 @@ static class SliceTest
         Check(!q.Tick(on, OsSliceCore.kLimitUs, delegate { return t; }, ask) && asked.Count == 3, "next lot starts fresh");
         q.Clear();
         Check(q.Lots.Count == 0, "cleared");
+        // a left body: only our broken, ended, not exempt death, later passes, no reaper on it, not in a slot
+        OsDeathCore.In d = new OsDeathCore.In(); d.Ended = true; d.PassesSinceAct = 2;
+        Check(OsDeathCore.Leftover(d, false), "left body cleared");
+        Check(!OsDeathCore.Leftover(d, true), "in a slot stays");
+        d.Exempt = true; Check(!OsDeathCore.Leftover(d, false), "household stays"); d.Exempt = false;
+        d.Ended = false; Check(!OsDeathCore.Leftover(d, false), "not ended stays"); d.Ended = true;
+        d.PassesSinceAct = 1; Check(!OsDeathCore.Leftover(d, false), "EA's cleanup gets a pass"); d.PassesSinceAct = 2;
+        d.Reaping = true; Check(!OsDeathCore.Leftover(d, false), "under the reaper stays");
         object car = new object(), other = new object();
         Check(OsSliceCore.InCar(car, car, null), "parent");
         Check(OsSliceCore.InCar(car, other, car), "posture container");

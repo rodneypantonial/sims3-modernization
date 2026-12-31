@@ -45,6 +45,9 @@ namespace Ts3Fixes
             return (act == kCleanup || act == kDirect) && i.Reaper && !UnluckyLives(i) && !i.Flower;
         }
 
+        // a body whose end a run of ours made final before it threw: cleared onto its urn. Never a household or selected Sim
+        public static bool Leftover(In i, bool inSlot) { return !i.Exempt && i.Ended && i.PassesSinceAct >= 2 && !i.Reaping && !inSlot; }
+
         public static Out Plan(In i)
         {
             if (i.Exempt) return Do(kNone, "household");
@@ -80,3 +83,8 @@ namespace Ts3Fixes
         public static bool LotHolds(int dying, bool anyReaping, bool graveFading) { return dying > 0 || anyReaping || graveFading; }
     }
 }
+// mutant: ["leftover ignores the household","return !i.Exempt && i.Ended && i.PassesSinceAct >= 2 && !i.Reaping && !inSlot;","return i.Ended && i.PassesSinceAct >= 2 && !i.Reaping && !inSlot;"]
+// mutant: ["leftover before the end","return !i.Exempt && i.Ended && i.PassesSinceAct >= 2 && !i.Reaping && !inSlot;","return !i.Exempt && i.PassesSinceAct >= 2 && !i.Reaping && !inSlot;"]
+// mutant: ["leftover too early","return !i.Exempt && i.Ended && i.PassesSinceAct >= 2 && !i.Reaping && !inSlot;","return !i.Exempt && i.Ended && !i.Reaping && !inSlot;"]
+// mutant: ["leftover under the reaper","return !i.Exempt && i.Ended && i.PassesSinceAct >= 2 && !i.Reaping && !inSlot;","return !i.Exempt && i.Ended && i.PassesSinceAct >= 2 && !inSlot;"]
+// mutant: ["leftover in a slot","return !i.Exempt && i.Ended && i.PassesSinceAct >= 2 && !i.Reaping && !inSlot;","return !i.Exempt && i.Ended && i.PassesSinceAct >= 2 && !i.Reaping;"]
