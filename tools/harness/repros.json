@@ -545001,6 +545001,12 @@
         "hollow": "no resident was removed, or a home page-in came first: the visit is not tried"
       },
       {
+        "cmd": "sim_census",
+        "args": {},
+        "mustMatch": "^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]",
+        "note": "clouding lost no Sim"
+      },
+      {
         "cmd": "autonomy",
         "args": {
           "sim": "household",
@@ -545031,6 +545037,13 @@
           "sim": "household",
           "enabled": false
         }
+      },
+      {
+        "cmd": "sim_census",
+        "args": {
+          "mark": true
+        },
+        "note": "new mark after the clock jump"
       },
       {
         "cmd": "reflect_call",
