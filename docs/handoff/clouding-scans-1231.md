@@ -38,6 +38,7 @@ The design below is the original text; this section is what is true now.
 - Queue: tools/harness/queues/cscan-1231.json (test-audit and dry run clean). cost-* jobs need a quiet machine. Not run.
 - Step lines: this lane writes none. The "clouding-step:" rule in the queue matches nothing until feature/clouding-steplimit-1231 (e759623f83: CloudedStep.cs, CloudedStepCore.cs) is in the build; then add logRequire "clouding-step summary:" to every job, or a job without the code passes silently. Until then only "recloud-auto: step max us" is judged against 200 ms.
 - Not timed by any line today: visitor check (name sim-check has no caller on the steplimit branch), far-Sim frame and scans outside far-frame, far take and return, direct page-ins. farcbcensus "cost frames= ft4=" gives the far-frame average per arm only, not a maximum.
+- Selftests rc 0 (2026-12-31, after the queue commit): scanshare, farsimt4, farsimpark, farsimbuffs, unloaddesim, recloudtrigger, recloud, rhcloud, visitorclear, visitorcount, householdexempt, reprostep, repro-order-check, builds --self-check, repro-wiring and queue-wiring --self-check.
 - Mutants not run (lane runs are refused; the merger runs them at the fold).
 - Left before the gate: builds.json rows are pinned to 11dbbd74c2; PLAN.md and docs/index.md check, gate-check, game run.
 - At the join: after OsActOn(lot) in the scan slice reopen the three shared-read holders when cloudedscanfull is off (see "Open after review").
