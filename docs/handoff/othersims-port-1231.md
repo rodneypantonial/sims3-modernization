@@ -278,3 +278,14 @@ A "*" in "read" means the surrounding code was read [verified]; the others are j
 | FarSimRebuild.cs:145 | safe: guard present | * | opportunity tie, unknown scope or a throw holds |
 | FarSimSearch.cs:403 | safe: guard present | * | player-scope target may not leave |
 | FarSimSearch.cs:468 | safe: guard present | * | player-scope target never waits early |
+
+## Household safety follow-up (2026-12-31)
+- Urn: `OsGraveRule` asks `CqHouseholdDesc` (and `IsValidDescription`) at the destroy; a kept, unplaced urn is placed. a10313dc75.
+- Fix I: `OsSitOn()` gates `OsSitMayGo` (both acts) and the deferred `RemoveGuest`. 3afe896ed4. Not done: with the switch on,
+  ask-only paths through `DhKeeps` still run the acts (the ask/act split above).
+- householdexempt: all sites listed, none left (87 entries), green with 135/135 mutants. 829234a32e. Entries without a
+  covering case say so in `test`.
+- Seen, not changed: the burglar/repoman/police and party sites exempt the household from more than teleports, fakes and
+  save changes may require (docs/1024); not audited against that rule.
+- ts3fixes built for EA 1.69 (absolute `TS3_BUILD_DIR`; a relative one failed with CS0006). Native selftest still red
+  (played-test.h:363). ts3agent and ts3native not rebuilt (no change there).
