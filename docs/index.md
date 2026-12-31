@@ -1413,6 +1413,5 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/cvl-make-pick-r3-1230.md` (2026-12-30, visited-lots rerun8: `make` clouds its own NPC home, bed check, visitors sent home).
 - `docs/handoff/visitorclear-check-resume-1230.md` (2026-12-30, re-cloud Sim check reads in one step: what is done, gate and chain steps).
 - `docs/handoff/clouding-pagein-1231.md` (2026-12-31, page-in speed: `kCloudedReplayShare` off, `replay-cost` / `restore=` under `kCloudedPageInCost`, `CbFinish` split design, queue `clouding-pagein-share-1231-ea`, `tools/harness/pagein-share.ts`).
-||||||| parent of 6c6fa2649a (📝 PLAN.md doubling: cause and how to apply the fix)
 - `docs/12399-plan-merge-doubling.md` (2026-12-31, tools only): PLAN.md whole copies from mixed CRLF/LF merges: cause, driver fix, finish guard, `tools/plan-dedupe.ts`, what the merger must run.
 - `docs/12391-recloud-commit-slice.md` statics scan and page set in slices (2026-12-31, branch `feature/recloud-slices-1231`, NOT RUN): switches `cloudedrecloudstaticsslice`, `cloudedrecloudpageslice` (on), log `recloud: page-recheck us=`.
