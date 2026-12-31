@@ -215221,8 +215221,7 @@
             "roundtrip"
           ]
         },
-        "soft": true,
-        "note": "save round trip gate: every paged-in skip-listed lot holds its vanilla first-visit content again; pending lots (dive/beach kept out by their switches) are not compared",
+        "note": "save round trip gate: every paged-in skip-listed lot holds its vanilla first-visit content again; pending lots (dive/beach kept out by their switches) are not compared; hard: this line is what the job proves (logRequire), a mismatch is a FAIL of the fix",
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending \\d+"
       }
     ],
@@ -539504,7 +539503,6 @@
         }
       },
       {
-        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
@@ -539513,7 +539511,7 @@
           ]
         },
         "mustMatch": "^cloudedborn: spawngate check verify-clear ok lot=0x[0-9A-F]{16} seeded=[1-9][0-9]*\\+[01] cleared=[1-9][0-9]* oneshot=[0-9]+ native-drop=([0-9]+) sum=\\1$",
-        "note": "cleared >= 1 (the seeded spawn), native-drop equals sum for that lot"
+        "note": "cleared >= 1 (the seeded spawn), native-drop equals sum for that lot; hard: this line is what the job proves (logRequire), a mismatch is a FAIL of the fix"
       },
       {
         "soft": true,
@@ -540468,8 +540466,7 @@
             "roundtrip"
           ]
         },
-        "soft": true,
-        "note": "save round trip gate: every paged-in skip-listed lot holds its vanilla first-visit content again; pending lots (dive/beach kept out by their switches) are not compared",
+        "note": "save round trip gate: every paged-in skip-listed lot holds its vanilla first-visit content again; pending lots (dive/beach kept out by their switches) are not compared; hard: this line is what the job proves (logRequire), a mismatch is a FAIL of the fix",
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending \\d+"
       },
       {
