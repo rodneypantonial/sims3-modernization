@@ -325,6 +325,13 @@ static class PwTakeTest
         }
     }
 
+    // finding 8: an interrupt between the check and the release has no release to undo
+    static void NoRelease()
+    {
+        World w = New(); w.UndoMode = 1; w.T.Begin(L, false); w.At = PwPhase.Check; w.Inside = PwEvent.Save; To(w, PwPhase.Idle);
+        Ok(!w.Released && w.Undos == 0 && w.T.Owed == 0, "undo of a release that never ran");
+    }
+
     static void Special()
     {
         // way of a kept page
@@ -472,7 +479,7 @@ static class PwTakeTest
     {
         Watchdog();
         Ok(Enum.GetValues(typeof(PwPhase)).Length == 18 && Steps.Length + Ints.Length == Enum.GetValues(typeof(PwEvent)).Length && Ints.Length == 11, "phase and event lists");
-        Core(); Closers(); AfterSwap(); TakeNumbers(); OwedLimit(); PayInterrupts(); Drive(); Special(); Count();
+        Core(); Closers(); AfterSwap(); TakeNumbers(); OwedLimit(); PayInterrupts(); NoRelease(); Drive(); Special(); Count();
         Console.WriteLine(sFail == 0 ? "pagewriter ok (" + sChecks + " checks)" : "FAIL pagewriter: " + sFail + " of " + sChecks);
         return sFail == 0 ? 0 : 1;
     }

@@ -92,6 +92,7 @@ const muts: [string, string, string][] = [
   ['the stopped undo goes on', 'if (s.Ending == PwEnd.Stopped) return PwPhase.End;', ''],
   ['held refs count as undone', 'heldAfter == 0 && lostAfter == lostBefore', 'lostAfter == lostBefore'],
   ['dropped refs count as undone', 'heldAfter == 0 && lostAfter == lostBefore', 'heldAfter == 0'],
+  ['a release that never ran is undone', 'mP == PwPhase.Release) mS.Held &= ~PwState.Ids;', 'false) mS.Held &= ~PwState.Ids;'],
   ['owed ids are forgotten', 'if ((mS.Held & PwState.Ids) != 0) mOwed[mLot] = now;', ''],
   ['owed ids are never tried again', 'if (mOwed.Count != 0) PayAll(false);', ''],
   ['owed ids are tried each step', 'if (all || now >= mOwed[lot]) PayOwed(lot)', 'PayOwed(lot)'],

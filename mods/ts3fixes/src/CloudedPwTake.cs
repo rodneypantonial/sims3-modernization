@@ -361,6 +361,7 @@ namespace Ts3Fixes
                 {
                     load |= e == PwEvent.Load;
                     Apply(e);
+                    if (mPend != PwEvent.More && mP == PwPhase.Release) mS.Held &= ~PwState.Ids;   // it has not run
                     if (mPend != PwEvent.More) { e = mPend; mPend = PwEvent.More; if (mP != PwPhase.Idle) continue; load |= e == PwEvent.Load; }
                     if (mP == PwPhase.Idle || !PwCore.OneCall(mP, mS.Finish)) break;
                     try { e = Do(); } catch (Exception ex) { e = Threw(ex); }
