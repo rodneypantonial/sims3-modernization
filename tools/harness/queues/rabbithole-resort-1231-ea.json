@@ -28,7 +28,7 @@
   "jobs": [
     {
       "id": "rhcloud-resort-on",
-      "note": "[est 40 min] UNMODIFIED Isla Paradiso resort with its own ResortTower, RabbitHoleCloud=1: snap, cloud, page in, compare, save, reload, compare. No tower = HOLLOW.",
+      "note": "[est 40 min] UNMODIFIED Isla Paradiso resort with its own ResortTower, RabbitHoleCloud=1: snap, cloud, page in, compare, save, reload, compare. No tower = HOLLOW. A gone>0 FAIL counts against clouding only if the off job's gone is lower (town-wide count).",
       "asi": "game-copy/ts3native.asi.rabbithole-cloud-1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.rabbithole-cloud-1231d-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.rabbithole-cloud-1231d-ea169",
@@ -69,7 +69,7 @@
     },
     {
       "id": "rhcloud-resort-off",
-      "note": "[est 30 min] Control, RabbitHoleCloud=0: same lot; the page-out must be refused with pinned: rabbit hole or rabbit hole (never out, docs/370 sec. 201), no rh-keep line, no save.",
+      "note": "[est 35 min] Control, RabbitHoleCloud=0: same lot; the page-out must be refused with pinned: rabbit hole or rabbit hole (never out, docs/370 sec. 201), no rh-keep line, then save, reload, counts compare (control for gone=0 in the on job).",
       "asi": "game-copy/ts3native.asi.rabbithole-cloud-1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.rabbithole-cloud-1231d-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.rabbithole-cloud-1231d-ea169",
@@ -82,7 +82,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 140,
+      "timeoutMin": 170,
       "ini": {
         "Clouded.Born": 1,
         "Clouded.KeepObjects": 1,

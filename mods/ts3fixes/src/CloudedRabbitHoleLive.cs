@@ -444,7 +444,8 @@ namespace Ts3Fixes
         static Dictionary<ulong, string> sRhSnapHoles, sRhSnapJobs;
         static Dictionary<ulong, bool> sRhSeen;
         static int sRhSamples, sRhInsideSum;
-        static ulong sRhPick;
+        static ulong sRhPick, sRhOut;
+        static readonly List<ulong> sRhIds = new List<ulong>();   // rhids: the SimDescription ids kept inside at that take-out
         // only values that stay the same while the clock runs: HoursUntilWork / HoursUntilWakeupTime count down, so every job "differed"
         static string RhJob(Sim s)
         {
@@ -549,6 +550,59 @@ namespace Ts3Fixes
                 }
                 catch (Exception) { }
                 return "recloud: rhstay lot=0x" + sRhPick.ToString("X16") + " paged=" + (CbIndex(sRhPick) >= 0) + " inside=" + n;
+            }
+            // test only (queue rabbithole-cloud-1231): who was kept inside, by id, and are they still there
+            if (op == "recloud-rhids")
+            {
+                sRhIds.Clear(); sRhOut = 0;
+                if (sRkInside != null && sRkLot == sRhPick)
+                    foreach (Sim s in sRkInside.Keys) if (s.SimDescription != null) sRhIds.Add(s.SimDescription.SimDescriptionId);
+                return "recloud: rhids lot=0x" + sRhPick.ToString("X16") + " n=" + sRhIds.Count;
+            }
+            if (op == "recloud-rhwho")
+            {
+                int desc = 0, live = 0, twice = 0;
+                Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>();
+                foreach (ulong id in sRhIds)
+                {
+                    int d = 0, l = 0;
+                    foreach (Household h in Household.sHouseholdList)
+                        foreach (SimDescription x in h.AllSimDescriptions) if (x != null && x.SimDescriptionId == id) d++;
+                    foreach (Sim s in all) if (s != null && !s.HasBeenDestroyed && s.SimDescription != null && s.SimDescription.SimDescriptionId == id) l++;
+                    if (d > 0) desc++;
+                    if (l > 0) live++;
+                    if (d > 1 || l > 1) twice++;
+                    DiagLine("recloud: rhwho id=0x" + id.ToString("X16") + " desc=" + d + " live=" + l);
+                }
+                return "recloud: rhwho n=" + sRhIds.Count + " desc=" + desc + " live=" + live + " twice=" + twice;
+            }
+            if (op == "recloud-rheject")
+            {
+                // one kept NPC leaves while the take-out holds (recloud-askhold), by EA's own interaction cancel; a test save or a new game only
+                if (CloudedSaveGuardCore.SaveNotRepro(Sims3.Gameplay.GameStates.LoadFileName)) return "recloud: rheject REFUSED the loaded save is not named Repro-*";
+                if (sRcAskState != "holding" || sRkInside == null || sRkLot != sRhPick) return "recloud: rheject REFUSED no take-out holding";
+                foreach (Sim s in sRkInside.Keys)
+                {
+                    if (s.SimDescription == null || UdPlayer(s) || s == Sim.ActiveActor || !RkStays(sRkLot, s)) continue;
+                    sRhOut = s.SimDescription.SimDescriptionId;
+                    s.InteractionQueue.CancelAllInteractions();
+                    return "recloud: rheject id=0x" + sRhOut.ToString("X16");
+                }
+                return "recloud: rheject REFUSED no kept NPC";
+            }
+            if (op == "recloud-rhout")
+            {
+                // the ejected NPC now: how many Sim objects carry its id, and is it in a rabbit hole's users and hidden
+                int sims = 0; bool hidden = false;
+                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                {
+                    if (s == null || s.HasBeenDestroyed || s.SimDescription == null || s.SimDescription.SimDescriptionId != sRhOut) continue;
+                    sims++;
+                    foreach (RabbitHole rh in Sims3.Gameplay.Queries.GetObjects<RabbitHole>())
+                        foreach (RabbitHole h in new RabbitHole[] { rh, rh.RabbitHoleProxy })
+                            if (h != null && h.ActorsUsingMe != null && h.ActorsUsingMe.Contains(s) && RkHidden(true, h, s)) hidden = true;
+                }
+                return "recloud: rhout id=0x" + sRhOut.ToString("X16") + " sims=" + sims + " outside=" + (sims > 0 && !hidden ? 1 : 0);
             }
             if (op == "recloud-rhwork")
             {
