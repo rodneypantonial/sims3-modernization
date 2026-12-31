@@ -147,6 +147,7 @@ const MUTANTS: [string, string][] = [
   ['"Firefighter" }', '"Firefighter", "Butler" }'], ['cleared && sinceS < kAgainS', 'cleared'],
   ['n > kMaxSims', 'false'], ['if (whys[i] != kMay) return false;', ';'], ['removedThere && isOut', 'removedThere'],
   ['return !player;', 'return true;'],
+  ['t.Count >= kKeep && ', ''], ['e.Value < at', 'true'], ['t.Remove(old);', ''], ['return Again(had,', 'return Again(false,'],
   ['!(now - since >= kNoHhMin)', 'false'], ['nowUs - askedUs <= kNoHhAskUs', 'true'], ['known && ', ''], ['kNoHhMin = 60', 'kNoHhMin = 0'],
   ['odd ? kOdd :', ''], ['tied ? kTied :', ''], ['seen ? kSeen :', ''], ['holds ? kItems : needed', 'needed'], ['needed ? kNeeded :', ''], [': again ? kAgain : kFade;\n        }\n\n        // a household', ': kFade;\n        }\n\n        // a household'],
 ];
