@@ -122,6 +122,44 @@ namespace Ts3Fixes
 
         static bool AcPaged(GameObject g, Dictionary<ulong, bool> paged) { return g != null && paged.ContainsKey(g.ObjectId.Value); }
 
+        // a timer of the paged set: by its owner, an owner-less one by the object its callback runs on
+        static bool AcMine(object t, Dictionary<ulong, bool> paged)
+        {
+            object ownerRaw = sCxOwner.GetValue(t);
+            GameObject owner = ownerRaw as GameObject;
+            Delegate cb = ownerRaw == null && AcAllReflect() ? sCxCb.GetValue(t) as Delegate : null;
+            GameObject anchor = cb != null ? AcAnchor(cb.Target) : null;
+            return CloudedAlarmCarryCore.Mine(ownerRaw == null, AcPaged(owner, paged), (ownerRaw != null && !(ownerRaw is GameObject)) || owner is Sim, AcPaged(anchor, paged), anchor is Sim);
+        }
+
+        // every live timer of the paged set with its due ticks, lot manager and Global, any persistence (each can change what the page holds):
+        // taken at the page write and again before the detach. Empty = no timers or the carry off; null = could not be read
+        static List<KeyValuePair<object, long>> AcStamp(Lot lot, List<ulong> vector)
+        {
+            List<KeyValuePair<object, long>> l = new List<KeyValuePair<object, long>>();
+            if (!AcOn()) return l;
+            try
+            {
+                if (AcRefusal(lot) != null) return null;
+                Dictionary<ulong, bool> paged = new Dictionary<ulong, bool>();
+                foreach (ulong o in vector) paged[o] = true;
+                foreach (AlarmManager mgr in new AlarmManager[] { lot.AlarmManager, AlarmManager.Global })
+                {
+                    IDictionary timers = mgr == null ? null : sCxTimers.GetValue(mgr) as IDictionary;
+                    if (timers == null) continue;
+                    foreach (DictionaryEntry e in timers)
+                    {
+                        IList ts = e.Value as IList;
+                        if (ts == null) continue;
+                        foreach (object t in ts)
+                            if (((byte)sCxData.GetValue(t) & 0x20) == 0 && AcMine(t, paged)) l.Add(new KeyValuePair<object, long>(t, ((DateAndTime)sCxTicks.GetValue(t)).Ticks));
+                    }
+                }
+                return l;
+            }
+            catch (Exception x) { DiagLine("clouded-alarmcarry: stamp threw " + x.GetType().Name); return null; }
+        }
+
         // one manager's timers that belong to the paged set; Global / owner-less ones are removed from mgr after the walk
         static int AcScan(AlarmManager mgr, bool global, bool all, Dictionary<ulong, bool> paged, List<AcRec> l, ref int removed, ref int left, List<KeyValuePair<ulong, object>> kept)
         {
@@ -144,9 +182,7 @@ namespace Ts3Fixes
                     Delegate cb = sCxCb.GetValue(t) as Delegate;
                     if (all)
                     {
-                        GameObject anchor = ownerRaw == null && cb != null ? AcAnchor(cb.Target) : null;
-                        bool mine = CloudedAlarmCarryCore.Mine(ownerRaw == null, AcPaged(owner, paged), (ownerRaw != null && !(ownerRaw is GameObject)) || owner is Sim, AcPaged(anchor, paged), anchor is Sim);
-                        if (!CloudedAlarmCarryCore.CaptureAll(true, cleared, mine, type)) continue;
+                        if (!CloudedAlarmCarryCore.CaptureAll(true, cleared, AcMine(t, paged), type)) continue;
                     }
                     else if (global || !CloudedAlarmCarryCore.Capture(true, cleared, AcPaged(owner, paged), owner is Sim, type)) continue;
                     if (cb == null || cb.Method == null) continue;

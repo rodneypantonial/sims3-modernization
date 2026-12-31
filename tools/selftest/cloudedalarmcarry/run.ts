@@ -29,7 +29,7 @@ if (!ac.includes('Household.ActiveHousehold != null')) fail('unknown scope (no a
 // order: capture before the drop, apply before the catch-up
 const rc = src('CloudedRecloud.cs');
 // gap detach: AcCapture runs with the detach, after the gap's compare (a cancel must find no timer removed), ahead of the destroy stage
-const cap = rc.indexOf('else RcSliceDetach(sl);'), drop = rc.indexOf('RcStage("destroy");');
+const cap = rc.indexOf('if (sl.GapIds == null) RcSliceDetach(sl);'), drop = rc.indexOf('RcStage("destroy");');
 const timers = rc.slice(rc.indexOf('static void RcSliceTimers('), rc.indexOf('static List<ulong> RcLotIds(')), det = rc.slice(rc.indexOf('static bool RcSliceDetach('), rc.indexOf('// ---- sliced drop (docs/370'));
 if (!(cap > 0 && cap < drop && timers.includes('AcCapture(s.Lot, s.Id, s.Drop);') && det.indexOf('RcSliceTimers(s);') > det.indexOf('RcGapCancel(') && (rc.match(/RcSliceTimers\(/g) ?? []).length === 2)) fail('RcOut: AcCapture must run after the gap check and before the drop');
 const fin = between(rc, 'static void RcFinish(CbCheck k, Lot lot)', 'RcHullRebind();');

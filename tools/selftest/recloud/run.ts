@@ -58,8 +58,10 @@ for (const [name, re] of [
   ['detach first', /static bool RcSliceTick\(RcSlice s, long budgetUs\)\n *\{\n *if \(s\.GapIds != null && !RcSliceDetach\(s\)\) return true;/],
   ['step of its own', /if \(s\.GapIds != null\) \{ RcSliceGapStep\(s\); return; \}/],
   ['compare before detach', /if \(diff != null\) \{ RcGapCancel\(s, diff, was\); return false; \}[^]*?RcDetach\(s\.Kept, empty\)/],
-  ['destroyed objects left out at the commit too', /sl\.GapIds = RcGapIds\(sl\); \}/],
-  ['gap only when sliced and on', /if \(sliced && FpoFrozen\(id\) && sRcUnitHb == 0 && !rkDrop\.Exists\(RcIsHull\) && ShortcutOn\("cloudedrecloudgapdetach"\)\) \{ FpoGlobalRehold\(id\); sl\.GapKept[^\n]*\n *else RcSliceDetach\(sl\);/],
+  ['destroyed objects left out at the commit too', /sl\.GapTimers = AcStamp\(lot, rkDrop\)\) != null\) sl\.GapIds = RcGapIds\(sl\); \}/],
+  ['a throw after the row ended books nothing out', /catch \(Exception x\) \{ sRcSlice = null; if \(!s\.GapIn\) \{ sRcDamaged = true; RcDropThrew\(s, x\); \}/],
+  ['capture asked in the step of the write', /AcRunning\(lot, vector\) \?\? AcRefusal\(lot\)/],
+  ['gap only when sliced and on', /if \(sliced && FpoFrozen\(id\) && sRcUnitHb == 0 && !rkDrop\.Exists\(RcIsHull\) && ShortcutOn\("cloudedrecloudgapdetach"\)\) \{ FpoGlobalRehold\(id\); sl\.GapKept[^\n]*\n *if \(sl\.GapIds == null\) RcSliceDetach\(sl\);/],
 ] as [string, RegExp][]) if (!re.test(rcIn)) throw new Error('recloud gap detach: ' + name);
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
