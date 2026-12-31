@@ -1,0 +1,186 @@
+{
+ "note": "Release blocker: does our load lose a mop Jig, or is it already missing from the save? The rerun5 X2 save (Matrix-NewDowntownWorld-run-1) is gone, so: force a mop, save mid-mop with Born=0, then load that save twice per arm and look the Jig id up. Read: present only with born0 = our load loses it; absent in all = lost at the save side or by EA. Lookup jobs PASS on a valid lookup, whatever the answer.",
+ "gateBranch": "bugfix/jig-reload-ab-1231",
+ "rewind": "off",
+ "rewindReason": "each job is a fresh load of one save",
+ "stopQueueOnFail": true,
+ "savesFromEarlierQueue": [
+  "Matrix-JigAB-1"
+ ],
+ "agentPackage": "game-copy/ts3agent.package.savematrix-keepclear-1230-steam167",
+ "regexCases": {
+  "clouded: born version \\d+ Born=0 ": {
+   "match": [
+    "OK   clouded: born version 1 Born=0 SaveLoad=1 Verbose=0"
+   ],
+   "noMatch": [
+    "OK   clouded: born version 1 Born=1 SaveLoad=1 Verbose=0"
+   ]
+  },
+  "clouded: born version \\d+ Born=1 ": {
+   "match": [
+    "OK   clouded: born version 1 Born=1 SaveLoad=1 Verbose=0"
+   ],
+   "noMatch": [
+    "OK   clouded: born version 1 Born=0 SaveLoad=1 Verbose=0"
+   ]
+  }
+ },
+ "jobs": [
+  {
+   "id": "make-jig-midmop-1231",
+   "note": "forced mop, save Matrix-JigAB-1 mid-mop, Born=0",
+   "asi": "game-copy/ts3native.asi.savematrix-join-1230-steam167",
+   "iniBase": "game-copy/ts3native.ini.savematrix-join-1230-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.savematrix-join-1230-steam167",
+   "releaseDefaults": true,
+   "agentArm": "sim_gone_load",
+   "save": "Baseline-BP-Spring",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "rewind": false,
+   "ini": {
+    "Clouded.Born": 0,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "clouded: born version \\d+ Born=0 ": 1
+   },
+   "run": {
+    "script": [
+     "jig-reload.ts",
+     "make",
+     "Matrix-JigAB-1"
+    ]
+   },
+   "timeoutMin": 30
+  },
+  {
+   "id": "lookup-born0-1-jig-1231",
+   "note": "load Matrix-JigAB-1 paused, Born=0, look up the Jig at 0 s and 10 s",
+   "asi": "game-copy/ts3native.asi.savematrix-join-1230-steam167",
+   "iniBase": "game-copy/ts3native.ini.savematrix-join-1230-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.savematrix-join-1230-steam167",
+   "releaseDefaults": true,
+   "agentArm": "sim_gone_load",
+   "save": "Matrix-JigAB-1",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "rewind": false,
+   "ini": {
+    "Clouded.Born": 0,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "clouded: born version \\d+ Born=0 ": 1
+   },
+   "run": {
+    "script": [
+     "jig-reload.ts",
+     "lookup",
+     "born0"
+    ]
+   },
+   "timeoutMin": 20
+  },
+  {
+   "id": "lookup-born1-1-jig-1231",
+   "note": "load Matrix-JigAB-1 paused, Born=1, look up the Jig at 0 s and 10 s",
+   "asi": "game-copy/ts3native.asi.savematrix-join-1230-steam167",
+   "iniBase": "game-copy/ts3native.ini.savematrix-join-1230-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.savematrix-join-1230-steam167",
+   "releaseDefaults": true,
+   "agentArm": "sim_gone_load",
+   "save": "Matrix-JigAB-1",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "rewind": false,
+   "ini": {
+    "Clouded.Born": 1,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "clouded: born version \\d+ Born=1 ": 1
+   },
+   "run": {
+    "script": [
+     "jig-reload.ts",
+     "lookup",
+     "born1"
+    ]
+   },
+   "timeoutMin": 20
+  },
+  {
+   "id": "lookup-born0-2-jig-1231",
+   "note": "load Matrix-JigAB-1 paused, Born=0, look up the Jig at 0 s and 10 s",
+   "asi": "game-copy/ts3native.asi.savematrix-join-1230-steam167",
+   "iniBase": "game-copy/ts3native.ini.savematrix-join-1230-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.savematrix-join-1230-steam167",
+   "releaseDefaults": true,
+   "agentArm": "sim_gone_load",
+   "save": "Matrix-JigAB-1",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "rewind": false,
+   "ini": {
+    "Clouded.Born": 0,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "clouded: born version \\d+ Born=0 ": 1
+   },
+   "run": {
+    "script": [
+     "jig-reload.ts",
+     "lookup",
+     "born0"
+    ]
+   },
+   "timeoutMin": 20
+  },
+  {
+   "id": "lookup-born1-2-jig-1231",
+   "note": "load Matrix-JigAB-1 paused, Born=1, look up the Jig at 0 s and 10 s",
+   "asi": "game-copy/ts3native.asi.savematrix-join-1230-steam167",
+   "iniBase": "game-copy/ts3native.ini.savematrix-join-1230-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.savematrix-join-1230-steam167",
+   "releaseDefaults": true,
+   "agentArm": "sim_gone_load",
+   "save": "Matrix-JigAB-1",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "rewind": false,
+   "ini": {
+    "Clouded.Born": 1,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "clouded: born version \\d+ Born=1 ": 1
+   },
+   "run": {
+    "script": [
+     "jig-reload.ts",
+     "lookup",
+     "born1"
+    ]
+   },
+   "timeoutMin": 20
+  }
+ ]
+}
