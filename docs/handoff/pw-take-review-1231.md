@@ -143,6 +143,18 @@ No source changed. Head of the code is still 8ae4280020. Edits below were worked
 
 Tools for the next agent, in `build/scratch/` of the worktree (git-ignored): `node build/scratch/idx.mjs "<mutant name>" ...` prints the `--only` numbers; `node build/scratch/ed.mjs <file> <pairs.json>` does exact one-time replacements.
 
+## Fifth agent (2026-12-31): finding 6 (first review, task hits without limit) fixed
+- Wrong: outside play a task absent at Open and present at Seal, Check or Confirm was a retry for ever (`Drop`). Now the third hit goes to EA's writer outside play. In play unchanged by design: EA's writer is never asked, the lot stays in, pause up to 360 s (no save data).
+- `WaitMs` is also above 0 while any take runs.
+- Adapter calls (not edited here; `feature/pw-wp5-adapter-1231`):
+  1. `PwPlay`: `public long WaitMs(ulong lot) { Hold h; long ms = Run.WaitMs(lot, false); if (mHold.TryGetValue(lot, out h)) ms = Math.Max(ms, h.Until - P.LiveMs()); return ms; }`
+  2. `CloudedPwAdapter.cs`: `static long PwWaitMs(ulong id) { return PwOn() && sPwPlay != null ? sPwPlay.WaitMs(id) : 0; }`
+  3. Top of `RcOut(id, sliced)` (`CloudedFrozenPageOut.cs`, before the freeze): `if (PwWaitMs(id) > 0) return "recloud: REFUSED own page pause lot=0x" + id.ToString("X16");` (no " in flight"). `Run.Begin` stays the final check; `PwTick` keeps calling `Step`, which pays what is owed.
+  4. After a save or trip read `Run.LostRefs`, warn and copy. Remove `IPwGame.Mended`.
+- Lost ref vs EA's load: **not the same in every case.** `Career.OnLoadFixup` binds the saved rabbit-hole id, else the first location or none, and `FixUpCareersAndCareerLocations` repairs and reassigns school [verified, docs/370 line 1728]. `CiReattach` drops a ref that cannot attach and keeps `CareerLoc` null, guid kept [read, `CloudedIdentity.cs:821`]. So after a load EA may bind a job that stayed unbound in the session [inferred]; no case seen in game.
+
 ## Fourth agent (2026-12-31): 7, 8, 9, 5 and 4 fixed (one commit each); 6 still open
 `CloudedPwTake.cs` only, `cloudedownpage` stays 0. Limit: `Abort` called from inside a step returns before it has paid, so `Owed`/`HalfOwed` read right after that call can be old.
 Adapter (not edited): ask `WaitMs(lot, shadow)` before `RcOut`; above 0, do not freeze the lot, and use a refusal text without " in flight". `Begin` stays the final check.
+
+Fifth agent results: pagewriter rc=0 (445921 checks), mutants `--only` for the changed lines all killed (8/8, then 4/4), savebarrier rc=0 (93/93), savecomplete rc=0 (16/16), ts3fixes with `/define:TS3_PAGEWRITER` (temporary, reverted) built for EA 1.69 and Steam 1.67, both rc 0. Not run: full pagewriter mutant list, selftest-all, gate-check, game.

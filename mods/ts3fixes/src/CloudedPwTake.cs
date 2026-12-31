@@ -171,9 +171,14 @@ namespace Ts3Fixes
 
         static PwPhase Drop(ref PwState s)
         {
-            // a task is no drop: in play the lot waits it out, outside play the next take finds it at its start and goes to EA's writer
-            if (!s.Shadow && s.TaskHit) { if (s.TaskHits < kCount) s.TaskHits++; s.Ending = PwEnd.Retry; return PwPhase.End; }
-            if (!s.Shadow)
+            // a task is no drop: in play the lot waits it out. Outside play it goes to EA's writer at the next start, and at the third hit
+            // for a task that only shows up later.
+            if (!s.Shadow && s.TaskHit)
+            {
+                if (s.TaskHits < kCount) s.TaskHits++;
+                if (s.TaskHits < kDropsToEa || !s.EaOk) { s.Ending = PwEnd.Retry; return PwPhase.End; }
+            }
+            else if (!s.Shadow)
             {
                 if (s.Drops < kCount) s.Drops++;
                 if (s.Drops < kDropsToEa || !s.EaOk) { s.Ending = PwEnd.Retry; return PwPhase.End; }
@@ -337,6 +342,7 @@ namespace Ts3Fixes
                 if (mOwed.TryGetValue(lot, out at)) ms = Math.Max(ms, Math.Max(1, at - now));
                 if (mHalf.TryGetValue(lot, out at)) ms = Math.Max(ms, Math.Max(1, at - now));
                 if (mUnclosed != 0) ms = Math.Max(ms, mCloseAt - now);
+                if (mIn || mP != PwPhase.Idle) ms = Math.Max(ms, 1);   // busy: not now
                 return ms;
             }
             catch (Exception ex) { Threw(ex); return kOwedMs; }

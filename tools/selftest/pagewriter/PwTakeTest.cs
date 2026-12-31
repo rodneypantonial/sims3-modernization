@@ -631,16 +631,26 @@ static class PwTakeTest
         w = New(); w.Say[PwPhase.Open] = PwEvent.TaskCtx; w.T.Begin(L, false); Ok(To(w, PwPhase.EaWrite), "task at the start goes to EA"); w.T.EaDone(L, true); Clean(w, "task at the start", false);
         foreach (PwPhase at in new PwPhase[] { PwPhase.Seal, PwPhase.Check, PwPhase.Confirm })
         {
-            w = New(); w.Say[at] = PwEvent.TaskCtx; long until = 0;
+            w = New(); w.Away = false; w.Say[at] = PwEvent.TaskCtx; long until = 0;
             for (int i = 1; i <= 5; i++)
             {
                 while (!w.T.Begin(L, false) && w.Now < 10000000) w.Now += 1000;
                 Ok(w.Now == until, at + " task pause " + i + " at " + w.Now); To(w, PwPhase.EaWrite);
-                Ok(w.T.Phase == PwPhase.Idle && w.T.LastEnd == PwEnd.Retry && !w.Row, at + " task hit " + i + " is a retry"); until = w.Now + 10000 * i * i;
+                Ok(w.T.Phase == PwPhase.Idle && w.T.LastEnd == PwEnd.Retry && !w.Row, at + " task hit " + i + " is a retry"); until = w.Now + 10000 * i * i; Ok(w.Lines[w.Lines.Count - 1].Contains(" drops=0 "), at + " task hit counted as a drop");
             }
-            w.Say.Clear(); w.Say[PwPhase.Open] = PwEvent.TaskCtx; w.Now = until; w.T.Begin(L, false); Ok(To(w, PwPhase.EaWrite), at + " next start to EA"); w.T.EaDone(L, true); Ok(w.T.Begin(L, false), "pause gone with the page");
+            w.Say.Clear(); w.Say[PwPhase.Open] = PwEvent.TaskCtx; w.Away = true; w.Now = until; w.T.Begin(L, false); Ok(To(w, PwPhase.EaWrite), at + " next start to EA"); w.T.EaDone(L, true); Ok(w.T.Begin(L, false), "pause gone with the page");
             w = New(); w.Say[at] = PwEvent.TaskCtx; w.T.Begin(L, true); if (at != PwPhase.Confirm) Ok(To(w, PwPhase.EaWrite) && !w.Job, at + " task in shadow: EA, no compare");
         }
+        // outside play a task that shows up only after the start must not keep the lot in for ever: the third hit is EA's
+        foreach (PwPhase at in new PwPhase[] { PwPhase.Seal, PwPhase.Check, PwPhase.Confirm })
+        {
+            w = New(); w.Say[at] = PwEvent.TaskCtx; int ea = 0, i = 0;
+            for (; i < 10 && ea == 0; i++) { w.Now += 1000000; w.T.Begin(L, false); if (To(w, PwPhase.EaWrite)) ea++; }
+            Ok(ea == 1 && i == 3 && !w.Row, at + " task hits outside play: EA at " + i);
+            w.T.EaDone(L, true); Clean(w, at + " task hits", false); Ok(w.T.Begin(L, false), "no pause left after EA's page");
+        }
+        // while a take runs Begin says busy: WaitMs must not say "now", the adapter would freeze the lot for nothing
+        w = New(); w.T.Begin(L, false); Ok(w.T.WaitMs(L + 1, false) > 0 && w.T.WaitMs(L, true) > 0, "wait 0 while a take runs"); Finish(w, false); Ok(w.T.WaitMs(L, false) == 0, "wait after the take");
         for (int k = 0; k < 4; k++)
         {
             w = New(); w.T.Begin(L, true); Finish(w, true); Ok(w.T.Counts.Takes == 1, "before the task");
