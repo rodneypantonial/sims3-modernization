@@ -1385,7 +1385,7 @@ namespace Ts3Fixes
             return visiting || !free && (pregnant || guest || phone || opportunity);
         }
 
-        // cloudedrecloudtiedcancel (docs/handoff/tied-resume-0101.md): the visit a re-cloud cancelled for a guest or opportunity target.
+        // docs/handoff/tied-resume-0101.md, npc-trip-resume-0101.md: the visit a re-cloud cancelled.
         // Dest = where the Sim was going, Lot = the lot being re-clouded.
         public class TripRec { public ulong Dest, Lot; public long At; public bool WasOut, Done; }
         public const int kTrWait = 0, kTrResume = 1, kTrGone = 2, kTrPlayer = 3, kTrExpired = 4, kTrBusy = 5, kTrDone = 6;
@@ -1399,7 +1399,7 @@ namespace Ts3Fixes
             int a;
             if (gone) a = kTrGone;
             else if (player) a = kTrPlayer;
-            else if (age >= kCancelKeptUs) a = kTrExpired;
+            else if (age >= kCancelKeptUs) a = r.WasOut || cancelling || busy ? kTrExpired : kTrResume;   // the lot never went out: nothing was gained, give it back
             else if (cancelling || lotOut && r.Dest == r.Lot || !(r.WasOut || r.Dest != r.Lot && !attempt && age >= kTrGiveUpUs)) return kTrWait;   // the trigger never gives a lot up, so a visit to it waits
             else a = busy ? kTrBusy : kTrResume;
             r.Done = true;
@@ -1408,6 +1408,8 @@ namespace Ts3Fixes
 
         // other work at resume time: an idle Sim's own autonomous action is not (the visit queues behind it)
         public static bool TripOtherWork(bool autonomous, bool aboveAutonomous, bool visit) { return !autonomous || aboveAutonomous || visit; }
+        // true = cancelling this queued interaction loses something TrStep cannot push again (it pushes one visit)
+        public static bool TripLost(bool visit, bool secondDest, bool toLot, bool autonomous, bool aboveAutonomous) { return visit ? secondDest : toLot || !autonomous || aboveAutonomous; }
         // the 60 s and 10 min clocks count unheld time only
         public static long TripUnheld(long at, long heldSinceUs, long nowUs) { return UnheldT0(at, Math.Max(at, heldSinceUs), nowUs); }
 

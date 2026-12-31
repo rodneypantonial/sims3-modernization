@@ -370,6 +370,17 @@ MUTATIONS.push(
   ['route cancel: no limit', 'if (sent >= kRxMax) return', 'if (sent > 99) return'],
   ['route cancel: no wait', 'return sinceUs < kRtCeilingUs ? kRxWait : kRxSend;', 'return kRxSend;'],
   ['route cancel: held for ever', 'sinceUs < kRxHoldUs ? kRxHeld : kRxSend', 'kRxHeld']);
+MUTATIONS.push(
+  ['trip resume: a lot that never went out expires the trip', 'a = r.WasOut || cancelling || busy ? kTrExpired : kTrResume;', 'a = kTrExpired;'],
+  ['trip resume: expiry resumes after the lot was out', 'a = r.WasOut || cancelling', 'a = cancelling'],
+  ['trip resume: expiry resumes while cancelling', 'r.WasOut || cancelling || busy ?', 'r.WasOut || busy ?'],
+  ['trip resume: expiry resumes a busy Sim', 'r.WasOut || cancelling || busy ?', 'r.WasOut || cancelling ?'],
+  ['trip lost: a second destination', 'return visit ? secondDest :', 'return visit ? false :'],
+  ['trip lost: another way to a lot', ': toLot || !autonomous ||', ': !autonomous ||'],
+  ['trip lost: a pushed action', 'toLot || !autonomous || aboveAutonomous; }', 'toLot || aboveAutonomous; }'],
+  ['trip lost: a higher action', 'toLot || !autonomous || aboveAutonomous; }', 'toLot || !autonomous; }'],
+  ['trip lost: a visit counts as lost', 'return visit ? secondDest :', 'return visit ? true :'],
+);
 const text = readFileSync(core, 'utf8').replace(/^[ \t]*\/\/ mutant:.*\r?\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors
 let bad = 0;
 MUTATIONS.forEach(([name, from, to], i) => {
@@ -525,8 +536,15 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
   const W2: [string, string, string, string][] = [
     ['tied cancel: the switch off keeps the ties', 'RecloudCore.cs', 'visiting || !free && (', 'visiting || false && ('],
     ['tied cancel: the switch on frees the ties', 'RecloudCore.cs', 'visiting || !free && (', 'visiting || ('],
-    ['tied resume: captured before the trigger cancel', 'CloudedRecloudNpcCancel.cs', 'TrCapture(c.S, c.Errand, lot);\n                    try { c.S.InteractionQueue.CancelAllInteractions(); }', ''],
-    ['tied resume: captured before the route cancel', 'CloudedRecloudRouteCancel.cs', 'TrCapture(s, sRtNc[s].Errand, lot.LotId);\n                    s.InteractionQueue.CancelAllInteractions();', ''],
+    ['tied resume: captured before the trigger cancel', 'CloudedRecloudNpcCancel.cs', 'TrCapture(c.S, lot);\n                    try { c.S.InteractionQueue.CancelAllInteractions(); }', ''],
+    ['tied resume: captured before the route cancel', 'CloudedRecloudRouteCancel.cs', 'TrCapture(s, lot.LotId);\n                    s.InteractionQueue.CancelAllInteractions();', ''],
+    ['trip resume: captured before the re-cloud route cancel', 'CloudedRecloud.cs', 'if (x.S.InteractionQueue != null) TrCapture(x.S, lot.LotId);\n                    try', 'try'],
+    ['trip resume: captured before the keeper cancel', 'CloudedRecloud.cs', 'if (x.S.InteractionQueue != null) TrCapture(x.S, lot.LotId);\n                try', 'try'],
+    ['trip resume: no route cancel for a trip that cannot be pushed again', 'CloudedRecloudRouteCancel.cs', 'if (lost != null)', 'if (false)'],
+    ['trip resume: the held Sim keeps the refusal', 'CloudedRecloudRouteCancel.cs', 'interaction=" + lost); }\n                    return false;', 'interaction=" + lost); }\n                    return true;'],
+    ['trip resume: a GoHereWith walk is never cancelled', 'CloudedRecloudNpcCancel.cs', 'return "GoHereWithSituation";', 'return null;'],
+    ['trip resume: the queue check is wired', 'CloudedRecloudNpcCancel.cs', 'RecloudCore.TripLost(visit, visit && first != null && to != first, to != null,', 'RecloudCore.TripLost(visit, false, false,'],
+    ['trip resume: captured with the tied switch off', 'CloudedRecloudNpcCancel.cs', 'static void TrCapture(Sim s, ulong lot)\n        {\n            try', 'static void TrCapture(Sim s, ulong lot)\n        {\n            if (!ShortcutOn("cloudedrecloudtiedcancel")) return;\n            try'],
     ['tied resume: stepped', 'CloudedBorn.cs', 'TrStep();   // cloudedrecloudtiedcancel', ''],
     ['tied resume: pushed as a resume', 'CloudedRecloudNpcCancel.cs', 'FsvPush(s, dest, true, out no)', 'FsvPush(s, dest, false, out no)'],
     ['tied resume: household guard wired', 'CloudedRecloudNpcCancel.cs', 'TripStep(t, gone, !gone && IsPlayerSim(s), cancelling, other != null,', ''],

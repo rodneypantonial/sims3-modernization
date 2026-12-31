@@ -284,7 +284,8 @@ static class RecloudTest
         Chk(Tr(r, true, 1) == RecloudCore.kTrWait && Tr(r, true, up) == RecloudCore.kTrWait, "tied resume: not to the lot while it is out");
         Chk(Tr(r, false, up + 1) == RecloudCore.kTrResume, "tied resume: when the destination comes back in");
         r = Trip(1);
-        Chk(Tr(r, false, up) == RecloudCore.kTrWait && Tr(r, false, end) == RecloudCore.kTrExpired, "tied resume: a destination that never goes out waits for expiry");
+        Chk(Tr(r, false, up) == RecloudCore.kTrWait && Tr(r, false, end) == RecloudCore.kTrResume, "trip resume: a destination that never goes out is given back at expiry");
+        Chk(RecloudCore.TripStep(Trip(1), false, false, true, false, false, false, end) == RecloudCore.kTrExpired && RecloudCore.TripStep(Trip(1), false, false, false, true, false, false, end) == RecloudCore.kTrExpired, "trip resume: still cancelling or busy at expiry is dropped");
         r = Trip(1); Tr(r, true, 1);
         Chk(Tr(r, true, end) == RecloudCore.kTrExpired, "tied resume: expired");
         Chk(RecloudCore.TripStep(Trip(2), true, false, false, false, false, false, 1) == RecloudCore.kTrGone, "tied resume: Sim gone");
@@ -293,6 +294,11 @@ static class RecloudTest
         Chk(RecloudCore.TripStep(Trip(2), false, false, true, false, true, false, 1) == RecloudCore.kTrWait, "tied resume: the cancel is not done yet");
         Chk(!RecloudCore.TripOtherWork(true, false, false), "tied resume: an autonomous action is not other work");
         Chk(RecloudCore.TripOtherWork(false, false, false) && RecloudCore.TripOtherWork(true, true, false) && RecloudCore.TripOtherWork(true, false, true), "tied resume: a pushed, a higher or a visit action is other work");
+        Chk(!RecloudCore.TripLost(true, false, true, false, true), "trip kept: one visit, pushed or not, is pushed again");
+        Chk(!RecloudCore.TripLost(false, false, false, true, false), "trip kept: the Sim's own autonomous action comes back by itself");
+        Chk(RecloudCore.TripLost(true, true, true, true, false), "trip lost: a second visit elsewhere");
+        Chk(RecloudCore.TripLost(false, false, true, true, false), "trip lost: another way to a lot");
+        Chk(RecloudCore.TripLost(false, false, false, false, false) && RecloudCore.TripLost(false, false, false, true, true), "trip lost: a pushed or higher action");
         Chk(RecloudCore.TripUnheld(5, 10, 100) == 5 + 90 && RecloudCore.TripUnheld(50, 10, 100) == 100, "tied resume: held time is not counted");
     }
 

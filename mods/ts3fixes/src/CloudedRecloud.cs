@@ -137,7 +137,7 @@ namespace Ts3Fixes
             CbWarpWorldReset();   // docs/370 §234: every link is unknown again
             OsReset();   // docs/12392
             RtReset();   // docs/416
-            sSpMadeBy.Clear(); sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcStereoOff.Clear(); sRcBorn.Clear(); RkWorldReset(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcAnswers.Clear(); sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); sRcDropEnd.Clear(); sRcKeepWant.Clear(); sRcKeptCancel.Clear(); sRtNc.Clear(); sTr.Clear(); sTrLines = 0; sRx.Clear(); Array.Clear(sRtNcN, 0, sRtNcN.Length); AcWorldReset(); MrpWorldReset(); FlWorldReset();
+            sSpMadeBy.Clear(); sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcStereoOff.Clear(); sRcBorn.Clear(); RkWorldReset(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcAnswers.Clear(); sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); sRcDropEnd.Clear(); sRcKeepWant.Clear(); sRcKeptCancel.Clear(); sRtNc.Clear(); sTr.Clear(); sTrLines = sTrNav = 0; Array.Clear(sTrN, 0, sTrN.Length); sRx.Clear(); Array.Clear(sRtNcN, 0, sRtNcN.Length); AcWorldReset(); MrpWorldReset(); FlWorldReset();
             ulong g = 0; long t = 0; bool trip = false;
             try { g = LoadSaveManager.GetCurrentGameGuid(); t = Sims3.Gameplay.Utilities.SimClock.CurrentTicks; trip = GameStates.IsTravelling; } catch (Exception) { }
             if (!RcSavedFor(g, t, trip)) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
@@ -1196,6 +1196,7 @@ namespace Ts3Fixes
             {
                 if (x.S == null || !RecloudCore.RouteCancelsKeeper(x.Household, UhOn()) || sRcRouteCancel.ContainsKey(x.S) || !DhKeeps(x.S)) continue;
                 bool ok = false;
+                if (x.S.InteractionQueue != null) TrCapture(x.S, lot.LotId);
                 try { if (x.S.InteractionQueue != null) { x.S.InteractionQueue.CancelAllInteractions(); ok = true; } } catch (Exception) { }
                 sRcRouteCancel[x.S] = CbNowUs();
                 PatchCounters()[kRcRouteCancelled]++;
@@ -1242,6 +1243,7 @@ namespace Ts3Fixes
                 if (st == RecloudCore.kRtCancel)
                 {
                     bool ok = false;
+                    if (x.S.InteractionQueue != null) TrCapture(x.S, lot.LotId);
                     try { if (x.S.InteractionQueue != null) { x.S.InteractionQueue.CancelAllInteractions(); ok = true; } } catch (Exception) { }
                     sRcRouteCancel[x.S] = CbNowUs();
                     DiagLine("recloud route-cancel" + at + who + " scope=npc cancel=" + (ok ? "ea" : "none"));
