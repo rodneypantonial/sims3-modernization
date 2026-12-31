@@ -1,0 +1,113 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using Sims3.SimIFace;
+
+namespace Ts3Fixes
+{
+    public static partial class Fixes
+    {
+        // The game parts of PwRec (docs/handoff/pw-wp5-adapter-1231.md). Ours = the three save statics in RwsStatics order:
+        // native writer, object writer, task states. One write at a time.
+        sealed class PwRecGame : IPwRecGame
+        {
+            public ulong Lot;
+            public Dictionary<ulong, int> Kinds;
+            ScriptCore.PersistWriter writer;
+            FastStreamWriter stream;
+            ScriptCore.TaskStateCollection tasks;
+            RwsWriterRecords records;
+            uint native;
+
+            const BindingFlags kPrivate = BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic;
+            static FieldInfo[] sStatics;
+            static MethodInfo sCreate, sDestroy;
+
+            static void Bind()
+            {
+                if (sStatics != null) return;
+                Type lsm = typeof(ScriptCore.PersistWriter).Assembly.GetType("ScriptCore.LoadSaveManager", true);
+                FieldInfo[] f = { lsm.GetField("sNativeWriter", kPrivate), lsm.GetField("mObjectGroupWriter", kPrivate), lsm.GetField("sTaskStates", kPrivate) };
+                sCreate = lsm.GetMethod("LoadSaveManager_CreateNativeWriter", kPrivate);
+                sDestroy = lsm.GetMethod("LoadSaveManager_DestroyNativeWriter", kPrivate);
+                if (f[0] == null || f[1] == null || f[2] == null || sCreate == null || sDestroy == null) throw new MissingMemberException("LoadSaveManager shape");
+                sStatics = f;
+            }
+
+            public static object Get(int i) { Bind(); return sStatics[i].GetValue(null); }
+            public static void Set(int i, object value) { Bind(); sStatics[i].SetValue(null, value); }
+
+            public object[] Make(RwsHasher hash, out IRwsRecords made)
+            {
+                Bind();
+                try
+                {
+                    writer = new ScriptCore.PersistWriter();
+                    writer.Begin();
+                    stream = new FastStreamWriter();
+                    native = (uint)sCreate.Invoke(null, null);
+                    if (native == 0) throw new InvalidOperationException("no native writer");
+                    tasks = new ScriptCore.TaskStateCollection();
+                    records = new RwsWriterRecords(writer, stream, hash, 1);
+                    records.Checked = true;
+                    records.OwnToken = typeof(RcToken);
+                    made = records;
+                    return new object[] { new ScriptCore.NativePersistWriter(native), writer, tasks };
+                }
+                catch { Free(null); throw; }
+            }
+
+            // the header as PersistWriter.End writes it, the tokens of everything outside the lot, the task states
+            public int Seed(object[] ours)
+            {
+                if (Kinds == null) throw new InvalidOperationException("no page set");
+                stream.Write(1280);
+                stream.Write(1397375567);
+                for (int i = 0; i < 5; i++) stream.Write(0);
+                TkpSeedLot(Lot);
+                RcSeed(Kinds, new long[3]);
+                return writer.AddObject(tasks);
+            }
+
+            // shortcut: StaticSlots are not filled, so nothing can say "unchanged"; unknown counts as yes
+            public bool Stale() { return true; }
+
+            public int[] PreSave(object[] ours)
+            {
+                return records.PreSaveRecords(delegate(Type t) { return t.Name == "VisualEffect" || t.Name == "PersistableStopWatch"; });
+            }
+
+            // Only no task at all. An entry means a stack: EA's Write drops a failed one in silence, and without live frames
+            // it writes -1 also where that is not safe (component-save-re-1231 "Q3 answer"); nothing here can tell them apart.
+            public int[] TaskCodes(object[] ours)
+            {
+                FieldInfo f = typeof(ScriptCore.TaskStateCollection).GetField("mTasks", kPrivate);
+                object list = f == null ? null : f.GetValue(tasks);
+                if (list == null) return null;
+                FieldInfo count = list.GetType().GetField("Count", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                return count != null && (int)count.GetValue(list) == 0 ? new int[0] : null;
+            }
+
+            public byte[] Bytes(object[] ours) { return stream.ToArray(); }
+
+            public void Free(object[] ours)
+            {
+                if (native != 0) Quiet(delegate { sDestroy.Invoke(null, new object[] { native }); });
+                if (writer != null) Quiet(delegate { writer.Dispose(); });
+                if (stream != null) Quiet(delegate { stream.Dispose(); });
+                if (tasks != null) Quiet(delegate { tasks.Dispose(); });
+                native = 0; writer = null; stream = null; tasks = null; records = null;
+                // shortcut: a swapped lot is not in sRcLots until step 6 books it; then this must run after the booking
+                Quiet(RcDropTokensIdle);
+            }
+
+            // one part that does not close must not keep the others open
+            static void Quiet(PwRecordWrite.Work w)
+            {
+                try { w(); }
+                catch (Exception x) { DiagLine("pw-own records free " + x.GetType().Name + " " + x.Message); }
+            }
+        }
+    }
+}

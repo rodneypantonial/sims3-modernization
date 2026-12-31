@@ -1942,7 +1942,7 @@ namespace Ts3Fixes
                 {
                     // our own page writer: the lot goes out through it or stays loaded, EA's writer is not its fallback
                     PwLot pl = new PwLot();
-                    pl.Lot = lot; pl.Vector = vector;
+                    pl.Lot = lot; pl.Vector = vector; pl.Kinds = kinds;
                     pl.Gates = delegate { ohSeen.Write = true; int pr = RtGameOp(id) ? RtRingGate(lot, CloudedCore.kCloudable) : CloudedCore.kCloudable; return RcStale(id, vector, swGen) ?? FlRefusal(lot) ?? (pr == CloudedCore.kCloudable ? null : CloudedCore.Name(pr)) ?? OhRefusal(lot, rkDrop, kept, ohSeen) ?? RcTaskRefusal(id, kinds, sHsKeepPort.ContainsKey(id) ? rkKept : null); };
                     pl.Release = delegate { return RhRecloudGate(lot) ?? CiOutGate(lot, ci); };
                     pl.Confirm = delegate { return AcRunning(lot, vector); };

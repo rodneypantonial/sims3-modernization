@@ -12,7 +12,7 @@ namespace Ts3Fixes
         delegate string PwGateAsk();
 
         // what RcOutIter knows about the lot at the end of its frozen steps
-        sealed class PwLot { public Lot Lot; public List<ulong> Vector; public PwGateAsk Gates, Release, Confirm; public RcSlice Slice; }
+        sealed class PwLot { public Lot Lot; public List<ulong> Vector; public Dictionary<ulong, int> Kinds; public PwGateAsk Gates, Release, Confirm; public RcSlice Slice; }
 
         sealed class PwPort : IPwPort
         {
@@ -27,13 +27,13 @@ namespace Ts3Fixes
             public bool Gone(ulong lot) { Lot l = LotManager.GetLot(lot); return l == null || l.HasBeenDestroyed; }
             public bool Dirty(ulong lot) { return sFpoDirty.ContainsKey(lot); }
 
-            // Also missing on this side: the record writer (PwRecords, pw-wp3 "Not done" 3) and the drop record of the swap (PwLot.Slice).
+            // Also missing on this side: the static slots and the drop record of the swap (PwLot.Slice).
             public string Ready(ulong lot)
             {
                 if (L == null || L.Lot == null || L.Lot.LotId != lot) return "no-lot";
                 if (!PwNat.Ready()) return PwNat.kMissing;
                 if (!PwPackNat.Ready()) return "pack-icalls-missing";
-                return "records-not-wired";
+                return "statics-not-known";      // PwRecGame.Stale is true until then: a take could only be thrown away
             }
 
             public IPwWorld World(ulong lot, PwSnapCount count) { PwGameWorld w = new PwGameWorld(); w.Lot = lot; w.Contexts = PwNat.TaskCtx; w.Records = delegate { return count(); }; return w; }
@@ -63,14 +63,26 @@ namespace Ts3Fixes
             public int Doors(ulong lot, byte[] into) { return PwDoorsNat.Take(lot, into); }
             public int NatOpen(ulong lot) { return PwNat.Open(lot); }
             public int NatStart(ulong[] ids) { return PwNat.Start(ids); }
-            public int NatSlice() { return PwNat.Slice(RecloudCore.kSliceBudgetUs); }
+            public int NatSlice()
+            {
+                int rc = -100;   // our writer is gone: no EA writer in play
+                if (mRec != null) mRec.Run(delegate { rc = PwNat.Slice(RecloudCore.kSliceBudgetUs); });
+                return rc;
+            }
             public int NatSeal() { return PwNat.Seal(); }
             public void NatClose() { PwNat.Abort(); }
-            public string RecOpen(ulong lot, RwsHasher hash) { return "records-not-wired"; }
-            public bool RecStep(out string refused) { refused = "records-not-wired"; return false; }
-            public string RecSeal(ulong lot) { return "records-not-wired"; }
-            public int RecCount() { return -1; }
-            public void RecClose() { }
+            readonly PwRecGame mRecGame = new PwRecGame();
+            PwRec mRec;
+            public string RecOpen(ulong lot, RwsHasher hash)
+            {
+                if (mRec == null) mRec = new PwRec(mRecGame, PwRecGame.Get, PwRecGame.Set, CbNowUs);
+                mRecGame.Lot = lot; mRecGame.Kinds = L.Kinds;
+                return mRec.Open(hash);
+            }
+            public bool RecStep(out string refused) { return mRec.Step(RecloudCore.kSliceBudgetUs, out refused); }
+            public string RecSeal(ulong lot) { return mRec.Seal(); }
+            public int RecCount() { return mRec == null ? -1 : mRec.Count; }
+            public void RecClose() { if (mRec != null) mRec.Close(); }
             public void FreeBuffers() { PwNat.Abort(); }   // asked only for a sealed page that was not posted: it is given up
             public bool PackPost(int take, ulong lot, byte[] doors) { return PwPackNat.Post(take, lot, doors); }
             public int PackPoll(int take, out int bytes) { return PwPackNat.Poll(take, out bytes); }

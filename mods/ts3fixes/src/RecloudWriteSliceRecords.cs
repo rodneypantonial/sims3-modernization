@@ -112,6 +112,19 @@ namespace Ts3Fixes
             p.PersistPreSave();
             return true;
         }
+        // the records PreSave accepts; null: one of a type that must not be saved twice
+        public int[] PreSaveRecords(Predicate<Type> allowed)
+        {
+            List<int> found = new List<int>();
+            for (int i = 0, n = Count; i < n; i++)
+            {
+                object e = Entry(i), o = fObj.GetValue(e);
+                if ((int)fRef.GetValue(e) >= 0 || !(o is Sims3.SimIFace.IPersistPreSave)) continue;
+                if (!allowed(o.GetType())) return null;
+                found.Add(i);
+            }
+            return found.ToArray();
+        }
         public int Reference(int i) { object e = Entry(i); return (int)fRef.GetValue(e); }
         public void WriteReference(int reference) { W8(1); W32(reference); }
         public void SaveNull(int i) { save.Invoke(writer, new object[] { i + 1, null, null, null }); }
