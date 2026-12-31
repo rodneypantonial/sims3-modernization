@@ -905,3 +905,5 @@ tools/selftest/resortworkermotive/run.ts
 tools/selftest/ghostlife/run.ts
 tools/selftest/bornreview/run.ts SLOW
 tools/spawnclear-order-selftest.ts
+tools/harness/alarmcarry-check.ts PURE
+tools/harness/audit/dead-switch.ts PURE
