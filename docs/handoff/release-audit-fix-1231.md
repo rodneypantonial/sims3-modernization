@@ -15,8 +15,8 @@ a per-wait check that the polled text has no moving counter; setting 0.9 * maxS 
 stands these queues would be refused at write/start. The other V (13 unregistered-pin, OPEN-ea169) are old. 1 J line:
 chain ~401 min against a 240 min budget.
 
-Not done, step A: epvenue-second-newgame rewrite (queue epvenue-second-newgame-1231-ea, repro
-clouded-epvenue-second-newgame-sv; queue note and offOnPurpose name Central Park, recheck both).
+Step A, epvenue-second-newgame rewrite: done in edf1ed978a (keeps whichever EP venue goes out), not run in game. Queue epvenue-second-newgame-1231-ea, repro
+clouded-epvenue-second-newgame-sv. Design notes:
 - Rule: at least one venue goes out and comes back complete (hard), refusals allowed by name, none out = HOLLOW, later
   steps use a venue that did go out. Since 1ca6edb1bf a venue within 330 m or with an NPC on it or heading there is refused.
 - Refusal texts: not yet located. See commits d41a97bf8d, a8f33b3d3c on bugfix/recloud-gap-1231.
