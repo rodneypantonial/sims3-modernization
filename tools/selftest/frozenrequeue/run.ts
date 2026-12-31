@@ -1,11 +1,11 @@
-// The forced frozen-timeout job (clouded-frozen-requeue-contract-r2-1230): the same lot goes out, another lot does not, no timeout is HOLLOW.
+// The forced frozen-timeout job (clouded-frozen-requeue-contract-r5-1231): the same lot goes out, another lot does not, no timeout is HOLLOW.
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { PRE_RE } from '../../harness/precheck.ts';
 
 const at = (p: string) => JSON.parse(readFileSync(new URL(`../../harness/${p}`, import.meta.url), 'utf8'));
 const L = '0xF59000345CBEAE40', other = '0x6C11001BA64BDAF0';
-const req = Object.keys(at('queues/clouded-frozen-requeue-contract-r2-1230.json').jobs[0].logRequire).filter(r => r.includes(L)).map(r => new RegExp(r));
+const req = Object.keys(at('queues/clouded-frozen-requeue-contract-r5-1231.json').jobs[0].logRequire).filter(r => r.includes(L)).map(r => new RegExp(r));
 const log = (lot: string, how = 'frozen-timeout') => [
   `ts3fixes: cloudedborn: born-second-pass recloud lot=${lot} answer recloud: REFUSED frozen lot cancelled (${how})`,
   `ts3fixes: recloud-tmo: requeued lot=${lot} tries=1`,
@@ -17,7 +17,7 @@ assert.equal(met(log(other)), 0, 'another lot does not');
 assert.equal(met(log(L, 'save')), 2, 'a save cancel is not the timeout');
 const refused = [...log(L).slice(0, 2), `ts3fixes: cloudedborn: born-second-pass recloud lot=${L} answer recloud: recloud refused lot=${L}: the Sim check ran out of time (retry)`];
 assert.equal(met(refused), 2, 'a refusal on the requeued try is not recloud out');
-const forbid = new RegExp(Object.keys(at('queues/clouded-frozen-requeue-contract-r2-1230.json').jobs[0].logForbid).find(r => r.includes(L))!);
+const forbid = new RegExp(Object.keys(at('queues/clouded-frozen-requeue-contract-r5-1231.json').jobs[0].logForbid).find(r => r.includes(L))!);
 assert.ok(forbid.test(`ts3fixes: cloudedborn: born-second-pass drop lot=${L} tries=3 why=x`), 'a drop after the last try fails the job');
 assert.equal(met(log(L).slice(0, 2)), 2, 'no second verdict misses');
 const step = at('repros.json').find((r: any) => r.id === 'clouded-frozen-requeue-bp').steps.find((s: any) => s.preNeed === 'frozenTimeout');
