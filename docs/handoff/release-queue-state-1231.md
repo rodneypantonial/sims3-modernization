@@ -1,7 +1,8 @@
 # Release queue state (2026-12-31, branch bugfix/release-audit-fix-1231, joined with merge/clouding-final-1231 a263245b75)
 
 ## Audit
-`test-audit.ts --at write` on 35 queues, 79 jobs (the last four table rows were added after that run). Left: `unregistered-pin`, V dialog-window 3 (proof-three: 1800 s asked, cap 900 s), J pending-once (bp-reload-world-1229), J budget and 3 judged false alarms (pins and ini are renewed at
+`test-audit.ts --at write` on 35 queues, 79 jobs (the last four table rows were added after that run). Left: `unregistered-pin`, J pending-once (bp-reload-world-1229), J budget and 3 judged false alarms (pins and ini are renewed at
+Read 12-31: pending-once is safe (the status step before it retries 900 s until left 0 and checks 0). The four queues added to the table leave V dead-switch (resort-guests, clouding-off-l1), V wait-progress (resort-guests, visit-home), J budget, J require-stricter.
 the final build). Repin must also renew the ini: release-queues-1230-ea169 lacks StaleRestore, OlderPage, UnboundHoldSteps.
 Trigger = cloudedrecloudauto: off where the job declares it in offOnPurpose or ini; on where releaseDefaults.
 Minutes: history median of the job, else of its run kind and save, else (marked *) the queue-merge estimate from timeouts.
@@ -42,7 +43,7 @@ Minutes: history median of the job, else of its run kind and save, else (marked 
 | rabbithole-cloud-1231-ea | rhcloud-cityhall-on (4, on)<br>rhcloud-cityhall-off (4, on)<br>rhcloud-inside-day (4, on)<br>rhcloud-inside-eject (4, on) | 15 | unregistered-pin 3 |
 | rabbithole-resort-1231-ea | rhcloud-resort-on (4, on)<br>rhcloud-resort-off (4, on) | 7 | none |
 | release-route-sample-1231-ea | route-sample-smoke (4, on)<br>route-sample-npc (4, on)<br>route-sample-walk (4, on) | 11 | none |
-| release-proof-three-1231-ea | proof3-recloudkeep (9, on)<br>proof3-farcareer (20, on)<br>proof3-keepstone (12, on) | 41 | V dialog-window 3 |
+| release-proof-three-1231-ea | proof3-recloudkeep (9, on)<br>proof3-farcareer (20, on)<br>proof3-keepstone (12, on) | 41 | none |
 | slcancel-leftover-1230-ea | slcancel-leftover-drain-1230-ea (18, off)<br>slcancel-leftover-mid-1230-ea (23, off) | 41 | not audited here |
 | resort-guests-1231-ea | resortguest (16, on)<br>resortguest-ctl (13, on) | 29 | not audited here |
 | visit-home-rerun1-1231-ea | visit-home-off-1230 (22, on)<br>visit-home-on-1230 (30, on)<br>visit-home-shipped-1230 (25, on)<br>arrive-hitch-1230 (22, on) | 99 | not audited here |
