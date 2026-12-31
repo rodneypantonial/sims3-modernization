@@ -262,7 +262,9 @@ namespace Ts3Fixes
             CbCheck pk = sCbChecks.Find(c => c.Id == id && c.Parked);
             if (pk != null) pk.Parked = false;   // §13.2: a flush, sync reader or wait cap ends the park; the check finishes as usual
             if (path == "check") path = f.PausedLoad ? "unpause" : (f.Path ?? "check");   // docs/384 §10.3: the normal end names the native path (single / sliced)
+            int cs = CsBegin();
             int r = SpiRestore(f);
+            CsEnd(cs, CloudedStepCore.kRestore, id, f.Ids.Count);
             FevReveal(id);   // far events: staged guests show in the same tick
             long now = CbNowUs();
             sSpiLoadedAt[id] = now;
@@ -405,7 +407,7 @@ namespace Ts3Fixes
                 if (!paused && b <= 0 && w.Preload && w.Floor == null && SpiFloorDue(fnow)) { w.Floor = w.Prio == CloudedSlicedCore.kPrioRing ? "preload" : "fill"; sSpiFloorLastUs = fnow; Cx(w.Floor).Floors++; SlackFloorNote(w.Floor, fnow); }
                 if (!paused && w.Floor != null && w.Preload) b = CloudedCore.FloorSliceMs(b);   // docs/370 §154: a floor lot slices at any tick time
                 if (b <= 0) return false;
-                SpiSlice((int)(b * 1000), null);
+                ulong csl = sSpiFlight; int cs = CsBegin(); try { SpiSlice((int)(b * 1000), null); } finally { CsEnd(cs, CloudedStepCore.kSlice, csl, 0); }
                 return true;
             }
             if (paused && CbNowUs() < sSpiPausedNextUs) return false;
@@ -470,7 +472,7 @@ namespace Ts3Fixes
                 sSpiFlight = id; sSpiFlightWant = w; sSpiFlightRec = f; sSpiPre = pre;
                 double b = paused ? CloudedSlicedCore.PausedBudgetMs(Instantiator.kCloudedSliceBudgetMs)
                     : CloudedSlicedCore.BudgetMs(SpiWorkMs(id), (w.DeadlineUs - CbNowUs()) / 1000.0, tickMs, w.Preload, Math.Max(2, 33 - tickMs), SpiWaitState(id), Instantiator.kCloudedSliceBudgetMs);
-                SpiSlice((int)(b * 1000), null);
+                ulong csl = sSpiFlight; int cs = CsBegin(); try { SpiSlice((int)(b * 1000), null); } finally { CsEnd(cs, CloudedStepCore.kSlice, csl, 0); }
                 return true;
             }
             f.Path = "single";
