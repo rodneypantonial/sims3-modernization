@@ -566420,5 +566420,1914 @@
         }
       }
     ]
+  },
+  {
+    "id": "pagein-share-smoke-sv",
+    "bug": "page-in speed: do the page-in replays share their world queries, and what does it cost (kCloudedReplayShare)",
+    "fix": "kCloudedReplayShare (off by default), measured only",
+    "save": "menu",
+    "note": "smoke: the 55-object lot, sharing off then on. No save written.",
+    "expect": "every page-in census=equal; a replay-cost line per arm; verdict from tools/harness/pagein-share.ts on the job log",
+    "regexCases": {
+      "cloudedborn: ep-venue recloud queued=[1-9]": {
+        "match": [
+          "cloudedborn: ep-venue recloud queued=1 lots=0x7D6F001A00D62480"
+        ],
+        "noMatch": [
+          "cloudedborn: ep-venue recloud queued=0"
+        ]
+      },
+      "born-second-pass feed done": {
+        "match": [
+          "ts3fixes: cloudedborn: born-second-pass feed done"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: born-second-pass feed sims=3"
+        ]
+      },
+      "^recloud: recloud out lot=0x6C11001BA64BDBA0 ": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001BA64BDBA0 objects=55 census=0x1 same=1"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001BA64BDBA0: near a household Sim",
+          "recloud: running recloud:0x6C11001BA64BDBA0",
+          "recloud: recloud out lot=0x6C11001CCF084CC0 objects=55 census=0x1 same=1"
+        ]
+      },
+      "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001BA64BDBA0 )": {
+        "match": [
+          "recloud: recloud refused lot=0x6C11001BA64BDBA0: a Sim routes to the lot",
+          "recloud: REFUSED busy with recloud:0x1",
+          "recloud: recloud out lot=0x6C11001CCF084CC0 objects=55"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x6C11001BA64BDBA0 objects=55",
+          "recloud: running recloud:0x6C11001BA64BDBA0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 264
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: ep-venue recloud queued=[1-9]"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no EP venue target kept and queued (born skip list left from an earlier job, or no marked venue)"
+        },
+        "note": "fail early: without a queued venue nothing is taken or re-clouded"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 20,
+        "note": "as picker_play left the game: the moment lines say whether live mode starts paused"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false
+        },
+        "note": "the in-play trigger does not use the slot, so 9580 can only rise for the ep-venue queue"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "born-second-pass feed done"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 810,
+          "hollow": "the born second pass never finished feeding the re-cloud slot"
+        },
+        "note": "EA's own takes end and the second pass frees the one re-cloud slot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "sameMaxS": 270,
+          "hollow": "start page-in did not finish"
+        },
+        "note": "nothing left out before round 1"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedPageInCost",
+          "value": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedPageInCost"
+        },
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Ts3Fixes.Instantiator.kCloudedPageInCost"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "[Tt]rue"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 10,
+          "hollow": "kCloudedPageInCost did not read back true"
+        },
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedReplayShare",
+          "value": false
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedReplayShare"
+        },
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Ts3Fixes.Instantiator.kCloudedReplayShare"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "[Ff]alse"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 10,
+          "hollow": "kCloudedReplayShare did not read back false"
+        },
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001BA64BDBA0 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001BA64BDBA0 )",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001BA64BDBA0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001BA64BDBA0 did not page out in 300 s"
+        },
+        "note": "page out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "sameMaxS": 270,
+          "hollow": "lots did not page in"
+        },
+        "note": "one ask for all lots, so their checks are in flight together; share=false"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedReplayShare",
+          "value": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedReplayShare"
+        },
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Ts3Fixes.Instantiator.kCloudedReplayShare"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "[Tt]rue"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 10,
+          "hollow": "kCloudedReplayShare did not read back true"
+        },
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001BA64BDBA0 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001BA64BDBA0 )",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001BA64BDBA0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001BA64BDBA0 did not page out in 300 s"
+        },
+        "note": "page out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "sameMaxS": 270,
+          "hollow": "lots did not page in"
+        },
+        "note": "one ask for all lots, so their checks are in flight together; share=true"
+      }
+    ]
+  },
+  {
+    "id": "pagein-share-sv",
+    "bug": "page-in speed: do the page-in replays share their world queries, and what does it cost (kCloudedReplayShare)",
+    "fix": "kCloudedReplayShare (off by default), measured only",
+    "save": "menu",
+    "note": "four lots small to large (55, 104, 153, 278), sharing off, on, on, off in one session. No save written.",
+    "expect": "every page-in census=equal; a replay-cost line per arm; verdict from tools/harness/pagein-share.ts on the job log",
+    "regexCases": {
+      "cloudedborn: ep-venue recloud queued=[1-9]": {
+        "match": [
+          "cloudedborn: ep-venue recloud queued=1 lots=0x7D6F001A00D62480"
+        ],
+        "noMatch": [
+          "cloudedborn: ep-venue recloud queued=0"
+        ]
+      },
+      "born-second-pass feed done": {
+        "match": [
+          "ts3fixes: cloudedborn: born-second-pass feed done"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: born-second-pass feed sims=3"
+        ]
+      },
+      "^recloud: recloud out lot=0x6C11001BA64BDBA0 ": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001BA64BDBA0 objects=55 census=0x1 same=1"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001BA64BDBA0: near a household Sim",
+          "recloud: running recloud:0x6C11001BA64BDBA0",
+          "recloud: recloud out lot=0x6C11001CCF084CC0 objects=55 census=0x1 same=1"
+        ]
+      },
+      "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001BA64BDBA0 )": {
+        "match": [
+          "recloud: recloud refused lot=0x6C11001BA64BDBA0: a Sim routes to the lot",
+          "recloud: REFUSED busy with recloud:0x1",
+          "recloud: recloud out lot=0x6C11001CCF084CC0 objects=55"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x6C11001BA64BDBA0 objects=55",
+          "recloud: running recloud:0x6C11001BA64BDBA0"
+        ]
+      },
+      "^recloud: recloud out lot=0x6C11001B93EA3970 ": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001B93EA3970 objects=55 census=0x1 same=1"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001B93EA3970: near a household Sim",
+          "recloud: running recloud:0x6C11001B93EA3970",
+          "recloud: recloud out lot=0x6C11001CCF084CC0 objects=55 census=0x1 same=1"
+        ]
+      },
+      "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001B93EA3970 )": {
+        "match": [
+          "recloud: recloud refused lot=0x6C11001B93EA3970: a Sim routes to the lot",
+          "recloud: REFUSED busy with recloud:0x1",
+          "recloud: recloud out lot=0x6C11001CCF084CC0 objects=55"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x6C11001B93EA3970 objects=55",
+          "recloud: running recloud:0x6C11001B93EA3970"
+        ]
+      },
+      "^recloud: recloud out lot=0x6C11001AFEEEF710 ": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001AFEEEF710 objects=55 census=0x1 same=1"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001AFEEEF710: near a household Sim",
+          "recloud: running recloud:0x6C11001AFEEEF710",
+          "recloud: recloud out lot=0x6C11001CCF084CC0 objects=55 census=0x1 same=1"
+        ]
+      },
+      "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001AFEEEF710 )": {
+        "match": [
+          "recloud: recloud refused lot=0x6C11001AFEEEF710: a Sim routes to the lot",
+          "recloud: REFUSED busy with recloud:0x1",
+          "recloud: recloud out lot=0x6C11001CCF084CC0 objects=55"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x6C11001AFEEEF710 objects=55",
+          "recloud: running recloud:0x6C11001AFEEEF710"
+        ]
+      },
+      "^recloud: recloud out lot=0x6C11001FE4606BD0 ": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001FE4606BD0 objects=55 census=0x1 same=1"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001FE4606BD0: near a household Sim",
+          "recloud: running recloud:0x6C11001FE4606BD0",
+          "recloud: recloud out lot=0x6C11001CCF084CC0 objects=55 census=0x1 same=1"
+        ]
+      },
+      "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001FE4606BD0 )": {
+        "match": [
+          "recloud: recloud refused lot=0x6C11001FE4606BD0: a Sim routes to the lot",
+          "recloud: REFUSED busy with recloud:0x1",
+          "recloud: recloud out lot=0x6C11001CCF084CC0 objects=55"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x6C11001FE4606BD0 objects=55",
+          "recloud: running recloud:0x6C11001FE4606BD0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 264
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: ep-venue recloud queued=[1-9]"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no EP venue target kept and queued (born skip list left from an earlier job, or no marked venue)"
+        },
+        "note": "fail early: without a queued venue nothing is taken or re-clouded"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 20,
+        "note": "as picker_play left the game: the moment lines say whether live mode starts paused"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false
+        },
+        "note": "the in-play trigger does not use the slot, so 9580 can only rise for the ep-venue queue"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "born-second-pass feed done"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 810,
+          "hollow": "the born second pass never finished feeding the re-cloud slot"
+        },
+        "note": "EA's own takes end and the second pass frees the one re-cloud slot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "sameMaxS": 270,
+          "hollow": "start page-in did not finish"
+        },
+        "note": "nothing left out before round 1"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedPageInCost",
+          "value": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedPageInCost"
+        },
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Ts3Fixes.Instantiator.kCloudedPageInCost"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "[Tt]rue"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 10,
+          "hollow": "kCloudedPageInCost did not read back true"
+        },
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedReplayShare",
+          "value": false
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedReplayShare"
+        },
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Ts3Fixes.Instantiator.kCloudedReplayShare"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "[Ff]alse"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 10,
+          "hollow": "kCloudedReplayShare did not read back false"
+        },
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001BA64BDBA0 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001BA64BDBA0 )",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001BA64BDBA0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001BA64BDBA0 did not page out in 300 s"
+        },
+        "note": "page out"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001B93EA3970"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001B93EA3970 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001B93EA3970 )",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001B93EA3970"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001B93EA3970 did not page out in 300 s"
+        },
+        "note": "page out"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001AFEEEF710"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001AFEEEF710 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001AFEEEF710 )",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001AFEEEF710"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001AFEEEF710 did not page out in 300 s"
+        },
+        "note": "page out"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001FE4606BD0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001FE4606BD0 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001FE4606BD0 )",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001FE4606BD0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001FE4606BD0 did not page out in 300 s"
+        },
+        "note": "page out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "sameMaxS": 270,
+          "hollow": "lots did not page in"
+        },
+        "note": "one ask for all lots, so their checks are in flight together; share=false"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedReplayShare",
+          "value": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedReplayShare"
+        },
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Ts3Fixes.Instantiator.kCloudedReplayShare"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "[Tt]rue"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 10,
+          "hollow": "kCloudedReplayShare did not read back true"
+        },
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001BA64BDBA0 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001BA64BDBA0 )",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001BA64BDBA0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001BA64BDBA0 did not page out in 300 s"
+        },
+        "note": "page out"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001B93EA3970"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001B93EA3970 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001B93EA3970 )",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001B93EA3970"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001B93EA3970 did not page out in 300 s"
+        },
+        "note": "page out"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001AFEEEF710"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001AFEEEF710 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001AFEEEF710 )",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001AFEEEF710"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001AFEEEF710 did not page out in 300 s"
+        },
+        "note": "page out"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001FE4606BD0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001FE4606BD0 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001FE4606BD0 )",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001FE4606BD0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001FE4606BD0 did not page out in 300 s"
+        },
+        "note": "page out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "sameMaxS": 270,
+          "hollow": "lots did not page in"
+        },
+        "note": "one ask for all lots, so their checks are in flight together; share=true"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedReplayShare",
+          "value": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedReplayShare"
+        },
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Ts3Fixes.Instantiator.kCloudedReplayShare"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "[Tt]rue"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 10,
+          "hollow": "kCloudedReplayShare did not read back true"
+        },
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001BA64BDBA0 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001BA64BDBA0 )",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001BA64BDBA0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001BA64BDBA0 did not page out in 300 s"
+        },
+        "note": "page out"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001B93EA3970"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001B93EA3970 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001B93EA3970 )",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001B93EA3970"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001B93EA3970 did not page out in 300 s"
+        },
+        "note": "page out"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001AFEEEF710"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001AFEEEF710 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001AFEEEF710 )",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001AFEEEF710"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001AFEEEF710 did not page out in 300 s"
+        },
+        "note": "page out"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001FE4606BD0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001FE4606BD0 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001FE4606BD0 )",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001FE4606BD0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001FE4606BD0 did not page out in 300 s"
+        },
+        "note": "page out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "sameMaxS": 270,
+          "hollow": "lots did not page in"
+        },
+        "note": "one ask for all lots, so their checks are in flight together; share=true"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedReplayShare",
+          "value": false
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedReplayShare"
+        },
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Ts3Fixes.Instantiator.kCloudedReplayShare"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "[Ff]alse"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 10,
+          "hollow": "kCloudedReplayShare did not read back false"
+        },
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001BA64BDBA0 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001BA64BDBA0 )",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001BA64BDBA0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001BA64BDBA0 did not page out in 300 s"
+        },
+        "note": "page out"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001B93EA3970"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001B93EA3970 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001B93EA3970 )",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001B93EA3970"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001B93EA3970 did not page out in 300 s"
+        },
+        "note": "page out"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001AFEEEF710"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001AFEEEF710 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001AFEEEF710 )",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001AFEEEF710"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001AFEEEF710 did not page out in 300 s"
+        },
+        "note": "page out"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home: the chosen lots passed the near-household rule with the family there"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001FE4606BD0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001FE4606BD0 "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001FE4606BD0 )",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001FE4606BD0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001FE4606BD0 did not page out in 300 s"
+        },
+        "note": "page out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "sameMaxS": 270,
+          "hollow": "lots did not page in"
+        },
+        "note": "one ask for all lots, so their checks are in flight together; share=false"
+      }
+    ]
   }
 ]
