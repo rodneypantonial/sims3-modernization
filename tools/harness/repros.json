@@ -441512,7 +441512,8 @@
             }
           ],
           "everyS": 1,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 270
         },
         "note": "home world live (LiveModeState and household)"
       },
