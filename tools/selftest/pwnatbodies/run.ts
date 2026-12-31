@@ -1,4 +1,4 @@
-// Offline test of the PwNat icalls (native/ts3native/clouded-pw-ic.inl) and of "switch cloudedownpage at 0 reaches none of them".
+// Offline test of the PwNat icalls (native/ts3native/clouded-pw-ic.inl), their row (clouded-pw-row.inl) and of "switch cloudedownpage at 0 reaches none of them".
 //   node tools/selftest/pwnatbodies/run.ts [--mutate]
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -36,21 +36,33 @@ let bad = problems.length ? 1 : 0;
 mkdirSync(OUT, { recursive: true });
 const vs = execFileSync(join(process.env['ProgramFiles(x86)']!, 'Microsoft Visual Studio/Installer/vswhere.exe'),
   ['-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], { encoding: 'utf8' }).trim();
-copyFileSync(join(import.meta.dirname, 'pwic-test.cpp'), join(OUT, 'pwic-test.cpp'));
-writeFileSync(join(OUT, 'b.cmd'), `@call "${vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul 2>nul\r\n@cd /d "%~dp0"\r\n@cl /nologo /O2 /MT /EHa- /W4 /WX /wd4505 /wd4100 /wd4127 /Fet.exe pwic-test.cpp\r\n`);
-const SRC = lf(join(NAT, 'clouded-pw-ic.inl'));
-function run(src: string) {
-  writeFileSync(join(OUT, 'clouded-pw-ic.inl'), src);
-  const b = spawnSync('cmd.exe', ['/d', '/c', join(OUT, 'b.cmd')], { encoding: 'utf8', timeout: 300e3 });
-  if (b.status !== 0) return { built: false, rc: -1, text: b.stdout };
-  const r = spawnSync(join(OUT, 't.exe'), [], { encoding: 'utf8', timeout: 60e3 });
-  return { built: true, rc: r.status, text: r.stdout };
+type Mut = [string, string, string];
+// one test file over one .inl: the source as it is, then (with --mutate) every mutant must fail a CHECK
+function unit(test: string, inl: string, muts: Mut[]) {
+  copyFileSync(join(import.meta.dirname, test), join(OUT, test));
+  writeFileSync(join(OUT, 'b.cmd'), `@call "${vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul 2>nul\r\n@cd /d "%~dp0"\r\n@cl /nologo /O2 /MT /EHa- /W4 /WX /wd4505 /wd4100 /wd4127 /Fet.exe ${test}\r\n`);
+  const SRC = lf(join(NAT, inl));
+  const run = (src: string) => {
+    writeFileSync(join(OUT, inl), src);
+    const b = spawnSync('cmd.exe', ['/d', '/c', join(OUT, 'b.cmd')], { encoding: 'utf8', timeout: 300e3 });
+    if (b.status !== 0) return { built: false, rc: -1, text: b.stdout };
+    const r = spawnSync(join(OUT, 't.exe'), [], { encoding: 'utf8', timeout: 60e3 });
+    return { built: true, rc: r.status, text: r.stdout };
+  };
+  const base = run(SRC);
+  console.log(base.text.trim().slice(0, 3000));
+  if (base.rc !== 0) { bad = 1; return; }
+  if (!process.argv.includes('--mutate')) return;
+  for (const [name, from, to] of muts) {
+    total++;
+    const hit = SRC.includes(from), r = run(SRC.replace(from, () => to));
+    if (hit && r.built && r.rc !== 0 && r.text.includes('FAIL line')) { killed++; continue; }
+    bad++;
+    console.log(`${!hit ? 'BAD PATTERN' : !r.built ? 'DOES NOT BUILD' : `SURVIVED rc=${r.rc}`}: ${name}`);
+  }
 }
-const base = run(SRC);
-console.log(base.text.trim().slice(0, 3000));
-if (base.rc !== 0) bad = 1;
-
-const muts: [string, string, string][] = [
+let killed = 0, total = 0;
+const icMuts: Mut[] = [
   ['any thread', '*(const DWORD*)(uintptr_t)PW_SIM_TID == GetCurrentThreadId()', 'true'],
   ['task asked when not live', 'if (!g_clLive || !ids || !PwIcOnSim()) return -1;', 'if (!ids || !PwIcOnSim()) return -1;'],
   ['task count wrong', '*(const uint32_t*)((const u8*)ids + 8));', '1);'],
@@ -79,14 +91,25 @@ const muts: [string, string, string][] = [
   ['cancel leaves the slot', '        PwPackCancel((uint32_t)take);\n', ''],
   ['abort keeps the take', 'if (PwIcOnSim()) memset(&g_pwIcNat, 0, sizeof g_pwIcNat), g_pwIcTake = g_pwIcDone = 0;', 'if (PwIcOnSim()) memset(&g_pwIcNat, 0, sizeof g_pwIcNat);'],
 ];
-if (process.argv.includes('--mutate') && !bad) {
-  let killed = 0;
-  for (const [name, from, to] of muts) {
-    const hit = SRC.includes(from), r = run(SRC.replace(from, () => to));
-    if (hit && r.built && r.rc !== 0 && r.text.includes('FAIL line')) { killed++; continue; }
-    bad++;
-    console.log(`${!hit ? 'BAD PATTERN' : !r.built ? 'DOES NOT BUILD' : `SURVIVED rc=${r.rc}`}: ${name}`);
-  }
+const rowMuts: Mut[] = [
+  ['set full', 'if (g_clSetN >= CL_MAX) return false;', ''],
+  ['second row of a lot', 'if (g_clSet[i].id == id) return false;', 'if (false) return false;'],
+  ['kept objects pass', 'if (ClRckCount(id) || ClOmitCount(id))', 'if (ClOmitCount(id))'],
+  ['omitted objects pass', 'if (ClRckCount(id) || ClOmitCount(id))', 'if (ClRckCount(id))'],
+  ['row before the page is in place', 's && s->state == PW_DONE && ', 's && '],
+  ['row of another lot', ' && s->job.lotId == id', ''],
+  ['publish without the row', '|| !PwPackRow(take, false, &g_clSet[g_clSetN])', ''],
+  ['row keeps', 'PwPackRow(take, false,', 'PwPackRow(take, true,'],
+  ['no publish', 'ClRowPublish(page, h);', '(void)page, (void)h;'],
+  ['old doors stay', 'g_pwDoorsLot = 0;', ''],
+  ['doors not copied', 'memcpy(g_pwDoors, doors, sizeof g_pwDoors), ', ''],
+  ['no objects accepted', 'n <= 0 ||', 'n < 0 ||'],
+  ['cut list accepted', '|| n > (int)CL_IDS_MAX', ''],
+  ['no folder accepted', 'if (!ClDir(dir)) return false;', 'ClDir(dir);'],
+];
+unit('pwic-test.cpp', 'clouded-pw-ic.inl', icMuts);
+unit('pwrow-test.cpp', 'clouded-pw-row.inl', rowMuts);
+if (process.argv.includes('--mutate') && !problems.length) {
   const swap: [string, string, string, string][] = [
     ['ready says yes', 'CloudedPwNat.cs', 'bool Ready() { return false; }', 'bool Ready() { return true; }'],
     ['take without the switch', 'CloudedRecloud.cs', 'why == null && PwOn()', 'why == null'],
@@ -98,6 +121,6 @@ if (process.argv.includes('--mutate') && !bad) {
     bad++;
     console.log(`SURVIVED: ${name}`);
   }
-  console.log(`pwnatbodies mutants: ${killed}/${muts.length + swap.length} killed`);
+  console.log(`pwnatbodies mutants: ${killed}/${total + swap.length} killed`);
 }
 process.exit(bad ? 1 : 0);

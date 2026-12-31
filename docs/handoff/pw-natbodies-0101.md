@@ -32,14 +32,23 @@ Cancel (save, travel, quit, page-in) at any state: `PwNat.Abort` and `PwPackNat.
 flag and frees its own buffers when it ends. The lot stays loaded, its last good page is not touched (a new page has its own generation).
 The seal step budget is native's: EA's script session and the read-back are one call each (`us` is logged).
 
+## Proved (2027-01-01, second pass)
+- Native compiles: Steam, EA 1.69, retail 1.67. Fixed: `PW_PACK_BUILT` was never defined, so Steam and EA did not compile. It is now defined after `clouded-pw-pack.inl`.
+- `ClRowPublish`: EA's OutWrite path matches 3f272abbb5 (same order and error paths; only the page counter now rises before the keep-row log line).
+- Script resource: the assumption holds. A real page has 06B981ED, group 0, instance 1, unpacked header u32 0x500 + "OBJS"; the managed stream writes that header and its tables, and the pack job takes type 06B981ED instance 1.
+- `clouded-pw-row.inl` has a test (`pwrow-test.cpp`). Test gap fixed for the mutant "cancel leaves the session".
+
 ## What is missing
-- WIP commit 2027-01-01 (context cap). NOT run: native compile (Steam, EA 1.69, retail 1.67), ts3fixes against both assembly sets,
-  suites pwnative, pwcheck, pagewriter/adapter, cloudednativeguard. pwnatbodies with `--mutate`: see `C:\ts3wt\_selftest-logs\sealhook-0101-pwnatbodies.log`.
-- `clouded-pw-row.inl` (meta, doors global, row) has no offline test; only its callers run over fakes. `ClRowPublish` is shared with `OutWrite`: review the diff.
-- Unverified: `PwRecordWrite` stream bytes equal the script resource the pack job wants; the new icalls kept ic version 24 (24 unreleased).
-- Doors (static RE): read the EA 1.69 record writer 0x663AE0 body: first 16 bytes are the two door ids, and +0x10 marks version 3 (docs/1060 §11.19: inferred).
-  Table, lock and node offsets are verified there.
-- Besides these: `kSealCounted` false, `PW_PACK_BUILT` as merged, `PwLot.Slice` (drop record) unfilled, shadow compare unwired, WP0 game probe of the record call.
+- NOT run: ts3fixes compile against `assemblies` and `assemblies-ea169`; suites pwnative (from the worktree folder), pwcheck, adapter, pagewriter, cloudednativeguard.
+- pwnatbodies `--mutate` last gave 42/44; then the two pwrow faults were fixed (set table not reset; "no publish" mutant did not build). Run it again (limit 1800 s).
+- Doors, not built (static RE done):
+  - `PwDoorsNat.Take` still answers -1. Recipe: memory lanes/pw-doors-0101.md. The merger fix (zero ids, no resource in the save) and tests are not started.
+  - Symbol lists are Steam 1.67. `TS3A` rows exist in EA 1.69 and retail for 0x8292D0, 0x4E16F0, 0x4E17B0; LtFind (lotfd.cpp) is shared.
+  - EA 1.69 checked in the exe (game-copy/ea169): copy function 0x633790 reads index A `e+0x18`, B `e+0x1C`, portals `e+0x44`..`e+0x48`, id `+8/+0xC`, version flag `e+0x20`. `e+0x8D`: setter 0x633090 and clear 0x6330E0 (Steam 0x631AF0). So the recipe offsets hold on 1.69.
+  - Retail 1.67: entry offsets and `e+0x8D` NOT checked (no retail exe here): answer unknown, for example `TS3A_PICK(true, true, false)`.
+  - `LtFind` gives a null entry for the active lot too: answer unknown there, not "no doors".
+  - Door-ness of a nonzero id is best checked managed (in the page ids and a door object).
+- `kSealCounted` false, `PwNat.Ready` false, `PwLot.Slice` drop record unfilled, shadow compare unwired, WP0 game probe of the record call.
 
 ## Tests
 `tools/selftest/pwnatbodies/run.ts [--mutate]`: icalls over fakes, plus a source check that switch 0 reaches no new icall.

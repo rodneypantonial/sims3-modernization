@@ -2574,6 +2574,7 @@ static bool ClIdsAdd(const wchar_t* page, ClU64 id, DWORD gen) {
     return q != NULL;
 }
 #include "clouded-pw-pack.inl"  // own page writer: the packer (docs/handoff/pw-wp2-1231.md); needs ClIdsHdr
+#define PW_PACK_BUILT  // clouded-pw-ea.inl then takes the seal and pack step (clouded-pw-seal.inl)
 static int ClIdCmp(const void* a, const void* b) {
     const ClU64 x = *(const ClU64*)a, y = *(const ClU64*)b;
     return x < y ? -1 : x > y;

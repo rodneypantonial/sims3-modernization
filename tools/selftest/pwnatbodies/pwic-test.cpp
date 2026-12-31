@@ -65,7 +65,7 @@ static void order() {
     upTo(3); CHECK(ClIcPwPoll(4, &b) == 1 && ClIcPwRow(5, 1, 0) == 0 && ClIcPwRow(4, 1, 0) == 1 && ClIcPwRow(4, 1, 0) == 0 && g_rows == 1);
     upTo(3); g_rowOk = 0; CHECK(ClIcPwRow(4, 1, 0) == 0); ClIcPwCancel(4); CHECK(!g_slot && !g_rows);
     for (int at = 0; at <= 3; at++) {  // cancel, and abort, in every state: twice is harmless, nothing goes on
-        upTo(at); ClIcPwCancel(4); ClIcPwCancel(4); ClIcPwAbort();
+        upTo(at); ClIcPwCancel(4); ClIcPwCancel(4); CHECK(g_pwSess.stage == 0 && g_aborts == 1); ClIcPwAbort();
         g_job = 1;  // the worker ends after the cancel
         CHECK(g_pwSess.stage == 0 && !g_slot && g_cancels == 2 && ClIcPwSeal(4) < 0 && ClIcPwPost(4) == 0 && ClIcPwPoll(4, &b) < 0 && ClIcPwRow(4, 1, 0) == 0 && !g_rows);
         upTo(at); ClIcPwAbort(); CHECK(ClIcPwSeal(4) < 0 && ClIcPwRow(4, 1, 0) == 0);
