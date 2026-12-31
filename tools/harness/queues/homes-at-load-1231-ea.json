@@ -1,0 +1,771 @@
+{
+ "note": "L2 homes at load with kCloudedHomesAtLoad on (set by the repro at the main menu before the first load, read back there and again in game 2; package keeps shipped default). NOT RUN. OPEN for the merger: build set, pins (every OPEN), native version read-back. Limit: §187 second mark (on) also marks empty homes once the household is known, so born homes in game 2 do not by themselves show the first-mark path; compare the game 1 born-deferred-unknown-hh n with an OFF log.",
+ "gateBranch": "merge/clouding-final-1231",
+ "edition": "ea",
+ "agentPackage": "game-copy/ts3agent.package.OPEN-ea169",
+ "rewind": "off",
+ "independentJobs": true,
+ "auditWaive": {
+  "wait-progress": "polls are bounded by maxS (<=330 s each); the stuck-poll guard needs a progress signal these catch-up / arrival steps do not print; a stall costs at most the step cap, then FAIL"
+ },
+ "regexCases": {
+  "^FAIL\\b": {
+   "match": [
+    "FAIL cas trim: WriteTrap=1 needs Detect=1 (the save's inventory pass picks the cells): off",
+    "FAIL uaf check: ring (err 8)"
+   ],
+   "noMatch": [
+    "OK   cas trim realm shape sites: 5 call sites",
+    "FAILED to open x",
+    "SKIP uaf check: EA heap Free not as expected"
+   ]
+  },
+  "clouded: native fault": {
+   "match": [
+    "clouded: native fault 0xC0000005 at 0x00000000, step 'x'."
+   ],
+   "noMatch": [
+    "clouded: born list x lots=1"
+   ]
+  },
+  "clouded: fault in": {
+   "match": [
+    "clouded: fault in teardown (0x00AB5130)"
+   ],
+   "noMatch": [
+    "clouded: born list x lots=1"
+   ]
+  },
+  "cloudedborn: .* threw": {
+   "match": [
+    "cloudedborn: step threw NullReferenceException: x"
+   ],
+   "noMatch": [
+    "cloudedborn: status left 0"
+   ]
+  },
+  "clouded: born manifest-fail": {
+   "match": [
+    "clouded: born manifest-fail lots=-1 result=0 clock=0"
+   ],
+   "noMatch": [
+    "clouded: born manifest-written lots=1"
+   ]
+  },
+  "clouded: born mark-fail": {
+   "match": [
+    "clouded: born mark-fail lots=3 x"
+   ],
+   "noMatch": [
+    "clouded: born mark-written lots=3 x"
+   ]
+  },
+  "[/]Users[/][^<]": {
+   "match": [
+    "path C:/Users/user/x",
+    "path C:/Users/user/Documents"
+   ],
+   "noMatch": [
+    "no path here",
+    "path <user>/Documents"
+   ]
+  },
+  "cloudedborn: roundtrip .* differs [1-9]": {
+   "match": [
+    "cloudedborn: roundtrip listed 31 equal 30 differs 1 pending 0 [x]"
+   ],
+   "noMatch": [
+    "cloudedborn: roundtrip listed 31 equal 31 differs 0 pending 0"
+   ]
+  },
+  "clouded: born mark-refused": {
+   "match": [
+    "clouded: born mark-refused lot=0x6C11001BA64BDAF0 found=1 source=0 .world=0 src vt 0x00FFD790 (only a first-visit .world load is marked)"
+   ],
+   "noMatch": [
+    "clouded: born mark-written lots=12 x.txt"
+   ]
+  },
+  "^ts3fixes: cloudedborn: differs lot=": {
+   "match": [
+    "ts3fixes: cloudedborn: differs lot=0x090800218A79BDF0 rc=-21 objects=18/39 census 1a2b3c4d/684e507f worth 4590/4590 classes Bed,Tvx2"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: pagein lot=0x090800218A79BDF0 why=fill rc=0 ms=3.0 objects=39 vanilla=39 worth=4590 vanilla-worth=4590 census=equal"
+   ]
+  },
+  "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": {
+   "match": [
+    "ts3fixes: cloudedborn: pagein lot=0x6C11001A7E037850 why=play flow rc=0 ms=60.8 passes=2 objects=4 vanilla=2 worth=6800 vanilla-worth=6800 census=differs"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: pagein lot=0x6C11001A7E037850 why=play flow rc=0 ms=60.8 passes=2 objects=2 vanilla=2 worth=6800 vanilla-worth=6800 census=equal"
+   ]
+  },
+  "^ts3fixes: cloudedborn: foreign lot=": {
+   "match": [
+    "ts3fixes: cloudedborn: foreign lot=0x0908001D21C2C960 objects=1 classes LotPond",
+    "ts3fixes: cloudedborn: foreign lot=0x0908001F397A8970 objects=2 classes WeatherStone"
+   ],
+   "noMatch": [
+    "clouded: born foreign-objects lot=0x0908001D21C2C960 objects=1: stays born",
+    "ts3fixes: cloudedborn: kept lot=0x0908001F397A8970 spawns=1 hidden=1 classes WeatherStone"
+   ]
+  },
+  "clouded: born manifest-read .* world file changed": {
+   "match": [
+    "clouded: born manifest-read lots=3 of 3 (not empty 0, not found 0) world file changed: refill from the current file born.0000000000004de6.txt"
+   ],
+   "noMatch": [
+    "clouded: born manifest-read lots=3 of 3 (not empty 0, not found 0) born.0000000000004de6.txt"
+   ]
+  },
+  "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": {
+   "match": [
+    "ts3fixes: cloudedborn: pagein lot=0x0908001D21C2C960 why=must-load: tomb room or apartment shell rc=-7 ms=11.2 objects=-1"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: pagein lot=0x0908001D21C2C960 why=fill rc=-7 ms=10.5 objects=-1"
+   ]
+  },
+  "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": {
+   "match": [
+    "ts3fixes: cloudedborn: kept-settle lot=0xF57B0023FE0B9190 moved=0 stuck=0 twins=1"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: kept-settle lot=0xF57B0023FE0B9190 moved=1 stuck=0 twins=0"
+   ]
+  },
+  "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": {
+   "match": [
+    "ts3fixes: cloudedborn: arch-twins lot=0x6C11001AF257C5D0 arch=1 layer=1 dropped=0 busy=1"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: arch-twins lot=0x6C11001AF257C5D0 arch=1 layer=1 dropped=1 busy=0"
+   ]
+  },
+  "^ts3fixes: cloudedborn: household-born lot=0x": {
+   "match": [
+    "ts3fixes: cloudedborn: household-born lot=0x0908001F397A8970 tries=3"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: pagein lot=0x0908001F397A8970 why=fill rc=0"
+   ]
+  },
+  "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": {
+   "match": [
+    "ts3fixes: cloudedborn: roundtrip-diff lot=0x0908001F397A8970 objects 41/43 native 40 sims 0 diff +Chair@L1 x2"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: roundtrip listed 12 equal 12 differs 0 pending 0"
+   ]
+  },
+  "cloudedborn: holder [^ ]+ FAIL": {
+   "match": [
+    "ts3fixes: cloudedborn: holder piano FAIL no born community piano"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: holder piano ok pushed X"
+   ]
+  },
+  "cloudedborn: (weather stone|penthouse check) threw": {
+   "match": [
+    "ts3fixes: cloudedborn: weather stone threw NullReferenceException"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: holder stone ok"
+   ]
+  },
+  "cloudedborn: time portal replay missing": {
+   "match": [
+    "ts3fixes: cloudedborn: time portal replay missing UpdateState/State"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: time portal replay lot=0x1 portals=1"
+   ]
+  },
+  "cloudedborn: travel arrival threw": {
+   "match": [
+    "ts3fixes: cloudedborn: travel arrival threw NullReferenceException"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: travel arrival lot=0x1 frames=0 paged"
+   ]
+  },
+  "^ts3fixes: bornscript: .*threw": {
+   "match": [
+    "ts3fixes: bornscript: bind threw NullReferenceException obj=0x2859003729D21E80"
+   ],
+   "noMatch": [
+    "ts3fixes: bornscript: lot=0xF5900033F6B258B0 not bound (page file)"
+   ]
+  },
+  "cloudedsaveload: ERROR": {
+   "match": [
+    "cloudedsaveload: ERROR 2 deferred lots did not page in before the save (saved as loaded; not refused)"
+   ],
+   "noMatch": [
+    "cloudedsaveload: staged 3"
+   ]
+  },
+  "cloudedsaveload: load-now": {
+   "match": [
+    "cloudedsaveload: load-now lots 14 failed 0 (list for another game or clock, or switch off)"
+   ],
+   "noMatch": [
+    "cloudedsaveload: hold lots 14 objects 230"
+   ]
+  },
+  "cloudedsaveload: .*threw": {
+   "match": [
+    "cloudedsaveload: end-load threw NullReferenceException: x",
+    "cloudedsaveload: before save threw InvalidCastException"
+   ],
+   "noMatch": [
+    "cloudedsaveload: hold lots 1 objects 2"
+   ]
+  },
+  "clouded: saveload defer-match NO": {
+   "match": [
+    "clouded: saveload defer-match NO list guid=1 ticks=2 load guid=1 ticks=3 deferred=4"
+   ],
+   "noMatch": [
+    "clouded: saveload defer-match yes list guid=1 ticks=2 load guid=1 ticks=2 deferred=4"
+   ]
+  },
+  "cloudedborn: saveload-roundtrip .* differs [1-9]": {
+   "match": [
+    "cloudedborn: saveload-roundtrip listed 14 equal 13 differs 1 pending 0 [0x1 objects 3/4 census a/b]"
+   ],
+   "noMatch": [
+    "cloudedborn: saveload-roundtrip listed 14 equal 14 differs 0 pending 0"
+   ]
+  },
+  "cloudedsaveload: household deferred [1-9]": {
+   "match": [
+    "cloudedsaveload: household deferred 1 of 14 (household lots 2) 0x1"
+   ],
+   "noMatch": [
+    "cloudedsaveload: household deferred 0 of 14 (household lots 2)"
+   ]
+  },
+  "cloudedsaveload: household check (unknown|unavailable)": {
+   "match": [
+    "cloudedsaveload: household check unknown (no active household)",
+    "cloudedsaveload: household check unavailable"
+   ],
+   "noMatch": [
+    "cloudedsaveload: household deferred 0 of 1 (household lots 2)"
+   ]
+  },
+  "clouded: saveload defer-list-fail": {
+   "match": [
+    "clouded: saveload defer-list-fail lots=3 clock=1 x"
+   ],
+   "noMatch": [
+    "clouded: saveload defer-list-written lots=3 clock=1 x"
+   ]
+  },
+  "cloudedsaveload: mark refused source": {
+   "match": [
+    "cloudedsaveload: mark refused source rc -2 lot 0x6C11001BA64BDAF0 (no list staged; the next load loads every lot)"
+   ],
+   "noMatch": [
+    "cloudedsaveload: mark source=save lots=12 vacant=1 refused none"
+   ]
+  },
+  "clouded: saveload source snapshot FAILED": {
+   "match": [
+    "clouded: saveload source snapshot FAILED size=1 us=2 x.nhd (copy failed: page-ins read the original, pinned)"
+   ],
+   "noMatch": [
+    "clouded: saveload source snapshot ok size=1 us=2 x.nhd"
+   ]
+  },
+  "SKIP clouded: saveload source recorder": {
+   "match": [
+    "SKIP clouded: saveload source recorder (DBPF vtable 0x00FB2600 slot +0x18 -> .nhd open): slot not mapped"
+   ],
+   "noMatch": [
+    "OK   clouded: saveload source recorder (DBPF vtable 0x00FB2600 slot +0x18 -> .nhd open): read back ok"
+   ]
+  },
+  "cloudedsaveload: pageone .* (in no|equal no)": {
+   "match": [
+    "cloudedsaveload: pageone lot=0x6C11001BA64BDAF0 in no",
+    "cloudedsaveload: pageone lot=0x6C11001BA64BDAF0 in yes equal no objects 1/2 census a/b"
+   ],
+   "noMatch": [
+    "cloudedsaveload: pageone lot=0x6C11001BA64BDAF0 in yes equal yes objects 2/2 census a/a"
+   ]
+  },
+  "clouded: saveload reserve-refused no-ids=[1-9]": {
+   "match": [
+    "clouded: saveload reserve-refused no-ids=2 full=0 (loaded whole"
+   ],
+   "noMatch": [
+    "clouded: saveload reserve-refused no-ids=0 full=1 ("
+   ]
+  },
+  "clouded: saveload reserve-refused no-ids=0 full=[1-9]": {
+   "match": [
+    "clouded: saveload reserve-refused no-ids=0 full=3 ("
+   ],
+   "noMatch": [
+    "clouded: saveload reserve-refused no-ids=0 full=0 ("
+   ]
+  },
+  "clouded: identity remap-fail": {
+   "match": [
+    "clouded: identity remap-fail lot=0x1 old=0x2 (no fresh id)"
+   ],
+   "noMatch": [
+    "clouded: identity collision lot=0x1"
+   ]
+  },
+  "clouded: identity collisions=[1-9]": {
+   "match": [
+    "clouded: identity collisions=3 fails=0 (page-in"
+   ],
+   "noMatch": [
+    "clouded: identity collisions=0 fails=0 ("
+   ]
+  },
+  "^ts3fixes: cloudedborn: marked-venue lot=0x[0-9A-F]{16} sub=kEP1_BaseCamp ": {
+   "match": [
+    "ts3fixes: cloudedborn: marked-venue lot=0x6C11001CBF267060 sub=kEP1_BaseCamp type=x"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: marked-venue lot=0x6C11001CBF267060 sub=kEP1_Market type=x"
+   ]
+  },
+  "cloudedborn: born-deferred-unknown-hh n=[1-9][0-9]* held n=[0-9]+ household unknown": {
+   "match": [
+    "ts3fixes: cloudedborn: born-deferred-unknown-hh n=31 held n=0 household unknown"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: born-deferred-unknown-hh n=31 held n=0 household known",
+    "ts3fixes: cloudedborn: born-deferred-unknown-hh n=0 held n=0 household unknown"
+   ]
+  },
+  "^ts3fixes: cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs 0 ": {
+   "match": [
+    "ts3fixes: cloudedborn: roundtrip listed 12 equal 12 differs 0 pending 0"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0",
+    "ts3fixes: cloudedborn: roundtrip listed 12 equal 11 differs 1 pending 0"
+   ]
+  },
+  "^ts3fixes: cloudedborn: homes-at-load arrival why=arrival [a-z -]+ candidates=0 born=0 left=0$": {
+   "match": [
+    "ts3fixes: cloudedborn: homes-at-load arrival why=arrival home pick candidates=0 born=0 left=0"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: homes-at-load arrival why=arrival home pick candidates=2 born=2 left=0"
+   ]
+  },
+  "cloudedborn: homes-at-load unfinished": {
+   "match": [
+    "ts3fixes: cloudedborn: homes-at-load unfinished lot=0x6C11001CBF267060 why=x scope=npc"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: homes-at-load arrival why=x candidates=0 born=0 left=0"
+   ]
+  },
+  "^ts3fixes: cloudedborn: homes-at-load arrival why=.* candidates=[1-9]": {
+   "match": [
+    "ts3fixes: cloudedborn: homes-at-load arrival why=arrival world-start candidates=3 born=3 left=0"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: homes-at-load arrival why=arrival world-start candidates=0 born=0 left=0"
+   ]
+  },
+  "^ts3fixes: cloudedborn: homes-at-load arrival why=.* left=[1-9]": {
+   "match": [
+    "ts3fixes: cloudedborn: homes-at-load arrival why=arrival world-start candidates=3 born=3 left=1"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: homes-at-load arrival why=arrival world-start candidates=3 born=3 left=0"
+   ]
+  },
+  "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=play flow rc=0 ": {
+   "match": [
+    "ts3fixes: cloudedborn: pagein lot=0x00000000000000AB why=play flow rc=0 ms=3.1 passes=1 objects=40"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: pagein lot=0x00000000000000AB why=play flow rc=-7 ms=3.1 objects=-1",
+    "ts3fixes: cloudedborn: pagein lot=0x00000000000000AB why=check rc=0 ms=3.1 passes=1"
+   ]
+  },
+  "cloudedborn: born-deferred-unknown-hh n=[1-9][0-9]* held n=[0-9]+ household (known|unknown)": {
+   "match": [
+    "ts3fixes: cloudedborn: born-deferred-unknown-hh n=4 held n=0 household known",
+    "ts3fixes: cloudedborn: born-deferred-unknown-hh n=61 held n=0 household unknown"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: born-deferred-unknown-hh n=0 held n=0 household known"
+   ]
+  },
+  "^ts3fixes: cloudedborn: npc-homes world China marked [0-9]+ ": {
+   "match": [
+    "ts3fixes: cloudedborn: npc-homes world China marked 0 unloaddesim False"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: npc-homes world SunsetValley marked 0 unloaddesim False",
+    "ts3fixes: cloudedborn: mark skipped world China (save load, no .world source)"
+   ]
+  },
+  "^ts3fixes: cloudedborn: travel-home kept lot=0x[0-9A-F]{16} why=base-camp$": {
+   "match": [
+    "ts3fixes: cloudedborn: travel-home kept lot=0x00000000000000AB why=base-camp"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: travel-home kept lot=0x00000000000000AB why=other",
+    "ts3fixes: cloudedborn: refused lot=0x00000000000000AB objects=3 rules: home"
+   ]
+  },
+  "^ts3fixes: cloudedborn: npc-homes world France marked [0-9]+ ": {
+   "match": [
+    "ts3fixes: cloudedborn: npc-homes world France marked 0 unloaddesim False"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: npc-homes world SunsetValley marked 0 unloaddesim False",
+    "ts3fixes: cloudedborn: mark skipped world France (save load, no .world source)"
+   ]
+  },
+  "^ts3fixes: cloudedborn: npc-homes world University marked [0-9]+ ": {
+   "match": [
+    "ts3fixes: cloudedborn: npc-homes world University marked 0 unloaddesim False"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: npc-homes world SunsetValley marked 0 unloaddesim False",
+    "ts3fixes: cloudedborn: mark skipped world University (save load, no .world source)"
+   ]
+  },
+  "^ts3fixes: cloudedborn: travel-home kept lot=0x[0-9A-F]{16} why=travel-home$": {
+   "match": [
+    "ts3fixes: cloudedborn: travel-home kept lot=0x00000000000000AB why=travel-home"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: travel-home kept lot=0x00000000000000AB why=other",
+    "ts3fixes: cloudedborn: refused lot=0x00000000000000AB objects=3 rules: home"
+   ]
+  }
+ },
+ "jobs": [
+  {
+   "id": "homes-at-load-sv-ea",
+   "note": "[est 14 min] SV new game twice + NPC move-in (npcpick). Game 2 right after load: status left>=1 else HOLLOW; npcpick is soft (Play Flow already loaded the vacant homes). Every home pages in whole: roundtrip differs 0, no unfinished / household-born line. Required: a play-flow page-in (none with the switch off: every home is deferred).",
+   "asi": "game-copy/ts3native.asi.OPEN-ea169",
+   "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",
+   "pinReason": "OPEN: release candidate build of merge/clouding-final-1231",
+   "releaseDefaults": true,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "noiseCheck": false,
+   "ini": {
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "scriptErrorsMax": 0,
+   "run": {
+    "repro": "homes-at-load-sv"
+   },
+   "timeoutMin": 97,
+   "logRequire": {
+    "cloudedborn: born-deferred-unknown-hh n=[1-9][0-9]* held n=[0-9]+ household unknown": 1,
+    "^ts3fixes: cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs 0 ": 1,
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=play flow rc=0 ": 1
+   },
+   "logForbid": {
+    "^FAIL\\b": 0,
+    "clouded: native fault": 0,
+    "clouded: fault in": 0,
+    "cloudedborn: .* threw": 0,
+    "clouded: born manifest-fail": 0,
+    "clouded: born mark-fail": 0,
+    "[/]Users[/][^<]": 0,
+    "cloudedborn: roundtrip .* differs [1-9]": 0,
+    "clouded: born mark-refused": 0,
+    "^ts3fixes: cloudedborn: differs lot=": 0,
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+    "^ts3fixes: cloudedborn: foreign lot=": 0,
+    "clouded: born manifest-read .* world file changed": 0,
+    "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
+    "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
+    "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
+    "^ts3fixes: cloudedborn: household-born lot=0x": 0,
+    "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
+    "cloudedborn: holder [^ ]+ FAIL": 0,
+    "cloudedborn: (weather stone|penthouse check) threw": 0,
+    "cloudedborn: time portal replay missing": 0,
+    "cloudedborn: travel arrival threw": 0,
+    "^ts3fixes: bornscript: .*threw": 0,
+    "cloudedsaveload: ERROR": 0,
+    "cloudedsaveload: load-now": 0,
+    "cloudedsaveload: .*threw": 0,
+    "clouded: saveload defer-match NO": 0,
+    "cloudedborn: saveload-roundtrip .* differs [1-9]": 0,
+    "cloudedsaveload: household deferred [1-9]": 0,
+    "cloudedsaveload: household check (unknown|unavailable)": 0,
+    "clouded: saveload defer-list-fail": 0,
+    "cloudedsaveload: mark refused source": 0,
+    "clouded: saveload source snapshot FAILED": 0,
+    "SKIP clouded: saveload source recorder": 0,
+    "cloudedsaveload: pageone .* (in no|equal no)": 0,
+    "clouded: saveload reserve-refused no-ids=[1-9]": 0,
+    "clouded: saveload reserve-refused no-ids=0 full=[1-9]": 0,
+    "clouded: identity remap-fail": 0,
+    "clouded: identity collisions=[1-9]": 0,
+    "^ts3fixes: cloudedborn: marked-venue lot=0x[0-9A-F]{16} sub=kEP1_BaseCamp ": 0,
+    "cloudedborn: homes-at-load unfinished": 0,
+    "^ts3fixes: cloudedborn: homes-at-load arrival why=.* candidates=[1-9]": 0,
+    "^ts3fixes: cloudedborn: homes-at-load arrival why=.* left=[1-9]": 0
+   }
+  },
+  {
+   "id": "homes-at-load-china-ea",
+   "note": "[est 20 min] China mark + arrival. Base camp and travel homes are never born (d1adeb1dee): arrival candidates=0 born=0 left=0, no base camp mark. SV game 2 proves a vacant home was clouded at load (else HOLLOW). Also required: the travel world mark line, a kept base-camp line, and a play-flow page-in (none with the switch off).",
+   "asi": "game-copy/ts3native.asi.OPEN-ea169",
+   "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",
+   "pinReason": "OPEN: release candidate build of merge/clouding-final-1231",
+   "releaseDefaults": true,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "noiseCheck": false,
+   "ini": {
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "scriptErrorsMax": 0,
+   "run": {
+    "repro": "homes-at-load-china"
+   },
+   "timeoutMin": 172,
+   "logRequire": {
+    "^ts3fixes: cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs 0 ": 1,
+    "^ts3fixes: cloudedborn: homes-at-load arrival why=arrival [a-z -]+ candidates=0 born=0 left=0$": 1,
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=play flow rc=0 ": 1,
+    "cloudedborn: born-deferred-unknown-hh n=[1-9][0-9]* held n=[0-9]+ household (known|unknown)": 3,
+    "^ts3fixes: cloudedborn: npc-homes world China marked [0-9]+ ": 1,
+    "^ts3fixes: cloudedborn: travel-home kept lot=0x[0-9A-F]{16} why=base-camp$": 1
+   },
+   "logForbid": {
+    "^FAIL\\b": 0,
+    "clouded: native fault": 0,
+    "clouded: fault in": 0,
+    "cloudedborn: .* threw": 0,
+    "clouded: born manifest-fail": 0,
+    "clouded: born mark-fail": 0,
+    "[/]Users[/][^<]": 0,
+    "cloudedborn: roundtrip .* differs [1-9]": 0,
+    "clouded: born mark-refused": 0,
+    "^ts3fixes: cloudedborn: differs lot=": 0,
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+    "^ts3fixes: cloudedborn: foreign lot=": 0,
+    "clouded: born manifest-read .* world file changed": 0,
+    "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
+    "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
+    "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
+    "^ts3fixes: cloudedborn: household-born lot=0x": 0,
+    "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
+    "cloudedborn: holder [^ ]+ FAIL": 0,
+    "cloudedborn: (weather stone|penthouse check) threw": 0,
+    "cloudedborn: time portal replay missing": 0,
+    "cloudedborn: travel arrival threw": 0,
+    "^ts3fixes: bornscript: .*threw": 0,
+    "cloudedsaveload: ERROR": 0,
+    "cloudedsaveload: load-now": 0,
+    "cloudedsaveload: .*threw": 0,
+    "clouded: saveload defer-match NO": 0,
+    "cloudedborn: saveload-roundtrip .* differs [1-9]": 0,
+    "cloudedsaveload: household deferred [1-9]": 0,
+    "cloudedsaveload: household check (unknown|unavailable)": 0,
+    "clouded: saveload defer-list-fail": 0,
+    "cloudedsaveload: mark refused source": 0,
+    "clouded: saveload source snapshot FAILED": 0,
+    "SKIP clouded: saveload source recorder": 0,
+    "cloudedsaveload: pageone .* (in no|equal no)": 0,
+    "clouded: saveload reserve-refused no-ids=[1-9]": 0,
+    "clouded: saveload reserve-refused no-ids=0 full=[1-9]": 0,
+    "clouded: identity remap-fail": 0,
+    "clouded: identity collisions=[1-9]": 0,
+    "^ts3fixes: cloudedborn: marked-venue lot=0x[0-9A-F]{16} sub=kEP1_BaseCamp ": 0,
+    "cloudedborn: homes-at-load unfinished": 0,
+    "^ts3fixes: cloudedborn: homes-at-load arrival why=.* candidates=[1-9]": 0,
+    "^ts3fixes: cloudedborn: homes-at-load arrival why=.* left=[1-9]": 0
+   }
+  },
+  {
+   "id": "homes-at-load-france-ea",
+   "note": "[est 20 min] As China, on Champs Les Sims. Also required: the travel world mark line, a kept base-camp line, and a play-flow page-in (none with the switch off).",
+   "asi": "game-copy/ts3native.asi.OPEN-ea169",
+   "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",
+   "pinReason": "OPEN: release candidate build of merge/clouding-final-1231",
+   "releaseDefaults": true,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "noiseCheck": false,
+   "ini": {
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "scriptErrorsMax": 0,
+   "run": {
+    "repro": "homes-at-load-france"
+   },
+   "timeoutMin": 172,
+   "logRequire": {
+    "^ts3fixes: cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs 0 ": 1,
+    "^ts3fixes: cloudedborn: homes-at-load arrival why=arrival [a-z -]+ candidates=0 born=0 left=0$": 1,
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=play flow rc=0 ": 1,
+    "cloudedborn: born-deferred-unknown-hh n=[1-9][0-9]* held n=[0-9]+ household (known|unknown)": 3,
+    "^ts3fixes: cloudedborn: npc-homes world France marked [0-9]+ ": 1,
+    "^ts3fixes: cloudedborn: travel-home kept lot=0x[0-9A-F]{16} why=base-camp$": 1
+   },
+   "logForbid": {
+    "^FAIL\\b": 0,
+    "clouded: native fault": 0,
+    "clouded: fault in": 0,
+    "cloudedborn: .* threw": 0,
+    "clouded: born manifest-fail": 0,
+    "clouded: born mark-fail": 0,
+    "[/]Users[/][^<]": 0,
+    "cloudedborn: roundtrip .* differs [1-9]": 0,
+    "clouded: born mark-refused": 0,
+    "^ts3fixes: cloudedborn: differs lot=": 0,
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+    "^ts3fixes: cloudedborn: foreign lot=": 0,
+    "clouded: born manifest-read .* world file changed": 0,
+    "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
+    "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
+    "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
+    "^ts3fixes: cloudedborn: household-born lot=0x": 0,
+    "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
+    "cloudedborn: holder [^ ]+ FAIL": 0,
+    "cloudedborn: (weather stone|penthouse check) threw": 0,
+    "cloudedborn: time portal replay missing": 0,
+    "cloudedborn: travel arrival threw": 0,
+    "^ts3fixes: bornscript: .*threw": 0,
+    "cloudedsaveload: ERROR": 0,
+    "cloudedsaveload: load-now": 0,
+    "cloudedsaveload: .*threw": 0,
+    "clouded: saveload defer-match NO": 0,
+    "cloudedborn: saveload-roundtrip .* differs [1-9]": 0,
+    "cloudedsaveload: household deferred [1-9]": 0,
+    "cloudedsaveload: household check (unknown|unavailable)": 0,
+    "clouded: saveload defer-list-fail": 0,
+    "cloudedsaveload: mark refused source": 0,
+    "clouded: saveload source snapshot FAILED": 0,
+    "SKIP clouded: saveload source recorder": 0,
+    "cloudedsaveload: pageone .* (in no|equal no)": 0,
+    "clouded: saveload reserve-refused no-ids=[1-9]": 0,
+    "clouded: saveload reserve-refused no-ids=0 full=[1-9]": 0,
+    "clouded: identity remap-fail": 0,
+    "clouded: identity collisions=[1-9]": 0,
+    "^ts3fixes: cloudedborn: marked-venue lot=0x[0-9A-F]{16} sub=kEP1_BaseCamp ": 0,
+    "cloudedborn: homes-at-load unfinished": 0,
+    "^ts3fixes: cloudedborn: homes-at-load arrival why=.* candidates=[1-9]": 0,
+    "^ts3fixes: cloudedborn: homes-at-load arrival why=.* left=[1-9]": 0
+   }
+  },
+  {
+   "id": "homes-at-load-su-ea",
+   "note": "[est 22 min] University: move in twice; arrival candidates=0 born=0 left=0 (dorms and SU homes are travel homes). SV game 2 as above. Also required: the travel world mark line, a kept travel-home line, and a play-flow page-in (none with the switch off).",
+   "asi": "game-copy/ts3native.asi.OPEN-ea169",
+   "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",
+   "pinReason": "OPEN: release candidate build of merge/clouding-final-1231",
+   "releaseDefaults": true,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "noiseCheck": false,
+   "ini": {
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "scriptErrorsMax": 0,
+   "run": {
+    "repro": "homes-at-load-su"
+   },
+   "timeoutMin": 205,
+   "logRequire": {
+    "^ts3fixes: cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs 0 ": 1,
+    "^ts3fixes: cloudedborn: homes-at-load arrival why=arrival [a-z -]+ candidates=0 born=0 left=0$": 1,
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=play flow rc=0 ": 1,
+    "cloudedborn: born-deferred-unknown-hh n=[1-9][0-9]* held n=[0-9]+ household (known|unknown)": 3,
+    "^ts3fixes: cloudedborn: npc-homes world University marked [0-9]+ ": 1,
+    "^ts3fixes: cloudedborn: travel-home kept lot=0x[0-9A-F]{16} why=travel-home$": 1
+   },
+   "logForbid": {
+    "^FAIL\\b": 0,
+    "clouded: native fault": 0,
+    "clouded: fault in": 0,
+    "cloudedborn: .* threw": 0,
+    "clouded: born manifest-fail": 0,
+    "clouded: born mark-fail": 0,
+    "[/]Users[/][^<]": 0,
+    "cloudedborn: roundtrip .* differs [1-9]": 0,
+    "clouded: born mark-refused": 0,
+    "^ts3fixes: cloudedborn: differs lot=": 0,
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+    "^ts3fixes: cloudedborn: foreign lot=": 0,
+    "clouded: born manifest-read .* world file changed": 0,
+    "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
+    "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
+    "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
+    "^ts3fixes: cloudedborn: household-born lot=0x": 0,
+    "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
+    "cloudedborn: holder [^ ]+ FAIL": 0,
+    "cloudedborn: (weather stone|penthouse check) threw": 0,
+    "cloudedborn: time portal replay missing": 0,
+    "cloudedborn: travel arrival threw": 0,
+    "^ts3fixes: bornscript: .*threw": 0,
+    "cloudedsaveload: ERROR": 0,
+    "cloudedsaveload: load-now": 0,
+    "cloudedsaveload: .*threw": 0,
+    "clouded: saveload defer-match NO": 0,
+    "cloudedborn: saveload-roundtrip .* differs [1-9]": 0,
+    "cloudedsaveload: household deferred [1-9]": 0,
+    "cloudedsaveload: household check (unknown|unavailable)": 0,
+    "clouded: saveload defer-list-fail": 0,
+    "cloudedsaveload: mark refused source": 0,
+    "clouded: saveload source snapshot FAILED": 0,
+    "SKIP clouded: saveload source recorder": 0,
+    "cloudedsaveload: pageone .* (in no|equal no)": 0,
+    "clouded: saveload reserve-refused no-ids=[1-9]": 0,
+    "clouded: saveload reserve-refused no-ids=0 full=[1-9]": 0,
+    "clouded: identity remap-fail": 0,
+    "clouded: identity collisions=[1-9]": 0,
+    "^ts3fixes: cloudedborn: marked-venue lot=0x[0-9A-F]{16} sub=kEP1_BaseCamp ": 0,
+    "cloudedborn: homes-at-load unfinished": 0,
+    "^ts3fixes: cloudedborn: homes-at-load arrival why=.* candidates=[1-9]": 0,
+    "^ts3fixes: cloudedborn: homes-at-load arrival why=.* left=[1-9]": 0
+   }
+  }
+ ]
+}
