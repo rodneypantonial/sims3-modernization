@@ -191,7 +191,7 @@
     "UserDiag.LinesPerPrefix": 8000
    },
    "run": {
-    "repro": "clouded-gapb-farwake-bp"
+    "repro": "clouded-gapb-farwake-bp-slice"
    },
    "logRequire": {
     "^ts3native 0\\.36\\.381-clfinal1231b ": 1

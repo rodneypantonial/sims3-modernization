@@ -1417,3 +1417,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/12399-plan-merge-doubling.md` (2026-12-31, tools only): PLAN.md whole copies from mixed CRLF/LF merges: cause, driver fix, finish guard, `tools/plan-dedupe.ts`, what the merger must run.
 - `docs/12391-recloud-commit-slice.md` statics scan and page set in slices (2026-12-31, branch `feature/recloud-slices-1231`, NOT RUN): switches `cloudedrecloudstaticsslice`, `cloudedrecloudpageslice` (on), log `recloud: page-recheck us=`.
 - `docs/handoff/clouding-scans-1231.md` (2026-12-31, shared reads in the re-cloud and far-Sim scans, switches `cloudedscanfull` and `farwakeslice`: what is built, what is open).
+- `docs/handoff/clouding-join2-0101.md` (2027-01-01, the combined clouding set: what is merged, what passed, what is open).
