@@ -90,3 +90,18 @@ red, mutants of items 1 and 2, gate, PLAN.md and docs/index.md entries.
   It is the open red above; `selftest-all` is therefore NOT at 0 FAIL and this is a WIP commit.
 - Still open: item 4 (b) to (e), rest of item 2 (visitor check, far take and return, direct page-ins, flush), mutants, gate,
   PLAN.md and docs/index.md entries.
+
+## Sixth agent (2027-01-01): rest of item 2, verdict paths (replaces "Not built", "Open" and the sites above where they differ)
+- Timed: `sim-check` (`RtCheckWhole`, from the caller's Sim list on), `far-take` (`UhTick`), `far-return` (`DrTick`), `pagein` (`CbPageIn`
+  wrapper, body now `CbPageInNow`), `flush` (`SpiFlushAll`, `SpiSliceRest`), `recloud` for a direct `RcOut` outside `RcStep`, `page-all` for
+  the multi-lot loops `RhPageRows`, `CbShellPageIn`, `MtNeed`; `CbFirst` from its first line; `CbListStep` inside the frame.
+- Native: `path=native-flush` for a flush by EA's own lot load (state unknown = judged as play) or save (state save). It is not in the
+  managed summary. If managed code causes that lot load inside a timed step, both lines show the same freeze.
+- Summary: a path that never ran reads `-`. Verdict: `stepLimit.paths: [..]` = expected paths, never reported = HOLLOW; without the key
+  only `cb-step or far-frame` is required. No existing queue lists paths yet.
+- Not timed as one step (each page-in is timed alone): loops in `CloudedWorldTypes.cs` (cause-effect pass, descendant pick),
+  `CloudedSaveGuard.cs`, `CloudedSaveAll.cs`, `CbHolderFind`. Not checked: other clouding tasks and event handlers without a page-in.
+- Stall repro and smoke queue exist (95e8b9879b); left: EA build, register, pin `fixesPackage` on both jobs, dry run (no result seen here).
+- Checks: both managed editions and native build + selftest rc 0; `queue.ts --self-check` ok. `recloud` timed out under load (150 s): rerun.
+  `cloudedcensus` not rerun (known red), its two anchors changed to `CbPageInNow`. New mutants not run.
+- Left: the above, `selftest-all`, gate-check, PLAN.md and docs/index.md entries.

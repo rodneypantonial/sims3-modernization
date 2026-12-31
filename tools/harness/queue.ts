@@ -522,7 +522,7 @@ type Job = { id: string; neverLogControl?: Record<string, string>; neverLogAllow
   save?: string; content?: string; ccSet?: string | string[]; ccLots?: string; clearUserDirs?: string[]; modSet?: string; run: { repro?: string; saveReload?: string[]; script?: string[]; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
     profile?: { minutes: number; seed?: number; repro?: string; mainstack?: string; ab?: string; fixedwork?: number | boolean; abOnFirst?: boolean; slice?: number; taskstall?: number; routelockDiag?: boolean; inroom?: boolean; watchstalk?: boolean | 'worker'; livereads2?: boolean; f4b?: boolean; vres?: boolean; noEnv?: boolean; quitJobs?: boolean; envGuard?: boolean; travel?: string; loadWorld?: string }; routelock?: { minutes: number; speed?: string }; worldimage?: { captures: number; settleS?: number; gapS?: number; speed?: string }; age?: { days: number; checkpoint: number; keepAlive?: number | 'off'; save?: string }; rewindGames?: { n: number; profile: { minutes: number; seed?: number; fixesOn?: string; fixesOff?: string }; ab?: string } }; gameArgs?: string[]; launch?: 'direct' | 'menu'; defaultIni?: Record<string, string | number | boolean>; optionsIni?: Record<string, string | number | boolean>; s3ppIni?: Record<string, string | number | boolean>; s3ssToml?: Record<string, string | number | boolean>; apexProfiler?: boolean; apexToml?: Record<string, string | number | boolean>; dxvkConf?: Record<string, string | number | boolean>; d3d9Dll?: string; minCounters?: number; noiseCheck?: boolean; callSites?: boolean; releaseDefaults?: boolean; nativeRequire?: string; logRequire?: Record<string, number>; logForbid?: Record<string, number>; lotTypePair?: { eaMissing?: string[] }; apexLogRequire?: Record<string, number>; apexLogForbid?: Record<string, number>; routingFailFast?: FailFast; earlyGates?: EarlyGate[]; report?: string[]; stopQueueOnFail?: boolean; crashHunt?: boolean; scriptErrorsMax?: number; scriptErrorsAllow?: string[]; scriptErrorsReport?: string[]; scriptErrorsReportBefore?: string; timeoutMin?: number; pin?: false | PinOpts;
   needs?: string[]; recloudAuto?: true;
-  logReport?: Record<string, string>; saveMatrix?: { fixes?: 'all' | 'shipped' }; regexCases?: Record<string, { match: string[]; noMatch: string[] }>; fixesBuild?: string; fixesPackage?: string; iniBase?: string; dogfood?: boolean; pinReason?: string; pairMismatch?: string; rerunOf?: string; retryOf?: string; sweepRewind?: boolean; sweepResumeOf?: string; kcOf?: string; expectHang?: string; shadowCheck?: boolean; quitsGame?: boolean; skipIfMissing?: boolean; ourMods?: false; recordGif?: RecordGif; memAtLoad?: boolean; rewind?: false; rewindRequire?: 'snapshot' | 'rewind'; rewindAt?: SnapName; foldGroup?: string; soloRepro?: string; checkAt?: 'end' | Record<string, 'end'>; expectFail?: boolean; expectFailSeen?: string; expectCrash?: string; agentPackage?: string; probeTestSqueeze?: true; stepLimit?: { maxMs: number; why: string } };
+  logReport?: Record<string, string>; saveMatrix?: { fixes?: 'all' | 'shipped' }; regexCases?: Record<string, { match: string[]; noMatch: string[] }>; fixesBuild?: string; fixesPackage?: string; iniBase?: string; dogfood?: boolean; pinReason?: string; pairMismatch?: string; rerunOf?: string; retryOf?: string; sweepRewind?: boolean; sweepResumeOf?: string; kcOf?: string; expectHang?: string; shadowCheck?: boolean; quitsGame?: boolean; skipIfMissing?: boolean; ourMods?: false; recordGif?: RecordGif; memAtLoad?: boolean; rewind?: false; rewindRequire?: 'snapshot' | 'rewind'; rewindAt?: SnapName; foldGroup?: string; soloRepro?: string; checkAt?: 'end' | Record<string, 'end'>; expectFail?: boolean; expectFailSeen?: string; expectCrash?: string; agentPackage?: string; probeTestSqueeze?: true; stepLimit?: { maxMs?: number; why?: string; paths?: string[] } };
 
 function checkRegexCases(cases: Record<string, { match?: unknown; noMatch?: unknown }>, res: string[], at: string, requireAll = true) {
   if (requireAll) for (const re of res) if (!cases[re]) throw new Error(`${at}: regexCases has no case for /${re}/`);
@@ -862,7 +862,8 @@ export function parseQueue(json: unknown): Job[] {
     if (j.expectFailSeen !== undefined && !(j.expectFail && (j.logRequire ?? {})[j.expectFailSeen] >= 1)) throw new Error(`${at}: expectFailSeen needs expectFail and the same key in logRequire`);
     if (j.expectFailOnly !== undefined && !(j.expectFail && typeof j.expectFailOnly === 'string' && j.expectFailOnly && new RegExp(j.expectFailOnly))) throw new Error(`${at}: expectFailOnly needs expectFail and a regex`);
     if (j.probeTestSqueeze !== undefined && j.probeTestSqueeze !== true) throw new Error(`${at}: probeTestSqueeze must be true (or left out)`);
-    if (j.stepLimit !== undefined && !(j.stepLimit.maxMs > 200 && typeof j.stepLimit.why === 'string' && j.stepLimit.why.trim())) throw new Error(`${at}: stepLimit needs maxMs over 200 (the default) and a why text`);
+    if (j.stepLimit !== undefined && !(j.stepLimit.maxMs === undefined ? j.stepLimit.paths : j.stepLimit.maxMs > 200 && typeof j.stepLimit.why === 'string' && j.stepLimit.why.trim())) throw new Error(`${at}: stepLimit needs maxMs over 200 (the default) and a why text, or paths`);
+    if (j.stepLimit?.paths !== undefined && !(Array.isArray(j.stepLimit.paths) && j.stepLimit.paths.length && j.stepLimit.paths.every((p: unknown) => typeof p === 'string' && /^[a-z0-9-]+$/.test(p)))) throw new Error(`${at}: stepLimit.paths must list step path names`);
     if (j.recloudAuto !== undefined && j.recloudAuto !== true) throw new Error(`${at}: recloudAuto must be true (or left out)`);
     if (j.agentPackage === undefined && !Array.isArray(json) && (json as any).agentPackage !== undefined) j.agentPackage = (json as any).agentPackage; // queue-level default
     if (j.agentPackage !== undefined && !(typeof j.agentPackage === 'string' && /ts3agent\.package/.test(j.agentPackage) && !j.agentPackage.includes('..'))) throw new Error(`${at}: agentPackage must be a ts3agent package path (e.g. game-copy/ts3agent.package.<tag>)`);
@@ -1302,7 +1303,7 @@ function simCheckMax(text: string): string | undefined {
 // mutant: ["limit off by far", "ms > max", "ms > max * 10"]
 // mutant: ["raised limit hides the block", "if (allowed.length)", "if (false)"]
 // mutant: ["no summary passes", "else if (!/clouding-step summary: /.test(text) && expectsClouding(j, text))", "else if (false)"]
-type StepJob = { id: string; asi?: string; stepLimit?: { maxMs: number; why: string }; logRequire?: Record<string, number>; run?: unknown };
+type StepJob = { id: string; asi?: string; stepLimit?: { maxMs?: number; why?: string; paths?: string[] }; logRequire?: Record<string, number>; run?: unknown };
 const expectsClouding = (j: StepJob, log: string) => j.asi !== 'none' && (!!j.stepLimit
   || /cloud|desim|far-?sim|far-?take/i.test(JSON.stringify([j.id, Object.keys(j.logRequire ?? {}).filter(k => !k.includes('settings on')), j.run]))
   || /ts3fixes: (recloud: (out|frozen) |cloudedborn: replay |clouded-alarmcarry: )/.test(log));
@@ -1316,6 +1317,15 @@ export function stepVerdict(text: string, j: StepJob): string[] {
   if (allowed.length) out.push(`REPORT: clouding step over 200 ms (blocks release), allowed here by stepLimit ${max} ms (${j.stepLimit!.why}): ${allowed.map(x => x.text).join('; ')}`);
   if (bad.length) out.push(`FAIL: clouding step in play over ${max} ms: ${bad.map(x => x.text).join('; ')}`);
   else if (!/clouding-step summary: /.test(text) && expectsClouding(j, text)) out.push('HOLLOW: no "clouding-step summary:" line, the step timer is not proven on (old build or no world frame)');
+  // a path that ran has a number in a summary, or a step line; "-" = never reported. No frame path at all = nothing was timed in play
+  // mutant: ["a path that never ran passes", "const lost = want.filter(p => !ran(p));", "const lost: string[] = [];"]
+  else if (expectsClouding(j, text)) {
+    const ran = (p: string) => new RegExp(`clouding-step summary: .* ${p}=[0-9]|clouding-step: ms=\\S+ path=${p} |clouding-step: .* inner=(\\S+>)?${p}[> ]`).test(text);
+    const want = j.stepLimit?.paths ?? [];
+    const lost = want.filter(p => !ran(p));
+    if (!ran('cb-step') && !ran('far-frame')) lost.push('cb-step or far-frame');
+    if (lost.length) out.push(`HOLLOW: clouding step path never reported: ${lost.join(', ')}`);
+  }
   return out;
 }
 export const ruleLogText = (f: string) => readFileSync(f, 'utf8');
@@ -2725,7 +2735,7 @@ if (values['self-check']) {
   assert.equal(simCheckMax('visitor-count: x'), undefined);
   { // clouding step limit: made-up logs
     const L = (ms: number, st: string, p = 'cb-step') => `ts3fixes: clouding-step: ms=${ms.toFixed(1)} path=${p} lot=0x0000000000000001 objects=0 state=${st} inner=- inner-ms=0.0`;
-    const S = 'ts3fixes: clouding-step summary: at=start over50=0 yielded=0', job = { id: 'x', asi: 'a.asi' }, v = (lines: string[], j: any = job) => stepVerdict(lines.join('\n'), j);
+    const S = 'ts3fixes: clouding-step summary: at=minute over50=0 yielded=0 cb-step=3.1 sim-check=- far-frame=-', job = { id: 'x', asi: 'a.asi' }, v = (lines: string[], j: any = job) => stepVerdict(lines.join('\n'), j);
     const fails = (o: string[]) => o.filter(isFail);
     assert.deepEqual(fails(v([S, L(200, 'play'), L(900, 'load'), L(900, 'save'), L(900, 'pause')])), []);
     assert.match(fails(v([S, L(250.5, 'play')]))[0], /over 200 ms: cb-step 250\.5 ms \(play\)/);
@@ -2737,6 +2747,12 @@ if (values['self-check']) {
     assert.match(v([], { id: 'clouded-load', asi: 'a.asi' })[0], /^HOLLOW: /);
     assert.match(v(['ts3fixes: recloud: out lot=0x1'])[0], /^HOLLOW: /);
     assert.deepEqual(v([S], { id: 'clouded-load', asi: 'a.asi' }), [], 'summary proves the timer ran');
+    const need = (...paths: string[]) => ({ ...job, stepLimit: { paths } });
+    assert.deepEqual(v([S], need('cb-step')), [], 'expected path reported');
+    assert.deepEqual(v([S], need('sim-check')), ['HOLLOW: clouding step path never reported: sim-check']);
+    assert.ok(!v([S, L(60, 'play', 'sim-check')], need('sim-check')).some(l => /^HOLLOW/.test(l)), 'its step line proves it too');
+    assert.match(v([S.replace('cb-step=3.1', 'cb-step=-')], { id: 'clouded-load', asi: 'a.asi' })[0], /^HOLLOW: .*cb-step or far-frame/);
+    assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', stepLimit: { paths: [] }, run: { soak: { minutes: 1 } } }]), /stepLimit/);
     assert.deepEqual(v([], { id: 'boot', asi: 'a.asi', logRequire: { '^ts3fixes: settings on: kCloudedRecloud': 1 } }), []);
     assert.deepEqual(v([], { id: 'clouded-ea', asi: 'none' }), []);
   }

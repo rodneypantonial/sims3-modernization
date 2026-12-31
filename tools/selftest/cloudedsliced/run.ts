@@ -46,8 +46,8 @@ if (ws.includes('Destroy(') || ws.includes('CbDestroyGated')) fail('CbWbdStays d
 // P1 freeze wiring
 if (!src('CloudedHousehold.cs').includes('RcSlicing(id) || SpiLoading(id); }')) fail('HpClouded must answer yes for a Loading lot');
 if (!between(born, 'static bool CbFinish(CbCheck k, Lot lot)', 'if (lot != null)').includes('SpiActivate(id, "check");')) fail('CbFinish must activate the lot first');
-const pin = between(born, 'static bool CbPageIn(ulong id, string why)', 'static void CbWbdNote(');
-if (!pin.startsWith('static bool CbPageIn(ulong id, string why)\n        {') || pin.indexOf('SpiBeforeSync(id);') < 0 || pin.indexOf('SpiBeforeSync(id);') > pin.indexOf('CloudedIc.PageIn(')) fail('CbPageIn: the flight finishes before any native call');
+const pin = between(born, 'static bool CbPageInNow(ulong id, string why)', 'static void CbWbdNote(');
+if (!pin.startsWith('static bool CbPageInNow(ulong id, string why)\n        {') || pin.indexOf('SpiBeforeSync(id);') < 0 || pin.indexOf('SpiBeforeSync(id);') > pin.indexOf('CloudedIc.PageIn(')) fail('CbPageIn: the flight finishes before any native call');
 if (!pin.includes('if (spi) rc = spiRc;') || !pin.includes('if (!spi && sCbChecks.TrueForAll(c => c.Replayed)) CbWbdNote(')) fail('CbPageIn: a sliced rc replaces the native call, its data-object note was taken at the start');
 // docs/412 §3.2.2: the barrier's settle pass flushes every loading lot (sliced page-ins) first, before the page-ins and the check drain
 if (!between(src('CloudedSaveBarrier.cs'), 'static bool SbPass(', 'CslPageInDeferred(').includes('SpiFlushAll(travel ? "travel" : "save")')) fail('save / travel flush every loading lot first');

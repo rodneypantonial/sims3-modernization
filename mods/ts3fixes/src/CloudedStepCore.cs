@@ -6,8 +6,8 @@ namespace Ts3Fixes
     public static class CloudedStepCore
     {
         public const long kLogUs = 50000;
-        public const int kFrame = 1, kChecks = 2, kFinish = 3, kRestore = 4, kRecloud = 5, kPageAll = 6, kFirst = 7, kSlice = 8, kChooseLot = 9, kFarFrame = 10, kSimCheck = 11, kRepro = 12, kFarT4 = 13, kFarScan = 14;
-        public static readonly string[] Names = { "-", "cb-step", "run-checks", "pagein-finish", "restore", "recloud", "page-all", "page-first", "pagein-slice", "choose-lot", "far-frame", "sim-check", "repro", "far-t4", "far-scan" };
+        public const int kFrame = 1, kChecks = 2, kFinish = 3, kRestore = 4, kRecloud = 5, kPageAll = 6, kFirst = 7, kSlice = 8, kChooseLot = 9, kFarFrame = 10, kSimCheck = 11, kRepro = 12, kFarT4 = 13, kFarScan = 14, kPageIn = 15, kFlush = 16, kFarTake = 17, kFarReturn = 18;
+        public static readonly string[] Names = { "-", "cb-step", "run-checks", "pagein-finish", "restore", "recloud", "page-all", "page-first", "pagein-slice", "choose-lot", "far-frame", "sim-check", "repro", "far-t4", "far-scan", "pagein", "flush", "far-take", "far-return" };
 
         const int kDeep = 8;
         static readonly long[] sT0 = new long[kDeep], sInUs = new long[kDeep], sInChain = new long[kDeep];
@@ -15,10 +15,11 @@ namespace Ts3Fixes
         static readonly int[] sInObj = new int[kDeep];
         static int sDepth, sGen;
         public static readonly long[] MaxUs = new long[Names.Length];   // longest per path, nested ones too
+        public static readonly bool[] Ran = new bool[Names.Length];     // false = the path never reported: "-" in the summary
         public static int Over, Yielded;   // outermost steps over kLogUs; scopes dropped because they yielded
         public static long Us, Chain, InUs; public static ulong Lot; public static int Obj;   // the step End just answered true for
 
-        public static void Reset() { sDepth = 0; sGen++; Over = 0; Yielded = 0; for (int i = 0; i < MaxUs.Length; i++) MaxUs[i] = 0; }
+        public static void Reset() { sDepth = 0; sGen++; Over = 0; Yielded = 0; for (int i = 0; i < MaxUs.Length; i++) { MaxUs[i] = 0; Ran[i] = false; } }
 
         // root = the frame pump itself, never nested: it clears what a scope that never ended left open
         // mutant: ["a root keeps leaked scopes", "if (root) { sDepth = 0; sGen++; }", ""]
@@ -42,6 +43,7 @@ namespace Ts3Fixes
             if (token >> 4 != (sGen & 0xFFFFFF) || (token & 15) >= sDepth) { Yielded++; return false; }
             int d = token & 15; sDepth = d;
             long us = now - sT0[d];
+            Ran[path] = true;
             if (us > MaxUs[path]) MaxUs[path] = us;
             if (lot == 0) { lot = sInLot[d]; obj = sInObj[d]; }
             if (d > 0)
@@ -67,6 +69,7 @@ namespace Ts3Fixes
             return interactive ? "play" : "unknown";
         }
 
+        // mutant: ["a path that never ran reads 0.0", "(Ran[i] ? Ms(MaxUs[i]) : \"-\")", "Ms(MaxUs[i])"]
         static string Ms(long us) { return (us / 1000.0).ToString("F1", System.Globalization.CultureInfo.InvariantCulture); }
         // inner= the longest inner part, outer to inner ("run-checks>pagein-finish"); "-" when nothing inside was timed
         public static string Line(int path, string state)
@@ -79,7 +82,7 @@ namespace Ts3Fixes
         public static string Summary(string at)
         {
             string s = "clouding-step summary: at=" + at + " over50=" + Over + " yielded=" + Yielded;
-            for (int i = 1; i < Names.Length; i++) s += " " + Names[i] + "=" + Ms(MaxUs[i]);
+            for (int i = 1; i < Names.Length; i++) s += " " + Names[i] + "=" + (Ran[i] ? Ms(MaxUs[i]) : "-");
             return s;
         }
     }

@@ -57,7 +57,7 @@ if (!loaded || /CbMark\(\)/.test(loaded) || !/sCbMarkPending = /.test(loaded)) {
 if (!(hasData >= 0 && hasData < orig && orig < mark)) { console.log('FAIL WbCompleteHook order: HasData, EA body, then the mark'); process.exit(1); }
 console.log('mark timing ok (after StartupComplete)');
 // docs/370 §49: the create detector's own-op scope covers the page-in, the replay checks and the harness spawn; its page-in runs in the must-load section
-const pageIn = body('static bool CbPageIn('), step = body('static void CbStep(');
+const pageIn = body('static bool CbPageInNow('), step = body('static void CbStep(');
 const ownIn = pageIn.indexOf('sCdOwn++;'), callIn = pageIn.indexOf('CloudedIc.PageIn('), ownOut = pageIn.indexOf('finally { sCdOwn--;');
 if (!(ownIn >= 0 && ownIn < callIn && callIn < ownOut) || !step.includes('sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--;')
   || !born.includes('sCdOwn++; try { return CbForceSpawn(); } finally { sCdOwn--;') || !step.includes('CdStep();') || !step.includes('if (CdPageOne()) return;')) {
@@ -636,7 +636,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${mexe}`, join(import.meta.dirname, 'CloudedCensusTest.cs'), msrc, join(ROOT, 'mods', 'ts3fixes', 'src', 'UnloadDesimCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedHouseboatsCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypesCore.cs'),
   join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSlicedCore.cs')], { windowsHide: true, stdio: 'pipe' });
   if (!kill('settle mutation', () => testPasses(mexe, 'settle', 120_000))) process.exit(1);
-  const page = body('static bool CbPageIn('), clear2 = body('static int CbClearEnsure(');
+  const page = body('static bool CbPageInNow('), clear2 = body('static int CbClearEnsure(');
   const settle = page.indexOf('CloudedCore.SettleWait('), counted = page.indexOf('sCbFails[id] = ++f;');
   if (!(settle >= 0 && settle < counted) || !page.includes('rc = CbClearEnsure(id, out lag, why == "savecomplete");') || !page.includes('"cloudedborn: pagein-forced-retry lot=0x"')
     || !clear2.includes('if (tries == 0) lag = CloudedCore.kLagView;') || !clear2.includes('sp.Count, tries > 0 || last))') || !clear2.includes('{ lag = CloudedCore.kLagDestroy; return -7; }') || !clear2.includes('if (lot.Household != null && !hhKnown) { lag = CloudedCore.kLagHousehold; return -7; }')) {

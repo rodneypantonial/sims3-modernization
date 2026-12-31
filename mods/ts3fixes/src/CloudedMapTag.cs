@@ -348,7 +348,9 @@ namespace Ts3Fixes
             string kind = CloudedMapTagCore.SiteKind(site);
             bool ok = false;
             int tries = 0;
-            while (!ok && CloudedMapTagCore.RetryPageIn(tries)) { tries++; ok = CbPageIn(lot, "maptag " + what); }
+            int cs = CsBegin();
+            try { while (!ok && CloudedMapTagCore.RetryPageIn(tries)) { tries++; ok = CbPageIn(lot, "maptag " + what); } }
+            finally { CsEnd(cs, CloudedStepCore.kPageAll, lot, 0); }
             if (ok) { PatchCounters()[6007]++; sRhAnyOut = CbRhOut(); }
             sMtPageIns++;
             if (tries > 1) sMtRetries += tries - 1;

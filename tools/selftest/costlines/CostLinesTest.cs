@@ -20,7 +20,7 @@ static class CostLinesTest
         f = CloudedStepCore.Begin(0, false); int g = CloudedStepCore.Begin(0, true);
         Check(!CloudedStepCore.End(f, CloudedStepCore.kFirst, 1, 0, 900000) && CloudedStepCore.Yielded == 1, "step: a scope that yielded is dropped");
         Check(CloudedStepCore.End(g, CloudedStepCore.kFrame, 0, 0, 60000), "step: root after a leaked scope is the outer one");
-        Check(CloudedStepCore.Summary("quit").StartsWith("clouding-step summary: at=quit over50=2 yielded=1 cb-step=250.5 run-checks=220.0 pagein-finish=200.0 restore=1.0 recloud=0.0"), "step: summary " + CloudedStepCore.Summary("quit"));
+        Check(CloudedStepCore.Summary("quit").StartsWith("clouding-step summary: at=quit over50=2 yielded=1 cb-step=250.5 run-checks=220.0 pagein-finish=200.0 restore=1.0 recloud=-"), "step: summary " + CloudedStepCore.Summary("quit"));
         Check(CloudedStepCore.State(true, true, false, true, false, true, true, true) == "save", "state: save screen");
         Check(CloudedStepCore.State(false, true, false, false, true, false, true, false) == "load", "state: load screen");
         Check(CloudedStepCore.State(false, false, false, true, false, true, false, true) == "unknown", "state: a freeze flag alone is unknown");

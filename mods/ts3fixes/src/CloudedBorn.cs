@@ -1866,6 +1866,11 @@ namespace Ts3Fixes
         // page one born lot in and queue its check against the mark. True when the lot is in (or was not born).
         static bool CbPageIn(ulong id, string why)
         {
+            int cs = CsBegin();   // freeze limit (CloudedStep.cs): every caller, inside a frame or not
+            try { return CbPageInNow(id, why); } finally { CsEnd(cs, CloudedStepCore.kPageIn, id, 0); }
+        }
+        static bool CbPageInNow(ulong id, string why)
+        {
             // docs/370 §114: a sliced drop in progress ends before its lot pages in (not counted as ours). The page-in waits
             // RecloudCore.kFlushSettleUs: loaded in the flush's own call it gave 0 objects (rc -21, row kept, left=1), the next scan 694, so
             // one lot got two checks and census=differs (spawngate-repro-sv-1207, SV Central Park). false = not in yet, no backoff.
@@ -2948,14 +2953,17 @@ namespace Ts3Fixes
 
         static void CbFirst(Lot lot, string why)
         {
+            int cs = CsBegin();
+            try
+            {
             FpoFirst(lot, why);   // docs/399 sec. 10.2 O3-a: a lot in F is given back live before the reader changes it (F lots are not clouded: before the CbCount gate)
             if (lot != null) SpiActivate(lot.LotId, "sync");   // also for the last clouded lot: its row is gone, its objects are still hidden
             if (lot == null || CbCount() <= 0) return;
             SpiActivate(lot.LotId, "sync");   // docs/384: a reader that needs the lot now (move-in, real estate) sees it whole
-            int cs = CsBegin();
             try { if (CbIndex(lot.LotId) >= 0 && CbPageIn(lot.LotId, why)) PatchCounters()[6007]++; }
             catch (Exception x) { ShortcutLog("cloudedborn: " + why + " threw " + x.GetType().Name); }
-            finally { CsEnd(cs, CloudedStepCore.kFirst, lot.LotId, 0); }
+            }
+            finally { CsEnd(cs, CloudedStepCore.kFirst, lot == null ? 0 : lot.LotId, 0); }
         }
 
         // the live must-load scan (once a second): lots whose live facts are not cloudable go to sCbMust
@@ -3225,8 +3233,8 @@ namespace Ts3Fixes
                         long now = CbNowUs();
                         double tickMs = (now - last) / 1000.0;
                         last = now;
-                        CbListStep(now);
                         int cs = CsRoot();   // freeze limit (CloudedStep.cs): the whole frame, several lots in one tick included
+                        CbListStep(now);
                         try { CbStep(tickMs); }
                         catch (Exception x) { ShortcutLog("cloudedborn: step threw " + x.GetType().Name + ": " + x.Message); }
                         finally { CsEnd(cs, CloudedStepCore.kFrame, 0, 0); }

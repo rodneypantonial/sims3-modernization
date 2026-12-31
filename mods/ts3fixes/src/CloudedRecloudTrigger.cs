@@ -549,6 +549,7 @@ namespace Ts3Fixes
         static string RtCheckWhole(string caller, Lot lot, RtMovers m, long t0)
         {
             long t1 = CbNowUs();
+            int cs = CloudedStepCore.Begin(t0, false);   // freeze limit: from the caller's Sim list on. A throw leaves it open: the next root frame clears it
             sRtReadUs = 0; sRtWalkLate = false;
             long limit = (long)RtCommitUs(lot.LotId);
             string hold = RtNpcHold(lot, m, t0 + limit, kRtLate);
@@ -559,6 +560,7 @@ namespace Ts3Fixes
             sRtCheckWorstUs = Math.Max(sRtCheckWorstUs, t2 - t0);
             DiagLine("recloud sim-check caller=" + caller + " lot=0x" + lot.LotId.ToString("X16") + " held=" + (hold == null ? 0 : 1) + " list-ms=" + (t1 - t0) / 1000.0
                 + " check-ms=" + (t2 - t1 - sRtReadUs) / 1000.0 + " route-ms=" + sRtReadUs / 1000.0 + " total-ms=" + (t2 - t0) / 1000.0 + " worst-ms=" + sRtCheckWorstUs / 1000.0 + " sims=" + m.At + "/" + m.L.Count + " limit-us=" + limit + (timeout ? " timeout" : ""));
+            CsEnd(cs, CloudedStepCore.kSimCheck, lot.LotId, 0);
             return hold;
         }
 

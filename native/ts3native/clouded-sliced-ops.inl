@@ -286,7 +286,15 @@ static bool ClSlFlush(const char* why) {
     InterlockedIncrement(&ts3native_counters.spFlushes);
     if (ClSlLogOk(CL_SLL_FLUSH)) Log("sliced-pagein: flush lot=0x%016I64X why=%s", L.id, why);
     L.frameT0 = ClQpc();
-    return ClSlSlice(0);
+    // freeze limit (CloudedStep.cs): EA's own lot load or save, which no managed step times. Native cannot read the screen: a lot load is
+    // "unknown" (judged as play). why "managed", "sync page-in" and "recskip page-in" are inside a managed step: no second line
+    const bool save = !strcmp(why, "native save"), own = save || !strncmp(why, "lot load", 8);
+    const ClU64 id = L.id;
+    const LONGLONG t0 = L.frameT0;
+    const bool done = ClSlSlice(0);
+    const DWORD us = ClUs(ClQpc() - t0);
+    if (own && us > 50000) Log("clouding-step: ms=%.1f path=native-flush lot=0x%016I64X objects=0 state=%s inner=- inner-ms=0.0", us / 1000.0, id, save ? "save" : "unknown");
+    return done;
 }
 // docs/384 §16: world quit drops the page-in in flight instead of finishing it (finishing ran EA's lot load to the end and the
 // post, creating objects while the world is torn down). Nothing is saved at quit and the next load reads the save. Between

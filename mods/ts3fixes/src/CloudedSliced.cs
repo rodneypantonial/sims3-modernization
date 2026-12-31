@@ -275,8 +275,14 @@ namespace Ts3Fixes
         // save, travel, a mode change, a sync reader: the native part now, every lot visible (its check goes on as before)
         static void SpiFlushAll(string why)
         {
-            if (sSpiFlight != 0) SpiSliceRest(why);
-            foreach (ulong id in new List<ulong>(sSpiLoading.Keys)) SpiActivate(id, why);
+            if (sSpiFlight == 0 && sSpiLoading.Count == 0) return;   // asked every frame in some modes: no work, no step
+            int cs = CsBegin();
+            try
+            {
+                if (sSpiFlight != 0) SpiSliceRest(why);
+                foreach (ulong id in new List<ulong>(sSpiLoading.Keys)) SpiActivate(id, why);
+            }
+            finally { CsEnd(cs, CloudedStepCore.kFlush, 0, 0); }
         }
 
         // native slice of the lot in flight; budgetUs < 0 = the rest now. On done: CbPageIn takes the rc (no second native call)
@@ -343,11 +349,16 @@ namespace Ts3Fixes
         static bool SpiSliceRest(string why)
         {
             if (sSpiFlight == 0) return true;
-            int rc; sCdOwn++;
-            try { rc = CloudedIc.PageInSlice(Lo(sSpiFlight), Hi(sSpiFlight), -1); } finally { sCdOwn--; }
-            if (rc > 0) return false;
-            SpiFinishFlight(rc, why);
-            return true;
+            ulong lot = sSpiFlight; int cs = CsBegin();
+            try
+            {
+                int rc; sCdOwn++;
+                try { rc = CloudedIc.PageInSlice(Lo(sSpiFlight), Hi(sSpiFlight), -1); } finally { sCdOwn--; }
+                if (rc > 0) return false;
+                SpiFinishFlight(rc, why);
+                return true;
+            }
+            finally { CsEnd(cs, CloudedStepCore.kFlush, lot, 0); }
         }
         static void SpiLogUnfrozen(ulong id, SpiFrozen f, string why)
         {

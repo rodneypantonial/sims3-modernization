@@ -344,6 +344,8 @@ namespace Ts3Fixes
         // RcOut's wrapper: the freeze starts here, before the first census read (docs/399 sec. 5 step 1)
         static string RcOut(ulong id, bool sliced)
         {
+            int cs = sRcStepT0 == 0 ? CsBegin() : -1;   // freeze limit: outside RcStep only, whose own step ends inside this call (RcStageDone)
+            try {
             CxDrain(id, "recloud");   // docs/370 §54.10: an open catch-up run ends before the page-out reads the alarms
             bool frozen = FpoBegin(id);
             if (frozen && sliced)   // S2: RcOutIter drives in RcStep slices; null = F goes on or the drop was started (as RcOutBody's sliced answer)
@@ -360,6 +362,7 @@ namespace Ts3Fixes
             // (a refusal, a native fault, an abort) never started the drop: cancel (the lot stays live)
             if (frozen && FpoFrozen(id) && sRcSlice == null) FpoCancel(id, r == null ? "none" : r.Length > 90 ? r.Substring(0, 90) : r);
             return r;
+            } finally { CsEnd(cs, CloudedStepCore.kRecloud, id, 0); }
         }
 
         static bool FpoBegin(ulong id)
