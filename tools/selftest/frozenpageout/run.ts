@@ -118,7 +118,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(fp.includes('const int kFpo = 6513;') && offs.length >= 8 && offs.every((n) => n <= 36), 'counters inside 6513-6549');
   // ---- S2 ----
   const fo = s['FarObj.cs'], sg = s['CloudedSpawnGate.cs'];
-  const iter = rc.slice(rc.indexOf('static IEnumerator<bool> RcOutIter'), rc.indexOf('static void RcSliceTimers('));
+  const iter = rc.slice(rc.indexOf('static IEnumerator<bool> RcOutIter'), rc.indexOf('static string RcIdsStale('));
   need(/IEnumerator<bool> it = RcOutTry\(id, sliced, ans, false\);\r?\n            while \(it\.MoveNext\(\)\) \{ \}/.test(rc), 'RcOutBody drives the iterator to its end (one body for both ways)');
   need(/static IEnumerator<bool> RcOutTry\(ulong id, bool sliced, string\[\] ans, bool stepped\)\s*\{\s*IEnumerator<bool> it = RcOutIter\(id, sliced, ans, stepped\);\s*while \(it\.MoveNext\(\)\) yield return it\.Current;\s*UhRefused\(id, ans\[0\], false\);\s*\}/.test(rc), 'RcOutTry: passes every step of the one body on, then asks the refusal release');
   need((iter.match(/if \(stepped[^\n]*yield return true;/g) ?? []).length >= 4 && !/\breturn\b[^;\n]*;/.test(iter.replace(/delegate(\([^)]*\))?\s*\{[^{}]*\}|yield return (true|false);|yield break;/g, '')), 'RcOutIter: F steps yield only when stepped, no plain return left');
@@ -183,7 +183,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(/static void FpoRelease\(ulong id, bool dropped\)\s*\{\s*if \(!FpoFrozen\(id\)\) return;\s*if \(sFpoArriveWho != 0\) \{[^\n]*not fired[^\n]*sFpoArriveWho = 0; \}/.test(fp) && fp.includes('sFpoRing0 = -1; sFpoArriveWho = 0; sFpoId = 0;'), 'S4: a pending arrival is cleared at the release and the world reset');
   // ---- S5 ----
   const fsm = fp.slice(fp.indexOf('static bool FpoSame('), fp.indexOf('static bool FpoOn()'));
-  need(rc.includes('bool same = FpoSame(id, RecloudCore.Unchanged(before, born, kept.Count));'), 'S5: the write stage takes its same flag from FpoSame');
+  need(rc.includes('sl.Same = FpoSame(id, RecloudCore.Unchanged(before, born, kept.Count));'), 'S5: the write stage takes its same flag from FpoSame');
   need(fsm.includes('FrozenPageOutCore.SameFlag(true, marked, unchanged)') && fsm.includes('sFpoDirty.ContainsKey(id)') && fsm.includes('if (!frozen) return unchanged;') && fsm.includes('DiagLine(FrozenPageOutCore.PathLine(id, same))'), 'S5: FpoSame: not frozen = today, frozen = census equal and not marked, logs the path');
   need(!fp.slice(fp.indexOf('static bool FpoBegin('), fp.indexOf('static void FpoRelease(ulong id) {')).includes('PathLine'), 'S5: the path line is the final one at the write stage, not a guess at the freeze');
   need(!/sFpoDirty\.Remove|sFpoDirty = (?!new)/.test(fp + rc), 'S5: the dirty mark is sticky (cleared only by a world reset / quit)');
@@ -529,7 +529,7 @@ if (MUTATE) {
     ['CloudedFrozenPageOut.cs', 'S4 arrival gate not asked', 'string gate = TpGateCore.Name(TgHold(sim, lot, "farrive"));', 'string gate = "none";'],
     ['CloudedFrozenPageOut.cs', 'S4 pending arrival kept after the release', 'if (sFpoArriveWho != 0) { DiagLine("recloud: farrive lot=0x" + id.ToString("X16") + " not fired (the op ended first)"); sFpoArriveWho = 0; }', ''],
     ['CloudedRecloud.cs', 'S4 no D fallback', 'if (sFpoArriveWho != 0 && FpoFrozen(s.Id)) FpoArriveRun(false);', ''],
-    ['CloudedRecloud.cs', 'S5 same flag not from FpoSame', 'bool same = FpoSame(id, RecloudCore.Unchanged(before, born, kept.Count));', 'bool same = RecloudCore.Unchanged(before, born, kept.Count);'],
+    ['CloudedRecloud.cs', 'S5 same flag not from FpoSame', 'sl.Same = FpoSame(id, RecloudCore.Unchanged(before, born, kept.Count));', 'sl.Same = RecloudCore.Unchanged(before, born, kept.Count);'],
     ['CloudedFrozenPageOut.cs', 'S5 mark ignored at the write', 'FrozenPageOutCore.SameFlag(true, marked, unchanged)', 'FrozenPageOutCore.SameFlag(true, false, unchanged)'],
     ['CloudedFrozenPageOut.cs', 'S5 path line never logged', 'DiagLine(FrozenPageOutCore.PathLine(id, same));', ''],
     ['CloudedFrozenPageOut.cs', 'S5 path guessed at the freeze', 'c[kFpo]++;\n', 'c[kFpo]++; DiagLine(FrozenPageOutCore.PathLine(id, false));\n'],

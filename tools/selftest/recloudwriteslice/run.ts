@@ -135,7 +135,8 @@ const trapMutants: [string, string][] = [
   ['finally { set(1, writer); set(2, tasks); game.Drop(trap); }', 'finally { game.Drop(trap); }'],
   ['catch (Exception) { return kTrapNone; }', 'catch (InvalidCastException) { return kTrapNone; }'],
 ];
-if (run(core, '-base') !== 'pass') { console.log('unmutated test does not pass: no mutant proves anything'); process.exit(1); }
+const b0 = run(core, '-base');
+if (b0 !== 'pass') { console.log(`unmutated test does not pass (${b0}): no mutant proves anything`); process.exit(1); }
 let survived = 0, unproven = 0, i = 0;
 function judge(kind: string, a: string, b: string, got: string) {
   if (got === 'pass') { console.log(`SURVIVED ${kind}: ${a} => ${b}`); survived++; }

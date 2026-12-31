@@ -23,3 +23,11 @@
 7. Checks: recloud, recloudtrigger, recloudwriteslice, pagewriter, adapter, pwcheck, frozenpageout, householdexempt with
    mutants; compile against assemblies and assemblies-ea169. Logs C:\ts3wt\_selftest-logs\pwjoin2-.
 8. Push to dev after the merges compile, again after the checks.
+
+## Round 3 (pwjoin3)
+- All three merges in and pushed to dev; ts3fixes and ts3agent compile against assemblies and assemblies-ea169.
+- Outdated id list fixed (RcIdsStale, first in pl.Release). HasKid needs no stack key (comment at HasKid).
+- recloud "7 yields": the 7th is `while (PwStep()) yield return true;`, inside `if (stepped && why == null)`.
+- OPEN: recloudwriteslice fails one check, GameTest.cs "port: sealed, statics unknown": RecSeal(9) answers "changed"
+  (expected null), RecStale(9) "unknown". Cause not read, and not checked whether 3f272abbb5 already failed it.
+  Its mutants have not run. run.ts now prints why the unmutated run fails.
