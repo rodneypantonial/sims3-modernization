@@ -60,10 +60,10 @@ namespace Ts3Fixes
         readonly RwsClock clock;
         int state, next;
         readonly System.Collections.Generic.List<ulong> written = new System.Collections.Generic.List<ulong>();
-        readonly ulong[] one = new ulong[1];
         bool blind;                             // a record without a hash: this write can never be checked
         public int Slices;
-        public long LongestUs, TotalUs;
+        public long LongestUs, TotalUs;         // with HashUs, the hash part of the slices
+        public long HashUs, FinishHashUs;
 
         public RwsDriver(IRwsRecords records, RwsClock us) { r = records; clock = us; }
 
@@ -82,14 +82,20 @@ namespace Ts3Fixes
         {
             if (state != kRecords) return false;
             long t0 = clock(), now = t0;
+            int first = next;
             try
             {
                 while (next < r.Count && (now == t0 || now - t0 < budgetUs))
                 {
                     Record();
-                    if (r.Hashes(next - 1, one)) written.Add(one[0]); else blind = true;
                     now = clock();
                 }
+                // one call for the whole slice: each call reads the memory regions again (up to about 1 ms)
+                ulong[] h = new ulong[next - first];
+                if (h.Length > 0 && !blind) { if (r.Hashes(first, h)) written.AddRange(h); else blind = true; }
+                long hashed = clock();
+                HashUs += hashed - now;
+                now = hashed;
             }
             catch { state = kAborted; throw; }
             Slices++;
@@ -118,7 +124,10 @@ namespace Ts3Fixes
         {
             if (blind) return false;
             ulong[] now = new ulong[written.Count];
-            if (!r.Hashes(0, now)) return false;
+            long t0 = clock();
+            bool read = r.Hashes(0, now);
+            FinishHashUs = clock() - t0;
+            if (!read) return false;
             for (int i = 0; i < now.Length; i++) if (now[i] != written[i]) return false;
             return true;
         }

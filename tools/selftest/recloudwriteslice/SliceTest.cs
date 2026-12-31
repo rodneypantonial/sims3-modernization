@@ -10,12 +10,15 @@ static partial class SliceTest
         public System.IO.MemoryStream S = new System.IO.MemoryStream();
         public System.Collections.Generic.List<int> Table = new System.Collections.Generic.List<int>(), Objs = new System.Collections.Generic.List<int>();
         public long Now;
+        public long HashCost;
         public bool Lose;
         public System.Collections.Generic.Dictionary<int, ulong> Changed = new System.Collections.Generic.Dictionary<int, ulong>();
-        public int Unread = -1;
+        public int Unread = -1, HashCalls;
         public bool Hashes(int first, ulong[] into)
         {
             bool ok = true;
+            HashCalls++;
+            Now += HashCost;
             for (int i = 0; i < into.Length; i++)
             {
                 if (first + i == Unread) ok = false;   // the values are still right: only the answer says no
@@ -69,8 +72,15 @@ static partial class SliceTest
         int steps = 1;
         while (!d.Step(30)) steps++;
         Check("budget kept: 3 records of 10 us a slice", d.LongestUs == 30 && d.Slices == steps && steps == 14 && d.TotalUs == 420);
+        Check("one hash call per slice", f.HashCalls == steps);
         Check("all written, not yet a page", d.AllWritten && d.IsOpen);
         Check("sliced bytes equal the one pass", d.Finish(() => false) && f.Bytes() == want && !d.IsOpen && !d.Begin());
+
+        f = new Fake { HashCost = 5 };
+        d = new RwsDriver(f, () => f.Now);
+        d.Begin();
+        while (!d.Step(30)) { }
+        Check("hash time is in the slice and by itself", d.LongestUs == 35 && d.HashUs == 14 * 5 && d.Finish(() => false) && d.FinishHashUs == 5 && f.HashCalls == 15);
 
         f = new Fake();
         d = new RwsDriver(f, () => f.Now);
