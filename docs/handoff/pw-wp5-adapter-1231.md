@@ -3,6 +3,16 @@
 Continues "Second half: the adapter" in docs/handoff/pw-wp5-1231.md, which has the design, the switch and the list of what is missing.
 The take's contract is the list "WP5's adapter must" in docs/handoff/pw-take-review-1231.md on bugfix/pw-take-review-1231 (0b6a4ba473, not merged here).
 
+## Start here: ninth session (2026-12-31)
+Done: merged pw-check-fix-1231 (0cc72e3f58, clean). Step 3 (28d59c23e8): no `stale()` in the first test of `RwsDriver.Seal`, PwTest asks once; recloudwriteslice selftest ok. Neither exe compiled since the merge. No mutants run.
+
+Name map compare, not started. Worked out, read from the code [inferred until built]:
+- `PwRecGame` (CloudedPwRecGame.cs): `named = sRcStatics` right after `RcSeed` in `Seed`; null in `Make` and `PwPort.WorldGone`. `NamedStatics()`: 0 if null or throw, else `RcBuildStatics()`, then `SameStatics(named, sRcStatics, Kind|Type|Field|Key) ? 1 : -1`. `Stale() => NamedStatics() != 1`.
+- Own step: `PwRec.Seal` passes `delegate { return false; }` to the driver; new `PwRec.Stale`, `IPwPort.RecStale()`. `PwAdapter.Slice` Seal: first entry RecSeal + EaQueued, return More; second entry RecStale (fail: Differs "statics"), time it into new `PwSnapshot.UsNamed`, return More; then EaQueued + NatSeal. Reset the flag in `Clear`.
+- Check: `IPwWorld.Statics`/`StaticsDiffer` become `int NamedStatics()` (1 same, -1 Changed "statics", else Unknown); `UsExpected` adds `UsNamed`; `PwGameWorld.Named` (PwCount, null = 0) replaces `StaticSlots`; drop `PwStatics` and the `Statics` icall declaration; `World(..)` sets `Named`; `Ready` answers "task-states-not-known", never null yet. Check's own step stays capped at kLastUs 200 ms, not 50.
+- Fakes and mutants to change: PwCheckTest.cs 18, 32, 35, 146-147, 203, 305-306; pwcheck/run.ts 112, 113, 116; PwAdapterTest.cs Port; GameTest.cs RcToken :236 (needs Kind/Type/Field/Key), add RcBuildStatics/sRcStatics, :69 and :155; recloudwriteslice/run.ts gameMutant `public bool Stale() { return true; }` and pwMutant `write.Seal(game.Stale,`.
+Then: Outsider (design item 2), mutants (recloudwriteslice, pagewriter/adapter.ts, pagewriter/run.ts), both compiles.
+
 ## Start here: eighth session (2026-12-31)
 Context budget ran out after reading: NO source, test, mutant or compile work. Only the docs/51 A3 line (I-pw5-swapcheck-1) was added.
 Design: C:\ts3wt\_selftest-logs\pw-static-slots-design-1231.md. Open: compiles EA 1.69 + Steam 1.67 first, name map compare, Outsider, mutants, compiles again.
