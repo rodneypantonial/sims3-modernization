@@ -292,7 +292,7 @@ namespace Ts3Fixes
         // by CloudedCore.KeepPlan over the native vector) leaves the vector, so kept objects are never reset, judged, detached or
         // destroyed; NPCs inside its rabbit holes stay inside (never judged, desimmed or cancelled: no shift paid twice, docs/1003 §3).
         static Dictionary<ulong, bool> sRkKeep;   // kept ids of the lot paged out now (null: the whole-lot rules)
-        static Dictionary<Sim, bool> sRkInside;   // NPCs inside the kept rabbit holes
+        static Dictionary<Sim, RabbitHole> sRkInside;   // NPCs inside the kept rabbit holes, each with its hole
         static ulong sRkLot;
         // Counters (registry fixes-9236): [9236] keep sets armed / [9237] kept whole: household, selected or unknown-scope Sim inside /
         // [9238] kept whole: unknown scope, map tag or no keep set / [9239] NPCs left inside / [9240] objects kept live /
@@ -315,7 +315,7 @@ namespace Ts3Fixes
             bool known = true, ceremony = false;
             int player = 0, door = 0;
             Dictionary<ulong, bool> keep = new Dictionary<ulong, bool>();
-            Dictionary<Sim, bool> inside = new Dictionary<Sim, bool>();
+            Dictionary<Sim, RabbitHole> inside = new Dictionary<Sim, RabbitHole>();
             try
             {
                 // inside = the rabbit hole's and its proxy's users (RabbitHole.cs:5303 add on entry, :5436 remove on exit)
@@ -332,7 +332,7 @@ namespace Ts3Fixes
                             {
                                 // household, selected or unknown scope keeps the whole lot; HouseholdToo never lifts a page-out (a cut)
                                 if (UdPlayer(s) || s == Sim.ActiveActor) player++;
-                                else if (RkHidden(true, h, s)) inside[s] = true;
+                                else if (RkHidden(true, h, s)) inside[s] = h;
                                 else door++;   // entering or leaving, visible: retry later
                             }
                 }
@@ -581,7 +581,13 @@ namespace Ts3Fixes
         }
         // a Sim that went in after RkBegin never joins the keep set: its scope was not asked, it stays in the vector and refuses
         static ulong RkLateParent(ulong id) { return RcObj(id) is Sim ? 0 : RkParent(id); }
-        static bool RkStays(ulong id, Sim s) { return s != null && RkOn(id) && sRkInside != null && sRkInside.ContainsKey(s); }
+        // asked again on every walk: an NPC that came out during a sliced page-out is judged like any other Sim
+        static bool RkStays(ulong id, Sim s)
+        {
+            RabbitHole h;
+            if (s == null || !RkOn(id) || sRkInside == null || !sRkInside.TryGetValue(s, out h)) return false;
+            return CloudedRhCloudCore.Stays(h.ActorsUsingMe != null && RkHidden(h.ActorsUsingMe.Contains(s), h, s));
+        }
         static Sim[] RkSims(ulong id, Sim[] all) { return RkOn(id) && sRkInside.Count > 0 ? Array.FindAll(all, delegate (Sim s) { return !RkStays(id, s); }) : all; }   // the page-out's own walk
         // a reference to a kept object (or a career location of a kept rabbit hole) is no page holder: the object stays live
         static bool RkKeptRef(GameObject g, CareerLocation cl)

@@ -36,6 +36,8 @@ namespace Ts3Fixes
 
         // The in-play trigger (docs/416): may a Sim on the lot be passed over because it stays inside? hidden = Hidden, read now. Once the
         // page-out holds its keep set (armed), only the NPCs that set counted: one that went in later waits for the next round.
+        // the page-out leaves a kept-inside NPC alone only while it is still hidden in there
+        public static bool Stays(bool stillHidden) { return stillHidden; }
         public static bool StaysInside(bool hidden, bool armed, bool counted) { return hidden && (!armed || counted); }
 
         // A Sim about to walk out of a kept rabbit hole on a paged-out lot: the lot pages in before the walk-out when it is seen. Unseen,

@@ -3601,7 +3601,7 @@ namespace Ts3Fixes
         {
             List<ulong> ids = new List<ulong>();
             RcCensus(lot.LotId, ids);
-            Dictionary<ulong, bool> keep = sRkKeep; Dictionary<Sim, bool> inside = sRkInside; ulong rk = sRkLot;
+            Dictionary<ulong, bool> keep = sRkKeep; Dictionary<Sim, RabbitHole> inside = sRkInside; ulong rk = sRkLot;
             try
             {
                 string rkWhy = RkBegin(lot, lot.LotId, ids, true);

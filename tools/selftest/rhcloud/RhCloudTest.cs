@@ -36,6 +36,7 @@ static class RhCloudTest
         Ok(!R.SimsOn(0, 2, false), "page-out: the kept NPCs left the Sim list, no Sim on the lot");
         Ok(R.SimsOn(2, 0, true) && R.SimsOn(0, 2, true), "any other Sim on the lot counts");
         Ok(R.SimsOn(0, 0, false), "no hidden NPC explains EA's count: it stands");
+        Ok(R.Stays(true) && !R.Stays(false), "page-out: an NPC that came out is judged again");
         Ok(R.StaysInside(true, false, false), "trigger pre-check: a hidden worker does not hold the lot");
         Ok(R.StaysInside(true, true, true), "trigger commit: a worker of the keep set does not hold the lot");
         Ok(!R.StaysInside(true, true, false), "trigger commit: an NPC that went in after the keep set holds it");

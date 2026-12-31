@@ -25,6 +25,7 @@ function run(src: string, tag: string): boolean {
 
 // mutants: each one alone must make RhCloudTest fail
 const MUT: [string, string, string][] = [
+  ['an NPC that came out stays unjudged', 'return stillHidden;', 'return true;'],
   ['off ignored', '            if (!on) return kOff;\n', ''],
   ['unknown facts cloud', 'if (!known || playerInside', 'if (playerInside'],
   ['household inside clouds', 'playerInside > 0 || carryBlockers', 'carryBlockers'],
@@ -89,6 +90,7 @@ function shape(): [string, boolean][] {
     ['RkBegin right after the first census, trims after every re-census', /List<string> before = RcCensus\(id, vector\);\s*string rkWhy = RkBegin\(lot, id, vector\);/.test(rc)
       && (rc.match(/before = RcCensus\(id, vector\); RkTrim\(id, vector\);/g) ?? []).length === (rc.match(/(?<!List<string> )before = RcCensus\(/g) ?? []).length && /before = RcCensus\(id, vector\); RkTrim/.test(rc) && /RkTrim\(id, now\);/.test(rc)],
     ['inside NPCs never judged, desimmed or cancelled', /Sim\[\] sims = RkSims\(lot\.LotId, w\.Sims\);/.test(rc) && /!RkStays\(id, s\)\)\)/.test(rc) && /RkStays\(lot\.LotId, s\)\) continue;/.test(ud)],
+    ['kept NPCs are asked again whether they are still hidden inside', /CloudedRhCloudCore\.Stays\(h\.ActorsUsingMe != null && RkHidden\(h\.ActorsUsingMe\.Contains\(s\), h, s\)\)/.test(rh)],
     ['the Sims-on-lot rule knows the kept NPCs RkSims took out of the list', /else if \(RkStays\(lot\.LotId, e\.Key\)\) kept\+\+;[^]{0,400}CloudedRhCloudCore\.SimsOn\(listed, kept, other\);/.test(rh)],
     ['gate: armed lot skips the settle refusal and the job detach', /if \(RkOn\(lot\.LotId\)\) return MtRecloudRefusal\(lot\);/.test(rh)],
     ['native arm before OutWrite, abort on refusal', /string rkArm = RkArm\(id\);[^]{0,300}CloudedIc\.OutAbort\(\);[^]{0,600}RcStage\("write"\);/.test(rc)],
