@@ -96,3 +96,29 @@ Open:
 For feature/pagewriter-1231 and feature/recloud-stampwalk-1231: take `RcSliceDetach` as `bool`, `RcGapCancel`, `RcSliceGapStep`,
 `RcSliceAnswer`, `RcIsHull`, `RcSlice.GapEnd/GapIn`, `recloud/gap.ts` + `GapStub.cs` (new stubs needed for any new call in
 `RcSliceTick`, `RcSliceFlush` or `RcSliceDetach`) and the adapted checks.
+
+# Urn in the gap, fix 3 and fix 4 done; fixes 5 and 6 open (not run in game)
+
+Urn: no other fix covered it. `CiUrnsGone(lot, was)` runs in `RcGapCancel` when the row is gone. An urn that was live at the commit and is gone
+now ends its hold; its Sim gets the call EA's `Urnstone.Dispose` makes (`SimDescription.Dispose(true, false, false)`, read in the 1.69 IL),
+or no dispose when the Sim is out or another urn has it. Stays held (save guard names it): a born urn (`sBuParked`), a household, selected,
+related or unknown-scope Sim, an urn already missing at the commit, any urn while the row stays, Edit Town, travel.
+
+Fix 3 (a change under the same id):
+- Closed: an object the game destroyed whose id is still in the native list (`RcGapIds`, same filter at the commit and after the gap).
+- Known limits [inferred, from reading code], lost at the detach because the page has the older state: position, slot or parent of an object that is not
+  "kept"; script fields and inventory of a lot object; a timer added after `AcCapture`; writes by owner-less Global timers and by scripts already
+  running. Cause: nothing compares contents. The docs/402 guard (G1/G2) sees placement and destroy on a frozen lot; whether it covers this gap
+  was not checked. `RcPose` at both ends would show a moved object; its cost per lot was not measured.
+
+Fix 4: PLAN.md row in "Clouding switched off, to fix".
+
+Fix 5, open (text of the review): behaviour tests with mutants for a timer due in the gap; an object added, destroyed, sold and moved off the lot
+in the gap; ids reattached after the cancel; the trigger still running afterwards. `gap.ts` has: added, destroyed (id gone and id lingering), the
+reattach call, no `sRcDamaged`. Missing: the timer, a sold or moved object that is alive elsewhere, a real `CiReattach`, the trigger's next try.
+
+Fix 6, open: one more job in recloud-gap-detach-1231-ea.json: a non-household lot object is destroyed in the gap (under `recloud-gaphold`, small
+harness op), then save, then the count and id comparison. Dry-run and test-audit.ts, do not start it.
+
+For feature/pagewriter-1231 and feature/recloud-stampwalk-1231, also: `RcGapIds`, `RcGapCancel(s, diff, was)`, `CiUrnsGone`,
+`CloudedIdentityCore.UrnGoneFree`, and `CloudedIdentityCore.cs` in the gap test compile.
