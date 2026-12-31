@@ -160,9 +160,9 @@ if (process.argv.includes('--self-check') && /lint-wait\.ts$/.test(process.argv[
   assert.equal(lit('^ts3fixes: recloud: out lot=0x[0-9A-F]'), 'recloud: out lot=0x');
   assert.equal(requireSoft(req, [{ ...step, soft: 'ok' }]).length, 1);
   assert.equal(requireSoft(req, [{ ...step, soft: 'ok' }, step]).length, 0, 'a hard step checks it too');
-  const wait = (x: object = {}) => ({ cmd: 'c', until: { cmd: 'reflect_call', args: { args: ['recloud-poll'] }, all: [{ path: '', matches: 'recloud out lot=' }], ...x } });
-  assert.equal(refusalBlind([wait()]).length, 1);
-  assert.equal(refusalBlind([wait({ retryOn: { matches: 'x' } })]).length, 0);
+  const rc = (x: object = {}) => ({ cmd: 'c', until: { cmd: 'reflect_call', args: { args: ['recloud-poll'] }, all: [{ path: '', matches: 'recloud out lot=' }], ...x } });
+  assert.equal(refusalBlind([rc()]).length, 1);
+  assert.equal(refusalBlind([rc({ retryOn: { matches: 'x' } })]).length, 0);
   const zero = { cmd: 'c', until: { args: { path: 'X.RecloudPending' }, all: [{ path: '', equals: 0 }] } };
   assert.equal(waitsPendingZero([zero]), true);
   assert.equal(waitsPendingZero([{ ...zero, soft: true }]), false);
