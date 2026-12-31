@@ -24,10 +24,21 @@ Design: task-lots design 2026-12-31 (way 1, steps A and B). Not pushed, no game 
 - NOT run: `recloud` suite (13 min, limit 1500 s), so new tests and mutants are unproven; recloudtrigger after step B;
   selftest-all; gate-check.
 
+## Done 2026-12-31 (second agent)
+- `recloud` suite on 168fe961f9: unit checks pass; the 7 `tasklots` mutants (19-25) are each killed by a named failing check (exes rerun by hand, no crash).
+- Task/OneShot refusal with the switch off: KEPT. [verified, IL of every `GetScriptExecuteType` override in the EA 1.69 and Steam 1.67 assemblies]
+  GameObject returns None; BirdCage, MinorPet, MarineLifeBase, Sim, Lot return Threaded; nothing returns OneShot or Task. So it refuses no lot the base
+  allowed with EA objects. Only a script-mod or store class overriding it with OneShot/Task is newly refused (lot stays loaded); that its script would
+  be ended by the lot save is [inferred].
+
 ## Left
-1. `timeout 1500 node tools/selftest/recloud/run.ts`, rerun recloudtrigger; fix what fails.
-2. Repro + queue `recloud-tasklots-1231-ea` (one job per exe): save copy with an occupied bird cage and a terrarium;
-   `recloud-tasks?`, switch on, lot out and back, `recloud-tasks?` (same pet ids once each, `tick=` advancing over two reads);
-   `recloud-failafter`, page-out, `tick=` advances again, `missing=0`. FAIL on a missing or double pet, HOLLOW without a
-   lot-out line. Run test-audit.ts on it.
+1. Check the suite's exit code (`build/recloud-tasklots-1231-suite.log`, last line `suite rc=`), then `recloudtrigger` on the head (not run after step B).
+2. Repro + queue `recloud-tasklots-1231-ea` (NOT written). Base: `tools/harness/queues/recloud-scripttask-rerun2-1227.json` and repro `recloud-scripttask-sv`
+   in `tools/harness/repros.json` (born new game, `buy_object` BirdCage on lot 0x6C11001CBF267060, `recloud:`/`recloud-poll`/`recloud-in:`/`recloud-status`).
+   Open point: how to get a pet into the cage. Try `put_on` (surface = cage id, a bird product; minor pets may not be Buy products) or an EA debug
+   interaction (`MinorPetTerrarium+DebugImmediateStock` exists for terrariums; check `list_interactions` on the cage with testingcheats on).
+   If neither works, add a test-only ts3agent command.
+   Steps: `recloud-tasks?` (keep cage and pet ids), switch `cloudedrecloudcagedpets` on, lot out, page in, `recloud-tasks?` twice with a wait: same ids once
+   each and `tick=` different between the two reads (FAIL otherwise); then `recloud-failafter` (only on a `Repro-` save: save the born game under that
+   name first), page-out, `tick=` advancing again and `missing=0`. HOLLOW without a lot-out line. Then `tools/harness/test-audit.ts` on the queue.
 3. Register builds (builds.json), docs/index.md line, docs/51 entry, PLAN.md row, push.
