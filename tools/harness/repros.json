@@ -395193,27 +395193,9 @@
     "bug": "clouding gap tests B 2026-12-19: kUnloadDesimFarWake (ON) wake-cld and kUnloadDesimFarBlock (OFF) at-home are only matched as /\\d+ (a 0 passes)",
     "fix": "none (test): FarSimT4.cs Ft4Frame wake-cld counter 6275; FarTake.cs UhState at-home counter 6276. New harness ops cloudedborn farnpc-visit and farview (FarTake.cs, test only, no switch)",
     "save": "menu",
-    "note": "NOT RUN (2026-12-19). clouded-desimfar-bp with unloaddesimfarblock ON (patch) and farnpc-visit (farnpc plus one visitor moved onto the same lot): recloud-npc takes both. The visitor is held at its home (at-home >= 1). farview points the camera at the clouded lot: the resident take wakes on the 250 m radius (wake-cld >= 1). HOLLOW (FAIL on [1-9]) when the lot had no resident take or no visitor was found.",
-    "expect": "farstate wake-cld=True/N with N>=1 and at-home=True/N with N>=1; order-bad 0 errors=0",
+    "note": "NOT RUN. clouded-desimfar-bp with farnpc: recloud-npc takes the resident, farview points the camera at the clouded lot, the take wakes on the clouding radius (wake-cld >= 1; a held take that never wakes = FAIL). Proves the wake, not the 250 m limit. unloaddesimfarblock ships off and is left off.",
+    "expect": "farstate wake-cld=True/N with N>=1; order-bad 0 errors=0",
     "regexCases": {
-      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated) visitor=.+ home=0x[0-9A-F]{16} on=True$": {
-        "match": [
-          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=on-lot visitor=Bob Cee home=0x6C11001AFEEEF711 on=True",
-          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=instantiated visitor=Bob Cee home=0x6C11001AFEEEF711 on=True"
-        ],
-        "noMatch": [
-          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=moved on True visitor=Bob Cee home=0x6C11001AFEEEF711 on=True",
-          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=on-lot visitor=none",
-          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=on-lot visitor=Bob Cee home=0x6C11001AFEEEF711 on=False",
-          "clouded-desim: farnpc lot=0x0908001F397A8970 none eligible",
-          "clouded-desim: farnpc lot=0x0908001F397A8970 none accepted (occupied)",
-          "clouded-desim: farnpc lot=0x0908001F397A8970 none accepted after visitor=Bob Cee (occupied)",
-          "clouded-desim: farnpc lot=0xF5900033F11ED680 none accepted after visitor=Lenny Shutter (a household lives here)",
-          "clouded-desim: farnpc lot=0xF5900033F11ED680 none accepted after 8 visitors, last visitor=Lenny Shutter (a household lives here)",
-          "clouded-desim: farnpc lot=0xF5900033F6B25900 none accepted after 8 visitors: a role, situation or service refers to the lot x8; placement: clouded-desim: farnpc lot=0xF5900033F6B25900 sim=Ann Bee placed=on-lot",
-          "clouded-desim: farnpc resident placement refused on 3 homes [resident placement refused (occupied) clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=instantiated]"
-        ]
-      },
       "^recloud: (recloud out lot=0x[0-9A-F]{16}|.*FAIL)": {
         "match": [
           "recloud: recloud out lot=0x0908001F397A8970 objects=40 census=0x1A2B3C4D same=1",
@@ -395301,21 +395283,22 @@
           "x wake-cld=False/3 at-home=False/0 npc"
         ]
       },
-      "at-home=True/[1-9][0-9]*": {
-        "match": [
-          "x wake-cld=True/0 at-home=True/1 npc"
-        ],
-        "noMatch": [
-          "x wake-cld=True/2 at-home=True/0 npc",
-          "x at-home=False/0 npc"
-        ]
-      },
       "^clouded-desim: farview lot=0x[0-9A-F]{16}$": {
         "match": [
           "clouded-desim: farview lot=0x6C11001AFEEEF710"
         ],
         "noMatch": [
           "clouded-desim: farview none (farnpc-visit first)"
+        ]
+      },
+      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated)$": {
+        "match": [
+          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=on-lot",
+          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=instantiated"
+        ],
+        "noMatch": [
+          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=moved on True",
+          "clouded-desim: farnpc none (no NPC home)"
         ]
       }
     },
@@ -395536,7 +395519,6 @@
           "farsimt4": true,
           "farsimoneinst": true,
           "farsimnraas": true,
-          "unloaddesimfarblock": true,
           "unloaddesimfarwake": true
         },
         "waitS": 2,
@@ -395571,12 +395553,12 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "farnpc-visit"
+            "farnpc"
           ]
         },
         "waitS": 3,
-        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated) visitor=.+ home=0x[0-9A-F]{16} on=True$",
-        "hollow": "no resident take on the lot: placed=moved or visitor=none (a moved NPC is a visitor, held at home, wake-cld stays 0)",
+        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated)$",
+        "hollow": "no resident take on the lot: placed=moved (a moved NPC is a visitor)",
         "note": "an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)"
       },
       {
@@ -395643,18 +395625,6 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "farstate"
-          ]
-        },
-        "mustMatch": "at-home=True/[1-9][0-9]*",
-        "hollow": "no visitor was held at its home (the take path was not reached)",
-        "note": "kUnloadDesimFarBlock proof: the visitor was held at its home"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
             "farview"
           ]
         },
@@ -395677,7 +395647,6 @@
           ]
         },
         "mustMatch": "wake-cld=True/[1-9][0-9]*",
-        "hollow": "no clouding take woke on the 250 m radius (no resident take was held, or the viewer never came within it)",
         "waitS": 3,
         "until": {
           "cmd": "reflect_call",
@@ -395695,7 +395664,6 @@
           ],
           "everyS": 5,
           "maxS": 120,
-          "hollow": "no clouding take woke on the 250 m radius",
           "progress": {
             "cmd": "time",
             "path": "minutes_total",
@@ -541602,7 +541570,7 @@
     "bug": "recloudrefusalrelease: a far Sim taken as a placeholder of the lot being clouded was not registered, so a final refusal never woke him",
     "fix": "02ec298385 (Ft4UnloadLot registers the take), 20e357d054 (kRunCancel reaches UhRefused)",
     "save": "menu",
-    "note": "NOT RUN. FORCED: the second re-cloud ask is cancelled in its frozen phase (recloud-guard:move:F). No take, lot clouded, or no forced refusal reads HOLLOW.",
+    "note": "NOT RUN. FORCED: the second re-cloud ask is cancelled in its frozen phase (recloud-guard:move:F). No take, lot clouded, or no forced refusal reads HOLLOW. Audit 12-31: run as shipped (unloaddesimhomewake false): the takes come from unloaddesimfar and are released by recloudrefusalrelease, neither needs the home wake.",
     "expect": "every Sim taken for the lot is known to the release and woken by it, household held 0",
     "steps": [
       {
@@ -541659,7 +541627,7 @@
           "farrebuildunseen": true,
           "clouddesimwake": true,
           "clouddesimtied": true,
-          "unloaddesimhomewake": true,
+          "unloaddesimhomewake": false,
           "recloudrefusalrelease": true
         },
         "waitS": 1,
@@ -541851,7 +541819,7 @@
             "farstate"
           ]
         },
-        "mustMatch": "^clouded-desim: far state on=True .* wake-home=True/[0-9]+",
+        "mustMatch": "^clouded-desim: far state on=True .* wake-home=False/[0-9]+",
         "note": "switch read-back: unloaddesimhomewake"
       },
       {
@@ -542099,12 +542067,12 @@
           "farsim: shadow already running"
         ]
       },
-      "^clouded-desim: far state on=True .* wake-home=True/[0-9]+": {
+      "^clouded-desim: far state on=True .* wake-home=False/[0-9]+": {
         "match": [
-          "clouded-desim: far state on=True x wake-home=True/0"
+          "clouded-desim: far state on=True x wake-home=False/0"
         ],
         "noMatch": [
-          "clouded-desim: far state on=True x wake-home=False/0"
+          "clouded-desim: far state on=True x wake-home=True/0"
         ]
       },
       "^armed: homewake ": {
@@ -566286,6 +566254,24 @@
         "noMatch": [
           "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=1 held=1 refused scope=0 farfirst=True wake-cld=True/0 wake-home=True/0/noout0 at-home=True/0"
         ]
+      },
+      "^recloud-auto: off$": {
+        "match": [
+          "recloud-auto: off"
+        ],
+        "noMatch": [
+          "recloud-auto: on",
+          "recloud-auto: now asked"
+        ]
+      },
+      "^recloud-auto: on$": {
+        "match": [
+          "recloud-auto: on"
+        ],
+        "noMatch": [
+          "recloud-auto: off",
+          "recloud-auto: now asked"
+        ]
       }
     },
     "steps": [
@@ -566311,6 +566297,16 @@
           "speed": "normal"
         },
         "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "mustMatch": "^recloud-auto: off$"
       },
       {
         "cmd": "reflect_call",
@@ -566465,6 +566461,16 @@
           "maxS": 180,
           "hollow": "the home is back and no held NPC woke"
         }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:on"
+          ]
+        },
+        "mustMatch": "^recloud-auto: on$"
       }
     ]
   }
