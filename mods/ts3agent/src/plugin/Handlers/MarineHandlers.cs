@@ -23,6 +23,7 @@ namespace Ts3Agent
             Dispatcher.Register("marine_spawn", MarineSpawn);
             Dispatcher.Register("marine_diver", MarineDiver);
             Dispatcher.Register("marine_attack", MarineAttack);
+            Dispatcher.Register("marine_recloud", MarineRecloud);
         }
 
         static Lot MarineLot(Args a)
@@ -85,7 +86,7 @@ namespace Ts3Agent
             r["sharks"] = sharks;
             r["list"] = list;
             r["attacked"] = sMarineAttacked;
-            if (sMarineNpc != "")
+            if (sMarineNpc != "" && !a.Has("no_npc"))
             {
                 Sim s = MarineNpc(a);
                 int on = 0;
@@ -100,6 +101,20 @@ namespace Ts3Agent
                 r["npc_scuba"] = posture.IndexOf("Scuba", StringComparison.OrdinalIgnoreCase) >= 0;
             }
             return r;
+        }
+
+        // marine_recloud {lot?}: ts3fixes' own re-cloud of the dive lot (its refusals apply); poll CloudedBornCheck recloud-poll.
+        static object MarineRecloud(Args a)
+        {
+            RequireLive();
+            string op = "recloud:0x" + MarineLot(a).LotId.ToString("X16");
+            foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type t = asm.GetType("Ts3Fixes.Fixes", false);
+                MethodInfo m = t == null ? null : t.GetMethod("CloudedBornCheck", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+                if (m != null) return m.Invoke(null, new object[] { op });
+            }
+            throw new McpException("hollow repro: Ts3Fixes.Fixes.CloudedBornCheck not found");
         }
 
         // marine_spawn {lot?}: the lot's marine life spawners spawn one animal each (EA's protected SpawnObject) if the lot has no shark.
