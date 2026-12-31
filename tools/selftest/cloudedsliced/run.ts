@@ -113,6 +113,7 @@ if (!sl.includes('public static bool SpiCancel(ulong id)\n        {\n           
 for (const [where, text] of [[sl, 'SpiAskEnd(id, "dropped:cancelled")'], [sl, 'SpiAskEnd(n.Id, "dropped:far-event-hold"); return false;'], [sl, 'SpiAskEnd(id, "dropped:recloud-drop-stuck"); } return false;'],
   [sl, '{ SpiWhole(id, w.Why); return true; }   // P1 off'], [sl, 'if (HbUnitBorn(id) > 0) { SpiWhole(id, w.Why); return true; }'], [sl, 'if (!CbPageIn(id, why)) SpiAskEnd(id, sCbLagId == id ? "dropped:settle-wait" : "failed:page-in-refused");'],
   [sl, 'if (!settling) SpiAskEnd(w.Id, "failed:page-in-refused");'], [sl, 'sCbLagId = 0;\n            SpiAskReset();'],
+  [sl, 'sCbFinishing == id || sCbChecks.Exists(c => c.Id == id)'], [born, 'sCbFinishing = k.Id; try { judged = CbFinish(k, lot); }'],
   [born, 'SpiAskEnd(id, "failed:save-guard"); SpiCancel(id); return false;'], [born, 'sCbAfterFlush.Done(id); SpiAskIn(id);']])
   if (!where.includes(text)) fail('SpiResult wiring: ' + text);
 if (!/SpiOwnsDest\(Lot lot\) \{ return lot != null && SpiEtaOn\(\) && SpiPipeline\(lot\.LotId\); \}/.test(sl) || !between(sl, 'static bool SpiRunHook(', 'static void SpiRouteHook(').includes('!SpiPipeline(lot.LotId)')) fail('SpiOwnsDest and SpiRunHook read SpiPipeline (stale entries ignored through it)');

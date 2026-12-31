@@ -2301,7 +2301,7 @@ namespace Ts3Fixes
                 PcChecks(pk, pt); pk = null;
                 bool judged = true;   // rc1219 C2: false = CbEnsureLate judges it and queues these two then
                 CmbNote(k.Id);   // docs/2015 cloudedmodbought: a re-clouded lot's dropped ids, before RcFinish forgets them
-                try { judged = CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); }
+                sCbFinishing = k.Id; try { judged = CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } sCbFinishing = 0;
                 FevShown(k.Id);   // far events: a lot shown without staging resumes its event
                 if (!judged) continue;
                 MpQueue(k.Id, lot);   // docs/376 §11.12 GC-11: mods see the paged-in objects, spread over ticks (off unless kCloudedModPlaced)

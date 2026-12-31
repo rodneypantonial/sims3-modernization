@@ -543,6 +543,7 @@ namespace Ts3Fixes
         }
 
         // ---- how each SpiRequest ask ended (separate from SpiState, whose values stay) ----
+        static ulong sCbFinishing;   // the lot inside CbFinish: its check already left sCbChecks
         class SpiAskRec { public long AskUs; public bool In; public string End; }
         static readonly Dictionary<ulong, SpiAskRec> sSpiAsk = new Dictionary<ulong, SpiAskRec>();   // at most one per lot, emptied over two SpiReset
         // a drop or refusal site; not on a lot that is in, nor one deferred behind a re-cloud flush (still pending)
@@ -566,7 +567,8 @@ namespace Ts3Fixes
         {
             SpiAskRec a;
             if (!sSpiAsk.TryGetValue(id, out a)) return "none";
-            bool active = SpiLoading(id) || sCbNow == id, clouded = CbIndex(id) >= 0;   // sCbNow: read from inside its own whole page-in
+            // active until CbFinish has ended (SpiActivate runs before it); sCbNow: read from inside its own whole page-in
+            bool active = SpiLoading(id) || sCbNow == id || sCbFinishing == id || sCbChecks.Exists(c => c.Id == id), clouded = CbIndex(id) >= 0;
             if (a.End != null) return a.End = CloudedSlicedCore.Relatch(a.End, active, clouded);
             string r = CloudedSlicedCore.EndState(active, sSpiQueue.Find(x => x.Id == id) != null, sCbAfterFlush.Has(id), clouded,
                 clouded && LotManager.GetLot(id) == null, a.In, CbBackedOff(id) || SgHold(id), CbNowUs() - a.AskUs);
