@@ -5,6 +5,12 @@ Branch `bugfix/release-tests-fix2-1231` (worktree `C:\ts3wt\release-tests-fix2-1
 ## Done
 - `793aacbec2` release-5: trip-wait-stuck `^save-guard:` / `^travel-hold:` keys now start `^ts3fixes: ` (userdiag.cpp:743, no timestamp in ts3native.log; no excerpt of these two lines found), timeoutMin 125. Already covered: 20 lots out, 20 hold-end lines, equal object counts (roundtrip mustMatch), no replay-before-ready, no judge-late. hhcleanup smoke job deleted; the two keep jobs require `hhcleanup: hh=` and `at cleanup saveId= played=` lines.
 
+## Second pass (8b3a9555fb, 3dfe04f1f1, 997578b610, 9a5edf316b, 19b612aa76)
+- Done: release-5 (non-zero requires; hhcleanup jobs on clfinal1231d, 1229b had no at-cleanup line), release-0 rerun4, release-1 (not damaged/pageinfirst), save-own-a 70, resortstaff 70/80, walk-stale-1229 marked superseded.
+- Refuted: the back-reference \2 in trip-short-wait-1228 is right (objects is group 2); safespot already has DxDiagCache 0; repro-wiring exit 1 was a wrong file name (repro-wiring-selftest.ts passes).
+- Left: item 5 (release-4b control package), item 7 (pair-mismatch save_result).
+- Dry-runs of release-0 rerun4, -1, -5 still exit 2: pinned ini lacks Clouded.StaleRestore, OlderPage, UnboundHoldSteps (release-5 did at 69f7842983 too); goes away with the final repin.
+
 ## Left (findings 2-9 as in the task)
 - Same anchoring fault: `recloud-walk-stale-1229-ea.json`, jobs recloud-stale-on/off-ea169, key `^clouded-savecomplete: status` needs `ts3fixes: ` (CloudedSaveAll.cs:195-199 writes it with DiagLine). None in repros.json. The other agent's files were not reported on.
 - 3: release-1: `"recloudAuto": true` on job release-matrix-bp-trip-ea only, say in bp-smoke's note it is the baseline; timeoutMin alarmcarry 90, damaged 90, pageinfirst 80.
