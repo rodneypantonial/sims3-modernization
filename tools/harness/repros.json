@@ -395339,15 +395339,6 @@
           "recloud: running recloud-npc"
         ]
       },
-      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
-        "match": [
-          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
-          "recloud: REFUSED no lot RecloudDecide accepts"
-        ],
-        "noMatch": [
-          "recloud: running recloud"
-        ]
-      },
       "cloudedborn: status left [0-9]+ marks ": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
@@ -395431,6 +395422,27 @@
         "noMatch": [
           "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=moved on True",
           "clouded-desim: farnpc none (no NPC home)"
+        ]
+      },
+      "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x0812000000000123 objects=40",
+          "recloud: FAIL x"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0812000000000123 sims",
+          "recloud: REFUSED x",
+          "recloud: idle"
+        ]
+      },
+      "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))": {
+        "match": [
+          "recloud: recloud refused lot=0x0908001D21C2C960 a Sim is near the lot",
+          "recloud: REFUSED a save is in progress"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x0908001D21C2C960 ",
+          "recloud: recloud refused lot=0x0908001D21C2C960 household lot"
         ]
       }
     },
@@ -395713,17 +395725,16 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
             }
           ],
           "everyS": 2,
-          "maxS": 120,
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "^ts3fixes: recloud"
-            },
-            "maxS": 115
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
           }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
@@ -534388,13 +534399,18 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
             }
           ],
           "everyS": 2,
-          "oneFlip": "release job answer: recloud-poll repeats one running-job text until the job writes its result",
-          "maxS": 90,
-          "hollow": "no re-cloud answer for the picked lot in 90 s (slow drop)"
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
+          },
+          "oneFlip": "release job answer: recloud-poll repeats one running-job text until the job writes its result"
         },
         "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop"
       },
@@ -535464,6 +535480,16 @@
         "noMatch": [
           "recloud: recloud refused lot=0x0812000000000123: objects not started (ensure held)",
           "recloud: recloud out lot=0x0812000000000123 objects=57"
+        ]
+      },
+      "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))": {
+        "match": [
+          "recloud: recloud refused lot=0x0908001D21C2C960 a Sim is near the lot",
+          "recloud: REFUSED a save is in progress"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x0908001D21C2C960 ",
+          "recloud: recloud refused lot=0x0908001D21C2C960 household lot"
         ]
       }
     }
@@ -557592,7 +557618,6 @@
     "expect": "rhids n>=1; rhwho desc=n live=n twice=0 both times",
     "regexCases": {
       "done=True": {"match":["secondpass done=True"],"noMatch":["secondpass done=False"]},
-      "^recloud: recloud (out|refused) lot=0x[0-9A-F]{16}": {"match":["recloud: recloud refused lot=0x0908001F397A8970: occupied"],"noMatch":["recloud: running"]},
       "clouded-savecomplete: status on=1 out=0 lots=[1-9][0-9]* ": {"match":["clouded-savecomplete: status on=1 out=0 lots=1 queued=1 running=0 reclouded=0 refused=0 hold=1 recloud-pending=0"],"noMatch":["clouded-savecomplete: status on=1 out=1 lots=1 queued=0 running=0 reclouded=0 refused=0 hold=1 recloud-pending=0","clouded-savecomplete: status on=1 out=0 lots=0 queued=0 running=0 reclouded=0 refused=0 hold=1 recloud-pending=0","clouded-savecomplete: status on=0 out=0 lots=1 queued=0 running=0 reclouded=0 refused=0 hold=1 recloud-pending=0"]},
       " queued=0 running=0 ": {"match":["clouded-savecomplete: status on=1 out=0 lots=1 queued=0 running=0 reclouded=0 refused=0 hold=1 recloud-pending=0"],"noMatch":["clouded-savecomplete: status on=1 out=0 lots=1 queued=1 running=0 reclouded=0 refused=0 hold=1 recloud-pending=0","clouded-savecomplete: status on=1 out=0 lots=1 queued=0 running=1 reclouded=0 refused=0 hold=1 recloud-pending=0"]},
       "^recloud-auto: on$": {"match":["recloud-auto: on"],"noMatch":["recloud-auto: off"]},
@@ -557704,6 +557729,27 @@
         ],
         "noMatch": [
           "ts3fixes: recloud rh-keep lot=0x0908001F397A8970 kept=3 inside-npc=0"
+        ]
+      },
+      "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x0812000000000123 objects=40",
+          "recloud: FAIL x"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0812000000000123 sims",
+          "recloud: REFUSED x",
+          "recloud: idle"
+        ]
+      },
+      "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))": {
+        "match": [
+          "recloud: recloud refused lot=0x0908001D21C2C960 a Sim is near the lot",
+          "recloud: REFUSED a save is in progress"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x0908001D21C2C960 ",
+          "recloud: recloud refused lot=0x0908001D21C2C960 household lot"
         ]
       }
     },
@@ -558058,11 +558104,24 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: recloud (out|refused) lot=0x[0-9A-F]{16}"
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
             }
           ],
           "everyS": 2,
-          "maxS": 120,
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud-rhnpc"
+              ]
+            }
+          },
           "oneFlip": "inside-day first re-cloud: recloud-poll repeats one running-job text until the job writes its result"
         }
       },
@@ -558231,11 +558290,24 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: recloud (out|refused) lot=0x[0-9A-F]{16}"
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
             }
           ],
           "everyS": 2,
-          "maxS": 120,
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud-rhnpc"
+              ]
+            }
+          },
           "oneFlip": "inside-day second re-cloud: recloud-poll repeats one running-job text until the job writes its result"
         }
       },
