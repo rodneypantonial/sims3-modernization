@@ -30,6 +30,8 @@ class World : IPwWorld
     // objects: ids 11 and 12 are the page, 12 is held by 11 and not in the lot's list
     public const ulong Ours = 0x77, Other = 0x88;
     public ulong OwnLot = Ours;
+    public Dictionary<ulong, ulong[]> Kids = new Dictionary<ulong, ulong[]> { { 11, new ulong[] { 12 } } };
+    public ulong[] Children(ulong id) { ulong[] k; return !Kids.TryGetValue(id, out k) ? new ulong[0] : k == null ? null : (ulong[])k.Clone(); }
     public int Armed = 1, Creates0 = 1000, Destroys0 = 1000, Capacity = 4096;
     public bool CreatesOff, DestroysOff;
     public Action InHash;
@@ -62,7 +64,7 @@ static class Test
     {
         PwVerdict v = new PwVerdict();
         PwSnapshot s = PwCheckCore.Seal(w, new object[] { new int[] { 1 }, "a" }, new byte[] { 0, 1 }, new ulong[] { 11, 12 }, v);
-        if (s != null) PwCheckCore.Stamp(w, s, 0, 2);
+        if (s != null) { PwCheckCore.Hold(w, s, 0, 2); PwCheckCore.Stamp(w, s, 0, 2); }
         return s;
     }
 
@@ -87,6 +89,8 @@ static class Test
     }
 
     static void Value(object a, object b, bool same, string what) { Need(PwCheckCore.SameValue(a, b) == same, "value " + what); }
+
+    static ulong[] Many(int n) { ulong[] a = new ulong[n]; for (int i = 0; i < n; i++) a[i] = 12; return a; }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     static PwSnapshot Held(World w, out WeakReference r)
@@ -153,6 +157,25 @@ static class Test
         After("object left the lot", w => w.OnLot = new ulong[0], PwResult.Changed, "lot-ids");
         After("object swapped", w => w.OnLot = new ulong[] { 12 }, PwResult.Changed, "lot-ids");
         After("lot list unknown", w => w.OnLot = null, PwResult.Unknown, "lot-ids");
+        // inventory and slot children (no ring record, the lot's list is the same)
+        After("existing object moved into a page object", w => w.Kids[12] = new ulong[] { 30 }, PwResult.Changed, "children id=C");
+        After("page object moved out of its holder", w => w.Kids[11] = new ulong[0], PwResult.Changed, "children id=B");
+        After("children in another order", w => { w.Kids[11] = new ulong[] { 12 }; }, PwResult.Same, "equal");
+        After("children unknown", w => w.Kids[11] = null, PwResult.Unknown, "children");
+        {
+            World w = new World { Count = 1 };
+            PwSnapshot s = PwCheckCore.Seal(w, new object[] { "a" }, new byte[1], new ulong[] { 11, 12 }, new PwVerdict());
+            PwCheckCore.Stamp(w, s, 0, 1);
+            Need(PwCheckCore.Hold(w, s, 0, 1) && PwCheckCore.Check(w, s, 4).Reason == "not-held", "half held is unknown");
+            Need(!PwCheckCore.Hold(w, s, 0, 1) && !PwCheckCore.Hold(w, s, 1, 1) && s.Bad, "a hold gap or repeat is sticky");
+        }
+        foreach (ulong[] kids in new ulong[][] { null, new ulong[] { 30 }, Many(PwCheckCore.kKids + 1) })
+        {
+            World w = new World { Count = 1 };
+            PwSnapshot s = PwCheckCore.Seal(w, new object[] { "a" }, new byte[1], new ulong[] { 11, 12 }, new PwVerdict());
+            w.Kids[11] = kids;
+            Need(!PwCheckCore.Hold(w, s, 0, 2) && s.Bad, "hold refuses " + (kids == null ? "unknown" : kids.Length == 1 ? "a child outside the page" : "too many children"));
+        }
         // the destroy ring
         After("page object destroyed", w => w.Destroyed.Add(12), PwResult.Changed, "destroyed id=C");
         After("page object destroyed, id lives again", w => { w.Destroyed.Add(12); w.Made.Add(12); w.Lots[12] = World.Ours; }, PwResult.Changed, "destroyed id=C");
@@ -247,7 +270,7 @@ static class Test
         {
             World w = new World();
             PwVerdict v = new PwVerdict();
-            PwSnapshot s = PwCheckCore.Seal(w, new object[] { "a", "b" }, new byte[] { 1, 1 }, new ulong[] { 11 }, v);
+            PwSnapshot s = PwCheckCore.Seal(w, new object[] { "a", "b" }, new byte[] { 1, 1 }, new ulong[] { 11 }, v); w.Kids.Clear(); PwCheckCore.Hold(w, s, 0, 1);
             Need(PwCheckCore.Stamp(w, s, 0, 1) && PwCheckCore.Check(w, s, 4).Reason == "not-stamped", "half stamped");
             Need(PwCheckCore.Stamp(w, s, 1, 1) && PwCheckCore.Check(w, s, 4).Answer == PwResult.Same, "two slices");
             s = PwCheckCore.Seal(w, new object[] { "a", "b" }, new byte[] { 1, 1 }, new ulong[] { 11 }, v);

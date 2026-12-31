@@ -1,7 +1,10 @@
 // Own page writer, work package 4: the game side of CloudedPwCheckCore. Nothing calls it yet (WP5).
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.Interfaces;
 using Sims3.SimIFace;
 
 namespace Ts3Fixes
@@ -51,6 +54,27 @@ namespace Ts3Fixes
             public ulong DestroyedId(int seq) { return CloudedIc.DestroyRecId(seq); }
             public ulong Holder(ulong id) { return RkParent(id); }
             public ulong LotOf(ulong id) { GameObject g = RcObj(id); return g == null || g.LotCurrent == null ? 0 : g.LotCurrent.LotId; }
+            public ulong[] Children(ulong id)
+            {
+                GameObject g = RcObj(id);
+                if (g == null) return null;
+                List<ulong> a = new List<ulong>();
+                foreach (Slot slot in g.GetContainmentSlots())
+                {
+                    IGameObject c = g.GetContainedObject(slot);
+                    if (c != null) a.Add(c.ObjectId.Value);
+                }
+                Inventory inv = g.Inventory;
+                if (inv != null)
+                    foreach (InventoryStack st in inv.InventoryItems.Values)
+                        if (st != null && st.List != null)
+                            foreach (InventoryItem it in st.List)
+                            {
+                                if (it == null || it.Object == null) return null;
+                                a.Add(it.Object.ObjectId.Value);
+                            }
+                return a.ToArray();
+            }
         }
 
         // the final check of one take, with its log line

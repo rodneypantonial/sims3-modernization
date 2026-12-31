@@ -78,6 +78,15 @@ console.log(cbase.text.trim());
 if (cbase.rc !== 0) bad++;
 
 const cmuts: [string, string, string][] = [
+  ['children not compared', 'if (!same) return', 'if (k == null) return'],
+  ['children by count only', 'same = k[j] == s.Kids[i][j];', 'same = true;'],
+  ['unknown children at check', 'if (k == null) return Say', 'if (k == null) k = s.Kids[i]; if (k == null) return Say'],
+  ['half held checked', 'if (s.Held != s.PageIds.Length) return', 'if (s.Held < 0) return'],
+  ['child outside the page held', ' || !Array.TrueForAll(k, s.Known.ContainsKey)', ''],
+  ['child limit off', ' || k.Length > kKids', ''],
+  ['failed hold forgotten', 's.Bad = true;\n            return false;\n        }\n\n        static ulong[] Sorted', 'return false;\n        }\n\n        static ulong[] Sorted'],
+  ['hold gap taken', 'from == s.Held && ', ''],
+  ['children not sorted', 'Array.Sort(c);', ''],
   ['gate skipped', 'bool gate = Gate(w, s.PageIds, v);', 'bool gate = true;'],
   ['gate not first', 'bool gate = Gate(w, s.PageIds, v);', 'w.RecordCount(); bool gate = Gate(w, s.PageIds, v);'],
   ['no gate at seal', 'if (!Gate(w, pageIds, v)) return null;', ''],

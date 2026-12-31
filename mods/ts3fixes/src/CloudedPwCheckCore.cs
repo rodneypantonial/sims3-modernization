@@ -32,6 +32,7 @@ namespace Ts3Fixes
         ulong DestroyedId(int seq);
         ulong Holder(ulong id);                 // slot parent or inventory owner, 0 = none
         ulong LotOf(ulong id);                  // 0 = no live object, or its lot is unknown
+        ulong[] Children(ulong id);             // what its slots and inventory hold now; null = unknown
     }
 
     // Taken by Seal. Records holds the objects themselves: a pointer list in native would keep none of them alive.
@@ -42,6 +43,7 @@ namespace Ts3Fixes
         public long SimStamp, RecloudGen;
         public int Stamped; public bool Bad;
         public ulong[] LotIds; public Dictionary<ulong, bool> Known;   // Known: PageIds as a set
+        public ulong[][] Kids; public int Held, KidTotal;   // Kids: sorted children of PageIds[i], filled by Hold
         public int CreateFrom, DestroyFrom, DestroyAt;   // DestroyAt: the destroy ring's head at Seal, DestroyFrom: kPending before it
     }
 
@@ -63,6 +65,7 @@ namespace Ts3Fixes
         public const int kIcVersion = 23;   // clouded.cpp CL_IC_VERSION with the PwCheckNative icalls; a missing one jumps to address 0
         public const int kPending = 256;    // a destroy is written at the request, the object dies at a later ScriptTick (as RecloudCore.RingStart)
         const int kHolders = 8;
+        public const int kKids = 4096, kKidsAll = 65536;   // children of one object, of the whole page; more refuses
 
         public static bool Usable(IPwWorld w) { try { return w != null && w.IcVersion() >= kIcVersion; } catch (Exception) { return false; } }
 
@@ -94,6 +97,7 @@ namespace Ts3Fixes
                 s.DestroyFrom = Math.Max(0, s.DestroyAt - kPending);
                 s.Known = new Dictionary<ulong, bool>();
                 foreach (ulong id in s.PageIds) s.Known[id] = true;
+                s.Kids = new ulong[s.PageIds.Length][];
                 s.LotIds = w.LotIds();
                 if (s.LotIds == null) { v.Reason = "lot-ids"; return null; }
                 foreach (ulong id in s.LotIds)
@@ -120,6 +124,38 @@ namespace Ts3Fixes
             return false;
         }
 
+        // The children of PageIds [from, from + n). The writer takes them before it reads those objects: a move into or out of a
+        // slot or inventory fires no ring record and leaves the lot's list as it was.
+        public static bool Hold(IPwWorld w, PwSnapshot s, int from, int n)
+        {
+            if (s == null || !Usable(w)) return false;
+            try
+            {
+                if (!s.Bad && from == s.Held && n > 0 && n <= s.PageIds.Length - from)
+                {
+                    int i = from;
+                    for (; i < from + n; i++)
+                    {
+                        ulong[] k = Sorted(w.Children(s.PageIds[i]));
+                        if (k == null || k.Length > kKids || (s.KidTotal += k.Length) > kKidsAll || !Array.TrueForAll(k, s.Known.ContainsKey)) break;
+                        s.Kids[i] = k;
+                    }
+                    if (i == from + n) { s.Held = i; return true; }
+                }
+            }
+            catch (Exception) { }
+            s.Bad = true;
+            return false;
+        }
+
+        static ulong[] Sorted(ulong[] a)
+        {
+            if (a == null) return null;
+            ulong[] c = (ulong[])a.Clone();
+            Array.Sort(c);
+            return c;
+        }
+
         public static PwVerdict Check(IPwWorld w, PwSnapshot s, int threads)
         {
             PwVerdict v = new PwVerdict();
@@ -133,6 +169,7 @@ namespace Ts3Fixes
                 v.UsGate = Us(w, ref t);
                 if (!gate) return v;
                 if (s.Bad || s.Stamped != s.Records.Length) return Say(v, PwResult.Unknown, "not-stamped");
+                if (s.Held != s.PageIds.Length) return Say(v, PwResult.Unknown, "not-held");
 
                 int count = w.RecordCount();
                 if (count <= 0) return Say(v, PwResult.Unknown, "record-count");
@@ -143,6 +180,14 @@ namespace Ts3Fixes
                 if (gen != s.RecloudGen) return Say(v, PwResult.Changed, "recloud-gen");
                 int creates, destroys;
                 if (!Objects(w, s, v, out creates, out destroys)) return v;
+                for (int i = 0; i < s.PageIds.Length; i++)   // one call: a slice would leave the earlier ones open to a move
+                {
+                    ulong[] k = Sorted(w.Children(s.PageIds[i]));
+                    if (k == null) return Say(v, PwResult.Unknown, "children id=" + s.PageIds[i].ToString("X"));
+                    bool same = k.Length == s.Kids[i].Length;
+                    for (int j = 0; same && j < k.Length; j++) same = k[j] == s.Kids[i][j];
+                    if (!same) return Say(v, PwResult.Changed, "children id=" + s.PageIds[i].ToString("X"));
+                }
                 v.UsFacts = Us(w, ref t);
 
                 int slot = w.StaticsDiffer(s.Slots, s.Statics);
