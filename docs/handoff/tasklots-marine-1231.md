@@ -68,7 +68,8 @@ Done:
 Open, in order:
 1. `node tools/setup/build-fixes.ts --on kCloudedRecloudMarine,kCloudedRecloudAuto=False`, once with TS3_REF_DIR=game-copy/assemblies
    (Steam; did not finish within 20 min on the loaded PC, run in the background) and once with game-copy/assemblies-ea169;
-   copy build/ts3fixes.package to game-copy/ts3fixes.package.tasklots-marine-1231-{steam167,ea169}.
+   copy build/ts3fixes-on-kCloudedRecloudMarine-kCloudedRecloudAuto.package (NOT build/ts3fixes.package, that one has the
+   switch off) to game-copy/ts3fixes.package.tasklots-marine-1231-{steam167,ea169}. Steam is done (rc=0), only EA is open.
 2. `native/ts3native/build.cmd <out>` (the queue needs game-copy/ts3native.asi.tasklots-marine-1231-ea169; no registered build matches).
 3. Register asi, fixes, agent in builds.json (builds.ts; lineage).
 4. Queue dry run, test-audit.ts, selftest-all, gate-check, PLAN.md / docs status. Do not start the queue while another runs.
