@@ -96,3 +96,26 @@ static bool PwNatVisual(uint8_t* body, uint32_t n, bool hasParent) {
     body[0] |= 0x10;
     return true;
 }
+// Task contexts that exist now for these ids: 0 none, > 0 that many, -1 unknown (the caller counts it as a hit). Reads only, sim thread.
+// The global holds the host object + 8 (EA 0xD7F73B adds it), and slot +0x12C (0xD803B0 / 0xD80770) finds the context in the map at
+// its own `this` + 0xB80. That is +0xB88 of the object, not of this pointer. Map and node layout as in hostmapiter.cpp.
+static const uint32_t* g_pwHostPP = (const uint32_t*)(uintptr_t)TS3A(0x011D4BBC);  // selftest: a fake host
+static int PwNatTaskCtx(const uint64_t* ids, uint32_t n) {
+    if (!ids || !n || !g_pwHostPP) return -1;
+    __try {
+        const uint8_t* host = (const uint8_t*)(uintptr_t)*g_pwHostPP;
+        if (!host) return -1;
+        const uint32_t* const* buckets = *(const uint32_t* const* const*)(host + 0xB84);
+        const uint32_t cnt = *(const uint32_t*)(host + 0xB88);
+        if (!buckets || !cnt) return -1;
+        int hits = 0;
+        for (uint32_t i = 0; i < n; i++) {
+            uint32_t guard = 0;
+            for (const uint32_t* e = buckets[(uint32_t)ids[i] % cnt]; e; e = (const uint32_t*)(uintptr_t)e[4]) {
+                if (++guard > 65536) return -1;  // a chain that does not end
+                if (e[0] == (uint32_t)ids[i] && e[1] == (uint32_t)(ids[i] >> 32)) { hits++; break; }
+            }
+        }
+        return hits;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
+}

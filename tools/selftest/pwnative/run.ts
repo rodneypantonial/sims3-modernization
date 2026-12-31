@@ -45,6 +45,13 @@ const muts: [string, string, string][] = [
   ['sealed twice', 't->phase = 3;', ''],
   ['parentless object made visible', ' || !hasParent', ''],
   ['visible bit set too', 'body[0] |= 0x10', 'body[0] |= 0x11'],
+  ['task context not counted', '{ hits++; break; }', 'break;'],
+  ['task id by its low half', ' && e[1] == (uint32_t)(ids[i] >> 32)', ''],
+  ['task map read 8 too far', 'host + 0xB84)', 'host + 0xB8C)'],
+  ['only the first context of a chain', 'e = (const uint32_t*)(uintptr_t)e[4]', 'e = NULL'],
+  ['a ring means no task', 'if (++guard > 65536) return -1;', 'if (++guard > 65536) break;'],
+  ['an unreadable map means no task', '__except (EXCEPTION_EXECUTE_HANDLER) { return -1; }', '__except (EXCEPTION_EXECUTE_HANDLER) { return 0; }'],
+  ['no map means no task', 'if (!buckets || !cnt) return -1;', 'if (!buckets || !cnt) return 0;'],
 ];
 if (process.argv.includes('--mutate')) {
   let killed = 0;

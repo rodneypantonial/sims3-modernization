@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <vector>
+#define TS3A(a) (a)
 #include "clouded-pw-native.inl"
 static int g_bad;
 #define CHECK(c) do { if (!(c)) g_bad++, printf("FAIL line %d: %s\n", __LINE__, #c); } while (0)
@@ -57,7 +58,29 @@ static void Ends(int want, void (*set)(Game*)) {
     const int calls = g.calls;
     CHECK(PwNatStep(&t, 0) == want && PwNatFinish(&t) == want && g.calls == calls);  // an ended take stays ended
 }
+static void Tasks() {
+    static uint8_t host[0x1000];
+    uint32_t at = (uint32_t)(uintptr_t)host, node[3][5] = {}, *bucket[4] = {};
+    const uint64_t ids[3] = {0x500000001ull, 0x600000004ull, 0x700000002ull};  // the first two share bucket 1 of 3
+    g_pwHostPP = &at;
+    CHECK(PwNatTaskCtx(ids, 3) == -1);  // no map yet
+    *(uint32_t***)(host + 0xB84) = bucket, *(uint32_t*)(host + 0xB88) = 3;
+    CHECK(PwNatTaskCtx(ids, 3) == 0);
+    for (int i = 0; i < 2; i++) memcpy(node[i], &ids[i], 8);
+    bucket[1] = node[0], node[0][4] = (uint32_t)(uintptr_t)node[1];
+    CHECK(PwNatTaskCtx(ids, 3) == 2 && PwNatTaskCtx(ids + 1, 1) == 1 && PwNatTaskCtx(ids + 2, 1) == 0);
+    const uint64_t other = 0x900000001ull;  // same low half only
+    CHECK(PwNatTaskCtx(&other, 1) == 0);
+    node[1][4] = (uint32_t)(uintptr_t)node[0];
+    CHECK(PwNatTaskCtx(&other, 1) == -1);  // a ring
+    bucket[1] = (uint32_t*)(uintptr_t)16;
+    CHECK(PwNatTaskCtx(ids, 3) == -1);  // unreadable
+    CHECK(PwNatTaskCtx(NULL, 3) == -1 && PwNatTaskCtx(ids, 0) == -1);
+    at = 0; CHECK(PwNatTaskCtx(ids, 3) == -1);
+    g_pwHostPP = NULL; CHECK(PwNatTaskCtx(ids, 3) == -1);
+}
 int main() {
+    Tasks();
     int s;
     for (uint32_t budget : {0u, 15u, 100000u}) {
         Game g; PwNat t;
