@@ -566484,9 +566484,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -566672,6 +566672,286 @@
         },
         "note": "same ids",
         "mustMatch": "^recloud-auto: ids lot=0x[0-9A-F]+ PASS"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      }
+    ]
+  },
+  {
+    "id": "recloud-gap-destroy-sv",
+    "bug": "recloud-detach review fix 6: an object destroyed between the commit and the detach step",
+    "fix": "cloudedrecloudgapdetach (default off): RcGapCancel gives the lot up, nothing detached",
+    "save": "menu",
+    "note": "as recloud-gap-detach-sv, but one non-household venue lot object is destroyed in the held gap; then a second take-out and page-in. Writes the harness save Recloud-GapDestroy. NOT RUN.",
+    "expect": "gapkill names the id; save flush answers refused (changed before detach); after page-in: destroyed object gone, nothing dead, doubled, orphaned or lost",
+    "regexCases": {
+      "cloudedborn: ep-venue recloud queued=[1-9]": {
+        "match": [
+          "cloudedborn: ep-venue recloud queued=1 lots=0x7D6F001A00D62480"
+        ],
+        "noMatch": [
+          "cloudedborn: ep-venue recloud queued=0"
+        ]
+      },
+      "^recloud: gaphold on$": {
+        "match": [
+          "recloud: gaphold on"
+        ],
+        "noMatch": [
+          "recloud: REFUSED unknown op recloud-gaphold"
+        ]
+      },
+      "^recloud-auto: counts lot=0x[0-9A-F]+ PASS": {
+        "match": [
+          "recloud-auto: counts lot=0x7D6F001A00D62480 PASS"
+        ],
+        "noMatch": [
+          "recloud-auto: counts lot=0x7D6F001A00D62480 FAIL lost=1"
+        ]
+      },
+      "^recloud-auto: ids lot=0x[0-9A-F]+ PASS": {
+        "match": [
+          "recloud-auto: ids lot=0x7D6F001A00D62480 PASS"
+        ],
+        "noMatch": [
+          "recloud-auto: ids lot=0x7D6F001A00D62480 HOLLOW no snapshot"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 264
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: ep-venue recloud queued=[1-9]"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no EP venue target kept and queued (born skip list left from an earlier job, or no marked venue)"
+        },
+        "note": "fail early: without a queued venue nothing is taken or re-clouded"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 20,
+        "note": "as picker_play left the game: the moment lines say whether live mode starts paused"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false
+        },
+        "note": "the in-play trigger does not use the slot, so 9580 can only rise for the ep-venue queue"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 130,
+        "note": "EA's own takes end"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false,
+          "cloudedrecloudgapdetach": true
+        },
+        "note": "the switch under test"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x7D6F001A00D62480"
+          ]
+        },
+        "note": "page the lot in if EA's venue take left it clouded",
+        "waitS": 60
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-gaphold"
+          ]
+        },
+        "note": "the detach step waits",
+        "mustMatch": "^recloud: gaphold on$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x7D6F001A00D62480"
+          ]
+        },
+        "note": "page-out: stops in the gap, row written, nothing detached",
+        "waitS": 30
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "note": "destroy one object while the gap is open; no gap = HOLLOW",
+        "until": {
+          "cmd": "recloud_gap",
+          "args": {
+            "lot": "0x7D6F001A00D62480",
+            "action": "destroy"
+          },
+          "all": [
+            {
+              "path": "destroyed",
+              "equals": true
+            },
+            {
+              "path": "switch",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "hollow": "the detach gap was never open (or the switch is off): nothing destroyed"
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Recloud-GapDestroy"
+        },
+        "waitS": 60,
+        "note": "the save flushes the gap: cancel"
+      },
+      {
+        "cmd": "recloud_gap",
+        "args": {
+          "lot": "0x7D6F001A00D62480",
+          "action": "snap"
+        },
+        "note": "ids and parents after the destroy, lot in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x7D6F001A00D62480"
+          ]
+        },
+        "note": "second take-out, hold still on",
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x7D6F001A00D62480"
+          ]
+        },
+        "note": "flushes: detach, drop, page-in",
+        "waitS": 90
+      },
+      {
+        "cmd": "recloud_gap",
+        "args": {
+          "lot": "0x7D6F001A00D62480",
+          "action": "check"
+        },
+        "note": "destroyed stays gone; none dead, doubled, orphaned, lost"
       },
       {
         "cmd": "set_speed",
