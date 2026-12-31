@@ -14,7 +14,7 @@ const ROOT = resolve(import.meta.dirname, '..', '..', '..'), SRC = join(ROOT, 'm
 const XFAIL: string[] = [];
 const WHOLE = ['CloudedOtherSims.cs', 'CloudedOtherSimsVisitors.cs', 'CloudedOtherSimsHeld.cs', 'CloudedOtherSimsPairs.cs', 'CloudedOtherSimsRoleHours.cs',
   'CloudedOtherSimsCore.cs', 'CloudedOtherSimsSliceCore.cs', 'OsVisitCore.cs', 'CloudedOtherSimsHeldCore.cs', 'CloudedOtherSimsRoleHoursCore.cs', 'CloudedOtherSimsPairsCore.cs',
-  'CloudedOtherSimsServiceCore.cs', 'CloudedScopeCore.cs', 'CloudedVisitorClearCore.cs', 'CloudedRhCloudCore.cs', 'ScanOnce.cs'];
+  'CloudedOtherSimsServiceCore.cs', 'CloudedScopeCore.cs', 'CloudedVisitorClearCore.cs', 'CloudedRhCloudCore.cs', 'ScanOnce.cs', 'CloudedStepCore.cs'];
 const SLICED: Record<string, RegExp[]> = {
   'CloudedVisitorClear.cs': [/public abstract class VcMethod\b/, /static readonly List<VcMethod> sVcMethods\b/, /sealed class VcOtherType\b/, /static readonly VcOtherType sVcOs\b/,
     /static bool VcPlayer\(Sim s\)/, /static readonly Dictionary<ulong, KeyValuePair<float, long>> sVcNoHhSince\b/, /static bool VcHhFresh\(Sim s\)/,

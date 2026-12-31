@@ -73,6 +73,7 @@ namespace Ts3Fixes
         static void OsActStep()
         {
             if (sOsActs.Lots.Count == 0) return;
+            int cs = CsBegin();
             try
             {
                 if (DrHeld() || !RtGate(CbNowUs(), true)) return;
@@ -97,6 +98,7 @@ namespace Ts3Fixes
                 finally { sOsSliceSims = null; sOsQueuedKeep = false; sOsQueued = null; }
             }
             catch (Exception x) { if (sOsActs.Lots.Count > 0) sOsActs.Drop(); DiagLine("other-sims: act step threw " + x.GetType().Name); }
+            finally { CsEnd(cs, CloudedStepCore.kOsAct, 0, 0); }
         }
 
         static OsAnswer OsAskOr(Sim s, Lot lot, Dictionary<Sim, bool> carriers, bool act)
@@ -212,15 +214,21 @@ namespace Ts3Fixes
             OsRhStep();   // before the switch test: ends what RH started
             OsBuStep();   // before the switch test: brings back a butler who left
             if (!Instantiator.kCloudedOtherSims) return;
+            int cs = CsBegin();
             try
             {
                 sOsUntil = CbNowUs() + OsSliceCore.kLimitUs;
                 OsPollExits();
                 OsPollPairs();
                 OsActStep();
-                if (Instantiator.kCloudedOtherSimsOwnPass) OsPass(CbNowUs());
+                if (Instantiator.kCloudedOtherSimsOwnPass)
+                {
+                    int csp = CsBegin();
+                    try { OsPass(CbNowUs()); } finally { CsEnd(csp, CloudedStepCore.kOsPass, 0, 0); }
+                }
             }
             catch (Exception x) { sOsRound = null; DiagLine("other-sims-pass: threw " + x.GetType().Name); }
+            finally { CsEnd(cs, CloudedStepCore.kOsStep, 0, 0); }
         }
 
         static void OsPollExits()
@@ -273,7 +281,9 @@ namespace Ts3Fixes
                     if (r.May == null) r.May = new OsMayState();
                     if (m != null && CbNowUs() >= sOsUntil) return;   // waits for the next step; a step's first far lot is always walked
                     if (m == null) { Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>(); m = RtScan(all); r.Carriers = OsCarriers(all); }
-                    clear = OsMayClear(lot, m, r.Carriers, go, push, r.May);
+                    int csw = CsBegin();
+                    try { clear = OsMayClear(lot, m, r.Carriers, go, push, r.May); }
+                    finally { CsEnd(csw, CloudedStepCore.kOsWalk, lot.LotId, m.L.Count); }
                     // not known yet: nothing is done to the lot, the next step walks it anew and keeps only the route verdicts
                     if (!r.May.Finished)
                     {

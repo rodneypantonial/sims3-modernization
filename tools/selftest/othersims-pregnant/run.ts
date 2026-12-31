@@ -89,7 +89,7 @@ const P = 'CloudedOtherSimsPregnant.cs', R = 'DesimReturn.cs', N = 'CloudedReclo
 const on = 'static bool OsPregOn(', keeps = 'static string OsPregKeeps(', count = 'static void OsPregCount(', tick = 'static void OsPregTick(', late = 'static bool OsPregLate(', tries = 'static int OsPregTries(';
 const rows: Row[] = [
   ['OsTie asks', 'CloudedOtherSimsTied.cs', 'static string OsTie(', 'OsPregHolds(d)'], ['UdTieWhy asks', 'FarSimRebuild.cs', 'static int UdTieWhy(', 'OsPregHolds(d)'],
-  ['npc cancel asks', N, '', 'pregnant = OsPregHolds(d);'], ['npc cancel: tied', N, '', 'tied = pregnant || guest'], ['npc cancel: blocked', N, '', 'role, pregnant || guest'],
+  ['npc cancel asks', N, '', 'pregnant = OsPregHolds(d);'], ['npc cancel: tied', N, '', 'tied = pregnant || guest'], ['npc cancel: blocked', N, '', 'NpcTieHolds(free, visiting, pregnant, guest, phone, opp), with'],
   ['return: late', R, 'static int DrOne(', 'bool late = OsPregLate(d) || OppWaits(d);'], ['return: late does not wait for unseen', R, 'static int DrOne(', 'busy && ready && PG.MayStart(late, '],
   ['return: late loads her home', R, 'static int DrOne(', 'PG.LoadsHome(late, UD.RetLoadsHome('], ['return: tries', R, 'static int DrFail(', 'sDrTries[id] = n = OsPregTries(d, n + 1);'],
   ['return: counts first', R, 'static void DrTick()', 'DrHeld()) return;\n            sUdRsLaterUs = us;\n            OsPregTick();'], ['return: reset per world', R, 'static void DrReset()', 'sOsPreg.Clear();'],

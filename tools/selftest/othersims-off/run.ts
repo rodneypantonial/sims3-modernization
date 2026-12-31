@@ -10,7 +10,7 @@ const pins: [string, string][] = [
   ["FarSimSearch.cs", "if (!OppFixOn() || d == null"],
   ["FarSimSearch.cs", "if (s == null || !OppFixOn()) return;"],
   ["FarSimRebuild.cs", "if (!OppFixOn()) return UdTieWhy(s) != 0;"],
-  ["CloudedRecloudNpcCancel.cs", "(OppFixOn() && FqOppTie(hh, s))"],
+  ["CloudedRecloudNpcCancel.cs", "opp = OppFixOn() && FqOppTie(hh, s)"],
   ["DirectSave.cs", "(Instantiator.kCloudedOtherSims && d.IsGenie)"],
   ["CloudedOppTarget.cs", "!sOppHooks || !OppNarrow()"],
   ["Instantiator.cs", "bool kCloudedOtherSims = false;"],
@@ -39,7 +39,7 @@ if (process.argv.includes("--mutate")) {
   // the switches-off sites of 41f6755ded, each opened to act with the switches off
   const mutants: [string, string, string][] = [
     ["CloudedOppTarget.cs", "!sOppHooks || !OppNarrow()", "!sOppHooks"],
-    ["CloudedRecloudNpcCancel.cs", "(OppFixOn() && FqOppTie(hh, s))", "FqOppTie(hh, s)"],
+    ["CloudedRecloudNpcCancel.cs", "opp = OppFixOn() && FqOppTie(hh, s)", "opp = FqOppTie(hh, s)"],
     ["DirectSave.cs", "(Instantiator.kCloudedOtherSims && d.IsGenie)", "d.IsGenie"],
     ["FarSimRebuild.cs", "if (!OppFixOn()) return UdTieWhy(s) != 0;", ""],
     ["FarSimSearch.cs", "return Instantiator.kCloudedOtherSims || ShortcutOn(\"clouddesimopp\");", "return true;"],

@@ -252,17 +252,23 @@ namespace Ts3Fixes
                 if (child.GetType() != (Type)OsVisitHandle(typeof(BurglarSituation), "Stealing")) { why = "theft not started"; if (m.Thefts > 0) m.Verdict = OsVisitCore.kKeeps; else m.Verdict = 0; return; }   // ask again next pass
                 MethodInfo next = (MethodInfo)OsVisitHandle(child.GetType(), "FindNextObjectToSteal");
                 // a few per tick: the rest in later calls, m keeps the count; a taken object is on StolenObjects, never taken twice
-                bool done = OsSliceCore.Walk(100, ref m.Thefts, OsSliceCore.kLimitUs, CbNowUs, delegate(int n)
+                bool done;
+                int cs = CsBegin();
+                try
                 {
-                    GameObject o = (GameObject)next.Invoke(child, null);
-                    if (o == null || bs.StolenObjects.Contains(o)) return false;
-                    o.UnParent();
-                    o.RemoveFromWorld();
-                    bs.StolenObjects.Add(o);
-                    bs.CurrentValue += o.Value;
-                    TraitFunctions.ItemStolenCallback(home, (Origin)0x8bfc002118898641UL);
-                    return true;
-                });
+                    done = OsSliceCore.Walk(100, ref m.Thefts, OsSliceCore.kLimitUs, CbNowUs, delegate(int n)
+                    {
+                        GameObject o = (GameObject)next.Invoke(child, null);
+                        if (o == null || bs.StolenObjects.Contains(o)) return false;
+                        o.UnParent();
+                        o.RemoveFromWorld();
+                        bs.StolenObjects.Add(o);
+                        bs.CurrentValue += o.Value;
+                        TraitFunctions.ItemStolenCallback(home, (Origin)0x8bfc002118898641UL);
+                        return true;
+                    });
+                }
+                finally { CsEnd(cs, CloudedStepCore.kOsTheft, 0, bs.StolenObjects.Count); }
                 if (!done) { why = "theft going on"; return; }
                 m.Verdict = OsVisitCore.kKeeps;
             }
@@ -275,16 +281,21 @@ namespace Ts3Fixes
                 {
                     case OsVisitCore.kStepGoods:
                         // a slice a pass, like the theft. shortcut: a load between slices rolls the verdict again, the rest may go the other way
-                        int gave = OsSliceCore.HandOver<GameObject>(bs.StolenObjects, delegate(GameObject o) { return o == null || o.HasBeenDestroyed; }, delegate(GameObject o)
+                        int gave, csg = CsBegin();
+                        try
                         {
-                            if (!keeps) return home.SharedFamilyInventory.Inventory.TryToAdd(o);
-                            // already listed: EA paid for it (LeaveSuccessful keeps its list), or we did
-                            if (home.ComeAndSeeOutOfWorldObjects.Contains(o)) return true;
-                            see.Invoke(null, new object[] { o, Enum.ToObject(see.GetParameters()[1].ParameterType, 2) });
-                            home.ComeAndSeeOutOfWorldObjects.Add(o);
-                            bs.Worker.ModifyFunds(o.Value);
-                            return true;
-                        }, OsSliceCore.kLimitUs, CbNowUs);
+                            gave = OsSliceCore.HandOver<GameObject>(bs.StolenObjects, delegate(GameObject o) { return o == null || o.HasBeenDestroyed; }, delegate(GameObject o)
+                            {
+                                if (!keeps) return home.SharedFamilyInventory.Inventory.TryToAdd(o);
+                                // already listed: EA paid for it (LeaveSuccessful keeps its list), or we did
+                                if (home.ComeAndSeeOutOfWorldObjects.Contains(o)) return true;
+                                see.Invoke(null, new object[] { o, Enum.ToObject(see.GetParameters()[1].ParameterType, 2) });
+                                home.ComeAndSeeOutOfWorldObjects.Add(o);
+                                bs.Worker.ModifyFunds(o.Value);
+                                return true;
+                            }, OsSliceCore.kLimitUs, CbNowUs);
+                        }
+                        finally { CsEnd(csg, CloudedStepCore.kOsGoods, 0, bs.StolenObjects.Count); }
                         if (OsSliceCore.HandOverThrew != null) DiagLine("other-sims: visitor hand-over threw " + OsSliceCore.HandOverThrew);
                         if (gave != OsSliceCore.kAllGiven) { why = gave == OsSliceCore.kRefused ? "goods refused" : "goods going over"; return; }
                         if (keeps) foreach (Sim x in home.Sims) EventTracker.SendEvent((EventTypeId)0x91, x);

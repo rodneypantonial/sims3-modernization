@@ -6,8 +6,8 @@ namespace Ts3Fixes
     public static class CloudedStepCore
     {
         public const long kLogUs = 50000;
-        public const int kFrame = 1, kChecks = 2, kFinish = 3, kRestore = 4, kRecloud = 5, kPageAll = 6, kFirst = 7, kSlice = 8, kChooseLot = 9, kFarFrame = 10, kSimCheck = 11, kRepro = 12, kFarT4 = 13, kFarScan = 14, kPageIn = 15, kFlush = 16, kFarTake = 17, kFarReturn = 18, kSavePages = 19, kEvent = 20;
-        public static readonly string[] Names = { "-", "cb-step", "run-checks", "pagein-finish", "restore", "recloud", "page-all", "page-first", "pagein-slice", "choose-lot", "far-frame", "sim-check", "repro", "far-t4", "far-scan", "pagein", "flush", "far-take", "far-return", "save-pages", "event" };
+        public const int kFrame = 1, kChecks = 2, kFinish = 3, kRestore = 4, kRecloud = 5, kPageAll = 6, kFirst = 7, kSlice = 8, kChooseLot = 9, kFarFrame = 10, kSimCheck = 11, kRepro = 12, kFarT4 = 13, kFarScan = 14, kPageIn = 15, kFlush = 16, kFarTake = 17, kFarReturn = 18, kSavePages = 19, kEvent = 20, kOsStep = 21, kOsAct = 22, kOsPass = 23, kOsWalk = 24, kOsTheft = 25, kOsGoods = 26;
+        public static readonly string[] Names = { "-", "cb-step", "run-checks", "pagein-finish", "restore", "recloud", "page-all", "page-first", "pagein-slice", "choose-lot", "far-frame", "sim-check", "repro", "far-t4", "far-scan", "pagein", "flush", "far-take", "far-return", "save-pages", "event", "os-step", "os-act", "os-pass", "os-walk", "os-theft", "os-goods" };
 
         const int kDeep = 8;
         static readonly long[] sT0 = new long[kDeep], sInUs = new long[kDeep], sInChain = new long[kDeep];

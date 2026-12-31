@@ -40,6 +40,8 @@ namespace Ts3Fixes
         static void DiagLine(string s) { sDiag.Add(s); }
         internal static long sTestUs = 1000000000000L;
         static long CbNowUs() { return sTestUs; }
+        static int CsBegin() { return CloudedStepCore.Begin(sTestUs, false); }
+        static void CsEnd(int token, int path, ulong lot, int objects) { CloudedStepCore.End(token, path, lot, objects, sTestUs); }
 
         // the gates of the act step (DesimReturn.cs DrHeld: save, pause, trip, not live; CloudedRecloudTrigger.cs RtGate: page job)
         internal static bool sTestHeld, sTestGateShut, sTestVcOff; internal static string sTestFestival;
