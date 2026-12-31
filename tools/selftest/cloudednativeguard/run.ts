@@ -86,7 +86,9 @@ export function stubCheck(stubs: string, cs: string): string[] {
   for (const m of cs.matchAll(/public static (\w+) (\w+)\([^)]*\)\s*\{([^\n]*)\}/g)) {
     if (!rows.has(m[2])) continue;
     const body = m[3], want = rows.get(m[2])!;
-    const f = m[1] === 'void' ? '0' : (/^if \(!Fixes\.CbLive\(\)\) return ([~\-\w]+);/.exec(body.trim()) ?? /:\s*([~\-\w]+)\s*;(?:\s*\}\s*finally\s*\{[^{}]*\})?\s*$/.exec(body.trim()) ?? [])[1];
+    // a bool wrapper `CbLive() && ... == 1` falls back to false, which is the stub's 0
+    const isOne = m[1] === 'bool' && /^return Fixes\.CbLive\(\) && [^|?;]*\bCloudedNative\.\w+\([^|?;]*\) == 1;$/.test(body.trim());
+    const f = m[1] === 'void' || isOne ? '0' : (/^if \(!Fixes\.CbLive\(\)\) return ([~\-\w]+);/.exec(body.trim()) ?? /:\s*([~\-\w]+)\s*;(?:\s*\}\s*finally\s*\{[^{}]*\})?\s*$/.exec(body.trim()) ?? [])[1];
     if (f === undefined || !(f in FALLBACK)) bad.push(`CloudedIc.${m[2]}: fallback not read (${body.trim().slice(0, 60)})`);
     else if (FALLBACK[f] !== want) bad.push(`CloudedIc.${m[2]} falls back to ${f}, its native stub returns ${want}`);
   }
@@ -114,6 +116,9 @@ function selfTest(): number {
     ['CL_STUB(ListRow, -1),', 'extern uint ListRow(uint lo);\npublic static uint ListRow(uint lo) { return Fixes.CbLive() ? CloudedNative.ListRow(lo) : ~0u; }', 0],
     ['CL_STUB(Log, 0),', 'extern void Log(string s);\npublic static void Log(string s) { if (Fixes.CbLive()) CloudedNative.Log(s); }', 0],
     ['', 'extern int Count();', 1],
+    ['CL_STUB(Post, 0),', 'extern int Post(int t);\npublic static bool Post(int t) { return Fixes.CbLive() && CloudedNative.Post(t) == 1; }', 0],
+    ['CL_STUB(Post, 1),', 'extern int Post(int t);\npublic static bool Post(int t) { return Fixes.CbLive() && CloudedNative.Post(t) == 1; }', 1],
+    ['CL_STUB(Post, 0),', 'extern int Post(int t);\npublic static bool Post(int t) { return Fixes.CbLive() && CloudedNative.Post(t) == 1 || true; }', 1],
     ['CL_STUB(Count, 0), CL_STUB(Gone, 0),', 'extern int Count();', 1],
   ];
   let fail = 0;
