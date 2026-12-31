@@ -11016,6 +11016,6 @@ The rerun 1 smoke was hollow: the bar hire answered `object not found post=bar` 
 | FEV-5 | A festival gives no NPC a lasting outcome | inferred | F2: compare NPC funds, moodlets and relationships before and after |
 | FEV-6 | A held party stage survives save and load with its alarm | inferred (the alarm type is `AlwaysPersisted`, verified) | F0 repro `save` |
 
-## 888. A child parented to a lot object is in the lot ids, a slot or an inventory
+## 888. A child parented to a lot object is in the lot ids, a slot or an inventory (no longer relied on)
 
-Inferred (2026-12-31, docs/12391 page set section). `RcPageRecheck` relies on it instead of reading every world parent. Check: in game, compare a full world parent read with the recheck set on a re-clouded lot.
+2026-12-31, docs/12391 page set section. `RcPageRecheck` now reads the parent of every world object, so the commit does not depend on this. Still open: whether a child outside those lists occurs. Check: in game, `recloud: page-recheck` lines with `diff=` above 0.

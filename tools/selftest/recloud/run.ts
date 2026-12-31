@@ -481,8 +481,8 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('if (!Instantiator.kCloudedReslotFx) return r;', '')]],
   ['page recheck runs at the commit, after the last yield and before the first release', (_b, r) => inOrder(r, ['RcLap("walkstale");', 'if (why == null && pageSliced) why = RcPageRecheck(pageVec, lotAll, page);', 'if (why == null) FpoGlobalRelease(id, true);']),
     (b, r) => [b, r.replace('if (why == null && pageSliced) why = RcPageRecheck(pageVec, lotAll, page);', '')]],
-  ['page recheck seeds every world child of the page set', (_b, r) => r.includes('if (par != null && RecloudCore.ChildOfPage(par.ObjectId.Value, vec, first.Kinds)) seeds.Add(o.ObjectId.Value);'),
-    (b, r) => [b, r.replace('RecloudCore.ChildOfPage(par.ObjectId.Value, vec, first.Kinds)) seeds.Add(o.ObjectId.Value);', 'RecloudCore.ChildOfPage(par.ObjectId.Value, vec, first.Kinds)) { }')]],
+  ['page recheck seeds every world child of the page set', (_b, r) => r.includes('ulong par = Slots.GetParentId(o.ObjectId).Value;') && r.includes('if (par != 0 && RecloudCore.ChildOfPage(par, vec, first.Kinds)) seeds.Add(o.ObjectId.Value);'),
+    (b, r) => [b, r.replace('RecloudCore.ChildOfPage(par, vec, first.Kinds)) seeds.Add(o.ObjectId.Value);', 'RecloudCore.ChildOfPage(par, vec, first.Kinds)) { }')]],
 ];
 let wbad = 0;
 for (const [name, ok, mutate] of WIRING) {

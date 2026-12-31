@@ -11,14 +11,15 @@ Branch `feature/recloud-slices-1231`, pushed to dev. Not gated, not merged, NOT 
 
 recloud suite with these changes: 594 checks pass, 1 of 274 mutants survived (equivalent, then removed with a comment). Rerun it for the clean count.
 
+## Part 4 (stopped at the context cap)
+- World parent read made cheaper: `Slots.GetParentId` instead of `o.Parent`; docs/12391 has the cost estimate (11k objects about 6-17 ms, 60k about 35-95 ms, not measured). docs/51 sec. 888 and docs/12391 updated.
+- Dropped mutant checked by reading: equivalent (ClassifyLinked takes every InVector node; a later vector object is a seed, so a new line). A direct ChildOfPage check was added to RecloudTest.
+- Recloud suite on this tree was still running at the commit: log `recloud-slices-recloud.log` (worktree root). Expect 0 survivors of 273. NOT recompiled since the source change.
+
 ## Left
-1. Suites one at a time, background: recloudtrigger, frozenpageout, hbsail (pin updated, never run), cloudedspawngate.
-2. Compile ts3fixes again (EA 1.69, Steam 1.67: `CloudedRecloud.cs`, `RecloudCore.cs` changed) and ts3agent (`PatchHandlers.cs`).
-3. docs/51 sec. 888 and docs/12391 still say the recheck does not read every world parent: update. Measurement that
-   shows whether the case occurs: `page-recheck ... diff=` lines > 0 in game. Cost of the new read: `world-us=`.
-4. Mutation record. Queue: start from `recloud-commit-sizes-rerun2-1230-ea.json` (3 lots, repro `recloud-commit-sizes-sv`),
-   pins of this branch, forbid `recloud: page-recheck us=([2-9][0-9]{5}|[0-9]{7,}) ` (200 ms; target 50), report
-   refusals `page set changed while sliced` against commits. Dry run, `test-audit.ts`, do not start.
-5. selftest-all, gate-check. Build and register (`<kind>.recloud-slices-1231`, `-ea169`, lineage clouding-release).
-   Native sources differ from the commit of `ts3native.asi.recloud-commit-1230` (check which asi this branch needs).
-6. Untracked scratch files `recloud-slices-*`, `build-recloud-slices-*.log` in the worktree root: not committed.
+1. Suite result above.
+2. Compile ts3fixes (EA 1.69, Steam 1.67) and ts3agent.
+3. Suites one at a time: recloudtrigger, frozenpageout (3 known fails, compare with base), hbsail, cloudedspawngate.
+4. Queue from `recloud-commit-sizes-rerun2-1230-ea.json`, pins of this branch (needs builds registered as `<kind>.recloud-slices-1231`, lineage clouding-release; check which asi the branch needs). Its forbid `recloud: out ... (refused|fail|FAIL)` must let `page set changed while sliced` through so refusals can be counted against commits (check where the recheck refusal is logged, near CloudedRecloud.cs 2077-2165). Require `recloud: page-recheck us=` lines (HOLLOW without a re-cloud); forbid `recloud: page-recheck us=([2-9][0-9]{5}|[0-9]{7,}) `. `world-us=` is on the same line; commit step is on `recloud stage=done max-step-us=`. Dry run, `test-audit.ts`, do not start.
+5. Mutation record, then selftest-all and gate-check on the joined branch.
+6. Untracked scratch `recloud-slices-*`, `build-recloud-slices-*.log`: not committed.

@@ -1421,8 +1421,8 @@ namespace Ts3Fixes
                 foreach (GameObject o in Sims3.Gameplay.Queries.GetObjects<GameObject>())
                 {
                     if (o == null || o.HasBeenDestroyed) continue;
-                    IGameObject par = o.Parent;
-                    if (par != null && RecloudCore.ChildOfPage(par.ObjectId.Value, vec, first.Kinds)) seeds.Add(o.ObjectId.Value);
+                    ulong par = Slots.GetParentId(o.ObjectId).Value;   // not o.Parent: its object lookup is a second call per world object
+                    if (par != 0 && RecloudCore.ChildOfPage(par, vec, first.Kinds)) seeds.Add(o.ObjectId.Value);
                 }
                 worldUs = CbNowUs() - t0;
                 RecloudCore.RecheckWalk(seeds, first.Kinds,

@@ -227,6 +227,10 @@ static class RecloudTest
     }
     static void PageRecheck()
     {
+        // each list on its own: a vector id with no kind must still count
+        Dictionary<ulong, bool> v = new Dictionary<ulong, bool>(); v[1] = true;
+        Dictionary<ulong, int> f = new Dictionary<ulong, int>(); f[2] = 0;
+        Chk(RecloudCore.ChildOfPage(1, v, f) && RecloudCore.ChildOfPage(2, v, f) && !RecloudCore.ChildOfPage(3, v, f), "recheck: child of the vector or of a linked object");
         PageChange("nothing moved", false, delegate (World w) { });
         PageChange("unlinked object moved or destroyed", false, delegate (World w) { w.Slot(0x51, 0x50, 1); w.Destroy(0x51); });
         PageChange("a Sim's own item moved", false, delegate (World w) { w.Objs[0x40].Inv.Clear(); w.Objs[0x41].InvOwner = 0; });
