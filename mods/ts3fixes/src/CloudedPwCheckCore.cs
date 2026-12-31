@@ -129,7 +129,8 @@ namespace Ts3Fixes
             catch (Exception x) { v.Answer = PwResult.Unknown; v.Reason = "threw " + x.GetType().Name; return null; }
         }
 
-        // the snapshot holds `child` under `parent`: in its inventory, or in the slot `place`
+        // the snapshot holds `child` under `parent`: in its inventory, or in the slot `place`. No stack key for inventory: RcKept has
+        // none, the detach empties the whole inventory, and KeptLayout and SameChild read stack and order at the swap
         public static bool HasKid(PwSnapshot s, ulong parent, ulong child, bool inventory, uint place)
         {
             int i = s == null || s.Kids == null ? -1 : Array.IndexOf(s.PageIds, parent);
