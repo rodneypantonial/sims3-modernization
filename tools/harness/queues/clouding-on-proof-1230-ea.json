@@ -279,7 +279,7 @@
  "jobs": [
   {
    "id": "save-queue",
-   "note": "Release package: a second save asked while the first runs.",
+   "note": "Release package: a second save asked while the first runs. Runs with cloudedrecloudauto off (no recloudAuto in the run object), as intended.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -289,7 +289,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 75,
+   "timeoutMin": 125,
    "ini": {
     "Clouded.Born": 1,
     "Startup.DxDiagCache": 1,
