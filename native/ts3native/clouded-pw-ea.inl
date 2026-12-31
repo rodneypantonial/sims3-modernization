@@ -62,6 +62,8 @@ static bool PwEaRes(void*, uint32_t, uint64_t id) {
     const DWORD key[4] = {(DWORD)id, (DWORD)(id >> 32), CL_T_OBJECTS, 0};
     return (CL_T2(PW_RES_OPEN, g_pwEa.ctx, key, 1) & 0xFF) != 0;
 }
+// Read on both exes (callee and call site in the lot save): thiscall; 0x7D3D10 no argument, `ret`, ecx = [set+0x14]; the other
+// three one argument, `ret 4`, ecx = set; only 0x936E40 has a result (al). EA skips 0x7D3D10 when set+0x19 is set: PwEaSet clears it.
 static bool PwEaPersist(void*, uint32_t lot, uint64_t) {
     CL_T0(PW_HT_RESET, CL_RD(g_pwEa.set + 0x14));
     CL_T1(PW_SET_VER, g_pwEa.set, 0x14);
