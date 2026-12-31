@@ -6,21 +6,20 @@ Branch `test/release-tests-new-1231` from `merge/clouding-final-1231` @ 69f78429
 - L3: `tools/harness/queues/homewake-matrix-1231-ea.json`, jobs `homewake-matrix-smoke-ea` (est 16 min) and `homewake-matrix-trip-ea` (est 40 min). Save matrix with kUnloadDesimHomeWake on; hollow without a `far-wake-home` line. Run after `homewake-force-1231-ea169`. test-audit: only `unregistered-pin` for the OPEN pins; the other checks exit 0.
 
 ## Left to do
-### L2 homes at load (no queue yet)
-- Fix to test: d1adeb1dee (travel homes are never born; China base camp, docs/405 sec. 14). It is in this branch.
-- Repro state: `homes-at-load-china` DOES set the switch (`reflect_set Ts3Fixes.Instantiator.kCloudedHomesAtLoad`, steps 2-3). `-france`, `-su`, `-sv` do not: add the same two steps after `dialog_expect`.
-- `-france` expects `markworld world=China`: change to `world=France`.
-- Add `dialog_expect` (900 s) before every `load_world`.
-- Move-in job: `homes-at-load-sv` (npcpick, NPC move-in).
-- repros.json is not plain `JSON.stringify` output (indent 1 or 2): edit as text in place.
-- Queue base: `archive/ea-homes-at-load-1211` (logRequire, regexCases) and job `gapb2-homesatload-r2` of `archive/clouding-gap-b2-rerun2-1219`. Drop the old `Clouded.*` ini keys unless still needed.
-- Proof the feature acted (SV, France, SU): `homes-at-load arrival why=... candidates=[0-9]+ born=[1-9][0-9]* left=0`.
-- Fix case (China): `candidates=0 born=0 left=0`, forbid `marked-venue lot=.* sub=kEP1_BaseCamp`. Zero counts alone also pass with the feature off, so require the settings read-back and add a born-home proof; needs a count-zero waive.
+### L2 homes at load: written
+- `tools/harness/queues/homes-at-load-1231-ea.json` (sv+move-in 14, china 20, france 20, su 22 min est). Repros fixed: switch set + read back, France world, dialogs re-armed (900 s), game 2 born checks, HOLLOW when npcpick forces 0.
+- Travel homes are never born (d1adeb1dee), so China, France and SU expect candidates=0 born=0 left=0.
+- Limit: §187 second mark (default on) also marks empty homes once the household is known; born homes in game 2 do not by themselves prove the first-mark path. No log line separates it.
+- reflect_set before the first load is read by the mark (static, read at run time) [inferred from code]; game 2 read-back proves it survived.
+- Merger: pins and build set OPEN; add the native version read-back.
 
-### L6 far wake, S4, token prune (no queue yet)
-- Writable now: far wake, repro `clouded-gapb-farwake-bp` (patches unloaddesimfarblock and unloaddesimfarwake on; base job `gapb-farwake` of `clouding-gap-b-rerun4-1220`). `patches` also accepts `cloudedtokenprune`.
-- Blocked: S4 comparison (`archive/world-liveness-s4-1211`) until `world-liveness-abba-1211` PASSes (no result found). Then remove farobj, farobjlot, farobjapply, farobjfire from both arms and repin.
-- Blocked: token prune, counter slots missing per the plan (not rechecked; reserve with tools/registry.ts, needs a build).
+### L6
+- Far wake written: `tools/harness/queues/farwake-1231-ea.json` (14 min est). Dropped old RecordSkip-off forbid (ships on now).
+- S4 comparison: left out, waits for a PASS of world-liveness-abba-1211.
+- Token prune: left out, waits for counter slots.
+
+### L3 note: holding an NPC on purpose
+- Existing steps can: `CloudedBornCheck farnpc` / `farnpc-visit` then `recloud-npc` (normal far take, NPC only; farnpc-visit moves a visitor there first). save-matrix.ts does not run them, so the L3 queue would need a matrix hook. Not changed.
 
 ### L5 carry save (plan only, no queue until A5 on the Alienware and a full backup)
 - Jobs: `clouded-carrysave-a` to `-e-1211` (9 jobs, never run). Run e first (live proof of the post-pick abort), then a (writes the save), then b2, b3, c, d; b1 dropped. Then one save matrix with CarrySaveArmed=1.

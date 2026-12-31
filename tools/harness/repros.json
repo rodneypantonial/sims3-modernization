@@ -318021,11 +318021,28 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedHomesAtLoad",
+          "value": true
+        },
+        "note": "kCloudedHomesAtLoad on at the main menu, before the first world load (the package keeps its shipped default)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedHomesAtLoad"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedHomesAtLoad is off after the set",
+        "note": "switch read-back after the set"
       },
       {
         "cmd": "load_world",
@@ -318095,6 +318112,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "re-arm the dialog autopilot before the second load"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -318140,6 +318166,15 @@
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
       {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedHomesAtLoad"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedHomesAtLoad was reset by a world load",
+        "note": "switch still on in game 2"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -318155,7 +318190,9 @@
             "status"
           ]
         },
-        "note": "born lots after Play (Play Flow paged every vacant born home in)"
+        "note": "born lots after Play (Play Flow paged every vacant born home in)",
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "hollow": "no lot was clouded at load in game 2"
       },
       {
         "cmd": "reflect_call",
@@ -318165,7 +318202,9 @@
             "npcpick"
           ]
         },
-        "note": "EA NPC move-in pick: every vacant born lot pages in first"
+        "note": "EA NPC move-in pick: every vacant born lot pages in first",
+        "mustMatch": "cloudedborn: npcpick lot 0x[0-9A-F]{16} forced [1-9]",
+        "hollow": "no vacant home was clouded at load in game 2 (npcpick paged nothing in)"
       },
       {
         "cmd": "set_speed",
@@ -318257,9 +318296,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -318459,6 +318498,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "re-arm the dialog autopilot before the second load"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -318502,6 +318550,30 @@
           "maxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "hollow": "no lot was clouded at load in game 2",
+        "note": "born lots right after the load"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "npcpick"
+          ]
+        },
+        "mustMatch": "cloudedborn: npcpick lot 0x[0-9A-F]{16} forced [1-9]",
+        "hollow": "no vacant home was clouded at load in game 2 (npcpick paged nothing in)",
+        "note": "EA NPC move-in pick: every vacant born home pages in whole first"
       },
       {
         "cmd": "set_speed",
@@ -318739,11 +318811,28 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedHomesAtLoad",
+          "value": true
+        },
+        "note": "kCloudedHomesAtLoad on at the main menu, before the first world load (the package keeps its shipped default)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedHomesAtLoad"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedHomesAtLoad is off after the set",
+        "note": "switch read-back after the set"
       },
       {
         "cmd": "load_world",
@@ -318856,7 +318945,7 @@
           "all": [
             {
               "path": "",
-              "matches": "markworld world=China marked=yes"
+              "matches": "markworld world=France marked=yes"
             }
           ],
           "everyS": 10,
@@ -318915,6 +319004,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "re-arm the dialog autopilot before the second load"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -318958,6 +319056,39 @@
           "maxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedHomesAtLoad"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedHomesAtLoad was reset by a world load",
+        "note": "switch still on in game 2"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "hollow": "no lot was clouded at load in game 2",
+        "note": "born lots right after the load"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "npcpick"
+          ]
+        },
+        "mustMatch": "cloudedborn: npcpick lot 0x[0-9A-F]{16} forced [1-9]",
+        "hollow": "no vacant home was clouded at load in game 2 (npcpick paged nothing in)",
+        "note": "EA NPC move-in pick: every vacant born home pages in whole first"
       },
       {
         "cmd": "set_speed",
@@ -319167,11 +319298,28 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedHomesAtLoad",
+          "value": true
+        },
+        "note": "kCloudedHomesAtLoad on at the main menu, before the first world load (the package keeps its shipped default)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedHomesAtLoad"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedHomesAtLoad is off after the set",
+        "note": "switch read-back after the set"
       },
       {
         "cmd": "load_world",
@@ -319337,6 +319485,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "re-arm the dialog autopilot before the second load"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -319380,6 +319537,39 @@
           "maxS": 300
         },
         "note": "Play on the first family (player new-game path)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedHomesAtLoad"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedHomesAtLoad was reset by a world load",
+        "note": "switch still on in game 2"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "hollow": "no lot was clouded at load in game 2",
+        "note": "born lots right after the load"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "npcpick"
+          ]
+        },
+        "mustMatch": "cloudedborn: npcpick lot 0x[0-9A-F]{16} forced [1-9]",
+        "hollow": "no vacant home was clouded at load in game 2 (npcpick paged nothing in)",
+        "note": "EA NPC move-in pick: every vacant born home pages in whole first"
       },
       {
         "cmd": "travel_university",
@@ -395075,9 +395265,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -395170,6 +395360,15 @@
           "maxS": 600
         },
         "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "re-arm the dialog autopilot before the second load"
       },
       {
         "cmd": "load_world",
