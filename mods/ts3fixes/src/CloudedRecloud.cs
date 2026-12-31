@@ -811,7 +811,17 @@ namespace Ts3Fixes
             DiagLine("recloud: stale lot=0x" + id.ToString("X16") + " changed: " + what);
         }
 
-        static long RcGen(ulong id)
+        // note false (the page writer's final check): the same stamp, nothing of ts3fixes written (RcStaleLog's parts, the walk test's values)
+        static long RcGenQuiet(ulong id)
+        {
+            int end = sWsRawEnd, far = sPfFar;
+            try { return RcGen(id, false); }
+            finally { sWsRawEnd = end; sPfFar = far; }
+        }
+
+        static long RcGen(ulong id) { return RcGen(id, true); }
+
+        static long RcGen(ulong id, bool note)
         {
             try
             {
@@ -846,6 +856,7 @@ namespace Ts3Fixes
                 h = RecloudTriggerCore.Mix(h, used);
                 h = h == 0 ? 1 : h;
                 parts["objects-in-use"] = used.ToString("X");
+                if (!note) return h;
                 if (sRcGenParts.Count >= 32) sRcGenParts.Clear();
                 sRcGenParts[h] = parts;
                 return h;

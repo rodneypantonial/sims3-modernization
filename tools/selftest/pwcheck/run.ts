@@ -174,6 +174,11 @@ const cmuts: [string, string, string][] = [
   ['null record sealed', '|| Array.IndexOf(records, null) >= 0', ''],
   ['a throw is same', 'return Say(v, PwResult.Unknown, "threw "', 'return Say(v, PwResult.Same, "threw "'],
 ];
+// the game glue is compiled by no test here, so its side-effect rule is read from the source: the check must not write ts3fixes state
+const glue = readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedPwCheck.cs'), 'utf8');
+if (!/RecloudGen\(\) \{ return RcGenQuiet\(Lot\); \}/.test(glue)) { bad++; console.log('FAIL: the check reads the recloud stamp with its writing form'); }
+const rc = readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedRecloud.cs'), 'utf8');
+if (!/if \(!note\) return h;\s+if \(sRcGenParts/.test(rc) || !/finally \{ sWsRawEnd = end; sPfFar = far; \}/.test(rc)) { bad++; console.log('FAIL: RcGenQuiet writes ts3fixes state'); }
 if (process.argv.includes('--mutate')) {
   let killed = 0;
   const at = process.argv.indexOf('--grep'), only = at < 0 ? cmuts : cmuts.filter((m) => m[0].includes(process.argv[at + 1]));

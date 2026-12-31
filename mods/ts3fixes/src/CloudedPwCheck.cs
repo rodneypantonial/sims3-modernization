@@ -39,7 +39,7 @@ namespace Ts3Fixes
             public int TaskContexts(ulong[] ids) { return Contexts == null ? -1 : Contexts(ids); }
             public int RecordCount() { return Records == null ? -1 : Records(); }
             public long SimStamp() { return CiSimStamp(); }
-            public long RecloudGen() { return RcGen(Lot); }
+            public long RecloudGen() { return RcGenQuiet(Lot); }
             public IntPtr[] Statics(out IntPtr[] slots) { slots = null; return StaticSlots == null ? null : StaticSlots(out slots); }
             public object[] TaskStates() { return States == null ? null : States(); }
             public int Stamp(object[] records, byte[] fmts, ulong[] was, ulong[] loc, int from, int n) { return PwCheckNative.Stamp(records, fmts, was, loc, from, n); }
