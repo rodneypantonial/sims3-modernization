@@ -1407,3 +1407,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/cvl-make-pick-r2-1230.md` (2026-12-30, visited-lots rerun7: build and queue).
 - `docs/handoff/cvl-make-pick-r3-1230.md` (2026-12-30, visited-lots rerun8: `make` clouds its own NPC home, bed check, visitors sent home).
 - `docs/handoff/visitorclear-check-resume-1230.md` (2026-12-30, re-cloud Sim check reads in one step: what is done, gate and chain steps).
+- `docs/handoff/clouding-pagein-1231.md` (2026-12-31, page-in speed: `kCloudedReplayShare` off, `replay-cost` / `restore=` under `kCloudedPageInCost`, `CbFinish` split design, queue `clouding-pagein-share-1231-ea`, `tools/harness/pagein-share.ts`).
